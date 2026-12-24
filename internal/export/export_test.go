@@ -363,3 +363,21 @@ func TestShownPrompt(t *testing.T) {
 		t.Errorf("%d %v\n%s", n, err, got)
 	}
 }
+
+// A stopped turn says so, after the results that were still held back.
+func TestStoppedTurn(t *testing.T) {
+	var b bytes.Buffer
+	w := New(&b, Options{})
+	for _, e := range []Entry{
+		{Role: "assistant", ToolCalls: []Call{{ID: "c1", Name: "bash"}}},
+		{Role: "tool", ToolCallID: "c1", Content: `{"stdout":"one"}`, Stopped: true},
+		{Role: "user", Content: "next"},
+	} {
+		if err := w.Add(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := w.Close(); err != nil || !strings.Contains(b.String(), "stdout: one\n\n■ Interrupted\n\n❯ next") {
+		t.Errorf("%v\n%s", err, b.String())
+	}
+}

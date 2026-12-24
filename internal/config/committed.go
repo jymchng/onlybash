@@ -224,6 +224,7 @@ func (s *Settings) narrowed() *Settings {
 		EnabledPlugins: s.EnabledPlugins, ExtraKnownMarketplaces: s.ExtraKnownMarketplaces,
 		MCPServers: s.MCPServers,
 		Hooks:      s.Hooks, DisableAllHooks: s.DisableAllHooks, AllowManagedHooksOnly: s.AllowManagedHooksOnly, EnableHooks: s.EnableHooks,
+		AllowedHTTPHookURLs: s.AllowedHTTPHookURLs, HTTPHookAllowedEnvVars: s.HTTPHookAllowedEnvVars,
 
 		Comment: s.Comment, Schema: s.Schema, Ignored: s.Ignored, limits: s.limits,
 		// Not used from a project; Limits says so.

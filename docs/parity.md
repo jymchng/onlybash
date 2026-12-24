@@ -240,8 +240,10 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | before the first run | on purpose | every hook of yours or a project waits for your approval, with `-p` too (**approval**) |
-| `type: command`, `if`, `timeout`, `shell: bash`, `args` | partly | `args` not on Windows; matchers are RE2; `onFailure` is OnlyBash's own |
-| `type: http`, `mcp_tool`, `prompt`, `agent`; `async`, `asyncRewake`, `once` | missing | types and `async` are listed as unsupported (run); cards 404 and 410 |
+| `type: command`, `if`, `timeout`, `shell: bash`, `args` | partly | `args` not on Windows; matchers are RE2 |
+| `type: http`, `onFailure` | on purpose | the approval names the URL, the headers and their variables; no redirects ([Hooks](configuration.md#hooks), `internal/hooks/http_test.go`, `evidence/card-404`) |
+| `async` | partly | nothing it prints reaches the model (`internal/hooks/http_test.go`) |
+| `type: mcp_tool`, `prompt`, `agent`; `asyncRewake`, `once` | missing | the types and `asyncRewake` are listed as unsupported (run); card 410 |
 | input `session_id`, `prompt_id`, `transcript_path`, `cwd`, `permission_mode`, `model`, `hook_event_name` | same | `internal/hooks/run.go` |
 | input `scratchpad_dir`, `effort`, `context_window`, `agent_id`, `agent_type` | missing | card 404 |
 | exit codes 0, 2 and others | same | `internal/hooks/run_test.go` |
@@ -272,7 +274,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `autoMemoryEnabled`, `autoMemoryDirectory`, `disableSkillShellExecution`, `preferredNotifChannel` | same | |
 | `statusLine` | partly | fewer fields, see [Keys and screen](#keys-and-screen) |
 | restrictions that are only listed as ignored: `deniedModels`, `maxEffortLevel`, `enforceAvailableModels`, `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `strictKnownMarketplaces`, `blockedMarketplaces`, `strictPluginOnlyCustomization`, `disableBundledSkills`, `requiredMinimumVersion`, `requiredMaximumVersion` | missing | most of them run; card 393 |
-| `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | missing | there are no HTTP hooks; card 404 |
+| `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | on purpose | a project's lists can only limit (`internal/hooks/http_test.go`) |
 | `attribution`, `includeCoAuthoredBy`, `includeGitInstructions` | missing | P18 |
 | `language`, `claudeMd`, `claudeMdExcludes`, `pluginConfigs` | missing | P11, P18 |
 | `agent`, `plansDirectory`, `defaultShell`, `respectGitignore`, `fileSuggestion`, `askUserQuestionTimeout`, `companyAnnouncements`, `minimumVersion`, `autoUpdatesChannel` | missing | P18 |
@@ -438,7 +440,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 400 | `--resume ID` from any folder, a project's `.mcp.json` as in Claude Code |
 | 401 | the system prompt and subagents from a file or a flag |
 | 403 | the frontmatter of skills |
-| 404 | HTTP and asynchronous hooks, more events |
+| 404 | more hook events, `updatedToolOutput` |
 | 405 | `/fork`, `/subtask` and `context: fork` |
 | 406 | the rest of MCP: importing servers, `mcp serve`, WebSocket, skills from servers |
 | 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |

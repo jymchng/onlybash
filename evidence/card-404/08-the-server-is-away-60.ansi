@@ -1,0 +1,30 @@
+[38;5;205m● [39mBash[38;5;245m(echo deploy)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: A PreToolUse hook refused this call. Its reason:
+[39m     [38;5;203mno deploys today[39m
+[38;5;245mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"error":"A PreToolUse hook refused this
+  call. Its reason: no deploys today","ok":false}
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: echo two [49m
+
+[38;5;245m  PreToolUse hook: http://127.0.0.1:25616/check got no[39m
+[38;5;245m  usable answer (dial tcp 127.0.0.1:25616: connect:[39m
+[38;5;245m  connection refused)[39m
+
+[38;5;205m● [39mBash[38;5;245m(echo two)[39m
+  [38;5;245m⎿ [39m [38;5;245mtwo[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":114,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":"two\n","timed_out":false}
+
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"runtime"
@@ -37,6 +38,26 @@ var supportedEvents = map[string]bool{
 	UserPromptSubmit: true, PreToolUse: true, PermissionRequest: true, PostToolUse: true,
 	PostToolUseFailure: true, Stop: true, SubagentStop: true,
 	SessionStart: true, SessionEnd: true, PreCompact: true, Notification: true, StopFailure: true,
+}
+
+// version tells the hooks an older OnlyBash did not run from those it did: an
+// approval from then does not cover them. plugins.HookVersion is the newest.
+func (h Handler) version() int {
+	if h.Type == typeHTTP || h.Async {
+		return 4
+	}
+	return eventVersion(h.Event)
+}
+
+// newKind names what version is about.
+func (h Handler) newKind() string {
+	switch {
+	case h.Type == typeHTTP:
+		return "http"
+	case h.Async:
+		return "async"
+	}
+	return h.Event
 }
 
 // eventVersion tells the events OnlyBash learned later from the first ones
@@ -87,7 +108,7 @@ const (
 	StateUnapproved = "not approved"
 )
 
-// Handler is one command of a settings file's hooks.
+// Handler is one hook of a settings file's hooks.
 type Handler struct {
 	Event   string   `json:"event"`
 	Matcher string   `json:"matcher,omitempty"`
@@ -98,16 +119,27 @@ type Handler struct {
 	// TimeoutSec is the time limit in seconds (0: the event's default).
 	TimeoutSec float64 `json:"timeout,omitempty"`
 	OnFailure  string  `json:"on_failure,omitempty"`
+	// Async starts a command and does not wait for it.
+	Async bool `json:"async,omitempty"`
+	// URL is where an http hook sends its input, EnvVars what its headers may
+	// hold of the environment. The headers' values are not listed.
+	URL         string   `json:"url,omitempty"`
+	HeaderNames []string `json:"header_names,omitempty"`
+	EnvVars     []string `json:"allowed_env_vars,omitempty"`
 	// State is "" (can run), "invalid" or "unsupported"; Problem says why.
 	State   string `json:"state,omitempty"`
 	Problem string `json:"problem,omitempty"`
 
+	headers map[string]string
 	hasArgs bool
 	match   func(name string) bool
 }
 
 // Line is the command as a person reads it, arguments included.
 func (h Handler) Line() string {
+	if h.Type == typeHTTP {
+		return "POST " + h.URL
+	}
 	line := h.Command
 	for _, a := range h.Args {
 		line += " " + shellQuote(a)
@@ -131,6 +163,9 @@ func (h Handler) timeout() time.Duration {
 	if h.TimeoutSec > 0 {
 		return time.Duration(h.TimeoutSec * float64(time.Second))
 	}
+	if h.Async {
+		return 600 * time.Second
+	}
 	if h.Event == UserPromptSubmit {
 		return 30 * time.Second
 	}
@@ -142,7 +177,9 @@ func (h Handler) timeout() time.Duration {
 }
 
 // failsClosed reports whether a failure of this handler refuses the action.
-func (h Handler) failsClosed() bool { return h.OnFailure == "block" && blockingEvent(h.Event) }
+func (h Handler) failsClosed() bool {
+	return h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async
+}
 
 // canonical re-encodes JSON compactly with sorted keys, the form that is
 // hashed and the form that is parsed, so what runs is what was hashed.
@@ -231,7 +268,7 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 			}
 		}
 	}
-	var async, asyncRewake bool
+	var asyncRewake bool
 	var shell string
 	field("type", &h.Type, "text")
 	field("command", &h.Command, "text")
@@ -239,18 +276,27 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	field("if", &h.If, "text")
 	field("timeout", &h.TimeoutSec, "a number of seconds")
 	field("onFailure", &h.OnFailure, "text")
-	field("async", &async, "true or false")
+	field("async", &h.Async, "true or false")
 	field("asyncRewake", &asyncRewake, "true or false")
 	field("shell", &shell, "text")
+	if h.Type == typeHTTP {
+		h.Command, h.Args = "", nil
+		field("url", &h.URL, "text")
+		field("headers", &h.headers, "an object of text")
+		field("allowedEnvVars", &h.EnvVars, "a list of text")
+		h.HeaderNames = slices.Sorted(maps.Keys(h.headers))
+	}
 	h.hasArgs = h.Args != nil
 
 	switch {
 	case !supportedEvents[event]:
 		set(StateUnsupported, "OnlyBash has no %s event", event)
-	case h.Type != "" && h.Type != "command":
-		set(StateUnsupported, "only \"command\" hooks run, not %q", h.Type)
-	case async || asyncRewake:
-		set(StateUnsupported, "asynchronous hooks do not run")
+	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP:
+		set(StateUnsupported, "only \"command\" and \"http\" hooks run, not %q", h.Type)
+	case asyncRewake:
+		set(StateUnsupported, "asyncRewake hooks do not run")
+	case h.Async && h.Type == typeHTTP:
+		set(StateUnsupported, "async is for \"command\" hooks")
 	case shell != "" && shell != "bash":
 		set(StateUnsupported, "shell %q is not available", shell)
 	case h.hasArgs && runtime.GOOS == "windows":
@@ -259,7 +305,11 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	if h.Type == "" {
 		set(StateInvalid, "type is missing (use \"command\")")
 	}
-	if strings.TrimSpace(h.Command) == "" {
+	if h.Type == typeHTTP {
+		if err := checkURL(h.URL); err != nil {
+			set(StateInvalid, "%v", err)
+		}
+	} else if strings.TrimSpace(h.Command) == "" {
 		set(StateInvalid, "command is missing")
 	}
 	if strings.ContainsRune(h.Command, 0) || slices.ContainsFunc(h.Args, func(a string) bool { return strings.ContainsRune(a, 0) }) {

@@ -52,8 +52,9 @@ type Source struct {
 	Error    string    `json:"error,omitempty"`
 	Handlers []Handler `json:"hooks"`
 
-	env    map[string]string // a plugin's variables
-	verify func() error      // checks a plugin's files again
+	env     map[string]string // a plugin's variables
+	verify  func() error      // checks a plugin's files again
+	version int               // the hooks a plugin's approval is about (Handler.version)
 }
 
 // Pending reports whether a person still has to decide.
@@ -150,10 +151,14 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 		store = approvals{}
 	}
 
+	var byAdmin, own, project httpLimits // for the http hooks
+	byAdmin.add(set, managedPath, managed, managedErr)
+	own.add(set, managedPath, managed, managedErr)
 	// The run's --settings can switch off what the person's own can.
 	offUser := len(flag) > 0 && flag[0] != nil && set.flag(config.FlagPath, "disableAllHooks", flag[0].DisableAllHooks)
+	user, err := config.ReadHookSettings(userPath)
+	own.add(set, userPath, user, err)
 	if use(config.SourceUser) {
-		user, err := config.ReadHookSettings(userPath)
 		offUser = set.flag(userPath, "disableAllHooks", user.DisableAllHooks) || offUser
 		src := Source{Scope: config.ScopeUser, Path: userPath, Project: userProject, File: config.SettingsFile}
 		set.add(src, user, err, off || managedOnly || offUser, store, userPlaces())
@@ -169,12 +174,20 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 				continue // in the home folder it is the user's own file
 			}
 			s, err := config.ReadHookSettings(path)
+			project.add(set, path, s, err)
 			offHere := set.flag(path, "disableAllHooks", s.DisableAllHooks)
 			src := Source{Scope: f.scope, Path: path, Project: pin.MainCheckout(pin.Resolved(projectDir)), File: f.name}
 			set.add(src, s, err, off || managedOnly || offUser || offHere, store, projectPlaces(projectDir, projectDir))
 		}
 	}
 	set.add(Source{Scope: config.ScopeManaged, Path: managedPath}, managed, managedErr, off, store, pin.Places{})
+	for i := range set.Sources {
+		if src := &set.Sources[i]; src.Scope == config.ScopeManaged {
+			byAdmin.limit(src)
+		} else {
+			own.or(project).limit(src)
+		}
+	}
 	return set
 }
 
@@ -226,7 +239,7 @@ func (set *Set) add(src Source, s config.HookSettings, err error, off bool, stor
 func (s *Source) judge(canon []byte, store approvals, pl pin.Places) {
 	version := 1
 	for _, h := range s.Handlers {
-		version = max(version, eventVersion(h.Event))
+		version = max(version, h.version())
 	}
 	s.Hash, s.Files = contentHash(version, s.File, canon), map[string]string{}
 	for _, h := range s.Handlers {
@@ -246,10 +259,10 @@ func (s *Source) judge(canon []byte, store approvals, pl pin.Places) {
 	}
 	s.ApprovalHash = approvalHash(s.Hash, s.Files)
 	prev, known := store.find(s.Project, s.File)
-	covers := version // the events the decision is about
+	covers := version // the hooks the decision is about
 	for v := 1; known && v < version; v++ {
 		if prev.Hash == contentHash(v, s.File, canon) {
-			covers, prev.Hash = v, s.Hash // the same text; its newer events still wait
+			covers, prev.Hash = v, s.Hash // the same text; its newer hooks still wait
 			break
 		}
 	}
@@ -262,8 +275,8 @@ func (s *Source) judge(canon []byte, store approvals, pl pin.Places) {
 	case prev.Decision == Approved:
 		s.Status = StatusApproved
 		for i := range s.Handlers {
-			if h := &s.Handlers[i]; eventVersion(h.Event) > covers && h.State == "" {
-				h.State, h.Problem = StateUnapproved, "this file was approved before OnlyBash ran "+h.Event+" hooks; approve it again"
+			if h := &s.Handlers[i]; h.version() > covers && h.State == "" {
+				h.State, h.Problem = StateUnapproved, "this file was approved before OnlyBash ran "+h.newKind()+" hooks; approve it again"
 			}
 		}
 	case prev.Decision == Denied:

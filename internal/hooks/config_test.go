@@ -58,8 +58,8 @@ func TestParseReportsEveryProblem(t *testing.T) {
 		{"bad if", `{"PreToolUse":[{"hooks":[{"type":"command","command":"x","if":"Bash(git"}]}]}`, StateInvalid, "if"},
 		{"if without a tool", `{"Stop":[{"hooks":[{"type":"command","command":"x","if":"Bash"}]}]}`, StateInvalid, "if"},
 		{"unknown event", `{"SubagentStart":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "SubagentStart"},
-		{"http handler", `{"Stop":[{"hooks":[{"type":"http","url":"https://x.test"}]}]}`, StateUnsupported, "http"},
-		{"async", `{"Stop":[{"hooks":[{"type":"command","command":"x","async":true}]}]}`, StateUnsupported, "async"},
+		{"prompt handler", `{"Stop":[{"hooks":[{"type":"prompt","prompt":"x"}]}]}`, StateUnsupported, "http"},
+		{"asyncRewake", `{"Stop":[{"hooks":[{"type":"command","command":"x","asyncRewake":true}]}]}`, StateUnsupported, "asyncRewake"},
 	} {
 		hs := parse([]byte(c.doc))
 		if len(hs) != 1 || hs[0].State != c.state || !strings.Contains(hs[0].Problem, c.problem) {
