@@ -749,6 +749,7 @@ func (r *Registry) sshTransport(ctx context.Context, name string, h config.Remot
 	return t.tr, nil
 }
 
+//go:noinline
 func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 func capText(s string, n int) string {

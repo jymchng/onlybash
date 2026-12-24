@@ -22,6 +22,8 @@ type Regexp struct {
 // Keep it a plain struct literal: the compiler then writes the value into the
 // program's data. A sync.OnceValue here is copied into every caller
 // and was 100 KB of the program (TestNewIsOnlyData).
+//
+//go:noinline
 func New(pattern string) *Regexp { return &Regexp{pattern: pattern} }
 
 func (r *Regexp) get() *regexp.Regexp {

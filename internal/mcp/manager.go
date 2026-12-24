@@ -72,12 +72,11 @@ type BoundTool struct {
 }
 
 // Call invokes the tool.
-// MCP_TOOL_TIMEOUT (milliseconds, Claude Code's variable) bounds each call.
+// MCP_TOOL_TIMEOUT (milliseconds, Claude Code's variable) bounds each call,
+// without the time a person takes to answer the server's questions.
 func (b BoundTool) Call(ctx context.Context, args json.RawMessage) (*CallResult, error) {
 	if ms, err := strconv.Atoi(os.Getenv("MCP_TOOL_TIMEOUT")); err == nil && ms > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Duration(ms)*time.Millisecond)
-		defer cancel()
+		return b.callWithin(ctx, args, time.Duration(ms)*time.Millisecond)
 	}
 	return b.call(ctx, args)
 }
@@ -148,6 +147,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 		switch {
 		case e.Config.Disabled:
 			st.State = StateDisabled
+			m.forget(&entries[i], dir, false)
 		case e.NeedsApproval:
 			st.State, st.Error = StateNeedsApproval, e.Reason
 		}
@@ -165,14 +165,14 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				return
 			}
 			c.mu.Lock()
+			m.reread(ctx, e.Name, c)
 			tools, client, live := c.tools, c.client, c.live
 			c.mu.Unlock()
-			live.lost = func(ctx context.Context, err error) {
-				var rpc *rpcError
-				if err != nil && !errors.As(err, &rpc) && ctx.Err() == nil {
-					m.drop(key, c) // transport failure: reconnect next run
-				}
+			if client == nil {
+				statuses[i].State, statuses[i].Error = StateFailed, "the connection was closed"
+				return
 			}
+			live.lost = func(ctx context.Context, err error) { m.lost(ctx, key, c, err) }
 			statuses[i].Live, statuses[i].Prompts = &live, live.Prompts
 			for _, r := range live.Resources {
 				if Mentionable(r.URI) {
@@ -221,7 +221,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	if err != nil {
 		return nil, "", err
 	}
-	key := e.Name + "\x00" + cfg.Hash() + "\x00" + dir
+	key := e.key(cfg, dir)
 	m.mu.Lock()
 	if m.conns == nil {
 		m.conns = map[string]*conn{}
@@ -259,8 +259,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 			_ = client.Close()
 		} else {
 			c.client, c.tools, c.err = client, tools, nil
-			c.live = Live{Name: e.Name, Reads: client.has["resources"] != nil, client: client, timeout: m.timeout()}
-			c.live.Resources, c.live.Prompts = client.offers(cctx)
+			c.live = m.live(cctx, e.Name, client)
 			return c, key, nil
 		}
 	}
@@ -272,6 +271,73 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	c.err, c.failedAt = err, time.Now()
 	return nil, key, err
+}
+
+func (m *Manager) live(ctx context.Context, name string, client *Client) Live {
+	l := Live{Name: name, Reads: client.has["resources"] != nil, client: client, timeout: m.timeout()}
+	l.Resources, l.Prompts = client.offers(ctx)
+	return l
+}
+
+// reread reads the lists again that the server said it changed. If that fails
+// they stay as they were, until the next change.
+func (m *Manager) reread(ctx context.Context, name string, c *conn) {
+	if c.client == nil || !c.client.changed.Swap(false) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, m.timeout())
+	defer cancel()
+	tools, err := c.client.ListTools(ctx)
+	if err != nil {
+		return
+	}
+	c.tools, c.live = tools, m.live(ctx, name, c.client)
+}
+
+// lost forgets a connection that failed, so that the next use makes another.
+func (m *Manager) lost(ctx context.Context, key string, c *conn, err error) {
+	var rpc *rpcError
+	if err != nil && !errors.As(err, &rpc) && ctx.Err() == nil {
+		m.drop(key, c)
+	}
+}
+
+// Reconnect closes the connection to the server called name, or forgets that
+// it failed, so that the next use connects again. "all" means every server
+// that is not connected.
+func (m *Manager) Reconnect(entries []Entry, name, dir string) {
+	for i := range entries {
+		e := &entries[i]
+		if name == "all" || name == e.Name {
+			m.forget(e, dir, name == "all")
+		}
+	}
+}
+
+func (m *Manager) forget(e *Entry, dir string, failed bool) {
+	cfg := e.Config
+	cfg.Disabled = false
+	cfg, err := cfg.Expanded(m.lookup)
+	if err != nil {
+		return
+	}
+	key := e.key(cfg, dir)
+	m.mu.Lock()
+	c := m.conns[key]
+	m.mu.Unlock()
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	keep := failed && c.client != nil
+	c.mu.Unlock()
+	if !keep {
+		m.drop(key, c)
+	}
+}
+
+func (e *Entry) key(cfg ServerConfig, dir string) string {
+	return e.Name + "\x00" + cfg.Hash() + "\x00" + dir
 }
 
 // drop forgets a broken connection.

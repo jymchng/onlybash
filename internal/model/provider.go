@@ -190,6 +190,8 @@ func requestTimeout() time.Duration {
 }
 
 // clientOr returns cfg.Client or a bounded default HTTP client.
+//
+//go:noinline
 func clientOr(c *http.Client) *http.Client {
 	if c != nil {
 		return c

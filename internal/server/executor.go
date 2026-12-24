@@ -474,6 +474,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var runTools []runtime.ExternalTool
 	var about map[string]any
 	var live []*mcp.Live
+	var again func(context.Context) ([]runtime.ExternalTool, []*mcp.Live)
 	bare := task.Metadata["bare"] == "true"
 	if s.ext != nil {
 		md := task.Metadata
@@ -486,10 +487,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		if bare {
 			runSkills = nil
 		}
-		for i := range servers {
-			if l := servers[i].Live; l != nil {
-				live = append(live, l)
-			}
+		live = liveServers(servers)
+		again = func(ctx context.Context) ([]runtime.ExternalTool, []*mcp.Live) {
+			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+			return tools, liveServers(servers)
 		}
 		if task.Metadata[core.MetaDescribe] == "true" {
 			about = s.ext.about(ctx, task.Metadata, servers)
@@ -598,6 +599,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
 		MCP:               live,
+		MCPAgain:          again,
 		MCPCommands:       s.ext.typedHere(task),
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
@@ -742,6 +744,8 @@ func (e *Executor) spawnerFor(task *core.Task, session *core.Session, on config.
 }
 
 // report sends the run outcome to a delegating caller, if any.
+//
+//go:noinline
 func (e *Executor) report(out chan<- runOutcome, output string, err error) {
 	if out == nil {
 		return
@@ -783,6 +787,7 @@ func (e *Executor) finish(ctx context.Context, task *core.Task, session *core.Se
 	e.releaseSession(ctx, session)
 }
 
+//go:noinline
 func (e *Executor) fail(ctx context.Context, task *core.Task, cause error) {
 	e.failWith(ctx, task, cause, nil)
 }
@@ -1216,6 +1221,7 @@ func effectiveModel(sess *core.Session, agent *core.Agent) (modelID, provider st
 	return modelID, provider
 }
 
+//go:noinline
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if v != "" {
@@ -1474,6 +1480,11 @@ func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime
 			data["declined"] = true
 		case errors.Is(err, runtime.ErrNoAnswer):
 			data["expired"] = true // closes the dialog where it is open
+		case ctx.Err() != nil && questions[0].Kind == core.QuestionServer:
+			// The server's call ended, and the question with it.
+			ctx = context.WithoutCancel(ctx)
+			_ = e.srv.Store.DecideApproval(ctx, apr.ID, core.ApprovalExpired, "withdrawn", core.Now())
+			data["withdrawn"] = true
 		default:
 			return nil, err
 		}
@@ -1569,6 +1580,8 @@ func taskPermissionSettings(task *core.Task) (*config.PermissionSettings, error)
 
 // ruleSources are the settings files whose permission rules apply to a task
 // besides the managed ones.
+//
+//go:noinline
 func ruleSources(task *core.Task) []string {
 	if task.Metadata["bare"] == "true" {
 		return []string{"none"}

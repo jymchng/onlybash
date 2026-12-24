@@ -457,7 +457,40 @@ them as for the server's tools. `ReadMcpResourceTool`, Claude Code's name, works
 tool call; what you mention or run yourself is only stopped by a `deny` rule, and asked
 about by an `ask` rule.
 
-Both lists are read when the server is connected.
+Both lists are read when the server is connected, and again when it says that they
+changed.
+
+### Reconnect, enable, disable
+
+`/mcp reconnect NAME` closes the connection and makes a new one; `/mcp reconnect all`
+tries those that are not connected. `/mcp disable NAME` switches a server off in this
+project and `/mcp enable NAME` on again; both take `all`. They write
+`disabledMcpServers` in the project's `settings.local.json`, or for a project's own
+server take back the approval. `enable` does not approve one: use `/mcp approve NAME`
+after looking at it.
+
+### Questions of a server
+
+A server can ask you something while it works on a call, such as a branch or a date.
+The question opens in place of the prompt box, titled `MCP server NAME asks`, with a
+field for each thing it wants. Your answer goes to that server. Nothing you answer there
+gives OnlyBash a permission, whatever the text says; do not enter passwords.
+
+* `esc` declines, and the turn goes on: the server decides what it does without an
+  answer. A value of the wrong kind is asked for again.
+* Take your time: `MCP_TOOL_TIMEOUT` does not run while a question is open. If the call
+  ends by itself meanwhile, the question closes.
+* With `-p`, in a background session and wherever nobody can answer, a question is
+  declined at once, and the agent is told so.
+* A form with more than 12 fields or 50 choices, with a field that is a list, or with
+  over 2,000 characters of text is refused, and so is a question that wants to open a link.
+* Two questions of one server at the same time are not possible: the second is refused.
+  A server over stdio or SSE does not say which call its question belongs to, so it can
+  ask only while one call to it is running.
+
+**Changed tools.** When a server says that its tools changed, the next request to the
+model has the new ones, also within a turn. A server over HTTP can only say so while it
+answers a call.
 
 ### On-demand tools
 

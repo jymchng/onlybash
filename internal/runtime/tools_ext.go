@@ -158,7 +158,8 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 			if r := e.permit(ctx, cfg, permExternal, x.Schema.Name, string(raw), false); r != nil {
 				return *r
 			}
-			text, isError, err := x.Call(ctx, raw)
+			asker := &serverAsker{server: x.Server, show: permissionPrompt(cfg)}
+			text, isError, err := asker.call(ctx, &x, raw)
 			if err != nil {
 				return errorResult("%s: %v", x.Schema.Name, err)
 			}
@@ -170,6 +171,9 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 				res.Data["content"] = content
 			}
 			res.Data["server"] = x.Server
+			if asker.said != "" {
+				res.Data["question"] = asker.said
+			}
 			if dropped > 0 {
 				res.Data["truncated_bytes"] = dropped
 			}

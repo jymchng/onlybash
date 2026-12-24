@@ -483,6 +483,8 @@ var nameRE = lazyregexp.New(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 func validName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchString(n) }
 
 // Find returns the skill named name.
+//
+//go:noinline
 func Find(all []Skill, name string) (Skill, bool) {
 	for _, s := range all {
 		if s.Name == name {

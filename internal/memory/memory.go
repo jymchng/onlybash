@@ -39,6 +39,7 @@ type File struct {
 	Scope string
 }
 
+//go:noinline
 func (f File) Path() string { return filepath.Join(f.Root, f.Name) }
 
 func (f File) Read() (text string, truncated bool, err error) {

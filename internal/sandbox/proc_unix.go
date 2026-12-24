@@ -14,6 +14,8 @@ func setProcessGroup(cmd *exec.Cmd) {
 }
 
 // killProcessGroup kills the whole process group led by pid.
+//
+//go:noinline
 func killProcessGroup(pid int) error {
 	return syscall.Kill(-pid, syscall.SIGKILL)
 }

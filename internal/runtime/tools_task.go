@@ -30,6 +30,7 @@ type transcriptArgs struct {
 
 // taskArgs is the argument object for the task delegation tool.
 type taskArgs struct {
+	_               [0]func()
 	AgentID         string `json:"agent_id"`
 	Input           string `json:"input"`
 	Description     string `json:"description,omitempty"`

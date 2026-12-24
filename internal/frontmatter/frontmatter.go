@@ -139,6 +139,8 @@ func Clean(v string) string {
 }
 
 // Bool reads a yes or no as Claude Code does; ok is false for anything else.
+//
+//go:noinline
 func Bool(v string) (value, ok bool) {
 	switch strings.ToLower(v) {
 	case "true", "yes", "on", "1":

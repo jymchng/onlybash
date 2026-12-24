@@ -52,6 +52,8 @@ type DelegationOptions struct {
 type toolCallIDKey struct{}
 
 // toolCallIDFrom returns the id of the tool call being dispatched on ctx.
+//
+//go:noinline
 func toolCallIDFrom(ctx context.Context) string {
 	id, _ := ctx.Value(toolCallIDKey{}).(string)
 	return id
@@ -171,6 +173,8 @@ func (r *toolRegistry) pin(name string) {
 
 // has reports whether name is registered.
 // remove drops a tool, so the model never sees it.
+//
+//go:noinline
 func (r *toolRegistry) remove(name string) {
 	delete(r.tools, name)
 	delete(r.schemaLen, name)
@@ -182,6 +186,7 @@ func (r *toolRegistry) remove(name string) {
 	}
 }
 
+//go:noinline
 func (r *toolRegistry) has(name string) bool {
 	_, ok := r.tools[name]
 	return ok
@@ -257,8 +262,32 @@ func decodeArgs(raw json.RawMessage, dst any) error {
 	return nil
 }
 
-func stringSchema(desc string) map[string]any {
-	return map[string]any{"type": "string", "description": desc}
+// The schemas of the tools are built by calls: a map written out at each place
+// takes about 130 bytes of code for every entry (PRD-036).
+//
+//go:noinline
+func stringSchema(desc string) map[string]any { return typeSchema("string", desc) }
+
+//go:noinline
+func typeSchema(kind, desc string) map[string]any {
+	return map[string]any{"type": kind, "description": desc}
+}
+
+//go:noinline
+func enumSchema(desc string, of ...string) map[string]any {
+	return map[string]any{"type": "string", "enum": of, "description": desc}
+}
+
+// objectSchema is an object with these properties, of which required must be
+// there.
+//
+//go:noinline
+func objectSchema(properties map[string]any, required ...string) map[string]any {
+	m := map[string]any{"type": "object", "properties": properties}
+	if len(required) > 0 {
+		m["required"] = required
+	}
+	return m
 }
 
 // builtinNames are names a turn tool may never take, whether or not the
@@ -395,6 +424,8 @@ func modeOf(cfg *Config) core.AutonomyMode {
 
 // toolOutputBudget is the effective per-result cap: the run execution config
 // wins when set, otherwise the engine option.
+//
+//go:noinline
 func (e *EngineImpl) toolOutputBudget(cfg *Config) int {
 	if cfg.Execution.MaxToolOutput > 0 {
 		return cfg.Execution.MaxToolOutput
@@ -415,6 +446,8 @@ func defaultTimeout(cfg *Config) time.Duration {
 
 // truncateOutput caps s at max bytes with a marker that states how many bytes
 // were omitted and suggests redirecting output to a file.
+//
+//go:noinline
 func truncateOutput(s string, max int, stream string) (string, int) {
 	return truncateOutputAt(s, max, stream, "")
 }

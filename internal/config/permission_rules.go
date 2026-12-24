@@ -17,6 +17,7 @@ const (
 
 // PermissionRule is one allow, ask or deny rule and the file it is in.
 type PermissionRule struct {
+	_     [0]func()
 	List  string // allow, ask or deny
 	Rule  string
 	Scope string

@@ -117,6 +117,10 @@ func (l *Live) call(ctx context.Context, method string, params, out any) error {
 	return err
 }
 
+// Changed reports that the server said one of its lists changed, which counts
+// once Manager.Tools has read them again.
+func (l *Live) Changed() bool { return l.client.changed.Load() }
+
 // List asks the server for its resources as they are now.
 func (l *Live) List(ctx context.Context) ([]Resource, error) {
 	ctx, cancel := context.WithTimeout(ctx, l.timeout)

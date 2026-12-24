@@ -216,6 +216,8 @@ func isLoopback(host string) bool {
 }
 
 // Client is the API client of a host, built with its token and CA bundle.
+//
+//go:noinline
 func (r *Registry) Client(name string) (*client.Client, error) {
 	return r.ClientContext(context.Background(), name)
 }

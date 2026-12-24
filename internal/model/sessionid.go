@@ -37,6 +37,8 @@ func WithSessionID(ctx context.Context, id string) context.Context {
 }
 
 // SessionIDFrom is the session id ctx carries, or "".
+//
+//go:noinline
 func SessionIDFrom(ctx context.Context) string {
 	if ctx == nil {
 		return ""

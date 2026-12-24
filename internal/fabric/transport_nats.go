@@ -349,6 +349,7 @@ func (t *natsTransport) Close() error {
 
 // natsSubscription is one NATS handler registration.
 type natsSubscription struct {
+	_       [0]func()
 	t       *natsTransport
 	subject string
 	core    *nats.Subscription
