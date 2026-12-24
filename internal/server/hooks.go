@@ -91,10 +91,11 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 	})
 	run.Async, run.Session = &e.asyncHooks, session.ID
 	for up := task; up.ParentTaskID != ""; { // to the conversation it works for
-		if up, err = e.srv.Store.GetTask(ctx, up.ParentTaskID); err != nil {
+		parent, err := e.srv.Store.GetTask(ctx, up.ParentTaskID)
+		if err != nil {
 			break
 		}
-		run.Session = up.SessionID
+		up, run.Session = parent, parent.SessionID
 	}
 	return run, nil
 }
