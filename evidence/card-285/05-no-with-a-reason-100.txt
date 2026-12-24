@@ -1,0 +1,30 @@
+     on with the rest of the work
+Thought for 4s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false,"user_comment":"The user approved this action and told you: 2 use tabs in the next file,
+  and
+
+✻ Brewed for 4s · 240 tokens
+
+❯ run: touch c.txt
+
+● Bash(touch c.txt)
+     (ctrl+b to run in background)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  touch c.txt
+
+  Do you want to proceed?
+
+    1. Yes
+    2. Yes, and don't ask again for `touch` commands this session
+    3. Yes, and don't ask again in this project
+       saves Bash(touch c.txt) in .onlybash/settings.local.json
+  ❯ 4. No, and tell OnlyBash what to do differently (esc)
+       call it d.txt█
+
+  enter to send · tab to close · esc to decline
+

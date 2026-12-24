@@ -403,9 +403,19 @@ it, and a change made in another terminal shows here too.
 **Permission prompt.** In the prompt box's place, as Claude Code's:
 `Bash command` / the command / `Do you want to proceed?` / `1. Yes`,
 ``2. Yes, and don't ask again for `touch` commands this session``,
-`3. No, and tell OnlyBash what to do differently (esc)`. Esc is "No": the
-call's row reads `⎿ Interrupted · What should OnlyBash do instead?` and the
-turn ends. Where a rule can be saved ([when](configuration.md#permissions)),
+`3. No, and tell OnlyBash what to do differently (esc)`. `Tab` on `Yes` or
+`No` opens a comment field on that row: Enter sends the answer with the
+comment, Tab or Shift+Tab closes the field (your text stays for the next Tab,
+but a closed field sends nothing), and Esc still declines. No other key answers
+while it is open. With `Yes` the action runs and the agent reads the comment
+with the result; with `No` the comment is the reason and the agent goes on
+without a new prompt. The conversation shows it as `You said: …` under the call.
+The rows that save a rule or allow something for the session take no comment.
+All of this works for subagents and for sessions on other machines; where the
+session's daemon is older and cannot pass a comment on, Tab says so.
+Esc, or "No" without a comment, stops the turn: the call's row reads
+`⎿ Interrupted · What should OnlyBash do instead?`. Where a rule can be saved
+([when](configuration.md#permissions)),
 `Yes, and don't ask again in this project` comes before "No", with the rule and its
 file on the next line; afterwards the transcript says that it was saved, or why
 not. A [dangerous removal](configuration.md#dangerous-removals) has the title
@@ -478,6 +488,7 @@ fallback, no box drawing).
 | `Ctrl+O` | View the most recently spawned subagent. |
 | `Ctrl+X Ctrl+K` | Stop all live agents. |
 | `Tab` | Complete the highlighted slash command or accept the highlighted `@` mention (inserting `@token `). |
+| `Tab` in a permission prompt | On `Yes` or `No`: open or close the comment field (see "Permission prompt"). |
 | `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> ` and never runs it. When nothing in the menu matches, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
 | `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |

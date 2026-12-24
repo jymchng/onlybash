@@ -1131,6 +1131,9 @@ func resultSummary(tool string, out toolResult) string {
 		// The user said no at a permission prompt, as Claude Code shows it.
 		return "Interrupted · What should OnlyBash do instead?"
 	}
+	if declinedFor(out) != "" {
+		return declinedSummary
+	}
 	if out.IsError {
 		if msg, ok := out.Data["error"].(string); ok && msg != "" {
 			return "Error: " + firstLine(msg, 120)
@@ -1571,6 +1574,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	e.emit(cfg, "tool.start", startData)
 	watch := e.stopwatch(cfg)
 	var out toolResult
+	ctx, comments := withComments(ctx)
 	if refused != nil {
 		out = *refused
 	} else {
@@ -1586,6 +1590,11 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		if problem := cfg.SettingsProblem(); problem != "" {
 			payload = withField(payload, "settings_notice", problem)
 		}
+	}
+	comment := declinedFor(out)
+	if len(*comments) > 0 {
+		comment = strings.Join(*comments, "\n")
+		payload = withField(payload, CommentField, ApprovedComment+comment)
 	}
 	endData := map[string]any{
 		"tool_call_id": call.ID,
@@ -1609,6 +1618,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	if out.Data["unsandboxed"] == true {
 		endData["unsandboxed"] = true
+	}
+	if comment != "" {
+		endData["comment"] = comment
 	}
 	e.emit(cfg, "tool.end", endData)
 	notes = append(notes, e.postToolUse(ctx, cfg, st, call, out, took)...)

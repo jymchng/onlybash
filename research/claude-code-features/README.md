@@ -443,3 +443,14 @@ Sources: DOC/commands, DOC/skills, DOC/code-review-local and the changelog. No p
 - [P] OnlyBash differs: untracked files count as changes; without an `origin` the local `main` or `master` is the base;
   `/security-review` takes targets; only a person can start them; they run as an ordinary turn, not in a background subagent;
   no pull request numbers, `--comment`, `ultra`, nit or count options.
+
+## Addendum (2026-12-24): a comment with the answer to a permission prompt (card #285)
+
+Sources: DOC/permissions ("Add a comment when you answer a permission prompt") and DOC/interactive-mode. No product was run.
+
+- [V] Tab on Yes or No opens the field, Enter sends the answer with the comment, an empty field is an answer without one. Tab closes
+  the field without answering; the text is only sent after Tab opens it again. Shift+Tab in the field closes it too.
+- [V] Yes runs the action and sends the comment after the result. No gives it as the reason and the turn goes on; No without a
+  comment stops the turn. Options that save a rule or allow for the session take no comment.
+- [V] WebFetch and browser prompts have no field there.
+- [P] OnlyBash differs: its web prompts have the field as every other permission prompt.

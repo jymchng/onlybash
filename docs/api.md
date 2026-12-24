@@ -583,8 +583,18 @@ mind.`, or a "declined" error.
 The same dialog carries the runtime's permission prompts and plan
 approvals, marked by the question's `kind`: `"permission"` (options `Yes`,
 `Yes, and don't ask again …`, `No, and tell OnlyBash what to do differently
-(esc)`; answering `No…` or declining stops the turn) and `"plan"` (from
-`exit_plan_mode`). Questions the agent asks have no `kind`.
+(esc)`) and `"plan"` (from `exit_plan_mode`). Questions the agent asks have no
+`kind`.
+
+An option of a permission prompt with `"comment":true` (the first, which allows
+this one action, and the last, which refuses it) takes a comment with the
+answer: `{"answers":{…},"comment":"use tabs"}`. With any other answer a comment
+is `400`; a daemon older than this field marks no option and refuses it. After
+"Yes" the tool's result has the comment in `user_comment`; after "No…" it is
+the reason in the result's `error`, and the turn goes on. "No…" without a
+comment, or declining, stops the turn. An answer in the user's own words counts
+as "No" with that comment. `question.answered` has it as `answers.comment`, and
+the call's `tool.end` as `comment`.
 
 A question may have a `timeout_seconds`: the one auto mode asks after three
 blocks in a row (`action: "auto_mode_block"`) has 120. When it runs out the

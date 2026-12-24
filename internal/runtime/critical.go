@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"strings"
 
 	goruntime "runtime"
 
@@ -112,18 +111,14 @@ func (e *EngineImpl) askOnce(ctx context.Context, cfg *Config, q onceQuestion) (
 			{Label: "No, and tell OnlyBash what to do differently (esc)"},
 		},
 	}
-	answers, err := ask(ctx, []core.Question{question})
-	switch a := answers[question.Question]; {
+	a, comment, err := askPermission(ctx, ask, question)
+	switch {
 	case errors.Is(err, ErrDeclined):
 		return stopResult(), "person"
 	case err != nil:
 		return q.refuse("the prompt failed: " + err.Error()), "none"
 	case a == approveOnce:
 		return nil, "person"
-	case a != "" && !strings.HasPrefix(a, "No"):
-		r := errorResult("%s The user said: %s", rejectedText, a)
-		r.stop = true
-		return &r, "person"
 	}
-	return stopResult(), "person"
+	return declineResult(a, comment), "person"
 }
