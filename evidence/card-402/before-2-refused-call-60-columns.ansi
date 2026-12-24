@@ -1,0 +1,23 @@
+$ onlybash --permission-mode manual -p 'call: bash {"command
+":"rm main.go"}' --verbose --output-format stream-json | jq
+'select(.subtype=="permission_denied" or .type=="result")'
+[1m{[0m
+[1m  [34m"duration_ms"[39m: [0m88[1m,[0m
+[1m  [34m"is_error"[39m: [0mfalse[1m,[0m
+[1m  [34m"num_turns"[39m: [0m2[1m,[0m
+[1m  [34m"result"[39m: [0m[32m"RESULT: {\"error\":\"This action needs the user
+'s permission (manual mode), and nobody can be asked here. R
+eport what you need to do instead of doing it.\",\"ok\":fals
+e}"[1m[39m,[0m
+[1m  [34m"session_id"[39m: [0m[32m"ses_my1p1fce4e317de62f3f3f72"[1m[39m,[0m
+[1m  [34m"stop_reason"[39m: [0m[32m"end_turn"[1m[39m,[0m
+[1m  [34m"subtype"[39m: [0m[32m"success"[1m[39m,[0m
+[1m  [34m"terminal_reason"[39m: [0m[32m"completed"[1m[39m,[0m
+[1m  [34m"total_cost_usd"[39m: [0m0.0005600000000000001[1m,[0m
+[1m  [34m"type"[39m: [0m[32m"result"[1m[39m,[0m
+[1m  [34m"usage"[39m: {[0m
+[1m    [34m"input_tokens"[39m: [0m200[1m,[0m
+[1m    [34m"output_tokens"[39m: [0m40
+[1m  }[0m
+[1m}[0m
+$

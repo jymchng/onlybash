@@ -1,0 +1,53 @@
+$ onlybash --permission-mode manual -p 'call: bash {"command":"rm main.go"}' --verbose --output-form
+at stream-json | jq 'select(.subtype=="permission_denied" or .type=="result")'
+[1m{[0m
+[1m  [34m"message"[39m: [0m[32m"This action needs the user's permission (manual mode), and nobody can be asked here. R
+eport what you need to do instead of doing it."[1m[39m,[0m
+[1m  [34m"session_id"[39m: [0m[32m"ses_my1p23pq6684a688b2ed417f"[1m[39m,[0m
+[1m  [34m"subtype"[39m: [0m[32m"permission_denied"[1m[39m,[0m
+[1m  [34m"tool_name"[39m: [0m[32m"bash"[1m[39m,[0m
+[1m  [34m"tool_use_id"[39m: [0m[32m"c2"[1m[39m,[0m
+[1m  [34m"type"[39m: [0m[32m"system"[1m[39m,[0m
+[1m  [34m"uuid"[39m: [0m[32m"433dcc16-c410-470b-88d6-59a8436b58f3"[39m
+[1m}[0m
+[1m{[0m
+[1m  [34m"duration_api_ms"[39m: [0m0[1m,[0m
+[1m  [34m"duration_ms"[39m: [0m104[1m,[0m
+[1m  [34m"is_error"[39m: [0mfalse[1m,[0m
+[1m  [34m"modelUsage"[39m: {[0m
+[1m    [34m"big-1"[39m: {[0m
+[1m      [34m"cacheCreationInputTokens"[39m: [0m0[1m,[0m
+[1m      [34m"cacheReadInputTokens"[39m: [0m0[1m,[0m
+[1m      [34m"costUSD"[39m: [0m0.0005600000000000001[1m,[0m
+[1m      [34m"inputTokens"[39m: [0m200[1m,
+      [34m"outputTokens"[39m: [0m40[1m,
+      [34m"webSearchRequests"[39m: [0m0
+[1m    }[0m
+[1m  },[0m
+[1m  [34m"num_turns"[39m: [0m2[1m,[0m
+[1m  [34m"permission_denials"[39m: [
+    {[0m
+[1m      [34m"tool_name"[39m: [0m[32m"bash"[1m[39m,[0m
+[1m      [34m"tool_use_id"[39m: [0m[32m"c2"[1m[39m,[0m
+[1m      [34m"tool_input"[39m: {[0m
+[1m        [34m"command"[39m: [0m[32m"rm main.go"[39m
+[1m      }[0m
+[1m    }[0m
+[1m  ],[0m
+[1m  [34m"result"[39m: [0m[32m"RESULT: {\"error\":\"This action needs the user's permission (manual mode), and nobody
+can be asked here. Report what you need to do instead of doing it.\",\"ok\":false}"[1m[39m,[0m
+[1m  [34m"session_id"[39m: [0m[32m"ses_my1p23pq6684a688b2ed417f"[1m[39m,[0m
+[1m  [34m"stop_reason"[39m: [0m[32m"end_turn"[1m[39m,[0m
+[1m  [34m"subtype"[39m: [0m[32m"success"[1m[39m,[0m
+[1m  [34m"terminal_reason"[39m: [0m[32m"completed"[1m[39m,[0m
+[1m  [34m"total_cost_usd"[39m: [0m0.0005600000000000001[1m,[0m
+[1m  [34m"type"[39m: [0m[32m"result"[1m[39m,[0m
+[1m  [34m"usage"[39m: {[0m
+[1m    [34m"cache_creation_input_tokens"[39m: [0m0[1m,[0m
+[1m    [34m"cache_read_input_tokens"[39m: [0m0[1m,[0m
+[1m    [34m"input_tokens"[39m: [0m200[1m,[0m
+[1m    [34m"output_tokens"[39m: [0m40
+[1m  },[0m
+[1m  [34m"uuid"[39m: [0m[32m"9960a5b0-bd51-4eee-93be-f92de7feff53"[39m
+[1m}[0m
+$

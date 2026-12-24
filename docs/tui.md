@@ -421,7 +421,7 @@ lines. A prompt taller than the window shows the part around the cursor.
 `⏵⏵ auto mode on (shift+tab to cycle)` plus live facts — context usage, spend,
 connected agents. shift+tab cycles Claude Code's permission modes: auto →
 `⏸ manual mode on · ? for shortcuts` → `⏵⏵ accept edits on` → `⏸ plan mode
-on` → `⏵⏵ bypass permissions on` (nothing asks, except
+on` → `⏵⏵ bypass permissions on` (nothing asks, except what an ask rule names and
 [removing the home folder or the disk](configuration.md#dangerous-removals); deny rules still refuse) →
 auto. Bypass is left out of the cycle only when the settings set
 `permissions.disableBypassPermissionsMode: "disable"`;
@@ -847,7 +847,8 @@ Measured in tmux with Claude Code 2.1.346:
   `Response interrupted`), cleared when the model answers. `onlybash run`
   prints the same as `↻ <reason> · retrying in 8s (3/10)` on stderr.
 * When another model takes over (`model.fallback`), the wait goes away and a
-  line says so: `⚠ Switched to B because A is not available. …`. It is there
+  line says so: `⚠ Switched to B because A is not available. …`, or `… A is
+  rate limited. …`. It is there
   again when the conversation is opened later.
 * When earlier replies have no reasoning to send back to a provider that needs
   it (`model.reasoning_off`), one dim line per run says so: `✻ Thinking is off:

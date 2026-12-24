@@ -241,8 +241,12 @@ func TestOpenAIBaseURLWithVersion(t *testing.T) {
 	defer srv.Close()
 
 	p, _ := NewOpenAI(ProviderConfig{BaseURL: srv.URL + "/v1", Model: "test-model"})
-	if _, err := p.Complete(context.Background(), Request{}); err != nil {
+	resp, err := p.Complete(context.Background(), Request{})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if resp.StopReason != "end_turn" { // in Anthropic's words, as for every provider
+		t.Errorf("stop reason %q", resp.StopReason)
 	}
 	if gotPath != "/v1/chat/completions" {
 		t.Fatalf("path = %q", gotPath)

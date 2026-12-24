@@ -139,7 +139,7 @@ the `bash` tool's:
 
 | | |
 | --- | --- |
-| A `deny` or `ask` rule matches | The skill stops, and the message names the command and the rule. In bypass mode only `deny` counts, as for the `bash` tool. |
+| A `deny` or `ask` rule matches | The skill stops, and the message names the command and the rule. So it is in every mode, bypass included. |
 | It only reads, an `allow` rule or an answer in this session covers it, `allowed-tools` covers it, or bypass mode is on | It runs. |
 | Anything else in auto mode | The model is told to run it itself first; that call goes through the usual checks. |
 | Anything else in another mode | The skill stops and says which rule would allow it. |
