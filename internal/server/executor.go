@@ -80,6 +80,7 @@ func (s *Server) NewExecutor() *Executor {
 		endDue:       map[string]*sessionEnd{},
 		ended:        map[string]*sessionEnd{},
 	}
+	e.usedSkills.Load, e.usedSkills.Save = e.loadSkillHooks, e.saveSkillHooks
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
 }
@@ -396,6 +397,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		s.turns.began(session.ID, task) // a first turn had no session yet
 		if task.Metadata[SessionStartKey] != "" {
 			e.sessionContinues(session.ID)
+			e.resumesWithoutSkills(task, session.ID)
 		}
 	}
 	if depth == 0 && task.Metadata["no_session_persistence"] == "true" && e.onlyTask(ctx, session.ID, task.ID) {

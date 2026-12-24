@@ -637,9 +637,19 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.ImagesFrom != "" {
-		if _, err := s.deps.Store.GetSession(r.Context(), in.ImagesFrom); err != nil {
+		src, err := s.deps.Store.GetSession(r.Context(), in.ImagesFrom)
+		if err != nil {
 			respondError(w, r, err)
 			return
+		}
+		if len(src.SkillHooks) > 0 && src.ID != id {
+			// Before the entries: no copy without the skills' guards.
+			sess.SkillHooks = src.SkillHooks
+			if err := s.deps.Store.UpdateSession(r.Context(), sess, sess.Version); err != nil {
+				respondError(w, r, err)
+				return
+			}
+			sess.Version++
 		}
 		from, err := s.transcriptDir(in.ImagesFrom)
 		if err == nil {
