@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.164
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-313/r/proj
+
+  Updated from 0.8.150: 15 features, 28 fixes, 11 security
+  fixes, 13 other changes
+  /changelog for details
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

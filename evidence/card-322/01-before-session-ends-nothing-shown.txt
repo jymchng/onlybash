@@ -1,0 +1,39 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-322/w/proj
+
+❯ call: spawn_session {"prompt":"say: The secret word is
+  PELICAN.","name":"scout","host":"box","workspace":{"dir":"/data/workspace/wt/tmp-322/w/there"}}
+
+● Session(scout · @box)
+  ⎿  Started "scout" (box:ses_my155nm7960f01fadf03832c) on box · onlybash attach box:scout
+Thought for 4s, used 1 tool
+
+● Done.
+
+✻ Brewed for 4s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────────────────── boss ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

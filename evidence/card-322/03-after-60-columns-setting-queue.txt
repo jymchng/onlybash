@@ -1,0 +1,39 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-322/w/proj
+
+❯ call: spawn_session {"prompt":"say: The secret word is
+  PELICAN.","name":"scout","host":"box","workspace":{"dir":"
+  /data/workspace/wt/tmp-322/w/there"}}
+
+● Session(scout · @box)
+  ⎿  Started "scout" (box:ses_my1570pfe4e2603322124e87) on
+     box · onlybash attach box:scout
+Thought for 2s, used 1 tool
+
+● Done.
+
+✻ Brewed for 2s · 240 tokens
+
+● Session "scout" finished: completed · the agent will hear
+  of it with your next message
+  ⎿  The secret word is PELICAN.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────────── boss ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

@@ -1,0 +1,30 @@
+❯ hello there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · 920 tokens · $0.00
+
+❯ and again
+
+Thought for 0s
+
+● Hello from the stand-in. You said: and again
+
+✻ Pondered for 0s · 520 tokens · $0.02
+
+❯ /effort high
+  ⎿  Not changed. Effort level: low (chosen in this session).
+
+❯ /effort high
+  ⎿  Set effort level to high, saved for gpt-standin-1 in new sessions: careful work on harder
+     problems.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Change the model to standin-2?
+
+  The provider has 182.3k tokens of this conversation in its cache. Each model has a cache of its
+  own, so the next request reads them again without it: about $0.91 instead of $0.02.
+
+  enter to change · esc to keep gpt-standin-1
+

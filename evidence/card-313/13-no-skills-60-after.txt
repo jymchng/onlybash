@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.164
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-313/r/proj
+
+  Updated from 0.8.150: 15 features, 28 fixes, 11 security
+  fixes, 13 other changes
+  /changelog for details
+
+❯ hello
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello
+
+✻ Brewed for 0s · 120 tokens
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  0 skills
+
+  ⌕ Search skills…
+
+  No skills. Add .claude/commands/<name>.md or
+  .claude/skills/<name>/SKILL.md
+
+  ↑/↓ to navigate · space to change · / to search · t to
+  sort · esc to close
+

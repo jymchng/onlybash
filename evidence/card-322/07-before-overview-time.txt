@@ -1,0 +1,39 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: standin-1 · /data/workspace/wt/tmp-322/w/proj
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   3 awaiting input
+
+  Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit
+
+  Needs input
+❯ ✻ boss  call: spawn_session {"prompt":"say: I am number two.","name":"scout two","host":"box",… 0s
+  ✔ scout @box  ↳ boss · Message from another agent or a script (a script) on another machine, … 44s
+  ✔ scout two @box  ↳ boss · say: I am number two.                                                1s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  standin-1 · enter to open · space to reply · ctrl+x to stop/remove · ? for shortcuts

@@ -31,7 +31,7 @@ func streamRetryDelay(attempt int) time.Duration {
 // reconnectOrFinish resumes a dropped turn's event stream from the last
 // sequence rendered, or ends the turn after streamReconnectAttempts failed
 // reconnects (as a dropped stream used to end it).
-func (m model) reconnectOrFinish(cause error) (tea.Model, tea.Cmd) {
+func (m *model) reconnectOrFinish(cause error) (*model, tea.Cmd) {
 	if m.reconnects >= streamReconnectAttempts {
 		err := cause
 		if err == nil {

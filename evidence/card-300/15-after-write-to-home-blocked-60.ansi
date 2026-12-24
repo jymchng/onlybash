@@ -1,0 +1,30 @@
+  {"duration_ms":88,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"keys:\nHOME LANG PATH PWD
+  TERM USER ","timed_out":false}
+
+[38;5;241m✻ Noodled for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: echo x > ~/.bashrc [49m
+
+[38;5;205m● [39mBash[38;5;241m(echo x > ~/.bashrc)[39m
+  [38;5;241m⎿ [39m [38;5;203mError: Auto mode blocked this action because it could[39m
+     [38;5;203mbe destructive or reach outside the project: echo x >[39m
+     [38;5;203m~/.bashrc. It would…[39m
+[38;5;241mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"error":"Auto mode blocked this action
+  because it could be destructive or reach outside the
+  project: echo x \u003e ~/.bashrc. It would write to
+  ~/.bashrc (a protected file). Do not try to get the sam
+
+[38;5;241m✻ Brewed for 0s · 240 tokens[39m
+  [38;5;214mBlocked by auto mode[39m
+    echo x > ~/.bashrc
+  [38;5;241mctrl+x o to allow it once · ctrl+x y to always allow it in
+[39m  [38;5;241mthis session[39m
+                   [38;5;241mbash blocked by auto mode · /permissions[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -146,7 +147,37 @@ const DefaultRequestTimeout = 5 * time.Minute
 // defaultHTTPClient is used when the caller supplies none. It has a bounded
 // timeout so a hung provider fails the turn instead of blocking until the run
 // deadline.
-var defaultHTTPClient = sync.OnceValue(func() *http.Client { return &http.Client{Transport: netenv.Default(), Timeout: requestTimeout()} })
+var defaultHTTPClient = sync.OnceValue(func() *http.Client {
+	return &http.Client{Timeout: requestTimeout(), Transport: modelTransport}
+})
+
+// idleConnsPerHost is how many connections to one provider wait for the next
+// request. Go's default of 2 makes many turns at once open, and shake hands
+// on, a new connection for almost each request. Unused ones close after 90
+// seconds (IdleConnTimeout, from Go's default transport).
+const idleConnsPerHost = 1000
+
+// modelTransport carries every model request, so that all of them share one
+// pool of connections. Proxies and certificates are netenv's.
+var modelTransport = netenv.New(func(tr *http.Transport) {
+	tr.ResponseHeaderTimeout = requestTimeout()
+	tr.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext
+	tr.MaxIdleConns, tr.MaxIdleConnsPerHost = 0, idleConnsPerHost // 0: no limit for all hosts together
+})
+
+// lastBytesWait is how long the end of a body may take after its last event;
+// tests on a slow machine give it longer.
+var lastBytesWait = 50 * time.Millisecond
+
+// readToEnd reads what follows the last event of a stream: nothing, but only
+// a body read to its end leaves its connection for the next request (before
+// Go 1.27). A server that does not end the body is not waited for: stop ends
+// the request.
+func readToEnd(body io.Reader, stop context.CancelFunc) {
+	t := time.AfterFunc(lastBytesWait, stop)
+	defer t.Stop()
+	_, _ = io.CopyN(io.Discard, body, 4096)
+}
 
 // requestTimeout is API_TIMEOUT_MS (Claude Code's variable), else
 // DefaultRequestTimeout.
@@ -263,6 +294,22 @@ func (p retryPolicy) backoff(n int) time.Duration {
 	return time.Duration(float64(d) * retryJitter())
 }
 
+// delay is the wait before retry n, when the provider asked for asked (0:
+// nothing) and left may still be waited in all. The provider's own wait is
+// the same for everyone it refused: a part on top of it keeps hundreds of
+// turns from coming back in the same moment.
+func (p retryPolicy) delay(n int, asked, left time.Duration) time.Duration {
+	if asked <= 0 {
+		return p.backoff(n)
+	}
+	spread := time.Duration(rand.Float64() * float64(max(p.base, asked/10)))
+	d := max(p.backoff(n), asked+spread)
+	if d > left && asked <= left {
+		return left // the part on top must not be why the request gives up
+	}
+	return d
+}
+
 // errRetryWait reports that the provider asked for a longer wait than the
 // retry budget allows.
 type errRetryWait struct{ wait time.Duration }
@@ -323,7 +370,7 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 			}
 			return resp, nil, nil
 		}
-		delay := max(p.backoff(attempt), info.RetryAfter)
+		delay := p.delay(attempt, info.RetryAfter, p.maxWait-waited)
 		if waited+delay > p.maxWait {
 			if err != nil {
 				return nil, nil, err
@@ -450,7 +497,7 @@ func streamRetryAttempts() int {
 }
 
 // streamBackoff is the wait in milliseconds before stream retry n
-// (1-based): 0.5s, 1s, 2s, 4s, then 8s.
+// (1-based), before jitter: 0.5s, 1s, 2s, 4s, then 8s.
 var streamBackoff = func(n int) int { return 500 * (1 << min(n-1, 4)) }
 
 // retryTransient runs one streamed request and sends it again, after a
@@ -464,10 +511,12 @@ func retryTransient(ctx context.Context, st *streamState, attempt func() (*Respo
 		if err == nil || !errors.Is(err, ErrTransient) || n >= attempts || ctx.Err() != nil {
 			return resp, err
 		}
+		// Streams one gateway cut off together do not come back together.
+		delay := time.Duration(float64(streamBackoff(n)) * retryJitter() * float64(time.Millisecond))
 		if notify := retryNotifier(ctx); notify != nil {
-			notify(RetryInfo{Attempt: n, MaxAttempts: attempts, Delay: time.Duration(streamBackoff(n)) * time.Millisecond, Reason: "response stream interrupted: " + err.Error()})
+			notify(RetryInfo{Attempt: n, MaxAttempts: attempts, Delay: delay, Reason: "response stream interrupted: " + err.Error()})
 		}
-		sleepBackoff(ctx, streamBackoff(n))
+		sleepFor(ctx, delay)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}

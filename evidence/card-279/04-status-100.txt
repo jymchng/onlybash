@@ -1,0 +1,30 @@
+
+Thought for 0s
+
+● System prompt: 200662 bytes, request 225339 bytes. Last line of CLAUDE.md: NO. My rule: yes. Style
+  rule: yes.
+
+✻ Pondered for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       ses_my1432o36c0fb5ddeb6eac99
+  Session kind:     interactive
+  cwd:              /data/workspace/wt/tmp-279/run/proj
+  Server:           http://127.0.0.1:42921
+  Control socket:   uds:/tmp/onlybash-socks-1000/ses_my1432o36c0fb5ddeb6eac99.sock
+  Agent:            agt_my142uuv0ad3e99b673106d3
+  Model:            standin-1
+  Effort:           auto (the provider's default)
+  Mode:             autonomous
+  MCP servers:      none · /mcp
+  Skills:           0 · /skills
+  Setting sources:  User settings
+  Instructions:     /data/workspace/wt/tmp-279/run/proj/CLAUDE.md: only the first 191 kB of 260 kB
+                    loaded
+  Instructions:     /data/workspace/wt/tmp-279/run/proj/.claude/rules/linked: not loaded: a link
+                    with a full path, or one that leads out of the folder
+
+  ←/→ to switch · esc to close
+

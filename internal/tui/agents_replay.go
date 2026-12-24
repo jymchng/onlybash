@@ -85,7 +85,7 @@ func (r *agentReplay) unsettled() bool {
 }
 
 // newAgentReplay starts an empty replay drawn like main.
-func newAgentReplay(main model) *agentReplay {
+func newAgentReplay(main *model) *agentReplay {
 	o := main.opts
 	o.Client = nil // the replay only draws; it never talks to the daemon
 	rm := newModel(o)
@@ -203,8 +203,7 @@ func (r *agentReplay) event(t replayTask, ev *core.Event) {
 			ev = &cp
 		}
 	}
-	next, _ := r.m.handleEvent(ev)
-	r.m = next.(model)
+	r.m.handleEvent(ev)
 	switch ev.Type {
 	case "task.completed":
 		// Main fetches the result, then finishes the turn (resultMsg).
@@ -216,8 +215,9 @@ func (r *agentReplay) event(t replayTask, ev *core.Event) {
 }
 
 // view returns the replay model ready to draw with main's animation state.
-func (r *agentReplay) view(main *model) model {
-	rm := r.m
+func (r *agentReplay) view(main *model) *model {
+	rm := &model{}
+	*rm = r.m
 	rm.width, rm.height = main.width, main.height
 	rm.animFrame, rm.tip, rm.tipStart = main.animFrame, main.tip, main.tipStart
 	return rm

@@ -1,0 +1,44 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-287/run/proj
+
+❯ Explain @docs/note.txt
+
+  ⎿  Read docs/note.txt (12 lines)
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Explain @docs/note.txt
+
+✻ Brewed for 0s · 120 tokens
+
+❯ Again @docs/note.txt with @.env @docs/big.log @docs/data.bin @docs and @types/node, fmt@v1.2
+
+  ⎿  Read docs/note.txt (12 lines, unchanged)
+     Not read .env (denied by the rule "Read(./.env)")
+     Not read docs/big.log (223.5KB: more than 25,000 tokens)
+     Not read docs/data.bin (10B, not text)
+     Listed docs (4 names)
+
+Thought for 0s
+
+● Hello from the stand-in. You said: @docs/big.log @docs/data.bin @docs and @types/node, fmt@v1.2
+
+✻ Pondered for 0s · 120 tokens
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -16,7 +16,7 @@ func TestReviewScopeIsShown(t *testing.T) {
 	m.width, m.height = 100, 40
 	data := map[string]any{"what": "the changes since main", "files": 2.0, "untracked": 1.0, "left_out": 0.0, "limit_bytes": 120000.0}
 	mm, _ := m.handleEvent(&core.Event{Type: "review.scope", Data: data})
-	if h := strings.Join(mm.(model).history, "\n"); !strings.Contains(h, "Reviewing the changes since main · 3 files") || strings.Contains(h, "too large") {
+	if h := strings.Join(mm.history, "\n"); !strings.Contains(h, "Reviewing the changes since main · 3 files") || strings.Contains(h, "too large") {
 		t.Errorf("shown: %q", h)
 	}
 	data["left_out"], data["left_out_names"] = 7.0, []any{"a.go", "b\x1b[31m.go"}

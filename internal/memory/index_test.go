@@ -90,12 +90,11 @@ func TestIndexRules(t *testing.T) {
 		".claude/rules/notes.txt":         "not a rule",
 		".claude/rules/a/b/c/d/e/deep.md": "# Too deep",
 		"app/.onlybash/rules/block.md":    "---\nglobs:\n  - a/**\n  - \"b/{c,d}\"\n---\n# Block",
-		"app/.onlybash/rules/plain.md":    "# Plain",
+		"app/.onlybash/rules/plain.md":    "# Plain: loaded, so not listed",
 		"app/x/.onlybash/rules/no.md":     "# Below the start directory",
 	})
 	expect(t, indexOf(t, filepath.Join(root, "app")),
 		".onlybash/rules/block.md | a/**, b/{c,d} | Block",
-		".onlybash/rules/plain.md | ./ | Plain",
 		"../.claude/rules/string.md | src/**/*.{ts,tsx} | Strings",
 		"../.claude/rules/db/inline.md | db/**, sql/{a,b}/* | Inline")
 }
@@ -138,7 +137,7 @@ func TestIndexLeavesOut(t *testing.T) {
 		".gitignore": "ignored/\n", "ignored/AGENTS.md": "# Ignored", "ok/AGENTS.md": "# OK",
 		"vendor/x/AGENTS.md": "# V", "web/node_modules/x/AGENTS.md": "# N", "third_party/AGENTS.md": "# T",
 		".github/AGENTS.md": "# Dot", "dir/AGENTS.md/file": "x", "linked/real.md": "# Linked",
-		".onlybash/rules/ok.md": "# Rule",
+		".onlybash/rules/ok.md": "---\npaths: x/**\n---\n# Rule",
 	})
 	for link, target := range map[string]string{
 		"out/AGENTS.md": filepath.Join(outside, "secret.md"), "linked/AGENTS.md": "real.md",
@@ -154,7 +153,7 @@ func TestIndexLeavesOut(t *testing.T) {
 		}
 	}
 	expect(t, indexOf(t, root),
-		".onlybash/rules/ok.md | ./ | Rule",
+		".onlybash/rules/ok.md | x/** | Rule",
 		"linked/AGENTS.md | linked/ | Linked",
 		"ok/AGENTS.md | ok/ | OK")
 }
@@ -164,7 +163,7 @@ func TestIndexGitAndWalkAgree(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, root, map[string]string{
 		".gitignore": "build/\n*.tmp\n", "build/AGENTS.md": "# B", "a/AGENTS.md": "# A", "a/b/CLAUDE.md": "# AB",
-		"vendor/AGENTS.md": "# V", ".github/AGENTS.md": "# G", ".claude/rules/r.md": "# R",
+		"vendor/AGENTS.md": "# V", ".github/AGENTS.md": "# G", ".claude/rules/r.md": "---\npaths: x/**\n---\n# R",
 	})
 	walked := indexOf(t, root)
 	gitIn(t, root, "init", "-q")
@@ -183,7 +182,7 @@ func TestIndexGitAndWalkAgree(t *testing.T) {
 func TestIndexLimit(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	files := map[string]string{".onlybash/rules/z.md": "# Rule"}
+	files := map[string]string{".onlybash/rules/z.md": "---\npaths: x/**\n---\n# Rule"}
 	for i := range 1000 {
 		files[fmt.Sprintf("svc%04d/AGENTS.md", i)] = fmt.Sprintf("# Service %d", i)
 	}
@@ -197,7 +196,7 @@ func TestIndexLimit(t *testing.T) {
 	if want := fmt.Sprintf("(%d more not shown; find them with: find . -name AGENTS.md)\n", 1001-shown); !strings.HasSuffix(text, want) {
 		t.Fatalf("want the suffix %q in\n%s", want, text)
 	}
-	if !strings.Contains(text, "there.\n\n- \".onlybash/rules/z.md\" (./): Rule\n- \"svc0000/AGENTS.md\" (svc0000/): Service 0\n") {
+	if !strings.Contains(text, "there.\n\n- \".onlybash/rules/z.md\" (x/**): Rule\n- \"svc0000/AGENTS.md\" (svc0000/): Service 0\n") {
 		t.Fatalf("order:\n%s", text)
 	}
 	if again := indexOf(t, root); again.Prompt(MaxIndexBytes, index.Dir) != text {

@@ -39,7 +39,7 @@ func TestLeavingEndsTheSession(t *testing.T) {
 		{"resume", func(t *testing.T, m model) model {
 			next, cmd := m.update(resumedMsg{id: "ses_new"})
 			batch := cmd().(tea.BatchMsg)
-			return flowStep(t, next.(model), batch[len(batch)-1])
+			return flowStep(t, *next, batch[len(batch)-1])
 		}, true, "resume", "resume"},
 		{"branch", func(t *testing.T, m model) model { return update(t, m, branchedMsg{from: "ses_old", to: "ses_new"}) }, true, "", "fork"},
 		{"attached", func(t *testing.T, m model) model {

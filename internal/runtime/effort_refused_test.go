@@ -52,6 +52,9 @@ func TestEffortRefusedIsToldOnce(t *testing.T) {
 		if n != 1-i {
 			t.Fatalf("run %d: %d events, want %d", i, n, 1-i)
 		}
+		if u := r.eventOfType("context.usage"); u.Data["effort_refused"] != true || u.Data["effort"] != "low" {
+			t.Fatalf("run %d: context.usage %+v", i, u.Data)
+		}
 		if i == 0 {
 			if ev := r.eventOfType("model.effort_off"); ev.Data["provider"] != "gw-told-once" || ev.Data["effort"] != "low" || ev.Data["model"] == "" {
 				t.Fatalf("event %+v", ev.Data)

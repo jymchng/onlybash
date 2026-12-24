@@ -223,7 +223,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
 | `POST` | `/v1/sessions/search` | Find what was said: body `{"query": "…", "session_ids": ["…"]}`. Reads the named sessions' transcripts in that order and streams one JSON object per line (`application/x-ndjson`): `{"session_id","role","text"}` for the first `user` or `assistant` line that has the phrase (case ignored, at most 240 characters around it), `{"session_id","problem"}` (`unreadable`: damaged; `missing`: no transcript on this server), `{"searched":N}` as progress, and at the end `{"done":true,"searched":N,"bytes":B}`. An answer without `done` was cut off. Close the request to stop the reading (PRD-077). |
-| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`; `?task_id=` names the turn, for a session in which two run (without it the newest gets it). The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
+| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`, with the arrays `file_mentions` and `named_files` for what a person typed in it (as the task metadata; used only by a server with local projects); `?task_id=` names the turn, for a session in which two run (without it the newest gets it). The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
 The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
@@ -297,7 +297,8 @@ and Markdown memory, and delegated children inherit its project context.
 A child in its own worktree uses memory scoped to that checkout. Shared
 servers omit local Markdown memory. A task input of the form `/<skill> [args]`
 runs a user-invocable skill: the model receives the skill's instructions in
-place of the line.
+place of the line. When a command in the skill may not run, or fails, the task
+fails before a model is asked.
 
 ```json
 POST /v1/agents/research-agent/tasks
@@ -583,8 +584,18 @@ mind.`, or a "declined" error.
 The same dialog carries the runtime's permission prompts and plan
 approvals, marked by the question's `kind`: `"permission"` (options `Yes`,
 `Yes, and don't ask again …`, `No, and tell OnlyBash what to do differently
-(esc)`; answering `No…` or declining stops the turn) and `"plan"` (from
-`exit_plan_mode`). Questions the agent asks have no `kind`.
+(esc)`) and `"plan"` (from `exit_plan_mode`). Questions the agent asks have no
+`kind`.
+
+An option of a permission prompt with `"comment":true` (the first, which allows
+this one action, and the last, which refuses it) takes a comment with the
+answer: `{"answers":{…},"comment":"use tabs"}`. With any other answer a comment
+is `400`; a daemon older than this field marks no option and refuses it. After
+"Yes" the tool's result has the comment in `user_comment`; after "No…" it is
+the reason in the result's `error`, and the turn goes on. "No…" without a
+comment, or declining, stops the turn. An answer in the user's own words counts
+as "No" with that comment. `question.answered` has it as `answers.comment`, and
+the call's `tool.end` as `comment`.
 
 A question may have a `timeout_seconds`: the one auto mode asks after three
 blocks in a row (`action: "auto_mode_block"`) has 120. When it runs out the
@@ -668,7 +679,7 @@ interactive client it is an approval with that action when the task has a queue.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
-| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. Capability `session_wake` (PRD-065): the server itself starts a turn when an idle interactive session's background work ends (a task with metadata `wake` = `shell`, `output` or `agent`), so clients must not; a wake input an older client still submits becomes that task, or answers with the session's newest task. The per-user daemon adds `build_id` (a hash of its binary), `running_tasks` and `background_shells`, and with active schedules `active_schedules` and `next_schedule_at`. |
+| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. Capability `session_wake` (PRD-065): the server itself starts a turn when an idle interactive session's background work ends (a task with metadata `wake` = `shell`, `output`, `agent` or `session`), so clients must not; a wake input an older client still submits becomes that task, or answers with the session's newest task. The per-user daemon adds `build_id` (a hash of its binary), `running_tasks` and `background_shells`, and with active schedules `active_schedules` and `next_schedule_at`. |
 | `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. While it drains and no background shell runs, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`; everything else keeps working. `ONLYBASH_HANDOVER_MAX_WAIT` (default 30m, `0` none) bounds the drain: past it a daemon running only background shells exits, and one with running tasks stops draining. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a
@@ -680,10 +691,10 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
-`snapshot.waiting`, `snapshot.failed`,
+`snapshot.waiting`, `snapshot.failed`, `skill.command`,
 `hook.started`, `hook.finished`, `hooks.withheld`, `session.titled` (`title`, given by a hook), `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
@@ -738,9 +749,17 @@ changed during the run. A denied or disabled file is not reported.
 because a settings file cannot be read. It comes once in a session for each
 problem.
 
+`prompt.files` says what came of the files mentioned in the prompt: `files`, a
+line for each, such as `Read docs/note.txt (12 lines)`; the line of one that did
+not go along starts with `Not read `. The contents are not in it. `user.message` has the same `files` for the messages it reports.
+
 `instructions.imports` comes once at the start of a run whose instruction files
 import files with `@path`: `files`, each with `path`, `named` (as written), `from`
 (the importing file) and either `tokens` (estimated) or `not_loaded`, the reason.
+
+`instructions.cut` comes at the start of a run in which instruction files do not reach
+the model whole: `files`, each with `path`, `bytes` (its size) and either `loaded_bytes`,
+how much of its start was loaded, or `not_loaded`, the reason.
 
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and
@@ -749,6 +768,9 @@ count of the context), `autocompact_tokens` (the threshold) and
 `cache_read_tokens` and `cache_write_tokens` are that request's prompt
 tokens as the provider billed them (uncached, read from the prompt cache,
 written to it); the TUI's `/usage` sums them into the share read from cache.
+`provider` (the agent's, may be empty), `model` (the one that answered) and
+`effort` (the level asked for, may be empty) say whose cache that is;
+`effort_refused` is `true` when the provider takes no level for the model.
 
 `context.compacted` says the conversation was replaced by a summary:
 `trigger` (`auto` or `overflow`), `tokens_before`, `tokens_after`,
@@ -786,6 +808,10 @@ diff), `untracked` (new files outside it), `diff_bytes`, `limit_bytes`, and
 `left_out` with up to five `left_out_names` for the files that did not fit. A
 review without changes sends no such event: the task completes with a sentence
 as its output and no model call.
+
+`skill.command` (`skill`, `command`, `exit_code`, `duration_ms`) says that a command
+in a skill ran while the skill was loaded
+([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)).
 
 `budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
 `model` has no known price, so its spend is not counted and the budget cannot
@@ -924,6 +950,10 @@ permission rules, and no web tools unless metadata `tools` names one.
 Task metadata `disable_skills: "true"` removes the `skill` tool
 (`--disable-slash-commands`).
 
+Task metadata `piped_input: "true"` says that the input has text from standard
+input in it: a skill's commands that take arguments are then left to the model,
+unless the arguments are one plain word.
+
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
 model call in the task. The server does not read `effortLevel` or
 `modelSettings`: the client that starts a conversation does, and sends the level.
@@ -943,6 +973,14 @@ against it. The TUI sends it. A client should send only what a person typed or
 dropped, never a path from a file, a page or a program's output. Ignored by a
 server without local projects and for tasks marked as a subagent's, a message's,
 a wake's, a schedule's or a workflow's.
+
+Task metadata `file_mentions` (one path per line, without the `@`, at most 100)
+lists the files a person mentioned with `@` in this prompt. The run adds each at
+the end of the prompt's transcript entry, between `<mentioned-files>` and
+`</mentioned-files>`: a line for each, an empty line, the contents. Limits and
+rules are in [tui.md](tui.md#files-in-a-prompt). Outside the working folders a
+file must be in `named_files` too. `file_mentions_off` = `true` only names the
+files. Ignored where `named_files` is.
 
 Task metadata `pasted_images` (one name per line) lists pictures a person pasted
 into this prompt. A name is 32 lower-case hex digits, of a file that the client
@@ -1231,13 +1269,19 @@ cancelled) and `notify` is true, the spawner is told: `Session "<name>"
 error, marked as a status update that needs no reply, and how to continue
 it (`send_message`), follow it or stop it (`session_status`) if wanted (a
 notice that asked for a reply made models message the session, which ended
-another turn and sent another notice). By default (settings `notifySpawner: "queue"`) the notice is read
-before the spawner's next model call, or prepended to its next turn when
-it is idle; `"turn"` starts a turn in an idle spawner instead. The
+another turn and sent another notice). A working spawner reads it before its
+next model call. For an idle one the daemon starts a turn (settings
+`notifySpawner: "wake"`, the default), as for background work that ends, with
+the task metadata `wake: "session"` and within the settings `backgroundWake`
+and `backgroundWakeLimit`. `"queue"` prepends it to the next turn instead, and
+`"turn"` starts a turn whose prompt is the notice, without that limit. The
 spawner's running task (else the task that spawned it) records
 `session.notice_delivered` (`session_id`, `name`, `task_id`, `outcome`,
-`delivery`: `queued|turn`, `summary`; `kind: "message"` and no `outcome` for a
-message from a session on another machine). Queued notices live in the daemon's
+`delivery`: `queued|turn`, `summary`; `held: true` when the spawner is idle
+and no turn starts for the notice; `kind: "message"` and no `outcome` for a
+message from a session on another machine). The change stream says so with
+`session.notice` (`session_id`, `task_id`, `seq` of that event), so a terminal
+shows it when no turn runs. Queued notices live in the daemon's
 memory: a restart before the spawner reads them loses them.
 
 `session_status {session_id?, action?: status|output|stop|list|hosts, limit?}`
@@ -1272,14 +1316,17 @@ settings cannot add one.
   sessions, token_source}]}`. Tokens are never listed (`token_source` says
   where one comes from: `token`, `tokenEnv`, `tokenHelper`, `auth.json`,
   or `ssh` for a host reached over SSH, whose remote daemon's control key
-  is read over the SSH channel and kept in memory; PRD-013). An SSH host's
+  is read over the SSH channel and kept in memory; PRD-013). With
+  `?check=false` only the names, without asking the hosts. An SSH host's
   requests go through its tunnel (`~/.onlybash/ssh/<name>.sock`); the
   proxy, spawn, mirrors and notices work the same.
 * `ANY /v1/remote/hosts/{host}/{path…}` is a **reverse proxy** to the host:
   `/v1/remote/hosts/box/v1/sessions/ses_1` is the host's
   `/v1/sessions/ses_1`. The caller authenticates to this daemon; the proxy
   replaces `Authorization` with the host's token and drops cookies; SSE
-  streams pass through unbuffered. `onlybash attach|logs|stop <host>:<name>`
+  streams pass through unbuffered. Requests share a few connections, which
+  end with the tunnel or when the host is changed or removed in the settings.
+  `onlybash attach|logs|stop <host>:<name>`
   and approvals answered from here use it.
 * `POST /v1/remote/spawn` (on the host, `Idempotency-Key` header) takes
   `{prompt, name?, model?, effort?, permission_mode?, workspace?, notify?,
@@ -1296,7 +1343,8 @@ settings cannot add one.
 **Mirrors.** The origin keeps a local session record for each remote
 session: id `<host>:<remote id>`, `spawned_by` the local spawner, and
 `remote {host, session_id, status: running|idle|needs_input|stopped|failed|
-unreachable, last_task_id, last_task_state, last_brief, project_dir,
+unreachable, last_task_id, last_task_state, last_brief, last_started,
+last_finished, project_dir,
 reason?, notified[], updated_at}`. One follower per host keeps them current
 from the host's change stream (with a 30 s reconcile, and backoff to 30 s
 while the host is down, when the mirrors read `unreachable`). Each finished

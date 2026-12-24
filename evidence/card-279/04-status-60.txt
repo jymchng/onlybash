@@ -1,0 +1,30 @@
+  line of CLAUDE.md: NO. My rule: yes. Style rule: yes.
+
+✻ Pondered for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       ses_my143phn2712ee4398e7997e
+  Session kind:     interactive
+  cwd:              /data/workspace/wt/tmp-279/run/proj
+  Server:           http://127.0.0.1:35481
+  Control socket:   uds:/tmp/onlybash-socks-1000/
+                    ses_my143phn2712ee4398e7997e.sock
+  Agent:            agt_my143hgv642f5ef15f4b2c1d
+  Model:            standin-1
+  Effort:           auto (the provider's default)
+  Mode:             autonomous
+  MCP servers:      none · /mcp
+  Skills:           0 · /skills
+  Setting sources:  User settings
+  Instructions:     /data/workspace/wt/tmp-279/run/proj/
+                    CLAUDE.md: only the first 191 kB of
+                    260 kB loaded
+  Instructions:     /data/workspace/wt/tmp-279/run/proj/
+                    .claude/rules/linked: not loaded: a
+                    link with a full path, or one that
+  ↓ 1 more
+
+  ←/→ to switch · esc to close
+

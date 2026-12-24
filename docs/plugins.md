@@ -121,6 +121,9 @@ onlybash plugin validate ./my-plugin   # also checks a marketplace folder
 `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` and `${CLAUDE_PROJECT_DIR}` work in
 server definitions, hooks and Markdown.
 
+Commands in a plugin's skills and command files (`` !`command` ``) run as in your
+own: see [Commands in a skill](skills-and-mcp.md#commands-in-a-skill).
+
 ## Not supported yet
 
 - Options a plugin asks for (`userConfig`): only their defaults are used. A
@@ -128,5 +131,4 @@ server definitions, hooks and Markdown.
 - `cwd` and `headersHelper` of an MCP server; `.mcpb` bundles.
 - Language servers, monitors, output styles, themes, workflows, `bin/`.
 - Marketplace entries of type `npm`, `archive` or `command`.
-- `` !`command` `` in a command file is passed to the model as text, not run.
 - Dependencies are listed for you to install.

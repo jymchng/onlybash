@@ -14,15 +14,15 @@ func TestLiveTailUnderRunningRow(t *testing.T) {
 	m := newModel(plainOpts())
 	m.running = true
 	next, _ := m.handleEvent(&core.Event{Type: "tool.start", Data: map[string]any{"tool": "bash", "tool_call_id": "c1", "command": "go test ./...", "arguments": `{"command":"go test ./..."}`}})
-	m = next.(model)
+	m = *next
 	next, _ = m.handleEvent(&core.Event{Type: "tool.output", Data: map[string]any{"tool_call_id": "c1", "tail": "ok  pkg/a\nok  pkg/b\n--- FAIL: TestX"}})
-	m = next.(model)
+	m = *next
 	body := stripANSI(m.conversationBody())
 	if !strings.Contains(body, "⎿  ok  pkg/a") || !strings.Contains(body, "--- FAIL: TestX") {
 		t.Fatalf("live tail missing:\n%s", body)
 	}
 	next, _ = m.handleEvent(&core.Event{Type: "tool.end", Data: map[string]any{"tool": "bash", "tool_call_id": "c1", "summary": "ok"}})
-	m = next.(model)
+	m = *next
 	if strings.Contains(stripANSI(m.conversationBody()), "pkg/b") && m.liveTails["c1"] != "" {
 		t.Fatal("live tail kept after the call ended")
 	}
@@ -41,7 +41,7 @@ func TestLastOutputLeavesNoTrace(t *testing.T) {
 		events = append(events, &core.Event{Type: "tool.end", Data: map[string]any{"tool": "bash", "tool_call_id": "c1", "summary": "Error: exit 2", "stderr": []any{"undefined: x"}}})
 		for _, ev := range events {
 			next, _ := m.handleEvent(ev)
-			m = next.(model)
+			m = *next
 		}
 		if len(m.liveTails) != 0 {
 			t.Fatalf("live tails kept: %v", m.liveTails)

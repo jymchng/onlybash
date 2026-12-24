@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-279/run/p…
+
+❯ hello
+
+⚠ The model does not get all instructions:
+  /data/workspace/wt/tmp-279/run/proj/CLAUDE.md: only the
+  first 191 kB of 260 kB loaded
+  /data/workspace/wt/tmp-279/run/proj/.claude/rules/linked:
+  not loaded: a link with a full path, or one that leads out
+  of the folder
+  Shorten long files, or move what concerns only some files
+  into a rule with paths. /memory lists them all.
+Thought for 0s
+
+● System prompt: 200662 bytes, request 225162 bytes. Last
+  line of CLAUDE.md: NO. My rule: yes. Style rule: yes.
+
+✻ Brewed for 0s · 120 tokens
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -101,6 +101,10 @@ type Config struct {
 	Prompt      string // the task input; "/<skill> args" invokes a skill
 	// Skills are the agent skills this run may load (see internal/skills).
 	Skills []skills.Skill
+	// ProjectTrusted says that the person trusts the folder the project's
+	// skills came with; without it no command in them runs. NoSkillCommands
+	// (settings "disableSkillShellExecution") runs none in any skill.
+	ProjectTrusted, NoSkillCommands bool
 	// MemoryFiles supply durable user and project instructions.
 	MemoryFiles []memory.File
 	// MemoryImports says what those may import with @path.
@@ -184,6 +188,12 @@ type Config struct {
 	// NamedFiles are absolute paths the person wrote in this run's prompt.
 	// view_image may open these outside the workspace (PRD-073, section 2).
 	NamedFiles []string
+	// FileMentions are the "@file" mentions the person typed in this run's
+	// prompt; the files go with it (mentions.go). MentionsOff only names
+	// them. TypedHere lets messages typed during the run bring files too: the
+	// people who write them may read this computer's files.
+	FileMentions           []string
+	MentionsOff, TypedHere bool
 	// Images are the pictures pasted into the prompt, kept in StateDir
 	// (KeepImage).
 	Images []ImageRef

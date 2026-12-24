@@ -50,7 +50,7 @@ type ExternalTool struct {
 const maxSkillListing = 16000
 
 // skillTool loads skills on demand.
-func (e *EngineImpl) skillTool(cfg *Config) (tool, bool) {
+func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) (tool, bool) {
 	var listed []skills.Skill
 	for _, s := range cfg.Skills {
 		if s.ListedToModel() {
@@ -119,11 +119,11 @@ func (e *EngineImpl) skillTool(cfg *Config) (tool, bool) {
 				}
 				return res
 			}
-			body, err := sk.Body()
+			text, err := e.skillText(ctx, cfg, ws, tools, sk, args.Args)
 			if err != nil {
 				return errorResult("%v", err)
 			}
-			content, dropped := truncateOutput(skills.Expand(body, args.Args), e.toolOutputBudget(cfg), "instructions")
+			content, dropped := truncateOutput(text, e.toolOutputBudget(cfg), "instructions")
 			res.Data["instructions"] = content
 			if dropped > 0 {
 				res.Data["truncated_bytes"] = dropped
@@ -170,15 +170,14 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 // userPrompt is the task input as the model receives it: a "/<skill>
 // [args]" line becomes the skill's instructions, tagged as Claude Code tags
 // a skill command; anything else is passed through unchanged.
-func userPrompt(cfg *Config) string {
-	p := cfg.Prompt
+func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry) (string, error) {
 	sk, args, ok := invokedSkill(cfg)
 	if !ok {
-		return p
+		return cfg.Prompt, nil
 	}
-	body, err := sk.Body()
+	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
 	if err != nil {
-		return p
+		return "", fmt.Errorf("/%s: %w", sk.Name, err)
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "<command-name>/%s</command-name>\n", sk.Name)
@@ -186,11 +185,13 @@ func userPrompt(cfg *Config) string {
 		fmt.Fprintf(&b, "<command-args>%s</command-args>\n", args)
 	}
 	fmt.Fprintf(&b, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", sk.Name, sk.Dir)
-	b.WriteString(skills.Expand(body, args))
+	// A command may print the mark of mentioned files (mentions.go); the
+	// conversation would then show files that nobody mentioned.
+	b.WriteString(strings.ReplaceAll(text, strings.TrimSpace(skills.MentionsOpen), "<mentioned-files >"))
 	if files := sk.Files(); len(files) > 0 {
 		fmt.Fprintf(&b, "\n\nFiles in the skill's directory (read them with the skill tool's \"file\" argument): %s", strings.Join(files, ", "))
 	}
-	return b.String()
+	return b.String(), nil
 }
 
 // unknownCommandNote tells the model that a prompt written as "/name" ran

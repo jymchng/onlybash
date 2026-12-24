@@ -50,6 +50,9 @@ type questionSheet struct {
 	picked    []map[int]bool // chosen option indices; other row = len(options)
 	other     []string       // free text per question
 	vim       *vimOther      // vim mode on the free-text row, nil elsewhere
+	comments  map[int]string // typed comment by row of a permission prompt
+	comment   bool           // the comment field is open on the cursor's row
+	noComment bool           // Tab was pressed where no comment can be given
 	reviewSel int
 	deadline  time.Time // the answer is due by then; zero: no limit
 	waited    bool      // something else had the keys when it came
@@ -97,8 +100,7 @@ func (m *model) openQuestions(ev *core.Event) {
 func (s *questionSheet) single() bool { return len(s.questions) == 1 }
 
 // hasOther reports whether question i has the free-text row. Permission
-// prompts do not: as in Claude Code, "No" ends the turn and the user
-// types what to do instead in the prompt.
+// prompts do not: their Yes and No take a comment (question_comment.go).
 func (s *questionSheet) hasOther(i int) bool {
 	return s.questions[i].Kind != core.QuestionPermission
 }
@@ -163,6 +165,16 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 	key := msg.String()
 	if s.counting() && (key == "up" || key == "down") {
 		return tea.Batch(m.holdQuestion(), m.handleQuestionKey(msg))
+	}
+	if s.comment {
+		return m.commentKey(msg)
+	}
+	if key == "tab" && s.single() && s.questions[0].Kind == core.QuestionPermission {
+		if s.takesComment() {
+			return m.toggleComment()
+		}
+		s.noComment = true
+		return nil
 	}
 	if key == "shift+tab" {
 		// Keep the footer's permission cycle reachable while a goal-max
@@ -327,14 +339,14 @@ func (m *model) submitAnswers() tea.Cmd {
 	if s.questions[0].Action == actionAutoBlock {
 		m.turnBlocked = false // they have just decided: do not offer it again
 	}
-	c, id, answers := m.opts.Client, s.approvalID, s.answers()
+	c, id, answers, comment := m.opts.Client, s.approvalID, s.answers(), s.givenComment()
 	if c == nil {
 		return nil
 	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		return questionAnsweredMsg{err: c.AnswerQuestions(ctx, id, answers)}
+		return questionAnsweredMsg{err: c.AnswerQuestions(ctx, id, answers, comment)}
 	}
 }
 
@@ -464,7 +476,8 @@ func (m *model) renderQuestionSheet(width int) string {
 			text = append(text, "  "+line)
 		}
 	}
-	room := max(12, m.height-12)
+	comment := s.commentLines(st, width)
+	room := max(12, m.height-12-len(comment))
 	if waits {
 		room = max(12, room-4) // the prompt line is drawn too
 	}
@@ -510,6 +523,11 @@ func (m *model) renderQuestionSheet(width int) string {
 				b.WriteString(descIndent + st.dim.Render(l) + "\n")
 			}
 		}
+		if on {
+			for _, l := range comment {
+				b.WriteString(descIndent + l + "\n")
+			}
+		}
 	}
 	otherRow := s.otherRow(s.tab)
 	otherText := s.other[s.tab]
@@ -552,7 +570,13 @@ func (m *model) renderQuestionSheet(width int) string {
 	default:
 		hint += "enter to select · "
 	}
-	b.WriteString("\n" + m.questionHint(hint+esc))
+	hint += esc
+	if s.takesComment() {
+		hint = s.commentHint(width)
+	} else if s.noComment {
+		hint = s.whyNoComment()
+	}
+	b.WriteString("\n" + m.questionHint(hint))
 	return b.String()
 }
 

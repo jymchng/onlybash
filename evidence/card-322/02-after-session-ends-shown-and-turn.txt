@@ -1,0 +1,39 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-322/w/proj
+
+❯ call: spawn_session {"prompt":"say: The secret word is
+  PELICAN.","name":"scout","host":"box","workspace":{"dir":"/data/workspace/wt/tmp-322/w/there"}}
+
+● Session(scout · @box)
+  ⎿  Started "scout" (box:ses_my154jt356725bfa13410a41) on box · onlybash attach box:scout
+Thought for 3s, used 1 tool
+
+● Done.
+
+✻ Brewed for 3s · 240 tokens
+
+● Session "scout" finished: completed
+  ⎿  The secret word is PELICAN.
+Thought for 0s
+
+● Scout is ready: I have read its answer.
+
+✻ Pondered for 0s · 120 tokens
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────────────────── boss ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

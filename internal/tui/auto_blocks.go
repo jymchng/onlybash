@@ -14,6 +14,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -232,7 +233,7 @@ func (m *model) blockRows() []blockRow {
 	for _, b := range m.permBlocks {
 		rows = append(rows, blockRow{label: b.label, reason: b.reason, at: b.at})
 	}
-	slices.SortStableFunc(rows, func(a, b blockRow) int { return b.at.Compare(a.at) })
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].at.After(rows[j].at) })
 	return rows
 }
 
@@ -247,7 +248,8 @@ func (m *model) blockText(r blockRow) (lines []string, ok bool) {
 		return commandLines(r.label, width), false
 	}
 	lines = commandLines(r.auto.Detail, width)
-	room := max(3, m.height-m.blockListRows()-12)
+	list := min(m.blockListRows(), len(m.blockRows())) // over it, and the whole reason under it
+	room := max(3, m.height-list-11-len(wrapText(r.reason, width)))
 	if len(lines) > room {
 		return append(lines[:room-1:room-1], fmt.Sprintf("… %d lines not shown", len(lines)-room+1)), false
 	}
@@ -341,7 +343,9 @@ func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool
 	for _, l := range text {
 		line("  " + l)
 	}
-	line("  " + st.dim.Render(fitWidth(r.reason, max(10, width-8))))
+	for _, l := range wrapText(r.reason, m.contentWidth()-6) {
+		line("  " + st.dim.Render(l))
+	}
 	keys := "r to approve and retry · enter to approve for later · "
 	if !ok {
 		line("  " + cannotApprove)

@@ -324,8 +324,15 @@ func (p *transcriptPart) render(o Options, results map[string]map[string]any, wi
 	writeResult := func(en map[string]any, name string) {
 		content, _ := en["content"].(string)
 		summary, detail, errs, more, failed := transcriptToolResult(name, content)
+		comment, declined := transcriptComment(content)
+		if declined {
+			summary = "Declined"
+		}
 		if summary != "" {
 			b.WriteString(RenderToolBlock(o, fitWidth(summary, room), fitLines(detail, room), fitLines(errs, room), more, failed))
+		}
+		if comment != "" {
+			b.WriteString(commentLine(o, comment))
 		}
 	}
 	for _, en := range p.entries {
@@ -337,6 +344,7 @@ func (p *transcriptPart) render(o Options, results map[string]map[string]any, wi
 		case "user":
 			if strings.TrimSpace(content) != "" {
 				b.WriteString(RenderUserTurn(o, wrapPrompt(skills.Typed(content), width)))
+				b.WriteString(promptFiles(o, skills.Mentioned(content), width))
 			}
 		case "tool":
 			id, _ := en["tool_call_id"].(string)

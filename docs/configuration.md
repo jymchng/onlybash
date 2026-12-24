@@ -107,8 +107,8 @@ onlybash config check     # in the project's folder: every file, and what is wro
 * A file that is left out does not stop a turn (unless it may ask for the
   [command sandbox](#command-sandbox)), but the user's own may have turned a
   switch off. So while a file they are read from is broken, `webTools`,
-  `spawnSessions`, `acceptRemoteSpawn` and `subagentWorktrees` count as off, and
-  the session says so once. When it cannot be told whether `projectWorkspace` is
+  `spawnSessions`, `acceptRemoteSpawn` and `subagentWorktrees` count as off, no
+  command in a skill runs, and the session says so once. When it cannot be told whether `projectWorkspace` is
   off, a run for a project stops and names the file, since it might otherwise
   work in a folder you do not expect.
 
@@ -129,6 +129,7 @@ your user settings instead.
 | `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
+| `disableSkillShellExecution` | Only `true`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `mcpServers`, `hooks` | Wait for your approval. |
 | `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers` | Applies. |
@@ -241,9 +242,10 @@ onlybash trust --revoke             # forget the answer
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "preferredNotifChannel": "auto",    // how the terminal tells you that OnlyBash finished or asks (docs/tui.md, Notifications)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
+  "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
-  "instructionIndex": true,           // list nested AGENTS.md files and rules folders in the prompt (see Project memory)
+  "instructionIndex": true,           // list nested AGENTS.md files and rules with paths in the prompt (see Project memory)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
   "fileSnapshots": true,              // snapshot the project's files around each turn, for /rewind n files|both
@@ -253,7 +255,7 @@ onlybash trust --revoke             # forget the answer
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
   "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it
-  "notifySpawner": "queue",           // queue | turn: how a spawned session's finished turn reaches its spawner
+  "notifySpawner": "wake",            // wake | queue | turn: how a spawned session's finished turn reaches its idle spawner
   "acceptRemoteSpawn": true,          // this server accepts sessions other daemons start here (POST /v1/remote/spawn)
   "fabric": {"acceptSpawn": false},   // user/managed settings only: other machines of the cluster may start sessions here (PRD-014)
   "remoteHosts": {                    // user/managed settings only: other OnlyBash servers runs may use
@@ -495,6 +497,14 @@ use, in your user settings. The level of a turn is the first of:
 5. none: the provider's default.
 
 `/effort` and `/status` say the level and where it comes from.
+
+Another level can make the provider read the whole conversation again without
+its cache; `/effort` [asks first](tui.md#a-change-that-costs) when that costs
+something. It is so for Claude models (Anthropic's prompt-caching page: a new
+`output_config.effort` can invalidate the cached messages, on some models all of
+it) and for OpenAI's, also on Azure, with a ChatGPT subscription and through a
+gateway (OpenAI's prompt-caching page: changing `reasoning.effort` can rewrite
+the hidden instructions). Other vendors' models are not asked about.
 
 ```json
 {"effortLevel": "medium", "modelSettings": {"claude-opus-4-8": {"effortLevel": "xhigh"}}}
@@ -923,9 +933,26 @@ Project instructions come from the Git checkout root through the starting
 directory, or just the starting directory outside Git. OnlyBash looks for
 `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `ONLYBASH.md`,
 `.onlybash/ONLYBASH.md`, `CLAUDE.local.md`, and `ONLYBASH.local.md`.
-More specific instruction files have priority when space is limited. Each
-instruction file contributes up to 16 KiB, and all memory together
-contributes up to 48 KiB, subject to the runtime's input budget.
+Rules for every task are loaded too: the `.md` files in `~/.claude/rules`, after your own
+files, and in the project's `.claude/rules` and `.onlybash/rules`, after that folder's
+`.claude/CLAUDE.md`, unless their frontmatter has `paths` ([Scoped
+instructions](#scoped-instructions)).
+
+**Size.** A file is loaded whole as long as all instructions together stay under
+200,000 bytes, about 50,000 tokens or a quarter of a 200,000 token window. A smaller
+[`autoCompactTokens`](#context-output-cap-prompt-caching-compaction) lowers that to a
+quarter of its window, but not below 48 KiB, and a run with `max_tokens` to its input
+budget. For a model with a small window, set `autoCompactTokens`. When there is not
+enough room, files up to 40,000 characters come before larger ones, and the most
+specific first; the one that no longer fits is cut, and the rest is left out. You are
+told so with the first message, on stderr with `-p`, and in `/memory` and `/status`,
+with the file, its size and the reason. Files over 40,000 characters are marked as
+large there: they are loaded, but every request carries them.
+
+What it costs: 39 kB of instructions are about 9,800 tokens in every request of the
+model, at four bytes a token. They are at the start of the prompt, so after the first request
+a provider with prompt caching reads them from the cache, at Anthropic for a tenth
+of the price.
 
 A file that is there twice, as a link or a hard link, is loaded once. HTML
 comments that start a line (`<!-- for maintainers -->`) are left out, unless they
@@ -979,7 +1006,7 @@ needs with `bash`:
 | Files | Paths shown |
 | --- | --- |
 | `AGENTS.md`, `CLAUDE.md`, `ONLYBASH.md` in folders below the starting directory | that folder |
-| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md`, from the checkout root through the starting directory | `paths` in the file's frontmatter, else the folder that holds the rules folder |
+| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md` with `paths` in their frontmatter, from the checkout root through the starting directory, and those of `~/.claude/rules` | these `paths` |
 
 ```markdown
 ---
@@ -989,16 +1016,19 @@ paths: ["db/migrations/**"]   # a string or a list; `globs` is read too
 ```
 
 Without a `description` the first heading is shown, else the first line.
-OnlyBash shows `paths` and does not match them. **Unlike Claude Code**, it
-does not load a rule without `paths` at the start, or one whose paths a
-command touches: put what every task needs in `AGENTS.md`.
+A rule without `paths` is loaded at the start, as in Claude Code. OnlyBash
+shows `paths` and does not match them: **unlike Claude Code**, it does not load
+a rule because a command touches its paths. A rules folder counts four folders
+deep, with at most 200 files. Links to folders, and links with a full path or out
+of the project (for `~/.claude/rules`: out of your home folder), are not followed;
+`/memory` names them.
 
 Files ignored by Git, and those in `vendor`, `node_modules`, `third_party`
 and folders whose name starts with a dot, are left out. The list takes at
 most 4 KiB, and at most an eighth of the memory limit; its last line then
 says how many files are missing and how to find them. A new file shows from
 the next task. Set `instructionIndex: false` in any settings file to turn the
-list off. A project without such files has the same prompt as before.
+list off; rules without `paths` are loaded all the same. A project without such files has the same prompt as before.
 
 ### Learned notes
 
@@ -1107,7 +1137,8 @@ overrides that choice, e.g. for a custom gateway. `DISABLE_PROMPT_CACHING=1`
 (Claude Code's variable) or `"promptCaching": false` turns caching off;
 `promptCacheTTL: "1h"` (or `ONLYBASH_PROMPT_CACHE_TTL`) requests the longer
 cache; `"24h"` asks OpenAI and the Responses API for extended retention
-(Anthropic uses its own 1h maximum). `ENABLE_PROMPT_CACHING_1H` and
+(Anthropic uses its own 1h maximum). While the cache lasts, `/model` and
+`/effort` [ask before they lose it](tui.md#a-change-that-costs). `ENABLE_PROMPT_CACHING_1H` and
 `FORCE_PROMPT_CACHING_5M` (Claude Code's variables) choose it from the
 environment. Cache reads and writes are reported in usage and priced with
 the model's `cacheRead` / `cacheWrite` prices.
@@ -1228,7 +1259,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Model request retries | `2` retries (`3` attempts) normally, `4` retries for failed response streams (`ONLYBASH_MAX_RETRIES`) |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
 | Auto-compaction threshold | `400000` tokens (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
-| Memory prompt files | `16 KiB` per instruction file, `48 KiB` total (`memory.MaxPromptBytes`); auto-memory notes `8 KiB` |
+| Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; auto-memory notes `8 KiB` |
 | Emergency transcript input guard | `max_tokens / 4` bytes when `max_tokens` is set; disabled when unlimited |
 | `transcript` prune default | `32 KiB` |
 | Delegation depth | Default `4` (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`) |
@@ -1422,7 +1453,8 @@ options it does not know, loops and `$(…)`. An `Edit(path)` allow rule opens a
 modes, not a protected one.
 
 Seen are redirections, `tee`, `cp`, `mv`, `rm`, `touch`, `mkdir`, `sed -i` and the others in
-the [table below](#what-path-rules-see-in-a-command), and `sort -o`, `git … --output`. Not seen are the
+the [table below](#what-path-rules-see-in-a-command), `sort -o`, `git … --output`, and commands that
+change your own settings: `git config --global`, `npm config set`, `go env -w`, `pip config set`. Not seen are the
 files a program or a script writes by itself, `sed` scripts with `w`, and what is inside
 a folder that is copied or removed. For that there is the [command
 sandbox](#command-sandbox); with `sandbox.autoAllow` it takes the place of this check.
@@ -1437,14 +1469,14 @@ command when one of these names the file:
 | read | `< file`; `cat` `head` `tail` `less` `more` `nl` `tac` `wc` `sort` `uniq` `cut` `paste` `column` `fold` `rev` `od` `xxd` `hexdump` `strings` `base64` `diff` `cmp` `comm` `md5sum` `sha1sum` `sha256sum` `source` `.`; `grep` `egrep` `fgrep` `rg` `sed` `awk` `jq` after the pattern or script; the sources of `cp`, `mv`, `install`, `ln`; `dd if=` |
 | changed | `>` `>>` `2>` `&>` and the like; `tee`, `sed -i`, `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `truncate`, `shred`, `mv`, `chmod`, `chown`; the target of `cp`, `install`, `ln`; `dd of=` |
 
-Quotes, `~`, a `cd` earlier in the line and links are followed: a rule applies to
+Quotes, `~`, `$HOME`, a `cd` earlier in the line and links are followed: a rule applies to
 the path as written and to the file it leads to. A bare `Read` or `Edit` is about
 the tool only.
 
 **This is not a wall.** It stops the commands a model usually writes. It does
 not see:
 
-* names the shell makes up: variables (`$HOME/.env`), globs (`cat .e*`), braces,
+* names the shell makes up: variables other than `$HOME` (`$DIR/.env`), globs (`cat .e*`), braces,
   `$'…'`, the output of another command;
 * a command that reaches the file without naming it: `grep -r KEY .`, `cat *`,
   `tar c .`, `git show HEAD:.env`, `git add -A`;
@@ -1529,7 +1561,7 @@ executor writes and reaches (PRD-060). It is off by default.
 | Path | `read-only` | `workspace-write` |
 | --- | --- | --- |
 | Workspace, `--add-dir`, `additionalDirectories`, `allowWrite` | read | write |
-| `/tmp`, `$TMPDIR` if the agent passes it on, `/dev/null` and similar | write | write |
+| `/tmp`, `$TMPDIR` (not if your home folder is in it), `/dev/null` and similar | write | write |
 | `.git/hooks`, `.git/config`, `.onlybash` (not its `worktrees`), `denyWrite` | read | read |
 | `denyRead`, OnlyBash's keys and tokens | hidden | hidden |
 | Everything else | read | read |
@@ -1778,6 +1810,38 @@ the same (`ANTHROPIC_BASE_URL`, `API_TIMEOUT_MS`, `BASH_MAX_TIMEOUT_MS`,
 (`ONLYBASH_MAX_RETRIES`, `ONLYBASH_SHELL_PREFIX`, `ONLYBASH_CONFIG_DIR` …).
 The `CLAUDE_CODE_*` names themselves are not read, because Claude Code
 exports some of them to the commands it runs.
+
+### What commands see of your environment
+
+As in Claude Code, the agent's commands inherit the environment: your home
+folder (`~`), name, language, `GOPATH`, proxies, ssh agent and so on. So `git
+commit` finds `~/.gitconfig` and `go build` its cache. Always taken out is what
+Claude Code takes out when `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is set:
+
+* what OnlyBash was given: the variables in `apiKeyEnv` and `tokenEnv`, all of
+  `ONLYBASH_*` and `CLAUDE_CODE_*`, and another variable with the same value;
+* names that look like a credential (`…_KEY`, `…_TOKEN`, `…SECRET`,
+  `…PASSWORD`, `…AUTH`, `…CREDENTIALS`, `…HEADERS`) and values that do
+  (`postgres://me:pw@db`, `sk-…`, a private key). `PIP_INDEX_URL` and
+  `NPM_CONFIG_REGISTRY` lose only the password. **`GITHUB_TOKEN`, `GH_TOKEN` and
+  the proxies' passwords stay**, as in Claude Code, unless `apiKeyEnv` names them;
+* `OTEL_*`; what changes how a shell reads a command (`CDPATH`, `BASH_ENV`,
+  `SHELLOPTS`, exported functions); `GIT_DIR` and the like.
+
+A secret that looks like none stays. An agent's `allowed_env` (API) hands
+over a variable by name.
+
+| What runs | Environment |
+| --- | --- |
+| `bash` tool, in the background too, in subagents and for skills | as above |
+| the same in the [sandbox](#command-sandbox) | as above; `~` can be read, not written |
+| `docker` executor | the image's own; of yours only what `allowed_env` names and the call sets |
+| [hooks](#hooks) | the short list there |
+| MCP servers | all of the environment, **with keys**, and the server's `env` |
+| `!` commands you type | your terminal's, whole |
+
+The environment is that of the terminal which started the background service;
+`onlybash restart` takes over the current one.
 
 [env-vars.md](env-vars.md) lists every variable OnlyBash reads and maps
 each of Claude Code's to its counterpart or says why there is none; it is

@@ -74,5 +74,9 @@ type Policy struct {
 	MemoryLimit string
 	PidsLimit   int
 	AllowedEnv  []string
-	Config      core.SandboxConfig
+	// Inherit gives commands the environment without its secrets (env.go);
+	// otherwise they get AllowedEnv only. The docker executor never does.
+	Inherit   bool
+	SecretEnv []string // variables that hold a secret, whatever their name
+	Config    core.SandboxConfig
 }

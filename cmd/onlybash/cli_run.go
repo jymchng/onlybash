@@ -74,6 +74,8 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		switch ev.Type {
 		case "instructions.imports":
 			fmt.Fprint(stderr, tui.ImportsLeftOut(ev.Data))
+		case "instructions.cut":
+			fmt.Fprintln(stderr, "⚠ "+tui.InstructionsCut(ev.Data))
 		case "tool.start":
 			tool, _ := ev.Data["tool"].(string)
 			cmd, _ := ev.Data["command"].(string)

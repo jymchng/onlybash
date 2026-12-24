@@ -126,6 +126,9 @@ func TestOwnCommandReplacesBuiltin(t *testing.T) {
 	if menu := slashMenu("/usage", 0, 100, m.styles, "", m.skillCmds...); strings.Count(menu, "/usage") != 1 || !strings.Contains(menu, "Mine (project)") {
 		t.Errorf("menu:\n%s", menu)
 	}
+	if menu := stripANSI(slashMenu("/usage", 0, 60, m.styles, "", m.skillCmds...)); !strings.Contains(menu, "Replaces the built-in one") {
+		t.Errorf("the menu does not say so:\n%s", menu)
+	}
 	enter := func(m model, text string) model {
 		m.input.SetValue(text)
 		mm, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -146,5 +149,30 @@ func TestOwnCommandReplacesBuiltin(t *testing.T) {
 	m.applySkills(skillsLoadedMsg{list: &client.SkillList{Skills: own}})
 	if got := enter(m, "/usage"); got.info == nil || got.running {
 		t.Error("switched off, the builtin does not run")
+	}
+}
+
+// The first use says that the project's command took the built-in one's
+// place; the next ones do not, and neither does the person's own command.
+func TestReplacedBuiltinSaidOnce(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height = 60, 30
+	m.applySkills(skillsLoadedMsg{list: &client.SkillList{Skills: []skills.Skill{
+		{Name: "usage", Scope: skills.ScopeProject, UserInvocable: true},
+		{Name: "zeta", Scope: skills.ScopeProject, UserInvocable: true},
+		{Name: "goal", Scope: skills.ScopeUser, UserInvocable: true},
+	}}})
+	for i, c := range []struct {
+		line string
+		said int
+	}{{"/zeta", 0}, {"/goal", 0}, {"/usage now", 1}, {"/usage again", 1}} {
+		m.running = false
+		name, args, _ := strings.Cut(c.line, " ")
+		m.execCommandArgs(name, args)
+		text := stripANSI(strings.Join(m.history, ""))
+		if n := strings.Count(text, "the project's own"); n != c.said || !strings.Contains(text, "❯ "+c.line) {
+			t.Errorf("%d %s: said %d times\n%s", i, c.line, n, text)
+		}
 	}
 }

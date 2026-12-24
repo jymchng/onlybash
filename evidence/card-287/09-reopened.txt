@@ -1,0 +1,44 @@
+     Not read .env (denied by the rule "Read(./.env)")
+     Not read docs/big.log (223.5KB: more than 25,000
+     tokens)
+     Not read docs/data.bin (10B, not text)
+     Listed docs (4 names)
+
+● Hello from the stand-in. You said: @docs/big.log
+  @docs/data.bin @docs and @types/node, fmt@v1.2
+
+❯ why? log: see @docs/note.txt here
+
+● Hello from the stand-in. You said: why? log: see
+  @docs/note.txt here
+
+❯ run: sleep 9
+
+● Bash(sleep 9)
+  ⎿  (No output)
+
+❯ The user sent a new message while you were working:
+  Then change .env as in @docs/data.bin and @docs/my\
+  plan.txt
+
+  Take it into account now: if it changes what you should
+  do, adjust; otherwise answer it once the current step is
+  done.
+
+  ⎿  Not read docs/data.bin (10B, not text)
+     Read docs/my plan.txt (1 line)
+
+● Hello from the stand-in. You said: , adjust; otherwise
+  answer it once the current step is done.
+
+❯ Look at @"docs/my plan.txt"
+
+  ⎿  Read docs/my plan.txt (1 line, unchanged)
+
+● Hello from the stand-in. You said: Look at @"docs/my
+  plan.txt"
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

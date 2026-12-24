@@ -267,7 +267,7 @@ func TestSendNowInAgentViewBackgroundsChild(t *testing.T) {
 	m.subagents = []subagentEntry{e}
 	m.viewKey = "kid"
 	m.viewEntry = &m.subagents[0]
-	m.view = &agentView{replay: newAgentReplay(m)}
+	m.view = &agentView{replay: newAgentReplay(&m)}
 	m.view.replay.m.running = true
 	m.view.replay.m.fgShell = "call_child"
 	m.view.replay.m.taskID = "tsk_child"

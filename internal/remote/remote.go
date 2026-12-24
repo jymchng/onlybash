@@ -97,6 +97,7 @@ type cachedClient struct {
 	cfg config.RemoteHost
 	tok string
 	c   *client.Client
+	tr  *hostTransport // of c, shared with the proxy; nil for an SSH host (its tunnel has it)
 }
 
 // New is a registry reading hosts with load (settings "remoteHosts") and
@@ -215,13 +216,19 @@ func isLoopback(host string) bool {
 
 // Client is the API client of a host, built with its token and CA bundle.
 func (r *Registry) Client(name string) (*client.Client, error) {
+	return r.ClientContext(context.Background(), name)
+}
+
+// ClientContext is Client; ctx ends the wait for an SSH host to connect.
+func (r *Registry) ClientContext(ctx context.Context, name string) (*client.Client, error) {
 	h, ok := r.Config(name)
 	if !ok {
+		r.retireChanged()
 		return nil, fmt.Errorf("no remote host %q", name)
 	}
 	if h.URL == "" {
 		if h.SSH != "" {
-			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+			ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 			defer cancel()
 			return r.sshClient(ctx, name, h)
 		}
@@ -231,7 +238,7 @@ func (r *Registry) Client(name string) (*client.Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("host %q: %w", name, err)
 	}
-	tok, _, err := r.tokenFor(name, h)
+	tok, source, err := r.tokenFor(name, h)
 	if err != nil {
 		return nil, fmt.Errorf("host %q: %w", name, err)
 	}
@@ -240,33 +247,47 @@ func (r *Registry) Client(name string) (*client.Client, error) {
 	if cc, ok := r.clients[name]; ok && reflect.DeepEqual(cc.cfg, h) && cc.tok == tok {
 		return cc.c, nil
 	}
-	hc, err := httpClient(h)
-	if err != nil {
-		return nil, fmt.Errorf("host %q: %w", name, err)
+	was := r.clients[name]
+	// A tokenHelper may print another token each time: only then the
+	// connections, which do not carry it, are kept for the next.
+	tr := was.tr
+	if tr == nil || !reflect.DeepEqual(was.cfg, h) || source != "tokenHelper" {
+		r.dropClient(name)
+		base, err := httpTransport(h)
+		if err != nil {
+			return nil, fmt.Errorf("host %q: %w", name, err)
+		}
+		tr = newHostTransport(base)
 	}
+	hc := &http.Client{Transport: tr, Timeout: requestTimeout}
 	c := client.New(u.String(), client.WithToken(tok), client.WithHTTPClient(hc))
-	r.clients[name] = cachedClient{cfg: h, tok: tok, c: c}
+	r.clients[name] = cachedClient{cfg: h, tok: tok, c: c, tr: tr}
 	delete(r.checks, name)
 	return c, nil
 }
 
-// HTTPTransport is the transport for a host (its CA bundle), for proxies.
-func (r *Registry) HTTPTransport(name string) (http.RoundTripper, error) {
+// HTTPTransport is the transport of a host's client, for proxies. A transport
+// for each request would open a connection for each one.
+func (r *Registry) HTTPTransport(ctx context.Context, name string) (http.RoundTripper, error) {
 	h, ok := r.Config(name)
 	if !ok {
 		return nil, fmt.Errorf("no remote host %q", name)
 	}
 	if h.URL == "" && h.SSH != "" {
-		return r.sshTransport(name, h)
+		return r.sshTransport(ctx, name, h)
 	}
-	hc, err := httpClient(h)
-	if err != nil {
+	if _, err := r.ClientContext(ctx, name); err != nil {
 		return nil, err
 	}
-	return hc.Transport, nil
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if cc := r.clients[name]; cc.tr != nil {
+		return cc.tr, nil
+	}
+	return nil, fmt.Errorf("the settings of host %q just changed; try again", name)
 }
 
-func httpClient(h config.RemoteHost) (*http.Client, error) {
+func httpTransport(h config.RemoteHost) (http.RoundTripper, error) {
 	var pool *x509.CertPool // nil: the usual authorities
 	if h.CAFile != "" {
 		path := h.CAFile
@@ -283,12 +304,11 @@ func httpClient(h config.RemoteHost) (*http.Client, error) {
 			return nil, fmt.Errorf("caFile %s holds no PEM certificate", path)
 		}
 	}
-	tr := netenv.New(func(tr *http.Transport) {
+	return netenv.New(func(tr *http.Transport) {
 		if pool != nil {
 			tr.TLSClientConfig.RootCAs = pool
 		}
-	})
-	return &http.Client{Transport: tr, Timeout: requestTimeout}, nil
+	}), nil
 }
 
 // Check runs (or reuses, for a minute) a host's handshake. fresh skips the
@@ -317,7 +337,7 @@ func (c Check) ttl() time.Duration {
 // Forget drops a host's cached client and handshake (after a login).
 func (r *Registry) Forget(name string) {
 	r.mu.Lock()
-	delete(r.clients, name)
+	r.dropClient(name)
 	delete(r.checks, name)
 	r.mu.Unlock()
 }

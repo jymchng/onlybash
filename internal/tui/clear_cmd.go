@@ -135,6 +135,7 @@ func (m *model) leaveConversation() {
 	m.flow, m.mainRemote = nil, nil
 	m.answers, m.todos, m.lastPlan = nil, nil, ""
 	m.ctxUsed, m.ctxPercent, m.ctxParts, m.imports = 0, 0, nil, nil
+	m.answered, m.switchAsk = nil, nil
 	m.toolGroups, m.toolActsByCall, m.toolRun, m.liveTails = nil, nil, toolRun{}, nil
 	m.rewound, m.restoredIn = rewindTarget{}, ""
 }

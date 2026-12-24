@@ -129,15 +129,20 @@ func checkPrices(key string, table map[string]PriceSettings) []error {
 	return out
 }
 
+// PricingFor is Settings.PricingFor, for the default provider when none is
+// named.
+func (c *Config) PricingFor(provider, modelID string) (model.Pricing, bool) {
+	return c.Settings().PricingFor(firstNonEmpty(provider, c.Provider), modelID)
+}
+
 // PricingFor is a model's price from settings: the provider's own
 // modelPricing, then the top-level table. ok is false when settings do not
 // price it (the provider's /models list may; see the server's catalog). An
 // entry that is not valid is found but has no known price: guessing one
 // could make a run silently cheap.
-func (c *Config) PricingFor(provider, modelID string) (model.Pricing, bool) {
-	st := c.Settings()
+func (st *Settings) PricingFor(provider, modelID string) (model.Pricing, bool) {
 	var tables []map[string]PriceSettings
-	if _, ps, ok := st.LookupProvider(firstNonEmpty(provider, c.Provider)); ok {
+	if _, ps, ok := st.LookupProvider(provider); ok {
 		tables = append(tables, ps.ModelPricing)
 	}
 	tables = append(tables, st.ModelPricing)

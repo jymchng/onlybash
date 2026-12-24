@@ -36,19 +36,19 @@ func TestShellResultBlock(t *testing.T) {
 	m.width = 60
 	long := "pwd && find . -maxdepth 2 -type f | sed 's#^./##' | sort | head -n 40 | awk '{print NR}'"
 	mm, _ := m.handleEvent(&core.Event{Type: "tool.start", Data: map[string]any{"tool": "bash", "tool_call_id": "c1", "command": long}})
-	m = mm.(model)
+	m = *mm
 	mm, _ = m.handleEvent(&core.Event{Type: "tool.end", Data: map[string]any{
 		"tool": "bash", "tool_call_id": "c1", "summary": "1",
 		"output": []any{"2", "3"}, "stderr": []any{}, "more": float64(9),
 	}})
-	m = mm.(model)
+	m = *mm
 	mm, _ = m.handleEvent(&core.Event{Type: "tool.start", Data: map[string]any{"tool": "bash", "tool_call_id": "c2", "command": "ls /nope"}})
-	m = mm.(model)
+	m = *mm
 	mm, _ = m.handleEvent(&core.Event{Type: "tool.end", Data: map[string]any{
 		"tool": "bash", "tool_call_id": "c2", "summary": "Error: Exit code 2",
 		"stderr": []any{"ls: cannot access '/nope': No such file or directory"},
 	}})
-	m = mm.(model)
+	m = *mm
 	// Back to back, the two calls fold into one row naming them and the
 	// latest call; ctrl+o shows each with its output.
 	folded := layoutText(m.expandToolGroups(strings.Join(m.history[1:], "")), m.contentWidth())
@@ -83,7 +83,7 @@ func TestAgentRowFollowsSessionEvents(t *testing.T) {
 	step := func(ev core.Event) {
 		t.Helper()
 		mm, _ := m.handleEvent(&ev)
-		m = mm.(model)
+		m = *mm
 	}
 	view := func() string { return layoutText(m.expandAgentRows(strings.Join(m.history, "")), m.contentWidth()) }
 

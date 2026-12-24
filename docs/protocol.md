@@ -196,8 +196,8 @@ anything, so a retried call returns the session it already made.
 When a spawned session's top-level turn ends, the spawner gets a
 completion notice (PRD-010). It travels in-process, as background-shell
 and subagent notices do: queued for the spawner session and read as a
-`<task-notification>` at its next model call (or a new turn, with
-`notifySpawner: "turn"`). Delivery is at most once and not durable. See
+`<task-notification>` at its next model call; an idle spawner gets a turn
+for it, unless `notifySpawner` is `"queue"`. Delivery is at most once and not durable. See
 [api.md](api.md#spawned-sessions-spawn_session-session_status).
 
 ## Sessions on remote hosts

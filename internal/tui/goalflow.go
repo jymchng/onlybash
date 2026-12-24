@@ -276,7 +276,7 @@ func (m *model) findFlow(then *string, resumed bool) tea.Cmd {
 }
 
 // updateFlow folds a goal-max message into the model.
-func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *model) updateFlow(msg tea.Msg) (*model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case startFlowAtLaunch:
 		g := m.opts.GoalFlow

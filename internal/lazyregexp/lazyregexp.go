@@ -11,14 +11,28 @@ import (
 
 // Regexp is a pattern compiled when first used. It is safe for concurrent use.
 type Regexp struct {
-	get func() *regexp.Regexp
+	pattern string
+	once    sync.Once
+	re      *regexp.Regexp
 }
 
-// New returns pattern, not compiled yet. A bad pattern panics on first use;
+// New returns pattern, not compiled yet. A bad pattern panics on every use;
 // TestPatterns compiles every pattern in the repository.
-func New(pattern string) *Regexp {
-	return &Regexp{get: sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(pattern) })}
+//
+// Keep it a plain struct literal: the compiler then writes the value into the
+// program's data. A sync.OnceValue here is copied into every caller
+// and was 100 KB of the program (TestNewIsOnlyData).
+func New(pattern string) *Regexp { return &Regexp{pattern: pattern} }
+
+func (r *Regexp) get() *regexp.Regexp {
+	r.once.Do(r.compile)
+	if r.re == nil { // the first use panicked
+		panic("lazyregexp: bad pattern " + r.pattern)
+	}
+	return r.re
 }
+
+func (r *Regexp) compile() { r.re = regexp.MustCompile(r.pattern) }
 
 func (r *Regexp) MatchString(s string) bool { return r.get().MatchString(s) }
 

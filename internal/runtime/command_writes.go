@@ -50,7 +50,6 @@ func commandWrites(line, root string, scope fileScope) []commandWrite {
 	dirs, lost := foldersOf(cmds, root)
 	var out []commandWrite
 	add := func(w shellWord, read, arg bool) {
-		w = homeWord(w, line)
 		p := w.text
 		if !w.open && slices.Contains([]string{"/dev/null", "/dev/stdout", "/dev/stderr"}, p) {
 			return
@@ -99,17 +98,6 @@ func commandWrites(line, root string, scope fileScope) []commandWrite {
 		})
 	}
 	return out
-}
-
-// homeWord puts the home folder in the place of a leading $HOME.
-func homeWord(w shellWord, line string) shellWord {
-	for _, v := range []string{"$HOME/", "${HOME}/"} {
-		rest, ok := strings.CutPrefix(w.text, v)
-		if home := expandHome("~"); ok && w.open && !w.subst && home != "~" && !strings.Contains(line, "HOME=") && !strings.ContainsAny(rest, "$*?[{\\") {
-			return shellWord{text: home + "/" + rest, start: w.start, quoted: true}
-		}
-	}
-	return w
 }
 
 // maxGlobbed bounds the files looked at for one word.
@@ -362,8 +350,7 @@ var (
 // project with redirections, and changes them with the commands Claude Code
 // runs in accept-edits mode. Anything this reader could get wrong is not.
 func changesOwnFiles(cfg *Config, line string) bool {
-	r := &commandReader{s: line}
-	r.list(0, 0, 0)
+	r := newCommandReader(line)
 	if r.odd || len(r.cmds) == 0 {
 		return false
 	}

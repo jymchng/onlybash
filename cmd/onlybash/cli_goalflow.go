@@ -353,7 +353,7 @@ func answerStop(ctx context.Context, c *client.Client, ev *core.Event) {
 			}
 		}
 	}
-	_ = c.AnswerQuestions(ctx, id, answers)
+	_ = c.AnswerQuestions(ctx, id, answers, "")
 }
 
 // goalFlowSummary builds the result from the finished run.

@@ -68,20 +68,19 @@ func (m *model) spendingTab() []string {
 	if v == nil {
 		return nil
 	}
-	hint := st.dim.Render("d today · w 7 days · m 30 days · r reload")
 	switch {
 	case v.err != nil:
 		out := []string{st.bold.Render("All conversations")}
 		for _, l := range strings.Split(wrap("Could not read the spending. "+spendingName(m.errText(v.err, "/usage")), 76), "\n") {
 			out = append(out, st.red.Render(l))
 		}
-		return append(out, hint)
+		return out
 	case v.report == nil:
-		return []string{st.bold.Render("All conversations"), st.dim.Render("Adding up…"), hint}
+		return []string{st.bold.Render("All conversations"), st.dim.Render("Adding up…")}
 	}
 	lines := SpendingLines(v.report)
 	lines[0] = st.bold.Render(lines[0])
-	return append(lines, "", hint)
+	return lines
 }
 
 // SpendingLines is a report as plain text.

@@ -1,0 +1,44 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-284/run2/…
+
+❯ /probe it; touch RAN
+
+Thought for 0s
+
+● The model read: Branch: INJECT-42
+  Topic: it; touch RAN
+
+✻ Brewed for 0s · 120 tokens
+
+❯ load the skill
+
+● Skill(probe)
+  ⎿  Successfully loaded skill
+Thought for 0s, used 1 tool
+
+● The model read: Branch: INJECT-42
+  Topic: it; touch RAN
+
+✻ Pondered for 0s · 240 tokens
+
+❯ /theirs now
+
+Thought for 0s
+
+● The model read: Theirs: OUTPUT-2
+
+  ARGUMENTS: now
+
+✻ Noodled for 0s · 120 tokens
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

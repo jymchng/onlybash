@@ -1,0 +1,44 @@
+[38;5;241m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mwhy? log: see @docs/note.txt here [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: why? log: see
+  @docs/note.txt here
+
+[38;5;241m✻ Noodled for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: sleep 9
+
+[38;5;205m[49m● [39mBash[38;5;241m(sleep 9)
+[39m  [38;5;241m⎿ [39m [38;5;241m(No output)[39m
+
+[38;5;205m[48;5;236m❯ [39mThen change .env as in @docs/data.bin and @docs/my\ [49m
+[48;5;236m  plan.txt                                            [49m
+
+  [38;5;241m⎿ [39m [38;5;241mNot read docs/data.bin (10B, not text)[39m
+     [38;5;241mRead docs/my plan.txt (1 line)[39m
+
+[38;5;241mThought for 9s, ran 1 shell command[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: , adjust; otherwise
+  answer it once the current step is done.
+
+[38;5;241m✻ Brewed for 9s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mLook at @"docs/my plan.txt" [49m
+
+  [38;5;241m⎿ [39m [38;5;241mRead docs/my plan.txt (1 line, unchanged)[39m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: Look at @"docs/my
+  plan.txt"
+
+[38;5;241m✻ Marinating for 0s · 120 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+
