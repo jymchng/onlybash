@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/workflow"
 )
@@ -68,22 +69,22 @@ func newCheck(command string, timeout *int, source string) (*Check, *MutationErr
 
 func (c *Check) validate() error {
 	if strings.TrimSpace(c.Command) == "" {
-		return fmt.Errorf("the check command is empty")
+		return errs.Errorf("the check command is empty")
 	}
 	if n := utf8.RuneCountInString(c.Command); n > MaxCheckCommand {
-		return fmt.Errorf("the check command is %d characters; the limit is %d", n, MaxCheckCommand)
+		return errs.Errorf("the check command is %d characters; the limit is %d", n, MaxCheckCommand)
 	}
 	for _, r := range c.Command {
 		// A terminal shows this command to the person who trusts it.
 		if unicode.IsControl(r) && r != '\n' && r != '\t' {
-			return fmt.Errorf("the check command contains a control character (%U)", r)
+			return errs.Errorf("the check command contains a control character (%U)", r)
 		}
 	}
 	if c.TimeoutSeconds < 1 || c.TimeoutSeconds > MaxCheckTimeout {
-		return fmt.Errorf("the check timeout is %d seconds; it must be 1 to %d", c.TimeoutSeconds, MaxCheckTimeout)
+		return errs.Errorf("the check timeout is %d seconds; it must be 1 to %d", c.TimeoutSeconds, MaxCheckTimeout)
 	}
 	if c.Source != "person" && c.Source != "model" {
-		return fmt.Errorf("unknown check source %q", c.Source)
+		return errs.Errorf("unknown check source %q", c.Source)
 	}
 	return nil
 }

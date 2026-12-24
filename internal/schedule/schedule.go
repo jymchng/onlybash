@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 const timeLayout = "Mon 2006-01-02 15:04"
@@ -57,7 +58,7 @@ func ParseAdd(args []string, dir string) (core.ScheduleRequest, error) {
 	set := false
 	fs.Visit(func(f *flag.Flag) { set = set || f.Name == "every" })
 	if in.EverySeconds = int64(every / time.Second); set && in.EverySeconds == 0 {
-		return in, fmt.Errorf("--every %s: at least 60s", every)
+		return in, errs.Errorf("--every %s: at least 60s", every)
 	}
 	in.Prompt = strings.Join(words, " ")
 	if in.SessionID == "" {
@@ -104,7 +105,7 @@ func Split(line string) ([]string, error) {
 		}
 	}
 	if quote != 0 || escaped {
-		return nil, fmt.Errorf("unfinished quote")
+		return nil, errs.Errorf("unfinished quote")
 	}
 	if open {
 		out = append(out, b.String())

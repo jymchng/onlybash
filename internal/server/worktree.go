@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -50,7 +51,7 @@ func findProjectWorkdir(task *core.Task) (string, error) {
 	}
 	on, err := taskSwitches(task)
 	if err != nil {
-		return "", fmt.Errorf("nothing was run, because a settings file cannot be read that may keep runs out of the project folder (projectWorkspace): %w. "+
+		return "", errs.Errorf("nothing was run, because a settings file cannot be read that may keep runs out of the project folder (projectWorkspace): %w. "+
 			"Correct the file, then try again; `onlybash config check` shows what is wrong", err)
 	}
 	if !on.ProjectWorkspace {
@@ -114,7 +115,7 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", fmt.Errorf("git %s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+		return "", errs.Errorf("git %s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 	}
 	return strings.TrimSpace(string(out)), nil
 }
@@ -149,7 +150,7 @@ func addWorktree(ctx context.Context, dir, name string) (*worktree, error) {
 	}
 	wt := &worktree{Path: filepath.Join(root, name), Branch: "onlybash/" + name, Base: base, repo: top}
 	if _, err := git(ctx, top, "rev-parse", "--verify", "--quiet", "refs/heads/"+wt.Branch); err == nil {
-		return nil, fmt.Errorf("branch %s already exists", wt.Branch)
+		return nil, errs.Errorf("branch %s already exists", wt.Branch)
 	}
 	var firstErr error
 	for attempt := 0; attempt < 3; attempt++ { // another git process may hold the lock

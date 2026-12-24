@@ -1,0 +1,40 @@
+[38;5;214m  /data/workspace/wt/tmp-393/w1/home/.onlybash/settings.json
+  has no effect in OnlyBash. Set effortLevel, or[39m
+[38;5;214m  modelSettings for one model; it can still be raised with[39m
+[38;5;214m  /effort[39m
+
+[38;5;214m⚠ The PreToolUse hook on Edit|Write in[39m
+[38;5;214m  /data/workspace/wt/tmp-393/w1/home/.onlybash/settings.json
+  does not see file changes: OnlyBash makes them with bash.[39m
+[38;5;214m  Use the matcher Bash[39m
+
+[38;5;245m  1 user hook needs approval · /hooks[39m
+
+[38;5;205m[48;5;236m❯ [39mHello [49m
+
+[38;5;214m⚠ The settings do not allow the model standin-1[39m
+[38;5;214m  (availableModels, deniedModels). This conversation uses[39m
+[38;5;214m  small-1[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: Hello
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/locked [49m
+
+[38;5;205m● [39mBash[38;5;245m(echo ran)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: The rule "Bash" in the skill locked refuses[39m
+     [38;5;203mbash. Go on without it.[39m
+[38;5;245mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"error":"The rule \"Bash\" in the skill
+  locked refuses bash. Go on without it.","ok":false}
+
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;245m⏸ manual mode on · ? for shortcuts · ← for agents[39m
+

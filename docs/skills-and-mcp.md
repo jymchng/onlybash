@@ -21,12 +21,16 @@ name: release-notes            # lowercase letters, digits, hyphens; ≤ 64
 description: Write release notes from the git log. Use when asked for a changelog or release notes.
 argument-hint: "[version]"     # optional: shown dim after `/release-notes ` when the name is complete
 allowed-tools: Bash(git *)     # optional: rules that allow the skill's own commands
+disallowed-tools: WebFetch     # optional: refused from here to the end of the turn
 disable-model-invocation: true # optional: only the user can run it (/release-notes)
 user-invocable: false          # optional: only the model can load it
 ---
 Summarise the commits since the last tag for version $ARGUMENTS.
 See template.md for the format.
 ```
+
+`disallowed-tools` takes the names and rules of `permissions.deny`. A subagent that
+the turn starts is not bound by it; use a deny rule in the settings for that.
 
 Every field is optional. Without `description` the first line of the text is
 used; without a header the whole file is the instructions.
@@ -135,7 +139,7 @@ the `bash` tool's:
 
 | | |
 | --- | --- |
-| A `deny` or `ask` rule matches | The skill stops, and the message names the command and the rule. In bypass mode only `deny` counts, as for the `bash` tool. |
+| A `deny` or `ask` rule matches | The skill stops, and the message names the command and the rule. So it is in every mode, bypass included. |
 | It only reads, an `allow` rule or an answer in this session covers it, `allowed-tools` covers it, or bypass mode is on | It runs. |
 | Anything else in auto mode | The model is told to run it itself first; that call goes through the usual checks. |
 | Anything else in another mode | The skill stops and says which rule would allow it. |

@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -132,11 +133,11 @@ func describeImage(data []byte) (ImageRef, error) {
 	const smaller = "make a smaller copy with bash and open that"
 	switch {
 	case r.Width <= 0 || r.Height <= 0:
-		return r, fmt.Errorf("it starts like %s but is damaged or incomplete", r.MediaType)
+		return r, errs.Errorf("it starts like %s but is damaged or incomplete", r.MediaType)
 	case r.Bytes > MaxImageBytes:
-		return r, fmt.Errorf("the image has %d bytes and the limit is %d; %s", r.Bytes, MaxImageBytes, smaller)
+		return r, errs.Errorf("the image has %d bytes and the limit is %d; %s", r.Bytes, MaxImageBytes, smaller)
 	case r.Width > maxImageSide || r.Height > maxImageSide:
-		return r, fmt.Errorf("the image is %d×%d and the limit is %d pixels a side; %s", r.Width, r.Height, maxImageSide, smaller)
+		return r, errs.Errorf("the image is %d×%d and the limit is %d pixels a side; %s", r.Width, r.Height, maxImageSide, smaller)
 	}
 	sum := sha256.Sum256(data)
 	r.SHA256 = hex.EncodeToString(sum[:])

@@ -1,0 +1,20 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  limited-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob/p…
+
+❯ hello
+
+⚠ Switched to small-1 because limited-1 is rate limited.
+  Your next message tries limited-1 first.
+
+Thought for 2s
+
+● Hello from the stand-in.
+
+✻ Brewed for 2s · 120 tokens
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

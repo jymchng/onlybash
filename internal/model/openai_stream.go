@@ -3,11 +3,12 @@ package model
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // openAIChunk is one chat-completions stream chunk.
@@ -67,7 +68,7 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 			if cerr := ctx.Err(); cerr != nil {
 				return nil, cerr
 			}
-			return nil, fmt.Errorf("openai: read stream: %w (%w)", err, ErrTransient)
+			return nil, errs.Errorf("openai: read stream: %w (%w)", err, ErrTransient)
 		}
 		if string(data) == "[DONE]" {
 			done = true
@@ -80,9 +81,9 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 		if ch.Error != nil {
 			msg := ch.Error.Message
 			if transientStreamMessage(msg) || ch.Error.Type == "server_error" {
-				return nil, fmt.Errorf("openai: %s: %w", truncateStr(msg, 400), errDown)
+				return nil, errs.Errorf("openai: %s: %w", truncateStr(msg, 400), errDown)
 			}
-			return nil, fmt.Errorf("openai: %s: %w", truncateStr(msg, 400), ErrInvalidRequest)
+			return nil, errs.Errorf("openai: %s: %w", truncateStr(msg, 400), ErrInvalidRequest)
 		}
 		if ch.Model != "" {
 			out.Model = ch.Model
@@ -127,7 +128,7 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 		return nil, err
 	}
 	if !done && finish == "" {
-		return nil, fmt.Errorf("openai: stream ended early (no data for too long or connection closed): %w", ErrTransient)
+		return nil, errs.Errorf("openai: stream ended early (no data for too long or connection closed): %w", ErrTransient)
 	}
 	out.reasoning = reason.String()
 	out.Choices = make([]openAIChoice, 1)

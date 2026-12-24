@@ -2,13 +2,13 @@ package skills
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -65,7 +65,7 @@ func (r Root) commands() (found []Skill, problems []error) {
 					continue
 				}
 				if depth == maxCommandDepth {
-					problems = append(problems, fmt.Errorf("%s: more than %d folders deep, not read", file, maxCommandDepth))
+					problems = append(problems, errs.Errorf("%s: more than %d folders deep, not read", file, maxCommandDepth))
 					continue
 				}
 				walk(rel, depth+1)
@@ -76,12 +76,12 @@ func (r Root) commands() (found []Skill, problems []error) {
 			}
 			if files++; files > maxCommands {
 				if files == maxCommands+1 {
-					problems = append(problems, fmt.Errorf("%s: only the first %d commands are read", r.Dir, maxCommands))
+					problems = append(problems, errs.Errorf("%s: only the first %d commands are read", r.Dir, maxCommands))
 				}
 				return
 			}
 			if !ValidCommandName(name) {
-				problems = append(problems, fmt.Errorf("%s: invalid command name %q (letters, digits, . _ and -)", file, name))
+				problems = append(problems, errs.Errorf("%s: invalid command name %q (letters, digits, . _ and -)", file, name))
 				continue
 			}
 			sk, err := readSkill(file, r.Top)

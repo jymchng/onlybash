@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -65,7 +66,7 @@ func StartDeviceLogin(ctx context.Context) (*DeviceCode, error) {
 		return nil, err
 	}
 	if status != http.StatusOK || out.DeviceAuthID == "" || out.UserCode == "" {
-		return nil, fmt.Errorf("device code: HTTP %d", status)
+		return nil, errs.Errorf("device code: HTTP %d", status)
 	}
 	dc := &DeviceCode{ID: out.DeviceAuthID, UserCode: out.UserCode, VerifyURL: ChatGPTDeviceVerifyURL, Interval: 5 * time.Second}
 	switch v := out.Interval.(type) {
@@ -109,7 +110,7 @@ func PollDeviceLogin(ctx context.Context, dc *DeviceCode) (Credential, error) {
 		case status == http.StatusForbidden || out.Code == "deviceauth_authorization_pending":
 			// pending: wait and poll again
 		default:
-			return Credential{}, fmt.Errorf("device login: HTTP %d %s", status, out.Code)
+			return Credential{}, errs.Errorf("device login: HTTP %d %s", status, out.Code)
 		}
 		select {
 		case <-ctx.Done():
@@ -132,7 +133,7 @@ func BrowserLogin(ctx context.Context, open func(string)) (Credential, error) {
 
 	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", chatgptCallbackPort))
 	if err != nil {
-		return Credential{}, fmt.Errorf("callback port %d is busy (%v); use the device-code login instead", chatgptCallbackPort, err)
+		return Credential{}, errs.Errorf("callback port %d is busy (%v); use the device-code login instead", chatgptCallbackPort, err)
 	}
 	type result struct {
 		code string
@@ -151,7 +152,7 @@ func BrowserLogin(ctx context.Context, open func(string)) (Credential, error) {
 		case q.Get("state") != state:
 			res = result{err: errors.New("state mismatch; start the login again")}
 		case q.Get("error") != "":
-			res = result{err: fmt.Errorf("sign-in refused: %s", q.Get("error"))}
+			res = result{err: errs.Errorf("sign-in refused: %s", q.Get("error"))}
 		case res.code == "":
 			res = result{err: errors.New("callback without a code")}
 		}
@@ -247,7 +248,7 @@ func tokenRequest(ctx context.Context, form url.Values, oldRefresh string) (Cred
 			return Credential{}, ErrSignInAgain
 		}
 		// Never include the body: it may carry a credential.
-		return Credential{}, fmt.Errorf("token endpoint: HTTP %d %s", resp.StatusCode, code)
+		return Credential{}, errs.Errorf("token endpoint: HTTP %d %s", resp.StatusCode, code)
 	}
 	c := Credential{
 		Type:         "oauth",

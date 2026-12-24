@@ -6,7 +6,8 @@ package goalflow
 
 import (
 	"errors"
-	"fmt"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // State is a goal-flow phase.
@@ -47,14 +48,14 @@ func (s State) Terminal() bool { return s == Complete || s == Failed }
 // TransitionTo validates s → next: the single source of truth for the DAG.
 func (s State) TransitionTo(next State) (State, error) {
 	if !next.Valid() {
-		return s, fmt.Errorf("%w: unknown state %q", ErrIllegalEdge, next)
+		return s, errs.Errorf("%w: unknown state %q", ErrIllegalEdge, next)
 	}
 	for _, to := range edges[s] {
 		if to == next {
 			return next, nil
 		}
 	}
-	return s, fmt.Errorf("%w: %s -> %s", ErrIllegalEdge, s, next)
+	return s, errs.Errorf("%w: %s -> %s", ErrIllegalEdge, s, next)
 }
 
 // phaseInfo is a phase's fixed specification (019 §2). A phase imposes no

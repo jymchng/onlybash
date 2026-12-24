@@ -16,7 +16,16 @@ type ModelCatalog struct {
 	Provider  string           `json:"provider"`
 	Model     string           `json:"model"`
 	Providers []ProviderModels `json:"providers"`
+	// Detecting: a look for the servers on this computer is under way; ask
+	// again in a moment for what it finds.
+	Detecting bool `json:"detecting,omitempty"`
 }
+
+// Values of GET /v1/models?detect=.
+const (
+	DetectNow = "now" // look again for the servers on this computer
+	DetectOff = "off" // do not look, and leave them out
+)
 
 // ProviderModels is one provider in the catalog.
 type ProviderModels struct {
@@ -35,6 +44,12 @@ type ProviderModels struct {
 	// provider's "models" list).
 	Source string `json:"source,omitempty"`
 	Error  string `json:"error,omitempty"`
+	// Reachable: something listens at this local server's address; Detected:
+	// it answered as a model server. Absent when nobody has looked.
+	Reachable *bool `json:"reachable,omitempty"`
+	Detected  *bool `json:"detected,omitempty"`
+	// Start is the command that starts a local server.
+	Start string `json:"start,omitempty"`
 	// NoVision are the models known to take no images: the provider's list
 	// says so, or one refused an image since the daemon started.
 	NoVision []string `json:"no_vision,omitempty"`
@@ -59,7 +74,9 @@ func (s *Server) providers() *config.Config {
 }
 
 // SetModelCatalog installs the catalog source for GET /v1/models.
-func (s *Server) SetModelCatalog(fn func(context.Context) ModelCatalog) { s.catalog = fn }
+func (s *Server) SetModelCatalog(fn func(ctx context.Context, detect string) ModelCatalog) {
+	s.catalog = fn
+}
 
 func (s *Server) mountModelRoutes(r chi.Router) {
 	r.Get("/models", s.handleListModels)
@@ -70,5 +87,10 @@ func (s *Server) handleListModels(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, ModelCatalog{Providers: []ProviderModels{}})
 		return
 	}
-	writeJSON(w, http.StatusOK, s.catalog(r.Context()))
+	detect := r.URL.Query().Get("detect")
+	if detect != "" && detect != DetectNow && detect != DetectOff {
+		respondError(w, r, NewError(http.StatusBadRequest, "detect_invalid", "detect is now, off or left out"))
+		return
+	}
+	writeJSON(w, http.StatusOK, s.catalog(r.Context(), detect))
 }

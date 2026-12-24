@@ -23,8 +23,8 @@ package runtime
 // files a bash command names (command_read.go). Allow rules do none of this.
 //
 // Deny wins over ask, ask over allow. Deny refuses in every mode, bypass
-// included; ask prompts in every mode but bypass; allow lets the action
-// run without a prompt (plan mode stays read-only).
+// included; ask prompts in every mode that can ask, bypass included; allow
+// lets the action run without a prompt (plan mode stays read-only).
 
 import (
 	"net/url"
@@ -37,6 +37,7 @@ import (
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // PermissionRules are the merged allow/ask/deny lists.
@@ -48,6 +49,10 @@ type PermissionRules struct {
 
 	mu    sync.RWMutex // tool calls run at once
 	saved []string     // allow rules the person saved during the run
+	// denied are the disallowed-tools of the skills this turn uses, deniedBy
+	// names the last of them.
+	denied   []string
+	deniedBy string
 }
 
 // source is where a deny rule comes from, for a refusal.
@@ -55,7 +60,55 @@ func (r *PermissionRules) source(rule string) string {
 	if s := r.Source[rule]; s != "" {
 		return s
 	}
+	if slices.Contains(r.skillDenies(), rule) && !slices.Contains(r.Deny, rule) {
+		return r.deniedBy
+	}
 	return "the settings"
+}
+
+// useSkill refuses what the skill's disallowed-tools names for the rest of the
+// turn.
+func (cfg *Config) useSkill(sk skills.Skill) {
+	if len(sk.DisallowedTools) == 0 {
+		return
+	}
+	if cfg.Rules == nil {
+		cfg.Rules = &PermissionRules{}
+	}
+	r := cfg.Rules
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.denied = append(r.denied, sk.DisallowedTools...)
+	r.deniedBy = "the skill " + sk.Name
+}
+
+// skillDenies are the rules of useSkill.
+func (r *PermissionRules) skillDenies() []string {
+	if r == nil {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.denied
+}
+
+// denies are the deny rules in force now.
+func (r *PermissionRules) denies() []string {
+	if own := r.skillDenies(); len(own) > 0 {
+		return append(slices.Clone(r.Deny), own...)
+	}
+	return r.Deny
+}
+
+// refusesCall refuses a call of a tool that a skill took away: the model still
+// has it on its list.
+func (r *PermissionRules) refusesCall(tool string) *toolResult {
+	rule := removedBy(r.skillDenies(), tool)
+	if rule == "" {
+		return nil
+	}
+	res := errorResult("The rule %q in %s refuses %s. Go on without it.", rule, r.source(rule), tool)
+	return &res
 }
 
 // deniesUnsandboxed reports whether a deny rule refuses every command
@@ -64,7 +117,7 @@ func (r *PermissionRules) deniesUnsandboxed() bool {
 	if r == nil {
 		return false
 	}
-	for _, rule := range r.Deny {
+	for _, rule := range r.denies() {
 		name, spec, _ := strings.Cut(strings.TrimSpace(rule), "(")
 		if spec = strings.TrimSuffix(spec, ")"); refusalCovers(strings.TrimSpace(name), unsandboxedAction) && (spec == "" || spec == "*") {
 			return true
@@ -89,7 +142,7 @@ func (r *PermissionRules) decide(tool, detail, root string) (ruleDecision, strin
 	if r == nil {
 		return ruleNone, ""
 	}
-	details := []string{detail}
+	details, denies := []string{detail}, r.denies()
 	var line *commandLine
 	switch tool {
 	case "read", viewImageName, "write", "edit":
@@ -98,14 +151,14 @@ func (r *PermissionRules) decide(tool, detail, root string) (ruleDecision, strin
 		}
 		details = withTarget(root, detail)
 	case "bash", unsandboxedAction:
-		if len(r.Deny)+len(r.Ask) > 0 {
+		if len(denies)+len(r.Ask) > 0 {
 			line = &commandLine{line: detail, root: root}
 		}
 	}
 	for _, list := range []struct {
 		rules []string
 		d     ruleDecision
-	}{{r.Deny, ruleDeny}, {r.Ask, ruleAsk}, {r.allows(), ruleAllow}} {
+	}{{denies, ruleDeny}, {r.Ask, ruleAsk}, {r.allows(), ruleAllow}} {
 		for _, rule := range list.rules {
 			matched := func(detail string) bool { return ruleMatches(rule, tool, detail, root, list.d) }
 			if list.d == ruleAllow {
@@ -126,10 +179,17 @@ func (r *PermissionRules) decide(tool, detail, root string) (ruleDecision, strin
 // list, or "": the tool's name, a glob for it, or Name(*). A glob leaves the
 // tools that end a run.
 func (r *PermissionRules) removes(tool string) string {
-	if r == nil || tool == "finish" {
+	if r == nil {
 		return ""
 	}
-	for _, rule := range r.Deny {
+	return removedBy(r.denies(), tool)
+}
+
+func removedBy(rules []string, tool string) string {
+	if tool == "finish" {
+		return ""
+	}
+	for _, rule := range rules {
 		name := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(rule), "(*)"))
 		if strings.Contains(name, "(") || strings.Contains(name, "*") && tool == structuredToolName {
 			continue

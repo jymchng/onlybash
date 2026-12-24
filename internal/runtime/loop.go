@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -157,9 +158,11 @@ func (e *EngineImpl) waitIfPaused(ctx context.Context) error {
 type runState struct {
 	// endedByTool names the turn tool whose success ended the run.
 	endedByTool string
-	startedAt   time.Time            // when the run began
-	watch       func() time.Duration // since then, for the completion's elapsed_ms
-	clock       func() time.Time
+	// stopReason is why the model's last reply ended.
+	stopReason string
+	startedAt  time.Time            // when the run began
+	watch      func() time.Duration // since then, for the completion's elapsed_ms
+	clock      func() time.Time
 	// style is the output style in the system prompt, and styleMark names
 	// the one this run's prompt changes to (output_style.go).
 	style     core.OutputStyle
@@ -280,7 +283,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		return e.meteredComplete(ctx, &cfg, st, req)
 	}
 	e.transitionTask(&cfg, core.TaskRunning, "", "")
-	e.emit(&cfg, "task.started", map[string]any{"mode": string(exec.Mode)})
+	started := map[string]any{"mode": string(exec.Mode)}
+	if cfg.About != nil {
+		cfg.About["tools"] = append([]string{}, st.tools.order...)
+		started["about"] = cfg.About
+	}
+	e.emit(&cfg, "task.started", started)
 	e.reportImports(&cfg, instructions)
 
 	hookAdd := ""
@@ -294,7 +302,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		if blocked != "" {
-			err := fmt.Errorf("%w: %s", errPromptBlocked, blocked)
+			err := errs.Errorf("%w: %s", errPromptBlocked, blocked)
 			e.failRun(st, err, "failed")
 			return &Result{Elapsed: watch()}, err
 		}
@@ -368,7 +376,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	tr.Append(entry)
 	if err := tr.Save(); err != nil {
-		return nil, fmt.Errorf("runtime: save transcript: %w", err)
+		return nil, errs.Errorf("runtime: save transcript: %w", err)
 	}
 
 	st.contextTokens = EstimateTokens(tr.Size() + tr.ImageBytes())
@@ -381,7 +389,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	finalize := func(err error) (*Result, error) {
 		if serr := tr.saveIfChanged(); serr != nil && err == nil {
-			err = fmt.Errorf("runtime: save transcript: %w", serr)
+			err = errs.Errorf("runtime: save transcript: %w", serr)
 		}
 		if cfg.Shells != nil && cfg.Session != nil {
 			// Unread messages go back to the client, which sends them as
@@ -405,7 +413,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
 			}
-			return finalize(fmt.Errorf("runtime: %w", err))
+			return finalize(errs.Errorf("runtime: %w", err))
 		}
 
 		// A pause cleared by Cancel returns without error from the wait;
@@ -484,13 +492,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				return finalize(err)
 			}
 			if errors.Is(err, context.DeadlineExceeded) {
-				werr := fmt.Errorf("%w: model call exceeded the run deadline: %v", ErrBudgetExceeded, err)
+				werr := errs.Errorf("%w: model call exceeded the run deadline: %v", ErrBudgetExceeded, err)
 				e.failRun(st, werr, "budget_exceeded")
 				return finalize(werr)
 			}
 			werr := err // a Problem is a sentence for the person already
 			if p := (*model.Problem)(nil); !errors.As(err, &p) {
-				werr = fmt.Errorf("runtime: model turn %d: %w", st.turn, err)
+				werr = errs.Errorf("runtime: model turn %d: %w", st.turn, err)
 			}
 			e.stopFailureHook(runCtx, &cfg, err, werr.Error())
 			if berr := e.interruption(runCtx, st); berr != nil {
@@ -502,6 +510,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if resp == nil {
 			resp = &model.Response{}
 		}
+		st.stopReason = resp.StopReason
 		replied := req.Model
 		if resp.ReasoningOff > 0 && !st.reasoningOff {
 			st.reasoningOff = true
@@ -616,7 +625,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if len(resp.Message.ToolCalls) == 0 {
 			result.Output = text
 			if err := tr.Save(); err != nil {
-				return finalize(fmt.Errorf("runtime: save transcript: %w", err))
+				return finalize(errs.Errorf("runtime: save transcript: %w", err))
 			}
 			_ = e.checkpoint(runCtx, st, "completed")
 			e.transitionTask(&cfg, core.TaskCompleted, text, "")
@@ -759,7 +768,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		if finished {
 			if err := tr.Save(); err != nil {
-				return finalize(fmt.Errorf("runtime: save transcript: %w", err))
+				return finalize(errs.Errorf("runtime: save transcript: %w", err))
 			}
 			_ = e.checkpoint(runCtx, st, "completed")
 			e.transitionTask(&cfg, core.TaskCompleted, result.Output, "")
@@ -783,7 +792,7 @@ func (e *EngineImpl) openRun(cfg *Config, exec core.ExecutionConfig, now time.Ti
 	}
 	abs, err := filepath.Abs(cfg.Workspace)
 	if err != nil {
-		return nil, nil, fmt.Errorf("runtime: resolve workspace: %w", err)
+		return nil, nil, errs.Errorf("runtime: resolve workspace: %w", err)
 	}
 	sessionID := ""
 	if cfg.Session != nil {
@@ -804,7 +813,7 @@ func (e *EngineImpl) openRun(cfg *Config, exec core.ExecutionConfig, now time.Ti
 	}
 	for _, dir := range []string{ws.Artifact, ws.Memory} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return nil, nil, fmt.Errorf("runtime: create %s: %w", dir, err)
+			return nil, nil, errs.Errorf("runtime: create %s: %w", dir, err)
 		}
 	}
 	transcriptPath := cfg.TranscriptPath
@@ -814,10 +823,10 @@ func (e *EngineImpl) openRun(cfg *Config, exec core.ExecutionConfig, now time.Ti
 	}
 	tr, err := cfg.Unsaved.Open(transcriptPath)
 	if err != nil {
-		return nil, nil, fmt.Errorf("runtime: load transcript: %w", err)
+		return nil, nil, errs.Errorf("runtime: load transcript: %w", err)
 	}
 	if err := ensureTranscriptFile(tr); err != nil {
-		return nil, nil, fmt.Errorf("runtime: create transcript: %w", err)
+		return nil, nil, errs.Errorf("runtime: create transcript: %w", err)
 	}
 	return ws, tr, nil
 }
@@ -994,7 +1003,7 @@ func (e *EngineImpl) checkpoint(ctx context.Context, st *runState, state string)
 		ck.TaskID = st.cfg.Task.ID
 	}
 	if err := st.cfg.Checkpoints.Save(ctx, ck); err != nil {
-		return fmt.Errorf("runtime: save checkpoint: %w", err)
+		return errs.Errorf("runtime: save checkpoint: %w", err)
 	}
 	e.emit(st.cfg, "task.checkpoint", map[string]any{
 		"checkpoint_id": ck.ID,
@@ -1009,12 +1018,16 @@ func (e *EngineImpl) checkpoint(ctx context.Context, st *runState, state string)
 func endPayload(st *runState, key, text string) map[string]any {
 	used := st.meter.Usage()
 	return map[string]any{
-		key:             text,
-		"turn":          st.turn,
-		"tokens":        used.Total(),
-		"input_tokens":  used.InputTokens,
-		"output_tokens": used.OutputTokens,
-		"cost_usd":      st.meter.Cost(),
+		key:                  text,
+		"turn":               st.turn,
+		"tokens":             used.Total(),
+		"input_tokens":       used.InputTokens,
+		"output_tokens":      used.OutputTokens,
+		"cache_read_tokens":  used.CacheRead,
+		"cache_write_tokens": used.CacheWrite,
+		"cost_usd":           st.meter.Cost(),
+		"api_ms":             st.spending.waited().Milliseconds(),
+		"stop_reason":        st.stopReason,
 	}
 }
 
@@ -1030,10 +1043,10 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 		_ = e.checkpoint(context.WithoutCancel(ctx), st, "cancelled")
 		e.transitionTask(st.cfg, core.TaskCancelled, "", "cancelled")
 		e.emit(st.cfg, "task.cancelled", endPayload(st, "reason", "cancelled"))
-		return fmt.Errorf("%w: stopped after turn %d", ErrCancelled, st.turn)
+		return errs.Errorf("%w: stopped after turn %d", ErrCancelled, st.turn)
 	}
 	// Context ended without an operator cancel: the wall clock ran out.
-	err := fmt.Errorf("%w: run deadline reached after turn %d", ErrBudgetExceeded, st.turn)
+	err := errs.Errorf("%w: run deadline reached after turn %d", ErrBudgetExceeded, st.turn)
 	e.failRun(st, err, "budget_exceeded")
 	return err
 }
@@ -1042,7 +1055,27 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	_ = e.checkpoint(context.WithoutCancel(context.Background()), st, state)
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
-	e.emit(st.cfg, "task.failed", endPayload(st, "error", err.Error()))
+	data := endPayload(st, "error", err.Error())
+	data["reason"] = failReason(st, err)
+	e.emit(st.cfg, "task.failed", data)
+}
+
+// failReason is why a turn failed, in the words of Claude Code's
+// terminal_reason.
+func failReason(st *runState, err error) string {
+	switch {
+	case errors.Is(err, ErrBudgetExceeded):
+		return "budget_exhausted"
+	case errors.Is(err, ErrMaxTurns):
+		return "max_turns"
+	case errors.Is(err, errPromptBlocked):
+		return "hook_stopped"
+	case st.turn == 0:
+		return "turn_setup_failed"
+	case model.IsContextOverflow(err):
+		return "prompt_too_long"
+	}
+	return "api_error"
 }
 
 // answerAlone completes a run with an answer that needed no model.
@@ -1054,7 +1087,7 @@ func (e *EngineImpl) answerAlone(st *runState, text string) (*Result, error) {
 	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: cfg.Prompt, Timestamp: st.clock(), TaskID: taskID})
 	st.tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: text, Timestamp: st.clock()})
 	if err := st.tr.Save(); err != nil {
-		return nil, fmt.Errorf("runtime: save transcript: %w", err)
+		return nil, errs.Errorf("runtime: save transcript: %w", err)
 	}
 	e.emitDeltas(cfg, text, 0)
 	_ = e.checkpoint(context.WithoutCancel(st.callerCtx), st, "completed")
@@ -1083,7 +1116,7 @@ func budgetBreach(m *BudgetMeter, now time.Time) error {
 	if len(breaches) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: %s", ErrBudgetExceeded, strings.Join(breaches, ", "))
+	return errs.Errorf("%w: %s", ErrBudgetExceeded, strings.Join(breaches, ", "))
 }
 
 // effectiveExecution merges the run, task and agent execution configs, with
@@ -1611,11 +1644,15 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	watch := e.stopwatch(cfg)
 	var out toolResult
 	ctx, comments := withComments(ctx)
-	if refused == nil {
-		ctx, refused = e.permitCall(ctx, cfg, call)
+	byHook := refused != nil
+	if !byHook {
+		if refused = cfg.Rules.refusesCall(call.Name); refused == nil {
+			ctx, refused = e.permitCall(ctx, cfg, call)
+		}
 	}
 	if refused != nil {
 		out = *refused
+		out.refused = true
 	} else {
 		out = safeDispatch(ctx, cfg, st, call)
 	}
@@ -1654,6 +1691,13 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	for k, v := range shellPreview(call.Name, out) {
 		endData[k] = v
+	}
+	if out.refused {
+		// What the model was told, whole, for a client that reports refusals.
+		endData["refused"], _ = out.Data["error"].(string)
+		if byHook {
+			endData["refused_by_hook"] = true
+		}
 	}
 	if out.Data["unsandboxed"] == true {
 		endData["unsandboxed"] = true

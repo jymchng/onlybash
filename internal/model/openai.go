@@ -5,10 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // OpenAI is a Provider backed by the OpenAI chat-completions API. It works
@@ -229,11 +230,11 @@ func (o *OpenAI) completeStream(ctx context.Context, req Request, h StreamHandle
 	encode := func(b openAIRequest) ([]byte, error) {
 		payload, err := json.Marshal(b)
 		if err != nil {
-			return nil, fmt.Errorf("openai: encode request: %w", err)
+			return nil, errs.Errorf("openai: encode request: %w", err)
 		}
 		if b.reasoningOff > 0 {
 			if payload, err = mergeBody(payload, o.cfg.Reasoning.Off); err != nil {
-				return nil, fmt.Errorf("openai: turn reasoning off: %w", err)
+				return nil, errs.Errorf("openai: turn reasoning off: %w", err)
 			}
 		}
 		return withExtraBody(payload), nil
@@ -276,7 +277,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 	resp, gaveUp, err := doWithRetry(ctx, client, func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(reqCtx, http.MethodPost, url, bytes.NewReader(payload))
 		if err != nil {
-			return nil, fmt.Errorf("openai: build request: %w", err)
+			return nil, errs.Errorf("openai: build request: %w", err)
 		}
 		httpReq.Header.Set("Content-Type", "application/json")
 		o.cfg.setAuth(httpReq, "Authorization", true)
@@ -304,7 +305,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
-		return nil, fmt.Errorf("openai: read response: %w", err)
+		return nil, errs.Errorf("openai: read response: %w", err)
 	}
 	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) {
 		return nil, errStreamRefused
@@ -318,10 +319,10 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		return nil, notAPIProblem(o.cfg, url, raw, err)
 	}
 	if out.Error != nil {
-		return nil, fmt.Errorf("openai: %s: %w", truncateForError(out.Error.Message), ErrInvalidRequest)
+		return nil, errs.Errorf("openai: %s: %w", truncateForError(out.Error.Message), ErrInvalidRequest)
 	}
 	if len(out.Choices) == 0 {
-		return nil, fmt.Errorf("openai: empty choices: %w", ErrInvalidRequest)
+		return nil, errs.Errorf("openai: empty choices: %w", ErrInvalidRequest)
 	}
 	if st != nil {
 		// A gateway that ignored "stream": the whole answer arrives at once.
@@ -456,6 +457,8 @@ func fromOpenAIResponse(in *openAIResponse) *Response {
 		stop = StopMaxTokens
 	case len(msg.ToolCalls) > 0:
 		stop = "tool_use"
+	case stop == "stop":
+		stop = "end_turn"
 	}
 	return &Response{
 		Message:    msg,

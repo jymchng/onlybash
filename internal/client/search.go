@@ -5,11 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // ErrSearchUnsupported is returned by SearchSessions when the server is from
@@ -53,7 +53,7 @@ func (c *Client) SearchSessions(ctx context.Context, query string, ids []string,
 			if errors.Is(err, io.EOF) {
 				err = io.ErrUnexpectedEOF
 			}
-			return fmt.Errorf("the answer was cut off: %w", err)
+			return errs.Errorf("the answer was cut off: %w", err)
 		}
 		visit(l)
 		if l.Done {

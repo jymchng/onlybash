@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"maps"
 	"os"
@@ -20,7 +19,9 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -92,7 +93,7 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 	if _, running := e.inflight[taskID]; running {
 		e.mu.Unlock()
 		cancel()
-		return fmt.Errorf("task %s is running: %w", taskID, core.ErrInvalidTransition)
+		return errs.Errorf("task %s is running: %w", taskID, core.ErrInvalidTransition)
 	}
 	e.inflight[taskID] = cancel
 	e.mu.Unlock()
@@ -124,12 +125,12 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 	task, err := e.srv.Store.GetTask(ctx, taskID)
 	if err != nil {
 		e.srv.turns.abandon(taskID)
-		return fmt.Errorf("load task %s: %w", taskID, err)
+		return errs.Errorf("load task %s: %w", taskID, err)
 	}
 	after := e.srv.turns.began(task.SessionID, task)
 	agent, err := e.srv.Store.GetAgent(ctx, task.AgentID)
 	if err != nil {
-		e.fail(ctx, task, fmt.Errorf("load agent %s: %w", task.AgentID, err))
+		e.fail(ctx, task, errs.Errorf("load agent %s: %w", task.AgentID, err))
 		e.srv.turns.ended(task.SessionID, task.ID)
 		return nil
 	}
@@ -194,9 +195,9 @@ func (e *Executor) lease(ctx context.Context, taskID string, cancel func()) (rel
 	owner := core.NewID("run_") // of this run alone: it never releases a later one's
 	if err := st.ClaimTask(ctx, taskID, owner, ttl); err != nil {
 		if errors.Is(err, store.ErrConflict) {
-			return nil, fmt.Errorf("task %s is running, or the server that ran it crashed less than %s ago: %w", taskID, ttl, err)
+			return nil, errs.Errorf("task %s is running, or the server that ran it crashed less than %s ago: %w", taskID, ttl, err)
 		}
-		return nil, fmt.Errorf("claim task %s: %w", taskID, err)
+		return nil, errs.Errorf("claim task %s: %w", taskID, err)
 	}
 	e.mu.Lock()
 	e.leased[owner] = cancel
@@ -455,6 +456,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		a.Model = s.providers.DefaultModel(ctx, agent.Provider)
 		agent = &a
 	}
+	if agent, err = e.allowedModel(ctx, task, session, agent, depth); err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
+	}
 	provider, err := s.providerFor(agent.Provider)
 	if err != nil {
 		e.fail(ctx, task, err)
@@ -483,6 +489,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 
 	var runSkills []skills.Skill
 	var runTools []runtime.ExternalTool
+	var about map[string]any
 	bare := task.Metadata["bare"] == "true"
 	if s.ext != nil {
 		md := task.Metadata
@@ -490,9 +497,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			// --bare: only --mcp-config servers, and no skills.
 			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true"}
 		}
-		runSkills, runTools = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+		var servers []mcp.Status
+		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
 		if bare {
 			runSkills = nil
+		}
+		if task.Metadata[core.MetaDescribe] == "true" {
+			about = s.ext.about(ctx, task.Metadata, servers)
 		}
 	}
 
@@ -548,7 +559,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		PromptCache:       promptCachePolicy(flag),
 		Prompt:            task.Input,
 		Execution:         task.Execution,
-		Events:            e.eventSink(ctx, task, session, hold),
+		Events:            s.withModelUsage(task, tally, e.eventSink(ctx, task, session, hold)),
 		Skills:            runSkills,
 		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),
@@ -601,10 +612,14 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	defs := e.agentDefs(task).Definitions
 	cfg.TaskAgents = agentdefs.List(defs)
+	if about != nil {
+		about["slash_commands"], about["agents"] = typedNames(task, runSkills), definitionNames(defs)
+		cfg.About = about
+	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
 	e.outputStyle(ctx, task, session, &cfg)
-	if cfg.RuleStore != nil && cfg.Rules == nil {
+	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
 	}
 	if cfg.Hooks, err = e.hooksFor(ctx, task, session, workdir, depth); err != nil {
@@ -804,7 +819,7 @@ func (e *Executor) transition(ctx context.Context, task *core.Task, next core.Ta
 		task.StartedAt = &now
 	}
 	if err := e.srv.Store.CompareAndSwapTask(ctx, task, prevState, prevVersion); err != nil {
-		return fmt.Errorf("transition %s -> %s: %w", prevState, next, err)
+		return errs.Errorf("transition %s -> %s: %w", prevState, next, err)
 	}
 	// The store is authoritative on version; keep the local copy in step.
 	task.Version = prevVersion + 1
@@ -880,7 +895,7 @@ func (e *Executor) approvalGate(task *core.Task) runtime.ApprovalGate {
 			RequestedAt: core.Now(),
 		}
 		if err := e.srv.Store.CreateApproval(context.WithoutCancel(ctx), apr); err != nil {
-			return fmt.Errorf("record approval: %w", err)
+			return errs.Errorf("record approval: %w", err)
 		}
 		// In autonomous/server mode the gate is async: the request is recorded and
 		// the operator decides through the API. For synchronous policies, block
@@ -962,7 +977,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 	}
 	sess.Endpoint.Subject = core.SubjectFor(sess.ID)
 	if err := e.srv.Store.CreateSession(ctx, sess); err != nil {
-		return nil, fmt.Errorf("create session: %w", err)
+		return nil, errs.Errorf("create session: %w", err)
 	}
 	e.stampAgentOwner(ctx, agent, sess.ID)
 	if e.onChange != nil {
@@ -978,7 +993,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 	task.Version = prevVersion + 1
 	if err := e.srv.Store.UpdateTask(ctx, task, prevVersion); err != nil {
 		task.Version = prevVersion // not saved: a cancelled task still has to be
-		return nil, fmt.Errorf("attach session: %w", err)
+		return nil, errs.Errorf("attach session: %w", err)
 	}
 	return sess, nil
 }
@@ -1079,7 +1094,7 @@ func (e *Executor) workspace(sess *core.Session) (string, error) {
 	dir := filepath.Join(root, "sessions", sess.ID)
 	for _, sub := range []string{"workspace", "memory", "artifact"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
-			return "", fmt.Errorf("the conversation has no folder: %w", disk.Explain(err))
+			return "", errs.Errorf("the conversation has no folder: %w", disk.Explain(err))
 		}
 	}
 	return dir, nil
@@ -1127,12 +1142,17 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	if !st.On() {
 		return sandbox.NewLocal(policy), policy.Network, nil
 	}
+	unconfined := policy
 	policy.Network = e.sandboxNetwork(agent, flag)
 	dataDir, err := e.srv.DataDir()
 	if err != nil {
 		return nil, false, err
 	}
 	ex, err := ConfinedExecutor(ctx, st, policy, extraDirs, dataDir, e.srv.sandboxProber)
+	if errors.Is(err, sandbox.ErrUnavailable) && st.MayBeMissing() {
+		slog.Warn("commands run without the sandbox: there is none here", "err", err)
+		return sandbox.NewLocal(unconfined), unconfined.Network, nil
+	}
 	if err != nil {
 		return nil, false, err
 	}
@@ -1398,7 +1418,7 @@ func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime
 			apr.SessionID = session.ID
 		}
 		if err := e.srv.Store.CreateApproval(context.WithoutCancel(ctx), apr); err != nil {
-			return nil, fmt.Errorf("record question: %w", err)
+			return nil, errs.Errorf("record question: %w", err)
 		}
 		if err := e.transition(context.WithoutCancel(ctx), task, core.TaskWaitingApproval); err != nil {
 			slog.Warn("question: mark waiting", "task_id", task.ID, "err", err)
@@ -1506,11 +1526,11 @@ func taskPermissionSettings(task *core.Task) (*config.PermissionSettings, error)
 	}
 	flag, err := config.ParseTaskFlag(task.Metadata[flagKey], false)
 	if err != nil {
-		return nil, fmt.Errorf("nothing was run: %w", err)
+		return nil, errs.Errorf("nothing was run: %w", err)
 	}
 	p, err := config.ReadTaskPermissions(settingsDir(task), ruleSources(task), flag)
 	if err != nil {
-		return nil, fmt.Errorf("nothing was run, because the permission rules of a settings file cannot be read: %w. "+
+		return nil, errs.Errorf("nothing was run, because the permission rules of a settings file cannot be read: %w. "+
 			"Correct the file, then try again; `onlybash config check` in the project's folder shows what is wrong", err)
 	}
 	return p, nil

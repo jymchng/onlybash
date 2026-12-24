@@ -5,7 +5,6 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/remote"
@@ -127,7 +127,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.transcripts = &runtime.Unsaved{Report: s.disk.failed}
 	s.closers = append(s.closers, func() error { // after everything that saves
 		if err := s.transcripts.Retry(); err != nil {
-			return fmt.Errorf("%d conversations could not be saved: %w", s.transcripts.Len(), err)
+			return errs.Errorf("%d conversations could not be saved: %w", s.transcripts.Len(), err)
 		}
 		return nil
 	})
@@ -138,7 +138,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		if cfg.DBURL != "" {
 			st, err = store.OpenPostgres(ctx, cfg.DBURL)
 			if err != nil {
-				return nil, fmt.Errorf("open postgres: %w", err)
+				return nil, errs.Errorf("open postgres: %w", err)
 			}
 			s.closers = append(s.closers, st.Close)
 		} else if opts.StatePath != "" {
@@ -148,7 +148,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			// (PRD-029, like Claude Code's per-session transcripts).
 			mem, err := store.OpenMemoryFileWithSessionLogs(opts.StatePath, filepath.Join(cfg.DataDir, "sessions"), store.DefaultDeltaBytes)
 			if mem == nil {
-				return nil, fmt.Errorf("session state: %w", err)
+				return nil, errs.Errorf("session state: %w", err)
 			}
 			if err != nil {
 				s.Logger.Warn("session state", "err", err)
@@ -186,7 +186,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		}, st)
 		if err != nil {
 			s.Close()
-			return nil, fmt.Errorf("fabric: %w", err)
+			return nil, errs.Errorf("fabric: %w", err)
 		}
 		s.closers = append(s.closers, fab.Close)
 	}
@@ -284,7 +284,7 @@ func (s *Server) Handler() http.Handler { return s.API.Handler() }
 func (s *Server) ListenAndServe(ctx context.Context) error {
 	ln, err := net.Listen("tcp", s.Config.APIAddr)
 	if err != nil {
-		return fmt.Errorf("listen %s: %w", s.Config.APIAddr, err)
+		return errs.Errorf("listen %s: %w", s.Config.APIAddr, err)
 	}
 	return s.Serve(ctx, ln)
 }

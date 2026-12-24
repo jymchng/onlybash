@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"math"
 	"net/http"
@@ -12,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -213,7 +213,7 @@ func (s *Server) findTaskByKey(ctx context.Context, key string) (*core.Task, err
 	if l, ok := s.deps.Store.(store.TaskLookupStore); ok {
 		t, err := l.FindTaskByIdempotencyKey(ctx, key)
 		if errors.Is(err, store.ErrNotFound) {
-			return nil, fmt.Errorf("%w: idempotent task", store.ErrNotFound)
+			return nil, errs.Errorf("%w: idempotent task", store.ErrNotFound)
 		}
 		return t, err
 	}
@@ -226,7 +226,7 @@ func (s *Server) findTaskByKey(ctx context.Context, key string) (*core.Task, err
 			return t, nil
 		}
 	}
-	return nil, fmt.Errorf("%w: idempotent task", store.ErrNotFound)
+	return nil, errs.Errorf("%w: idempotent task", store.ErrNotFound)
 }
 
 func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {

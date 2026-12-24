@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Server states reported by Status.
@@ -47,6 +48,8 @@ type Status struct {
 	// Unpinned names packages a project server downloads without an exact
 	// version, which an approval does not cover.
 	Unpinned []string `json:"unpinned,omitempty"`
+	// Invalid reports an entry that names no server that can be started.
+	Invalid bool `json:"-"`
 }
 
 // BoundTool is a server tool ready for a run.
@@ -142,6 +145,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 		case e.NeedsApproval:
 			st.State, st.Error = StateNeedsApproval, e.Reason
 		}
+		st.Invalid = e.Config.Validate() != nil
 		statuses[i] = st
 		if st.State != "" {
 			continue
@@ -247,7 +251,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 		err = errors.New("timed out starting the server (raise MCP_TIMEOUT, in ms)")
 	}
 	if errors.Is(err, ErrSignInAgain) {
-		err = fmt.Errorf("needs sign-in: run `onlybash mcp login %s` (or /mcp → Sign in)", e.Name)
+		err = errs.Errorf("needs sign-in: run `onlybash mcp login %s` (or /mcp → Sign in)", e.Name)
 	}
 	c.err, c.failedAt = err, time.Now()
 	return nil, key, err

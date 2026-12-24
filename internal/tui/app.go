@@ -1566,23 +1566,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 
 	case modelCatalogMsg:
-		if m.picker != nil {
-			m.picker.loading, m.picker.catalog, m.picker.err = false, msg.catalog, msg.err
-			if msg.currentModel != "" {
-				m.picker.currentModel = msg.currentModel
-				m.picker.currentProvider = msg.currentProvider
-			}
-			curProvider, curModel := m.picker.currentProvider, m.picker.currentModel
-			if curModel == "" {
-				curProvider, curModel = m.provider, m.opts.Model
-			}
-			for i, r := range m.selectableRows() {
-				if r.provider.Name == curProvider && r.model == curModel {
-					m.picker.sel = i
-				}
-			}
-		}
-		return m, nil
+		return m, m.showCatalog(msg)
 
 	case modelSetMsg:
 		if msg.err != nil {
@@ -2530,6 +2514,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.history = append(m.history, renderRuleSaved(m.styles, ev))
 	case "model.fallback":
 		m.history = append(m.history, m.noticeLine(Fallback(ev.Data)))
+		if to, _ := ev.Data["to"].(string); ev.Data["restricted"] == true {
+			m.opts.Model = to
+		}
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
@@ -3477,7 +3464,7 @@ const headerMarker = "\x00onlybash-header\x00"
 // cyclePermission advances shift+tab's permission cycle and tells the
 // server, so a running turn or workflow phase follows at its next tool call.
 func (m *model) cyclePermission() tea.Cmd {
-	return m.choosePermission(nextPerm(m.opts.Permission, m.opts.AllowBypass))
+	return m.choosePermission(nextPerm(m.opts.Permission, m.opts.AllowBypass, m.opts.NoAuto))
 }
 
 // addNotice appends a transcript notice (an agent finished, …), or holds

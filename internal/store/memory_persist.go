@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 const snapshotVersion = 1
@@ -119,13 +120,13 @@ func readSnapshot(path string) (*memorySnapshot, error) {
 	var snap memorySnapshot
 	err = json.Unmarshal(data, &snap)
 	if snap.Version > snapshotVersion { // also when its records do not decode
-		return nil, fmt.Errorf("%s was written by a newer onlybash (format %d, this one reads %d); nothing was changed: install that version again, or a newer one", path, snap.Version, snapshotVersion)
+		return nil, errs.Errorf("%s was written by a newer onlybash (format %d, this one reads %d); nothing was changed: install that version again, or a newer one", path, snap.Version, snapshotVersion)
 	}
 	if err != nil || snap.Version != snapshotVersion {
 		if err == nil {
-			err = fmt.Errorf("format %d", snap.Version)
+			err = errs.Errorf("format %d", snap.Version)
 		}
-		return nil, fmt.Errorf("the list of conversations, %s, is %w (%v); nothing was changed. To go on without it run `onlybash daemon new-state`: it keeps this file under another name and starts with an empty list", path, ErrDamaged, err)
+		return nil, errs.Errorf("the list of conversations, %s, is %w (%v); nothing was changed. To go on without it run `onlybash daemon new-state`: it keeps this file under another name and starts with an empty list", path, ErrDamaged, err)
 	}
 	return &snap, nil
 }
@@ -136,9 +137,9 @@ func SetDamagedAside(path string) (string, error) {
 	_, err := readSnapshot(path)
 	switch {
 	case err == nil:
-		return "", fmt.Errorf("%s is not damaged; nothing was changed", path)
+		return "", errs.Errorf("%s is not damaged; nothing was changed", path)
 	case errors.Is(err, fs.ErrNotExist):
-		return "", fmt.Errorf("there is no %s; nothing was changed", path)
+		return "", errs.Errorf("there is no %s; nothing was changed", path)
 	case !errors.Is(err, ErrDamaged):
 		return "", err
 	}

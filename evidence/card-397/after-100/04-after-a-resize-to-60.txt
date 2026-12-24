@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  qwen3:8b
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-397/home/proj
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model  current: ollama · qwen3:8b
+  ⌕ type to filter providers and models
+  Ollama  ollama  ● running · 3 models
+  ❯ qwen3:8b ✔
+    gemma3:4b
+    llama3.2:3b
+  standin (default)  standin  ● ready
+    standin-1
+  llama.cpp server  llamacpp  ○ not running · start: llama-…
+  LM Studio  lmstudio  ○ not running · start: lms server st…
+  vLLM  vllm  ○ not running: another program has its address
+  Anthropic  anthropic  ○ needs $ANTHROPIC_API_KEY
+  Azure OpenAI  azure  ○ needs $AZURE_OPENAI_API_KEY
+  Cerebras  cerebras  ○ needs $CEREBRAS_API_KEY
+  ChatGPT subscription  chatgpt  ○ onlybash auth login chat…
+  Command Code  commandcode  ○ needs $COMMANDCODE_API_KEY
+  DeepSeek  deepseek  ○ needs $DEEPSEEK_API_KEY
+  Fireworks AI  fireworks  ○ needs $FIREWORKS_API_KEY
+  ↓ 10 more
+  Scope: default for new sessions · tab to change
+  ↑/↓ to select · enter to apply · ctrl+s this session only
+  · type to filter · esc to close
+

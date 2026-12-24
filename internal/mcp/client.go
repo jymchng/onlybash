@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -192,9 +193,9 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 	if err := c.call(ctx, "initialize", params, &init); err != nil {
 		_ = t.close()
 		if s := t.stderr(); s != "" {
-			err = fmt.Errorf("%w (stderr: %s)", err, s)
+			err = errs.Errorf("%w (stderr: %s)", err, s)
 		}
-		return nil, fmt.Errorf("initialize: %w", err)
+		return nil, errs.Errorf("initialize: %w", err)
 	}
 	if h, ok := t.(*httpTransport); ok {
 		h.setProtocol(init.ProtocolVersion)
@@ -216,7 +217,7 @@ func (c *Client) call(ctx context.Context, method string, params, out any) error
 		return nil
 	}
 	if err := json.Unmarshal(raw, out); err != nil {
-		return fmt.Errorf("%s: decode result: %w", method, err)
+		return errs.Errorf("%s: decode result: %w", method, err)
 	}
 	return nil
 }
@@ -298,7 +299,7 @@ func startStdio(cfg ServerConfig, dir string) (*stdioTransport, error) {
 	t := &stdioTransport{cmd: cmd, stdin: stdin, pending: map[string]chan message{}, done: make(chan struct{}), errBuf: &tailBuffer{max: 4096}}
 	cmd.Stderr = t.errBuf
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("start %s: %w", cfg.Command, err)
+		return nil, errs.Errorf("start %s: %w", cfg.Command, err)
 	}
 	go t.readLoop(stdout)
 	return t, nil
@@ -325,7 +326,7 @@ func (t *stdioTransport) readLoop(r io.Reader) {
 	_ = t.cmd.Wait()
 	t.mu.Lock()
 	if s := strings.TrimSpace(t.errBuf.String()); s != "" {
-		err = fmt.Errorf("%w (stderr: %s)", err, lastLine(s))
+		err = errs.Errorf("%w (stderr: %s)", err, lastLine(s))
 	}
 	t.err = err
 	close(t.done)
@@ -544,11 +545,11 @@ func (t *httpTransport) post(ctx context.Context, m message) (*http.Response, er
 		msg := strings.TrimSpace(string(b))
 		switch {
 		case resp.StatusCode == http.StatusUnauthorized && t.token != nil:
-			return nil, fmt.Errorf("HTTP 401 unauthorized: the OAuth token was refused; sign in again (onlybash mcp login) (%s)", msg)
+			return nil, errs.Errorf("HTTP 401 unauthorized: the OAuth token was refused; sign in again (onlybash mcp login) (%s)", msg)
 		case resp.StatusCode == http.StatusUnauthorized:
-			return nil, fmt.Errorf("HTTP 401 unauthorized: set the server's credentials in \"headers\" or \"auth\": \"oauth\" (%s)", msg)
+			return nil, errs.Errorf("HTTP 401 unauthorized: set the server's credentials in \"headers\" or \"auth\": \"oauth\" (%s)", msg)
 		}
-		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, msg)
+		return nil, errs.Errorf("HTTP %d: %s", resp.StatusCode, msg)
 	}
 	return resp, nil
 }
@@ -569,7 +570,7 @@ func (t *httpTransport) roundTrip(ctx context.Context, id int64, method string, 
 		err = json.NewDecoder(io.LimitReader(resp.Body, maxMessage)).Decode(&m)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", method, err)
+		return nil, errs.Errorf("%s: %w", method, err)
 	}
 	if m.Error != nil {
 		return nil, m.Error

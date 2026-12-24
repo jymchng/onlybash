@@ -10,12 +10,12 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -100,7 +100,7 @@ func (sp *spawner) spawnFabric(ctx context.Context, req runtime.SpawnRequest) (*
 		}
 	}
 	if req.Workspace != nil && req.Workspace.Git != nil && req.Workspace.Git.FromLocal {
-		return nil, fmt.Errorf("workspace.git.from_local cannot go through the cluster fabric; machine %q needs workspace.dir or workspace.git.url", host)
+		return nil, errs.Errorf("workspace.git.from_local cannot go through the cluster fabric; machine %q needs workspace.dir or workspace.git.url", host)
 	}
 	// Register the spawner so the target sees a live session of this
 	// machine as the source.
@@ -155,17 +155,17 @@ func (sp *spawner) spawnFabric(ctx context.Context, req runtime.SpawnRequest) (*
 	wait := in.await(corr)
 	defer in.forget(corr)
 	if err := srv.Fabric.Send(ctx, m); err != nil {
-		return nil, fmt.Errorf("ask machine %q: %w", host, err)
+		return nil, errs.Errorf("ask machine %q: %w", host, err)
 	}
 	timer := time.NewTimer(fabricSpawnWait)
 	defer timer.Stop()
 	select {
 	case ans := <-wait:
 		if ans.Type != core.MsgDelegationResponse {
-			return nil, fmt.Errorf("machine %q answered %s: %s", host, ans.Type, payloadString(ans.Payload, "error"))
+			return nil, errs.Errorf("machine %q answered %s: %s", host, ans.Type, payloadString(ans.Payload, "error"))
 		}
 		if payloadString(ans.Payload, "status") != "accepted" {
-			return nil, fmt.Errorf("machine %q refused: %s", host, firstNonEmpty(payloadString(ans.Payload, "error"), payloadString(ans.Payload, "reason"), "no reason given"))
+			return nil, errs.Errorf("machine %q refused: %s", host, firstNonEmpty(payloadString(ans.Payload, "error"), payloadString(ans.Payload, "reason"), "no reason given"))
 		}
 		res := &runtime.SpawnResult{
 			SessionID: host + ":" + payloadString(ans.Payload, "session_id"), TaskID: host + ":" + payloadString(ans.Payload, "task_id"),
@@ -178,7 +178,7 @@ func (sp *spawner) spawnFabric(ctx context.Context, req runtime.SpawnRequest) (*
 		}})
 		return res, nil
 	case <-timer.C:
-		return nil, fmt.Errorf("machine %q did not answer within %s; the session may still start there: session_status action=list shows it once it does", host, fabricSpawnWait)
+		return nil, errs.Errorf("machine %q did not answer within %s; the session may still start there: session_status action=list shows it once it does", host, fabricSpawnWait)
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -370,7 +370,7 @@ func (m *messenger) sendFabric(ctx context.Context, r *recipient, message string
 	machine := srv.Fabric.MachineID()
 	text := remoteText(m.senderName(ctx), m.session.ID+" on machine "+machine, machine+":"+m.session.ID, message)
 	if err := srv.remote.asks(ctx, mirror.ID, m.session.ID, ""); err != nil {
-		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}
 	corr := core.NewID(core.PrefixMessage)
 	msg := &core.Message{
@@ -387,7 +387,7 @@ func (m *messenger) sendFabric(ctx context.Context, r *recipient, message string
 	wait := srv.inbox.await(corr)
 	defer srv.inbox.forget(corr)
 	if err := srv.Fabric.Send(ctx, msg); err != nil {
-		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}
 	d := &runtime.Delivery{To: r.Name, SessionID: mirror.ID, Status: "sent"}
 	timer := time.NewTimer(5 * time.Second)
@@ -395,7 +395,7 @@ func (m *messenger) sendFabric(ctx context.Context, r *recipient, message string
 	select {
 	case ans := <-wait:
 		if ans.Type == core.MsgTaskFailed {
-			return nil, fmt.Errorf("message %s: %s", r.Name, firstNonEmpty(payloadString(ans.Payload, "error"), payloadString(ans.Payload, "reason")))
+			return nil, errs.Errorf("message %s: %s", r.Name, firstNonEmpty(payloadString(ans.Payload, "error"), payloadString(ans.Payload, "reason")))
 		}
 		d.Status = firstNonEmpty(payloadString(ans.Payload, "status"), "started")
 		if tid := payloadString(ans.Payload, "task_id"); tid != "" {
@@ -427,7 +427,7 @@ func (sp *spawner) fabricStop(ctx context.Context, m *core.Session) (*runtime.Sp
 		msg.Source.AgentID = "onlybash-machine"
 	}
 	if err := srv.Fabric.Send(ctx, msg); err != nil {
-		return nil, fmt.Errorf("stop %s: %w", m.ID, err)
+		return nil, errs.Errorf("stop %s: %w", m.ID, err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {

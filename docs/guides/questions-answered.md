@@ -227,7 +227,7 @@ What limits it:
 - The host can refuse every remote spawn with `acceptRemoteSpawn: false`.
 - The model never sees a host's URL or token.
 
-**Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks (only [dangerous removals](../configuration.md#dangerous-removals) do).
+**Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks (only `ask` rules and [dangerous removals](../configuration.md#dangerous-removals) do).
 
 ## Can I use a machine I can only reach by SSH?
 
@@ -447,6 +447,12 @@ repository, also for those you worked in before: git itself can start programs
 that the repository's configuration names. Answer yes once, and neither its
 worktrees nor later changes to its settings ask again. A script that uses `--bg`
 in a repository needs `onlybash trust` run there first; `-p` never asks.
+
+## How do I use my local models (Ollama, LM Studio)?
+
+Start the server, open `/model` and press Enter on one of its models: they stand
+at the top. If the server is not running, `/model` says how to start it. More under
+[Local models](../configuration.md#local-models).
 
 ## Can I use OnlyBash with a screen reader?
 

@@ -74,6 +74,7 @@ type Options struct {
 	PromptArgument                string // the part of InitialPrompt that was not piped in
 	StatusLineCommand             string // statusLine setting: its output shows under the footer
 	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
+	NoLocalModels                 bool   // localModelDetection: false
 	ScreenReader                  string // screen reader mode, by what it was turned on: flag, env or settings
 	ReduceMotion                  bool   // prefersReducedMotion setting
 	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt
@@ -109,7 +110,9 @@ type Options struct {
 	// AllowBypass adds "bypass permissions" to the cycle
 	// (--dangerously-skip-permissions).
 	AllowBypass bool
-	Version     string
+	// NoAuto takes auto mode out of it (permissions.disableAutoMode).
+	NoAuto  bool
+	Version string
 	// UpdatedFrom is the version before the last update ("" when not known);
 	// JustUpdated is true at the first start since.
 	UpdatedFrom string
@@ -941,11 +944,15 @@ func permStyle(st *styles, p core.PermissionMode) style {
 // permOrder is the shift+tab cycle, as Claude Code's.
 var permOrder = []core.PermissionMode{core.PermAuto, core.PermManual, core.PermAcceptEdits, core.PermPlan}
 
-// nextPerm is the mode after p; bypass joins the cycle when allowed.
-func nextPerm(p core.PermissionMode, allowBypass bool) core.PermissionMode {
+// nextPerm is the mode after p; bypass joins the cycle when allowed, and auto
+// leaves it when the settings forbid it.
+func nextPerm(p core.PermissionMode, allowBypass, noAuto bool) core.PermissionMode {
 	order := permOrder
+	if noAuto {
+		order = order[1:]
+	}
 	if allowBypass {
-		order = append(append([]core.PermissionMode{}, permOrder...), core.PermBypass)
+		order = append(append([]core.PermissionMode{}, order...), core.PermBypass)
 	}
 	if p == "" {
 		p = core.PermAuto
@@ -955,7 +962,7 @@ func nextPerm(p core.PermissionMode, allowBypass bool) core.PermissionMode {
 			return order[(i+1)%len(order)]
 		}
 	}
-	return core.PermAuto
+	return order[0]
 }
 
 // RenderEvent turns a streamed core.Event into a printable line.
@@ -1071,7 +1078,11 @@ func (m *model) reviewNotice(d map[string]any) string {
 func Fallback(data map[string]any) string {
 	from, _ := data["from"].(string)
 	to, _ := data["to"].(string)
-	return core.SwitchedModel(from, to)
+	if data["restricted"] == true {
+		return "The settings do not allow the model " + from + " (availableModels, deniedModels). This conversation uses " + to
+	}
+	limited, _ := data["rate_limited"].(bool)
+	return core.SwitchedModel(from, to, limited)
 }
 
 // EffortOff words the model.effort_off event: the provider refused the

@@ -1,0 +1,8 @@
+$ onlybash -p --permission-mode auto "run: cat .env"
+The command said: {"error":"This action needs the user's permission (auto mode), and nobody can be asked here. The rule \"Bash(cat *)\" in the settings asks the user first. Report what you need to do instead of doing i
+$ onlybash -p --permission-mode manual "run: cat .env"
+The command said: {"error":"This action needs the user's permission (manual mode), and nobody can be asked here. The rule \"Bash(cat *)\" in the settings asks the user first. Report what you need to do instead of doing
+$ onlybash -p --permission-mode bypassPermissions "run: cat .env"
+The command said: {"error":"This action needs the user's permission (bypass permissions mode), and nobody can be asked here. The rule \"Bash(cat *)\" in the settings asks the user first. Report what you need to do inst
+$ onlybash -p "run: ls"
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"main.go\n","timed_out":false}

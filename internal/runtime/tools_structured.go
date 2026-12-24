@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -64,18 +65,18 @@ func structuredOutputTool(schema map[string]any) tool {
 // validator.
 func checkSchema(schema map[string]any, v any, path string) error {
 	if enum, ok := schema["enum"].([]any); ok && !inEnum(enum, v) {
-		return fmt.Errorf("%s is not one of %v", path, enum)
+		return errs.Errorf("%s is not one of %v", path, enum)
 	}
 	switch t, _ := schema["type"].(string); t {
 	case "object":
 		obj, ok := v.(map[string]any)
 		if !ok {
-			return fmt.Errorf("%s must be an object", path)
+			return errs.Errorf("%s must be an object", path)
 		}
 		if req, ok := schema["required"].([]any); ok {
 			for _, r := range req {
 				if _, ok := obj[fmt.Sprint(r)]; !ok {
-					return fmt.Errorf("%s.%v is required", path, r)
+					return errs.Errorf("%s.%v is required", path, r)
 				}
 			}
 		}
@@ -92,7 +93,7 @@ func checkSchema(schema map[string]any, v any, path string) error {
 	case "array":
 		arr, ok := v.([]any)
 		if !ok {
-			return fmt.Errorf("%s must be an array", path)
+			return errs.Errorf("%s must be an array", path)
 		}
 		if items, ok := schema["items"].(map[string]any); ok {
 			for i, x := range arr {
@@ -103,20 +104,20 @@ func checkSchema(schema map[string]any, v any, path string) error {
 		}
 	case "string":
 		if _, ok := v.(string); !ok {
-			return fmt.Errorf("%s must be a string", path)
+			return errs.Errorf("%s must be a string", path)
 		}
 	case "integer":
 		f, ok := v.(float64)
 		if !ok || f != float64(int64(f)) {
-			return fmt.Errorf("%s must be an integer", path)
+			return errs.Errorf("%s must be an integer", path)
 		}
 	case "number":
 		if _, ok := v.(float64); !ok {
-			return fmt.Errorf("%s must be a number", path)
+			return errs.Errorf("%s must be a number", path)
 		}
 	case "boolean":
 		if _, ok := v.(bool); !ok {
-			return fmt.Errorf("%s must be a boolean", path)
+			return errs.Errorf("%s must be a boolean", path)
 		}
 	}
 	return nil

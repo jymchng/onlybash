@@ -143,14 +143,14 @@ Accepted by `onlybash` and `onlybash chat`:
 |---|---|
 | `-p`, `--print` | Print the response and exit. Ctrl+C, `SIGTERM` or a closed terminal (not under `nohup`) stops the turn, its running command, and the subagents and background commands it started; JSON output still ends with a result (`is_error`, `Interrupted`), and the exit code is 128 plus the signal: 130, 143 or 129. A second Ctrl+C does not wait for the daemon. A `stream-json` run whose output is closed (`\| head -1`) or cannot be written stops too, at the next line it writes; until then a running command goes on. `kill -9` cannot be noticed: the turn goes on |
 | `--input-format text\|stream-json` | With `-p`: `stream-json` reads one user message per stdin line (`{"type":"user","message":{"role":"user","content":…}}`), each a turn of the same session; needs `--output-format stream-json` |
-| `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`); `stream-json` needs `--verbose`. Background shells the run leaves running are named in one line on stderr (text) or in the result's `background_shells: [{id, command}]` (JSON), which is absent when there are none. On a terminal, control sequences other than colours are left out; a pipe or file gets the text unchanged |
+| `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`; fields: [below](#what-a-script-reads-from--p)); `stream-json` needs `--verbose`. Background shells the run leaves running are named in one line on stderr (text) or in the result's `background_shells: [{id, command}]` (JSON), which is absent when there are none. On a terminal, control sequences other than colours are left out; a pipe or file gets the text unchanged |
 | `--verbose` | With `-p` and text output: a running command's new output lines on stderr, as they arrive (stdout is unchanged); with `--goal-max` each line names its goal or phase. Required by `stream-json`; changes nothing in `json` |
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
 | `--bg`, `--background`; `-n`, `--name` | Start in the background; name the session |
 | `--goal-max`, `--goal-flow` INTENT; `--goal-max-goals FILE`; `--skip-clarify` | Start a goal-max run (above) |
 | `--provider`, `--model` | Choose the provider and model for this conversation |
 | `--permission-mode` | `auto`, `manual` (`default`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` |
-| `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle. It asks only before [dangerous removals](configuration.md#dangerous-removals). The command sandbox, if on, stays on |
+| `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle. It asks only about what an `ask` rule names and before [dangerous removals](configuration.md#dangerous-removals). The command sandbox, if on, stays on |
 | `--allow-dangerously-skip-permissions` | Accepted for Claude Code compatibility; bypass mode is in the cycle by default |
 | `--mode` | Autonomy mode: `guided`, `adaptive`, `autonomous` (default) |
 | `--max-budget-usd` | Cost limit of a print-mode task (omitted or `0` = unlimited) |
@@ -184,6 +184,45 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--disallowed-tools` / `--disallowedTools RULES` | Rules refused; a bare tool name (`WebSearch`) or a glob (`Web*`, `mcp__*`, `*`) removes the tool from the model's list |
 | `--agent` | Use an existing agent instead of an ephemeral one |
 | `--json` | Machine-readable output |
+
+### What a script reads from `-p`
+
+`--output-format stream-json` prints one JSON object per line, `json` only the
+last of them. The names are those of Claude Code's Agent SDK. Each line has a
+`uuid` and the `session_id`.
+
+| Line | Fields |
+| --- | --- |
+| `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (skills and commands a prompt can start with); `agents`; `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
+| `system`/`api_retry` | A model request waits to be sent again: `attempt`, `max_retries`, `retry_delay_ms`, `error_status` (`null` without an answer), `error` (`rate_limit`, `overloaded`, `server_error`, `authentication_failed`, `unknown`) |
+| `system`/`permission_denied` | A call was refused: `tool_name`, `tool_use_id`, `message` (what the model was told). Not for a refusal by a `PreToolUse` hook, and never with `--permission-prompt-tool` |
+| `result`, the last one | `subtype`, `is_error`, `result`, `num_turns`, `duration_ms`, `duration_api_ms`, `stop_reason` (why the model's last reply ended), `terminal_reason` (why the run ended), `usage`, `modelUsage`, `total_cost_usd`, `permission_denials` (`tool_name`, `tool_use_id`, `tool_input`; every refused call, by a hook too) |
+
+`usage` counts the conversation's own requests, with
+`cache_read_input_tokens` and `cache_creation_input_tokens`. `modelUsage` and
+`total_cost_usd` count subagents and goal checks too, as in Claude Code.
+
+**`total_cost_usd` is `null` when the price of a model is not known**, also when
+only one of several has none; that model's `costUSD` in `modelUsage` is `null`.
+A turn that used no model costs `0`. [`modelPricing`](configuration.md) sets a
+price.
+
+`terminal_reason` is `completed`, `max_turns`, `budget_exhausted`,
+`prompt_too_long`, `api_error`, `hook_stopped`, `turn_setup_failed`,
+`aborted_tools` or `aborted_streaming` (stopped while a tool ran, or not), and
+`null` when it is not known. `subtype` is `success`, `error_max_turns`,
+`error_max_budget_usd` or `error_during_execution`.
+
+Unlike Claude Code: `modelUsage` has no `contextWindow` and `maxOutputTokens`,
+which providers do not all tell; `slash_commands` leaves out built-in commands;
+and what a subagent was refused is in its own task, not in these lines.
+
+```bash
+# Fail when a server did not load, or when anything was refused.
+onlybash -p "…" --output-format stream-json --verbose > run.jsonl
+jq -e 'select(.subtype=="init") | all(.mcp_servers[]; .status=="connected")' run.jsonl
+jq -e 'select(.type=="result") | .permission_denials == []' run.jsonl
+```
 
 ## Slash commands
 

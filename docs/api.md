@@ -138,6 +138,21 @@ are cached for 10 minutes; `ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS`
 bounds each request (default 4000). `error` explains a failed discovery.
 `default_model` appears only when settings name one: otherwise a new agent
 gets the first model of `models`, and top-level `"model"` is that model.
+
+**Servers on the daemon's own computer** (built-in: Ollama, LM Studio, vLLM and
+llama.cpp) are looked for by themselves ([how](configuration.md#local-models)).
+The answer never waits for that look: `detecting: true` says that one is under
+way, so ask again in a moment. It has, for each of them:
+
+| Field | Meaning |
+| --- | --- |
+| `reachable` | something listens at the address |
+| `detected` | it answered as a model server; `configured` is then `true` too, unless it asks for a key (`error` says so). `models` may be empty |
+| `start` | the command that starts the server |
+
+Without `reachable` and `detected`, nobody has looked yet or detection is off. What was
+found is kept for 3 minutes. `?detect=now` looks again, `?detect=off` does not
+look and leaves the two out; any other value is an HTTP 400 (`detect_invalid`).
 `no_vision` lists the provider's models known to take no images: its list says
 so, or one refused an image since the daemon started; most lists say nothing.
 The settings' `availableModels` filters every list (exact ids, or prefixes
@@ -640,8 +655,8 @@ A change sends `session.changed` on `GET /v1/events/stream`.
 | `manual` | ask | ask unless read-only (`ls`, `git status`, `grep` …) | ask |
 | `acceptEdits` | run | ask unless read-only or `mkdir`/`touch`/`cp`/`mv` | ask |
 | `plan` | refused | read-only only | web runs, MCP asks |
-| `dontAsk` | refused | refused unless read-only | refused |
-| `bypassPermissions` | run | run | run |
+| `dontAsk` | refused | refused unless read-only (and no `ask` rule names it) | refused |
+| `bypassPermissions` | run | run | run (`ask` rules still prompt) |
 
 An `rm` or `rmdir` on the home folder, the disk or the working folder is asked
 about in `auto`, `manual`, `acceptEdits` and `bypassPermissions`, whatever the
@@ -654,7 +669,8 @@ bypass mode.
 
 The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
-`ask` rule prompts (except in bypass), an `allow` rule runs without a
+`ask` rule prompts (bypass included; where nobody can answer the call is refused
+and the result names the rule), an `allow` rule runs without a
 prompt (plan mode still refuses changes; in `dontAsk` it is the only way
 through). `Read(path)` and `Edit(path)` rules in `deny` and `ask` also apply to a `bash` command that names the file, as far as it can be [recognised](configuration.md#what-path-rules-see-in-a-command).
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
@@ -908,6 +924,10 @@ stdout line, `(No output)`, or `Error: Exit code N`), `output` (up to 12
 further stdout lines), `stderr` (stderr lines, at least the first two) and
 `more` (lines left out).
 
+When a rule, a mode, a hook or the person did not let a call run, its
+`tool.end` has `refused`: what the model was told. `refused_by_hook` is `true`
+when a `PreToolUse` hook decided it.
+
 A call that runs an on-demand MCP tool through the `mcp` tool is reported as the
 tool it runs: `tool` and `name` are `mcp__<server>__<tool>`, `arguments` the
 inner arguments, and both events carry `"via": "mcp"`. The transcript keeps the
@@ -1040,7 +1060,7 @@ Task metadata `fallback_model` (comma separated) lists models the runtime
 goes on with, in order, when the turn's model is not available: its server
 failed, was overloaded or limited the rate until the retries ran out, or it
 does not exist. It goes before the setting `fallbackModel`. Each switch emits
-`model.fallback` (`from`, `to`, `error`, `turn`); the task stays on the model
+`model.fallback` (`from`, `to`, `error`, `rate_limited`, `turn`; or `restricted: true` when the settings do not allow `from`); the task stays on the model
 that answers, and the next one begins with its own model again. The first reply of the other
 model carries the sentence for it as `notice` in the transcript. A
 lost connection, a refused key, an invalid request and a prompt that is too
@@ -1079,6 +1099,21 @@ written only after the task is stored as `COMPLETED`, so `GET
 finished". (Older daemons wrote the runtime's own completion event
 first, while the task was still `RUNNING`, and a second one followed.) `onlybash -p --output-format
 json|stream-json` builds Claude Code's result object from it.
+
+`task.completed`, `task.failed` and `task.cancelled` also say `cache_read_tokens`,
+`cache_write_tokens`, `api_ms` (how long the model's replies took, with the
+waits before a retry; a request that got no reply is not in it) and `stop_reason` (why its last reply ended, `""` without
+one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
+`max_turns`, `budget_exhausted`, `prompt_too_long`, `hook_stopped`,
+`api_error`, `turn_setup_failed`; it is absent when the run could not begin.
+
+With the task metadata `describe` = `true`, which `onlybash -p` sets for JSON
+output, `task.started` has `about`: `tools`, `mcp_servers`, `mcp_server_errors`,
+`slash_commands`, `agents`, `plugins` and `plugin_errors`, as in the
+[init line](reference.md#what-a-script-reads-from--p); and the last event has
+`model_usage`, one row for each model the turn, its subagents and its goal
+checks used (`name`, the token counts, `cost_usd`, which is `null` when no
+reply had a known price, and `unpriced_tokens`).
 
 ### Subagent lifecycle events
 

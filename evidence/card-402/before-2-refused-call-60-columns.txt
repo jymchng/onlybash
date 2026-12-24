@@ -1,0 +1,23 @@
+$ onlybash --permission-mode manual -p 'call: bash {"command
+":"rm main.go"}' --verbose --output-format stream-json | jq
+'select(.subtype=="permission_denied" or .type=="result")'
+{
+  "duration_ms": 88,
+  "is_error": false,
+  "num_turns": 2,
+  "result": "RESULT: {\"error\":\"This action needs the user
+'s permission (manual mode), and nobody can be asked here. R
+eport what you need to do instead of doing it.\",\"ok\":fals
+e}",
+  "session_id": "ses_my1p1fce4e317de62f3f3f72",
+  "stop_reason": "end_turn",
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "total_cost_usd": 0.0005600000000000001,
+  "type": "result",
+  "usage": {
+    "input_tokens": 200,
+    "output_tokens": 40
+  }
+}
+$

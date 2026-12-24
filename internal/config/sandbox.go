@@ -11,8 +11,8 @@ import (
 )
 
 // SandboxSettings is settings "sandbox" (PRD-060). Without "mode" the object
-// is Claude Code's and is ignored, so that an upgrade never turns a sandbox
-// on. Field names under filesystem are Claude Code's.
+// is Claude Code's: it counts when "enabled" is true (ownSandbox). Field
+// names under filesystem are Claude Code's.
 type SandboxSettings struct {
 	// Comment is ignored; it documents the block.
 	Comment Comment `json:"$comment,omitempty"`
@@ -27,6 +27,9 @@ type SandboxSettings struct {
 	// a prompt (default false). PRD-061.
 	AllowUnsandboxed *bool `json:"allowUnsandboxed,omitempty"`
 	AutoAllow        *bool `json:"autoAllow,omitempty"`
+	// FailIfUnavailable: true stops the start where there is no sandbox,
+	// false lets commands run without one. Unset, no command runs there.
+	FailIfUnavailable *bool `json:"failIfUnavailable,omitempty"`
 	// Filesystem adds paths, absolute or starting with ~/.
 	Filesystem SandboxFilesystem `json:"filesystem,omitzero"`
 }
@@ -128,6 +131,7 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 			*own = managed
 		}
 	}
+	out.FailIfUnavailable = requiredBy(s, m)
 	stricter(&out.AllowUnsandboxed, m.AllowUnsandboxed)
 	stricter(&out.AutoAllow, m.AutoAllow)
 	if len(m.Filesystem.AllowWrite) > 0 {
@@ -136,6 +140,27 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 	out.Filesystem.DenyWrite = appendNew(append([]string{}, s.Filesystem.DenyWrite...), m.Filesystem.DenyWrite...)
 	out.Filesystem.DenyRead = appendNew(append([]string{}, s.Filesystem.DenyRead...), m.Filesystem.DenyRead...)
 	return &out
+}
+
+// requiredBy is the stricter FailIfUnavailable of the two that are on: true,
+// then unset, then false.
+func requiredBy(a, b *SandboxSettings) *bool {
+	if !a.On() {
+		return b.FailIfUnavailable
+	}
+	if !b.On() || a.FailIfUnavailable != nil && *a.FailIfUnavailable {
+		return a.FailIfUnavailable
+	}
+	if b.FailIfUnavailable == nil || *b.FailIfUnavailable {
+		return b.FailIfUnavailable
+	}
+	return a.FailIfUnavailable
+}
+
+// MayBeMissing reports that commands run without the sandbox where there is
+// none.
+func (s *SandboxSettings) MayBeMissing() bool {
+	return s.On() && s.FailIfUnavailable != nil && !*s.FailIfUnavailable
 }
 
 func modeRank(mode string) int {

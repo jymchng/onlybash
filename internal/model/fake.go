@@ -2,9 +2,10 @@ package model
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"unicode/utf8"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // FakeTurn is one scripted completion. Err, when set, makes Complete return the
@@ -100,7 +101,7 @@ func (f *Fake) Complete(ctx context.Context, req Request) (*Response, error) {
 
 	turn := f.script[call]
 	if turn.Err != nil {
-		return nil, fmt.Errorf("fake turn %d: %w", call, turn.Err)
+		return nil, errs.Errorf("fake turn %d: %w", call, turn.Err)
 	}
 	resp := &Response{
 		Message: Message{

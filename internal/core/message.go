@@ -2,8 +2,9 @@ package core
 
 import (
 	"encoding/json"
-	"fmt"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // MessageType enumerates the AMP message categories.
@@ -136,22 +137,22 @@ const MaxHops = 16
 // Validate checks the envelope for structural correctness.
 func (m *Message) Validate() error {
 	if m.MessageID == "" {
-		return fmt.Errorf("message_id is required")
+		return errs.Errorf("message_id is required")
 	}
 	if m.Type == "" {
-		return fmt.Errorf("message_type is required")
+		return errs.Errorf("message_type is required")
 	}
 	if m.Source.SessionID == "" && m.Source.AgentID == "" {
-		return fmt.Errorf("source agent_id or session_id is required")
+		return errs.Errorf("source agent_id or session_id is required")
 	}
 	if m.Destination.SessionID == "" && m.Destination.AgentID == "" && m.Destination.MachineID == "" {
-		return fmt.Errorf("destination agent_id, session_id or machine_id is required")
+		return errs.Errorf("destination agent_id, session_id or machine_id is required")
 	}
 	if m.Hops > MaxHops {
-		return fmt.Errorf("message exceeded max hops (%d)", MaxHops)
+		return errs.Errorf("message exceeded max hops (%d)", MaxHops)
 	}
 	if m.Delivery.Mode != "" && m.Delivery.Mode != DeliveryDurable && m.Delivery.Mode != DeliveryBestEffort {
-		return fmt.Errorf("unknown delivery mode %q", m.Delivery.Mode)
+		return errs.Errorf("unknown delivery mode %q", m.Delivery.Mode)
 	}
 	return nil
 }

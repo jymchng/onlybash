@@ -3,12 +3,12 @@ package fabric
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path"
 	"strings"
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // defaultMaxQueue is the per-subscription queue depth used when the caller
@@ -204,7 +204,7 @@ func (s *memorySubscription) enqueue(m *core.Message) error {
 	case s.queue <- cloneMessage(m):
 		return nil
 	default:
-		return fmt.Errorf("%w: subject %q", ErrQueueFull, s.subject)
+		return errs.Errorf("%w: subject %q", ErrQueueFull, s.subject)
 	}
 }
 
@@ -217,7 +217,7 @@ func (s *memorySubscription) deliverSync(ctx context.Context, m *core.Message) e
 		return nil
 	case s.sem <- struct{}{}:
 	default:
-		return fmt.Errorf("%w: subject %q", ErrQueueFull, s.subject)
+		return errs.Errorf("%w: subject %q", ErrQueueFull, s.subject)
 	}
 	defer func() { <-s.sem }()
 	return s.handler(ctx, cloneMessage(m))

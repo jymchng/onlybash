@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Anthropic is a Provider backed by the Anthropic Messages API.
@@ -22,7 +23,7 @@ var _ Provider = (*Anthropic)(nil)
 // unless KeyOptional is set, and BaseURL defaults to https://api.anthropic.com.
 func NewAnthropic(cfg ProviderConfig) (*Anthropic, error) {
 	if strings.TrimSpace(cfg.APIKey) == "" && !cfg.KeyOptional {
-		return nil, fmt.Errorf("anthropic: api key is required")
+		return nil, errs.Errorf("anthropic: api key is required")
 	}
 	// No built-in model: it comes from settings, /model or the provider's
 	// own /models list (OnlyBash never hardcodes model details).
@@ -166,7 +167,7 @@ func (a *Anthropic) completeStream(ctx context.Context, req Request, h StreamHan
 	payload, err := json.Marshal(body)
 	payload = withExtraBody(payload)
 	if err != nil {
-		return nil, fmt.Errorf("anthropic: encode request: %w", err)
+		return nil, errs.Errorf("anthropic: encode request: %w", err)
 	}
 	url := a.cfg.anthropicURL("messages")
 	st := &streamState{h: h, keepReasoning: a.cfg.Reasoning.Replay == ReplayThinking}
@@ -180,7 +181,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 	resp, gaveUp, err := doWithRetry(ctx, client, func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 		if err != nil {
-			return nil, fmt.Errorf("anthropic: build request: %w", err)
+			return nil, errs.Errorf("anthropic: build request: %w", err)
 		}
 		httpReq.Header.Set("Content-Type", "application/json")
 		a.cfg.setAuth(httpReq, "x-api-key", false)
@@ -204,7 +205,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
-		return nil, fmt.Errorf("anthropic: read response: %w", err)
+		return nil, errs.Errorf("anthropic: read response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, withGaveUp(statusProblem(a.cfg, modelName, url, resp.StatusCode, raw), gaveUp)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -173,7 +174,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	if opts.warm != nil {
 		summary, err = warmSummary(ctx, complete, *opts.warm, prompt, res)
 		if err != nil && (ctx.Err() != nil || errors.Is(err, context.Canceled)) {
-			return nil, fmt.Errorf("compact: %w", err)
+			return nil, errs.Errorf("compact: %w", err)
 		}
 		res.warm = err == nil
 	}
@@ -191,10 +192,10 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	}
 	compacted := append([]TranscriptEntry{{Role: model.RoleUser, Content: content, Timestamp: time.Now().UTC()}}, kept...)
 	if encodedSize(compacted)+imageBytes(compacted) >= sizeBefore {
-		return nil, fmt.Errorf("compact: %w", ErrNotSmaller)
+		return nil, errs.Errorf("compact: %w", ErrNotSmaller)
 	}
 	if err := tr.Replace(compacted); err != nil {
-		return nil, fmt.Errorf("compact: save transcript: %w", err)
+		return nil, errs.Errorf("compact: save transcript: %w", err)
 	}
 	// The entries have moved: no turn-context block given before applies.
 	if p := turnNotesPath(tr); p != "" {
@@ -203,7 +204,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	if add := opts.Hooks.after(ctx); add != "" {
 		compacted[0].Content += add
 		if err := tr.Replace(compacted); err != nil {
-			return nil, fmt.Errorf("compact: save transcript: %w", err)
+			return nil, errs.Errorf("compact: save transcript: %w", err)
 		}
 	}
 	res.TokensAfter = EstimateTokens(tr.Size() + tr.ImageBytes())
@@ -229,7 +230,7 @@ func textSummary(ctx context.Context, complete CompleteFunc, modelName string, e
 			break
 		}
 		if try == 4 || !model.IsContextOverflow(err) || ctx.Err() != nil {
-			return "", fmt.Errorf("compact: %w", err)
+			return "", errs.Errorf("compact: %w", err)
 		}
 		conversation = clipMiddle(conversation, len(conversation)/2) // too long even for this
 	}

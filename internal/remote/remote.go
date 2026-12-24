@@ -28,6 +28,7 @@ import (
 	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -149,7 +150,7 @@ func (r *Registry) Config(name string) (config.RemoteHost, bool) {
 func (r *Registry) Token(name string) (token, source string, err error) {
 	h, ok := r.Config(name)
 	if !ok {
-		return "", "", fmt.Errorf("no remote host %q", name)
+		return "", "", errs.Errorf("no remote host %q", name)
 	}
 	return r.tokenFor(name, h)
 }
@@ -173,7 +174,7 @@ func (r *Registry) tokenFor(name string, h config.RemoteHost) (string, string, e
 	if h.TokenHelper != "" {
 		v, err := config.RunKeyHelper(h.TokenHelper)
 		if err != nil {
-			return "", "tokenHelper", fmt.Errorf("tokenHelper failed: %w", err)
+			return "", "tokenHelper", errs.Errorf("tokenHelper failed: %w", err)
 		}
 		if v != "" {
 			return v, "tokenHelper", nil
@@ -192,16 +193,16 @@ func (r *Registry) tokenFor(name string, h config.RemoteHost) (string, string, e
 func ValidateURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(strings.TrimRight(strings.TrimSpace(raw), "/"))
 	if err != nil || u.Host == "" {
-		return nil, fmt.Errorf("url %q is not an absolute http(s) URL", raw)
+		return nil, errs.Errorf("url %q is not an absolute http(s) URL", raw)
 	}
 	switch u.Scheme {
 	case "https":
 	case "http":
 		if !isLoopback(u.Hostname()) {
-			return nil, fmt.Errorf("plain http:// is refused for %s: use https, or an SSH tunnel to a loopback address", u.Hostname())
+			return nil, errs.Errorf("plain http:// is refused for %s: use https, or an SSH tunnel to a loopback address", u.Hostname())
 		}
 	default:
-		return nil, fmt.Errorf("url %q: scheme must be https (or http for this machine)", raw)
+		return nil, errs.Errorf("url %q: scheme must be https (or http for this machine)", raw)
 	}
 	return u, nil
 }
@@ -224,7 +225,7 @@ func (r *Registry) ClientContext(ctx context.Context, name string) (*client.Clie
 	h, ok := r.Config(name)
 	if !ok {
 		r.retireChanged()
-		return nil, fmt.Errorf("no remote host %q", name)
+		return nil, errs.Errorf("no remote host %q", name)
 	}
 	if h.URL == "" {
 		if h.SSH != "" {
@@ -232,15 +233,15 @@ func (r *Registry) ClientContext(ctx context.Context, name string) (*client.Clie
 			defer cancel()
 			return r.sshClient(ctx, name, h)
 		}
-		return nil, fmt.Errorf("host %q has no url", name)
+		return nil, errs.Errorf("host %q has no url", name)
 	}
 	u, err := ValidateURL(h.URL)
 	if err != nil {
-		return nil, fmt.Errorf("host %q: %w", name, err)
+		return nil, errs.Errorf("host %q: %w", name, err)
 	}
 	tok, source, err := r.tokenFor(name, h)
 	if err != nil {
-		return nil, fmt.Errorf("host %q: %w", name, err)
+		return nil, errs.Errorf("host %q: %w", name, err)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -255,7 +256,7 @@ func (r *Registry) ClientContext(ctx context.Context, name string) (*client.Clie
 		r.dropClient(name)
 		base, err := httpTransport(h)
 		if err != nil {
-			return nil, fmt.Errorf("host %q: %w", name, err)
+			return nil, errs.Errorf("host %q: %w", name, err)
 		}
 		tr = newHostTransport(base)
 	}
@@ -271,7 +272,7 @@ func (r *Registry) ClientContext(ctx context.Context, name string) (*client.Clie
 func (r *Registry) HTTPTransport(ctx context.Context, name string) (http.RoundTripper, error) {
 	h, ok := r.Config(name)
 	if !ok {
-		return nil, fmt.Errorf("no remote host %q", name)
+		return nil, errs.Errorf("no remote host %q", name)
 	}
 	if h.URL == "" && h.SSH != "" {
 		return r.sshTransport(ctx, name, h)
@@ -284,7 +285,7 @@ func (r *Registry) HTTPTransport(ctx context.Context, name string) (http.RoundTr
 	if cc := r.clients[name]; cc.tr != nil {
 		return cc.tr, nil
 	}
-	return nil, fmt.Errorf("the settings of host %q just changed; try again", name)
+	return nil, errs.Errorf("the settings of host %q just changed; try again", name)
 }
 
 func httpTransport(h config.RemoteHost) (http.RoundTripper, error) {
@@ -297,11 +298,11 @@ func httpTransport(h config.RemoteHost) (http.RoundTripper, error) {
 		}
 		pem, err := os.ReadFile(path)
 		if err != nil {
-			return nil, fmt.Errorf("caFile: %w", err)
+			return nil, errs.Errorf("caFile: %w", err)
 		}
 		pool = x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("caFile %s holds no PEM certificate", path)
+			return nil, errs.Errorf("caFile %s holds no PEM certificate", path)
 		}
 	}
 	return netenv.New(func(tr *http.Transport) {
@@ -446,7 +447,7 @@ func netReason(err error) string {
 func (r *Registry) Usable(ctx context.Context, name string, fresh bool) (*client.Client, Check, error) {
 	chk := r.Check(ctx, name, fresh)
 	if !chk.Usable() {
-		return nil, chk, fmt.Errorf("host %q is %s: %s", name, chk.Status, chk.Reason)
+		return nil, chk, errs.Errorf("host %q is %s: %s", name, chk.Status, chk.Reason)
 	}
 	c, err := r.Client(name)
 	if err != nil {

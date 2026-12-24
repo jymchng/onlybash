@@ -22,6 +22,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -57,7 +58,7 @@ func ID(name, marketplace string) string { return name + "@" + marketplace }
 func SplitID(id string) (name, marketplace string, err error) {
 	name, marketplace, ok := strings.Cut(id, "@")
 	if !ok || !ValidName(name) || !ValidName(marketplace) {
-		return "", "", fmt.Errorf("invalid plugin id %q (want name@marketplace)", Clean(id))
+		return "", "", errs.Errorf("invalid plugin id %q (want name@marketplace)", Clean(id))
 	}
 	return name, marketplace, nil
 }
