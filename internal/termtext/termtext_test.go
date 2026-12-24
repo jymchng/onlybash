@@ -134,6 +134,31 @@ func TestFold(t *testing.T) {
 	}
 }
 
+// A command to copy is not broken where it fits the terminal.
+func TestFoldKeepsCommands(t *testing.T) {
+	const text = "onlybash: No model provider is set up. Sign in with ChatGPT: onlybash auth login codex · or store an API key: onlybash auth login anthropic · or see all providers: onlybash config providers\n"
+	for _, width := range []int{35, 40, 60, 80, 100} {
+		got := foldTo(text, width)
+		for _, command := range []string{"onlybash auth login codex", "onlybash auth login anthropic", "onlybash config providers"} {
+			if !strings.Contains(got, command) {
+				t.Errorf("width %d: %q is broken in\n%s", width, command, got)
+			}
+		}
+		if strings.Join(strings.Fields(got), " ")+"\n" != text || strings.Contains(got, "\u00a0") {
+			t.Errorf("width %d: changed: %q", width, got)
+		}
+	}
+	long := "Run: onlybash " + strings.Repeat("word ", 20) + "end"
+	for _, l := range strings.Split(foldTo(long, 40), "\n") {
+		if len(l) > 40 {
+			t.Errorf("a command wider than the terminal is not folded: %q", l)
+		}
+	}
+	if got := foldTo("a\u00a0b: onlybash x", 80); got != "a\u00a0b: onlybash x" {
+		t.Errorf("%q", got)
+	}
+}
+
 func BenchmarkFilter(b *testing.B) {
 	s := strings.Repeat("\x1b[31mline of output\x1b[0m ünï\n", 200)
 	b.SetBytes(int64(len(s)))

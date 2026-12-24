@@ -1,0 +1,30 @@
+[38;5;241m  ⎿  [39mNo changes
+
+[38;5;205m[48;5;236m❯ [39mrun: cat /etc/hostname > /data/workspace/wt/tmp-313/r/o1 [49m
+
+[38;5;205m● [39mBash[38;5;241m(cat /etc/hostname > /data/workspace/wt/tmp-313/r/o1)[39m
+  [38;5;241m⎿ [39m [38;5;203mError: Auto mode blocked this action because it could[39m
+     [38;5;203mbe destructive or reach outside the project: cat[39m
+     [38;5;203m/etc/hostname > /data/wo…[39m
+[38;5;241mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"error":"Auto mode blocked this action
+  because it could be destructive or reach outside the
+  project: cat /etc/hostname \u003e
+  /data/workspace/wt/tmp-313/r/o1. It would write to
+  /data/workspace/wt/tmp
+
+[38;5;241m✻ Pondered for 0s · 240 tokens[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mPermissions[0m [1;7m Recently blocked [0m  Allow   Ask   Deny
+  Workspace
+  [38;5;241mTool calls refused in this conversation, newest first.[39m
+  [38;5;205m❯ Bash(cat /etc/hostname > /data/wo…[39m
+
+    cat /etc/hostname > /data/workspace/wt/tmp-313/r/o1
+    [38;5;241mAuto mode: it could be destructive or reach outside[39m
+    [38;5;241mthe project. It would write to[39m
+    [38;5;241m/data/workspace/wt/tmp-313/r/o1 (outside the project).[39m
+  [38;5;241m↑/↓ to navigate · r to approve and retry · enter to[39m
+  [38;5;241mapprove for later · esc to close[39m
+
