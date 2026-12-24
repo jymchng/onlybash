@@ -63,6 +63,7 @@ type Executor struct {
 	// end, and ended the last task they ran after, both by session.
 	endDue, ended map[string]*sessionEnd
 	asyncHooks    hooks.Async
+	closed        bool // under mu
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -92,6 +93,11 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 	// that conversation's session id for its model requests.
 	runCtx, cancel := context.WithCancel(model.WithSessionID(context.Background(), model.SessionIDFrom(ctx)))
 	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		cancel()
+		return errors.New("the server is stopping")
+	}
 	if _, running := e.inflight[taskID]; running {
 		e.mu.Unlock()
 		cancel()
@@ -247,8 +253,11 @@ func (e *Executor) lease(ctx context.Context, taskID string, cancel func()) (rel
 // Close cancels every in-flight task and waits briefly for the goroutines to
 // stop, so shutdown does not race with task output. Subagents that hold a lease
 // are stopped too: another server may resume what this one no longer runs. It
-// then drains and stops the event writer.
+// then drains and stops the event writer. No task starts any more.
 func (e *Executor) Close() {
+	e.mu.Lock()
+	e.closed = true
+	e.mu.Unlock()
 	deadline := time.Now().Add(5 * time.Second)
 	for first := true; first || time.Now().Before(deadline); first = false {
 		// Each time: a run may have started a subagent just before it stopped.
