@@ -401,6 +401,7 @@ func newLines(was, now []string, exact bool) []string {
 	return out
 }
 
+//go:noinline
 func maskDigits(s string) string {
 	return strings.Map(func(r rune) rune {
 		if r >= '0' && r <= '9' {
@@ -558,6 +559,8 @@ func (s *questionSheet) onText() bool {
 }
 
 // numbers is how many rows can be chosen by number.
+//
+//go:noinline
 func (s *questionSheet) numbers() int {
 	if s.tab == len(s.questions) {
 		return 2

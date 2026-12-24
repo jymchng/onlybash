@@ -135,6 +135,8 @@ func (p *ResumePicker) Selected() string {
 }
 
 // Close stops a running search.
+//
+//go:noinline
 func (p *ResumePicker) Close() {
 	if p.stop != nil {
 		p.stop()

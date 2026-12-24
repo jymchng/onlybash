@@ -20,6 +20,7 @@ import (
 
 // rewindSheet is an open preview.
 type rewindSheet struct {
+	_       [0]func()
 	command string
 	scope   string // files or both
 	n       int
@@ -37,6 +38,7 @@ type rewindPreviewMsg struct{ sheet *rewindSheet }
 
 // rewindChoice is one answer the sheet offers.
 type rewindChoice struct {
+	_          [0]func()
 	label      string
 	onConflict string // "" leaves
 }

@@ -215,6 +215,8 @@ func (r *agentReplay) event(t replayTask, ev *core.Event) {
 }
 
 // view returns the replay model ready to draw with main's animation state.
+//
+//go:noinline
 func (r *agentReplay) view(main *model) *model {
 	rm := &model{}
 	*rm = r.m

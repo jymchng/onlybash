@@ -80,6 +80,7 @@ func (m *model) taskOf() string {
 	return m.taskID
 }
 
+//go:noinline
 func waitEnded(ctx context.Context, ending <-chan struct{}) {
 	if ending == nil {
 		return
@@ -255,6 +256,7 @@ func (m *model) hookNotice(before *model) tea.Cmd {
 	return nil
 }
 
+//go:noinline
 func hookNoticeIn(d time.Duration, msg hookNoticeMsg) tea.Cmd {
 	return tea.Tick(d, func(time.Time) tea.Msg { return msg })
 }

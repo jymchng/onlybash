@@ -22,6 +22,7 @@ type sideAnswerMsg struct {
 
 // branchedMsg reports /branch: the conversation now goes on in a copy.
 type branchedMsg struct {
+	_               [0]func()
 	from, to, title string
 	err             error
 }

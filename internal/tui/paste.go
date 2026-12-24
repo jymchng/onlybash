@@ -46,6 +46,8 @@ func (m *model) composedInput() string {
 
 // inputLines returns the visible input rows for the frame: the stacked paste
 // lines plus the live input line.
+//
+//go:noinline
 func (m *model) inputLines() []string {
 	lines := append([]string{}, m.pasteHead...)
 	lines = append(lines, m.input.Value())

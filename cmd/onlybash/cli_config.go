@@ -319,6 +319,7 @@ func dash(s string) string {
 	return s
 }
 
+//go:noinline
 func firstNonEmptyStr(v ...string) string {
 	for _, s := range v {
 		if s != "" {

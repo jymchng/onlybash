@@ -359,6 +359,8 @@ Register-ArgumentCompleter -Native -CommandName onlybash -ScriptBlock {
 }
 
 // suggest returns the known word closest to word, or "".
+//
+//go:noinline
 func suggest(word string, known []string) string { return editdist.Closest(word, known) }
 
 // didYouMean is the "did you mean" sentence for an unknown subcommand of

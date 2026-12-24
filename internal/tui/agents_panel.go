@@ -102,6 +102,8 @@ func (m *model) subagentInScope(e subagentEntry, roots []string) bool {
 }
 
 // findEntry returns the index of the entry with task id key, or -1.
+//
+//go:noinline
 func (m *model) findEntry(key string) int {
 	for i, e := range m.subagents {
 		if e.TaskID == key {
@@ -112,6 +114,8 @@ func (m *model) findEntry(key string) int {
 }
 
 // rowEntry resolves a panel row to its entry (nil for main).
+//
+//go:noinline
 func (m *model) rowEntry(r panelRow) *subagentEntry {
 	switch {
 	case r.entry >= 0 && r.entry < len(m.subagents):
@@ -125,6 +129,8 @@ func (m *model) rowEntry(r panelRow) *subagentEntry {
 }
 
 // viewedEntry is the entry whose transcript is on screen, if any.
+//
+//go:noinline
 func (m *model) viewedEntry() *subagentEntry {
 	if m.viewKey == "" {
 		return nil
@@ -516,6 +522,7 @@ func (m *model) syncPlaceholder() {
 
 // agentActionMsg reports the result of a stop or send.
 type agentActionMsg struct {
+	_       [0]func()
 	key     string
 	resumed string
 	err     error

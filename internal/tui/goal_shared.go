@@ -179,6 +179,8 @@ func (m *model) applyRemoteGoal(msg goalRemoteMsg) {
 }
 
 // viewedSessionID is the session of the agent on screen, if any.
+//
+//go:noinline
 func (m *model) viewedSessionID() string {
 	if e := m.viewedEntry(); e != nil {
 		return e.SessionID

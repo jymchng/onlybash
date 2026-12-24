@@ -276,6 +276,7 @@ type agentsLoadedMsg struct {
 
 // agentSummary is the subset of an agent the mention menu needs.
 type agentSummary struct {
+	_     [0]func()
 	ID    string
 	Name  string
 	Model string
@@ -455,6 +456,8 @@ func applyMention(input, chosen string) string {
 }
 
 // activeToken returns the in-progress @token, or "" when none is being typed.
+//
+//go:noinline
 func activeToken(input string) string {
 	if tok, ok := activeMention(input); ok {
 		return tok

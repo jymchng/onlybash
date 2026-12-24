@@ -2169,6 +2169,8 @@ func (m *model) applyMode() tea.Cmd {
 }
 
 // submit starts a task with a prompt this client made or was given.
+//
+//go:noinline
 func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", nil) }
 
 // submitTyped starts a task with a prompt the person wrote here: view_image
@@ -2265,6 +2267,8 @@ func (m *model) openStream(taskID string) tea.Cmd {
 }
 
 // readEvent reads exactly one event (or a stream end) from the open stream.
+//
+//go:noinline
 func (m *model) readEvent() tea.Cmd {
 	s := m.stream
 	taskID := m.taskID
@@ -2613,6 +2617,8 @@ func (m *model) readContext(ev *core.Event) {
 }
 
 // readUsage updates the token and cost counters from an event payload.
+//
+//go:noinline
 func (m *model) readUsage(ev *core.Event) {
 	if n, ok := ev.Data["used_tokens"].(float64); ok {
 		m.tokens = int64(n)
@@ -2701,6 +2707,8 @@ func (m *model) closeStream() {
 }
 
 // contentWidth is the usable body width.
+//
+//go:noinline
 func (m *model) contentWidth() int {
 	if m.width <= 0 {
 		return 80
@@ -3492,6 +3500,7 @@ func (m *model) confirmExit() tea.Cmd {
 	return tea.Tick(exitWindow, func(time.Time) tea.Msg { return exitDisarmMsg{at: armed} })
 }
 
+//go:noinline
 func (o *Options) turnExecution() core.ExecutionConfig {
 	e := o.Execution
 	e.Mode = o.Mode
@@ -3535,11 +3544,15 @@ const scrollLines = 3
 
 // scrollBy scrolls the transcript n lines up (n < 0: down), between the
 // bottom (0) and the top of the conversation.
+//
+//go:noinline
 func (m *model) scrollBy(n int) {
 	m.scroll = max(0, min(m.scroll+n, m.maxScroll()))
 }
 
 // bodyLines counts the transcript's lines as drawn.
+//
+//go:noinline
 func (m *model) bodyLines() int { return len(m.displayLines()) }
 
 // maxScroll is the offset that shows the transcript's first line at the top.

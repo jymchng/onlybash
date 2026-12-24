@@ -45,6 +45,7 @@ const scopeCLI = "cli"
 
 // permBlock is a tool call a rule or the sandbox refused.
 type permBlock struct {
+	_             [0]func()
 	label, reason string
 	at            time.Time
 }
@@ -74,6 +75,7 @@ type permSheet struct {
 
 // permForm adds a rule (then asks where to save it) or a directory.
 type permForm struct {
+	_      [0]func()
 	dir    bool
 	list   string // allow, ask or deny
 	input  string
