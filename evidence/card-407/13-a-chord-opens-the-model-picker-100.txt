@@ -1,0 +1,30 @@
+     chat:newline, chat:sendNow, chat:stash, chat:submit, chat:thinkingToggle, chat:undo
+     Autocomplete: autocomplete:accept, autocomplete:dismiss, autocomplete:next,
+     autocomplete:previous
+     HistorySearch: historySearch:accept, historySearch:cancel, historySearch:cycleScope,
+     historySearch:next
+     Also command:NAME, and null to unbind. The form is Claude Code's: {"bindings": [{"context":
+     "Chat", "bindings": {"ctrl+e": "chat:externalEditor"}}]}. Run /keybindings again after editing.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model  current: standin · standin-1
+  ⌕ type to filter providers and models
+  standin (default)  standin  ● ready
+  ❯ standin-1 ✔
+  llama.cpp server  llamacpp  ○ not running: another program has its address
+  LM Studio  lmstudio  ○ not running · start: lms server start
+  Ollama  ollama  ○ not running · start: ollama serve
+  vLLM  vllm  ○ not running · start: vllm serve MODEL
+  Anthropic  anthropic  ○ needs $ANTHROPIC_API_KEY
+  Azure OpenAI  azure  ○ needs $AZURE_OPENAI_API_KEY
+  Cerebras  cerebras  ○ needs $CEREBRAS_API_KEY
+  ChatGPT subscription  chatgpt  ○ onlybash auth login chatgpt
+  Command Code  commandcode  ○ needs $COMMANDCODE_API_KEY
+  DeepSeek  deepseek  ○ needs $DEEPSEEK_API_KEY
+  Fireworks AI  fireworks  ○ needs $FIREWORKS_API_KEY
+  Google Gemini  gemini  ○ needs $GEMINI_API_KEY
+  Groq  groq  ○ needs $GROQ_API_KEY
+  Mistral  mistral  ○ needs $MISTRAL_API_KEY
+  ↓ 7 more
+  Scope: default for new sessions · tab to change
+  ↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close
+

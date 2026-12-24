@@ -1,0 +1,30 @@
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-407/run/proj[39m
+
+[38;5;205m[48;5;236m❯ [39m/keybindings [49m
+[38;5;245m  ⎿  Keybindings: /data/workspace/wt/tmp-407/run/home/.onlybash/keybindings.json (reloaded).[39m
+     [38;5;245m  Chat ctrl+e → chat:externalEditor[39m
+     [38;5;245m  Chat ctrl+k ctrl+p → chat:modelPicker[39m
+     [38;5;245m  Chat ctrl+s → nothing[39m
+     [38;5;245m  Chat meta+g → command:context[39m
+     [38;5;245mWithout effect:[39m
+     [38;5;245m  Chat meta+o: OnlyBash has no action chat:fastMode there[39m
+     [38;5;245m  context Select (1 binding): OnlyBash has no such context[39m
+     [38;5;245mGlobal: app:exit, app:interrupt, app:redraw, app:toggleTodos, app:toggleTranscript,[39m
+     [38;5;245mhistory:next, history:previous, history:search[39m
+     [38;5;245mChat: chat:cancel, chat:clearInput, chat:clearScreen, chat:cycleMode, chat:decreaseEffort,[39m
+     [38;5;245mchat:externalEditor, chat:imagePaste, chat:increaseEffort, chat:killAgents, chat:modelPicker,[39m
+     [38;5;245mchat:newline, chat:sendNow, chat:stash, chat:submit, chat:thinkingToggle, chat:undo[39m
+     [38;5;245mAutocomplete: autocomplete:accept, autocomplete:dismiss, autocomplete:next,[39m
+     [38;5;245mautocomplete:previous[39m
+     [38;5;245mHistorySearch: historySearch:accept, historySearch:cancel, historySearch:cycleScope,[39m
+     [38;5;245mhistorySearch:next[39m
+     [38;5;245mAlso command:NAME, and null to unbind. The form is Claude Code's: {"bindings": [{"context":[39m
+     [38;5;245m"Chat", "bindings": {"ctrl+e": "chat:externalEditor"}}]}. Run /keybindings again after editing.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+
