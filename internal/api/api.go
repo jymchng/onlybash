@@ -6,6 +6,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"sync"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
