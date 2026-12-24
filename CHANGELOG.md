@@ -11,6 +11,9 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+- A turn that a message from another agent started now shows its permission prompts in the session's terminal, also when you attach later. They went to a queue that no terminal shows, and the turn waited there until its time limit. In a session started with `-p` such an action is refused with the reason.
+
 ## [0.8.171] - 2026-12-24
 
 ### Security
