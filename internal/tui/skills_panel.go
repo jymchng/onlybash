@@ -265,6 +265,11 @@ func (m *model) renderSkillsSheet(width int) string {
 	}
 	if s.cursor < len(vis) {
 		b.WriteString("\n  " + st.dim.Render(truncate("from "+skillOrigin(vis[s.cursor], projectDir(&m.opts)), max(10, width-4))) + "\n")
+		if un := vis[s.cursor].Unused; len(un) > 0 {
+			for _, l := range wrapText("fields without effect here: "+strings.Join(un, ", "), max(10, width-4)) {
+				b.WriteString("  " + st.yellow.Render(l) + "\n")
+			}
+		}
 	}
 	for _, p := range s.problems {
 		for _, l := range strings.Split(ansi.Wrap("⚠ "+termtext.Printable(p), max(10, width-4), "/"), "\n") { // names the file: whole

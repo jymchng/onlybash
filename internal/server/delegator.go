@@ -207,6 +207,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	startData := map[string]any{"depth": d.depth + 1, "model": child.Model}
 	if def != nil {
 		startData["definition"] = def.name
+		if c := def.meta[agentColorKey]; c != "" {
+			startData["color"] = c
+		}
 		if len(def.warnings) > 0 {
 			startData["warnings"] = def.warnings
 		}
