@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-410/run/p…
+
+  1 project hook needs approval · 2 user hooks need approval
+[39m  [38;5;245m· /hooks[39m
+
+[38;5;205m[48;5;236m❯ [39m/guard [49m
+
+[38;5;245m  the hooks in ~/.claude/skills/guard/SKILL.md do not run ·[39m
+  [38;5;245monlybash hooks approve --file[39m
+  [38;5;245m/data/workspace/wt/tmp-410/run/home/.claude/skills/guard/S
+[39m  [38;5;245mKILL.md or /hooks[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said:
+  n/home/.claude/skills/guard). Its instructions:
+
+  Be careful.
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

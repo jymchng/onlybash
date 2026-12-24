@@ -167,7 +167,7 @@ func TestRuneBurstKeepsKeyRunes(t *testing.T) {
 	m = newModel(plainOpts())
 	m.keymap = map[string]string{"q": "none"}
 	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("aqb")})
-	if v := next.(model).input.Value(); v != "ab" {
+	if v := ptr(next.(model)).input.Value(); v != "ab" {
 		t.Fatalf("an unbound rune was typed: %q", v)
 	}
 }

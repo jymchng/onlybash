@@ -179,6 +179,8 @@ func (m *model) stoppedNote(width int) []string {
 func (s *questionSheet) counting() bool { return s != nil && !s.deadline.IsZero() }
 
 // holdQuestion stops the countdown: the person is there.
+//
+//go:noinline
 func (m *model) holdQuestion() tea.Cmd {
 	m.question.deadline = time.Time{}
 	c, id := m.opts.Client, m.question.approvalID

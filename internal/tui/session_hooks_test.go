@@ -46,17 +46,17 @@ func TestLeavingEndsTheSession(t *testing.T) {
 			m.opts.Attached = true
 			return flowStep(t, m, m.execCommand("/clear"))
 		}, true, "", "clear"},
-		{"exit", func(_ *testing.T, m model) model { endOnExit(context.Background(), m, false, false); return m }, true, "prompt_input_exit", ""},
-		{"exit unused", func(_ *testing.T, m model) model { endOnExit(context.Background(), m, false, false); return m }, false, "", ""},
+		{"exit", func(_ *testing.T, m model) model { endOnExit(context.Background(), &m, false, false); return m }, true, "prompt_input_exit", ""},
+		{"exit unused", func(_ *testing.T, m model) model { endOnExit(context.Background(), &m, false, false); return m }, false, "", ""},
 		{"terminal closed", func(_ *testing.T, m model) model {
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
-			endOnExit(ctx, m, true, true)
+			endOnExit(ctx, &m, true, true)
 			return m
 		}, true, "other", ""},
 		{"backgrounded", func(_ *testing.T, m model) model {
 			m.backgrounded = &BackgroundedError{}
-			endOnExit(context.Background(), m, false, false)
+			endOnExit(context.Background(), &m, false, false)
 			return m
 		}, true, "", ""},
 	} {
@@ -66,7 +66,7 @@ func TestLeavingEndsTheSession(t *testing.T) {
 			m.used = tc.used
 			m = tc.do(t, m)
 			if tc.next != "" {
-				endOnExit(context.Background(), m, false, false) // never twice
+				endOnExit(context.Background(), &m, false, false) // never twice
 			}
 			var want []string
 			if tc.want != "" {

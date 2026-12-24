@@ -273,6 +273,8 @@ type transcriptPart struct {
 
 // addResults adds the part's tool results by call id. The newest result of
 // an id counts, so parts are added from the newest to the oldest.
+//
+//go:noinline
 func (p *transcriptPart) addResults(results map[string]map[string]any) {
 	for i := len(p.entries) - 1; i >= 0; i-- {
 		en := p.entries[i]

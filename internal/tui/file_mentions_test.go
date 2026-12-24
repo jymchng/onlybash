@@ -154,7 +154,7 @@ func TestMentionsAreSent(t *testing.T) {
 		t.Errorf("a message to the turn: %q", got)
 	}
 	o.InitialPrompt, o.PromptArgument, o.PrintResult, o.MentionsOff = "explain @a.txt\npiped @c.txt", "explain @a.txt", true, true
-	_ = runPlain(t.Context(), o)
+	_ = runPlain(t.Context(), &o)
 	if !slices.Contains(sent, "a.txt true") {
 		t.Errorf("-p: %q", sent)
 	}

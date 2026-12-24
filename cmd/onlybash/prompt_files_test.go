@@ -56,7 +56,7 @@ func TestPromptOptionsThatCannotBeUsed(t *testing.T) {
 			t.Errorf("%v: %d %q", c.args, code, errOut)
 		}
 	}
-	if _, notes, err := agentsFlag(`{"a":{"description":"d","hooks":{}}}`, false); err != nil || len(notes) != 1 || notes[0] != `--agents: a: the field "hooks" has no effect` {
+	if _, notes, err := agentsFlag(`{"a":{"description":"d","hooks":{}}}`, false); err != nil || len(notes) != 1 || notes[0] != `--agents: a: the field "hooks" has no effect here; --settings takes hooks for one conversation` {
 		t.Errorf("%q %v", notes, err)
 	}
 }

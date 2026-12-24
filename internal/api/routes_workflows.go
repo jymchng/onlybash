@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -332,7 +333,7 @@ func (s *Server) listGoals(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	w.Header().Set("ETag", strconv.FormatInt(rev, 10))
+	calls.SetHeader(w.Header(), "ETag", strconv.FormatInt(rev, 10))
 	writeJSON(w, http.StatusOK, body)
 }
 
@@ -366,7 +367,7 @@ func (s *Server) goalWrite(w http.ResponseWriter, r *http.Request, op GoalOp, st
 		respondError(w, r, err)
 		return
 	}
-	w.Header().Set("ETag", strconv.FormatInt(next, 10))
+	calls.SetHeader(w.Header(), "ETag", strconv.FormatInt(next, 10))
 	writeJSON(w, status, body)
 }
 

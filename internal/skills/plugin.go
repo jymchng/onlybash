@@ -31,6 +31,9 @@ type PluginSkill struct {
 func FromPlugin(p PluginSkill) Skill {
 	s, _, body, _ := parse(p.Doc) // no frontmatter: the whole file is the prompt
 	s.Name = p.Plugin + ":" + p.Name
+	if s.Hooks != nil || s.HooksError != "" {
+		s.Hooks, s.HooksError, s.Unused = nil, "", append(s.Unused, "hooks (a plugin has them in hooks/hooks.json)")
+	}
 	s.Scope, s.Source, s.Plugin = ScopePlugin, p.Plugin, p.Plugin
 	s.source = pluginSource{vars: p.Vars}
 	s.AllowedTools = s.Rules(p.Vars...)

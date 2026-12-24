@@ -126,7 +126,11 @@ func fromJSON(name string, fields map[string]any) (Definition, error) {
 	}
 	body := meta["prompt"]
 	delete(meta, "prompt")
-	return define(name, meta, body)
+	def, err := define(name, meta, body)
+	if _, given := meta["hooks"]; given && err == nil {
+		def.Warnings = append(def.Warnings, "the field \"hooks\" has no effect here; --settings takes hooks for one conversation")
+	}
+	return def, err
 }
 
 // Over puts the definitions of s before those of under with the same name.

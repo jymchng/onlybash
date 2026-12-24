@@ -22,6 +22,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -67,7 +68,7 @@ func SplitID(id string) (name, marketplace string, err error) {
 // invisible formatting characters are written out, so a plugin cannot hide
 // or repaint what a person is asked to approve.
 func Clean(s string) string {
-	var b strings.Builder
+	var b calls.Builder
 	for _, r := range s {
 		switch {
 		case r == '\n':

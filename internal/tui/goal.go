@@ -29,6 +29,7 @@ import (
 )
 
 type goalState struct {
+	_              [0]func()
 	cond           string
 	set            time.Time
 	turns          int

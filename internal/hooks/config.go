@@ -141,6 +141,8 @@ type Handler struct {
 	OnFailure  string  `json:"on_failure,omitempty"`
 	// Async starts a command and does not wait for it.
 	Async bool `json:"async,omitempty"`
+	// Once ends a skill's hook after its first run that succeeds.
+	Once bool `json:"once,omitempty"`
 	// URL is where an http hook sends its input, EnvVars what its headers may
 	// hold of the environment. The headers' values are not listed.
 	URL         string   `json:"url,omitempty"`
@@ -297,6 +299,7 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	field("timeout", &h.TimeoutSec, "a number of seconds")
 	field("onFailure", &h.OnFailure, "text")
 	field("async", &h.Async, "true or false")
+	field("once", &h.Once, "true or false")
 	field("asyncRewake", &asyncRewake, "true or false")
 	field("shell", &shell, "text")
 	if h.Type == typeHTTP {

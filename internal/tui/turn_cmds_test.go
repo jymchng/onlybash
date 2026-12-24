@@ -294,10 +294,10 @@ func TestKeybindings(t *testing.T) {
 	os.WriteFile(filepath.Join(home, "keybindings.json"), []byte(`{"bindings": {"ctrl+g": "submit", "ctrl+l": "none"}}`), 0o600)
 	m := newModel(plainOpts())
 	m.width = 100
-	if k, ok := m.remapKey(tea.KeyMsg{Type: tea.KeyCtrlG}); !ok || k.String() != "enter" {
+	if k, bound, _, _ := m.boundKey(tea.KeyMsg{Type: tea.KeyCtrlG}); !bound || k.String() != "enter" {
 		t.Fatalf("ctrl+g → %q", k.String())
 	}
-	if _, ok := m.remapKey(tea.KeyMsg{Type: tea.KeyCtrlL}); ok {
+	if _, _, _, done := m.boundKey(tea.KeyMsg{Type: tea.KeyCtrlL}); !done {
 		t.Fatal("ctrl+l not disabled")
 	}
 	os.WriteFile(filepath.Join(home, "keybindings.json"), []byte(`{"bindings": {"x": "submit"}}`), 0o600)

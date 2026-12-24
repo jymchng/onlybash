@@ -63,11 +63,13 @@ func runPlugin(args []string, stdout, stderr io.Writer) int {
 	return c.run(ctx, args)
 }
 
+//go:noinline
 func (c pluginCLI) fail(err error) int {
 	fmt.Fprintln(c.err, "onlybash plugin:", err)
 	return exitError
 }
 
+//go:noinline
 func (c pluginCLI) usage(format string, a ...any) int {
 	fmt.Fprintf(c.err, "onlybash plugin: "+format+"\n\n%s\n", append(a, pluginUsage)...)
 	return exitUsage

@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -116,7 +117,7 @@ func newFiller(args string, vars []string) *filler {
 // A ' in a word is an apostrophe, and with a quote that does not end all
 // quotes are text.
 func words(args string) (out []string) {
-	var b strings.Builder
+	var b calls.Builder
 	var quote rune
 	in, escaped := false, false
 	for _, r := range args {

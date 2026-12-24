@@ -21,6 +21,8 @@ func (s Status) StatusText() string {
 		return "off: the managed settings do not set enableHooks"
 	case StatusDisabled:
 		return "off: disableAllHooks or allowManagedHooksOnly"
+	case StatusUntrusted:
+		return "approved; waits for `onlybash trust`, as the file is a project's"
 	case StatusUnreadable:
 		return "cannot be checked"
 	}
@@ -35,6 +37,12 @@ func Describe(src Source) []string {
 	var out []string
 	add := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
 	add("%s", termtext.Printable(src.Path))
+	switch src.Kind {
+	case KindSkill:
+		add("In the skill %s: from its first use to the end of the conversation", termtext.Printable(src.Name))
+	case KindAgent:
+		add("In the agent %s: while it runs", termtext.Printable(src.Name))
+	}
 	add("Status: %s", src.Status.StatusText())
 	if src.Error != "" {
 		add("Problem: %s", termtext.Printable(src.Error))
@@ -63,6 +71,9 @@ func Describe(src Source) []string {
 		}
 		if h.Async {
 			add("   in the background; its output is not read")
+		}
+		if h.Once && src.Kind == KindSkill {
+			add("   once: not again after it succeeded")
 		}
 		if h.If != "" {
 			add("   only if: %s", termtext.Printable(h.If))
@@ -108,6 +119,13 @@ func Describe(src Source) []string {
 
 // ApproveCommand is the command that opens the decision about src.
 func ApproveCommand(src Source) string {
+	if src.Kind != "" {
+		file := src.File
+		if strings.HasPrefix(file, "~/") {
+			file = src.Path
+		}
+		return "onlybash hooks approve --file " + shellQuote(file)
+	}
 	if src.Scope == config.ScopeUser {
 		return "onlybash hooks approve --user"
 	}

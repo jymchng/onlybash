@@ -75,9 +75,9 @@ type rawSnapshot struct {
 	Schedules    []json.RawMessage `json:"schedules,omitempty"`
 }
 
-// interruptedError is the error of a task that was running when the daemon
+// InterruptedError is the error of a task that was running when the daemon
 // stopped.
-const interruptedError = "The OnlyBash daemon stopped while this turn ran (restart, update or idle exit)."
+const InterruptedError = "The OnlyBash daemon stopped while this turn ran (restart, update or idle exit)."
 
 // OpenMemoryFile returns a Memory store saved to path, restored from it when
 // the file exists. Tasks that were still running are marked failed (they
@@ -257,7 +257,7 @@ func (m *Memory) restore(snap *memorySnapshot) {
 		if !t.State.Terminal() {
 			if next, err := t.State.TransitionTo(core.TaskFailed); err == nil {
 				t.State = next
-				t.Error = core.InterruptedText(interruptedError, "")
+				t.Error = core.InterruptedText(InterruptedError, "")
 				m.interrupted = append(m.interrupted, t.ID)
 				t.FinishedAt = &now
 				t.Version++

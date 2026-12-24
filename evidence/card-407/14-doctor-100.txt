@@ -1,0 +1,4 @@
+$ onlybash doctor
+In keybindings.json without effect
+- Chat meta+o: OnlyBash has no action chat:fastMode there
+- context Select (1 binding): OnlyBash has no such context

@@ -185,6 +185,13 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	childTask.State = accepted
 	childTask.AcceptedAt = nowPtr()
 	ctx, untrack := d.exec.trackChild(ctx, childTask.ID)
+	if ctx.Err() != nil && d.exec.stopping() {
+		untrack()
+		if wt != nil {
+			_ = wt.finish(ctx)
+		}
+		return "", errs.Errorf("the server is stopping")
+	}
 	if err := d.exec.srv.Store.CreateTask(ctx, childTask); err != nil {
 		untrack()
 		return "", errs.Errorf("create child task: %w", err)

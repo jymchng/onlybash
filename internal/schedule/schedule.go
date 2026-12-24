@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 )
@@ -75,7 +76,7 @@ func ParseAdd(args []string, dir string) (core.ScheduleRequest, error) {
 // shell.
 func Split(line string) ([]string, error) {
 	var out []string
-	var b strings.Builder
+	var b calls.Builder
 	var quote rune
 	open, escaped := false, false
 	for _, r := range line {
@@ -115,7 +116,7 @@ func Split(line string) ([]string, error) {
 
 // Card describes a schedule in full: before it is saved, and for show.
 func Card(v *core.ScheduleView) string {
-	var b strings.Builder
+	var b calls.Builder
 	row := func(k, val string) {
 		if val != "" {
 			fmt.Fprintf(&b, "%-9s %s\n", k+":", val)
