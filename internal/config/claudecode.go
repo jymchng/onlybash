@@ -28,7 +28,7 @@ var claudeCodeOnlyKeys = map[string]bool{}
 
 func init() {
 	for _, k := range strings.Fields(`advisorModel agent agentPushNotifEnabled allowAllClaudeAiMcps
-	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins allowedHttpHookUrls
+	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins
 	allowedMcpServers allowedProviders allowManagedMcpServersOnly
 	allowManagedPermissionRulesOnly alwaysThinkingEnabled askUserQuestionTimeout appendPlugins attribution
 	attributionProject attributionProjectPolicy autoConnectIde autoContinueAtUsageLimit autoInstallIdeExtension
@@ -46,7 +46,7 @@ func init() {
 	enforceAvailableModels externalEditorContext fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileSuggestion
 	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
-	gatewayInternalNetworks gcpAuthRefresh httpHookAllowedEnvVars idleCompaction includeCoAuthoredBy
+	gatewayInternalNetworks gcpAuthRefresh idleCompaction includeCoAuthoredBy
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor language
 	leftArrowOpensAgents managedMcpServers managedSourcesBehavior maxEffortLevel maxProseWidth minimumVersion
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior
@@ -171,6 +171,7 @@ func decodeKnown(data []byte, s *Settings) error {
 	}
 	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
 	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks
+	s.AllowedHTTPHookURLs, s.HTTPHookAllowedEnvVars = hooks.AllowedHTTPHookURLs, hooks.HTTPHookAllowedEnvVars
 	for name, m := range s.ModelSettings {
 		if m.MaxEffortLevel != "" {
 			key := "modelSettings." + name + ".maxEffortLevel"

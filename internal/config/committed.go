@@ -218,12 +218,13 @@ func (s *Settings) narrowed() *Settings {
 		// Off is narrower.
 		WebTools: off(s.WebTools), ProjectWorkspace: off(s.ProjectWorkspace), SpawnSessions: off(s.SpawnSessions),
 		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), LocalModelDetection: off(s.LocalModelDetection), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
-		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers,
+		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers, DisabledMcpServers: s.DisabledMcpServers,
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		// These wait for an approval (MCPEntries, internal/hooks, plugins.go).
 		EnabledPlugins: s.EnabledPlugins, ExtraKnownMarketplaces: s.ExtraKnownMarketplaces,
 		MCPServers: s.MCPServers,
 		Hooks:      s.Hooks, DisableAllHooks: s.DisableAllHooks, AllowManagedHooksOnly: s.AllowManagedHooksOnly, EnableHooks: s.EnableHooks,
+		AllowedHTTPHookURLs: s.AllowedHTTPHookURLs, HTTPHookAllowedEnvVars: s.HTTPHookAllowedEnvVars,
 
 		Comment: s.Comment, Schema: s.Schema, Ignored: s.Ignored, limits: s.limits,
 		// Not used from a project; Limits says so.

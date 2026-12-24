@@ -40,7 +40,7 @@ var flagUses = map[string]flagUse{
 	"autoCompact": flagTask, "autoCompactTokens": flagTask, "compactMethod": flagTask, "compactKeepTokens": flagTask,
 	"autoMemoryEnabled": flagTask, "autoMemoryDirectory": flagTask, "instructionIndex": flagTask,
 	"maxOutputTokens": flagTask, "promptCaching": flagTask, "promptCacheTTL": flagTask, "repeatCallNotice": flagTask,
-	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask,
+	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask, "disabledMcpServers": flagTask,
 	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
 	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask, "disableBundledSkills": flagTask,
 
@@ -55,7 +55,7 @@ var flagUses = map[string]flagUse{
 	"logLevel": flagDaemon, "logFormat": flagDaemon, "daemonIdleMinutes": flagDaemon, "daemonAutoUpgrade": flagDaemon,
 	"agentRetentionDays": flagDaemon, "cleanupPeriodDays": flagDaemon, "goalFlow": flagDaemon, "modelPricing": flagDaemon,
 	"apiKeyHelper": flagDaemon, "enabledPlugins": flagDaemon, "extraKnownMarketplaces": flagDaemon,
-	"hooks": flagDaemon, "allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "budgetExceededCommand": flagDaemon,
+	"hooks": flagDaemon, "allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon,
 
 	"$comment": flagNote, "$schema": flagNote,
 	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, // managed settings only
@@ -134,7 +134,7 @@ func FlagProblem(flag *Settings) error {
 			return
 		}
 		// Hook keys are kept per file, so merged says nothing about them.
-		if merged[key] && !slices.Contains([]string{"hooks", "enableHooks", "allowManagedHooksOnly"}, key) {
+		if merged[key] && !slices.Contains([]string{"hooks", "enableHooks", "allowManagedHooksOnly", "allowedHttpHookUrls", "httpHookAllowedEnvVars"}, key) {
 			return
 		}
 		shared = append(shared, key)

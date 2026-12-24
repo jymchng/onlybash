@@ -171,6 +171,7 @@ compactions and `web_fetch` answers included.
 | `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). |
 | `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`); connects each startable server. |
+| `POST` | `/v1/mcp/{server}/reconnect` | The same after connecting again to that server; `all`: to those not connected. |
 | `GET` | `/v1/hooks` | Command hooks configured for a folder and what was decided about them (`?project_dir=`). Read-only: approving is done on the daemon's machine with `onlybash hooks approve` or `/hooks`. |
 
 `project_dir` is honoured only by the per-user daemon (`onlybash server
@@ -179,11 +180,15 @@ servers only. See `docs/skills-and-mcp.md`. Those of enabled plugins
 (`docs/plugins.md`) have `"scope":"plugin"`, those that come with OnlyBash `"scope":"bundled"` and no `dir`; a skill also has `"plugin"`, its
 plugin's name, and a single-file command (also one from `commands/`) `"file"`. The per-user daemon also reads
 the task metadata `plugin_dirs`: plugin folders, one per line (`--plugin-dir`).
+The task metadata `agents` is the JSON object of `--agents`; its agents go before those
+of files, also for the subagents of the task. A server that reads it has `agents` in the
+`capabilities` of `GET /v1/runtime/info`.
 
 ```json
 GET /v1/skills?project_dir=/home/me/app
 → 200 {"skills":[{"name":"release-notes","description":"Write release notes…","dir":"/home/me/app/.claude/skills/release-notes",
         "scope":"project","source":"/home/me/app/.claude/skills","argument_hint":"[version]",
+        "when_to_use":"Asked to ship.","arguments":["version"],"model":"small-model","effort":"high","paths":"docs/**","unused_fields":["license"],
         "user_invocable":true,"model_invocable":false,"mode":"user-invocable-only"}],
        "problems":["…/bad/SKILL.md: unterminated YAML frontmatter"]}
 
@@ -198,6 +203,9 @@ GET /v1/mcp?project_dir=/home/me/app
 ```
 
 `tool_loading` is `on-demand` for a server so configured and absent otherwise.
+A connected server has `resources` (`uri`, `name`, `description`, `mimeType`), those a
+person can mention as `@name:uri`, and `prompts` (`name`, `description`, `arguments` with
+`name` and `required`), which run as `/name:prompt`; at most 1,000 of each.
 `state` is `connected`, `failed`, `needs-approval` or `disabled`. A project
 server has an `approval_hash`, what an approval of it covers; one that changed
 after its approval is `needs-approval` with the reason in `error`. A connected
@@ -216,7 +224,9 @@ A source's `status` is `approved`, `not_approved`, `changed` (`changes` says
 what), `denied`, `disabled`, `not_enabled` (a managed file without
 `enableHooks`) or `unreadable` (`error`). `pending` counts the hooks waiting
 for a decision. A plugin's hooks have `"scope":"plugin"` and its id in `plugin`;
-they are decided with the plugin. A hook with a `state` (`invalid`, `unsupported`) never runs
+they are decided with the plugin. An http hook (`"type":"http"`) has `url`,
+`header_names` (never the values) and `allowed_env_vars`; `"async":true` is a
+command nobody waits for. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
 and `problem` says why. A shared server runs no hooks and lists none.
 
 ## Sessions
@@ -676,6 +686,11 @@ through). `Read(path)` and `Edit(path)` rules in `deny` and `ask` also apply to 
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
 modes as `manual`. See [configuration.md](configuration.md#permissions).
 
+A question of an MCP server ([more](skills-and-mcp.md#questions-of-a-server)) has
+`kind:"mcp_server"` and the server's name in `from`; its texts are the server's. With
+`closed:true` only the options are answers. Declining it does not end the turn. When the
+server's call ends first, `question.answered` has `withdrawn:true`.
+
 "Ask" is a `question.asked` with `kind:"permission"`. On the per-user daemon it
 may have the option `Yes, and don't ask again in this project`, whose
 `description` shows the rule and the file it is saved in; `permission.saved`
@@ -726,7 +741,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -770,10 +785,10 @@ true` a `UserPromptSubmit` hook refused the message (`reason`): it was
 dropped and the model did not see it.
 
 `hook.started` and `hook.finished` (`event`, `source`, `command`,
-`tool_call_id` for a tool's hook) surround one command hook. `hook.finished`
+`tool_call_id` for a tool's hook) surround one hook (of an async one only the second is sent, when it starts). `hook.finished`
 adds `duration_ms`, `exit_code`, `message` (the hook's `systemMessage`, or why a
-session event's hook failed) and
-`outcome`: `ok`, `block`, `allow`, `ask`, `error`, `timeout`, `bad_output`,
+session event's or an http hook failed, with `failed: true` for the latter) and
+`outcome`: `ok`, `async`, `block`, `allow`, `ask`, `error`, `timeout`, `bad_output`,
 `invalid`, `cancelled`, or `cap_reached` when a `Stop` hook kept the run going
 too often. The rest of a hook's output is not in the events.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
@@ -828,6 +843,10 @@ none. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
 asks for more than is left fails at once, saying so.
+
+`skill.model` (`skill`, `asked`, `model`) says that this turn runs on the model
+that a skill typed as `/name` asks for. With `problem` it does not: `model` is then
+the conversation's.
 
 `model.effort_off` (`turn`, `provider`, `model`, `effort`) says the provider
 refused the request because of its effort level and was asked again without
@@ -1010,7 +1029,8 @@ input in it: a skill's commands that take arguments are then left to the model,
 unless the arguments are one plain word.
 
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
-model call in the task. The server does not read `effortLevel` or
+model call in the task. The `effort` of a skill goes before it from
+where the skill is used to the end of the task, unless `effort_fixed` is `"true"`. The server does not read `effortLevel` or
 `modelSettings`: the client that starts a conversation does, and sends the level.
 
 Task metadata `tools` limits the built-in tools offered: `none`, or tool
@@ -1060,9 +1080,9 @@ the files. A picture that is missing or over the limits becomes
 
 Task metadata `fallback_model` (comma separated) lists models the runtime
 goes on with, in order, when the turn's model is not available: its server
-failed, was overloaded or limited the rate until the retries ran out, or it
-does not exist. It goes before the setting `fallbackModel`. Each switch emits
-`model.fallback` (`from`, `to`, `error`, `rate_limited`, `turn`; or `restricted: true` when the settings do not allow `from`); the task stays on the model
+failed or was overloaded until the retries ran out, or it does not exist. A
+rate limit (429) changes no model. It goes before the setting `fallbackModel`. Each switch emits
+`model.fallback` (`from`, `to`, `error`, `turn`; or `restricted: true` when the settings do not allow `from`); the task stays on the model
 that answers, and the next one begins with its own model again. The first reply of the other
 model carries the sentence for it as `notice` in the transcript. A
 lost connection, a refused key, an invalid request and a prompt that is too

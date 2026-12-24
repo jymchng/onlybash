@@ -1,0 +1,80 @@
+package tui
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/skills"
+)
+
+func TestMCPOffersInTheMenus(t *testing.T) {
+	m := newModel(plainOpts())
+	m.applyMCP(mcpLoadedMsg{list: &client.MCPList{Servers: []mcp.Status{{Name: "docs", State: mcp.StateConnected,
+		Resources: []mcp.Resource{{URI: "doc://b", Name: "Manual"}, {URI: "doc://a", Name: "The A"}},
+		Prompts:   []mcp.Prompt{{Name: "review", Description: "Review a change", Arguments: []mcp.PromptArgument{{Name: "pr", Required: true}}}, {Name: "own"}}}}}})
+	m.applySkills(skillsLoadedMsg{list: &client.SkillList{Skills: []skills.Skill{{Name: "docs:own", Description: "Mine", UserInvocable: true}}}})
+
+	menu := slashMenu("/rev", 0, 100, m.styles, "", m.skillCmds...)
+	if !strings.Contains(menu, "/docs:review") || !strings.Contains(menu, "Review a change (MCP)") {
+		t.Errorf("menu:\n%s", menu)
+	}
+	for _, typed := range []string{"/docs:review 12", "/mcp__docs__review 12"} {
+		if name, args, ok := m.slashLine(typed); !ok || name != "/docs:review" || args != "12" {
+			t.Errorf("%s: %q %q %v", typed, name, args, ok)
+		}
+	}
+	own := 0
+	for _, c := range m.skillCmds {
+		if c.Name == "/docs:own" {
+			own++
+		}
+	}
+	if own != 1 {
+		t.Errorf("a skill and a prompt of one name: %d rows", own)
+	}
+	if got := m.mentionTargets("@manual"); len(got) != 1 || got[0].Token != "@docs:doc://b" {
+		t.Errorf("by its name: %+v", got)
+	}
+	if got := m.fileMentions("see @docs:doc://a and @docs"); len(got) != 1 || got[0] != "docs:doc://a" {
+		t.Errorf("mentions %q", got)
+	}
+	if got := ArgumentMentions("see @docs:doc://a @a.txt", t.TempDir(), nil, true); got != "a.txt" {
+		t.Errorf("-p: %q", got)
+	}
+}
+
+func TestMCPSwitch(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	opts := plainOpts()
+	opts.Workspace = t.TempDir()
+	m := newModel(opts)
+	m.mcpStatus = []mcp.Status{{Name: "mine", Scope: mcp.ScopeUser, State: mcp.StateConnected}, {Name: "theirs", Scope: mcp.ScopeProject, State: mcp.StateNeedsApproval}}
+	said := func(line string) string {
+		m.history = nil
+		m.mcpCommand(line)
+		out, _ := m.expandErrors(strings.Join(m.history, ""))
+		return out
+	}
+	file := func() string {
+		b, _ := os.ReadFile(config.LocalProjectSettingsPath(projectDir(&m.opts)))
+		return string(b)
+	}
+	if out := said("disable mine"); out != "" || !strings.Contains(file(), `"mine"`) {
+		t.Errorf("disable: %s\n%s", out, file())
+	}
+	m.mcpStatus[0].State = mcp.StateDisabled
+	// What the project brings is not switched on without a look at it.
+	if out := said("enable all"); !strings.Contains(out, "/mcp approve theirs") || strings.Contains(file(), "mine") || strings.Contains(file(), "theirs") {
+		t.Errorf("enable all: %s\n%s", out, file())
+	}
+	if out := said("reconnect none"); !strings.Contains(out, "No MCP server is called none") {
+		t.Errorf("unknown: %s", out)
+	}
+	if out := said("reconnect"); !strings.Contains(out, "usage: /mcp") {
+		t.Errorf("no server: %s", out)
+	}
+}

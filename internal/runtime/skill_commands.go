@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -21,12 +22,37 @@ const PipedInputKey = "piped_input"
 // is on. The words are Claude Code's.
 const skillCommandsOff = "[shell command execution disabled by policy]"
 
+// EffortFixedKey ("true") marks a turn whose effort a skill's effort field does
+// not replace: it comes from the environment.
+const EffortFixedKey = "effort_fixed"
+
+// skillEffort sets the effort a skill names for the rest of the turn. Only the
+// run's own goroutine calls it: skill calls do not run side by side.
+func (cfg *Config) skillEffort(sk skills.Skill) {
+	if sk.Effort != "" && !taskFlag(cfg, EffortFixedKey) {
+		cfg.effort = sk.Effort
+	}
+}
+
+// skillVars are the variables of Claude Code that a skill's text, commands and
+// allowed-tools may use, besides its own folder.
+func (cfg *Config) skillVars() []string {
+	vars := []string{"${CLAUDE_EFFORT}", taskEffort(cfg), "${CLAUDE_PROJECT_DIR}", filepath.ToSlash(cfg.Workspace)}
+	if vars[1] == "" {
+		vars[1] = "auto" // the provider's default
+	}
+	if cfg.Session != nil {
+		vars = append(vars, "${CLAUDE_SESSION_ID}", cfg.Session.ID)
+	}
+	return vars
+}
+
 // skillText is a skill's instructions for one use, by the person or by the
 // model: the arguments filled in, and each of its commands replaced by what
 // it printed. All are checked before the first one runs. Nothing is asked:
 // a command that may not run, or that fails, stops the skill.
 func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry, sk skills.Skill, args string) (string, error) {
-	parts, err := sk.Parts(args)
+	parts, err := sk.Parts(args, cfg.skillVars()...)
 	if err != nil {
 		return "", err
 	}
@@ -130,7 +156,7 @@ func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspac
 		session = cfg.Session.ID
 	}
 	always := mode == core.PermAuto && e.approvalPolicy(cfg) == core.ApprovalAlways
-	theirs := &PermissionRules{Allow: sk.AllowedTools}
+	theirs := &PermissionRules{Allow: sk.Rules(cfg.skillVars()...)}
 	// What the person approved is theirs to change, not a skill's.
 	ruled := allows(cfg.Rules) || allows(theirs) && !touchesApprovals(cmd)
 	if ruled && mode == core.PermAuto && cfg.Judge != nil && needsJudge(cfg, permExec, cmd) && !allows(cfg.autoRules()) &&

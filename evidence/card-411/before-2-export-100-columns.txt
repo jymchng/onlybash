@@ -1,0 +1,18 @@
+Conversation
+Session ses_my1ncpoya6851493aacb32fa, exported from OnlyBash on 2026-12-24 14:18 UTC.
+
+❯ slow: 30
+
+● Slow line 1.
+  Slow line 2.
+  Slow line 3.
+  Slow line 4.
+  Slow line 5.
+  Slow line 6.
+
+❯ run: for i in 1 2 3; do echo test $i passed; done; sleep 30
+
+● Tool: bash
+    command: for i in 1 2 3; do echo test $i passed; done; sleep 30
+  ⎿ error: command interrupted: context canceled
+    ok: false

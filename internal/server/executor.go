@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -60,7 +61,8 @@ type Executor struct {
 	toldSwitches map[string]string
 	// endDue are the reasons of the SessionEnd hooks that wait for a turn to
 	// end, and ended the last task they ran after, both by session.
-	endDue, ended map[string]string
+	endDue, ended map[string]*sessionEnd
+	asyncHooks    hooks.Async
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -73,8 +75,8 @@ func (s *Server) NewExecutor() *Executor {
 		engineOpts: runtime.Options{},
 
 		toldSwitches: map[string]string{},
-		endDue:       map[string]string{},
-		ended:        map[string]string{},
+		endDue:       map[string]*sessionEnd{},
+		ended:        map[string]*sessionEnd{},
 	}
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
@@ -264,6 +266,7 @@ func (e *Executor) Close() {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	e.asyncHooks.Close()
 	if e.events != nil {
 		_ = e.events.Close()
 	}
@@ -461,6 +464,35 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
+	var runSkills []skills.Skill
+	var runTools []runtime.ExternalTool
+	var about map[string]any
+	var live []*mcp.Live
+	var again func(context.Context) ([]runtime.ExternalTool, []*mcp.Live)
+	bare := task.Metadata["bare"] == "true"
+	if s.ext != nil {
+		md := task.Metadata
+		if bare {
+			// --bare: only --mcp-config servers, and no skills.
+			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true"}
+		}
+		var servers []mcp.Status
+		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+		if bare {
+			runSkills = nil
+		}
+		live = liveServers(servers)
+		again = func(ctx context.Context) ([]runtime.ExternalTool, []*mcp.Live) {
+			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+			return tools, liveServers(servers)
+		}
+		if task.Metadata[core.MetaDescribe] == "true" {
+			about = s.ext.about(ctx, task.Metadata, servers)
+		}
+	}
+	if depth == 0 && task.Metadata[metaPhaseModel] == "" {
+		agent = e.skillModel(ctx, task, session, agent, runSkills)
+	}
 	provider, err := s.providerFor(agent.Provider)
 	if err != nil {
 		e.fail(ctx, task, err)
@@ -486,26 +518,6 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	defer func() { _ = executor.Close() }()
 	e.reportUnenforced(ctx, task, session, agent)
-
-	var runSkills []skills.Skill
-	var runTools []runtime.ExternalTool
-	var about map[string]any
-	bare := task.Metadata["bare"] == "true"
-	if s.ext != nil {
-		md := task.Metadata
-		if bare {
-			// --bare: only --mcp-config servers, and no skills.
-			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true"}
-		}
-		var servers []mcp.Status
-		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
-		if bare {
-			runSkills = nil
-		}
-		if task.Metadata[core.MetaDescribe] == "true" {
-			about = s.ext.about(ctx, task.Metadata, servers)
-		}
-	}
 
 	// The sandbox root is the project folder the client sent (or, without
 	// one, the session's workspace directory), matching the executor policy.
@@ -572,6 +584,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		RuleStore:         e.ruleStore(task),
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
+		MCP:               live,
+		MCPAgain:          again,
+		MCPCommands:       s.ext.typedHere(task),
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
 		Clock:             core.Now,
@@ -613,7 +628,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	defs := e.agentDefs(task).Definitions
 	cfg.TaskAgents = agentdefs.List(defs)
 	if about != nil {
-		about["slash_commands"], about["agents"] = typedNames(task, runSkills), definitionNames(defs)
+		about["slash_commands"], about["agents"] = typedNames(task, runSkills, live), definitionNames(defs)
 		cfg.About = about
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
@@ -1444,6 +1459,11 @@ func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime
 			data["declined"] = true
 		case errors.Is(err, runtime.ErrNoAnswer):
 			data["expired"] = true // closes the dialog where it is open
+		case ctx.Err() != nil && questions[0].Kind == core.QuestionServer:
+			// The server's call ended, and the question with it.
+			ctx = context.WithoutCancel(ctx)
+			_ = e.srv.Store.DecideApproval(ctx, apr.ID, core.ApprovalExpired, "withdrawn", core.Now())
+			data["withdrawn"] = true
 		default:
 			return nil, err
 		}

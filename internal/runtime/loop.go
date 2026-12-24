@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -439,6 +441,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		st.turn = st.meter.Turns()
 		st.lastStep = fmt.Sprintf("turn-%d", st.turn)
+		if cfg.MCPAgain != nil && slices.ContainsFunc(cfg.MCP, (*mcp.Live).Changed) {
+			cfg.ExternalTools, cfg.MCP = cfg.MCPAgain(runCtx)
+			st.tools = e.buildTools(&cfg, ws, tr)
+		}
 
 		e.emit(&cfg, "turn.start", map[string]any{
 			"turn":   st.turn,
@@ -1046,6 +1052,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 		return nil
 	}
 	if e.cancel.Load() || (st.callerCtx != nil && st.callerCtx.Err() != nil) {
+		st.tr.markStopped()
 		_ = e.checkpoint(context.WithoutCancel(ctx), st, "cancelled")
 		e.transitionTask(st.cfg, core.TaskCancelled, "", "cancelled")
 		e.emit(st.cfg, "task.cancelled", endPayload(st, "reason", "cancelled"))

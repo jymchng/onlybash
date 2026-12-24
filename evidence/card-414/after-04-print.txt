@@ -1,0 +1,5 @@
+$ onlybash -p hello
+# stdout
+# stderr
+⚠ Rate limited · retrying in 6s (2/2) · Ctrl+C to stop
+onlybash: standin accepts no more requests for now (HTTP 429). Wait a little and send it again, or pick another model with /model. standin says: Too many requests

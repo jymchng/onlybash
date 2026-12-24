@@ -22,7 +22,7 @@ func TestAgentReplayTerminalSnapshotWithoutEvent(t *testing.T) {
 	}{
 		{"failed", core.TaskFailed, "provider unavailable", "provider unavailable"},
 		{"failed without diagnostic", core.TaskFailed, "", "Task failed without an error message"},
-		{"cancelled", core.TaskCancelled, "context canceled", "■ cancelled"},
+		{"cancelled", core.TaskCancelled, "context canceled", "■ Interrupted"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, withEvents := range []bool{false, true} {

@@ -1,0 +1,40 @@
+     Which release shall I make? Days of notes → 7
+     · Not accepted: Days of notes must be a whole number.
+     Which release shall I make? Push it → Yes
+
+  ⎿  The server got: {"action": "accept", "content":
+     {"branch": "main", "days": 7, "push": true}}
+Thought for 8s, used 1 tool
+
+● The tool said: {"content":"The server got: {\"action\":
+  \"accept\", \"content\": {\"branch\": \"main\", \"days\":
+  7, \"push\": true}}","ok":true,"server":"git"}
+
+✻ Brewed for 8s · 240 tokens
+
+❯ resource: {}
+
+● git - release (MCP)
+
+● Declined to answer the MCP server git:
+  ⎿  · Which release shall I make? Branch: where it is made
+     from (main)
+     · Which release shall I make? Days of notes (Leave
+     empty)
+     · Which release shall I make? Push it (Yes / No / Leave
+     empty)
+
+  ⎿  The server got: {"action": "decline"}
+Thought for 1s, used 1 tool
+
+● The tool said: {"content":"The server got: {\"action\":
+  \"decline\"}","ok":true,"question":"The server asked the
+  user something, and the user declined to
+  answer.","server":"git"}
+
+✻ Pondered for 1s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

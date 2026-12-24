@@ -41,7 +41,8 @@ type Options struct {
 	// AppendSystemPrompt is added after it (Claude Code's flags).
 	SystemPrompt       string
 	AppendSystemPrompt string
-	MaxTurns           int // with PrintResult: the most model turns (0: the agent's limit)
+	Agents             string // --agents, as JSON
+	MaxTurns           int    // with PrintResult: the most model turns (0: the agent's limit)
 	// AllowedTools and DisallowedTools are permission rules for this
 	// conversation (Claude Code's --allowedTools / --disallowedTools).
 	AllowedTools, DisallowedTools []string
@@ -1005,6 +1006,12 @@ func RenderEvent(o *Options, ev *core.Event) string {
 		return st.dim.Render("✻ Thinking is off: "+replies+" no reasoning to send back · /compact restores it") + "\n"
 	case "model.fallback":
 		return st.yellow.Render("⚠ "+Fallback(ev.Data)) + "\n"
+	case "skill.model":
+		said, problem := SkillModel(ev.Data)
+		if problem {
+			return st.yellow.Render("⚠ "+said) + "\n"
+		}
+		return st.dim.Render("✻ "+said) + "\n"
 	case "model.effort_off":
 		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
 	case "budget.unpriced":
@@ -1085,8 +1092,17 @@ func Fallback(data map[string]any) string {
 	if data["restricted"] == true {
 		return "The settings do not allow the model " + from + " (availableModels, deniedModels). This conversation uses " + to
 	}
-	limited, _ := data["rate_limited"].(bool)
-	return core.SwitchedModel(from, to, limited)
+	return core.SwitchedModel(from, to)
+}
+
+// SkillModel words the skill.model event: the model that a skill asked for, and
+// whether it could not be used.
+func SkillModel(data map[string]any) (said string, problem bool) {
+	text := func(k string) string { s, _ := data[k].(string); return termtext.Printable(s) }
+	if why := text("problem"); why != "" {
+		return "/" + text("skill") + ": the model " + text("asked") + " " + why + ". This turn uses " + text("model"), true
+	}
+	return "/" + text("skill") + " uses " + text("model") + " for this turn", false
 }
 
 // EffortOff words the model.effort_off event: the provider refused the
