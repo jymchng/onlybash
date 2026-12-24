@@ -175,6 +175,8 @@ func Card(v *core.ScheduleView) string {
 const Reboot = "It runs while OnlyBash's daemon runs. After a reboot or `onlybash stop`, nothing runs until OnlyBash is next used."
 
 // Status is the state column: "active", or "paused: why".
+//
+//go:noinline
 func Status(s *core.Schedule) string {
 	if s.StatusReason == "" {
 		return string(s.Status)

@@ -568,6 +568,8 @@ func (h *scheduler) amend(ctx context.Context, s *core.Schedule, fn func(*core.S
 }
 
 // save writes the state file now rather than at the next autosave.
+//
+//go:noinline
 func (h *scheduler) save() error {
 	if m, ok := h.srv.Store.(interface{ Save() error }); ok {
 		return m.Save()
@@ -582,6 +584,7 @@ func (h *scheduler) taskEnded(t *core.Task) {
 	}
 }
 
+//go:noinline
 func (h *scheduler) view(s *core.Schedule) *core.ScheduleView {
 	return s.View(scheduleNext, time.Local)
 }

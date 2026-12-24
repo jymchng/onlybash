@@ -17,20 +17,101 @@ is the skill's to use.
 
 ```markdown
 ---
-name: release-notes            # lowercase letters, digits, hyphens; ≤ 64
-description: Write release notes from the git log. Use when asked for a changelog or release notes.
-argument-hint: "[version]"     # optional: shown dim after `/release-notes ` when the name is complete
-allowed-tools: Bash(git *)     # optional: rules that allow the skill's own commands
-disallowed-tools: WebFetch     # optional: refused from here to the end of the turn
-disable-model-invocation: true # optional: only the user can run it (/release-notes)
-user-invocable: false          # optional: only the model can load it
+name: release-notes
+description: Write release notes from the git log.
+when_to_use: Use when asked for a changelog or release notes.
+argument-hint: "[version]"
+arguments: version
+allowed-tools: Bash(git *)
 ---
-Summarise the commits since the last tag for version $ARGUMENTS.
+Summarise the commits since the last tag for version $version.
 See template.md for the format.
 ```
 
+| Field | |
+| --- | --- |
+| `name` | lowercase letters, digits, hyphens; at most 64 |
+| `description`, `when_to_use` | what the model reads to decide |
+| `argument-hint` | shown dim after `/release-notes ` when the name is complete |
+| `arguments` | names for `$version` and so on |
+| `allowed-tools` | rules that allow the skill's own commands |
+| `disallowed-tools` | refused from here to the end of the turn |
+| `model` | for the turn, when you type `/release-notes` |
+| `effort` | for the rest of the turn, also when the model loads the skill |
+| `paths` | the files it is for |
+| `context: fork`, `agent`, `background` | runs in a [subagent of its own](#a-skill-in-a-subagent) |
+| `disable-model-invocation: true` | only you can run it |
+| `user-invocable: false` | only the model can load it |
+
 `disallowed-tools` takes the names and rules of `permissions.deny`. A subagent that
 the turn starts is not bound by it; use a deny rule in the settings for that.
+
+**More about some of them.**
+
+- `when_to_use` and `description` together count up to 1,536 characters.
+- `arguments` is a list or names between blanks. `$issue` is then the argument at
+  that place, and nothing when there is none; `\$issue` stays as it is.
+- Quotes keep words together: `/release-notes "2.0 beta" main` makes `$0` `2.0 beta`.
+  `$ARGUMENTS` is always the whole text as typed.
+- `model` counts for the turn in which you type `/name`; the conversation keeps its
+  own, and a line says which one the turn uses. It takes a model id from `/model`, a
+  Claude family (`opus`, `sonnet`, `haiku`, `fable`: the newest one your provider
+  offers), a name in your [`agentModels`](agents.md), `provider/model`, or `inherit`.
+  Another provider only for your own skills, not for a project's or a plugin's. With
+  a model that `/model` does not list, or that `availableModels` leaves out, the turn uses the
+  conversation's and says so. Another model reads the whole conversation again
+  without the provider's cache.
+- `effort` is `low`, `medium`, `high`, `xhigh` or `max`, for the rest of the turn.
+  `ONLYBASH_EFFORT_LEVEL` goes before it.
+- `paths` stands behind the description, as `[for files: docs/**]`. OnlyBash does not
+  match it: the model is told from the start what the skill is for, and decides.
+- A field that does nothing here (`hooks`, `shell`, `metadata`,
+  `license`, a misspelt one) is named in `/skills` under the skill it belongs to.
+
+#### A skill in a subagent
+
+With `context: fork` a new subagent gets the skill's text as its task. It sees nothing
+of the conversation, so the text has to say everything; to hand over a task *with* the
+conversation, use [`/subtask`](tui.md#fork-and-subtask).
+
+```markdown
+---
+name: deep-research
+description: Research a topic thoroughly
+context: fork
+agent: explorer
+---
+Research $ARGUMENTS in this project. Name the files.
+```
+
+- `agent` is an [agent file](agents.md), with its tools, model and permission mode. Any
+  other name makes a new subagent with your conversation's settings; without the field it is
+  `general-purpose`. There is no built-in `Explore`.
+- It works in the background and its answer comes back as a notification. With
+  `background: false`, with `-p` and in a subagent the turn waits for the answer instead.
+- `effort`, `model` and `disallowed-tools` of the skill are the subagent's, not the
+  conversation's. The permission mode, the sandbox and the deny rules are the conversation's.
+- It works in the project folder, uncommitted changes included, unless the agent file
+  says `isolation: worktree`.
+- Rules for `Agent(…)` count, by the name in `agent`. Where a run may start no subagents,
+  it reads the skill itself.
+- The skill's own commands run before it starts, under the
+  [usual conditions](#commands-in-a-skill).
+
+**Variables.** In the text, in its [commands](#commands-in-a-skill) and in the rules of
+`allowed-tools`:
+
+| | |
+| --- | --- |
+| `${CLAUDE_SKILL_DIR}` | the folder of the `SKILL.md` or command file |
+| `${CLAUDE_PROJECT_DIR}` | the folder the conversation works in |
+| `${CLAUDE_SESSION_ID}` | the conversation's id |
+| `${CLAUDE_EFFORT}` | the effort of this turn; `auto` when none is set |
+
+With `allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/check.sh *)` the skill may run
+`` !`${CLAUDE_SKILL_DIR}/scripts/check.sh $0` ``. Write the path in the rule as it is
+in the command, quotes included. A folder with blanks in its name stays one word. A
+rule whose folder has a `*` in its name does not count.
 
 The header is read as YAML: a `#` after a blank starts a comment, outside quotes; a
 value or a `[list]` may go on in indented lines; yes or no is `true`, `yes`, `on`, `1`
@@ -95,6 +176,10 @@ to get the built-in one back. When the command is the project's, the menu says
   offered. Claude Code also offers the others, as `/apps/web:deploy`.
 - Skills in folders below the one you start in are not picked up later, and a
   worktree does not fall back to the main checkout's skills.
+- `paths` is shown to the model and hides nothing. Claude Code offers such a skill
+  only once a matching file is worked on; OnlyBash has no file tools that would tell,
+  and a list that changes in a conversation costs the provider's cache.
+- Text in an argument that looks like a variable stays text.
 - A header that does not end is an error. Claude Code loads the text without
   the fields, so a `disable-model-invocation` in it would be lost.
 - New and changed files are found by the next prompt, but the menu shows them
@@ -190,8 +275,8 @@ the [managed settings](configuration.md).
 **Differences from Claude Code:** its documentation says nothing about quoting
 arguments; there they are part of the command as typed. It asks about trust in
 every folder. It moves a command that runs too long to the background, where
-OnlyBash stops it. `shell`, `PreSkillShellCommand` hooks and `${CLAUDE_SKILL_DIR}`
-are not supported, and `"two words"` in quotes are two arguments for `$0` and `$1`.
+OnlyBash stops it. `shell` and `PreSkillShellCommand` hooks
+are not supported.
 
 ### Turning skills down
 
@@ -312,8 +397,8 @@ or one in a folder [you have not trusted](configuration.md#trusting-a-folder).
 NAME` in the TUI) writes the approval to the project's `settings.local.json`.
 
 **An approval covers what the server is, not just its name.** When a commit
-changes its command, arguments, `env`, URL or headers, or a script of the
-project that the command line names, the server stops starting and shows
+changes its command, arguments, `env`, `cwd`, URL, headers or `headersHelper`, or a script of the
+project that these command lines name, the server stops starting and shows
 `needs approval: it is not what was approved under this name`. Look at it with
 `onlybash mcp get NAME` and approve it again. Versions you approved before stay
 approved, so switching branches does not ask twice. The record is
@@ -372,7 +457,64 @@ them as for the server's tools. `ReadMcpResourceTool`, Claude Code's name, works
 tool call; what you mention or run yourself is only stopped by a `deny` rule, and asked
 about by an `ask` rule.
 
-Both lists are read when the server is connected.
+Both lists are read when the server is connected, and again when it says that they
+changed.
+
+### Headers from a command
+
+`headersHelper` is a shell command for a server at a URL whose credentials do not last.
+It runs at each connection and prints a JSON object, which is added to `headers` and
+wins over them:
+
+```json
+{"mcpServers": {"api": {"url": "https://mcp.example.com", "headersHelper": "~/bin/mcp-headers.sh"}}}
+```
+
+* It has 10 seconds. An `Authorization` header it prints takes the place of OAuth.
+* When the server answers a tool call with 401 or 403 it runs again, and the call is
+  made once more.
+* It gets `CLAUDE_CODE_MCP_SERVER_NAME`, `CLAUDE_CODE_MCP_SERVER_URL` and, for a
+  plugin, `CLAUDE_PLUGIN_ROOT`. It starts in the project's folder; for a server in your
+  user settings in `~/.onlybash`, for a plugin's in the plugin's folder.
+* For a project's or a plugin's server, environment variables whose names look like
+  credentials (with `TOKEN`, `SECRET`, `PASSW`, `KEY`, `AUTH` or `CREDENTIAL`) are left
+  out, and their values are replaced in the URL it gets.
+* A project's helper runs only once its server is approved, a plugin's once the plugin is.
+
+`cwd` is the folder a stdio server starts in: absolute, or from the project's folder
+(a plugin's: from the plugin's).
+
+### Reconnect, enable, disable
+
+`/mcp reconnect NAME` closes the connection and makes a new one; `/mcp reconnect all`
+tries those that are not connected. `/mcp disable NAME` switches a server off in this
+project and `/mcp enable NAME` on again; both take `all`. They write
+`disabledMcpServers` in the project's `settings.local.json`, or for a project's own
+server take back the approval. `enable` does not approve one: use `/mcp approve NAME`
+after looking at it.
+
+### Questions of a server
+
+A server can ask you something while it works on a call, such as a branch or a date.
+The question opens in place of the prompt box, titled `MCP server NAME asks`, with a
+field for each thing it wants. Your answer goes to that server. Nothing you answer there
+gives OnlyBash a permission, whatever the text says; do not enter passwords.
+
+* `esc` declines, and the turn goes on: the server decides what it does without an
+  answer. A value of the wrong kind is asked for again.
+* Take your time: `MCP_TOOL_TIMEOUT` does not run while a question is open. If the call
+  ends by itself meanwhile, the question closes.
+* With `-p`, in a background session and wherever nobody can answer, a question is
+  declined at once, and the agent is told so.
+* A form with more than 12 fields or 50 choices, with a field that is a list, or with
+  over 2,000 characters of text is refused, and so is a question that wants to open a link.
+* Two questions of one server at the same time are not possible: the second is refused.
+  A server over stdio or SSE does not say which call its question belongs to, so it can
+  ask only while one call to it is running.
+
+**Changed tools.** When a server says that its tools changed, the next request to the
+model has the new ones, also within a turn. A server over HTTP can only say so while it
+answers a call.
 
 ### On-demand tools
 

@@ -36,6 +36,8 @@ func (s WorkflowRunState) Valid() bool {
 }
 
 // Terminal reports whether no transition leaves s.
+//
+//go:noinline
 func (s WorkflowRunState) Terminal() bool {
 	return s == WorkflowCompleted || s == WorkflowCancelled
 }
@@ -86,6 +88,8 @@ type WorkflowRun struct {
 }
 
 // Clone is a deep copy.
+//
+//go:noinline
 func (r *WorkflowRun) Clone() *WorkflowRun {
 	if r == nil {
 		return nil
@@ -122,6 +126,8 @@ var permissionRank = map[PermissionMode]int{
 
 // NarrowPermissionMode returns the more restrictive of m and ceiling; an
 // empty ceiling leaves m unchanged.
+//
+//go:noinline
 func NarrowPermissionMode(m, ceiling PermissionMode) PermissionMode {
 	if ceiling == "" {
 		return m

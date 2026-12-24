@@ -225,6 +225,9 @@ type Settings struct {
 	EnableAllProjectMcpServers *bool    `json:"enableAllProjectMcpServers,omitempty"`
 	EnabledMcpjsonServers      []string `json:"enabledMcpjsonServers,omitempty"`
 	DisabledMcpjsonServers     []string `json:"disabledMcpjsonServers,omitempty"`
+	// DisabledMcpServers switches off any other server by name, such as a
+	// plugin's (/mcp disable writes the project's settings.local.json).
+	DisabledMcpServers []string `json:"disabledMcpServers,omitempty"`
 
 	// SkillOverrides changes how skills reach the model, by name, as Claude
 	// Code's: "name-only", "user-invocable-only" or "off" (the /skills
@@ -415,6 +418,8 @@ func (p ProviderSettings) LooksFor() bool {
 func (p ProviderSettings) Discover() bool { return p.DiscoverModels != nil && *p.DiscoverModels }
 
 // KeyRequired reports whether the provider needs an API key.
+//
+//go:noinline
 func (p ProviderSettings) KeyRequired() bool {
 	switch strings.ToLower(p.Auth) {
 	case "none", "optional", "chatgpt-oauth":
@@ -476,6 +481,8 @@ func SettingsPath() string { return filepath.Join(Home(), SettingsFile) }
 
 // ManagedSettingsPath is the administrator's settings file, which wins over
 // every other file. ONLYBASH_MANAGED_SETTINGS overrides the location.
+//
+//go:noinline
 func ManagedSettingsPath() string {
 	if p := os.Getenv("ONLYBASH_MANAGED_SETTINGS"); p != "" {
 		return p
@@ -584,6 +591,8 @@ const noScreenReader = "project settings can't turn screen reader mode on or off
 // LoadSettings merges the built-in layer and every settings file. Missing
 // files are skipped; a malformed one is an error naming it. flag is the
 // --settings layer of a task, else this process's own.
+//
+//go:noinline
 func LoadSettings(flag ...*Settings) (*Settings, error) { return loadSettings(readLayer, flag...) }
 
 func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) (*Settings, error) {
@@ -891,6 +900,7 @@ func (s *Settings) merge(o *Settings) {
 	}
 	s.EnabledMcpjsonServers = appendNew(s.EnabledMcpjsonServers, o.EnabledMcpjsonServers...)
 	s.DisabledMcpjsonServers = appendNew(s.DisabledMcpjsonServers, o.DisabledMcpjsonServers...)
+	s.DisabledMcpServers = appendNew(s.DisabledMcpServers, o.DisabledMcpServers...)
 	for k, v := range o.Env {
 		if s.Env == nil {
 			s.Env = map[string]string{}
@@ -1426,6 +1436,8 @@ func EditPermissionRule(path, list, rule string, add bool) (bool, error) {
 }
 
 // LocalProjectSettingsPath is the project's uncommitted settings file.
+//
+//go:noinline
 func LocalProjectSettingsPath(projectDir string) string {
 	_, local := projectSettingsPaths(projectDir)
 	return local

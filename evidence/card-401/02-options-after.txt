@@ -1,0 +1,17 @@
+$ onlybash --agnts x
+onlybash: unknown option --agnts; did you mean --agents? (`onlybash --help` lists the options)
+
+$ onlybash -p --system-prompt-file missing.md hi
+onlybash: --system-prompt-file: open missing.md: no such file or directory
+
+$ onlybash -p --agents missing.json hi
+onlybash: --agents file not found: missing.json
+
+$ onlybash -p --agents bad.json hi
+onlybash: invalid --agents configuration:
+-b: agent names must not start with '-'
+a: tools is empty: name tools, or leave the field out
+
+$ onlybash -p --autocompact soon hi
+onlybash: --autocompact must be auto or a number of tokens such as 200000, 200k or 1m, not "soon"
+

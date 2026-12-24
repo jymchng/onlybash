@@ -73,6 +73,7 @@ func AgentRetentionCutoff(days int, now time.Time) (before time.Time, ok bool) {
 
 // TaskFilter narrows task listing.
 type TaskFilter struct {
+	_         [0]func()
 	AgentID   string
 	SessionID string
 	State     core.TaskState
@@ -102,6 +103,7 @@ type TaskFilter struct {
 
 // SessionFilter narrows session listing.
 type SessionFilter struct {
+	_         [0]func()
 	AgentID   string
 	MachineID string
 	// SpawnedBy keeps the sessions started by spawn_session from this

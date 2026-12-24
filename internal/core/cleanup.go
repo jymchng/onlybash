@@ -18,6 +18,7 @@ type CleanupPlan struct {
 
 // CleanupSession is a conversation in a CleanupPlan.
 type CleanupSession struct {
+	_        [0]func()
 	ID       string    `json:"session_id"`
 	Name     string    `json:"name,omitempty"` // the title, or how its first prompt begins
 	LastUsed time.Time `json:"last_used"`

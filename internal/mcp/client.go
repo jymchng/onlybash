@@ -127,6 +127,9 @@ type transport interface {
 	stderr() string
 }
 
+// receiver takes what a server sends of its own accord (Client.inbound).
+type receiver func(ctx context.Context, m *message, send func(*message)) bool
+
 // Client is a connection to one initialised MCP server.
 type Client struct {
 	t      transport
@@ -138,6 +141,11 @@ type Client struct {
 	Instructions string
 	// has is what the server says it offers: "tools", "resources", …
 	has map[string]json.RawMessage
+
+	changed atomic.Bool // a list, since it was read
+	busy    atomic.Bool // with a question
+	mu      sync.Mutex
+	asking  map[*context.Context]bool // calls whose person can be asked
 }
 
 // Connect starts or dials a server and performs the initialize handshake.
@@ -156,20 +164,22 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+	c := &Client{asking: map[*context.Context]bool{}}
 	var t transport
 	var err error
 	switch cfg.Transport() {
 	case TypeStdio:
-		t, err = startStdio(cfg, dir)
+		t, err = startStdio(cfg, dir, c.inbound)
 	case TypeHTTP:
 		h := newHTTP(cfg)
+		h.inbound = c.inbound
 		if token != nil {
 			h.token = token
 		}
 		t = h
 	case TypeSSE:
 		var sse *sseTransport
-		sse, err = newSSE(cfg)
+		sse, err = newSSE(cfg, c.inbound)
 		if err == nil && token != nil {
 			sse.token = token
 		}
@@ -178,7 +188,7 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 	if err != nil {
 		return nil, err
 	}
-	c := &Client{t: t}
+	c.t = t
 	var init struct {
 		ProtocolVersion string `json:"protocolVersion"`
 		ServerInfo      struct {
@@ -190,7 +200,7 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 	}
 	params := map[string]any{
 		"protocolVersion": ProtocolVersion,
-		"capabilities":    map[string]any{},
+		"capabilities":    map[string]any{"elicitation": map[string]any{}},
 		"clientInfo":      map[string]any{"name": "onlybash", "version": clientVersion},
 	}
 	if err := c.call(ctx, "initialize", params, &init); err != nil {
@@ -246,6 +256,16 @@ func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage
 	if len(args) == 0 {
 		args = json.RawMessage("{}")
 	}
+	if ctx.Value(askerKey{}) != nil {
+		c.mu.Lock()
+		c.asking[&ctx] = true
+		c.mu.Unlock()
+		defer func() {
+			c.mu.Lock()
+			delete(c.asking, &ctx)
+			c.mu.Unlock()
+		}()
+	}
 	var res CallResult
 	if err := c.call(ctx, "tools/call", map[string]any{"name": name, "arguments": args}, &res); err != nil {
 		return nil, err
@@ -271,10 +291,11 @@ type stdioTransport struct {
 	done    chan struct{}
 	err     error
 
-	errBuf *tailBuffer
+	errBuf  *tailBuffer
+	inbound receiver
 }
 
-func startStdio(cfg ServerConfig, dir string) (*stdioTransport, error) {
+func startStdio(cfg ServerConfig, dir string, inbound receiver) (*stdioTransport, error) {
 	cmd := exec.Command(cfg.Command, cfg.Args...)
 	cmd.Dir = dir
 	cmd.Env = os.Environ()
@@ -290,7 +311,7 @@ func startStdio(cfg ServerConfig, dir string) (*stdioTransport, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := &stdioTransport{cmd: cmd, stdin: stdin, pending: map[string]chan message{}, done: make(chan struct{}), errBuf: &tailBuffer{max: 4096}}
+	t := &stdioTransport{cmd: cmd, stdin: stdin, pending: map[string]chan message{}, done: make(chan struct{}), errBuf: &tailBuffer{max: 4096}, inbound: inbound}
 	cmd.Stderr = t.errBuf
 	if err := cmd.Start(); err != nil {
 		return nil, errs.Errorf("start %s: %w", cfg.Command, err)
@@ -329,18 +350,8 @@ func (t *stdioTransport) readLoop(r io.Reader) {
 
 // dispatch routes a response to its waiter and answers server requests.
 func (t *stdioTransport) dispatch(m message) {
-	if m.Method != "" {
-		if len(m.ID) > 0 {
-			// A request from the server: answer ping, refuse the rest.
-			reply := message{JSONRPC: "2.0", ID: m.ID}
-			if m.Method == "ping" {
-				reply.Result = json.RawMessage("{}")
-			} else {
-				reply.Error = &rpcError{Code: -32601, Message: "method not supported by client: " + m.Method}
-			}
-			_ = t.write(reply)
-		}
-		return // notifications (logging, list_changed) are ignored
+	if t.inbound(context.Background(), &m, func(reply *message) { _ = t.write(*reply) }) {
+		return
 	}
 	t.mu.Lock()
 	ch := t.pending[string(m.ID)]
@@ -455,6 +466,8 @@ type httpTransport struct {
 	// sent alongside.
 	token func(ctx context.Context) (string, error)
 
+	inbound receiver
+
 	mu       sync.Mutex
 	session  string
 	protocol string
@@ -539,11 +552,13 @@ func (t *httpTransport) post(ctx context.Context, m message) (*http.Response, er
 		msg := strings.TrimSpace(string(b))
 		switch {
 		case resp.StatusCode == http.StatusUnauthorized && t.token != nil:
-			return nil, errs.Errorf("HTTP 401 unauthorized: the OAuth token was refused; sign in again (onlybash mcp login) (%s)", msg)
+			err = errs.Errorf("HTTP 401 unauthorized: the OAuth token was refused; sign in again (onlybash mcp login) (%s)", msg)
 		case resp.StatusCode == http.StatusUnauthorized:
-			return nil, errs.Errorf("HTTP 401 unauthorized: set the server's credentials in \"headers\" or \"auth\": \"oauth\" (%s)", msg)
+			err = errs.Errorf("HTTP 401 unauthorized: set the server's credentials in \"headers\" or \"auth\": \"oauth\" (%s)", msg)
+		default:
+			err = errs.Errorf("HTTP %d: %s", resp.StatusCode, msg)
 		}
-		return nil, errs.Errorf("HTTP %d: %s", resp.StatusCode, msg)
+		return nil, refused(resp.StatusCode, err)
 	}
 	return resp, nil
 }
@@ -559,7 +574,15 @@ func (t *httpTransport) roundTrip(ctx context.Context, id int64, method string, 
 	var m message
 	switch ct {
 	case "text/event-stream":
-		m, err = readSSEResponse(resp.Body, key)
+		m, err = readSSEResponse(resp.Body, key, func(m *message) bool {
+			return t.inbound(ctx, m, func(reply *message) {
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+				defer cancel() // a cancelled question is answered too
+				if resp, err := t.post(ctx, *reply); err == nil {
+					resp.Body.Close()
+				}
+			})
+		})
 	default:
 		err = json.NewDecoder(io.LimitReader(resp.Body, maxMessage)).Decode(&m)
 	}
@@ -573,7 +596,7 @@ func (t *httpTransport) roundTrip(ctx context.Context, id int64, method string, 
 }
 
 // readSSEResponse reads server-sent events until the response with id key.
-func readSSEResponse(r io.Reader, key string) (message, error) {
+func readSSEResponse(r io.Reader, key string, inbound func(*message) bool) (message, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64<<10), maxMessage)
 	var data strings.Builder
@@ -589,7 +612,7 @@ func readSSEResponse(r io.Reader, key string) (message, error) {
 		var m message
 		err := json.Unmarshal([]byte(data.String()), &m)
 		data.Reset()
-		if err == nil && m.Method == "" && string(m.ID) == key {
+		if err == nil && !inbound(&m) && string(m.ID) == key {
 			return m, nil
 		}
 	}

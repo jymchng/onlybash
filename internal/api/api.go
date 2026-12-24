@@ -6,6 +6,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"sync"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
@@ -17,6 +18,7 @@ import (
 
 // Deps are the collaborators the API needs. Everything is injected.
 type Deps struct {
+	_       [0]func()
 	Config  *config.Config
 	Store   store.Store
 	Fabric  fabric.Fabric
@@ -37,7 +39,8 @@ type Server struct {
 	mux  http.Handler
 	// Exec runs a submitted task; injected by wiring so the API does not
 	// depend on runtime internals.
-	Exec TaskExecutor
+	Exec   TaskExecutor
+	starts sync.WaitGroup // the submitted tasks that Exec starts now
 	// CancelTask stops an in-flight task. Optional.
 	CancelTask func(taskID string)
 	// TaskActive reports whether a task (a subagent's too) still runs in
@@ -46,6 +49,8 @@ type Server struct {
 
 	// FlushSpending writes what was spent and is not yet in the store.
 	FlushSpending func()
+	// Subtask serves POST /v1/sessions/{id}/subtasks. Optional.
+	Subtask func(ctx context.Context, sessionID, task, description string) (*Subtask, error)
 	// ActiveTasks counts the turns that run in this process. Optional.
 	ActiveTasks      func() int
 	load             load                  // load.go
@@ -54,6 +59,7 @@ type Server struct {
 	catalog func(ctx context.Context, detect string) ModelCatalog
 	// defaultModel picks a model for agents created without one. Optional.
 	defaultModel func(ctx context.Context, provider string) (string, error)
+	notAPerson   func(*http.Request) string // see SetPersonCheck
 	// compact serves POST /v1/sessions/{id}/compact. Optional.
 	compact SessionCompactor
 	// sessionHooks runs the SessionEnd and Notification hooks.
@@ -107,6 +113,8 @@ type DaemonControl struct {
 const handoverRetryMS = 2000
 
 // Draining reports a handover in progress.
+//
+//go:noinline
 func (s *Server) Draining() bool {
 	return s.daemon != nil && s.daemon.Draining != nil && s.daemon.Draining()
 }

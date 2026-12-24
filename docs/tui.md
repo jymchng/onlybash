@@ -331,7 +331,8 @@ descriptions, `t` sorts by tokens, `esc` closes and saves the changes to
 `skillOverrides` in `.onlybash/settings.local.json` (`⎿  Updated 1 skill in
 this project`, or `No changes`). `/mcp` lists the MCP
 servers (`✔ connected · N tools`, with `· on-demand` for such a server, `✘ failed: …`, `needs approval · /mcp approve
-NAME`); `/mcp approve|deny NAME` records the decision for a project server. At
+NAME`); `/mcp approve|deny NAME` records the decision for a project server;
+`/mcp reconnect|enable|disable NAME` (or `all`) acts on [any server](skills-and-mcp.md#reconnect-enable-disable). At
 start-up a dim line such as `1 MCP server failed · /mcp` points at servers that
 need attention, and `2 project hooks need approval · /hooks` at hooks waiting
 for a decision; it never waits for one. MCP calls render as `● server - tool (MCP)(key: "value")` with
@@ -812,6 +813,28 @@ and specification live in `research/claude-code-agent-ux/`.
 All values come from the API: `subagent.*` events on the parent stream,
 `GET /v1/tasks/{id}/subagents` (walked recursively), each child's events (for
 activity and tokens) and its session transcript.
+
+### `/fork` and `/subtask`
+
+Both start work that has this conversation, while you stay in it. They run
+at once, also during a turn: the copy then ends before the step the turn is in.
+
+| | `/fork [prompt]` | `/subtask <task>` |
+| --- | --- | --- |
+| Starts | a background session, a row in the agents hub | a subagent, a row in the agents panel |
+| Its answer | stays there; `onlybash attach ID` opens it | comes back here as a notification |
+| Without text | waits for its first prompt | says how to use it |
+
+The model, effort, permission mode, rules, folders and budget are this
+conversation's. A subtask's first request begins exactly like this
+conversation's last one, so the provider's prompt cache covers it. Its cost
+counts here, and a `defaultSessionBudgetUsd` ends it too. A rule that denies
+`Agent(fork)` refuses it.
+
+Both work in the project folder itself, beside you, not in a worktree. A copy
+that waits for its first prompt keeps the model and the permission mode;
+`--add-dir` and other flags of this start are only sent with a prompt.
+`/branch` copies the conversation and takes you into the copy.
 
 ## Slash commands
 

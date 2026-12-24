@@ -78,6 +78,7 @@ type openAIMessage struct {
 // openAIPart is a text or image content part; gateways that front Anthropic or Gemini
 // (OpenRouter and similar) read cache_control on it.
 type openAIPart struct {
+	_            [0]func()
 	Type         string        `json:"type"`
 	Text         string        `json:"text,omitempty"`
 	ImageURL     *openAIImage  `json:"image_url,omitempty"`
@@ -103,6 +104,7 @@ func openAIParts(text string, images []Image) []openAIPart {
 }
 
 type openAIToolCall struct {
+	_        [0]func()
 	ID       string `json:"id"`
 	Type     string `json:"type"`
 	Function struct {

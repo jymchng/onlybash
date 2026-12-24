@@ -70,6 +70,15 @@ func TestThemeContrast(t *testing.T) {
 				check(name, c, bg)
 			}
 		}
+		for name, c := range agentColours {
+			colour := c[0]
+			if strings.HasPrefix(th.name, "light") {
+				colour = c[1]
+			}
+			for _, bg := range grounds {
+				check("agent "+name, colour, bg)
+			}
+		}
 		check("a message", text, p.userBg)
 		check("a message's ❯", p.accent, p.userBg)
 		check("a match", p.onAccent, p.accent)

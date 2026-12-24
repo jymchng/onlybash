@@ -360,7 +360,7 @@ func PluginServers(list []*plugins.Plugin) []mcp.Entry {
 	var out []mcp.Entry
 	for _, p := range list {
 		for _, s := range p.Servers {
-			out = append(out, mcp.Entry{Name: s.FullName(p.Name), Scope: mcp.ScopePlugin, Config: s.Config, Source: p.ID})
+			out = append(out, mcp.Entry{Name: s.FullName(p.Name), Scope: mcp.ScopePlugin, Config: s.Config, Source: p.ID, Root: p.Root})
 		}
 	}
 	return out
@@ -536,6 +536,7 @@ func pluginScopeFile(scope, projectDir string) (path, project string, err error)
 	return "", "", errs.Errorf("unknown scope %q (want user, project or local)", scope)
 }
 
+//go:noinline
 func setPluginState(path, id string, on *bool) error {
 	return editSettingsAt(path, "enabledPlugins", func(raw map[string]any) {
 		m, _ := raw["enabledPlugins"].(map[string]any)

@@ -212,3 +212,46 @@ func TestMCPApprovalInWorktree(t *testing.T) {
 		t.Error("a worktree's changed server starts")
 	}
 }
+
+// A headersHelper and a cwd are part of what is approved, with the scripts
+// they name.
+func TestMCPApprovalCoversHelperAndFolder(t *testing.T) {
+	r := newApprovalRepo(t)
+	const helped = `{"url":"https://x.test/mcp","headersHelper":"sh ./tools/token.sh"}`
+	r.write("tools/token.sh", "echo {}")
+	r.db(`{"url":"https://x.test/mcp"}`)
+	r.approve()
+	r.db(helped)
+	r.want(false, "a helper was added")
+	r.approve()
+	r.want(true, "the helper was seen")
+	r.write("tools/token.sh", "echo '{}'")
+	r.want(false, "its script changed")
+	r.write("srv/run.sh", "one")
+	r.db(`{"command":"sh","args":["run.sh"],"cwd":"srv","headersHelper":"x"}`)
+	r.approve()
+	r.want(true, "a server in a folder")
+	r.write("srv/run.sh", "two")
+	r.want(false, "the script in that folder changed")
+}
+
+func TestSwitchMCP(t *testing.T) {
+	r := newApprovalRepo(t)
+	r.write(filepath.Join(r.home, "settings.json"), `{"mcpServers":{"db":{"command":"a"}}}`)
+	other := t.TempDir()
+	for _, on := range []bool{false, false, true} {
+		if err := SwitchMCP(r.dir, "db", on); err != nil {
+			t.Fatal(err)
+		}
+		if got := r.entry(r.dir).Config.Disabled; got == on {
+			t.Errorf("switched to %v, disabled %v", on, got)
+		}
+		if r.entry(other).Config.Disabled {
+			t.Error("off in another project")
+		}
+	}
+	r.write(filepath.Join(r.home, "settings.json"), `{"mcpServers":{"db":{"command":"a","disabled":true}}}`)
+	if err := SwitchMCP(r.dir, "db", true); err == nil {
+		t.Error("said to be on, but its entry has it off")
+	}
+}

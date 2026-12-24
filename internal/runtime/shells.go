@@ -40,6 +40,7 @@ const shellLogLimit = 1 << 20
 
 // ShellInfo is a shell's public state.
 type ShellInfo struct {
+	_           [0]func()
 	ID          string `json:"id"`
 	SessionID   string `json:"session_id"`
 	TaskID      string `json:"task_id"`
@@ -584,6 +585,8 @@ func (n *notices) add(text string, row core.Notice) {
 }
 
 // entry is the transcript entry for notices that come within a turn.
+//
+//go:noinline
 func (n notices) entry(at time.Time) TranscriptEntry {
 	return TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(n.texts), Timestamp: at, Shown: &core.Shown{Notices: n.rows}}
 }

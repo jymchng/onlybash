@@ -19,6 +19,7 @@ var viewerTTL = 75 * time.Second // two missed requests, and some
 // viewer is one stream a terminal watches a session on. The hub's mu guards
 // the fields.
 type viewer struct {
+	_                 [0]func()
 	terminal, session string
 	seen              time.Time
 	gone              bool

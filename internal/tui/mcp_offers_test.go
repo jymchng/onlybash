@@ -1,10 +1,12 @@
 package tui
 
 import (
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -42,5 +44,48 @@ func TestMCPOffersInTheMenus(t *testing.T) {
 	}
 	if got := ArgumentMentions("see @docs:doc://a @a.txt", t.TempDir(), nil, true); got != "a.txt" {
 		t.Errorf("-p: %q", got)
+	}
+}
+
+func TestMCPSwitch(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	opts := plainOpts()
+	opts.Workspace = t.TempDir()
+	m := newModel(opts)
+	m.mcpStatus = []mcp.Status{{Name: "mine", Scope: mcp.ScopeUser, State: mcp.StateConnected}, {Name: "theirs", Scope: mcp.ScopeProject, State: mcp.StateNeedsApproval}}
+	said := func(line string) string {
+		m.history = nil
+		m.mcpCommand(line)
+		out, _ := m.expandErrors(strings.Join(m.history, ""))
+		return out
+	}
+	file := func() string {
+		b, _ := os.ReadFile(config.LocalProjectSettingsPath(projectDir(&m.opts)))
+		return string(b)
+	}
+	if out := said("disable mine"); out != "" || !strings.Contains(file(), `"mine"`) {
+		t.Errorf("disable: %s\n%s", out, file())
+	}
+	m.mcpStatus[0].State = mcp.StateDisabled
+	// What the project brings is not switched on without a look at it.
+	if out := said("enable all"); !strings.Contains(out, "/mcp approve theirs") || strings.Contains(file(), "mine") || strings.Contains(file(), "theirs") {
+		t.Errorf("enable all: %s\n%s", out, file())
+	}
+	if out := said("reconnect none"); !strings.Contains(out, "No MCP server is called none") {
+		t.Errorf("unknown: %s", out)
+	}
+	if out := said("reconnect"); !strings.Contains(out, "usage: /mcp") {
+		t.Errorf("no server: %s", out)
+	}
+}
+
+// The command an approval lets run is on the page to its end.
+func TestMCPHelperShownWhole(t *testing.T) {
+	m := newModel(plainOpts())
+	m.mcpPanel = &mcpSheet{page: "api"}
+	page := m.renderMCPPage(mcp.Status{Name: "api", Scope: mcp.ScopeProject, State: mcp.StateNeedsApproval, Transport: "http",
+		HeadersHelper: "echo '{}'" + strings.Repeat(" ", 200) + "; ./the-end\x1b[2J"}, 60)
+	if !strings.Contains(strings.Join(strings.Fields(page), ""), "./the-end") || strings.Contains(page, "\x1b[2J") {
+		t.Errorf("page:\n%s", page)
 	}
 }

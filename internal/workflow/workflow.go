@@ -189,6 +189,7 @@ var (
 	ErrDisabled        = errors.New("workflows are disabled")
 )
 
+//go:noinline
 func badState(run *core.WorkflowRun, op string) error {
 	return errs.Errorf("%w: cannot %s a %s run", ErrBadState, op, run.State)
 }

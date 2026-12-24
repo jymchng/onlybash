@@ -130,6 +130,8 @@ func (p Places) inside(path string) bool {
 }
 
 // Resolved is dir with its links followed, or dir itself when that fails.
+//
+//go:noinline
 func Resolved(dir string) string {
 	if r, err := filepath.EvalSymlinks(dir); err == nil {
 		return r
