@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
@@ -80,7 +82,13 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 				if f, ok := termtext.File(out); ok {
 					out = f // the picker moves the cursor itself; its View is filtered
 				}
-				_, err := tea.NewProgram(picker, tea.WithContext(ctx), tea.WithOutput(out)).Run()
+				// A signal ends the picker through the context: ctx has SIGINT
+				// and SIGTERM, a closed terminal is added here. Bubble Tea's
+				// own handler can wait for ever when the context was first
+				// (see tui.Run).
+				run, stop := signal.NotifyContext(ctx, syscall.SIGHUP)
+				_, err := tea.NewProgram(picker, tea.WithContext(run), tea.WithoutSignalHandler(), tea.WithOutput(out)).Run()
+				stop()
 				if err != nil {
 					return nil, nil, 0, err
 				}
