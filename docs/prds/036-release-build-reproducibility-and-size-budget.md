@@ -259,6 +259,8 @@ back.
 | the writes of `strings.Builder`, with the growing of its buffer, at every use in the TUI (card #396) | inlining | `textBuilder` in `internal/tui`; what collects a streamed answer, and the packages on the way of a request, keep `strings.Builder` | 139,264 B |
 | `errBadRequest`, `errNotFound`, `NewError` (API), `fail` (goal-max), `problem` (plugins) at every error (card #396) | inlining | `//go:noinline` | 28,672 B |
 | `indentedLines`, `newStyles`, `stylesFor`, `goalViewNote` at every use in the TUI (card #396) | inlining | `//go:noinline` | 8,192 B |
+| comparison functions of 20 structs, and some 75 cold functions at every use, in the TUI and the commands (card #421) | structs that are compared nowhere; inlining | a first field `_ [0]func()`; `//go:noinline` | 159,744 B |
+| the last copies of the TUI's `model`, its prompt field (5 KB) and its `Options` in the frames of functions with many calls (card #421) | `was := m` in `Update`, `still := *m`, the methods of `textinput.Model` | `updated` and `setUp` on a pointer, `copied()`, `promptInput`; `TestModelIsNotCopied`, `TestPromptInputIsNotCopied`, `TestOptionsAreNotCopied` | 106,496 B |
 
 The second and third row were measured on the branch with all queued changes; the
 others with Go 1.26.12, one after the other.
@@ -268,6 +270,15 @@ each token, event or request stays as the compiler wants it. To find the next
 one, build with `-gcflags='github.com/jymchng/onlybash/...=-m=2'` and count
 "inlining call to" by function: calls times cost. With nothing inlined in our own
 packages (`=-l`) the file was 1,433,600 B smaller; that is the most this can give.
+
+A large value on the stack costs more than its copy. For each call a function
+has a map of which words of its frame hold pointers: calls times frame. In
+`launchChat` 238 calls and a frame of 8.7 KB made 33 KB of maps, in `Update` 39
+calls and two models 17 KB. So a large value belongs behind a pointer that a
+function which is not inlined returns, and a block with its own calls into a
+function of its own. With `[0]func()` as a field a struct cannot be compared, and
+one that is compared inside an interface panics: `go vet` finds only the direct
+comparisons.
 
 ### What a build is made of (card #396)
 
