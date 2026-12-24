@@ -56,7 +56,7 @@ func TestShellResultBlock(t *testing.T) {
 		t.Fatalf("folded:\n%s", folded)
 	}
 	m = update(t, m, keyMsg("ctrl+o"))
-	out := layoutText(m.expandToolGroups(strings.Join(m.history[1:], "")), m.contentWidth())
+	out := strings.Join(m.displayLines(), "\n")
 	for _, want := range []string{
 		"● Bash(pwd && find . -maxdepth 2", "…)\n",
 		"  ⎿  1\n     2\n     3\n     … +9 lines\n",

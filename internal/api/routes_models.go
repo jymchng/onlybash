@@ -66,6 +66,8 @@ func (s *Server) SetDefaultModel(fn func(ctx context.Context, provider string) (
 func (s *Server) SetProviderSettings(fn func() *config.Config) { s.providerSettings = fn }
 
 // providers is the configuration to look providers up in, or nil.
+//
+//go:noinline
 func (s *Server) providers() *config.Config {
 	if s.providerSettings != nil {
 		return s.providerSettings()

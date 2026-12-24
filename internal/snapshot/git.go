@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -142,7 +143,7 @@ func splitZ(s string) []string {
 
 // joinZ is the NUL-terminated list git reads from stdin.
 func joinZ(paths []string) io.Reader {
-	var b strings.Builder
+	var b calls.Builder
 	for _, p := range paths {
 		b.WriteString(p)
 		b.WriteByte(0)
@@ -153,7 +154,7 @@ func joinZ(paths []string) io.Reader {
 // quoteAlternate writes a path for GIT_ALTERNATE_OBJECT_DIRECTORIES, always
 // in git's C-style quotes so a path may hold the list separator.
 func quoteAlternate(p string) string {
-	var b strings.Builder
+	var b calls.Builder
 	b.WriteByte('"')
 	for i := 0; i < len(p); i++ {
 		switch c := p[i]; {

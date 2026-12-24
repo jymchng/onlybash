@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -54,19 +55,20 @@ func (c *Codex) headers(ctx context.Context, r *http.Request) error {
 	if err != nil {
 		return errs.Errorf("chatgpt: %w", err)
 	}
-	r.Header.Set("Authorization", "Bearer "+tok)
-	r.Header.Set("chatgpt-account-id", account)
-	r.Header.Set("openai-beta", "responses=experimental")
-	r.Header.Set("originator", "codex_cli_rs")
-	r.Header.Set("session_id", c.sessionID)
+	calls.SetHeader(r.Header, "Authorization", "Bearer "+tok)
+	calls.SetHeader(r.Header, "chatgpt-account-id", account)
+	calls.SetHeader(r.Header, "openai-beta", "responses=experimental")
+	calls.SetHeader(r.Header, "originator", "codex_cli_rs")
+	calls.SetHeader(r.Header, "session_id", c.sessionID)
 	setSessionHeaders(r)
 	for k, v := range c.cfg.Headers {
-		r.Header.Set(k, v)
+		calls.SetHeader(r.Header, k, v)
 	}
 	return nil
 }
 
 type codexItem struct {
+	_         [0]func()
 	Type      string           `json:"type"`
 	Role      string           `json:"role,omitempty"`
 	Content   any              `json:"content,omitempty"` // []codexContent, or []codexPart with images
@@ -78,6 +80,7 @@ type codexItem struct {
 }
 
 type codexContent struct {
+	_    [0]func()
 	Type string `json:"type"`
 	Text string `json:"text"`
 }
@@ -173,8 +176,8 @@ func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *
 		if err != nil {
 			return nil, err
 		}
-		httpReq.Header.Set("Content-Type", "application/json")
-		httpReq.Header.Set("Accept", "text/event-stream")
+		calls.SetHeader(httpReq.Header, "Content-Type", "application/json")
+		calls.SetHeader(httpReq.Header, "Accept", "text/event-stream")
 		if err := c.headers(ctx, httpReq); err != nil {
 			return nil, err
 		}
@@ -483,6 +486,7 @@ func firstNonEmptyStr(v ...string) string {
 	return ""
 }
 
+//go:noinline
 func truncateStr(s string, n int) string {
 	s = withoutData(s)
 	if len(s) <= n {

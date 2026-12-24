@@ -89,6 +89,9 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 	run := hooks.NewRunner(set, workdir, func(rule, tool string, input json.RawMessage) bool {
 		return runtime.HookRuleMatches(rule, tool, input, workdir)
 	})
+	if flag := taskFlag(task); flag != nil {
+		run.Env = flag.Env
+	}
 	run.Async, run.Session = &e.asyncHooks, session.ID
 	for up := task; up.ParentTaskID != ""; { // to the conversation it works for
 		parent, err := e.srv.Store.GetTask(ctx, up.ParentTaskID)

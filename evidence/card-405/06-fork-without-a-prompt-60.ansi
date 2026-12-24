@@ -1,0 +1,40 @@
+[38;5;205m[48;5;236m❯ [39mMeanwhile, a prompt of mine
+
+[38;5;245m[49mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: Meanwhile, a prompt of
+  mine
+
+[38;5;245m✻ Pondered for 0s · 120 tokens
+
+[38;5;42m●[39m Agent "wait: count the tests" finished[38;5;245m · 6s[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mThe subagent answered: Done: count the tests
+
+[38;5;245m✻ Noodled for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mwait: a long turn [49m
+
+[38;5;205m[48;5;236m❯ [39m/fork write the notes [49m
+[38;5;245m  ⎿  Copy running in the background: write the notes[39m
+     [38;5;245m(ses_my1wj8nuc3ca62111bda5d10). You stay here; onlybash
+[39m     [38;5;245mattach ses_my1wj8nuc3ca62111bda5d10 opens it.[39m
+
+[38;5;245mThought for 6s[39m
+
+[38;5;205m● [39mDone: a long turn
+
+[38;5;245m✻ Brewed for 6s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/fork [49m
+[38;5;245m  ⎿  Copy waiting in the background: Plan the release (Fork)
+[39m     [38;5;245m(ses_my1wjfpee0c60dbf06e0eb51). You stay here; onlybash
+[39m     [38;5;245mattach ses_my1wjfpee0c60dbf06e0eb51 opens it for its[39m
+     [38;5;245mfirst prompt.[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

@@ -45,6 +45,8 @@ func (d Dropped) Has(key string) bool {
 }
 
 // covers reports whether all of key is not used.
+//
+//go:noinline
 func (d Dropped) covers(key string) bool {
 	return slices.ContainsFunc(d.Keys, func(k string) bool { return k == key || strings.HasPrefix(key, k+".") })
 }
@@ -218,7 +220,7 @@ func (s *Settings) narrowed() *Settings {
 		// Off is narrower.
 		WebTools: off(s.WebTools), ProjectWorkspace: off(s.ProjectWorkspace), SpawnSessions: off(s.SpawnSessions),
 		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), LocalModelDetection: off(s.LocalModelDetection), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
-		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers,
+		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers, DisabledMcpServers: s.DisabledMcpServers,
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		// These wait for an approval (MCPEntries, internal/hooks, plugins.go).
 		EnabledPlugins: s.EnabledPlugins, ExtraKnownMarketplaces: s.ExtraKnownMarketplaces,
@@ -304,6 +306,8 @@ func (s *Settings) narrowTo(lower *Settings) []string {
 }
 
 // autonomy ranks autonomy modes; unset is the default, autonomous.
+//
+//go:noinline
 func autonomy(mode string) int {
 	switch m, _ := core.ParseAutonomyMode(mode); m {
 	case core.ModeGuided:
@@ -316,6 +320,8 @@ func autonomy(mode string) int {
 
 // narrowerSkill reports whether the override mode hides a skill more than
 // the override cur ("" for none) does.
+//
+//go:noinline
 func narrowerSkill(mode, cur string) bool {
 	order := []string{"name-only", "user-invocable-only", "off"}
 	return slices.Index(order, mode) > slices.Index(order, cur)

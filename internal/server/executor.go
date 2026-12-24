@@ -63,6 +63,7 @@ type Executor struct {
 	// end, and ended the last task they ran after, both by session.
 	endDue, ended map[string]*sessionEnd
 	asyncHooks    hooks.Async
+	closed        bool // under mu
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -92,6 +93,11 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 	// that conversation's session id for its model requests.
 	runCtx, cancel := context.WithCancel(model.WithSessionID(context.Background(), model.SessionIDFrom(ctx)))
 	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		cancel()
+		return errors.New("the server is stopping")
+	}
 	if _, running := e.inflight[taskID]; running {
 		e.mu.Unlock()
 		cancel()
@@ -247,17 +253,23 @@ func (e *Executor) lease(ctx context.Context, taskID string, cancel func()) (rel
 // Close cancels every in-flight task and waits briefly for the goroutines to
 // stop, so shutdown does not race with task output. Subagents that hold a lease
 // are stopped too: another server may resume what this one no longer runs. It
-// then drains and stops the event writer.
+// then drains and stops the event writer. No task starts any more.
 func (e *Executor) Close() {
+	e.mu.Lock()
+	e.closed = true
+	e.mu.Unlock()
 	deadline := time.Now().Add(5 * time.Second)
 	for first := true; first || time.Now().Before(deadline); first = false {
 		// Each time: a run may have started a subagent just before it stopped.
 		e.mu.Lock()
-		n := len(e.inflight) + len(e.leased)
+		n := len(e.inflight) + len(e.leased) + len(e.children)
 		for _, c := range e.inflight {
 			c()
 		}
 		for _, c := range e.leased {
+			c()
+		}
+		for _, c := range e.children { // one in the background outlives its parent's turn
 			c()
 		}
 		e.mu.Unlock()
@@ -270,6 +282,12 @@ func (e *Executor) Close() {
 	if e.events != nil {
 		_ = e.events.Close()
 	}
+}
+
+func (e *Executor) stopping() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.closed
 }
 
 // Cancel stops an in-flight task. Idempotent.
@@ -306,6 +324,9 @@ func (e *Executor) active(taskID string) bool {
 func (e *Executor) trackChild(ctx context.Context, taskID string) (context.Context, func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	e.mu.Lock()
+	if e.closed {
+		cancel() // it is not started any more
+	}
 	e.children[taskID] = cancel
 	e.mu.Unlock()
 	return ctx, func() {
@@ -434,6 +455,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
+	forked, err := e.openFork(ctx, task, ws)
+	if err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
+	}
 	// The session's own model wins over its agent's: /model's session-only
 	// choice is stored on the session (PATCH /v1/sessions/{id}) so a switch
 	// applies to this conversation only and survives reattach and restart.
@@ -468,28 +495,29 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var runTools []runtime.ExternalTool
 	var about map[string]any
 	var live []*mcp.Live
+	var again func(context.Context) ([]runtime.ExternalTool, []*mcp.Live)
 	bare := task.Metadata["bare"] == "true"
 	if s.ext != nil {
 		md := task.Metadata
 		if bare {
 			// --bare: only --mcp-config servers, and no skills.
-			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true"}
+			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true", flagKey: task.Metadata[flagKey]}
 		}
 		var servers []mcp.Status
 		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
 		if bare {
 			runSkills = nil
 		}
-		for i := range servers {
-			if l := servers[i].Live; l != nil {
-				live = append(live, l)
-			}
+		live = liveServers(servers)
+		again = func(ctx context.Context) ([]runtime.ExternalTool, []*mcp.Live) {
+			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+			return tools, liveServers(servers)
 		}
 		if task.Metadata[core.MetaDescribe] == "true" {
 			about = s.ext.about(ctx, task.Metadata, servers)
 		}
 	}
-	if depth == 0 && task.Metadata[metaPhaseModel] == "" {
+	if (depth == 0 || task.Metadata[forkedSkillKey] != "") && task.Metadata[metaPhaseModel] == "" {
 		agent = e.skillModel(ctx, task, session, agent, runSkills)
 	}
 	provider, err := s.providerFor(agent.Provider)
@@ -503,6 +531,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if workdir == "" {
 		workdir = filepath.Join(ws, "workspace")
+		if forked != nil {
+			workdir = filepath.Join(forked.StateDir, "workspace")
+		}
 	}
 	if !takenUp || !e.hasMode(session.ID) {
 		e.adoptTurnMode(task, session)
@@ -538,7 +569,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var budget *runtime.SessionBudget
 	if depth > 0 {
 		of = conversation // a subagent's cost counts there
-	} else if budget, err = s.sessionBudget(ctx, task, agent, session.ID, on.SessionBudgetUSD); err != nil {
+	}
+	if depth == 0 || forked != nil { // other subagents have none (childExecution)
+		budget, err = s.sessionBudget(ctx, task, agent, firstNonEmpty(of, session.ID), on.SessionBudgetUSD)
+	}
+	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
 		return
@@ -578,12 +613,14 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Messenger:         &messenger{exec: e, task: task, session: session},
 		Spawner:           e.spawnerFor(task, session, on),
 		ControlSocket:     s.ctl.ensure(session.ID),
+		Fork:              forked,
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task, perms),
 		RuleStore:         e.ruleStore(task),
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
 		MCP:               live,
+		MCPAgain:          again,
 		MCPCommands:       s.ext.typedHere(task),
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
@@ -632,6 +669,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
+	cfg.ContextWindow = s.providers.contextWindow(agent.Provider, agent.Model)
 	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
@@ -692,6 +730,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.notifySpawner(ctx, task, session, "completed", result.Output)
 		e.replyFabric(ctx, task, session, "completed", result.Output)
 		e.report(out, result.Output, nil)
+	case ctx.Err() != nil && depth > 0 && task.Metadata["background"] == "true" && e.stopping():
+		// Nobody cancelled it: it reads as one that a restart cut short.
+		e.failWith(ctx, task, errors.New(core.InterruptedText(store.InterruptedError, "")), map[string]any{core.EventInterrupted: true})
+		e.report(out, "", err)
 	case errors.Is(err, runtime.ErrCancelled) || errors.Is(err, context.Canceled) || ctx.Err() != nil:
 		now := core.Now()
 		task.Error, task.FinishedAt = "cancelled", &now
@@ -728,6 +770,8 @@ func (e *Executor) spawnerFor(task *core.Task, session *core.Session, on config.
 }
 
 // report sends the run outcome to a delegating caller, if any.
+//
+//go:noinline
 func (e *Executor) report(out chan<- runOutcome, output string, err error) {
 	if out == nil {
 		return
@@ -769,6 +813,7 @@ func (e *Executor) finish(ctx context.Context, task *core.Task, session *core.Se
 	e.releaseSession(ctx, session)
 }
 
+//go:noinline
 func (e *Executor) fail(ctx context.Context, task *core.Task, cause error) {
 	e.failWith(ctx, task, cause, nil)
 }
@@ -1139,6 +1184,9 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 		policy.Network = false
 	}
 	policy.SecretEnv = e.srv.Config.SecretEnv()
+	if flag != nil {
+		policy.Env = flag.Env
+	}
 	policy.CPULimit = firstNonEmpty(sb.CPULimit, e.srv.Config.SandboxCPUs)
 	policy.MemoryLimit = firstNonEmpty(sb.MemoryLimit, e.srv.Config.SandboxMemory)
 	name := firstNonEmpty(sb.Executor, e.srv.Config.Executor)
@@ -1202,6 +1250,7 @@ func effectiveModel(sess *core.Session, agent *core.Agent) (modelID, provider st
 	return modelID, provider
 }
 
+//go:noinline
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if v != "" {
@@ -1398,6 +1447,9 @@ const NoApprovalQueueKey = "no_approval_queue"
 // answers through POST /v1/approvals/{id}/answer (or declines with the
 // "denied" decision).
 func (e *Executor) askUser(task *core.Task, session *core.Session, depth int) runtime.AskFunc {
+	if task.Metadata[forkKey] != "" && task.Metadata[PromptUserKey] == "true" {
+		return e.questionAsker(task, session) // it has the conversation's tools
+	}
 	if depth > 0 || task.Metadata[InteractiveKey] != "true" {
 		return nil
 	}
@@ -1457,6 +1509,11 @@ func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime
 			data["declined"] = true
 		case errors.Is(err, runtime.ErrNoAnswer):
 			data["expired"] = true // closes the dialog where it is open
+		case ctx.Err() != nil && questions[0].Kind == core.QuestionServer:
+			// The server's call ended, and the question with it.
+			ctx = context.WithoutCancel(ctx)
+			_ = e.srv.Store.DecideApproval(ctx, apr.ID, core.ApprovalExpired, "withdrawn", core.Now())
+			data["withdrawn"] = true
 		default:
 			return nil, err
 		}
@@ -1552,6 +1609,8 @@ func taskPermissionSettings(task *core.Task) (*config.PermissionSettings, error)
 
 // ruleSources are the settings files whose permission rules apply to a task
 // besides the managed ones.
+//
+//go:noinline
 func ruleSources(task *core.Task) []string {
 	if task.Metadata["bare"] == "true" {
 		return []string{"none"}

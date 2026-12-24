@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -572,6 +573,7 @@ func taskUsage(ctx context.Context, st store.Store, taskID string) (tokens int64
 	return tokens, cost, turns
 }
 
+//go:noinline
 func numberOf(v any) float64 {
 	switch n := v.(type) {
 	case int:
@@ -708,6 +710,7 @@ func (sp *spawner) Output(ctx context.Context, ref string, limit int) (map[strin
 	return out, nil
 }
 
+//go:noinline
 func capText(s string, n int) string {
 	if len(s) <= n {
 		return s
@@ -732,7 +735,7 @@ func (e *Executor) tellTurnEnded(ctx context.Context, to, fallback, taskID strin
 	if name == "" {
 		name = session.ID
 	}
-	var b strings.Builder
+	var b calls.Builder
 	fmt.Fprintf(&b, "Session %q (%s) finished its turn: %s.\n", name, session.ID, outcome)
 	if text = strings.TrimSpace(text); text != "" {
 		b.WriteString(capText(text, noticeAnswerMax))

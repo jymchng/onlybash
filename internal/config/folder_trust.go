@@ -55,6 +55,7 @@ type folderTrusts struct {
 	Folders []folderTrust `json:"folders"`
 }
 
+//go:noinline
 func (s *folderTrusts) find(folder string) *folderTrust {
 	for i := range s.Folders {
 		if s.Folders[i].Folder == folder {

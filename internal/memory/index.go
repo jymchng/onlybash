@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/filelist"
 	"github.com/jymchng/onlybash/internal/frontmatter"
 )
@@ -48,6 +49,7 @@ const userRules = ".claude/rules" // in the person's home folder
 
 // Entry is one scoped instruction file.
 type Entry struct {
+	_    [0]func()
 	File File
 	// Path is relative to the start directory, with slashes; the person's own
 	// rules have a full path.
@@ -100,7 +102,7 @@ func (x Index) render(limit int, header string) (string, int) {
 		return "", 0
 	}
 	ends := []int{len(header)} // the text's length with n entries
-	var b strings.Builder
+	var b calls.Builder
 	b.WriteString(header)
 	for _, e := range x.Entries {
 		b.WriteString("- " + strconv.Quote(e.Path) + " (" + e.Scope + ")")
@@ -151,6 +153,7 @@ func (x Index) more(n int) string {
 	return "(" + strconv.Itoa(len(x.Entries)-n) + " more not shown; find them with: " + strings.Join(commands, "; ") + ")\n"
 }
 
+//go:noinline
 func sortedKeys(m map[string]bool) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
@@ -254,6 +257,7 @@ func scanIndex(ctx context.Context, dirs []string) (Index, error) {
 	return index, ctx.Err()
 }
 
+//go:noinline
 func sortEntries(list []Entry) {
 	sort.Slice(list, func(i, j int) bool {
 		a, b := list[i].Path, list[j].Path

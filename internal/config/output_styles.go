@@ -82,6 +82,7 @@ func usesSource(sources []string, s string) bool {
 	return len(sources) == 0 || slices.Contains(sources, s)
 }
 
+//go:noinline
 func findStyle(list []*core.OutputStyle, name string) *core.OutputStyle {
 	for _, s := range list {
 		if strings.EqualFold(s.Name, name) {

@@ -90,6 +90,12 @@ type Skill struct {
 	// Paths are the files the skill is for. The model reads them with the
 	// description; nothing matches them.
 	Paths string `json:"paths,omitempty"`
+	// Fork (context: fork) gives the skill to a subagent of its own instead
+	// of the conversation; Agent is the subagent's name and Wait
+	// (background: false) keeps the turn until it has answered.
+	Fork  bool   `json:"fork,omitempty"`
+	Agent string `json:"agent,omitempty"`
+	Wait  bool   `json:"wait,omitempty"`
 	// Unused are the frontmatter's fields that do nothing in OnlyBash.
 	Unused []string `json:"unused_fields,omitempty"`
 	// ArgumentHint is shown after /<name> in a client's command menu.
@@ -307,8 +313,19 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 	if m := oneLine(meta["model"], 200); !strings.EqualFold(m, "inherit") {
 		sk.Model = m
 	}
+	sk.Fork = strings.EqualFold(strings.TrimSpace(meta["context"]), "fork")
+	if sk.Fork {
+		sk.Agent = oneLine(meta["agent"], MaxNameLen*2)
+		background, ok := frontmatter.Bool(meta["background"])
+		sk.Wait = ok && !background
+	}
 	for key, v := range meta {
 		switch key {
+		case "context", "agent", "background":
+			if _, ok := frontmatter.Bool(v); sk.Fork && (ok || key != "background") {
+				continue
+			}
+			key += ": " + v
 		case "name", "description", "argument-hint", "user-invocable", "disable-model-invocation",
 			"allowed-tools", "disallowed-tools", "when_to_use", "paths", "arguments", "model":
 			continue
@@ -466,6 +483,8 @@ var nameRE = lazyregexp.New(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 func validName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchString(n) }
 
 // Find returns the skill named name.
+//
+//go:noinline
 func Find(all []Skill, name string) (Skill, bool) {
 	for _, s := range all {
 		if s.Name == name {

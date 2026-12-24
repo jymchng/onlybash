@@ -70,6 +70,7 @@ func (m MessageType) Category() string {
 
 // Party is the identity and location of a message sender or receiver.
 type Party struct {
+	_         [0]func()
 	AgentID   string `json:"agent_id,omitempty"`
 	SessionID string `json:"session_id,omitempty"`
 	MachineID string `json:"machine_id,omitempty"`

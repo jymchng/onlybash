@@ -45,18 +45,20 @@ type Server struct {
 	lastSeen   atomic.Int64 // unix nanos of the latest request
 	httpServer *http.Server
 	stopOnce   sync.Once // stopWork
-	closers    []func() error
-	executor   *Executor
-	ext        *extensions
-	shells     *runtime.Shells
-	ctl        *controlSockets // per-session control sockets (Options.ControlSockets)
-	modes      *runtime.Modes
-	remote     *remoteHub        // remote hosts and mirrors (PRDs 011, 012)
-	inbox      *inbox            // fabric inbox consumers (PRD-014)
-	workflows  *workflow.Driver  // workflow runs (PRD-018); nil when off
-	turns      *turnGates        // per-session turn gate and wakes (PRD-065)
-	schedules  *scheduler        // scheduled prompts (PRD-063); nil on a shared server
-	snapshots  *snapshot.Manager // file snapshots per turn (PRD-059)
+	// budgetCommands are the runs of budgetExceededCommand.
+	budgetCommands commandRuns
+	closers        []func() error
+	executor       *Executor
+	ext            *extensions
+	shells         *runtime.Shells
+	ctl            *controlSockets // per-session control sockets (Options.ControlSockets)
+	modes          *runtime.Modes
+	remote         *remoteHub        // remote hosts and mirrors (PRDs 011, 012)
+	inbox          *inbox            // fabric inbox consumers (PRD-014)
+	workflows      *workflow.Driver  // workflow runs (PRD-018); nil when off
+	turns          *turnGates        // per-session turn gate and wakes (PRD-065)
+	schedules      *scheduler        // scheduled prompts (PRD-063); nil on a shared server
+	snapshots      *snapshot.Manager // file snapshots per turn (PRD-059)
 
 	// ledger gathers what is spent (PRD-078).
 	ledger *ledger
@@ -248,6 +250,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.FlushSpending = s.ledger.flush
 	apiSrv.ActiveTasks = exec.Active
 	apiSrv.SetSessionCompactor(exec.CompactSession)
+	apiSrv.Subtask = exec.Subtask
 	apiSrv.SetSessionHooks(exec.SessionHook)
 	apiSrv.SetGoalChecker(exec.CheckGoal)
 	apiSrv.SetRewinder(&rewinder{srv: s})
@@ -257,6 +260,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetProviderSettings(s.settings)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.defaultModel)
+	apiSrv.SetPersonCheck(notAPerson)
 	reg := opts.Remote
 	if reg == nil {
 		reg = remote.FromSettings()
@@ -395,6 +399,7 @@ func (s *Server) stopWork() {
 		}
 		if s.executor != nil {
 			s.executor.Close()
+			s.budgetCommands.close()
 		}
 	})
 }
@@ -406,7 +411,10 @@ func (s *Server) Close() error {
 	// directory the caller may now delete.
 	s.stopWork()
 	if s.executor != nil {
-		s.executor.Close() // again: a last request may have started one since
+		s.executor.Close() // again: the first may have run out of time
+	}
+	if s.API != nil {
+		s.API.WaitForStarts()
 	}
 	for i := len(s.closers) - 1; i >= 0; i-- {
 		if err := s.closers[i](); err != nil {

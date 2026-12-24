@@ -17,6 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
@@ -51,6 +52,7 @@ type Imports struct {
 
 // Loaded is an instruction file with its text, or one left out.
 type Loaded struct {
+	_         [0]func()
 	File      File
 	Text      string
 	Truncated bool   // Text is only the start
@@ -311,7 +313,7 @@ func parse(text string, cut bool) (string, []string) {
 	if !strings.Contains(text, "<!--") && !strings.Contains(text, "@") {
 		return text, nil
 	}
-	var out, prose strings.Builder
+	var out, prose calls.Builder
 	var imports []string
 	flush := func() {
 		imports = append(imports, importsIn(prose.String())...)
@@ -388,7 +390,7 @@ func importsIn(s string) []string {
 			}
 			continue
 		case c == '@' && space:
-			var path strings.Builder
+			var path calls.Builder
 			j := i + 1
 			for ; j < len(s) && s[j] != '`' && !unicode.IsSpace(rune(s[j])); j++ {
 				if s[j] == '\\' && j+1 < len(s) && s[j+1] == ' ' {

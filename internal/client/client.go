@@ -18,12 +18,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // APIError is a non-2xx response from the OnlyBash API.
 type APIError struct {
+	_         [0]func()
 	Status    int    `json:"status"`
 	Code      string `json:"code"`
 	Message   string `json:"message"`
@@ -55,12 +57,16 @@ func (e *APIError) Error() string {
 }
 
 // IsNotFound reports whether the error is a 404.
+//
+//go:noinline
 func IsNotFound(err error) bool {
 	var apiErr *APIError
 	return errors.As(err, &apiErr) && apiErr.Status == http.StatusNotFound
 }
 
 // IsConflict reports whether the error is a 409.
+//
+//go:noinline
 func IsConflict(err error) bool {
 	var apiErr *APIError
 	return errors.As(err, &apiErr) && apiErr.Status == http.StatusConflict
@@ -70,6 +76,8 @@ func IsConflict(err error) bool {
 type Option func(*Client)
 
 // WithToken sets the bearer token.
+//
+//go:noinline
 func WithToken(token string) Option { return func(c *Client) { c.token = token } }
 
 // WithReconnect names how to find the server again (the per-user daemon's
@@ -108,7 +116,7 @@ func (c *Client) AsTerminal(id string) *Client {
 
 func (c *Client) setTerminal(req *http.Request) {
 	if c.terminal != "" {
-		req.Header.Set("X-OnlyBash-Terminal", c.terminal)
+		calls.SetHeader(req.Header, "X-OnlyBash-Terminal", c.terminal)
 	}
 }
 
@@ -225,12 +233,12 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		return err
 	}
 	if body {
-		req.Header.Set("Content-Type", "application/json")
+		calls.SetHeader(req.Header, "Content-Type", "application/json")
 	}
-	req.Header.Set("Accept", "application/json")
+	calls.SetHeader(req.Header, "Accept", "application/json")
 	c.setTerminal(req)
 	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
 	start := time.Now()
 	resp, err := roundTrip(c.http, req)

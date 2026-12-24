@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"sync/atomic"
+
+	"github.com/jymchng/onlybash/internal/calls"
 )
 
 const (
@@ -54,7 +56,7 @@ func (s *Server) refuseTurn(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func refuseOverload(w http.ResponseWriter, what string) {
-	w.Header().Set("Retry-After", "1")
+	calls.SetHeader(w.Header(), "Retry-After", "1")
 	writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": map[string]any{
 		"code":           "overloaded",
 		"message":        "the server has too many " + what + " at once; nothing was done, try again shortly",

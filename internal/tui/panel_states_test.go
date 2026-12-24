@@ -470,7 +470,7 @@ func TestWaitingForACommand(t *testing.T) {
 	shows(t, m, []string{"/resume 2", downText, "/restart-daemon"}, "Reading the")
 
 	// What changes something cannot be left: its outcome must be read.
-	m.execCommand("/fork")
+	m.execCommand("/branch")
 	w = m.waiting
 	m = update(t, m, waitShowMsg{w})
 	m = pressKeys(t, m, kEsc)

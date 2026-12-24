@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -150,10 +151,10 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errBadRequest("streaming unsupported by this server"))
 		return
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("X-Accel-Buffering", "no")
+	calls.SetHeader(w.Header(), "Content-Type", "text/event-stream")
+	calls.SetHeader(w.Header(), "Cache-Control", "no-cache")
+	calls.SetHeader(w.Header(), "Connection", "keep-alive")
+	calls.SetHeader(w.Header(), "X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 
 	ctx := r.Context()

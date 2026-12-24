@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -75,6 +76,7 @@ func (c WorkflowCheck) body() map[string]any {
 
 // WorkflowCheckResult is the last result of a goal's check.
 type WorkflowCheckResult struct {
+	_          [0]func()
 	Outcome    string `json:"outcome"`
 	ExitCode   int    `json:"exit_code"`
 	OutputTail string `json:"output_tail,omitempty"`
@@ -122,6 +124,7 @@ type WorkflowGoal struct {
 
 // GoalReceipt records one change to the list.
 type GoalReceipt struct {
+	_              [0]func()
 	Revision       int64  `json:"revision"`
 	Operation      string `json:"operation"`
 	GoalID         string `json:"goal_id"`
@@ -150,6 +153,8 @@ type GoalList struct {
 
 // Visible is the list without deleted goals, in schedule order: the
 // positions the person sees (1-based in the TUI).
+//
+//go:noinline
 func (l *GoalList) Visible() []WorkflowGoal {
 	out := make([]WorkflowGoal, 0, len(l.Goals))
 	for _, g := range l.Goals {
@@ -171,6 +176,7 @@ func IsWorkflowRunActive(err error) bool { return errorCode(err) == "workflow_ru
 // ErrorCode is the API's machine code of err ("" for other errors).
 func ErrorCode(err error) string { return errorCode(err) }
 
+//go:noinline
 func errorCode(err error) string {
 	var e *APIError
 	if errors.As(err, &e) {
@@ -278,6 +284,8 @@ func (c *Client) ResumeWorkflowRun(ctx context.Context, runID string) (*core.Wor
 }
 
 // CancelWorkflowRun ends a run for good.
+//
+//go:noinline
 func (c *Client) CancelWorkflowRun(ctx context.Context, runID string) (*core.WorkflowRun, error) {
 	return c.runAction(ctx, runID, "cancel", nil)
 }
@@ -301,11 +309,11 @@ func (c *Client) goalWrite(ctx context.Context, method, path string, revision in
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("If-Match", strconv.FormatInt(revision, 10))
+	calls.SetHeader(req.Header, "Content-Type", "application/json")
+	calls.SetHeader(req.Header, "Accept", "application/json")
+	calls.SetHeader(req.Header, "If-Match", strconv.FormatInt(revision, 10))
 	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
 	resp, err := roundTrip(c.http, req)
 	if err != nil {

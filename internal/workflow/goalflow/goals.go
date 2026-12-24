@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -39,6 +40,7 @@ func (s GoalStatus) valid() bool {
 // ControlRequest is a phase control asked for on the active goal, applied
 // at the next safe boundary (PRD-021).
 type ControlRequest struct {
+	_         [0]func()
 	Operation string    `json:"operation"`
 	Reason    string    `json:"reason"`
 	Source    string    `json:"source"`
@@ -64,6 +66,7 @@ type Goal struct {
 
 // MutationReceipt records one change to the list.
 type MutationReceipt struct {
+	_              [0]func()
 	Revision       int64     `json:"revision"`
 	Operation      string    `json:"operation"`
 	GoalID         string    `json:"goal_id"`
@@ -107,6 +110,8 @@ var DefaultLimits = Limits{
 }
 
 // Index is the position of goal id, or -1.
+//
+//go:noinline
 func (l *GoalList) Index(id string) int {
 	for i := range l.Goals {
 		if l.Goals[i].ID == id {
@@ -117,6 +122,8 @@ func (l *GoalList) Index(id string) int {
 }
 
 // Active is the active goal, or nil.
+//
+//go:noinline
 func (l *GoalList) Active() *Goal {
 	if i := l.Index(l.ActiveID); i >= 0 {
 		return &l.Goals[i]
@@ -125,6 +132,8 @@ func (l *GoalList) Active() *Goal {
 }
 
 // Unresolved counts goals that are not terminal.
+//
+//go:noinline
 func (l *GoalList) Unresolved() int {
 	n := 0
 	for i := range l.Goals {
@@ -136,6 +145,8 @@ func (l *GoalList) Unresolved() int {
 }
 
 // Live counts goals that are not deleted (for limits and positions).
+//
+//go:noinline
 func (l *GoalList) Live() int {
 	n := 0
 	for i := range l.Goals {
@@ -157,6 +168,8 @@ func (l *GoalList) Counts() map[GoalStatus]int {
 
 // nextSchedulable is the goal to activate next: the first pending goal,
 // else the first postponed one (deferred until the others have run).
+//
+//go:noinline
 func (l *GoalList) nextSchedulable() int {
 	for i := range l.Goals {
 		if l.Goals[i].Status == GoalPending {
@@ -172,6 +185,8 @@ func (l *GoalList) nextSchedulable() int {
 }
 
 // activateNext makes the next schedulable goal active; false when none.
+//
+//go:noinline
 func (l *GoalList) activateNext() bool {
 	l.ActiveID = ""
 	i := l.nextSchedulable()
@@ -276,6 +291,8 @@ func (l GoalList) MarshalJSON() ([]byte, error) {
 }
 
 // position is the 1-based position among goals that are not deleted.
+//
+//go:noinline
 func (l *GoalList) position(id string) int {
 	n := 0
 	for i := range l.Goals {
@@ -293,7 +310,7 @@ func (l *GoalList) position(id string) int {
 // Render is the list as the model sees it (020 §7), windowed around the
 // active goal unless all is set.
 func (l *GoalList) Render(all bool) string {
-	var b strings.Builder
+	var b calls.Builder
 	fmt.Fprintf(&b, "Goal list (revision %d):\n", l.Revision)
 	var shown []int
 	for i := range l.Goals {

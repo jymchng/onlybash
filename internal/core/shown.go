@@ -19,6 +19,7 @@ type Shown struct {
 
 // Notice is a row about background work.
 type Notice struct {
+	_    [0]func()
 	Text string `json:"text"`
 	// State is "completed", "failed", "stopped" or "" for any other news.
 	State string `json:"state,omitempty"`

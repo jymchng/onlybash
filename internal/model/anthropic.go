@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -44,11 +45,13 @@ type anthropicRequest struct {
 	Stream      bool               `json:"stream,omitempty"`
 	// OutputConfig carries effort (output_config.effort).
 	OutputConfig map[string]any `json:"output_config,omitempty"`
+	Thinking     map[string]any `json:"thinking,omitempty"`
 }
 
 // anthropicSystem is one system prompt block. Marking the final block with
 // cache_control creates a prompt-cache breakpoint covering the system prompt.
 type anthropicSystem struct {
+	_            [0]func()
 	Type         string        `json:"type"`
 	Text         string        `json:"text"`
 	CacheControl *cacheControl `json:"cache_control,omitempty"`
@@ -183,9 +186,9 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 		if err != nil {
 			return nil, errs.Errorf("anthropic: build request: %w", err)
 		}
-		httpReq.Header.Set("Content-Type", "application/json")
+		calls.SetHeader(httpReq.Header, "Content-Type", "application/json")
 		a.cfg.setAuth(httpReq, "x-api-key", false)
-		httpReq.Header.Set("anthropic-version", "2023-06-01")
+		calls.SetHeader(httpReq.Header, "anthropic-version", "2023-06-01")
 		return httpReq, nil
 	})
 	if err != nil {
@@ -249,6 +252,12 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 		MaxTokens:   maxTokens,
 		Temperature: req.Temperature,
 		StopSeqs:    req.Stop,
+	}
+	if req.NoThinking && ClaudeThinkingStops(modelName) {
+		out.Thinking = map[string]any{"type": "disabled"}
+		if req.Effort == "xhigh" || req.Effort == "max" {
+			req.Effort = "high" // more is refused without thinking
+		}
 	}
 	if e := TakenEffort(WireAnthropic, nil, modelName, req.Effort); e != "" {
 		out.OutputConfig = map[string]any{"effort": e}
@@ -340,6 +349,8 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 
 // toolInput is a call's arguments as a tool_use input: {} when they are not
 // a JSON object.
+//
+//go:noinline
 func toolInput(args string) json.RawMessage { return json.RawMessage(objectArguments(args)) }
 
 // cacheControl is the breakpoint marker for this request, or nil when
@@ -424,6 +435,8 @@ func fromAnthropicResponse(in *anthropicResponse) *Response {
 // truncateForError bounds a provider's error body, which can be arbitrarily
 // large. The bound is generous so the transcript can show the whole reason:
 // the TUI folds it to a few rows and ctrl+o expands it.
+//
+//go:noinline
 func truncateForError(s string) string {
 	const max = 8192
 	s = withoutData(s)

@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/calls"
 )
 
 // Session-id headers sent on every model request, so a gateway can tell one
@@ -37,6 +39,8 @@ func WithSessionID(ctx context.Context, id string) context.Context {
 }
 
 // SessionIDFrom is the session id ctx carries, or "".
+//
+//go:noinline
 func SessionIDFrom(ctx context.Context) string {
 	if ctx == nil {
 		return ""
@@ -53,10 +57,10 @@ func setSessionHeaders(r *http.Request) {
 	if id == "" {
 		return
 	}
-	r.Header.Set(HeaderSessionID, id)
-	r.Header.Set(HeaderGenericSessionID, id)
+	calls.SetHeader(r.Header, HeaderSessionID, id)
+	calls.SetHeader(r.Header, HeaderGenericSessionID, id)
 	if !isAnthropicHost(r.URL.Hostname()) {
-		r.Header.Set(HeaderClaudeCodeSessionID, id)
+		calls.SetHeader(r.Header, HeaderClaudeCodeSessionID, id)
 	}
 }
 

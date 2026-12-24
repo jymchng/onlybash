@@ -10,6 +10,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/calls"
 )
 
 // Env is where a command runs.
@@ -86,6 +88,7 @@ type state struct {
 	stack    [][]string
 }
 
+//go:noinline
 func (s *state) clone() *state {
 	n := &state{vars: map[string][][]piece{}, exported: map[string]bool{}, dirs: slices.Clone(s.dirs), moved: s.moved}
 	for k, v := range s.vars {
@@ -291,7 +294,7 @@ func (c *checker) command(words []word, docs []*heredoc, st *state, env map[stri
 	case name == "rm" || name == "rmdir":
 		c.remove(name, args, st)
 	case name == "eval":
-		var b strings.Builder
+		var b calls.Builder
 		for _, w := range args {
 			b.WriteString(c.text(w, st) + " ")
 		}
@@ -386,7 +389,7 @@ func (c *checker) text(w word, st *state) string {
 	if len(values) == 0 {
 		return ""
 	}
-	var b strings.Builder
+	var b calls.Builder
 	for _, p := range values[len(values)-1] {
 		switch {
 		case p.kind == lit:

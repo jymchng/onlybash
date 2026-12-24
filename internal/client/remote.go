@@ -10,12 +10,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // RemoteHost is one entry of GET /v1/remote/hosts (PRD-011): no URL secret,
 // never a token.
 type RemoteHost struct {
+	_           [0]func()
 	Name        string `json:"name"`
 	URL         string `json:"url,omitempty"`
 	SSH         string `json:"ssh,omitempty"`
@@ -65,7 +67,7 @@ func (c *Client) RemoteSpawn(ctx context.Context, body any, idempotencyKey strin
 		return err
 	}
 	if idempotencyKey != "" {
-		req.Header.Set("Idempotency-Key", idempotencyKey)
+		calls.SetHeader(req.Header, "Idempotency-Key", idempotencyKey)
 	}
 	return c.send(req, out)
 }
@@ -78,9 +80,9 @@ func (c *Client) UploadBundle(ctx context.Context, r io.Reader, size int64) (str
 		return "", err
 	}
 	req.ContentLength = size
-	req.Header.Set("Content-Type", "application/octet-stream")
+	calls.SetHeader(req.Header, "Content-Type", "application/octet-stream")
 	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
 	hc := *c.http
 	hc.Timeout = 30 * time.Minute

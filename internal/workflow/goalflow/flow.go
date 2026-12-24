@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/workflow"
@@ -28,6 +29,7 @@ const (
 // without a transition (PRD-023). It is persisted with the run, so a
 // restart does not refill the budget.
 type AttemptState struct {
+	_          [0]func()
 	Phase      string `json:"phase"`
 	GoalID     string `json:"goal_id,omitempty"`
 	Idle       int    `json:"idle"`    // no tool ran
@@ -344,7 +346,7 @@ func (f *Flow) opening(s State) string {
 		return fmt.Sprintf("Verify goal %d of %d: %s%s\n\nImplementation summary:\n%s\n\nFiles claimed: %s\n\n%s",
 			l.position(g.ID), l.Live(), g.Text, checkLine(g), g.ImplementationSummary, files, l.Render(false))
 	case Summarize:
-		var b strings.Builder
+		var b calls.Builder
 		b.WriteString("Summarize the run.\n\n")
 		for i := range l.Goals {
 			g := &l.Goals[i]
@@ -500,6 +502,8 @@ func progressLine(l *GoalList) string {
 }
 
 // saved persists the flow when bound.
+//
+//go:noinline
 func (f *Flow) saved() error {
 	if f.save == nil || f.batching {
 		return nil
@@ -508,6 +512,8 @@ func (f *Flow) saved() error {
 }
 
 // enter moves to state s and starts a new visit's attempts.
+//
+//go:noinline
 func (f *Flow) enter(s State) {
 	f.c.State = s
 	f.c.PhaseIteration++

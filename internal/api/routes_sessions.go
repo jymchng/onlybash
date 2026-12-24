@@ -17,6 +17,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -51,6 +52,7 @@ func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Get("/sessions/{session_id}/transcript", s.getTranscript)
 	r.Put("/sessions/{session_id}/transcript", s.putTranscript)
 	r.Post("/sessions/{session_id}/compact", s.compactSession)
+	r.Post("/sessions/{session_id}/subtasks", s.postSubtask)
 	r.Post("/sessions/{session_id}/hooks", s.sessionHook)
 	r.Get("/sessions/{session_id}/rewind", s.getRewind)
 	r.Post("/sessions/{session_id}/rewind", s.postRewind)
@@ -465,7 +467,7 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 			s.transcriptWindow(w, r, bytes.NewReader(b), q)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
+		calls.SetHeader(w.Header(), "Content-Type", "application/json")
 		_, _ = w.Write(b)
 		return
 	}
@@ -492,7 +494,7 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 	// bytes, with an ETag so an unchanged transcript costs a 304.
 	etag := fmt.Sprintf(`"%x-%x"`, fi.Size(), fi.ModTime().UnixNano())
 	if match := r.Header.Get("If-None-Match"); match != "" && match == etag {
-		w.Header().Set("ETag", etag)
+		calls.SetHeader(w.Header(), "ETag", etag)
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
@@ -508,8 +510,8 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errBadRequest("transcript is not valid JSON"))
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("ETag", etag)
+	calls.SetHeader(w.Header(), "Content-Type", "application/json")
+	calls.SetHeader(w.Header(), "ETag", etag)
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)
 }

@@ -1,0 +1,30 @@
+     [38;5;245m9[39m
+     [38;5;245m10[39m
+     [38;5;245m11[39m
+     [38;5;245m12[39m
+     [38;5;245mdone[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"1\n2\n3\n4
+  \n5\n6\n7\n8\n9\n10\n11\n12\ndone\n","timed_out":false}
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: ls /nope [49m
+
+[38;5;205m● [39mBash[38;5;245m(ls /nope)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: Exit code 2[39m
+     [38;5;203mls: cannot access '/nope': No such file or directory[39m
+[38;5;245mThought for 0s, listed 1 directory · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"duration_ms":20,"exit_code":2,"ok":true,"output_truncated":false,"stderr":"ls:
+  cannot access '/nope': No such file or directory\n","stdout":"","timed_out":false}
+
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m
+                                                                      [38;5;245mEffort: high for this session[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ my draft[7m [0m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

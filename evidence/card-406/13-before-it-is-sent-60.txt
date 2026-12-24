@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-406/r60/p…
+
+❯ resource: {}
+
+● git - release (MCP)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+  MCP server git asks
+  Answers go to this server. Do not enter passwords.
+    Branch ✔   Days of note ✔   Push it ✔   Submit
+
+  Branch:        main
+  Days of note:  many
+  Push it:       Yes
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to
+  cancel
+

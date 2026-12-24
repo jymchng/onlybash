@@ -167,6 +167,8 @@ func inFolder(file, folder string) bool {
 
 // shellFields splits at the blanks a shell splits at. To strings.Fields a
 // no-break space is one too, and to the shell it is a part of a name.
+//
+//go:noinline
 func shellFields(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return r == ' ' || r == '\t' || r == '\n' })
 }

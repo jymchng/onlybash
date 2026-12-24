@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-408/run/p…
+
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_my1tgrlq90ccb13eb4147539
+
+❯ run: /data/workspace/wt/tmp-408/ob -p hello --settings
+  ../one.json
+
+● Bash(/data/workspace/wt/tmp-408/ob -p hello --settings .…)
+  ⎿  Error: Exit code 1
+     onlybash: --settings: env and hooks count only when you
+     start OnlyBash yourself, not in a command that it runs
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said:
+  {"duration_ms":20,"exit_code":1,"ok":true,"output_truncate
+  d":false,"stderr":"onlybash: --settings: env and hooks
+  count only when you start OnlyBash yourself, not in a
+  command that it runs\n","stdout":
+
+✻ Noodled for 0s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -32,7 +32,7 @@ func TestLongErrorFolds(t *testing.T) {
 	m.width, m.height = 120, 40
 	m.history = append(m.history, m.errorLine(longError))
 
-	block := errorBlock(stripANSI(m.conversationBody()))
+	block := errorBlock(stripANSI(strings.Join(m.displayLines(), "\n")))
 	if !strings.HasPrefix(block, "✗ the upstream provider") {
 		t.Fatalf("error line missing:\n%s", block)
 	}
@@ -45,8 +45,8 @@ func TestLongErrorFolds(t *testing.T) {
 	}
 }
 
-// ctrl+o expands the folded error in place (whole message, no hint) and
-// folds it again on a second press.
+// The transcript view shows the whole message, and the conversation the folded
+// one again.
 func TestCtrlOTogglesFoldedError(t *testing.T) {
 	t.Parallel()
 	m := newModel(plainOpts())
@@ -54,7 +54,7 @@ func TestCtrlOTogglesFoldedError(t *testing.T) {
 	m.history = append(m.history, m.errorLine(longError))
 
 	m = update(t, m, keyMsg("ctrl+o"))
-	expanded := errorBlock(stripANSI(m.conversationBody()))
+	expanded := errorBlock(stripANSI(strings.Join(m.displayLines(), "\n")))
 	if strings.Contains(expanded, "(ctrl+o to expand)") || strings.HasSuffix(expanded, "\n…") {
 		t.Fatalf("fold tail still shown after ctrl+o:\n%s", expanded)
 	}
@@ -66,25 +66,21 @@ func TestCtrlOTogglesFoldedError(t *testing.T) {
 	}
 
 	m = update(t, m, keyMsg("ctrl+o"))
-	if block := errorBlock(stripANSI(m.conversationBody())); !strings.HasSuffix(block, "\n…\n  (ctrl+o to expand)") {
+	if block := errorBlock(stripANSI(strings.Join(m.displayLines(), "\n"))); !strings.HasSuffix(block, "\n…\n  (ctrl+o to expand)") {
 		t.Fatalf("second ctrl+o did not fold:\n%s", block)
 	}
 }
 
-// A short failure is drawn whole with no fold hint, and ctrl+o leaves it (and
-// the transcript) alone.
+// A short failure is drawn whole with no fold hint.
 func TestShortErrorNotFolded(t *testing.T) {
 	t.Parallel()
 	m := newModel(plainOpts())
 	m.width, m.height = 120, 40
 	m.history = append(m.history, m.errorLine("provider: 401 unauthorized"))
 
-	block := errorBlock(stripANSI(m.conversationBody()))
+	block := errorBlock(stripANSI(strings.Join(m.displayLines(), "\n")))
 	if block != "✗ provider: 401 unauthorized" {
 		t.Fatalf("short error:\n%s", block)
-	}
-	if m.toggleFoldedError() {
-		t.Fatal("nothing to expand")
 	}
 }
 

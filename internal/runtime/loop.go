@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -201,6 +203,8 @@ type runState struct {
 	spending     spending   // prices of this run's replies (metering.go)
 	reply        replyFacts // about the reply whose tool calls run now
 	repeat       repeatCounter
+	// hookAdd is what hooks added to the prompt.
+	hookAdd string
 	// notes are the turn-context blocks given in this session (PRD-044).
 	notes *turnNotes
 	// images are the ones the last request held, by hash (PRD-073).
@@ -292,21 +296,35 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	e.reportImports(&cfg, instructions)
 
 	hookAdd := ""
+	e.instructionsHook(runCtx, &cfg, instructions)
+	if cfg.Hooks != nil && isSubagent(&cfg) {
+		hookAdd = e.subagentStart(runCtx, &cfg, st)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+	}
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
 		start := e.sessionStart(runCtx, &cfg, st)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
+		by := errPromptBlocked
+		if blocked == "" {
+			start += add
+			add, blocked = e.expansionHook(runCtx, &cfg, st)
+			by = errExpansionBlocked
+		}
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		if blocked != "" {
-			err := errs.Errorf("%w: %s", errPromptBlocked, blocked)
+			err := errs.Errorf("%w: %s", by, blocked)
 			e.failRun(st, err, "failed")
 			return &Result{Elapsed: watch()}, err
 		}
 		hookAdd = start + add
+		st.hookAdd = hookAdd
 	}
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
@@ -329,6 +347,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return e.answerAlone(st, said)
 		}
 		prompt = skills.CommandMarks(name, strings.TrimSpace(args)) + text + hookAdd
+	} else if sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt); ok && forksSkill(st.tools, sk) {
+		said, err := e.typedFork(runCtx, &cfg, st, sk, args)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		if err != nil {
+			e.failRun(st, err, "failed")
+			return &Result{Elapsed: watch()}, err
+		}
+		return e.answerAlone(st, said)
 	} else {
 		text, err := e.userPrompt(runCtx, &cfg, ws, st.tools)
 		if berr := e.interruption(runCtx, st); berr != nil {
@@ -344,6 +372,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// A plan ceiling (a read-only workflow phase) states its own task:
 		// no "present your plan" reminder.
 		prompt = planReminder + "\n\n" + prompt
+	}
+	if cfg.Fork != nil {
+		prompt = forkNote + prompt
 	}
 	prompt += unknownCommandNote(&cfg)
 	shown := core.Shown{Text: cfg.Prompt}
@@ -445,6 +476,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		st.turn = st.meter.Turns()
 		st.lastStep = fmt.Sprintf("turn-%d", st.turn)
+		if cfg.MCPAgain != nil && slices.ContainsFunc(cfg.MCP, (*mcp.Live).Changed) {
+			cfg.ExternalTools, cfg.MCP = cfg.MCPAgain(runCtx)
+			st.tools = e.buildTools(&cfg, ws, tr)
+		}
 
 		e.emit(&cfg, "turn.start", map[string]any{
 			"turn":   st.turn,
@@ -580,6 +615,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			Reasoning: resp.Message.Reasoning,
 			Notice:    st.notice,
 			Timestamp: now(),
+			Model:     replied,
 		}
 		st.notice = ""
 		tr.Append(assistant)
@@ -845,13 +881,14 @@ func (e *EngineImpl) openRun(cfg *Config, exec core.ExecutionConfig, now time.Ti
 
 // baseSystemPrompt describes the environment and remaining budget.
 func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) string {
+	session, socket, transcript, artifacts := cfg.seenAs(st.ws, st.tr)
 	prompt := BuildSystemPrompt(PromptContext{
 		Mode:           st.exec.Mode,
 		WorkspaceRoot:  st.ws.Workspace,
-		SessionID:      st.ws.SessionID,
-		ControlSocket:  cfg.ControlSocket,
-		TranscriptPath: st.tr.Path(),
-		ArtifactDir:    st.ws.Artifact,
+		SessionID:      session,
+		ControlSocket:  socket,
+		TranscriptPath: transcript,
+		ArtifactDir:    artifacts,
 		Executor:       executorName(cfg),
 		Tools:          st.tools.schemas(),
 		DefaultTimeout: defaultTimeout(cfg),
@@ -909,6 +946,8 @@ const minInstructionBytes = 48 * 1024
 // default limits, and a run without a budget must still load its memory files.
 // A person whose model has a smaller window has set autoCompactTokens: a
 // quarter of it, at four bytes a token, is that many bytes.
+//
+//go:noinline
 func memoryPromptLimit(cfg *Config, exec core.ExecutionConfig, prompt string) int {
 	most := memory.MaxPromptBytes
 	if n := cfg.AutoCompactTokens; n > 0 {
@@ -1097,7 +1136,11 @@ func (e *EngineImpl) answerAlone(st *runState, text string) (*Result, error) {
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: cfg.Prompt, Timestamp: st.clock(), TaskID: taskID})
+	entry := TranscriptEntry{Role: model.RoleUser, Content: cfg.Prompt + st.hookAdd, Timestamp: st.clock(), TaskID: taskID}
+	if st.hookAdd != "" {
+		entry.Shown = &core.Shown{Text: cfg.Prompt}
+	}
+	st.tr.Append(entry)
 	st.tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: text, Timestamp: st.clock()})
 	if err := st.tr.Save(); err != nil {
 		return nil, errs.Errorf("runtime: save transcript: %w", err)
@@ -1455,6 +1498,8 @@ func resourcesMap(r core.Resources) map[string]any {
 
 // maxInputBytes is the emergency transcript budget: a quarter of the token
 // budget, at roughly four bytes per token. Zero disables the guard.
+//
+//go:noinline
 func effectiveMaxInputBytes(exec core.ExecutionConfig) int {
 	if exec.MaxTokens <= 0 {
 		return 0
@@ -1537,6 +1582,8 @@ func promptCache(cfg *Config) model.PromptCache {
 	pc := cfg.PromptCache
 	if pc.Key == "" {
 		switch {
+		case cfg.Fork != nil:
+			pc.Key = cfg.Fork.SessionID
 		case cfg.Session != nil:
 			pc.Key = cfg.Session.ID
 		case cfg.Task != nil:
@@ -1671,6 +1718,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	took := watch().Milliseconds()
 	payload := capToolPayload(out.encode(), e.toolOutputBudget(cfg))
+	own := payload // what follows it is not the tool's
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)
 		e.emit(cfg, "tool.repeated", map[string]any{"tool": call.Name, "count": n, "turn": st.turn})
@@ -1719,7 +1767,13 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		endData["comment"] = comment
 	}
 	e.emit(cfg, "tool.end", endData)
-	notes = append(notes, e.postToolUse(ctx, cfg, st, call, out, took)...)
+	more, output := e.postToolUse(ctx, cfg, st, call, out, took)
+	if output != nil {
+		after := strings.TrimPrefix(payload, strings.TrimSuffix(own, "}"))
+		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), e.toolOutputBudget(cfg)), "}") + after
+		out.images = nil // they show the output too
+	}
+	notes = append(notes, more...)
 	return out, withHookNotes(payload, notes)
 }
 

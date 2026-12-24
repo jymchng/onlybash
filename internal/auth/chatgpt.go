@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
@@ -44,6 +45,7 @@ var httpClient = &http.Client{Transport: netenv.Default(), Timeout: 30 * time.Se
 
 // DeviceCode is a pending device-code sign-in.
 type DeviceCode struct {
+	_         [0]func()
 	ID        string
 	UserCode  string
 	VerifyURL string
@@ -192,6 +194,7 @@ func BrowserLogin(ctx context.Context, open func(string)) (Credential, error) {
 
 // tokenResponse is the token endpoint's answer.
 type tokenResponse struct {
+	_            [0]func()
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
 	IDToken      string `json:"id_token"`
@@ -231,7 +234,7 @@ func tokenRequest(ctx context.Context, form url.Values, oldRefresh string) (Cred
 	if err != nil {
 		return Credential{}, err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	calls.SetHeader(req.Header, "Content-Type", "application/x-www-form-urlencoded")
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		return Credential{}, err
@@ -328,7 +331,7 @@ func postJSON(ctx context.Context, u string, body any, out any) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	calls.SetHeader(req.Header, "Content-Type", "application/json")
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		return 0, err

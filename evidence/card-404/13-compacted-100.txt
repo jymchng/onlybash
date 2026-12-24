@@ -1,0 +1,30 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-404/run2/proj
+
+  5 user hooks need approval · /hooks
+
+❯ run: echo key-1234
+
+● Bash(echo key-1234)
+  ⎿  key-1234
+Thought for 0s, ran 1 shell command
+
+● The command said: {"ok":true,"stdout":"[redacted]"}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ /deploy now
+
+✗ command blocked by a UserPromptExpansion hook: no deploys today
+
+✻ Compacting conversation…
+
+✻ Conversation compacted · 100 → 84 tokens · the next turn starts from the summary
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

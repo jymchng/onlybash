@@ -74,6 +74,8 @@ type Policy struct {
 	MemoryLimit string
 	PidsLimit   int
 	AllowedEnv  []string
+	// Env is added to what a command gets, over the same names.
+	Env map[string]string
 	// Inherit gives commands the environment without its secrets (env.go);
 	// otherwise they get AllowedEnv only. The docker executor never does.
 	Inherit   bool

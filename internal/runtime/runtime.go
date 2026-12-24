@@ -130,6 +130,9 @@ type Config struct {
 	// MCPCommands lets the prompt be a server's command: a person typed it.
 	MCP         []*mcp.Live
 	MCPCommands bool
+	// MCPAgain returns ExternalTools and MCP as they are after a server
+	// changed one of its lists.
+	MCPAgain func(context.Context) ([]ExternalTool, []*mcp.Live)
 	// About, when set, goes out with task.started, and the names of the run's
 	// tools in it: what the turn has, for a client that asked (MetaDescribe).
 	About map[string]any
@@ -173,6 +176,8 @@ type Config struct {
 	// ControlSocket is the session's control socket path, if it has one:
 	// stated in the system prompt so the model can give its address.
 	ControlSocket string
+	// Fork is set for a run that works on with another conversation's copy.
+	Fork *Fork
 	// Modes holds the sessions' permission modes (shift+tab), shared by
 	// all runs so a change applies mid-run. Nil: the task's own mode.
 	Modes *Modes
@@ -197,6 +202,8 @@ type Config struct {
 	// NoBypass and NoAuto are permissions.disableBypassPermissionsMode and
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
+	// ContextWindow is the model's in tokens, 0 when the provider did not say.
+	ContextWindow int
 	// NoPrompts is permissions.denyInsteadOfPrompting: what would ask is
 	// refused, and 20 refusals in a row end the turn.
 	NoPrompts bool

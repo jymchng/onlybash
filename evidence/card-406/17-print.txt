@@ -1,0 +1,1 @@
+The tool said: {"content":"The server got: {\"action\": \"decline\"}","ok":true,"question":"The server asked the user something. Nobody can answer in this session, so it was declined.","server":"git"}
