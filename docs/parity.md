@@ -337,9 +337,12 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | files in `.claude/agents`, `~/.claude/agents`, plugins | same | [agents.md](agents.md) |
 | `name`, `description`, `tools`, `disallowedTools`, `permissionMode`, `model`, `effort`, `isolation` | partly | they only narrow; `sonnet` and the like need `agentModels`; `disallowedTools: Edit, Write` does not stop `bash` (**P58**, use `permissionMode: plan`) |
-| `background`, `color` | missing | accepted without an effect; card 409 |
-| `maxTurns`, `skills`, `mcpServers`, `hooks`, `memory`, `omitClaudeMd`, `initialPrompt`, `autoCompactWindow`, `experimental` | missing | named in a warning; cards 409 and 410 |
-| built-in `Explore` and `Plan` | missing | a new subagent gets any name; card 409 |
+| `maxTurns`, `skills`, `omitClaudeMd`, `color` | same | [agents.md](agents.md#fields); `color` in the panel, not in the transcript |
+| `mcpServers` | partly | names only; a server written out is not started |
+| `memory` | partly | at most 8 KB, through the tool `auto_memory`; `user` in a repository's file needs its trust |
+| `background` | missing | accepted without an effect: agents are always in the background |
+| `hooks`, `initialPrompt`, `autoCompactWindow`, `experimental` | missing | named in a warning; card 410 |
+| built-in `Explore` and `Plan` | missing | a new subagent gets any name |
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
 | with the conversation (`/subtask`) | missing | card 405 |

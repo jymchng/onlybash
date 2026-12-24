@@ -612,6 +612,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)
 		}
 	}
+	e.applyAgentFields(&cfg, task)
 	defs := e.agentDefs(task).Definitions
 	cfg.TaskAgents = agentdefs.List(defs)
 	if about != nil {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -105,7 +106,7 @@ func (x *extensions) AgentDefinitions(_ context.Context, rawDir string) api.Agen
 }
 
 // childDefinition is what a definition does to one child, beyond its agent
-// record. Every part of it only takes something away.
+// record. It takes away; what it adds is text and notes of its own.
 type childDefinition struct {
 	name       string
 	path       string // the file
@@ -115,6 +116,7 @@ type childDefinition struct {
 	effort     string
 	isolation  string
 	warnings   []string
+	meta       map[string]string // see agentFieldKeys
 }
 
 // define applies a definition to a new child's record and works out its
@@ -128,8 +130,13 @@ func (d *delegator) define(child *core.Agent, file *agentdefs.Definition, parent
 	if err != nil {
 		return nil, errs.Errorf("agent %s (%s): %w", file.Name, file.Path, err)
 	}
+	fields, own, more := d.fields(file)
+	def.meta = fields
+	if len(tools) > 0 { // no list: it has them
+		tools = append(tools, own...)
+	}
 	def.tools = strings.Join(tools, ",")
-	def.warnings = append(def.warnings, warnings...)
+	def.warnings = append(append(def.warnings, warnings...), more...)
 	want := file.PermissionMode
 	if readOnly {
 		want = core.PermPlan
@@ -163,6 +170,7 @@ func (c *childDefinition) restrict(meta map[string]string, exec *core.ExecutionC
 		meta[key] = line
 	}
 	meta[agentDefinitionKey] = c.name
+	maps.Copy(meta, c.meta)
 	if c.tools != "" {
 		addLine(runtime.AgentToolsKey, c.tools)
 	}

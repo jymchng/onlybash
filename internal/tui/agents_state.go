@@ -65,7 +65,8 @@ type subagentEntry struct {
 	Input       string
 	Error       string
 	Background  bool
-	Depth       int // 0 = direct child of a main-conversation turn
+	Color       string // of its definition
+	Depth       int    // 0 = direct child of a main-conversation turn
 	Descendants int
 	Created     time.Time
 	Started     time.Time
@@ -170,6 +171,7 @@ func entryFromTask(t *core.Task, depth int) subagentEntry {
 		e.Brief = d
 	}
 	e.Background = t.Metadata["background"] == "true"
+	e.Color = t.Metadata["color"]
 	if t.StartedAt != nil {
 		e.Started = *t.StartedAt
 	}
@@ -526,6 +528,7 @@ func (m *model) applySubagentEvent(ev *core.Event) {
 		e.Name, _ = ev.Data["agent_name"].(string)
 		e.Brief, _ = ev.Data["description"].(string)
 		e.Background, _ = ev.Data["background"].(bool)
+		e.Color, _ = ev.Data["color"].(string)
 		if d, ok := ev.Data["depth"].(float64); ok && d > 1 {
 			e.Depth = int(d) - 1
 		}
