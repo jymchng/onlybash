@@ -193,7 +193,7 @@ func SwitchMCP(projectDir, name string, on bool) error {
 	entries, err := MCPEntries(projectDir)
 	for _, e := range entries {
 		if e.Name == name && e.Config.Disabled {
-			return fmt.Errorf("%s is still off: its entry has \"disabled\": true, or your other settings name it in disabledMcpServers", name)
+			return errs.Errorf("%s is still off: its entry has \"disabled\": true, or your other settings name it in disabledMcpServers", name)
 		}
 	}
 	return err

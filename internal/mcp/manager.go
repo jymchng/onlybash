@@ -307,6 +307,52 @@ func (m *Manager) reread(ctx context.Context, name string, c *conn) {
 	c.tools, c.live = tools, m.live(ctx, name, c.client)
 }
 
+// lost forgets a connection that failed, so that the next use makes another.
+func (m *Manager) lost(ctx context.Context, key string, c *conn, err error) {
+	var rpc *rpcError
+	if err != nil && !errors.As(err, &rpc) && ctx.Err() == nil {
+		m.drop(key, c)
+	}
+}
+
+// Reconnect closes the connection to the server called name, or forgets that
+// it failed, so that the next use connects again. "all" means every server
+// that is not connected.
+func (m *Manager) Reconnect(entries []Entry, name, dir string) {
+	for i := range entries {
+		e := &entries[i]
+		if name == "all" || name == e.Name {
+			m.forget(e, dir, name == "all")
+		}
+	}
+}
+
+func (m *Manager) forget(e *Entry, dir string, failed bool) {
+	cfg := e.Config
+	cfg.Disabled = false
+	cfg, err := cfg.Expanded(m.lookup)
+	if err != nil {
+		return
+	}
+	key := e.key(cfg, dir)
+	m.mu.Lock()
+	c := m.conns[key]
+	m.mu.Unlock()
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	keep := failed && c.client != nil
+	c.mu.Unlock()
+	if !keep {
+		m.drop(key, c)
+	}
+}
+
+func (e *Entry) key(cfg ServerConfig, dir string) string {
+	return strings.Join([]string{e.Name, cfg.Hash(), dir, string(e.Scope), e.Root}, "\x00")
+}
+
 // drop forgets a broken connection.
 func (m *Manager) drop(key string, c *conn) {
 	m.mu.Lock()

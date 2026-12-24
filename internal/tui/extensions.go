@@ -26,6 +26,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -364,7 +365,7 @@ const mcpHint = "[reconnect|enable|disable SERVER|all] [approve|deny SERVER]"
 // switchMCP runs /mcp reconnect|enable|disable SERVER|all.
 func (m *model) switchMCP(verb, name string) tea.Cmd {
 	known := name == "all"
-	var errs []string
+	var problems []string
 	for _, s := range m.mcpStatus {
 		if name != "all" && name != s.Name {
 			continue
@@ -379,19 +380,19 @@ func (m *model) switchMCP(verb, name string) tea.Cmd {
 		case s.Scope != mcp.ScopeProject:
 			err = config.SwitchMCP(projectDir(&m.opts), s.Name, on)
 		case on: // the person decides on each, having seen what it runs
-			err = fmt.Errorf("%s comes with the project: look at it in /mcp, then /mcp approve %s", s.Name, s.Name)
+			err = errs.Errorf("%s comes with the project: look at it in /mcp, then /mcp approve %s", s.Name, s.Name)
 		default:
 			err = config.ApproveProjectMCP(projectDir(&m.opts), s.Name, false, "")
 		}
 		if err != nil {
-			errs = append(errs, m.errText(err, ""))
+			problems = append(problems, m.errText(err, ""))
 		}
 	}
 	if !known {
-		errs = append(errs, "No MCP server is called "+name+".")
+		problems = append(problems, "No MCP server is called "+name+".")
 	}
-	if len(errs) > 0 {
-		m.history = append(m.history, m.errorLine(strings.Join(errs, "\n")))
+	if len(problems) > 0 {
+		m.history = append(m.history, m.errorLine(strings.Join(problems, "\n")))
 		if !known {
 			return nil
 		}
