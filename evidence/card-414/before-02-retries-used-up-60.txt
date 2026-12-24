@@ -1,0 +1,26 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  limited-8
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-414/r60/p…
+
+❯ hello
+
+⚠ Switched to small-1 because limited-8 is rate limited.
+  Your next message tries limited-8 first.
+
+Thought for 6s
+
+● Hello from the stand-in.
+
+✻ Brewed for 6s · 120 tokens
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
