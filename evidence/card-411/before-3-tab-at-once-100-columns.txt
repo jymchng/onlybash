@@ -1,0 +1,29 @@
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo
+
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier one is kept; to go back to it:
+     /resume ses_my1ncpoya6851493aacb32fa
+
+❯ run: touch b.txt
+
+● Bash(touch b.txt)
+     (ctrl+b to run in background)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  touch b.txt
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `touch` commands this session
+    3. Yes, and don't ask again in this project
+       saves Bash(touch b.txt) in .onlybash/settings.local.json
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel

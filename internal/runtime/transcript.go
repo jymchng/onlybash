@@ -39,6 +39,9 @@ type TranscriptEntry struct {
 	// Notice is a line a person sees before the entry: another model
 	// answered. It is not sent to providers.
 	Notice string `json:"notice,omitempty"`
+	// Stopped says that the turn was stopped after this entry. It is not sent
+	// to providers.
+	Stopped bool `json:"stopped,omitempty"`
 	// Shown is what a person sees of a user entry with more in its Content.
 	// Read it with skills.ShownOf.
 	Shown *core.Shown `json:"shown,omitempty"`
@@ -225,6 +228,23 @@ func (t *Transcript) Append(e TranscriptEntry) {
 	t.entryJSON = append(t.entryJSON, enc)
 	t.entryBytes += len(enc)
 	t.messageBytes += encodeMessageBytes(e)
+	t.sized = false
+	t.version.Add(1)
+}
+
+// markStopped notes on the newest entry that the turn was stopped there. A
+// turn stopped before its prompt was recorded leaves nothing.
+func (t *Transcript) markStopped() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	i := len(t.entries) - 1
+	if i < 0 || len(t.own) == 0 || t.entries[i].Stopped {
+		return
+	}
+	t.entries[i].Stopped = true
+	enc := encodeEntry(t.entries[i])
+	t.entryBytes += len(enc) - len(t.entryJSON[i])
+	t.entryJSON[i] = enc
 	t.sized = false
 	t.version.Add(1)
 }

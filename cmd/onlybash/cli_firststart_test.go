@@ -38,6 +38,17 @@ func TestFirstStartWithNothingSetUp(t *testing.T) {
 	if code != exitError || !strings.Contains(errOut, want) {
 		t.Fatalf("-p: %d %q", code, errOut)
 	}
+	// A script reads it as the result (card #411).
+	for _, format := range []string{"json", "stream-json"} {
+		code, out, errOut := run("-p", "--verbose", "--output-format", format, "hi")
+		var res struct {
+			Type, Result string
+			IsError      bool `json:"is_error"`
+		}
+		if err := json.Unmarshal([]byte(out), &res); err != nil || code != exitError || errOut != "" || res.Type != "result" || !res.IsError || !strings.Contains(res.Result, want) {
+			t.Errorf("%s: %d %q %q %v", format, code, out, errOut, err)
+		}
+	}
 	if _, err := os.Stat(filepath.Join(home, "daemon.lock")); err == nil {
 		t.Fatal("a daemon was started")
 	}

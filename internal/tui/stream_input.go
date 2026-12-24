@@ -35,17 +35,9 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 			}
 		}
 	}()
-	first, failed, lastTask := true, false, ""
-	if opts.NoPersistence {
-		defer func() {
-			if lastTask != "" {
-				forgetRun(opts, opts.SessionID, lastTask)
-			}
-		}()
-	}
-	defer func() { endPrinted(ctx, opts, opts.SessionID, lastTask) }()
+	first, failed := true, false
 	var turns []string
-	defer func() { stopPrinted(ctx, &opts, turns...) }()
+	defer func() { endPrinted(ctx, &opts, opts.SessionID, turns...) }()
 	for {
 		var line string
 		more := false
@@ -89,8 +81,7 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 		if err != nil {
 			return err
 		}
-		lastTask = ref.TaskID
-		turns = append(turns, lastTask)
+		turns = append(turns, ref.TaskID)
 		opts.NewSession = false // --session-id: the first message made it
 		stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 		sid, perr := printJSONTurn(ctx, opts, ref.TaskID, stream, first)

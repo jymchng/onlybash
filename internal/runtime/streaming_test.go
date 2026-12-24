@@ -137,7 +137,7 @@ func TestStoppedAnswerIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries := tr.Entries()
-	if last := entries[len(entries)-1]; last.Role != model.RoleAssistant || last.Content != "the first half" {
+	if last := entries[len(entries)-1]; last.Role != model.RoleAssistant || last.Content != "the first half" || !last.Stopped {
 		t.Errorf("%+v", entries)
 	}
 	if ev := run.eventOfType("task.cancelled"); ev == nil || ev.Data["input_tokens"] == nil {

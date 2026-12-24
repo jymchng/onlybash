@@ -472,7 +472,8 @@ answer`. Enter sends the draft as at any time, which queues it while a turn
 runs; Ctrl+C clears it without stopping the turn (↑ brings it back); Ctrl+S
 stashes it. Esc on a draft still stops the turn, which closes its prompt, and
 the draft stays. For the first 0.7 seconds that a prompt takes keys, only Esc
-counts, so a key already on its way answers nothing. Typed text that is no
+counts, and `Tab`, which opens the comment field and keeps what you type there,
+so a key already on its way answers nothing. Typed text that is no
 answer starts that pause again, and pasted text never picks a row. All of this
 holds for subagents' and goals' questions too.
 
@@ -511,7 +512,7 @@ fallback, no box drawing).
 | Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
 | `Ctrl+D` | Exit when input is empty. |
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
-| `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far stays, on the screen and for the model); while viewing a live agent, stop it (otherwise return to main). |
+| `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far and what a stopped command had printed stay, on the screen and for the model, and after reopening the conversation shows where it was stopped); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
 | Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. |
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
@@ -757,7 +758,8 @@ There is no command that only empties the screen. `Ctrl+L` draws it again.
 loaded on screen: prompts, answers, and each tool call with its result, in
 order. A name ending in `.md` gives Markdown, any other plain text; a name
 without an extension gets `.txt`. Relative names start in the current folder,
-and `~` and quoted names work. A file that is already there is kept.
+and `~` and quoted names work. A stopped turn ends with
+`Interrupted`. A file that is already there is kept.
 `/export` alone offers the clipboard or a file, and there asks before it
 replaces one. From a shell, `onlybash session export ID|NAME [FILE]` does the
 same for any stored session, with `--force` to replace a file.

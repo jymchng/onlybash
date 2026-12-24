@@ -39,10 +39,7 @@ func stopPrinted(ctx context.Context, o *Options, turns ...string) {
 	if ctx.Err() == nil || len(turns) == 0 {
 		return
 	}
-	var w io.Writer = os.Stderr
-	if o.Err != nil {
-		w = o.Err
-	}
+	w := errOut(o)
 	send, cancel := context.WithTimeout(client.WithoutRecovery(context.WithoutCancel(ctx)), stopWait)
 	defer cancel()
 	why := "interrupted"
@@ -54,6 +51,13 @@ func stopPrinted(ctx context.Context, o *Options, turns ...string) {
 		return
 	}
 	fmt.Fprintf(w, "onlybash: %s; the turn was stopped\n", why)
+}
+
+func errOut(o *Options) io.Writer {
+	if o.Err != nil {
+		return o.Err
+	}
+	return os.Stderr
 }
 
 // stopTurns cancels the newest turn first, then what the turns left running.
