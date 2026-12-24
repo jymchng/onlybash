@@ -204,8 +204,8 @@ func keysInOrder(raw json.RawMessage) (names []string, err error) {
 		return nil, nil
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	if _, err := dec.Token(); err != nil {
-		return nil, err
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return nil, errs.Errorf("properties is not an object")
 	}
 	for dec.More() {
 		key, err := dec.Token()
