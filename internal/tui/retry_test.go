@@ -39,3 +39,29 @@ func TestRetryCountdownLine(t *testing.T) {
 		t.Fatalf("no connection %q", got)
 	}
 }
+
+// Which model answers now is said live, in a view of the session's events,
+// and when the conversation is opened again.
+func TestFallbackIsSaid(t *testing.T) {
+	want := core.SwitchedModel("big", "small")
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 30
+	m.retry = &retryWait{status: 503, attempt: 9, max: 10}
+	next, _ := m.handleEvent(&core.Event{Type: "model.fallback", Data: map[string]any{"from": "big", "to": "small", "error": "HTTP 503"}})
+	if next.retry != nil {
+		t.Error("the wait for the first model is still shown")
+	}
+	if got := strings.Join(strings.Fields(stripANSI(next.View())), " "); !strings.Contains(got, want) {
+		t.Errorf("live:\n%s", got)
+	}
+	o := plainOpts()
+	p := transcriptPart{entries: []map[string]any{{"role": "assistant", "content": "hello", "notice": want}}}
+	if got := strings.Join(strings.Fields(stripANSI(p.render(&o, nil, 60))), " "); !strings.HasPrefix(got, "⚠ "+want) {
+		t.Errorf("reopened:\n%s", got)
+	}
+	// A wait read again later does not begin anew.
+	next, _ = next.handleEvent(&core.Event{Type: "model.retry", At: time.Now().Add(-6 * time.Second), Data: map[string]any{"delay_ms": 8000.0, "attempt": 1.0, "max_attempts": 10.0, "status": 429.0}})
+	if left := time.Until(next.retry.until); left > 3*time.Second {
+		t.Errorf("%s left of 8 s after 6", left)
+	}
+}

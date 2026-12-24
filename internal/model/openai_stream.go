@@ -80,7 +80,7 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 		if ch.Error != nil {
 			msg := ch.Error.Message
 			if transientStreamMessage(msg) || ch.Error.Type == "server_error" {
-				return nil, fmt.Errorf("openai: %s: %w", truncateStr(msg, 400), ErrTransient)
+				return nil, fmt.Errorf("openai: %s: %w", truncateStr(msg, 400), errDown)
 			}
 			return nil, fmt.Errorf("openai: %s: %w", truncateStr(msg, 400), ErrInvalidRequest)
 		}

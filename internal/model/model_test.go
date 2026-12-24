@@ -350,6 +350,8 @@ func TestErrorMapping(t *testing.T) {
 		{"openai context", 400, `{"error":{"message":"This model's maximum context length is 128000 tokens"}}`, ErrContextOverflow},
 		{"400 other", 400, `{"error":{"message":"bad tool schema"}}`, ErrInvalidRequest},
 		{"401", 401, `{"error":{"message":"unauthorized"}}`, ErrInvalidRequest},
+		{"413", 413, `{"error":{"type":"request_too_large","message":"Request exceeds the maximum size"}}`, ErrContextOverflow},
+		{"no such model", 404, `{"error":{"code":"model_not_found","message":"The model x does not exist"}}`, ErrUnavailable},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -502,6 +504,15 @@ func TestIsContextOverflow(t *testing.T) {
 		{"too many tokens in request", true},
 		{"bad tool schema", false},
 		{"context: missing field", false},
+		// Google, xAI, llama.cpp, Groq, Ollama.
+		{"The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).", true},
+		{"This model's maximum prompt length is 131072 but the request contains 150000 tokens.", true},
+		{"the request exceeds the available context size, try increasing it", true},
+		{"Please reduce the length of the messages or completion.", true},
+		{"prompt too long; exceeded max context length by 5 tokens", true},
+		// Summarising the conversation would not help.
+		{"max_tokens: 100000 > 64000, which is the maximum allowed number of output tokens", false},
+		{"Invalid 'prompt_cache_key': string too long. Expected a string with maximum length 64.", false},
 	}
 	for _, tc := range tests {
 		if got := isContextOverflow(tc.in); got != tc.want {
@@ -734,18 +745,22 @@ func TestRetryBackoffAndHeaders(t *testing.T) {
 	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
 	h := http.Header{}
 	h.Set("anthropic-ratelimit-tokens-reset", now.Add(7*time.Second).Format(time.RFC3339))
-	if d := retryAfter(h, now); d != 7*time.Second {
+	if d := retryAfter(429, h, now); d != 7*time.Second {
 		t.Fatalf("anthropic reset %s", d)
 	}
 	h = http.Header{}
 	h.Set("x-ratelimit-reset-requests", "1.5s")
 	h.Set("x-ratelimit-reset-tokens", "6m0s")
-	if d := retryAfter(h, now); d != 6*time.Minute {
+	if d := retryAfter(429, h, now); d != 6*time.Minute {
 		t.Fatalf("openai reset %s", d)
+	}
+	// A failing server sends them too; waiting for them would end the retries.
+	if d := retryAfter(500, h, now); d != 0 {
+		t.Fatalf("reset of a 500 %s", d)
 	}
 	h = http.Header{}
 	h.Set("Retry-After", now.Add(9*time.Second).Format(http.TimeFormat))
-	if d := retryAfter(h, now); d != 9*time.Second {
+	if d := retryAfter(429, h, now); d != 9*time.Second {
 		t.Fatalf("http date %s", d)
 	}
 }

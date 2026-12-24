@@ -97,6 +97,8 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			if cut := tui.ReviewCut(ev.Data); cut != "" {
 				fmt.Fprintf(stderr, "⚠ %s\n", cut)
 			}
+		case "model.fallback":
+			say(stderr, "⚠ %s\n", tui.Fallback(ev.Data))
 		case "model.effort_off":
 			fmt.Fprintf(stderr, "⚠ %s\n", tui.EffortOff(ev.Data))
 		case "budget.unpriced":

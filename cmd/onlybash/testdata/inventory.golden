@@ -106,6 +106,8 @@ settings:
   extraKnownMarketplaces{}
   extraKnownMarketplaces{}.
   fabric.acceptSpawn
+  fallbackModel[]
+  fallbackModel[].
   fileSnapshots
   goalFlow.limits.maxGoalTextChars
   goalFlow.limits.maxGoals

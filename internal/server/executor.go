@@ -538,6 +538,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		AutoCompactTokens: config.AutoCompactThreshold(),
 		CompactWarm:       config.CompactWarm(),
 		CompactKeepTokens: config.CompactKeepTokens(),
+		FallbackModels:    fallbackModels(task),
 		NoWeb:             !on.WebTools,
 		MaxOutputTokens:   config.MaxOutputTokens(),
 		PromptCache:       promptCachePolicy(),

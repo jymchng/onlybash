@@ -199,7 +199,7 @@ func (s *Settings) narrowed() *Settings {
 	}
 	o := &Settings{
 		// Which provider and model, by name. narrowTo drops unknown ones.
-		Provider: s.Provider, Model: s.Model, GoalFlow: s.GoalFlow, AvailableModels: s.AvailableModels,
+		Provider: s.Provider, Model: s.Model, GoalFlow: s.GoalFlow, AvailableModels: s.AvailableModels, FallbackModel: s.FallbackModel,
 		// Harmless either way.
 		Theme: s.Theme, EditorMode: s.EditorMode, LogLevel: s.LogLevel, LogFormat: s.LogFormat, SubagentWorktrees: s.SubagentWorktrees,
 		FileSnapshots: s.FileSnapshots, AutoCompact: s.AutoCompact, AutoCompactTokens: s.AutoCompactTokens,
