@@ -42,7 +42,7 @@ func sandboxedDirs(dirs []string) []string {
 // has a sandbox chosen for, whatever the client says: moving on to another
 // folder does not lift it.
 func (e *Executor) keepSandboxDirs(ctx context.Context, task *core.Task) error {
-	if any, err := config.SandboxChosen(); err != nil || !any || task.SessionID == "" {
+	if chosen, err := config.SandboxChosen(); err != nil || !chosen || task.SessionID == "" {
 		return err
 	}
 	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: task.SessionID})
