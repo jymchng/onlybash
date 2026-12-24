@@ -923,6 +923,10 @@ stdout line, `(No output)`, or `Error: Exit code N`), `output` (up to 12
 further stdout lines), `stderr` (stderr lines, at least the first two) and
 `more` (lines left out).
 
+When a rule, a mode, a hook or the person did not let a call run, its
+`tool.end` has `refused`: what the model was told. `refused_by_hook` is `true`
+when a `PreToolUse` hook decided it.
+
 A call that runs an on-demand MCP tool through the `mcp` tool is reported as the
 tool it runs: `tool` and `name` are `mcp__<server>__<tool>`, `arguments` the
 inner arguments, and both events carry `"via": "mcp"`. The transcript keeps the
@@ -1055,7 +1059,7 @@ Task metadata `fallback_model` (comma separated) lists models the runtime
 goes on with, in order, when the turn's model is not available: its server
 failed, was overloaded or limited the rate until the retries ran out, or it
 does not exist. It goes before the setting `fallbackModel`. Each switch emits
-`model.fallback` (`from`, `to`, `error`, `turn`; or `restricted: true` when the settings do not allow `from`); the task stays on the model
+`model.fallback` (`from`, `to`, `error`, `rate_limited`, `turn`; or `restricted: true` when the settings do not allow `from`); the task stays on the model
 that answers, and the next one begins with its own model again. The first reply of the other
 model carries the sentence for it as `notice` in the transcript. A
 lost connection, a refused key, an invalid request and a prompt that is too
@@ -1094,6 +1098,21 @@ written only after the task is stored as `COMPLETED`, so `GET
 finished". (Older daemons wrote the runtime's own completion event
 first, while the task was still `RUNNING`, and a second one followed.) `onlybash -p --output-format
 json|stream-json` builds Claude Code's result object from it.
+
+`task.completed`, `task.failed` and `task.cancelled` also say `cache_read_tokens`,
+`cache_write_tokens`, `api_ms` (how long the model's replies took, with the
+waits before a retry; a request that got no reply is not in it) and `stop_reason` (why its last reply ended, `""` without
+one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
+`max_turns`, `budget_exhausted`, `prompt_too_long`, `hook_stopped`,
+`api_error`, `turn_setup_failed`; it is absent when the run could not begin.
+
+With the task metadata `describe` = `true`, which `onlybash -p` sets for JSON
+output, `task.started` has `about`: `tools`, `mcp_servers`, `mcp_server_errors`,
+`slash_commands`, `agents`, `plugins` and `plugin_errors`, as in the
+[init line](reference.md#what-a-script-reads-from--p); and the last event has
+`model_usage`, one row for each model the turn, its subagents and its goal
+checks used (`name`, the token counts, `cost_usd`, which is `null` when no
+reply had a known price, and `unpriced_tokens`).
 
 ### Subagent lifecycle events
 

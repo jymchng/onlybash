@@ -1081,7 +1081,8 @@ func Fallback(data map[string]any) string {
 	if data["restricted"] == true {
 		return "The settings do not allow the model " + from + " (availableModels, deniedModels). This conversation uses " + to
 	}
-	return core.SwitchedModel(from, to)
+	limited, _ := data["rate_limited"].(bool)
+	return core.SwitchedModel(from, to, limited)
 }
 
 // EffortOff words the model.effort_off event: the provider refused the
