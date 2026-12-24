@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // Delegator forwards a subtask to another agent. The runtime only knows this
@@ -41,6 +42,11 @@ type DelegationOptions struct {
 	// ToolCallID is the parent's tool call that spawned the child, so
 	// subagent.* events can be tied to the call's row in a client.
 	ToolCallID string
+	// Skill is the skill with context: fork that the child runs: its
+	// disallowed-tools, effort and model are the child's.
+	Skill *skills.Skill
+	// Started is called once the child is in the store.
+	Started func(child *core.Task)
 }
 
 type toolCallIDKey struct{}

@@ -31,8 +31,10 @@ func styleText(s *core.OutputStyle) string {
 
 func keepsCoding(s *core.OutputStyle) bool { return s.Prompt == "" || s.KeepCoding }
 
+const styleFile = "output-style.json"
+
 func (st *runState) stylePath() string {
-	return filepath.Join(filepath.Dir(st.tr.Path()), "output-style.json")
+	return filepath.Join(filepath.Dir(st.tr.Path()), styleFile)
 }
 
 // setStyle makes s the style in the system prompt, for good.

@@ -1909,6 +1909,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.startSource, m.used = "fork", false
 		m.sessionReply("/branch", fmt.Sprintf("Branched conversation. You're now in the new one (%s). Back to the original: onlybash --resume %s in a new terminal.", msg.to, msg.from), false)
 		return m, nil
+	case forkedMsg:
+		return m, m.forked(&msg)
+	case subtaskMsg:
+		return m, m.subtaskStarted(&msg)
 	case clearedMsg:
 		if msg.conv == m.conv {
 			m.history = append(m.history, m.styles.dim.Render(wrapPrompt("     "+msg.text, flowWidth))+"\n\n")
