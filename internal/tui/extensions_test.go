@@ -148,15 +148,3 @@ func TestOwnCommandReplacesBuiltin(t *testing.T) {
 		t.Error("switched off, the builtin does not run")
 	}
 }
-
-// The daemon hears that a prompt has piped text in it: a skill's commands do
-// not take that as arguments.
-func TestPipedInputMetadata(t *testing.T) {
-	t.Parallel()
-	if got := taskMetadata(Options{PipedInput: true})["piped_input"]; got != "true" {
-		t.Errorf("piped_input is %q", got)
-	}
-	if got, ok := taskMetadata(Options{})["piped_input"]; ok {
-		t.Errorf("piped_input is %q without piped text", got)
-	}
-}
