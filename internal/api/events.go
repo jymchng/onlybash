@@ -200,6 +200,9 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 	if t, sid := r.URL.Query().Get("terminal"), r.URL.Query().Get("viewing"); t != "" && sid != "" {
 		v = s.notes.addViewer(t, sid)
 		defer s.notes.removeViewer(v)
+		if s.viewed != nil {
+			s.viewed(sid)
+		}
 	}
 	sw := newSSEWriter(w)
 	defer sw.release()

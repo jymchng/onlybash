@@ -58,6 +58,7 @@ func runServer(args []string) error {
 	}
 	defer srv.Close()
 	srv.StartAgentReaper(ctx, server.AgentReaperInterval)
+	srv.StartCleanup(ctx)
 	srv.StartSnapshotMaintenance(ctx, server.SnapshotMaintenanceInterval)
 
 	slog.Info("onlybash server listening",
@@ -146,6 +147,7 @@ func runDaemon() error {
 	}
 	defer srv.Close()
 	srv.StartAgentReaper(ctx, server.AgentReaperInterval)
+	srv.StartCleanup(ctx)
 	tidy := server.SnapshotMaintenanceInterval
 	if cfg.DaemonIdle > 0 {
 		tidy = min(tidy, cfg.DaemonIdle/2) // at least once before it exits

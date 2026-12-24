@@ -1,0 +1,30 @@
+cleanupPeriodDays is 7: what was last used before 2026-12-17 07:07 is deleted, once a day.
+
+Typed prompts to delete: 0
+
+Conversations to delete: 0
+
+As old, but kept: 2
+  2026-11-24  ses_my17viavb5c1c07381d59aed  Notes on the release
+              it is pinned
+  2026-11-24  ses_my17vimb4bcd101f5faea181  Broken one
+              its transcript is damaged
+cleanup","conversations":2,"prompts":1,"kept":2,"days":7,"stopped":""}
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

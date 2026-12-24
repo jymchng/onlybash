@@ -30,6 +30,7 @@ import (
 	"log/slog"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -441,7 +442,11 @@ func permissionQuestion(class permClass, tool, detail, scope, why string, cfg *C
 		header, what = "Tool use", fmt.Sprintf("%s %s", tool, previewDetail(detail))
 		always = fmt.Sprintf("Yes, and don't ask again for %s this session", tool)
 	}
-	options := []core.QuestionOption{{Label: "Yes"}, {Label: always}, {Label: "No, and tell OnlyBash what to do differently (esc)"}}
+	again := core.QuestionOption{Label: always}
+	if class == permExec && scope != scopeExact && slices.ContainsFunc(strings.Split(scope, "`"), onlyReads) {
+		again.Description = "asks again if an option may run a program or write a file"
+	}
+	options := []core.QuestionOption{{Label: "Yes"}, again, {Label: "No, and tell OnlyBash what to do differently (esc)"}}
 	if class == permExec && scope == "" {
 		options, always = append(options[:1], options[2]), ""
 	}
@@ -500,7 +505,10 @@ func ruleKeys(class permClass, tool, detail, root string) (keys []string, scope 
 	case permEdit:
 		return nil, ""
 	case permExec:
-		prefixes := sessionPrefixes(detail, root)
+		prefixes, exact := sessionPrefixes(detail, root)
+		if exact && !hasSubstitution(detail) { // which may run something else tomorrow
+			return []string{exactLine + detail}, scopeExact
+		}
 		for _, p := range prefixes {
 			keys = append(keys, "bash:"+p)
 		}
@@ -529,7 +537,7 @@ func commandAllowedBySession(m *Modes, sessionID, cmd, root string) bool {
 		if !changed && readOnlyCommand(s.text, root) || i == 0 && entersProject(cmd, parts, root) {
 			continue
 		}
-		if p := commandPrefix(s.text); s.subst || p == "" || definesFunction(s.text) || !m.allowed(sessionID, "bash:"+p) {
+		if p, _ := sessionPrefix(s.text); s.subst || p == "" || definesFunction(s.text) || !m.allowed(sessionID, "bash:"+p) {
 			return false
 		}
 	}

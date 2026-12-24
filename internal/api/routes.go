@@ -45,6 +45,7 @@ func (s *Server) mountRoutes(r chi.Router) {
 	s.mountShellRoutes(r)
 	s.mountScheduleRoutes(r)
 	s.mountSpendingRoutes(r)
+	r.Get("/cleanup", s.getCleanup)
 	s.mountSessionRoutes(r)
 	s.mountTaskRoutes(r)
 	s.mountApprovalRoutes(r)

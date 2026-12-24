@@ -11,6 +11,14 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.167] - 2026-12-24
+
+### Security
+- **"Yes, and don't ask again" now covers only what it names.** After an answer for a command that reads, such as `rg` or `git log`, OnlyBash asks again when an option may run a program or write a file. An answer for `git -C web status` no longer covers other git commands. Allow rules with `*` no longer cover `find -exec` or `-delete`, `watch`, `setsid`, `ionice`, `flock`, or the options of `git fetch` and `git push` that name a program; write a rule for the exact line instead. (card #347)
+
+### Added
+- **Old conversations can be deleted by themselves.** Set `cleanupPeriodDays` (for example `onlybash config set cleanupPeriodDays 30`) and OnlyBash deletes conversations you have not used for that many days, with their files, and the prompts you typed that long ago. Until now the setting was accepted and ignored. Without it, everything is kept. Nothing goes in the first day, so you can look first: `onlybash cleanup --dry-run`. Conversations that are open, running or pinned, have a goal or a schedule, or wait for a session they started, stay. A pin in the agents hub (ctrl+t) is now remembered. (card #286)
+
 ## [0.8.166] - 2026-12-24
 
 ### Security

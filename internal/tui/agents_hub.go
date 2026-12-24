@@ -67,6 +67,7 @@ type hubSession struct {
 	Started    time.Time
 	Finished   time.Time
 	Background bool
+	Pinned     bool
 	Current    bool
 	Tasks      int
 	Title      string // the session's own name (ctrl+r)
@@ -221,7 +222,7 @@ func groupHubSessions(tasks []*core.Task, sessions []*core.Session, current, dir
 			}
 		}
 		if h := bySession[s.ID]; h != nil {
-			h.Background = s.Background
+			h.Background, h.Pinned = s.Background, s.Pinned
 			h.Model, h.Provider = s.Model, s.Provider
 			continue
 		}
@@ -232,7 +233,7 @@ func groupHubSessions(tasks []*core.Task, sessions []*core.Session, current, dir
 		inScope := directory == "" || s.Workspace == directory ||
 			strings.HasPrefix(s.Workspace, strings.TrimSuffix(directory, string(filepath.Separator))+string(filepath.Separator))
 		if s.Background || (s.Title != "" && inScope) {
-			bySession[s.ID] = &hubSession{SessionID: s.ID, AgentID: s.AgentID, Directory: s.Workspace, Model: s.Model, Provider: s.Provider, Current: s.ID == current, Started: s.CreatedAt}
+			bySession[s.ID] = &hubSession{SessionID: s.ID, AgentID: s.AgentID, Pinned: s.Pinned, Directory: s.Workspace, Model: s.Model, Provider: s.Provider, Current: s.ID == current, Started: s.CreatedAt}
 			order = append(order, s.ID)
 		}
 	}
@@ -325,7 +326,7 @@ func lookupAgentNames(ctx context.Context, c *client.Client, ids []string) map[s
 func mirrorHubSession(s *core.Session, current string) hubSession {
 	r := s.Remote
 	h := hubSession{SessionID: s.ID, AgentID: s.AgentID, Directory: r.ProjectDir, Model: s.Model, Provider: s.Provider,
-		Background: s.Background, Current: s.ID == current, Started: s.CreatedAt, Title: s.Title,
+		Background: s.Background, Pinned: s.Pinned, Current: s.ID == current, Started: s.CreatedAt, Title: s.Title,
 		Host: r.Host, RemoteID: r.SessionID, State: r.LastTaskState, Brief: previewOneLine(r.LastBrief),
 		Unreachable: r.Status == "unreachable", Reason: r.Reason, Tasks: 1}
 	if r.LastTaskID != "" {
@@ -429,8 +430,33 @@ func hubOrder(sessions []hubSession) (needs, working, completed []int) {
 }
 
 type hubPreferences struct {
-	projects        bool
+	projects bool
+	// pinned is what was chosen here; the other pins are the sessions' own.
 	pinned, removed map[string]bool
+}
+
+func (p *hubPreferences) isPinned(h hubSession) bool {
+	if on, chosen := p.pinned[h.SessionID]; chosen {
+		return on
+	}
+	return h.Pinned
+}
+
+// pinSession stores a pin, which also keeps the session from being deleted
+// for its age.
+func (m *model) pinSession(id string, on bool) tea.Cmd {
+	c := m.opts.Client
+	if c == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+		defer cancel()
+		if err := c.PinSession(ctx, id, on); err != nil {
+			return agentActionMsg{key: id, what: "pin", err: err}
+		}
+		return nil
+	}
 }
 
 type hubGroup struct {
@@ -450,7 +476,7 @@ func (o *overlayState) groups() []hubGroup {
 		}
 		name := "Completed"
 		switch {
-		case o.pinned[h.SessionID]:
+		case o.isPinned(h):
 			name = "Pinned"
 		case o.projects:
 			name = h.Directory
@@ -590,7 +616,9 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			if o.pinned == nil {
 				o.pinned = map[string]bool{}
 			}
-			o.pinned[id] = !o.pinned[id]
+			o.pinned[id] = !o.isPinned(o.sessions[flat[o.sel]])
+			o.selectSession(id)
+			return m.pinSession(id, o.pinned[id])
 		}
 		o.selectSession(id)
 	case "alt+up", "alt+down":

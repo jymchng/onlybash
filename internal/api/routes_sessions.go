@@ -303,7 +303,7 @@ func (s *Server) closeSession(w http.ResponseWriter, r *http.Request) {
 	}
 	// Keep the session row (so repeated closes conflict rather than 404); the
 	// fabric registry is what must stop routing to it.
-	pruneFromRegistry(s.deps.Fabric, r, id)
+	pruneFromRegistry(r.Context(), s.deps.Fabric, id)
 	writeJSON(w, http.StatusOK, sess)
 }
 
@@ -346,21 +346,50 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
-	removed, err := s.deps.Store.PurgeSession(ctx, id)
-	if err != nil {
+	if err := s.PurgeSession(ctx, id); err != nil && !errors.Is(err, errFolderLeft) {
 		respondError(w, r, err)
 		return
 	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+var errFolderLeft = errors.New("the conversation is deleted, but not its folder")
+
+// PurgeSession deletes a session in which nothing runs, with its subagents'
+// sessions, from the store and the disk.
+func (s *Server) PurgeSession(ctx context.Context, id string) error {
+	removed, err := s.deps.Store.PurgeSession(ctx, id)
+	if err != nil {
+		return err
+	}
 	for _, sid := range removed {
-		pruneFromRegistry(s.deps.Fabric, r, sid)
+		pruneFromRegistry(ctx, s.deps.Fabric, sid)
 		if s.rewinder != nil {
 			s.rewinder.ForgetSession(ctx, sid)
 		}
-		if dir, err := s.transcriptDir(sid); err == nil && sid != "" {
-			_ = os.RemoveAll(filepath.Dir(dir))
+		if dir, derr := s.transcriptDir(sid); derr == nil && sid != "" {
+			if derr = os.RemoveAll(filepath.Dir(dir)); derr != nil {
+				err = fmt.Errorf("%w: %w", errFolderLeft, derr)
+			}
 		}
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return err
+}
+
+// SetCleanup installs the plan of the cleanup and who hears of a session that
+// a terminal opens.
+func (s *Server) SetCleanup(plan func(context.Context) *core.CleanupPlan, viewed func(sessionID string)) {
+	s.cleanup, s.viewed = plan, viewed
+}
+
+// getCleanup is GET /v1/cleanup: which conversations the next cleanup deletes
+// (setting cleanupPeriodDays). It deletes nothing.
+func (s *Server) getCleanup(w http.ResponseWriter, r *http.Request) {
+	if s.cleanup == nil {
+		respondError(w, r, errNotFound("cleanup"))
+		return
+	}
+	writeJSON(w, http.StatusOK, s.cleanup(r.Context()))
 }
 
 func (s *Server) anyActive(tasks []*core.Task) bool {
@@ -375,11 +404,11 @@ func (s *Server) anyActive(tasks []*core.Task) bool {
 // pruneFromRegistry removes a session endpoint from the live routing index
 // without deleting its durable row, keeping repeated closes a conflict rather
 // than a 404.
-func pruneFromRegistry(f fabric.Fabric, r *http.Request, id string) {
+func pruneFromRegistry(ctx context.Context, f fabric.Fabric, id string) {
 	if f == nil {
 		return
 	}
-	_ = f.Registry().Unregister(context.WithoutCancel(r.Context()), id)
+	_ = f.Registry().Unregister(context.WithoutCancel(ctx), id)
 }
 
 func (s *Server) listCheckpoints(w http.ResponseWriter, r *http.Request) {
@@ -662,13 +691,14 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		PermissionMode *core.PermissionMode `json:"permission_mode"`
 		Model          *string              `json:"model"`
 		Provider       *string              `json:"provider"`
+		Pinned         *bool                `json:"pinned"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		respondError(w, r, err)
 		return
 	}
-	if in.Title == nil && in.Background == nil && in.PermissionMode == nil && in.Model == nil && in.Provider == nil {
-		respondError(w, r, errBadRequest("title, background, permission_mode, model or provider is required"))
+	if in.Title == nil && in.Background == nil && in.Pinned == nil && in.PermissionMode == nil && in.Model == nil && in.Provider == nil {
+		respondError(w, r, errBadRequest("title, background, pinned, permission_mode, model or provider is required"))
 		return
 	}
 	if in.Model != nil {
@@ -705,7 +735,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			respondError(w, r, err)
 			return
 		}
-		if in.Title == nil && in.Background == nil && in.Model == nil && in.Provider == nil {
+		if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Model == nil && in.Provider == nil {
 			if err := s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode); err != nil {
 				respondError(w, r, err)
 				return
@@ -722,6 +752,9 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Background != nil {
 			sess.Background = *in.Background
+		}
+		if in.Pinned != nil {
+			sess.Pinned = *in.Pinned
 		}
 		if in.Model != nil {
 			sess.Model = *in.Model

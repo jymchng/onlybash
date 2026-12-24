@@ -320,6 +320,7 @@ type Session struct {
 	ID         string `json:"session_id"`
 	AgentID    string `json:"agent_id"`
 	Background bool   `json:"background,omitempty"` // kept in the agents hub between turns
+	Pinned     bool   `json:"pinned,omitempty"`     // on top of the hub, and never deleted for its age
 	// Title names the session in the hub (ctrl+r renames it); empty uses
 	// the agent's name.
 	Title     string `json:"title,omitempty"`

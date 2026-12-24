@@ -36,6 +36,21 @@ func (h *notificationHub) addViewer(terminal, session string) *viewer {
 	return v
 }
 
+// Viewed lists the sessions terminals have open, those included whose
+// terminal has been silent.
+func (s *Server) Viewed() []string {
+	if s.notes == nil {
+		return nil
+	}
+	s.notes.mu.Lock()
+	defer s.notes.mu.Unlock()
+	var ids []string
+	for v := range s.notes.viewers {
+		ids = append(ids, v.session)
+	}
+	return ids
+}
+
 func (h *notificationHub) removeViewer(v *viewer) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

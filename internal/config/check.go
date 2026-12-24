@@ -62,6 +62,9 @@ func (s *Settings) Check() []error {
 	if s.AgentRetentionDays != nil && *s.AgentRetentionDays < -1 {
 		bad("agentRetentionDays", fmt.Sprint(*s.AgentRetentionDays), "-1 (never), 0 (immediately) or a positive number of days")
 	}
+	if d := s.CleanupPeriodDays; d != nil && *d < 1 {
+		bad("cleanupPeriodDays", fmt.Sprint(*d), "1 or more days; leave it out to keep every conversation")
+	}
 	for _, n := range s.RepeatCallNotice {
 		if n < 2 {
 			bad("repeatCallNotice", fmt.Sprint(n), "counts of 2 or more, such as [3, 5, 8]")

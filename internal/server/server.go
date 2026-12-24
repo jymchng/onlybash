@@ -57,6 +57,10 @@ type Server struct {
 	turns      *turnGates        // per-session turn gate and wakes (PRD-065)
 	schedules  *scheduler        // scheduled prompts (PRD-063); nil on a shared server
 	snapshots  *snapshot.Manager // file snapshots per turn (PRD-059)
+
+	// cleanupPause runs after each conversation the cleanup deletes.
+	cleanupPause func(context.Context)
+
 	// transcripts keeps the conversations that cannot be saved, and disk
 	// knows about it.
 	transcripts *runtime.Unsaved
@@ -110,7 +114,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	if cfg == nil {
 		return nil, errors.New("server: nil config")
 	}
-	s := &Server{Config: cfg, sandboxProber: sandbox.NewProber(opts.SandboxHelper)}
+	s := &Server{Config: cfg, sandboxProber: sandbox.NewProber(opts.SandboxHelper), cleanupPause: pauseCleaning}
 	if opts.Logger != nil {
 		s.Logger = opts.Logger
 	} else {
@@ -241,6 +245,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetSessionHooks(exec.SessionHook)
 	apiSrv.SetGoalChecker(exec.CheckGoal)
 	apiSrv.SetRewinder(&rewinder{srv: s})
+	apiSrv.SetCleanup(s.CleanupPlan, s.noteUse)
 	s.providers = newProviderSet(s)
 	config.SweepPastedImages()
 	apiSrv.SetProviderSettings(s.settings)

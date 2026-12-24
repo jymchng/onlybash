@@ -371,6 +371,9 @@ have.
 
 `PATCH /v1/sessions/{session_id}` accepts an optional boolean `background`. A true value keeps the session visible in the agents hub between tasks. Clients can set its title in the same request.
 
+`{"pinned": true}` keeps a session on top of the agents hub and from being
+deleted for its age.
+
 `PATCH /v1/sessions/{session_id}` with `{"title":"tests run"}` renames a
 session (the hub's ctrl+r); `""` clears it. Sessions carry `title` when set.
 `{"permission_mode":"plan"}` changes the session's permission mode
@@ -499,6 +502,15 @@ and the server drops its log.
 | `GET` | `/v1/shells/{shell_id}` | One shell, with `output` (stdout and stderr interleaved, last 1 MiB), `output_bytes` (written so far) and `output_path` (complete output, when it outgrew the result). `?offset=N[&max_bytes=M]` returns only the output written since byte N, with `next_offset` and `gap` (output before it was dropped from the 1 MiB log). |
 | `POST` | `/v1/shells/{shell_id}/kill` | Stop it; the next turn hears "stopped by the user". |
 | `POST` | `/v1/tasks/{task_id}/background` | Move the shells the task's turn waits on to the background (`ctrl+b`, and send now `ctrl+x ctrl+s` so the turn reaches its next tool boundary): `{"backgrounded":1}`. The shell keeps running; the waiting tool returns "manually backgrounded". |
+
+## Cleanup
+
+`GET /v1/cleanup` lists what the next cleanup deletes (setting
+`cleanupPeriodDays`) and deletes nothing: `days` (0: nothing is ever deleted),
+`waiting` (why nothing is deleted at the moment), `before` (what was last used
+earlier goes), `sessions`, the conversations that are as old (`session_id`,
+`name`, `last_used`, and `kept`, the reason, for one that stays), and `prompts`,
+the number of typed prompts that leave the input history.
 
 ## Spending
 
@@ -647,8 +659,9 @@ may have the option `Yes, and don't ask again in this project`, whose
 `description` shows the rule and the file it is saved in; `permission.saved`
 (`rule`, `file`, and `error` when it failed) follows. "Don't ask again … this session"
 lasts for the session: for edits it switches the session to `acceptEdits`;
-for commands it covers the program (and subcommand, e.g. `git push`); for
-web fetches the host. Where nobody can answer (no interactive client, a
+for commands it covers the program (and subcommand, e.g. `git push`), but not
+options that may run a program or write a file, or exactly the line when it
+has one ([more](configuration.md#permissions)); for web fetches the host. Where nobody can answer (no interactive client, a
 subagent) the approval gate decides, or the action is refused. In `plan`
 the agent gets `exit_plan_mode`; approving the plan switches the session to
 `acceptEdits` or `manual` and emits `permission.mode {"mode":"…"}`.

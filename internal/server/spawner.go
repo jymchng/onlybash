@@ -760,6 +760,7 @@ func (e *Executor) deliverNotice(ctx context.Context, to, fallback string, sessi
 		slog.Info("nobody to tell; notice dropped", "session_id", session.ID, "to", to)
 		return false
 	}
+	s.noteUse(to)
 	delivery, mode := "queued", config.NotifySpawnerMode()
 	busy := sessionBusy(ctx, s.Store, spawnerSession.ID)
 	if mode == "turn" && !busy {
