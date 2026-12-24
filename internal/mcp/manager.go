@@ -236,6 +236,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.client != nil {
+		m.reread(ctx, e.Name, c)
 		return c, key, nil
 	}
 	if c.err != nil && time.Since(c.failedAt) < retryAfter {
@@ -259,8 +260,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 			_ = client.Close()
 		} else {
 			c.client, c.tools, c.err = client, tools, nil
-			c.live = Live{Name: e.Name, Reads: client.has["resources"] != nil, client: client, timeout: m.timeout()}
-			c.live.Resources, c.live.Prompts = client.offers(cctx)
+			c.live = m.live(cctx, e.Name, client)
 			return c, key, nil
 		}
 	}
@@ -272,6 +272,27 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	c.err, c.failedAt = err, time.Now()
 	return nil, key, err
+}
+
+func (m *Manager) live(ctx context.Context, name string, client *Client) Live {
+	l := Live{Name: name, Reads: client.has["resources"] != nil, client: client, timeout: m.timeout()}
+	l.Resources, l.Prompts = client.offers(ctx)
+	return l
+}
+
+// reread reads the lists again that the server said it changed. If that fails
+// they stay as they were, until the next change.
+func (m *Manager) reread(ctx context.Context, name string, c *conn) {
+	if !c.client.changed.Swap(false) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, m.timeout())
+	defer cancel()
+	tools, err := c.client.ListTools(ctx)
+	if err != nil {
+		return
+	}
+	c.tools, c.live = tools, m.live(ctx, name, c.client)
 }
 
 // drop forgets a broken connection.

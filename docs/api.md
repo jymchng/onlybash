@@ -678,6 +678,10 @@ through). `Read(path)` and `Edit(path)` rules in `deny` and `ask` also apply to 
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
 modes as `manual`. See [configuration.md](configuration.md#permissions).
 
+A question of an MCP server ([more](skills-and-mcp.md#questions-of-a-server)) has
+`kind:"mcp_server"` and the server's name in `from`; its texts are the server's. With
+`closed:true` only the options are answers. Declining it does not end the turn.
+
 "Ask" is a `question.asked` with `kind:"permission"`. On the per-user daemon it
 may have the option `Yes, and don't ask again in this project`, whose
 `description` shows the rule and the file it is saved in; `permission.saved`

@@ -328,8 +328,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `headersHelper`, `cwd` | missing | card 406 |
 | tools | same | names, output limit |
 | resources, prompts | same | [Resources and prompts](skills-and-mcp.md#resources-and-prompts) |
-| elicitation, roots | missing | `internal/mcp/client.go`; card 406 |
-| `list_changed` | missing | the notice is dropped (`internal/mcp/client.go`); card 406 |
+| elicitation | partly | forms; no links to open and no fields that are lists ([Questions of a server](skills-and-mcp.md#questions-of-a-server)) |
+| roots | missing | `internal/mcp/client.go` |
+| `list_changed` | partly | over HTTP only while a call runs: no stream is held open |
 | reconnecting | partly | with the next run, after 30 seconds |
 | channels, events, tasks on the server | missing | P24 |
 | claude.ai connectors | not for OnlyBash | |
@@ -440,7 +441,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 403 | the frontmatter of skills |
 | 404 | HTTP and asynchronous hooks, more events |
 | 405 | `/fork`, `/subtask` and `context: fork` |
-| 406 | MCP elicitation, `headersHelper`, changed lists |
+| 406 | `headersHelper` and `cwd` of MCP servers, `/mcp reconnect` |
 | 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |
 | 408 | `env` and `hooks` for one conversation |
 | 409 | the fields of agent files |

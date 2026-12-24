@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -152,7 +153,8 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 			if r := e.permit(ctx, cfg, permExternal, x.Schema.Name, string(raw), false); r != nil {
 				return *r
 			}
-			text, isError, err := x.Call(ctx, raw)
+			said := ""
+			text, isError, err := x.Call(mcp.WithAsker(ctx, serverAsker(cfg, x.Server, &said)), raw)
 			if err != nil {
 				return errorResult("%s: %v", x.Schema.Name, err)
 			}
@@ -164,6 +166,9 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 				res.Data["content"] = content
 			}
 			res.Data["server"] = x.Server
+			if said != "" {
+				res.Data["question"] = said
+			}
 			if dropped > 0 {
 				res.Data["truncated_bytes"] = dropped
 			}

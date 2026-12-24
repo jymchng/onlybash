@@ -116,6 +116,15 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 	return found, tools, statuses
 }
 
+func liveServers(list []mcp.Status) (out []*mcp.Live) {
+	for i := range list {
+		if l := list[i].Live; l != nil {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 // withPluginDirs adds the plugins given with --plugin-dir. Such a folder is
 // read as it is, for a plugin under development, and hides an installed
 // plugin of the same name. Like project_dir, it is honoured only from the

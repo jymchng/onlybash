@@ -491,6 +491,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var runTools []runtime.ExternalTool
 	var about map[string]any
 	var live []*mcp.Live
+	var again func(context.Context) ([]runtime.ExternalTool, []*mcp.Live)
 	bare := task.Metadata["bare"] == "true"
 	if s.ext != nil {
 		md := task.Metadata
@@ -503,10 +504,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		if bare {
 			runSkills = nil
 		}
-		for i := range servers {
-			if l := servers[i].Live; l != nil {
-				live = append(live, l)
-			}
+		live = liveServers(servers)
+		again = func(ctx context.Context) ([]runtime.ExternalTool, []*mcp.Live) {
+			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+			return tools, liveServers(servers)
 		}
 		if task.Metadata[core.MetaDescribe] == "true" {
 			about = s.ext.about(ctx, task.Metadata, servers)
@@ -579,6 +580,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
 		MCP:               live,
+		MCPAgain:          again,
 		MCPCommands:       s.ext.typedHere(task),
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
