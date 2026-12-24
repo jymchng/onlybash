@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // sideAnswerMsg carries the answer of /btw or /recap.
@@ -72,7 +73,7 @@ func (m *model) sideQuestion(command, question string) tea.Cmd {
 					return sideAnswerMsg{at: at, command: command, err: err}
 				}
 				if res == nil || strings.TrimSpace(res.Output) == "" {
-					return sideAnswerMsg{at: at, command: command, err: fmt.Errorf("no answer (%s)", t.State)}
+					return sideAnswerMsg{at: at, command: command, err: errs.Errorf("no answer (%s)", t.State)}
 				}
 				return sideAnswerMsg{at: at, command: command, text: strings.TrimSpace(res.Output)}
 			}

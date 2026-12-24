@@ -2,9 +2,12 @@ package skills
 
 import (
 	"errors"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
@@ -29,13 +32,46 @@ type Part struct {
 // Parts returns the instructions for "/<name> args", in order: $ARGUMENTS is
 // replaced by args, $0, $1 … (or $ARGUMENTS[0] …) by one of the arguments
 // between blanks, \$1 stays $1, and when no placeholder took an argument they
-// are appended, as Claude Code does. What an argument says is not read again.
-func (s Skill) Parts(args string) ([]Part, error) {
+// are appended, as Claude Code does. A $name of the frontmatter's arguments is
+// the one at its place, or nothing. What an argument says is not read again.
+// vars are pairs of a variable, such as ${CLAUDE_SESSION_ID}, and its value;
+// the skill's own folder is known here.
+func (s Skill) Parts(args string, vars ...string) ([]Part, error) {
 	body, err := s.document()
 	if err != nil {
 		return nil, err
 	}
-	return newFiller(args, s.source.vars).parts(split(body)), nil
+	f := newFiller(args, s.variables(vars))
+	f.names = s.Arguments
+	return f.parts(split(body)), nil
+}
+
+func (s *Skill) variables(vars []string) []string {
+	vars = slices.Concat(vars, s.source.vars)
+	if s.Dir != "" {
+		vars = append(vars, "${CLAUDE_SKILL_DIR}", filepath.ToSlash(s.Dir))
+	}
+	return vars
+}
+
+// Rules are the allowed-tools with the variables filled in as Parts fills them
+// into a command, quotes included: a rule covers the command written like it.
+// A folder with a * in its name would make a wider rule, so that one is left out.
+func (s Skill) Rules(vars ...string) (rules []string) {
+	f := newFiller("", s.variables(vars))
+	f.onlyVars = true
+next:
+	for _, rule := range s.AllowedTools {
+		for i := 0; i+1 < len(f.vars); i += 2 {
+			if strings.Contains(rule, f.vars[i]) && strings.Contains(f.vars[i+1], "*") {
+				continue next
+			}
+		}
+		if rule, _, err := f.fill(rule, true); err == nil {
+			rules = append(rules, rule)
+		}
+	}
+	return rules
 }
 
 // commandRE is !`command` within a line, or a block of commands.
@@ -65,12 +101,59 @@ type filler struct {
 	args   string
 	fields []string
 	vars   []string // pairs of a name and its value
+	names  []string // of the arguments, for $name
 	used   bool     // a placeholder took an argument
+	// onlyVars leaves the placeholders of arguments alone.
+	onlyVars bool
 }
 
 func newFiller(args string, vars []string) *filler {
 	args = strings.TrimSpace(args)
-	return &filler{args: args, fields: strings.Fields(args), vars: vars}
+	return &filler{args: args, fields: words(args), vars: vars}
+}
+
+// words splits arguments as a shell does: blanks part them, but not in quotes.
+// A ' in a word is an apostrophe, and with a quote that does not end all
+// quotes are text.
+func words(args string) (out []string) {
+	var b strings.Builder
+	var quote rune
+	in, escaped := false, false
+	for _, r := range args {
+		switch {
+		case escaped:
+			if r != '"' && r != '\'' {
+				b.WriteByte('\\') // a folder on Windows
+			}
+			escaped = false
+			b.WriteRune(r)
+		case r == '\\' && quote != '\'':
+			in, escaped = true, true
+		case quote != 0 && r == quote:
+			quote = 0
+		case quote == 0 && (r == '"' || r == '\'' && !in):
+			in, quote = true, r
+		case quote == 0 && unicode.IsSpace(r):
+			if in {
+				out = append(out, b.String())
+			}
+			b.Reset()
+			in = false
+		default:
+			in = true
+			b.WriteRune(r)
+		}
+	}
+	if quote != 0 {
+		return strings.Fields(args)
+	}
+	if escaped {
+		b.WriteByte('\\')
+	}
+	if in {
+		out = append(out, b.String())
+	}
+	return out
 }
 
 func (f *filler) parts(list []Part) []Part {
@@ -93,12 +176,12 @@ var placeholderRE = lazyregexp.New(`^\$(?:ARGUMENTS(?:\[([0-9]+)\])?|([0-9]+)\b)
 // argument reads a placeholder at the start of s. n is its length, 0 for
 // none; without such an argument it stays as it is, as in Claude Code.
 func (f *filler) argument(s string) (value string, n int, found bool) {
-	if s == "" || s[0] != '$' {
+	if s == "" || s[0] != '$' || f.onlyVars {
 		return "", 0, false
 	}
 	m := placeholderRE.FindStringSubmatch(s)
 	if m == nil {
-		return "", 0, false
+		return f.named(s)
 	}
 	if index := m[1] + m[2]; index != "" {
 		i, err := strconv.Atoi(index)
@@ -109,6 +192,24 @@ func (f *filler) argument(s string) (value string, n int, found bool) {
 	}
 	return f.args, len(m[0]), true
 }
+
+// named reads a $name of the frontmatter's arguments, the longest that is
+// there. One without an argument is empty, as in Claude Code.
+func (f *filler) named(s string) (value string, n int, found bool) {
+	for i, name := range f.names {
+		rest, ok := strings.CutPrefix(s[1:], name)
+		if next, _ := utf8.DecodeRuneInString(rest); !ok || len(name) < n || rest != "" && nameRune(next) {
+			continue
+		}
+		value, n, found = "", 1+len(name), true
+		if i < len(f.fields) {
+			value = f.fields[i]
+		}
+	}
+	return value, n, found
+}
+
+func nameRune(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
 
 func (f *filler) variable(s string) (value string, n int) {
 	if strings.HasPrefix(s, "${") {
@@ -173,7 +274,10 @@ func (f *filler) fill(s string, command bool) (_ string, hasArgs bool, err error
 		plain := !found || plainRE.MatchString(v)
 		if n == 0 {
 			v, n = f.variable(s[i:])
-			plain = plainPathRE.MatchString(v)
+			if plain = plainPathRE.MatchString(v); command && plain && !plainRE.MatchString(v) &&
+				quote == 0 && !inner && !comment && !strings.Contains(s, "<<") {
+				v = "'" + v + "'" // its blanks do not end the word
+			}
 		}
 		if n > 0 {
 			if command && !plain {

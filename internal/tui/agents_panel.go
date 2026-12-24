@@ -241,7 +241,7 @@ func (m *model) renderAgentPanel(width int) (string, []footerSpan) {
 		return start + k
 	}
 
-	var b strings.Builder
+	var b textBuilder
 	var spans []footerSpan
 	for k, r := range visible {
 		ri := indexOf(k)
@@ -293,7 +293,16 @@ func (m *model) renderAgentPanel(width int) (string, []footerSpan) {
 		case e != nil && e.State == core.TaskCancelled:
 			b.WriteString(pointer + st.yellow.Render(line))
 		default:
-			b.WriteString(pointer + st.dim.Render(line))
+			// The definition's colour is on the mark and the name.
+			name := ""
+			if e != nil && agentColour(e.Color) != "" {
+				name = marker + " " + e.displayName()
+			}
+			if rest, ok := strings.CutPrefix(line, name); ok && name != "" {
+				b.WriteString(pointer + coloured(agentColour(e.Color), "").Render(name) + st.dim.Render(rest))
+			} else {
+				b.WriteString(pointer + st.dim.Render(line))
+			}
 		}
 		b.WriteString("\n")
 		spans = append(spans, footerSpan{Line: k, Col: 0, End: lipgloss.Width(plainLine), Index: ri})
@@ -305,6 +314,25 @@ func (m *model) renderAgentPanel(width int) (string, []footerSpan) {
 	return b.String(), spans
 }
 
+// agentColours are the colours an agent file may name, for dark themes, light
+// ones and those with the terminal's own colours.
+var agentColours = map[string][3]string{
+	"red": {"203", "160", "1"}, "blue": {"75", "25", "4"}, "green": {"42", "28", "2"}, "yellow": {"220", "94", "3"},
+	"purple": {"141", "91", "5"}, "orange": {"208", "130", "3"}, "pink": {"205", "126", "13"}, "cyan": {"44", "23", "6"},
+}
+
+// agentColour is the colour of name in the active theme, "" for none.
+func agentColour(name string) string {
+	c, theme := agentColours[name], themeName()
+	switch {
+	case strings.HasSuffix(theme, "-ansi"):
+		return c[2]
+	case strings.HasPrefix(theme, "light"):
+		return c[1]
+	}
+	return c[0]
+}
+
 // fitWidth truncates s to at most w display cells, ending in "…".
 func fitWidth(s string, w int) string {
 	if w <= 0 {
@@ -313,7 +341,7 @@ func fitWidth(s string, w int) string {
 	if lipgloss.Width(s) <= w {
 		return s
 	}
-	var b strings.Builder
+	var b textBuilder
 	used := 0
 	for _, r := range s {
 		rw := lipgloss.Width(string(r))

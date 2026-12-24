@@ -120,6 +120,9 @@ func schemaError(s model.ToolSchema, err error) toolResult {
 // deferred returns an on-demand tool by its bound name. There is none
 // without the mcp tool, so taking mcp away takes them all away.
 func (r *toolRegistry) deferred(name string) (tool, bool) {
+	if t, ok := r.resources[name]; ok && r.has(resourcesName) {
+		return t, true
+	}
 	if r.onDemand == nil || !r.has(mcpToolName) {
 		return tool{}, false
 	}
@@ -134,7 +137,11 @@ func (r *toolRegistry) deferred(name string) (tool, bool) {
 // on-demand tool (an older conversation has them) already has its bound
 // name; if that name is ambiguous it becomes a call to mcp, which says so.
 func (r *toolRegistry) resolveMCP(call model.ToolCall) (resolved model.ToolCall, via string) {
-	if _, ok := r.deferred(call.Name); ok {
+	if name := r.resourceCall(call); name != "" {
+		call.Name = name
+		return call, resourcesName
+	}
+	if _, ok := r.deferred(call.Name); ok && r.onDemand != nil {
 		for _, x := range r.onDemand.list {
 			if x.Schema.Name == call.Name && x.Ambiguous {
 				args, _ := json.Marshal(map[string]string{"server": x.Server, "tool": call.Name})

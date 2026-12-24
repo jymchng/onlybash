@@ -220,7 +220,7 @@ func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 
 func (m *model) renderMCPSheet(width int) string {
 	p, st := m.mcpPanel, m.styles
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	if p.page != "" {
 		if s, ok := m.mcpPageServer(); ok {
@@ -282,7 +282,7 @@ func (m *model) renderMCPSheet(width int) string {
 
 func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	p, st := m.mcpPanel, m.styles
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString("  " + st.bold.Render(s.Name) + "\n")
 	b.WriteString("  " + st.dim.Render("MCP server") + "\n\n")
 	if p.tools {
@@ -319,6 +319,12 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	rows = append(rows, [2]string{strings.TrimSuffix(target, ":"), s.Target})
 	if s.Server != "" {
 		rows = append(rows, [2]string{"Server", s.Server})
+	}
+	if n := len(s.Resources); n > 0 {
+		text += " · " + plural(n, "resource", "resources")
+	}
+	if n := len(s.Prompts); n > 0 {
+		text += " · " + plural(n, "prompt", "prompts")
 	}
 	rows = append(rows, [2]string{"Capabilities", text})
 	if note := mcp.UnpinnedNote(s.Unpinned); note != "" {

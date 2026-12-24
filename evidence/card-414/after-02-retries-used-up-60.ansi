@@ -1,0 +1,26 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mlimited-8[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-414/r60/p…
+
+[38;5;205m[48;5;236m❯ [39mhello [49m
+
+[38;5;203m✗ standin accepts no more requests for now (HTTP 429). Wait[39m
+[38;5;203m  a little and send it again, or pick another model with[39m
+[38;5;203m  /model. standin says: Too many requests[39m
+
+[38;5;245m∷ the request was rate limited · wait before retrying or use
+[39m  [38;5;245m/model[39m
+
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

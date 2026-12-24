@@ -3,12 +3,12 @@ package config
 import (
 	_ "embed"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 //go:embed defaults/settings-init.json
@@ -30,7 +30,7 @@ func InitSettings() (string, error) {
 	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, fs.ErrExist) {
-		return path, fmt.Errorf("%w: %s (left unchanged; `onlybash config init --print` shows the template)", ErrSettingsExist, path)
+		return path, errs.Errorf("%w: %s (left unchanged; `onlybash config init --print` shows the template)", ErrSettingsExist, path)
 	}
 	if err != nil {
 		return path, err

@@ -138,7 +138,7 @@ func wrapWithCursor(value string, pos, usable int) (rows []string, row, col int)
 	rowOf := make([]int, len(cells))
 	colOf := make([]int, len(cells))
 	for r, line := range lines {
-		var b strings.Builder
+		var b textBuilder
 		w := 0
 		for _, k := range line {
 			rowOf[k], colOf[k] = r, w

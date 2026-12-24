@@ -1,0 +1,62 @@
+$ onlybash --agnts x
+flag provided but not defined: -agnts
+usage: onlybash root
+
+  -add-dir value
+
+$ onlybash -p --system-prompt-file missing.md hi
+flag provided but not defined: -system-prompt-file
+usage: onlybash root
+
+  -add-dir value
+    	another folder the file tools may use (repeatable)
+  -agent string
+    	agent id (an ephemeral agent is created when empty)
+  -allow-dangerously-skip-permissions
+    	offer bypass mode without selecting it (now the default; kept for Claude Code compatibility)
+  -allowed-tools value
+    	permission rules allowed without asking, e.g. "Bash(git *) Edit"
+  -allowedTools value
+
+$ onlybash -p --agents missing.json hi
+flag provided but not defined: -agents
+usage: onlybash root
+
+  -add-dir value
+    	another folder the file tools may use (repeatable)
+  -agent string
+    	agent id (an ephemeral agent is created when empty)
+  -allow-dangerously-skip-permissions
+    	offer bypass mode without selecting it (now the default; kept for Claude Code compatibility)
+  -allowed-tools value
+    	permission rules allowed without asking, e.g. "Bash(git *) Edit"
+  -allowedTools value
+
+$ onlybash -p --agents bad.json hi
+flag provided but not defined: -agents
+usage: onlybash root
+
+  -add-dir value
+    	another folder the file tools may use (repeatable)
+  -agent string
+    	agent id (an ephemeral agent is created when empty)
+  -allow-dangerously-skip-permissions
+    	offer bypass mode without selecting it (now the default; kept for Claude Code compatibility)
+  -allowed-tools value
+    	permission rules allowed without asking, e.g. "Bash(git *) Edit"
+  -allowedTools value
+
+$ onlybash -p --autocompact soon hi
+flag provided but not defined: -autocompact
+usage: onlybash root
+
+  -add-dir value
+    	another folder the file tools may use (repeatable)
+  -agent string
+    	agent id (an ephemeral agent is created when empty)
+  -allow-dangerously-skip-permissions
+    	offer bypass mode without selecting it (now the default; kept for Claude Code compatibility)
+  -allowed-tools value
+    	permission rules allowed without asking, e.g. "Bash(git *) Edit"
+  -allowedTools value
+

@@ -11,12 +11,13 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // ErrPrintFailed is returned after a JSON result with is_error has been
 // written: the caller exits non-zero without printing the error again.
-var ErrPrintFailed = fmt.Errorf("task failed")
+var ErrPrintFailed = errs.Errorf("task failed")
 
 // printJSON writes a print-mode task as Claude Code's --output-format json
 // (one result object) or stream-json (one event per line: system/init,
@@ -192,6 +193,9 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		switch ev.Type {
 		case "model.retry":
 			system(retryLine(ev.Data))
+			if !streaming {
+				printLimit(os.Stderr, ev)
+			}
 		case "instructions.imports":
 			fmt.Fprint(termtext.Terminal(os.Stderr), ImportsLeftOut(ev.Data))
 		case "prompt.files":

@@ -121,7 +121,7 @@ func rootCause(err error) string {
 // errorRows draws a panel's error whole, wrapped and indented as the panel's
 // other rows. What another program said may hold escapes: they are shown.
 func errorRows(st *styles, text string, width int) string {
-	var b strings.Builder
+	var b textBuilder
 	text = termtext.Printable(strings.Join(strings.Fields(text), " "))
 	for _, l := range wrapText(text, max(20, width-4)) {
 		b.WriteString("  " + st.red.Render(l) + "\n")

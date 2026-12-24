@@ -170,16 +170,16 @@ func appendFolded(dst []string, line string, width int) []string {
 	}
 	hang := hangOf(line, width)
 	var (
-		row    strings.Builder // the row being filled
-		cells  int             // its width
-		style  string          // the colours in effect
-		full   bool            // it ended at a space that did not fit
-		inGap  bool            // the last cell was a space to break at
-		gap    int             // where that run of spaces starts in row, 0 for none
-		gapEnd int             // and ends
-		before string          // the colours at gap
-		after  string          // and at gapEnd
-		wide   int             // cells up to gapEnd
+		row    textBuilder // the row being filled
+		cells  int         // its width
+		style  string      // the colours in effect
+		full   bool        // it ended at a space that did not fit
+		inGap  bool        // the last cell was a space to break at
+		gap    int         // where that run of spaces starts in row, 0 for none
+		gapEnd int         // and ends
+		before string      // the colours at gap
+		after  string      // and at gapEnd
+		wide   int         // cells up to gapEnd
 	)
 	end := func(text, style string) {
 		text = strings.TrimRight(text, " ")

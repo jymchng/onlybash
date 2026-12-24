@@ -721,8 +721,7 @@ those that `availableModels` has. `claude-opus-5-0` is Opus 5 alone.
 ### When the model is not available: `fallbackModel`
 
 `"fallbackModel": ["model-b", "model-c"]` names models of the same provider
-to go on with (Claude Code's key; there, a rate limit does not start the
-list). `--fallback-model model-b,model-c` does it
+to go on with (Claude Code's key). `--fallback-model model-b,model-c` does it
 for one session and goes before the setting.
 
 A request that fails is first sent again, after the wait the provider asks
@@ -730,7 +729,8 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
-| limits the rate (429), fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available`, or `… is rate limited` |
+| limits the rate (429) | ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
+| fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
 | cannot be reached | ends the turn: the other models would meet the same |
 | refuses the key or the request | ends the turn at once, without retries |
 | finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |
@@ -1519,7 +1519,6 @@ The `permissions` block is Claude Code's:
   (`*`, `$(…)`, several lines), for destructive commands, commands outside the
   sandbox and file edits, and when git tracks `settings.local.json`. Edits can be
   allowed for the session only. `/permissions` lists and removes saved rules.
-  out. "Don't ask again" answers work the same way.
   **Read-only commands** (`ls`, `cat`, `git status` …) run unasked in every
   mode unless an ask rule names them (`Bash(cat *)`, or `Read(.env)` for `cat .env`;
   "don't ask again" then covers the program, or for a `Read` rule that exact command), but only as the program of that name outside the project. `./ls`, a
@@ -1893,7 +1892,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); the other fields of `modelSettings` are accepted and not used |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
-| `hooks`, `disableAllHooks`, `allowManagedHooksOnly` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
+| `hooks`, `disableAllHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
 | `$schema` | ignored, as in Claude Code |
 
 The rest belong to Claude Code features OnlyBash does not have
@@ -1918,7 +1917,7 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 
 ## Hooks
 
-A hook is a shell command OnlyBash runs at a point in a turn or a session; it
+A hook is a shell command OnlyBash runs, or a URL it calls, at a point in a turn or a session; it
 can refuse, allow or change what happens, or give the model context. The `hooks` block is Claude Code's:
 
 ```jsonc
@@ -1975,6 +1974,40 @@ everyone else's off, plugins' included. `disableAllHooks` turns off every hook i
 file, user and project hooks in the user's file, and only its own in a
 project's file.
 
+**HTTP hooks** send the same JSON to a URL as a POST request:
+
+```jsonc
+{ "type": "http", "url": "https://hooks.example.com/check", "timeout": 30,
+  "headers": { "Authorization": "Bearer $HOOK_TOKEN" }, "allowedEnvVars": ["HOOK_TOKEN"] }
+```
+
+- A 2xx answer with a JSON object counts as a command's output does, an empty one
+  as success. Anything else (another status, other text, no connection, the
+  timeout) is a warning you see, and the action goes ahead unless the hook has
+  `"onFailure": "block"`. Exit codes have no counterpart: to refuse, answer with
+  `permissionDecision` or `decision`.
+- The approval shows the URL, the names of the headers and the variables they may
+  hold. A header gets only variables in `allowedEnvVars`; any other is empty. They
+  are read from the environment the daemon was started in: after a change, run
+  `onlybash restart`.
+- Redirects are not followed, and a URL with a user name or password is not valid.
+  An address in your own network, `localhost` included, is allowed: the approval names
+  it, and nothing else is reached.
+- The value of a variable is not in a message, an event or a log. If the server
+  repeats it, `[$NAME]` stands there.
+- `allowedHttpHookUrls` limits the URLs (`*` is any text:
+  `["https://hooks.example.com/*", "http://localhost:*"]`), `httpHookAllowedEnvVars`
+  the variables; an empty list allows nothing. Your own and the managed settings are
+  merged. A project's list counts only where those have none, so it can limit and
+  never add. For hooks in the managed settings only the managed lists count.
+
+**Async hooks.** A command with `"async": true` is started and not waited for. What
+it prints and how it ends count for nothing, `onFailure` included. It goes on after
+the turn, until its `timeout` (600 seconds without one), and is ended with the
+conversation (with `-p`, when the answer is there) and with the daemon. An async
+`SessionEnd` hook runs on after the conversation. At most 16 run at once; more of
+them wait.
+
 **Session events.** The matcher is tested against:
 
 | Event | Matcher values |
@@ -2010,8 +2043,8 @@ project's file.
 - `Notification` hooks do not depend on `preferredNotifChannel`.
 - A session hook that fails, prints to stderr with an error, or takes too long
   is reported with its reason (not `Notification` and `StopFailure`), and the session goes on.
-- A file approved before OnlyBash ran these events keeps its other hooks; the
-  new ones wait until you approve it again.
+- A file approved before OnlyBash ran these events, HTTP or async hooks keeps its
+  other hooks; the new ones wait until you approve it again.
 
 **Plugins.** An installed plugin's hooks are approved with the plugin and listed
 here as `plugin NAME`. A project's settings cannot switch them off
@@ -2033,10 +2066,12 @@ goes ahead, unless it sets `"onFailure": "block"`.
 
 **Different from Claude Code:** the approval, in `-p` too; `PermissionRequest`
 cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
-the environment above; `onFailure` and `enableHooks`. Refer to scripts with
+the environment above; `enableHooks`; redirects of an HTTP hook, and a project's
+`allowedHttpHookUrls`; an async hook tells the model nothing. Refer to scripts with
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
 is another one in a worktree. Other events and hook types than those above are
-listed as unsupported, and so are not run. `SessionStart` has no
+listed as unsupported, and so are not run: the types `prompt`, `agent` and
+`mcp_tool`, and `asyncRewake`. `SessionStart` has no
 `CLAUDE_ENV_FILE`, `initialUserMessage`, `watchPaths` or `reloadSkills`, and no
 hook has `terminalSequence`. `StopFailure` never has the errors
 `oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and

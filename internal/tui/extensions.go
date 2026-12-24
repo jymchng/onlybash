@@ -70,6 +70,9 @@ func taskMetadata(o *Options) map[string]string {
 	if o.AppendSystemPrompt != "" {
 		md["append_system_prompt"] = o.AppendSystemPrompt
 	}
+	if o.Agents != "" {
+		md["agents"] = o.Agents
+	}
 	if o.JSONSchema != "" {
 		md["json_schema"] = o.JSONSchema
 	}
@@ -115,9 +118,7 @@ func taskMetadata(o *Options) map[string]string {
 	if o.DisableSlashCommands {
 		md["disable_skills"] = "true"
 	}
-	if level := o.EffortLevel(); level != "" {
-		md["effort"] = level
-	}
+	o.PutEffort(md)
 	if o.NoPersistence {
 		md["no_session_persistence"] = "true"
 		md["no_spending"] = "true" // apart: stream-json input takes the other out
@@ -165,7 +166,7 @@ type mcpLoadedMsg struct {
 
 // loadSkills fetches the skills for this project.
 func (m *model) loadSkills(show bool) tea.Cmd {
-	c, dir := m.opts.Client, projectDir(&m.opts)
+	c, dir, own := m.opts.Client, projectDir(&m.opts), m.opts.Agents
 	if c == nil {
 		return nil
 	}
@@ -176,7 +177,7 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 		msg := skillsLoadedMsg{list: list, err: err, show: show}
 		// An older daemon has no such route: no agents to offer then.
 		if defs, derr := c.ListAgentDefinitions(ctx, dir); derr == nil {
-			msg.agents = defs.Definitions
+			msg.agents = agentdefs.ParseJSON(own).Over(agentdefs.Set{Definitions: defs.Definitions}).Definitions
 		}
 		return msg
 	}
@@ -213,6 +214,21 @@ func skillCommands(list []skills.Skill) []slashCommand {
 	return out
 }
 
+// setCommands puts the skills and the prompts of MCP servers in the / menu.
+func (m *model) setCommands() {
+	m.skillCmds = skillCommands(append(m.pluginDirSkills(), m.skillList...))
+	for i := range m.mcpStatus {
+		s := &m.mcpStatus[i]
+		for j := range s.Prompts {
+			shown, other := mcp.CommandNames(s.Name, s.Prompts[j].Name)
+			if !hasCommand(m.skillCmds, "/"+shown) { // a plugin's skill goes first
+				m.skillCmds = append(m.skillCmds, slashCommand{Name: "/" + shown, Aliases: []string{"/" + other}, Skill: true,
+					Description: strings.TrimSpace(s.Prompts[j].Description + " (MCP)"), Hint: s.Prompts[j].Hint()})
+			}
+		}
+	}
+}
+
 // applySkills records a skills fetch.
 func (m *model) applySkills(msg skillsLoadedMsg) {
 	if msg.err != nil {
@@ -223,7 +239,7 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 	}
 	m.agentDefs = msg.agents
 	m.skillList = msg.list.Skills
-	m.skillCmds = skillCommands(append(m.pluginDirSkills(), msg.list.Skills...))
+	m.setCommands()
 	if msg.show && m.skillsPanel != nil { // not closed meanwhile
 		m.openSkillsSheet(msg.list.Skills, msg.list.Problems)
 	}
@@ -249,6 +265,7 @@ func (m *model) applyMCP(msg mcpLoadedMsg) {
 		return
 	}
 	m.mcpStatus = msg.list.Servers
+	m.setCommands()
 	switch {
 	case msg.show && m.mcpPanel != nil:
 		// The panel draws the fresh state.
@@ -287,7 +304,7 @@ func mcpNotice(st []mcp.Status) string {
 
 // renderMCPList renders /mcp.
 func renderMCPList(st *styles, list *client.MCPList, width int) string {
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString("  " + st.bold.Render("MCP Servers") + "\n")
 	if list.Error != "" {
 		b.WriteString("  " + st.red.Render(list.Error) + "\n")

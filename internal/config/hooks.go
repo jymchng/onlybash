@@ -2,8 +2,9 @@ package config
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // HookSettings is what one settings file says about hooks, as written
@@ -13,6 +14,9 @@ type HookSettings struct {
 	DisableAllHooks       json.RawMessage
 	AllowManagedHooksOnly json.RawMessage
 	EnableHooks           json.RawMessage
+	// These two limit http hooks.
+	AllowedHTTPHookURLs    json.RawMessage
+	HTTPHookAllowedEnvVars json.RawMessage
 }
 
 // ReadHookSettings reads the hook settings of the file at path. It does not
@@ -35,7 +39,7 @@ func ReadHookSettings(path string) (HookSettings, error) {
 // and lists them as unknown.
 func takeMisspelledHooks(raw map[string]json.RawMessage) []unknownKey {
 	var out []unknownKey
-	for _, key := range []string{"hooks", "disableAllHooks", "allowManagedHooksOnly", "enableHooks"} {
+	for _, key := range []string{"hooks", "disableAllHooks", "allowManagedHooksOnly", "enableHooks", "allowedHttpHookUrls", "httpHookAllowedEnvVars"} {
 		for k := range raw {
 			if k != key && strings.EqualFold(k, key) {
 				out = append(out, unknownKey{path: k, near: key})
@@ -54,12 +58,13 @@ func takeHookSettings(raw map[string]json.RawMessage) (HookSettings, error) {
 	for key, dst := range map[string]*json.RawMessage{
 		"hooks": &h.Hooks, "disableAllHooks": &h.DisableAllHooks,
 		"allowManagedHooksOnly": &h.AllowManagedHooksOnly, "enableHooks": &h.EnableHooks,
+		"allowedHttpHookUrls": &h.AllowedHTTPHookURLs, "httpHookAllowedEnvVars": &h.HTTPHookAllowedEnvVars,
 	} {
 		*dst = raw[key]
 		delete(raw, key)
 		for k := range raw {
 			if strings.EqualFold(k, key) {
-				return HookSettings{}, fmt.Errorf("json: unknown field %q", k)
+				return HookSettings{}, errs.Errorf("json: unknown field %q", k)
 			}
 		}
 	}

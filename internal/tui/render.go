@@ -41,7 +41,8 @@ type Options struct {
 	// AppendSystemPrompt is added after it (Claude Code's flags).
 	SystemPrompt       string
 	AppendSystemPrompt string
-	MaxTurns           int // with PrintResult: the most model turns (0: the agent's limit)
+	Agents             string // --agents, as JSON
+	MaxTurns           int    // with PrintResult: the most model turns (0: the agent's limit)
 	// AllowedTools and DisallowedTools are permission rules for this
 	// conversation (Claude Code's --allowedTools / --disallowedTools).
 	AllowedTools, DisallowedTools []string
@@ -193,6 +194,8 @@ type styles struct {
 // the active theme. Sets are built once per (plain, theme) and cached
 // (PRD-006): renderers call it on every block, so it must not construct
 // lipgloss styles. Callers must not modify the returned set.
+//
+//go:noinline
 func newStyles(plain bool) *styles {
 	if plain {
 		return plainStyles
@@ -201,6 +204,8 @@ func newStyles(plain bool) *styles {
 }
 
 // stylesFor is the cached style set for o's plain flag.
+//
+//go:noinline
 func stylesFor(o *Options) *styles { return newStyles(o.Plain) }
 
 // plainStyles is the no-op style set used for plain output.
@@ -251,7 +256,7 @@ func padLogo(line string) string {
 // a dim session-facts line, the workspace path and a trailing blank line.
 func RenderHeader(o *Options, width int) string {
 	st := stylesFor(o)
-	var b strings.Builder
+	var b textBuilder
 
 	product := "OnlyBash"
 	if o.Version != "" {
@@ -383,7 +388,7 @@ func RenderUserTurn(o *Options, text string) string {
 	for i := range lines {
 		w = max(w, cells(i))
 	}
-	var b strings.Builder
+	var b textBuilder
 	for i, l := range lines {
 		pad := strings.Repeat(" ", w-cells(i)+1)
 		if i == 0 {
@@ -452,7 +457,7 @@ func RenderAssistant(o *Options, text string, width int) string {
 		return replyLabel + strings.TrimSpace(flatTables(text)) + "\n"
 	}
 	body := wrap(text, width-len(answerIndent))
-	var b strings.Builder
+	var b textBuilder
 	lines := strings.Split(body, "\n")
 	b.WriteString(answerMark(o) + lines[0] + "\n")
 	for _, l := range lines[1:] {
@@ -615,7 +620,7 @@ func toolDisplayName(name string) string {
 // connector used by the reference. Detail lines (if any) get a deeper indent.
 func RenderToolResult(o *Options, line string, detail []string) string {
 	st := stylesFor(o)
-	var b strings.Builder
+	var b textBuilder
 	if o.Plain {
 		b.WriteString("  ⎿  " + line + "\n")
 	} else {
@@ -684,7 +689,7 @@ func renderInputFrame(o *Options, lines []string, width int, fs footerState, tit
 	if width <= 0 {
 		width = 80
 	}
-	var b strings.Builder
+	var b textBuilder
 	if len(lines) == 0 {
 		lines = []string{""}
 	}
@@ -1001,6 +1006,12 @@ func RenderEvent(o *Options, ev *core.Event) string {
 		return st.dim.Render("✻ Thinking is off: "+replies+" no reasoning to send back · /compact restores it") + "\n"
 	case "model.fallback":
 		return st.yellow.Render("⚠ "+Fallback(ev.Data)) + "\n"
+	case "skill.model":
+		said, problem := SkillModel(ev.Data)
+		if problem {
+			return st.yellow.Render("⚠ "+said) + "\n"
+		}
+		return st.dim.Render("✻ "+said) + "\n"
 	case "model.effort_off":
 		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
 	case "budget.unpriced":
@@ -1081,8 +1092,17 @@ func Fallback(data map[string]any) string {
 	if data["restricted"] == true {
 		return "The settings do not allow the model " + from + " (availableModels, deniedModels). This conversation uses " + to
 	}
-	limited, _ := data["rate_limited"].(bool)
-	return core.SwitchedModel(from, to, limited)
+	return core.SwitchedModel(from, to)
+}
+
+// SkillModel words the skill.model event: the model that a skill asked for, and
+// whether it could not be used.
+func SkillModel(data map[string]any) (said string, problem bool) {
+	text := func(k string) string { s, _ := data[k].(string); return termtext.Printable(s) }
+	if why := text("problem"); why != "" {
+		return "/" + text("skill") + ": the model " + text("asked") + " " + why + ". This turn uses " + text("model"), true
+	}
+	return "/" + text("skill") + " uses " + text("model") + " for this turn", false
 }
 
 // EffortOff words the model.effort_off event: the provider refused the
@@ -1105,7 +1125,7 @@ func stripANSI(s string) string {
 	if strings.IndexByte(s, 0x1b) < 0 {
 		return s // nothing to strip, no copy
 	}
-	var b strings.Builder
+	var b strings.Builder // one write for each byte: no calls here
 	for i := 0; i < len(s); {
 		if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '[' {
 			j := i + 2
@@ -1173,7 +1193,7 @@ func wrap(text string, width int) string {
 	if width <= 0 {
 		return text
 	}
-	var out strings.Builder
+	var out textBuilder
 	for i, para := range strings.Split(text, "\n") {
 		if i > 0 {
 			out.WriteString("\n")

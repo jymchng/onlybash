@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // rewoundMsg reports /rewind: the conversation now ends before prompt.
@@ -158,7 +159,7 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 }
 
 func noSuchPrompt(sel string, n int) error {
-	return fmt.Errorf("no prompt %q: /rewind lists them (1–%d)", sel, n)
+	return errs.Errorf("no prompt %q: /rewind lists them (1–%d)", sel, n)
 }
 
 // transcriptPrompts fetches a conversation and where its prompts are.
@@ -203,7 +204,7 @@ func rewindListText(list []string) string {
 	if len(list) == 0 {
 		return "No prompts to rewind to. Send one first."
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString("Rewind the conversation to before a prompt with /rewind <n>; /rewind <n> files puts back the files changed since, /rewind <n> both does both:")
 	for i, p := range list {
 		fmt.Fprintf(&b, "\n%2d. %s", i+1, p)
@@ -241,7 +242,7 @@ func (m *model) previewRewind(command, sel, scope string) tea.Cmd {
 		case n <= count:
 			p := info.Prompts[n-1]
 			if !p.CanRestoreFiles {
-				return fail(fmt.Errorf("files cannot be restored: %s. /rewind %d rewinds the conversation only", strings.TrimSuffix(p.Reason, "."), n))
+				return fail(errs.Errorf("files cannot be restored: %s. /rewind %d rewinds the conversation only", strings.TrimSuffix(p.Reason, "."), n))
 			}
 			s.task, s.prompt = p.TaskID, typedPrompt(p.Text)
 			if scope == "both" {

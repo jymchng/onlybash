@@ -12,13 +12,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"reflect"
 	"slices"
 	"sort"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // claudeCodeOnlyKeys are Claude Code settings OnlyBash accepts but does not
@@ -28,7 +28,7 @@ var claudeCodeOnlyKeys = map[string]bool{}
 
 func init() {
 	for _, k := range strings.Fields(`advisorModel agent agentPushNotifEnabled allowAllClaudeAiMcps
-	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins allowedHttpHookUrls
+	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins
 	allowedMcpServers allowedProviders allowManagedMcpServersOnly
 	allowManagedPermissionRulesOnly alwaysThinkingEnabled askUserQuestionTimeout appendPlugins attribution
 	attributionProject attributionProjectPolicy autoConnectIde autoContinueAtUsageLimit autoInstallIdeExtension
@@ -46,7 +46,7 @@ func init() {
 	enforceAvailableModels externalEditorContext fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileSuggestion
 	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
-	gatewayInternalNetworks gcpAuthRefresh httpHookAllowedEnvVars idleCompaction includeCoAuthoredBy
+	gatewayInternalNetworks gcpAuthRefresh idleCompaction includeCoAuthoredBy
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor language
 	leftArrowOpensAgents managedMcpServers managedSourcesBehavior maxEffortLevel maxProseWidth minimumVersion
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior
@@ -93,7 +93,7 @@ func decodeKnown(data []byte, s *Settings) error {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		var syntax *json.SyntaxError
 		if errors.As(err, &syntax) {
-			return fmt.Errorf("%w (line %d)", err, 1+bytes.Count(data[:min(int(syntax.Offset), len(data))], []byte("\n")))
+			return errs.Errorf("%w (line %d)", err, 1+bytes.Count(data[:min(int(syntax.Offset), len(data))], []byte("\n")))
 		}
 		return err
 	}
@@ -134,7 +134,7 @@ func decodeKnown(data []byte, s *Settings) error {
 	if err := json.Unmarshal(clean, s); err != nil {
 		var wrong *json.UnmarshalTypeError
 		if errors.As(err, &wrong) && wrong.Field != "" {
-			return fmt.Errorf("%s: want %s, not %s", wrong.Field, kindName(wrong.Type), wrong.Value)
+			return errs.Errorf("%s: want %s, not %s", wrong.Field, kindName(wrong.Type), wrong.Value)
 		}
 		return err
 	}
@@ -165,6 +165,7 @@ func decodeKnown(data []byte, s *Settings) error {
 	}
 	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
 	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks
+	s.AllowedHTTPHookURLs, s.HTTPHookAllowedEnvVars = hooks.AllowedHTTPHookURLs, hooks.HTTPHookAllowedEnvVars
 	for name, m := range s.ModelSettings {
 		if m.MaxEffortLevel != "" {
 			key := "modelSettings." + name + ".maxEffortLevel"

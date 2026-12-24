@@ -1,0 +1,9 @@
+What the server was sent:
+PreToolUse echo deploy Bearer t0ken
+
+$ onlybash -p "run: echo three"
+onlybash: PreToolUse hook: http://127.0.0.1:22660/check got no usable answer (dial tcp 127.0.0.1:22660: connect: connection refused)
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"three\n","timed_out":false}
+
+$ ls async-ran
+async-ran

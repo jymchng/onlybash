@@ -11,6 +11,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -69,6 +70,11 @@ type Config struct {
 	RepeatNotice []int
 	// complete makes a metered model call for this run (set by Run).
 	complete CompleteFunc
+	// AgentTurns ends a subagent after so many turns with what it has, marked as
+	// partial (maxTurns of its definition). 0 is no limit.
+	AgentTurns int
+	// PreloadSkills are skills whose text goes before the prompt.
+	PreloadSkills []string
 	// effort replaces the task's for this run (/code-review high).
 	effort string
 	// Crashes keeps the stack of a tool that panicked. Optional.
@@ -120,6 +126,10 @@ type Config struct {
 	AutoMemory *memory.Notes
 	// ExternalTools are offered beside the built-in tools (MCP servers').
 	ExternalTools []ExternalTool
+	// MCP are the connected MCP servers, for their resources and prompts.
+	// MCPCommands lets the prompt be a server's command: a person typed it.
+	MCP         []*mcp.Live
+	MCPCommands bool
 	// About, when set, goes out with task.started, and the names of the run's
 	// tools in it: what the turn has, for a client that asked (MetaDescribe).
 	About map[string]any

@@ -1,0 +1,14 @@
+$ ONLYBASH_HOME=empty onlybash -p --output-format json hi 2>/dev/null
+{"duration_ms":0,"is_error":true,"num_turns":0,"result":"No model provider is set up. Sign in with C
+hatGPT: onlybash auth login codex · or store an API key: onlybash auth login anthropic · or see all
+providers: onlybash config providers","session_id":"","stop_reason":null,"subtype":"error_during_exe
+cution","terminal_reason":"error_during_execution","total_cost_usd":0,"type":"result","usage":{"inpu
+t_tokens":0,"output_tokens":0}}
+exit code 1
+$ onlybash -p --bogus hi 2>&1 | head -5
+onlybash: unknown option --bogus (`onlybash --help` lists the options)
+$ onlybash -p "run: sleep 60" & sleep 4; kill -STOP DAEMON; kill -TERM %1; wait
+onlybash: interrupted, but not all work was stopped and it may go on (`onlybash agents` shows it): P
+ost "http://127.0.0.1:39317/v1/tasks/tsk_my1ne0r6b3f0fa9866ce7746/cancel": context deadline exceeded
+onlybash: the daemon does not answer; SessionEnd hooks were not run
+exit code 143 after 7 seconds
