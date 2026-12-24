@@ -320,7 +320,7 @@ func TestColdCacheUsesTextRequest(t *testing.T) {
 		"24h, 1 hour old": {age: time.Hour, cache: model.PromptCache{TTL: "24h"}},
 		"caching off":     {cache: model.PromptCache{Disabled: true}},
 		"method text":     {off: true},
-		"another model":   {other: true},
+		"another model":   {other: true, warm: true}, // the run stays on it, and its cache is warm
 	} {
 		run := warmRun(t)
 		at := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
@@ -330,7 +330,7 @@ func TestColdCacheUsesTextRequest(t *testing.T) {
 		run.cfg.Execution.MaxRuntimeSec = 0
 		run.cfg.Agent.Model = "big"
 		if c.other {
-			run.cfg.Task.Metadata = map[string]string{"fallback_model": "small"}
+			run.cfg.FallbackModels = []string{"small"}
 		}
 		var warm, text int
 		turns := 0
@@ -343,7 +343,7 @@ func TestColdCacheUsesTextRequest(t *testing.T) {
 				text++
 				return textTurn(summaryReply, model.Usage{}), nil
 			case c.other && turns == 0 && req.Model == "big":
-				return nil, model.ErrRateLimited
+				return nil, model.ErrUnavailable
 			}
 			if turns++; turns == 1 {
 				return used(toolTurn(call("c1", "bash", map[string]any{"command": "true"})), 5000, 10), nil

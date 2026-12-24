@@ -368,6 +368,9 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 			}
 			writeResult(en, name)
 		default:
+			if n, _ := en["notice"].(string); n != "" {
+				b.WriteString(stylesFor(o).yellow.Render(wrapPrompt(noticeMark+stripANSI(n), width)) + "\n")
+			}
 			if strings.TrimSpace(content) != "" {
 				b.WriteString(RenderAssistant(o, content, width) + "\n")
 			}

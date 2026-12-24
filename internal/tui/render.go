@@ -979,6 +979,8 @@ func RenderEvent(o *Options, ev *core.Event) string {
 			replies = fmt.Sprintf("%d earlier replies have", int(n))
 		}
 		return st.dim.Render("✻ Thinking is off: "+replies+" no reasoning to send back · /compact restores it") + "\n"
+	case "model.fallback":
+		return st.yellow.Render("⚠ "+Fallback(ev.Data)) + "\n"
 	case "model.effort_off":
 		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
 	case "budget.unpriced":
@@ -1048,6 +1050,13 @@ func (m *model) reviewNotice(d map[string]any) string {
 		out += lines(m.styles.yellow, "⚠ ", cut)
 	}
 	return out
+}
+
+// Fallback words the model.fallback event.
+func Fallback(data map[string]any) string {
+	from, _ := data["from"].(string)
+	to, _ := data["to"].(string)
+	return core.SwitchedModel(from, to)
 }
 
 // EffortOff words the model.effort_off event: the provider refused the
