@@ -1021,7 +1021,7 @@ Task metadata `fallback_model` (comma separated) lists models the runtime
 goes on with, in order, when the turn's model is not available: its server
 failed, was overloaded or limited the rate until the retries ran out, or it
 does not exist. It goes before the setting `fallbackModel`. Each switch emits
-`model.fallback` (`from`, `to`, `error`, `turn`); the task stays on the model
+`model.fallback` (`from`, `to`, `error`, `rate_limited`, `turn`); the task stays on the model
 that answers, and the next one begins with its own model again. The first reply of the other
 model carries the sentence for it as `notice` in the transcript. A
 lost connection, a refused key, an invalid request and a prompt that is too

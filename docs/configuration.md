@@ -645,7 +645,7 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
-| limits the rate (429), fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
+| limits the rate (429), fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available`, or `… is rate limited` |
 | cannot be reached | ends the turn: the other models would meet the same |
 | refuses the key or the request | ends the turn at once, without retries |
 | finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |

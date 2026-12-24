@@ -1056,7 +1056,8 @@ func (m *model) reviewNotice(d map[string]any) string {
 func Fallback(data map[string]any) string {
 	from, _ := data["from"].(string)
 	to, _ := data["to"].(string)
-	return core.SwitchedModel(from, to)
+	limited, _ := data["rate_limited"].(bool)
+	return core.SwitchedModel(from, to, limited)
 }
 
 // EffortOff words the model.effort_off event: the provider refused the
