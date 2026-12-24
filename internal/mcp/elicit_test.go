@@ -138,7 +138,7 @@ func TestQuestionOfAnUnknownCall(t *testing.T) {
 	asked := 0
 	call := WithAsker(context.Background(), func(context.Context, *Form) (map[string]any, bool) { asked++; return nil, true })
 	other := WithAsker(context.Background(), func(context.Context, *Form) (map[string]any, bool) { asked++; return nil, true })
-	m := message{ID: json.RawMessage("1"), Method: "elicitation/create", Params: map[string]any{"message": "x"}}
+	m := &message{ID: json.RawMessage("1"), Method: "elicitation/create", Params: map[string]any{"message": "x"}}
 	for n, calls := range [][]*context.Context{{}, {&call}, {&call, &other}} {
 		clear(c.asking)
 		for _, p := range calls {

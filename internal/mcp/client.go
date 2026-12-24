@@ -128,7 +128,7 @@ type transport interface {
 }
 
 // receiver takes what a server sends of its own accord (Client.inbound).
-type receiver func(ctx context.Context, m message, send func(message)) bool
+type receiver func(ctx context.Context, m *message, send func(*message)) bool
 
 // Client is a connection to one initialised MCP server.
 type Client struct {
@@ -350,7 +350,7 @@ func (t *stdioTransport) readLoop(r io.Reader) {
 
 // dispatch routes a response to its waiter and answers server requests.
 func (t *stdioTransport) dispatch(m message) {
-	if t.inbound(context.Background(), m, func(reply message) { _ = t.write(reply) }) {
+	if t.inbound(context.Background(), &m, func(reply *message) { _ = t.write(*reply) }) {
 		return
 	}
 	t.mu.Lock()
@@ -572,9 +572,9 @@ func (t *httpTransport) roundTrip(ctx context.Context, id int64, method string, 
 	var m message
 	switch ct {
 	case "text/event-stream":
-		m, err = readSSEResponse(resp.Body, key, func(m message) bool {
-			return t.inbound(ctx, m, func(reply message) {
-				if resp, err := t.post(ctx, reply); err == nil {
+		m, err = readSSEResponse(resp.Body, key, func(m *message) bool {
+			return t.inbound(ctx, m, func(reply *message) {
+				if resp, err := t.post(ctx, *reply); err == nil {
 					resp.Body.Close()
 				}
 			})
@@ -592,7 +592,7 @@ func (t *httpTransport) roundTrip(ctx context.Context, id int64, method string, 
 }
 
 // readSSEResponse reads server-sent events until the response with id key.
-func readSSEResponse(r io.Reader, key string, inbound func(message) bool) (message, error) {
+func readSSEResponse(r io.Reader, key string, inbound func(*message) bool) (message, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64<<10), maxMessage)
 	var data strings.Builder
@@ -608,7 +608,7 @@ func readSSEResponse(r io.Reader, key string, inbound func(message) bool) (messa
 		var m message
 		err := json.Unmarshal([]byte(data.String()), &m)
 		data.Reset()
-		if err == nil && !inbound(m) && string(m.ID) == key {
+		if err == nil && !inbound(&m) && string(m.ID) == key {
 			return m, nil
 		}
 	}

@@ -200,8 +200,8 @@ func (t *sseTransport) readLoop(ctx context.Context) {
 }
 
 func (t *sseTransport) dispatch(m message) {
-	if t.inbound(context.Background(), m, func(reply message) {
-		if resp, err := t.post(context.Background(), reply); err == nil {
+	if t.inbound(context.Background(), &m, func(reply *message) {
+		if resp, err := t.post(context.Background(), *reply); err == nil {
 			resp.Body.Close()
 		}
 	}) {

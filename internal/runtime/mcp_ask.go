@@ -63,29 +63,36 @@ func serverAsker(cfg *Config, server string, said *string) mcp.Asker {
 
 // formQuestions is a server's form as questions, one for each field.
 func formQuestions(server string, f *mcp.Form, wrong string) []core.Question {
-	base := core.Question{Kind: core.QuestionServer, From: server, Header: "Confirm", Closed: true}
-	if len(f.Fields) == 0 {
-		base.Question = formText(f, nil, wrong)
-		base.Options = []core.QuestionOption{{Label: "Accept"}, {Label: "Decline"}}
-		return []core.Question{base}
-	}
-	out := make([]core.Question, len(f.Fields))
-	for i := range f.Fields {
-		field, q := &f.Fields[i], base
-		q.Question, q.Header, q.Closed = formText(f, field, wrong), truncateRunes(field.Title, maxHeaderLength), len(field.Choices) > 0
-		q.Options = []core.QuestionOption{} // a list for every client
-		if field.Default != "" {
-			q.Options = append(q.Options, core.QuestionOption{Label: field.Default, Description: "the server's default"})
+	out := make([]core.Question, max(1, len(f.Fields)))
+	for i := range out {
+		q := &out[i]
+		q.Kind, q.From, q.Header, q.Closed = core.QuestionServer, server, "Confirm", true
+		if len(f.Fields) == 0 {
+			q.Question = formText(f, nil, wrong)
+			q.Options = []core.QuestionOption{{Label: "Accept"}, {Label: "Decline"}}
+			break
 		}
-		for _, c := range field.Choices {
-			if c.Label != field.Default {
-				q.Options = append(q.Options, core.QuestionOption{Label: c.Label})
+		field := &f.Fields[i]
+		q.Question, q.Header, q.Closed = formText(f, field, wrong), truncateRunes(field.Title, maxHeaderLength), len(field.Choices) > 0
+		labels := []string{}
+		if field.Default != "" {
+			labels = append(labels, field.Default)
+		}
+		for k := range field.Choices {
+			if l := field.Choices[k].Label; l != field.Default {
+				labels = append(labels, l)
 			}
 		}
 		if !field.Required {
-			q.Options = append(q.Options, core.QuestionOption{Label: leaveEmpty})
+			labels = append(labels, leaveEmpty)
 		}
-		out[i] = q
+		q.Options = make([]core.QuestionOption, len(labels)) // a list for every client
+		for k, l := range labels {
+			q.Options[k].Label = l
+		}
+		if field.Default != "" {
+			q.Options[0].Description = "the server's default"
+		}
 	}
 	return out
 }
