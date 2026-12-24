@@ -101,15 +101,7 @@ func completeWords(prev []string, cur string) ([]string, int) {
 			words = append(words, w)
 		}
 	}
-	filter := func(list []string) []string {
-		var out []string
-		for _, c := range list {
-			if strings.HasPrefix(c, cur) {
-				out = append(out, c)
-			}
-		}
-		return out
-	}
+	filter := startingWith(cur)
 	if strings.HasPrefix(cur, "-") {
 		cmd := ""
 		if len(words) > 0 {
@@ -439,5 +431,20 @@ func confirmTypo(args []string, in io.Reader, interactive bool, stderr io.Writer
 		return 0, nil, false
 	default:
 		return 2, nil, true
+	}
+}
+
+// startingWith keeps the words of a list that start with cur.
+//
+//go:noinline
+func startingWith(cur string) func(list []string) []string {
+	return func(list []string) []string {
+		var out []string
+		for _, c := range list {
+			if strings.HasPrefix(c, cur) {
+				out = append(out, c)
+			}
+		}
+		return out
 	}
 }

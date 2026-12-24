@@ -459,7 +459,7 @@ func TestLeftOpensHubOnlyOnEmptyPrompt(t *testing.T) {
 	}
 	m.input.SetValue("abc")
 	mm, _ := m.Update(keyMsg("left"))
-	if mm.(model).input.Position() != 2 {
+	if ptr(mm.(model)).input.Position() != 2 {
 		t.Fatal("← in a non-empty prompt must move the cursor")
 	}
 }

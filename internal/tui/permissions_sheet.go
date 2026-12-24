@@ -535,12 +535,7 @@ func (m *model) renderPermissionsSheet(width int) string {
 	var b textBuilder
 	line := indentedLines(&b)
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
-	pointer := func(on bool, text string) string {
-		if on {
-			return st.accent.Render("❯ " + text)
-		}
-		return "  " + text
-	}
+	pointer := pointedRows(st)
 	switch {
 	case s.confirm != nil && s.confirm.dir != "":
 		c := s.confirm
@@ -691,4 +686,16 @@ func (m *model) renderPermissionsSheet(width int) string {
 		line(st.dim.Render("↓ to navigate · ←/→ to switch · / to search · esc to close"))
 	}
 	return b.String()
+}
+
+// pointedRows marks the chosen row of a list.
+//
+//go:noinline
+func pointedRows(st *styles) func(on bool, text string) string {
+	return func(on bool, text string) string {
+		if on {
+			return st.accent.Render("❯ " + text)
+		}
+		return "  " + text
+	}
 }

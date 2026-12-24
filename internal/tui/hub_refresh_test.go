@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -369,7 +370,7 @@ func sameHubRows(t *testing.T, want, got []hubSession) {
 		a, b := want[i], got[i]
 		a.Tasks, b.Tasks = 0, 0
 		a.Name, b.Name = "", ""
-		if a != b {
+		if !reflect.DeepEqual(a, b) {
 			t.Fatalf("row %d differs:\nfull scan: %+v\nhub:       %+v", i, a, b)
 		}
 	}

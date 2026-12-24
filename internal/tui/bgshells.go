@@ -104,6 +104,8 @@ type serverWakesMsg struct{ on bool }
 
 // checkServerWakes asks once per connection. Until the answer is there the
 // TUI wakes as with an older server, which a newer one folds into its own.
+//
+//go:noinline
 func (m *model) checkServerWakes() tea.Cmd {
 	c := m.opts.Client
 	if c == nil {

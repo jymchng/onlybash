@@ -2270,6 +2270,8 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 }
 
 // openStream opens the SSE stream for a task.
+//
+//go:noinline
 func (m *model) openStream(taskID string) tea.Cmd {
 	c := m.opts.Client
 	return func() tea.Msg {
@@ -3131,7 +3133,8 @@ func Run(ctx context.Context, opts Options) error {
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
 	}
-	m := newModel(opts)
+	m := new(model)
+	m.setUp(&opts)
 	if m.notify.channel != "" {
 		programOpts = append(programOpts, tea.WithReportFocus())
 	}
@@ -3144,13 +3147,11 @@ func Run(ctx context.Context, opts Options) error {
 	var fm *model
 	var err error
 	if file, tty := termtext.File(opts.Out); opts.ScreenReader != "" && tty {
-		fm, err = runScreenReader(run, m.copied(), file, programOpts)
+		fm, err = runScreenReader(run, m, file, programOpts)
 	} else {
 		var final tea.Model
-		final, err = tea.NewProgram(m, append(programOpts, tea.WithAltScreen(), tea.WithMouseCellMotion())...).Run()
-		if last, ok := final.(model); ok {
-			fm = &last
-		}
+		final, err = tea.NewProgram(asProgram(m), append(programOpts, tea.WithAltScreen(), tea.WithMouseCellMotion())...).Run()
+		fm = fromProgram(final)
 	}
 	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
 	if ended {

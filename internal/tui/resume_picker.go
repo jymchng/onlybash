@@ -330,7 +330,7 @@ func (p *ResumePicker) View(width, height int) string {
 		height = 24
 	}
 	var b textBuilder
-	line := func(text string) { b.WriteString(ansi.Truncate(text, width-1, "…") + "\n") }
+	line := cutLines(&b, "", width-1)
 	line(p.st.bold.Render("Resume conversation") + p.st.dim.Render(" · this project ("+safeLine(p.scope)+")"))
 	typed := []rune(p.query)
 	for ansi.StringWidth(string(typed)) > max(1, width-11) {

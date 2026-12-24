@@ -130,7 +130,7 @@ func (m *model) setEffort(args string) {
 	level, session := parseEffort(args)
 	usage := "/effort LEVEL [--session]. LEVEL is " + strings.Join(config.EffortLevels, ", ") + " or auto."
 	var said []string
-	say := func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }
+	say := sayTo(&said)
 	failed := false
 	switch {
 	case (level == "" || level == "status") && !session:
@@ -181,4 +181,11 @@ func (m *model) setEffort(args string) {
 		failed = true
 	}
 	m.sessionReply(command, strings.Join(said, " "), failed)
+}
+
+// sayTo adds sentences to said.
+//
+//go:noinline
+func sayTo(said *[]string) func(format string, a ...any) {
+	return func(format string, a ...any) { *said = append(*said, fmt.Sprintf(format, a...)) }
 }

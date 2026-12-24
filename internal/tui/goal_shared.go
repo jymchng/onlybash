@@ -149,6 +149,8 @@ func (m *model) forgetGoal(view bool) {
 }
 
 // fetchGoal reads the stored goal of session sid.
+//
+//go:noinline
 func (m *model) fetchGoal(sid string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil || sid == "" {

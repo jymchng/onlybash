@@ -251,9 +251,7 @@ func (m *model) renderRewindSheet(width int) string {
 		width = 80
 	}
 	var b textBuilder
-	line := func(text string) {
-		b.WriteString("  " + ansi.Truncate(text, max(10, width-4), "…") + "\n")
-	}
+	line := cutLines(&b, "  ", max(10, width-4))
 	para := func(text string) {
 		for _, l := range strings.Split(ansi.Wrap(text, max(10, width-4), "/"), "\n") {
 			b.WriteString("  " + l + "\n")

@@ -263,6 +263,8 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 
 // findFlow looks up the session's active run (another terminal's, or one
 // this terminal resumed); then re-runs a /goal-max command.
+//
+//go:noinline
 func (m *model) findFlow(then *string, resumed bool) tea.Cmd {
 	c, sid, conv := m.opts.Client, m.sessionID, m.conv
 	return func() tea.Msg {
