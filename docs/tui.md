@@ -68,8 +68,11 @@ there for one retry (`r`, or Enter for later; see
 approvable, the tool calls a rule or the sandbox
 refused in this conversation. Esc clears the search, then closes; what
 changed goes to the transcript (`⎿ Added allow rule …`), nothing when
-nothing did. There is no Auto mode tab yet: the rules of
-[auto mode's judge](configuration.md#auto-mode) are edited in the settings file. `/permissions list` prints the mode, its
+nothing did. On a blocked command `a` adds an allow rule for exactly it and asks where to
+save it; not for a line with several commands or a `*`. Auto mode, the last tab, lists your entries for
+[auto mode's judge](configuration.md#auto-mode), adds one (the list, then your words) and
+deletes one; entries from managed settings and `--settings` are only shown. It is
+not there when auto mode is disabled. `/permissions list` prints the mode, its
 shift+tab cycle and the rules as text; `/permissions allow|ask|deny <rule>`
 saves a rule to the project's `settings.local.json` (`--user` for user
 settings) and `remove` deletes one.

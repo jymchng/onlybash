@@ -347,6 +347,9 @@ func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool
 		line("  " + st.dim.Render(l))
 	}
 	keys := "r to approve and retry · enter to approve for later · "
+	if blockedRule(r) != "" {
+		keys += "a to add an allow rule · "
+	}
 	if !ok {
 		line("  " + cannotApprove)
 		keys = ""
@@ -363,13 +366,13 @@ func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool
 	}
 }
 
-// blockRule names the rule that auto mode's judge gave for a block, " · [Git
-// Destructive]", or is "" for one of the fixed rules.
+// blockRule names the rule that auto mode's judge gave for a block, " · Auto
+// mode: [Git Destructive]", or is "" for one of the fixed rules.
 func blockRule(summary string) string {
 	_, rest, ok := strings.Cut(summary, "after a model checked it ([")
 	rule, _, end := strings.Cut(rest, "]")
 	if !ok || !end {
 		return ""
 	}
-	return " · [" + rule + "]"
+	return " · Auto mode: [" + rule + "]"
 }

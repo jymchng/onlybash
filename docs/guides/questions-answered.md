@@ -360,9 +360,9 @@ deny rule is never offered: change the rule. See
 ## How do I tell auto mode in my own words what it may do?
 
 A model checks what your rules and OnlyBash's fixed checks let through. For this conversation, just say it: "don't push until I
-have looked". For every conversation, write it under `autoMode` in `~/.onlybash/settings.json`, for example
+have looked". For every conversation, open `/permissions`, Auto mode, or write it under `autoMode` in `~/.onlybash/settings.json`, for example
 `"soft_deny": ["$defaults", "Database migrations"]`. Keep `"$defaults"`, or the built-in entries of that list are gone. It costs one
-short request for each checked call; an allow rule for a command you use often saves it. See [Auto mode](../configuration.md#auto-mode).
+request for each checked call; an allow rule for a command you use often saves it. See [Auto mode](../configuration.md#auto-mode).
 
 ## Which of my environment variables does a command see?
 

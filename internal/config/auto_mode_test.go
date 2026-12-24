@@ -60,3 +60,54 @@ func TestAutoModeInAProjectIsReported(t *testing.T) {
 		t.Fatalf("a misspelled list: %v", err)
 	}
 }
+
+func TestEditAutoModeEntries(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "managed.json"))
+	if err := os.WriteFile(SettingsPath(), []byte(`{"model":"m","autoMode":{"classifyAllShell":true}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	edit := func(list, text string, add, want bool) {
+		t.Helper()
+		if changed, err := EditAutoModeEntry(list, text, add); err != nil || changed != want {
+			t.Fatalf("%s %q: %v %v", list, text, changed, err)
+		}
+	}
+	texts := func(list string) (out []string) {
+		for _, r := range AutoModeEntries(nil) {
+			if r.List == list {
+				out = append(out, r.Scope+" "+r.Rule)
+			}
+		}
+		return out
+	}
+	edit("soft_deny", " No terraform. ", true, true)
+	edit("soft_deny", "No terraform.", true, false)
+	edit("soft_deny", "Nor helm.", true, true)
+	if got := texts("soft_deny"); !slices.Equal(got, []string{"user $defaults", "user No terraform.", "user Nor helm."}) {
+		t.Fatalf("%q", got)
+	}
+	// A managed list without the built-in entries stays without them.
+	if err := os.WriteFile(ManagedSettingsPath(), []byte(`{"autoMode":{"allow":["theirs"]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	edit("allow", "mine", true, true)
+	if got := texts("allow"); !slices.Equal(got, []string{"user mine", "managed theirs"}) {
+		t.Fatalf("%q", got)
+	}
+	if got := AutoModeEntries([]string{SourceProject}); len(got) != 1 || got[0].Scope != ScopeManaged {
+		t.Fatalf("without the user's settings: %+v", got)
+	}
+	edit("allow", "mine", false, true)
+	edit("allow", "mine", false, false)
+	for _, s := range []string{"$defaults", "No terraform.", "Nor helm."} {
+		edit("soft_deny", s, false, true)
+	}
+	if data, _ := os.ReadFile(SettingsPath()); strings.Contains(string(data), "soft_deny") || !strings.Contains(string(data), "classifyAllShell") || !strings.Contains(string(data), `"model"`) {
+		t.Fatalf("%s", data)
+	}
+	if _, err := EditAutoModeEntry("deny", "x", true); err == nil {
+		t.Fatal("an unknown list")
+	}
+}

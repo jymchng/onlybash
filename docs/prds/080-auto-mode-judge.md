@@ -1,6 +1,6 @@
 # PRD-080: Auto mode's judge
 
-Status: implemented (the tab in `/permissions` follows) · Wave: — · Depends on: PRD-075, PRD-076 · Enables: —
+Status: implemented · Wave: — · Depends on: PRD-075, PRD-076 · Enables: —
 
 Card #415. The product owner decided on 2026-12-24: "Always, in auto mode", closest to Claude Code. Sources, read that day:
 [permission modes](https://code.claude.com/docs/en/permission-modes.md) (P),
@@ -26,6 +26,7 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
 | Sonnet 5, else the session's model; `CLAUDE_CODE_AUTO_MODE_MODEL` | P | The same. The models that variable refuses there are not refused here |
 | A subagent's task is checked at the start, and its calls | P | The same |
 | A subagent's work is reviewed at its end | P | Not done: it would stop no call. Its report reaches the main agent as data, whose calls are judged |
+| `/permissions`, Auto mode: shows and edits the entries, saved in the user settings; managed and `--settings` read-only | A | The same |
 | No verdict: asked where a person can answer, else denied | E, B | The same, always; not counted and not listed |
 | Three blocks in a row or twenty in total: asked | P | PRD-076; the judge's blocks count with the fixed ones |
 | A mode switch during the check discards the verdict | P | The same |
@@ -45,6 +46,8 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
 - Remotes are read from the repository's config when the first call of a conversation is judged; one added later is not trusted.
 - Each request is an `auto_mode.check` event.
 
+- `a` in Recently blocked makes an allow rule from a command. Claude Code has no such key; the card asks for it. A rule that
+  would allow more than the shown command is not offered (`*`, or a line with several commands).
 - Inventory (`cmd/onlybash/testdata/inventory.golden`): five settings keys are new, `autoMode.environment`, `autoMode.allow`,
   `autoMode.soft_deny`, `autoMode.hard_deny` and `autoMode.classifyAllShell`. No command or flag changed.
 
