@@ -202,6 +202,8 @@ type Config struct {
 	// NoBypass and NoAuto are permissions.disableBypassPermissionsMode and
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
+	// ContextWindow is the model's in tokens, 0 when the provider did not say.
+	ContextWindow int
 	// NoPrompts is permissions.denyInsteadOfPrompting: what would ask is
 	// refused, and 20 refusals in a row end the turn.
 	NoPrompts bool

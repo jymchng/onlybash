@@ -22,6 +22,7 @@ escape sequences in its name. Manual mode. 100 and 60 columns; `.ansi` has the c
 | `21-*` | `/mcp` and its words |
 | `22-*` | `disable git`; `enable all`, which leaves the project's server for a look; a name that is not there |
 | `23-*` | a server's page with Reconnect and Disable |
+| `24-*` | a project's server with a `headersHelper`: the command is shown before it is approved |
 
 The stand-in repeats the end of what it was sent, so parts of the added text show in its
 answers.

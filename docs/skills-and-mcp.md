@@ -397,8 +397,8 @@ or one in a folder [you have not trusted](configuration.md#trusting-a-folder).
 NAME` in the TUI) writes the approval to the project's `settings.local.json`.
 
 **An approval covers what the server is, not just its name.** When a commit
-changes its command, arguments, `env`, URL or headers, or a script of the
-project that the command line names, the server stops starting and shows
+changes its command, arguments, `env`, `cwd`, URL, headers or `headersHelper`, or a script of the
+project that these command lines name, the server stops starting and shows
 `needs approval: it is not what was approved under this name`. Look at it with
 `onlybash mcp get NAME` and approve it again. Versions you approved before stay
 approved, so switching branches does not ask twice. The record is
@@ -459,6 +459,30 @@ about by an `ask` rule.
 
 Both lists are read when the server is connected, and again when it says that they
 changed.
+
+### Headers from a command
+
+`headersHelper` is a shell command for a server at a URL whose credentials do not last.
+It runs at each connection and prints a JSON object, which is added to `headers` and
+wins over them:
+
+```json
+{"mcpServers": {"api": {"url": "https://mcp.example.com", "headersHelper": "~/bin/mcp-headers.sh"}}}
+```
+
+* It has 10 seconds. An `Authorization` header it prints takes the place of OAuth.
+* When the server answers a tool call with 401 or 403 it runs again, and the call is
+  made once more.
+* It gets `CLAUDE_CODE_MCP_SERVER_NAME`, `CLAUDE_CODE_MCP_SERVER_URL` and, for a
+  plugin, `CLAUDE_PLUGIN_ROOT`. It starts in the project's folder; for a server in your
+  user settings in `~/.onlybash`, for a plugin's in the plugin's folder.
+* For a project's or a plugin's server, environment variables whose names look like
+  credentials (with `TOKEN`, `SECRET`, `PASSW`, `KEY`, `AUTH` or `CREDENTIAL`) are left
+  out, and their values are replaced in the URL it gets.
+* A project's helper runs only once its server is approved, a plugin's once the plugin is.
+
+`cwd` is the folder a stdio server starts in: absolute, or from the project's folder
+(a plugin's: from the plugin's).
 
 ### Reconnect, enable, disable
 
