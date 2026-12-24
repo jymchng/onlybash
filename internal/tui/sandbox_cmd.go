@@ -150,7 +150,7 @@ func (m *model) chooseSandbox(v *sandboxView, pick int) {
 	case !now.On():
 		text = "Sandbox off for this project: commands run with your own rights."
 	case c.choice == "":
-		text = "The sandbox stays on (" + now.ModeName() + "): " + by + " asks for it."
+		text = "The sandbox stays on (" + now.ModeName() + "): " + by + " asks for it. /sandbox off is kept for this project."
 	case now.AutoAllowed():
 		text = "✓ Sandbox enabled with auto-allow: commands in it run without a question."
 	default:
@@ -159,7 +159,9 @@ func (m *model) chooseSandbox(v *sandboxView, pick int) {
 			text += ": your settings turn auto-allow off."
 		}
 	}
-	text += "\nIt counts from the next turn, in every conversation in this project."
+	if !now.On() || c.choice != "" {
+		text += "\nIt counts from the next turn, in every conversation in this project."
+	}
 	m.sessionReply(command, text, false)
 }
 
