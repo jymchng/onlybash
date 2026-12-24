@@ -448,6 +448,14 @@ that the repository's configuration names. Answer yes once, and neither its
 worktrees nor later changes to its settings ask again. A script that uses `--bg`
 in a repository needs `onlybash trust` run there first; `-p` never asks.
 
+## Can I use OnlyBash with a screen reader?
+
+Yes: start it with `onlybash --ax-screen-reader`, or put
+`"axScreenReader": true` into `~/.onlybash/settings.json`. Everything is then
+plain text with a label at the start of the line, and questions are answered
+by number. Reduced motion, contrast and the rest are under
+[Accessibility](../tui.md#accessibility).
+
 ## Are all PRDs completed?
 
 PRDs 044–053 (waiting less and typing less) are released: 044–045 in

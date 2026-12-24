@@ -1,0 +1,36 @@
+     [38;5;241mmessage.[39m
+
+[38;5;205m[48;5;236m❯ [39mhello again [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mI was told to use the style: Pirate (told in: message 3;
+  Doing tasks in the system prompt: True; tools: 15)
+
+[38;5;241m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/output-style nope [49m
+[38;5;241m  ⎿  [38;5;203mThere is no output style nope. There are: default,[39m
+     [38;5;203mProactive, Concise, Explanatory, Learning, Team,[39m
+     [38;5;203mPirate.[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m  [1;7m Status [0m  Config   Usage   Stats
+
+  [1mVersion:[0m          v0.1.0-dev
+  [1mSession ID:[0m       ses_my1jy0km13ab5d56f7580948
+  [1mSession kind:[0m     interactive
+  [1mcwd:[0m              /data/workspace/wt/tmp-374/run/proj
+  [1mServer:[0m           http://127.0.0.1:43301
+  [1mControl socket:[0m   uds:/tmp/onlybash-socks-1000/
+                    ses_my1jy0km13ab5d56f7580948.sock
+  [1mAgent:[0m            agt_my1jxuq3b356037aaceef986
+  [1mModel:[0m            standin-1
+  [1mEffort:[0m           auto (the provider's default)
+  [1mMode:[0m             autonomous
+  [1mOutput style:[0m     Pirate
+  [1mMCP servers:[0m      none · /mcp
+  [1mSkills:[0m           0 · /skills
+  [1mSetting sources:[0m  User settings, Project local settings
+
+  [38;5;241m←/→ to switch · esc to close[39m
+

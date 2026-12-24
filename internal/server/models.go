@@ -5,7 +5,6 @@ import (
 	"errors"
 	"reflect"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -440,17 +439,5 @@ func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, mod
 // Code's key); an empty allow list keeps all. Entries match a model id
 // exactly or as a prefix ending in "*".
 func allowedModels(allow, models []string) []string {
-	if len(allow) == 0 {
-		return models
-	}
-	out := []string{}
-	for _, m := range models {
-		for _, a := range allow {
-			if a == m || (strings.HasSuffix(a, "*") && strings.HasPrefix(m, strings.TrimSuffix(a, "*"))) {
-				out = append(out, m)
-				break
-			}
-		}
-	}
-	return out
+	return config.AllowedModels(allow, models)
 }

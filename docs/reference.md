@@ -160,7 +160,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--json-schema SCHEMA` | With `-p`: the result must match this JSON Schema object; the agent delivers it through a `structured_output` tool, JSON output adds `structured_output` |
 | `-d`, `--debug[=FILTER]` | Log every API call (`api`) and streamed event (`events`) to `~/.onlybash/debug/<time>.log`; the path is printed on stderr. `--debug=api` keeps one category, `--debug='!events'` drops one |
 | `--debug-file PATH` | Write the debug log to PATH (turns `--debug` on) |
-| `--settings FILE\|JSON` | Settings for this conversation: `model`, `provider`, and `permissions` `allow`, `deny`, `defaultMode`, `additionalDirectories` (flags win). Other keys are read daemon-wide from the settings files |
+| `--settings FILE\|JSON` | A settings layer for this conversation, over the settings files and under the managed ones: any key of `settings.json`. Other flags win. A key that all conversations share ends the start with a message ([which](configuration.md#settings-for-one-conversation)) |
 | `-w`, `--worktree [NAME]` | Work in a git worktree at `.onlybash/worktrees/NAME` on branch `worktree-NAME` (created from HEAD, or reused); NAME is generated when left out |
 | `--mcp-config JSON\|FILE` | MCP servers for this conversation, `{"mcpServers": {…}}` as a JSON string or file (repeatable); they win over same-named configured servers |
 | `--strict-mcp-config` | Use only the `--mcp-config` servers |
@@ -170,6 +170,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--bare` | Minimal mode: no skills, project instruction files, auto-memory, configured MCP servers (only `--mcp-config`), hooks, permission rules from settings files except the managed one, or web tools unless `--tools` names them |
 | `--require-hooks` | Fail before the first model call if a configured hook would not run |
 | `--disable-slash-commands` | No command menu or slash commands (text starting with `/` goes to the model) and no skills |
+| `--ax-screen-reader` | Plain, labelled lines of text for a screen reader instead of the full-screen view ([Accessibility](tui.md#accessibility)); nothing changes for `-p` |
 | `--effort LEVEL` | Reasoning effort for each turn: `low`, `medium`, `high`, `xhigh`, `max`. Anthropic gets `output_config.effort`; OpenAI-compatible `reasoning_effort` and ChatGPT `reasoning.effort` get low/medium/high (xhigh and max send high, unless the provider's `reasoning.efforts` lists them: DeepSeek takes max). A provider that refuses it is asked again without; `reasoning.efforts` `[]` never sends one. For this run only; without it the saved level applies ([order](configuration.md#reasoning-effort)) |
 | `--tools LIST` | Built-in tools to offer: `""` for none, `default` for all, or names (`Bash,Edit,Read`); MCP tools stay |
 | `--include-partial-messages` | With `-p --output-format stream-json`: also print text as `stream_event` objects (`message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_stop`) |
@@ -232,6 +233,7 @@ note that nothing was run for it.
 | `/rewind undo` | Bring back the files the last restore replaced |
 | `/resume [n\|id\|title]` (`/continue`) | List this project's other conversations, or switch to one and show its transcript |
 | `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays. Claude Code's `/fork` copies into a background session instead |
+| `/output-style [style]` | List the [output styles](output-styles.md), or switch to one from the next message on; saved as `outputStyle` in the project's `settings.local.json`. Also with `-p` |
 | `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |
 | `/search [text]` | Search the conversation |
 | `/code-review [level] [--fix] [target]` (`/review`) | Review the branch's changes, a branch, commit, range or path for bugs ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |

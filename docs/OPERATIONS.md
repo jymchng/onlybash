@@ -266,7 +266,26 @@ a slow or busy machine does not fail them. `-short` skips them.
 | `Transcript.Prune`, 1,000 entries to half | 0 allocs/op, no kept entry looked at or moved | ~20 µs | PRD-004 |
 | `Transcript.SaveAsync` burst, 1,000 entries, 100 calls | ≤ 1 MB/op, ≤ 2 file writes | ~707 KB, 2 writes | PRD-031 save coalescing |
 | SSE delivery of an appended event | pushed: arrives with every timer at one hour | push, ms | PRD-002 |
+| Git processes that keep a turn's snapshots | 2: one before, one after | 2 (3 until card #357) | start of a turn |
+| Best of five starts: `version`, `-p` with a stand-in model | 2 s, 6 s (`TestStartupCeiling`, e2e) | see below | a start that waits for something |
 | Binary size, linux/amd64 | ≤ 19,700,000 B | 19,550,368 B | PRD-036 |
+
+**Start-up** (card #357: linux/amd64, 9 runs each, a shared machine with a load
+of 9 to 10; the times vary by a factor of two and more, so read them as a size):
+
+| From the start of the process to | Median | Fastest |
+| --- | --- | --- |
+| the end of `onlybash version` | 20 ms | below one 20 ms step of its clock |
+| the first answer of `onlybash server` | 86 ms | 20 ms |
+| the first frame of the TUI, daemon running / not | 94 / 312 ms | 20 / 192 ms |
+| the end of `-p hi`, stand-in model, daemon running / not | 375 / 608 ms | 213 / 412 ms |
+
+What takes the time: starting the daemon, and with `-p` in a git project the 13 git
+processes of a turn, most of them for `/rewind`. Reading the settings, which happens
+several times in a start, takes about 0.1 ms each and is not worth a cache.
+A client looks for the daemon it started every 5 ms (100 ms until card #357). From
+the daemon's being ready to the end of `onlybash session list` took 100 ms
+before and 52 ms after (medians of 30 alternating pairs, faster in 25).
 
 `scripts/binary-size.sh` builds the canonical release shape, reports the size,
 sections and per-module attribution, checks reproducibility, and enforces the

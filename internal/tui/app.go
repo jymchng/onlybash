@@ -296,9 +296,10 @@ type model struct {
 	ctrlOErr      bool           // ctrl+o expands errors when one is newer than any tool group or agent
 	todos         []todoItem     // the agent's todo list (todo.updated), drawn above the composer
 	commandStart  time.Time
-	agents        int    // live session count for the footer badge
-	remoteAgents  int    // of those, sessions on other hosts
-	remoteHost    string // their host, when they share one
+	agents        int       // live session count for the footer badge
+	remoteAgents  int       // of those, sessions on other hosts
+	remoteHost    string    // their host, when they share one
+	styleShown    [2]string // the row "Output style" of the open sheet
 	stashedShell  bool
 	stashedDraft  []string
 	stashCursor   int
@@ -3073,12 +3074,10 @@ func Run(ctx context.Context, opts Options) error {
 		return runPlain(ctx, opts)
 	}
 
-	// Alternate screen: the TUI owns the viewport and restores the operator's
-	// scrollback on exit, as the reference does.
-	programOpts := []tea.ProgramOption{
-		tea.WithAltScreen(),
-		tea.WithMouseCellMotion(),
-	}
+	// Alternate screen (below): the TUI owns the viewport and restores the
+	// operator's scrollback on exit, as the reference does.
+	var programOpts []tea.ProgramOption
+	opts.Plain = opts.Plain || opts.ScreenReader != ""
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
@@ -3095,9 +3094,19 @@ func Run(ctx context.Context, opts Options) error {
 	// SIGTERM came when the context, which the same signal or a hangup ends,
 	// has stopped the program first.
 	programOpts = append(programOpts, tea.WithContext(run), tea.WithoutSignalHandler())
-	p := tea.NewProgram(m, programOpts...)
-	final, err := p.Run()
-	fm, ok := final.(model)
+	var fm model
+	var err error
+	ok := false
+	if file, tty := termtext.File(opts.Out); opts.ScreenReader != "" && tty {
+		var last *model
+		if last, err = runScreenReader(run, &m, file, programOpts); last != nil {
+			fm, ok = *last, true
+		}
+	} else {
+		var final tea.Model
+		final, err = tea.NewProgram(m, append(programOpts, tea.WithAltScreen(), tea.WithMouseCellMotion())...).Run()
+		fm, ok = final.(model)
+	}
 	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
 	if ended {
 		ctx = client.WithoutRecovery(ctx)
@@ -3382,7 +3391,7 @@ func (m *model) renderError(id int, text string) string {
 		mark, style = noticeMark, m.styles.yellow
 	}
 	lines := m.foldedErrorLines(text)
-	expanded := m.expandedErrs[id]
+	expanded := m.expandedErrs[id] || m.opts.ScreenReader != ""
 	shown := lines
 	if !expanded && len(lines) > errorFoldLines {
 		shown = append(append([]string{}, lines[:errorFoldLines]...), "…")

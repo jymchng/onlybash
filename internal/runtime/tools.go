@@ -80,6 +80,10 @@ type toolResult struct {
 
 func newResult() toolResult { return toolResult{Data: map[string]any{}} }
 
+// errorResult is the result of a call that failed or was refused. Not inlined:
+// a copy in each of its calls costs binary size, and only failures come here.
+//
+//go:noinline
 func errorResult(format string, args ...any) toolResult {
 	return toolResult{Data: map[string]any{"error": fmt.Sprintf(format, args...)}, IsError: true}
 }

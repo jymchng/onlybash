@@ -13,7 +13,7 @@ import (
 
 // ProjectMemory uses the same sources for the daemon, local runs and /memory.
 // An empty projectDir enables user instructions only.
-func ProjectMemory(projectDir string) ([]memory.File, *memory.Notes, error) {
+func ProjectMemory(projectDir string, flag ...*Settings) ([]memory.File, *memory.Notes, error) {
 	userHome, _ := os.UserHomeDir()
 	home, err := filepath.Abs(Home())
 	if err != nil {
@@ -25,10 +25,10 @@ func ProjectMemory(projectDir string) ([]memory.File, *memory.Notes, error) {
 		return files, nil, nil
 	}
 
-	paths := memorySettingsPaths(project, dirs)
+	paths := withFlag(memorySettingsPaths(project, dirs), flag)
 	enabled, base := true, filepath.Join(home, "projects")
 	for i, path := range paths {
-		s, err := readLayer(path)
+		s, err := readLayerOr(path, flag, readLayer)
 		if err != nil {
 			return files, nil, err
 		}
@@ -37,7 +37,7 @@ func ProjectMemory(projectDir string) ([]memory.File, *memory.Notes, error) {
 		}
 		// A repository may opt out. Filesystem locations come from the
 		// operator's user or managed settings.
-		if (i == 0 || i == len(paths)-1) && s.AutoMemoryDirectory != "" {
+		if (i == 0 || i == len(paths)-1 || path == FlagPath) && s.AutoMemoryDirectory != "" {
 			base = s.AutoMemoryDirectory
 			if rest, ok := strings.CutPrefix(base, "~/"); ok && userHome != "" {
 				base = filepath.Join(userHome, rest)
@@ -69,14 +69,14 @@ func memorySettingsPaths(project string, dirs []string) []string {
 // InstructionIndex lists the project's scoped instruction files that
 // ProjectMemory does not load (PRD-067), for the daemon, local runs and
 // /memory. It is empty without a project or with instructionIndex: false.
-func InstructionIndex(ctx context.Context, projectDir string, indexer *memory.Indexer) (memory.Index, error) {
+func InstructionIndex(ctx context.Context, projectDir string, indexer *memory.Indexer, flag ...*Settings) (memory.Index, error) {
 	project, dirs := memory.Project(projectDir)
 	if project == "" || indexer == nil {
 		return memory.Index{}, nil
 	}
 	enabled := true
-	for _, path := range memorySettingsPaths(project, dirs) {
-		s, err := readLayer(path)
+	for _, path := range withFlag(memorySettingsPaths(project, dirs), flag) {
+		s, err := readLayerOr(path, flag, readLayer)
 		if err != nil {
 			return memory.Index{}, err // it may hold the switch
 		}

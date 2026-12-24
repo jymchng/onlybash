@@ -173,6 +173,7 @@ const (
 	permExec                      // bash
 	permWeb                       // web_fetch, web_search
 	permExternal                  // MCP and other external tools
+	permCall                      // a skill or a subagent, for an ask rule
 )
 
 // permissionMode is the mode in force for this run right now. A mode the
@@ -438,6 +439,9 @@ func permissionQuestion(class permClass, tool, detail, scope, why string, cfg *C
 	case permWeb:
 		header, what = "Web", fmt.Sprintf("%s %s", toolTitle(tool), detail)
 		always = fmt.Sprintf("Yes, and don't ask again for %s this session", scope)
+	case permCall:
+		header, what = "Tool use", strings.TrimSpace(toolTitle(tool)+" "+previewDetail(detail))
+		always = fmt.Sprintf("Yes, and don't ask again for %s this session", scope)
 	default:
 		header, what = "Tool use", fmt.Sprintf("%s %s", tool, previewDetail(detail))
 		always = fmt.Sprintf("Yes, and don't ask again for %s this session", tool)
@@ -464,6 +468,10 @@ func toolTitle(tool string) string {
 		return "Fetch"
 	case "web_search":
 		return "Web Search"
+	case "skill":
+		return "Skill"
+	case "task":
+		return "Task"
 	}
 	return tool
 }
@@ -521,6 +529,10 @@ func ruleKeys(class permClass, tool, detail, root string) (keys []string, scope 
 			return []string{"web_search"}, "web searches"
 		}
 		return []string{"web:" + host}, host
+	}
+	if class == permCall {
+		named, _, _ := strings.Cut(detail, "\n")
+		return []string{"call:" + tool + " " + named}, strings.TrimSpace(toolTitle(tool) + " " + named)
 	}
 	return []string{"tool:" + tool}, tool
 }

@@ -76,6 +76,9 @@ func taskMetadata(o *Options) map[string]string {
 	if o.SettingSources != "" {
 		md["setting_sources"] = o.SettingSources
 	}
+	if o.Settings != "" {
+		md["settings"] = o.Settings
+	}
 	if o.PermissionPromptTool != "" {
 		md["permission_prompt_tool"] = o.PermissionPromptTool
 	}

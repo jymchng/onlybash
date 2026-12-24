@@ -30,8 +30,8 @@ func (s *Settings) lowerWakeOnly(base *Settings) {
 // BackgroundWake reports whether the daemon may start turns for background
 // work in a session of projectDir ("" for none), and how many in a row.
 // Settings that cannot be read allow none: nobody is there to notice.
-func BackgroundWake(projectDir string) (on bool, limit int) {
-	st, err := LoadSettings()
+func BackgroundWake(projectDir string, flag ...*Settings) (on bool, limit int) {
+	st, err := LoadSettings(flag...)
 	if err != nil {
 		return false, 0
 	}

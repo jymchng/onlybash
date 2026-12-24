@@ -30,7 +30,7 @@ func (e *Executor) agentDefs(task *core.Task) agentdefs.Set {
 		return agentdefs.Set{}
 	}
 	dir := settingsDir(task)
-	return x.agentDefs(dir, task.Metadata["setting_sources"], x.pluginAgents(dir, task.Metadata["plugin_dirs"])...)
+	return x.agentDefs(dir, task.Metadata["setting_sources"], taskFlag(task), x.pluginAgents(dir, task.Metadata["plugin_dirs"])...)
 }
 
 // pluginAgents are the agent files of the plugins that are on, a --plugin-dir
@@ -60,11 +60,11 @@ func (x *extensions) pluginAgents(rawDir, pluginDirs string) []agentdefs.Root {
 // agentDefs discovers the definitions for a project folder. extra adds
 // folders after the person's and the project's, each with its own name
 // prefix (for plugins, PRD-069).
-func (x *extensions) agentDefs(dir, sources string, extra ...agentdefs.Root) agentdefs.Set {
+func (x *extensions) agentDefs(dir, sources string, flag *config.Settings, extra ...agentdefs.Root) agentdefs.Set {
 	if !x.localProjects {
 		return agentdefs.Set{}
 	}
-	st, err := config.LoadSettings()
+	st, err := config.LoadSettings(flag)
 	if err != nil {
 		// The switch cannot be read: stay on the safe side of it.
 		slog.Warn("agent definitions are off: settings cannot be read", "err", err)
@@ -86,7 +86,7 @@ func (x *extensions) agentDefs(dir, sources string, extra ...agentdefs.Root) age
 
 // AgentDefinitions implements api.Extensions.
 func (x *extensions) AgentDefinitions(_ context.Context, rawDir string) api.AgentDefinitionList {
-	set := x.agentDefs(rawDir, "", x.pluginAgents(rawDir, "")...)
+	set := x.agentDefs(rawDir, "", nil, x.pluginAgents(rawDir, "")...)
 	out := api.AgentDefinitionList{Definitions: set.Definitions}
 	if out.Definitions == nil {
 		out.Definitions = []agentdefs.Definition{}
@@ -272,7 +272,7 @@ func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, prov
 	if cfg == nil {
 		return skip("cannot be looked up")
 	}
-	st, err := config.LoadSettings()
+	st, err := config.LoadSettings(taskFlag(d.parent))
 	if err != nil {
 		return skip("cannot be looked up: " + err.Error())
 	}

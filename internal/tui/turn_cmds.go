@@ -321,7 +321,7 @@ func (m *model) editPermission(args string) {
 		m.sessionReply(command, fmt.Sprintf("%s is already a %s rule in %s.", rule, verb, where), false)
 	default:
 		text := fmt.Sprintf("Added %s rule %s to %s. It applies from the next turn.", verb, rule, where)
-		if why := rulecheck.Check(verb, rule); why != "" {
+		if why := rulecheck.Explain(verb, rule); why != "" {
 			text = fmt.Sprintf("Added %s rule %s to %s, but it %s", verb, rule, where, why)
 		}
 		m.sessionReply(command, text, false)

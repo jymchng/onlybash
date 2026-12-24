@@ -63,6 +63,13 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if err != nil {
 		return "", err
 	}
+	// The call may have named it by its id. With settings that cannot be read
+	// the child's own run stops, and its end says why.
+	if perms, err := taskPermissionSettings(d.parent); err == nil {
+		if rule, from := taskPermissionRules(d.parent, perms).RefusesAgent(child.Name); rule != "" {
+			return "", fmt.Errorf("the rule %q in %s refuses the subagent %s", rule, from, child.Name)
+		}
+	}
 
 	// The child task is its own top-level task in the store, linked to the
 	// parent for traceability.

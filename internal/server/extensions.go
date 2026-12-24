@@ -10,6 +10,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -50,13 +51,13 @@ func (x *extensions) projectDir(dir string) string {
 	return filepath.Clean(dir)
 }
 
-func (x *extensions) skills(projectDir string) ([]skills.Skill, []error) {
+func (x *extensions) skills(projectDir string, flag *config.Settings) ([]skills.Skill, []error) {
 	home, _ := os.UserHomeDir()
 	found, problems := skills.Discover(skills.Roots(config.Home(), home, config.ProjectFolders(projectDir)...))
 	on, bad := config.Plugins(projectDir)
 	found, problems = append(found, config.PluginSkills(on)...), append(problems, bad...)
 	// The user's /skills choices (skillOverrides) shape what runs see.
-	overrides, err := config.SkillOverrides(projectDir)
+	overrides, err := config.SkillOverrides(projectDir, flag)
 	if err != nil {
 		// Which of them are switched off is not known.
 		return nil, append(problems, errs.Errorf("no skills are offered: %w", err))
@@ -77,7 +78,8 @@ func serverDir(projectDir string) string {
 // the run: a broken skill or server is simply absent (GET /v1/mcp says why).
 func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]string) ([]skills.Skill, []runtime.ExternalTool) {
 	dir := x.projectDir(rawDir)
-	found, _ := x.skills(dir)
+	flag := taskFlag(&core.Task{Metadata: md})
+	found, _ := x.skills(dir, flag)
 	entries := runEntries(dir, md)
 	found, entries = x.withPluginDirs(ctx, dir, md, found, entries)
 	if len(entries) == 0 {
@@ -143,7 +145,7 @@ func (x *extensions) withPluginDirs(ctx context.Context, dir string, md map[stri
 
 // Skills implements api.Extensions.
 func (x *extensions) Skills(_ context.Context, rawDir string) api.SkillList {
-	found, problems := x.skills(x.projectDir(rawDir))
+	found, problems := x.skills(x.projectDir(rawDir), nil)
 	out := api.SkillList{Skills: found}
 	if out.Skills == nil {
 		out.Skills = []skills.Skill{}
@@ -186,7 +188,7 @@ func sortedKeys(m map[string]mcp.ServerConfig) []string {
 func runEntries(dir string, md map[string]string) []mcp.Entry {
 	var entries []mcp.Entry
 	if md["strict_mcp_config"] != "true" {
-		entries, _ = config.MCPEntries(dir)
+		entries, _ = config.MCPEntries(dir, taskFlag(&core.Task{Metadata: md}))
 	}
 	raw := md["mcp_config"]
 	if raw == "" {
