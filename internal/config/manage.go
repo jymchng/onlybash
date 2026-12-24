@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -171,4 +172,71 @@ func ProviderEntry(api, baseURL, auth, keyEnv, keyHelper, modelID string, local 
 		return nil, errors.New(strings.Replace(errs[0].Error(), "providers.x.", "", 1))
 	}
 	return e, nil
+}
+
+// SettingKeys are the names of the settings at the top of a file, sorted.
+func SettingKeys() []string {
+	t := reflect.TypeFor[Settings]()
+	var out []string
+	for i := range t.NumField() {
+		if name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ","); name != "" && name != "-" && name[0] != '$' {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// SecretSetting reports whether setting key to value would write a secret,
+// also one inside a JSON object.
+func SecretSetting(key, value string) bool {
+	var v any = value
+	if err := json.Unmarshal([]byte(value), &v); err != nil {
+		v = value
+	}
+	return secretIn(splitKey(key), v)
+}
+
+func secretIn(path []string, v any) bool {
+	switch v := v.(type) {
+	case map[string]any:
+		for k, x := range v {
+			if secretIn(append(slices.Clone(path), k), x) {
+				return true
+			}
+		}
+	case []any:
+		for _, x := range v {
+			if secretIn(path, x) {
+				return true
+			}
+		}
+	default:
+		if v == nil || v == "" || len(path) == 0 {
+			return false
+		}
+		last := path[len(path)-1]
+		switch strings.ToLower(last) {
+		case "apikey", "apitoken", "token", "password", "dburl", "natsurl":
+			return true
+		}
+		// The names in these are the person's own.
+		return len(path) > 1 && slices.Contains([]string{"env", "headers"}, path[len(path)-2]) && secretKey.MatchString(last)
+	}
+	return false
+}
+
+// OverriddenBy names the file whose value for key counts more than the one in
+// the user's settings, if there is one.
+func OverriddenBy(key string) (string, bool) {
+	from, err := GetSetting(key)
+	if err != nil {
+		return "", false
+	}
+	for i := len(from) - 1; i >= 0 && from[i].Path != SettingsPath(); i-- {
+		if !from[i].Unused && from[i].Path != "built-in" {
+			return from[i].Path, true
+		}
+	}
+	return "", false
 }

@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/run-1/…
+
+❯ /config theme=dark compactKeepTokens=5 nosuch=1
+  ⎿  Set theme to dark in ~/.onlybash/settings.json.
+     Set compactKeepTokens to 5 in
+     ~/.onlybash/settings.json. Turns take it over from the
+     next one, this window when it opens again.
+     nosuch is not saved. nosuch: unknown field nosuch (see
+     `onlybash config help` for keys)
+
+❯ /config providers.standin.apiKey=…
+  ⎿  Not saved: providers.standin.apiKey is a secret, and
+     what is typed here stays on the screen. Use onlybash
+     auth, or an environment variable named in the settings.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -37,6 +37,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash usage [--days N \| --all] [--json]` | What was spent in the last N days (7), or since the first: tokens and estimated cost per day, project and model | [configuration.md](configuration.md#what-was-spent) |
 | `onlybash status` / `restart` | The per-user daemon: state, or restart with a new binary or settings | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash stop [ID]` | Stop a session's work, or the daemon with no id | [OPERATIONS.md](OPERATIONS.md) |
+| `onlybash respawn ID\|--all` | Restart a session, running or stopped, from its saved conversation; `--all`: every one that is working | [tui.md](tui.md#standalone-agent-hub) |
 | `onlybash kill ID` | Stop a session and keep its conversation | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash doctor` | Check the installation: version, settings files (each parsed), daemon, the provider in use (asks it for its models with your key, so a wrong key, address, proxy or certificate shows; credit and limits do not); exits 1 when it finds issues | — |
 | `onlybash rm ID\|NAME` | Take a finished background session off the `agents` list; the conversation is kept for `--resume`. A session still working is refused | — |
@@ -248,7 +249,7 @@ note that nothing was run for it.
 | `/goal-max <request>` | Clarify the request, plan goals, then implement and verify each |
 | `/status` | Version, session, model and connections |
 | `/usage` (`/cost`) | Context and session usage, and spending per day, project and model: today, 7 days, 30 days, all |
-| `/config` | The effective settings |
+| `/config [key=value …]` (`/settings`) | The effective settings; with `key=value`, save settings in your own file (`--help` lists the keys) |
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools; `approve`, `deny`, `reconnect`, `enable`, `disable` |
 | `/memory` | View and edit project and user memory; toggle auto memory |
@@ -256,13 +257,17 @@ note that nothing was run for it.
 | `/skills` | The skills available here |
 | `/rename [name]` | Rename the conversation; without a name, one from the first prompt |
 | `/export [--all] [file]` | Save the conversation to a file (Markdown for `.md`, else plain text); without a name, choose the clipboard or a file |
-| `/background` (`/bg`) | Keep the session in the agents hub and free the terminal |
+| `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal |
 | `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` (`/allowed-tools`) | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
 | `/btw <question>` | Ask aside: answered from a copy of the conversation without tools, and not added to it |
 | `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it) |
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |
-| `/tasks` | This session's background shells and subagents, running and earlier |
+| `/tasks` (`/bashes`) | This session's background shells and subagents, running and earlier |
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
+| `/stop` | Stop this session's work and leave; the conversation is kept |
+| `/list-agents` (`/peers`) | This session, its subagents and your other sessions, which the agent can write to |
+| `/stats` | What this session used: the Stats tab of `/usage` |
+| `/debug [what is wrong]` | Turn on the debug log and let the model look for the cause |
 | `/doctor` | Run `onlybash doctor` and show its report |
 | `/restart-daemon` | Restart the background daemon on this build |
 | `/color [name\|default]` | The prompt bar's colour for this session (red, blue, green, yellow, purple, orange, pink, cyan; none: random) |

@@ -26,6 +26,8 @@ var waitTexts = map[string]struct {
 	"/branch":         {"Copying the conversation…", true},
 	"/fork":           {"Copying the conversation…", true},
 	"/subtask":        {"Starting the subagent…", true},
+	"/stop":           {"Stopping the session…", true},
+	"/list-agents":    {"Asking the daemon…", false},
 	"/background":     {"Moving the session to the background…", true},
 }
 
