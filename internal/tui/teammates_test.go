@@ -66,3 +66,12 @@ func TestIdleTeammateRows(t *testing.T) {
 		t.Errorf("seven turns later:\n%s", s)
 	}
 }
+
+// The prompt of a teammate says which one asks: several may be of one kind.
+func TestTeammateNameInItsPrompt(t *testing.T) {
+	m := newModel(Options{})
+	m.subagents = []subagentEntry{{TaskID: "t1", Name: "coder", Teammate: "ann"}, {TaskID: "t2", Name: "coder"}}
+	if a, b := m.askingAgent("t1"), m.askingAgent("t2"); a != "ann" || b != "coder" {
+		t.Errorf("%q %q", a, b)
+	}
+}
