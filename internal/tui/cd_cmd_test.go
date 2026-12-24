@@ -46,6 +46,13 @@ func TestCdCommand(t *testing.T) {
 		t.Errorf("after a no: %+v %s", m.moved, said(&m))
 	}
 
+	// What was typed after a /cd that waits is not for the turn that runs.
+	w := start()
+	w.queued = []string{"for this turn", "/cd " + dir, "after the move"}
+	if got := w.takeSteerable(); len(got) != 1 || got[0].text != "for this turn" || len(w.queued) != 2 {
+		t.Errorf("sent %+v, waiting %q", got, w.queued)
+	}
+
 	// A yes: the mode, the flags and what waits go along.
 	trusted = true
 	m.runCommand("/cd", dir)

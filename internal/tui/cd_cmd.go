@@ -187,3 +187,10 @@ func (m *model) arrive(e *MovedError) {
 	m.stashedDraft, m.stashedShell, m.stashCursor = old.stashedDraft, old.stashedShell, old.stashCursor
 	m.queuePlaceholder()
 }
+
+// changesPlace reports whether what is typed after text is not for the turn
+// that runs: it belongs to a new conversation, or to another folder.
+func (m *model) changesPlace(text string) bool {
+	name, _, ok := m.slashLine(text)
+	return m.isClear(text) || ok && name == "/cd" && !hasCommand(m.skillCmds, name)
+}
