@@ -167,7 +167,9 @@ func (l *List) Update(id, by string, c Change) (Task, error) {
 		if c.Owner != nil {
 			t.Owner = *c.Owner
 		}
-		t.BlockedBy = slices.DeleteFunc(t.BlockedBy, func(b string) bool { return slices.Contains(c.Unblock, b) })
+		for _, b := range c.Unblock {
+			t.unblock(b)
+		}
 		if err := k.block(t, c.Block); err != nil {
 			return err
 		}
@@ -189,10 +191,14 @@ func (l *List) Update(id, by string, c Change) (Task, error) {
 		case Deleted:
 			now = *t
 			now.Status = Deleted
-			k.Tasks = slices.DeleteFunc(k.Tasks, func(x Task) bool { return x.ID == id })
+			left := k.Tasks[:0]
 			for i := range k.Tasks {
-				k.Tasks[i].BlockedBy = slices.DeleteFunc(k.Tasks[i].BlockedBy, func(b string) bool { return b == id })
+				if k.Tasks[i].ID != id {
+					k.Tasks[i].unblock(id)
+					left = append(left, k.Tasks[i])
+				}
 			}
+			k.Tasks = left
 			return nil
 		default:
 			return errors.New("status must be pending, in_progress, completed or deleted")
@@ -291,6 +297,12 @@ func (k *kept) open(t Task) []string {
 		}
 	}
 	return out
+}
+
+func (t *Task) unblock(id string) {
+	if i := slices.Index(t.BlockedBy, id); i >= 0 {
+		t.BlockedBy = append(t.BlockedBy[:i], t.BlockedBy[i+1:]...)
+	}
 }
 
 // block makes t wait for the tasks ids. A circle would never end.

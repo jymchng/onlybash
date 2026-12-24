@@ -57,28 +57,42 @@ func teamSummary(data map[string]any) string {
 	return ""
 }
 
+// teamTools are the tools of a team. Their parameters are read when a run
+// offers them, which is a fraction of the code that builds them.
+var teamTools = [...]struct{ name, text, parameters string }{
+	{"task_create", taskCreateDescription, `{"type":"object","required":["subject"],"properties":{
+"subject":{"type":"string","description":"The task in a few words, e.g. \"Test the parser\"."},
+"description":{"type":"string","description":"What is to be done, and when it is done."},
+"blocked_by":{"type":"array","items":{"type":"string"},"description":"Tasks that must be completed first."}}}`},
+	{"task_update", taskUpdateDescription, `{"type":"object","required":["task_id"],"properties":{
+"task_id":{"type":"string","description":"The task's number, as task_list shows it."},
+"status":{"type":"string","enum":["pending","in_progress","completed","deleted"]},
+"owner":{"type":"string","description":"The agent that has it."},
+"subject":{"type":"string","description":"A new subject."},
+"description":{"type":"string","description":"A new description."},
+"blocked_by":{"type":"array","items":{"type":"string"},"description":"More tasks that must be completed first."},
+"unblock":{"type":"array","items":{"type":"string"},"description":"Tasks it no longer waits for."}}}`},
+	{"task_get", "Read one task of the shared list with its description.", `{"type":"object","required":["task_id"],"properties":{
+"task_id":{"type":"string","description":"The task's number, as task_list shows it."}}}`},
+	{"task_list", "List the shared tasks: number, subject, status, owner, and the unfinished tasks each waits for.",
+		`{"type":"object","required":[],"properties":{}}`},
+}
+
 // registerTeam offers the tools of a team, and not todo_write beside them.
 func registerTeam(r *toolRegistry, t *Team) {
 	r.remove("todo_write")
-	id := stringSchema("The task's number, as task_list shows it.")
-	ids := func(desc string) map[string]any {
-		return map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": desc}
-	}
-	subject, description := stringSchema("The task in a few words, e.g. \"Test the parser\"."), stringSchema("What is to be done, and when it is done.")
-	add := func(name, text string, required []string, props map[string]any, do func(teamTaskArgs) (any, error)) {
-		if required == nil {
-			required = []string{}
-		}
+	for _, d := range teamTools {
+		var parameters map[string]any
+		_ = json.Unmarshal([]byte(d.parameters), &parameters) // TestToolSchemasAreComplete reads them
 		r.register(tool{
-			schema: model.ToolSchema{Name: name, Description: text, Parameters: map[string]any{
-				"type": "object", "properties": props, "required": required,
-			}},
+			schema: model.ToolSchema{Name: d.name, Description: d.text, Parameters: parameters},
 			exec: func(_ context.Context, raw json.RawMessage) toolResult {
 				var args teamTaskArgs
-				if err := decodeArgs(raw, &args); err != nil {
-					return errorResult("%v", err)
+				err := decodeArgs(raw, &args)
+				var out any
+				if err == nil {
+					out, err = t.call(d.name, &args)
 				}
-				out, err := do(args)
 				if err != nil {
 					return errorResult("%v", err)
 				}
@@ -86,34 +100,26 @@ func registerTeam(r *toolRegistry, t *Team) {
 			},
 		})
 	}
-	changed := func(task teamtask.Task, err error) (any, error) {
-		if err == nil && t.Changed != nil {
-			t.Changed()
+}
+
+func (t *Team) call(name string, a *teamTaskArgs) (out any, err error) {
+	switch name {
+	case "task_get":
+		return t.Tasks.Get(a.ID)
+	case "task_list":
+		tasks, err := t.Tasks.All()
+		for i := range tasks {
+			tasks[i].Description = ""
 		}
-		return task, err
+		return teamtask.Waiting(tasks), err
+	case "task_create":
+		out, err = t.Tasks.Create(a.Subject, a.Description, a.BlockedBy)
+	default:
+		out, err = t.Tasks.Update(a.ID, t.Me, teamtask.Change{Subject: a.Subject, Description: a.Description,
+			Status: a.Status, Owner: a.Owner, Block: a.BlockedBy, Unblock: a.Unblock})
 	}
-	add("task_create", taskCreateDescription, []string{"subject"}, map[string]any{
-		"subject": subject, "description": description, "blocked_by": ids("Tasks that must be completed first."),
-	}, func(a teamTaskArgs) (any, error) {
-		return changed(t.Tasks.Create(a.Subject, a.Description, a.BlockedBy))
-	})
-	add("task_update", taskUpdateDescription, []string{"task_id"}, map[string]any{
-		"task_id": id, "subject": subject, "description": description,
-		"status":     map[string]any{"type": "string", "enum": []string{teamtask.Pending, teamtask.InProgress, teamtask.Completed, teamtask.Deleted}},
-		"owner":      stringSchema("The agent that has it."),
-		"blocked_by": ids("More tasks that must be completed first."), "unblock": ids("Tasks it no longer waits for."),
-	}, func(a teamTaskArgs) (any, error) {
-		return changed(t.Tasks.Update(a.ID, t.Me, teamtask.Change{Subject: a.Subject, Description: a.Description,
-			Status: a.Status, Owner: a.Owner, Block: a.BlockedBy, Unblock: a.Unblock}))
-	})
-	add("task_get", "Read one task of the shared list with its description.", []string{"task_id"}, map[string]any{"task_id": id},
-		func(a teamTaskArgs) (any, error) { return t.Tasks.Get(a.ID) })
-	add("task_list", "List the shared tasks: number, subject, status, owner, and the unfinished tasks each waits for.", nil, map[string]any{},
-		func(teamTaskArgs) (any, error) {
-			tasks, err := t.Tasks.All()
-			for i := range tasks {
-				tasks[i].Description = ""
-			}
-			return teamtask.Waiting(tasks), err
-		})
+	if err == nil && t.Changed != nil {
+		t.Changed()
+	}
+	return out, err
 }
