@@ -28,6 +28,7 @@ GET /v1/sessions/{session_id}/blocks
 GET /v1/sessions/{session_id}/checkpoints
 GET /v1/sessions/{session_id}/rewind
 GET /v1/sessions/{session_id}/shells
+GET /v1/sessions/{session_id}/team-tasks
 GET /v1/sessions/{session_id}/transcript
 GET /v1/sessions/{session_id}/workflows
 GET /v1/shells/{shell_id}
