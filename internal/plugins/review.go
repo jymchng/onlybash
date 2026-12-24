@@ -6,6 +6,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -37,7 +38,7 @@ func quoted(words ...string) string {
 }
 
 func serverLine(c mcp.ServerConfig) string {
-	var b strings.Builder
+	var b calls.Builder
 	extra, label := c.Env, "env"
 	if c.Transport() == mcp.TypeStdio {
 		b.WriteString("runs " + quoted(append([]string{c.Command}, c.Args...)...))

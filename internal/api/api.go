@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"sync"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
@@ -128,7 +129,7 @@ func (s *Server) refuseWhileDraining(w http.ResponseWriter, r *http.Request) boo
 	}
 	body := errorBody("daemon_handover", "the daemon is switching to a newer build; retry shortly")
 	body["error"].(map[string]any)["retry_after_ms"] = handoverRetryMS
-	w.Header().Set("Retry-After", "2")
+	calls.SetHeader(w.Header(), "Retry-After", "2")
 	writeJSON(w, http.StatusServiceUnavailable, body)
 	return true
 }

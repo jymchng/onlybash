@@ -35,6 +35,7 @@ import (
 )
 
 type mcpSheet struct {
+	_       [0]func()
 	loading bool
 	busy    string // what loading waits for; "": the servers
 	err     string

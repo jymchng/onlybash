@@ -1,0 +1,30 @@
+     [38;5;245m  Chat meta+g → command:context[39m
+     [38;5;245mWithout effect:[39m
+     [38;5;245m  Chat meta+o: OnlyBash has no action chat:fastMode[39m
+       [38;5;245mthere[39m
+     [38;5;245m  context Select (1 binding): OnlyBash has no such[39m
+       [38;5;245mcontext[39m
+     [38;5;245mGlobal: app:exit, app:interrupt, app:redraw,[39m
+     [38;5;245mapp:toggleTodos, app:toggleTranscript, history:next,[39m
+     [38;5;245mhistory:previous, history:search[39m
+     [38;5;245mChat: chat:cancel, chat:clearInput, chat:clearScreen,[39m
+     [38;5;245mchat:cycleMode, chat:decreaseEffort,[39m
+     [38;5;245mchat:externalEditor, chat:imagePaste,[39m
+     [38;5;245mchat:increaseEffort, chat:killAgents, chat:modelPicker,
+[39m     [38;5;245mchat:newline, chat:sendNow, chat:stash, chat:submit,[39m
+     [38;5;245mchat:thinkingToggle, chat:undo[39m
+     [38;5;245mAutocomplete: autocomplete:accept,[39m
+     [38;5;245mautocomplete:dismiss, autocomplete:next,[39m
+     [38;5;245mautocomplete:previous[39m
+     [38;5;245mHistorySearch: historySearch:accept,[39m
+     [38;5;245mhistorySearch:cancel, historySearch:cycleScope,[39m
+     [38;5;245mhistorySearch:next[39m
+     [38;5;245mAlso command:NAME, and null to unbind. The form is[39m
+     [38;5;245mClaude Code's: {"bindings": [{"context": "Chat",[39m
+     [38;5;245m"bindings": {"ctrl+e": "chat:externalEditor"}}]}. Run[39m
+     [38;5;245m/keybindings again after editing.[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

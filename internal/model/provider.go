@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
@@ -125,18 +126,18 @@ func (cfg ProviderConfig) anthropicURL(path string) string {
 func (cfg ProviderConfig) setAuth(r *http.Request, defHeader string, bearer bool) {
 	setSessionHeaders(r)
 	for k, v := range cfg.Headers {
-		r.Header.Set(k, v)
+		calls.SetHeader(r.Header, k, v)
 	}
 	if cfg.APIKey == "" {
 		return
 	}
 	switch {
 	case cfg.AuthHeader != "":
-		r.Header.Set(cfg.AuthHeader, cfg.APIKey)
+		calls.SetHeader(r.Header, cfg.AuthHeader, cfg.APIKey)
 	case bearer:
-		r.Header.Set(defHeader, "Bearer "+cfg.APIKey)
+		calls.SetHeader(r.Header, defHeader, "Bearer "+cfg.APIKey)
 	default:
-		r.Header.Set(defHeader, cfg.APIKey)
+		calls.SetHeader(r.Header, defHeader, cfg.APIKey)
 	}
 }
 

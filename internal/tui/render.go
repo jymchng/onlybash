@@ -161,6 +161,7 @@ type style struct{ of *lipgloss.Style }
 
 func styleOf(s lipgloss.Style) style { return style{&s} }
 
+//go:noinline
 func (s style) lipgloss() lipgloss.Style {
 	if s.of == nil {
 		return lipgloss.Style{}
@@ -927,6 +928,8 @@ func footerRest(st *styles, fs footerState, rest string) string {
 
 // permLabel is the footer's name for a permission mode, and whether the
 // footer shows the cycling hint with it (not in manual mode).
+//
+//go:noinline
 func permLabel(p core.PermissionMode) (string, bool) {
 	switch p {
 	case core.PermManual:
@@ -1189,6 +1192,8 @@ func humanTokens(n int64) string {
 }
 
 // truncate shortens s to at most n runes, appending "…" when it cut.
+//
+//go:noinline
 func truncate(s string, n int) string {
 	if n <= 0 {
 		return s

@@ -84,7 +84,7 @@ func TestSkillsPanelNamesUnusedFields(t *testing.T) {
 func TestEffortOfTheEnvironmentIsMarked(t *testing.T) {
 	for env, want := range map[string]string{"": "low ", "high": "high true", "auto": " true"} {
 		t.Setenv("ONLYBASH_EFFORT_LEVEL", env)
-		md := TaskMetadata(Options{Effort: "low"})
+		md := TaskMetadata(&Options{Effort: "low"})
 		if got := md["effort"] + " " + md[runtime.EffortFixedKey]; got != want {
 			t.Errorf("%q: %q, want %q", env, got, want)
 		}

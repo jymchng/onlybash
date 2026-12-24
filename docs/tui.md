@@ -29,12 +29,8 @@ and subagents. `/reload-skills` refetches skills. `/doctor` runs
 `onlybash doctor` and prints its report under the command.
 `/changelog` (also `/release-notes`) lists the releases
 with what each brought, as Claude Code; see "Updating" in
-[configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json` (`{"bindings":
-{"ctrl+g": "submit", "ctrl+l": "none"}}`) and reloads it. A binding maps a
-key to an action (submit, interrupt, cycle-mode, help, exit, expand,
-clear-input, history-prev, history-next, complete, clear-screen, search), to another
-key, or to `none` to disable it. Plain characters cannot be bound, so
-typing is never lost. The file is read at start and on `/keybindings`.
+[configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json`,
+reads it again and lists the [bindings](#keybindings).
 `/theme` lists the colour themes and `/theme <name>` switches and saves it.
 `/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
 and `/rewind <n>` cuts the conversation back to before prompt n, putting it
@@ -565,6 +561,39 @@ and follows a turn that runs. Your draft and the place in the conversation stay.
 
 Answers of commands such as `/status` are not in it. An answer from before
 OnlyBash kept the model with it shows only the time.
+
+### Keybindings
+
+`~/.onlybash/keybindings.json` has [Claude Code's form](https://code.claude.com/docs/en/keybindings),
+so a copy of its file works:
+
+```json
+{"bindings": [
+  {"context": "Chat", "bindings": {
+    "ctrl+e": "chat:externalEditor",
+    "ctrl+k ctrl+k": "command:compact",
+    "ctrl+s": null
+  }}
+]}
+```
+
+* Contexts are `Global`, `Chat`, `Autocomplete` (the menus of `/` and `@`) and
+  `HistorySearch` (`Ctrl+R`). `/keybindings` lists the actions of each.
+* A binding adds a key; the default one works too until `null` unbinds it.
+  Two keys with a space between them are a chord: the second within 3 seconds.
+* `command:NAME` runs `/NAME`, after the turn if it cannot run during one.
+* A letter alone may be bound; the prompt then no longer types it. Dialogs and
+  searches do.
+* `Ctrl+C`, `Ctrl+D`, `Ctrl+M`, `Ctrl+[`, `Ctrl+I` and `Ctrl+H` cannot be bound.
+* What OnlyBash does not have (another context or action, a key that terminals
+  do not send) changes nothing, and `/keybindings` and `onlybash doctor` name it.
+* The file is read at the start and by `/keybindings`.
+
+The form from before keeps working: `{"bindings": {"ctrl+g": "submit",
+"ctrl+l": "none"}}` maps a key to an action (submit, interrupt, cycle-mode,
+help, exit, expand, clear-input, history-prev, history-next, complete,
+clear-screen, search, history-search, external-editor), to another key, or to
+`none`. A letter alone cannot be bound there.
 
 ### Files in a prompt
 

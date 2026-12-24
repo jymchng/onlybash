@@ -198,6 +198,13 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		childTask.SessionID, meta[teammateKey], meta["new_session_id"] = mate, opts.Teammate, "true"
 	}
 	ctx, untrack := d.exec.trackChild(ctx, childTask.ID)
+	if ctx.Err() != nil && d.exec.stopping() {
+		untrack()
+		if wt != nil {
+			_ = wt.finish(ctx)
+		}
+		return "", errs.Errorf("the server is stopping")
+	}
 	if err := d.exec.srv.Store.CreateTask(ctx, childTask); err != nil {
 		untrack()
 		teams.quit(mate)

@@ -63,7 +63,8 @@ type Executor struct {
 	// end, and ended the last task they ran after, both by session.
 	endDue, ended map[string]*sessionEnd
 	asyncHooks    hooks.Async
-	closed        bool // under mu
+	usedSkills    hooks.InUse // for their hooks
+	closed        bool        // under mu
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -262,11 +263,14 @@ func (e *Executor) Close() {
 	for first := true; first || time.Now().Before(deadline); first = false {
 		// Each time: a run may have started a subagent just before it stopped.
 		e.mu.Lock()
-		n := len(e.inflight) + len(e.leased)
+		n := len(e.inflight) + len(e.leased) + len(e.children)
 		for _, c := range e.inflight {
 			c()
 		}
 		for _, c := range e.leased {
+			c()
+		}
+		for _, c := range e.children { // one in the background outlives its parent's turn
 			c()
 		}
 		e.mu.Unlock()
@@ -279,6 +283,12 @@ func (e *Executor) Close() {
 	if e.events != nil {
 		_ = e.events.Close()
 	}
+}
+
+func (e *Executor) stopping() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.closed
 }
 
 // Cancel stops an in-flight task. Idempotent.
@@ -315,6 +325,9 @@ func (e *Executor) active(taskID string) bool {
 func (e *Executor) trackChild(ctx context.Context, taskID string) (context.Context, func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	e.mu.Lock()
+	if e.closed {
+		cancel() // it is not started any more
+	}
 	e.children[taskID] = cancel
 	e.mu.Unlock()
 	return ctx, func() {
@@ -670,7 +683,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
 	}
-	if cfg.Hooks, err = e.hooksFor(ctx, task, session, workdir, depth); err != nil {
+	if cfg.Hooks, cfg.SkillUsed, err = e.hooksFor(ctx, task, session, workdir, depth, runSkills); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
 		return
@@ -726,6 +739,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.notifySpawner(ctx, task, session, "completed", result.Output)
 		e.replyFabric(ctx, task, session, "completed", result.Output)
 		e.report(out, result.Output, nil)
+	case ctx.Err() != nil && depth > 0 && task.Metadata["background"] == "true" && e.stopping():
+		// Nobody cancelled it: it reads as one that a restart cut short.
+		e.failWith(ctx, task, errors.New(core.InterruptedText(store.InterruptedError, "")), map[string]any{core.EventInterrupted: true})
+		e.report(out, "", err)
 	case errors.Is(err, runtime.ErrCancelled) || errors.Is(err, context.Canceled) || ctx.Err() != nil:
 		now := core.Now()
 		task.Error, task.FinishedAt = "cancelled", &now

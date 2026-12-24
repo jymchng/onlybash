@@ -7,6 +7,7 @@
 package agentdefs
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -145,6 +146,10 @@ type Definition struct {
 	Color        string `json:"color,omitempty"`
 	// Warnings are fields without effect.
 	Warnings []string `json:"warnings,omitempty"`
+	// Hooks is the header's hooks as JSON; HooksError says why it cannot be
+	// read.
+	Hooks      json.RawMessage `json:"-"`
+	HooksError string          `json:"-"`
 	// Prompt is the file's body.
 	Prompt string `json:"-"`
 }
@@ -272,6 +277,10 @@ func (r Root) add(set *Set, seen map[string]bool, root *os.Root, file string) {
 		return
 	}
 	def.Name, def.Path, def.Scope = name, full, r.Scope
+	if r.Scope == ScopePlugin && (def.Hooks != nil || def.HooksError != "") { // as in Claude Code
+		def.Hooks, def.HooksError = nil, ""
+		def.Warnings = append(def.Warnings, "the field \"hooks\" has no effect in a plugin's agent; a plugin has its hooks in hooks/hooks.json")
+	}
 	if r.Expand != nil {
 		def.Prompt = r.Expand.Replace(def.Prompt)
 	}
@@ -306,7 +315,13 @@ func Parse(text string) (Definition, error) {
 	if err := checkRestrictions(text); err != nil {
 		return Definition{Name: def.Name}, err
 	}
-	return define(def.Name, meta, body)
+	if def, err = define(def.Name, meta, body); err != nil {
+		return def, err
+	}
+	if def.Hooks, err = frontmatter.Nested(text, "hooks"); err != nil {
+		def.HooksError = "hooks: " + err.Error()
+	}
+	return def, nil
 }
 
 // define makes a definition of its fields. With an error it has only the name.
@@ -382,7 +397,7 @@ func define(name string, meta map[string]string, body string) (def Definition, e
 	for k := range meta {
 		switch k {
 		case "name", "description", "tools", "disallowedTools", "permissionMode", "model", "effort", "isolation", "background", "color",
-			"maxTurns", "skills", "mcpServers", "memory", "omitClaudeMd":
+			"maxTurns", "skills", "mcpServers", "memory", "omitClaudeMd", "hooks":
 		default:
 			unknown = append(unknown, k)
 		}

@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-410/run/p…
+
+  1 project hook needs approval · 2 user hooks need approval
+  · /hooks
+
+❯ /guard
+
+  the hooks in ~/.claude/skills/guard/SKILL.md do not run ·
+  onlybash hooks approve --file
+  /data/workspace/wt/tmp-410/run/home/.claude/skills/guard/S
+  KILL.md or /hooks
+
+Thought for 0s
+
+● Hello from the stand-in. You said:
+  n/home/.claude/skills/guard). Its instructions:
+
+  Be careful.
+
+✻ Brewed for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks
+
+  ❯ ✔ ~/.claude/skills/guard/SKILL.md   2 hooks · approved
+    ⚠ .claude/agents/reviewer.md   1 hook · needs approval
+
+  ↑/↓ to navigate · enter to view · esc to close
+

@@ -12,6 +12,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -108,7 +109,12 @@ func (e *Executor) sessionHooks(ctx context.Context, session *core.Session, task
 	if err != nil {
 		return nil, nil, err
 	}
-	run, err := e.hooksFor(ctx, &t, session, workdir, 1) // 1: reports nothing on the finished task
+	var known []skills.Skill
+	if e.usedSkills.Any(session.ID) {
+		dir := e.srv.ext.projectDir(t.Metadata[ProjectDirKey])
+		known, _ = e.srv.ext.skills(dir, taskFlag(&t))
+	}
+	run, _, err := e.hooksFor(ctx, &t, session, workdir, 1, known) // 1: reports nothing on the finished task
 	if err != nil || run == nil {
 		return nil, nil, err
 	}
@@ -262,7 +268,9 @@ func (e *Executor) runSessionEnd(ctx context.Context, sessionID string) *session
 	e.mu.Unlock()
 	e.endTeam(ctx, sessionID)
 	e.asyncHooks.End(sessionID)
-	end.finish(e.sessionEndHooks(ctx, sessionID, last, end))
+	res, err := e.sessionEndHooks(ctx, sessionID, last, end)
+	e.usedSkills.End(sessionID)
+	end.finish(res, err)
 	return end
 }
 
