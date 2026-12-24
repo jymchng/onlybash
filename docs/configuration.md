@@ -257,6 +257,8 @@ onlybash trust --revoke             # forget the answer
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
   "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it
+  "defaultSessionBudgetUsd": 5,       // what a conversation may cost; 0 or left out: no limit. A project may only lower it (see Budgets)
+  "budgetExceededCommand": "~/bin/over-budget.sh", // run when a budget ends a turn; user and managed settings only
   "notifySpawner": "wake",            // wake | queue | turn: how a spawned session's finished turn reaches its idle spawner
   "acceptRemoteSpawn": true,          // this server accepts sessions other daemons start here (POST /v1/remote/spawn)
   "fabric": {"acceptSpawn": false},   // user/managed settings only: other machines of the cluster may start sessions here (PRD-014)
@@ -584,9 +586,10 @@ turns; the TUI adds them to the session's cost.
 
 #### What was spent
 
-`onlybash usage [--days N]` and `/usage` add up tokens and estimated cost per
+`onlybash usage [--days N | --all]` and `/usage` add up tokens and estimated cost per
 day, project and model, over all conversations of the server. The default is 7
-days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days.
+days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days, or `a` for all, which is shown by
+month. The bars compare the days, or months, by cost.
 
 - Subagents, compactions, goal checks, and runs that failed or were cancelled
   count, each once. A git worktree counts as its main checkout.
@@ -595,6 +598,8 @@ days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days.
   the model, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the table `spending`). To
   start again, stop the daemon and delete the file: it then starts from the
   conversations still stored.
+- What was spent is written about four times a second, so a crash can lose the
+  last moment. Each task also keeps what it cost (`spent` in `GET /v1/tasks/{id}`).
 - A model without a price is `unknown`, never 0. The price is the one in effect
   when the request was sent: setting `modelPricing` later changes nothing before.
 - Days before you upgraded come from the finished runs still stored. They have no
@@ -1272,6 +1277,35 @@ cleared after the merge; otherwise `ONLYBASH_MAX_TURNS` lowers a zero or
 higher `max_turns` (never an unlimited task, and never raises a tighter
 limit). A limit is never inferred from a missing field or a phase.
 
+#### Budgets
+
+`defaultSessionBudgetUsd` in your settings limits what a conversation may cost
+when nothing else does. The first of these that is set holds, alone:
+
+1. the turn's own budget: `--max-budget-usd` in print mode, or
+   `execution.max_budget` of a task,
+2. the agent's `execution.max_budget`,
+3. `defaultSessionBudgetUsd`.
+
+The first two limit one turn. The default is for the whole conversation: all its
+turns, also failed ones, with their subagents, `/compact` and goal checks. With
+`--max-budget-usd` and an agent's budget the CLI sends the lower one. A session
+that an agent started with `spawn_session` is a conversation of its own.
+
+At 80% you see one warning; the model is not told of it. Beyond the limit the turn
+fails with `budget exceeded`, and so does the next one in that conversation, until
+you raise the setting or start another. The check follows each reply, so the last
+one can go beyond the limit; a subagent that is at work is not stopped, but its
+cost counts at once. A model without a price costs nothing here, and you are told.
+Turns from before this version do not count.
+
+A project's settings file can lower the default, not raise or lift it, and cannot
+set the command. `budgetExceededCommand` runs when any limit of a turn (dollars,
+tokens or time) ends it, on the machine of the daemon, for at most 30 seconds. It
+gets the turn as JSON on stdin: what `GET /v1/tasks/{id}` says of it, such as
+`task_id`, `session_id`, `error`, `spent` and the prompt (`input`), with `provider`
+and `model`.
+
 User-facing ways to set them:
 
 | Surface | Behaviour |
@@ -1280,6 +1314,7 @@ User-facing ways to set them:
 | `onlybash agent get` | Prints `0` as `unlimited` |
 | `onlybash -p` / `onlybash chat --print --max-turns N` | Explicit turn cap; a run that hits it ends `error_max_turns`; omitted = unlimited |
 | `onlybash -p` / `onlybash chat --print --max-budget-usd` | Explicit cost cap for print mode; omitted = unlimited |
+| `settings.json` `defaultSessionBudgetUsd` | Cost cap of each conversation without another budget; omitted = unlimited |
 | `ONLYBASH_MAX_TURNS` (`CLAUDE_CODE_MAX_TURNS`) | Caps turns when no tighter/unlimited setting applies |
 | `settings.json` `maxOutputTokens` | Per-reply output cap, default `128000` (`ONLYBASH_MAX_OUTPUT_TOKENS`) |
 | `settings.json` `autoCompactTokens` | Compaction threshold, default `400000` (`ONLYBASH_AUTOCOMPACT_TOKENS` / `autoCompactWindow`) |

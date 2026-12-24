@@ -2,8 +2,15 @@ package server
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -146,6 +153,7 @@ func testUnsavedRunIsNotCounted(t *testing.T, st store.Store) {
 	if n := len(fake.Requests()); n < 5 {
 		t.Fatalf("%d requests: want the run's, the subagent's, the goal check's and the compaction's", n)
 	}
+	srv.ledger.flush()
 	rows, err := st.ListSpending(ctx, "")
 	if err != nil || len(rows) != 1 || rows[0] != before {
 		t.Errorf("sums changed: %+v %v", rows, err)
@@ -184,9 +192,339 @@ func TestSpendingWithoutPriceOrSuccess(t *testing.T) {
 	})
 	_, task := seedAgentAndTask(t, srv, "do it")
 	_ = exec.Run(context.Background(), task.ID)
-	waitTask(t, srv, task.ID)
+	ended := waitTask(t, srv, task.ID)
+	if s := ended.Spent; s == nil || s.Tokens != 100 || s.CostUSD != nil || s.UnpricedTokens != 100 {
+		t.Errorf("the task says %+v: a cost that is not known is nil", s)
+	}
+	srv.ledger.flush()
 	rows, err := srv.Store.ListSpending(context.Background(), "")
 	if err != nil || len(rows) != 1 || rows[0].Tokens() != 100 || rows[0].UnpricedTokens != 100 || rows[0].CostUSD != 0 {
 		t.Errorf("%+v %v", rows, err)
 	}
+}
+
+// budgetServer answers every request for a dollar.
+func budgetServer(t testing.TB, st store.Store, settings string, fn func(req model.Request) *model.Response) *Server {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "managed.json"))
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"modelPricing":{"fake-1":{"input":1,"output":1}}`+settings+`}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Provider, cfg.Model, cfg.Executor, cfg.DataDir = "fake", "fake-1", "local", t.TempDir()
+	cfg.MachineID, cfg.Transport, cfg.LeaseTTL = "machine-test", "memory", 30*time.Second
+	state := filepath.Join(cfg.DataDir, "state.json") // as the daemon keeps it, when st is nil
+	srv, err := New(context.Background(), cfg, Options{Version: "test", Store: st, StatePath: state, Provider: &fnProvider{func(_ context.Context, req model.Request) (*model.Response, error) {
+		r := &model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "ok"}}
+		if fn != nil {
+			if own := fn(req); own != nil {
+				r = own
+			}
+		}
+		r.Usage = model.Usage{InputTokens: 1_000_000}
+		return r, nil
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	return srv
+}
+
+// budgetTurn runs one turn of the conversation and returns its task.
+func budgetTurn(t testing.TB, srv *Server, n int, agentUSD float64, exec core.ExecutionConfig) *core.Task {
+	t.Helper()
+	ctx, now := context.Background(), core.Now()
+	agent := &core.Agent{ID: "agt_test", Name: "t", Model: "fake-1", Provider: "fake", Runtime: core.RuntimeFreehand,
+		Execution: core.ExecutionConfig{Mode: core.ModeAutonomous, MaxBudgetUSD: agentUSD}, Sandbox: core.SandboxConfig{Executor: "local"}, Version: 1, CreatedAt: now, UpdatedAt: now}
+	task := &core.Task{ID: fmt.Sprintf("tsk_%d", n), AgentID: agent.ID, State: core.TaskAccepted, Input: "go", Execution: exec, CreatedAt: now, Version: 1}
+	if n == 1 {
+		if err := srv.Store.CreateAgent(ctx, agent); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		first, err := srv.Store.GetTask(ctx, "tsk_1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		task.SessionID = first.SessionID
+	}
+	if err := srv.Store.CreateTask(ctx, task); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.executor.Run(ctx, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		if got, err := srv.Store.GetTask(ctx, task.ID); err == nil && got.State.Terminal() {
+			return got
+		}
+	}
+	t.Fatal("the turn did not end")
+	return nil
+}
+
+func eventCount(t testing.TB, srv *Server, taskID, kind string) (n int) {
+	t.Helper()
+	srv.executor.flushEvents(taskID)
+	evs, err := srv.Store.ListEvents(context.Background(), taskID, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ev := range evs {
+		if ev.Type == kind {
+			n++
+		}
+	}
+	return n
+}
+
+// Card #358: the default budget is for the whole conversation. It warns once
+// at 80%, ends the turn that goes beyond it, and refuses the next one.
+func TestDefaultSessionBudget(t *testing.T) {
+	run := func(t *testing.T, st store.Store) {
+		out := filepath.Join(t.TempDir(), "row.json")
+		var asked atomic.Int64
+		srv := budgetServer(t, st, `,"defaultSessionBudgetUsd":2.5,"budgetExceededCommand":"cat > '`+filepath.ToSlash(out)+`.tmp' && mv '`+filepath.ToSlash(out)+`.tmp' '`+filepath.ToSlash(out)+`'"`,
+			func(req model.Request) *model.Response {
+				asked.Add(1)
+				for _, m := range req.Messages {
+					if strings.Contains(m.Content+m.Reminder, "budget is spent") {
+						t.Error("the model was told of the warning")
+					}
+				}
+				return nil
+			})
+		for n, want := range []struct {
+			state   core.TaskState
+			warned  int
+			request int64
+		}{{core.TaskCompleted, 0, 1}, {core.TaskCompleted, 1, 2}, {core.TaskFailed, 0, 3}, {core.TaskFailed, 0, 3}} {
+			got := budgetTurn(t, srv, n+1, 0, core.ExecutionConfig{})
+			if w := eventCount(t, srv, got.ID, "budget.warning"); got.State != want.state || w != want.warned || asked.Load() != want.request {
+				t.Fatalf("turn %d: %s %q, %d warnings, %d requests", n+1, got.State, got.Error, w, asked.Load())
+			}
+			if want.state == core.TaskFailed && (!strings.Contains(got.Error, "budget exceeded") || !strings.Contains(got.Error, "of its $2.50 (setting defaultSessionBudgetUsd)")) {
+				t.Fatalf("turn %d: %q", n+1, got.Error)
+			}
+			if want.state == core.TaskFailed {
+				srv.executor.flushEvents(got.ID)
+				evs, err := srv.Store.ListEvents(context.Background(), got.ID, 0, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				i := slices.IndexFunc(evs, func(ev *core.Event) bool { return ev.Type == "task.failed" })
+				if cost := evs[i].Data["cost_usd"]; cost != float64(3-n) { // turn 3 paid for a reply, turn 4 for none
+					t.Fatalf("turn %d: the client is told of a cost of %v", n+1, cost)
+				}
+			}
+			if n < 3 && (got.Spent == nil || *got.Spent.CostUSD != 1) {
+				t.Fatalf("turn %d: %+v", n+1, got.Spent)
+			}
+			if n == 2 {
+				var row struct {
+					TaskID string             `json:"task_id"`
+					Error  string             `json:"error"`
+					Spent  *core.TaskSpending `json:"spent"`
+				}
+				for end := time.Now().Add(20 * time.Second); row.TaskID == ""; time.Sleep(10 * time.Millisecond) {
+					if data, err := os.ReadFile(out); err == nil {
+						if err := json.Unmarshal(data, &row); err != nil {
+							t.Fatalf("%v: %s", err, data)
+						}
+					}
+					if time.Now().After(end) {
+						t.Fatal("budgetExceededCommand did not run")
+					}
+				}
+				if row.TaskID != "tsk_3" || row.Error != got.Error || *row.Spent.CostUSD != 1 {
+					t.Fatalf("%+v", row)
+				}
+			}
+		}
+	}
+	t.Run("memory", func(t *testing.T) { run(t, nil) })
+	t.Run("postgres", func(t *testing.T) { run(t, openPostgres(t)) })
+}
+
+// The order: the turn's own budget (--max-budget-usd), the agent's, the
+// default. "Unlimited" has none.
+func TestBudgetOrder(t *testing.T) {
+	for name, c := range map[string]struct {
+		setting   string
+		agent     float64
+		turn      core.ExecutionConfig
+		completed int // turns of a dollar before one fails; 4: none did
+	}{
+		"nothing set":            {"", 0, core.ExecutionConfig{}, 4},
+		"0 is none":              {`,"defaultSessionBudgetUsd":0`, 0, core.ExecutionConfig{}, 4},
+		"the default":            {`,"defaultSessionBudgetUsd":2.5`, 0, core.ExecutionConfig{}, 2},
+		"the agent's, higher":    {`,"defaultSessionBudgetUsd":0.5`, 1.5, core.ExecutionConfig{}, 4},
+		"the agent's, lower":     {`,"defaultSessionBudgetUsd":9`, 0.5, core.ExecutionConfig{}, 0},
+		"the turn's over both":   {`,"defaultSessionBudgetUsd":0.5`, 0.5, core.ExecutionConfig{MaxBudgetUSD: 1.5}, 4},
+		"the turn's, lower":      {`,"defaultSessionBudgetUsd":9`, 9, core.ExecutionConfig{MaxBudgetUSD: 0.5}, 0},
+		"without limit, by name": {`,"defaultSessionBudgetUsd":0.5`, 0, core.ExecutionConfig{Unlimited: true}, 4},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := budgetServer(t, nil, c.setting, nil)
+			for n := 1; n <= 4; n++ {
+				got := budgetTurn(t, srv, n, c.agent, c.turn)
+				if want := n <= c.completed; (got.State == core.TaskCompleted) != want {
+					t.Fatalf("turn %d: %s %q", n, got.State, got.Error)
+				}
+				if n > c.completed {
+					return
+				}
+			}
+		})
+	}
+}
+
+// What a subagent, a goal check and a compaction cost counts against the
+// conversation's budget, during the turn and in the next one.
+func TestSubagentsCountForTheSessionBudget(t *testing.T) {
+	var asked atomic.Int64
+	srv := budgetServer(t, nil, `,"defaultSessionBudgetUsd":6.5`, func(req model.Request) *model.Response {
+		if asked.Add(1) == 1 {
+			return &model.Response{Message: model.Message{Role: model.RoleAssistant,
+				ToolCalls: []model.ToolCall{{ID: "c1", Name: "task", Arguments: `{"agent_id":"agt_test","input":"look"}`}}}}
+		}
+		return nil
+	})
+	total := 0.0
+	add := func(task *core.Task) {
+		if task.Spent == nil || task.Spent.CostUSD == nil {
+			t.Fatalf("%s %q says no cost", task.State, task.Error)
+		}
+		total += *task.Spent.CostUSD + task.Spent.OthersUSD
+	}
+	first := budgetTurn(t, srv, 1, 0, core.ExecutionConfig{})
+	add(first)
+	// The subagent works in the background and may end after the turn: its
+	// cost is then the next turn's.
+	others := func() float64 { return first.Spent.OthersUSD + srv.ledger.other(first.SessionID, false) }
+	for end := time.Now().Add(20 * time.Second); others() < 1 && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if first.State != core.TaskCompleted || others() != 1 {
+		t.Fatalf("%s %q: the subagent cost $%v", first.State, first.Error, others())
+	}
+	if _, err := srv.executor.CheckGoal(context.Background(), first.SessionID, "it works"); err != nil {
+		t.Fatal(err)
+	}
+	if others() != 2 {
+		t.Fatalf("the subagent and the goal check cost $%v", others())
+	}
+	// Each request cost a dollar, whoever made it: the turn that passes 6.5 fails.
+	for n := 2; ; n++ {
+		turn := budgetTurn(t, srv, n, 0, core.ExecutionConfig{})
+		add(turn)
+		if failed := turn.State == core.TaskFailed; failed != (total > 6.5) {
+			t.Fatalf("turn %d: %s with $%.0f spent: %q", n, turn.State, total, turn.Error)
+		} else if failed {
+			if total != float64(asked.Load()) {
+				t.Fatalf("%d requests of a dollar, $%.0f counted", asked.Load(), total)
+			}
+			return
+		}
+	}
+}
+
+// Replies are added up before they are written, and none is lost at the end.
+func TestLedgerGathers(t *testing.T) {
+	st := &slowSpending{Store: store.NewMemory()}
+	l := newLedger(st)
+	started := time.Now()
+	var wg sync.WaitGroup
+	for range 50 {
+		wg.Go(func() {
+			for range 100 {
+				l.add(core.Spending{Day: "2026-12-24", Project: "/a", Model: "m", InputTokens: 1, CostUSD: 1})
+			}
+		})
+	}
+	wg.Wait()
+	if d := time.Since(started); d > 5*time.Second { // one write after another would take 250 s
+		t.Errorf("adding waited for the store: %s", d)
+	}
+	l.flush()
+	rows, err := st.ListSpending(context.Background(), "")
+	if err != nil || len(rows) != 1 || rows[0].CostUSD != 5000 || rows[0].InputTokens != 5000 {
+		t.Fatalf("%+v %v", rows, err)
+	}
+	if n := st.writes.Load(); n > 200 {
+		t.Errorf("%d writes for 5000 replies", n)
+	}
+}
+
+type slowSpending struct {
+	store.Store
+	writes atomic.Int64
+}
+
+func (s *slowSpending) AddSpending(ctx context.Context, sp core.Spending) error {
+	s.writes.Add(1)
+	time.Sleep(50 * time.Millisecond)
+	return s.Store.AddSpending(ctx, sp)
+}
+
+// BenchmarkConcurrentTurns is 64 conversations side by side, a turn of one
+// reply each time (ONLYBASH_TEST_DB_URL adds PostgreSQL).
+func BenchmarkConcurrentTurns(b *testing.B) {
+	run := func(b *testing.B, st store.Store) {
+		srv := budgetServer(b, st, os.Getenv("BENCH_SETTINGS"), nil)
+		budgetTurn(b, srv, 1, 0, core.ExecutionConfig{}) // makes the agent
+		ctx, id := context.Background(), atomic.Int64{}
+		b.SetParallelism(max(1, 64/goruntime.GOMAXPROCS(0)))
+		b.ResetTimer()
+		b.RunParallel(func(pb *testing.PB) {
+			for pb.Next() {
+				task := &core.Task{ID: fmt.Sprintf("tsk_b%d", id.Add(1)), AgentID: "agt_test", State: core.TaskAccepted, Input: "go", CreatedAt: core.Now(), Version: 1}
+				if err := srv.Store.CreateTask(ctx, task); err != nil {
+					b.Error(err)
+					return
+				}
+				if err := srv.executor.Run(ctx, task.ID); err != nil {
+					b.Error(err)
+					return
+				}
+				for {
+					if got, err := srv.Store.GetTask(ctx, task.ID); err != nil || got.State.Terminal() {
+						break
+					}
+					time.Sleep(5 * time.Millisecond)
+				}
+			}
+		})
+		b.StopTimer()
+		b.ReportMetric(float64(b.N)/b.Elapsed().Seconds(), "turns/s")
+	}
+	b.Run("file", func(b *testing.B) { run(b, nil) })
+	b.Run("postgres", func(b *testing.B) { run(b, openPostgres(b)) })
+}
+
+// BenchmarkRecordSpending is 64 runs of one project and model that record
+// replies side by side: the part of a turn that waits for the ledger.
+func BenchmarkRecordSpending(b *testing.B) {
+	run := func(b *testing.B, st store.Store) {
+		srv := budgetServer(b, st, "", nil)
+		b.SetParallelism(max(1, 64/goruntime.GOMAXPROCS(0)))
+		b.ResetTimer()
+		b.RunParallel(func(pb *testing.PB) {
+			spent := srv.spentBy(&core.Task{Metadata: map[string]string{ProjectDirKey: "/work"}}, &runTally{}, "")
+			for pb.Next() {
+				spent("fake-1", time.Now(), model.Usage{InputTokens: 10}, 1, true)
+			}
+		})
+		srv.ledger.flush()
+		b.StopTimer()
+		b.ReportMetric(float64(b.N)/b.Elapsed().Seconds(), "replies/s")
+	}
+	b.Run("file", func(b *testing.B) { run(b, nil) })
+	b.Run("postgres", func(b *testing.B) { run(b, openPostgres(b)) })
 }

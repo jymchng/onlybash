@@ -34,7 +34,7 @@ conversations, subagents included and counted once.
 
 ## Non-goals
 
-- Limits, warnings and plan usage. Attribution to skills or MCP servers.
+- Limits and warnings (added by card #358, see below) and plan usage. Attribution to skills or MCP servers.
 - The provider's bill: these are estimates, as in Claude Code.
 
 ## Design
@@ -76,6 +76,19 @@ of 0 is taken as unknown, and failed, cancelled and deleted runs are missing. Ru
 `w` 7 days (the default), `m` 30 days, `r` reload, with a line for loading, for nothing spent, and for an
 error. `onlybash usage` prints the same. The command and the route are the two new lines in the CLI and
 route inventories (PRD-036).
+
+## Budget, warning and all days (card #358, issue #49)
+
+- `defaultSessionBudgetUsd` limits a conversation that has no other budget. The order and
+  the rules are in [configuration.md](../configuration.md#budgets). What a turn cost is saved
+  with the task (`spent`), in the write that ends it, so both stores have it without a new
+  table. Only when the setting is in force are a conversation's earlier turns read.
+- Claude Code has `--max-budget-usd` for print mode and documents no default budget and no
+  warning, so nothing here differs from it unless you set one.
+- Replies are gathered for 250 ms and written as sums. Before, each reply was a write of its
+  own, and in PostgreSQL all runs of a project and model wait for the same row. The price: a
+  crash can lose the last moment, where a reply was safe before.
+- `/usage`: `a` for all days, by month, and bars.
 
 ## Privacy
 

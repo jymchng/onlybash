@@ -460,7 +460,9 @@ type Task struct {
 	AcceptedAt     *time.Time        `json:"accepted_at,omitempty"`
 	StartedAt      *time.Time        `json:"started_at,omitempty"`
 	FinishedAt     *time.Time        `json:"finished_at,omitempty"`
-	Version        int64             `json:"version"`
+	// Spent is set when the task ends; nil when it made no model call.
+	Spent   *TaskSpending `json:"spent,omitempty"`
+	Version int64         `json:"version"`
 }
 
 // Event is a recorded task/session event (progress stream and audit trail).

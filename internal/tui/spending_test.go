@@ -69,7 +69,7 @@ func TestUsageSheetSpending(t *testing.T) {
 	finish(press(rune1('d')))
 	sees("All conversations, today", "$1.50 + unknown", "1.5k tokens", "/work/a", "(no project)", "<$0.01", "Deleted conversations count", "--no-session-persistence do not", "modelPricing")
 	m.width, m.height = 60, 24 // the list is longer than the window: its keys show all the same
-	if text := strings.Join(strings.Fields(stripANSI(m.renderInfoSheet(60))), " "); !strings.Contains(text, "more") || !strings.Contains(text, "d today · w 7 days · m 30 days · r reload") {
+	if text := strings.Join(strings.Fields(stripANSI(m.renderInfoSheet(60))), " "); !strings.Contains(text, "more") || !strings.Contains(text, "d today · w 7 days · m 30 days · a all · r reload") {
 		t.Errorf("the keys are out of sight:\n%s", text)
 	}
 	m.width, m.height = 100, 60
@@ -92,5 +92,33 @@ func TestUsageSheetSpending(t *testing.T) {
 	sees("onlybash restart")
 	if asked != "/v1/spending?days=30" {
 		t.Error("reload asks for the days shown:", asked)
+	}
+}
+
+// Card #358: all days are shown by month, with a bar for what each cost; and
+// what a warning and a small amount say.
+func TestSpendingOfAllDays(t *testing.T) {
+	t.Parallel()
+	usd := func(v float64) *float64 { return &v }
+	text := strings.Join(SpendingLines(&core.SpendingReport{Total: core.SpendingGroup{Tokens: 30, CostUSD: usd(12)},
+		ByDay: []core.SpendingGroup{{Name: "2026-12", Tokens: 20, CostUSD: usd(10)}, {Name: "2026-11", Tokens: 5, CostUSD: usd(2)}, {Name: "2026-10", Tokens: 5, UnpricedTokens: 5}}}), "\n")
+	for _, want := range []string{"All conversations, since the first day", "By month", "2026-12  $10.00   20 tokens      " + strings.Repeat("▇", 10) + "\n", "2026-11  $2.00    5 tokens       ▇▇\n", "2026-10  unknown  5 tokens\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in:\n%s", want, text)
+		}
+	}
+	m := agentModel()
+	m = update(t, m, eventMsg{ev: &core.Event{Type: "budget.warning", Data: map[string]any{"used_cost": 4.1, "max_cost": 5.0, "session": true}}})
+	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "⚠ $4.10 of this conversation's $5.00 budget is spent (82%)") {
+		t.Errorf("warning: %q", out)
+	}
+	for _, kind := range []string{"task.failed", "task.cancelled"} {
+		m = update(t, m, eventMsg{ev: &core.Event{Type: kind, Data: map[string]any{"error": "budget exceeded", "cost_usd": 1.5, "tokens": 10.0}}})
+	}
+	if m.sessCost != 3 || m.sessTokens != 20 {
+		t.Errorf("turns that did not complete are paid for: $%v, %d tokens", m.sessCost, m.sessTokens)
+	}
+	if got := RenderCost(&Options{Plain: true}, "Brewed", 0, 5, 0.004); !strings.Contains(got, " · <$0.01") {
+		t.Errorf("a cost below a cent: %q", got)
 	}
 }

@@ -19,6 +19,42 @@ type BudgetMeter struct {
 	used      model.Usage
 	cost      float64
 	turns     int
+	session   *SessionBudget
+	warned    bool // nearBudget has said it
+}
+
+// SessionBudget is what a conversation may cost. Earlier is what it cost
+// without the run that asks; it may grow while that runs.
+type SessionBudget struct {
+	LimitUSD float64
+	Earlier  func() float64
+}
+
+// budget is the dollar budget in force and what counts against it. A limit of
+// 0 is none.
+func (m *BudgetMeter) budget() (used, limit float64) {
+	used, limit = m.Cost(), m.exec.MaxBudgetUSD
+	if m.session != nil {
+		used, limit = used+m.session.Earlier(), m.session.LimitUSD
+	}
+	return used, limit
+}
+
+// nearBudget reports, once, that 80% of the dollar budget is spent.
+func (m *BudgetMeter) nearBudget() (used, limit float64, news bool) {
+	used, limit = m.budget()
+	if limit <= 0 || used < 0.8*limit {
+		return used, limit, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	news, m.warned = !m.warned, true
+	return used, limit, news
+}
+
+// sessionSpent says that the conversation's budget is used up.
+func sessionSpent(used, limit float64) string {
+	return fmt.Sprintf("this conversation cost $%.4f of its $%.2f (setting defaultSessionBudgetUsd). Raise the setting to go on, or start a new conversation", used, limit)
 }
 
 // NewMeter returns a meter for one run. A zero startedAt means "now".
@@ -44,15 +80,19 @@ func (m *BudgetMeter) Add(u model.Usage, pricing model.Pricing, now time.Time) e
 	m.used.CacheWrite += u.CacheWrite
 	m.cost += model.UsageCost(u, pricing)
 	tokens := m.used.Total()
-	cost := m.cost
 	m.mu.Unlock()
+	cost, limit := m.budget()
 
 	var breaches []string
 	if m.exec.MaxTokens > 0 && tokens > m.exec.MaxTokens {
 		breaches = append(breaches, fmt.Sprintf("tokens %d/%d", tokens, m.exec.MaxTokens))
 	}
-	if m.exec.MaxBudgetUSD > 0 && cost > m.exec.MaxBudgetUSD {
-		breaches = append(breaches, fmt.Sprintf("cost $%.4f/$%.4f", cost, m.exec.MaxBudgetUSD))
+	if limit > 0 && cost > limit {
+		text := fmt.Sprintf("cost $%.4f/$%.4f", cost, limit)
+		if m.session != nil {
+			text = sessionSpent(cost, limit)
+		}
+		breaches = append(breaches, text)
 	}
 	if m.exec.MaxRuntimeSec > 0 {
 		limit := time.Duration(m.exec.MaxRuntimeSec) * time.Second

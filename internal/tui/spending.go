@@ -6,6 +6,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -33,7 +34,9 @@ type spendingMsg struct {
 }
 
 // spendingKeys choose the days shown; d and w are Claude Code's.
-var spendingKeys = map[string]int{"d": 1, "w": 7, "m": 30}
+var spendingKeys = map[string]int{"d": 1, "w": 7, "m": 30, "a": -1}
+
+const spendingHint = "d today · w 7 days · m 30 days · a all · r reload"
 
 // loadSpending asks for the last days' report; 0 keeps the days shown.
 func (m *model) loadSpending(days int) tea.Cmd {
@@ -86,7 +89,11 @@ func (m *model) spendingTab() []string {
 // SpendingLines is a report as plain text.
 func SpendingLines(r *core.SpendingReport) []string {
 	period := fmt.Sprintf("the last %d days", r.Days)
-	if r.Days == 1 {
+	days := "By day"
+	switch r.Days {
+	case 0:
+		period, days = "since the first day", "By month"
+	case 1:
 		period = "today"
 	}
 	out := []string{"All conversations, " + period}
@@ -96,7 +103,7 @@ func SpendingLines(r *core.SpendingReport) []string {
 	groups := []struct {
 		title string
 		rows  []core.SpendingGroup
-	}{{"", []core.SpendingGroup{r.Total}}, {"By day", r.ByDay}, {"By project", r.ByProject}, {"By model", r.ByModel}}
+	}{{"", []core.SpendingGroup{r.Total}}, {days, r.ByDay}, {"By project", r.ByProject}, {"By model", r.ByModel}}
 	name := func(title string, g core.SpendingGroup) string {
 		switch {
 		case title == "":
@@ -110,7 +117,12 @@ func SpendingLines(r *core.SpendingReport) []string {
 		}
 		return spendingName(g.Name)
 	}
-	nameW, costW := 0, 0
+	nameW, costW, most := 0, 0, 0.0
+	for _, d := range r.ByDay {
+		if d.CostUSD != nil {
+			most = max(most, *d.CostUSD)
+		}
+	}
 	for _, g := range groups {
 		for _, row := range g.rows {
 			nameW = max(nameW, lipgloss.Width(name(g.title, row)))
@@ -123,8 +135,13 @@ func SpendingLines(r *core.SpendingReport) []string {
 		}
 		for _, row := range g.rows {
 			n, cost := name(g.title, row), spendingCost(row)
-			out = append(out, "  "+n+strings.Repeat(" ", nameW-lipgloss.Width(n)+2)+
-				cost+strings.Repeat(" ", costW-len(cost)+2)+humanTokens(row.Tokens)+" tokens")
+			line := "  " + n + strings.Repeat(" ", nameW-lipgloss.Width(n)+2) +
+				cost + strings.Repeat(" ", costW-len(cost)+2) + humanTokens(row.Tokens) + " tokens"
+			if g.title == days && len(g.rows) > 1 && row.CostUSD != nil && *row.CostUSD > 0 {
+				tok := humanTokens(row.Tokens)
+				line += strings.Repeat(" ", max(0, 7-len(tok))+1) + strings.Repeat("▇", int(math.Ceil(10**row.CostUSD/most)))
+			}
+			out = append(out, line)
 		}
 	}
 	out = append(out, "", "Estimated from token counts and the prices in effect at the time.", "Deleted conversations count.", "Runs with --no-session-persistence do not.")
@@ -141,10 +158,36 @@ func spendingCost(g core.SpendingGroup) string {
 		return "unknown"
 	case g.UnpricedTokens > 0:
 		return fmt.Sprintf("$%.2f + unknown", *g.CostUSD)
-	case *g.CostUSD > 0 && *g.CostUSD < 0.01:
+	}
+	return Dollars(*g.CostUSD)
+}
+
+// Dollars is an amount for a person: one below a cent is not shown as nothing.
+func Dollars(usd float64) string {
+	if usd > 0 && usd < 0.01 {
 		return "<$0.01"
 	}
-	return fmt.Sprintf("$%.2f", *g.CostUSD)
+	return fmt.Sprintf("$%.2f", usd)
+}
+
+// BudgetWarning words the budget.warning event.
+func BudgetWarning(data map[string]any) string {
+	used, _ := data["used_cost"].(float64)
+	limit, _ := data["max_cost"].(float64)
+	whose, then := "this turn's", "The turn ends when it is used up"
+	if data["session"] == true {
+		whose, then = "this conversation's", "It ends there; the setting defaultSessionBudgetUsd raises it"
+	}
+	return fmt.Sprintf("%s of %s $%.2f budget is spent (%d%%). %s", Dollars(used), whose, limit, int(100*used/limit+0.5), then)
+}
+
+// addLostTurn counts a turn that failed or was stopped for the session: its
+// replies are paid for.
+func (m *model) addLostTurn(ev *core.Event) {
+	usd, _ := ev.Data["cost_usd"].(float64)
+	tokens, _ := ev.Data["tokens"].(float64)
+	m.sessCost += usd
+	m.sessTokens += int64(tokens)
 }
 
 // homeShort writes the home folder as ~.

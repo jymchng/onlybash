@@ -43,6 +43,9 @@ type Server struct {
 	// TaskActive reports whether a task (a subagent's too) still runs in
 	// this process. Optional.
 	TaskActive func(taskID string) bool
+
+	// FlushSpending writes what was spent and is not yet in the store.
+	FlushSpending func()
 	// ActiveTasks counts the turns that run in this process. Optional.
 	ActiveTasks      func() int
 	load             load                  // load.go

@@ -66,13 +66,18 @@ func (s *spending) anyUnpriced() bool {
 // counted.
 func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt time.Time, u model.Usage) error {
 	p := st.spending.price(cfg, modelName)
-	if limit := st.exec.MaxBudgetUSD; limit > 0 && !p.HasPrice() && st.spending.addUnpriced(modelName) {
+	if _, limit := st.meter.budget(); limit > 0 && !p.HasPrice() && st.spending.addUnpriced(modelName) {
 		e.emit(cfg, "budget.unpriced", map[string]any{"model": modelName, "max_cost": limit})
 	}
 	if cfg.Spent != nil {
 		cfg.Spent(modelName, sentAt, u, model.UsageCost(u, p.At(sentAt)), p.HasPrice())
 	}
-	return st.meter.Add(u, p.At(sentAt), e.now(cfg))
+	err := st.meter.Add(u, p.At(sentAt), e.now(cfg))
+	if used, limit, news := st.meter.nearBudget(); news && err == nil {
+		// For the person: nothing puts it into the conversation.
+		e.emit(cfg, "budget.warning", map[string]any{"used_cost": used, "max_cost": limit, "session": st.meter.session != nil})
+	}
+	return err
 }
 
 // meteredComplete makes a model call that is not a turn of the loop (a
