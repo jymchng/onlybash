@@ -1506,7 +1506,7 @@ func taskPermissionSettings(task *core.Task) (*config.PermissionSettings, error)
 	}
 	flag, err := config.ParseTaskFlag(task.Metadata[flagKey], false)
 	if err != nil {
-		return nil, fmt.Errorf("nothing was run: %w", err)
+		return nil, errs.Errorf("nothing was run: %w", err)
 	}
 	p, err := config.ReadTaskPermissions(settingsDir(task), ruleSources(task), flag)
 	if err != nil {

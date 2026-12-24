@@ -1031,7 +1031,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 		_ = e.checkpoint(context.WithoutCancel(ctx), st, "cancelled")
 		e.transitionTask(st.cfg, core.TaskCancelled, "", "cancelled")
 		e.emit(st.cfg, "task.cancelled", endPayload(st, "reason", "cancelled"))
-		return fmt.Errorf("%w: stopped after turn %d", ErrCancelled, st.turn)
+		return errs.Errorf("%w: stopped after turn %d", ErrCancelled, st.turn)
 	}
 	// Context ended without an operator cancel: the wall clock ran out.
 	err := errs.Errorf("%w: run deadline reached after turn %d", ErrBudgetExceeded, st.turn)

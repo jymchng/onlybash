@@ -67,7 +67,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// the child's own run stops, and its end says why.
 	if perms, err := taskPermissionSettings(d.parent); err == nil {
 		if rule, from := taskPermissionRules(d.parent, perms).RefusesAgent(child.Name); rule != "" {
-			return "", fmt.Errorf("the rule %q in %s refuses the subagent %s", rule, from, child.Name)
+			return "", errs.Errorf("the rule %q in %s refuses the subagent %s", rule, from, child.Name)
 		}
 	}
 
