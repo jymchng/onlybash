@@ -61,7 +61,7 @@ type Executor struct {
 	toldSwitches map[string]string
 	// endDue are the reasons of the SessionEnd hooks that wait for a turn to
 	// end, and ended the last task they ran after, both by session.
-	endDue, ended map[string]string
+	endDue, ended map[string]*sessionEnd
 	asyncHooks    hooks.Async
 }
 
@@ -75,8 +75,8 @@ func (s *Server) NewExecutor() *Executor {
 		engineOpts: runtime.Options{},
 
 		toldSwitches: map[string]string{},
-		endDue:       map[string]string{},
-		ended:        map[string]string{},
+		endDue:       map[string]*sessionEnd{},
+		ended:        map[string]*sessionEnd{},
 	}
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e

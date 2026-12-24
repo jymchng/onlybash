@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // turn runs a prompt of a session as a client would; session "" makes one.
@@ -225,6 +227,66 @@ func TestSessionEndHangIsCut(t *testing.T) {
 	}
 	if d := time.Since(began); d > 10*time.Second {
 		t.Errorf("took %s", d)
+	}
+}
+
+// onceStore calls then once, after a look at the tasks while an end is due.
+type onceStore struct {
+	store.Store
+	due  func() bool
+	then func()
+	did  atomic.Bool
+}
+
+func (s *onceStore) ListTasks(ctx context.Context, f store.TaskFilter) ([]*core.Task, error) {
+	tasks, err := s.Store.ListTasks(ctx, f)
+	if s.due() && !s.did.Swap(true) {
+		s.then()
+	}
+	return tasks, err
+}
+
+// The last turn is over at the moment its session is ended and takes the
+// hooks: who ends it, and who ends it again meanwhile, waits for them and hears
+// what they said (card #419).
+func TestSessionEndTakenByTheTurn(t *testing.T) {
+	h := newHookHarness(t, texts(1))
+	h.logging("touch began; while [ ! -e go ]; do sleep 0.02; done; echo cannot save >&2; exit 1", hooks.SessionEnd)
+	e, id := h.srv.executor, ""
+	h.srv.Store = &onceStore{Store: h.srv.Store, due: func() bool {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		return len(e.endDue) > 0
+	}, then: func() { // between the look for a busy turn and the hooks
+		go e.turnOver(context.Background(), id)
+		for deadline := time.Now().Add(10 * time.Second); !fileExists(filepath.Join(h.project, "began")); time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Error("the turn did not take the hooks")
+				return
+			}
+		}
+	}}
+	id = h.turn("", "one", nil).SessionID
+	said := make(chan string, 2)
+	go func() { said <- h.end(id, "other") }()
+	for !fileExists(filepath.Join(h.project, "began")) && !t.Failed() {
+		time.Sleep(5 * time.Millisecond)
+	}
+	go func() { said <- h.end(id, "clear") }()
+	select {
+	case body := <-said:
+		t.Errorf("answered while the hooks run: %s", body)
+		said <- body
+	case <-time.After(200 * time.Millisecond):
+	}
+	h.write(filepath.Join(h.project, "go"), "")
+	for range 2 {
+		if body := <-said; !strings.Contains(body, "cannot save") {
+			t.Errorf("said %s", body)
+		}
+	}
+	if got := h.logged(); got != "SessionEnd other" {
+		t.Errorf("ran\n%s", got)
 	}
 }
 
