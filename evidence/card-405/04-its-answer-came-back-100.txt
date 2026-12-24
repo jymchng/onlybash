@@ -1,0 +1,40 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/run-100/proj
+
+❯ /fork too early
+  ⎿  Nothing to fork yet. Send a message first.
+
+❯ Plan the release
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Plan the release
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /subtask wait: count the tests
+  ⎿  A subagent with this conversation works on it. Its answer comes back here.
+
+❯ Meanwhile, a prompt of mine
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Meanwhile, a prompt of mine
+
+✻ Pondered for 0s · 120 tokens
+
+● Agent "wait: count the tests" finished · 6s
+
+Thought for 0s
+
+● The subagent answered: Done: count the tests
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

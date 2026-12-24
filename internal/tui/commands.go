@@ -141,6 +141,10 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return m.resumeCommand(args)
 	case "/branch":
 		return m.branchCommand(args)
+	case "/fork":
+		return m.forkCommand(args)
+	case "/subtask":
+		return m.subtaskCommand(args)
 	case "/diff":
 		m.diffCommand()
 		return nil

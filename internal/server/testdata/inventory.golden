@@ -79,6 +79,7 @@ POST /v1/sessions/{session_id}/hooks
 POST /v1/sessions/{session_id}/messages
 POST /v1/sessions/{session_id}/pause
 POST /v1/sessions/{session_id}/rewind
+POST /v1/sessions/{session_id}/subtasks
 POST /v1/sessions/{session_id}/workflows
 POST /v1/shells/{shell_id}/kill
 POST /v1/tasks/{task_id}/background

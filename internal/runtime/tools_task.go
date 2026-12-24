@@ -203,13 +203,9 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 				if cfg.Session != nil {
 					sid = cfg.Session.ID
 				}
-				cfg.Shells.AgentStarted(sid)
-				go func() {
-					bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Hour)
-					defer cancel()
-					answer, err := e.delegator.Delegate(bg, args.AgentID, args.Input)
-					cfg.Shells.agentEnded(sid, agentNotice(args.Description, args.AgentID, answer, err), agentRow(args.Description, args.AgentID, err))
-				}()
+				cfg.Shells.InBackground(ctx, sid, args.Description, args.AgentID, func(bg context.Context) (string, error) {
+					return e.delegator.Delegate(bg, args.AgentID, args.Input)
+				})
 				return toolResult{Data: map[string]any{
 					"agent_id": args.AgentID,
 					"status":   "dispatched",

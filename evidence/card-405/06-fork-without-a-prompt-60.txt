@@ -1,0 +1,40 @@
+❯ Meanwhile, a prompt of mine
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Meanwhile, a prompt of
+  mine
+
+✻ Pondered for 0s · 120 tokens
+
+● Agent "wait: count the tests" finished · 6s
+
+Thought for 0s
+
+● The subagent answered: Done: count the tests
+
+✻ Noodled for 0s · 120 tokens
+
+❯ wait: a long turn
+
+❯ /fork write the notes
+  ⎿  Copy running in the background: write the notes
+     (ses_my1wj8nuc3ca62111bda5d10). You stay here; onlybash
+     attach ses_my1wj8nuc3ca62111bda5d10 opens it.
+
+Thought for 6s
+
+● Done: a long turn
+
+✻ Brewed for 6s · 120 tokens
+
+❯ /fork
+  ⎿  Copy waiting in the background: Plan the release (Fork)
+     (ses_my1wjfpee0c60dbf06e0eb51). You stay here; onlybash
+     attach ses_my1wjfpee0c60dbf06e0eb51 opens it for its
+     first prompt.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
