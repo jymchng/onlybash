@@ -68,8 +68,8 @@ there for one retry (`r`, or Enter for later; see
 approvable, the tool calls a rule or the sandbox
 refused in this conversation. Esc clears the search, then closes; what
 changed goes to the transcript (`⎿ Added allow rule …`), nothing when
-nothing did. Claude Code's Auto mode tab is left out: OnlyBash has no
-auto-mode classifier rules. `/permissions list` prints the mode, its
+nothing did. There is no Auto mode tab yet: the rules of
+[auto mode's judge](configuration.md#auto-mode) are edited in the settings file. `/permissions list` prints the mode, its
 shift+tab cycle and the rules as text; `/permissions allow|ask|deny <rule>`
 saves a rule to the project's `settings.local.json` (`--user` for user
 settings) and `remove` deletes one.

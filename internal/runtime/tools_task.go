@@ -187,6 +187,9 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 			if args.Input == "" {
 				return errorResult("input is required")
 			}
+			if r := e.permitAgent(ctx, cfg, args.AgentID, args.Input); r != nil {
+				return *r
+			}
 			// Every subagent runs in the background (owner's rule): the call
 			// returns at once, the agent works on, and its answer arrives as
 			// a task notification. wait and run_in_background are still

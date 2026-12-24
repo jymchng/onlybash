@@ -184,6 +184,8 @@ type Config struct {
 	// NoBypass and NoAuto are permissions.disableBypassPermissionsMode and
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
+	// Judge reads calls before auto mode runs them (auto_judge.go).
+	Judge *Judge
 	// NoPrompts is permissions.denyInsteadOfPrompting: what would ask is
 	// refused, and 20 refusals in a row end the turn.
 	NoPrompts bool

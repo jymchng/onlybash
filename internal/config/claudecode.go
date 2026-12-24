@@ -32,7 +32,7 @@ func init() {
 	allowedMcpServers allowedProviders allowManagedMcpServersOnly
 	allowManagedPermissionRulesOnly alwaysThinkingEnabled askUserQuestionTimeout appendPlugins attribution
 	attributionProject attributionProjectPolicy autoConnectIde autoContinueAtUsageLimit autoInstallIdeExtension
-	autoMode autoScrollEnabled autoUpdatesChannel availableModelsMatch
+	autoScrollEnabled autoUpdatesChannel availableModelsMatch
 	awaySummaryEnabled awsAuthRefresh awsCredentialExport bashEditDiffEnabled bashOutputMaxChars
 	blockedMarketplaces browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled claudeMd
 	claudeMdExcludes companyAnnouncements copyFullResponse copyOnSelect crossSessionInbound
@@ -162,6 +162,12 @@ func decodeKnown(data []byte, s *Settings) error {
 			s.Permissions = &PermissionSettings{}
 		}
 		s.Permissions.DisableAutoMode = "disable"
+	}
+	if s.AutoMode != nil {
+		if s.Permissions == nil {
+			s.Permissions = &PermissionSettings{}
+		}
+		s.Permissions.AutoMode = *s.AutoMode // taskPermissions reads it there
 	}
 	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
 	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks

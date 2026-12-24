@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -194,6 +195,9 @@ type Settings struct {
 	VimInsertModeRemaps map[string]string `json:"vimInsertModeRemaps,omitempty"`
 	// OutputStyle names the style of the model's answers (output_styles.go).
 	OutputStyle string `json:"outputStyle,omitempty"`
+	// AutoMode are the rules of auto mode's judge, in plain words. No file in
+	// a project counts.
+	AutoMode *core.AutoModeRules `json:"autoMode,omitempty"`
 	// AutoMemoryEnabled controls loading and saving learned project notes.
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
@@ -330,6 +334,9 @@ type PermissionSettings struct {
 	DenyInsteadOfPrompting bool `json:"denyInsteadOfPrompting,omitempty"`
 	// BlockReads and BlockWrites are Claude Code's and do nothing here;
 	// Limits says so.
+	// AutoMode is Settings.AutoMode, of the person's and managed settings.
+	AutoMode core.AutoModeRules `json:"-"`
+
 	BlockReads  bool `json:"blockReadsOutsideWorkingDirectories,omitempty"`
 	BlockWrites bool `json:"blockWritesOutsideWorkingDirectories,omitempty"`
 }
@@ -631,6 +638,10 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 				s.CleanupPeriodDays = nil
 				s.drop(p, "it deletes conversations of every folder", "cleanupPeriodDays")
 			}
+			if s.AutoMode != nil {
+				s.AutoMode = nil
+				s.drop(p, "put it into your own settings: a file in the project cannot change what auto mode allows", "autoMode")
+			}
 			if s.AxScreenReader != nil {
 				s.AxScreenReader = nil
 				s.drop(p, noScreenReader, "axScreenReader")
@@ -640,6 +651,10 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 				if strings.EqualFold(k, envvar.FileMentions) { // as in Claude Code
 					delete(s.Env, k)
 					s.drop(p, "only your own settings can turn off @file mentions", "env."+k)
+				}
+				if strings.EqualFold(k, envvar.AutoModeModel) || strings.EqualFold(k, "CLAUDE_CODE_AUTO_MODE_MODEL") {
+					delete(s.Env, k)
+					s.drop(p, "only your own settings choose the model that checks calls in auto mode", "env."+k)
 				}
 				if strings.EqualFold(k, envvar.ScreenReader) || strings.EqualFold(k, envvar.ScreenReaderCC) {
 					delete(s.Env, k)
@@ -817,6 +832,12 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.AutoMemoryEnabled != nil {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
+	}
+	if o.AutoMode != nil {
+		sum := &core.AutoModeRules{}
+		sum.Add(s.AutoMode)
+		sum.Add(o.AutoMode)
+		s.AutoMode = sum
 	}
 	str(&s.AutoMemoryDirectory, o.AutoMemoryDirectory)
 	if o.InstructionIndex != nil {
@@ -1346,6 +1367,7 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 			out.DenyInsteadOfPrompting = true
 		}
 		if p != nil {
+			out.AutoMode.Add(&p.AutoMode)
 			out.BlockReads, out.BlockWrites = out.BlockReads || p.BlockReads, out.BlockWrites || p.BlockWrites
 		}
 	}

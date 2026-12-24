@@ -726,7 +726,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -854,6 +854,8 @@ in a skill ran while the skill was loaded
 `model` has no known price, so its spend is not counted and the budget cannot
 end the run. It is sent once per run and model; the run goes on.
 
+`auto_mode.check` is one request of [auto mode's judge](configuration.md#auto-mode): `tool`, `model`, `duration_ms`,
+`tokens`, `decision` (`allow`, `block`, or `none` with an `error`) and the `rule` that blocked.
 `budget.warning` (`used_cost`, `max_cost`, `session`) says that 80% of the dollar
 budget is spent. `session` is true when it is the conversation's
 (`defaultSessionBudgetUsd`), false when it is the run's own. It is sent once for

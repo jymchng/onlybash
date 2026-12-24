@@ -6,6 +6,7 @@ package runtime
 //
 //	mode          file edits   commands                          web, MCP
 //	auto          run          risky ones refused with a reason   run
+//	                           (a model judges what would run, auto_judge.go)
 //	manual        ask          ask unless read-only               ask
 //	acceptEdits   run          ask unless read-only or mkdir/…    ask
 //	plan          refused      read-only only                     web runs, MCP asks
@@ -54,6 +55,7 @@ type Modes struct {
 	rules    map[string]map[string]bool
 	override map[string]bool
 	auto     map[string]*autoState // what auto mode blocked (auto_blocks.go)
+	said     map[string]*said      // what the person wrote (auto_judge.go)
 	held     map[string]bool       // questions whose time limit was lifted
 	unsaved  map[string]bool       // Save failed: the next Set tries again
 }
@@ -265,6 +267,9 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return nil
 	case decision == ruleAsk:
 		return e.ask(ctx, cfg, class, tool, detail, true, asked)
+	case decision == ruleAllow && mode == core.PermAuto && hookedRule(ctx, ruleNone) != ruleAllow && cfg.judged(class, tool, detail):
+		// The rule lets it run; the judge may still stop it.
+		return e.autoJudge(ctx, cfg, class, tool, detail)
 	case decision == ruleAllow && (mode != core.PermPlan || (class != permEdit && class != permExec)):
 		return nil
 	}
@@ -314,7 +319,10 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return nil
 	}
 	if sensitive && policy != core.ApprovalNever {
-		return e.autoBlocked(ctx, cfg, class, tool, detail)
+		return e.autoBlocked(ctx, cfg, class, tool, detail, "")
+	}
+	if r := e.autoJudge(ctx, cfg, class, tool, detail); r != nil {
+		return r
 	}
 	cfg.Modes.autoRan(cfg, class, detail)
 	return nil

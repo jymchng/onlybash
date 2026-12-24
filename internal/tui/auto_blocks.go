@@ -362,3 +362,14 @@ func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool
 		line(st.dim.Render("↑/↓ to navigate · " + keys + "esc to close"))
 	}
 }
+
+// blockRule names the rule that auto mode's judge gave for a block, " · [Git
+// Destructive]", or is "" for one of the fixed rules.
+func blockRule(summary string) string {
+	_, rest, ok := strings.Cut(summary, "after a model checked it ([")
+	rule, _, end := strings.Cut(rest, "]")
+	if !ok || !end {
+		return ""
+	}
+	return " · [" + rule + "]"
+}

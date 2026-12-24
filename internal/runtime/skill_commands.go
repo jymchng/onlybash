@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -127,10 +128,16 @@ func (e *EngineImpl) skillCommand(cfg *Config, ws *Workspace, sk skills.Skill, p
 		session = cfg.Session.ID
 	}
 	always := mode == core.PermAuto && e.approvalPolicy(cfg) == core.ApprovalAlways
+	own, theirs := cfg.Rules, &PermissionRules{Allow: sk.AllowedTools}
+	if mode == core.PermAuto && cfg.Judge != nil { // what the judge has to see runs as its own call
+		if own = cfg.autoRules(); slices.ContainsFunc(theirs.Allow, broadRule) || cfg.Judge.Rules.ClassifyAllShell {
+			theirs = nil
+		}
+	}
 	switch {
-	case allows(cfg.Rules),
+	case allows(own),
 		// What the person approved is theirs to change, not a skill's.
-		allows(&PermissionRules{Allow: sk.AllowedTools}) && !touchesApprovals(cmd),
+		allows(theirs) && !touchesApprovals(cmd),
 		cfg.Modes.allowed(session, exactLine+cmd),
 		commandAllowedBySession(cfg.Modes, session, cmd, cfg.Workspace) && blockedWrites(cfg, cmd) == nil,
 		readsOnly && (mode != core.PermAuto || !sensitive && !always),

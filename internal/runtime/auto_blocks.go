@@ -217,28 +217,39 @@ func (r *Modes) QuestionHeld(approvalID string, done bool) bool {
 	return held
 }
 
+// approvableBlock reports whether a person can approve a blocked action by
+// what is shown of it: an edit is known by its path only, which does not say
+// what changes.
+func approvableBlock(class permClass, detail string) bool {
+	return class != permEdit && len(detail) <= maxBlockDetail
+}
+
 // autoBlocked refuses an action auto mode found risky, unless the person
-// approved exactly it, or answers so now.
-func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permClass, tool, detail string) *toolResult {
+// approved exactly it, or answers so now. why is what the judge says, "" for
+// the fixed checks.
+func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permClass, tool, detail, why string) *toolResult {
+	because, reason := "because it could be destructive or reach outside the project", "It could be destructive or reach outside the project."
+	if why != "" {
+		because, reason = "after a model checked it ("+why+")", why
+	}
 	writes := ""
 	if class == permExec {
 		if w := writesElsewhere(cfg, detail, cfg.Workspace); w != nil {
 			writes = " It would write to " + w.list() + "."
 		}
 	}
-	refusal := errorResult("Auto mode blocked this action because it could be destructive or reach outside the project: %s.%s Do not try to get the same effect another way. If it is needed, tell the user what you want to run and why; they can allow it in /permissions (Recently blocked), run it themselves or switch modes (shift+tab).", detail, writes)
+	refusal := errorResult("Auto mode blocked this action %s: %s.%s Do not try to get the same effect another way. If it is needed, tell the user what you want to run and why; they can allow it in /permissions (Recently blocked), run it themselves or switch modes (shift+tab).", because, detail, writes)
 	if cfg.Session == nil || cfg.Modes == nil {
 		return &refusal
 	}
 	session, action := cfg.Session.ID, autoAction{tool, detail}
-	// An edit is known by its path only, which does not say what changes.
-	approvable := class == permExec && len(detail) <= maxBlockDetail
+	approvable := approvableBlock(class, detail)
 	if approvable && cfg.Modes.useApproval(session, action) {
 		return nil
 	}
 	due, limited := cfg.Modes.countBlock(session)
 	if due && approvable {
-		if r, answered := e.askBlocked(ctx, cfg, class, action, writes, limited); answered {
+		if r, answered := e.askBlocked(ctx, cfg, class, action, reason+writes, limited); answered {
 			return r
 		}
 	}
@@ -248,7 +259,7 @@ func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permCla
 	}
 	cfg.Modes.listBlock(session, autoBlock{exact: detail, AutoBlock: core.AutoBlock{
 		ID: core.NewID("blk_"), Tool: tool, Detail: visibleCommand(shown), At: e.now(cfg), Approvable: approvable,
-		Reason: "Auto mode: it could be destructive or reach outside the project." + writes,
+		Reason: "Auto mode: " + strings.ToLower(reason[:1]) + reason[1:] + writes,
 	}})
 	return &refusal
 }
@@ -256,7 +267,7 @@ func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permCla
 // askBlocked asks about a blocked command: the PermissionRequest hooks, then
 // the permission prompt tool or the person. answered is false when there is
 // none of them or the time ran out.
-func (e *EngineImpl) askBlocked(ctx context.Context, cfg *Config, class permClass, a autoAction, writes string, limited bool) (_ *toolResult, answered bool) {
+func (e *EngineImpl) askBlocked(ctx context.Context, cfg *Config, class permClass, a autoAction, reason string, limited bool) (_ *toolResult, answered bool) {
 	session := cfg.Session.ID
 	allow := func(always bool) (*toolResult, bool) {
 		cfg.Modes.allowBlocked(session, a, always)
@@ -283,7 +294,7 @@ func (e *EngineImpl) askBlocked(ctx context.Context, cfg *Config, class permClas
 		Kind:     core.QuestionPermission,
 		Action:   ActionAutoBlock,
 		Header:   "Blocked by auto mode",
-		Question: visibleCommand(a.detail) + "\n\nIt could be destructive or reach outside the project." + writes + " Do you want to allow it?",
+		Question: blockedText(class, a) + "\n\n" + reason + " Do you want to allow it?",
 		Options: []core.QuestionOption{
 			{Label: autoYes},
 			{Label: autoAlways},
@@ -309,6 +320,14 @@ func (e *EngineImpl) askBlocked(ctx context.Context, cfg *Config, class permClas
 		return allow(true)
 	}
 	return declineResult(answer, comment), true
+}
+
+// blockedText is the action as the question shows it.
+func blockedText(class permClass, a autoAction) string {
+	if class == permExec {
+		return visibleCommand(a.detail)
+	}
+	return visibleCommand(a.tool + " " + a.detail)
 }
 
 // endRefusedTurn ends the turn at the 20th refusal in a row when the

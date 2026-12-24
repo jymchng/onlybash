@@ -81,6 +81,8 @@ type Request struct {
 	// leaves the provider's default. A model with fewer levels gets the
 	// nearest below (TakenEffort).
 	Effort string
+	// Judge marks a request of auto mode's judge, for Fake.
+	Judge bool
 }
 
 // Response is a completion response.

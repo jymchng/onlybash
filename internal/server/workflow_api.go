@@ -379,7 +379,7 @@ func (w workflowService) GoalOp(ctx context.Context, runID string, op api.GoalOp
 		if rc, _ := body["receipt"].(*goalflow.MutationReceipt); rc != nil {
 			note := fmt.Sprintf("[goal-flow] The person changed the goal list (revision %d): %s %s. Call list_goals to see it; carry on with the current goal unless it changed.",
 				rev, rc.Operation, rc.GoalID)
-			w.s.shells.PostUserMessage(run.SessionID, runtime.UserMessage{ID: core.NewID("msg_"), Text: note})
+			w.s.shells.PostUserMessage(run.SessionID, runtime.UserMessage{ID: core.NewID("msg_"), Text: note, NotTyped: true})
 		}
 	}
 	return rev, body, nil

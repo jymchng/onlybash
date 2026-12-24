@@ -2400,7 +2400,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			m.toolActs[i].Failed = true
 			if strings.Contains(summary, "Auto mode blocked this action") {
 				m.turnBlocked = true
-				m.toast, m.toastUntil = m.toolActs[i].Name+" blocked by auto mode · /permissions", time.Now().Add(8*time.Second)
+				m.toast, m.toastUntil = m.toolActs[i].Name+" blocked by auto mode · /permissions"+blockRule(summary), time.Now().Add(8*time.Second)
 			}
 			if isPermBlock(summary) {
 				a := m.toolActs[i]

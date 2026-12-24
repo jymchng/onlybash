@@ -32,7 +32,7 @@ const (
 // flagUses says for every key of Settings who reads it from --settings.
 // TestEveryKeyOfTheSettingsFlag fails for a key that is missing here.
 var flagUses = map[string]flagUse{
-	"permissions": flagTask, "sandbox": flagTask, "sandboxNetwork": flagTask,
+	"permissions": flagTask, "autoMode": flagTask, "sandbox": flagTask, "sandboxNetwork": flagTask,
 	"webTools": flagTask, "projectWorkspace": flagTask, "subagentWorktrees": flagTask, "spawnSessions": flagTask,
 	"disableSkillShellExecution": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
 	"notifySpawner": flagTask, "backgroundWake": flagTask, "backgroundWakeLimit": flagTask, "fileSnapshots": flagTask,

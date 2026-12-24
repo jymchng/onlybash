@@ -1582,9 +1582,72 @@ The `permissions` block is Claude Code's:
   `Read(//srv/scans/**)`, `Read(~/Pictures/**)`; a rule without such a start is
   about the project.
 
+### Auto mode
+
+In auto mode nothing asks you before each step. Two checks decide instead: OnlyBash's fixed rules, and then a model,
+the judge, that reads the call before it runs. It works as Claude Code's classifier does. The order, first match wins:
+
+1. Deny rules refuse, ask rules ask, dangerous removals ask. An allow rule lets the call run, except a broad one (below).
+2. What only reads, and commands that only write files of the project (`cat > x.go`, `mkdir`, `sed -i`), run at once.
+   Files in `.git`, `.onlybash`, `.vscode` and the like, or `.bashrc` and `.npmrc`, are not among them, and neither is `rm`.
+3. The fixed rules refuse what is destructive or writes outside the project.
+4. Everything else goes to the judge: other commands, web fetches and searches, MCP tools, the task of a subagent before it
+   starts, and each call of a subagent. The judge lets it run or blocks it.
+
+The judge comes last. **It can only stop a call that auto mode would have run**; it cannot let through what a rule, the
+sandbox or the fixed rules stop, whatever `autoMode.allow` says.
+
+**What the judge reads:** what you wrote in this conversation, your answers to the agent's questions, your own instruction files, the
+project's instruction files, the folder and its Git remotes, and the calls the agent made. Not what tools returned: text in a file or
+on a web page never reaches it from there. A project's instruction files can forbid, but not permit. So say it in the
+conversation ("don't push until I have looked") and the judge holds the agent to it; for a limit that must hold, use a deny or ask rule.
+
+**Your own rules**, in plain words, in your settings (`~/.onlybash/settings.json`), the managed settings or `--settings`:
+
+```json
+{
+  "autoMode": {
+    "environment": ["$defaults", "Source control: github.example.com/acme and every repository there"],
+    "allow": ["$defaults", "Deploying to the staging namespace: it is reset every night"],
+    "soft_deny": ["$defaults", "Database migrations without the migrations tool"],
+    "hard_deny": ["$defaults", "Sending code of this repository to a review service"]
+  }
+}
+```
+
+| List | Meaning |
+| --- | --- |
+| `hard_deny` | always blocked, also when you ask for it |
+| `soft_deny` | blocked, unless `allow` describes it or you asked for exactly this action |
+| `allow` | exceptions to `soft_deny` |
+| `environment` | what is yours and trusted, and what is sensitive |
+
+`"$defaults"` stands for the built-in entries. A list without it replaces them, a list you do not set (or leave empty) is the built-in
+one. Lists from several files are added together. **A project's files do not count**, neither `settings.json` nor
+`settings.local.json`: a repository could loosen the check with them. OnlyBash says so when it finds one.
+
+**Broad allow rules** do not keep a command from the judge: `Bash`, `Bash(*)`, `Bash(python *)`, `Bash(npm run *)`,
+`Bash(sudo *)` and others that cover any code. `Bash(npm test)` does. With `"classifyAllShell": true` no allow rule does, and
+every command is judged.
+
+**The model** is Claude Sonnet 5 when the conversation uses a Claude model and the provider has it, and otherwise the conversation's
+own, with every provider and gateway. `ONLYBASH_AUTO_MODE_MODEL` (or `CLAUDE_CODE_AUTO_MODE_MODEL`) names another one.
+
+**Without a clear answer** (the model fails, is limited, takes more than 45 seconds or answers something else) the call does not run
+by itself. You are asked about this one call; with `-p`, in the background, and wherever nobody can answer, it is refused. That is no block:
+it does not count below and is not listed.
+
+**What it costs:** one short request for each judged call, which waits for it. Its tokens are in `/usage` under the judge's model
+and count against budgets. An allow rule for a command you use often saves both.
+
+**What it cannot promise.** The judge is a model: it can let something harmful run, and block something harmless. It sees the call, not
+what a script it did not see written will do. A command can be made to look harmless. Text in a file can still mislead the agent, which then writes
+calls that the judge reads. The oldest messages of a very long conversation are left out. So it is no replacement
+for deny rules, the [sandbox](#command-sandbox) and a backup. `disableAutoMode: "disable"` turns auto mode off, judge included.
+
 ### What auto mode blocks
 
-Auto mode refuses a command that its fixed rules find risky, and tells you
+Auto mode refuses a command that its fixed rules or the judge find risky, and tells you
 (`bash blocked by auto mode · /permissions`). As in Claude Code, you can allow it:
 
 * **`/permissions`, Recently blocked**: select the command and read it, then
@@ -1881,6 +1944,7 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | --- | --- |
 | `model`, `fallbackModel`, `env`, `apiKeyHelper`, `availableModels` | the same |
 | `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above); `disableAutoMode` also at the top |
+| `autoMode` (`environment`, `allow`, `soft_deny`, `hard_deny`, `classifyAllShell`) | the same: [Auto mode](#auto-mode) |
 | `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
 | `disableBundledSkills` | the same: no `/code-review`, `/review` and `/security-review` |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |

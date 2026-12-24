@@ -280,6 +280,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	cfg.complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
 		return e.meteredComplete(ctx, &cfg, st, req)
 	}
+	if cfg.Judge != nil {
+		cfg.Judge.calls = func() []model.ToolCall { return madeCalls(tr) }
+		if cfg.Judge.Typed {
+			cfg.Modes.hear(cfg.Judge, cfg.Judge.Prompt)
+		}
+	}
 	e.transitionTask(&cfg, core.TaskRunning, "", "")
 	e.emit(&cfg, "task.started", map[string]any{"mode": string(exec.Mode)})
 	e.reportImports(&cfg, instructions)
@@ -1700,7 +1706,7 @@ func parallelTool(name string) bool {
 func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runState, calls []model.ToolCall) map[string]*pendingCall {
 	n := 0
 	for _, c := range calls {
-		if parallelTool(c.Name) && !hookConcerns(cfg, c) && !asksAboutCall(cfg, c) {
+		if parallelTool(c.Name) && !hookConcerns(cfg, c) && !asksAboutCall(cfg, c) && !judgesAgents(cfg) {
 			n++
 		}
 	}
@@ -1780,6 +1786,9 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 	ids := make([]string, 0, len(kept))
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {
+		if !m.NotTyped && !isSubagent(cfg) {
+			cfg.Modes.hear(cfg.Judge, m.Text)
+		}
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}

@@ -22,6 +22,7 @@ var flagSamples = map[string]string{
 	"axScreenReader": `true`, "prefersReducedMotion": `true`, "localModelDetection": `false`,
 
 	"permissions": `{"ask":["Bash(ls)"]}`, "sandbox": `{"mode":"read-only"}`, "sandboxNetwork": `false`,
+	"autoMode": `{"allow":["$defaults","Deploys to staging."]}`,
 	"webTools": `false`, "projectWorkspace": `false`, "subagentWorktrees": `false`, "spawnSessions": `false`,
 	"disableSkillShellExecution": `true`, "agentDefinitions": `false`, "agentModels": `{"haiku":"small-1"}`,
 	"notifySpawner": `"queue"`, "backgroundWake": `false`, "backgroundWakeLimit": `3`, "fileSnapshots": `false`,
@@ -58,6 +59,7 @@ var flagBase = map[string]string{
 // the daemon calls. Every flagTask key is in it.
 var readFor = map[string]func(dir string, f *Settings) any{
 	"permissions":                func(dir string, f *Settings) any { p, _ := ReadTaskPermissions(dir, nil, f); return p.Ask },
+	"autoMode":                   func(dir string, f *Settings) any { p, _ := ReadTaskPermissions(dir, nil, f); return p.AutoMode },
 	"sandbox":                    func(_ string, f *Settings) any { s, _ := SandboxSetting(f); return s.ModeName() },
 	"sandboxNetwork":             func(_ string, f *Settings) any { return loaded(f).SandboxNetworkOn() },
 	"webTools":                   flagSwitch(func(w Switches) bool { return w.WebTools }),
@@ -240,7 +242,7 @@ func TestEveryPermissionKeyOfTheSettingsFlag(t *testing.T) {
 	typ := reflect.TypeFor[PermissionSettings]()
 	for i := range typ.NumField() {
 		key, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
-		if key == "$comment" {
+		if key == "$comment" || key == "-" { // "-" is autoMode, a key of its own
 			continue
 		}
 		if samples[key] == "" {
