@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -19,7 +20,9 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // HookRunner runs the hooks a person approved for this run.
@@ -68,7 +71,31 @@ func (e *EngineImpl) hookRequest(cfg *Config, event string) hooks.Request {
 	if isSubagent(cfg) && cfg.Agent != nil {
 		req.AgentID = cfg.Agent.ID
 	}
+	req.AgentType, req.Effort, req.ContextWindow = agentType(cfg), taskEffort(cfg), cfg.ContextWindow
+	req.Scratchpad = scratchpad(cfg.TranscriptPath)
 	return req
+}
+
+// agentType is the name of the definition a run works by, else a subagent's
+// own name.
+func agentType(cfg *Config) string {
+	if cfg.Task != nil && cfg.Task.Metadata["agent_definition"] != "" {
+		return cfg.Task.Metadata["agent_definition"]
+	}
+	if isSubagent(cfg) && cfg.Agent != nil {
+		return cfg.Agent.Name
+	}
+	return ""
+}
+
+// scratchpad is the session's own folder for temporary files, beside the one
+// with its transcript.
+func scratchpad(transcript string) string {
+	dir := filepath.Join(filepath.Dir(filepath.Dir(transcript)), "workspace")
+	if info, err := os.Stat(dir); transcript == "" || err != nil || !info.IsDir() {
+		return ""
+	}
+	return dir
 }
 
 func isSubagent(cfg *Config) bool { return cfg.Task != nil && cfg.Task.ParentTaskID != "" }
@@ -106,9 +133,11 @@ func callInput(call model.ToolCall) json.RawMessage {
 // when they block the call.
 func (e *EngineImpl) preToolUse(ctx context.Context, cfg *Config, st *runState, call *model.ToolCall) (_ context.Context, refused *toolResult, notes []string) {
 	hc := hookedCall{tool: call.Name, id: call.ID}
+	if cfg.Hooks != nil { // PermissionDenied can come for any call
+		hc.input = hooks.NormalizeInput(call.Name, callInput(*call))
+	}
 	if hookConcerns(cfg, *call) {
 		// From here on the hooks and the tool read the same arguments.
-		hc.input = hooks.NormalizeInput(call.Name, callInput(*call))
 		call.Arguments = string(hc.input)
 		req := e.hookRequest(cfg, hooks.PreToolUse)
 		req.Tool, req.ToolCallID, req.Input = hc.tool, hc.id, hc.input
@@ -164,15 +193,16 @@ func (e *EngineImpl) permissionHook(ctx context.Context, cfg *Config, ruled bool
 }
 
 // postToolUse runs the hooks for a finished call and returns what they say
-// to the model. A call that was refused did not happen.
-func (e *EngineImpl) postToolUse(ctx context.Context, cfg *Config, st *runState, call model.ToolCall, out toolResult, ms int64) []string {
+// to the model, and what it reads in place of the output, or nil. A call that
+// was refused did not happen.
+func (e *EngineImpl) postToolUse(ctx context.Context, cfg *Config, st *runState, call model.ToolCall, out toolResult, ms int64) (notes []string, output json.RawMessage) {
 	event := hooks.PostToolUse
 	if out.IsError {
 		event = hooks.PostToolUseFailure
 	}
 	input := callInput(call)
 	if cfg.Hooks == nil || out.refused || ctx.Err() != nil || !cfg.Hooks.Matches(event, call.Name, input) {
-		return nil
+		return nil, nil
 	}
 	req := e.hookRequest(cfg, event)
 	req.Tool, req.ToolCallID, req.Input, req.Response, req.DurationMS = call.Name, call.ID, input, out.Data, ms
@@ -182,7 +212,36 @@ func (e *EngineImpl) postToolUse(ctx context.Context, cfg *Config, st *runState,
 	if res.Decision == hooks.Block {
 		texts = append([]string{res.Reason}, texts...)
 	}
-	return hookNotes(st.ws, event, texts)
+	return hookNotes(st.ws, event, texts), res.Output
+}
+
+// replacedOutput is a hook's updatedToolOutput as a tool result: one JSON
+// object, with ok if it has none.
+func replacedOutput(output json.RawMessage) string {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(output, &fields) != nil || fields == nil {
+		fields = map[string]json.RawMessage{"output": output}
+	}
+	if fields["ok"] == nil {
+		fields["ok"] = json.RawMessage("true")
+	}
+	text, _ := json.Marshal(fields)
+	return string(text)
+}
+
+// deniedHook runs the PermissionDenied hooks for a call that auto mode
+// refused. They cannot allow it, only say that the model may try again.
+func (e *EngineImpl) deniedHook(ctx context.Context, cfg *Config, refusal *toolResult) {
+	hc, ok := ctx.Value(hookedCallKey{}).(hookedCall)
+	if cfg.Hooks == nil || !ok || !cfg.Hooks.Matches(hooks.PermissionDenied, hc.tool, hc.input) {
+		return
+	}
+	req := e.hookRequest(cfg, hooks.PermissionDenied)
+	req.Tool, req.ToolCallID, req.Input = hc.tool, hc.id, hc.input
+	req.Reason, _ = refusal.Data["error"].(string)
+	if e.runHooks(ctx, cfg, req).Retry {
+		refusal.Data["error"] = req.Reason + " A PermissionDenied hook the user configured says that you may try this call again."
+	}
 }
 
 // withHookNotes adds hook text to a tool result, which stays one JSON object.
@@ -240,8 +299,82 @@ func truncateRunes(s string, n int) string {
 	return s
 }
 
+// expansionHook runs the UserPromptExpansion hooks on a command that the
+// person typed, as promptHook does on the prompt.
+func (e *EngineImpl) expansionHook(ctx context.Context, cfg *Config, st *runState) (add, blocked string) {
+	sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt)
+	if !ok || cfg.Hooks == nil || !cfg.Hooks.Matches(hooks.UserPromptExpansion, sk.Name, nil) {
+		return "", ""
+	}
+	req := e.hookRequest(cfg, hooks.UserPromptExpansion)
+	req.Kind, req.Prompt = sk.Name, cfg.Prompt
+	req.More = map[string]any{"expansion_type": "slash_command", "command_name": sk.Name, "command_args": strings.TrimSpace(args), "command_source": string(sk.Scope)}
+	out := e.runHooks(ctx, cfg, req)
+	if out.Decision == hooks.Block {
+		return "", out.Reason
+	}
+	return hookBlock(hookNotes(st.ws, hooks.UserPromptExpansion, out.Context)), ""
+}
+
+// subagentStart runs the SubagentStart hooks and returns the text to add to
+// the subagent's prompt, "" when its conversation has it already.
+func (e *EngineImpl) subagentStart(ctx context.Context, cfg *Config, st *runState) string {
+	kind := agentType(cfg)
+	if !cfg.Hooks.Matches(hooks.SubagentStart, kind, nil) {
+		return ""
+	}
+	req := e.hookRequest(cfg, hooks.SubagentStart)
+	req.Kind = kind
+	add := hookBlock(hookNotes(st.ws, hooks.SubagentStart, e.runHooks(ctx, cfg, req).Context))
+	if slices.ContainsFunc(st.tr.Entries(), func(t TranscriptEntry) bool { return add != "" && strings.Contains(t.Content, add) }) {
+		return ""
+	}
+	return add
+}
+
+// instructionsHook tells the InstructionsLoaded hooks which files a
+// conversation starts with. Nothing waits for them.
+func (e *EngineImpl) instructionsHook(ctx context.Context, cfg *Config, files []memory.Loaded) {
+	if cfg.SessionStart == "" || cfg.Hooks == nil {
+		return
+	}
+	var reqs []hooks.Request
+	for _, f := range files {
+		req := e.hookRequest(cfg, hooks.InstructionsLoaded)
+		req.Kind = "session_start"
+		req.More = map[string]any{"file_path": f.File.Path(), "memory_type": f.File.Scope}
+		if strings.HasSuffix(f.File.Name, ".local.md") {
+			req.More["memory_type"] = "Local"
+		}
+		if f.From != "" {
+			req.Kind, req.More["parent_file_path"] = "include", f.From
+		}
+		if f.Why == "" && cfg.Hooks.Matches(req.Event, req.Kind, nil) {
+			reqs = append(reqs, req)
+		}
+	}
+	run, emit := cfg.Hooks, func(kind string, data map[string]any) { e.emit(cfg, kind, data) }
+	if len(reqs) == 0 {
+		return
+	}
+	all := func(ctx context.Context) {
+		for _, req := range reqs {
+			if ctx.Err() == nil {
+				run.Run(ctx, req, emit)
+			}
+		}
+	}
+	if b, ok := run.(interface{ Background(func(context.Context)) }); ok {
+		b.Background(all)
+	} else {
+		all(ctx)
+	}
+}
+
 // errPromptBlocked ends a task whose prompt a hook refused.
 var errPromptBlocked = errors.New("prompt blocked by a UserPromptSubmit hook")
+
+var errExpansionBlocked = errors.New("command blocked by a UserPromptExpansion hook")
 
 // promptHook runs the UserPromptSubmit hooks on something a person sent. It
 // returns the text to add to the prompt, or why the prompt is dropped.
@@ -266,10 +399,15 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 	if isSubagent(cfg) {
 		event = hooks.SubagentStop
 	}
-	if cfg.Hooks == nil || !cfg.Hooks.Matches(event, "", nil) {
+	kind := ""
+	if event == hooks.SubagentStop {
+		kind = agentType(cfg)
+	}
+	if cfg.Hooks == nil || !cfg.Hooks.Matches(event, kind, nil) {
 		return ""
 	}
 	req := e.hookRequest(cfg, event)
+	req.Kind = kind
 	req.StopActive, req.LastMessage = st.stopTotal > 0, last
 	out := e.runHooks(ctx, cfg, req)
 	if out.Decision != hooks.Block || ctx.Err() != nil {

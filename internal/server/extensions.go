@@ -3,8 +3,10 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -89,6 +91,9 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 	if len(entries) == 0 {
 		return found, nil, nil
 	}
+	if flag != nil && len(flag.Env) > 0 {
+		entries = withEnv(entries, flag.Env)
+	}
 	bound, statuses := x.mcp.Tools(ctx, entries, serverDir(dir))
 	tools := make([]runtime.ExternalTool, 0, len(bound))
 	for _, b := range bound {
@@ -114,6 +119,27 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		})
 	}
 	return found, tools, statuses
+}
+
+// withEnv gives the servers the variables of --settings, for ${NAME} in
+// their definitions too. A server with other variables is another process.
+func withEnv(entries []mcp.Entry, env map[string]string) []mcp.Entry {
+	out := slices.Clone(entries)
+	for i := range out {
+		c := &out[i].Config
+		if full, err := c.Expanded(func(name string) (string, bool) {
+			if v, ok := env[name]; ok {
+				return v, true
+			}
+			return os.LookupEnv(name)
+		}); err == nil {
+			*c = full
+		}
+		all := maps.Clone(env)
+		maps.Copy(all, c.Env)
+		c.Env = all
+	}
+	return out
 }
 
 func liveServers(list []mcp.Status) (out []*mcp.Live) {

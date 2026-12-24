@@ -87,12 +87,28 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `env`, `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`, `hooks`,
-  `enableHooks`, `allowManagedHooksOnly`, `enabledPlugins`,
+  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`,
+  `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
   key ends the start with a message that names it, unless your settings files say
   the same, so a copy of your settings file works.
+* `env` reaches the commands, hooks and MCP servers of this conversation and its
+  subagents, and the `!` commands you type, over the same names in your environment. As in
+  Claude Code that includes `PATH` and `LD_PRELOAD`. What looks like a key reaches them too: you
+  named it. A variable that OnlyBash reads itself ([the list](env-vars.md)), `HOME`, and every
+  `ONLYBASH_*` and `CLAUDE_CODE_*` name end the start with a message that names them.
+  With the Docker executor the values are on the command line of `docker run`, where other users
+  of this machine can read them in the process list.
+* `hooks` run besides those of the files, without an approval: you wrote them on the
+  command line. `/hooks` shows them. `disableAllHooks` and
+  `allowManagedHooksOnly` in the managed settings switch them off, and so does
+  `disableAllHooks` in your own file unless `--settings` has it as `false`. None run with `--bare`.
+* **`env` and `hooks` are taken from you only.** A command, hook or MCP server that OnlyBash runs
+  cannot start a conversation with them: `onlybash -p --settings …` ends there with a message.
+  On Linux the daemon checks which process is connected; on other systems the
+  program looks at `ONLYBASH_IN_COMMAND` in its environment. A schedule, a tool of the agent and
+  another computer cannot send settings at all.
 * `sandbox` can turn the [command sandbox](#command-sandbox) on or make it stricter,
   not loosen yours; `sandboxNetwork` can be turned off.
 * `defaultSessionBudgetUsd` counts for this conversation in place of yours and the
@@ -1939,10 +1955,15 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `PermissionRequest` | before a permission prompt, also in `-p` | denies it |
 | `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
 | `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
+| `UserPromptExpansion` | when you type `/NAME` of a skill or command | drops the prompt, as above; what the hook prints is context for the model |
+| `PermissionDenied` | when auto mode refuses a call, not for a deny rule | nothing |
+| `SubagentStart` | before a subagent works | nothing; its `additionalContext` is added to the subagent's prompt |
 | `Stop`, `SubagentStop` | before a run ends | keeps it going, at most 8 times in a row (`ONLYBASH_STOP_HOOK_BLOCK_CAP`; a tool call resets the count) and 50 times in all |
 | `StopFailure` | when the model's API fails and that ends the turn, in place of `Stop` | nothing |
 | `SessionStart` | with the first prompt of a conversation, and after a compaction | nothing; what the hook prints is context for the model |
 | `PreCompact` | before `/compact` or automatic compaction | stops it; what the hook prints is an instruction for the summary |
+| `PostCompact` | after a compaction | nothing |
+| `InstructionsLoaded` | for each instruction file, when a conversation starts | nothing; nobody waits for it |
 | `SessionEnd` | when you leave a conversation | nothing |
 | `Notification` | when OnlyBash waits for you | nothing |
 
@@ -2009,13 +2030,32 @@ conversation (with `-p`, when the answer is there) and with the daemon. An async
 `SessionEnd` hook runs on after the conversation. At most 16 run at once; more of
 them wait.
 
-**Session events.** The matcher is tested against:
+**What the input says.** Next to the event's own fields, every hook gets these when
+they are known: `agent_id` (in a subagent), `agent_type` (the subagent's name, or
+that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
+(`{"context_window_size": 200000}`, from the provider's list of models) and
+`scratchpad_dir`, the session's folder for temporary files.
+
+**What a hook can answer**, in `hookSpecificOutput`:
+
+- `updatedToolOutput` (`PostToolUse`) takes the place of the tool's output for the
+  model: an object with the tool's fields, such as `{"stdout": "[redacted]"}`. Text
+  or a list is put in `output`. Pictures of the call are left out. You still see the
+  original, and what the call did stays done. With two such hooks the last one in
+  the settings counts.
+- `"retry": true` (`PermissionDenied`) tells the model that it may try the call
+  again. It is checked again, and nothing is allowed by it.
+
+**Session and agent events.** The matcher is tested against:
 
 | Event | Matcher values |
 | --- | --- |
 | `SessionStart` (`source`) | `startup`; `resume` (`--resume`, `--continue`, `/resume`); `clear` (`/clear`); `fork` (`--fork-session`, `/branch`, `--bg` with a copy); `compact` |
 | `SessionEnd` (`reason`) | `clear`; `resume` (you went to another conversation with `/resume`); `prompt_input_exit`; `other` (`-p`, a closed terminal, a signal, `onlybash stop`) |
-| `PreCompact` (`trigger`) | `manual`, `auto` |
+| `PreCompact`, `PostCompact` (`trigger`) | `manual`, `auto` |
+| `SubagentStart`, `SubagentStop` (`agent_type`) | the subagent's name |
+| `InstructionsLoaded` (`load_reason`) | `session_start`; `include` (a file that another one imports) |
+| `UserPromptExpansion` (`command_name`) | the command's name without `/` |
 | `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open |
 | `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
 
@@ -2043,7 +2083,7 @@ them wait.
   stop the turn or a budget ends it.
 - `Notification` hooks do not depend on `preferredNotifChannel`.
 - A session hook that fails, prints to stderr with an error, or takes too long
-  is reported with its reason (not `Notification` and `StopFailure`), and the session goes on.
+  is reported with its reason (not `Notification`, `StopFailure`, `PostCompact` and `InstructionsLoaded`), and the session goes on.
 - A file approved before OnlyBash ran these events, HTTP or async hooks keeps its
   other hooks; the new ones wait until you approve it again.
 
@@ -2074,7 +2114,10 @@ is another one in a worktree. Other events and hook types than those above are
 listed as unsupported, and so are not run: the types `prompt`, `agent` and
 `mcp_tool`, and `asyncRewake`. `SessionStart` has no
 `CLAUDE_ENV_FILE`, `initialUserMessage`, `watchPaths` or `reloadSkills`, and no
-hook has `terminalSequence`. `StopFailure` never has the errors
+hook has `terminalSequence`. `CwdChanged` never happens, because every command
+starts in the project's folder, and is listed as unsupported. `InstructionsLoaded` does
+not run for rules that are for some paths only, or after a compaction. `context_window`
+has no figures about use. `StopFailure` never has the errors
 `oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and
 `max_output_tokens`: OnlyBash does not tell them apart, or ends no turn for them.
 

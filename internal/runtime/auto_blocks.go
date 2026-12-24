@@ -228,6 +228,7 @@ func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permCla
 	}
 	refusal := errorResult("Auto mode blocked this action because it could be destructive or reach outside the project: %s.%s Do not try to get the same effect another way. If it is needed, tell the user what you want to run and why; they can allow it in /permissions (Recently blocked), run it themselves or switch modes (shift+tab).", detail, writes)
 	if cfg.Session == nil || cfg.Modes == nil {
+		e.deniedHook(ctx, cfg, &refusal)
 		return &refusal
 	}
 	session, action := cfg.Session.ID, autoAction{tool, detail}
@@ -250,6 +251,7 @@ func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permCla
 		ID: core.NewID("blk_"), Tool: tool, Detail: visibleCommand(shown), At: e.now(cfg), Approvable: approvable,
 		Reason: "Auto mode: it could be destructive or reach outside the project." + writes,
 	}})
+	e.deniedHook(ctx, cfg, &refusal)
 	return &refusal
 }
 
