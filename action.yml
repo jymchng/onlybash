@@ -1,0 +1,67 @@
+name: OnlyBash
+description: Ask a model about text, such as a pull request's diff or a failed run's log, and post the answer. The model gets no tools.
+# docs/github-action.md says what this protects against. Two rules hold here:
+# no ${{ }} inside a `run`, and no step has both the model key and GitHub's token.
+inputs:
+  prompt:
+    description: What to ask. Write it in the workflow; never put text from an issue or a pull request in it.
+    required: true
+  input-file:
+    description: A file in $RUNNER_TEMP with the text to ask about. The model is told that it is data. At most 400,000 bytes are sent.
+    default: ''
+  api-key:
+    description: The provider's key, from a secret. Without it nothing runs and the job goes on.
+    required: true
+  provider:
+    description: The provider's name, such as anthropic, openai or openrouter.
+    default: anthropic
+  model:
+    description: The model. Empty is the provider's default.
+    default: ''
+  base-url:
+    description: The address of a gateway to use instead of the provider's own.
+    default: ''
+  max-budget-usd:
+    description: The run stops at this cost, if OnlyBash knows the model's price.
+    default: '1'
+  comment:
+    description: "'true' posts the answer to the pull request or issue of the event, in one comment that later runs update."
+    default: 'false'
+  github-token:
+    description: Posts the comment. It needs pull-requests write (for an issue, issues write). It has to be the workflow's own token.
+    default: ${{ github.token }}
+  version:
+    description: The OnlyBash release, such as v0.8.167. Empty is the newest one that this version of the action knows.
+    default: ''
+outputs:
+  answer-file:
+    description: The file with the answer. Empty when nothing ran.
+    value: ${{ steps.run.outputs.answer-file }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        HAS_KEY: ${{ inputs.api-key != '' }}
+        VERSION: ${{ inputs.version }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/github-action.sh" install
+    - id: run
+      if: steps.install.outputs.dir != ''
+      shell: bash
+      env:
+        DIR: ${{ steps.install.outputs.dir }}
+        PROMPT: ${{ inputs.prompt }}
+        INPUT_FILE: ${{ inputs.input-file }}
+        BUDGET: ${{ inputs.max-budget-usd }}
+        ONLYBASH_API_KEY: ${{ inputs.api-key }}
+        ONLYBASH_PROVIDER: ${{ inputs.provider }}
+        ONLYBASH_MODEL: ${{ inputs.model }}
+        ONLYBASH_BASE_URL: ${{ inputs.base-url }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/github-action.sh" run
+    - if: steps.run.outputs.answer-file != '' && inputs.comment == 'true'
+      shell: bash
+      env:
+        ANSWER: ${{ steps.run.outputs.answer-file }}
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/github-action.sh" comment
