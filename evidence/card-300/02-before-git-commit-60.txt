@@ -1,0 +1,30 @@
+● Bash(git add main.go && git commit -m first; git log --f…)
+  ⎿  Error: Exit code 128
+     Author identity unknown
+
+     *** Please tell me who you are.
+
+     Run
+
+       git config --global user.email "you@example.com"
+       git config --global user.name "Your Name"
+
+     to set your account's default identity.
+     Omit --global to set the identity only in this
+     repository.
+
+     … +2 lines
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said:
+  {"duration_ms":107,"exit_code":128,"ok":true,"output_trunc
+  ated":false,"stderr":"Author identity unknown\n\n***
+  Please tell me who you are.\n\nRun\n\n git config --global
+  user.email \"you@example.com\
+
+✻ Brewed for 0s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

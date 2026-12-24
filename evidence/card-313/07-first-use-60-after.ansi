@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.8.164[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;241mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;241m/data/workspace/wt/tmp-313/r/proj
+
+[39m  Updated from 0.8.150: 15 features, 28 fixes, 11 security
+  fixes, 13 other changes
+[38;5;241m  /changelog for details[39m
+
+[38;5;205m[48;5;236m❯ [39m/usage now [49m
+[38;5;241m  ⎿  This is the project's own /usage, in place of the[39m
+     [38;5;241mbuilt-in one. /skills can switch it off.[39m
+
+[38;5;241mThought for 1s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: laude/commands). Its
+  instructions:
+
+  My own usage command now
+
+[38;5;241m✻ Brewed for 1s · 120 tokens[39m
+
+
+
+
+
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

@@ -1,0 +1,5 @@
+⚠ The model does not get all instructions:
+/data/workspace/wt/tmp-279/run/proj/CLAUDE.md: only the first 191 kB of 260 kB loaded
+/data/workspace/wt/tmp-279/run/proj/.claude/rules/linked: not loaded: a link with a full path, or one that leads out of the folder
+Shorten long files, or move what concerns only some files into a rule with paths. /memory lists them all.
+System prompt: 200471 bytes, request 222709 bytes. Last line of CLAUDE.md: NO. My rule: yes. Style rule: yes.

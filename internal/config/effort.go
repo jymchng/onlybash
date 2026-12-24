@@ -93,6 +93,25 @@ func (e *EffortSettings) For(id string) SavedEffort {
 	return SavedEffort{}
 }
 
+// Without is the settings as they are once Save has removed the model's level.
+func (e *EffortSettings) Without(id string) *EffortSettings {
+	if e == nil {
+		return nil
+	}
+	next := *e
+	next.layers = slices.Clone(e.layers)
+	for i, l := range next.layers {
+		if l.path != SettingsPath() {
+			continue
+		}
+		next.layers[i].models = maps.Clone(l.models)
+		for _, k := range entriesOf(l.models, id) {
+			delete(next.layers[i].models, k)
+		}
+	}
+	return &next
+}
+
 // Passed is the user file's effortLevel when it does not count for the model.
 func (e *EffortSettings) Passed(id string) string {
 	if e != nil && ownEffortOnly(id) {

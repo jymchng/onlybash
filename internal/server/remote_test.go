@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -588,7 +589,7 @@ func TestAttachRemoteThroughProxyAndForwardedApproval(t *testing.T) {
 	if len(ap.Questions) == 0 {
 		t.Fatalf("approval without a question: %+v", ap)
 	}
-	answer, _ := json.Marshal(map[string]any{"answers": map[string]string{ap.Questions[0].Question: "Yes"}})
+	answer, _ := json.Marshal(map[string]any{"answers": map[string]string{ap.Questions[0].Question: "Yes"}, "comment": "then tell me"})
 	body := bytes.NewReader(answer)
 	req, _ := http.NewRequest("POST", p.aURL+"/v1/remote/hosts/box/v1/approvals/"+ap.ID+"/answer", body)
 	req.Header.Set("Authorization", "Bearer "+secretTokenA)
@@ -605,6 +606,10 @@ func TestAttachRemoteThroughProxyAndForwardedApproval(t *testing.T) {
 	if !strings.Contains(notes[0], "ran it") {
 		tk, _ := p.b.Store.GetTask(ctx, task)
 		t.Fatalf("notice: %q; B task %s result %q calls %d", notes, tk.State, tk.Result, p.fakeB.Calls())
+	}
+	evs, _ := p.b.Store.ListEvents(ctx, task, 0, 0)
+	if !slices.ContainsFunc(evs, func(ev *core.Event) bool { return ev.Type == "tool.end" && ev.Data["comment"] == "then tell me" }) {
+		t.Fatal("the comment given on A did not reach the call on B")
 	}
 	// Deleting the mirror leaves B's session; on_host deletes it there.
 	if err := p.a.remote.DeleteOnHost(ctx, res.SessionID); err != nil {

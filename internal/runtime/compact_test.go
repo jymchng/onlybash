@@ -42,8 +42,13 @@ func TestAutoCompactAtThreshold(t *testing.T) {
 	if ev == nil || ev.Data["trigger"] != "auto" || ev.Data["tokens_before"] != 900 {
 		t.Fatalf("context.compacted = %+v", ev)
 	}
-	if run.eventOfType("context.usage") == nil {
+	usage := run.eventOfType("context.usage")
+	if usage == nil {
 		t.Fatal("no context.usage event")
+	}
+	// Whose cache the numbers are about: /model and /effort ask by it.
+	if usage.Data["model"] != run.cfg.Agent.Model || usage.Data["provider"] != run.cfg.Agent.Provider || usage.Data["effort"] != "" || usage.Data["effort_refused"] != nil {
+		t.Errorf("context.usage = %+v", usage.Data)
 	}
 }
 

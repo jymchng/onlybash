@@ -328,7 +328,8 @@ func (m *model) vimPaint(row string, off int, whole bool, cur int) string {
 	return out.String()
 }
 
-// vimOther is the free-text row of a question under vim mode: it starts in
+// vimOther is the free-text row of a question, or the comment field of a
+// permission prompt, under vim mode: it starts in
 // INSERT each time it gets the focus.
 type vimOther struct {
 	*vimEditor
@@ -339,13 +340,17 @@ type vimOther struct {
 // esc in NORMAL mode, which cancels, and the keys that move between rows.
 func (m *model) vimOtherKey(msg tea.KeyMsg) bool {
 	s := m.question
-	if m.vim == nil || s.tab >= len(s.questions) || s.otherRow(s.tab) < 0 || s.cursor[s.tab] != s.otherRow(s.tab) {
+	if m.vim == nil || s.tab >= len(s.questions) || !s.comment && (s.otherRow(s.tab) < 0 || s.cursor[s.tab] != s.otherRow(s.tab)) {
 		s.vim = nil
 		return false
 	}
 	if s.vim == nil || s.vim.tab != s.tab {
 		s.vim = &vimOther{vimEditor: newVimEditor(func(t string) []string { return vimCells(t, nil) }), tab: s.tab}
-		s.vim.load(s.other[s.tab], utf8.RuneCountInString(s.other[s.tab]))
+		text := s.other[s.tab]
+		if s.comment {
+			text = s.comments[s.cursor[0]]
+		}
+		s.vim.load(text, utf8.RuneCountInString(text))
 		s.vim.insert.before = s.vim.snap()
 	}
 	v := s.vim
@@ -398,6 +403,10 @@ func (m *model) vimOtherKey(msg tea.KeyMsg) bool {
 			v.pend = nil
 			return false
 		}
+	}
+	if s.comment {
+		s.comments[s.cursor[0]] = v.text()
+		return true
 	}
 	s.other[s.tab] = v.text()
 	if q := s.questions[s.tab]; q.MultiSelect {

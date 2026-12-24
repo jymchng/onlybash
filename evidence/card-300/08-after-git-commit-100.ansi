@@ -1,0 +1,30 @@
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;241m · standin-1[39m
+[38;5;241m/data/workspace/wt/tmp-300/run-new/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: git add main.go && git commit -m first; git log --format='by %an' [49m
+
+[38;5;205m● [39mBash[38;5;241m(git add main.go && git commit -m first; git log --format='by %an')[39m
+  [38;5;241m⎿ [39m [38;5;241m[master (root-commit) 1e78864] first[39m
+     [38;5;241m 1 file changed, 1 insertion(+)[39m
+     [38;5;241m create mode 100644 main.go[39m
+     [38;5;241mby Example Person[39m
+[38;5;241mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":283,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"[master
+  (root-commit) 1e78864] first\n 1 file changed, 1 insertion(+)\n create mode 100644 main.go\nby
+  Example
+
+[38;5;241m✻ Brewed for 0s · 240 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

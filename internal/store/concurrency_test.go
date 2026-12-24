@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"os"
 	"slices"
 	"sort"
 	"sync"
@@ -62,26 +63,25 @@ func TestReadsDoNotWaitForTheDisk(t *testing.T) {
 	ctx, m, _, _, _ := setupSessionLogStore(t, 0)
 	log, err := m.logs.log("ses_a")
 	must(t, err)
-	log.mu.Lock() // a disk that does not answer
+	writing, answer := make(chan struct{}), make(chan struct{})
+	log.write = func(f *os.File, b []byte, at int64) (int, error) {
+		close(writing) // the one write of both events
+		<-answer       // a disk that does not answer
+		return f.WriteAt(b, at)
+	}
 	done := make(chan error, 1)
 	go func() {
 		done <- m.AppendEvents(ctx, []*core.Event{{TaskID: "tsk_1", SessionID: "ses_a", Type: "note"}, {TaskID: "tsk_1", SessionID: "ses_a", Type: "note"}})
 	}()
-	for m.appendMu.TryLock() {
-		m.appendMu.Unlock()
-		time.Sleep(time.Millisecond)
-	}
+	<-writing
 	if !m.mu.TryLock() { // nobody else uses the store
-		time.Sleep(10 * time.Millisecond) // the append takes its number
-		if !m.mu.TryLock() {
-			t.Fatal("the store is locked while the disk is written")
-		}
+		t.Fatal("the store is locked while the disk is written")
 	}
 	m.mu.Unlock()
 	if evs, err := m.ListEvents(ctx, "tsk_1", 0, 0); err != nil || len(evs) != 0 {
 		t.Errorf("seen before it is saved: %v, %v", evs, err)
 	}
-	log.mu.Unlock()
+	close(answer)
 	must(t, <-done)
 	evs, err := m.ListEvents(ctx, "tsk_1", 0, 0)
 	must(t, err)

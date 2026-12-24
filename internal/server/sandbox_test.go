@@ -162,6 +162,36 @@ func TestSandboxedRead(t *testing.T) {
 	}
 }
 
+// In the sandbox ~ is the real home folder: read, not written, also when
+// TMPDIR would open it. The keys stay out (card #300).
+func TestSandboxedHome(t *testing.T) {
+	// Not under /tmp, which is writable.
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, err := os.MkdirTemp(wd, ".home-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
+	t.Setenv("HOME", home)
+	t.Setenv("TMPDIR", filepath.Dir(home))
+	t.Setenv("OPENAI_API_KEY", "not-to-be-seen")
+	if err := os.WriteFile(filepath.Join(home, "notes"), []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	task, _, results := sandboxRun(t, sandboxOn, sandbox.HelperCommand(), nil,
+		bash("cat ~/notes; env"), bash("echo x > ~/new"), bash("cd && touch new"))
+	needSandbox(t, task)
+	if len(results) != 3 || !strings.Contains(results[0], "mine") || strings.Contains(results[0], "not-to-be-seen") {
+		t.Errorf("%s: %v", task.Error, results)
+	}
+	if files, _ := os.ReadDir(home); len(files) != 1 {
+		t.Errorf("written to the home folder: %v\n%v", files, results)
+	}
+}
+
 // When the sandbox cannot be enforced as asked, the task fails with the
 // reason and no command runs.
 func TestSandboxFailsClosed(t *testing.T) {

@@ -1,0 +1,30 @@
+
+[38;5;205m● [39mBash[38;5;241m(touch b.txt)[39m
+  [38;5;241m⎿ [39m [38;5;241m(No output)[39m
+     [38;5;37mYou said: 2 use tabs in the next file, and tell me which files you have changed before you go[39m
+     [38;5;37mon with the rest of the work[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false,"user_comment":"The user approved this action and told you: 2 use tabs in the next file,
+  and
+
+[38;5;205m[48;5;236m❯ [39mrun: touch c.txt [49m
+
+[38;5;205m● [39mBash[38;5;241m(touch c.txt)[39m
+  [38;5;241m⎿ [39m [38;5;203mDeclined[39m
+     [38;5;37mYou said: call it d.txt[39m
+
+[38;5;205m● [39mThe command said: {"error":"The user declined this action; nothing was run or changed. Go on, and
+  do as they told you: call it d.txt","ok":false}
+
+[38;5;205m[48;5;236m❯ [39mrun: touch e.txt [49m
+
+[38;5;205m● [39mBash[38;5;241m(touch e.txt)[39m
+  [38;5;241m⎿ [39m [38;5;203mError: The user doesn't want to proceed with this tool use. The tool use was rejected (nothing[39m
+     [38;5;203mwas run or changed). STOP what you are doing and wait for the user to tell you how to proceed.[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [37m⏸ manual mode on[38;5;241m · ? for shortcuts · ← for agents[39m
+

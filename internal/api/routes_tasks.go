@@ -371,26 +371,40 @@ func (s *Server) getTaskResult(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// cancelTries is how often a request to cancel looks at a task that changes
+// under it. A turn changes its state a few times, seconds apart.
+const cancelTries = 10
+
 func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "task_id")
-	task, err := s.deps.Store.GetTask(r.Context(), id)
-	if err != nil {
-		respondError(w, r, err)
-		return
-	}
-	next, terr := task.State.TransitionTo(core.TaskCancelled)
-	if terr != nil {
-		respondError(w, r, terr)
-		return
-	}
-	prevState, prevVersion := task.State, task.Version
-	task.State = next
-	task.Version++
-	now := core.Now()
-	task.FinishedAt = &now
-	if err := s.deps.Store.CompareAndSwapTask(r.Context(), task, prevState, prevVersion); err != nil {
-		respondError(w, r, err)
-		return
+	var task *core.Task
+	var now time.Time
+	for try := 1; ; try++ {
+		var err error
+		if task, err = s.deps.Store.GetTask(r.Context(), id); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		next, err := task.State.TransitionTo(core.TaskCancelled)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		prevState, prevVersion := task.State, task.Version
+		task.State = next
+		task.Version++
+		now = core.Now()
+		task.FinishedAt = &now
+		err = s.deps.Store.CompareAndSwapTask(r.Context(), task, prevState, prevVersion)
+		if err == nil {
+			break
+		}
+		// The task moved on meanwhile, usually because its run just began: it
+		// is to be stopped all the same. One that ended is refused above.
+		if !errors.Is(err, store.ErrConflict) || try == cancelTries {
+			respondError(w, r, err)
+			return
+		}
 	}
 	if s.CancelTask != nil {
 		s.CancelTask(id)

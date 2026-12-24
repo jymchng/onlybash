@@ -1,0 +1,30 @@
+"/data/workspace/wt/tmp-313/r/proj" is a git repository you
+have not trusted yet.
+OnlyBash works with its files and runs git there. A
+repository's own git configuration can start programs.
+
+Yes works here and does not ask again, no starts nothing.
+Do you trust this folder? [y/n]y
+Trusted.
+
+Instruction files of this project import files from outside
+the folder:
+  /data/workspace/wt/tmp-313/r/elsewhere/key.md
+    from @docs/link.md in /data/workspace/wt/tmp-313/r/proj/
+CLAUDE.md
+
+Yes sends them to the model with every task here, with what
+they import and whatever such files the project names later.
+ No leaves them out. You are asked once.
+Load files from outside this folder? [y/n] n
+They are left out. To change that: onlybash trust
+onlybash: No model provider is set up. Sign in with ChatGPT:
+onlybash auth login codex · or store an API key: onlybash
+auth login anthropic · or see all providers: onlybash config
+providers
+EXIT 1
+
+
+
+
+

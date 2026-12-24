@@ -599,7 +599,14 @@ const (
 type QuestionOption struct {
 	Label       string `json:"label"`
 	Description string `json:"description"`
+	// Comment says that a permission prompt takes a comment with this answer.
+	// A daemon that would drop the comment does not set it.
+	Comment bool `json:"comment,omitempty"`
 }
+
+// CommentAnswer is the key of Approval.Answers with the comment the person
+// gave with the answer to a permission prompt.
+const CommentAnswer = "comment"
 
 // Approval states.
 const (

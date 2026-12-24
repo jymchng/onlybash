@@ -226,6 +226,18 @@ if the command cannot be parsed, the hook runs. All matching hooks run in parall
   both load, the nested one as `/apps/web:deploy`.
 - OnlyBash follows this since card #283. What it does differently is listed in `docs/skills-and-mcp.md`. [P]
 
+### 3.9 Changing the model or the effort (DOC/prompt-caching, read 2026-12-24)
+
+- Each model has its own cache, so after `/model` the next request reads the whole history without it. On most models the
+  same holds for each effort level.
+- `/model` asks to confirm "only while the cache is still warm and the new model isn't the one that produced the last
+  response". It is warm for one cache lifetime after the last request or response. `/effort` asks while it is warm.
+- With an API key or a subscription, Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5 and later keep the cache: the level goes in a
+  message of its own. OnlyBash sends one level for the whole request, so there the cache is lost, and it asks. [P]
+- Vendors: Anthropic's prompt-caching page has a table of what a new `output_config.effort` invalidates (the messages on
+  every model, tools and system on Opus 5, Sonnet 5, Fable 5 and earlier); naming the default level loses nothing.
+  OpenAI's says that another `reasoning.effort` can rewrite the hidden system instructions.
+
 ## 4. Gap table
 
 | Feature | OnlyBash today | Verdict |
@@ -443,3 +455,14 @@ Sources: DOC/commands, DOC/skills, DOC/code-review-local and the changelog. No p
 - [P] OnlyBash differs: untracked files count as changes; without an `origin` the local `main` or `master` is the base;
   `/security-review` takes targets; only a person can start them; they run as an ordinary turn, not in a background subagent;
   no pull request numbers, `--comment`, `ultra`, nit or count options.
+
+## Addendum (2026-12-24): a comment with the answer to a permission prompt (card #285)
+
+Sources: DOC/permissions ("Add a comment when you answer a permission prompt") and DOC/interactive-mode. No product was run.
+
+- [V] Tab on Yes or No opens the field, Enter sends the answer with the comment, an empty field is an answer without one. Tab closes
+  the field without answering; the text is only sent after Tab opens it again. Shift+Tab in the field closes it too.
+- [V] Yes runs the action and sends the comment after the result. No gives it as the reason and the turn goes on; No without a
+  comment stops the turn. Options that save a rule or allow for the session take no comment.
+- [V] WebFetch and browser prompts have no field there.
+- [P] OnlyBash differs: its web prompts have the field as every other permission prompt.

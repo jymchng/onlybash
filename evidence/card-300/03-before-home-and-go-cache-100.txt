@@ -1,0 +1,30 @@
+     to set your account's default identity.
+     Omit --global to set the identity only in this repository.
+
+     … +2 lines
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said:
+  {"duration_ms":211,"exit_code":128,"ok":true,"output_truncated":false,"stderr":"Author identity
+  unknown\n\n*** Please tell me who you are.\n\nRun\n\n git config --global user.email
+  \"you@example.com\
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: echo ~; go env GOCACHE
+
+● Bash(echo ~; go env GOCACHE)
+  ⎿  ~
+     off
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":170,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"~\noff\n
+  ","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
