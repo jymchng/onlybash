@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -129,6 +130,29 @@ func (r *PermissionRules) RefusesAgent(name string) (rule, from string) {
 	return "", ""
 }
 
+// asks names in a refusal the ask rule behind d, or the one that permitCall
+// found for this call. "" is none: at most a hook asks.
+func (r *PermissionRules) asks(ctx context.Context, d ruleDecision, rule string) string {
+	if d != ruleAsk {
+		hc, _ := ctx.Value(hookedCallKey{}).(hookedCall)
+		return hc.asked
+	}
+	return "The rule " + strconv.Quote(rule) + " in " + r.source(rule) + " asks the user first. "
+}
+
+// answered reports whether "don't ask again" covers what the ask rules name in
+// a line. That it only reads is no answer.
+func (r *PermissionRules) answered(m *Modes, session, line, root string) (yes bool) {
+	for _, s := range splitCommand(line) {
+		if p, _ := sessionPrefix(s.text); p != "" && m.allowed(session, "bash:"+p) {
+			yes = true
+		} else if d, _ := r.decide("bash", s.text, root); d == ruleAsk {
+			return false
+		}
+	}
+	return yes
+}
+
 // asksAboutCall reports whether a call has to wait for the person because of
 // decideCall, and so runs alone.
 func asksAboutCall(cfg *Config, call model.ToolCall) bool {
@@ -143,6 +167,7 @@ func (e *EngineImpl) permitCall(ctx context.Context, cfg *Config, call model.Too
 	args := callArgs(call)
 	named := calledName(call.Name, args)
 	d, rule := cfg.Rules.decideCall(call.Name, named, args)
+	asked := cfg.Rules.asks(ctx, d, rule)
 	byName := call.Name == "skill" || call.Name == "task"
 	if byName {
 		d = hookedRule(ctx, d)
@@ -152,12 +177,12 @@ func (e *EngineImpl) permitCall(ctx context.Context, cfg *Config, call model.Too
 	case d == ruleDeny:
 		res := errorResult("Permission to use %s has been denied by the rule %q in %s. Do not try to get the same effect another way; tell the user what you needed.", call.Name, rule, cfg.Rules.source(rule))
 		r = &res
-	case d != ruleAsk || effectiveMode(cfg) == core.PermBypass:
+	case d != ruleAsk || asked == "" && effectiveMode(cfg) == core.PermBypass:
 		return ctx, nil
 	case asksItself(call.Name):
 		// Its own question is the one to show, once.
 		hc, _ := ctx.Value(hookedCallKey{}).(hookedCall)
-		hc.decision = hooks.Ask
+		hc.decision, hc.asked = hooks.Ask, asked
 		return context.WithValue(ctx, hookedCallKey{}, hc), nil
 	default:
 		detail := named
@@ -166,7 +191,7 @@ func (e *EngineImpl) permitCall(ctx context.Context, cfg *Config, call model.Too
 				detail += "\n" + s
 			}
 		}
-		r = e.ask(ctx, cfg, permCall, call.Name, detail, true)
+		r = e.ask(ctx, cfg, permCall, call.Name, detail, true, asked)
 	}
 	if r != nil {
 		r.refused = true

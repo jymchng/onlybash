@@ -161,7 +161,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	fromSettings()
 	mode := fs.String("mode", defMode, "initial autonomy mode: guided|adaptive|autonomous")
 	permMode := fs.String("permission-mode", defPerm, "initial permission mode: auto|manual (or default)|acceptEdits|plan|dontAsk|bypassPermissions")
-	skipPerms := fs.Bool("dangerously-skip-permissions", false, "start in bypass-permissions mode and allow it in the shift+tab cycle: nothing asks before running, except removing the home folder, the disk or the working folder")
+	skipPerms := fs.Bool("dangerously-skip-permissions", false, "start in bypass-permissions mode and allow it in the shift+tab cycle: nothing asks before running, except what an ask rule names and removing the home folder, the disk or the working folder")
 
 	var prompt, resumeID string
 	if command != "agents" && command != "attach" {

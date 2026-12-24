@@ -23,8 +23,8 @@ package runtime
 // files a bash command names (command_read.go). Allow rules do none of this.
 //
 // Deny wins over ask, ask over allow. Deny refuses in every mode, bypass
-// included; ask prompts in every mode but bypass; allow lets the action
-// run without a prompt (plan mode stays read-only).
+// included; ask prompts in every mode that can ask, bypass included; allow
+// lets the action run without a prompt (plan mode stays read-only).
 
 import (
 	"net/url"

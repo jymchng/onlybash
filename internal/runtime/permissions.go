@@ -11,8 +11,8 @@ package runtime
 //	plan          refused      read-only only                     web runs, MCP asks
 //	bypass        run          run                                run
 //
-// Removing the home folder, the disk or the working folder is asked in every
-// mode that can ask, bypass and auto included (critical.go).
+// An ask rule asks in every mode that can ask, bypass included. So does
+// removing the home folder, the disk or the working folder (critical.go).
 //
 // "Ask" is Claude Code's permission prompt, shown through the question
 // dialog: Yes / Yes, and don't ask again … / No. "Don't ask again" lasts
@@ -249,6 +249,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 	if class == permExec && decision == ruleAllow && !cfg.Rules.allowsLine(detail) && blockedWrites(cfg, detail) != nil {
 		decision = ruleNone // the rule is about the command, not the file it writes
 	}
+	asked := cfg.Rules.asks(ctx, decision, rule)
 	decision = hookedRule(ctx, decision)
 	critical := ""
 	if class == permExec && decision != ruleDeny {
@@ -260,10 +261,10 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return &r
 	case critical != "":
 		return e.permitCritical(ctx, cfg, detail, critical)
-	case mode == core.PermBypass:
+	case mode == core.PermBypass && asked == "": // a hook's ask does not count here
 		return nil
 	case decision == ruleAsk:
-		return e.ask(ctx, cfg, class, tool, detail, true)
+		return e.ask(ctx, cfg, class, tool, detail, true, asked)
 	case decision == ruleAllow && (mode != core.PermPlan || (class != permEdit && class != permExec)):
 		return nil
 	}
@@ -282,7 +283,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		case permWeb:
 			return nil
 		}
-		return e.ask(ctx, cfg, class, tool, detail, false)
+		return e.ask(ctx, cfg, class, tool, detail, false, "")
 	case core.PermAcceptEdits:
 		switch {
 		case touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
@@ -294,12 +295,12 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 				return nil
 			}
 		}
-		return e.ask(ctx, cfg, class, tool, detail, false)
+		return e.ask(ctx, cfg, class, tool, detail, false, "")
 	case core.PermManual, core.PermDontAsk:
 		if class == permExec && readOnlyCommand(detail, cfg.Workspace) {
 			return nil
 		}
-		return e.ask(ctx, cfg, class, tool, detail, false)
+		return e.ask(ctx, cfg, class, tool, detail, false, "")
 	}
 	// Auto: run, except what looks risky. Claude Code's auto mode refuses
 	// those with a reason; an approval policy of "always" (API agents)
@@ -320,9 +321,9 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 }
 
 // ask shows Claude Code's permission prompt, honouring "don't ask again"
-// rules granted earlier in the session. ruled is set when an ask rule sent
-// the action here.
-func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool, detail string, ruled bool) *toolResult {
+// rules granted earlier in the session. ruled is set when an ask rule or a
+// hook sent the action here; asked says for a refusal which rule it was.
+func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool, detail string, ruled bool, asked string) *toolResult {
 	sessionID := ""
 	if cfg.Session != nil {
 		sessionID = cfg.Session.ID
@@ -331,6 +332,9 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	why := "" // an allowed command is asked about
 	if class == permExec {
 		allowed := commandAllowedBySession(cfg.Modes, sessionID, detail, cfg.Workspace)
+		if effectiveMode(cfg) == core.PermBypass { // only an ask rule leads here
+			allowed = allowed && cfg.Rules.answered(cfg.Modes, sessionID, detail, cfg.Workspace)
+		}
 		writes := blockedWrites(cfg, detail)
 		if effectiveMode(cfg) == core.PermAcceptEdits {
 			// Here echo x > file and cp ask because of the file they write.
@@ -354,7 +358,7 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		return nil
 	}
 	if effectiveMode(cfg) == core.PermDontAsk {
-		r := errorResult("This action needs permission and the session is in dontAsk mode, so it was refused. %sAn allow rule in the settings (permissions.allow) can permit it; tell the user what you needed.", strings.TrimPrefix(why+" ", " "))
+		r := errorResult("This action needs permission and the session is in dontAsk mode, so it was refused. %s%sAn allow rule in the settings (permissions.allow) can permit it; tell the user what you needed.", asked, strings.TrimPrefix(why+" ", " "))
 		return &r
 	}
 	if r, done := e.permissionHook(ctx, cfg, ruled); done {
@@ -367,12 +371,12 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		// Nobody here can answer: the approval gate decides, if any.
 		if cfg.Approvals != nil {
 			if err := e.gate(ctx, cfg, tool, detail); err != nil {
-				r := errorResult("action denied: %v. You may choose a different approach.", err)
+				r := errorResult("action denied: %v. %sYou may choose a different approach.", err, asked)
 				return &r
 			}
 			return nil
 		}
-		r := errorResult("This action needs the user's permission (%s mode), and nobody can be asked here. %sReport what you need to do instead of doing it.", modeWord(effectiveMode(cfg)), strings.TrimPrefix(why+" ", " "))
+		r := errorResult("This action needs the user's permission (%s mode), and nobody can be asked here. %s%sReport what you need to do instead of doing it.", modeWord(effectiveMode(cfg)), asked, strings.TrimPrefix(why+" ", " "))
 		return &r
 	}
 	q, always := permissionQuestion(class, tool, detail, scope, why, cfg)
@@ -681,8 +685,9 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, tool, path str
 		r.refused = true
 		return &r
 	case ruleAsk:
-		if effectiveMode(cfg) != core.PermBypass {
-			r := e.ask(ctx, cfg, permExternal, tool, path, true)
+		asked := cfg.Rules.asks(ctx, d, rule)
+		if asked != "" || effectiveMode(cfg) != core.PermBypass {
+			r := e.ask(ctx, cfg, permExternal, tool, path, true, asked)
 			if r != nil {
 				r.refused = true
 			}
