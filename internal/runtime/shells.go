@@ -101,6 +101,8 @@ type shell struct {
 	result   *sandbox.ExecResult
 	err      error
 	stopped  bool // by kill
+
+	startedNo, endedNo int64 // the order in which they were recorded
 }
 
 // Shells is the server's registry of shells. The zero value is not usable;
@@ -115,6 +117,7 @@ type Shells struct {
 	mu      sync.Mutex
 	shells  map[string]*shell
 	seq     atomic.Int64
+	ends    int64 // how many commands have ended
 	// keep is how long finished shells stay listed.
 	keep time.Duration
 	// inboxes hold what the user typed while a session's turn runs.
@@ -360,7 +363,8 @@ func (r *Shells) start(sessionID, taskID, callID, description string, ex sandbox
 // When spillDir is set, output beyond spillAt bytes is also kept whole in
 // spillDir/<shell id>.log (PRD-046).
 func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex sandbox.Executor, req sandbox.ExecRequest, background bool, notify *regexp.Regexp, spillDir string, spillAt int) *shell {
-	id := fmt.Sprintf("sh_%d_%d", time.Now().Unix()%100000, r.seq.Add(1))
+	no := r.seq.Add(1)
+	id := fmt.Sprintf("sh_%d_%d", time.Now().Unix()%100000, no)
 	ctx, cancel := context.WithCancel(context.Background())
 	log := &shellLog{}
 	if spillDir != "" && spillAt > 0 {
@@ -372,6 +376,7 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 	}
 	req.Background = false
 	sh := &shell{
+		startedNo: no,
 		info: ShellInfo{ID: id, SessionID: sessionID, TaskID: taskID, ToolCallID: callID, Command: req.Command,
 			Description: description, State: ShellRunning, Background: background, StartedAt: time.Now().UTC(),
 			Unsandboxed: req.Unsandboxed, ReadOnly: req.ReadOnly},
@@ -400,6 +405,8 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 		sh.result, sh.err = res, err
 		sh.info.OutputPath = spilled
 		sh.info.EndedAt = &now
+		r.ends++
+		sh.endedNo = r.ends
 		switch {
 		case sh.stopped:
 			sh.info.State = ShellKilled
@@ -594,8 +601,9 @@ func (r *Shells) takeNotices(sessionID string, matches bool) notices {
 			printed = append(printed, sh)
 		}
 	}
-	sort.Slice(ended, func(i, j int) bool { return ended[i].info.EndedAt.Before(*ended[j].info.EndedAt) })
-	sort.Slice(printed, func(i, j int) bool { return printed[i].info.StartedAt.Before(printed[j].info.StartedAt) })
+	// Not by time: two can end, or start, within one tick of the clock.
+	sort.Slice(ended, func(i, j int) bool { return ended[i].endedNo < ended[j].endedNo })
+	sort.Slice(printed, func(i, j int) bool { return printed[i].startedNo < printed[j].startedNo })
 	var out notices
 	for _, sh := range printed {
 		out.texts = append(out.texts, sh.watch.take(sh.info))
