@@ -1409,6 +1409,13 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.applyViewPermission(msg)
 		return m, nil
 
+	case stoppedMsg:
+		return m, m.applyStopped(&msg)
+
+	case agentsListedMsg:
+		m.applyAgentsListed(&msg)
+		return m, nil
+
 	case backgroundedMsg:
 		m.backgrounded = &BackgroundedError{SessionID: msg.sessionID, Title: msg.title}
 		m.closeStream()

@@ -108,6 +108,14 @@ var forkDropped = []string{core.MetaWake, core.MetaSchedule, SessionStartKey, In
 // forkMetadata is what the conversation's turns are sent with: its flags,
 // rules, folders and effort hold in the copy.
 func forkMetadata(from *core.Task) map[string]string {
+	meta := NextTurnMetadata(from)
+	meta[forkKey] = from.SessionID
+	return meta
+}
+
+// NextTurnMetadata is what of a turn's settings holds for a turn after it:
+// flags, rules, folders and effort, and nothing that was about its prompt.
+func NextTurnMetadata(from *core.Task) map[string]string {
 	meta := maps.Clone(from.Metadata)
 	if meta == nil {
 		meta = map[string]string{}
@@ -118,7 +126,6 @@ func forkMetadata(from *core.Task) map[string]string {
 	for _, k := range forkDropped {
 		delete(meta, k)
 	}
-	meta[forkKey] = from.SessionID
 	return meta
 }
 

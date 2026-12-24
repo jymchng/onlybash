@@ -316,6 +316,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, errs.Errorf("input must be provided either through stdin or as a prompt argument when using --print"))
 		}
 	}
+	debugLog := ""
 	if debugFlag.set || debugFile != "" {
 		debugSpec = debugFlag.name
 		path, closeLog, err := openDebugLog(debugFile)
@@ -323,6 +324,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 		defer closeLog()
+		debugLog = path
 		fmt.Fprintf(stderr, "Debug log: %s\n", path)
 	}
 	if settingSources != "" {
@@ -1036,12 +1038,18 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if f, ok := termtext.File(stdout); ok {
 		opts.Out = f
 	}
+	opts.DebugLog = debugLog
+	opts.OpenDebug = func() (string, error) {
+		path, _, err := openDebugLog("") // until the client ends
+		return path, err
+	}
 	if cf.server == "" {
 		// /restart-daemon (PRD-052): restart, then the client rebinds.
 		opts.RestartDaemon = func(ctx context.Context) error {
 			_, err := daemonManager().Restart(ctx, "onlybash")
 			return err
 		}
+		opts.DaemonLog = daemonManager().LogPath()
 	}
 	if goalStart != nil {
 		if printResult {

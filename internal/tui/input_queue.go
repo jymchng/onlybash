@@ -46,6 +46,7 @@ var immediateCommands = map[string]bool{
 	"/quit": true, "/exit": true,
 	// /search only moves the viewport's search, never the conversation.
 	"/search": true,
+	"/stats":  true, "/list-agents": true, "/stop": true,
 	// /background frees the terminal and leaves the turn running.
 	"/background": true,
 	// /fork and /subtask work beside the turn, with a copy.

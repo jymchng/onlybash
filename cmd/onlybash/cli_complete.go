@@ -40,12 +40,13 @@ var commandWords = map[string][]string{
 }
 
 // sessionArgCommands take a session id or name as their first argument.
-var sessionArgCommands = map[string]bool{"attach": true, "stop": true, "kill": true, "rm": true, "logs": true, "msg": true}
+var sessionArgCommands = map[string]bool{"attach": true, "stop": true, "kill": true, "rm": true, "logs": true, "msg": true, "respawn": true}
 
 // commandFlags are the flags offered after a dash.
 var commandFlags = map[string][]string{
 	"":        {"--continue", "--resume", "--print", "--bg", "--name", "--model", "--provider", "--permission-mode", "--add-dir", "--server", "--token", "--json", "--help", "--version", "--goal-max", "--goal-max-goals", "--skip-clarify", "--output-format", "--require-hooks"},
 	"hooks":   {"--json", "--file", "--user", "--hash"},
+	"respawn": {"--all", "--json"},
 	"trust":   {"--hash", "--revoke"},
 	"usage":   {"--days", "--json"},
 	"cleanup": {"--dry-run", "--json"},
