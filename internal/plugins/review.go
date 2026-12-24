@@ -106,7 +106,7 @@ func hookLine(raw json.RawMessage) string {
 		line += " " + quoted(args...)
 	}
 	var more []string
-	for _, k := range []string{"if", "timeout", "onFailure"} {
+	for _, k := range []string{"if", "timeout", "onFailure", "async"} {
 		if set(f[k]) {
 			more = append(more, k+" "+Clean(string(f[k])))
 		}

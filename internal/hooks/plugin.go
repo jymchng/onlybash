@@ -22,7 +22,7 @@ func (set *Set) addPlugins(projectDir string, user, project, off bool) {
 		return
 	}
 	for _, p := range list {
-		base := Source{Scope: ScopePlugin, Plugin: p.ID, Path: p.Root, Hash: p.Hash, Status: StatusApproved, Handlers: []Handler{}, verify: p.Verify}
+		base := Source{Scope: ScopePlugin, Plugin: p.ID, Path: p.Root, Hash: p.Hash, Status: StatusApproved, Handlers: []Handler{}, verify: p.Verify, version: max(p.Version, 3)}
 		if p.Err != nil {
 			base.Status, base.Error = StatusChanged, p.Err.Error()
 		}
@@ -59,8 +59,12 @@ func (set *Set) addPlugin(base Source, list []plugins.HookSource) {
 			continue
 		}
 		for i := range src.Handlers {
-			if x := &src.Handlers[i]; x.State == "" && strings.Contains(x.Line(), "${user_config.") {
-				x.State, x.Problem = StateUnsupported, "it uses a plugin option, which OnlyBash does not have"
+			if x := &src.Handlers[i]; x.State == "" {
+				if strings.Contains(string(encode([]any{x.Line(), x.headers})), "${user_config.") {
+					x.State, x.Problem = StateUnsupported, "it uses a plugin option, which OnlyBash does not have"
+				} else if base.version > 0 && x.version() > base.version {
+					x.State, x.Problem = StateUnapproved, "the plugin was approved before OnlyBash ran "+x.newKind()+" hooks; to read and approve it again: onlybash plugin update "+src.Plugin
+				}
 			}
 		}
 		src.env = h.Env
