@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 )
@@ -29,10 +30,10 @@ func (c *Client) SearchSessions(ctx context.Context, query string, ids []string,
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/x-ndjson")
+	calls.SetHeader(req.Header, "Content-Type", "application/json")
+	calls.SetHeader(req.Header, "Accept", "application/x-ndjson")
 	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
 	hc := *c.http
 	hc.Timeout = 0 // it lasts as long as the reading

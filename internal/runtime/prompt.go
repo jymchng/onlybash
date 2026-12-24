@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	hostshell "github.com/jymchng/onlybash/internal/shell"
@@ -82,7 +83,7 @@ func BuildSystemPrompt(p PromptContext) string {
 	if !mode.Valid() {
 		mode = core.ModeAdaptive
 	}
-	var b strings.Builder
+	var b calls.Builder
 
 	b.WriteString(promptIdentity)
 	b.WriteString(promptSystem)
@@ -204,7 +205,7 @@ func permissionLine(m core.PermissionMode) string {
 	return ""
 }
 
-func writeToolDocs(b *strings.Builder, tools []model.ToolSchema) {
+func writeToolDocs(b *calls.Builder, tools []model.ToolSchema) {
 	for _, t := range tools {
 		props, required := schemaProperties(t.Parameters)
 		names := sortedKeys(props)
@@ -299,7 +300,7 @@ func sortedKeys(m map[string]any) []string {
 	return keys
 }
 
-func writeBudget(b *strings.Builder, res core.Resources, approval string, remaining bool) {
+func writeBudget(b *calls.Builder, res core.Resources, approval string, remaining bool) {
 	if remaining {
 		writeRemaining(b, res, false)
 	}
@@ -307,7 +308,7 @@ func writeBudget(b *strings.Builder, res core.Resources, approval string, remain
 }
 
 // writeRemaining states the budget left at this turn.
-func writeRemaining(b *strings.Builder, res core.Resources, spendUnknown bool) {
+func writeRemaining(b *calls.Builder, res core.Resources, spendUnknown bool) {
 	// A zero limit means unlimited (a delegated subagent carries no budget);
 	// never print a negative "remaining" that would tell the model it is out
 	// of budget and make it refuse work.
@@ -330,7 +331,7 @@ func writeRemaining(b *strings.Builder, res core.Resources, spendUnknown bool) {
 
 // writeApproval states the approval policy and the run's hard limits, which
 // do not change during a run.
-func writeApproval(b *strings.Builder, res core.Resources, approval string) {
+func writeApproval(b *calls.Builder, res core.Resources, approval string) {
 	switch approval {
 	case core.ApprovalAlways:
 		b.WriteString("Approval policy: always. Actions are submitted for human approval before they run; a denial returns a tool result explaining why, and you may choose another approach.\n")
@@ -365,7 +366,7 @@ func formatSeconds(d time.Duration) string {
 }
 
 // writeTodos renders the task list carried from earlier turns.
-func writeTodos(b *strings.Builder, todos []TodoItem) {
+func writeTodos(b *calls.Builder, todos []TodoItem) {
 	if len(todos) == 0 {
 		return
 	}
@@ -394,7 +395,7 @@ func writeTodos(b *strings.Builder, todos []TodoItem) {
 // prompt-cache breakpoints, so the cached prefix stays valid (PRD-044). It
 // carries the same words the system prompt used to carry.
 func BuildTurnContext(p PromptContext) string {
-	var b strings.Builder
+	var b calls.Builder
 	b.WriteString("<system-reminder>\n")
 	if line := permissionLine(p.PermissionMode); line != "" {
 		b.WriteString(line + "\n")

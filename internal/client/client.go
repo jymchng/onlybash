@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
@@ -115,7 +116,7 @@ func (c *Client) AsTerminal(id string) *Client {
 
 func (c *Client) setTerminal(req *http.Request) {
 	if c.terminal != "" {
-		req.Header.Set("X-OnlyBash-Terminal", c.terminal)
+		calls.SetHeader(req.Header, "X-OnlyBash-Terminal", c.terminal)
 	}
 }
 
@@ -232,12 +233,12 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		return err
 	}
 	if body {
-		req.Header.Set("Content-Type", "application/json")
+		calls.SetHeader(req.Header, "Content-Type", "application/json")
 	}
-	req.Header.Set("Accept", "application/json")
+	calls.SetHeader(req.Header, "Accept", "application/json")
 	c.setTerminal(req)
 	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
 	start := time.Now()
 	resp, err := roundTrip(c.http, req)
