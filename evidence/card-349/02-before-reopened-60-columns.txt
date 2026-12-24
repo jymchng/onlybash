@@ -1,0 +1,36 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-349/run-b…
+
+❯ /x
+
+● Hello from the stand-in. You said: hat does this line in
+  my transcript mean, and
+  who writes it?
+
+❯ /greet the team
+
+● Hello from the stand-in. You said: ash/skills/greet). Its
+  instructions:
+
+  Say hello to the team.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

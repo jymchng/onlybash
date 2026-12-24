@@ -36,6 +36,10 @@ func TestSessionEventOutcomes(t *testing.T) {
 		{name: "compact block", event: PreCompact, kind: "manual", script: `echo '{"decision":"block","reason":"r","systemMessage":"m"}'`, decision: Block, outcome: "block"},
 		{name: "compact fails closed", event: PreCompact, kind: "auto", script: "exit 1", extra: `,"onFailure":"block"`, decision: Block, outcome: "error", said: "exit code 1"},
 		{name: "notification", event: Notification, matcher: "idle_prompt", kind: "idle_prompt", script: `echo '{"systemMessage":"m"}'; exit 2`, outcome: "error"},
+		{name: "failure", event: StopFailure, matcher: "rate_limit|server_error", kind: "server_error", script: `echo '{"decision":"block","reason":"r","systemMessage":"m"}'`, outcome: "ok"},
+		{name: "failure other", event: StopFailure, matcher: "rate_limit", kind: "server_error", script: "exit 0"},
+		{name: "failure, a list with a comma is an expression", event: StopFailure, matcher: "rate_limit,server_error", kind: "server_error", script: "exit 0"},
+		{name: "failure exit 2 blocks nothing", event: StopFailure, kind: "unknown", script: "echo no >&2; exit 2", extra: `,"onFailure":"block"`, outcome: "error"},
 		{name: "notification other", event: Notification, matcher: "idle_prompt", kind: "permission_prompt", script: "exit 0"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -71,6 +75,8 @@ func TestSessionEventInput(t *testing.T) {
 		{Request{Event: SessionEnd, Kind: "clear"}, `{"reason":"clear"}`},
 		{Request{Event: PreCompact, Kind: "auto"}, `{"trigger":"auto","custom_instructions":null}`},
 		{Request{Event: PreCompact, Kind: "manual", Instructions: "i"}, `{"trigger":"manual","custom_instructions":"i"}`},
+		{Request{Event: StopFailure, Kind: "rate_limit", Error: "429 Too Many Requests", LastMessage: "m"},
+			`{"error":"rate_limit","error_details":"429 Too Many Requests","last_assistant_message":"m"}`},
 		{Request{Event: Notification, Kind: "idle_prompt", Message: "m"}, `{"notification_type":"idle_prompt","message":"m"}`},
 	} {
 		w := newWorld(t)
@@ -182,5 +188,33 @@ func TestOldApprovalDoesNotCoverSessionEvents(t *testing.T) {
 	NewRunner(Load(w.project, nil), w.project, nil).Run(context.Background(), Request{Event: SessionStart, Kind: "startup"}, new(log).emit)
 	if !exists(mark) {
 		t.Fatal("approved again, it must run")
+	}
+}
+
+// A file approved before OnlyBash ran StopFailure keeps its hooks, session
+// events too; that one waits.
+func TestOldApprovalAndStopFailure(t *testing.T) {
+	w := newWorld(t)
+	entry := `[{"hooks":[{"type":"command","command":"true"}]}]`
+	for _, c := range []struct {
+		version      int
+		start, waits bool
+	}{{1, false, true}, {2, true, true}, {3, true, false}} {
+		w.write(".onlybash/settings.json", `{"hooks":{"SessionStart":`+entry+`,"Stop":`+entry+`,"StopFailure":`+entry+`}}`)
+		w.approve(config.ScopeProject)
+		file, err := config.ReadHookSettings(filepath.Join(w.project, ".onlybash", "settings.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		canon, _ := canonical(file.Hooks)
+		if err := changeStore(func(s *approvals) {
+			s.Approvals[0].Hash = contentHash(c.version, s.Approvals[0].File, canon)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		r := NewRunner(Load(w.project, nil), w.project, nil)
+		if !r.Matches(Stop, "", nil) || r.Matches(SessionStart, "startup", nil) != c.start || r.Matches(StopFailure, "unknown", nil) == c.waits {
+			t.Errorf("version %d: Stop %v, SessionStart %v, StopFailure %v", c.version, r.Matches(Stop, "", nil), r.Matches(SessionStart, "startup", nil), r.Matches(StopFailure, "unknown", nil))
+		}
 	}
 }

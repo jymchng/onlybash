@@ -5,6 +5,7 @@ package server
 // the session's transcript.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -187,7 +188,8 @@ func (r *rewinder) RewindInfo(ctx context.Context, sessionID string) (*api.Rewin
 		if !isPrompt(e) {
 			continue
 		}
-		p := api.RewindPrompt{N: len(out.Prompts) + 1, TaskID: e.TaskID, Text: clipRunes(skills.Typed(e.Content), 200)}
+		shown := skills.ShownOf(e.Content, e.Shown, e.MentionBytes, e.CommandBytes)
+		p := api.RewindPrompt{N: len(out.Prompts) + 1, TaskID: e.TaskID, Text: clipRunes(cmp.Or(shown.Label(), e.Content), 200)}
 		if e.TaskID == "" {
 			p.Reason = "the prompt was sent during a turn, or before file snapshots, /branch or /compact"
 		} else {

@@ -22,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // checkpointEvery is how many turns pass between routine checkpoints. A tool
@@ -184,8 +185,10 @@ type runState struct {
 	// compactRetryAt is the context size at which automatic compaction is
 	// tried again after it failed (PRD-057).
 	compactRetryAt int
-	// repliedModel is the model of the last reply; nil before the first.
-	repliedModel *string
+	// fellBack counts the fallback models taken; notice says it before the
+	// next reply.
+	fellBack int
+	notice   string
 	// reasoningOff is set once model.reasoning_off was reported (PRD-055).
 	reasoningOff bool
 	spending     spending   // prices of this run's replies (metering.go)
@@ -258,6 +261,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
+	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 && !exec.Unlimited {
+		st.meter.session = b
+		st.meter.nearBudget() // an earlier turn has said so
+	}
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
@@ -305,7 +312,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if said != "" {
 			return e.answerAlone(st, said)
 		}
-		prompt = text + hookAdd
+		prompt = skills.CommandMarks(name, strings.TrimSpace(args)) + text + hookAdd
 	} else {
 		text, err := e.userPrompt(runCtx, &cfg, ws, st.tools)
 		if berr := e.interruption(runCtx, st); berr != nil {
@@ -323,11 +330,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		prompt = planReminder + "\n\n" + prompt
 	}
 	prompt += unknownCommandNote(&cfg)
+	shown := core.Shown{Text: cfg.Prompt}
+	if core.IsWakeInput(cfg.Prompt) {
+		shown.Text = "" // nobody typed it
+	}
 	if cfg.Shells != nil && cfg.Session != nil {
 		// Background shells that ended since the last turn, as Claude Code
 		// tells the model.
-		if notices := cfg.Shells.TakeNotices(cfg.Session.ID); len(notices) > 0 {
-			prompt = noticeMessage(notices) + "\n\n" + prompt
+		if n := cfg.Shells.takeNotices(cfg.Session.ID, true); len(n.texts) > 0 {
+			prompt = noticeMessage(n.texts) + "\n\n" + prompt
+			shown.Notices = n.rows
 		}
 	}
 	taskID := ""
@@ -343,6 +355,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
 	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID}
+	if shown.Files = files; prompt != shown.Text {
+		entry.Shown = &shown
+	}
 	tr.Append(entry)
 	if err := tr.Save(); err != nil {
 		return nil, fmt.Errorf("runtime: save transcript: %w", err)
@@ -409,10 +424,24 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			"budget": resourcesMap(st.meter.Snapshot(now())),
 		})
 
+		// Each wait before a model request is sent again is reported, so
+		// clients can show "rate limited · retrying in 8s (3/10)" (PRD-045).
+		turn := st.turn
+		modelCtx := model.WithRetryNotifier(runCtx, func(i model.RetryInfo) {
+			e.emit(&cfg, "model.retry", map[string]any{
+				"turn":           turn,
+				"attempt":        i.Attempt,
+				"max_attempts":   i.MaxAttempts,
+				"delay_ms":       i.Delay.Milliseconds(),
+				"status":         i.Status,
+				"reason":         i.Reason,
+				"retry_after_ms": i.RetryAfter.Milliseconds(),
+			})
+		})
 		if st.autoCompactDue() {
 			// A failed compaction is reported and the turn goes ahead: the
 			// provider may still accept the request.
-			_ = e.compactRun(runCtx, st, CompactAuto)
+			_ = e.compactRun(modelCtx, st, CompactAuto)
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
 			}
@@ -432,58 +461,15 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		req := e.turnRequest(&cfg, st, system)
 		deltas := newDeltaStream(e, &cfg, st.turn)
-		// Each wait before a model request is sent again is reported, so
-		// clients can show "rate limited · retrying in 8s (3/10)" (PRD-045).
-		turn := st.turn
-		modelCtx := model.WithRetryNotifier(runCtx, func(i model.RetryInfo) {
-			e.emit(&cfg, "model.retry", map[string]any{
-				"turn":           turn,
-				"attempt":        i.Attempt,
-				"max_attempts":   i.MaxAttempts,
-				"delay_ms":       i.Delay.Milliseconds(),
-				"status":         i.Status,
-				"reason":         i.Reason,
-				"retry_after_ms": i.RetryAfter.Milliseconds(),
-			})
-		})
-		sentAt := now()
-		resp, err := completeCapped(modelCtx, cfg.Provider, &req, deltas)
-		if err != nil && isContextOverflow(err) && runCtx.Err() == nil {
-			// Too long for the model: compact once and retry the turn.
-			cerr := e.compactRun(runCtx, st, CompactOverflow)
-			if berr := budgetBreach(st.meter, now()); berr != nil {
-				deltas.flush()
-				e.failRun(st, berr, "budget_exceeded")
-				return finalize(berr)
-			}
-			if cerr == nil {
-				req.System = e.systemPrompt(&cfg, st, now())
-				req.Messages = e.requestMessages(&cfg, st, now())
-				deltas.restart()
-				sentAt = now()
-				resp, err = completeCapped(modelCtx, cfg.Provider, &req, deltas)
-			}
-		}
-		if err != nil && runCtx.Err() == nil && !errors.Is(err, model.ErrInvalidRequest) && !errors.Is(err, model.ErrContextOverflow) {
-			// Claude Code's --fallback-model: when the model is rate limited
-			// or failing, try the next one for this turn.
-			for _, fb := range fallbackModels(&cfg) {
-				if fb == req.Model {
-					continue
-				}
-				e.emit(&cfg, "model.fallback", map[string]any{"from": req.Model, "to": fb, "error": err.Error(), "turn": st.turn})
-				req.Model = fb
-				deltas.restart()
-				sentAt = now()
-				if resp, err = completeCapped(modelCtx, cfg.Provider, &req, deltas); err == nil || runCtx.Err() != nil {
-					break
-				}
-			}
-		}
+		resp, sentAt, err := e.askModel(modelCtx, st, &req, deltas)
 		if err != nil {
 			deltas.flush() // text streamed before the failure, ahead of the failure events
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
+			}
+			if errors.Is(err, ErrBudgetExceeded) {
+				e.failRun(st, err, "budget_exceeded")
+				return finalize(err)
 			}
 			if errors.Is(err, context.DeadlineExceeded) {
 				werr := fmt.Errorf("%w: model call exceeded the run deadline: %v", ErrBudgetExceeded, err)
@@ -494,6 +480,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			if p := (*model.Problem)(nil); !errors.As(err, &p) {
 				werr = fmt.Errorf("runtime: model turn %d: %w", st.turn, err)
 			}
+			e.stopFailureHook(runCtx, &cfg, err, werr.Error())
+			if berr := e.interruption(runCtx, st); berr != nil {
+				return finalize(berr)
+			}
 			e.failRun(st, werr, "failed")
 			return finalize(werr)
 		}
@@ -501,7 +491,6 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			resp = &model.Response{}
 		}
 		replied := req.Model
-		st.repliedModel = &replied
 		if resp.ReasoningOff > 0 && !st.reasoningOff {
 			st.reasoningOff = true
 			e.emit(&cfg, "model.reasoning_off", map[string]any{"turn": st.turn, "missing": resp.ReasoningOff})
@@ -556,15 +545,17 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			Content:   text,
 			ToolCalls: resp.Message.ToolCalls,
 			Reasoning: resp.Message.Reasoning,
+			Notice:    st.notice,
 			Timestamp: now(),
 		}
+		st.notice = ""
 		tr.Append(assistant)
 
 		if len(resp.Message.ToolCalls) == 0 && cfg.Shells != nil && cfg.Session != nil {
 			// Something ended during this last call: tell the model and go
 			// on rather than finish without it.
-			if notices := cfg.Shells.TakeEndNotices(cfg.Session.ID); len(notices) > 0 {
-				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(notices), Timestamp: now()})
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, false); len(n.texts) > 0 {
+				tr.Append(n.entry(now()))
 				continue
 			}
 		}
@@ -573,8 +564,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
 			// answer.
-			if notices := cfg.Shells.TakeEndNotices(cfg.Session.ID); len(notices) > 0 {
-				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(notices), Timestamp: now()})
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, false); len(n.texts) > 0 {
+				tr.Append(n.entry(now()))
 				continue
 			}
 		}
@@ -714,8 +705,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
 		if stopErr == nil && !finished && cfg.Shells != nil && cfg.Session != nil {
-			if notices := cfg.Shells.TakeNotices(cfg.Session.ID); len(notices) > 0 {
-				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(notices), Timestamp: now()})
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, true); len(n.texts) > 0 {
+				tr.Append(n.entry(now()))
 			}
 			// Messages the user typed meanwhile: at the tool boundary, as
 			// Claude Code.
@@ -859,21 +850,6 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		prompt = cfg.Agent.SystemPrompt + "\n\n" + prompt
 	}
 	return prompt
-}
-
-// fallbackModels are the task's fallback models (metadata fallback_model,
-// comma separated: Claude Code's --fallback-model).
-func fallbackModels(cfg *Config) []string {
-	if cfg.Task == nil {
-		return nil
-	}
-	var out []string
-	for _, m := range strings.Split(cfg.Task.Metadata["fallback_model"], ",") {
-		if m = strings.TrimSpace(m); m != "" {
-			out = append(out, m)
-		}
-	}
-	return out
 }
 
 // inGitRepo reports whether dir is inside a git work tree.
@@ -1026,7 +1002,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 	if e.cancel.Load() || (st.callerCtx != nil && st.callerCtx.Err() != nil) {
 		_ = e.checkpoint(context.WithoutCancel(ctx), st, "cancelled")
 		e.transitionTask(st.cfg, core.TaskCancelled, "", "cancelled")
-		e.emit(st.cfg, "task.cancelled", map[string]any{"turn": st.turn, "reason": "cancelled"})
+		e.emit(st.cfg, "task.cancelled", map[string]any{"turn": st.turn, "reason": "cancelled", "tokens": st.meter.Usage().Total(), "cost_usd": st.meter.Cost()})
 		return fmt.Errorf("%w: stopped after turn %d", ErrCancelled, st.turn)
 	}
 	// Context ended without an operator cancel: the wall clock ran out.
@@ -1039,7 +1015,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	_ = e.checkpoint(context.WithoutCancel(context.Background()), st, state)
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
-	e.emit(st.cfg, "task.failed", map[string]any{"error": err.Error(), "turn": st.turn})
+	e.emit(st.cfg, "task.failed", map[string]any{"error": err.Error(), "turn": st.turn, "tokens": st.meter.Usage().Total(), "cost_usd": st.meter.Cost()})
 }
 
 // answerAlone completes a run with an answer that needed no model.
@@ -1071,13 +1047,16 @@ func budgetBreach(m *BudgetMeter, now time.Time) error {
 	if snap.MaxCost > 0 && cost <= 0 {
 		breaches = append(breaches, fmt.Sprintf("cost exhausted ($%.4f)", cost))
 	}
+	if used, limit := m.budget(); m.session != nil && used >= limit {
+		breaches = append(breaches, sessionSpent(used, limit))
+	}
 	if snap.MaxRuntime > 0 && runtime <= 0 {
 		breaches = append(breaches, "wall time exhausted")
 	}
 	if len(breaches) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: %v", ErrBudgetExceeded, breaches)
+	return fmt.Errorf("%w: %s", ErrBudgetExceeded, strings.Join(breaches, ", "))
 }
 
 // effectiveExecution merges the run, task and agent execution configs, with
@@ -1772,13 +1751,14 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 		}
 	}
 	files, block := e.mentionFiles(ctx, cfg, st, mentions, named)
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg)})
 	ids := make([]string, 0, len(kept))
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg),
+		Shown: &core.Shown{Text: strings.Join(texts, "\n\n"), Files: files}})
 	data := map[string]any{"ids": ids, "texts": texts}
 	if len(files) > 0 {
 		data["files"] = files

@@ -177,3 +177,18 @@ func TestWorkspaceRepos(t *testing.T) {
 		t.Fatalf("tokens %q, %q", na, nb)
 	}
 }
+
+// Enter sends a prompt that ends in a mention the picker has nothing for, such
+// as some lines of a file.
+func TestEnterSendsMentionedLines(t *testing.T) {
+	m := newModel(plainOpts())
+	m = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
+	m.files = []string{"main.go"}
+	for _, ch := range "why @main.go#10-20" {
+		m = update(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{ch}})
+	}
+	m = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	if v := m.input.Value(); v != "" || !strings.Contains(strings.Join(m.history, ""), "why @main.go#10-20") {
+		t.Errorf("still in the input: %q\n%q", v, m.history)
+	}
+}

@@ -31,13 +31,31 @@ func (s *Spending) Add(o Spending) {
 	s.UnpricedTokens += o.UnpricedTokens
 }
 
+// Group is s as a line of a report. Its cost is nil when nothing had a price.
+func (s Spending) Group(name string) SpendingGroup {
+	g := SpendingGroup{Name: name, Tokens: s.Tokens(), InputTokens: s.InputTokens, OutputTokens: s.OutputTokens,
+		CacheReadTokens: s.CacheReadTokens, CacheWriteTokens: s.CacheWriteTokens, UnpricedTokens: s.UnpricedTokens}
+	if g.UnpricedTokens < g.Tokens || g.Tokens == 0 {
+		g.CostUSD = &s.CostUSD
+	}
+	return g
+}
+
+// TaskSpending is what an ended task cost.
+type TaskSpending struct {
+	SpendingGroup
+	// OthersUSD, of a conversation's turn, is what subagents, /compact and
+	// goal checks cost since the turn before it ended.
+	OthersUSD float64 `json:"others_usd,omitempty"`
+}
+
 // SpendingReport is the answer of GET /v1/spending.
 type SpendingReport struct {
-	Days      int             `json:"days"`
-	From      string          `json:"from"` // both days included
+	Days      int             `json:"days"` // 0: all
+	From      string          `json:"from"` // both days included; "" for all
 	To        string          `json:"to"`
 	Total     SpendingGroup   `json:"total"`
-	ByDay     []SpendingGroup `json:"by_day"`     // newest first
+	ByDay     []SpendingGroup `json:"by_day"`     // newest first; months for all days
 	ByProject []SpendingGroup `json:"by_project"` // most expensive first
 	ByModel   []SpendingGroup `json:"by_model"`
 }

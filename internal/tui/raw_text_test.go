@@ -55,10 +55,10 @@ func TestOutsideTextOnTheScreen(t *testing.T) {
 		"streamed text":  func(m *model) { m.running, m.answer = true, hostile },
 		"provider error": func(m *model) { m.finishTurn(nil, nil, errors.New(hostile)) },
 		"prompt from another client": func(m *model) {
-			m.history = append(m.history, RenderUserTurn(m.opts, hostile))
+			m.history = append(m.history, RenderUserTurn(&m.opts, hostile))
 		},
 		"shell output": func(m *model) {
-			m.history = append(m.history, RenderShellCommand(m.opts, hostile), RenderShellOutput(m.opts, shellDoneMsg{stdout: hostile, stderr: hostile}, 100))
+			m.history = append(m.history, RenderShellCommand(&m.opts, hostile), RenderShellOutput(&m.opts, shellDoneMsg{stdout: hostile, stderr: hostile}, 100))
 		},
 		"live output": func(m *model) {
 			m.running, m.fgShell, m.liveTails = true, "c1", map[string]string{"c1": hostile}
@@ -105,12 +105,12 @@ func askHostile(m *model, text string) {
 // The header names the folder as it is, hidden characters included.
 func TestHeaderWritesHiddenCharactersOut(t *testing.T) {
 	for _, width := range []int{0, 30, 60, 200} {
-		got := RenderHeader(Options{Plain: true, Workspace: "/w/a\x1bb", Model: "m\u009b"}, width)
+		got := RenderHeader(&Options{Plain: true, Workspace: "/w/a\x1bb", Model: "m\u009b"}, width)
 		if drivesTerminal(got) != "" || !strings.Contains(got, `a\u001bb`) {
 			t.Errorf("width %d: %q", width, got)
 		}
 	}
-	if got := RenderHeader(Options{Plain: true, Workspace: "/w/проект 👩\u200d💻"}, 0); !strings.Contains(got, "/w/проект 👩\u200d💻") {
+	if got := RenderHeader(&Options{Plain: true, Workspace: "/w/проект 👩\u200d💻"}, 0); !strings.Contains(got, "/w/проект 👩\u200d💻") {
 		t.Errorf("an ordinary name changed: %q", got)
 	}
 }

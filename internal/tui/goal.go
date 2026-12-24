@@ -75,7 +75,7 @@ func (m *model) goalCommand(args string) tea.Cmd {
 		wrapped := ansi.Wrap(text, flowWidth, "")
 		return m.styles.dim.Render("  ⎿  ") + strings.ReplaceAll(wrapped, "\n", "\n"+indent) + "\n\n"
 	}
-	command := strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal "+args, flowWidth)), "\n")
+	command := strings.TrimSuffix(RenderUserTurn(&m.opts, wrapPrompt("/goal "+args, flowWidth)), "\n")
 	switch {
 	case args == "":
 		// The sheet shows the goal stored on the session too, which

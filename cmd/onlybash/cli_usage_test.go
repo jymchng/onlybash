@@ -11,8 +11,9 @@ import (
 )
 
 func TestUsageCommand(t *testing.T) {
-	report := core.SpendingReport{Days: 3}
+	report, asked := core.SpendingReport{Days: 3}, false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = asked || r.URL.RequestURI() == "/v1/spending?days=all"
 		if r.URL.RequestURI() != "/v1/spending?days=3" {
 			http.NotFound(w, r)
 			return
@@ -36,6 +37,9 @@ func TestUsageCommand(t *testing.T) {
 	}
 	if code, _, errOut := run("usage", "--server", srv.URL); code != exitError || !strings.Contains(errOut, "onlybash restart") {
 		t.Errorf("an older daemon: %d %s", code, errOut)
+	}
+	if code, _, errOut := run("usage", "--server", srv.URL, "--all"); code != exitError || !asked {
+		t.Errorf("--all: %d %s", code, errOut)
 	}
 	for _, args := range [][]string{{"usage", "--days", "0"}, {"usage", "x"}} {
 		if code, _, _ := run(args...); code != exitUsage {

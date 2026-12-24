@@ -54,7 +54,7 @@ func (m *model) openInfo(tab string) {
 		}
 	}
 	if !m.opts.RemoteServer {
-		loaded, _, _, _ := m.projectInstructions(projectDir(m.opts)) // /memory says an error
+		loaded, _, _, _ := m.projectInstructions(projectDir(&m.opts)) // /memory says an error
 		for _, l := range loaded {
 			if text := l.Problem(); text != "" && l.Why != memory.ImportMissing {
 				s.cut = append(s.cut, termtext.Printable(l.File.Path()+": "+text))
@@ -85,7 +85,7 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	}
 	onUsage := !s.help && s.tabs[s.tab] == "Usage"
-	if days := spendingKeys[msg.String()]; onUsage && (days > 0 || msg.String() == "r") {
+	if days := spendingKeys[msg.String()]; onUsage && (days != 0 || msg.String() == "r") {
 		return m.loadSpending(days)
 	}
 	switch msg.String() {
@@ -188,7 +188,7 @@ func (m *model) renderInfoSheet(width int) string {
 		hint = "enter to change Editor mode · " + hint
 	}
 	if s.tabs[s.tab] == "Usage" && m.spending != nil { // here, as the list is longer than the window
-		hint = "d today · w 7 days · m 30 days · r reload · " + hint
+		hint = spendingHint + " · " + hint
 	}
 	if len(s.tabs) == 1 {
 		hint = "esc to close"
@@ -258,7 +258,7 @@ func (m *model) kvRows(rows [][2]string) []string {
 
 func (m *model) statusTab() []string {
 	o := m.opts
-	cwd := projectDir(o)
+	cwd := projectDir(&o)
 	if cwd == "" {
 		cwd, _ = os.Getwd()
 	}

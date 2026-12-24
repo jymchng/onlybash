@@ -348,7 +348,7 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 			}
 		} else if isRetryableStatus(resp.StatusCode) {
 			info.Status = resp.StatusCode
-			info.RetryAfter = retryAfter(resp.Header, time.Now())
+			info.RetryAfter = retryAfter(resp.StatusCode, resp.Header, time.Now())
 			head, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 			info.Reason = refusalReason(resp.StatusCode, head)
 			resp.Body = struct {
@@ -396,8 +396,9 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 // retryAfter reads the provider's guidance: Retry-After (seconds or an HTTP
 // date), then Anthropic's anthropic-ratelimit-*-reset (RFC 3339 times), then
 // OpenAI's x-ratelimit-reset-* (durations such as "1s" or "6m0s"). The
-// longest wait named wins; 0 means no guidance.
-func retryAfter(h http.Header, now time.Time) time.Duration {
+// longest wait named wins; 0 means no guidance. The resets come with every
+// answer and say nothing about a server's own failure.
+func retryAfter(status int, h http.Header, now time.Time) time.Duration {
 	if v := strings.TrimSpace(h.Get("Retry-After")); v != "" {
 		if secs, err := strconv.ParseFloat(v, 64); err == nil && secs >= 0 {
 			return time.Duration(secs * float64(time.Second))
@@ -407,6 +408,9 @@ func retryAfter(h http.Header, now time.Time) time.Duration {
 		}
 	}
 	var out time.Duration
+	if status != http.StatusTooManyRequests {
+		return 0
+	}
 	for name, vals := range h {
 		lower := strings.ToLower(name)
 		if len(vals) == 0 {
@@ -533,16 +537,23 @@ func isRetryableStatus(code int) bool {
 	return code == http.StatusTooManyRequests || code == http.StatusRequestTimeout || code >= 500
 }
 
-// isContextOverflow reports whether a 400-class error body describes an
-// over-long prompt.
-func isContextOverflow(body string) bool {
-	b := strings.ToLower(body)
-	if !strings.Contains(b, "context") && !strings.Contains(b, "prompt") &&
-		!strings.Contains(b, "tokens") {
-		return false
-	}
-	for _, hint := range []string{"length", "too long", "too many", "maximum", "exceed", "limit"} {
-		if strings.Contains(b, hint) {
+// IsContextOverflow reports whether err says the request is longer than the
+// model reads.
+func IsContextOverflow(err error) bool {
+	return errors.Is(err, ErrContextOverflow) || err != nil && isContextOverflow(err.Error()) && !errors.Is(err, ErrRateLimited)
+}
+
+// isContextOverflow reports whether a provider's words describe a prompt that
+// is too long. A limit on the answer (max_tokens) or on another field is not
+// one: a shorter conversation would not help.
+func isContextOverflow(s string) bool {
+	s = strings.ToLower(s)
+	for _, words := range []string{
+		"context_length_exceeded", "context length", "context window", "context limit", "context size", "maximum context",
+		"prompt is too long", "prompt too long", "maximum prompt length", "input is too long", "input token count",
+		"too many tokens", "request too large", "reduce the length of the messages",
+	} {
+		if strings.Contains(s, words) {
 			return true
 		}
 	}

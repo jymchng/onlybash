@@ -27,7 +27,7 @@ func plainOpts() Options {
 
 func TestRenderHeaderPlain(t *testing.T) {
 	t.Parallel()
-	got := RenderHeader(plainOpts(), 80)
+	got := RenderHeader(ptr(plainOpts()), 80)
 	for _, want := range []string{"OnlyBash v0.1.0", "claude-sonnet-5-5", "/home/user/project"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("header missing %q:\n%s", want, got)
@@ -47,7 +47,7 @@ func TestRenderHeaderStyledHasLogo(t *testing.T) {
 	t.Parallel()
 	o := plainOpts()
 	o.Plain = false
-	got := stripANSI(RenderHeader(o, 80))
+	got := stripANSI(RenderHeader(&o, 80))
 	if !strings.Contains(got, "╚██████╔╝██║ ╚████║") || !strings.Contains(got, "── THE BASH-POWERED WORKSPACE ──") || strings.Contains(got, "▐▛███▛█") {
 		t.Fatalf("missing banner:\n%s", got)
 	}
@@ -55,14 +55,14 @@ func TestRenderHeaderStyledHasLogo(t *testing.T) {
 		t.Fatalf("facts:\n%s", got)
 	}
 	// Narrow windows keep the small wordmark.
-	if narrow := RenderHeader(o, 50); !strings.Contains(narrow, "╔╗") || strings.Contains(narrow, "██████") {
+	if narrow := RenderHeader(&o, 50); !strings.Contains(narrow, "╔╗") || strings.Contains(narrow, "██████") {
 		t.Fatalf("narrow:\n%s", narrow)
 	}
 }
 
 func TestRenderUserTurn(t *testing.T) {
 	t.Parallel()
-	got := RenderUserTurn(plainOpts(), "hello world")
+	got := RenderUserTurn(ptr(plainOpts()), "hello world")
 	if !strings.HasPrefix(got, "❯ hello world") {
 		t.Fatalf("got %q", got)
 	}
@@ -75,7 +75,7 @@ func TestRenderUserTurnBackground(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.ANSI256)
 	defer lipgloss.SetColorProfile(prev)
 	SetTheme("dark")
-	got := RenderUserTurn(Options{}, wrapPrompt("the quick brown fox jumps over the lazy dog", 24))
+	got := RenderUserTurn(&Options{}, wrapPrompt("the quick brown fox jumps over the lazy dog", 24))
 	lines := strings.Split(strings.TrimRight(got, "\n"), "\n")
 	if len(lines) < 2 {
 		t.Fatalf("not wrapped: %q", got)
@@ -89,14 +89,14 @@ func TestRenderUserTurnBackground(t *testing.T) {
 			t.Fatalf("ragged band: %d vs %d in %q", lipgloss.Width(l), w, got)
 		}
 	}
-	if plain := RenderUserTurn(plainOpts(), "hi"); plain != "❯ hi\n\n" {
+	if plain := RenderUserTurn(ptr(plainOpts()), "hi"); plain != "❯ hi\n\n" {
 		t.Fatalf("plain output changed: %q", plain)
 	}
 }
 
 func TestRenderAssistantHangingIndent(t *testing.T) {
 	t.Parallel()
-	got := RenderAssistant(plainOpts(), "the quick brown fox jumps over the lazy dog and keeps running", 30)
+	got := RenderAssistant(ptr(plainOpts()), "the quick brown fox jumps over the lazy dog and keeps running", 30)
 	lines := strings.Split(strings.TrimRight(got, "\n"), "\n")
 	if !strings.HasPrefix(lines[0], "● ") {
 		t.Fatalf("first line %q", lines[0])
@@ -110,11 +110,11 @@ func TestRenderAssistantHangingIndent(t *testing.T) {
 
 func TestRenderStatus(t *testing.T) {
 	t.Parallel()
-	got := RenderStatus(plainOpts(), "Thought", 4*time.Second, 1)
+	got := RenderStatus(ptr(plainOpts()), "Thought", 4*time.Second, 1)
 	if !strings.Contains(got, "Thought for 4s, 1 tool call") {
 		t.Fatalf("got %q", got)
 	}
-	got = RenderStatus(plainOpts(), "Thought", 65*time.Second, 3)
+	got = RenderStatus(ptr(plainOpts()), "Thought", 65*time.Second, 3)
 	if !strings.Contains(got, "1m 5s") || !strings.Contains(got, "3 tool calls") {
 		t.Fatalf("got %q", got)
 	}
@@ -122,7 +122,7 @@ func TestRenderStatus(t *testing.T) {
 
 func TestRenderCost(t *testing.T) {
 	t.Parallel()
-	got := RenderCost(plainOpts(), "Brewed", 18*time.Second, 12400, 0.04)
+	got := RenderCost(ptr(plainOpts()), "Brewed", 18*time.Second, 12400, 0.04)
 	for _, want := range []string{"Brewed for 18s", "12.4k tokens", "$0.04"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in %q", want, got)
@@ -132,7 +132,7 @@ func TestRenderCost(t *testing.T) {
 
 func TestRenderFooter(t *testing.T) {
 	t.Parallel()
-	got := RenderFooter(plainOpts(), core.ModeAutonomous, 34, 0.04, 2, false)
+	got := RenderFooter(ptr(plainOpts()), core.ModeAutonomous, 34, 0.04, 2, false)
 	if strings.Contains(got, "[AUTONOMOUS]") {
 		t.Fatalf("footer repeats the mode as a chip: %q", got)
 	}
@@ -148,7 +148,7 @@ func TestRenderTool(t *testing.T) {
 	// reference: "● Write(z.md)".
 	// Tool calls render capitalised with a parenthesised argument, as in the
 	// reference: "● Write(z.md)".
-	got := RenderTool(plainOpts(), "bash", "ls -la")
+	got := RenderTool(ptr(plainOpts()), "bash", "ls -la")
 	for _, want := range []string{"● Bash", "(ls -la)"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("got %q", got)
@@ -161,7 +161,7 @@ func TestRenderTool(t *testing.T) {
 
 func TestRenderToolResult(t *testing.T) {
 	t.Parallel()
-	got := RenderToolResult(plainOpts(), "Wrote 1 line to z.md", []string{"1 hello from claude code"})
+	got := RenderToolResult(ptr(plainOpts()), "Wrote 1 line to z.md", []string{"1 hello from claude code"})
 	if !strings.Contains(got, "⎿") || !strings.Contains(got, "Wrote 1 line") {
 		t.Fatalf("got %q", got)
 	}
@@ -205,8 +205,8 @@ func TestAnimTipRotates(t *testing.T) {
 
 func TestFooterInterruptHintWhileRunning(t *testing.T) {
 	t.Parallel()
-	idle := RenderFooter(plainOpts(), core.ModeAutonomous, 0, 0, 1, false)
-	run := RenderFooter(plainOpts(), core.ModeAutonomous, 0, 0, 1, true)
+	idle := RenderFooter(ptr(plainOpts()), core.ModeAutonomous, 0, 0, 1, false)
+	run := RenderFooter(ptr(plainOpts()), core.ModeAutonomous, 0, 0, 1, true)
 	if strings.Contains(idle, "esc to interrupt") {
 		t.Fatalf("idle footer should not show the hint: %q", idle)
 	}
@@ -217,7 +217,7 @@ func TestFooterInterruptHintWhileRunning(t *testing.T) {
 
 func TestFooterModeGlyphs(t *testing.T) {
 	t.Parallel()
-	auto := RenderFooter(plainOpts(), core.ModeAutonomous, 0, 0, 0, false)
+	auto := RenderFooter(ptr(plainOpts()), core.ModeAutonomous, 0, 0, 0, false)
 	if !strings.Contains(auto, "⏵⏵ auto mode on") {
 		t.Fatalf("auto footer: %q", auto)
 	}
@@ -236,13 +236,13 @@ func TestFooterModeGlyphs(t *testing.T) {
 func TestRenderEvent(t *testing.T) {
 	t.Parallel()
 	o := plainOpts()
-	if got := RenderEvent(o, &core.Event{Type: "tool.start", Data: map[string]any{"tool": "bash", "command": "go test"}}); !strings.Contains(got, "Bash") {
+	if got := RenderEvent(&o, &core.Event{Type: "tool.start", Data: map[string]any{"tool": "bash", "command": "go test"}}); !strings.Contains(got, "Bash") {
 		t.Fatalf("tool.start: %q", got)
 	}
-	if got := RenderEvent(o, &core.Event{Type: "task.failed", Data: map[string]any{}}); !strings.Contains(got, "failed") {
+	if got := RenderEvent(&o, &core.Event{Type: "task.failed", Data: map[string]any{}}); !strings.Contains(got, "failed") {
 		t.Fatalf("task.failed: %q", got)
 	}
-	if got := RenderEvent(o, &core.Event{Type: "unrelated"}); got != "" {
+	if got := RenderEvent(&o, &core.Event{Type: "unrelated"}); got != "" {
 		t.Fatalf("unexpected output %q", got)
 	}
 }
@@ -336,7 +336,7 @@ func TestNewModelSeedsAnimation(t *testing.T) {
 // textinput view carrying cursor escape sequences.
 func TestPlainInputFrameStripsANSI(t *testing.T) {
 	t.Parallel()
-	got := RenderInputFrame(plainOpts(), "\x1b[7m❯ \x1b[0mhello", 60, core.ModeAutonomous, false, 0)
+	got := RenderInputFrame(ptr(plainOpts()), "\x1b[7m❯ \x1b[0mhello", 60, core.ModeAutonomous, false, 0)
 	if strings.Contains(got, "\x1b[") {
 		t.Fatalf("plain frame contains ANSI: %q", got)
 	}
@@ -350,15 +350,15 @@ func TestPlainInputFrameStripsANSI(t *testing.T) {
 // reference reads "← for agents" (captured in cc-22-agents-hub.txt).
 func TestFooterAgentsBadge(t *testing.T) {
 	t.Parallel()
-	with := RenderFooter(plainOpts(), core.ModeAutonomous, 0, 0, 3, false)
+	with := RenderFooter(ptr(plainOpts()), core.ModeAutonomous, 0, 0, 3, false)
 	if !strings.Contains(with, "← 3 agents") {
 		t.Fatalf("missing badge: %q", with)
 	}
-	without := RenderFooter(plainOpts(), core.ModeAutonomous, 0, 0, 0, false)
+	without := RenderFooter(ptr(plainOpts()), core.ModeAutonomous, 0, 0, 0, false)
 	if !strings.Contains(without, "← for agents") {
 		t.Fatalf("zero peers should read \"← for agents\": %q", without)
 	}
-	if one := RenderFooter(plainOpts(), core.ModeAutonomous, 0, 0, 1, false); !strings.Contains(one, "← 1 agent") || strings.Contains(one, "1 agents") {
+	if one := RenderFooter(ptr(plainOpts()), core.ModeAutonomous, 0, 0, 1, false); !strings.Contains(one, "← 1 agent") || strings.Contains(one, "1 agents") {
 		t.Fatalf("singular badge: %q", one)
 	}
 }
@@ -414,12 +414,12 @@ func TestFooterHighlightsFocusedShells(t *testing.T) {
 	defer lipgloss.SetColorProfile(prev)
 
 	o := Options{}
-	focused := renderFooter(o, footerState{Shells: 2, BgFocus: true}, 0)
+	focused := renderFooter(&o, footerState{Shells: 2, BgFocus: true}, 0)
 	want := footerShellFocus.Render("2 shells")
 	if !strings.Contains(focused, want) || !strings.Contains(want, "\x1b[") {
 		t.Fatalf("focused footer lacks highlighted count %q:\n%q", want, focused)
 	}
-	idle := renderFooter(o, footerState{Shells: 2}, 0)
+	idle := renderFooter(&o, footerState{Shells: 2}, 0)
 	if strings.Contains(idle, want) {
 		t.Fatalf("unfocused footer highlights the count:\n%q", idle)
 	}

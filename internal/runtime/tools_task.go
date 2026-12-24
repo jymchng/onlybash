@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -205,7 +207,7 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 					bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Hour)
 					defer cancel()
 					answer, err := e.delegator.Delegate(bg, args.AgentID, args.Input)
-					cfg.Shells.AgentEnded(sid, agentNotice(args.Description, args.AgentID, answer, err))
+					cfg.Shells.agentEnded(sid, agentNotice(args.Description, args.AgentID, answer, err), agentRow(args.Description, args.AgentID, err))
 				}()
 				return toolResult{Data: map[string]any{
 					"agent_id": args.AgentID,
@@ -317,6 +319,18 @@ func createTranscriptFile(path string) error {
 		_ = os.Remove(path) // a full disk took only a part of it
 	}
 	return err
+}
+
+// agentRow is what a person sees of agentNotice.
+func agentRow(desc, agentID string, err error) core.Notice {
+	name := fmt.Sprintf("Agent %q", cmp.Or(desc, agentID))
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, ErrCancelled):
+		return core.Notice{Text: name + " was stopped", State: "stopped"}
+	case err != nil:
+		return core.Notice{Text: name + " failed", State: "failed"}
+	}
+	return core.Notice{Text: name + " finished", State: "completed"}
 }
 
 // agentNotice tells the parent that a background agent finished, with its

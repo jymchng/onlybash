@@ -67,14 +67,14 @@ func TestShellModeRunsCommand(t *testing.T) {
 
 func TestShellOutputBlock(t *testing.T) {
 	t.Parallel()
-	if got := RenderShellOutput(plainOpts(), shellDoneMsg{command: "true"}, 80); got != "  ⎿  (No output)\n\n" {
+	if got := RenderShellOutput(ptr(plainOpts()), shellDoneMsg{command: "true"}, 80); got != "  ⎿  (No output)\n\n" {
 		t.Fatalf("empty: %q", got)
 	}
-	if got := RenderShellOutput(plainOpts(), shellDoneMsg{command: "false", exitCode: 1}, 80); !strings.Contains(got, "Error: Exit code 1") {
+	if got := RenderShellOutput(ptr(plainOpts()), shellDoneMsg{command: "false", exitCode: 1}, 80); !strings.Contains(got, "Error: Exit code 1") {
 		t.Fatalf("failure: %q", got)
 	}
 	long := strings.Repeat("x\n", shellBlockLines+5)
-	if got := RenderShellOutput(plainOpts(), shellDoneMsg{stdout: long}, 80); !strings.Contains(got, "… +5 lines") {
+	if got := RenderShellOutput(ptr(plainOpts()), shellDoneMsg{stdout: long}, 80); !strings.Contains(got, "… +5 lines") {
 		t.Fatalf("tail: %q", got)
 	}
 	in := shellTurnInput(shellDoneMsg{command: "ls /x", stderr: "nope\n", exitCode: 2})

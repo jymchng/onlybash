@@ -1,12 +1,14 @@
 package tui
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -36,6 +38,12 @@ func findMentions(text string) []string {
 			break
 		}
 		word, end := shellWord(text, i+1)
+		if end < len(text) && text[end] == '#' { // behind quotes: @"my notes.txt"#10-20
+			tail, at := shellWord(text, end)
+			if _, _, _, ok := core.MentionLines(word + tail); ok {
+				word, end = word+tail, at
+			}
+		}
 		if word != "" && !strings.ContainsAny(word, "\n\x00") && !slices.Contains(out, word) {
 			out = append(out, word)
 		}
@@ -52,8 +60,12 @@ func (m *model) fileMentions(text string) []string {
 	p.endBurst()
 	bare := strings.NewReplacer(`\`, "", "'", "", `"`, "", "`", "").Replace
 	return slices.DeleteFunc(findMentions(text), func(w string) bool {
+		file, _, _, ok := core.MentionLines(w)
+		if !ok {
+			file = w
+		}
 		return p.pastesLost || m.namesOther(w) || slices.ContainsFunc(p.pasted, func(s string) bool {
-			return s != argument && strings.Contains(bare(s), "@"+bare(w))
+			return s != argument && strings.Contains(bare(s), "@"+bare(file))
 		})
 	})
 }
@@ -98,6 +110,9 @@ func ArgumentMentions(argument, workspace string, addDirs []string) string {
 func withoutRead(prompt string, files []string) string {
 	for _, w := range findMentions(prompt) {
 		if slices.ContainsFunc(files, func(l string) bool { return strings.Contains(l, " "+w+" (") }) {
+			if file, _, _, ok := core.MentionLines(w); ok {
+				prompt = strings.ReplaceAll(prompt, `@"`+file+`"`+w[len(file):], "")
+			}
 			prompt = strings.ReplaceAll(strings.ReplaceAll(prompt, `@"`+w+`"`, ""), "@"+w, "")
 		}
 	}
@@ -114,8 +129,41 @@ func sayFilesLeftOut(data map[string]any) {
 	}
 }
 
+// shownOf is what a person sees of a user entry of a transcript.
+func shownOf(entry map[string]any) core.Shown {
+	content, _ := entry["content"].(string)
+	var e struct {
+		Shown    *core.Shown `json:"shown"`
+		Mentions *int        `json:"mention_bytes"`
+		Marks    *int        `json:"command_bytes"`
+	}
+	if b, err := json.Marshal(map[string]any{"shown": entry["shown"], "mention_bytes": entry["mention_bytes"], "command_bytes": entry["command_bytes"]}); err == nil {
+		_ = json.Unmarshal(b, &e)
+	}
+	return skills.ShownOf(content, e.Shown, e.Mentions, e.Marks)
+}
+
+// noticeRow draws a notice as it stood in the conversation when it came.
+func noticeRow(o *Options, n core.Notice) string {
+	st := stylesFor(o)
+	dot := st.accent
+	switch n.State {
+	case "completed":
+		dot = st.green
+	case "failed":
+		dot = st.red
+	case "stopped":
+		dot = st.yellow
+	}
+	row := dot.Render("●") + " " + termtext.Printable(n.Text) + "\n"
+	if n.Detail != "" {
+		row += RenderToolResult(o, fitWidth(termtext.Printable(previewOneLine(n.Detail)), previewCells), nil)
+	}
+	return row
+}
+
 // promptFiles draws under a prompt what came of the files it mentions.
-func promptFiles(o Options, files []string, width int) string {
+func promptFiles(o *Options, files []string, width int) string {
 	if len(files) == 0 {
 		return ""
 	}
@@ -128,7 +176,7 @@ func promptFiles(o Options, files []string, width int) string {
 }
 
 func (m *model) addPromptFiles(ev *core.Event) {
-	if s := promptFiles(m.opts, anyStrings(ev.Data["files"]), flowWidth); s != "" {
+	if s := promptFiles(&m.opts, anyStrings(ev.Data["files"]), flowWidth); s != "" {
 		m.history = append(m.history, s)
 	}
 }

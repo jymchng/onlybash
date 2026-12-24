@@ -37,6 +37,7 @@ type skillSeen struct {
 	dir    string
 	models int // requests to the model
 	given  []sandbox.ExecRequest
+	files  []string // the lines for mentioned files, as the conversation shows them
 }
 
 func (s skillSeen) ran(t *testing.T) bool {
@@ -96,6 +97,7 @@ func useSkill(t *testing.T, u skillUse) (seen skillSeen) {
 		}
 		msgs := tr.script.requests[0].Messages
 		_, seen.text, _ = strings.Cut(msgs[len(msgs)-1].Content, "Its instructions:\n\n")
+		_, seen.files = savedPrompt(t, tr)
 		return seen
 	}
 	if err != nil {
@@ -344,8 +346,8 @@ func TestSkillTextMentionsNoFile(t *testing.T) {
 			if n := strings.Count(seen.text, "NOTE-TEXT"); n != len(c.typed) {
 				t.Errorf("the typed file is there %d times:\n%s", n, seen.text)
 			}
-			if got := skills.Mentioned(seen.text); !slices.Equal(got, c.files) {
-				t.Errorf("the conversation shows %q, want %q", got, c.files)
+			if !slices.Equal(seen.files, c.files) || !strings.Contains(seen.text, printed) {
+				t.Errorf("the conversation shows %q, want %q; the model read:\n%s", seen.files, c.files, seen.text)
 			}
 		})
 	}

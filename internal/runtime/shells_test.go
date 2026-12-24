@@ -97,6 +97,9 @@ func TestBackgroundShells(t *testing.T) {
 	if !strings.Contains(prompt, "<task-notification>") || !strings.Contains(prompt, `"Start the server"`) || !strings.Contains(prompt, "stopped by the user") || !strings.Contains(prompt, `"slow build"`) || !strings.Contains(prompt, "completed (exit code 0)") {
 		t.Fatalf("prompt: %s", prompt)
 	}
+	if got := deref(savedUser(t, tr2).Shown).Notices; len(got) != 2 || got[0].Text != `Task "Start the server" was stopped by the user` || got[1].Text != `Background command "slow build" completed (exit code 0)` {
+		t.Errorf("shown as %+v", got)
+	}
 	res = toolResults(tr2.script.requests[1])
 	if !strings.Contains(res[0], `"state":"completed"`) || !strings.Contains(res[0], "tick 1") || !strings.Contains(res[1], "already ended") {
 		t.Fatalf("tools: %v", res)

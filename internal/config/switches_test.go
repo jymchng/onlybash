@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -58,6 +59,20 @@ func TestSwitchesAreOffWhenSettingsAreBroken(t *testing.T) {
 	}
 }
 
+// whileSaved runs read, and saves the file between read's second pause and its
+// third. The clock is a fake one: with a real one the save came after the
+// reader had given up, now and then, on a busy machine.
+func whileSaved(t *testing.T, path, data string, read func()) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		go func() {
+			time.Sleep(settlePause * 3 / 2)
+			save(t, path, data)
+		}()
+		read()
+	})
+}
+
 // A file that is just being saved does not flip a switch, in either
 // direction.
 func TestSwitchesWhileSettingsAreSaved(t *testing.T) {
@@ -77,16 +92,11 @@ func TestSwitchesWhileSettingsAreSaved(t *testing.T) {
 			} else {
 				save(t, path, "")
 			}
-			done := make(chan struct{})
-			go func() {
-				defer close(done)
-				time.Sleep(settlePause * 3 / 2)
-				save(t, path, data)
-			}()
-			if isOn("webTools") != (value == "true") {
-				t.Errorf("webTools %s, moved away %t: flipped while it was saved", value, gone)
-			}
-			<-done
+			whileSaved(t, path, data, func() {
+				if isOn("webTools") != (value == "true") {
+					t.Errorf("webTools %s, moved away %t: flipped while it was saved", value, gone)
+				}
+			})
 		}
 	}
 }

@@ -146,7 +146,7 @@ func TestFallbackPricedByItsModel(t *testing.T) {
 	t.Parallel()
 	run := newTestRun(t)
 	run.cfg.Agent.Model = "big"
-	run.cfg.Task.Metadata = map[string]string{"fallback_model": "small"}
+	run.cfg.FallbackModels = []string{"small"}
 	days, _ := model.ParsePeakDays("")
 	run.cfg.PricingFor = func(m string) model.Pricing {
 		if m == "small" {
@@ -156,7 +156,7 @@ func TestFallbackPricedByItsModel(t *testing.T) {
 	}
 	run.cfg.Provider = providerFunc(func(_ context.Context, req model.Request) (*model.Response, error) {
 		if req.Model == "big" {
-			return nil, model.ErrRateLimited
+			return nil, model.ErrUnavailable
 		}
 		return textTurn("done", model.Usage{InputTokens: 1_000_000}), nil
 	})

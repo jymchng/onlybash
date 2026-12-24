@@ -191,7 +191,7 @@ func TestDisableSlashCommands(t *testing.T) {
 	if _, _, ok := m2.slashLine("/compact focus"); ok {
 		t.Fatal("/compact parsed as a command")
 	}
-	if md := taskMetadata(o); md["disable_skills"] != "true" {
+	if md := taskMetadata(&o); md["disable_skills"] != "true" {
 		t.Fatalf("metadata %v", md)
 	}
 }

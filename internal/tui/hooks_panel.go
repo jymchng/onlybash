@@ -40,7 +40,7 @@ type hooksLoadedMsg struct {
 }
 
 func (m *model) loadHooks(startup bool) tea.Cmd {
-	c, dir := m.opts.Client, projectDir(m.opts)
+	c, dir := m.opts.Client, projectDir(&m.opts)
 	if c == nil || (startup && m.opts.Bare) {
 		return nil
 	}
@@ -322,7 +322,7 @@ type withheldNote struct {
 
 // see takes the next event; the line is printed when the run goes on to
 // something else.
-func (w *withheldNote) see(o Options, ev *core.Event) {
+func (w *withheldNote) see(o *Options, ev *core.Event) {
 	if msg, _ := ev.Data["message"].(string); ev.Type == "settings.switches_off" && msg != "" {
 		out := o.Err
 		if out == nil {

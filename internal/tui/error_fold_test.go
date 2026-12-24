@@ -94,8 +94,8 @@ func TestCompactionRowsAreNotIndented(t *testing.T) {
 	t.Parallel()
 	m := newModel(plainOpts())
 	m.width, m.height = 100, 40
-	m.history = append(m.history, RenderEvent(m.opts, &core.Event{Type: "context.compacting"}))
-	m.history = append(m.history, RenderEvent(m.opts, &core.Event{Type: "context.compacted",
+	m.history = append(m.history, RenderEvent(&m.opts, &core.Event{Type: "context.compacting"}))
+	m.history = append(m.history, RenderEvent(&m.opts, &core.Event{Type: "context.compacted",
 		Data: map[string]any{"tokens_before": float64(10), "tokens_after": float64(79)}}))
 
 	body := stripANSI(m.conversationBody())

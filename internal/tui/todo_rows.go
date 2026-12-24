@@ -52,7 +52,7 @@ func (m *model) todoCounts() (done, total int) {
 // RenderTodoBlock draws the checklist above the composer: a glyph per status
 // (■ done, ▸ in progress, □ pending), the in-progress item's activeForm, and
 // at most maxTodoRows rows before "… +N more". Empty when there is no list.
-func RenderTodoBlock(o Options, todos []todoItem) string {
+func RenderTodoBlock(o *Options, todos []todoItem) string {
 	if len(todos) == 0 {
 		return ""
 	}

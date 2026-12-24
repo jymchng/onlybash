@@ -1,5 +1,10 @@
 package core
 
+import (
+	"strconv"
+	"strings"
+)
+
 // MetaFileMentions is the task metadata key with the "@file" mentions, one
 // path per line without its @, that a person typed in the prompt. The runtime
 // adds those files to it. Like MetaNamedFiles, only the client a person types
@@ -12,3 +17,26 @@ const MetaMentionsOff = "file_mentions_off"
 
 // MaxFileMentions is how many mentions of one prompt count, as in Claude Code.
 const MaxFileMentions = 100
+
+// MentionLines splits a mention of some lines of a file, "a.txt#10-20" or
+// "a.txt#10", as Claude Code writes them. ok is false for any other: the "#"
+// is a part of the name then. The numbers are as written, first may be after
+// last.
+func MentionLines(word string) (path string, first, last int, ok bool) {
+	i := strings.LastIndexByte(word, '#')
+	if i < 1 {
+		return "", 0, 0, false
+	}
+	from, to, two := strings.Cut(word[i+1:], "-")
+	if !two {
+		to = from
+	}
+	for _, s := range []string{from, to} {
+		if s == "" || strings.Trim(s, "0123456789") != "" {
+			return "", 0, 0, false
+		}
+	}
+	first, _ = strconv.Atoi(from) // the largest number, if it is too large
+	last, _ = strconv.Atoi(to)
+	return word[:i], first, last, true
+}

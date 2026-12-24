@@ -40,18 +40,45 @@ func WithBundled(found []Skill, overrides map[string]string) []Skill {
 	return found
 }
 
-// Typed is a prompt as the person typed it: "/name args" for one that the
-// runtime turned into a skill's instructions, else the prompt itself, without
-// the files it mentions.
-func Typed(prompt string) string {
-	prompt, _ = cutMentions(prompt)
-	rest, ok := strings.CutPrefix(prompt, "<command-name>")
+// CommandMarks is what the runtime puts before the instructions of "name args",
+// tagged as Claude Code tags a skill command.
+func CommandMarks(name, args string) string {
+	marks := commandOpen + "/" + name + "</command-name>\n"
+	if args != "" {
+		marks += "<command-args>" + args + argsClose
+	}
+	return marks
+}
+
+const (
+	commandOpen = "<command-name>"
+	argsClose   = "</command-args>\n"
+)
+
+// typed is a prompt as the person typed it: "/name args" for one that starts
+// with CommandMarks, else the prompt itself. marks is the entry's
+// command_bytes: anyone can write the marks in a text, so they count alone only
+// in an entry without a number. Files the prompt mentions are cut off before
+// (cutMentions).
+func typed(prompt string, marks *int) string {
+	rest := prompt
+	if marks != nil {
+		if *marks < 0 || *marks > len(prompt) {
+			return prompt
+		}
+		rest = prompt[:*marks]
+	}
+	rest, ok := strings.CutPrefix(rest, commandOpen)
 	name, rest, closed := strings.Cut(rest, "</command-name>\n")
 	if !ok || !closed || !strings.HasPrefix(name, "/") || strings.ContainsAny(name, " \n") {
 		return prompt
 	}
 	if args, ok := strings.CutPrefix(rest, "<command-args>"); ok {
-		if args, _, ok = strings.Cut(args, "</command-args>\n"); ok {
+		if marks == nil {
+			if args, _, ok = strings.Cut(args, argsClose); ok {
+				return name + " " + args
+			}
+		} else if args, ok = strings.CutSuffix(args, argsClose); ok { // args may have the mark in them
 			return name + " " + args
 		}
 	}

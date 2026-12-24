@@ -32,7 +32,7 @@ func TestMatcher(t *testing.T) {
 		{"[a]s", "bash", true}, // an expression is unanchored
 		{"Notebook.*", "bash", false},
 	} {
-		m, err := compileMatcher(c.matcher)
+		m, err := compileMatcher(PreToolUse, c.matcher)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -158,7 +158,7 @@ func TestMain(m *testing.M) {
 // A hook that guards Read also guards view_image, and is told Read.
 func TestViewImageIsRead(t *testing.T) {
 	for matcher, want := range map[string]bool{"Read": true, "Read|Edit": true, "view_image": true, "": true, "Bash": false, "Edit": false} {
-		m, err := compileMatcher(matcher)
+		m, err := compileMatcher(PreToolUse, matcher)
 		if err != nil {
 			t.Fatal(err)
 		}

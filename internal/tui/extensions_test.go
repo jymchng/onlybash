@@ -78,16 +78,16 @@ func TestToolDisplayNamesAndMetadata(t *testing.T) {
 	}
 	o := plainOpts()
 	o.Workspace = "rel/dir"
-	md := taskMetadata(o)
+	md := taskMetadata(&o)
 	if !filepath.IsAbs(md[projectDirKey]) || !strings.HasSuffix(md[projectDirKey], filepath.Join("rel", "dir")) {
 		t.Fatalf("metadata %v", md)
 	}
 	o.Workspace = ""
-	if md := taskMetadata(o); len(md) != 1 || md["no_approval_queue"] != "true" {
+	if md := taskMetadata(&o); len(md) != 1 || md["no_approval_queue"] != "true" {
 		t.Fatalf("metadata without a workspace: %v", md)
 	}
 	o.NoPersistence = true
-	if md := taskMetadata(o); md["no_session_persistence"] != "true" || md["no_spending"] != "true" {
+	if md := taskMetadata(&o); md["no_session_persistence"] != "true" || md["no_spending"] != "true" {
 		t.Fatalf("--no-session-persistence: %v", md)
 	}
 }

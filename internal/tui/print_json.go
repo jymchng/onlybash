@@ -137,12 +137,16 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			if serr != nil {
 				return "", result(true, "error_during_execution", serr.Error(), nil)
 			}
-			return "", result(true, "error_during_execution", "task stream closed before completion", nil)
+			why := "task stream closed before completion"
+			if ctx.Err() != nil {
+				why = "Interrupted"
+			}
+			return "", result(true, "error_during_execution", why, nil)
 		}
 		if sessionID == "" && ev.SessionID != "" {
 			sessionID = ev.SessionID
 		}
-		withheld.see(opts, ev)
+		withheld.see(&opts, ev)
 		sendInit()
 		sendReplay()
 		switch ev.Type {
@@ -173,8 +177,8 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		case "model.restart":
 			// A broken stream was sent again: its text is streamed afresh.
 			text.Reset()
-		case "budget.unpriced", "storage.failed":
-			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
+		case "budget.unpriced", "budget.warning", "storage.failed", "model.fallback":
+			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {
 				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)

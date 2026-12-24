@@ -26,7 +26,7 @@ func TestTodoRows(t *testing.T) {
 		{Content: "Run the tests", Status: "in_progress", ActiveForm: "Running the tests"},
 		{Content: "Write the docs", Status: "pending"},
 	}
-	got := RenderTodoBlock(o, items)
+	got := RenderTodoBlock(&o, items)
 	want := "■ Read the code\n▸ Running the tests\n□ Write the docs\n"
 	if got != want {
 		t.Fatalf("block:\ngot  %q\nwant %q", got, want)
@@ -38,7 +38,7 @@ func TestTodoRows(t *testing.T) {
 		many = append(many, todoItem{Content: "task", Status: "completed"})
 	}
 	many[7] = todoItem{Content: "the current one", Status: "in_progress", ActiveForm: "Doing the current one"}
-	folded := RenderTodoBlock(o, many)
+	folded := RenderTodoBlock(&o, many)
 	if rows := strings.Count(folded, "\n"); rows != maxTodoRows+1 { // 6 rows + tail
 		t.Fatalf("folded to %d lines:\n%s", rows, folded)
 	}
@@ -47,7 +47,7 @@ func TestTodoRows(t *testing.T) {
 	}
 
 	// An empty list draws nothing.
-	if RenderTodoBlock(o, nil) != "" {
+	if RenderTodoBlock(&o, nil) != "" {
 		t.Fatal("empty list should draw nothing")
 	}
 }
@@ -88,7 +88,7 @@ func TestTodoBlockHasNoCounterLabel(t *testing.T) {
 		m.width, m.height = 80, 30
 		m.opts.Plain = plain
 		m.todos = []todoItem{{Content: "First", Status: "completed"}, {Content: "Second", Status: "in_progress", ActiveForm: "Doing second"}, {Content: "Third", Status: "pending"}}
-		out := stripANSI(RenderTodoBlock(m.opts, m.todos))
+		out := stripANSI(RenderTodoBlock(&m.opts, m.todos))
 		if strings.Contains(out, "Todos (") || !strings.HasPrefix(out, "■ First\n") || !strings.Contains(out, "▸ Doing second") || !strings.Contains(out, "□ Third") {
 			t.Fatalf("block: %q", out)
 		}

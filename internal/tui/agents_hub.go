@@ -842,7 +842,7 @@ func (m *model) startHubSession(text string) tea.Cmd {
 	if c == nil || m.opts.AgentID == "" {
 		return nil
 	}
-	agentID, execution, meta := m.opts.AgentID, m.opts.turnExecution(), taskMetadata(m.opts)
+	agentID, execution, meta := m.opts.AgentID, m.opts.turnExecution(), taskMetadata(&m.opts)
 	delete(meta, "skip_critical_rm") // a session in the background asks (PRD-075)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1230,7 +1230,7 @@ func (m *model) replyToSession(h hubSession, text string) tea.Cmd {
 	if h.Model != "" {
 		o.Model = h.Model
 	}
-	execution, meta := o.turnExecution(), taskMetadata(o)
+	execution, meta := o.turnExecution(), taskMetadata(&o)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()

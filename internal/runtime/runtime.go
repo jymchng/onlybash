@@ -61,6 +61,9 @@ type Config struct {
 	// Spent, when set, is told what each reply used and cost. priced is
 	// false when its model has no known price.
 	Spent func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool)
+	// SessionBudget limits the whole conversation when the run has no dollar
+	// budget of its own. The model is not told of it.
+	SessionBudget *SessionBudget
 	// RepeatNotice lists the counts of identical tool calls in a row at which
 	// the result says so (settings repeatCallNotice). Empty: never.
 	RepeatNotice []int
@@ -89,6 +92,8 @@ type Config struct {
 	// CompactWarm makes an automatic compaction reuse the turn's request, and
 	// so its cached prefix (settings compactMethod "warm", PRD-057).
 	CompactWarm bool
+	// FallbackModels are tried in order when the model is not available.
+	FallbackModels []string
 	// CompactKeepTokens keeps about this many tokens of the newest messages
 	// word for word when compacting; 0 keeps none.
 	CompactKeepTokens int

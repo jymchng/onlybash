@@ -101,13 +101,13 @@ func runShell(ctx context.Context, command, directory string) tea.Cmd {
 
 // startShell echoes "! cmd" and runs it.
 func (m *model) startShell(command string) tea.Cmd {
-	m.history = append(m.history, RenderShellCommand(m.opts, command))
+	m.history = append(m.history, RenderShellCommand(&m.opts, command))
 	ctx, cancel := context.WithCancel(context.Background())
 	m.shellCancel = cancel
 	m.shellRunning = true
 	dir := ""
 	if m.opts.Attached && !m.opts.RemoteServer {
-		dir = projectDir(m.opts)
+		dir = projectDir(&m.opts)
 	}
 	return runShell(ctx, command, dir)
 }
@@ -124,7 +124,7 @@ func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	if interrupted {
 		return nil
 	}
-	m.history = append(m.history, RenderShellOutput(m.opts, msg, flowWidth))
+	m.history = append(m.history, RenderShellOutput(&m.opts, msg, flowWidth))
 	if m.running || m.opts.Client == nil {
 		return nil
 	}
@@ -143,7 +143,7 @@ func (m *model) interruptShell() {
 }
 
 // RenderShellCommand renders the echoed "! cmd" line.
-func RenderShellCommand(o Options, command string) string {
+func RenderShellCommand(o *Options, command string) string {
 	st := stylesFor(o)
 	lines := strings.Split(strings.TrimRight(command, "\n"), "\n")
 	var b strings.Builder
@@ -160,7 +160,7 @@ func RenderShellCommand(o Options, command string) string {
 // RenderShellOutput renders the ⎿ block under "! cmd": stdout, then stderr,
 // as the reference interleaves them, "(No output)" when both are empty, and
 // "… +N lines" past shellBlockLines. Lines are clipped to the width.
-func RenderShellOutput(o Options, d shellDoneMsg, width int) string {
+func RenderShellOutput(o *Options, d shellDoneMsg, width int) string {
 	st := stylesFor(o)
 	type line struct {
 		text string

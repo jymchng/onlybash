@@ -1,6 +1,10 @@
 package skills
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/core"
+)
 
 // What the runtime adds at the end of a prompt for its "@file" mentions
 // stands between these: a line for each file, an empty line, the contents.
@@ -9,30 +13,40 @@ const (
 	MentionsClose = "\n</mentioned-files>"
 )
 
-// cutMentions splits a prompt from what was added for its mentions. The first
-// opening counts: a mentioned file may have one in its text.
-func cutMentions(prompt string) (typed, added string) {
-	if rest, ok := strings.CutSuffix(prompt, MentionsClose); ok {
-		if typed, added, ok = strings.Cut(rest, MentionsOpen); ok {
-			return typed, added
-		}
+// ShownOf is what a person sees of a user entry: what the daemon wrote down
+// (shown), else, for an entry of an older version, what its marks and numbers
+// (mention_bytes, command_bytes) say.
+func ShownOf(content string, shown *core.Shown, mentions, marks *int) core.Shown {
+	if shown != nil {
+		return *shown
 	}
-	return prompt, ""
+	content, files := cutMentions(content, mentions)
+	return core.Shown{Text: typed(content, marks), Files: files}
 }
 
-// WithoutMentions is prompt without what was added for its mentions.
-func WithoutMentions(prompt string) string {
-	typed, _ := cutMentions(prompt)
-	return typed
+// LooksMarked reports whether ShownOf would take content for more than what a
+// person typed.
+func LooksMarked(content string) bool {
+	return strings.HasPrefix(content, commandOpen) || strings.HasSuffix(content, MentionsClose)
 }
 
-// Mentioned are the lines, one for each file mentioned in prompt, that the
-// conversation shows in place of the contents.
-func Mentioned(prompt string) []string {
-	_, added := cutMentions(prompt)
-	if added == "" {
-		return nil
+// cutMentions splits a prompt's transcript entry from what the runtime added
+// for its mentions: files are the lines, one for each, that the conversation
+// shows in place of the contents. added is the entry's mention_bytes. The
+// marks alone prove nothing, as anyone can write them in a text; they count
+// only in an entry without a number.
+func cutMentions(content string, added *int) (typed string, files []string) {
+	at := strings.Index(content, MentionsOpen)
+	if added != nil {
+		at = len(content) - *added
 	}
-	lines, _, _ := strings.Cut(added, "\n\n")
-	return strings.Split(lines, "\n")
+	if at < 0 || at >= len(content) {
+		return content, nil
+	}
+	block, ok := strings.CutPrefix(content[at:], MentionsOpen)
+	if !ok || !strings.HasSuffix(block, MentionsClose) {
+		return content, nil
+	}
+	lines, _, _ := strings.Cut(strings.TrimSuffix(block, MentionsClose), "\n\n")
+	return content[:at], strings.Split(lines, "\n")
 }

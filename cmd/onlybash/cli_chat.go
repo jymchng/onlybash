@@ -79,7 +79,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&appendSystemPrompt, "append-system-prompt", "", "add text to the end of the system prompt")
 		fs.IntVar(&maxTurns, "max-turns", 0, "with --print: the most model turns")
 		fs.StringVar(&jsonSchema, "json-schema", "", "with --print: a JSON Schema (an object) the result must match")
-		fs.StringVar(&fallbackModel, "fallback-model", "", "models to try, in order, when the model is rate limited or failing (comma separated)")
+		fs.StringVar(&fallbackModel, "fallback-model", "", "models to go on with, in order, when the model is rate limited, overloaded or not available (comma separated; setting fallbackModel)")
 		fs.StringVar(&newSessionID, "session-id", "", "use this UUID as the new conversation's session id")
 		fs.BoolVar(&partialMessages, "include-partial-messages", false, "with --print --output-format=stream-json: also print text as it arrives")
 		fs.BoolVar(&replayUser, "replay-user-messages", false, "with stream-json input and output: echo each user message back")
@@ -348,6 +348,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 
 	ctx, cancel := signalContext()
+	if printResult {
+		cancel()
+		ctx, cancel = printContext()
+	}
 	defer cancel()
 	// Zero setup: with no server named, the TUI uses the per-user daemon
 	// (started on demand), so every `onlybash` of this user shares it.
@@ -961,6 +965,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if errors.As(err, &bg) {
 			fmt.Fprintln(stdout, bg.Notice())
 			return exitOK
+		}
+		if code := stopCode(ctx); code != 0 {
+			return code
 		}
 		if errors.Is(err, tui.ErrPrintFailed) {
 			return exitError // the JSON result already says why

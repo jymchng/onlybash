@@ -168,8 +168,8 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 }
 
 // userPrompt is the task input as the model receives it: a "/<skill>
-// [args]" line becomes the skill's instructions, tagged as Claude Code tags
-// a skill command; anything else is passed through unchanged.
+// [args]" line becomes the skill's instructions, with marks before them;
+// anything else is passed through unchanged.
 func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry) (string, error) {
 	sk, args, ok := invokedSkill(cfg)
 	if !ok {
@@ -180,14 +180,9 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		return "", fmt.Errorf("/%s: %w", sk.Name, err)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "<command-name>/%s</command-name>\n", sk.Name)
-	if args != "" {
-		fmt.Fprintf(&b, "<command-args>%s</command-args>\n", args)
-	}
+	b.WriteString(skills.CommandMarks(sk.Name, args))
 	fmt.Fprintf(&b, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", sk.Name, sk.Dir)
-	// A command may print the mark of mentioned files (mentions.go); the
-	// conversation would then show files that nobody mentioned.
-	b.WriteString(strings.ReplaceAll(text, strings.TrimSpace(skills.MentionsOpen), "<mentioned-files >"))
+	b.WriteString(text)
 	if files := sk.Files(); len(files) > 0 {
 		fmt.Fprintf(&b, "\n\nFiles in the skill's directory (read them with the skill tool's \"file\" argument): %s", strings.Join(files, ", "))
 	}

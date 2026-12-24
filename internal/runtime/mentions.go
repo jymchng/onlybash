@@ -21,8 +21,9 @@ import (
 // so that the agent does not spend a call on reading it.
 
 const (
-	mentionTokens  = 25_000 // most of one file: Claude Code's limit
-	mentionEntries = 200    // most names of one folder
+	mentionTokens  = 25_000   // most of one file: Claude Code's limit
+	mentionEntries = 200      // most names of one folder
+	mentionLongest = 32 << 20 // bytes of a file that lines are taken from
 )
 
 // mentionFiles reads the files that mentions name. lines are what the
@@ -45,12 +46,21 @@ func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState
 	seen := map[string]bool{}
 	skipped := false
 	for _, word := range mentions[:min(len(mentions), core.MaxFileMentions)] {
-		abs, ok := mentionPath(cfg, word)
-		if !ok || seen[abs] {
+		whole, ok := mentionPath(cfg, word)
+		if !ok || seen[whole] {
 			continue
 		}
-		seen[abs] = true
-		line, text, why := e.mentionFile(ctx, cfg, st.ws, word, abs, slices.Contains(named, abs))
+		seen[whole] = true
+		abs, part := whole, (*linesOf)(nil)
+		if path, first, last, ok := core.MentionLines(word); ok {
+			if _, err := os.Stat(whole); err != nil { // else a file has this name
+				if abs, ok = mentionPath(cfg, path); !ok {
+					continue
+				}
+				part = &linesOf{path, first, last}
+			}
+		}
+		line, text, why := e.mentionFile(ctx, cfg, st.ws, word, abs, part, slices.Contains(named, whole) || slices.Contains(named, abs))
 		switch {
 		case line == "" && why == "":
 			continue // no file
@@ -81,7 +91,8 @@ func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState
 		b.WriteString(" The contents, as they are now:\n\n" + strings.Join(blocks, "\n"))
 	}
 	b.WriteString(skills.MentionsClose)
-	return lines, b.String()
+	// A file's name may not be UTF-8; saved, the block would have another length.
+	return lines, strings.ToValidUTF8(b.String(), "\uFFFD")
 }
 
 // mentionPath is the absolute path a mention means. There is none for a
@@ -102,10 +113,16 @@ func mentionPath(cfg *Config, word string) (string, bool) {
 	return abs, true
 }
 
-// mentionFile reads one file or folder: the line for the conversation, up to
-// its closing bracket, and the text for the model, or why it is left out.
-// Without a line and a why there is no such file.
-func (e *EngineImpl) mentionFile(ctx context.Context, cfg *Config, ws *Workspace, word, abs string, named bool) (line, text, why string) {
+// linesOf is what a mention wants of the file path: the lines first to last.
+type linesOf struct {
+	path        string
+	first, last int
+}
+
+// mentionFile reads one file or folder, or part of a file: the line for the
+// conversation, up to its closing bracket, and the text for the model, or why
+// it is left out. Without a line and a why there is no such file.
+func (e *EngineImpl) mentionFile(ctx context.Context, cfg *Config, ws *Workspace, word, abs string, part *linesOf, named bool) (line, text, why string) {
 	real, err := filepath.EvalSymlinks(abs)
 	if errors.Is(err, os.ErrPermission) {
 		return "", "", "permission denied"
@@ -148,25 +165,46 @@ func (e *EngineImpl) mentionFile(ctx context.Context, cfg *Config, ws *Workspace
 	switch {
 	case err != nil:
 		return "", "", "it cannot be read"
+	case info.IsDir() && part != nil:
+		return "", "", "a folder has no lines"
 	case info.IsDir():
 		return mentionFolder(cfg, word, real)
 	case !info.Mode().IsRegular():
 		return "", "", "not a file"
-	case EstimateTokens(int(min(info.Size(), math.MaxInt32))) > mentionTokens:
+	case part != nil && info.Size() > mentionLongest:
+		return "", "", humanBytes(int(info.Size())) + ": too long to look for lines"
+	case part == nil && EstimateTokens(int(min(info.Size(), math.MaxInt32))) > mentionTokens:
 		return "", "", humanBytes(int(info.Size())) + ": more than 25,000 tokens"
 	}
 	data, err := readHostFile(cfg, real)
+	name, lines, note := word, "", ""
+	if part != nil && err == nil && bytes.IndexByte(data, 0) < 0 {
+		all := countLines(string(data))
+		switch {
+		case part.first < 1:
+			return "", "", "lines count from 1"
+		case part.first > part.last:
+			return "", "", "the first line comes after the last"
+		case part.first > all:
+			return "", "", fmt.Sprintf("the file has %d %s", all, pluralWord(all, "line", "lines"))
+		case part.last > all:
+			note = fmt.Sprintf(", the file ends at line %d", all)
+		}
+		last := min(part.last, all)
+		data = bytes.Join(bytes.SplitAfterN(data, []byte("\n"), last+1)[part.first-1:last], nil)
+		name, lines = part.path, fmt.Sprintf(` lines="%d-%d"`, part.first, last)
+	}
 	switch {
 	case err != nil:
 		return "", "", "it cannot be read"
-	case EstimateTokens(len(data)) > mentionTokens: // it grew
+	case EstimateTokens(len(data)) > mentionTokens: // also when it grew
 		return "", "", humanBytes(len(data)) + ": more than 25,000 tokens"
 	case !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0:
 		return "", "", humanBytes(len(data)) + ", not text"
 	}
 	n := countLines(string(data))
-	return fmt.Sprintf("Read %s (%d %s", word, n, pluralWord(n, "line", "lines")),
-		fmt.Sprintf("<file path=%q>\n%s\n</file>", word, bytes.TrimSuffix(data, []byte("\n"))), ""
+	return fmt.Sprintf("Read %s (%d %s%s", word, n, pluralWord(n, "line", "lines"), note),
+		fmt.Sprintf("<file path=%q%s>\n%s\n</file>", name, lines, bytes.TrimSuffix(data, []byte("\n"))), ""
 }
 
 // mentionFolder lists the names in a folder, without those a rule or the

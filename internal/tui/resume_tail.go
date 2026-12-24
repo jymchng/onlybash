@@ -155,18 +155,18 @@ func (m *model) applyEarlier(msg earlierLoadedMsg) tea.Cmd {
 		clear(m.history[at+1 : tail.at])
 		e.left, e.parts, e.results = 0, []*earlierPart{{transcriptPart{entries: msg.entries}, tail.at}}, map[string]map[string]any{}
 		e.parts[0].addResults(e.results)
-		m.history[tail.at] = e.parts[0].render(m.opts, e.results, flowWidth)
+		m.history[tail.at] = e.parts[0].render(&m.opts, e.results, flowWidth)
 	} else {
 		if tail.calls == nil { // drawn by who opened the conversation
 			tail.addResults(e.results)
-			tail.render(m.opts, e.results, flowWidth)
+			tail.render(&m.opts, e.results, flowWidth)
 		}
 		p := &earlierPart{transcriptPart{entries: msg.entries}, at + earlierPlaces(e.left)}
 		p.addResults(e.results)
-		m.history[p.at] = p.render(m.opts, e.results, flowWidth)
+		m.history[p.at] = p.render(&m.opts, e.results, flowWidth)
 		for _, q := range e.parts {
 			if q.follow(p.calls, e.results) || redraw {
-				m.history[q.at] = q.render(m.opts, e.results, flowWidth)
+				m.history[q.at] = q.render(&m.opts, e.results, flowWidth)
 			}
 		}
 		e.parts = append(e.parts, p)

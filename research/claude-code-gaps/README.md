@@ -41,7 +41,7 @@ In order of worth. The first twelve are written as cards.
 | 19 | `/loop 5m prompt` (scheduled-tasks) | **Different.** `/schedule add` does it; the name is unknown (T) | weekly | S |
 | 20 | `/cd` moves the session to another folder (permissions) | **Missing** (T) | weekly | M |
 | 21 | `respondToBashCommands: false` keeps a `!` command from starting an answer (settings-reference) | **Missing, costs money.** Ignored (T) | seldom | S |
-| 22 | `language`, `fallbackModel`, `claudeMdExcludes` (settings-reference) | **Missing.** Ignored, though `--fallback-model` exists (`language` T, others C) | seldom | S |
+| 22 | `language`, `claudeMdExcludes` (settings-reference) | **Missing.** Ignored (`language` T, the other C). `fallbackModel` works since card 356: [notes](fallback-model.md) | seldom | S |
 | 23 | `--append-system-prompt-file`, `--system-prompt-file` (cli-reference) | **Missing** (C) | seldom, scripts | S |
 | 24 | Status line input: `cost.total_duration_ms`, `context_window.context_window_size`, `current_usage`, `effort.level`, `transcript_path` and others (statusline) | **Different.** Eight groups of fields; scripts that read the others show blanks (C) | daily, where used | S |
 | 25 | "Idle compaction": a conversation over 200,000 tokens is summarized before its one-hour cache expires (settings-reference) | **Missing, costs money**, but only with a one-hour cache, which is not the default with an API key (C) | seldom | M |

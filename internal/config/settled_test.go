@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 // TaskPermissions is ReadTaskPermissions for tests whose files are valid.
@@ -97,28 +96,14 @@ func TestSettingsBeingSaved(t *testing.T) {
 		},
 	} {
 		for scope, path := range paths {
-			// On a busy machine the save may come after the reader has given up:
-			// that is not what this is about, so it is done again.
-			for try := 1; ; try++ {
-				save(t, path, denyLs)
-				TaskPermissions(project, nil)
-				began := time.Now()
-				start(path)
-				saved := make(chan time.Duration)
-				go func() {
-					time.Sleep(settlePause * 3 / 2)
-					save(t, path, denyLs)
-					saved <- time.Since(began)
-				}()
-				p, err := ReadTaskPermissions(project, nil)
-				if late := <-saved > settlePause*(settleTries-2); late && try < 20 {
-					continue
-				}
-				if err != nil || len(p.Deny) != 1 {
+			save(t, path, denyLs)
+			TaskPermissions(project, nil)
+			start(path)
+			whileSaved(t, path, denyLs, func() {
+				if p, err := ReadTaskPermissions(project, nil); err != nil || len(p.Deny) != 1 {
 					t.Errorf("%s, %s: %+v %v", name, scope, p, err)
 				}
-				break
-			}
+			})
 			if err := os.Remove(path); err != nil {
 				t.Fatal(err)
 			}

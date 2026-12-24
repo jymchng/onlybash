@@ -84,7 +84,10 @@ func TestFileStoreWriteWorkDoesNotGrow(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := maps.Clone(m.encodeCache)
-			n := testing.AllocsPerRun(20, func() {
+			// Encoding takes its buffers from a sync.Pool, which with -race
+			// loses one in four, by chance. The mean of 20 runs is off by three
+			// now and then; that of 200 is not.
+			n := testing.AllocsPerRun(200, func() {
 				if err := w.run(m); err != nil {
 					t.Fatal(err)
 				}

@@ -43,9 +43,6 @@ func (e *EngineImpl) warmRequest(st *runState, trigger CompactTrigger) *model.Re
 	if !cfg.CompactWarm || trigger != CompactAuto || cfg.PromptCache.Disabled {
 		return nil
 	}
-	if st.repliedModel != nil && *st.repliedModel != agentModel(cfg) {
-		return nil // a fallback model's cache, or the model was switched
-	}
 	now := e.now(cfg)
 	if !cacheWarm(st.tr.Entries(), cfg.PromptCache.TTL, now) {
 		return nil

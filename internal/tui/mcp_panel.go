@@ -161,7 +161,7 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 				return m.loadMCP(true, false)
 			default:
 				approve := strings.HasPrefix(acts[p.action], "Approve")
-				dir := projectDir(m.opts)
+				dir := projectDir(&m.opts)
 				if dir == "" {
 					p.err = "The current folder cannot be read. Start onlybash in the project, then decide."
 					return nil
@@ -362,7 +362,7 @@ type mcpAuthMsg struct {
 // browser), so the operator approves in their own browser; then it reloads the
 // server's state.
 func (m *model) mcpSignIn(s mcp.Status) tea.Cmd {
-	cfg, ok := config.MCPEntry(projectDir(m.opts), s.Name)
+	cfg, ok := config.MCPEntry(projectDir(&m.opts), s.Name)
 	if !ok {
 		m.mcpPanel.err = "This project's settings here do not define " + s.Name + ". Sign in where it is defined: onlybash mcp login " + s.Name
 		return nil

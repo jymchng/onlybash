@@ -186,7 +186,7 @@ func (m *model) expansionKey(raw string, env uint64) (k dynKey, ok bool) {
 func (m *model) expandEntry(raw string, headerDone *bool) string {
 	out := raw
 	if !*headerDone && strings.Contains(out, headerMarker) {
-		out = strings.Replace(out, headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
+		out = strings.Replace(out, headerMarker, RenderHeader(&m.opts, m.contentWidth()), 1)
 		*headerDone = true
 	}
 	if strings.IndexByte(out, 0) >= 0 {
@@ -315,7 +315,7 @@ func (m *model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
 // marker expansion, then spaceBlocks over the whole text. It is the fallback
 // for layouts the per-entry cache cannot represent.
 func legacyHistoryBody(m *model) string {
-	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
+	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(&m.opts, m.contentWidth()), 1)
 	body = m.expandToolGroups(m.expandAgentRows(body))
 	body, _ = m.expandErrors(body)
 	return spaceBlocks(layoutText(body, m.contentWidth()))
@@ -391,7 +391,7 @@ func (m *model) appendTail(body string) string {
 
 // streamedAnswer is the answer so far, laid out for the window.
 func (m *model) streamedAnswer() string {
-	return layoutText(RenderAssistant(m.opts, m.answer, flowWidth), m.contentWidth())
+	return layoutText(RenderAssistant(&m.opts, m.answer, flowWidth), m.contentWidth())
 }
 
 // appendLive appends what stands before a streamed answer: the running
@@ -469,7 +469,7 @@ func (m *model) withTail(flat []string, endsNL, spaced bool, extra string) []str
 	})
 	if m.running && m.answer != "" {
 		if width := m.contentWidth() - len(answerIndent); width > 0 && (nl || len(lines) == 0) {
-			lines, nl = rc.answer.appendTo(lines, m.answer, width, answerMark(m.opts), spaced), true
+			lines, nl = rc.answer.appendTo(lines, m.answer, width, answerMark(&m.opts), spaced), true
 		} else {
 			lines, nl = extendLines(lines, nl, func(end string) string {
 				return join(end, m.streamedAnswer())
