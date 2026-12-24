@@ -1313,6 +1313,8 @@ func (p *Postgres) missingOrConflict(ctx context.Context, table, id string) erro
 }
 
 // rowsAffected is sql.Result.RowsAffected without the error boilerplate.
+//
+//go:noinline
 func rowsAffected(res sql.Result) int64 {
 	n, err := res.RowsAffected()
 	if err != nil {
@@ -1331,6 +1333,8 @@ func notFoundOr(label string, err error) error {
 
 // nullTime renders a zero time as SQL NULL so that empty timestamps do not
 // collide with real values.
+//
+//go:noinline
 func nullTime(t time.Time) any {
 	if t.IsZero() {
 		return nil
@@ -1356,6 +1360,8 @@ func listOrderSQL(desc bool) (order, cmp string) {
 }
 
 // pageTime and pageID render a Page cursor for SQL; nil/empty means no page.
+//
+//go:noinline
 func pageTime(p *Page) any {
 	if p == nil {
 		return nil

@@ -226,13 +226,10 @@ func (e *EngineImpl) autoMemoryTool(cfg *Config) tool {
 		schema: model.ToolSchema{
 			Name:        name,
 			Description: "Read or save learned notes for future sessions " + where + ". Useful for durable user preferences, verified project facts, or recurring pitfalls. Keep credentials, private data, and temporary task details out of these notes. Call with no arguments to read the current Markdown and version. Supply content and version to replace the document (including any notes you want to retain).",
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"content": stringSchema(fmt.Sprintf("New Markdown for the notes, up to %d bytes. Omit to read.", memory.MaxNotesBytes)),
-					"version": stringSchema("The version from the latest read. Required when saving."),
-				},
-			},
+			Parameters: objectSchema(map[string]any{
+				"content": stringSchema(fmt.Sprintf("New Markdown for the notes, up to %d bytes. Omit to read.", memory.MaxNotesBytes)),
+				"version": stringSchema("The version from the latest read. Required when saving."),
+			}),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args struct {

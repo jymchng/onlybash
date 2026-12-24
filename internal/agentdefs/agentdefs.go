@@ -87,6 +87,7 @@ func PluginRoots(list []*plugins.Plugin) []Root {
 	return roots
 }
 
+//go:noinline
 func (r Root) path() string { return filepath.Join(r.Base, r.Dir) }
 
 // Roots are the folders searched, first match wins: the person's before the
@@ -688,6 +689,8 @@ func oneLine(s string) string {
 }
 
 // cut is at most n bytes of s, whole characters only.
+//
+//go:noinline
 func cut(s string, n int) string {
 	if len(s) <= n {
 		return s

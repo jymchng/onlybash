@@ -9,6 +9,7 @@ import (
 
 // RewindPrompt is one prompt of GET /v1/sessions/{id}/rewind (PRD-059).
 type RewindPrompt struct {
+	_               [0]func()
 	N               int    `json:"n"`
 	TaskID          string `json:"task_id"`
 	Text            string `json:"text"`
@@ -28,6 +29,7 @@ type RewindInfo struct {
 
 // RewindRequest is POST /v1/sessions/{id}/rewind.
 type RewindRequest struct {
+	_            [0]func()
 	TaskID       string `json:"task_id,omitempty"`
 	Scope        string `json:"scope,omitempty"` // conversation, files or both
 	DryRun       bool   `json:"dry_run,omitempty"`

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -445,6 +447,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		st.turn = st.meter.Turns()
 		st.lastStep = fmt.Sprintf("turn-%d", st.turn)
+		if cfg.MCPAgain != nil && slices.ContainsFunc(cfg.MCP, (*mcp.Live).Changed) {
+			cfg.ExternalTools, cfg.MCP = cfg.MCPAgain(runCtx)
+			st.tools = e.buildTools(&cfg, ws, tr)
+		}
 
 		e.emit(&cfg, "turn.start", map[string]any{
 			"turn":   st.turn,
@@ -910,6 +916,8 @@ const minInstructionBytes = 48 * 1024
 // default limits, and a run without a budget must still load its memory files.
 // A person whose model has a smaller window has set autoCompactTokens: a
 // quarter of it, at four bytes a token, is that many bytes.
+//
+//go:noinline
 func memoryPromptLimit(cfg *Config, exec core.ExecutionConfig, prompt string) int {
 	most := memory.MaxPromptBytes
 	if n := cfg.AutoCompactTokens; n > 0 {
@@ -1456,6 +1464,8 @@ func resourcesMap(r core.Resources) map[string]any {
 
 // maxInputBytes is the emergency transcript budget: a quarter of the token
 // budget, at roughly four bytes per token. Zero disables the guard.
+//
+//go:noinline
 func effectiveMaxInputBytes(exec core.ExecutionConfig) int {
 	if exec.MaxTokens <= 0 {
 		return 0

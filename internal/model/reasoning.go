@@ -197,6 +197,8 @@ func nativeParts(m Message, provider, model string) []anthropicPart {
 }
 
 // compactJSON is b as encoding/json writes it inside a request.
+//
+//go:noinline
 func compactJSON(b json.RawMessage) []byte {
 	out, err := json.Marshal(b)
 	if err != nil {

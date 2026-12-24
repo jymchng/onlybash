@@ -107,6 +107,7 @@ func parseMarketplace(data []byte) (*Marketplace, error) {
 	return &m, nil
 }
 
+//go:noinline
 func (s Store) marketplacePath(name string) string {
 	return filepath.Join(s.Root, "marketplaces", name+".json")
 }

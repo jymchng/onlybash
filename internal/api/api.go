@@ -18,6 +18,7 @@ import (
 
 // Deps are the collaborators the API needs. Everything is injected.
 type Deps struct {
+	_       [0]func()
 	Config  *config.Config
 	Store   store.Store
 	Fabric  fabric.Fabric
@@ -109,6 +110,8 @@ type DaemonControl struct {
 const handoverRetryMS = 2000
 
 // Draining reports a handover in progress.
+//
+//go:noinline
 func (s *Server) Draining() bool {
 	return s.daemon != nil && s.daemon.Draining != nil && s.daemon.Draining()
 }

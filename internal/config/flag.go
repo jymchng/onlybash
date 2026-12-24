@@ -40,7 +40,7 @@ var flagUses = map[string]flagUse{
 	"autoCompact": flagTask, "autoCompactTokens": flagTask, "compactMethod": flagTask, "compactKeepTokens": flagTask,
 	"autoMemoryEnabled": flagTask, "autoMemoryDirectory": flagTask, "instructionIndex": flagTask,
 	"maxOutputTokens": flagTask, "promptCaching": flagTask, "promptCacheTTL": flagTask, "repeatCallNotice": flagTask,
-	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask,
+	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask, "disabledMcpServers": flagTask,
 	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
 	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask, "disableBundledSkills": flagTask,
 
@@ -66,6 +66,7 @@ var ownFlag atomic.Pointer[Settings]
 // UseFlag makes s the --settings layer of this process.
 func UseFlag(s *Settings) { ownFlag.Store(s) }
 
+//go:noinline
 func flagLayer(flag []*Settings) *Settings {
 	if len(flag) > 0 && flag[0] != nil {
 		return flag[0]
@@ -81,6 +82,7 @@ func withFlag(paths []string, flag []*Settings) []string {
 	return slices.Insert(slices.Clone(paths), len(paths)-1, FlagPath)
 }
 
+//go:noinline
 func readLayerOr(path string, flag []*Settings, read func(string) (*Settings, error)) (*Settings, error) {
 	if path == FlagPath {
 		return flagLayer(flag), nil

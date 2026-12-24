@@ -38,6 +38,8 @@ func ScopePath(scope string) (string, error) {
 }
 
 // SetSettingAt is SetSetting for the settings file at path.
+//
+//go:noinline
 func SetSettingAt(path, key, value string) error { return setSettingAt(path, key, value) }
 
 // SettingSource is one file's value for a key.
