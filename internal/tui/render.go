@@ -192,6 +192,8 @@ type styles struct {
 // the active theme. Sets are built once per (plain, theme) and cached
 // (PRD-006): renderers call it on every block, so it must not construct
 // lipgloss styles. Callers must not modify the returned set.
+//
+//go:noinline
 func newStyles(plain bool) *styles {
 	if plain {
 		return plainStyles
@@ -200,6 +202,8 @@ func newStyles(plain bool) *styles {
 }
 
 // stylesFor is the cached style set for o's plain flag.
+//
+//go:noinline
 func stylesFor(o *Options) *styles { return newStyles(o.Plain) }
 
 // plainStyles is the no-op style set used for plain output.
