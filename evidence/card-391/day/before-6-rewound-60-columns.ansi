@@ -1,0 +1,29 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;241mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;241m/tmp/demo
+
+[38;5;205m[48;5;236m❯ [39mThis session is being continued from a previous         [49m
+[48;5;236m  conversation that ran out of context. The summary below [49m
+[48;5;236m  covers the earlier portion of the conversation.         [49m
+[48;5;236m                                                          [49m
+[48;5;236m  Summary:                                                [49m
+[48;5;236m  ECHO what is in this folder                             [49m
+
+[38;5;205m[48;5;236m❯ [39m/rewind 2 [49m
+[38;5;241m  ⎿  Rewound the conversation to before this prompt; it is[39m
+     [38;5;241mback in the input. Files the agent changed are not[39m
+     [38;5;241mrestored.[39m
+
+
+
+
+
+
+
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ The user ran a command in their shell (shell mode):
+  <bash-input>git log --oneline</bash-input>
+  <bash-stdout>587c27a start</bash-stdout>
+  <bash-stderr></bash-stderr> [7m [0m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m

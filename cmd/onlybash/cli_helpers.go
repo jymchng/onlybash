@@ -90,6 +90,9 @@ func printContext() (context.Context, context.CancelFunc) {
 	if !signal.Ignored(syscall.SIGHUP) {
 		sigs = append(sigs, syscall.SIGHUP)
 	}
+	// Without this a closed pipe on stdout ends the program at the next write,
+	// before it can stop the turn; so the write fails instead.
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	ch, done := make(chan os.Signal, 1), make(chan struct{})
 	signal.Notify(ch, sigs...)
 	go func() {

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/charmbracelet/x/term"
@@ -541,7 +542,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				selected, entries, earlier = session, attached.entries, attached.earlier
 			}
 		} else {
-			selected, entries, earlier, err = selectConversation(ctx, c, ws, latest, selector, stdout)
+			selected, entries, earlier, err = selectConversation(ctx, c, ws, latest, printResult, selector, stdout)
 		}
 		if err != nil {
 			return fail(stderr, err)
@@ -968,6 +969,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		if code := stopCode(ctx); code != 0 {
 			return code
+		}
+		if printResult && errors.Is(err, syscall.EPIPE) {
+			return 128 + int(syscall.SIGPIPE) // whoever read it has left: nothing to say
 		}
 		if errors.Is(err, tui.ErrPrintFailed) {
 			return exitError // the JSON result already says why

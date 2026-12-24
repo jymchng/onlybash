@@ -464,6 +464,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		resp, sentAt, err := e.askModel(modelCtx, st, &req, deltas)
 		if err != nil {
 			deltas.flush() // text streamed before the failure, ahead of the failure events
+			if text := deltas.sent.String(); strings.TrimSpace(text) != "" && (e.cancel.Load() || runCtx.Err() != nil) {
+				// The person saw it before they stopped the turn; the model knows it too.
+				tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: text, Timestamp: now()})
+			}
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
 			}
@@ -991,6 +995,20 @@ func (e *EngineImpl) checkpoint(ctx context.Context, st *runState, state string)
 	return nil
 }
 
+// endPayload is what the last event of every turn says: key is text, and what
+// the turn used, however it ended.
+func endPayload(st *runState, key, text string) map[string]any {
+	used := st.meter.Usage()
+	return map[string]any{
+		key:             text,
+		"turn":          st.turn,
+		"tokens":        used.Total(),
+		"input_tokens":  used.InputTokens,
+		"output_tokens": used.OutputTokens,
+		"cost_usd":      st.meter.Cost(),
+	}
+}
+
 // interruption classifies a stopped-run condition at a loop boundary. A
 // deadline means the wall-clock budget ran out; an operator Cancel returns
 // ErrCancelled and marks the result Cancelled. It returns nil while the run
@@ -1002,7 +1020,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 	if e.cancel.Load() || (st.callerCtx != nil && st.callerCtx.Err() != nil) {
 		_ = e.checkpoint(context.WithoutCancel(ctx), st, "cancelled")
 		e.transitionTask(st.cfg, core.TaskCancelled, "", "cancelled")
-		e.emit(st.cfg, "task.cancelled", map[string]any{"turn": st.turn, "reason": "cancelled", "tokens": st.meter.Usage().Total(), "cost_usd": st.meter.Cost()})
+		e.emit(st.cfg, "task.cancelled", endPayload(st, "reason", "cancelled"))
 		return fmt.Errorf("%w: stopped after turn %d", ErrCancelled, st.turn)
 	}
 	// Context ended without an operator cancel: the wall clock ran out.
@@ -1015,7 +1033,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	_ = e.checkpoint(context.WithoutCancel(context.Background()), st, state)
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
-	e.emit(st.cfg, "task.failed", map[string]any{"error": err.Error(), "turn": st.turn, "tokens": st.meter.Usage().Total(), "cost_usd": st.meter.Cost()})
+	e.emit(st.cfg, "task.failed", endPayload(st, "error", err.Error()))
 }
 
 // answerAlone completes a run with an answer that needed no model.
@@ -1313,15 +1331,8 @@ func firstLine(s string, limit int) string {
 // completionPayload is the terminal event data. It carries the output and a
 // resource snapshot so a client can render the result from the stream alone.
 func completionPayload(st *runState, output string) map[string]any {
-	data := map[string]any{
-		"turn":          st.turn,
-		"output":        output,
-		"output_bytes":  len(output),
-		"tokens":        st.meter.Usage().Total(),
-		"input_tokens":  st.meter.Usage().InputTokens,
-		"output_tokens": st.meter.Usage().OutputTokens,
-		"cost_usd":      st.meter.Cost(),
-	}
+	data := endPayload(st, "output", output)
+	data["output_bytes"] = len(output)
 	if st.watch != nil {
 		// Clients time the turn from this, not from when they saw it.
 		data["elapsed_ms"] = st.watch().Milliseconds()
