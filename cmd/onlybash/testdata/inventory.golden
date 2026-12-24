@@ -79,6 +79,7 @@ settings:
   availableModels[].
   backgroundWake
   backgroundWakeLimit
+  budgetExceededCommand
   cleanupPeriodDays
   compactKeepTokens
   compactMethod
@@ -86,6 +87,7 @@ settings:
   daemonIdleMinutes
   dataDir
   dbUrl
+  defaultSessionBudgetUsd
   disableAllHooks
   disableSkillShellExecution
   disabledMcpjsonServers[]

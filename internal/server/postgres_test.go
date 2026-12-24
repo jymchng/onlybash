@@ -22,7 +22,7 @@ import (
 
 // openPostgres is a store in a schema of the test's own, in the database
 // ONLYBASH_TEST_DB_URL names; without one the test is skipped.
-func openPostgres(t *testing.T) *store.Postgres {
+func openPostgres(t testing.TB) *store.Postgres {
 	t.Helper()
 	dsn := os.Getenv("ONLYBASH_TEST_DB_URL")
 	if dsn == "" {

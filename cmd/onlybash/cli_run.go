@@ -103,6 +103,8 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			name, _ := ev.Data["model"].(string)
 			limit, _ := ev.Data["max_cost"].(float64)
 			say(stderr, "⚠ %s\n", tui.UnpricedBudget(name, limit))
+		case "budget.warning":
+			say(stderr, "⚠ %s\n", tui.BudgetWarning(ev.Data))
 		case "storage.failed":
 			say(stderr, "⚠ %s\n", tui.StorageFailed(ev))
 		case "task.failed":

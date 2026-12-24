@@ -106,6 +106,13 @@ type Settings struct {
 	// a person. A project's settings may lower these, not raise them.
 	BackgroundWake      *bool `json:"backgroundWake,omitempty"`
 	BackgroundWakeLimit *int  `json:"backgroundWakeLimit,omitempty"`
+	// DefaultSessionBudgetUSD is what a conversation may cost when neither
+	// its turn nor its agent has a budget (0: no limit). A project's
+	// settings may lower it, not raise it.
+	DefaultSessionBudgetUSD float64 `json:"defaultSessionBudgetUsd,omitempty"`
+	// BudgetExceededCommand is run when a budget ends a turn, with the turn
+	// as JSON on stdin. User and managed settings only.
+	BudgetExceededCommand string `json:"budgetExceededCommand,omitempty"`
 	// RemoteHosts names other OnlyBash servers runs may start sessions on
 	// (PRD-011). Read from user (and managed) settings only: a project's
 	// settings cannot point the person's agent at another server.
@@ -566,6 +573,14 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
 			s.lowerWakeOnly(merged)
+			if b := s.DefaultSessionBudgetUSD; b != 0 && lowerBudget(merged.DefaultSessionBudgetUSD, b) != b {
+				s.DefaultSessionBudgetUSD = 0
+				s.drop(p, "a file in the project can only lower it", "defaultSessionBudgetUsd")
+			}
+			if s.BudgetExceededCommand != "" {
+				s.BudgetExceededCommand = ""
+				s.drop(p, "only your own settings can start a command", "budgetExceededCommand")
+			}
 			s.drop(p, "a file in the project cannot turn on what is turned off", s.narrowSwitches(merged)...)
 			s.AgentDefinitions, s.AgentModels = nil, nil
 			s.VimInsertModeRemaps = nil // a repository cannot remap keys
@@ -580,6 +595,9 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 					s.drop(p, "only your own settings can turn off @file mentions", "env."+k)
 				}
 			}
+		}
+		if s.DefaultSessionBudgetUSD < 0 {
+			return nil, fmt.Errorf("settings %s: defaultSessionBudgetUsd must not be negative", p)
 		}
 		merged.merge(s)
 		merged.addEffort(p, s)
@@ -679,6 +697,10 @@ func (s *Settings) merge(o *Settings) {
 	if o.BackgroundWakeLimit != nil {
 		s.BackgroundWakeLimit = o.BackgroundWakeLimit
 	}
+	if o.DefaultSessionBudgetUSD > 0 {
+		s.DefaultSessionBudgetUSD = o.DefaultSessionBudgetUSD
+	}
+	str(&s.BudgetExceededCommand, o.BudgetExceededCommand)
 	if o.SubagentWorktrees != nil {
 		s.SubagentWorktrees = o.SubagentWorktrees
 	}

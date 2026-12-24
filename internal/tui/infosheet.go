@@ -85,7 +85,7 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	}
 	onUsage := !s.help && s.tabs[s.tab] == "Usage"
-	if days := spendingKeys[msg.String()]; onUsage && (days > 0 || msg.String() == "r") {
+	if days := spendingKeys[msg.String()]; onUsage && (days != 0 || msg.String() == "r") {
 		return m.loadSpending(days)
 	}
 	switch msg.String() {
@@ -188,7 +188,7 @@ func (m *model) renderInfoSheet(width int) string {
 		hint = "enter to change Editor mode · " + hint
 	}
 	if s.tabs[s.tab] == "Usage" && m.spending != nil { // here, as the list is longer than the window
-		hint = "d today · w 7 days · m 30 days · r reload · " + hint
+		hint = spendingHint + " · " + hint
 	}
 	if len(s.tabs) == 1 {
 		hint = "esc to close"

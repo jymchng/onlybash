@@ -395,10 +395,22 @@ are asked again only when those settings change or the folder moves. See
 <a id="spending"></a>
 ## What did I spend this week, and on which project?
 
-Run `onlybash usage`, or `onlybash usage --days 30`; in the terminal client,
+Run `onlybash usage`, `onlybash usage --days 30` or `--all`; in the terminal client,
 `/usage`. It adds up all conversations per day, project and model, deleted ones
 included. `unknown` means that the model has no price: set `modelPricing`. See
 [configuration.md](../configuration.md#what-was-spent).
+
+## How do I limit what a conversation may cost?
+
+```sh
+onlybash config set defaultSessionBudgetUsd 5
+```
+
+It holds from the next turn, for every conversation without a budget of its own.
+At 80% you see a warning. Beyond the limit the turn ends, and the conversation goes
+on only when you raise the setting. The models you use need a price
+(`modelPricing`, or one the provider publishes). See
+[configuration.md](../configuration.md#budgets).
 
 <a id="repository-trust"></a>
 ## How do I have old conversations deleted?

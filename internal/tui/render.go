@@ -621,7 +621,7 @@ func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, co
 	line := fmt.Sprintf("✻ %s for %s · %s tokens", verb, shortDuration(elapsed), humanTokens(tokens))
 	if cost > 0 {
 		// Unpriced models (no modelPricing, no price in /models) show none.
-		line += fmt.Sprintf(" · $%.2f", cost)
+		line += " · " + Dollars(cost)
 	}
 	if len(shells) > 0 && shells[0] > 0 {
 		line += " · " + plural(shells[0], "shell", "shells") + " still running"
@@ -985,6 +985,8 @@ func RenderEvent(o *Options, ev *core.Event) string {
 		name, _ := ev.Data["model"].(string)
 		limit, _ := ev.Data["max_cost"].(float64)
 		return st.yellow.Render("⚠ "+UnpricedBudget(name, limit)) + "\n"
+	case "budget.warning":
+		return st.yellow.Render("⚠ "+BudgetWarning(ev.Data)) + "\n"
 	case "storage.failed":
 		return st.yellow.Render("⚠ "+StorageFailed(ev)) + "\n"
 	case "snapshot.waiting":

@@ -57,6 +57,9 @@ func TestSpendingReport(t *testing.T) {
 	if r, _ := get("?days=1", 200); r.Total.Tokens != 150 {
 		t.Errorf("today: %+v", r.Total)
 	}
+	if r, body := get("?days=all", 200); r.Days != 0 || r.From != "" || *r.Total.CostUSD != 12 || len(r.ByDay) > 2 || len(r.ByDay[0].Name) != len("2026-12") {
+		t.Errorf("all: %s", body)
+	}
 	for _, q := range []string{"?days=0", "?days=-1", "?days=x", "?days=99999"} {
 		get(q, 400)
 	}

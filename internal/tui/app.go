@@ -2515,7 +2515,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(&m.opts, ev))
-	case "budget.unpriced", "storage.failed":
+	case "budget.unpriced", "budget.warning", "storage.failed":
 		// All of it: what to do about it stands at the end.
 		text := strings.TrimSpace(stripANSI(RenderEvent(&m.opts, ev)))
 		m.history = append(m.history, m.styles.yellow.Render(strings.ReplaceAll(text, "\n", "\n  "))+"\n")
@@ -2524,6 +2524,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		return m, m.fetchResult(ev)
 	case "task.failed":
 		m.flushNotices()
+		m.addLostTurn(ev)
 		msg, _ := ev.Data["error"].(string)
 		m.running = false
 		m.closeStream()
@@ -2538,6 +2539,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "task.cancelled":
 		m.pauseGoal()
 		m.flushNotices()
+		m.addLostTurn(ev)
 		m.running = false
 		m.notify.turnEnd = turnStopped
 		m.closeStream()
@@ -3223,7 +3225,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			if line := RenderEvent(&opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
-		case "budget.unpriced", "storage.failed", "model.effort_off":
+		case "budget.unpriced", "budget.warning", "storage.failed", "model.effort_off":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {

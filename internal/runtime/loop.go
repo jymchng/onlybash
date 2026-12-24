@@ -259,6 +259,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
+	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 && !exec.Unlimited {
+		st.meter.session = b
+		st.meter.nearBudget() // an earlier turn has said so
+	}
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
@@ -1035,7 +1039,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 	if e.cancel.Load() || (st.callerCtx != nil && st.callerCtx.Err() != nil) {
 		_ = e.checkpoint(context.WithoutCancel(ctx), st, "cancelled")
 		e.transitionTask(st.cfg, core.TaskCancelled, "", "cancelled")
-		e.emit(st.cfg, "task.cancelled", map[string]any{"turn": st.turn, "reason": "cancelled"})
+		e.emit(st.cfg, "task.cancelled", map[string]any{"turn": st.turn, "reason": "cancelled", "tokens": st.meter.Usage().Total(), "cost_usd": st.meter.Cost()})
 		return fmt.Errorf("%w: stopped after turn %d", ErrCancelled, st.turn)
 	}
 	// Context ended without an operator cancel: the wall clock ran out.
@@ -1048,7 +1052,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	_ = e.checkpoint(context.WithoutCancel(context.Background()), st, state)
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
-	e.emit(st.cfg, "task.failed", map[string]any{"error": err.Error(), "turn": st.turn})
+	e.emit(st.cfg, "task.failed", map[string]any{"error": err.Error(), "turn": st.turn, "tokens": st.meter.Usage().Total(), "cost_usd": st.meter.Cost()})
 }
 
 // answerAlone completes a run with an answer that needed no model.
@@ -1080,13 +1084,16 @@ func budgetBreach(m *BudgetMeter, now time.Time) error {
 	if snap.MaxCost > 0 && cost <= 0 {
 		breaches = append(breaches, fmt.Sprintf("cost exhausted ($%.4f)", cost))
 	}
+	if used, limit := m.budget(); m.session != nil && used >= limit {
+		breaches = append(breaches, sessionSpent(used, limit))
+	}
 	if snap.MaxRuntime > 0 && runtime <= 0 {
 		breaches = append(breaches, "wall time exhausted")
 	}
 	if len(breaches) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: %v", ErrBudgetExceeded, breaches)
+	return fmt.Errorf("%w: %s", ErrBudgetExceeded, strings.Join(breaches, ", "))
 }
 
 // effectiveExecution merges the run, task and agent execution configs, with

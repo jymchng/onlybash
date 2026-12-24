@@ -516,12 +516,18 @@ the number of typed prompts that leave the input history.
 
 `GET /v1/spending?days=7` is what every conversation spent in the last days (1 to
 3660, today included, by the server's calendar), deleted ones included (PRD-078):
-`days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
+with `days=all` since the first day, where `from` is empty, `days` is 0 and `by_day`
+has months. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
 and `by_model` (most expensive first). Each entry has `name`, `tokens`,
 `input_tokens` (uncached), `output_tokens`, `cache_read_tokens`,
 `cache_write_tokens`, `cost_usd` and `unpriced_tokens`: the tokens of replies whose
 model had no known price, which `cost_usd` leaves out. It is `null` when none had
 one.
+
+The `task.failed` and `task.cancelled` that a run sends when it ends have `tokens`
+and `cost_usd`, as `task.completed` has: such a turn is paid for too. An ended task has the same figures of its own run in `spent`, without `name`.
+`others_usd` there is what subagents, `/compact` and goal checks of the conversation
+cost since its turn before.
 
 ## Schedules
 
@@ -704,7 +710,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -829,6 +835,11 @@ in a skill ran while the skill was loaded
 `budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
 `model` has no known price, so its spend is not counted and the budget cannot
 end the run. It is sent once per run and model; the run goes on.
+
+`budget.warning` (`used_cost`, `max_cost`, `session`) says that 80% of the dollar
+budget is spent. `session` is true when it is the conversation's
+(`defaultSessionBudgetUsd`), false when it is the run's own. It is sent once for
+each budget, to clients only: the model does not see it.
 
 `storage.failed` (`reason`, `remedy`: plain words, such as "the disk is full"
 and "free some space") says the server cannot save the conversation now. The

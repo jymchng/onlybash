@@ -1,0 +1,46 @@
+❯ Hello four
+
+✗ budget exceeded: this conversation cost $3.0001 of its $2.40 (setting defaultSessionBudgetUsd).
+  Raise the setting to go on, or start a new conversation
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ██████████████████████████████████████████████████  100% used
+  /compact frees it · /autocompact sets when it happens by itself
+
+  Session
+  Estimated cost:         $3.0001
+  Total duration (API):   0s
+  Total duration (wall):  18s
+  Turns:                  2
+  Usage:                  3.0M tokens
+  Prompt cache:           not reported by this provider
+
+  All conversations, the last 7 days
+    Total                               $8.50 + unknown  4.8M tokens
+
+  By day
+    2026-12-24                          $7.20            3.9M tokens    ▇▇▇▇▇▇▇▇▇▇
+    2026-12-23                          <$0.01           500.0k tokens  ▇
+    2026-12-21                          $1.30            300.0k tokens  ▇▇
+    2026-12-19                          unknown          70.0k tokens
+
+  By project
+    /work/shop                          $4.20            1.4M tokens
+    /data/workspace/wt/tmp-358/w1/proj  $3.00            3.0M tokens
+    /work/site                          $1.30 + unknown  370.0k tokens
+
+  By model
+    big-model                           $5.50            1.2M tokens
+    standin-1                           $3.00            3.0M tokens
+    small-model                         <$0.01           500.0k tokens
+    new-model                           unknown          70.0k tokens
+
+  Estimated from token counts and the prices in effect at the time.
+  Deleted conversations count.
+  Runs with --no-session-persistence do not.
+  Unknown: the model had no price; set modelPricing.
+
+  d today · w 7 days · m 30 days · a all · r reload · ←/→ to switch · esc to close
+
