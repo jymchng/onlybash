@@ -27,7 +27,9 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/server"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
@@ -355,7 +357,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if flagTask, err = extra.TaskFlag(); err != nil {
 			return fail(stderr, err)
 		}
+		if keys := config.PersonalKeys(flagTask); len(keys) > 0 && os.Getenv(sandbox.InCommand) != "" {
+			return fail(stderr, errs.Errorf("--settings: %s count only when you start OnlyBash yourself, not in a command that it runs", strings.Join(keys, " and ")))
+		}
 		config.UseFlag(extra)
+		for _, line := range hooks.FlagProblems() {
+			fmt.Fprintln(stderr, "warning: --settings:", line)
+		}
 		defer config.UseFlag(nil)
 		flagSettings = extra
 		// Flags win over --settings, as in Claude Code.

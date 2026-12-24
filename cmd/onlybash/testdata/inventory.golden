@@ -145,9 +145,11 @@ settings:
   mcpServers{}..args[].
   mcpServers{}..auth
   mcpServers{}..command
+  mcpServers{}..cwd
   mcpServers{}..disabled
   mcpServers{}..env{}
   mcpServers{}..env{}.
+  mcpServers{}..headersHelper
   mcpServers{}..headers{}
   mcpServers{}..headers{}.
   mcpServers{}..oauth.AuthorizeURL

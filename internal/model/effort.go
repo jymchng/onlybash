@@ -57,6 +57,13 @@ func claudeEfforts(id string) []string {
 	return nil
 }
 
+// ClaudeThinkingStops reports whether a Claude model takes a request with its
+// thinking turned off. From 5.5 on, and in the Fable family, none does.
+func ClaudeThinkingStops(id string) bool {
+	family, version := ClaudeVersion(id)
+	return family != "" && family != "fable" && version < 505
+}
+
 var (
 	claudeName = lazyregexp.New(`(?i)claude-(opus|sonnet|haiku|fable)-(\d{1,2})(?:[-.](\d{1,2}))?(?:\D|$)`)
 	oldClaude  = lazyregexp.New(`(?i)claude-(\d|instant|v\d)`)

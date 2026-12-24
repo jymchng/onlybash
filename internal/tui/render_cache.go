@@ -514,6 +514,9 @@ func extendLines(lines []string, endsNL bool, join func(end string) string) ([]s
 // displayLines returns the body area's lines: the viewed agent's
 // conversation or the main one. They must not be changed or kept.
 func (m *model) displayLines() []string {
+	if m.transcript != nil {
+		return m.transcriptLines()
+	}
 	var body string
 	if m.viewKey != "" {
 		if lines, ok := m.agentViewLines(); ok {

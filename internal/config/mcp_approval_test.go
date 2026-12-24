@@ -213,6 +213,28 @@ func TestMCPApprovalInWorktree(t *testing.T) {
 	}
 }
 
+// A headersHelper and a cwd are part of what is approved, with the scripts
+// they name.
+func TestMCPApprovalCoversHelperAndFolder(t *testing.T) {
+	r := newApprovalRepo(t)
+	const helped = `{"url":"https://x.test/mcp","headersHelper":"sh ./tools/token.sh"}`
+	r.write("tools/token.sh", "echo {}")
+	r.db(`{"url":"https://x.test/mcp"}`)
+	r.approve()
+	r.db(helped)
+	r.want(false, "a helper was added")
+	r.approve()
+	r.want(true, "the helper was seen")
+	r.write("tools/token.sh", "echo '{}'")
+	r.want(false, "its script changed")
+	r.write("srv/run.sh", "one")
+	r.db(`{"command":"sh","args":["run.sh"],"cwd":"srv","headersHelper":"x"}`)
+	r.approve()
+	r.want(true, "a server in a folder")
+	r.write("srv/run.sh", "two")
+	r.want(false, "the script in that folder changed")
+}
+
 func TestSwitchMCP(t *testing.T) {
 	r := newApprovalRepo(t)
 	r.write(filepath.Join(r.home, "settings.json"), `{"mcpServers":{"db":{"command":"a"}}}`)

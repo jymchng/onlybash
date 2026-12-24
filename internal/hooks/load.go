@@ -27,7 +27,7 @@ const (
 	StatusUnreadable Status = "unreadable"  // the settings file or a script
 )
 
-// Source is one settings file's hooks.
+// Source is one settings file's hooks, or those of --settings.
 type Source struct {
 	Scope string `json:"scope"` // user, plugin, project, local or managed
 	Path  string `json:"path"`
@@ -180,6 +180,9 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 			set.add(src, s, err, off || managedOnly || offUser || offHere, store, projectPlaces(projectDir, projectDir))
 		}
 	}
+	if len(flag) > 0 {
+		set.addFlag(flag[0], off || managedOnly, set.flag(userPath, "disableAllHooks", user.DisableAllHooks))
+	}
 	set.add(Source{Scope: config.ScopeManaged, Path: managedPath}, managed, managedErr, off, store, pin.Places{})
 	for i := range set.Sources {
 		if src := &set.Sources[i]; src.Scope == config.ScopeManaged {
@@ -189,6 +192,48 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 		}
 	}
 	return set
+}
+
+// addFlag adds the hooks of --settings. They need no approval: the person
+// wrote them on the command line, and the server takes them from nobody else.
+// A settings file's disableAllHooks counts unless the flag has its own.
+func (set *Set) addFlag(s *config.Settings, off, offByFile bool) {
+	if s == nil {
+		return
+	}
+	if own, _ := boolSetting(s.DisableAllHooks); own || len(s.DisableAllHooks) == 0 && offByFile {
+		off = true
+	}
+	set.add(Source{Scope: config.ScopeFlag, Path: config.FlagPath}, config.HookSettings{Hooks: s.Hooks}, nil, off, approvals{}, pin.Places{})
+}
+
+// AddFlag puts the hooks of this process's own --settings in a list that a
+// server made without knowing them.
+func (set *Set) AddFlag() {
+	if s := config.FlagSettings(); s != nil {
+		managed, err := config.ReadHookSettings(config.ManagedSettingsPath())
+		user, _ := config.ReadHookSettings(config.SettingsPath())
+		off := set.flag("", "disableAllHooks", managed.DisableAllHooks) || set.flag("", "allowManagedHooksOnly", managed.AllowManagedHooksOnly)
+		set.addFlag(s, off || err != nil, set.flag("", "disableAllHooks", user.DisableAllHooks))
+	}
+}
+
+// FlagProblems says which hooks of this process's own --settings do not run.
+func FlagProblems() []string {
+	set := &Set{}
+	set.AddFlag()
+	var out []string
+	for _, src := range set.Sources {
+		if src.Status == StatusDisabled {
+			return []string{"its hooks are switched off by disableAllHooks or allowManagedHooksOnly"}
+		}
+		for _, h := range src.Handlers {
+			if h.State != "" {
+				out = append(out, termtext.Printable(fmt.Sprintf("a %s hook does not run: %s", h.Event, h.Problem)))
+			}
+		}
+	}
+	return out
 }
 
 // add appends src, unless its file has no hooks.
@@ -222,6 +267,8 @@ func (set *Set) add(src Source, s config.HookSettings, err error, off bool, stor
 		return
 	}
 	switch {
+	case src.Scope == config.ScopeFlag:
+		src.Status = StatusApproved
 	case src.Scope != config.ScopeManaged:
 		src.judge(canon, store, pl)
 	case enabled:

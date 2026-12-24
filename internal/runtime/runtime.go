@@ -204,6 +204,8 @@ type Config struct {
 	NoBypass, NoAuto bool
 	// Judge reads calls before auto mode runs them (auto_judge.go).
 	Judge *Judge
+	// ContextWindow is the model's in tokens, 0 when the provider did not say.
+	ContextWindow int
 	// NoPrompts is permissions.denyInsteadOfPrompting: what would ask is
 	// refused, and 20 refusals in a row end the turn.
 	NoPrompts bool

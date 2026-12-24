@@ -219,7 +219,7 @@ func budgetServer(t testing.TB, st store.Store, settings string, fn func(req mod
 	cfg.Provider, cfg.Model, cfg.Executor, cfg.DataDir = "fake", "fake-1", "local", t.TempDir()
 	cfg.MachineID, cfg.Transport, cfg.LeaseTTL = "machine-test", "memory", 30*time.Second
 	state := filepath.Join(cfg.DataDir, "state.json") // as the daemon keeps it, when st is nil
-	srv, err := New(context.Background(), cfg, Options{Version: "test", Store: st, StatePath: state, Provider: &fnProvider{func(_ context.Context, req model.Request) (*model.Response, error) {
+	srv, err := New(context.Background(), cfg, Options{Version: "test", Store: st, StatePath: state, Provider: &fnProvider{fn: func(_ context.Context, req model.Request) (*model.Response, error) {
 		r := &model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "ok"}}
 		if fn != nil {
 			if own := fn(req); own != nil {

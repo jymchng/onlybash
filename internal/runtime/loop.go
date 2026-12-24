@@ -302,17 +302,30 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	e.reportImports(&cfg, instructions)
 
 	hookAdd := ""
+	e.instructionsHook(runCtx, &cfg, instructions)
+	if cfg.Hooks != nil && isSubagent(&cfg) {
+		hookAdd = e.subagentStart(runCtx, &cfg, st)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+	}
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
 		start := e.sessionStart(runCtx, &cfg, st)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
+		by := errPromptBlocked
+		if blocked == "" {
+			start += add
+			add, blocked = e.expansionHook(runCtx, &cfg, st)
+			by = errExpansionBlocked
+		}
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		if blocked != "" {
-			err := errs.Errorf("%w: %s", errPromptBlocked, blocked)
+			err := errs.Errorf("%w: %s", by, blocked)
 			e.failRun(st, err, "failed")
 			return &Result{Elapsed: watch()}, err
 		}
@@ -608,6 +621,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			Reasoning: resp.Message.Reasoning,
 			Notice:    st.notice,
 			Timestamp: now(),
+			Model:     replied,
 		}
 		st.notice = ""
 		tr.Append(assistant)
@@ -1710,6 +1724,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	took := watch().Milliseconds()
 	payload := capToolPayload(out.encode(), e.toolOutputBudget(cfg))
+	own := payload // what follows it is not the tool's
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)
 		e.emit(cfg, "tool.repeated", map[string]any{"tool": call.Name, "count": n, "turn": st.turn})
@@ -1758,7 +1773,13 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		endData["comment"] = comment
 	}
 	e.emit(cfg, "tool.end", endData)
-	notes = append(notes, e.postToolUse(ctx, cfg, st, call, out, took)...)
+	more, output := e.postToolUse(ctx, cfg, st, call, out, took)
+	if output != nil {
+		after := strings.TrimPrefix(payload, strings.TrimSuffix(own, "}"))
+		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), e.toolOutputBudget(cfg)), "}") + after
+		out.images = nil // they show the output too
+	}
+	notes = append(notes, more...)
 	return out, withHookNotes(payload, notes)
 }
 

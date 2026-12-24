@@ -1,0 +1,30 @@
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-408/run/proj
+
+❯ run: echo stage $STAGE, token $API_TOKEN
+
+● Bash(echo stage $STAGE, token $API_TOKEN)
+  ⎿  stage test, token only-here
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":21,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"stage
+  test, token only-here\n","timed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: echo deploy
+
+● Bash(echo deploy)
+  ⎿  Error: A PreToolUse hook refused this call. Its reason: no deploys to test
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"A PreToolUse hook refused this call. Its reason: no deploys to
+  test","ok":false}
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

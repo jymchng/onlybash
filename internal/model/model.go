@@ -83,6 +83,9 @@ type Request struct {
 	Effort string
 	// Judge marks a request of auto mode's judge, for Fake.
 	Judge bool
+	// NoThinking asks for a reply without thinking, where the model and the
+	// settings (reasoning.off) allow it.
+	NoThinking bool
 }
 
 // Response is a completion response.

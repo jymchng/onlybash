@@ -124,6 +124,11 @@ onlybash plugin validate ./my-plugin   # also checks a marketplace folder
 `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` and `${CLAUDE_PROJECT_DIR}` work in
 server definitions, hooks and Markdown.
 
+An MCP server's `cwd` and `headersHelper` ([what they do](skills-and-mcp.md#headers-from-a-command))
+start from the plugin's folder and are shown before you approve the plugin. If you
+approved it with an older OnlyBash, which did not show them, that server waits until
+you have looked at it with `plugin update`.
+
 Commands in a plugin's skills and command files (`` !`command` ``) run as in your
 own: see [Commands in a skill](skills-and-mcp.md#commands-in-a-skill).
 
@@ -131,7 +136,7 @@ own: see [Commands in a skill](skills-and-mcp.md#commands-in-a-skill).
 
 - Options a plugin asks for (`userConfig`): only their defaults are used. A
   server that needs one without a default is not started.
-- `cwd` and `headersHelper` of an MCP server; `.mcpb` bundles.
+- `.mcpb` bundles; options in a `headersHelper`.
 - Language servers, monitors, output styles, themes, workflows, `bin/`.
 - Marketplace entries of type `npm`, `archive` or `command`.
 - Dependencies are listed for you to install.
