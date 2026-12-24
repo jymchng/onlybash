@@ -552,7 +552,7 @@ and requests carry no reasoning:
 | --- | --- |
 | `replay` | `none` (default); `reasoning_content` (`api` `openai`): every assistant message carries its reasoning; `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. Works with servers that do not sign their thinking, such as llama.cpp. |
 | `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). `low`, `medium` and `high` always are; any other falls to the nearest level below it. Only for `api` `openai`: for Anthropic the model decides (see "Reasoning effort"). Empty (`[]`), for every `api`: no effort is ever sent. |
-| `off` | Request fields that turn thinking off. With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: the request goes without the reasoning and nothing else changes. |
+| `off` | Request fields that turn thinking off. `Alt+T` sends them (`api` `openai`; a Claude that can do without thinking needs none). With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: the request goes without the reasoning and nothing else changes. |
 
 The built-in `deepseek` provider has the block above. Every other provider
 starts with none, `anthropic` included. Settings files merge the block field by

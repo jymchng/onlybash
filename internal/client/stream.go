@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 )
@@ -33,12 +34,12 @@ func (c *Client) newJSONRequest(ctx context.Context, method, path string, body a
 		return nil, err
 	}
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		calls.SetHeader(req.Header, "Content-Type", "application/json")
 	}
-	req.Header.Set("Accept", "application/json")
+	calls.SetHeader(req.Header, "Accept", "application/json")
 	c.setTerminal(req)
 	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
 	return req, nil
 }
@@ -116,9 +117,9 @@ func (c *Client) StreamNotifications(ctx context.Context, filter map[string]stri
 		cancel()
 		return nil, err
 	}
-	req.Header.Set("Accept", "text/event-stream")
+	calls.SetHeader(req.Header, "Accept", "text/event-stream")
 	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
 	hc := *c.http
 	hc.Timeout = 0
@@ -227,14 +228,14 @@ func (c *Client) StreamEventsFrom(ctx context.Context, taskID string, afterSeq i
 		cancel()
 		return nil, err
 	}
-	req.Header.Set("Accept", "text/event-stream")
+	calls.SetHeader(req.Header, "Accept", "text/event-stream")
 	if afterSeq > 0 {
 		// EventSource clients send this on reconnect; the server reads it
 		// when after_seq is absent. Sending both keeps proxies honest.
-		req.Header.Set("Last-Event-ID", strconv.FormatInt(afterSeq, 10))
+		calls.SetHeader(req.Header, "Last-Event-ID", strconv.FormatInt(afterSeq, 10))
 	}
 	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
 	// SSE connections are long-lived; use a client without the JSON timeout.
 	hc := *c.http

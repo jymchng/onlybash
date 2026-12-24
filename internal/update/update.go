@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
@@ -51,9 +52,9 @@ func Latest(ctx context.Context) (*Release, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
+	calls.SetHeader(req.Header, "Accept", "application/vnd.github+json")
 	if tok := os.Getenv("GITHUB_TOKEN"); tok != "" {
-		req.Header.Set("Authorization", "Bearer "+tok)
+		calls.SetHeader(req.Header, "Authorization", "Bearer "+tok)
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {

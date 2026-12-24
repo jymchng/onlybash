@@ -204,7 +204,7 @@ func (m *model) renderAgentRow(r *agentRow) string {
 	case r.Finished && r.State == core.TaskCancelled:
 		return head + first + st.yellow.Render("Stopped") + "\n"
 	case r.Background:
-		return head + dimLine(first, firstNonEmptyStr(r.Summary, "Backgrounded agent (↓ to manage · ctrl+o to view)"))
+		return head + dimLine(first, firstNonEmptyStr(r.Summary, "Backgrounded agent (↓ to manage · ctrl+x a to view)"))
 	case r.Finished || (r.Ended && !strings.HasPrefix(r.Summary, "Error")):
 		elapsed := r.Elapsed
 		if elapsed == 0 && !r.Started.IsZero() {

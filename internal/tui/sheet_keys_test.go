@@ -35,6 +35,7 @@ func TestSheetsNeedNoMouse(t *testing.T) {
 		"mcpPanel":    func(m *model) { m.openMCPSheet() },
 		"hooksPanel":  func(m *model) { m.openHooksSheet() },
 		"permPanel":   func(m *model) { m.openPermissions() },
+		"transcript":  func(m *model) { m.openTranscript() },
 		"rewindPanel": func(m *model) { m.rewindPanel = &rewindSheet{plan: &snapshot.Result{}} },
 		"resumePanel": func(m *model) {
 			m.resumePanel = newResumePicker(nil, "", nil, m.styles, m.errTextLater())

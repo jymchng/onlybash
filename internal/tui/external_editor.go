@@ -45,31 +45,39 @@ func onTerminal(c *exec.Cmd) *exec.Cmd {
 
 // openExternalEditor suspends the TUI and runs the editor on the input.
 func (m *model) openExternalEditor() tea.Cmd {
+	return editFile("onlybash-prompt-*.md", strings.Join(m.inputLines(), "\n"), func(path string, err error) tea.Msg {
+		if err != nil {
+			return externalEditorMsg{err: err}
+		}
+		data, err := os.ReadFile(path)
+		return externalEditorMsg{text: strings.TrimRight(string(data), "\r\n"), err: err}
+	})
+}
+
+// editFile runs the editor on a temporary file with text. done gets the file,
+// which is removed after it.
+func editFile(pattern, text string, done func(path string, err error) tea.Msg) tea.Cmd {
 	editor := editorCommand()
 	exe, err := exec.LookPath(editor[0])
 	if err != nil {
-		return func() tea.Msg { return externalEditorMsg{err: errs.Errorf("open editor: %w", err)} }
+		return func() tea.Msg { return done("", errs.Errorf("open editor: %w", err)) }
 	}
-	f, err := os.CreateTemp("", "onlybash-prompt-*.md")
+	f, err := os.CreateTemp("", pattern)
 	if err != nil {
-		return func() tea.Msg { return externalEditorMsg{err: err} }
+		return func() tea.Msg { return done("", err) }
 	}
 	path := f.Name()
-	_, werr := f.WriteString(strings.Join(m.inputLines(), "\n"))
+	_, werr := f.WriteString(text)
 	if cerr := f.Close(); werr != nil || cerr != nil {
 		_ = os.Remove(path)
-		return func() tea.Msg { return externalEditorMsg{err: errs.Errorf("write prompt file: %v %v", werr, cerr)} }
+		return func() tea.Msg { return done("", errs.Errorf("write %s: %v %v", path, werr, cerr)) }
 	}
 	return tea.ExecProcess(onTerminal(exec.Command(exe, append(editor[1:], path)...)), func(err error) tea.Msg {
 		defer os.Remove(path)
 		if err != nil {
-			return externalEditorMsg{err: errs.Errorf("editor: %w", err)}
+			err = errs.Errorf("editor: %w", err)
 		}
-		data, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return externalEditorMsg{err: rerr}
-		}
-		return externalEditorMsg{text: strings.TrimRight(string(data), "\r\n")}
+		return done(path, err)
 	})
 }
 

@@ -1,0 +1,30 @@
+     8
+     9
+     10
+     11
+     12
+     done
+
+                                                                                   18:17 · standin-1
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"1\n2\n3\n4
+  \n5\n6\n7\n8\n9\n10\n11\n12\ndone\n","timed_out":false}
+
+❯ run: ls /nope
+
+                                                                                   18:18 · standin-1
+● Bash(ls /nope)
+  ⎿  Error: Exit code 2
+     ls: cannot access '/nope': No such file or directory
+
+                                                                                   18:18 · standin-1
+● The command said: {"duration_ms":20,"exit_code":2,"ok":true,"output_truncated":false,"stderr":"ls:
+  cannot access '/nope': No such file or directory\n","stdout":"","timed_out":false}
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · 1/4 · n/N for the next/previous match · ctrl+o to close
+  / to search                                      g/G to the top/bottom
+  n/N for next/previous match                      {/} for previous/next prompt
+  j/k or ↑/↓ by a line                             [ to print to the terminal
+  ctrl+u/ctrl+d by half a page                     v to open in $EDITOR
+  space/b by a page                                ctrl+o, q or esc to close
+

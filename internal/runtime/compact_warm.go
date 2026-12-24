@@ -32,6 +32,7 @@ func (e *EngineImpl) turnRequest(cfg *Config, st *runState, system string) model
 		Temperature: e.temperature,
 		Cache:       promptCache(cfg),
 		Effort:      taskEffort(cfg),
+		NoThinking:  cfg.Task != nil && cfg.Task.Metadata["thinking"] == "off",
 	}
 }
 
