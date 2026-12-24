@@ -27,10 +27,11 @@ const (
 	agentMemoryKey = "agent_memory" // user, project or local
 	agentOmitKey   = "omit_instructions"
 	agentColorKey  = "color"
+	agentHooksKey  = "agent_hooks"  // the file whose header has hooks
 	agentSkillsKey = "agent_skills" // names, a line each
 )
 
-var agentFieldKeys = []string{agentTurnsKey, agentMemoryKey, agentOmitKey, agentColorKey}
+var agentFieldKeys = []string{agentTurnsKey, agentMemoryKey, agentOmitKey, agentColorKey, agentHooksKey}
 
 // maxAgentSkills is how many skills an agent starts with, as in Claude Code.
 const maxAgentSkills = 32
@@ -47,6 +48,9 @@ func (d *delegator) fields(file *agentdefs.Definition) (meta map[string]string, 
 	}
 	if file.Color != "" {
 		meta[agentColorKey] = file.Color
+	}
+	if file.Hooks != nil || file.HooksError != "" {
+		meta[agentHooksKey] = file.Path
 	}
 	x := d.exec.srv.ext
 	if x == nil {

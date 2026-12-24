@@ -16,7 +16,7 @@ func TestParseJSON(t *testing.T) {
 		t.Fatalf("%+v", set)
 	}
 	a, b := set.Definitions[0], set.Definitions[1]
-	if a.Name != "a" || a.Prompt != "" || strings.Join(a.Tools, "|") != "bash|read" || strings.Join(a.Warnings, "|") != `the field "hooks" has no effect|the field "initialPrompt" has no effect` {
+	if a.Name != "a" || a.Prompt != "" || strings.Join(a.Tools, "|") != "bash|read" || strings.Join(a.Warnings, "|") != `the field "initialPrompt" has no effect|the field "hooks" has no effect here; --settings takes hooks for one conversation` {
 		t.Errorf("%+v", a)
 	}
 	if b.Description != "Finds bugs" || b.Prompt != "Look." || strings.Join(b.Tools, "|") != "read|bash" || strings.Join(b.DisallowedTools, "|") != "bash(git push *)|write" ||
