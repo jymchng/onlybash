@@ -46,7 +46,7 @@ Cards and the names P11 to P24 are explained under
 | `/branch` | same | `internal/tui/session_cmds.go` |
 | `/btw` | same | `internal/tui/side_cmds.go` |
 | `/bug`, `/feedback` | missing | nowhere to send a report to; P24 |
-| `/cd` | partly | the client starts again in the folder, on the same conversation (`cmd/onlybash/cli_cd.go`); Tab does not complete folders; `CwdChanged` hooks are not there |
+| `/cd` | partly | the client starts again in the folder, on the same conversation (`cmd/onlybash/cli_cd.go`); Tab does not complete folders; `CwdChanged` hooks do not run |
 | `/changelog`, `/release-notes` | same | `internal/tui/changelog_panel.go` |
 | `/clear`, `/reset`, `/new` | same | with a name for the one before ([Starting a new conversation](tui.md#starting-a-new-conversation)) |
 | `/code-review`, `/review` | partly | levels, `--fix`, branch, commits and paths; no `ultra`, `--comment`, `--max-findings` or pull request number; the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
