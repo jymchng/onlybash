@@ -65,7 +65,7 @@ Cards and the names P11 to P24 are explained under
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
 | `/fewer-permission-prompts` | missing | P19 |
 | `/focus` | missing | P24 |
-| `/fork` | partly | another name of `/branch`; Claude Code starts the copy in the background; card 405 |
+| `/fork` | partly | the copy works in this folder, not in a worktree of its own; the name in the confirmation cannot be clicked ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
 | `/goal` | same | [Working with a goal](tui.md#working-with-a-goal); `/goal-max` is OnlyBash's own |
 | `/help` | same | |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
@@ -103,7 +103,7 @@ Cards and the names P11 to P24 are explained under
 | `/status` | same | |
 | `/statusline` | partly | takes a command; the model does not write one for you |
 | `/stop` | missing | `x` in the agent panel, `onlybash stop ID`; P15 |
-| `/subtask` | missing | card 405 |
+| `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) |
 | `/ship`, `/steward` | missing | P19 |
 | `/tasks`, `/bashes` | partly | without the name `/bashes` |
 | `/team-onboarding` | missing | P24 |
@@ -350,7 +350,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | built-in `Explore` and `Plan` | missing | a new subagent gets any name |
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
-| with the conversation (`/subtask`) | missing | card 405 |
+| with the conversation (`/subtask`) | partly | the model does not start one by itself ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
 | agent teams | missing | sessions can message each other; card 416 |
 
 ## Skills and commands

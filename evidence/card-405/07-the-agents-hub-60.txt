@@ -1,0 +1,40 @@
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: standin-…
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   3 awaiting input
+
+  Your session moved to the background · enter/→ to open · …
+
+  Needs input
+❯ ✻ current session  wait: a long turn                    6s
+  ✔ write the notes  write the notes                      0s
+  ◯ Plan the release (Fork)                               4s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────
+  standin-1 · enter to open · space to reply · ctrl+x to
+  stop/remove · ? for shortcuts
+
