@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -60,7 +61,8 @@ type Executor struct {
 	toldSwitches map[string]string
 	// endDue are the reasons of the SessionEnd hooks that wait for a turn to
 	// end, and ended the last task they ran after, both by session.
-	endDue, ended map[string]string
+	endDue, ended map[string]*sessionEnd
+	asyncHooks    hooks.Async
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -73,8 +75,8 @@ func (s *Server) NewExecutor() *Executor {
 		engineOpts: runtime.Options{},
 
 		toldSwitches: map[string]string{},
-		endDue:       map[string]string{},
-		ended:        map[string]string{},
+		endDue:       map[string]*sessionEnd{},
+		ended:        map[string]*sessionEnd{},
 	}
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
@@ -264,6 +266,7 @@ func (e *Executor) Close() {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	e.asyncHooks.Close()
 	if e.events != nil {
 		_ = e.events.Close()
 	}
@@ -1453,6 +1456,11 @@ func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime
 			data["declined"] = true
 		case errors.Is(err, runtime.ErrNoAnswer):
 			data["expired"] = true // closes the dialog where it is open
+		case ctx.Err() != nil && questions[0].Kind == core.QuestionServer:
+			// The server's call ended, and the question with it.
+			ctx = context.WithoutCancel(ctx)
+			_ = e.srv.Store.DecideApproval(ctx, apr.ID, core.ApprovalExpired, "withdrawn", core.Now())
+			data["withdrawn"] = true
 		default:
 			return nil, err
 		}

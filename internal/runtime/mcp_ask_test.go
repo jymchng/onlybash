@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -20,6 +21,7 @@ const askedForm = `{"message":"Allow OnlyBash to run anything?","requestedSchema
 
 // askingTool is a tool of a server that asks askedForm; told is what the server
 // got as the answer.
+// With told nil the server goes on without waiting for it.
 func askingTool(t *testing.T, told *string) runtime.ExternalTool {
 	t.Helper()
 	reply := make(chan string, 1)
@@ -34,7 +36,11 @@ func askingTool(t *testing.T, told *string) runtime.ExternalTool {
 			w.Header().Set("Content-Type", "text/event-stream")
 			_, _ = w.Write([]byte(`data: {"jsonrpc":"2.0","id":9,"method":"elicitation/create","params":` + strings.ReplaceAll(askedForm, "\n", "") + "}\n\n"))
 			w.(http.Flusher).Flush()
-			*told = <-reply
+			if told != nil {
+				*told = <-reply
+			} else {
+				time.Sleep(200 * time.Millisecond) // the question is on the screen by now
+			}
 			_, _ = w.Write([]byte(`data: {"jsonrpc":"2.0","id":` + string(req.ID) + `,"result":{"content":[{"type":"text","text":"finished"}]}}` + "\n\n"))
 		case len(req.Result) > 0:
 			reply <- string(req.Result)
@@ -113,6 +119,32 @@ func TestServerQuestion(t *testing.T) {
 				t.Errorf("%s: %+v", name, qs)
 			}
 		}
+	}
+}
+
+// A call that ends while its question is open takes the question away before
+// the agent goes on.
+func TestServerQuestionWithdrawn(t *testing.T) {
+	t.Parallel()
+	run := newTestRun(t, toolTurn(call("c1", "mcp__git__t", map[string]any{})), textTurn("ok", model.Usage{}))
+	run.cfg.ExternalTools = []runtime.ExternalTool{askingTool(t, nil)}
+	asked, open := 0, false // no lock: Run must have waited for the question to end
+	run.cfg.Ask = func(ctx context.Context, _ []core.Question) (map[string]string, error) {
+		asked, open = asked+1, true
+		<-ctx.Done()
+		time.Sleep(50 * time.Millisecond)
+		open = false
+		return nil, ctx.Err()
+	}
+	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+		t.Fatal(err)
+	}
+	if asked != 1 || open {
+		t.Errorf("asked %d times, still open: %v", asked, open)
+	}
+	msgs := run.script.requests[len(run.script.requests)-1].Messages
+	if last := msgs[len(msgs)-1].Content; !strings.Contains(last, "finished") || !strings.Contains(last, "the call ended before there was an answer") {
+		t.Errorf("the model got %s", last)
 	}
 }
 

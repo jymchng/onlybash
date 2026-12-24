@@ -90,8 +90,14 @@ func (m *model) questionKey(msg tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	text := msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace
+	// Tab only opens the comment field, and what is typed there is no answer:
+	// neither is lost. The Enter that sends it waits for the pause.
+	comment := s.takesComment() && (msg.Type == tea.KeyTab || s.comment && text)
+	if comment && text && time.Now().Before(s.pauseEnds) {
+		s.pauseEnds = time.Now().Add(questionPause)
+	}
 	// The esc after the one that closed a panel is not a "No" either.
-	if (msg.String() != "esc" || s.waited) && time.Now().Before(s.pauseEnds) {
+	if !comment && (msg.String() != "esc" || s.waited) && time.Now().Before(s.pauseEnds) {
 		if text || msg.Type == tea.KeyEnter {
 			s.pauseEnds = time.Now().Add(questionPause) // still typing
 		}

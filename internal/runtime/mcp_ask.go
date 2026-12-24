@@ -2,8 +2,10 @@ package runtime
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -15,50 +17,76 @@ const (
 )
 
 // serverAsker shows the person the questions of an MCP server while it works
-// on a call. Where nobody can answer they are declined at once. said is what
-// the model is told about it.
-func serverAsker(cfg *Config, server string, said *string) mcp.Asker {
-	ask := permissionPrompt(cfg)
-	return func(ctx context.Context, f *mcp.Form) (map[string]any, bool) {
-		if ask == nil {
-			*said = "The server asked the user something. Nobody can answer in this session, so it was declined."
-			return nil, false
-		}
-		wrong := ""
-		for range formTries {
-			answers, err := ask(ctx, formQuestions(server, f, wrong))
-			if err != nil {
-				break
-			}
-			if len(f.Fields) == 0 {
-				if answers[formText(f, nil, wrong)] == "Accept" {
-					return map[string]any{}, true
-				}
-				break
-			}
-			values := map[string]any{}
-			next := ""
-			for i := range f.Fields {
-				field := &f.Fields[i]
-				text := answers[formText(f, field, wrong)]
-				if text == leaveEmpty && !field.Required {
-					continue
-				}
-				v, err := field.Value(text)
-				if err != nil {
-					next = err.Error()
-					break
-				}
-				values[field.Name] = v
-			}
-			if next == "" {
-				return values, true
-			}
-			wrong = next
-		}
-		*said = "The server asked the user something, and the user declined to answer."
+// on a call.
+type serverAsker struct {
+	server string
+	show   AskFunc // nil: nobody can answer
+
+	mu   sync.Mutex // held while a question is open
+	over bool
+	said string // what the model is told
+}
+
+// call runs a call of the server. A question that is still open when the call
+// ends is withdrawn before call returns.
+func (a *serverAsker) call(ctx context.Context, x *ExternalTool, raw json.RawMessage) (text string, isError bool, err error) {
+	ctx, cancel := context.WithCancel(ctx)
+	text, isError, err = x.Call(mcp.WithAsker(ctx, a.ask), raw)
+	cancel()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.over = true
+	return text, isError, err
+}
+
+func (a *serverAsker) ask(ctx context.Context, f *mcp.Form) (map[string]any, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.over {
 		return nil, false
 	}
+	if a.show == nil {
+		a.said = "The server asked the user something. Nobody can answer in this session, so it was declined."
+		return nil, false
+	}
+	wrong := ""
+	for range formTries {
+		answers, err := a.show(ctx, formQuestions(a.server, f, wrong))
+		if ctx.Err() != nil {
+			a.said = "The server asked the user something, but the call ended before there was an answer."
+			return nil, false
+		}
+		if err != nil {
+			break
+		}
+		if len(f.Fields) == 0 {
+			if answers[formText(f, nil, wrong)] == "Accept" {
+				return map[string]any{}, true
+			}
+			break
+		}
+		values := map[string]any{}
+		next := ""
+		for i := range f.Fields {
+			field := &f.Fields[i]
+			text := answers[formText(f, field, wrong)]
+			if text == leaveEmpty && !field.Required {
+				continue
+			}
+			v, err := field.Value(text)
+			if err != nil {
+				next = err.Error()
+				break
+			}
+			values[field.Name] = v
+		}
+		if next == "" {
+			return values, true
+		}
+		wrong = next
+	}
+	a.said = "The server asked the user something, and the user declined to answer."
+	return nil, false
 }
 
 // formQuestions is a server's form as questions, one for each field.

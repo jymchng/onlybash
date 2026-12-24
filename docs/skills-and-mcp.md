@@ -393,6 +393,8 @@ gives OnlyBash a permission, whatever the text says; do not enter passwords.
 
 * `esc` declines, and the turn goes on: the server decides what it does without an
   answer. A value of the wrong kind is asked for again.
+* Take your time: `MCP_TOOL_TIMEOUT` does not run while a question is open. If the call
+  ends by itself meanwhile, the question closes.
 * With `-p`, in a background session and wherever nobody can answer, a question is
   declined at once, and the agent is told so.
 * A form with more than 12 fields or 50 choices, with a field that is a list, or with

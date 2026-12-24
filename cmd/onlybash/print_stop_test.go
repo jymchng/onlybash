@@ -22,10 +22,12 @@ func TestPrintStoppedEndsTheTurn(t *testing.T) {
 	for _, format := range []string{"text", "json", "stream-json", "closed output"} {
 		t.Run(format, func(t *testing.T) {
 			dir := filepath.ToSlash(t.TempDir())
+			// Not a time: a slow machine may need longer to stop them all.
+			const later = "for i in $(seq 600); do [ -e stopped ] && break; sleep 0.1; done; "
 			c, _, sid := goalFlowServer(t, model.NewScript(
 				model.ScriptStep{ToolCalls: []model.ToolCall{
-					gfCall("bash", map[string]any{"command": "sleep 2; touch '" + dir + "/background'", "run_in_background": true}),
-					gfCall("bash", map[string]any{"command": "cd '" + dir + "'; (sleep 2; touch child) & touch began; sleep 2; touch after"}),
+					gfCall("bash", map[string]any{"command": "cd '" + dir + "'; " + later + "touch background", "run_in_background": true}),
+					gfCall("bash", map[string]any{"command": "cd '" + dir + "'; (" + later + "touch child) & touch began; " + later + "touch after"}),
 				}},
 				model.ScriptStep{Text: "done"},
 			))
@@ -61,7 +63,10 @@ func TestPrintStoppedEndsTheTurn(t *testing.T) {
 			if err != nil || len(tasks) != 1 || tasks[0].State != core.TaskCancelled {
 				t.Fatalf("tasks %+v %v", tasks, err)
 			}
-			time.Sleep(2500 * time.Millisecond)
+			if err := os.WriteFile(dir+"/stopped", nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(time.Second)
 			for _, name := range []string{"after", "child", "background"} {
 				if _, err := os.Stat(dir + "/" + name); err == nil {
 					t.Errorf("%s: it went on", name)
