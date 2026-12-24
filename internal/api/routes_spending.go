@@ -2,8 +2,7 @@ package api
 
 import (
 	"net/http"
-	"slices"
-	"strings"
+	"sort"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -47,7 +46,7 @@ func reportSpending(rows []core.Spending) *core.SpendingReport {
 		add(models, row.Model, row)
 	}
 	out := &core.SpendingReport{Total: spendingGroup("", total), ByDay: spendingGroups(days), ByProject: spendingGroups(projects), ByModel: spendingGroups(models)}
-	slices.SortFunc(out.ByDay, func(a, b core.SpendingGroup) int { return strings.Compare(b.Name, a.Name) })
+	sort.Slice(out.ByDay, func(i, j int) bool { return out.ByDay[i].Name > out.ByDay[j].Name })
 	return out
 }
 
@@ -69,14 +68,16 @@ func spendingGroups(sums map[string]core.Spending) []core.SpendingGroup {
 		}
 		return *g.CostUSD
 	}
-	slices.SortFunc(out, func(a, b core.SpendingGroup) int {
-		switch x, y := usd(a), usd(b); {
-		case x != y && x > y, x == y && a.Tokens > b.Tokens:
-			return -1
-		case x != y, a.Tokens != b.Tokens:
-			return 1
+	// sort.Slice, not slices.SortFunc: that makes 11 KB of code for each type.
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if x, y := usd(a), usd(b); x != y {
+			return x > y
 		}
-		return strings.Compare(a.Name, b.Name)
+		if a.Tokens != b.Tokens {
+			return a.Tokens > b.Tokens
+		}
+		return a.Name < b.Name
 	})
 	return out
 }

@@ -146,7 +146,11 @@ func (m *model) mentionTargets(filter string) []mention {
 		if strings.HasSuffix(h.path, "/") {
 			desc = "folder"
 		}
-		out = append(out, mention{Token: "@" + h.path, Description: desc, Kind: kind})
+		token := "@" + h.path
+		if strings.ContainsAny(h.path, " \t") {
+			token = `@"` + h.path + `"` // one word (fileMentions)
+		}
+		out = append(out, mention{Token: token, Description: desc, Kind: kind})
 	}
 	if m.mentionCache != nil {
 		c := m.mentionCache

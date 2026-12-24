@@ -141,9 +141,9 @@ func TestCommentInTheConversation(t *testing.T) {
 	m.startTurn()
 	for _, id := range []string{"c1", "c2", "c3"} {
 		mm, _ := m.handleEvent(&core.Event{Type: "tool.start", Data: map[string]any{"tool": "bash", "tool_call_id": id, "command": "touch " + id}})
-		m = mm.(model)
+		m = *mm
 		mm, _ = m.handleEvent(&core.Event{Type: "tool.end", Data: map[string]any{"tool": "bash", "tool_call_id": id, "summary": "(No output)", "comment": "about " + id}})
-		m = mm.(model)
+		m = *mm
 	}
 	for _, id := range []string{"c1", "c2", "c3"} {
 		if v := stripANSI(m.View()); !strings.Contains(v, "You said: about "+id) {

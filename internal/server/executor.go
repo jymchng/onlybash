@@ -523,6 +523,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Execution:         task.Execution,
 		Events:            e.eventSink(ctx, task, session, hold),
 		Skills:            runSkills,
+		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
 		Messenger:         &messenger{exec: e, task: task, session: session},
@@ -541,8 +542,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Sandbox:           SandboxInfo(executor),
 		ExtraDirs:         extraDirs,
 		NamedFiles:        s.ext.namedFiles(task),
+		MentionsOff:       task.Metadata[core.MetaMentionsOff] == "true",
+		TypedHere:         s.ext != nil && s.ext.localProjects && task.ParentTaskID == "",
 	}
 	cfg.InheritPermissionMode = true // adoptTurnMode did it
+	if s.ext != nil {
+		cfg.ProjectTrusted = config.TrustedRepository(s.ext.projectDir(task.Metadata[ProjectDirKey]))
+	}
 	images, lost := s.ext.pastedImages(task, ws)
 	cfg.Images = images
 	for range lost {
@@ -566,7 +572,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)
 		}
 	}
-	cfg.TaskAgents = agentdefs.List(e.agentDefs(task).Definitions)
+	defs := e.agentDefs(task).Definitions
+	cfg.TaskAgents = agentdefs.List(defs)
+	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
 	if cfg.RuleStore != nil && cfg.Rules == nil {
 		cfg.Rules = &runtime.PermissionRules{}

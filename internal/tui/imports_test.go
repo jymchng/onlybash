@@ -46,7 +46,7 @@ func TestImportsEvent(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 100, 40
 	mm, _ := m.handleEvent(&core.Event{Type: "instructions.imports", Data: data})
-	m = mm.(model)
+	m = *mm
 	m.ctxUsed = 100
 	m.contextCommand()
 	if h := stripANSI(strings.Join(m.history, "")); !strings.Contains(h, "@in.md in CLAUDE.md · 12 tokens") || !strings.Contains(h, "@gone.md in CLAUDE.md · not loaded: missing") {
@@ -93,7 +93,7 @@ func TestCutInstructionsAreSaid(t *testing.T) {
 	m = newModel(opts)
 	for range 2 {
 		mm, _ := m.handleEvent(ev)
-		m = mm.(model)
+		m = *mm
 	}
 	h := stripANSI(strings.Join(m.history, ""))
 	if strings.Count(h, "/p/CLAUDE.md: only the first 149 kB of 250 kB loaded") != 1 || !strings.Contains(h, "not loaded (45 kB): no room") || strings.Contains(h, "\x1b") || !strings.Contains(h, "/memory") {

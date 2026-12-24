@@ -223,7 +223,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
 | `POST` | `/v1/sessions/search` | Find what was said: body `{"query": "…", "session_ids": ["…"]}`. Reads the named sessions' transcripts in that order and streams one JSON object per line (`application/x-ndjson`): `{"session_id","role","text"}` for the first `user` or `assistant` line that has the phrase (case ignored, at most 240 characters around it), `{"session_id","problem"}` (`unreadable`: damaged; `missing`: no transcript on this server), `{"searched":N}` as progress, and at the end `{"done":true,"searched":N,"bytes":B}`. An answer without `done` was cut off. Close the request to stop the reading (PRD-077). |
-| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`; `?task_id=` names the turn, for a session in which two run (without it the newest gets it). The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
+| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`, with the arrays `file_mentions` and `named_files` for what a person typed in it (as the task metadata; used only by a server with local projects); `?task_id=` names the turn, for a session in which two run (without it the newest gets it). The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
 The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
@@ -297,7 +297,8 @@ and Markdown memory, and delegated children inherit its project context.
 A child in its own worktree uses memory scoped to that checkout. Shared
 servers omit local Markdown memory. A task input of the form `/<skill> [args]`
 runs a user-invocable skill: the model receives the skill's instructions in
-place of the line.
+place of the line. When a command in the skill may not run, or fails, the task
+fails before a model is asked.
 
 ```json
 POST /v1/agents/research-agent/tasks
@@ -690,10 +691,10 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
-`snapshot.waiting`, `snapshot.failed`,
+`snapshot.waiting`, `snapshot.failed`, `skill.command`,
 `hook.started`, `hook.finished`, `hooks.withheld`, `session.titled` (`title`, given by a hook), `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
@@ -747,6 +748,10 @@ changed during the run. A denied or disabled file is not reported.
 `settings.switches_off` (`message`) says that switches such as `webTools` are off
 because a settings file cannot be read. It comes once in a session for each
 problem.
+
+`prompt.files` says what came of the files mentioned in the prompt: `files`, a
+line for each, such as `Read docs/note.txt (12 lines)`; the line of one that did
+not go along starts with `Not read `. The contents are not in it. `user.message` has the same `files` for the messages it reports.
 
 `instructions.imports` comes once at the start of a run whose instruction files
 import files with `@path`: `files`, each with `path`, `named` (as written), `from`
@@ -803,6 +808,10 @@ diff), `untracked` (new files outside it), `diff_bytes`, `limit_bytes`, and
 `left_out` with up to five `left_out_names` for the files that did not fit. A
 review without changes sends no such event: the task completes with a sentence
 as its output and no model call.
+
+`skill.command` (`skill`, `command`, `exit_code`, `duration_ms`) says that a command
+in a skill ran while the skill was loaded
+([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)).
 
 `budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
 `model` has no known price, so its spend is not counted and the budget cannot
@@ -941,6 +950,10 @@ permission rules, and no web tools unless metadata `tools` names one.
 Task metadata `disable_skills: "true"` removes the `skill` tool
 (`--disable-slash-commands`).
 
+Task metadata `piped_input: "true"` says that the input has text from standard
+input in it: a skill's commands that take arguments are then left to the model,
+unless the arguments are one plain word.
+
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
 model call in the task. The server does not read `effortLevel` or
 `modelSettings`: the client that starts a conversation does, and sends the level.
@@ -960,6 +973,14 @@ against it. The TUI sends it. A client should send only what a person typed or
 dropped, never a path from a file, a page or a program's output. Ignored by a
 server without local projects and for tasks marked as a subagent's, a message's,
 a wake's, a schedule's or a workflow's.
+
+Task metadata `file_mentions` (one path per line, without the `@`, at most 100)
+lists the files a person mentioned with `@` in this prompt. The run adds each at
+the end of the prompt's transcript entry, between `<mentioned-files>` and
+`</mentioned-files>`: a line for each, an empty line, the contents. Limits and
+rules are in [tui.md](tui.md#files-in-a-prompt). Outside the working folders a
+file must be in `named_files` too. `file_mentions_off` = `true` only names the
+files. Ignored where `named_files` is.
 
 Task metadata `pasted_images` (one name per line) lists pictures a person pasted
 into this prompt. A name is 32 lower-case hex digits, of a file that the client

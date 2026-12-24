@@ -53,7 +53,7 @@ func TestSingleQuestionFreeText(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 100, 40
 	mm, _ := m.handleEvent(questionEvent(q("What should the project be called?", "Name", false, "Alpha", "Beta")))
-	m = mm.(model)
+	m = *mm
 	if m.question == nil {
 		t.Fatal("dialog did not open")
 	}
@@ -88,7 +88,7 @@ func TestMultiQuestionReviewAndMultiSelect(t *testing.T) {
 		q("Which UI library should we use?", "Library", false, "React", "Vue", "Svelte"),
 		q("Which features do you want?", "Features", true, "Auth", "Search", "Dark mode"),
 	))
-	m = mm.(model)
+	m = *mm
 	if v := m.View(); !strings.Contains(v, "Ask  Library   Features   Submit") || !strings.Contains(v, "←/→ to switch · enter to select") {
 		t.Fatalf("tab bar:\n%s", v)
 	}
@@ -119,7 +119,7 @@ func TestDeclineQuestions(t *testing.T) {
 	m.width, m.height = 100, 40
 	m.running = true
 	mm, _ := m.handleEvent(questionEvent(q("Pick a color?", "Color", false, "Red", "Blue")))
-	m = mm.(model)
+	m = *mm
 	m = pressKeys(t, m, kRight, kEsc)
 	if m.question != nil || m.running {
 		t.Fatal("esc did not close the dialog and end the turn")
@@ -134,9 +134,9 @@ func TestAskToolHasNoRow(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width = 100
 	mm, _ := m.handleEvent(&core.Event{Type: "tool.start", Data: map[string]any{"tool": "ask_user_question", "tool_call_id": "c1"}})
-	m = mm.(model)
+	m = *mm
 	mm, _ = m.handleEvent(&core.Event{Type: "tool.end", Data: map[string]any{"tool": "ask_user_question", "tool_call_id": "c1", "summary": "User answered 1 question"}})
-	m = mm.(model)
+	m = *mm
 	if h := strings.Join(m.history, ""); strings.Contains(h, "Ask_user_question") || strings.Contains(h, "User answered") {
 		t.Fatalf("tool row rendered:\n%s", h)
 	}
@@ -152,7 +152,7 @@ func TestPermissionPrompt(t *testing.T) {
 		"Yes", "Yes, and don't ask again for `touch` commands this session", "No, and tell OnlyBash what to do differently (esc)")
 	pq["kind"] = core.QuestionPermission
 	mm, _ := m.handleEvent(questionEvent(pq))
-	m = mm.(model)
+	m = *mm
 	v := m.View()
 	for _, w := range []string{"  Bash command\n", "  touch b.txt\n\n  Do you want to proceed?", "❯ 1. Yes", "3. No, and tell OnlyBash"} {
 		if !strings.Contains(v, w) {
@@ -224,7 +224,7 @@ func TestQuestionNumberKeysSelectOptions(t *testing.T) {
 		q("Which UI library should we use?", "Library", false, "React", "Vue", "Svelte"),
 		q("Which features do you want?", "Features", true, "Auth", "Search", "Dark mode"),
 	))
-	m = mm.(model)
+	m = *mm
 	// "2" picks Vue on the first question and advances to Features.
 	m = pressKeys(t, m, keyRunes("2"))
 	if m.question == nil || m.question.tab != 1 || !m.question.picked[0][1] {
@@ -250,7 +250,7 @@ func TestQuestionFreeTextShowsCursor(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 100, 40
 	mm, _ := m.handleEvent(questionEvent(q("Name?", "Name", false, "Alpha", "Beta")))
-	m = mm.(model)
+	m = *mm
 	// Move down to the free-text row (row 3: Alpha, Beta, free text).
 	m = pressKeys(t, m, kDown, kDown)
 	if v := m.View(); !strings.Contains(v, "3. Type something else█") {
@@ -269,7 +269,7 @@ func TestQuestionDigitBeyondNumberedRowsIgnored(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 100, 40
 	mm, _ := m.handleEvent(questionEvent(q("Features?", "F", true, "Auth", "Search", "Dark")))
-	m = mm.(model)
+	m = *mm
 	// Numbered rows: 1 Auth, 2 Search, 3 Dark, 4 Type something else; Next unnumbered.
 	m = pressKeys(t, m, keyRunes("5"))
 	if m.question == nil || m.question.tab != 0 || len(m.question.picked[0]) != 0 {
@@ -283,12 +283,12 @@ func TestShiftTabCyclesPermissionWithQuestionOpen(t *testing.T) {
 	m.width, m.height = 100, 40
 	m.opts.Permission = core.PermAuto
 	mm, _ := m.handleEvent(questionEvent(q("Which approach?", "Approach", false, "One", "Two")))
-	m = mm.(model)
+	m = *mm
 	if m.question == nil {
 		t.Fatal("dialog did not open")
 	}
-	mm, _ = m.Update(keyMsg("shift+tab"))
-	m = mm.(model)
+	next, _ := m.Update(keyMsg("shift+tab"))
+	m = next.(model)
 	if m.opts.Permission != core.PermManual {
 		t.Fatalf("mode = %q, want manual", m.opts.Permission)
 	}
@@ -307,7 +307,7 @@ func TestUnsandboxedPromptHidesNothing(t *testing.T) {
 		pq := q(command+"\n\nThe agent says: Publish it.\n\nDo you want to proceed?", "Run outside the sandbox", false, "Yes, this once", "No, and tell OnlyBash what to do differently (esc)")
 		pq["kind"], pq["action"] = core.QuestionPermission, "bash_unsandboxed"
 		mm, _ := m.handleEvent(questionEvent(pq))
-		return mm.(model).View()
+		return mm.View()
 	}
 	v := show("git${IFS}push;" + strings.Repeat("é", 100) + "rm${IFS}-rf")
 	for _, w := range []string{"Run outside the sandbox", "git${IFS}push;", "rm${IFS}-rf", "The agent says: Publish it.", "1. Yes, this once", "2. No"} {
@@ -335,7 +335,7 @@ func TestOutsideSandboxIsMarked(t *testing.T) {
 		{Type: "tool.end", Data: map[string]any{"tool": "bash", "tool_call_id": "c1", "summary": "ok", "unsandboxed": true}},
 	} {
 		mm, _ := m.handleEvent(ev)
-		m = mm.(model)
+		m = *mm
 	}
 	if v := m.View() + strings.Join(m.history, ""); !strings.Contains(v, "outside sandbox · ok") {
 		t.Errorf("live:\n%s", v)
@@ -357,7 +357,7 @@ func TestPermissionPromptShowsSavedRule(t *testing.T) {
 	pq["kind"] = core.QuestionPermission
 	pq["options"].([]any)[2].(map[string]any)["description"] = "saves " + rule + " in .onlybash/settings.local.json"
 	mm, _ := m.handleEvent(questionEvent(pq))
-	m = mm.(model)
+	m = *mm
 	if v := strings.Join(strings.Fields(m.View()), " "); !strings.Contains(v, "saves "+rule+" in .onlybash/settings.local.json") {
 		t.Fatalf("the rule is cut:\n%s", m.View())
 	}
@@ -368,7 +368,7 @@ func TestPermissionPromptShowsSavedRule(t *testing.T) {
 	}
 	for _, c := range []struct{ err, want string }{{"", "Saved Bash(make) in f"}, {"disk full", "Bash(make) was not saved, so you will be asked again: disk full"}} {
 		mm, _ = m.handleEvent(&core.Event{Type: "permission.saved", Data: map[string]any{"rule": "Bash(make)", "file": "f", "error": c.err}})
-		m = mm.(model)
+		m = *mm
 		if h := strings.Join(m.history, ""); !strings.Contains(h, c.want) {
 			t.Errorf("no %q in:\n%s", c.want, h)
 		}
@@ -383,7 +383,7 @@ func TestWideAnswerWraps(t *testing.T) {
 	m.width, m.height = 60, 30
 	label := "Yes, and don't ask again for `kubectl rollout restart` commands this session"
 	mm, _ := m.handleEvent(questionEvent(q("Do you want to proceed?", "Bash command", false, label, "No")))
-	shown := mm.(model).View()
+	shown := mm.View()
 	if !strings.Contains(strings.Join(strings.Fields(shown), " "), "1. "+label) {
 		t.Errorf("the answer is not shown in full:\n%s", shown)
 	}

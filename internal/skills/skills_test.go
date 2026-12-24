@@ -53,13 +53,26 @@ func TestDiscoverPrecedenceAndParsing(t *testing.T) {
 	}
 }
 
+// Expand is a document without commands.
+func Expand(body, args string) string {
+	s := Skill{source: pluginSource{inline: &body}}
+	parts, _ := s.Parts(args)
+	var b strings.Builder
+	for _, p := range parts {
+		b.WriteString(p.Text)
+	}
+	return b.String()
+}
+
 func TestExpand(t *testing.T) {
 	t.Parallel()
 	cases := []struct{ body, args, want string }{
 		{"Do it.", "", "Do it."},
 		{"Do it.", "fast", "Do it.\n\nARGUMENTS: fast"},
 		{"Fix issue $0 in $1 ($ARGUMENTS)", "42 api", "Fix issue 42 in api (42 api)"},
-		{"Use $2", "a", "Use "},
+		{"Use $2", "a", "Use $2\n\nARGUMENTS: a"}, // Claude Code: no such argument, no change
+		{"Use $0 and $ARGUMENTS[1]; it costs \\$1.00", "a b", "Use a and b; it costs $1.00"},
+		{"Say $0", "$ARGUMENTS $0", "Say $ARGUMENTS"},
 	}
 	for _, c := range cases {
 		if got := Expand(c.body, c.args); got != c.want {

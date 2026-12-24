@@ -39,7 +39,7 @@ func TestOutsideTextOnTheScreen(t *testing.T) {
 		return func(m *model) {
 			m.running = true
 			next, _ := m.handleEvent(&core.Event{Type: typ, Data: data})
-			*m = next.(model)
+			*m = *next
 		}
 	}
 	for name, set := range map[string]func(*model){

@@ -1,0 +1,34 @@
+$ ob -p /theirs; echo exit $?; ls RAN
+onlybash: /theirs: no shell command in /theirs was run: the skill belongs to a folder that you have
+not said you trust (/data/workspace/wt/tmp-284/run3/proj/.claude/skills), so neither its commands
+nor its allowed-tools count. In a git repository `onlybash trust` asks you; anywhere else a skill's
+commands run only from your own folder, ~/.onlybash/skills
+exit 1
+ls: cannot access 'RAN': No such file or directory
+$ ob -p --permission-mode manual /push; echo exit $?
+onlybash: /push: shell command permission check failed for pattern "!`git push origin main`": no
+rule allows it, and nothing is asked while a skill loads (manual mode). Allow it in the settings
+(permissions.allow) or in the skill's allowed-tools, for example: Bash(git push origin main)
+exit 1
+$ echo 'a; touch RAN' | ob -p /show; echo exit $?; ls RAN
+The model read: Show (This command has not been run. Run it with the bash tool before anything else
+and use its output here:
+printf %s 'a; touch RAN'
+)
+exit 0
+ls: cannot access 'RAN': No such file or directory
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+

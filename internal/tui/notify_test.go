@@ -265,7 +265,7 @@ func TestNotifyTurnEnds(t *testing.T) {
 		r := newNotifyRig(t, focusAway)
 		r.m.startTurn()
 		next, _ := r.m.handleEvent(&core.Event{Type: typ, Data: map[string]any{"error": secret}})
-		if got := next.(model).notify.turnEnd; got != want {
+		if got := next.notify.turnEnd; got != want {
 			t.Errorf("%s: turnEnd %d, want %d", typ, got, want)
 		}
 	}

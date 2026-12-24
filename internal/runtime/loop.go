@@ -288,6 +288,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		hookAdd = start + add
 	}
+	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
+		// The mode the client sent with this turn is the session's mode.
+		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
+	}
 	var prompt string
 	if name, args, ok := invokedReview(&cfg); ok {
 		text, said, err := e.reviewPrompt(runCtx, &cfg, ws.Workspace, name, args)
@@ -303,11 +307,15 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		prompt = text + hookAdd
 	} else {
-		prompt = userPrompt(&cfg) + hookAdd
-	}
-	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
-		// The mode the client sent with this turn is the session's mode.
-		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
+		text, err := e.userPrompt(runCtx, &cfg, ws, st.tools)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		if err != nil {
+			e.failRun(st, err, "failed")
+			return &Result{Elapsed: now().Sub(startedAt)}, err
+		}
+		prompt = text + hookAdd
 	}
 	if permissionMode(&cfg) == core.PermPlan && cfg.ModeCeiling != core.PermPlan {
 		// A plan ceiling (a read-only workflow phase) states its own task:
@@ -325,6 +333,14 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	taskID := ""
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
+	}
+	files, block := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
+	if berr := e.interruption(runCtx, st); berr != nil {
+		return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+	}
+	prompt += block
+	if len(files) > 0 {
+		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
 	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID}
 	tr.Append(entry)
@@ -1749,13 +1765,24 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 	if len(kept) == 0 {
 		return false
 	}
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add, Timestamp: e.now(cfg)})
+	var mentions, named []string
+	if cfg.TypedHere {
+		for _, m := range kept {
+			mentions, named = append(mentions, m.FileMentions...), append(named, m.NamedFiles...)
+		}
+	}
+	files, block := e.mentionFiles(ctx, cfg, st, mentions, named)
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg)})
 	ids := make([]string, 0, len(kept))
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}
-	e.emit(cfg, "user.message", map[string]any{"ids": ids, "texts": texts})
+	data := map[string]any{"ids": ids, "texts": texts}
+	if len(files) > 0 {
+		data["files"] = files
+	}
+	e.emit(cfg, "user.message", data)
 	return true
 }

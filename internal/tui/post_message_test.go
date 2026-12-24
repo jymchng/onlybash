@@ -61,7 +61,7 @@ func TestQueuedPromptGoesToRunningTurn(t *testing.T) {
 	mu.Unlock()
 	id := m.posted[0].id
 	next, _ := m.handleEvent(&core.Event{Type: "user.message", Data: map[string]any{"ids": []any{id}, "texts": []any{"use subagents to help you"}}})
-	m = next.(model)
+	m = *next
 	if len(m.posted) != 0 || !strings.Contains(stripANSI(strings.Join(m.history, "")), "use subagents to help you") {
 		t.Fatalf("read prompt not in the conversation: posted %v", m.posted)
 	}
