@@ -326,7 +326,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | approval of a project's servers | same | also bound to the content |
 | packages without a version | on purpose | a warning (**npx**) |
 | OAuth, also without a browser | same | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"` |
-| `headersHelper`, `cwd` | missing | card 406 |
+| `headersHelper`, `cwd` | same | a server that still refuses is shown as failed, not as needing sign-in |
 | tools | same | names, output limit |
 | resources, prompts | same | [Resources and prompts](skills-and-mcp.md#resources-and-prompts) |
 | elicitation | partly | forms; no links to open and no fields that are lists ([Questions of a server](skills-and-mcp.md#questions-of-a-server)) |
@@ -446,7 +446,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 403 | the frontmatter of skills |
 | 404 | more hook events, `updatedToolOutput` |
 | 405 | `/fork`, `/subtask` and `context: fork` |
-| 406 | the rest of MCP: `headersHelper`, `cwd`, importing servers, `mcp serve`, WebSocket, skills from servers |
+| 406 | the rest of MCP: importing servers, `mcp serve`, WebSocket, skills from servers |
 | 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |
 | 408 | `env` and `hooks` for one conversation |
 | 409 | the fields of agent files |

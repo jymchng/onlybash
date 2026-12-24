@@ -360,7 +360,7 @@ func PluginServers(list []*plugins.Plugin) []mcp.Entry {
 	var out []mcp.Entry
 	for _, p := range list {
 		for _, s := range p.Servers {
-			out = append(out, mcp.Entry{Name: s.FullName(p.Name), Scope: mcp.ScopePlugin, Config: s.Config, Source: p.ID})
+			out = append(out, mcp.Entry{Name: s.FullName(p.Name), Scope: mcp.ScopePlugin, Config: s.Config, Source: p.ID, Root: p.Root})
 		}
 	}
 	return out
