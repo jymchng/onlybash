@@ -136,6 +136,8 @@ type Client struct {
 	ServerVersion string
 	// Instructions is the server's optional usage hint.
 	Instructions string
+	// has is what the server says it offers: "tools", "resources", …
+	has map[string]json.RawMessage
 }
 
 // Connect starts or dials a server and performs the initialize handshake.
@@ -183,7 +185,8 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 			Name    string `json:"name"`
 			Version string `json:"version"`
 		} `json:"serverInfo"`
-		Instructions string `json:"instructions"`
+		Instructions string                     `json:"instructions"`
+		Capabilities map[string]json.RawMessage `json:"capabilities"`
 	}
 	params := map[string]any{
 		"protocolVersion": ProtocolVersion,
@@ -201,6 +204,7 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 		h.setProtocol(init.ProtocolVersion)
 	}
 	c.ServerName, c.ServerVersion, c.Instructions = init.ServerInfo.Name, init.ServerInfo.Version, init.Instructions
+	c.has = init.Capabilities
 	if err := t.notify(ctx, "notifications/initialized", nil); err != nil {
 		_ = t.close()
 		return nil, err
@@ -225,24 +229,14 @@ func (c *Client) call(ctx context.Context, method string, params, out any) error
 // ListTools returns every tool, following pagination.
 func (c *Client) ListTools(ctx context.Context) ([]Tool, error) {
 	var all []Tool
-	cursor := ""
-	for page := 0; page < 100; page++ {
-		params := map[string]any{}
-		if cursor != "" {
-			params["cursor"] = cursor
-		}
-		var res struct {
-			Tools      []Tool `json:"tools"`
-			NextCursor string `json:"nextCursor"`
-		}
-		if err := c.call(ctx, "tools/list", params, &res); err != nil {
-			return nil, err
-		}
-		all = append(all, res.Tools...)
-		if res.NextCursor == "" {
-			break
-		}
-		cursor = res.NextCursor
+	err := c.listAll(ctx, "tools/list", "tools", func(raw json.RawMessage) (bool, error) {
+		var t Tool
+		err := json.Unmarshal(raw, &t)
+		all = append(all, t)
+		return true, err
+	})
+	if err != nil {
+		return nil, err
 	}
 	return all, nil
 }
