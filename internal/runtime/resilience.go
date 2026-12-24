@@ -13,10 +13,11 @@ import (
 
 // askModel sends a turn's request, whose retries are the provider client's, and
 // takes the other ways to an answer while there are any: a prompt that is too
-// long is compacted, once, and a model that is not available is replaced by
-// the next of Config.FallbackModels, for the rest of the run (Claude Code's
-// fallback chains). Nothing else changes the model: a request that is refused
-// would be refused again, and a rate limit holds for the others as well.
+// long is compacted, once, and a model that is not available or whose rate is
+// limited is replaced by the next of Config.FallbackModels, for the rest of the
+// run. Nothing else changes the model: a request that is refused would be
+// refused again. Claude Code keeps the model on a rate limit; the owner of
+// OnlyBash decided otherwise (GitHub issue #48).
 // sentAt is when the request that was answered went out.
 func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Request, deltas *deltaStream) (resp *model.Response, sentAt time.Time, err error) {
 	cfg := st.cfg
@@ -54,7 +55,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 			switch {
 			case first != nil:
 				others = append(others, req.Model+" ("+truncateBytes(err.Error(), 200)+")")
-			case errors.Is(err, model.ErrUnavailable):
+			case errors.Is(err, model.ErrUnavailable), errors.Is(err, model.ErrRateLimited):
 				first = err
 			default:
 				return nil, sentAt, err

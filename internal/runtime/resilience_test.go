@@ -44,8 +44,8 @@ func resilient(t *testing.T, chain string, reply func(n int, req model.Request) 
 	return run, p
 }
 
-// Only a model that is not available is replaced, and a run stays on the one
-// that answered.
+// A model that is not available or whose rate is limited is replaced, and a run
+// stays on the one that answered.
 func TestFallbackChain(t *testing.T) {
 	t.Parallel()
 	note := call("c1", "transcript", map[string]any{"action": "append", "content": "note"})
@@ -55,7 +55,7 @@ func TestFallbackChain(t *testing.T) {
 		fail string
 	}{
 		"server error":    {down, "big,medium,small,small", ""},
-		"rate limit":      {fmt.Errorf("HTTP 429: %w", model.ErrRateLimited), "big", "429"},
+		"rate limit":      {fmt.Errorf("HTTP 429: %w", model.ErrRateLimited), "big,medium,small,small", ""},
 		"invalid request": {fmt.Errorf("bad tool schema: %w", model.ErrInvalidRequest), "big", "bad tool schema"},
 		"no connection":   {errors.New("no connection to gw"), "big", "no connection"},
 	} {

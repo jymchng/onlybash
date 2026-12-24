@@ -16,9 +16,9 @@ model chains"), `errors`, `cli-reference` and `settings`.
   highest precedence. `--fallback-model` goes before it.
 - Subagents use the chain. `/status` does not show it.
 
-OnlyBash does the same since card 356. Before, `--fallback-model` also
-switched on a rate limit and on a lost connection, which GitHub issue #48 had
-asked for.
+OnlyBash does the same since card 356, with two differences:
 
-One difference: a compaction asks the model the turn is on, and does not start
-the chain by itself.
+- A rate limit starts the chain once the retries are used up. The owner decided
+  so (GitHub issue #48).
+- A compaction asks the model the turn is on, and does not start the chain by
+  itself.

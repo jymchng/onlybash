@@ -636,7 +636,8 @@ id or a prefix ending in `*`. Empty or absent allows every model.
 ### When the model is not available: `fallbackModel`
 
 `"fallbackModel": ["model-b", "model-c"]` names models of the same provider
-to go on with, as in Claude Code. `--fallback-model model-b,model-c` does it
+to go on with (Claude Code's key; there, a rate limit does not start the
+list). `--fallback-model model-b,model-c` does it
 for one session and goes before the setting.
 
 A request that fails is first sent again, after the wait the provider asks
@@ -644,8 +645,8 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
-| fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
-| limits the rate (429), or cannot be reached | ends the turn: the other models would meet the same |
+| limits the rate (429), fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
+| cannot be reached | ends the turn: the other models would meet the same |
 | refuses the key or the request | ends the turn at once, without retries |
 | finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |
 

@@ -197,6 +197,8 @@ func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *
 		err := codexHTTPError(resp.StatusCode, modelName, snippet)
 		if resp.StatusCode >= 500 || strings.Contains(err.Error(), "is not available on this ChatGPT plan") {
 			err = fmt.Errorf("%w (%w)", err, ErrUnavailable)
+		} else if resp.StatusCode == http.StatusTooManyRequests {
+			err = fmt.Errorf("%w (%w)", err, ErrRateLimited)
 		}
 		return nil, withGaveUp(err, gaveUp)
 	}
@@ -300,6 +302,9 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 			}
 			if text.Len() == 0 && strings.Contains(strings.ToLower(msg), "image") {
 				return nil, fmt.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), ErrInvalidRequest)
+			}
+			if strings.Contains(msg, "usage_limit_reached") || strings.Contains(msg, "rate_limit") {
+				return nil, fmt.Errorf("chatgpt: %s (%w)", truncateStr(msg, 400), ErrRateLimited)
 			}
 			return nil, fmt.Errorf("chatgpt: %s", truncateStr(msg, 400))
 		}

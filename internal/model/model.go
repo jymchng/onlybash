@@ -164,8 +164,8 @@ var (
 	ErrInvalidRequest  = errors.New("invalid request")
 	// ErrUnavailable marks a model that cannot answer now, whatever it is
 	// asked: its server fails or is overloaded, or it does not exist. A
-	// fallback model may. A rate limit and a lost connection are not marked:
-	// as in Claude Code, they hold for the other models as well.
+	// fallback model may. A rate limit is ErrRateLimited, and a lost
+	// connection is not marked: it holds for the other models as well.
 	ErrUnavailable = errors.New("the model is not available")
 	// ErrTransient marks a failure of the response stream itself (the
 	// connection reset mid-stream, an upstream api_error or overloaded
