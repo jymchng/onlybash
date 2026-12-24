@@ -53,3 +53,26 @@ func TestInstructionsLoadedAndPostCompact(t *testing.T) {
 		t.Errorf("%v", got)
 	}
 }
+
+// Nobody waits for InstructionsLoaded hooks, but none outlives the server.
+func TestInstructionsLoadedEndsWithTheServer(t *testing.T) {
+	h := newHookHarness(t, texts(1))
+	h.write(filepath.Join(h.project, "AGENTS.md"), "Be brief.")
+	late := filepath.Join(t.TempDir(), "late")
+	h.write(h.shared(), `{"hooks":{"InstructionsLoaded":[{"hooks":[{"type":"command","command":"touch '`+late+`.began'; sleep 1; touch '`+late+`'"}]}]}}`)
+	h.approve()
+	h.turn("", "one", nil)
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(late + ".began"); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the hook did not run")
+		}
+	}
+	_ = h.srv.Close()
+	time.Sleep(1500 * time.Millisecond)
+	if _, err := os.Stat(late); err == nil {
+		t.Error("the hook went on after the server had stopped")
+	}
+}

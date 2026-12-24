@@ -352,11 +352,21 @@ func (e *EngineImpl) instructionsHook(ctx context.Context, cfg *Config, files []
 		}
 	}
 	run, emit := cfg.Hooks, func(kind string, data map[string]any) { e.emit(cfg, kind, data) }
-	go func() {
+	if len(reqs) == 0 {
+		return
+	}
+	all := func(ctx context.Context) {
 		for _, req := range reqs {
-			run.Run(context.WithoutCancel(ctx), req, emit)
+			if ctx.Err() == nil {
+				run.Run(ctx, req, emit)
+			}
 		}
-	}()
+	}
+	if b, ok := run.(interface{ Background(func(context.Context)) }); ok {
+		b.Background(all)
+	} else {
+		all(ctx)
+	}
 }
 
 // errPromptBlocked ends a task whose prompt a hook refused.

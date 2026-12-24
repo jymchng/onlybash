@@ -37,7 +37,8 @@ type Server struct {
 	mux  http.Handler
 	// Exec runs a submitted task; injected by wiring so the API does not
 	// depend on runtime internals.
-	Exec TaskExecutor
+	Exec   TaskExecutor
+	starts sync.WaitGroup // the submitted tasks that Exec starts now
 	// CancelTask stops an in-flight task. Optional.
 	CancelTask func(taskID string)
 	// TaskActive reports whether a task (a subagent's too) still runs in

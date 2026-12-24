@@ -11,12 +11,12 @@ func TestParseJSON(t *testing.T) {
 	t.Parallel()
 	set := ParseJSON(`{
 		"b":{"description":"Finds\n bugs","prompt":" Look. ","tools":["Read","Bash"],"disallowedTools":["Bash(git push *)","Write"],"permissionMode":"plan","model":"m","effort":"high","isolation":"worktree","background":true,"color":"red","experimental":{}},
-		"a":{"description":"d","prompt":"","tools":"Bash, Read","maxTurns":3,"hooks":{}}}`)
+		"a":{"description":"d","prompt":"","tools":"Bash, Read","initialPrompt":"x","hooks":{}}}`)
 	if len(set.Problems) > 0 || len(set.Definitions) != 2 {
 		t.Fatalf("%+v", set)
 	}
 	a, b := set.Definitions[0], set.Definitions[1]
-	if a.Name != "a" || a.Prompt != "" || strings.Join(a.Tools, "|") != "bash|read" || strings.Join(a.Warnings, "|") != `the field "hooks" has no effect|the field "maxTurns" has no effect` {
+	if a.Name != "a" || a.Prompt != "" || strings.Join(a.Tools, "|") != "bash|read" || strings.Join(a.Warnings, "|") != `the field "hooks" has no effect|the field "initialPrompt" has no effect` {
 		t.Errorf("%+v", a)
 	}
 	if b.Description != "Finds bugs" || b.Prompt != "Look." || strings.Join(b.Tools, "|") != "read|bash" || strings.Join(b.DisallowedTools, "|") != "bash(git push *)|write" ||

@@ -197,17 +197,22 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 
 	if s.Exec != nil {
 		// Launch asynchronously; the executor records its own state changes.
-		go func(t core.Task) {
+		t := *task
+		s.starts.Go(func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 			defer cancel()
 			if err := s.Exec(ctx, t.ID); err != nil {
 				s.taskNotStarted(ctx, &t, err)
 			}
-		}(*task)
+		})
 	}
 
 	writeJSON(w, http.StatusAccepted, taskRef{TaskID: task.ID, State: task.State, SessionID: task.SessionID})
 }
+
+// WaitForStarts returns when no submitted task is about to start any more. The
+// executor is closed first, so it refuses those that are left.
+func (s *Server) WaitForStarts() { s.starts.Wait() }
 
 // taskNotStarted records why a task just submitted could not be started, so its
 // client does not wait for ever. One that runs already, resumed on another

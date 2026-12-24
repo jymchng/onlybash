@@ -541,6 +541,10 @@ type asyncRun struct {
 	cancel  context.CancelFunc
 }
 
+// Background runs hooks that nobody waits for beside the turn. As async hooks
+// they end with the session, and a server that stops waits until they are gone.
+func (r *Runner) Background(run func(context.Context)) { r.Async.start(r.Session, run) }
+
 func (a *Async) start(session string, run func(context.Context)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()

@@ -351,7 +351,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.failRun(st, err, "failed")
 			return &Result{Elapsed: now().Sub(startedAt)}, err
 		}
-		prompt = text + hookAdd
+		prompt = e.preloaded(runCtx, &cfg, ws, st.tools) + text + hookAdd
 	}
 	if permissionMode(&cfg) == core.PermPlan && cfg.ModeCeiling != core.PermPlan {
 		// A plan ceiling (a read-only workflow phase) states its own task:
@@ -440,6 +440,18 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return finalize(err)
 		}
 
+		if cfg.AgentTurns > 0 && st.meter.Turns() >= cfg.AgentTurns {
+			result.Output = partialAnswer(tr.Entries(), taskID, cfg.AgentTurns)
+			if err := tr.Save(); err != nil {
+				return finalize(errs.Errorf("runtime: save transcript: %w", err))
+			}
+			_ = e.checkpoint(runCtx, st, "completed")
+			e.transitionTask(&cfg, core.TaskCompleted, result.Output, "")
+			data := completionPayload(st, result.Output)
+			data["partial"] = true
+			e.emit(&cfg, "task.completed", data)
+			return finalize(nil)
+		}
 		if err := st.meter.ReserveTurn(); err != nil {
 			e.failRun(st, err, "max_turns")
 			return finalize(err)
