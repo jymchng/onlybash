@@ -756,6 +756,28 @@ All values come from the API: `subagent.*` events on the parent stream,
 `GET /v1/tasks/{id}/subagents` (walked recursively), each child's events (for
 activity and tokens) and its session transcript.
 
+### `/fork` and `/subtask`
+
+Both start work that has this conversation, while you stay in it. They run
+at once, also during a turn: the copy then ends before the step the turn is in.
+
+| | `/fork [prompt]` | `/subtask <task>` |
+| --- | --- | --- |
+| Starts | a background session, a row in the agents hub | a subagent, a row in the agents panel |
+| Its answer | stays there; `onlybash attach ID` opens it | comes back here as a notification |
+| Without text | waits for its first prompt | says how to use it |
+
+The model, effort, permission mode, rules, folders and budget are this
+conversation's. A subtask's first request begins exactly like this
+conversation's last one, so the provider's prompt cache covers it. Its cost
+counts here, and a `defaultSessionBudgetUsd` ends it too. A rule that denies
+`Agent(fork)` refuses it.
+
+Both work in the project folder itself, beside you, not in a worktree. A copy
+that waits for its first prompt keeps the model and the permission mode;
+`--add-dir` and other flags of this start are only sent with a prompt.
+`/branch` copies the conversation and takes you into the copy.
+
 ## Slash commands
 
 Commands manage the active session, client settings or local project files:

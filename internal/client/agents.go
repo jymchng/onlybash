@@ -817,6 +817,20 @@ func (c *Client) RenameSession(ctx context.Context, id, title string) error {
 	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"title": title}, nil)
 }
 
+// Subtask starts a subagent with a copy of the session's conversation. The
+// title is what it is called on screen.
+func (c *Client) Subtask(ctx context.Context, sessionID, task, title string) (*Subtask, error) {
+	var out Subtask
+	return &out, c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/subtasks", map[string]string{"task": task, "description": title}, &out)
+}
+
+// Subtask is what Client.Subtask started.
+type Subtask struct {
+	TaskID       string `json:"task_id"`
+	ParentTaskID string `json:"parent_task_id"`
+	AgentID      string `json:"agent_id"`
+}
+
 // PinSession keeps a session on top of the agents hub and from being deleted
 // for its age.
 func (c *Client) PinSession(ctx context.Context, id string, pinned bool) error {

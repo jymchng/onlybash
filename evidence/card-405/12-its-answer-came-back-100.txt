@@ -1,0 +1,34 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/run-100/proj
+
+❯ Plan the release
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Plan the release
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /probe loops
+
+Thought for 0s
+
+● The skill /probe runs in a subagent (looker). Its answer comes back here.
+
+✻ Pondered for 0s · 0 tokens
+
+● Agent "/probe loops" finished · 6s
+
+Thought for 0s
+
+● The subagent answered: Done: count every loops
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

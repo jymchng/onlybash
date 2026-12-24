@@ -48,6 +48,8 @@ var immediateCommands = map[string]bool{
 	"/search": true,
 	// /background frees the terminal and leaves the turn running.
 	"/background": true,
+	// /fork and /subtask work beside the turn, with a copy.
+	"/fork": true, "/subtask": true,
 }
 
 func immediateCommand(name string) bool { return immediateCommands[fullCommandName(name)] }

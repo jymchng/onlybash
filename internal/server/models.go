@@ -523,6 +523,11 @@ func (e *Executor) allowedModel(ctx context.Context, task *core.Task, session *c
 // another provider.
 func (e *Executor) skillModel(ctx context.Context, task *core.Task, session *core.Session, agent *core.Agent, list []skills.Skill) *core.Agent {
 	sk, _, ok := skills.Invoked(list, task.Input)
+	if name := task.Metadata[forkedSkillKey]; name != "" {
+		sk, ok = skills.Find(list, name)
+	} else if sk.Fork {
+		return agent // its subagent's
+	}
 	if !ok || sk.Model == "" || e.srv.providers == nil {
 		return agent
 	}

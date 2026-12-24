@@ -37,6 +37,9 @@ type Status struct {
 	Tools     []string `json:"tools,omitempty"`
 	Server    string   `json:"server_info,omitempty"`
 	Source    string   `json:"source,omitempty"`
+	// HeadersHelper and Cwd are as configured.
+	HeadersHelper string `json:"headers_helper,omitempty"`
+	Cwd           string `json:"cwd,omitempty"`
 	// OAuth reports that the server signs in with OAuth; SignedIn reports
 	// that a token is stored. Neither ever carries the token itself.
 	OAuth    bool `json:"oauth,omitempty"`
@@ -133,7 +136,8 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 	bound := make([][]BoundTool, len(entries))
 	var wg sync.WaitGroup
 	for i, e := range entries {
-		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Config), Source: e.Source, ApprovalHash: e.ApprovalHash}
+		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Config), Source: e.Source, ApprovalHash: e.ApprovalHash,
+			HeadersHelper: e.Config.HeadersHelper, Cwd: e.Config.Cwd}
 		if e.Scope == ScopeProject {
 			st.Unpinned = e.Config.Unpinned()
 		}
@@ -189,6 +193,9 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				bound[i] = append(bound[i], BoundTool{
 					Name: ToolName(e.Name, t.Name), Server: e.Name, Tool: t, OnDemand: e.Config.OnDemand(),
 					call: func(ctx context.Context, args json.RawMessage) (*CallResult, error) {
+						if e.Config.HeadersHelper != "" {
+							return m.callHelped(ctx, &e, dir, t.Name, args)
+						}
 						res, err := client.CallTool(ctx, t.Name, args)
 						live.lost(ctx, err)
 						return res, err
@@ -243,6 +250,11 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	cctx, cancel := context.WithTimeout(ctx, m.timeout())
 	defer cancel()
+	cfg, err = e.withHelper(cctx, cfg, dir, m.home())
+	if err != nil {
+		c.err, c.failedAt = err, time.Now()
+		return nil, key, err
+	}
 	var token TokenSource
 	if cfg.OAuthEnabled() {
 		var oauthCfg OAuthConfig
@@ -251,7 +263,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 		}
 		token = NewTokenSource(cctx, m.home(), e.Name, oauthCfg, cfg.URL)
 	}
-	client, err := ConnectWithToken(cctx, cfg, dir, m.ClientVersion, token)
+	client, err := ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)
 	if err == nil {
 		var tools []Tool
 		tools, err = client.ListTools(cctx)
@@ -337,7 +349,7 @@ func (m *Manager) forget(e *Entry, dir string, failed bool) {
 }
 
 func (e *Entry) key(cfg ServerConfig, dir string) string {
-	return e.Name + "\x00" + cfg.Hash() + "\x00" + dir
+	return e.Name + "\x00" + cfg.Hash() + "\x00" + dir + "\x00" + string(e.Scope) + "\x00" + e.Root
 }
 
 // drop forgets a broken connection.

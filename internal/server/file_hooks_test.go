@@ -47,7 +47,7 @@ func fileHook(event, command, more string) string {
 // its first success.
 func TestSkillHooks(t *testing.T) {
 	useSkill := model.FakeTurn{ToolCalls: []model.ToolCall{{ID: "c1", Name: "skill", Arguments: `{"name":"guard"}`}}}
-	for _, how := range []string{"typed", "by the model"} {
+	for _, how := range []string{"typed", "by the model", "in a fork"} {
 		t.Run(how, func(t *testing.T) {
 			script := repeatTurns(1, "true")
 			if how == "by the model" {
@@ -55,16 +55,20 @@ func TestSkillHooks(t *testing.T) {
 			}
 			h := newHookHarness(t, append(script, repeatTurns(4, "true")...))
 			log := filepath.Join(t.TempDir(), "log")
+			fork := ""
+			if how == "in a fork" {
+				fork = "context: fork\nbackground: false\n"
+			}
 			ran := func() string {
 				data, _ := os.ReadFile(log)
 				_ = os.Remove(log)
 				return strings.Join(strings.Fields(string(data)), " ")
 			}
-			h.write(filepath.Join(os.Getenv("HOME"), ".claude", "skills", "guard", "SKILL.md"), "---\nname: guard\ndescription: d\nhooks:\n"+
+			h.write(filepath.Join(os.Getenv("HOME"), ".claude", "skills", "guard", "SKILL.md"), "---\nname: guard\ndescription: d\n"+fork+"hooks:\n"+
 				fileHook("PreToolUse", "echo pre >> '"+log+"'", "")+
 				fileHook("PostToolUse", "echo once >> '"+log+"'; test -e '"+log+".ok'", "          once: true\n")+"---\nBe careful.\n")
 			use := func(session string) *core.Task {
-				if how == "typed" {
+				if how != "by the model" {
 					return h.turn(session, "/guard", nil)
 				}
 				return h.turn(session, "use it", nil)
