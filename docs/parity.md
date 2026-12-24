@@ -352,12 +352,13 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | folders, `SKILL.md`, `commands/*.md`, files beside it | partly | not in folders below the start folder ([Skills](skills-and-mcp.md#skills)) |
 | `name`, `description`, `argument-hint`, `allowed-tools`, `disable-model-invocation`, `user-invocable` | same | `internal/skills` |
 | `disallowed-tools` | missing | ignored in silence (run); card 393 |
-| `when_to_use`, `arguments`, `model`, `effort`, `paths` | missing | ignored in silence; card 403 |
+| `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` |
+| `paths` | partly | shown to the model with the description, not matched ([Skills](skills-and-mcp.md#skills)) |
 | `context: fork`, `agent`, `background` | missing | card 405 |
 | `hooks` | missing | card 410 |
 | `shell` | missing | P23 |
-| `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | partly | quotes do not join two words into one argument |
-| `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | missing | card 403 |
+| `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
+| `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | same | a variable inside an argument stays text |
 | `` !`command` `` | on purpose | arguments are quoted; a project's skill needs a trusted repository ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)) |
 | skills from MCP servers | missing | card 406 |
 

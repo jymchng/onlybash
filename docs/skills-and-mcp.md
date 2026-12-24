@@ -36,12 +36,11 @@ See template.md for the format.
 | `arguments` | names for `$version` and so on |
 | `allowed-tools` | rules that allow the skill's own commands |
 | `disallowed-tools` | refused from here to the end of the turn |
-| `model`, `effort` | for the turn, when you type `/release-notes` |
+| `model` | for the turn, when you type `/release-notes` |
+| `effort` | for the rest of the turn, also when the model loads the skill |
 | `paths` | the files it is for |
 | `disable-model-invocation: true` | only you can run it |
 | `user-invocable: false` | only the model can load it |
-
-Write no `# comment` behind a value: it would be read as part of it.
 
 `disallowed-tools` takes the names and rules of `permissions.deny`. A subagent that
 the turn starts is not bound by it; use a deny rule in the settings for that.
@@ -51,6 +50,8 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
 - `when_to_use` and `description` together count up to 1,536 characters.
 - `arguments` is a list or names between blanks. `$issue` is then the argument at
   that place, and nothing when there is none; `\$issue` stays as it is.
+- Quotes keep words together: `/release-notes "2.0 beta" main` makes `$0` `2.0 beta`.
+  `$ARGUMENTS` is always the whole text as typed.
 - `model` counts for the turn in which you type `/name`; the conversation keeps its
   own, and a line says which one the turn uses. It takes a model id from `/model`, a
   Claude family (`opus`, `sonnet`, `haiku`, `fable`: the newest one your provider
@@ -59,7 +60,7 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
   a model that `/model` does not list, or that `availableModels` leaves out, the turn uses the
   conversation's and says so. Another model reads the whole conversation again
   without the provider's cache.
-- `effort` is `low`, `medium`, `high`, `xhigh` or `max`, also for that turn.
+- `effort` is `low`, `medium`, `high`, `xhigh` or `max`, for the rest of the turn.
   `ONLYBASH_EFFORT_LEVEL` goes before it.
 - `paths` stands behind the description, as `[for files: docs/**]`. OnlyBash does not
   match it: the model is told from the start what the skill is for, and decides.
@@ -80,6 +81,13 @@ With `allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/check.sh *)` the skill may
 `` !`${CLAUDE_SKILL_DIR}/scripts/check.sh $0` ``. Write the path in the rule as it is
 in the command, quotes included. A folder with blanks in its name stays one word. A
 rule whose folder has a `*` in its name does not count.
+
+The header is read as YAML: a `#` after a blank starts a comment, outside quotes; a
+value or a `[list]` may go on in indented lines; yes or no is `true`, `yes`, `on`, `1`
+or `false`, `no`, `off`, `0`, in any case. A restriction that cannot be read
+restricts: `disable-model-invocation: maybe` keeps the skill from the model, and a
+`disallowed-tools` that is not complete allows no tool. `/skills`, `onlybash skills` and
+`onlybash config check` name it. Agent files, output styles and rules are read the same way.
 
 Every field is optional. Without `description` the first line of the text is
 used; without a header the whole file is the instructions.
@@ -140,7 +148,6 @@ to get the built-in one back. When the command is the project's, the menu says
 - `paths` is shown to the model and hides nothing. Claude Code offers such a skill
   only once a matching file is worked on; OnlyBash has no file tools that would tell,
   and a list that changes in a conversation costs the provider's cache.
-- `effort` counts only when you type the skill's name, not when the model loads it.
 - Text in an argument that looks like a variable stays text.
 - A header that does not end is an error. Claude Code loads the text without
   the fields, so a `disable-model-invocation` in it would be lost.
@@ -238,7 +245,7 @@ the [managed settings](configuration.md).
 arguments; there they are part of the command as typed. It asks about trust in
 every folder. It moves a command that runs too long to the background, where
 OnlyBash stops it. `shell` and `PreSkillShellCommand` hooks
-are not supported, and `"two words"` in quotes are two arguments for `$0` and `$1`.
+are not supported.
 
 ### Turning skills down
 

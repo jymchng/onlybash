@@ -21,6 +21,7 @@ package skills
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -107,6 +108,10 @@ type Skill struct {
 	Plugin string `json:"plugin,omitempty"`
 	File   string `json:"file,omitempty"`
 
+	// Misread are the restrictions in the frontmatter that cannot be
+	// understood. They restrict all the same.
+	Misread []string `json:"-"`
+
 	source pluginSource
 }
 
@@ -160,6 +165,13 @@ func Discover(roots []Root) (found []Skill, problems []error) {
 		list, bad := load()
 		problems = append(problems, bad...)
 		for _, sk := range list {
+			for _, m := range sk.Misread {
+				file := sk.File
+				if file == "" {
+					file = filepath.Join(sk.Dir, FileName)
+				}
+				problems = append(problems, errs.Errorf("%s: %s", file, m))
+			}
 			if !seen[sk.Name] {
 				seen[sk.Name] = true
 				sk.Scope, sk.Source = root.Scope, root.Dir
@@ -262,12 +274,23 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 		meta, body = map[string]string{}, doc
 	}
 	sk = Skill{
-		Name:           meta["name"],
-		Description:    meta["description"],
-		ArgumentHint:   termtext.Printable(meta["argument-hint"]),
-		UserInvocable:  !isFalse(meta["user-invocable"]),
-		ModelInvocable: !isTrue(meta["disable-model-invocation"]),
+		Name:         meta["name"],
+		Description:  meta["description"],
+		ArgumentHint: termtext.Printable(meta["argument-hint"]),
 	}
+	misread := func(format string, a ...any) { sk.Misread = append(sk.Misread, fmt.Sprintf(format, a...)) }
+	// restricts reports whether a yes or no field has the value that takes
+	// something away, or one that nobody can read.
+	restricts := func(key string, taking bool) bool {
+		v, given := meta[key]
+		b, ok := frontmatter.Bool(v)
+		if given && !ok {
+			misread("%s: %q is not true or false, so it counts as %t", key, v, taking)
+		}
+		return given && (!ok || b == taking)
+	}
+	sk.UserInvocable = !restricts("user-invocable", false)
+	sk.ModelInvocable = !restricts("disable-model-invocation", true)
 	if sk.Description == "" { // as Claude Code: the first line of the prompt
 		for _, l := range strings.Split(strings.TrimPrefix(body, "\ufeff"), "\n") {
 			if l = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(l), "#")); l != "" {
@@ -299,6 +322,10 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 		sk.Unused = append(sk.Unused, oneLine(key, 80))
 	}
 	sort.Strings(sk.Unused)
+	if v := meta["disallowed-tools"]; strings.HasPrefix(v, "[") != strings.HasSuffix(v, "]") || strings.Count(v, "(") != strings.Count(v, ")") {
+		misread("disallowed-tools: %q is not complete, so no tool is allowed", v)
+		sk.DisallowedTools = []string{"*"}
+	}
 	return sk, meta, body, err
 }
 
@@ -437,9 +464,6 @@ func (s Skill) ReadFile(rel string) (string, error) {
 var nameRE = lazyregexp.New(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 func validName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchString(n) }
-
-func isTrue(v string) bool  { return strings.EqualFold(strings.TrimSpace(v), "true") }
-func isFalse(v string) bool { return strings.EqualFold(strings.TrimSpace(v), "false") }
 
 // Find returns the skill named name.
 func Find(all []Skill, name string) (Skill, bool) {

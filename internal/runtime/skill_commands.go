@@ -25,6 +25,14 @@ const skillCommandsOff = "[shell command execution disabled by policy]"
 // not replace: it comes from the environment.
 const EffortFixedKey = "effort_fixed"
 
+// skillEffort sets the effort a skill names for the rest of the turn. Only the
+// run's own goroutine calls it: skill calls do not run side by side.
+func (cfg *Config) skillEffort(sk skills.Skill) {
+	if sk.Effort != "" && !taskFlag(cfg, EffortFixedKey) {
+		cfg.effort = sk.Effort
+	}
+}
+
 // skillVars are the variables of Claude Code that a skill's text, commands and
 // allowed-tools may use, besides its own folder.
 func (cfg *Config) skillVars() []string {

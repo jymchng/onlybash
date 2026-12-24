@@ -120,8 +120,11 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 				}
 				return res
 			}
+			before := cfg.effort
+			cfg.skillEffort(sk)
 			text, err := e.skillText(ctx, cfg, ws, tools, sk, args.Args)
 			if err != nil {
+				cfg.effort = before
 				return errorResult("%v", err)
 			}
 			content, dropped := truncateOutput(text, e.toolOutputBudget(cfg), "instructions")
@@ -180,9 +183,7 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 	if !ok {
 		return cfg.Prompt, nil
 	}
-	if sk.Effort != "" && !taskFlag(cfg, EffortFixedKey) {
-		cfg.effort = sk.Effort
-	}
+	cfg.skillEffort(sk)
 	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
 	if err != nil {
 		return "", errs.Errorf("/%s: %w", sk.Name, err)

@@ -361,10 +361,7 @@ func TestSkillVariables(t *testing.T) {
 	front := "arguments: who\neffort: high\nallowed-tools: Bash(touch ${CLAUDE_PROJECT_DIR}/RAN *) Bash(echo ${CLAUDE_SESSION_ID} *)"
 	body := "!`touch ${CLAUDE_PROJECT_DIR}/RAN $who`\n!`echo ${CLAUDE_SESSION_ID} $who`\n${CLAUDE_PROJECT_DIR} ${CLAUDE_SESSION_ID} ${CLAUDE_EFFORT} ${CLAUDE_OTHER}"
 	for _, byModel := range []bool{false, true} {
-		session, effort := "", "auto"
-		if !byModel {
-			effort = "high" // for the turn of the person who types it
-		}
+		session, effort := "", "high"
 		got := useSkill(t, skillUse{front: front, body: body, args: "RAN2", mode: core.PermManual, byModel: byModel,
 			set: func(cfg *runtime.Config) { session = cfg.Session.ID }})
 		want := "\n" + session + " RAN2\n" + filepath.ToSlash(got.dir) + " " + session + " " + effort + " ${CLAUDE_OTHER}"

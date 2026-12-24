@@ -109,7 +109,51 @@ type filler struct {
 
 func newFiller(args string, vars []string) *filler {
 	args = strings.TrimSpace(args)
-	return &filler{args: args, fields: strings.Fields(args), vars: vars}
+	return &filler{args: args, fields: words(args), vars: vars}
+}
+
+// words splits arguments as a shell does: blanks part them, but not in quotes.
+// A ' in a word is an apostrophe, and with a quote that does not end all
+// quotes are text.
+func words(args string) (out []string) {
+	var b strings.Builder
+	var quote rune
+	in, escaped := false, false
+	for _, r := range args {
+		switch {
+		case escaped:
+			if r != '"' && r != '\'' {
+				b.WriteByte('\\') // a folder on Windows
+			}
+			escaped = false
+			b.WriteRune(r)
+		case r == '\\' && quote != '\'':
+			in, escaped = true, true
+		case quote != 0 && r == quote:
+			quote = 0
+		case quote == 0 && (r == '"' || r == '\'' && !in):
+			in, quote = true, r
+		case quote == 0 && unicode.IsSpace(r):
+			if in {
+				out = append(out, b.String())
+			}
+			b.Reset()
+			in = false
+		default:
+			in = true
+			b.WriteRune(r)
+		}
+	}
+	if quote != 0 {
+		return strings.Fields(args)
+	}
+	if escaped {
+		b.WriteByte('\\')
+	}
+	if in {
+		out = append(out, b.String())
+	}
+	return out
 }
 
 func (f *filler) parts(list []Part) []Part {

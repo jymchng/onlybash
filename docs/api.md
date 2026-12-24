@@ -1013,8 +1013,8 @@ input in it: a skill's commands that take arguments are then left to the model,
 unless the arguments are one plain word.
 
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
-model call in the task. The `effort` of a skill that the input starts as `/name`
-goes before it, unless `effort_fixed` is `"true"`. The server does not read `effortLevel` or
+model call in the task. The `effort` of a skill goes before it from
+where the skill is used to the end of the task, unless `effort_fixed` is `"true"`. The server does not read `effortLevel` or
 `modelSettings`: the client that starts a conversation does, and sends the level.
 
 Task metadata `tools` limits the built-in tools offered: `none`, or tool

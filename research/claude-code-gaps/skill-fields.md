@@ -35,10 +35,3 @@ Nothing is said about a path with blanks in an injected command.
   costs the provider's cache. Rules with `paths` are treated the same way.
 - A field without effect is named in `/skills`.
 - A variable inside an argument stays text: an argument is data.
-- `effort` counts when a person types the name, not when the model loads the skill.
-
-## Seen and left open
-
-- Shell-style quoting of indexed arguments.
-- The other spellings of booleans. `disable-model-invocation: yes` is read as no.
-- A comment behind a value (`user-invocable: false # …`) is read as part of the value.
