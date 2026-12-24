@@ -70,8 +70,7 @@ func TestCodexHTTP429UsageLimitCurrentClassification(t *testing.T) {
 	if err.Error() != want {
 		t.Fatalf("error = %q, want %q", err.Error(), want)
 	}
-	// Codex currently preserves the HTTP diagnostic, but unlike the OpenAI
-	// and Anthropic classifiers it does not wrap the rate-limit sentinel.
+	// The words only: Complete adds the rate-limit sentinel.
 	if errors.Is(err, ErrRateLimited) || errors.Is(err, ErrTransient) {
 		t.Fatalf("unexpected rate-limit or transient sentinel: %v", err)
 	}
@@ -158,9 +157,36 @@ func TestCodexSSEErrorDiagnostics(t *testing.T) {
 			if got := errors.Is(err, ErrTransient); got != tc.transient {
 				t.Errorf("transient = %v, want %v: %v", got, tc.transient, err)
 			}
-			if errors.Is(err, ErrRateLimited) {
-				t.Errorf("unexpected rate-limit sentinel: %v", err)
+			if got, want := errors.Is(err, ErrRateLimited), strings.Contains(tc.data, "usage_limit_reached"); got != want {
+				t.Errorf("rate limited = %v, want %v: %v", got, want, err)
 			}
 		})
+	}
+}
+
+// A used-up ChatGPT limit is a rate limit for the caller: a fallback model may
+// answer.
+func TestCodexUsageLimitIsARateLimit(t *testing.T) {
+	t.Setenv("ONLYBASH_MAX_RETRIES", "0")
+	const limit = `{"type":"error","error":{"type":"usage_limit_reached","message":"Try again tomorrow"}}`
+	for _, status := range []int{http.StatusOK, http.StatusTooManyRequests} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+			if status == http.StatusOK {
+				_, _ = io.WriteString(w, "data: ")
+			}
+			_, _ = io.WriteString(w, limit+"\n\n")
+		}))
+		p, err := NewFromConfig(ProviderConfig{
+			Name: "chatgpt", Wire: WireCodex, Model: "gpt-5", BaseURL: srv.URL,
+			TokenSource: func(context.Context) (string, string, error) { return "token", "account", nil },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = p.Complete(context.Background(), Request{Messages: []Message{{Role: RoleUser, Content: "hi"}}}); !errors.Is(err, ErrRateLimited) {
+			t.Errorf("HTTP %d: %v", status, err)
+		}
+		srv.Close()
 	}
 }

@@ -191,10 +191,16 @@ func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 600))
-		if resp.StatusCode == http.StatusBadRequest && isContextOverflow(string(snippet)) {
+		if resp.StatusCode != http.StatusTooManyRequests && isContextOverflow(string(snippet)) {
 			return nil, fmt.Errorf("%w: %s", ErrContextOverflow, truncateStr(string(snippet), 600))
 		}
-		return nil, withGaveUp(codexHTTPError(resp.StatusCode, modelName, snippet), gaveUp)
+		err := codexHTTPError(resp.StatusCode, modelName, snippet)
+		if resp.StatusCode >= 500 || strings.Contains(err.Error(), "is not available on this ChatGPT plan") {
+			err = fmt.Errorf("%w (%w)", err, ErrUnavailable)
+		} else if resp.StatusCode == http.StatusTooManyRequests {
+			err = fmt.Errorf("%w (%w)", err, ErrRateLimited)
+		}
+		return nil, withGaveUp(err, gaveUp)
 	}
 	return parseCodexStream(resp.Body, modelName, st)
 }
@@ -292,10 +298,13 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 				msg = string(data)
 			}
 			if transientStreamMessage(msg) {
-				return nil, fmt.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), ErrTransient)
+				return nil, fmt.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), errDown)
 			}
 			if text.Len() == 0 && strings.Contains(strings.ToLower(msg), "image") {
 				return nil, fmt.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), ErrInvalidRequest)
+			}
+			if strings.Contains(msg, "usage_limit_reached") || strings.Contains(msg, "rate_limit") {
+				return nil, fmt.Errorf("chatgpt: %s (%w)", truncateStr(msg, 400), ErrRateLimited)
 			}
 			return nil, fmt.Errorf("chatgpt: %s", truncateStr(msg, 400))
 		}
@@ -485,7 +494,7 @@ func truncateStr(s string, n int) string {
 // cause. The endpoint answers {"error":{"message","code",...}} or
 // {"detail": ...}; a model outside the plan's catalogue is the common case
 // (measured: 400 model_not_found / model_not_in_accessible_catalog).
-func codexHTTPError(status int, modelName string, body []byte) error {
+func codexHTTPError(status int, modelName string, body []byte) (err error) {
 	var e struct {
 		Detail any `json:"detail"`
 		Error  *struct {
@@ -511,12 +520,15 @@ func codexHTTPError(status int, modelName string, body []byte) error {
 			}
 		}
 	}
+	failure, details := httpFailure(status, code, msg)
+	defer func() { err = &refusedError{err, failure, details} }()
 	lower := strings.ToLower(code + " " + msg)
 	switch {
 	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && (strings.Contains(lower, "image") || refusesEffort(msg)):
 		return fmt.Errorf("chatgpt: HTTP %d %s: %s: %w", status, code, truncateStr(msg, 600), ErrInvalidRequest)
 	case strings.Contains(lower, "model_not_found") || strings.Contains(lower, "not_in_accessible_catalog") ||
 		(strings.Contains(lower, "model") && strings.Contains(lower, "not supported")):
+		failure = "model_not_found"
 		return fmt.Errorf("chatgpt: model %q is not available on this ChatGPT plan (HTTP %d %s). "+
 			"Pick one your account offers with /model: %s", modelName, status, code, truncateStr(msg, 300))
 	case status == http.StatusUnauthorized:
@@ -527,6 +539,10 @@ func codexHTTPError(status int, modelName string, body []byte) error {
 	}
 	return fmt.Errorf("chatgpt: HTTP %d: %s", status, truncateStr(msg, 600))
 }
+
+// errDown is a server's own failure in the middle of its stream: sent again,
+// and when that does not help the model is not available.
+var errDown = fmt.Errorf("%w (%w)", ErrTransient, ErrUnavailable)
 
 // transientStreamMessage reports whether a stream's error event describes a
 // passing upstream failure (a reset connection, a broken upstream stream, a

@@ -1,0 +1,60 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;241m · standin-1[39m
+[38;5;241m/tmp/demo/proj[39m
+
+[38;5;241m  1 user hook needs approval · /hooks[39m
+
+[38;5;205m[48;5;236m❯ [39mwhat is in @docs/note.txt#10-12 [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: what is in @docs/note.txt#10-12
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mand @docs/note.txt#4 @docs/big.txt#19999-20050 @docs/a#2.txt [49m
+
+  [38;5;241m⎿ [39m [38;5;241mRead docs/a#2.txt (1 line)[39m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: d docs/a#2.txt (1 line)
+
+  The user named these files with @ in the message above. The text of one that is unchanged is
+  further up. The contents, as they are now:
+
+  <file path="docs/a#2.txt">
+  the sharp file
+  </file>
+  </mentioned-files>
+
+[38;5;241m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mand @docs/note.txt#40-50 @docs/note.txt#9-3 [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: and @docs/note.txt#40-50 @docs/note.txt#9-3
+
+[38;5;241m✻ Noodled for 0s · 120 tokens[39m
+
+
+
+
+
+
+
+
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

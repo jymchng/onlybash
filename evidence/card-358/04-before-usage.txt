@@ -1,0 +1,46 @@
+
+● Hello from the stand-in. You said: Hello four
+
+✻ Brewed for 0s · 1.0M tokens · $1.00
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ██████████████████████████████████████████████████  100% used
+  /compact frees it · /autocompact sets when it happens by itself
+
+  Session
+  Estimated cost:         $4.0001
+  Total duration (API):   1s
+  Total duration (wall):  17s
+  Turns:                  4
+  Usage:                  4.0M tokens
+  Prompt cache:           not reported by this provider
+
+  All conversations, the last 7 days
+    Total                               $9.50 + unknown  5.8M tokens
+
+  By day
+    2026-12-24                          $8.20            4.9M tokens
+    2026-12-23                          <$0.01           500.0k tokens
+    2026-12-21                          $1.30            300.0k tokens
+    2026-12-19                          unknown          70.0k tokens
+
+  By project
+    /work/shop                          $4.20            1.4M tokens
+    /data/workspace/wt/tmp-358/w1/proj  $4.00            4.0M tokens
+    /work/site                          $1.30 + unknown  370.0k tokens
+
+  By model
+    big-model                           $5.50            1.2M tokens
+    standin-1                           $4.00            4.0M tokens
+    small-model                         <$0.01           500.0k tokens
+    new-model                           unknown          70.0k tokens
+
+  Estimated from token counts and the prices in effect at the time.
+  Deleted conversations count.
+  Runs with --no-session-persistence do not.
+  Unknown: the model had no price; set modelPricing.
+
+  d today · w 7 days · m 30 days · r reload · ←/→ to switch · esc to close
+

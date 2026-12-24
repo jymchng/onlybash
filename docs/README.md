@@ -11,6 +11,7 @@
 | [agents.md](agents.md) | You want to describe a subagent in a file. |
 | [skills-and-mcp.md](skills-and-mcp.md) | You want to load a skill or connect an MCP server. |
 | [output-styles.md](output-styles.md) | You want shorter answers, explanations, or a role and tone of your own. |
+| [github-action.md](github-action.md) | You want reviews of pull requests, or notes on failed CI runs, from GitHub Actions. |
 | [prompts.md](prompts.md) | You want to read or change what OnlyBash tells the model: system prompt, tool and parameter descriptions. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | You need the layer model, invariants or the task state machine. |
 | [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) | You want one task traced end to end through the code. |

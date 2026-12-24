@@ -14,38 +14,52 @@ const maxSpendingDays = 3660
 
 func (s *Server) mountSpendingRoutes(r chi.Router) {
 	r.Get("/spending", func(w http.ResponseWriter, r *http.Request) {
-		days, err := queryInt(r, "days", 7, maxSpendingDays)
-		if err == nil && days == 0 {
-			err = errBadRequest(`parameter "days": must be at least 1`)
+		all := r.URL.Query().Get("days") == "all"
+		days, err := 0, error(nil)
+		if !all {
+			days, err = queryInt(r, "days", 7, maxSpendingDays)
+		}
+		if err == nil && days == 0 && !all {
+			err = errBadRequest(`parameter "days": must be at least 1, or "all"`)
 		}
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
 		now := time.Now()
-		from := now.AddDate(0, 0, 1-days).Format(time.DateOnly)
+		from := ""
+		if !all {
+			from = now.AddDate(0, 0, 1-days).Format(time.DateOnly)
+		}
+		if s.FlushSpending != nil {
+			s.FlushSpending()
+		}
 		rows, err := s.deps.Store.ListSpending(r.Context(), from)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
-		out := reportSpending(rows)
+		out := reportSpending(rows, all)
 		out.Days, out.From, out.To = days, from, now.Format(time.DateOnly)
 		writeJSON(w, http.StatusOK, out)
 	})
 }
 
-// reportSpending adds rows up per day, project and model.
-func reportSpending(rows []core.Spending) *core.SpendingReport {
+// reportSpending adds rows up per day (or month), project and model.
+func reportSpending(rows []core.Spending, months bool) *core.SpendingReport {
 	var total core.Spending
 	days, projects, models := map[string]core.Spending{}, map[string]core.Spending{}, map[string]core.Spending{}
 	for _, row := range rows {
 		total.Add(row)
-		add(days, row.Day, row)
+		day := row.Day
+		if months && len(day) > 7 {
+			day = day[:7]
+		}
+		add(days, day, row)
 		add(projects, row.Project, row)
 		add(models, row.Model, row)
 	}
-	out := &core.SpendingReport{Total: spendingGroup("", total), ByDay: spendingGroups(days), ByProject: spendingGroups(projects), ByModel: spendingGroups(models)}
+	out := &core.SpendingReport{Total: total.Group(""), ByDay: spendingGroups(days), ByProject: spendingGroups(projects), ByModel: spendingGroups(models)}
 	sort.Slice(out.ByDay, func(i, j int) bool { return out.ByDay[i].Name > out.ByDay[j].Name })
 	return out
 }
@@ -60,7 +74,7 @@ func add(sums map[string]core.Spending, name string, row core.Spending) {
 func spendingGroups(sums map[string]core.Spending) []core.SpendingGroup {
 	out := make([]core.SpendingGroup, 0, len(sums))
 	for name, s := range sums {
-		out = append(out, spendingGroup(name, s))
+		out = append(out, s.Group(name))
 	}
 	usd := func(g core.SpendingGroup) float64 {
 		if g.CostUSD == nil {
@@ -80,13 +94,4 @@ func spendingGroups(sums map[string]core.Spending) []core.SpendingGroup {
 		return a.Name < b.Name
 	})
 	return out
-}
-
-func spendingGroup(name string, s core.Spending) core.SpendingGroup {
-	g := core.SpendingGroup{Name: name, Tokens: s.Tokens(), InputTokens: s.InputTokens, OutputTokens: s.OutputTokens,
-		CacheReadTokens: s.CacheReadTokens, CacheWriteTokens: s.CacheWriteTokens, UnpricedTokens: s.UnpricedTokens}
-	if g.UnpricedTokens < g.Tokens || g.Tokens == 0 {
-		g.CostUSD = &s.CostUSD
-	}
-	return g
 }

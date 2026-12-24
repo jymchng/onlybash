@@ -94,6 +94,7 @@ conversations available after you close the client.
 | Task | Command |
 | --- | --- |
 | Print an answer in a script | `git diff --cached \| onlybash -p "Summarise this"` |
+| Review pull requests and explain failed CI runs | [GitHub Action](docs/github-action.md) |
 | Continue the last conversation here | `onlybash --continue` |
 | Run in the background | `onlybash --bg -n review "Review the staged diff"` |
 | Reattach by name | `onlybash attach review` |

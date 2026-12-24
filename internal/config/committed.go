@@ -50,7 +50,7 @@ func (d Dropped) covers(key string) bool {
 }
 
 // userOnlyKeys do not count in any project file, the person's own included.
-var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true, "cleanupPeriodDays": true}
+var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true, "cleanupPeriodDays": true, "budgetExceededCommand": true}
 
 // String is the warning for a person. Names come from the repository, so
 // they are quoted when they hold anything unusual.
@@ -202,7 +202,7 @@ func (s *Settings) narrowed() *Settings {
 	}
 	o := &Settings{
 		// Which provider and model, by name. narrowTo drops unknown ones.
-		Provider: s.Provider, Model: s.Model, GoalFlow: s.GoalFlow, AvailableModels: s.AvailableModels,
+		Provider: s.Provider, Model: s.Model, GoalFlow: s.GoalFlow, AvailableModels: s.AvailableModels, FallbackModel: s.FallbackModel,
 		// Harmless either way.
 		Theme: s.Theme, EditorMode: s.EditorMode, LogLevel: s.LogLevel, LogFormat: s.LogFormat, SubagentWorktrees: s.SubagentWorktrees,
 		FileSnapshots: s.FileSnapshots, AutoCompact: s.AutoCompact, AutoCompactTokens: s.AutoCompactTokens,
@@ -213,7 +213,7 @@ func (s *Settings) narrowed() *Settings {
 		// Compared with the person's by narrowTo.
 		Mode: s.Mode, SkillOverrides: s.SkillOverrides,
 		// LoadSettings takes only what is lower than the person's.
-		BackgroundWake: s.BackgroundWake, BackgroundWakeLimit: s.BackgroundWakeLimit,
+		BackgroundWake: s.BackgroundWake, BackgroundWakeLimit: s.BackgroundWakeLimit, DefaultSessionBudgetUSD: s.DefaultSessionBudgetUSD,
 		// Off is narrower.
 		WebTools: off(s.WebTools), ProjectWorkspace: off(s.ProjectWorkspace), SpawnSessions: off(s.SpawnSessions),
 		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), AutoMemoryEnabled: off(s.AutoMemoryEnabled),

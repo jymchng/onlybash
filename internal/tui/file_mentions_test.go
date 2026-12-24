@@ -27,6 +27,9 @@ func TestFindMentions(t *testing.T) {
 		"@a.go and (@b.go), @a.go": {"a.go", "b.go"},
 		`see @"my notes.txt" now`:  {"my notes.txt"},
 		"line\n@docs/ too":         {"docs/"},
+		"@a.go#10-20, @a.go#3.":    {"a.go#10-20", "a.go#3"},
+		`@"my notes.txt"#10-20 x`:  {"my notes.txt#10-20"},
+		`@"my notes.txt"#x`:        {"my notes.txt"},
 		"write to me@example.com":  nil,
 		"npm i @types/node":        {"types/node"}, // the runtime finds no such file
 		"a @ b @":                  nil,
@@ -252,5 +255,20 @@ func TestShownIsWhatIsDrawn(t *testing.T) {
 	}
 	if s := shownOf(entries[1]); s.Text != "" || s.Label() != `Task "x" was stopped by the user` {
 		t.Errorf("%+v", s)
+	}
+}
+
+// A pasted mention does not become the person's by typing lines behind it,
+// and /rewind keeps the ones that were.
+func TestMentionedLinesArePersonal(t *testing.T) {
+	m := newModel(plainOpts())
+	m.provenance.pasted = []string{"see @/etc/hosts"}
+	if got := m.fileMentions("@/etc/hosts#1-2 @a.txt#3"); !slices.Equal(got, []string{"a.txt#3"}) {
+		t.Errorf("%q", got)
+	}
+	for prompt, w := range map[string]string{"x @a.txt#3": "a.txt#3", `x @"b c.txt"#3-4`: "b c.txt#3-4", `x @"b c.txt#3-4"`: "b c.txt#3-4"} {
+		if got := withoutRead(prompt, []string{"Read " + w + " (1 line)"}); got != "x " {
+			t.Errorf("%s: %q", prompt, got)
+		}
 	}
 }

@@ -1094,8 +1094,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 					m.mentionSel = 0
 					return m, nil
 				}
-				m.mentionOpen = false
-				return m, nil
+				m.mentionOpen = false // nothing matches: Enter submits the text
 			}
 			if m.menuOpen {
 				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
@@ -2323,7 +2322,7 @@ func (m *model) fetchResult(ev *core.Event) tea.Cmd {
 func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	var cmds []tea.Cmd
 	switch {
-	case ev.Type == "model.delta", ev.Type == "model.restart", ev.Type == "tool.start", ev.Type == "turn.start", strings.HasPrefix(ev.Type, "task."):
+	case ev.Type == "model.delta", ev.Type == "model.restart", ev.Type == "model.fallback", ev.Type == "context.compacting", ev.Type == "tool.start", ev.Type == "turn.start", strings.HasPrefix(ev.Type, "task."):
 		// The retried request answered, or the turn moved on (PRD-045).
 		m.retry = nil
 	}
@@ -2484,7 +2483,11 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "todo.updated":
 		m.applyTodo(ev)
 	case "model.retry":
-		m.readRetry(ev, time.Now())
+		at := time.Now()
+		if !ev.At.IsZero() && ev.At.Before(at) {
+			at = ev.At // read again, as in a conversation opened later
+		}
+		m.readRetry(ev, at)
 	case "tool.output":
 		// The newest lines of the running command (PRD-048).
 		if id, _ := ev.Data["tool_call_id"].(string); id != "" {
@@ -2512,11 +2515,13 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.history = append(m.history, m.reviewNotice(ev.Data))
 	case "permission.saved":
 		m.history = append(m.history, renderRuleSaved(m.styles, ev))
+	case "model.fallback":
+		m.history = append(m.history, m.noticeLine(Fallback(ev.Data)))
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(&m.opts, ev))
-	case "budget.unpriced", "storage.failed":
+	case "budget.unpriced", "budget.warning", "storage.failed":
 		// All of it: what to do about it stands at the end.
 		text := strings.TrimSpace(stripANSI(RenderEvent(&m.opts, ev)))
 		m.history = append(m.history, m.styles.yellow.Render(strings.ReplaceAll(text, "\n", "\n  "))+"\n")
@@ -2525,6 +2530,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		return m, m.fetchResult(ev)
 	case "task.failed":
 		m.flushNotices()
+		m.addLostTurn(ev)
 		msg, _ := ev.Data["error"].(string)
 		m.running = false
 		m.closeStream()
@@ -2539,6 +2545,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "task.cancelled":
 		m.pauseGoal()
 		m.flushNotices()
+		m.addLostTurn(ev)
 		m.running = false
 		m.notify.turnEnd = turnStopped
 		m.closeStream()
@@ -3224,7 +3231,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			if line := RenderEvent(&opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
-		case "budget.unpriced", "storage.failed", "model.effort_off":
+		case "budget.unpriced", "budget.warning", "storage.failed", "model.effort_off", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {

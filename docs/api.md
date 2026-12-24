@@ -516,12 +516,18 @@ the number of typed prompts that leave the input history.
 
 `GET /v1/spending?days=7` is what every conversation spent in the last days (1 to
 3660, today included, by the server's calendar), deleted ones included (PRD-078):
-`days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
+with `days=all` since the first day, where `from` is empty, `days` is 0 and `by_day`
+has months. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
 and `by_model` (most expensive first). Each entry has `name`, `tokens`,
 `input_tokens` (uncached), `output_tokens`, `cache_read_tokens`,
 `cache_write_tokens`, `cost_usd` and `unpriced_tokens`: the tokens of replies whose
 model had no known price, which `cost_usd` leaves out. It is `null` when none had
 one.
+
+The `task.failed` and `task.cancelled` that a run sends when it ends have `tokens`
+and `cost_usd`, as `task.completed` has: such a turn is paid for too. An ended task has the same figures of its own run in `spent`, without `name`.
+`others_usd` there is what subagents, `/compact` and goal checks of the conversation
+cost since its turn before.
 
 ## Schedules
 
@@ -704,7 +710,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -791,7 +797,9 @@ written to it); the TUI's `/usage` sums them into the share read from cache.
 that reuses the cached prompt, else `text`), `kept_entries` (recent messages
 kept word for word) and what it used: `input_tokens` (uncached),
 `cached_tokens` and `cost_usd` (absent when the model has no known price). A
-warm attempt that failed is included in those three.
+warm attempt that failed is included in those three. After `overflow` the
+request is sent again; when it is still too long, the task fails with the
+provider's words, which name the limit, and with what was tried.
 
 `model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
 `reason`, `retry_after_ms`) says a model request is waiting to be sent again:
@@ -799,7 +807,7 @@ the provider refused it with 429, 408, a 5xx or 529 (`status`, with the
 provider's error type and message in `reason`), the connection failed
 (`status` 0), or its response stream broke (`status` 0, `reason` starting
 "response stream interrupted"). `retry_after_ms` is the wait the provider
-asked for (`Retry-After` or its rate-limit reset headers), 0 when it named
+asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it named
 none. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
@@ -829,6 +837,11 @@ in a skill ran while the skill was loaded
 `budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
 `model` has no known price, so its spend is not counted and the budget cannot
 end the run. It is sent once per run and model; the run goes on.
+
+`budget.warning` (`used_cost`, `max_cost`, `session`) says that 80% of the dollar
+budget is spent. `session` is true when it is the conversation's
+(`defaultSessionBudgetUsd`), false when it is the run's own. It is sent once for
+each budget, to clients only: the model does not see it.
 
 `storage.failed` (`reason`, `remedy`: plain words, such as "the disk is full"
 and "free some space") says the server cannot save the conversation now. The
@@ -987,7 +1000,8 @@ dropped, never a path from a file, a page or a program's output. Ignored by a
 server without local projects and for tasks marked as a subagent's, a message's,
 a wake's, a schedule's or a workflow's.
 
-Task metadata `file_mentions` (one path per line, without the `@`, at most 100)
+Task metadata `file_mentions` (one path per line, without the `@`, at most 100;
+`a.txt#10-20` or `a.txt#10` for some lines, unless a file has that name)
 lists the files a person mentioned with `@` in this prompt. The run adds each at
 the end of the prompt's transcript entry, between `<mentioned-files>` and
 `</mentioned-files>`: a line for each, an empty line, the contents. Limits and
@@ -1016,9 +1030,14 @@ the files. A picture that is missing or over the limits becomes
 `[image no longer available]`. Ignored where `named_files` is.
 
 Task metadata `fallback_model` (comma separated) lists models the runtime
-tries, in order, when a turn's model call is rate limited or fails with a
-server error; each switch emits `model.fallback` (`from`, `to`, `error`,
-`turn`). Invalid requests and context overflows do not fall back.
+goes on with, in order, when the turn's model is not available: its server
+failed, was overloaded or limited the rate until the retries ran out, or it
+does not exist. It goes before the setting `fallbackModel`. Each switch emits
+`model.fallback` (`from`, `to`, `error`, `turn`); the task stays on the model
+that answers, and the next one begins with its own model again. The first reply of the other
+model carries the sentence for it as `notice` in the transcript. A
+lost connection, a refused key, an invalid request and a prompt that is too
+long do not switch.
 
 Task metadata `system_prompt` replaces the run's built system prompt and
 `append_system_prompt` is added to its end (`onlybash --system-prompt`,

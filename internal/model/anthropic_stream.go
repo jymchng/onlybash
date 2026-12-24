@@ -145,13 +145,13 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 				case "overloaded_error":
 					// Retried first; when retries run out it is reported
 					// as a rate limit, as before.
-					return nil, fmt.Errorf("anthropic: %s: %w (%w)", msg, ErrRateLimited, ErrTransient)
+					return nil, fmt.Errorf("anthropic: %s: %w (%w)", msg, ErrRateLimited, errDown)
 				case "rate_limit_error":
 					return nil, fmt.Errorf("anthropic: %s: %w", msg, ErrRateLimited)
 				case "api_error":
 					// An upstream failure mid-stream, e.g. "WebSocket stream
 					// error: IO error: Connection reset by peer (os error 104)".
-					return nil, fmt.Errorf("anthropic: %s: %w", msg, ErrTransient)
+					return nil, fmt.Errorf("anthropic: %s: %w", msg, errDown)
 				}
 			}
 			return nil, fmt.Errorf("anthropic: %s", msg)

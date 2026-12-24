@@ -1,0 +1,46 @@
+
+[38;5;205m● [39mHello from the stand-in. You said: Hello four
+
+[38;5;241m✻ Brewed for 0s · 1.0M tokens · $1.00[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m   Status   Config  [1;7m Usage [0m  Stats
+
+  [1mContext window[0m
+  [38;5;205m██████████████████████████████████████████████████[39m  100% used
+  [38;5;241m/compact frees it · /autocompact sets when it happens by itself[39m
+
+  [1mSession[0m
+  [1mEstimated cost:[0m         $4.0001
+  [1mTotal duration (API):[0m   1s
+  [1mTotal duration (wall):[0m  17s
+  [1mTurns:[0m                  4
+  [1mUsage:[0m                  4.0M tokens
+  [1mPrompt cache:[0m           not reported by this provider
+
+  [1mAll conversations, the last 7 days[0m
+    Total                               $9.50 + unknown  5.8M tokens
+
+  By day
+    2026-12-24                          $8.20            4.9M tokens
+    2026-12-23                          <$0.01           500.0k tokens
+    2026-12-21                          $1.30            300.0k tokens
+    2026-12-19                          unknown          70.0k tokens
+
+  By project
+    /work/shop                          $4.20            1.4M tokens
+    /data/workspace/wt/tmp-358/w1/proj  $4.00            4.0M tokens
+    /work/site                          $1.30 + unknown  370.0k tokens
+
+  By model
+    big-model                           $5.50            1.2M tokens
+    standin-1                           $4.00            4.0M tokens
+    small-model                         <$0.01           500.0k tokens
+    new-model                           unknown          70.0k tokens
+
+  Estimated from token counts and the prices in effect at the time.
+  Deleted conversations count.
+  Runs with --no-session-persistence do not.
+  Unknown: the model had no price; set modelPricing.
+
+  [38;5;241md today · w 7 days · m 30 days · r reload · ←/→ to switch · esc to close[39m
+

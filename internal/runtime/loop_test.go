@@ -1241,47 +1241,6 @@ func TestDenyRuleNamingToolRemovesIt(t *testing.T) {
 	}
 }
 
-// modelGate rate-limits every model but one.
-type modelGate struct {
-	mu   sync.Mutex
-	ok   string
-	seen []string
-}
-
-func (g *modelGate) Name() string { return "gate" }
-
-func (g *modelGate) Complete(ctx context.Context, req model.Request) (*model.Response, error) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.seen = append(g.seen, req.Model)
-	if req.Model != g.ok {
-		return nil, fmt.Errorf("status 429: %w", model.ErrRateLimited)
-	}
-	return textTurn("from "+req.Model, model.Usage{InputTokens: 1, OutputTokens: 1}), nil
-}
-
-func TestRunFallbackModel(t *testing.T) {
-	t.Parallel()
-	run := newTestRun(t)
-	gate := &modelGate{ok: "small"}
-	run.cfg.Provider = gate
-	if run.cfg.Agent == nil {
-		run.cfg.Agent = &core.Agent{}
-	}
-	run.cfg.Agent.Model = "big"
-	run.cfg.Task.Metadata = map[string]string{"fallback_model": "big, medium,small"}
-	res, err := run.engine.Run(context.Background(), run.cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Output != "from small" || strings.Join(gate.seen, ",") != "big,medium,small" {
-		t.Fatalf("output %q, models tried %v", res.Output, gate.seen)
-	}
-	if !run.hasEvent("model.fallback") {
-		t.Fatalf("no model.fallback event: %v", run.eventTypes())
-	}
-}
-
 func TestRunStructuredOutput(t *testing.T) {
 	t.Parallel()
 	run := newTestRun(t,
