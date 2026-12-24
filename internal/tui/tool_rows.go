@@ -123,7 +123,7 @@ func anyStrings(v any) []string {
 // lines (dim), error lines (red) and a "… +N lines" tail.
 func RenderToolBlock(o *Options, summary string, detail, errs []string, more int, failed bool) string {
 	st := stylesFor(o)
-	var b strings.Builder
+	var b textBuilder
 	head := st.dim.Render(summary)
 	if failed {
 		head = st.red.Render(summary)
@@ -221,7 +221,7 @@ func (m *model) renderAgentRow(r *agentRow) string {
 	case len(r.Activity) == 0:
 		return head + dimLine(first, "Initializing…")
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(head)
 	for i, a := range r.Activity {
 		prefix := "     "
