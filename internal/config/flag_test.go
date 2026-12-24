@@ -303,7 +303,7 @@ func TestSettingsFlagSandbox(t *testing.T) {
 	save(t, paths[SourceUser], `{"sandbox":{"mode":"workspace-write","allowUnsandboxed":false}}`)
 	for text, ok := range map[string]bool{
 		`{"mode":"read-only"}`: true,
-		`{"mode":"workspace-write","filesystem":{"denyRead":["/x"]}}`: true,
+		`{"mode":"workspace-write","filesystem":{"denyRead":["~/x"]}}`: true,
 		`{"mode":"off"}`: false,
 		`{"mode":"workspace-write","allowUnsandboxed":true}`:                   false,
 		`{"mode":"workspace-write","filesystem":{"allowWrite":["/srv/data"]}}`: false,
