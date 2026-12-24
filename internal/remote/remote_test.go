@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -236,10 +238,22 @@ func TestHostTransportEndsWithItsHost(t *testing.T) {
 
 // A helper that prints another token each time does not cut what is under way.
 func TestTokenHelperKeepsTheConnections(t *testing.T) {
-	hosts := map[string]config.RemoteHost{"box": {URL: "http://127.0.0.1:1", TokenHelper: "date +%s%N"}}
+	t.Chdir(t.TempDir())
+	token := func(s string) {
+		if err := os.WriteFile("token.txt", []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	show := "cat token.txt"
+	if runtime.GOOS == "windows" {
+		show = "type token.txt"
+	}
+	hosts := map[string]config.RemoteHost{"box": {URL: "http://127.0.0.1:1", TokenHelper: show}}
 	r := New(func() (map[string]config.RemoteHost, error) { return hosts, nil }, t.TempDir())
 	defer r.Close()
+	token("one")
 	a, err := r.HTTPTransport(context.Background(), "box")
+	token("two")
 	b, err2 := r.HTTPTransport(context.Background(), "box")
 	if err != nil || err2 != nil || a != b {
 		t.Fatalf("%v %v, shared: %v", err, err2, a == b)
