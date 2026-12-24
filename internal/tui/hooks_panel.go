@@ -77,6 +77,7 @@ func (m *model) applyHooks(msg hooksLoadedMsg) {
 		return
 	}
 	p.list = msg.list
+	p.list.AddFlag()
 	p.cursor = min(p.cursor, max(0, len(p.list.Sources)-1))
 }
 

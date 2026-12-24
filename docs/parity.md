@@ -161,7 +161,7 @@ prints `usage: onlybash root`; card 401.
 | `--plugin-url` | missing | P11 |
 | `--restricted`, `--safe-mode` | missing | run; P18 |
 | `--setting-sources` | same | an unknown word is refused (run) |
-| `--settings` | partly | every key that can count for one conversation; what the daemon shares (`env`, `hooks`, `providers`, `enabledPlugins` and others) is refused by name (run); card 408 |
+| `--settings` | partly | every key that can count for one conversation; what the daemon shares (`providers`, `enabledPlugins` and others) is refused by name (run); `env` cannot change what OnlyBash reads itself (`evidence/card-408`) |
 | `--teammate-mode`, `--tmux` | missing | `--tmux` run; P21 |
 | `--tools` | partly | `Read` stands for looking at pictures (**P58**); an unknown name is left out without a word (run); P18 |
 | `--version` | same | run |
@@ -443,7 +443,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 405 | `/fork`, `/subtask` and `context: fork` |
 | 406 | MCP resources, prompts, elicitation, `headersHelper` |
 | 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |
-| 408 | `env` and `hooks` for one conversation |
 | 409 | the fields of agent files |
 | 410 | hooks in skills and agent files |
 | P11 | options and parts of plugins |

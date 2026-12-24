@@ -77,6 +77,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_ENV_FILE` | `CLAUDE_ENV_FILE` | shell script sourced before each bash command |
 | `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | in bypass mode, remove the home folder, the disk or the working folder without asking (only from the environment onlybash is started in, never a settings file) |
 | `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | do not ask before removing a mounted drive or a folder at its top (only from the environment onlybash is started in, never a settings file) |
+| `ONLYBASH_IN_COMMAND` | (OnlyBash's own) | set by OnlyBash for the agent's commands: an onlybash started there takes no hooks and env from --settings |
 | `ONLYBASH_DISABLE_BACKGROUND_TASKS` | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | bash never runs in the background |
 | `ONLYBASH_DISABLE_WEB_FETCH` | `CLAUDE_CODE_DISABLE_WEB_FETCH` | no web_fetch tool |
 | `ONLYBASH_WEBFETCH_CACHE_TTL_MS` | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | how long a fetched page is reused, in ms (default 900000) |

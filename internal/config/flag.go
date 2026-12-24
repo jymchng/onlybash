@@ -4,11 +4,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
+
+	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // --settings is a settings layer for one conversation: over the settings
@@ -42,19 +46,20 @@ var flagUses = map[string]flagUse{
 	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask,
 	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
 	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask, "disableBundledSkills": flagTask,
+	"env": flagTask, "hooks": flagTask, // see PersonalKeys
 
 	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient, "modelSettings": flagClient,
 	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient,
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
 	"localModelDetection": flagClient,
 
-	"server": flagDaemon, "apiToken": flagDaemon, "env": flagDaemon, "providers": flagDaemon, "apiAddr": flagDaemon,
+	"server": flagDaemon, "apiToken": flagDaemon, "providers": flagDaemon, "apiAddr": flagDaemon,
 	"dataDir": flagDaemon, "executor": flagDaemon, "sandboxImage": flagDaemon, "remoteHosts": flagDaemon,
 	"acceptRemoteSpawn": flagDaemon, "fabric": flagDaemon, "transport": flagDaemon, "natsUrl": flagDaemon, "dbUrl": flagDaemon,
 	"logLevel": flagDaemon, "logFormat": flagDaemon, "daemonIdleMinutes": flagDaemon, "daemonAutoUpgrade": flagDaemon,
 	"agentRetentionDays": flagDaemon, "cleanupPeriodDays": flagDaemon, "goalFlow": flagDaemon, "modelPricing": flagDaemon,
 	"apiKeyHelper": flagDaemon, "enabledPlugins": flagDaemon, "extraKnownMarketplaces": flagDaemon,
-	"hooks": flagDaemon, "allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon,
+	"allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon,
 
 	"$comment": flagNote, "$schema": flagNote,
 	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, // managed settings only
@@ -82,7 +87,9 @@ func withFlag(paths []string, flag []*Settings) []string {
 
 func readLayerOr(path string, flag []*Settings, read func(string) (*Settings, error)) (*Settings, error) {
 	if path == FlagPath {
-		return flagLayer(flag), nil
+		s := *flagLayer(flag)
+		s.Env = nil // for what the conversation starts, never for this process
+		return &s, nil
 	}
 	return read(path)
 }
@@ -133,13 +140,22 @@ func FlagProblem(flag *Settings) error {
 			return
 		}
 		// Hook keys are kept per file, so merged says nothing about them.
-		if merged[key] && !slices.Contains([]string{"hooks", "enableHooks", "allowManagedHooksOnly", "allowedHttpHookUrls", "httpHookAllowedEnvVars"}, key) {
+		if merged[key] && !slices.Contains([]string{"enableHooks", "allowManagedHooksOnly", "allowedHttpHookUrls", "httpHookAllowedEnvVars"}, key) {
 			return
 		}
 		shared = append(shared, key)
 	})
 	if len(shared) > 0 {
 		return fmt.Errorf("--settings cannot change %s for one conversation: put it in %s", strings.Join(shared, ", "), SettingsPath())
+	}
+	var own []string
+	for _, name := range slices.Sorted(maps.Keys(flag.Env)) {
+		if ownVariable(name) && now.Env[name] != flag.Env[name] {
+			own = append(own, name)
+		}
+	}
+	if len(own) > 0 {
+		return fmt.Errorf("--settings cannot change %s in env for one conversation, because OnlyBash reads it itself: put it in %s", termtext.Printable(strings.Join(own, ", ")), SettingsPath())
 	}
 	if flag.SandboxNetwork != nil && *flag.SandboxNetwork && !now.SandboxNetworkOn() {
 		return fmt.Errorf("--settings cannot turn sandboxNetwork on, only off: put it in %s", SettingsPath())
@@ -159,12 +175,43 @@ func FlagProblem(flag *Settings) error {
 	return nil
 }
 
+// ownVariable reports whether OnlyBash or its daemon reads the environment
+// variable name, so that it cannot differ in one conversation, or whether it
+// is no name at all.
+func ownVariable(name string) bool {
+	up := strings.ToUpper(name)
+	return name == "" || strings.ContainsAny(name, "=\x00") || pathEnv[up] || strings.HasPrefix(up, "ONLYBASH_") ||
+		strings.HasPrefix(up, "CLAUDE_CODE_") || slices.Contains(envvar.Names(), up)
+}
+
+// PersonalKeys are the keys in a task's --settings that only a person at a
+// terminal or a script of theirs can give: they start programs, or change
+// what the allowed ones do.
+func PersonalKeys(raw string) []string {
+	var keys []string
+	if s, _ := ParseTaskFlag(raw, false); s != nil {
+		if len(s.Env) > 0 {
+			keys = append(keys, "env")
+		}
+		if len(s.Hooks) > 0 {
+			keys = append(keys, "hooks")
+		}
+	}
+	return keys
+}
+
 // TaskFlag is the part of a --settings layer that a run reads, as JSON for
 // the task; "" when there is none.
 func (s *Settings) TaskFlag() (string, error) {
 	out := map[string]any{}
 	s.eachKey(func(key string, v reflect.Value) {
-		if flagUses[key] == flagTask && !v.IsZero() {
+		switch {
+		case flagUses[key] != flagTask || v.IsZero():
+		case key == "env": // what is left is as in the files: see FlagProblem
+			env := maps.Clone(s.Env)
+			maps.DeleteFunc(env, func(name, _ string) bool { return ownVariable(name) })
+			out[key] = env
+		default:
 			out[key] = v.Interface()
 		}
 	})
@@ -196,6 +243,11 @@ func ParseTaskFlag(raw string, shared bool) (*Settings, error) {
 	})
 	if len(not) > 0 {
 		return nil, fmt.Errorf("--settings: this server does not take %s from a conversation", strings.Join(not, ", "))
+	}
+	for name := range s.Env {
+		if ownVariable(name) {
+			return nil, fmt.Errorf("--settings: env cannot change %s for one conversation", termtext.Printable(name))
+		}
 	}
 	if s.Sandbox != nil {
 		if errs := s.Sandbox.check(); len(errs) > 0 {
@@ -280,6 +332,9 @@ func DropFlagStyle() (string, error) {
 	ownFlag.Store(&next)
 	return next.TaskFlag()
 }
+
+// FlagSettings is this process's own --settings layer, nil for none.
+func FlagSettings() *Settings { return ownFlag.Load() }
 
 // FlagRules are the permission rules of this process's own --settings.
 func FlagRules() []PermissionRule {

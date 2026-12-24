@@ -95,7 +95,8 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"disabledMcpjsonServers":     serverState,
 	"skillOverrides":             func(dir string, f *Settings) any { o, _ := SkillOverrides(dir, f); return o["deploy"] },
 	"disableBundledSkills":       func(dir string, f *Settings) any { return BundledSkillsOff(dir, f) },
-	"disableAllHooks":            nil, // hooks.Load reads it: TestSettingsFlagInASession
+	"disableAllHooks":            nil,               // hooks.Load reads it: TestSettingsFlagInASession
+	"env":                        nil, "hooks": nil, // TestSettingsFlagEnv, server.TestSettingsHooksAndEnv
 }
 
 func loaded(f *Settings) *Settings {
@@ -353,5 +354,43 @@ func TestSettingsFlagBudget(t *testing.T) {
 	want(flag, 3)
 	if err := FlagProblem(parseFlag(t, `{"defaultSessionBudgetUsd":-1}`)); err == nil {
 		t.Error("a negative budget is accepted")
+	}
+}
+
+// Card #408: env is for what the conversation starts. Names that OnlyBash
+// reads are refused, and nothing changes in this process.
+func TestSettingsFlagEnv(t *testing.T) {
+	_, paths := settledFiles(t)
+	for _, name := range []string{"ANTHROPIC_BASE_URL", "https_proxy", "HOME", "ONLYBASH_NEW", "CLAUDE_CODE_X", "A=B", ""} {
+		body, _ := json.Marshal(map[string]any{"env": map[string]string{name: "s3cret-value"}})
+		flag := parseFlag(t, string(body))
+		if err := FlagProblem(flag); err == nil || !strings.Contains(err.Error(), name) || strings.Contains(err.Error(), "s3cret") {
+			t.Errorf("%q: %v", name, err)
+		}
+		if _, err := ParseTaskFlag(string(body), false); err == nil || strings.Contains(err.Error(), "s3cret") {
+			t.Errorf("the daemon takes %q: %v", name, err)
+		}
+	}
+	const own = `{"env":{"ANTHROPIC_BASE_URL":"http://127.0.0.1:1","PATH":"/x","LD_PRELOAD":"/y.so","OB_FLAG_X":"1"}}`
+	save(t, paths[SourceUser], `{"env":{"ANTHROPIC_BASE_URL":"http://127.0.0.1:1"}}`)
+	flag := parseFlag(t, own)
+	if err := FlagProblem(flag); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := flag.TaskFlag()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent, err := ParseTaskFlag(raw, false)
+	if want := map[string]string{"PATH": "/x", "LD_PRELOAD": "/y.so", "OB_FLAG_X": "1"}; err != nil || !reflect.DeepEqual(sent.Env, want) {
+		t.Errorf("sent %v %v", sent, err)
+	}
+	UseFlag(flag)
+	defer UseFlag(nil)
+	if s, err := LoadSettings(); err != nil || s.Env["OB_FLAG_X"] != "" || s.Env["ANTHROPIC_BASE_URL"] == "" {
+		t.Errorf("this process would take it: %v %v", s.Env, err)
+	}
+	if got := PersonalKeys(`{"env":{"A_B":"1"},"hooks":{"Stop":[]},"webTools":false}`); !reflect.DeepEqual(got, []string{"env", "hooks"}) {
+		t.Errorf("%v", got)
 	}
 }

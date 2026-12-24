@@ -114,6 +114,7 @@ type Runner struct {
 	match RuleMatch
 	// Async keeps the async hooks, and Session is whose they are: they end
 	// with it. A subagent's are its main conversation's.
+	Env     map[string]string // of --settings
 	Async   *Async
 	Session string
 
@@ -346,7 +347,7 @@ func (r *Runner) document(req Request) json.RawMessage {
 // that were approved. A script that is new or gone counts as changed.
 func (r *Runner) stillPinned(j job) bool {
 	switch j.src.Scope {
-	case config.ScopeManaged:
+	case config.ScopeManaged, config.ScopeFlag: // nothing was pinned
 		return true
 	case ScopePlugin: // every file: a script may load others beside it
 		return j.src.verify() == nil
@@ -614,6 +615,11 @@ func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecRe
 	env, allowed := maps.Clone(j.src.env), keptEnv()
 	if env == nil {
 		env = map[string]string{}
+	}
+	for name, v := range r.Env {
+		if _, set := env[name]; !set {
+			env[name] = v
+		}
 	}
 	env["CLAUDE_PROJECT_DIR"], env["ONLYBASH_PROJECT_DIR"] = dir, dir
 	var vars []string

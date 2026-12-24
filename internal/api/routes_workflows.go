@@ -161,6 +161,10 @@ func (s *Server) startWorkflow(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, NewError(http.StatusBadRequest, "intent_empty", "intent is required"))
 		return
 	}
+	if err := s.personal(r, req.Settings); err != nil {
+		respondError(w, r, err)
+		return
+	}
 	if req.Workflow == "" {
 		req.Workflow = "goal_flow"
 	}

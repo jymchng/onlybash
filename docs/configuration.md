@@ -87,12 +87,26 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `env`, `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`, `hooks`,
-  `enableHooks`, `allowManagedHooksOnly`, `enabledPlugins`,
+  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`,
+  `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
   key ends the start with a message that names it, unless your settings files say
   the same, so a copy of your settings file works.
+* `env` reaches the commands, hooks and MCP servers of this conversation and its
+  subagents, and the `!` commands you type, over the same names in your environment. As in
+  Claude Code that includes `PATH` and `LD_PRELOAD`. What looks like a key reaches them too: you
+  named it. A variable that OnlyBash reads itself ([the list](env-vars.md)), `HOME`, and every
+  `ONLYBASH_*` and `CLAUDE_CODE_*` name end the start with a message that names them.
+* `hooks` run besides those of the files, without an approval: you wrote them on the
+  command line. `/hooks` shows them. `disableAllHooks` and
+  `allowManagedHooksOnly` in the managed settings switch them off, and so does
+  `disableAllHooks` in your own file unless `--settings` has it as `false`. None run with `--bare`.
+* **`env` and `hooks` are taken from you only.** A command, hook or MCP server that OnlyBash runs
+  cannot start a conversation with them: `onlybash -p --settings …` ends there with a message.
+  On Linux the daemon checks which process is connected; on other systems the
+  program looks at `ONLYBASH_IN_COMMAND` in its environment. A schedule, a tool of the agent and
+  another computer cannot send settings at all.
 * `sandbox` can turn the [command sandbox](#command-sandbox) on or make it stricter,
   not loosen yours; `sandboxNetwork` can be turned off.
 * `defaultSessionBudgetUsd` counts for this conversation in place of yours and the

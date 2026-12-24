@@ -498,7 +498,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		md := task.Metadata
 		if bare {
 			// --bare: only --mcp-config servers, and no skills.
-			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true"}
+			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true", flagKey: task.Metadata[flagKey]}
 		}
 		var servers []mcp.Status
 		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
@@ -1129,6 +1129,9 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 		policy.Network = false
 	}
 	policy.SecretEnv = e.srv.Config.SecretEnv()
+	if flag != nil {
+		policy.Env = flag.Env
+	}
 	policy.CPULimit = firstNonEmpty(sb.CPULimit, e.srv.Config.SandboxCPUs)
 	policy.MemoryLimit = firstNonEmpty(sb.MemoryLimit, e.srv.Config.SandboxMemory)
 	name := firstNonEmpty(sb.Executor, e.srv.Config.Executor)
