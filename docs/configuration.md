@@ -98,6 +98,8 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
   Claude Code that includes `PATH` and `LD_PRELOAD`. What looks like a key reaches them too: you
   named it. A variable that OnlyBash reads itself ([the list](env-vars.md)), `HOME`, and every
   `ONLYBASH_*` and `CLAUDE_CODE_*` name end the start with a message that names them.
+  With the Docker executor the values are on the command line of `docker run`, where other users
+  of this machine can read them in the process list.
 * `hooks` run besides those of the files, without an approval: you wrote them on the
   command line. `/hooks` shows them. `disableAllHooks` and
   `allowManagedHooksOnly` in the managed settings switch them off, and so does
