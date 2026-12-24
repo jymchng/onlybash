@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,8 +14,11 @@ import (
 
 func TestToolThatPanicsFailsLikeAnyTool(t *testing.T) {
 	dir := t.TempDir()
-	// Without its tools the run state makes dispatch panic.
-	out := safeDispatch(context.Background(), &Config{Crashes: &crash.Log{Dir: dir}}, &runState{}, model.ToolCall{Name: "bash"})
+	// No nil pointer here: Go on Windows can die of a hardware fault, even a
+	// recovered one, on processors with AMX (golang/go#81238).
+	tools := newToolRegistry()
+	tools.tools["bash"] = tool{exec: func(context.Context, json.RawMessage) toolResult { panic("a mistake") }}
+	out := safeDispatch(context.Background(), &Config{Crashes: &crash.Log{Dir: dir}}, &runState{tools: tools}, model.ToolCall{Name: "bash"})
 	logs, _ := filepath.Glob(filepath.Join(dir, "crash-*.log"))
 	if !out.IsError || len(logs) != 1 || !strings.Contains(out.encode(), filepath.Base(logs[0])) {
 		t.Fatalf("%+v, logs %q", out, logs)
