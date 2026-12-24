@@ -145,10 +145,10 @@ func forkSkillHarness(t *testing.T, head string, main func(req model.Request) *m
 		return say("ok")
 	})
 	for path, text := range map[string]string{
-		".claude/skills/probe/SKILL.md": "---\ndescription: Probe\ncontext: fork\n" + head + "\n---\nCount every $ARGUMENTS.",
-		".claude/agents/looker.md":      "---\nname: looker\ndescription: Looks\n---\nYou only look.",
+		"skills/probe/SKILL.md": "---\ndescription: Probe\ncontext: fork\n" + head + "\n---\nCount every $ARGUMENTS.",
+		"agents/looker.md":      "---\nname: looker\ndescription: Looks\n---\nYou only look.",
 	} {
-		path = filepath.Join(os.Getenv("HOME"), path)
+		path = filepath.Join(os.Getenv("ONLYBASH_HOME"), path)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
