@@ -1,0 +1,30 @@
+     [38;5;245mchat:newline, chat:sendNow, chat:stash, chat:submit, chat:thinkingToggle, chat:undo[39m
+     [38;5;245mAutocomplete: autocomplete:accept, autocomplete:dismiss, autocomplete:next,[39m
+     [38;5;245mautocomplete:previous[39m
+     [38;5;245mHistorySearch: historySearch:accept, historySearch:cancel, historySearch:cycleScope,[39m
+     [38;5;245mhistorySearch:next[39m
+     [38;5;245mAlso command:NAME, and null to unbind. The form is Claude Code's: {"bindings": [{"context":[39m
+     [38;5;245m"Chat", "bindings": {"ctrl+e": "chat:externalEditor"}}]}. Run /keybindings again after editing.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSelect model[0m  [38;5;245mcurrent: standin · standin-1[39m
+  [38;5;205m⌕ [38;5;245mtype to filter providers and models[39m
+  [1mstandin[0m[38;5;245m (default)[39m  [38;5;245mstandin[39m  [38;5;42m● ready[39m
+  [38;5;205m❯ standin-1[38;5;42m ✔[39m
+  [1mllama.cpp server[0m  [38;5;245mllamacpp[39m  [38;5;245m○ not running: another program has its address[39m
+  [1mLM Studio[0m  [38;5;245mlmstudio[39m  [38;5;245m○ not running · start: lms server start[39m
+  [1mOllama[0m  [38;5;245mollama[39m  [38;5;245m○ not running · start: ollama serve[39m
+  [1mvLLM[0m  [38;5;245mvllm[39m  [38;5;245m○ not running · start: vllm serve MODEL[39m
+  [1mAnthropic[0m  [38;5;245manthropic[39m  [38;5;245m○ needs $ANTHROPIC_API_KEY[39m
+  [1mAzure OpenAI[0m  [38;5;245mazure[39m  [38;5;245m○ needs $AZURE_OPENAI_API_KEY[39m
+  [1mCerebras[0m  [38;5;245mcerebras[39m  [38;5;245m○ needs $CEREBRAS_API_KEY[39m
+  [1mChatGPT subscription[0m  [38;5;245mchatgpt[39m  [38;5;245m○ onlybash auth login chatgpt[39m
+  [1mCommand Code[0m  [38;5;245mcommandcode[39m  [38;5;245m○ needs $COMMANDCODE_API_KEY[39m
+  [1mDeepSeek[0m  [38;5;245mdeepseek[39m  [38;5;245m○ needs $DEEPSEEK_API_KEY[39m
+  [1mFireworks AI[0m  [38;5;245mfireworks[39m  [38;5;245m○ needs $FIREWORKS_API_KEY[39m
+  [1mGoogle Gemini[0m  [38;5;245mgemini[39m  [38;5;245m○ needs $GEMINI_API_KEY[39m
+  [1mGroq[0m  [38;5;245mgroq[39m  [38;5;245m○ needs $GROQ_API_KEY[39m
+  [1mMistral[0m  [38;5;245mmistral[39m  [38;5;245m○ needs $MISTRAL_API_KEY[39m
+  [38;5;245m↓ 7 more[39m
+  [38;5;205mScope: default for new sessions[38;5;245m · tab to change[39m
+  [38;5;245m↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close[39m
+

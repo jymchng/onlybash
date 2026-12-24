@@ -90,6 +90,12 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "- %s\n", d.Text)
 		}
 	}
+	if p := tui.KeybindingProblems(); len(p) > 0 {
+		fmt.Fprintln(stdout, "\nIn keybindings.json without effect")
+		for _, l := range p {
+			fmt.Fprintf(stdout, "- %s\n", l)
+		}
+	}
 	if p := hookProblems(); len(p) > 0 {
 		// Not issues: hooks waiting for a decision are as they should be.
 		fmt.Fprintln(stdout, "\nHooks that do not run (onlybash hooks list)")

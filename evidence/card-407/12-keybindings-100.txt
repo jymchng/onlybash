@@ -1,0 +1,30 @@
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-407/run/proj
+
+❯ /keybindings
+  ⎿  Keybindings: /data/workspace/wt/tmp-407/run/home/.onlybash/keybindings.json (reloaded).
+       Chat ctrl+e → chat:externalEditor
+       Chat ctrl+k ctrl+p → chat:modelPicker
+       Chat ctrl+s → nothing
+       Chat meta+g → command:context
+     Without effect:
+       Chat meta+o: OnlyBash has no action chat:fastMode there
+       context Select (1 binding): OnlyBash has no such context
+     Global: app:exit, app:interrupt, app:redraw, app:toggleTodos, app:toggleTranscript,
+     history:next, history:previous, history:search
+     Chat: chat:cancel, chat:clearInput, chat:clearScreen, chat:cycleMode, chat:decreaseEffort,
+     chat:externalEditor, chat:imagePaste, chat:increaseEffort, chat:killAgents, chat:modelPicker,
+     chat:newline, chat:sendNow, chat:stash, chat:submit, chat:thinkingToggle, chat:undo
+     Autocomplete: autocomplete:accept, autocomplete:dismiss, autocomplete:next,
+     autocomplete:previous
+     HistorySearch: historySearch:accept, historySearch:cancel, historySearch:cycleScope,
+     historySearch:next
+     Also command:NAME, and null to unbind. The form is Claude Code's: {"bindings": [{"context":
+     "Chat", "bindings": {"ctrl+e": "chat:externalEditor"}}]}. Run /keybindings again after editing.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
