@@ -1,0 +1,44 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-287/run/p…
+
+❯ Explain @docs/note.txt
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Explain @docs/note.txt
+
+✻ Brewed for 0s · 120 tokens
+
+❯ Again @docs/note.txt with @.env @docs/big.log
+  @docs/data.bin @docs and @types/node, fmt@v1.2
+
+Thought for 0s
+
+● Hello from the stand-in. You said: @docs/big.log
+  @docs/data.bin @docs and @types/node, fmt@v1.2
+
+✻ Pondered for 0s · 120 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
