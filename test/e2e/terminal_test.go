@@ -5,6 +5,7 @@ package e2e
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -241,6 +242,39 @@ func TestTerminalEnds(t *testing.T) {
 			if time.Now().After(end) {
 				t.Fatalf("still running: %q", left)
 			}
+		}
+	}
+}
+
+// The picker of --resume ends too, at once and with the terminal as it was,
+// whichever signal comes (card #335).
+func TestTerminalPickerEnds(t *testing.T) {
+	t.Parallel()
+	w := newWalk(t)
+	p := w.open(100)
+	p.wait(ready)
+	p.say("tell a story")
+	p.wait(prose, ready)
+	p.say("/exit ")
+	p.wait("[exit 0]")
+	for range 6 {
+		for _, s := range []syscall.Signal{syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP} {
+			p := w.open(100, "--resume")
+			p.wait("tell a story", "esc")
+			for _, line := range w.processes() {
+				pid, name, _ := strings.Cut(line, " ")
+				if n, err := strconv.Atoi(pid); err == nil && strings.HasPrefix(name, w.exe+" --resume") {
+					_ = syscall.Kill(n, s)
+				}
+			}
+			p.sent = append(p.sent, "["+s.String()+"]")
+			p.wait("[exit 1]")
+			tty := strings.TrimSpace(w.mustTmux("display-message", "-p", "-t", p.name, "#{pane_tty}"))
+			modes, err := exec.Command("stty", "-F", tty, "-a").CombinedOutput()
+			if err != nil || !strings.Contains(string(modes), " icanon") || !strings.Contains(string(modes), " echo ") {
+				t.Fatalf("%v left the terminal so: %v\n%s", s, err, modes)
+			}
+			w.mustTmux("kill-session", "-t", p.name)
 		}
 	}
 }
