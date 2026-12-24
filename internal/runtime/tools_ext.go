@@ -168,28 +168,24 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 }
 
 // userPrompt is the task input as the model receives it: a "/<skill>
-// [args]" line becomes the skill's instructions, tagged as Claude Code tags
-// a skill command; anything else is passed through unchanged.
-func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry) (string, error) {
+// [args]" line becomes the skill's instructions, with marks before them;
+// anything else is passed through unchanged.
+func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry) (marks, prompt string, err error) {
 	sk, args, ok := invokedSkill(cfg)
 	if !ok {
-		return cfg.Prompt, nil
+		return "", cfg.Prompt, nil
 	}
 	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
 	if err != nil {
-		return "", fmt.Errorf("/%s: %w", sk.Name, err)
+		return "", "", fmt.Errorf("/%s: %w", sk.Name, err)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "<command-name>/%s</command-name>\n", sk.Name)
-	if args != "" {
-		fmt.Fprintf(&b, "<command-args>%s</command-args>\n", args)
-	}
 	fmt.Fprintf(&b, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", sk.Name, sk.Dir)
 	b.WriteString(text)
 	if files := sk.Files(); len(files) > 0 {
 		fmt.Fprintf(&b, "\n\nFiles in the skill's directory (read them with the skill tool's \"file\" argument): %s", strings.Join(files, ", "))
 	}
-	return b.String(), nil
+	return skills.CommandMarks(sk.Name, args), b.String(), nil
 }
 
 // unknownCommandNote tells the model that a prompt written as "/name" ran

@@ -188,7 +188,7 @@ func (r *rewinder) RewindInfo(ctx context.Context, sessionID string) (*api.Rewin
 			continue
 		}
 		typed, _ := skills.CutMentions(e.Content, e.MentionBytes)
-		p := api.RewindPrompt{N: len(out.Prompts) + 1, TaskID: e.TaskID, Text: clipRunes(skills.Typed(typed), 200)}
+		p := api.RewindPrompt{N: len(out.Prompts) + 1, TaskID: e.TaskID, Text: clipRunes(skills.Typed(typed, e.CommandBytes), 200)}
 		if e.TaskID == "" {
 			p.Reason = "the prompt was sent during a turn, or before file snapshots, /branch or /compact"
 		} else {

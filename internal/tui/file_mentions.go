@@ -119,13 +119,16 @@ func sayFilesLeftOut(data map[string]any) {
 // the lines for the files that went with it.
 func typedPrompt(entry map[string]any) (string, []string) {
 	content, _ := entry["content"].(string)
-	var added *int
-	if n, ok := entry["mention_bytes"].(float64); ok {
+	added := func(key string) *int {
+		n, ok := entry[key].(float64)
+		if !ok {
+			return nil
+		}
 		i := int(n)
-		added = &i
+		return &i
 	}
-	content, files := skills.CutMentions(content, added)
-	return skills.Typed(content), files
+	content, files := skills.CutMentions(content, added("mention_bytes"))
+	return skills.Typed(content, added("command_bytes")), files
 }
 
 // promptFiles draws under a prompt what came of the files it mentions.

@@ -85,12 +85,13 @@ func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState
 	return lines, strings.ToValidUTF8(b.String(), "\uFFFD")
 }
 
-// mentionBytes is TranscriptEntry.MentionBytes for what mentionFiles added.
-func mentionBytes(block string) *int {
-	if block == "" {
+// addedBytes is TranscriptEntry.MentionBytes or CommandBytes for what the
+// runtime added to a prompt.
+func addedBytes(added string) *int {
+	if added == "" {
 		return nil
 	}
-	n := len(block)
+	n := len(added)
 	return &n
 }
 

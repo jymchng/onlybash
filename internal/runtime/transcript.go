@@ -40,6 +40,9 @@ type TranscriptEntry struct {
 	// the files mentioned in a prompt (mentions.go). A prompt that only looks
 	// so has 0, and nil says that nobody wrote it down (skills.CutMentions).
 	MentionBytes *int `json:"mention_bytes,omitempty"`
+	// CommandBytes is the same for the start of Content: the marks that name
+	// the command whose instructions follow (skills.CommandMarks).
+	CommandBytes *int `json:"command_bytes,omitempty"`
 }
 
 // transcriptFile is the on-disk envelope. A bare JSON array is also accepted
@@ -203,6 +206,9 @@ func (t *Transcript) Append(e TranscriptEntry) {
 	}
 	if e.MentionBytes == nil && strings.HasSuffix(e.Content, skills.MentionsClose) {
 		e.MentionBytes = new(int) // pasted, or from a hook or a command
+	}
+	if e.CommandBytes == nil && strings.HasPrefix(e.Content, "<command-name>") {
+		e.CommandBytes = new(int)
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()

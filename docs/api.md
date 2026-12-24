@@ -993,7 +993,10 @@ the end of the prompt's transcript entry, between `<mentioned-files>` and
 `</mentioned-files>`: a line for each, an empty line, the contents. The entry's
 `mention_bytes` is the length of that part (from `\n\n<mentioned-files>` on). Go by
 it and not by the marks, which can stand in a pasted text too; an entry that only
-looks so has 0, and one of v0.8.166 has no number. Limits and
+looks so has 0, and one of an older version has no number. `command_bytes` is the
+same for the start of a prompt that ran a skill or command: the length of
+`<command-name>/name</command-name>`, a line end, and with arguments
+`<command-args>…</command-args>` and a line end. Limits and
 rules are in [tui.md](tui.md#files-in-a-prompt). Outside the working folders a
 file must be in `named_files` too. `file_mentions_off` = `true` only names the
 files. Ignored where `named_files` is.
