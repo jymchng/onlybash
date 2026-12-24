@@ -329,6 +329,7 @@ type model struct {
 	keymap       map[string]string  // keybindings.json: key → key it stands for, or "none"
 	backgrounded *BackgroundedError // set by /background; Run returns it
 	skillList    []skills.Skill     // this project's skills (extensions.go)
+	toldReplaced map[string]bool    // builtins whose replacement by the project was said (runSkill)
 	skillCmds    []slashCommand     // their slash-menu rows
 	mcpStatus    []mcp.Status       // MCP servers, as last fetched
 	shellMode    bool               // "!" typed on an empty prompt; see shell.go

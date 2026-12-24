@@ -68,6 +68,11 @@ func TestUsageSheetSpending(t *testing.T) {
 		ByModel:   []core.SpendingGroup{{Name: "big", Tokens: 900, CostUSD: usd(1.496)}, {Name: "small", Tokens: 100, CostUSD: usd(0.004)}, {Name: "new", Tokens: 500, UnpricedTokens: 500}}}
 	finish(press(rune1('d')))
 	sees("All conversations, today", "$1.50 + unknown", "1.5k tokens", "/work/a", "(no project)", "<$0.01", "Deleted conversations count", "--no-session-persistence do not", "modelPricing")
+	m.width, m.height = 60, 24 // the list is longer than the window: its keys show all the same
+	if text := strings.Join(strings.Fields(stripANSI(m.renderInfoSheet(60))), " "); !strings.Contains(text, "more") || !strings.Contains(text, "d today · w 7 days · m 30 days · r reload") {
+		t.Errorf("the keys are out of sight:\n%s", text)
+	}
+	m.width, m.height = 100, 60
 	for _, l := range strings.Split(stripANSI(m.renderInfoSheet(100)), "\n") {
 		if strings.Contains(l, "new ") && (strings.Contains(l, "$") || !strings.Contains(l, "unknown")) {
 			t.Errorf("a model without a price: %q", l)

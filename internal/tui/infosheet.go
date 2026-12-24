@@ -176,6 +176,9 @@ func (m *model) renderInfoSheet(width int) string {
 	if s.tabs[s.tab] == "Config" {
 		hint = "enter to change Editor mode · " + hint
 	}
+	if s.tabs[s.tab] == "Usage" && m.spending != nil { // here, as the list is longer than the window
+		hint = "d today · w 7 days · m 30 days · r reload · " + hint
+	}
 	if len(s.tabs) == 1 {
 		hint = "esc to close"
 		if s.tabs[0] == "Goals" && m.flow != nil && m.flow.goals != nil {

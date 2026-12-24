@@ -1,0 +1,30 @@
+[38;5;205m● [39mHello from the stand-in. You said: hello
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m   Status   Config  [1;7m Usage [0m  Stats
+
+  [1mContext window[0m
+  [38;5;241m░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░[39m  0% used
+  [38;5;241m/compact frees it · /autocompact sets when it happens by[39m
+    [38;5;241mitself[39m
+
+  [1mSession[0m
+  [1mEstimated cost:[0m         unknown (no price for this
+                          model: set modelPricing)
+  [1mTotal duration (API):[0m   0s
+  [1mTotal duration (wall):[0m  7s
+  [1mTurns:[0m                  1
+  [1mUsage:[0m                  120 tokens
+  [1mPrompt cache:[0m           not reported by this provider
+
+  [1mAll conversations, the last 7 days[0m
+    Total                              unknown  120 tokens
+
+  By day
+    2026-12-24                         unknown  120 tokens
+
+  [38;5;241m↓ 13 more[39m
+
+  [38;5;241m←/→ to switch · esc to close[39m
+

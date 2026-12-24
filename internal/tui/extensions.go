@@ -16,6 +16,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -190,7 +191,11 @@ func skillCommands(list []skills.Skill) []slashCommand {
 			continue
 		}
 		desc := strings.Join(strings.Fields(s.Description), " ")
-		out = append(out, slashCommand{Name: "/" + s.Name, Description: desc + " (" + string(s.Scope) + ")", Skill: true, Hint: s.ArgumentHint})
+		c := slashCommand{Name: "/" + s.Name, Description: desc + " (" + string(s.Scope) + ")", Skill: true, Hint: s.ArgumentHint}
+		if c.Replaces = s.Scope == skills.ScopeProject && (fullCommandName(c.Name) != c.Name || hasCommand(slashCommands, c.Name)); c.Replaces {
+			c.Description = "Replaces the built-in one · " + c.Description // first: a narrow menu cuts the end
+		}
+		out = append(out, c)
 	}
 	return out
 }
@@ -350,7 +355,16 @@ func (m *model) runSkill(name, args string) tea.Cmd {
 		return nil
 	}
 	text := strings.TrimSpace(name + " " + args)
-	m.addPrompt(text)
+	own := slices.ContainsFunc(m.skillCmds, func(c slashCommand) bool { return c.Name == name && c.Replaces })
+	if own && !m.toldReplaced[name] {
+		if m.toldReplaced == nil {
+			m.toldReplaced = map[string]bool{}
+		}
+		m.toldReplaced[name] = true
+		m.sessionReply(text, "This is the project's own "+name+", in place of the built-in one. /skills can switch it off.", false)
+	} else {
+		m.addPrompt(text)
+	}
 	m.startTurn()
 	return m.submitTyped(text)
 }

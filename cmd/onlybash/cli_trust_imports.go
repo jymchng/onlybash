@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -38,14 +40,21 @@ func askAboutImports(dir string, again bool, in *bufio.Reader, w, stderr io.Writ
 	if len(outside) == 0 {
 		return
 	}
-	fmt.Fprintln(w, "\nInstruction files of this project import files from outside the folder:")
+	say(w, "\nInstruction files of this project import files from outside the folder:\n")
 	for _, f := range outside[:min(len(outside), importsShown)] {
-		fmt.Fprintf(w, "  %s\n    from @%s in %s\n", termtext.Printable(f.File.Path()), termtext.Printable(f.Named), termtext.Printable(f.From))
+		fmt.Fprintf(w, "  %s\n", termtext.Printable(f.File.Path()))
+		from, in := "    from @"+termtext.Printable(f.Named)+" in", termtext.Printable(f.From)
+		if wide := termtext.Width(w); wide > 0 && ansi.StringWidth(from+" "+in) > wide {
+			in = "\n      " + in // whole, on a row of its own
+		} else {
+			in = " " + in
+		}
+		fmt.Fprintln(w, from+in)
 	}
 	if n := len(outside) - importsShown; n > 0 {
 		fmt.Fprintf(w, "  and %d more\n", n)
 	}
-	fmt.Fprint(w, "\nYes sends them to the model with every task here, with what they import and whatever such files the project names later. No leaves them out. You are asked once.\nLoad files from outside this folder? [y/n] ")
+	say(w, "\nYes sends them to the model with every task here, with what they import and whatever such files the project names later. No leaves them out. You are asked once.\nLoad files from outside this folder? [y/n] ")
 	line, _ := in.ReadString('\n')
 	yes := false
 	switch strings.ToLower(strings.TrimSpace(line)) {

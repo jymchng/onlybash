@@ -73,7 +73,8 @@ without a `description`.
 **Names of built-in commands.** As in Claude Code, a skill or command of yours
 replaces the built-in one of the same name in the TUI: with
 `.claude/commands/usage.md`, `/usage` runs yours. Set it to `off` in `/skills`
-to get the built-in one back.
+to get the built-in one back. When the command is the project's, the menu says
+"Replaces the built-in one", and the first use in a session says so too.
 
 **Differences from Claude Code:**
 
