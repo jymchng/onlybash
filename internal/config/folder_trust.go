@@ -222,7 +222,7 @@ func folderOf(path string) string {
 func (s *Settings) risky() map[string]any {
 	t := *s
 	t.RemoteHosts, t.Fabric, t.Sandbox, t.AgentDefinitions, t.AgentModels = nil, nil, nil, nil, nil
-	t.VimInsertModeRemaps = nil
+	t.VimInsertModeRemaps, t.BudgetExceededCommand = nil, ""
 	safe := t.narrowed()
 	safe.MCPServers, safe.AvailableModels, safe.SkillOverrides = nil, nil, nil
 	if autonomy(t.Mode) > 0 {

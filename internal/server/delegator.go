@@ -107,7 +107,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		meta["background"] = "true"
 		meta[runtime.UnattendedKey] = "true"
 	}
-	for _, k := range []string{runtime.UnattendedKey, runtime.SkipCriticalRmKey, runtime.SkipMountedRmKey} {
+	for _, k := range []string{runtime.UnattendedKey, runtime.SkipCriticalRmKey, runtime.SkipMountedRmKey, fallbackModelKey} {
 		if v := d.parent.Metadata[k]; v != "" {
 			meta[k] = v
 		}

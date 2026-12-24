@@ -1,0 +1,30 @@
+  Line 67 of a long answer.
+  Line 68 of a long answer.
+  Line 69 of a long answer.
+  Line 70 of a long answer.
+  Line 71 of a long answer.
+  Line 72 of a long answer.
+  Line 73 of a long answer.
+  Line 74 of a long answer.
+  Line 75 of a long answer.
+  Line 76 of a long answer.
+  Line 77 of a long answer.
+  Line 78 of a long answer.
+  Line 79 of a long answer.
+
+✻ Brewed for 0s · 120 tokens
+
+❯ this is too much for it
+
+✗ The conversation is too long for the model (HTTP 400). standin says: The input token count
+  (300000) exceeds the maximum number of tokens allowed (262144).
+
+❯ this is much too big
+
+✗ The conversation is too long for the model (HTTP 400). standin says: The input token count
+  (300000) exceeds the maximum number of tokens allowed (262144).
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

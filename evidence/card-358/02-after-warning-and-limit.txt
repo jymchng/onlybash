@@ -1,0 +1,46 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-358/w1/proj
+
+❯ Hello one
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Hello one
+
+✻ Brewed for 0s · 1.0M tokens · $1.00
+
+❯ Hello two
+
+⚠ $2.00 of this conversation's $2.40 budget is spent (83%). It ends there; the setting
+  defaultSessionBudgetUsd raises it
+Thought for 0s
+
+● Hello from the stand-in. You said: Hello two
+
+✻ Pondered for 0s · 1.0M tokens · $1.00
+
+❯ Hello three
+
+✗ budget exceeded: this conversation cost $3.0001 of its $2.40 (setting defaultSessionBudgetUsd).
+  Raise the setting to go on, or start a new conversation
+
+❯ Hello four
+
+✗ budget exceeded: this conversation cost $3.0001 of its $2.40 (setting defaultSessionBudgetUsd).
+  Raise the setting to go on, or start a new conversation
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · Context left until auto-compact: 0% · ← for agents
+

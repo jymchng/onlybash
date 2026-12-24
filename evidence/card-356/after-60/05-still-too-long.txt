@@ -1,0 +1,30 @@
+✻ Brewed for 0s · 120 tokens
+
+❯ this is too much for it
+
+✻ Compacting conversation…
+
+✻ Conversation compacted · 100 → 127 tokens
+Thought for 0s
+
+● Hello from the stand-in. You said: ions. Continue with the
+  last task you were asked to work on.
+
+✻ Pondered for 0s · 240 tokens
+
+❯ this is much too big
+
+✻ Compacting conversation…
+
+✻ Conversation compacted · 100 → 126 tokens
+
+✗ The conversation is still too long for big-1 after it was
+  summarised to about 126 tokens. Start a new one with
+  /clear, or pick a model that reads more with /model.
+  standin says: The input token count (300000) exceeds the
+  maximum number of tokens allowed (262144).
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

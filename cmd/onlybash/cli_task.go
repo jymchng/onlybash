@@ -10,6 +10,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/tui"
 )
 
 func init() { subcommands["task"] = runTask }
@@ -300,7 +301,7 @@ func watchFinish(ctx context.Context, c *client.Client, taskID string, stdout, s
 			detail = fmt.Sprintf(" · %s tokens", humanTokens(tokens))
 		}
 		if cost > 0 {
-			detail += fmt.Sprintf(" · $%.2f", cost)
+			detail += " · " + tui.Dollars(cost)
 		}
 		fmt.Fprintf(stdout, "\n%s\n", st.dim(fmt.Sprintf("✻ %s for %s%s", costVerb(0), elapsed, detail)))
 	case core.TaskFailed:

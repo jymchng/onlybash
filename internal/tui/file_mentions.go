@@ -38,6 +38,12 @@ func findMentions(text string) []string {
 			break
 		}
 		word, end := shellWord(text, i+1)
+		if end < len(text) && text[end] == '#' { // behind quotes: @"my notes.txt"#10-20
+			tail, at := shellWord(text, end)
+			if _, _, _, ok := core.MentionLines(word + tail); ok {
+				word, end = word+tail, at
+			}
+		}
 		if word != "" && !strings.ContainsAny(word, "\n\x00") && !slices.Contains(out, word) {
 			out = append(out, word)
 		}
@@ -54,8 +60,12 @@ func (m *model) fileMentions(text string) []string {
 	p.endBurst()
 	bare := strings.NewReplacer(`\`, "", "'", "", `"`, "", "`", "").Replace
 	return slices.DeleteFunc(findMentions(text), func(w string) bool {
+		file, _, _, ok := core.MentionLines(w)
+		if !ok {
+			file = w
+		}
 		return p.pastesLost || m.namesOther(w) || slices.ContainsFunc(p.pasted, func(s string) bool {
-			return s != argument && strings.Contains(bare(s), "@"+bare(w))
+			return s != argument && strings.Contains(bare(s), "@"+bare(file))
 		})
 	})
 }
@@ -100,6 +110,9 @@ func ArgumentMentions(argument, workspace string, addDirs []string) string {
 func withoutRead(prompt string, files []string) string {
 	for _, w := range findMentions(prompt) {
 		if slices.ContainsFunc(files, func(l string) bool { return strings.Contains(l, " "+w+" (") }) {
+			if file, _, _, ok := core.MentionLines(w); ok {
+				prompt = strings.ReplaceAll(prompt, `@"`+file+`"`+w[len(file):], "")
+			}
 			prompt = strings.ReplaceAll(strings.ReplaceAll(prompt, `@"`+w+`"`, ""), "@"+w, "")
 		}
 	}

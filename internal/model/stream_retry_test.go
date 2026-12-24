@@ -122,7 +122,7 @@ func TestAnthropicOverloadedRetriedThenRateLimited(t *testing.T) {
 	srv, calls := anthropicServer(t, over)
 	p, _ := NewAnthropic(ProviderConfig{APIKey: "k", BaseURL: srv.URL, Model: "test-model"})
 	_, err := p.Complete(context.Background(), Request{Messages: []Message{{Role: RoleUser, Content: "hi"}}})
-	if !errors.Is(err, ErrRateLimited) || int(calls.Load()) != streamRetryAttempts() {
+	if !errors.Is(err, ErrRateLimited) || !errors.Is(err, ErrUnavailable) || int(calls.Load()) != streamRetryAttempts() {
 		t.Fatalf("err %v after %d calls", err, calls.Load())
 	}
 }

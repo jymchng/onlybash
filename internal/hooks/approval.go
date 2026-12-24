@@ -149,8 +149,8 @@ func (s *approvals) remove(project, file string) {
 
 // contentHash is the pinned hash of a file's hooks. The file's name is part
 // of it, so an approval of one file never covers another. version is 2 for a
-// file with session events: who approved it before OnlyBash had them was told
-// that they do not run.
+// file with session events and 3 for one with StopFailure (eventVersion): who
+// approved it before OnlyBash had them was told that they do not run.
 func contentHash(version int, file string, canon []byte) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "onlybash-hooks-v%d\n%s\n", version, file)

@@ -632,7 +632,7 @@ func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, co
 	line := fmt.Sprintf("✻ %s for %s · %s tokens", verb, shortDuration(elapsed), humanTokens(tokens))
 	if cost > 0 {
 		// Unpriced models (no modelPricing, no price in /models) show none.
-		line += fmt.Sprintf(" · $%.2f", cost)
+		line += " · " + Dollars(cost)
 	}
 	if len(shells) > 0 && shells[0] > 0 {
 		line += " · " + plural(shells[0], "shell", "shells") + " still running"
@@ -990,12 +990,16 @@ func RenderEvent(o *Options, ev *core.Event) string {
 			replies = fmt.Sprintf("%d earlier replies have", int(n))
 		}
 		return st.dim.Render("✻ Thinking is off: "+replies+" no reasoning to send back · /compact restores it") + "\n"
+	case "model.fallback":
+		return st.yellow.Render("⚠ "+Fallback(ev.Data)) + "\n"
 	case "model.effort_off":
 		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
 	case "budget.unpriced":
 		name, _ := ev.Data["model"].(string)
 		limit, _ := ev.Data["max_cost"].(float64)
 		return st.yellow.Render("⚠ "+UnpricedBudget(name, limit)) + "\n"
+	case "budget.warning":
+		return st.yellow.Render("⚠ "+BudgetWarning(ev.Data)) + "\n"
 	case "storage.failed":
 		return st.yellow.Render("⚠ "+StorageFailed(ev)) + "\n"
 	case "snapshot.waiting":
@@ -1059,6 +1063,13 @@ func (m *model) reviewNotice(d map[string]any) string {
 		out += lines(m.styles.yellow, "⚠ ", cut)
 	}
 	return out
+}
+
+// Fallback words the model.fallback event.
+func Fallback(data map[string]any) string {
+	from, _ := data["from"].(string)
+	to, _ := data["to"].(string)
+	return core.SwitchedModel(from, to)
 }
 
 // EffortOff words the model.effort_off event: the provider refused the
