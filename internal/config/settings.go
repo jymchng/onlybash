@@ -240,6 +240,9 @@ type Settings struct {
 	// AvailableModels limits the models /model offers and agents may use
 	// (Claude Code's "availableModels"); empty allows all.
 	AvailableModels []string `json:"availableModels,omitempty"`
+	// FallbackModel lists models of the same provider to go on with, in
+	// order, when the model is not available (Claude Code's key).
+	FallbackModel []string `json:"fallbackModel,omitempty"`
 
 	// Hooks and the three switches below are kept as written, per file and
 	// never merged, so a malformed value cannot stop the file from loading:
@@ -744,6 +747,9 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.APIKeyHelper, o.APIKeyHelper)
 	if len(o.AvailableModels) > 0 {
 		s.AvailableModels = o.AvailableModels
+	}
+	if o.FallbackModel != nil {
+		s.FallbackModel = o.FallbackModel // the order counts: never mixed
 	}
 	if o.Permissions != nil {
 		if s.Permissions == nil {

@@ -1,0 +1,30 @@
+  Line 78 of a long answer.
+  Line 79 of a long answer.
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mthis is too much for it [49m
+
+[38;5;241m✻ Compacting conversation…[39m
+
+[38;5;241m✻ Conversation compacted · 100 → 127 tokens[39m
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: ions. Continue with the last task you were asked to work on.
+
+[38;5;241m✻ Pondered for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mthis is much too big [49m
+
+[38;5;241m✻ Compacting conversation…[39m
+
+[38;5;241m✻ Conversation compacted · 100 → 126 tokens[39m
+
+[38;5;203m✗ The conversation is still too long for big-1 after it was summarised to about 126 tokens. Start a[39m
+[38;5;203m  new one with /clear, or pick a model that reads more with /model. standin says: The input token[39m
+[38;5;203m  count (300000) exceeds the maximum number of tokens allowed (262144).[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

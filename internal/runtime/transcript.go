@@ -36,6 +36,9 @@ type TranscriptEntry struct {
 	// TaskID ties a prompt to the turn it started, and so to that turn's
 	// file snapshots (PRD-059). It is not sent to providers.
 	TaskID string `json:"task_id,omitempty"`
+	// Notice is a line a person sees before the entry: another model
+	// answered. It is not sent to providers.
+	Notice string `json:"notice,omitempty"`
 	// Shown is what a person sees of a user entry with more in its Content.
 	// Read it with skills.ShownOf.
 	Shown *core.Shown `json:"shown,omitempty"`

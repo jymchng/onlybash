@@ -1,0 +1,30 @@
+# When the workflow "CI" fails, says why in the summary of this run.
+name: Why CI failed
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+permissions: {}
+jobs:
+  explain:
+    # This event has secrets for forks too, so runs from forks are left out.
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # the log of the failed run
+    steps:
+      - name: get the end of the failed steps' log
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --log-failed > "$RUNNER_TEMP/all.txt"
+          tail -c 200000 "$RUNNER_TEMP/all.txt" > "$RUNNER_TEMP/log.txt"
+      - uses: jymchng/onlybash@COMMIT # the full commit id of a release, see docs/github-action.md
+        with:
+          api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          input-file: ${{ runner.temp }}/log.txt
+          prompt: |
+            This is the end of the log of a failed CI run. In at most ten
+            lines: which step failed, the error itself, and the likely cause.

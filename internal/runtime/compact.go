@@ -214,16 +214,24 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 // conversation as clipped text.
 func textSummary(ctx context.Context, complete CompleteFunc, modelName string, entries []TranscriptEntry, prompt string, res *CompactResult) (string, error) {
 	conversation := renderForSummary(entries)
-	resp, err := complete(ctx, model.Request{
-		Model:  modelName,
-		System: "You summarise conversations between a user and a coding agent so the work can continue from the summary alone.",
-		Messages: []model.Message{{
-			Role:    model.RoleUser,
-			Content: "<conversation>\n" + conversation + "\n</conversation>\n\n" + prompt,
-		}},
-	})
-	if err != nil {
-		return "", fmt.Errorf("compact: %w", err)
+	var resp *model.Response
+	for try := 1; ; try++ {
+		var err error
+		resp, err = complete(ctx, model.Request{
+			Model:  modelName,
+			System: "You summarise conversations between a user and a coding agent so the work can continue from the summary alone.",
+			Messages: []model.Message{{
+				Role:    model.RoleUser,
+				Content: "<conversation>\n" + conversation + "\n</conversation>\n\n" + prompt,
+			}},
+		})
+		if err == nil {
+			break
+		}
+		if try == 4 || !model.IsContextOverflow(err) || ctx.Err() != nil {
+			return "", fmt.Errorf("compact: %w", err)
+		}
+		conversation = clipMiddle(conversation, len(conversation)/2) // too long even for this
 	}
 	res.count(resp.Usage)
 	summary := extractSummary(resp.Message.Content)
@@ -295,25 +303,6 @@ func extractSummary(reply string) string {
 		}
 	}
 	return strings.TrimSpace(reply)
-}
-
-// isContextOverflow reports whether a provider error says the request is
-// longer than the model's context window.
-func isContextOverflow(err error) bool {
-	if err == nil {
-		return false
-	}
-	s := strings.ToLower(err.Error())
-	for _, marker := range []string{
-		"context_length_exceeded", "context length", "context window",
-		"prompt is too long", "maximum context", "too many tokens",
-		"input is too long", "request too large",
-	} {
-		if strings.Contains(s, marker) {
-			return true
-		}
-	}
-	return false
 }
 
 // contextBreakdown estimates, from their size, how the request's context
