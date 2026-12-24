@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 )
 
 // Anthropic is a Provider backed by the Anthropic Messages API.
@@ -418,16 +417,6 @@ func fromAnthropicResponse(in *anthropicResponse) *Response {
 		},
 		StopReason: stop,
 		Model:      in.Model,
-	}
-}
-
-// sleepBackoff waits for d milliseconds or until ctx is done.
-func sleepBackoff(ctx context.Context, d int) {
-	t := time.NewTimer(time.Duration(d) * time.Millisecond)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-	case <-t.C:
 	}
 }
 

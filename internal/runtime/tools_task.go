@@ -3,7 +3,10 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/model"
@@ -280,16 +283,40 @@ func transcriptRef(path string) string {
 	return "file://" + path
 }
 
-// ensureTranscriptFile persists an empty transcript so external readers always
-// find the file.
+// ensureTranscriptFile creates an empty transcript so external readers always
+// find the file. It does not wait for the disk: there is nothing in it to
+// lose, and the prompt is saved with Save just after. When the file cannot be
+// made, Save says so, or keeps the transcript until it can be.
 func ensureTranscriptFile(tr *Transcript) error {
-	if tr.Path() == "" {
+	path := tr.Path()
+	if path == "" || tr.unsaved.exists(path) {
 		return nil
 	}
-	if !tr.unsaved.exists(tr.Path()) {
+	if createTranscriptFile(path) != nil {
 		return tr.Save()
 	}
 	return nil
+}
+
+// createTranscriptFile makes the file of an empty transcript, unless another
+// turn of the conversation was first.
+func createTranscriptFile(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	defer lockTranscript(path)()
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(transcriptHead + transcriptEmpty)
+	if err = errors.Join(err, f.Close()); err != nil {
+		_ = os.Remove(path) // a full disk took only a part of it
+	}
+	return err
 }
 
 // agentNotice tells the parent that a background agent finished, with its

@@ -3,6 +3,7 @@ package runtime
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -118,5 +119,55 @@ func TestRetryNeverWritesAnOlderState(t *testing.T) {
 	wg.Wait()
 	if got := openShared(t, path); got.Len() != 43 || u.Len() != 0 {
 		t.Fatalf("%d of 43 entries: %s", got.Len(), texts(got))
+	}
+}
+
+// The empty transcript of a new conversation is made without waiting for the
+// disk; when it cannot be made, the conversation starts all the same.
+func TestNewTranscriptWithAndWithoutRoom(t *testing.T) {
+	dir := t.TempDir()
+	var u Unsaved
+	path := filepath.Join(dir, "a", "transcript.json")
+	tr, err := u.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := transcriptWrites.Load()
+	if err := ensureTranscriptFile(tr); err != nil {
+		t.Fatal(err)
+	}
+	if n := transcriptWrites.Load() - before; n != 0 {
+		t.Errorf("it waited for the disk %d times", n)
+	}
+	if got := openShared(t, path); got.Len() != 0 {
+		t.Errorf("%d entries in a new transcript", got.Len())
+	}
+
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("no folder refuses a new file here")
+	}
+	full := filepath.Join(dir, "full")
+	if err := os.Mkdir(full, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	path = filepath.Join(full, "transcript.json")
+	if tr, err = u.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureTranscriptFile(NewTranscript(path)); err == nil {
+		t.Error("nothing keeps the transcript, and no error")
+	}
+	if err := ensureTranscriptFile(tr); err != nil || u.Len() != 1 {
+		t.Fatalf("%v, %d wait", err, u.Len())
+	}
+	addSaved(t, tr, sharedEntry(model.RoleUser, "t0", "p0", 1))
+	if err := os.Chmod(full, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.Retry(); err != nil || u.Len() != 0 {
+		t.Fatalf("%v, %d wait", err, u.Len())
+	}
+	if got := texts(openShared(t, path)); got != "p0" {
+		t.Errorf("in the file: %q", got)
 	}
 }
