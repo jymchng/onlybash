@@ -1,0 +1,29 @@
+› From main
+
+❯ Write it, then tell bob.
+
+● Ran 1 shell command, used 3 tools (ctrl+o to expand)
+  ⎿  SendMessage(bob)
+Thought for 9s, ran 1 shell command, used 3 tools
+
+● The parser is written.
+
+✻ Brewed for 9s · 3.1k tokens
+
+❯ Does it take empty input?
+
+Thought for 0s
+
+● Yes, it returns an empty tree.
+
+✻ Pondered for 0s · 1.2k tokens
+
+
+
+───────────────────────────────────────── Write the parser ─
+❯ Message @ann…
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · ← for agents · ↓ to manage
+  ◯ main
+  ◯ bob  Bash(sleep 25)                                 16s
+  ● ann  Idle · Write the parser         9s · ↓ 3.1k tokens
