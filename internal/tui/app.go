@@ -3193,11 +3193,11 @@ func Run(ctx context.Context, opts Options) error {
 	if fm != nil && err == nil && fm.backgrounded != nil {
 		return fm.backgrounded
 	}
-	if ok && err == nil && fm.moved != nil {
+	if fm != nil && err == nil && fm.moved != nil {
 		if fm.notes != nil {
 			fm.notes.Close() // else the next client reads that another terminal shows this too
 		}
-		fm.moved.from = &fm
+		fm.moved.from = fm
 		return fm.moved
 	}
 	if hungUp.Load() {
