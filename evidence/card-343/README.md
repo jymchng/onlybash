@@ -19,3 +19,4 @@ left and came back with `--continue`; made the window 60 wide and wide again; ty
 | 06, 07 | after, reopened: the pasted text is whole, and only `Read docs/note.txt (2 lines)` is a line of its own |
 | 08 | after: `/rewind 1` puts back the whole text |
 | 09 | after, with the hook, reopened: its text is text, and the real line is there |
+| 10 | after: a conversation that v0.8.166 wrote, with a real mention, keeps its line |
