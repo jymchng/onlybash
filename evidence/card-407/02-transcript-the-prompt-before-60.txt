@@ -1,0 +1,30 @@
+❯ run: seq 1 12; echo done
+
+                                           18:18 · standin-1
+● Bash(seq 1 12; echo done)
+  ⎿  1
+     2
+     3
+     4
+     5
+     6
+     7
+     8
+     9
+     10
+     11
+     12
+     done
+
+                                           18:18 · standin-1
+● The command said:
+  {"duration_ms":2,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"1\n2\n3\n4\n5\n6\n7\n8\n9\n1
+  0\n11\n12\ndone\n","timed_out":false}
+
+❯ run: ls /nope
+
+  ↓ 9 more lines below · scroll down to follow
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o to close · ? for keys
+

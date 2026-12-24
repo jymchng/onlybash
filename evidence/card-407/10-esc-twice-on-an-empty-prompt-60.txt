@@ -1,0 +1,30 @@
+  ":false,"stderr":"","stdout":"1\n2\n3\n4\n5\n6\n7\n8\n9\n1
+  0\n11\n12\ndone\n","timed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: ls /nope
+
+● Bash(ls /nope)
+  ⎿  Error: Exit code 2
+     ls: cannot access '/nope': No such file or directory
+Thought for 0s, listed 1 directory · 1 failed
+
+● The command said:
+  {"duration_ms":20,"exit_code":2,"ok":true,"output_truncate
+  d":false,"stderr":"ls: cannot access '/nope': No such file
+  or directory\n","stdout":"","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ /rewind
+  ⎿  Rewind the conversation to before a prompt with /rewind
+     <n>; /rewind <n> files puts back the files changed
+     since, /rewind <n> both does both:
+      1. run: seq 1 12; echo done
+      2. run: ls /nope
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

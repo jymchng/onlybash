@@ -615,6 +615,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			Reasoning: resp.Message.Reasoning,
 			Notice:    st.notice,
 			Timestamp: now(),
+			Model:     replied,
 		}
 		st.notice = ""
 		tr.Append(assistant)
