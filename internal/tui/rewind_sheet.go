@@ -20,6 +20,7 @@ import (
 
 // rewindSheet is an open preview.
 type rewindSheet struct {
+	_       [0]func()
 	command string
 	scope   string // files or both
 	n       int
@@ -37,6 +38,7 @@ type rewindPreviewMsg struct{ sheet *rewindSheet }
 
 // rewindChoice is one answer the sheet offers.
 type rewindChoice struct {
+	_          [0]func()
 	label      string
 	onConflict string // "" leaves
 }
@@ -249,9 +251,7 @@ func (m *model) renderRewindSheet(width int) string {
 		width = 80
 	}
 	var b textBuilder
-	line := func(text string) {
-		b.WriteString("  " + ansi.Truncate(text, max(10, width-4), "…") + "\n")
-	}
+	line := cutLines(&b, "  ", max(10, width-4))
 	para := func(text string) {
 		for _, l := range strings.Split(ansi.Wrap(text, max(10, width-4), "/"), "\n") {
 			b.WriteString("  " + l + "\n")

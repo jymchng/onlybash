@@ -59,6 +59,8 @@ func (f *searchState) counter() string {
 
 // searchLines returns the lines the body area draws: the viewed agent's
 // transcript, or the main conversation.
+//
+//go:noinline
 func (m *model) searchLines() []string { return m.displayLines() }
 
 // openSearch opens the search prompt, keeping the composer's draft. A query
@@ -165,6 +167,8 @@ func (m *model) recomputeSearchLines(lines []string) {
 }
 
 // viewportHeight is the transcript's visible height, as bodyView gets it.
+//
+//go:noinline
 func (m *model) viewportHeight() int {
 	avail := m.height - 8
 	if m.metrics != nil && m.metrics.avail > 0 {

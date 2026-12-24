@@ -75,8 +75,7 @@ func (m *model) errText(err error, again string) string {
 // errTextLater is errText for a command or a panel that calls it outside the
 // update loop: it reads a copy, not the model that changes meanwhile.
 func (m *model) errTextLater() func(err error, again string) string {
-	still := *m
-	return still.errText
+	return m.copied().errText
 }
 
 // fileErrText is errText for a file on this machine: which one, why, and what

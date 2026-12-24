@@ -15,7 +15,7 @@ import (
 // runStreamInput is --input-format stream-json: every stdin line is a user
 // message ({"type":"user","message":{"role":"user","content":...}}), run as
 // one turn of the same session, each printed as stream-json.
-func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
+func runStreamInput(ctx context.Context, opts *Options, in io.Reader) error {
 	if opts.Client == nil {
 		return errs.Errorf("no API client configured")
 	}
@@ -37,7 +37,7 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 	}()
 	first, failed := true, false
 	var turns []string
-	defer func() { endPrinted(ctx, &opts, opts.SessionID, turns...) }()
+	defer func() { endPrinted(ctx, opts, opts.SessionID, turns...) }()
 	for {
 		var line string
 		more := false
@@ -70,12 +70,12 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 			continue
 		}
 		execution := opts.turnExecution()
-		md := startMetadata(taskMetadata(&opts), opts.SessionStart)
+		md := startMetadata(taskMetadata(opts), opts.SessionStart)
 		opts.SessionStart = ""
 		// The daemon would delete the session after this message; it goes
 		// after the last one, from here.
 		delete(md, "no_session_persistence")
-		ref, err := submitPrinted(ctx, &opts, client.TaskSubmit{
+		ref, err := submitPrinted(ctx, opts, client.TaskSubmit{
 			Input: text, SessionID: opts.SessionID, Execution: &execution, Metadata: md,
 		})
 		if err != nil {

@@ -25,6 +25,7 @@ import (
 const clipboardMax = 4_000_000
 
 type exportView struct {
+	_       [0]func()
 	command string // as typed
 	all     bool
 	file    bool // the file row is chosen, else the clipboard

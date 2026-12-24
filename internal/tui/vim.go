@@ -111,6 +111,7 @@ func (v *vimEditor) load(text string, pos int) {
 	v.anchor = min(v.anchor, len(v.cells))
 }
 
+//go:noinline
 func (v *vimEditor) text() string { return strings.Join(v.cells, "") }
 
 // pos is the cursor as a rune offset.
@@ -135,6 +136,7 @@ func (v *vimEditor) forget() {
 
 // Lines.
 
+//go:noinline
 func (v *vimEditor) lineStart(i int) int {
 	for i > 0 && v.cells[i-1] != "\n" {
 		i--
@@ -142,6 +144,7 @@ func (v *vimEditor) lineStart(i int) int {
 	return i
 }
 
+//go:noinline
 func (v *vimEditor) lineEnd(i int) int {
 	for i < len(v.cells) && v.cells[i] != "\n" {
 		i++
@@ -200,6 +203,8 @@ func (v *vimEditor) atColumn(start, col int) int {
 
 // clamp keeps the cursor on a character: only INSERT mode has a place after
 // the last one.
+//
+//go:noinline
 func (v *vimEditor) clamp() {
 	v.cur = max(0, min(v.cur, len(v.cells)))
 	if v.mode != vimInsert && v.cur > v.lineStart(v.cur) && v.cur == v.lineEnd(v.cur) {
@@ -250,6 +255,7 @@ func vimClass(cell string, big bool) int {
 	return vimPunct
 }
 
+//go:noinline
 func vimIsPaste(cell string) bool {
 	return len(cell) > 1 && cell[0] == '[' && pasteTokenRE.MatchString(cell)
 }
@@ -481,6 +487,8 @@ func (v *vimEditor) repeat(count int) {
 }
 
 // replace puts cells in place of [from, to).
+//
+//go:noinline
 func (v *vimEditor) replace(from, to int, cells []string) {
 	out := make([]string, 0, len(v.cells)-(to-from)+len(cells))
 	out = append(append(append(out, v.cells[:from]...), cells...), v.cells[to:]...)
@@ -1182,6 +1190,8 @@ func (v *vimEditor) putChars(from, to int, text string) int {
 // Visual mode.
 
 // selection is the selected range [from, to).
+//
+//go:noinline
 func (v *vimEditor) selection() (from, to int) {
 	from, to = min(v.anchor, v.cur), max(v.anchor, v.cur)
 	if v.mode == vimVisualLine {

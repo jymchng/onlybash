@@ -37,6 +37,7 @@ func serverMain(args []string) int {
 	return 0
 }
 
+//go:noinline
 func buildInfo() string {
 	return fmt.Sprintf("onlybash %s (commit %s, built %s)", version, commit, date)
 }
