@@ -291,9 +291,11 @@ func TestRewindMenu(t *testing.T) {
 		t.Errorf("%v %q", s.summaries, o.input.Value())
 	}
 	// The other rows are the commands with a word.
+	all := s.entries
 	if o = typed(open("2"), "2"); o.rewindPanel != nil {
 		t.Error("the menu stays")
 	}
+	s.entries = all
 
 	// Esc ends a summary that is being made.
 	o = open("2")
