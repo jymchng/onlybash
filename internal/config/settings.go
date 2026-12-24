@@ -672,6 +672,11 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 		merged.addEffort(p, s)
 		merged.Dropped = append(merged.Dropped, s.Dropped...)
 	}
+	if c, err := SandboxChoice("."); err != nil || c != "" { // an error stops every run, which says so
+		if on, err := sandboxSetting(1, []string{"."}, flag...); err == nil {
+			merged.Sandbox = on
+		}
+	}
 	if chosen.providerFile != "" {
 		// A repository names a provider nobody here defined, perhaps in a
 		// part that was dropped: go on with the person's, and not with the

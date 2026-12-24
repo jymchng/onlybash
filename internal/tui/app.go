@@ -1412,6 +1412,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case stoppedMsg:
 		return m, m.applyStopped(&msg)
 
+	case sandboxReadyMsg:
+		m.applySandboxReady(msg)
+		return m, nil
 	case agentsListedMsg:
 		m.applyAgentsListed(&msg)
 		return m, nil

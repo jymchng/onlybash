@@ -31,13 +31,14 @@ import (
 var settingsTabs = []string{"Status", "Config", "Usage", "Stats"}
 
 type infoSheet struct {
-	help   bool
-	tabs   []string
-	tab    int
-	scroll int
-	log    *changelogView // the Changelog tab
-	export *exportView    // the Export tab
-	cut    []string       // instruction files the model gets in part, or large ones
+	help    bool
+	tabs    []string
+	tab     int
+	scroll  int
+	log     *changelogView // the Changelog tab
+	export  *exportView    // the Export tab
+	sandbox *sandboxView   // the Sandbox tab
+	cut     []string       // instruction files the model gets in part, or large ones
 }
 
 // openInfo opens the sheet on a tab: one of settingsTabs, or "Goal".
@@ -72,6 +73,10 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		// The footer's permission cycle stays available while a sheet is
 		// open, including the goal-max Goals tab.
 		return m.cyclePermission()
+	}
+	if s.sandbox != nil {
+		m.handleSandboxKey(msg)
+		return nil
 	}
 	if s.export != nil {
 		return m.handleExportKey(msg)
@@ -169,6 +174,8 @@ func (m *model) renderInfoSheet(width int) string {
 		lines = m.statsTab()
 	case "Export":
 		lines = m.exportTab(width)
+	case "Sandbox":
+		lines = m.sandboxTab()
 	case "Changelog":
 		lines = m.changelogTab(width)
 	}
@@ -201,6 +208,9 @@ func (m *model) renderInfoSheet(width int) string {
 		hint = "esc to close"
 		if s.tabs[0] == "Goals" && m.flow != nil && m.flow.goals != nil {
 			hint = goalsHint
+		}
+		if s.sandbox != nil {
+			hint = "↑/↓ to select · enter to choose · esc to cancel"
 		}
 		if s.export != nil {
 			hint = s.export.hint()

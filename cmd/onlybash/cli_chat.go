@@ -28,6 +28,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/server"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
@@ -1042,6 +1043,16 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	opts.OpenDebug = func() (string, error) {
 		path, _, err := openDebugLog("") // until the client ends
 		return path, err
+	}
+	opts.TrySandbox = func(ctx context.Context) error {
+		st, err := config.LoadSettings()
+		if err != nil {
+			return err
+		}
+		if !st.Sandbox.On() {
+			st.Sandbox = &config.SandboxSettings{Mode: sandbox.ModeWorkspaceWrite}
+		}
+		return trySandbox(ctx, st)
 	}
 	if cf.server == "" {
 		// /restart-daemon (PRD-052): restart, then the client rebinds.

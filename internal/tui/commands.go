@@ -64,6 +64,8 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return m.fetchControlSocket()
 	case "/stop":
 		return m.stopCommand()
+	case "/sandbox":
+		return m.sandboxCommand(args)
 	case "/debug":
 		return m.debugCommand(args)
 	case "/list-agents":
