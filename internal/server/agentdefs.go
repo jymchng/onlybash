@@ -13,6 +13,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -118,7 +119,7 @@ func (d *delegator) define(child *core.Agent, file *agentdefs.Definition, parent
 	}
 	tools, readOnly, warnings, err := agentTools(file, d.exec.engineOpts.FileTools)
 	if err != nil {
-		return nil, fmt.Errorf("agent %s (%s): %w", file.Name, file.Path, err)
+		return nil, errs.Errorf("agent %s (%s): %w", file.Name, file.Path, err)
 	}
 	def.tools = strings.Join(tools, ",")
 	def.warnings = append(def.warnings, warnings...)
@@ -232,7 +233,7 @@ func agentTools(def *agentdefs.Definition, fileTools bool) (tools []string, read
 	}
 	switch {
 	case !known:
-		return nil, false, nil, fmt.Errorf("none of its tools exist here: %s", strings.Join(unknown, ", "))
+		return nil, false, nil, errs.Errorf("none of its tools exist here: %s", strings.Join(unknown, ", "))
 	case has("bash"):
 	case has("edit", "write") && !fileTools:
 		return nil, false, nil, errors.New("its tools include Edit or Write but not Bash, and files are edited with bash here: add Bash to tools")

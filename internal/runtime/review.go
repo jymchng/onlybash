@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -53,11 +54,11 @@ func parseReviewArgs(command, line string) (reviewArgs, error) {
 			a.fix = true
 		case strings.HasPrefix(word, "-"):
 			if code {
-				return a, fmt.Errorf("/%s has no option %s. It takes --fix, an effort level (low, medium, high, xhigh, max) and a branch, commit, range or path", command, word)
+				return a, errs.Errorf("/%s has no option %s. It takes --fix, an effort level (low, medium, high, xhigh, max) and a branch, commit, range or path", command, word)
 			}
-			return a, fmt.Errorf("/%s has no option %s. It takes a branch, commit, range or path", command, word)
+			return a, errs.Errorf("/%s has no option %s. It takes a branch, commit, range or path", command, word)
 		case code && word == "ultra":
-			return a, fmt.Errorf("there is no ultra review here: it is a cloud service of Claude Code. The levels are low, medium, high, xhigh and max")
+			return a, errs.Errorf("there is no ultra review here: it is a cloud service of Claude Code. The levels are low, medium, high, xhigh and max")
 		case code && a.effort == "" && (word == "low" || word == "medium" || word == "high" || word == "xhigh" || word == "max"):
 			a.effort = word
 		default:
@@ -111,11 +112,11 @@ func (g reviewGit) exec(out *diffFiles, args ...string) (string, error) {
 	case errors.Is(err, sandbox.ErrDenied):
 		return "", errors.New("commands are turned off here, so git cannot be asked what changed")
 	case err != nil:
-		return "", fmt.Errorf("git could not be run: %w", err)
+		return "", errs.Errorf("git could not be run: %w", err)
 	case res == nil:
 		return "", errors.New("git could not be run")
 	case res.TimedOut:
-		return "", fmt.Errorf("git %s took longer than %s", args[0], reviewTimeout)
+		return "", errs.Errorf("git %s took longer than %s", args[0], reviewTimeout)
 	case res.ExitCode == 127:
 		return "", errors.New("git is not installed where commands run")
 	case res.ExitCode != 0:
@@ -181,7 +182,7 @@ func (g reviewGit) findScope(command string, a reviewArgs) (*reviewScope, error)
 	if _, err := g.line("rev-parse", "--show-toplevel"); err != nil {
 		var no *gitRefusal
 		if errors.As(err, &no) && (no.says == "" || strings.Contains(no.says, "not a git repository")) {
-			return nil, fmt.Errorf("/%s looks at what changed in a git repository, and this folder is in none", command)
+			return nil, errs.Errorf("/%s looks at what changed in a git repository, and this folder is in none", command)
 		}
 		return nil, err
 	}
@@ -209,9 +210,9 @@ func (g reviewGit) findScope(command string, a reviewArgs) (*reviewScope, error)
 		case rest != "":
 			s.focus = target
 		case prNumber.MatchString(target):
-			return nil, fmt.Errorf("%s is no branch, commit or path here. Pull requests are not fetched: check the branch out, then run /%s", target, command)
+			return nil, errs.Errorf("%s is no branch, commit or path here. Pull requests are not fetched: check the branch out, then run /%s", target, command)
 		default:
-			return nil, fmt.Errorf("%s is no branch, commit, range or path here. For a deleted file: /%s -- %s", target, command, target)
+			return nil, errs.Errorf("%s is no branch, commit, range or path here. For a deleted file: /%s -- %s", target, command, target)
 		}
 	}
 	return s, g.pendingScope(s)
@@ -237,7 +238,7 @@ func (g reviewGit) revScope(s *reviewScope, word string) (bool, error) {
 				if g.isPath(word) {
 					return false, nil // ../other
 				}
-				return false, fmt.Errorf("%s in %s is no branch or commit here", side, word)
+				return false, errs.Errorf("%s in %s is no branch or commit here", side, word)
 			}
 		}
 		if from == "" && to == "" {
@@ -277,7 +278,7 @@ func (g reviewGit) revScope(s *reviewScope, word string) (bool, error) {
 	}
 	base := g.defaultBranch()
 	if base == "" {
-		return false, fmt.Errorf("there is no default branch to compare %s with. Name both: BASE...%s", word, word)
+		return false, errs.Errorf("there is no default branch to compare %s with. Name both: BASE...%s", word, word)
 	}
 	s.diff, s.what = []string{base + "..." + word}, "the changes of "+word+" since "+base
 	s.none = fmt.Sprintf("No changes to review: %s has nothing that %s does not have. To compare your branch with it: %s...HEAD", word, base, word)

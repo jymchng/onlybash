@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -114,7 +114,7 @@ func (p *providerSet) forAgent(name string) (model.Provider, error) {
 	name = firstNonEmpty(name, cfg.Provider)
 	key, _, ok := cfg.LookupProvider(name)
 	if !ok && unread != nil {
-		return nil, fmt.Errorf("provider %q is not known, and the settings cannot be read: %w", name, unread)
+		return nil, errs.Errorf("provider %q is not known, and the settings cannot be read: %w", name, unread)
 	}
 	if !ok {
 		return nil, errors.New(config.NotDefined(name))
@@ -136,7 +136,7 @@ func (p *providerSet) forAgent(name string) (model.Provider, error) {
 		if problem := cfg.ProviderProblem(key); problem != "" {
 			return nil, errors.New(problem + ifSetSince(cfg, key))
 		}
-		return nil, fmt.Errorf("provider %s: %w (to check the settings: onlybash config check)", key, err)
+		return nil, errs.Errorf("provider %s: %w (to check the settings: onlybash config check)", key, err)
 	}
 	p.providers[key] = builtProvider{prov, pc}
 	return prov, nil
@@ -316,9 +316,9 @@ func (s *Server) noProvider() error {
 		}
 	}
 	if s.providerErr != nil {
-		return fmt.Errorf("no model provider configured: %v (run onlybash doctor; after changing settings, onlybash restart)", s.providerErr)
+		return errs.Errorf("no model provider configured: %v (run onlybash doctor; after changing settings, onlybash restart)", s.providerErr)
 	}
-	return fmt.Errorf("no model provider configured")
+	return errs.Errorf("no model provider configured")
 }
 
 // cannotRun says why this server cannot run a turn on its default provider,

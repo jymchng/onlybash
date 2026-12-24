@@ -31,6 +31,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -366,20 +367,20 @@ func (h *remoteHub) prepareWorkspace(ctx context.Context, body remoteSpawnBody) 
 			}
 			src = filepath.Join(root, "bundles", ws.Git.BundleID+".bundle")
 			if _, err := os.Stat(src); err != nil {
-				return "", fmt.Errorf("bundle %s not found on this host", ws.Git.BundleID)
+				return "", errs.Errorf("bundle %s not found on this host", ws.Git.BundleID)
 			}
 		}
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		defer cancel()
 		if out, err := exec.CommandContext(cctx, "git", "clone", "--quiet", "--", src, dest).CombinedOutput(); err != nil {
-			return "", fmt.Errorf("git clone: %v: %s", err, strings.TrimSpace(string(out)))
+			return "", errs.Errorf("git clone: %v: %s", err, strings.TrimSpace(string(out)))
 		}
 		if ref := strings.TrimSpace(ws.Git.Ref); ref != "" {
 			if strings.HasPrefix(ref, "-") {
-				return "", fmt.Errorf("bad ref %q", ref)
+				return "", errs.Errorf("bad ref %q", ref)
 			}
 			if out, err := exec.CommandContext(cctx, "git", "-C", dest, "checkout", "--quiet", ref).CombinedOutput(); err != nil {
-				return "", fmt.Errorf("git checkout %s: %v: %s", ref, err, strings.TrimSpace(string(out)))
+				return "", errs.Errorf("git checkout %s: %v: %s", ref, err, strings.TrimSpace(string(out)))
 			}
 		}
 		return dest, nil
@@ -498,7 +499,7 @@ func (h *remoteHub) updateMirror(ctx context.Context, id string, change func(*co
 			return nil, err
 		}
 		if m.Remote == nil {
-			return nil, fmt.Errorf("%s is not a mirror", id)
+			return nil, errs.Errorf("%s is not a mirror", id)
 		}
 		if !change(m) {
 			return m, nil
@@ -517,7 +518,7 @@ func (h *remoteHub) updateMirror(ctx context.Context, id string, change func(*co
 		}
 		return m, nil
 	}
-	return nil, fmt.Errorf("update mirror %s: too many concurrent updates", id)
+	return nil, errs.Errorf("update mirror %s: too many concurrent updates", id)
 }
 
 // parseMirrorRef splits "host:rest" when host is a configured host.
@@ -560,9 +561,9 @@ func (h *remoteHub) findMirror(ctx context.Context, ref string) (*core.Session, 
 	case 1:
 		return hits[0], nil
 	case 0:
-		return nil, fmt.Errorf("no session %q on %s among the sessions started from here: %w", rest, host, store.ErrNotFound)
+		return nil, errs.Errorf("no session %q on %s among the sessions started from here: %w", rest, host, store.ErrNotFound)
 	}
-	return nil, fmt.Errorf("%q names %d sessions on %s; use the id", rest, len(hits), host)
+	return nil, errs.Errorf("%q names %d sessions on %s; use the id", rest, len(hits), host)
 }
 
 func logMirror(msg string, m *core.Session, err error) {

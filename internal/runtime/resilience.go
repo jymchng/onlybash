@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -63,7 +64,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 			next := st.nextModel()
 			if next == "" {
 				if len(others) > 0 {
-					first = fmt.Errorf("%w · The fallback models did not answer either: %s", first, strings.Join(others, "; "))
+					first = errs.Errorf("%w · The fallback models did not answer either: %s", first, strings.Join(others, "; "))
 				}
 				return nil, sentAt, first
 			}

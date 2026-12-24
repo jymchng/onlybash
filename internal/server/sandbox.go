@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +12,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
 	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -25,13 +25,13 @@ import (
 func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sandbox.Policy, extraDirs []string, dataDir string, prober *sandbox.Prober) (*sandbox.Confined, error) {
 	home, err := filepath.Abs(config.Home())
 	if err != nil {
-		return nil, fmt.Errorf("sandbox: %w", err)
+		return nil, errs.Errorf("sandbox: %w", err)
 	}
 	if dataDir, err = filepath.Abs(dataDir); err != nil {
-		return nil, fmt.Errorf("sandbox: %w", err)
+		return nil, errs.Errorf("sandbox: %w", err)
 	}
 	if policy.Workspace, err = filepath.Abs(policy.Workspace); err != nil {
-		return nil, fmt.Errorf("sandbox: %w", err)
+		return nil, errs.Errorf("sandbox: %w", err)
 	}
 	c := sandbox.Confinement{
 		Mode: st.Mode, Backend: st.Backend, ProtectGit: st.ProtectGit,
@@ -62,14 +62,14 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 		for _, p := range l.from {
 			abs, err := config.ExpandHome(p)
 			if err != nil {
-				return nil, fmt.Errorf("sandbox: %s: %w", p, err)
+				return nil, errs.Errorf("sandbox: %s: %w", p, err)
 			}
 			*l.to = append(*l.to, abs)
 		}
 	}
 	if policy.Network {
 		if c.SocketDir, err = ctlsock.EnsureDir(); err != nil {
-			return nil, fmt.Errorf("sandbox: %w", err)
+			return nil, errs.Errorf("sandbox: %w", err)
 		}
 	}
 	return sandbox.NewConfined(ctx, policy, c, prober)

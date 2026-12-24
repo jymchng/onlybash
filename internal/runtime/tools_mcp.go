@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
 )
@@ -187,7 +188,7 @@ func innerArguments(raw json.RawMessage) (json.RawMessage, error) {
 	if strings.HasPrefix(text, `"`) {
 		var s string
 		if err := json.Unmarshal([]byte(text), &s); err != nil {
-			return nil, fmt.Errorf("arguments: %w", err)
+			return nil, errs.Errorf("arguments: %w", err)
 		}
 		text = strings.TrimSpace(s)
 	}
@@ -223,11 +224,11 @@ func (o *onDemandTools) server(name string) ([]ExternalTool, error) {
 	}
 	switch len(matched) {
 	case 0:
-		return nil, fmt.Errorf("unknown server %q (available: %s)", name, strings.Join(servers, ", "))
+		return nil, errs.Errorf("unknown server %q (available: %s)", name, strings.Join(servers, ", "))
 	case 1:
 		return tools, nil
 	}
-	return nil, fmt.Errorf("server name %q is ambiguous (it could be any of: %s)", name, strings.Join(matched, ", "))
+	return nil, errs.Errorf("server name %q is ambiguous (it could be any of: %s)", name, strings.Join(matched, ", "))
 }
 
 // find returns the one tool that server and name mean. It never guesses:
@@ -246,7 +247,7 @@ func (o *onDemandTools) find(server, name string) (ExternalTool, error) {
 		}
 	}
 	if len(found) == 0 {
-		return ExternalTool{}, fmt.Errorf("unknown tool %q on server %s (available: %s)", name, server, strings.Join(names, ", "))
+		return ExternalTool{}, errs.Errorf("unknown tool %q on server %s (available: %s)", name, server, strings.Join(names, ", "))
 	}
 	x := found[0]
 	// The server's own spelling is unique even when the safe one is not.
@@ -256,7 +257,7 @@ func (o *onDemandTools) find(server, name string) (ExternalTool, error) {
 		if x.Tool != mcp.SafeName(x.Tool) {
 			hint = fmt.Sprintf("%q is one of them", x.Tool)
 		}
-		return ExternalTool{}, fmt.Errorf("tool name %q is ambiguous: several tools have it once unsafe characters are replaced; %s", name, hint)
+		return ExternalTool{}, errs.Errorf("tool name %q is ambiguous: several tools have it once unsafe characters are replaced; %s", name, hint)
 	}
 	return x, nil
 }

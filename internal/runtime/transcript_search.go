@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // searchBlock is how much of a file is read before the search looks at
@@ -105,7 +105,7 @@ func (s *TranscriptSearch) File(ctx context.Context, path string) (*TranscriptMa
 	}
 	m, err := s.decode(json.NewDecoder(r))
 	if err != nil && ctx.Err() == nil {
-		return nil, fmt.Errorf("transcript is damaged: %w", err)
+		return nil, errs.Errorf("transcript is damaged: %w", err)
 	}
 	return m, err
 }
@@ -173,7 +173,7 @@ func (s *TranscriptSearch) decode(dec *json.Decoder) (*TranscriptMatch, error) {
 		return s.entries(dec)
 	}
 	if t != json.Delim('{') {
-		return nil, fmt.Errorf("it starts with %v", t)
+		return nil, errs.Errorf("it starts with %v", t)
 	}
 	for dec.More() {
 		key, err := dec.Token()
@@ -192,7 +192,7 @@ func (s *TranscriptSearch) decode(dec *json.Decoder) (*TranscriptMatch, error) {
 			return nil, err
 		case t == nil: // null
 		case t != json.Delim('['):
-			return nil, fmt.Errorf("its entries are %v", t)
+			return nil, errs.Errorf("its entries are %v", t)
 		default:
 			if m, err := s.entries(dec); m != nil || err != nil {
 				return m, err

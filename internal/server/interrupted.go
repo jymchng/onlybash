@@ -18,6 +18,7 @@ import (
 	"unicode"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
@@ -132,7 +133,7 @@ func (e *Executor) walkRuns(ctx context.Context, sessionID, current string, visi
 	if ses, ok := st.(store.SessionEventStore); ok {
 		events, ok, err := ses.SessionEvents(ctx, sessionID)
 		if err != nil {
-			return fmt.Errorf("read session events: %w", err)
+			return errs.Errorf("read session events: %w", err)
 		}
 		if ok {
 			// The log is used alone: after a crash the task records may be
@@ -171,7 +172,7 @@ func (e *Executor) walkRuns(ctx context.Context, sessionID, current string, visi
 	for {
 		tasks, err := st.ListTasks(ctx, f)
 		if err != nil {
-			return fmt.Errorf("list session tasks: %w", err)
+			return errs.Errorf("list session tasks: %w", err)
 		}
 		for _, t := range tasks {
 			// A task that has not ended may be running in another server on
@@ -181,7 +182,7 @@ func (e *Executor) walkRuns(ctx context.Context, sessionID, current string, visi
 			}
 			events, err := st.ListEvents(ctx, t.ID, 0, 0)
 			if err != nil {
-				return fmt.Errorf("list events of %s: %w", t.ID, err)
+				return errs.Errorf("list events of %s: %w", t.ID, err)
 			}
 			if !visit(t.ID, events) {
 				return nil

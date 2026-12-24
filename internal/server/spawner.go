@@ -24,6 +24,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -111,7 +112,7 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 	if how.claimKey != "" {
 		fresh, err := st.ClaimIdempotency(ctx, how.claimKey, spawnClaimTTL)
 		if err != nil {
-			return nil, fmt.Errorf("claim spawn: %w", err)
+			return nil, errs.Errorf("claim spawn: %w", err)
 		}
 		if !fresh {
 			if prev := how.find(); prev != nil {
@@ -131,7 +132,7 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 	if req.PermissionMode != "" {
 		m, ok := core.ParsePermissionMode(req.PermissionMode)
 		if !ok {
-			return nil, fmt.Errorf("permission_mode %q: use auto, manual, acceptEdits, plan, dontAsk or bypassPermissions", req.PermissionMode)
+			return nil, errs.Errorf("permission_mode %q: use auto, manual, acceptEdits, plan, dontAsk or bypassPermissions", req.PermissionMode)
 		}
 		mode = m
 	}
@@ -139,11 +140,11 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 	switch effort {
 	case "", "low", "medium", "high", "xhigh", "max":
 	default:
-		return nil, fmt.Errorf("effort %q: use low, medium, high, xhigh or max", req.Effort)
+		return nil, errs.Errorf("effort %q: use low, medium, high, xhigh or max", req.Effort)
 	}
 	isolation := strings.ToLower(strings.TrimSpace(req.Isolation))
 	if isolation != "" && isolation != "none" && isolation != "worktree" {
-		return nil, fmt.Errorf("isolation %q: use none or worktree", req.Isolation)
+		return nil, errs.Errorf("isolation %q: use none or worktree", req.Isolation)
 	}
 
 	taskID := firstNonEmpty(how.taskID, core.NewID(core.PrefixTask))
@@ -171,7 +172,7 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		id := strings.ToLower(taskID)
 		w, werr := addWorktree(ctx, dir, "session-"+id[len(id)-8:])
 		if werr != nil {
-			return nil, fmt.Errorf("isolation worktree: %w", werr)
+			return nil, errs.Errorf("isolation worktree: %w", werr)
 		}
 		meta[ProjectDirKey] = w.Dir
 		if meta[SettingsDirKey] == "" {
@@ -246,11 +247,11 @@ func (sp *spawner) madeBefore(ctx context.Context, id string) (*core.Agent, *cor
 		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("load session %s: %w", id, err)
+		return nil, nil, errs.Errorf("load session %s: %w", id, err)
 	}
 	agent, err := sp.exec.srv.Store.GetAgent(ctx, sess.AgentID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("load agent %s: %w", sess.AgentID, err)
+		return nil, nil, errs.Errorf("load agent %s: %w", sess.AgentID, err)
 	}
 	return agent, sess, nil
 }
@@ -269,22 +270,22 @@ func (sp *spawner) resolveDir(dir string) (string, error) {
 	case dir == "~" || strings.HasPrefix(dir, "~/"):
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return "", fmt.Errorf("project_dir %q: %w", dir, err)
+			return "", errs.Errorf("project_dir %q: %w", dir, err)
 		}
 		dir = filepath.Join(home, strings.TrimPrefix(dir, "~"))
 	case !filepath.IsAbs(dir):
 		if base == "" {
-			return "", fmt.Errorf("project_dir %q is relative and this session has no project folder; give an absolute path", dir)
+			return "", errs.Errorf("project_dir %q is relative and this session has no project folder; give an absolute path", dir)
 		}
 		dir = filepath.Join(base, dir)
 	}
 	dir = filepath.Clean(dir)
 	fi, err := os.Stat(dir)
 	if err != nil {
-		return "", fmt.Errorf("project_dir %s does not exist (spawn_session does not create folders)", dir)
+		return "", errs.Errorf("project_dir %s does not exist (spawn_session does not create folders)", dir)
 	}
 	if !fi.IsDir() {
-		return "", fmt.Errorf("project_dir %s is not a directory", dir)
+		return "", errs.Errorf("project_dir %s is not a directory", dir)
 	}
 	return dir, nil
 }
@@ -321,7 +322,7 @@ func (sp *spawner) newAgent(ctx context.Context, modelRef, createdBy string) (*c
 		UpdatedAt: now,
 	}
 	if err := s.Store.CreateAgent(ctx, ag); err != nil {
-		return nil, fmt.Errorf("create agent: %w", err)
+		return nil, errs.Errorf("create agent: %w", err)
 	}
 	return ag, nil
 }
@@ -365,7 +366,7 @@ func (sp *spawner) newSession(ctx context.Context, agent *core.Agent, workspace,
 	}
 	sess.Endpoint = core.Endpoint{Transport: transport, Subject: core.SubjectFor(sess.ID)}
 	if err := s.Store.CreateSession(ctx, sess); err != nil {
-		return nil, fmt.Errorf("create session: %w", err)
+		return nil, errs.Errorf("create session: %w", err)
 	}
 	if s.Fabric != nil {
 		if err := s.Fabric.Registry().Register(ctx, sess, ttl); err != nil {
@@ -466,11 +467,11 @@ func (sp *spawner) resolve(ctx context.Context, ref string) (*core.Session, erro
 		return hits[0], nil
 	case 0:
 		if _, gerr := sp.exec.srv.Store.GetSession(ctx, ref); gerr == nil {
-			return nil, fmt.Errorf("session %s was not started from this conversation; session_status only reaches sessions you spawned", ref)
+			return nil, errs.Errorf("session %s was not started from this conversation; session_status only reaches sessions you spawned", ref)
 		}
-		return nil, fmt.Errorf("no session called %q among the sessions you spawned; call session_status action=list", ref)
+		return nil, errs.Errorf("no session called %q among the sessions you spawned; call session_status action=list", ref)
 	default:
-		return nil, fmt.Errorf("%q names %d of your sessions; use the session id", ref, len(hits))
+		return nil, errs.Errorf("%q names %d of your sessions; use the session id", ref, len(hits))
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -55,7 +56,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		return "", ctx.Err()
 	}
 	if d.depth >= maxDelegationDepth {
-		return "", fmt.Errorf("delegation depth limit (%d) exceeded", maxDelegationDepth)
+		return "", errs.Errorf("delegation depth limit (%d) exceeded", maxDelegationDepth)
 	}
 
 	child, def, err := d.resolveChild(ctx, agentRef, input)
@@ -95,7 +96,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 			meta["worktree"] = w.Path
 			meta["worktree_branch"] = w.Branch
 		case opts.Isolation == "worktree":
-			return "", fmt.Errorf("isolation worktree: %w", werr)
+			return "", errs.Errorf("isolation worktree: %w", werr)
 		default:
 			slog.Info("subagent works without a worktree", "dir", dir, "err", werr)
 		}
@@ -148,7 +149,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	ctx, untrack := d.exec.trackChild(ctx, childTask.ID)
 	if err := d.exec.srv.Store.CreateTask(ctx, childTask); err != nil {
 		untrack()
-		return "", fmt.Errorf("create child task: %w", err)
+		return "", errs.Errorf("create child task: %w", err)
 	}
 	_ = d.exec.srv.Store.AppendEvent(ctx, &core.Event{
 		ID: core.NewID(core.PrefixEvent), TaskID: childTask.ID,
@@ -226,9 +227,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		// answer.
 		if stored, serr := d.exec.srv.Store.GetTask(ctx, childTask.ID); serr == nil && stored.State == core.TaskFailed {
 			if stored.Error != "" {
-				return "", fmt.Errorf("child task %s failed: %s", childTask.ID, stored.Error)
+				return "", errs.Errorf("child task %s failed: %s", childTask.ID, stored.Error)
 			}
-			return "", fmt.Errorf("child task %s failed", childTask.ID)
+			return "", errs.Errorf("child task %s failed", childTask.ID)
 		}
 		if wt != nil {
 			if note := wt.finish(ctx); note != "" {
@@ -281,7 +282,7 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 	}
 	agents, err := d.exec.srv.Store.ListAgents(ctx, store.AgentFilter{Name: agentRef})
 	if err != nil {
-		return nil, nil, fmt.Errorf("look up agent %q: %w", agentRef, err)
+		return nil, nil, errs.Errorf("look up agent %q: %w", agentRef, err)
 	}
 	// A name finds an agent a person created. Automatic ones belong to the
 	// run that made them: see reusable below.
@@ -302,7 +303,7 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 	// a session or task is not an agent to delegate to.
 	for _, p := range []string{core.PrefixSession, core.PrefixTask, core.PrefixApproval, core.PrefixMessage} {
 		if file == nil && strings.HasPrefix(agentRef, p) {
-			return nil, nil, fmt.Errorf("agent_id %q is not an agent: give an existing agent's id or name, or a short name for a new subagent; to message a session, use send_message", agentRef)
+			return nil, nil, errs.Errorf("agent_id %q is not an agent: give an existing agent's id or name, or a short name for a new subagent; to message a session, use send_message", agentRef)
 		}
 	}
 
@@ -310,7 +311,7 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 	// the subagent is bounded at least as tightly as its parent.
 	parent, perr := d.exec.srv.Store.GetAgent(ctx, d.parent.AgentID)
 	if perr != nil {
-		return nil, nil, fmt.Errorf("resolve parent agent: %w", perr)
+		return nil, nil, errs.Errorf("resolve parent agent: %w", perr)
 	}
 	// A child inherits the parent conversation's model, including a /model
 	// choice stored on the session, so switching the session switches its
@@ -351,7 +352,7 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 		}
 	}
 	if err := d.exec.srv.Store.CreateAgent(ctx, child); err != nil {
-		return nil, nil, fmt.Errorf("create child agent: %w", err)
+		return nil, nil, errs.Errorf("create child agent: %w", err)
 	}
 	slog.Info("spawned subagent", "agent_id", child.ID, "name", child.Name,
 		"parent", parent.ID, "task", d.parent.ID)

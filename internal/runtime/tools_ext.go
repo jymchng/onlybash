@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -177,7 +178,7 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 	}
 	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
 	if err != nil {
-		return "", fmt.Errorf("/%s: %w", sk.Name, err)
+		return "", errs.Errorf("/%s: %w", sk.Name, err)
 	}
 	var b strings.Builder
 	b.WriteString(skills.CommandMarks(sk.Name, args))
