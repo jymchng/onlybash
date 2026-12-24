@@ -215,7 +215,7 @@ func (s *Settings) narrowed() *Settings {
 		PromptCacheTTL: s.PromptCacheTTL, RepeatCallNotice: s.RepeatCallNotice,
 		CompactMethod: s.CompactMethod, CompactKeepTokens: s.CompactKeepTokens, PreferredNotifChannel: s.PreferredNotifChannel,
 		PrefersReducedMotion: s.PrefersReducedMotion, RespectGitignore: s.RespectGitignore, BashOutputMaxChars: s.BashOutputMaxChars,
-		EffortLevel:          s.EffortLevel, ModelSettings: s.ModelSettings,
+		EffortLevel: s.EffortLevel, ModelSettings: s.ModelSettings,
 		// Compared with the person's by narrowTo.
 		Mode: s.Mode, SkillOverrides: s.SkillOverrides,
 		// LoadSettings takes only what is lower than the person's.
