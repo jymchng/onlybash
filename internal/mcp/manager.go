@@ -47,6 +47,8 @@ type Status struct {
 	// Unpinned names packages a project server downloads without an exact
 	// version, which an approval does not cover.
 	Unpinned []string `json:"unpinned,omitempty"`
+	// Invalid reports an entry that names no server that can be started.
+	Invalid bool `json:"-"`
 }
 
 // BoundTool is a server tool ready for a run.
@@ -142,6 +144,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 		case e.NeedsApproval:
 			st.State, st.Error = StateNeedsApproval, e.Reason
 		}
+		st.Invalid = e.Config.Validate() != nil
 		statuses[i] = st
 		if st.State != "" {
 			continue

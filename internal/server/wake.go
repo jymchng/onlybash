@@ -437,7 +437,7 @@ func (t *turnGates) countWake(sessionID string, task *core.Task) {
 }
 
 // wakeDropped are the keys of a client's task that belong to that one turn.
-var wakeDropped = []string{"message_from", "new_session_id", core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages,
+var wakeDropped = []string{"message_from", "new_session_id", core.MetaDescribe, core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages,
 	core.MetaWorkflowRunID, core.MetaWorkflowPhase, core.MetaWorkflowAttempt, metaPhaseModel, metaModeCeiling,
 	metaAMPReplyMachine, metaAMPReplySession, metaAMPReplyAgent, metaAMPCorrelation, metaAMPDelivery}
 

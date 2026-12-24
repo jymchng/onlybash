@@ -456,6 +456,8 @@ func fromOpenAIResponse(in *openAIResponse) *Response {
 		stop = StopMaxTokens
 	case len(msg.ToolCalls) > 0:
 		stop = "tool_use"
+	case stop == "stop":
+		stop = "end_turn"
 	}
 	return &Response{
 		Message:    msg,

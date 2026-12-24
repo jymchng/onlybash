@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -483,6 +484,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 
 	var runSkills []skills.Skill
 	var runTools []runtime.ExternalTool
+	var about map[string]any
 	bare := task.Metadata["bare"] == "true"
 	if s.ext != nil {
 		md := task.Metadata
@@ -490,9 +492,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			// --bare: only --mcp-config servers, and no skills.
 			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true"}
 		}
-		runSkills, runTools = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+		var servers []mcp.Status
+		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
 		if bare {
 			runSkills = nil
+		}
+		if task.Metadata[core.MetaDescribe] == "true" {
+			about = s.ext.about(ctx, task.Metadata, servers)
 		}
 	}
 
@@ -548,7 +554,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		PromptCache:       promptCachePolicy(flag),
 		Prompt:            task.Input,
 		Execution:         task.Execution,
-		Events:            e.eventSink(ctx, task, session, hold),
+		Events:            s.withModelUsage(task, tally, e.eventSink(ctx, task, session, hold)),
 		Skills:            runSkills,
 		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),
@@ -601,6 +607,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	defs := e.agentDefs(task).Definitions
 	cfg.TaskAgents = agentdefs.List(defs)
+	if about != nil {
+		about["slash_commands"], about["agents"] = typedNames(task, runSkills), definitionNames(defs)
+		cfg.About = about
+	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
 	e.outputStyle(ctx, task, session, &cfg)

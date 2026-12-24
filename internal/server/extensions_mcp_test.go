@@ -67,7 +67,7 @@ func TestOnDemandServerRun(t *testing.T) {
 	x := newExtensions("test", true)
 	defer x.close()
 	servers, _ := json.Marshal(map[string]mcp.ServerConfig{"hi": {URL: ts.URL, ToolLoading: mcp.LoadOnDemand}})
-	_, tools := x.forRun(context.Background(), "", map[string]string{"mcp_config": string(servers), "strict_mcp_config": "true"})
+	_, tools, _ := x.forRun(context.Background(), "", map[string]string{"mcp_config": string(servers), "strict_mcp_config": "true"})
 	if len(tools) != 1 || !tools[0].OnDemand || tools[0].Tool != "greet" {
 		t.Fatalf("tools %+v", tools)
 	}

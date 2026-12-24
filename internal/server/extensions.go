@@ -75,17 +75,17 @@ func serverDir(projectDir string) string {
 }
 
 // forRun returns the skills and MCP tools for a run. Failures never stop
-// the run: a broken skill or server is simply absent (GET /v1/mcp says why).
-func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]string) ([]skills.Skill, []runtime.ExternalTool) {
+// the run: a broken skill or server is simply absent, and the statuses say why.
+func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]string) ([]skills.Skill, []runtime.ExternalTool, []mcp.Status) {
 	dir := x.projectDir(rawDir)
 	flag := taskFlag(&core.Task{Metadata: md})
 	found, _ := x.skills(dir, flag)
 	entries := runEntries(dir, md)
 	found, entries = x.withPluginDirs(ctx, dir, md, found, entries)
 	if len(entries) == 0 {
-		return found, nil
+		return found, nil, nil
 	}
-	bound, _ := x.mcp.Tools(ctx, entries, serverDir(dir))
+	bound, statuses := x.mcp.Tools(ctx, entries, serverDir(dir))
 	tools := make([]runtime.ExternalTool, 0, len(bound))
 	for _, b := range bound {
 		b := b
@@ -109,7 +109,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 			},
 		})
 	}
-	return found, tools
+	return found, tools, statuses
 }
 
 // withPluginDirs adds the plugins given with --plugin-dir. Such a folder is

@@ -20,6 +20,14 @@ type spending struct {
 	prices map[string]model.Pricing
 	// unpriced are the models that replied without a known price.
 	unpriced map[string]bool
+	// asked is how long the replies took, with the waits of retries.
+	asked time.Duration
+}
+
+func (s *spending) waited() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.asked
 }
 
 // price is modelName's price in this run.
@@ -66,6 +74,9 @@ func (s *spending) anyUnpriced() bool {
 // counted.
 func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt time.Time, u model.Usage) error {
 	p := st.spending.price(cfg, modelName)
+	st.spending.mu.Lock()
+	st.spending.asked += max(0, e.now(cfg).Sub(sentAt))
+	st.spending.mu.Unlock()
 	if _, limit := st.meter.budget(); limit > 0 && !p.HasPrice() && st.spending.addUnpriced(modelName) {
 		e.emit(cfg, "budget.unpriced", map[string]any{"model": modelName, "max_cost": limit})
 	}
