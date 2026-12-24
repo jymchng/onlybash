@@ -9,6 +9,7 @@ package server
 // must not), and ONLYBASH_CONTROL_SOCKETS=0 turns them off.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -318,7 +319,7 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 		if cs.srv.shells == nil {
 			return ctlsock.Response{SessionID: sessionID, Error: "the session is busy and messages cannot be queued"}
 		}
-		cs.srv.shells.Notify(sessionID, text)
+		cs.srv.shells.Notify(sessionID, text, core.SessionNotice("message", cmp.Or(strings.TrimSpace(req.From), "another agent"), "", req.Message))
 		resp.Status, resp.TaskID = "queued", busy.ID
 	} else {
 		id, err := cs.srv.executor.startMessageTurn(ctx, r, text, from)

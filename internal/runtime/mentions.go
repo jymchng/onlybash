@@ -85,16 +85,6 @@ func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState
 	return lines, strings.ToValidUTF8(b.String(), "\uFFFD")
 }
 
-// addedBytes is TranscriptEntry.MentionBytes or CommandBytes for what the
-// runtime added to a prompt.
-func addedBytes(added string) *int {
-	if added == "" {
-		return nil
-	}
-	n := len(added)
-	return &n
-}
-
 // mentionPath is the absolute path a mention means. There is none for a
 // network path: looking there can reach another computer (see namedImage).
 func mentionPath(cfg *Config, word string) (string, bool) {

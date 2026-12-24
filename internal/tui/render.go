@@ -1242,10 +1242,8 @@ func sessionNoticeRow(o *Options, data map[string]any) string {
 		name, _ = data["session_id"].(string)
 	}
 	outcome, _ := data["outcome"].(string)
-	head := fmt.Sprintf("Session %q finished: %s", name, outcome)
-	if data["kind"] == "message" {
-		head = fmt.Sprintf("Message from session %q", name)
-	}
+	kind, _ := data["kind"].(string)
+	head := core.SessionNotice(kind, name, outcome, "").Text
 	if data["held"] == true {
 		head += st.dim.Render(" · the agent will hear of it with your next message")
 	}

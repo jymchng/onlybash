@@ -342,9 +342,14 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 			continue
 		case "user":
 			if strings.TrimSpace(content) != "" {
-				typed, files := typedPrompt(en)
-				b.WriteString(RenderUserTurn(o, wrapPrompt(typed, width)))
-				b.WriteString(promptFiles(o, files, width))
+				shown := shownOf(en)
+				for _, n := range shown.Notices {
+					b.WriteString(noticeRow(o, n))
+				}
+				if shown.Text != "" {
+					b.WriteString(RenderUserTurn(o, wrapPrompt(shown.Text, width)))
+				}
+				b.WriteString(promptFiles(o, shown.Files, width))
 			}
 		case "tool":
 			id, _ := en["tool_call_id"].(string)

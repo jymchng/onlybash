@@ -28,6 +28,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 // shellsMsg carries a poll of the session's shells.
@@ -178,7 +179,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 			continue
 		}
 		m.shellSeen[s.ID] = true
-		row := renderShellNotice(m.styles, s)
+		row := noticeRow(&m.opts, core.ShellNotice(s.Title(), s.State == "killed", s.ExitCode))
 		if s.WakeHeld {
 			row = strings.TrimSuffix(row, "\n") + m.styles.dim.Render(" · the agent will hear of it with your next message") + "\n"
 		}
@@ -202,19 +203,6 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 		cmds = append(cmds, m.scheduleShellPoll())
 	}
 	return tea.Batch(cmds...)
-}
-
-// renderShellNotice is the transcript line for an ended background shell.
-func renderShellNotice(st *styles, s client.Shell) string {
-	switch {
-	case s.State == "killed":
-		return st.yellow.Render("●") + fmt.Sprintf(" Task %q was stopped by the user", s.Title()) + "\n"
-	case s.ExitCode != nil && *s.ExitCode == 0:
-		return st.green.Render("●") + fmt.Sprintf(" Background command %q completed (exit code 0)", s.Title()) + "\n"
-	case s.ExitCode != nil:
-		return st.red.Render("●") + fmt.Sprintf(" Background command %q failed (exit code %d)", s.Title(), *s.ExitCode) + "\n"
-	}
-	return st.red.Render("●") + fmt.Sprintf(" Background command %q failed to run", s.Title()) + "\n"
 }
 
 // backgroundNow moves the turn's foreground shell to the background.

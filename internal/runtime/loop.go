@@ -293,7 +293,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
 	}
-	var marks, prompt string
+	var prompt string
 	if name, args, ok := invokedReview(&cfg); ok {
 		text, said, err := e.reviewPrompt(runCtx, &cfg, ws.Workspace, name, args)
 		if berr := e.interruption(runCtx, st); berr != nil {
@@ -306,10 +306,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if said != "" {
 			return e.answerAlone(st, said)
 		}
-		marks = skills.CommandMarks(name, strings.TrimSpace(args))
-		prompt = marks + text + hookAdd
+		prompt = skills.CommandMarks(name, strings.TrimSpace(args)) + text + hookAdd
 	} else {
-		m, text, err := e.userPrompt(runCtx, &cfg, ws, st.tools)
+		text, err := e.userPrompt(runCtx, &cfg, ws, st.tools)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
@@ -317,8 +316,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.failRun(st, err, "failed")
 			return &Result{Elapsed: now().Sub(startedAt)}, err
 		}
-		marks = m
-		prompt = marks + text + hookAdd
+		prompt = text + hookAdd
 	}
 	if permissionMode(&cfg) == core.PermPlan && cfg.ModeCeiling != core.PermPlan {
 		// A plan ceiling (a read-only workflow phase) states its own task:
@@ -326,11 +324,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		prompt = planReminder + "\n\n" + prompt
 	}
 	prompt += unknownCommandNote(&cfg)
+	shown := core.Shown{Text: cfg.Prompt}
+	if core.IsWakeInput(cfg.Prompt) {
+		shown.Text = "" // nobody typed it
+	}
 	if cfg.Shells != nil && cfg.Session != nil {
 		// Background shells that ended since the last turn, as Claude Code
 		// tells the model.
-		if notices := cfg.Shells.TakeNotices(cfg.Session.ID); len(notices) > 0 {
-			prompt = noticeMessage(notices) + "\n\n" + prompt
+		if n := cfg.Shells.takeNotices(cfg.Session.ID, true); len(n.texts) > 0 {
+			prompt = noticeMessage(n.texts) + "\n\n" + prompt
+			shown.Notices = n.rows
 		}
 	}
 	taskID := ""
@@ -345,7 +348,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if len(files) > 0 {
 		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID, MentionBytes: addedBytes(block), CommandBytes: addedBytes(marks)}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID}
+	if shown.Files = files; prompt != shown.Text {
+		entry.Shown = &shown
+	}
 	tr.Append(entry)
 	if err := tr.Save(); err != nil {
 		return nil, fmt.Errorf("runtime: save transcript: %w", err)
@@ -566,8 +572,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if len(resp.Message.ToolCalls) == 0 && cfg.Shells != nil && cfg.Session != nil {
 			// Something ended during this last call: tell the model and go
 			// on rather than finish without it.
-			if notices := cfg.Shells.TakeEndNotices(cfg.Session.ID); len(notices) > 0 {
-				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(notices), Timestamp: now()})
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, false); len(n.texts) > 0 {
+				tr.Append(n.entry(now()))
 				continue
 			}
 		}
@@ -576,8 +582,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
 			// answer.
-			if notices := cfg.Shells.TakeEndNotices(cfg.Session.ID); len(notices) > 0 {
-				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(notices), Timestamp: now()})
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, false); len(n.texts) > 0 {
+				tr.Append(n.entry(now()))
 				continue
 			}
 		}
@@ -717,8 +723,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
 		if stopErr == nil && !finished && cfg.Shells != nil && cfg.Session != nil {
-			if notices := cfg.Shells.TakeNotices(cfg.Session.ID); len(notices) > 0 {
-				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(notices), Timestamp: now()})
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, true); len(n.texts) > 0 {
+				tr.Append(n.entry(now()))
 			}
 			// Messages the user typed meanwhile: at the tool boundary, as
 			// Claude Code.
@@ -1775,13 +1781,14 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 		}
 	}
 	files, block := e.mentionFiles(ctx, cfg, st, mentions, named)
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg), MentionBytes: addedBytes(block)})
 	ids := make([]string, 0, len(kept))
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg),
+		Shown: &core.Shown{Text: strings.Join(texts, "\n\n"), Files: files}})
 	data := map[string]any{"ids": ids, "texts": texts}
 	if len(files) > 0 {
 		data["files"] = files

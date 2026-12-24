@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -112,8 +113,9 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 		if sel == "" {
 			var list []string
 			for i, at := range prompts {
-				s, _ := typedPrompt(entries[at])
-				s = firstLine(s)
+				shown := shownOf(entries[at])
+				s, _ := entries[at]["content"].(string)
+				s = firstLine(cmp.Or(shown.Label(), s))
 				if info != nil {
 					s += changesLabel(info.Prompts[i])
 				}
@@ -130,7 +132,8 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 			return rewoundMsg{command: command, err: noSuchPrompt(sel, len(prompts))}
 		}
 		cut := prompts[n-1]
-		prompt, files := typedPrompt(entries[cut])
+		shown := shownOf(entries[cut])
+		prompt, files := shown.Text, shown.Files
 		msg := rewoundMsg{command: command, prompt: prompt, files: files, fresh: n == 1, target: rewindTarget{n: n, session: id}}
 		if info != nil {
 			msg.target.task = info.Prompts[n-1].TaskID
@@ -251,7 +254,7 @@ func (m *model) previewRewind(command, sel, scope string) tea.Cmd {
 				if n > len(prompts) {
 					return fail(noSuchPrompt(sel, len(prompts)))
 				}
-				s.prompt, _ = typedPrompt(entries[prompts[n-1]])
+				s.prompt = shownOf(entries[prompts[n-1]]).Text
 			}
 		case last.n == n && last.task != "" && (id == "" || id == last.session):
 			// /rewind n already cut the conversation; its files are left.

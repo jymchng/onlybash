@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -36,12 +36,13 @@ type TranscriptEntry struct {
 	// TaskID ties a prompt to the turn it started, and so to that turn's
 	// file snapshots (PRD-059). It is not sent to providers.
 	TaskID string `json:"task_id,omitempty"`
-	// MentionBytes is how much at the end of Content the runtime added for
-	// the files mentioned in a prompt (mentions.go). A prompt that only looks
-	// so has 0, and nil says that nobody wrote it down (skills.CutMentions).
+	// Shown is what a person sees of a user entry with more in its Content.
+	// Read it with skills.ShownOf.
+	Shown *core.Shown `json:"shown,omitempty"`
+	// MentionBytes is how much at the end of Content was added for mentioned
+	// files, CommandBytes how much at its start names a command. Only read:
+	// entries written before there was Shown may have them.
 	MentionBytes *int `json:"mention_bytes,omitempty"`
-	// CommandBytes is the same for the start of Content: the marks that name
-	// the command whose instructions follow (skills.CommandMarks).
 	CommandBytes *int `json:"command_bytes,omitempty"`
 }
 
@@ -204,11 +205,8 @@ func (t *Transcript) Append(e TranscriptEntry) {
 	if e.Timestamp.IsZero() {
 		e.Timestamp = time.Now().UTC()
 	}
-	if e.MentionBytes == nil && strings.HasSuffix(e.Content, skills.MentionsClose) {
-		e.MentionBytes = new(int) // pasted, or from a hook or a command
-	}
-	if e.CommandBytes == nil && strings.HasPrefix(e.Content, "<command-name>") {
-		e.CommandBytes = new(int)
+	if e.Role == model.RoleUser && e.Shown == nil && e.MentionBytes == nil && e.CommandBytes == nil && skills.LooksMarked(e.Content) {
+		e.Shown = &core.Shown{Text: e.Content} // a person wrote the marks
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -691,6 +689,10 @@ func (t *Transcript) Prune(maxBytes int) error {
 		// reply it belongs to.
 		t.messageBytes -= last.Reasoning.Size()
 		last.Reasoning = nil
+		t.version.Add(1)
+	}
+	if last.Shown != nil {
+		last.Shown = nil
 		t.version.Add(1)
 	}
 	base := len(transcriptHead) + len(transcriptOpen) + len(transcriptClose)

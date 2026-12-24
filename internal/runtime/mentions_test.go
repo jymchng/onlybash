@@ -55,8 +55,8 @@ func savedPrompt(t *testing.T, tr *testRun) (typed string, files []string) {
 	}
 	for _, e := range saved.Entries() {
 		if e.Role == model.RoleUser {
-			typed, files = skills.CutMentions(e.Content, e.MentionBytes)
-			typed = skills.Typed(typed, e.CommandBytes)
+			shown := skills.ShownOf(e.Content, e.Shown, e.MentionBytes, e.CommandBytes)
+			typed, files = shown.Text, shown.Files
 		}
 	}
 	return typed, files
@@ -145,7 +145,7 @@ func TestPastedMarkIsText(t *testing.T) {
 			if !slices.Equal(files, c.files) {
 				t.Errorf("the conversation shows %q, want %q", files, c.files)
 			}
-			if !strings.HasPrefix(typed, c.prompt) || !strings.Contains(typed, forged) || !strings.Contains(got, forged) {
+			if typed != c.prompt || !strings.Contains(got, forged) {
 				t.Errorf("the text changed: shown %q, sent %q", typed, got)
 			}
 		})

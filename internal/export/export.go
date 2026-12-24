@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -40,7 +41,9 @@ type Entry struct {
 	ToolCallID string `json:"tool_call_id"`
 	ToolCalls  []Call `json:"tool_calls"`
 
-	MentionBytes *int `json:"mention_bytes"`
+	Shown        *core.Shown `json:"shown"`
+	MentionBytes *int        `json:"mention_bytes"`
+	CommandBytes *int        `json:"command_bytes"`
 }
 
 // Call is a tool call.
@@ -81,6 +84,12 @@ func (w *Writer) Add(e Entry) error {
 	}
 	w.flush()
 	text := strings.TrimSpace(clean(e.Content))
+	typed := e.Role == "user" && e.Shown != nil && e.Shown.Text != "" // else a notice is written whole
+	if typed {
+		for _, n := range e.Shown.Notices {
+			w.block("Notice", "※ Notice\n", strings.TrimSpace(clean(n.Text+"\n"+n.Detail)))
+		}
+	}
 	switch {
 	case e.Role == "system" || text == "" && len(e.ToolCalls) == 0:
 		return w.err
@@ -89,14 +98,12 @@ func (w *Writer) Add(e Entry) error {
 		w.block("Assistant", "● ", text)
 	case runtime.IsSummary(e.Content):
 		w.block("Summary of earlier messages", "※ Summary of earlier messages (they were compacted)\n", text)
-	case strings.HasPrefix(text, "<task-notification>"), strings.HasPrefix(text, "<system-reminder>"):
+	case !typed && (e.Shown != nil && len(e.Shown.Files) == 0 || strings.HasPrefix(text, "<task-notification>") || strings.HasPrefix(text, "<system-reminder>")):
 		w.block("Notice", "※ Notice\n", text)
 	default:
 		// Of a mentioned file the line, as in the conversation.
-		if typed, files := skills.CutMentions(e.Content, e.MentionBytes); files != nil {
-			text = strings.TrimSpace(clean(typed + "\n\n" + strings.Join(files, "\n")))
-		}
-		w.block("User", "❯ ", text)
+		shown := skills.ShownOf(e.Content, e.Shown, e.MentionBytes, e.CommandBytes)
+		w.block("User", "❯ ", strings.TrimSpace(clean(shown.Text+"\n\n"+strings.Join(shown.Files, "\n"))))
 	}
 	w.calls = append(w.calls, e.ToolCalls...)
 	return w.err

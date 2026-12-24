@@ -1,0 +1,75 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo/proj
+
+❯ bg: sleep 5
+
+● Bash(sleep 5)
+  ⎿  Running in the background (↓ to manage)
+
+● The command said: {"background":true,"message":"Command running in background with ID: sh_3869_1.
+  You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with
+  shell_output.","ok":t
+
+● Background command "Build the program" completed (exit code 0)
+
+● Hello from the stand-in. You said: background command ended; see the task notification above.)
+
+❯ bg: sleep 6; exit 2
+
+● Bash(sleep 6; exit 2)
+  ⎿  Running in the background (↓ to manage)
+
+● The command said: {"background":true,"message":"Command running in background with ID: sh_3879_2.
+  You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with
+  shell_output.","ok":t
+
+❯ /rewind 4
+  ⎿  Rewound the conversation to before this prompt; it is back in the input. Files the agent
+     changed are not restored.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Explain @docs/note.txt please
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+
