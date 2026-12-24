@@ -134,6 +134,7 @@ func widePrefix(cmd string) string {
 	return p
 }
 
+//go:noinline
 func set(words string) map[string]bool {
 	m := map[string]bool{}
 	for _, w := range strings.Fields(words) {

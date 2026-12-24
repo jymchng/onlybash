@@ -76,12 +76,16 @@ func newProviderSet(s *Server) *providerSet {
 
 // config is the configuration with the providers the settings files define
 // now; nil on a server without one.
+//
+//go:noinline
 func (p *providerSet) config() *config.Config {
 	cfg, _ := p.live.Config()
 	return cfg
 }
 
 // sameProvider reports whether a client built from a serves b.
+//
+//go:noinline
 func sameProvider(a, b model.ProviderConfig) bool {
 	a.KeySource, b.KeySource = "", ""
 	a.TokenSource, b.TokenSource = nil, nil // it reads the credential store on each use
@@ -97,6 +101,8 @@ func (s *Server) startedWith() model.ProviderConfig {
 
 // settings is the server's configuration with the providers as the settings
 // files define them now.
+//
+//go:noinline
 func (s *Server) settings() *config.Config {
 	if s.providers == nil {
 		return s.Config
@@ -307,6 +313,7 @@ func (p *providerSet) pricing(ctx context.Context, provider, modelID string) mod
 	return model.Pricing{}
 }
 
+//go:noinline
 func contains(list []string, s string) bool {
 	for _, v := range list {
 		if v == s {
@@ -366,6 +373,8 @@ func (s *Server) providerFor(name string) (model.Provider, error) {
 // the configured default, else the first model the provider's catalogue
 // lists (the ChatGPT backend's list depends on the plan, so no fixed default
 // is right for every account); "" when there is none.
+//
+//go:noinline
 func (p *providerSet) DefaultModel(ctx context.Context, provider string) string {
 	id, _ := p.defaultModel(ctx, provider)
 	return id

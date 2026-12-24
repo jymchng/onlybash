@@ -22,6 +22,8 @@ func (s Spending) Tokens() int64 {
 }
 
 // Add adds o's amounts to s.
+//
+//go:noinline
 func (s *Spending) Add(o Spending) {
 	s.InputTokens += o.InputTokens
 	s.OutputTokens += o.OutputTokens
@@ -32,6 +34,8 @@ func (s *Spending) Add(o Spending) {
 }
 
 // Group is s as a line of a report. Its cost is nil when nothing had a price.
+//
+//go:noinline
 func (s Spending) Group(name string) SpendingGroup {
 	g := SpendingGroup{Name: name, Tokens: s.Tokens(), InputTokens: s.InputTokens, OutputTokens: s.OutputTokens,
 		CacheReadTokens: s.CacheReadTokens, CacheWriteTokens: s.CacheWriteTokens, UnpricedTokens: s.UnpricedTokens}

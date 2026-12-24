@@ -76,6 +76,8 @@ func newTurnGates(s *Server, c clock) *turnGates {
 }
 
 // gate is the session's record. t.mu is held.
+//
+//go:noinline
 func (t *turnGates) gate(sessionID string) *sessionGate {
 	g := t.sessions[sessionID]
 	if g == nil {
@@ -355,6 +357,8 @@ func (t *turnGates) inTurn(sessionID string) bool {
 // clientTask is the newest task a client submitted: not a wake, a schedule's
 // run, a message
 // from another agent, or a workflow's phase.
+//
+//go:noinline
 func clientTask(tasks []*core.Task) *core.Task {
 	for i := len(tasks) - 1; i >= 0; i-- {
 		k := tasks[i]

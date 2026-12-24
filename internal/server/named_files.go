@@ -15,6 +15,8 @@ var notTyped = []string{"delegated", "message_from", core.MetaWake, core.MetaSch
 
 // typedHere reports whether a person can have written the prompt of task on
 // this computer.
+//
+//go:noinline
 func (x *extensions) typedHere(task *core.Task) bool {
 	return x != nil && x.localProjects && task.ParentTaskID == "" &&
 		!slices.ContainsFunc(notTyped, func(k string) bool { return task.Metadata[k] != "" })

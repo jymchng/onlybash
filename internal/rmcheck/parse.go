@@ -32,6 +32,8 @@ type word struct {
 }
 
 // literal is the word's text when nothing in it depends on the run.
+//
+//go:noinline
 func (w word) literal() (string, bool) {
 	var b strings.Builder
 	for _, p := range w.pieces {

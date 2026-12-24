@@ -49,6 +49,8 @@ func (l *ledger) add(s core.Spending) {
 }
 
 // addSpending adds s to the row of its day, project and model.
+//
+//go:noinline
 func addSpending(rows []core.Spending, s core.Spending) []core.Spending {
 	for i := range rows {
 		if r := &rows[i]; r.Model == s.Model && r.Project == s.Project && r.Day == s.Day {

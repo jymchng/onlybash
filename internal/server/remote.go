@@ -229,6 +229,7 @@ func writeAPIError(w http.ResponseWriter, status int, code, msg string) {
 // remoteSpawnBody is POST /v1/remote/spawn: spawn_session's arguments plus
 // who asks.
 type remoteSpawnBody struct {
+	_              [0]func()
 	Prompt         string                  `json:"prompt"`
 	Name           string                  `json:"name,omitempty"`
 	ProjectDir     string                  `json:"project_dir,omitempty"`
