@@ -81,8 +81,8 @@ func pluginErrors(problems []error) []map[string]any {
 	return out
 }
 
-// typedNames are the skills and commands a prompt can start with "/name".
-func typedNames(task *core.Task, list []skills.Skill) []string {
+// typedNames are the skills, commands and MCP prompts a prompt can start with "/name".
+func typedNames(task *core.Task, list []skills.Skill, servers []*mcp.Live) []string {
 	names := []string{}
 	if task.Metadata["disable_skills"] == "true" {
 		return names
@@ -90,6 +90,12 @@ func typedNames(task *core.Task, list []skills.Skill) []string {
 	for i := range list {
 		if list[i].UserInvocable && list[i].Mode != skills.ModeOff {
 			names = append(names, list[i].Name)
+		}
+	}
+	for _, l := range servers {
+		for i := range l.Prompts {
+			_, name := mcp.CommandNames(l.Name, l.Prompts[i].Name)
+			names = append(names, name)
 		}
 	}
 	return names

@@ -328,6 +328,45 @@ of the result under it. A call is submitted for approval when the approval
 policy is `always`; under the default `sensitive` policy, configuring the
 server is the consent.
 
+### Resources and prompts
+
+**Resources.** Type `@` and part of a name to find what your servers hand out. A
+resource is written `@server:uri`; its text goes with the prompt, like that of an
+`@file` ([Files in a prompt](tui.md#files-in-a-prompt)):
+
+```text
+❯ compare @docs:doc://api/auth with @internal/auth.go
+```
+
+* The agent has one tool for them, `mcp_resources`: it lists the resources of your
+  servers and reads one. It is there only when a connected server has some.
+* Only an address with `://` can be mentioned, and only when you type it: pasted text
+  brings nothing along. With `-p` a mention stays text; the agent can use its tool.
+* A text is cut at `MAX_MCP_OUTPUT_TOKENS` (25,000). Pictures and other binary data are
+  named, not sent. Pages for an application to show (`ui://…`) are not listed.
+
+**Prompts.** A server's prompts are commands in the `/` menu, marked `(MCP)`. What
+follows the name goes to the prompt's arguments, word by word; the last argument takes
+the rest:
+
+```text
+❯ /github:pr_review 456
+❯ /mcp__github__pr_review 456
+```
+
+Both names run it. A skill of the same name goes first. A prompt whose name or
+argument has a space, a quote or a control character is left out. It works with `-p`,
+but not in a scheduled prompt or a message between agents.
+
+**Permissions.** Rules see a resource as `mcp__server__resources/read` and a prompt as
+`mcp__server__prompts/get`. So a rule for `mcp__server` or `mcp__server__*` holds for
+them as for the server's tools. `ReadMcpResourceTool`, Claude Code's name, works in
+`deny` and `ask` rules and in hooks. What the agent reads needs the same permission as a
+tool call; what you mention or run yourself is only stopped by a `deny` rule, and asked
+about by an `ask` rule.
+
+Both lists are read when the server is connected.
+
 ### On-demand tools
 
 A server with many tools takes context in every request, used or not

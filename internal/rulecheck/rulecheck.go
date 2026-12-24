@@ -23,7 +23,7 @@ var ruleNames = map[string]string{
 	"send_message": "send_message", "spawn_session": "spawn_session", "session_status": "session_status",
 	"exit_plan_mode": "exit_plan_mode", "shell_output": "shell_output", "kill_shell": "kill_shell",
 	"ask_user_question": "ask_user_question", "finish": "finish", "structured_output": "structured_output",
-	"mcp": "mcp", "bash_unsandboxed": "BashUnsandboxed",
+	"mcp": "mcp", "mcp_resources": "mcp_resources", "bash_unsandboxed": "BashUnsandboxed",
 	// Claude Code's names.
 	"webfetch": "WebFetch", "websearch": "WebSearch", "todowrite": "TodoWrite", "bashunsandboxed": "BashUnsandboxed",
 	"agent": "Task", "bashoutput": "shell_output", "killshell": "kill_shell",

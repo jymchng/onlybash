@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -46,13 +47,19 @@ func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState
 	seen := map[string]bool{}
 	skipped := false
 	for _, word := range mentions[:min(len(mentions), core.MaxFileMentions)] {
-		whole, ok := mentionPath(cfg, word)
+		l, uri := mcp.Mentioned(cfg.MCP, word)
+		whole, ok := word, true
+		if l == nil {
+			whole, ok = mentionPath(cfg, word)
+		}
 		if !ok || seen[whole] {
 			continue
 		}
 		seen[whole] = true
 		abs, part := whole, (*linesOf)(nil)
-		if path, first, last, ok := core.MentionLines(word); ok {
+		if l != nil {
+			// no file
+		} else if path, first, last, ok := core.MentionLines(word); ok {
 			if _, err := os.Stat(whole); err != nil { // else a file has this name
 				if abs, ok = mentionPath(cfg, path); !ok {
 					continue
@@ -60,7 +67,12 @@ func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState
 				part = &linesOf{path, first, last}
 			}
 		}
-		line, text, why := e.mentionFile(ctx, cfg, st.ws, word, abs, part, slices.Contains(named, whole) || slices.Contains(named, abs))
+		var line, text, why string
+		if l != nil {
+			line, text, why = e.mentionResource(ctx, cfg, l, word, uri)
+		} else {
+			line, text, why = e.mentionFile(ctx, cfg, st.ws, word, abs, part, slices.Contains(named, whole) || slices.Contains(named, abs))
+		}
 		switch {
 		case line == "" && why == "":
 			continue // no file
@@ -83,7 +95,7 @@ func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState
 	}
 	var b strings.Builder
 	b.WriteString(skills.MentionsOpen + strings.Join(lines, "\n"))
-	b.WriteString("\n\nThe user named these files with @ in the message above. The text of one that is unchanged is further up.")
+	b.WriteString("\n\nThe user named these with @ in the message above. The text of one that is unchanged is further up.")
 	if skipped {
 		b.WriteString(" What was not read for its size or because mentions are off you may read with bash, a long file in parts. Do not work around a rule or a refusal.")
 	}

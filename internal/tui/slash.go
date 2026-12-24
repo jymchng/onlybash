@@ -202,8 +202,8 @@ func parseSlashLine(text string, extra ...slashCommand) (name, args string, ok b
 	}
 	name, args = skills.CutCommand(text)
 	for _, c := range append(append([]slashCommand{}, slashCommands...), extra...) {
-		if c.Name == name {
-			return name, args, true
+		if c.Name == name || c.Skill && slices.Contains(c.Aliases, name) {
+			return c.Name, args, true
 		}
 	}
 	if full := fullCommandName(name); full != name {

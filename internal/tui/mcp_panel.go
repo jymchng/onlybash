@@ -320,6 +320,12 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	if s.Server != "" {
 		rows = append(rows, [2]string{"Server", s.Server})
 	}
+	if n := len(s.Resources); n > 0 {
+		text += " · " + plural(n, "resource", "resources")
+	}
+	if n := len(s.Prompts); n > 0 {
+		text += " · " + plural(n, "prompt", "prompts")
+	}
 	rows = append(rows, [2]string{"Capabilities", text})
 	if note := mcp.UnpinnedNote(s.Unpinned); note != "" {
 		rows = append(rows, [2]string{"Warning", previewOneLine(note)})

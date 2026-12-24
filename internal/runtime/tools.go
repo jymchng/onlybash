@@ -14,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -125,6 +126,10 @@ type toolRegistry struct {
 	schemaLen map[string]int
 	// onDemand are the tools behind mcp (PRD-068), nil without any.
 	onDemand *onDemandTools
+	// resources read a resource of an MCP server, by the name rules see;
+	// resourceOf are those servers.
+	resources  map[string]tool
+	resourceOf []*mcp.Live
 }
 
 func newToolRegistry() *toolRegistry {
@@ -257,7 +262,7 @@ var builtinNames = map[string]bool{
 	"auto_memory": true, "task": true, "send_message": true, "spawn_session": true, "session_status": true,
 	"exit_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
-	mcpToolName: true,
+	mcpToolName: true, resourcesName: true,
 }
 
 // buildTools registers the standard tool set for a run.
@@ -315,6 +320,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		}
 	}
 	e.registerMCP(r, cfg)
+	e.registerResources(r, cfg)
 	if schema := taskSchema(cfg); schema != nil {
 		r.register(structuredOutputTool(schema))
 		r.pin(structuredToolName)
@@ -357,7 +363,7 @@ func keepTools(r *toolRegistry, spec string) {
 		names = strings.FieldsFunc(spec, func(c rune) bool { return c == ',' || c == ' ' || c == '\n' })
 	}
 	for _, tool := range append([]string(nil), r.order...) {
-		if tool == "finish" || tool == structuredToolName || tool == mcpToolName || strings.HasPrefix(tool, "mcp__") {
+		if tool == "finish" || tool == structuredToolName || tool == mcpToolName || tool == resourcesName || strings.HasPrefix(tool, "mcp__") {
 			continue
 		}
 		kept := false
