@@ -12,6 +12,8 @@ import (
 
 // garbagePath marks a store that dropped snapshots: their objects go with
 // the next gc.
+//
+//go:noinline
 func (s *store) garbagePath() string { return filepath.Join(s.path, "garbage") }
 
 // pruneAge keeps gc away from objects a snapshot may just be writing.

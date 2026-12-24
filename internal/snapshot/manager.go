@@ -104,10 +104,12 @@ type recordFile struct {
 	Undo string `json:"undo,omitempty"`
 }
 
+//go:noinline
 func (f *recordFile) find(id string) int {
 	return slices.IndexFunc(f.Records, func(r *Record) bool { return r.ID == id })
 }
 
+//go:noinline
 func (m *Manager) recordsPath(session string) string {
 	return filepath.Join(m.dir, "sessions", session, "snapshots.json")
 }

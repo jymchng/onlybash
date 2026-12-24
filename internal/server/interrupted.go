@@ -37,6 +37,7 @@ const (
 // lostCall is a tool call that started in a crashed run and is missing from
 // the transcript.
 type lostCall struct {
+	_        [0]func()
 	taskID   string
 	tool     string
 	command  string

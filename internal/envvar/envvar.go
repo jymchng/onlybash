@@ -57,6 +57,8 @@ func Int(name string) (int, bool) {
 }
 
 // Millis reads a duration given in milliseconds.
+//
+//go:noinline
 func Millis(name string) (time.Duration, bool) {
 	n, ok := Int(name)
 	if !ok {
@@ -66,6 +68,8 @@ func Millis(name string) (time.Duration, bool) {
 }
 
 // First returns the first of names that is set, and its value.
+//
+//go:noinline
 func First(names ...string) (string, string) {
 	for _, n := range names {
 		if v := Get(n); v != "" {

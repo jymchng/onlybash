@@ -66,6 +66,7 @@ var ownFlag atomic.Pointer[Settings]
 // UseFlag makes s the --settings layer of this process.
 func UseFlag(s *Settings) { ownFlag.Store(s) }
 
+//go:noinline
 func flagLayer(flag []*Settings) *Settings {
 	if len(flag) > 0 && flag[0] != nil {
 		return flag[0]
@@ -81,6 +82,7 @@ func withFlag(paths []string, flag []*Settings) []string {
 	return slices.Insert(slices.Clone(paths), len(paths)-1, FlagPath)
 }
 
+//go:noinline
 func readLayerOr(path string, flag []*Settings, read func(string) (*Settings, error)) (*Settings, error) {
 	if path == FlagPath {
 		return flagLayer(flag), nil

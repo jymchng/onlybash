@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/errs"
@@ -50,6 +51,9 @@ func ParseJSON(raw string) (set Set) {
 	return set
 }
 
+// isList are the fields that are a list, or text with commas.
+var isList = map[string]bool{"tools": true, "disallowedTools": true, "skills": true, "mcpServers": true}
+
 func fromJSON(name string, fields map[string]any) (Definition, error) {
 	switch {
 	case strings.HasPrefix(name, "-"):
@@ -66,7 +70,8 @@ func fromJSON(name string, fields map[string]any) (Definition, error) {
 		switch k {
 		case "name", "color", "experimental":
 			continue // ignored, as in Claude Code
-		case "description", "prompt", "model", "effort", "isolation", "permissionMode", "tools", "disallowedTools":
+		case "description", "prompt", "model", "effort", "isolation", "permissionMode", "tools", "disallowedTools",
+			"skills", "mcpServers", "memory", "maxTurns", "omitClaudeMd":
 		default:
 			meta[k] = ""
 			continue
@@ -75,13 +80,31 @@ func fromJSON(name string, fields map[string]any) (Definition, error) {
 		case string:
 			meta[k] = v
 			continue
+		case bool:
+			if k == "omitClaudeMd" {
+				meta[k] = strconv.FormatBool(v)
+				continue
+			}
+		case float64:
+			if k == "maxTurns" {
+				meta[k] = strconv.FormatFloat(v, 'f', -1, 64)
+				continue
+			}
+		case map[string]any:
+			if k == "mcpServers" {
+				meta[k] = "{}" // written out
+				continue
+			}
 		case []any:
-			if want != "tools" && want != "disallowedTools" {
+			if !isList[k] {
 				break
 			}
 			list := make([]string, 0, len(v))
 			for _, item := range v {
 				s, ok := item.(string)
+				if _, object := item.(map[string]any); object && k == "mcpServers" {
+					s, ok = "{}", true
+				}
 				if !ok || strings.Count(s, "(") != strings.Count(s, ")") {
 					return Definition{}, errs.Errorf("%s: %s is not a tool name or rule", k, cut(fmt.Sprintf("%q", fmt.Sprint(item)), 80))
 				}
@@ -90,8 +113,14 @@ func fromJSON(name string, fields map[string]any) (Definition, error) {
 			meta[k] = strings.Join(list, ", ")
 			continue
 		}
-		if want == "tools" || want == "disallowedTools" {
+		if isList[k] {
 			return Definition{}, errs.Errorf("%s must be a list or text", k)
+		}
+		switch k {
+		case "maxTurns":
+			return Definition{}, errs.Errorf("maxTurns must be a number")
+		case "omitClaudeMd":
+			return Definition{}, errs.Errorf("omitClaudeMd must be true or false")
 		}
 		return Definition{}, errs.Errorf("%s must be text", k)
 	}

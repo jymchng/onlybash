@@ -20,6 +20,8 @@ import (
 // provider only.
 
 // Settings returns the merged settings this config was loaded from.
+//
+//go:noinline
 func (c *Config) Settings() *Settings {
 	if c.settings == nil {
 		return BuiltinSettings()

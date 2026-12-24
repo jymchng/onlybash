@@ -57,6 +57,8 @@ func (t *Tree) paths() []string {
 func (t *Tree) has(p string) bool { _, ok := t.Files[p]; return ok }
 
 // hasDir reports whether any file is below dir ("." is the root).
+//
+//go:noinline
 func (t *Tree) hasDir(dir string) bool {
 	for p := range t.Files {
 		if within(p, dir) {
@@ -66,6 +68,7 @@ func (t *Tree) hasDir(dir string) bool {
 	return false
 }
 
+//go:noinline
 func within(p, dir string) bool { return dir == "." || strings.HasPrefix(p, dir+"/") }
 
 // read returns a listed text file, checked against its hash so what is
