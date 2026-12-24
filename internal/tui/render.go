@@ -73,6 +73,8 @@ type Options struct {
 	PromptArgument                string // the part of InitialPrompt that was not piped in
 	StatusLineCommand             string // statusLine setting: its output shows under the footer
 	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
+	ScreenReader                  string // screen reader mode, by what it was turned on: flag, env or settings
+	ReduceMotion                  bool   // prefersReducedMotion setting
 	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt
 	VimRemaps                     map[string]string
 	HideVimIndicator              bool   // statusLine.hideVimModeIndicator
@@ -200,7 +202,7 @@ func stylesFor(o *Options) *styles { return newStyles(o.Plain) }
 var plainStyles = func() *styles {
 	noop := styleOf(lipgloss.NewStyle())
 	return &styles{plain: true, accent: noop, dim: noop, body: noop, cyan: noop,
-		green: noop, yellow: noop, red: noop, bold: noop}
+		green: noop, yellow: noop, red: noop, bold: noop, goal: noop}
 }()
 
 // logoLines is the "onlyBash" wordmark: box-drawing letters, the capital B
@@ -263,6 +265,9 @@ func RenderHeader(o *Options, width int) string {
 	}
 
 	ws, meta = termtext.Printable(ws), termtext.Printable(meta)
+	if o.ScreenReader != "" {
+		return product + ", " + meta + ", in " + ws + "\n"
+	}
 	rows := []string{product, meta, ws}
 	// Wide enough: the full banner, the tagline, then the facts beneath.
 	if width <= 0 || width >= bannerWidth+2 {
@@ -438,6 +443,9 @@ func RenderStatusSummary(o *Options, verb string, elapsed time.Duration, summary
 
 // RenderAssistant renders the assistant message body with a hanging indent.
 func RenderAssistant(o *Options, text string, width int) string {
+	if o.ScreenReader != "" {
+		return replyLabel + strings.TrimSpace(flatTables(text)) + "\n"
+	}
 	body := wrap(text, width-len(answerIndent))
 	var b strings.Builder
 	lines := strings.Split(body, "\n")
@@ -528,6 +536,9 @@ func RenderTool(o *Options, name, preview string) string {
 	call := toolDisplayName(name)
 	if preview != "" {
 		call += "(" + preview + ")"
+	}
+	if o.ScreenReader != "" {
+		return "tool: " + call + "\n"
 	}
 	if o.Plain {
 		return "● " + call + "\n"
@@ -871,7 +882,7 @@ func renderFooter(o *Options, fs footerState, width int) string {
 	}
 	// The mode is in its colour, the rest dim, as the reference.
 	if label, _ := permLabel(fs.Perm); fs.Hint == "" && strings.HasPrefix(line, "  "+label) {
-		return vim + "  " + permStyle(fs.Perm).Render(label) + footerRest(st, fs, strings.TrimPrefix(line, "  "+label)) + "\n"
+		return vim + "  " + permStyle(st, fs.Perm).Render(label) + footerRest(st, fs, strings.TrimPrefix(line, "  "+label)) + "\n"
 	}
 	return vim + st.dim.Render(line) + "\n"
 }
@@ -910,19 +921,19 @@ func permLabel(p core.PermissionMode) (string, bool) {
 	return "⏵⏵ auto mode on", true
 }
 
-// permStyle colours a mode as Claude Code does.
-func permStyle(p core.PermissionMode) lipgloss.Style {
+// permStyle colours a mode as Claude Code does, in the theme's colours.
+func permStyle(st *styles, p core.PermissionMode) style {
 	switch p {
 	case core.PermManual:
-		return lipgloss.NewStyle().Foreground(lipgloss.Color("7"))
+		return st.dim
 	case core.PermAcceptEdits:
-		return lipgloss.NewStyle().Foreground(lipgloss.Color("13"))
+		return st.accent
 	case core.PermPlan:
-		return lipgloss.NewStyle().Foreground(lipgloss.Color("14"))
+		return st.cyan
 	case core.PermBypass:
-		return lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
+		return st.red
 	}
-	return lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
+	return st.yellow
 }
 
 // permOrder is the shift+tab cycle, as Claude Code's.

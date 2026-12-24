@@ -63,6 +63,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	var settingsArg, debugFile, promptTool, settingSources string
 	var debugFlag optionalValue
 	var maxCost float64
+	var axFlag bool
 	var goalFlags goalFlowFlags
 	if command != "agents" && command != "attach" {
 		goalFlags.register(fs)
@@ -115,6 +116,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.BoolVar(&resume, "resume", false, "resume a conversation")
 		fs.BoolVar(&resume, "r", false, "resume a conversation")
 	}
+	fs.BoolVar(&axFlag, "ax-screen-reader", false, "plain, labelled lines of text for a screen reader instead of the full-screen view")
 	var cf commonFlags
 	addCommon(fs, &cf)
 	agent := fs.String("agent", "", "agent id (an ephemeral agent is created when empty)")
@@ -129,11 +131,14 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	defPerm, noBypass := "auto", false
 	statusLine, hideVim, notifChannel := "", false, ""
 	editorMode, vimRemaps := "", map[string]string(nil)
+	axSetting, reduceMotion := false, false
 	if st, err := config.LoadSettings(); err == nil {
 		if st.Theme != "" {
 			tui.SetTheme(st.Theme)
 		}
 		notifChannel = st.PreferredNotifChannel
+		axSetting = st.AxScreenReader != nil && *st.AxScreenReader
+		reduceMotion = st.PrefersReducedMotion != nil && *st.PrefersReducedMotion
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
 			statusLine, hideVim = st.StatusLine.Command, st.StatusLine.HideVimModeIndicator
 		}
@@ -303,6 +308,12 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 		flagSettings = extra
+		if extra.AxScreenReader != nil {
+			axSetting = *extra.AxScreenReader
+		}
+		if extra.PrefersReducedMotion != nil {
+			reduceMotion = *extra.PrefersReducedMotion
+		}
 		// Flags win over --settings, as in Claude Code.
 		explicit := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
@@ -877,6 +888,8 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		StatusLineCommand:    statusLine,
 		NotifChannel:         notifChannel,
 		EditorMode:           editorMode,
+		ScreenReader:         screenReader(axFlag, axSetting),
+		ReduceMotion:         reduceMotion,
 		VimRemaps:            vimRemaps,
 		HideVimIndicator:     hideVim,
 		StrictMCPConfig:      strictMCP,
@@ -1160,4 +1173,19 @@ func flagVisited(fs *flag.FlagSet, name string) bool {
 		}
 	})
 	return given
+}
+
+// screenReader says what turned screen reader mode on, "" for nothing: the
+// flag, else the environment, else the setting, as in Claude Code.
+func screenReader(flag, setting bool) string {
+	name, value := envvar.First(envvar.ScreenReader, envvar.ScreenReaderCC)
+	switch {
+	case flag:
+		return "flag"
+	case value != "" && envvar.Truthy(name):
+		return "env"
+	case value == "" && setting:
+		return "settings"
+	}
+	return ""
 }

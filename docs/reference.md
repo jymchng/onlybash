@@ -170,6 +170,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--bare` | Minimal mode: no skills, project instruction files, auto-memory, configured MCP servers (only `--mcp-config`), hooks, permission rules from settings files except the managed one, or web tools unless `--tools` names them |
 | `--require-hooks` | Fail before the first model call if a configured hook would not run |
 | `--disable-slash-commands` | No command menu or slash commands (text starting with `/` goes to the model) and no skills |
+| `--ax-screen-reader` | Plain, labelled lines of text for a screen reader instead of the full-screen view ([Accessibility](tui.md#accessibility)); nothing changes for `-p` |
 | `--effort LEVEL` | Reasoning effort for each turn: `low`, `medium`, `high`, `xhigh`, `max`. Anthropic gets `output_config.effort`; OpenAI-compatible `reasoning_effort` and ChatGPT `reasoning.effort` get low/medium/high (xhigh and max send high, unless the provider's `reasoning.efforts` lists them: DeepSeek takes max). A provider that refuses it is asked again without; `reasoning.efforts` `[]` never sends one. For this run only; without it the saved level applies ([order](configuration.md#reasoning-effort)) |
 | `--tools LIST` | Built-in tools to offer: `""` for none, `default` for all, or names (`Bash,Edit,Read`); MCP tools stay |
 | `--include-partial-messages` | With `-p --output-format stream-json`: also print text as `stream_event` objects (`message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_stop`) |

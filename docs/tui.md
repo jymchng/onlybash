@@ -592,6 +592,64 @@ only knows the bell.
 
 A setting changed while the client runs counts from its next start.
 
+## Accessibility
+
+| You use | Set |
+| --- | --- |
+| a screen reader | `onlybash --ax-screen-reader`, or for good `"axScreenReader": true` in `~/.onlybash/settings.json` |
+| reduced motion | `"prefersReducedMotion": true` in any settings file: the sign of the working line stands still, its tip does not change, and its time counts once a second |
+| another choice of colours | `/theme`: the two `-daltonized` themes tell states apart by blue and orange, the two `-ansi` themes use your terminal's own 16 colours |
+| no colours | `NO_COLOR=1` |
+| only a keyboard | nothing: each sheet says its keys, and what can be clicked has a key (`←` the agents, `↓` then Enter one agent) |
+
+These are Claude Code's names, and they mean the same.
+
+**Contrast.** Every colour of the dark and light themes has a contrast of at
+least 4.5 to 1 (WCAG AA) with what is behind it: black and dark grey (`#1c1c1c`),
+or white. `TestThemeContrast` measures it. The colours of the `-ansi` themes are
+your terminal's, so only it can say.
+
+### Screen reader mode
+
+OnlyBash then prints plain lines, one after the other, and never draws over them:
+no boxes, no colours, no moving signs. All of it stays in your terminal's
+scrollback. It turns on by, the first that is set:
+
+1. `--ax-screen-reader`;
+2. `ONLYBASH_AX_SCREEN_READER` or `CLAUDE_AX_SCREEN_READER`: `1` on, `0` off;
+3. `axScreenReader` in your own or the managed settings, or in `--settings`.
+   A project's settings cannot turn it on or off; the start says so if they try.
+
+The first line says that it is on, and by what: `[Screen Reader Mode: on via flag]`.
+The prompt comes three seconds later, so that the line can be read out; any key
+ends the wait, and `ONLYBASH_AX_STARTUP_QUIET_MS` changes it (in ms).
+
+| A line starts with | It is |
+| --- | --- |
+| `you:` | your message |
+| `onlybash:` | the answer; a table in it reads `Header: value. Header: value.` |
+| `tool:`, `tool error:` | a tool call; how it failed |
+| `error:`, `warning:` | a problem in the conversation; something to know |
+| `Permission Required:` | a permission prompt that waits for you |
+| `selected:` | the row of a list you moved to |
+| `Cost:` | what the session cost, when you leave (if the price is known) |
+
+- **Prompt line.** The cursor stays where you type. Only the characters you type
+  or delete are written, and a deleted word or line is read out (`deleted: …`).
+- **Questions.** Permission prompts and the agent's questions are numbered lists: type
+  the number and Enter, or `y` or `n` where there is a Yes and a No, or Escape. Another
+  number is answered with the range. Tab after a number adds a comment.
+- **Lists and sheets** (`/model`, `/config`, `/resume` …) are read once; an arrow key
+  reads the row it goes to, a page only what is new on it. Claude Code numbers these too.
+- **Permission mode.** Shift+Tab says the new one: `[plan mode on]`.
+- **Bell.** It rings when a turn ends, a question waits, or a tool that ran longer than
+  five seconds is done.
+- **Turns** are marked for your terminal (OSC 133), so its key for the last prompt works.
+
+`-p` is the same with and without it: its output is plain text already.
+Left out of Claude Code's mode: `CLAUDE_AX_PREPARK_MS`, `CLAUDE_AX_ANNOUNCEMENT_HOLD_MS` and
+the cursor for screen magnifiers (`CLAUDE_CODE_ACCESSIBILITY`).
+
 ## Vim keys
 
 `/config`, then Enter, switches **Editor mode** between `normal` and `vim` (setting `editorMode`, `normal` by default),

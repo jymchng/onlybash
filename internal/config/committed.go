@@ -50,7 +50,7 @@ func (d Dropped) covers(key string) bool {
 }
 
 // userOnlyKeys do not count in any project file, the person's own included.
-var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true, "cleanupPeriodDays": true}
+var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true, "cleanupPeriodDays": true, "axScreenReader": true}
 
 // String is the warning for a person. Names come from the repository, so
 // they are quoted when they hold anything unusual.
@@ -206,7 +206,8 @@ func (s *Settings) narrowed() *Settings {
 		InstructionIndex: s.InstructionIndex, MaxOutputTokens: s.MaxOutputTokens, PromptCaching: s.PromptCaching,
 		PromptCacheTTL: s.PromptCacheTTL, RepeatCallNotice: s.RepeatCallNotice,
 		CompactMethod: s.CompactMethod, CompactKeepTokens: s.CompactKeepTokens, PreferredNotifChannel: s.PreferredNotifChannel,
-		EffortLevel: s.EffortLevel, ModelSettings: s.ModelSettings,
+		PrefersReducedMotion: s.PrefersReducedMotion,
+		EffortLevel:          s.EffortLevel, ModelSettings: s.ModelSettings,
 		// Compared with the person's by narrowTo.
 		Mode: s.Mode, SkillOverrides: s.SkillOverrides,
 		// LoadSettings takes only what is lower than the person's.

@@ -157,6 +157,11 @@ func TestIgnoreFiles(t *testing.T) {
 			if got := e.names(rec.After); !slices.Equal(got, []string{".gitignore", "seen.txt"}) {
 				t.Fatalf("captured %q", got)
 			}
+			// The turn waits for these: the tree and the ignore rules
+			// before it are kept by one git process, the tree after by one.
+			if n := e.count("update-ref"); n != 2 {
+				t.Errorf("%d git processes to keep a turn, want 2", n)
+			}
 		})
 	}
 }

@@ -410,6 +410,7 @@ func (m *model) configTab() []string {
 	confined, network := sandbox.Describe(s.Executor, s.Sandbox.ModeName(), s.SandboxNetworkOn())
 	rows := [][2]string{
 		{"Editor mode", m.editorMode()},
+		{"Reduce motion", onOff(&m.opts.ReduceMotion, false)},
 		{"Provider", orDefault(s.Provider, "auto")},
 		{"Model", orDefault(s.Model, "provider default")},
 		{"Default permission mode", orDefault(perm, "auto")},

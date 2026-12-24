@@ -1,0 +1,40 @@
+"/tmp/ob-357/home/proj" is a git repository you have not
+trusted yet.
+OnlyBash works with its files and runs git there. A
+repository's own git configuration can start programs.
+
+Yes works here and does not ask again, no starts nothing.
+Do you trust this folder? [y/n]y
+Trusted.
+[Screen Reader Mode: on via flag]
+OnlyBash v0.1.0-dev, standin-1, in /tmp/ob-357/home/proj
+you: hello there
+OnlyBash is working…
+Thought for 0s
+onlybash: Hello from the stand-in. You said: hello there
+Brewed for 0s · 120 tokens
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

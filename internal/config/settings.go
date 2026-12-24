@@ -169,6 +169,12 @@ type Settings struct {
 	// PreferredNotifChannel is how the TUI tells an absent person that it
 	// finished or needs an answer (PRD-072): one of NotifChannels.
 	PreferredNotifChannel string `json:"preferredNotifChannel,omitempty"`
+	// AxScreenReader starts the TUI as plain lines of text for a screen
+	// reader (docs/tui.md, Accessibility). Only the user's and the managed
+	// file count, as in Claude Code.
+	AxScreenReader *bool `json:"axScreenReader,omitempty"`
+	// PrefersReducedMotion keeps the working line still.
+	PrefersReducedMotion *bool `json:"prefersReducedMotion,omitempty"`
 	// EditorMode is how keys work in the TUI's prompt, as in Claude Code:
 	// normal (default) or vim (/config, PRD-079).
 	EditorMode string `json:"editorMode,omitempty"`
@@ -530,6 +536,8 @@ func cloneJSON(m map[string]any) map[string]any {
 	return m
 }
 
+const noScreenReader = "project settings can't turn screen reader mode on or off"
+
 // LoadSettings merges the built-in layer and every settings file. Missing
 // files are skipped; a malformed one is an error naming it.
 func LoadSettings() (*Settings, error) { return loadSettings(readLayer) }
@@ -573,11 +581,19 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 				s.CleanupPeriodDays = nil
 				s.drop(p, "it deletes conversations of every folder", "cleanupPeriodDays")
 			}
+			if s.AxScreenReader != nil {
+				s.AxScreenReader = nil
+				s.drop(p, noScreenReader, "axScreenReader")
+			}
 			s.dropSandboxKeys(confined)
 			for k := range s.Env { // Windows does not tell the case apart
 				if strings.EqualFold(k, envvar.FileMentions) { // as in Claude Code
 					delete(s.Env, k)
 					s.drop(p, "only your own settings can turn off @file mentions", "env."+k)
+				}
+				if strings.EqualFold(k, envvar.ScreenReader) || strings.EqualFold(k, envvar.ScreenReaderCC) {
+					delete(s.Env, k)
+					s.drop(p, noScreenReader, "env."+k)
 				}
 			}
 		}
@@ -725,6 +741,12 @@ func (s *Settings) merge(o *Settings) {
 		s.StatusLine = o.StatusLine
 	}
 	str(&s.PreferredNotifChannel, o.PreferredNotifChannel)
+	if o.AxScreenReader != nil {
+		s.AxScreenReader = o.AxScreenReader
+	}
+	if o.PrefersReducedMotion != nil {
+		s.PrefersReducedMotion = o.PrefersReducedMotion
+	}
 	if o.AutoMemoryEnabled != nil {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}

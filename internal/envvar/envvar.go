@@ -6,7 +6,8 @@
 // ANTHROPIC_BASE_URL …). A CLAUDE_CODE_X or CLAUDE_X variable is read as
 // ONLYBASH_X. The CLAUDE_CODE_* names themselves are not read: Claude Code
 // exports some of them to the commands it runs, and they would leak into an
-// OnlyBash started from inside Claude Code. The one exception is the client
+// OnlyBash started from inside Claude Code. The exceptions are the screen reader
+// switch (ScreenReaderCC), which a person sets for each program, and the client
 // certificate (internal/netenv): a company sets CLAUDE_CODE_CLIENT_CERT, _KEY
 // and _KEY_PASSPHRASE itself, and that set-up is meant to work as it is.
 package envvar

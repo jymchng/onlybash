@@ -35,6 +35,13 @@ func editorCommand() []string {
 	return []string{"vi"}
 }
 
+// onTerminal gives an editor the terminal itself: in screen reader mode the
+// program's own output is not (mutedFile).
+func onTerminal(c *exec.Cmd) *exec.Cmd {
+	c.Stdout = os.Stdout
+	return c
+}
+
 // openExternalEditor suspends the TUI and runs the editor on the input.
 func (m *model) openExternalEditor() tea.Cmd {
 	editor := editorCommand()
@@ -52,7 +59,7 @@ func (m *model) openExternalEditor() tea.Cmd {
 		_ = os.Remove(path)
 		return func() tea.Msg { return externalEditorMsg{err: fmt.Errorf("write prompt file: %v %v", werr, cerr)} }
 	}
-	return tea.ExecProcess(exec.Command(exe, append(editor[1:], path)...), func(err error) tea.Msg {
+	return tea.ExecProcess(onTerminal(exec.Command(exe, append(editor[1:], path)...)), func(err error) tea.Msg {
 		defer os.Remove(path)
 		if err != nil {
 			return externalEditorMsg{err: fmt.Errorf("editor: %w", err)}

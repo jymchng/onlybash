@@ -11,8 +11,10 @@ import (
 
 // palette is a theme's colours for the styles buildThemedStyles builds.
 // userBg is the background band behind the person's own messages, as in
-// Claude Code.
-type palette struct{ goal, accent, dim, cyan, green, yellow, red, userBg string }
+// Claude Code; onAccent is text on the accent colour. Every colour can be read
+// on the theme's background (TestThemeContrast), so outside the ANSI themes
+// they are fixed ones, 16 to 255: a terminal defines the first 16 itself.
+type palette struct{ goal, accent, dim, cyan, green, yellow, red, userBg, onAccent string }
 
 // themes are /theme's choices, named as Claude Code names its own.
 // Daltonized themes swap red and green for orange and blue; ANSI themes
@@ -21,12 +23,12 @@ var themes = []struct {
 	name, label string
 	p           palette
 }{
-	{"dark", "Dark mode", palette{"12", "205", "241", "37", "42", "214", "203", "236"}},
-	{"light", "Light mode", palette{"25", "162", "244", "30", "28", "130", "160", "254"}},
-	{"dark-daltonized", "Dark mode (colorblind-friendly)", palette{"12", "205", "241", "37", "39", "220", "208", "236"}},
-	{"light-daltonized", "Light mode (colorblind-friendly)", palette{"25", "162", "244", "30", "25", "136", "166", "254"}},
-	{"dark-ansi", "Dark mode (ANSI colors only)", palette{"12", "13", "8", "6", "2", "3", "1", "0"}},
-	{"light-ansi", "Light mode (ANSI colors only)", palette{"4", "5", "8", "6", "2", "3", "1", "7"}},
+	{"dark", "Dark mode", palette{"75", "205", "245", "37", "42", "214", "203", "236", "16"}},
+	{"light", "Light mode", palette{"25", "126", "242", "23", "28", "130", "160", "254", "231"}},
+	{"dark-daltonized", "Dark mode (colorblind-friendly)", palette{"75", "205", "245", "37", "39", "220", "208", "236", "16"}},
+	{"light-daltonized", "Light mode (colorblind-friendly)", palette{"25", "126", "242", "23", "25", "58", "130", "254", "231"}},
+	{"dark-ansi", "Dark mode (ANSI colors only)", palette{"12", "13", "8", "6", "2", "3", "1", "0", "0"}},
+	{"light-ansi", "Light mode (ANSI colors only)", palette{"4", "5", "8", "6", "2", "3", "1", "7", "0"}},
 }
 
 var activeTheme atomic.Int32 // index into themes
@@ -62,18 +64,30 @@ func themedStyles() *styles {
 	return themedCache[i].Load()
 }
 
+// coloured is a style of a text and a background colour, "" for none.
+//
+//go:noinline
+func coloured(fg, bg string) style {
+	s := lipgloss.NewStyle()
+	if fg != "" {
+		s = s.Foreground(lipgloss.Color(fg))
+	}
+	if bg != "" {
+		s = s.Background(lipgloss.Color(bg))
+	}
+	return style{&s}
+}
+
 // buildThemedStyles constructs a theme's style set.
 func buildThemedStyles(p palette) *styles {
-	color := func(c string) lipgloss.Style { return lipgloss.NewStyle().Foreground(lipgloss.Color(c)) }
-	fg := func(c string) style { return styleOf(color(c)) }
 	return &styles{
-		goal: fg(p.goal), accent: fg(p.accent), dim: fg(p.dim), body: styleOf(lipgloss.NewStyle()),
-		cyan: fg(p.cyan), green: fg(p.green), yellow: fg(p.yellow), red: fg(p.red),
+		goal: coloured(p.goal, ""), accent: coloured(p.accent, ""), dim: coloured(p.dim, ""), body: coloured("", ""),
+		cyan: coloured(p.cyan, ""), green: coloured(p.green, ""), yellow: coloured(p.yellow, ""), red: coloured(p.red, ""),
 		bold:      styleOf(lipgloss.NewStyle().Bold(true)),
-		user:      styleOf(lipgloss.NewStyle().Background(lipgloss.Color(p.userBg))),
-		userFg:    styleOf(color(p.accent).Background(lipgloss.Color(p.userBg))),
-		find:      styleOf(lipgloss.NewStyle().Background(lipgloss.Color(p.accent)).Foreground(lipgloss.Color("0"))),
-		findOther: styleOf(lipgloss.NewStyle().Background(lipgloss.Color(p.userBg))),
+		user:      coloured("", p.userBg),
+		userFg:    coloured(p.accent, p.userBg),
+		find:      coloured(p.onAccent, p.accent),
+		findOther: coloured("", p.userBg),
 	}
 }
 

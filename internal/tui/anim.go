@@ -38,11 +38,17 @@ var WorkingTips = []string{
 // animTick schedules the next animation frame.
 func (m *model) animTick() tea.Cmd {
 	d := time.Duration(frameMillis[m.animFrame]) * time.Millisecond
+	if m.opts.ReduceMotion || m.opts.ScreenReader != "" {
+		d = time.Second // only the time counts on
+	}
 	return tea.Tick(d, func(time.Time) tea.Msg { return animTickMsg{} })
 }
 
 // advanceAnimation advances the pulse and updates the slower tip timer.
 func (m *model) advanceAnimation(now time.Time) {
+	if m.opts.ReduceMotion || m.opts.ScreenReader != "" {
+		return
+	}
 	// Glyph: advance one step each tick.
 	m.animFrame = (m.animFrame + 1) % len(AnimFrames)
 	// Tip: rotate on the slow timer.

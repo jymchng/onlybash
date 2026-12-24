@@ -89,7 +89,7 @@ func TestMultiQuestionReviewAndMultiSelect(t *testing.T) {
 		q("Which features do you want?", "Features", true, "Auth", "Search", "Dark mode"),
 	))
 	m = *mm
-	if v := m.View(); !strings.Contains(v, "Ask  Library   Features   Submit") || !strings.Contains(v, "←/→ to switch · enter to select") {
+	if v := m.View(); !strings.Contains(v, "Ask [Library]  Features   Submit") || !strings.Contains(v, "←/→ to switch · enter to select") {
 		t.Fatalf("tab bar:\n%s", v)
 	}
 	m = pressKeys(t, m, kEnter) // React, then the Features tab
