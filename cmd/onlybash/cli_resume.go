@@ -38,8 +38,9 @@ func conversationTasks(tasks []*core.Task, inScope func(string) bool) []*core.Ta
 }
 
 // The entries are the newest tui.ResumeTail; earlier is how many came
-// before them (PRD-049), and fullTranscript fetches them all.
-func selectConversation(ctx context.Context, c *client.Client, ws string, latest bool, args []string, out io.Writer) (_ *core.Session, _ []map[string]any, earlier int, _ error) {
+// before them (PRD-049), and fullTranscript fetches them all. With printing
+// (-p) nobody can pick one.
+func selectConversation(ctx context.Context, c *client.Client, ws string, latest, printing bool, args []string, out io.Writer) (_ *core.Session, _ []map[string]any, earlier int, _ error) {
 	var id string
 	if len(args) == 1 && strings.HasPrefix(args[0], "ses_") {
 		id = args[0]
@@ -79,6 +80,12 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 						break
 					}
 				}
+			}
+			if picker.chosen == "" && printing {
+				if picker.query == "" {
+					return nil, nil, 0, errors.New("with -p, --resume needs a session id or a conversation's title (--continue takes the newest)")
+				}
+				return nil, nil, 0, fmt.Errorf("no conversation in %s has the title %q", ws, picker.query)
 			}
 			if picker.chosen == "" {
 				if f, ok := termtext.File(out); ok {

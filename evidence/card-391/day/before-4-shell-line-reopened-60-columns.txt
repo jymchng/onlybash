@@ -1,0 +1,29 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo
+
+❯ This session is being continued from a previous
+  conversation that ran out of context. The summary below
+  covers the earlier portion of the conversation.
+
+  Summary:
+  ECHO what is in this folder
+
+❯ The user ran a command in their shell (shell mode):
+  <bash-input>git log --oneline</bash-input>
+  <bash-stdout>587c27a start</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+
+● Hello. You said: l mode):
+  <bash-input>git log --oneline</bash-input>
+  <bash-stdout>587c27a start</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

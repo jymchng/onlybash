@@ -19,6 +19,8 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 	if opts.Client == nil {
 		return fmt.Errorf("no API client configured")
 	}
+	ctx, opts.outputLost = context.WithCancelCause(ctx)
+	defer opts.outputLost(nil)
 	// Read apart, so ctrl+c ends the wait for the next message.
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 64<<10), 16<<20)
@@ -52,7 +54,7 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 		case line, more = <-lines:
 		}
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return context.Cause(ctx)
 		}
 		if !more {
 			break

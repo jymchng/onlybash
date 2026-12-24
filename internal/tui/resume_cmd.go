@@ -116,9 +116,9 @@ func projectConversations(ctx context.Context, c *client.Client, ws, current str
 		seen[t.SessionID] = true
 		title := titles[t.SessionID]
 		if title == "" {
-			title = firstLine(t.Input)
+			title = firstLine(typedPrompt(t.Input))
 		}
-		rows = append(rows, resumeRow{id: t.SessionID, title: title, auto: titles[t.SessionID] == "", prompt: t.Input, when: t.CreatedAt})
+		rows = append(rows, resumeRow{id: t.SessionID, title: title, auto: titles[t.SessionID] == "", prompt: typedPrompt(t.Input), when: t.CreatedAt})
 	}
 	return rows, nil
 }

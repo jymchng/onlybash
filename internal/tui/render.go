@@ -79,7 +79,8 @@ type Options struct {
 	PromptColor                   string // /color: the prompt bar's ANSI colour ("" dim)
 	ReplayUserMessages            bool   // stream-json input: echo each user line (--replay-user-messages)
 	replay                        map[string]any
-	JSONSchema                    string // with PrintResult: the result's JSON Schema (--json-schema)
+	outputLost                    context.CancelCauseFunc // stream-json: a line could not be written
+	JSONSchema                    string                  // with PrintResult: the result's JSON Schema (--json-schema)
 	MaxCost                       float64
 	Attached                      bool // opened with onlybash attach; Ctrl+Z detaches the client
 	SessionTitle                  string
