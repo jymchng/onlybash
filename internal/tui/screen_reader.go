@@ -319,7 +319,7 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 		if m.question != nil {
 			t[0] = "A question is waiting:" + m.questionHint("")
 		}
-		t[1] = RenderTodoBlock(&m.opts, m.todos)
+		t[1] = m.todoBlock()
 		t[2] = m.stoppedLines(readerWidth)
 		t[3] = m.notesLine(readerWidth)
 		if m.running && (m.retry != nil || m.hooksOf != "") {

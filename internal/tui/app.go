@@ -295,6 +295,8 @@ type model struct {
 	expandedErrs  map[int]bool   // errors ctrl+o expanded in place
 	ctrlOErr      bool           // ctrl+o expands errors when one is newer than any tool group or agent
 	todos         []todoItem     // the agent's todo list (todo.updated), drawn above the composer
+	teamList      bool           // todos is the list shared with the agents (team_tasks.go)
+	hideTasks     bool           // ctrl+t
 	commandStart  time.Time
 	agents        int       // live session count for the footer badge
 	remoteAgents  int       // of those, sessions on other hosts
@@ -508,7 +510,7 @@ func (m model) Init() tea.Cmd {
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
-		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
+		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
 
@@ -816,6 +818,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 		} else if msg.String() == "ctrl+b" && m.running && m.fgShell != "" {
 			return m, m.backgroundNow()
+		}
+		if msg.String() == "ctrl+t" && m.viewKey == "" && len(m.todos) > 0 {
+			m.hideTasks = !m.hideTasks
+			return m, nil
 		}
 		if m.panelFocus {
 			if cmd, ok := m.handlePanelKey(key); ok {
@@ -1232,6 +1238,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case shellsMsg:
 		return m, m.applyShells(msg)
+	case teamTasksMsg:
+		m.applyTeamTasks(msg)
+		return m, nil
 
 	case goalCheckedMsg:
 		return m, m.applyGoalCheck(msg)
@@ -2076,7 +2085,9 @@ func (m *model) startTurn() {
 	m.toolNames = nil
 	m.toolActs = nil
 	m.actIndex = map[string]int{}
-	m.todos = nil // the agent re-records its list each turn
+	if !m.teamList {
+		m.todos = nil // the agent re-records its list each turn
+	}
 	if m.taskID != "" {
 		m.lastTaskID = m.taskID
 	}
@@ -2846,10 +2857,11 @@ func (m *model) layout() (string, []footerSpan) {
 				live := ""
 				if m.viewKey == "" && m.animationVisible() {
 					live = m.liveView()
-					// The live block also carries the todo checklist when set.
-					live += RenderTodoBlock(&m.opts, m.todos)
 				} else if s := m.agentLiveStatus(); s != "" {
 					live = s
+				}
+				if m.viewKey == "" {
+					live += m.todoBlock()
 				}
 				if live != "" {
 					overhead += rowsOf(live, width)
@@ -2915,10 +2927,10 @@ func (m *model) layout() (string, []footerSpan) {
 		spans = append(spans, shiftSpans(panelSpans, statusLine+1)...)
 		bottom.WriteString(panel)
 	}
-	if m.viewKey == "" && m.animationVisible() {
-		status := m.liveView()
-		if block := RenderTodoBlock(&m.opts, m.todos); block != "" {
-			status += block
+	if tasks := m.todoBlock(); m.viewKey == "" && (tasks != "" || m.animationVisible()) {
+		status := tasks
+		if m.animationVisible() {
+			status = m.liveView() + tasks
 		}
 		spans = shiftSpans(spans, strings.Count(status, "\n"))
 		return m.layoutBottom(status+bottom.String(), spans)

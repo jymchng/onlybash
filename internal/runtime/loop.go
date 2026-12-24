@@ -1218,6 +1218,8 @@ func resultSummary(tool string, out toolResult) string {
 	case "web_search":
 		n, _ := out.Data["count"].(int)
 		return fmt.Sprintf("Did 1 search · %d %s", n, pluralWord(n, "result", "results"))
+	case "task_create", "task_get", "task_list", "task_update":
+		return teamSummary(out.Data)
 	case "spawn_session":
 		return spawnSummary(out.Data)
 	case "session_status":

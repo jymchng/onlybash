@@ -217,12 +217,14 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}()
 	select {
 	case <-ctx.Done():
+		d.giveBack(ctx, childTask, child)
 		if wt != nil {
 			_ = wt.finish(ctx) // removed when untouched; kept otherwise
 		}
 		return "", ctx.Err()
 	case out := <-done:
 		if out.err != nil {
+			d.giveBack(ctx, childTask, child)
 			if wt != nil {
 				_ = wt.finish(ctx)
 			}

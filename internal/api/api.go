@@ -61,6 +61,7 @@ type Server struct {
 	// extensions serves GET /v1/skills and GET /v1/mcp. Optional.
 	extensions Extensions
 	shells     *runtime.Shells
+	teamTasks  TeamTasks
 	modes      *runtime.Modes
 	goalCheck  GoalChecker
 	notes      *notificationHub

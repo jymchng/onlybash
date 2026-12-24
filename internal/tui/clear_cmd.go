@@ -133,7 +133,7 @@ func (m *model) leaveConversation() {
 	m.panelFocus, m.panelSel, m.panelSelKey = false, 0, ""
 	m.shells, m.bgFocus, m.fgShell = nil, false, ""
 	m.flow, m.mainRemote = nil, nil
-	m.answers, m.todos, m.lastPlan = nil, nil, ""
+	m.answers, m.todos, m.teamList, m.lastPlan = nil, nil, false, ""
 	m.ctxUsed, m.ctxPercent, m.ctxParts, m.imports = 0, 0, nil, nil
 	m.answered, m.switchAsk = nil, nil
 	m.toolGroups, m.toolActsByCall, m.toolRun, m.liveTails = nil, nil, toolRun{}, nil
@@ -146,7 +146,7 @@ func (m *model) enterConversation() tea.Cmd {
 		m.rootTasks, m.subagents = p.roots, p.agents
 		delete(m.parked, m.sessionID)
 	}
-	return tea.Batch(m.pollShells(), m.fetchGoal(m.sessionID), m.findFlow(nil, true), m.loadSubagents(), m.ensurePolling())
+	return tea.Batch(m.loadTeamTasks(), m.pollShells(), m.fetchGoal(m.sessionID), m.findFlow(nil, true), m.loadSubagents(), m.ensurePolling())
 }
 
 // schedulesIn says which schedules go on in session id.
