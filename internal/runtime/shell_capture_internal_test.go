@@ -260,22 +260,27 @@ func TestLiveOutputAtEnd(t *testing.T) {
 	dir := t.TempDir()
 	ex := sandbox.NewLocal(sandbox.Policy{Workspace: dir})
 	t.Cleanup(func() { _ = ex.Close() })
+	// A command goes on once its first line was sent, however long that takes.
+	const wait = "while [ ! -e sent ]; do sleep 0.05; done; "
 	for _, tc := range []struct {
 		name, command string
 		timeout       time.Duration
 		want          []string // the tails sent
 	}{
-		{"quick failure", "exec 2>&1; echo out; echo bad >&2; exit 2", 30 * time.Second, []string{"out\nbad"}},
-		{"last lines", "echo first; sleep 0.7; echo last; exit 1", 30 * time.Second, []string{"first", "first\nlast"}},
-		{"nothing new", "echo first; sleep 0.7", 30 * time.Second, []string{"first"}},
-		{"only a newline new", "printf first; sleep 0.7; echo", 30 * time.Second, []string{"first"}},
+		{"quick failure", "printf 'out\\nbad\\n' >&2; exit 2", 30 * time.Second, []string{"out\nbad"}},
+		{"last lines", "echo first; " + wait + "echo last; exit 1", 30 * time.Second, []string{"first", "first\nlast"}},
+		{"nothing new", "echo first; " + wait, 30 * time.Second, []string{"first"}},
+		{"only a newline new", "printf first; " + wait + "echo", 30 * time.Second, []string{"first"}},
 		{"silent", "true", 30 * time.Second, nil},
 		{"blank", "echo; echo", 30 * time.Second, nil},
 		{"timed out", "echo first; sleep 30", 3 * time.Second, []string{"first"}},
 	} {
 		var tails []string
+		sent := filepath.Join(dir, "sent")
+		_ = os.Remove(sent)
 		cfg := &Config{Shells: NewShells(), Executor: ex, Events: func(ev core.Event) {
 			if ev.Type == "tool.output" {
+				_ = os.WriteFile(sent, nil, 0o600)
 				tails = append(tails, ev.Data["tail"].(string))
 			}
 		}}
@@ -284,11 +289,18 @@ func TestLiveOutputAtEnd(t *testing.T) {
 			t.Errorf("%s: sent %q, want %q", tc.name, tails, tc.want)
 		}
 	}
-	var tail string
-	cfg := &Config{Shells: NewShells(), Executor: ex, Events: func(ev core.Event) { tail += ev.Data["tail"].(string) }}
+	var tails []string
+	cfg := &Config{Shells: NewShells(), Executor: ex, Events: func(ev core.Event) { tails = append(tails, ev.Data["tail"].(string)) }}
+	began := time.Now()
 	NewEngine(Options{}).runShell(context.Background(), cfg, sandbox.ExecRequest{Command: "head -c 200000 /dev/zero | tr '\\0' 'x' | fold -w 200; echo end", Dir: dir}, "", false, 30*time.Second, "")
-	if len(tail) == 0 || len(tail) > 2*liveTailBytes || !strings.HasSuffix(tail, "end") {
-		t.Errorf("burst sent %d bytes", len(tail))
+	// One at its end, and one for each tick that a slow machine needs for it.
+	if most := 1 + int(time.Since(began)/liveOutputEvery); len(tails) == 0 || len(tails) > most || !strings.HasSuffix(tails[len(tails)-1], "end") {
+		t.Errorf("burst sent %d times, at most %d expected: %q", len(tails), most, tails)
+	}
+	for _, tail := range tails {
+		if len(tail) > 2*liveTailBytes {
+			t.Errorf("burst sent %d bytes at once", len(tail))
+		}
 	}
 }
 

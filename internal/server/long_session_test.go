@@ -178,13 +178,16 @@ func BenchmarkLongSessionTurn(b *testing.B) {
 
 // TestLongSessionTurnBudget guards how much a turn's work grows with the
 // session's history, by allocations rather than time: loading the transcript
-// does not encode it again, and trimming the event log of a long answer does
-// not decode the events of other turns.
+// does not encode it again.
+//
+// The answers are short: how often the log of a streamed one is trimmed
+// depends on how the event writer's batches fall, which moves a turn by up to
+// 5,000 allocations, more than two for each earlier entry here. That trimming
+// leaves the other turns alone is TestSessionLogsTrimIgnoresTheRestOfTheLog.
 func TestLongSessionTurnBudget(t *testing.T) {
 	const few, many, turns = 100, 2_100, 5
 	measure := func(entries int) (allocs, size float64) {
 		l := newLongSession(t, entries)
-		l.model.answer = strings.Repeat("streamed text ", 64<<10/14)
 		l.turn(t)
 		var before, after goruntime.MemStats
 		goruntime.ReadMemStats(&before)
