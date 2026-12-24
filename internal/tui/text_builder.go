@@ -5,7 +5,7 @@ import "strings"
 // textBuilder is a strings.Builder for drawing. The compiler inlines the
 // writes of a strings.Builder with the growing of its buffer, about 80 bytes
 // at each of the many writes of this package (PRD-036); these are calls. What
-// collects a streamed answer stays a strings.Builder.
+// collects a streamed answer, or writes byte by byte, stays a strings.Builder.
 type textBuilder struct{ strings.Builder }
 
 //go:noinline

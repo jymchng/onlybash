@@ -1109,7 +1109,7 @@ func stripANSI(s string) string {
 	if strings.IndexByte(s, 0x1b) < 0 {
 		return s // nothing to strip, no copy
 	}
-	var b textBuilder
+	var b strings.Builder // one write for each byte: no calls here
 	for i := 0; i < len(s); {
 		if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '[' {
 			j := i + 2
