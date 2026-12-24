@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/calls"
 )
 
 // Notification is one change event on /v1/events/stream.
@@ -184,10 +186,10 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	agentFilter := r.URL.Query().Get("agent_id")
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("X-Accel-Buffering", "no")
+	calls.SetHeader(w.Header(), "Content-Type", "text/event-stream")
+	calls.SetHeader(w.Header(), "Cache-Control", "no-cache")
+	calls.SetHeader(w.Header(), "Connection", "keep-alive")
+	calls.SetHeader(w.Header(), "X-Accel-Buffering", "no")
 	if s.notes == nil {
 		s.notes = newNotificationHub()
 	}

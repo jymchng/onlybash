@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -44,9 +45,9 @@ func (s *Server) searchSessions(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errBadRequest("streaming unsupported by this server"))
 		return
 	}
-	w.Header().Set("Content-Type", "application/x-ndjson")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("X-Accel-Buffering", "no")
+	calls.SetHeader(w.Header(), "Content-Type", "application/x-ndjson")
+	calls.SetHeader(w.Header(), "Cache-Control", "no-cache")
+	calls.SetHeader(w.Header(), "X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 	enc := json.NewEncoder(w)
 	send := func(l core.SearchLine) bool {

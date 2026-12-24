@@ -3,6 +3,8 @@ package rmcheck
 import (
 	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/calls"
 )
 
 // A small reader for POSIX shell, enough to find the commands in a line and
@@ -35,7 +37,7 @@ type word struct {
 //
 //go:noinline
 func (w word) literal() (string, bool) {
-	var b strings.Builder
+	var b calls.Builder
 	for _, p := range w.pieces {
 		if p.kind != lit {
 			return "", false
@@ -182,7 +184,7 @@ func (l *lexer) redirect() {
 func (l *lexer) bodies() {
 	for _, d := range l.docs {
 		found := false
-		var body strings.Builder
+		var body calls.Builder
 		for l.i < len(l.s) && !found {
 			line, _, _ := strings.Cut(l.s[l.i:], "\n")
 			l.i = min(len(l.s), l.i+len(line)+1)
@@ -299,7 +301,7 @@ func (l *lexer) dollar(quoted bool, text func(string, bool), add func(piece)) {
 		add(piece{kind: sub, text: script, quoted: quoted})
 	}
 	if l.s[l.i] == '`' {
-		var b strings.Builder
+		var b calls.Builder
 		for l.i++; l.i < len(l.s); l.i++ {
 			c := l.s[l.i]
 			if c == '`' {
@@ -395,7 +397,7 @@ func (l *lexer) braces(in string, quoted bool, text func(string, bool), add func
 
 // ansi reads $'…'.
 func (l *lexer) ansi(text func(string, bool)) {
-	var b strings.Builder
+	var b calls.Builder
 	for l.i++; l.i < len(l.s); l.i++ {
 		c := l.s[l.i]
 		if c == '\'' {

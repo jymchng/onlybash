@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -86,7 +87,7 @@ func cleanJustification(s string) string {
 // visibleCommand shows characters that could hide part of a command from the
 // person (escape sequences, carriage returns, direction marks) as escapes.
 func visibleCommand(s string) string {
-	var b strings.Builder
+	var b calls.Builder
 	for _, r := range s {
 		switch {
 		case r == '\n' || r == '\t' || unicode.IsPrint(r):
@@ -234,7 +235,7 @@ func noteSandbox(cfg *Config, r *toolResult, unsandboxed, readOnly bool) {
 	if readOnly {
 		mode, network = "read-only", false
 	}
-	var out strings.Builder
+	var out calls.Builder
 	for _, k := range []string{"stdout", "stderr", "output"} {
 		s, _ := r.Data[k].(string)
 		out.WriteString(strings.ToLower(s) + "\n")

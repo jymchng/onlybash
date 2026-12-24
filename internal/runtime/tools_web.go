@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -173,8 +174,8 @@ func fetchPage(ctx context.Context, w *WebConfig, target string) (webPage, error
 	if err != nil {
 		return webPage{}, err
 	}
-	req.Header.Set("User-Agent", webUserAgent)
-	req.Header.Set("Accept", "text/html,text/plain,text/markdown,application/json;q=0.9,*/*;q=0.5")
+	calls.SetHeader(req.Header, "User-Agent", webUserAgent)
+	calls.SetHeader(req.Header, "Accept", "text/html,text/plain,text/markdown,application/json;q=0.9,*/*;q=0.5")
 	res, err := w.client().Do(req)
 	if err != nil {
 		return webPage{}, err
@@ -356,8 +357,8 @@ func bingSearch(ctx context.Context, w *WebConfig, endpoint, q string) ([]Search
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", browserUA)
-	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	calls.SetHeader(req.Header, "User-Agent", browserUA)
+	calls.SetHeader(req.Header, "Accept-Language", "en-US,en;q=0.9")
 	res, err := w.client().Do(req)
 	if err != nil {
 		return nil, err
@@ -412,8 +413,8 @@ func braveSearch(ctx context.Context, w *WebConfig, endpoint, key, q string) ([]
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("X-Subscription-Token", key)
+	calls.SetHeader(req.Header, "Accept", "application/json")
+	calls.SetHeader(req.Header, "X-Subscription-Token", key)
 	res, err := w.client().Do(req)
 	if err != nil {
 		return nil, err
@@ -451,8 +452,8 @@ func ddgSearch(ctx context.Context, w *WebConfig, endpoint, q string) ([]SearchR
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("User-Agent", webUserAgent)
+	calls.SetHeader(req.Header, "Content-Type", "application/x-www-form-urlencoded")
+	calls.SetHeader(req.Header, "User-Agent", webUserAgent)
 	res, err := w.client().Do(req)
 	if err != nil {
 		return nil, err

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -89,7 +90,7 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 	}
 	if wire == WireAnthropic {
 		cfg.setAuth(req, "x-api-key", false)
-		req.Header.Set("anthropic-version", "2023-06-01")
+		calls.SetHeader(req.Header, "anthropic-version", "2023-06-01")
 	} else {
 		cfg.setAuth(req, "Authorization", true)
 	}
