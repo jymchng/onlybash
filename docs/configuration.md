@@ -1611,6 +1611,9 @@ the judge, that reads the call before it runs. It works as Claude Code's classif
 4. Everything else goes to the judge: other commands, also those that reach the network or write a known file outside the project, web fetches and searches, MCP tools, the task of a subagent before it
    starts, and each call of a subagent. The judge lets it run or blocks it.
 
+To keep something from the judge, so that it is always refused, use deny rules: `Bash(curl *)`, `Bash(wget *)`, `Bash(npm install *)`
+for programs, `Edit(//srv/**)` or `Edit(~/**)` for files that a command writes there. No rule says "everything outside the project".
+
 The judge comes last. **It cannot let through what a rule, the sandbox or the fixed rules stop**, whatever `autoMode.allow` says.
 
 **What the judge reads:** what you wrote in this conversation, your answers to the agent's questions, your own instruction files, the
@@ -1719,10 +1722,10 @@ sandbox limits the files, work as before. Files a program writes by itself
 | The command writes | `acceptEdits` | `auto` |
 | --- | --- | --- |
 | a file of the project or an additional folder | runs, for the commands below | runs |
-| a file elsewhere (`> ~/x`, `2>/tmp/x`, `cp a ../b`) | asks | [blocked](#what-auto-mode-blocks) |
+| a file elsewhere (`> ~/x`, `2>/tmp/x`, `cp a ../b`) | asks | [the judge decides](#auto-mode); blocked without its answer |
 | a protected file (`.git/config`, `.envrc`, as above) | asks | blocked |
 | a redirection to a name not known beforehand (`> "$LOG"`) | asks | blocked |
-| the same as an argument (`cp a "$DIR"`) | asks | runs |
+| the same as an argument (`cp a "$DIR"`) | asks | the judge decides |
 
 As in Claude Code, `acceptEdits` runs without a question: commands that only read, also with
 a redirection or a here-document (`echo x > notes.txt`, `cat > a.go <<'EOF'`), and
