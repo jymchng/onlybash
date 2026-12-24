@@ -490,8 +490,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			about = s.ext.about(ctx, task.Metadata, servers)
 		}
 	}
+	judgeAs := agent // a skill does not choose who judges it
 	if depth == 0 && task.Metadata[metaPhaseModel] == "" {
 		agent = e.skillModel(ctx, task, session, agent, runSkills)
+	}
+	if agent.Provider != judgeAs.Provider {
+		judgeAs = agent
 	}
 	provider, err := s.providerFor(agent.Provider)
 	if err != nil {
@@ -633,7 +637,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
-	cfg.Judge = e.autoJudge(ctx, task, agent, perms, conversation)
+	cfg.Judge = e.autoJudge(ctx, task, judgeAs, perms, conversation)
 	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}

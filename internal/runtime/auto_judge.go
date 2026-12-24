@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
@@ -322,6 +323,38 @@ func needsJudge(cfg *Config, class permClass, detail string) bool {
 	return true
 }
 
+// judgeDecides reports whether all that the fixed checks have against a
+// command is that it reaches outside the project: it names a program for the
+// network, or writes a file there whose name is known. With a judge that is
+// for the judge to decide, as in Claude Code. What is destructive, or changes
+// what the person approves or a program obeys, never runs by itself.
+func (cfg *Config) judgeDecides(line string) bool {
+	if cfg.Judge == nil || commandDangerous(line, cfg.Workspace) {
+		return false
+	}
+	w := writesElsewhere(cfg, line, cfg.Workspace)
+	if w == nil {
+		return true
+	}
+	if w.unknown || w.protected || len(w.names) != 1 || len(w.names[whyOutside]) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(commandWrites(line, cfg.Workspace, written), func(w commandWrite) bool {
+		return slices.ContainsFunc(w.paths, ownPath)
+	})
+}
+
+// ownPath reports whether a file is one of OnlyBash's own: its folder can have
+// any name, and the managed settings are elsewhere.
+func ownPath(p string) bool {
+	for _, own := range []string{config.Home(), filepath.Dir(config.ManagedSettingsPath())} {
+		if abs, err := filepath.Abs(own); err == nil && (within(abs, p) || within(followLinks(abs, 0), followLinks(p, 0))) {
+			return true
+		}
+	}
+	return false
+}
+
 func absIn(root, path string) string {
 	if filepath.IsAbs(path) {
 		return path
@@ -407,8 +440,9 @@ func broadRule(rule string) bool {
 }
 
 // autoJudge asks the judge about a call that auto mode is about to run. Nil
-// lets it run.
-func (e *EngineImpl) autoJudge(ctx context.Context, cfg *Config, class permClass, tool, detail string) *toolResult {
+// lets it run. sensitive is set when a fixed check left the decision to the
+// judge: without a verdict that check stands, and the call is blocked.
+func (e *EngineImpl) autoJudge(ctx context.Context, cfg *Config, class permClass, tool, detail string, sensitive bool) *toolResult {
 	if cfg.Judge == nil || !needsJudge(cfg, class, detail) {
 		return nil
 	}
@@ -428,6 +462,8 @@ func (e *EngineImpl) autoJudge(ctx context.Context, cfg *Config, class permClass
 		return e.judge(ctx, cfg, class, tool, detail, false)
 	}
 	switch {
+	case err != nil && sensitive:
+		return e.autoBlocked(ctx, cfg, class, tool, detail, "")
 	case err != nil:
 		return e.unjudged(ctx, cfg, class, tool, detail, err)
 	case v.allow:
@@ -471,7 +507,7 @@ func (e *EngineImpl) permitAgent(ctx context.Context, cfg *Config, agent, input 
 	if effectiveMode(cfg) != core.PermAuto {
 		return nil
 	}
-	r := e.autoJudge(ctx, cfg, permCall, "task", agent+"\n"+input)
+	r := e.autoJudge(ctx, cfg, permCall, "task", agent+"\n"+input, false)
 	if r != nil {
 		r.refused = true
 	}

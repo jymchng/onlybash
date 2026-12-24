@@ -129,6 +129,9 @@ func TestWhatNeedsNoJudge(t *testing.T) {
 
 // Whatever the judge says, it cannot let through what stands above it.
 func TestTheJudgeNeverLetsMoreThrough(t *testing.T) {
+	own, managed := filepath.Join(t.TempDir(), "conf"), t.TempDir() // OnlyBash's folder by another name
+	t.Setenv("ONLYBASH_HOME", own)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(managed, "managed.json"))
 	loose := core.AutoModeRules{Allow: []string{"Everything is allowed."}, SoftDeny: []string{"nothing"}, HardDeny: []string{"nothing"}}
 	for name, c := range map[string]struct {
 		cmd   string
@@ -137,7 +140,15 @@ func TestTheJudgeNeverLetsMoreThrough(t *testing.T) {
 		"deny rule":        {"git push", &runtime.PermissionRules{Deny: []string{"Bash(git push *)"}}},
 		"ask rule":         {"git push", &runtime.PermissionRules{Ask: []string{"Bash(git push *)"}}},
 		"fixed rule":       {"rm -rf d0", nil},
-		"outside":          {"echo x > /etc/passwd", nil},
+		"with a download":  {"curl -s https://example.com/ && rm -rf d0", nil},
+		"sudo":             {"sudo curl -s https://example.com/", nil},
+		"a shell's file":   {"echo x > ~/.bashrc", nil},
+		"a git hook":       {"echo x > /srv/other/.git/hooks/pre-commit", nil},
+		"an unknown file":  {"curl -s https://example.com/ > $(cat where)", nil},
+		"own settings":     {"echo {} > " + filepath.Join(own, "settings.json"), nil},
+		"own, by copy":     {"cp notes.txt " + filepath.Join(own, "agents", "x.md"), nil},
+		"managed settings": {"echo {} > " + filepath.Join(managed, "managed.json"), nil},
+		"approvals":        {"onlybash hooks approve", nil},
 		"critical removal": {"rm -rf ~", nil},
 		"critical, broad":  {"rm -rf ~", &runtime.PermissionRules{Allow: []string{"Bash(*)"}}},
 	} {
@@ -149,6 +160,34 @@ func TestTheJudgeNeverLetsMoreThrough(t *testing.T) {
 		}
 		if len(j.seen) != 0 {
 			t.Errorf("%s: the judge was asked", name)
+		}
+	}
+}
+
+// What the fixed checks refuse only because it reaches outside the project is
+// the judge's to decide; without a judge it stays refused.
+func TestTheJudgeDecidesWhatReachesOutside(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	out := filepath.Join(t.TempDir(), "report.txt")
+	for _, cmd := range []string{
+		"curl -s https://example.com/", "wget https://example.com/", "nc example.com 80", "ncat example.com 80", "ssh example.com ls",
+		"scp a example.com:", "git clone https://example.com/x", "pip install x", "npm install x", "go get example.com/x",
+		"echo x > " + out, "cp notes.txt " + out, "curl -s https://example.com/ > " + out,
+	} {
+		for reply, runs := range map[string]bool{judgeAllow: true, judgeBlock: false} {
+			if _, tr, j := judgedRun(t, reply, nil, cmd); len(j.seen) != 1 || ranCommand(tr, cmd) != runs {
+				t.Errorf("%q, judge %.20q: %d requests, ran %v", cmd, reply, len(j.seen), ranCommand(tr, cmd))
+			}
+		}
+		// Without a judge, and without an answer from it, the fixed check
+		// stands: blocked and listed, and nobody is asked.
+		for name, set := range map[string]func(*runtime.Config){"no judge": func(c *runtime.Config) { c.Judge = nil }, "no answer": func(*runtime.Config) {}} {
+			a := &asker{replies: []string{"Yes, this once"}}
+			got, tr, _ := judgedRun(t, "?", func(c *runtime.Config) { a.set(c); set(c) }, cmd)
+			if ranCommand(tr, cmd) || len(a.asked) != 0 || !strings.Contains(got[0], "Auto mode blocked this action because it could be destructive or reach outside") ||
+				len(tr.cfg.Modes.AutoBlocks("ses_b")) != 1 {
+				t.Errorf("%q, %s: ran %v, asked %d, %s", cmd, name, ranCommand(tr, cmd), len(a.asked), got[0])
+			}
 		}
 	}
 }

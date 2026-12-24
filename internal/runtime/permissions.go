@@ -269,7 +269,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return e.ask(ctx, cfg, class, tool, detail, true, asked)
 	case decision == ruleAllow && mode == core.PermAuto && hookedRule(ctx, ruleNone) != ruleAllow && cfg.judged(class, tool, detail):
 		// The rule lets it run; the judge may still stop it.
-		return e.autoJudge(ctx, cfg, class, tool, detail)
+		return e.autoJudge(ctx, cfg, class, tool, detail, false)
 	case decision == ruleAllow && (mode != core.PermPlan || (class != permEdit && class != permExec)):
 		return nil
 	}
@@ -318,10 +318,11 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		}
 		return nil
 	}
-	if sensitive && policy != core.ApprovalNever {
+	sensitive = sensitive && policy != core.ApprovalNever
+	if sensitive && !(class == permExec && cfg.judgeDecides(detail)) {
 		return e.autoBlocked(ctx, cfg, class, tool, detail, "")
 	}
-	if r := e.autoJudge(ctx, cfg, class, tool, detail); r != nil {
+	if r := e.autoJudge(ctx, cfg, class, tool, detail, sensitive); r != nil {
 		return r
 	}
 	cfg.Modes.autoRan(cfg, class, detail)

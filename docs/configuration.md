@@ -1590,12 +1590,12 @@ the judge, that reads the call before it runs. It works as Claude Code's classif
 1. Deny rules refuse, ask rules ask, dangerous removals ask. An allow rule lets the call run, except a broad one (below).
 2. What only reads, and commands that only write files of the project (`cat > x.go`, `mkdir`, `sed -i`), run at once.
    Files in `.git`, `.onlybash`, `.vscode` and the like, or `.bashrc` and `.npmrc`, are not among them, and neither is `rm`.
-3. The fixed rules refuse what is destructive or writes outside the project.
-4. Everything else goes to the judge: other commands, web fetches and searches, MCP tools, the task of a subagent before it
+3. The fixed rules refuse what must not run by itself: `rm -rf`, `sudo`, `dd` and the like, writing protected files, OnlyBash's own
+   settings and approvals, or a file whose name is not known beforehand.
+4. Everything else goes to the judge: other commands, also those that reach the network or write a known file outside the project, web fetches and searches, MCP tools, the task of a subagent before it
    starts, and each call of a subagent. The judge lets it run or blocks it.
 
-The judge comes last. **It can only stop a call that auto mode would have run**; it cannot let through what a rule, the
-sandbox or the fixed rules stop, whatever `autoMode.allow` says.
+The judge comes last. **It cannot let through what a rule, the sandbox or the fixed rules stop**, whatever `autoMode.allow` says.
 
 **What the judge reads:** what you wrote in this conversation, your answers to the agent's questions, your own instruction files, the
 project's instruction files, the folder and its Git remotes, and the calls the agent made. Not what tools returned: text in a file or
@@ -1635,7 +1635,7 @@ own, with every provider and gateway. `ONLYBASH_AUTO_MODE_MODEL` (or `CLAUDE_COD
 
 **Without a clear answer** (the model fails, is limited, takes more than 45 seconds or answers something else) the call does not run
 by itself. You are asked about this one call; with `-p`, in the background, and wherever nobody can answer, it is refused. That is no block:
-it does not count below and is not listed.
+it does not count below and is not listed. Only what a program for the network does, or what is written outside the project, is blocked then as if there were no judge.
 
 **What it costs:** one request for each judged call, which waits for it: some 1,600 tokens of fixed text, which providers with a prompt cache keep, your messages, your instruction files and the earlier calls. In a small change with nine commands, four were judged. Its tokens are in `/usage` under the judge's model
 and count against budgets. An allow rule for a command you use often saves both.

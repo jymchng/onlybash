@@ -18,7 +18,7 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
 
 | Claude Code | Source | OnlyBash |
 | --- | --- | --- |
-| Rules first, then reads and edits in the working directory, then the classifier for everything else | P | The same, with the fixed rules between. The classifier there can approve what they refuse; **here it cannot** (the card) |
+| Rules first, then reads and edits in the working directory, then the classifier for everything else | P | The same, with the fixed rules between. The classifier there can approve what they refuse; here only what they refuse for reaching outside (below) |
 | Broad allow rules are dropped in auto mode; `classifyAllShell` drops all for commands | P, A | They do not keep a call from the judge. What they allowed past the fixed rules, they still do, when the judge agrees |
 | Writes to protected paths go to the classifier, whatever a rule says | P | The same for edits; a command that writes one needs a rule for the file, as before |
 | It reads the user's messages, CLAUDE.md and the calls, not tool results | P | The same. The project's instruction files are marked: they can forbid, not permit |
@@ -36,7 +36,12 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
 ## Design
 
 - `internal/runtime/auto_judge.go`. `judge` calls `autoJudge` at the two places where auto mode would run a call: at its
-  end, and for an allow rule that covers any code. A verdict is a refusal or nothing, so it can only stop.
+  end, and for an allow rule that covers any code. A verdict is a refusal or nothing.
+- **What moved from the fixed checks to the judge** (second PR; until then the judge could only stop what auto mode ran, as the
+  card said): the words `curl`, `wget`, `nc`, `ncat`, `ssh`, `scp`, `git clone`, `pip install`, `npm install` and `go get`, which
+  were refused while the network setting is off, and writes to files outside the project whose names are known. Claude Code leaves both to its classifier. Without a judge, without an answer from it, and
+  for API tasks with an approval gate, the checks are as before. Not moved: destructive commands and `sudo`, protected files, OnlyBash's own
+  folder and the managed settings under any name, approvals and trust, files not known beforehand (`judgeDecides`).
 - **What the person said** is kept by the daemon (`Modes.said`), from prompts, messages typed during a turn and answers to questions; after a restart,
   from the stored prompts. It is not read from the transcript, which the model can edit with a tool. Messages of
   other sessions, schedules, workflow notes, spawned sessions' prompts and a subagent's task are not the person's. Piped text is marked.
@@ -54,4 +59,4 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
 ## Limits
 
 Named for the person in [configuration.md](../configuration.md#auto-mode). Besides: messages typed during earlier turns are forgotten when the daemon
-restarts, and with them limits stated there; a web fetch in auto mode no longer runs beside others, as a block can lead to a question.
+restarts, and with them limits stated there; a subagent on a model of its own that is not Claude is judged by that model; a web fetch in auto mode no longer runs beside others, as a block can lead to a question.
