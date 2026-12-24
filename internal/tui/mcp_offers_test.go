@@ -56,7 +56,8 @@ func TestMCPSwitch(t *testing.T) {
 	said := func(line string) string {
 		m.history = nil
 		m.mcpCommand(line)
-		return strings.Join(m.history, "")
+		out, _ := m.expandErrors(strings.Join(m.history, ""))
+		return out
 	}
 	file := func() string {
 		b, _ := os.ReadFile(config.LocalProjectSettingsPath(projectDir(&m.opts)))

@@ -114,13 +114,12 @@ func mcpActions(s mcp.Status) []string {
 		default:
 			acts = append(acts, "Disable in this project")
 		}
-	} else if s.State == mcp.StateDisabled {
-		acts = append(acts, "Enable")
-	} else {
-		acts = append(acts, "Disable")
 	}
 	if s.State != mcp.StateDisabled && s.State != mcp.StateNeedsApproval {
 		acts = append(acts, "Reconnect")
+	}
+	if s.Scope != mcp.ScopeProject {
+		acts = append(acts, map[bool]string{true: "Enable", false: "Disable"}[s.State == mcp.StateDisabled])
 	}
 	return append(acts, "Back")
 }
