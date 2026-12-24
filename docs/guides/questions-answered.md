@@ -402,7 +402,9 @@ are asked again only when those settings change or the folder moves. See
 ## What happens when the provider is overloaded or limits the rate?
 
 OnlyBash sends the request again, up to ten times, and shows what it waits for.
-Name other models to go on with after that in your settings:
+A rate limit keeps your model: when it lasts, the turn ends, and you send the message
+again later or choose another model with `/model`. For a provider that is overloaded or
+down, name other models to go on with after that in your settings:
 
 ```json
 { "fallbackModel": ["model-b", "model-c"] }
@@ -460,6 +462,13 @@ in a repository needs `onlybash trust` run there first; `-p` never asks.
 Start the server, open `/model` and press Enter on one of its models: they stand
 at the top. If the server is not running, `/model` says how to start it. More under
 [Local models](../configuration.md#local-models).
+
+## My skill comes from Claude Code. Does it work here?
+
+Open `/skills` and move to it. Fields of its header that do nothing in OnlyBash are
+named under it. `${CLAUDE_SKILL_DIR}` and the other variables, `arguments`,
+`when_to_use`, `model`, `effort` and `paths` work as described under
+[Skills](../skills-and-mcp.md#skills).
 
 ## Can I use OnlyBash with a screen reader?
 

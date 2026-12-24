@@ -187,7 +187,7 @@ disabled` and starts nothing (PRD-026).
 
 ## Reference captures
 
-The terminal layout and key bindings draw on live Claude Code sessions. The working pulse and goal controls were compared in tmux against version 2.1.346. The CLI help inventory records the reference commands and options. Compatibility work is tracked in the project requirements. [Terminal captures](../research/claude-code-agent-ux/screenshots/) · [CLI inventory](../research/claude-code-cli/) · [Requirements](../REQUIREMENTS.md)
+The terminal layout and key bindings draw on live Claude Code sessions. The working pulse and goal controls were compared in tmux against version 2.1.346. The CLI help inventory records the reference commands and options. [Terminal captures](../research/claude-code-agent-ux/screenshots/) · [CLI inventory](../research/claude-code-cli/)
 
 ## Layout
 
@@ -472,7 +472,8 @@ answer`. Enter sends the draft as at any time, which queues it while a turn
 runs; Ctrl+C clears it without stopping the turn (↑ brings it back); Ctrl+S
 stashes it. Esc on a draft still stops the turn, which closes its prompt, and
 the draft stays. For the first 0.7 seconds that a prompt takes keys, only Esc
-counts, so a key already on its way answers nothing. Typed text that is no
+counts, and `Tab`, which opens the comment field and keeps what you type there,
+so a key already on its way answers nothing. Typed text that is no
 answer starts that pause again, and pasted text never picks a row. All of this
 holds for subagents' and goals' questions too.
 
@@ -511,7 +512,7 @@ fallback, no box drawing).
 | Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
 | `Ctrl+D` | Exit when input is empty. |
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
-| `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far stays, on the screen and for the model); while viewing a live agent, stop it (otherwise return to main). |
+| `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far and what a stopped command had printed stay, on the screen and for the model, and after reopening the conversation shows where it was stopped); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
 | Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. |
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
@@ -522,7 +523,7 @@ fallback, no box drawing).
 | `Tab` | Complete the highlighted slash command or accept the highlighted `@` mention (inserting `@token `). |
 | `Tab` in a permission prompt | On `Yes` or `No`: open or close the comment field (see "Permission prompt"). |
 | `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> ` and never runs it. When nothing in the menu matches, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
-| `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. When nothing matches, `Enter` sends the prompt. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
+| `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), their [resources](skills-and-mcp.md#resources-and-prompts) as `@server:uri`, and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. When nothing matches, `Enter` sends the prompt. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model. |
@@ -815,7 +816,8 @@ There is no command that only empties the screen. `Ctrl+L` draws it again.
 loaded on screen: prompts, answers, and each tool call with its result, in
 order. A name ending in `.md` gives Markdown, any other plain text; a name
 without an extension gets `.txt`. Relative names start in the current folder,
-and `~` and quoted names work. A file that is already there is kept.
+and `~` and quoted names work. A stopped turn ends with
+`Interrupted`. A file that is already there is kept.
 `/export` alone offers the clipboard or a file, and there asks before it
 replaces one. From a shell, `onlybash session export ID|NAME [FILE]` does the
 same for any stored session, with `--force` to replace a file.
@@ -842,11 +844,12 @@ Measured in tmux with Claude Code 2.1.346:
   model request waits to be retried (`model.retry`), it is replaced by a
   yellow countdown: `⎿  Rate limited · retrying in 8s (3/10)` (also
   `Provider overloaded`, `Provider error 503`, `Connection failed`,
-  `Response interrupted`), cleared when the model answers. `onlybash run`
+  `Response interrupted`), cleared when the model answers. For a rate limit a second line says how to end
+  the wait: `Esc to stop, then /model for another model`; no fallback model takes
+  over. `-p` says it on stderr. `onlybash run`
   prints the same as `↻ <reason> · retrying in 8s (3/10)` on stderr.
 * When another model takes over (`model.fallback`), the wait goes away and a
-  line says so: `⚠ Switched to B because A is not available. …`, or `… A is
-  rate limited. …`. It is there
+  line says so: `⚠ Switched to B because A is not available. …`. It is there
   again when the conversation is opened later.
 * When earlier replies have no reasoning to send back to a provider that needs
   it (`model.reasoning_off`), one dim line per run says so: `✻ Thinking is off:

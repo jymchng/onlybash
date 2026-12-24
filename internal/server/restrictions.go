@@ -15,7 +15,7 @@ const disallowedFromKey = "disallowed_tools_from"
 // which settings files, MCP servers and skills a run may use. What a run was
 // granted (allowed_tools, add_dirs, …) is not among them.
 var restrictionKeys = []string{"disallowed_tools", disallowedFromKey, "tools", "bare", "disable_skills",
-	"setting_sources", flagKey, "mcp_config", "strict_mcp_config", runtime.AgentToolsKey, agentDefinitionKey, RequireHooksKey, NoSpendingKey}
+	"setting_sources", flagKey, "mcp_config", "strict_mcp_config", runtime.AgentToolsKey, agentDefinitionKey, agentsKey, RequireHooksKey, NoSpendingKey}
 
 // flagKey is task metadata: the --settings layer of the conversation, as
 // config.TaskFlag writes it. A subagent has it like the settings files.

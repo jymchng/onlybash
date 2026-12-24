@@ -815,7 +815,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if cmd, ok := m.backgroundAgentShell(); ok {
 				return m, cmd
 			}
-		} else if msg.String() == "ctrl+b" && m.running && m.fgShell != "" {
+		} else if msg.String() == "ctrl+b" && m.commandRuns() {
 			return m, m.backgroundNow()
 		}
 		if m.panelFocus {
@@ -2108,7 +2108,7 @@ func (m *model) interrupt() tea.Cmd {
 	m.notify.turnEnd = turnStopped
 	m.interrupts++
 	m.pauseGoal()
-	m.history = append(m.history, m.styles.yellow.Render("■ Interrupted, what should the Agent do?")+"\n\n")
+	m.history = append(m.history, stoppedMark(&m.opts))
 	if taskID == "" || c == nil {
 		return nil
 	}
@@ -2520,6 +2520,12 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
+	case "skill.model":
+		if said, problem := SkillModel(ev.Data); problem {
+			m.history = append(m.history, m.noticeLine(said))
+		} else {
+			m.history = append(m.history, RenderEvent(&m.opts, ev)+"\n")
+		}
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(&m.opts, ev))
 	case "budget.unpriced", "budget.warning", "storage.failed":
@@ -2551,7 +2557,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.notify.turnEnd = turnStopped
 		m.closeStream()
 		m.flushAnswer()
-		m.history = append(m.history, m.styles.yellow.Render("■ cancelled")+"\n\n")
+		m.history = append(m.history, stoppedMark(&m.opts))
 		return m, m.readEvent()
 	}
 	return m, tea.Batch(append(cmds, m.readEvent())...)
@@ -2701,7 +2707,7 @@ const defaultPlaceholder = `Try "how does <filepath> work?"`
 // that remain, keeping the prompt anchored however many agents are listed.
 func (m model) View() string {
 	out, _ := m.layout()
-	return termtext.Filter(out)
+	return termtext.NoWrap(termtext.Filter(out))
 }
 
 // layout renders the screen and reports the clickable spans in absolute
@@ -3047,11 +3053,11 @@ func (m *model) liveView() string {
 	}
 	if m.plain {
 		b.WriteString("\n" + glyph + " " + status + "\n")
-		b.WriteString("  ⎿  " + tip + "\n")
+		b.WriteString("  ⎿  " + tip + "\n" + m.limitHint(style{}))
 	} else {
 		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(" "+status) + "\n")
 		if tip != m.tip {
-			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n")
+			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.limitHint(st.dim))
 		} else {
 			b.WriteString(st.dim.Render("  ⎿  "+tip) + "\n")
 		}
@@ -3174,7 +3180,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	defer opts.outputLost(nil)
 	execution := opts.turnExecution()
 	md := taskMetadata(&opts)
-	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs); words != "" {
+	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs, opts.PrintResult); words != "" {
 		md[core.MetaFileMentions] = words
 	}
 	ref, err := submitPrinted(ctx, &opts, client.TaskSubmit{
@@ -3186,11 +3192,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	if opts.PrintResult && opts.NoPersistence {
-		defer forgetRun(opts, opts.SessionID, ref.TaskID)
-	}
-	defer endPrinted(ctx, opts, opts.SessionID, ref.TaskID)
-	defer stopPrinted(ctx, &opts, ref.TaskID)
+	defer endPrinted(ctx, &opts, opts.SessionID, ref.TaskID)
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 	defer stop()
 	if opts.PrintResult && (opts.OutputFormat == "json" || opts.OutputFormat == "stream-json") {
@@ -3247,8 +3249,14 @@ func runPlain(ctx context.Context, opts Options) error {
 			if line := RenderEvent(&opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
+		case "model.retry":
+			printLimit(os.Stderr, ev)
 		case "budget.unpriced", "budget.warning", "storage.failed", "model.effort_off", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
+		case "skill.model":
+			if said, problem := SkillModel(ev.Data); problem {
+				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+said)
+			}
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {
 				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)

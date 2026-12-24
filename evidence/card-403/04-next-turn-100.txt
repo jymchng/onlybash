@@ -1,0 +1,40 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/ob-403/w/home/proj
+
+❯ /deploy main
+
+✻ /deploy uses small-1 for this turn
+
+Thought for 0s
+
+● I am small-1, effort high. You said:
+
+  invoked the "deploy" skill (directory: /tmp/ob-403/w/home/.claude/skills/deploy). Its
+  instructions:
+
+  Deploy main to [].
+  checked main with effort high
+  Skill: /tmp/ob-403/w/home/.claude/skills/deploy
+  Project: /tmp/ob-403/w/home/proj
+
+  Files in the skill's directory (read them with the skill tool's "file" argument): scripts/check.sh
+
+✻ Brewed for 0s · 120 tokens
+
+❯ hello again
+
+Thought for 0s
+
+● I am standin-1, effort not set. You said:
+
+  hello again
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

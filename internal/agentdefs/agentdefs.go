@@ -44,6 +44,7 @@ const (
 	ScopeUser    Scope = "user"
 	ScopeProject Scope = "project"
 	ScopePlugin  Scope = "plugin"
+	ScopeFlag    Scope = "flag" // --agents: the person's, like ScopeUser
 )
 
 // Root is one folder searched for definitions.
@@ -289,10 +290,16 @@ func Parse(text string) (Definition, error) {
 		def.Name = ""
 		return def, errors.New("name is required: letters, digits, - and _, at most 64")
 	}
-	bad := func(err error) (Definition, error) { return Definition{Name: def.Name}, err }
 	if err := checkRestrictions(text); err != nil {
-		return bad(err)
+		return Definition{Name: def.Name}, err
 	}
+	return define(def.Name, meta, body)
+}
+
+// define makes a definition of its fields. With an error it has only the name.
+func define(name string, meta map[string]string, body string) (def Definition, err error) {
+	def.Name = name
+	bad := func(err error) (Definition, error) { return Definition{Name: name}, err }
 	if def.Description = oneLine(meta["description"]); def.Description == "" {
 		return bad(errors.New("description is required"))
 	}

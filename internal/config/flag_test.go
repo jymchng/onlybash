@@ -41,6 +41,7 @@ var flagSamples = map[string]string{
 	"modelPricing": `{"big-1":{}}`, "apiKeyHelper": `"echo x"`, "enabledPlugins": `{"a@b":true}`,
 	"extraKnownMarketplaces": `{"b":{"source":{"source":"directory","path":"/tmp/x"}}}`,
 	"hooks":                  `{"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}`, "allowManagedHooksOnly": `true`, "enableHooks": `false`,
+	"allowedHttpHookUrls": `["https://a.example/*"]`, "httpHookAllowedEnvVars": `["A_TOKEN"]`,
 
 	"budgetExceededCommand": `"true"`,
 

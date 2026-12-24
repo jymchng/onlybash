@@ -1,0 +1,30 @@
+Thought for 0s
+
+● Hello from the stand-in. You said: oken.
+  A token lives one hour.
+  </resource>
+  </mentioned-files>
+
+✻ Noodled for 0s · 120 tokens
+
+❯ resource: {"server":"docs","uri":"doc://api/limits"}
+
+● docs - resources/read (MCP)(server: "docs", uri: "doc://…)
+────────────────────────────────────────────────────────────
+  Tool use
+
+  mcp__docs__resources/read
+  {"server":"docs","uri":"doc://api/limits"}
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for
+       mcp__docs__resources/read this session
+    3. Yes, and don't ask again in this project
+       saves mcp__docs__resources/read in
+       .onlybash/settings.local.json
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+

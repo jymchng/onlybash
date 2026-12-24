@@ -134,3 +134,30 @@ func TestAllowedToolsRules(t *testing.T) {
 		}
 	}
 }
+
+// Quoted words are one argument, as in a shell; $ARGUMENTS stays as typed. An
+// apostrophe in a word is none, and a quote that does not end is text.
+func TestQuotedArguments(t *testing.T) {
+	t.Parallel()
+	for args, want := range map[string]string{
+		`"hello world" second`:   `hello world|second`,
+		`'hello world' second`:   `hello world|second`,
+		`--title="a b" c`:        `--title=a b|c`,
+		`"a 'b' \"c" d`:          `a 'b' "c|d`,
+		`"" x`:                   `|x`,
+		`don't touch what isn't`: `don't|touch`,
+		`"open end`:              `"open|end`,
+		`C:\dir\x  y`:            `C:\dir\x|y`,
+	} {
+		if _, text := commandsOf(t, "$0|$1", args); text != want {
+			t.Errorf("%s: %q, want %q", args, text, want)
+		}
+		if _, text := commandsOf(t, "$ARGUMENTS", args); text != args {
+			t.Errorf("%s: $ARGUMENTS is %q", args, text)
+		}
+	}
+	cmds, _ := commandsOf(t, "!`printf %s $0`", `"a; touch x" b`)
+	if len(cmds) != 1 || cmds[0].Err != nil || cmds[0].Command != "printf %s 'a; touch x'" {
+		t.Errorf("%+v", cmds)
+	}
+}

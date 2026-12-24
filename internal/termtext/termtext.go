@@ -102,6 +102,25 @@ func Filter(s string) string {
 	return b.String()
 }
 
+// emojiJoins are the characters that draw several emoji as one.
+const emojiJoins = "\u200d\ufe0f\u20e3\U0001f3fb\U0001f3fc\U0001f3fd\U0001f3fe\U0001f3ff"
+
+// NoWrap keeps each line with joined emoji on its row. Terminals disagree on
+// their width; a row that is wider than was measured would go on in the next
+// one and shift the rest of the screen, so the terminal cuts it instead.
+func NoWrap(screen string) string {
+	if !strings.ContainsAny(screen, emojiJoins) {
+		return screen
+	}
+	lines := strings.Split(screen, "\n")
+	for i, l := range lines {
+		if strings.ContainsAny(l, emojiJoins) {
+			lines[i] = "\x1b[?7l" + l + "\x1b[?7h"
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // drives reports whether a character that is not ASCII can act on a terminal
 // or reorder what it shows.
 func drives(r rune) bool {

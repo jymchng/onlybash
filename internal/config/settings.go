@@ -275,15 +275,17 @@ type Settings struct {
 	// order, when the model is not available (Claude Code's key).
 	FallbackModel []string `json:"fallbackModel,omitempty"`
 
-	// Hooks and the three switches below are kept as written, per file and
+	// Hooks and the other five below are kept as written, per file and
 	// never merged, so a malformed value cannot stop the file from loading:
 	// internal/hooks reads them (HookSettings) and reports each problem
 	// (PRD-058). EnableHooks is OnlyBash's own and counts in the managed
 	// file only.
-	Hooks                 json.RawMessage `json:"hooks,omitempty"`
-	DisableAllHooks       json.RawMessage `json:"disableAllHooks,omitempty"`
-	AllowManagedHooksOnly json.RawMessage `json:"allowManagedHooksOnly,omitempty"`
-	EnableHooks           json.RawMessage `json:"enableHooks,omitempty"`
+	Hooks                  json.RawMessage `json:"hooks,omitempty"`
+	DisableAllHooks        json.RawMessage `json:"disableAllHooks,omitempty"`
+	AllowManagedHooksOnly  json.RawMessage `json:"allowManagedHooksOnly,omitempty"`
+	EnableHooks            json.RawMessage `json:"enableHooks,omitempty"`
+	AllowedHTTPHookURLs    json.RawMessage `json:"allowedHttpHookUrls,omitempty"`
+	HTTPHookAllowedEnvVars json.RawMessage `json:"httpHookAllowedEnvVars,omitempty"`
 
 	// Comment is ignored; it lets a file document itself.
 	Comment Comment `json:"$comment,omitempty"`

@@ -129,7 +129,7 @@ func TestSendNowSteersWithoutCancelling(t *testing.T) {
 	if m.fgShell != "" {
 		t.Fatal("the foreground shell should be moved to the background")
 	}
-	if strings.Contains(strings.Join(m.history, ""), "■ cancelled") {
+	if strings.Contains(strings.Join(m.history, ""), "■ Interrupted") {
 		t.Fatal("send now drew a cancellation")
 	}
 	// The turn reads the messages at its tool boundary.

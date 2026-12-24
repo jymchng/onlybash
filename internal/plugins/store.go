@@ -27,6 +27,10 @@ type Store struct {
 	Root string
 }
 
+// HookVersion counts the times OnlyBash learned to run more hooks
+// (internal/hooks, Handler.version).
+const HookVersion = 4
+
 // Record is one approved plugin.
 type Record struct {
 	Name    string `json:"name"`
@@ -48,6 +52,9 @@ type Record struct {
 	// answer recorded here stops the hooks of a plugin they have on.
 	HooksOff   []string  `json:"hooks_off,omitempty"`
 	ApprovedAt time.Time `json:"approved_at"`
+	// HookVersion is OnlyBash's at the approval: a kind of hook it did not run
+	// then waits for another one.
+	HookVersion int `json:"hook_version,omitempty"`
 }
 
 // ApprovedIn reports whether a person allowed the plugin for a project.
@@ -358,6 +365,11 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 		terr = oldTree.verify()
 	}
 	g.Unchanged = terr == nil && old.Hash == g.rec.Hash && sameJSON(old.Entry, entry)
+	if g.Unchanged && len(p.Hooks) > 0 && old.HookVersion < HookVersion {
+		g.Unchanged = false
+		g.changes = []string{"The plugin is the same, but OnlyBash runs more kinds of hooks than when you approved it. Read all of it:"}
+		return g, nil
+	}
 	if g.Unchanged {
 		return g, nil
 	}
@@ -394,6 +406,7 @@ func (g *Staged) Commit(ctx context.Context, project string) error {
 		rec.Dir, rec.ApprovedAt = filepath.ToSlash(rel), time.Now().UTC().Truncate(time.Second)
 		old, had := st.Plugins[g.ID]
 		rec.User, rec.Projects, rec.HooksOff = old.User, old.Projects, old.HooksOff
+		rec.HookVersion = HookVersion
 		allow(&rec, project)
 		if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
 			return err
