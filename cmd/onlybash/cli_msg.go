@@ -134,7 +134,7 @@ func msgSender(from string) string {
 func msgRemote(ctx context.Context, c *client.Client, host, ref, from, message string, wait bool, timeout time.Duration, asJSON bool, stdout, stderr io.Writer) int {
 	s, err := resolveAttachment(ctx, c, ref)
 	if err != nil {
-		return fail(stderr, fmt.Errorf("on %s: %w", host, err))
+		return fail(stderr, err)
 	}
 	tasks, err := c.ListTasks(ctx, map[string]string{"session_id": s.ID})
 	if err != nil {

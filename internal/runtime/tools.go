@@ -300,7 +300,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	if cfg.Ask != nil {
 		r.register(e.askTool(cfg))
 	}
-	if t, ok := e.skillTool(cfg); ok {
+	if t, ok := e.skillTool(cfg, ws, r); ok {
 		r.register(t)
 	}
 	cfg.ExternalTools = agentExternalTools(cfg)

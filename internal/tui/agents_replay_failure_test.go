@@ -26,7 +26,7 @@ func TestAgentReplayTerminalSnapshotWithoutEvent(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, withEvents := range []bool{false, true} {
-				r := newAgentReplay(agentModel())
+				r := newAgentReplay(ptr(agentModel()))
 				first := replayTask{ID: "t1", Input: "first prompt", State: tc.state, Error: tc.err}
 				if withEvents {
 					first.Events = []*core.Event{
@@ -62,7 +62,7 @@ func TestAgentReplayRecordedTerminalWinsOverSnapshot(t *testing.T) {
 	t.Parallel()
 	for _, typ := range []string{"task.failed", "task.cancelled", "task.completed"} {
 		t.Run(typ, func(t *testing.T) {
-			r := newAgentReplay(agentModel())
+			r := newAgentReplay(ptr(agentModel()))
 			r.apply([]replayTask{{ID: "t1", Input: "go", State: core.TaskFailed, Error: "snapshot error must not be shown", Output: "done", Events: []*core.Event{
 				{TaskID: "t1", Seq: 1, Type: "model.delta", Data: map[string]any{"text": "partial answer"}},
 				{TaskID: "t1", Seq: 2, Type: typ, Data: map[string]any{"error": "recorded failure"}},
@@ -81,7 +81,7 @@ func TestAgentReplayRecordedTerminalWinsOverSnapshot(t *testing.T) {
 
 func TestAgentReplayRunningSnapshotWaitsForTerminal(t *testing.T) {
 	t.Parallel()
-	r := newAgentReplay(agentModel())
+	r := newAgentReplay(ptr(agentModel()))
 	first := replayTask{ID: "t1", Input: "go", State: core.TaskRunning, Events: []*core.Event{{TaskID: "t1", Seq: 1, Type: "model.delta", Data: map[string]any{"text": "partial"}}}}
 	next := replayTask{ID: "t2", Input: "next", State: core.TaskRunning}
 	r.apply([]replayTask{first, next})
@@ -125,7 +125,7 @@ func TestLoadReplayTasksPreservesFailureAndAllEvents(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			r := newAgentReplay(agentModel())
+			r := newAgentReplay(ptr(agentModel()))
 			r.seq["t1"] = 7
 			tasks, err := loadReplayTasks(context.Background(), client.New(srv.URL), "ses_x", r.cursor())
 			if err != nil {

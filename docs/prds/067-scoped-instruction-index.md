@@ -241,4 +241,26 @@ Deviations:
   does. This applies to `allowed-tools` in skills as well.
 - The `@` file index now also runs git with `core.fsmonitor=false`.
 
+## Changed on 2026-12-24 (card #279)
+
+The owner's later rule is to copy Claude Code's default where behaviour is in
+question, so two decisions above no longer hold:
+
+- **A rule without `paths` is loaded at the start**, as Claude Code does, in place of
+  its line in the index ("Every rule file is indexed, also one without `paths`").
+  `~/.claude/rules` counts too, before the project's files; its rules with `paths` are
+  first in the index, with their full path.
+- **Files are no longer cut at 16 KiB, nor all of them at 48 KiB.** The last line of a
+  39 kB `CLAUDE.md` never reached the model and nobody was told. All instructions
+  together now have 200,000 bytes, one file may take what the others leave (files over
+  40,000 characters come last), and what is cut or left out is said
+  (`instructions.cut`, `/memory`, `/status`). Measured with a 39 kB `CLAUDE.md` and two
+  short rules: the system prompt grows from 25,825 to 48,591 bytes, about 5,700 tokens
+  in every request at four bytes a token; read from Anthropic's cache they cost as much
+  as about 570.
+- `instructionIndex: false` still turns off the list, and only the list.
+
+A project without such files, and with files below the old limits, sends the same
+bytes as before. Rules are still never matched against commands.
+
 Not done: the check on real tasks in a monorepo before release (see Rollout).

@@ -79,7 +79,9 @@ func (m *provenance) notePaste(text string) {
 		for _, p := range paths {
 			m.dropped = append(m.dropped, p.path)
 		}
-		return
+		if !strings.Contains(text, "@") {
+			return
+		} // else it may be a pasted mention, which brings no file (fileMentions)
 	}
 	// Also without a slash: it may be the middle of a path.
 	m.pasted = append(m.pasted, text)

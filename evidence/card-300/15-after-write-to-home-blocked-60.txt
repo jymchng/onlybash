@@ -1,0 +1,30 @@
+  {"duration_ms":88,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"keys:\nHOME LANG PATH PWD
+  TERM USER ","timed_out":false}
+
+✻ Noodled for 0s · 240 tokens
+
+❯ run: echo x > ~/.bashrc
+
+● Bash(echo x > ~/.bashrc)
+  ⎿  Error: Auto mode blocked this action because it could
+     be destructive or reach outside the project: echo x >
+     ~/.bashrc. It would…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"Auto mode blocked this action
+  because it could be destructive or reach outside the
+  project: echo x \u003e ~/.bashrc. It would write to
+  ~/.bashrc (a protected file). Do not try to get the sam
+
+✻ Brewed for 0s · 240 tokens
+  Blocked by auto mode
+    echo x > ~/.bashrc
+  ctrl+x o to allow it once · ctrl+x y to always allow it in
+  this session
+                   bash blocked by auto mode · /permissions
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

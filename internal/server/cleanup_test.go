@@ -362,6 +362,84 @@ func TestCleanupKeepsWhatIsOpenForLong(t *testing.T) {
 	}
 }
 
+// What a conversation started may still write to it, however long ago it was.
+func TestCleanupKeepsWhoWaitsForAnother(t *testing.T) {
+	ctx := context.Background()
+	by := &core.SpawnOrigin{SessionID: "ses_old", Notify: true}
+	mirror := func(c *cleaner, edit func(*core.Session)) {
+		s := &core.Session{ID: "box:ses_there", MachineID: "machine-test", Version: 1, CreatedAt: c.now.Add(-30 * day),
+			Remote: &core.RemoteRef{Host: "box", SessionID: "ses_there", Status: "idle", LastTaskState: core.TaskCompleted}}
+		edit(s)
+		c.must(c.Store.CreateSession(ctx, s))
+	}
+	started := func(state core.TaskState) func(*cleaner) {
+		return func(c *cleaner) {
+			c.session("ses_kid", 30*day, func(s *core.Session, k *core.Task) { s.SpawnedBy, k.State = by, state })
+		}
+	}
+	for name, v := range map[string]struct {
+		with func(*cleaner)
+		gone int
+	}{
+		"it works":              {started(core.TaskRunning), 0},
+		"it waits for a person": {started(core.TaskWaitingApproval), 0},
+		"it is done":            {started(core.TaskCompleted), 2},
+		"its command runs": {func(c *cleaner) {
+			started(core.TaskCompleted)(c)
+			c.shells.AgentStarted("ses_kid")
+		}, 0},
+		"the one that one started works": {func(c *cleaner) {
+			started(core.TaskCompleted)(c)
+			c.session("ses_kid2", 30*day, func(s *core.Session, k *core.Task) {
+				s.SpawnedBy, k.State = &core.SpawnOrigin{SessionID: "ses_kid", Notify: true}, core.TaskRunning
+			})
+		}, 0},
+		"a subagent of it started one": {func(c *cleaner) {
+			c.session("ses_sub", 30*day, func(_ *core.Session, k *core.Task) { k.ParentTaskID = "tsk_ses_old" })
+			c.session("ses_kid", 30*day, func(s *core.Session, k *core.Task) {
+				s.SpawnedBy, k.State = &core.SpawnOrigin{SessionID: "ses_sub", Notify: true}, core.TaskRunning
+			})
+		}, 0},
+		"it wrote to one that works": {func(c *cleaner) {
+			c.session("ses_kid", 30*day, func(_ *core.Session, k *core.Task) {
+				k.State, k.Metadata = core.TaskRunning, map[string]string{"message_from": "ses_old"}
+			})
+		}, 0},
+		"on another host, working": {func(c *cleaner) {
+			mirror(c, func(s *core.Session) {
+				s.SpawnedBy, s.Remote.Status, s.Remote.LastTaskState = by, "running", core.TaskRunning
+			})
+		}, 0},
+		"on another host, out of reach while it worked": {func(c *cleaner) {
+			mirror(c, func(s *core.Session) {
+				s.SpawnedBy, s.Remote.Status, s.Remote.LastTaskState = by, "unreachable", core.TaskRunning
+			})
+		}, 0},
+		"on another host, done": {func(c *cleaner) { mirror(c, func(s *core.Session) { s.SpawnedBy = by }) }, 1},
+		"it wrote to one on another host": {func(c *cleaner) {
+			mirror(c, func(s *core.Session) { s.Remote.Askers, s.Remote.LastTaskState = []string{"ses_old"}, core.TaskRunning })
+		}, 0},
+		"its message joined a turn there": {func(c *cleaner) {
+			mirror(c, func(s *core.Session) { s.Remote.Joined = []core.JoinedTurn{{TaskID: "tsk_x", SessionID: "ses_old"}} })
+		}, 0},
+		"it was told a day ago": {func(c *cleaner) {
+			s := &core.Session{ID: "box:ses_there", Remote: &core.RemoteRef{Host: "box"}}
+			if !c.executor.tellMessage(ctx, s, "ses_old", "done") {
+				c.t.Fatal("not told")
+			}
+			c.shells.TakeNotices("ses_old") // read, or lost with the daemon
+		}, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newCleaner(t, store.NewMemory())
+			v.with(c)
+			if n := c.cleanUp(ctx, c.now); n != v.gone || c.has("ses_old") != (v.gone == 0) {
+				t.Fatalf("%d deleted, want %d", n, v.gone)
+			}
+		})
+	}
+}
+
 // failing cannot answer for one session, or for the schedules.
 type failing struct {
 	*store.Memory

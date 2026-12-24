@@ -49,7 +49,7 @@ func everyKind(t *testing.T, o Options, width int) (model, []string) {
 	m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 40})
 	event := func(typ string, data map[string]any) {
 		next, _ := m.handleEvent(&core.Event{TaskID: "t1", Type: typ, Data: data})
-		m = next.(model)
+		m = *next
 	}
 	m.addPrompt(text("prompt") + "\n" + text("promptsecond"))
 	m.startTurn()
@@ -170,7 +170,7 @@ func TestPreviewsEndInEllipsis(t *testing.T) {
 	m := newModel(plainOpts())
 	m = update(t, m, tea.WindowSizeMsg{Width: 40, Height: 30})
 	next, _ := m.handleEvent(&core.Event{Type: "tool.start", Data: map[string]any{"tool": "bash", "tool_call_id": "a", "command": words("call", 30)}})
-	m = next.(model)
+	m = *next
 	row := func() string {
 		for _, l := range m.displayLines() {
 			if strings.HasPrefix(l, "● Bash") {

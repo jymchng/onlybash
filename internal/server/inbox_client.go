@@ -222,6 +222,7 @@ func (in *inbox) handleResponse(ctx context.Context, m *core.Message) {
 		if sid, tid := payloadString(p, "session_id"), payloadString(p, "task_id"); sid != "" && tid != "" {
 			in.updateFabricMirror(ctx, host+":"+sid, func(r *core.RemoteRef) {
 				r.Status, r.LastTaskID, r.LastTaskState = mirrorRunning, tid, core.TaskAccepted
+				r.LastStarted, r.LastFinished = core.Now(), time.Time{}
 			})
 		}
 	case core.MsgTaskCompleted, core.MsgTaskFailed:
@@ -334,7 +335,10 @@ func (in *inbox) finished(ctx context.Context, m *core.Message) {
 			r.Notified = r.Notified[n-maxNotified:]
 		}
 		claimed = true
-		r.LastTaskID = tid
+		if r.LastTaskID != tid {
+			r.LastStarted = time.Time{} // its start was not heard of
+		}
+		r.LastTaskID, r.LastFinished = tid, core.Now()
 		switch outcome {
 		case "completed":
 			r.Status, r.LastTaskState = mirrorIdle, core.TaskCompleted

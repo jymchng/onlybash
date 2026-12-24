@@ -294,8 +294,8 @@ func (e *EngineImpl) askBlocked(ctx context.Context, cfg *Config, class permClas
 		q.TimeoutSeconds = int(autoAnswerTime / time.Second)
 	}
 	cfg.Modes.askingBlock(session, limited)
-	answers, err := ask(ctx, []core.Question{q})
-	switch answer := answers[q.Question]; {
+	answer, comment, err := askPermission(ctx, ask, q)
+	switch {
 	case errors.Is(err, ErrNoAnswer):
 		return nil, false
 	case errors.Is(err, ErrDeclined):
@@ -307,12 +307,8 @@ func (e *EngineImpl) askBlocked(ctx context.Context, cfg *Config, class permClas
 		return allow(false)
 	case answer == autoAlways:
 		return allow(true)
-	case answer != "" && !strings.HasPrefix(answer, "No"):
-		r := errorResult("%s The user said: %s", rejectedText, answer)
-		r.stop = true
-		return &r, true
 	}
-	return stopResult(), true
+	return declineResult(answer, comment), true
 }
 
 // endRefusedTurn ends the turn at the 20th refusal in a row when the

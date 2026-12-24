@@ -137,7 +137,7 @@ func (s *Server) StartCleanup(ctx context.Context) {
 }
 
 // noteUse marks a conversation as used now although nothing was asked: it is
-// open in a terminal. The folder's date outlives this server and is seen by
+// open in a terminal, or another session told it something. The folder's date outlives this server and is seen by
 // others that share the folder.
 func (s *Server) noteUse(id string) {
 	if dir := s.sessionFolder(id); dir != "" {
@@ -152,6 +152,53 @@ func (s *Server) sessionFolder(id string) string {
 		return ""
 	}
 	return filepath.Join(root, "sessions", id)
+}
+
+// awaiting finds the sessions another one may still write to: those that
+// started or wrote to a session, here or on another host, whose turn or
+// background work goes on. Deleted, they would never get its answer.
+func (s *Server) awaiting(ctx context.Context) (map[string]bool, error) {
+	busy, waits := map[string]bool{}, map[string]bool{}
+	for _, state := range []core.TaskState{core.TaskCreated, core.TaskAccepted, core.TaskRunning, core.TaskWaitingApproval, core.TaskWaitingAgent, core.TaskRecovering} {
+		tasks, err := s.Store.ListTasks(ctx, store.TaskFilter{State: state})
+		if err != nil {
+			return nil, err
+		}
+		for _, k := range tasks {
+			busy[k.SessionID] = true
+			waits[k.Metadata["message_from"]] = true
+		}
+	}
+	list, err := s.Store.ListSessions(ctx, store.SessionFilter{})
+	if err != nil {
+		return nil, err
+	}
+	// The answer to one that waits starts a turn of it, whose end is told to
+	// the one that started it, and so on.
+	for again := true; again; {
+		again = false
+		for _, x := range list {
+			on := busy[x.ID] || waits[x.ID] || s.shells.Running(x.ID)+s.shells.RunningAgents(x.ID) > 0 || s.shells.PendingWake(x.ID) != ""
+			var tell []string
+			if by := x.SpawnedBy; by != nil {
+				tell = append(tell, by.SessionID)
+			}
+			if r := x.Remote; r != nil {
+				// What an unreachable host said last counts.
+				on = on || !r.LastTaskState.Terminal() || r.Status == mirrorRunning || r.Status == mirrorNeedsInput || len(r.Joined) > 0
+				tell = append(tell, r.Askers...)
+				for _, j := range r.Joined {
+					tell = append(tell, j.SessionID)
+				}
+			}
+			for _, id := range tell {
+				if on && !waits[id] {
+					waits[id], again = true, true
+				}
+			}
+		}
+	}
+	return waits, nil
 }
 
 // verdict is what a look at one conversation found: the ids of it and its
@@ -182,7 +229,7 @@ func (v *verdict) session(x *core.Session) {
 
 // look examines a conversation and all that is deleted with it. nil: it is
 // not old, or not this server's to delete.
-func (s *Server) look(ctx context.Context, x *core.Session, before time.Time) *verdict {
+func (s *Server) look(ctx context.Context, x *core.Session, before time.Time, waits map[string]bool) *verdict {
 	v := &verdict{CleanupSession: core.CleanupSession{ID: x.ID, Name: x.Title}}
 	v.session(x)
 	// A mirror's conversation is on another host. On a shared database only
@@ -194,6 +241,9 @@ func (s *Server) look(ctx context.Context, x *core.Session, before time.Time) *v
 	}
 	v.keep(v.LastUsed.IsZero(), "it has no date")
 	err := s.examine(ctx, v)
+	for _, id := range v.ids {
+		v.keep(waits[id], "a session it started or wrote to may still answer")
+	}
 	if v.LastUsed.After(before) || errors.Is(err, errSubagent) {
 		return nil
 	}
@@ -334,11 +384,17 @@ func (s *Server) sweep(ctx context.Context, now time.Time, remove bool) *core.Cl
 			err = errors.New("the clock cannot be trusted: a date is in the future in " + x.ID)
 		}
 	}
+	var waits map[string]bool
+	var asOf time.Time
 	for _, x := range list {
+		if err == nil && time.Since(asOf) > 10*time.Second { // deleting may take long
+			asOf = time.Now()
+			waits, err = s.awaiting(ctx)
+		}
 		if err != nil || ctx.Err() != nil {
 			break
 		}
-		v := s.look(ctx, x, out.Before)
+		v := s.look(ctx, x, out.Before, waits)
 		if v == nil {
 			continue
 		}
@@ -348,7 +404,7 @@ func (s *Server) sweep(ctx context.Context, now time.Time, remove bool) *core.Cl
 				break
 			}
 			var ok bool
-			if ok, err = s.cleanOne(ctx, x.ID, v.ids, out.Before); !ok {
+			if ok, err = s.cleanOne(ctx, x.ID, v.ids, out.Before, waits); !ok {
 				continue
 			}
 			s.cleanupPause(ctx)
@@ -373,7 +429,7 @@ func (s *Server) sweep(ctx context.Context, now time.Time, remove bool) *core.Cl
 }
 
 // cleanOne looks again while no turn can start in the sessions, and deletes.
-func (s *Server) cleanOne(ctx context.Context, id string, ids []string, before time.Time) (bool, error) {
+func (s *Server) cleanOne(ctx context.Context, id string, ids []string, before time.Time, waits map[string]bool) (bool, error) {
 	slices.Sort(ids)
 	for _, i := range ids {
 		defer s.turns.lock(i)()
@@ -385,7 +441,7 @@ func (s *Server) cleanOne(ctx context.Context, id string, ids []string, before t
 	if err != nil {
 		return false, err
 	}
-	v := s.look(ctx, x, before)
+	v := s.look(ctx, x, before, waits)
 	if v == nil || v.Kept != "" {
 		return false, nil
 	}

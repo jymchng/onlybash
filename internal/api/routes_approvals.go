@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -72,6 +73,9 @@ type approvalAnswer struct {
 	// Answers maps each question's text to the answer.
 	Answers map[string]string `json:"answers"`
 	By      string            `json:"by"`
+	// Comment goes with the answer to a permission prompt, where the option
+	// that was picked takes one.
+	Comment string `json:"comment"`
 }
 
 // answerApproval answers a question approval (the ask_user_question tool).
@@ -106,6 +110,13 @@ func (s *Server) answerApproval(w http.ResponseWriter, r *http.Request) {
 		}
 		answers[q.Question] = a
 	}
+	if comment := strings.TrimSpace(in.Comment); comment != "" {
+		if !takesComment(existing.Questions, answers) {
+			respondError(w, r, errBadRequest("this answer takes no comment"))
+			return
+		}
+		answers[core.CommentAnswer] = comment
+	}
 	if in.By == "" {
 		in.By = "user"
 	}
@@ -119,6 +130,12 @@ func (s *Server) answerApproval(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
+}
+
+func takesComment(qs []core.Question, answers map[string]string) bool {
+	return len(qs) == 1 && qs[0].Kind == core.QuestionPermission && slices.ContainsFunc(qs[0].Options, func(o core.QuestionOption) bool {
+		return o.Comment && o.Label == answers[qs[0].Question]
+	})
 }
 
 func (s *Server) listApprovals(w http.ResponseWriter, r *http.Request) {

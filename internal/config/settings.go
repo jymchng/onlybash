@@ -91,9 +91,14 @@ type Settings struct {
 	AgentModels map[string]string `json:"agentModels,omitempty"`
 	// SpawnSessions offers spawn_session and session_status (default on).
 	SpawnSessions *bool `json:"spawnSessions,omitempty"`
+	// DisableSkillShellExecution runs none of the commands in skills
+	// (Claude Code's key; default off). Any file can turn it on; a project's
+	// cannot turn it off again.
+	DisableSkillShellExecution *bool `json:"disableSkillShellExecution,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
-	// session that spawned it: "queue" (default: read at its next model
-	// call) or "turn" (an idle spawner starts a turn for it).
+	// session that spawned it, when that one is idle: "wake" (default: the
+	// daemon starts a turn, as BackgroundWake says), "queue" (it waits for
+	// the next prompt) or "turn" (a turn with the notice as its prompt).
 	NotifySpawner string `json:"notifySpawner,omitempty"`
 	// BackgroundWake lets the daemon start a turn in an idle interactive
 	// session when its background work ends (default on), at most
@@ -569,6 +574,12 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 				s.drop(p, "it deletes conversations of every folder", "cleanupPeriodDays")
 			}
 			s.dropSandboxKeys(confined)
+			for k := range s.Env { // Windows does not tell the case apart
+				if strings.EqualFold(k, envvar.FileMentions) { // as in Claude Code
+					delete(s.Env, k)
+					s.drop(p, "only your own settings can turn off @file mentions", "env."+k)
+				}
+			}
 		}
 		merged.merge(s)
 		merged.addEffort(p, s)
@@ -657,6 +668,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.SpawnSessions != nil {
 		s.SpawnSessions = o.SpawnSessions
+	}
+	if o.DisableSkillShellExecution != nil {
+		s.DisableSkillShellExecution = o.DisableSkillShellExecution
 	}
 	str(&s.NotifySpawner, o.NotifySpawner)
 	if o.BackgroundWake != nil {
@@ -1099,11 +1113,19 @@ func setPath(m map[string]any, parts []string, val any, del bool) {
 	}
 }
 
-// NotifySpawnerMode is settings "notifySpawner": "turn", else "queue".
+// NotifySpawnerMode is settings "notifySpawner": "queue", "turn", else "wake"
+// (as Claude Code: an idle session hears of it in a turn). Settings that
+// cannot be read start nothing.
 func NotifySpawnerMode() string {
 	st, err := LoadSettings()
-	if err == nil && strings.EqualFold(strings.TrimSpace(st.NotifySpawner), "turn") {
-		return "turn"
+	if err != nil {
+		return "queue"
+	}
+	switch v := strings.ToLower(strings.TrimSpace(st.NotifySpawner)); v {
+	case "", "wake":
+		return "wake"
+	case "turn":
+		return v
 	}
 	return "queue"
 }

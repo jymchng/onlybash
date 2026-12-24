@@ -176,6 +176,11 @@ It sends the queued prompts into the running turn without cancelling it. The pro
 Type `/` after a space anywhere in the prompt — `/goal /st` or `hi /st` — and the command menu opens on that token, filtering as you type. `Tab` (or `Enter` when the name is not exact) replaces only that token, so `hi /st` becomes `hi /status` and `/goal /st` becomes `/goal /status`. A slash inside a path or URL (`src/agt/tui`) never opens the menu.
 
 After a completed command name and a space, its argument hint shows dim after the prompt (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`, or a skill's `argument-hint` frontmatter, e.g. `/deploy  [env]`), and clears as soon as you type an argument.
+
+## Can a skill or a custom command run shell commands before the model reads it?
+
+Yes, as in Claude Code: `` !`git status` `` at the start of a line or after a blank, or a block that starts with ` ```! `. The output takes its place. Nothing is asked: a command that your permission rules or the skill's `allowed-tools` do not cover stops the skill, or in auto mode is left to the model. A project's skill runs nothing before you trust the repository, and arguments are put in quotes. `"disableSkillShellExecution": true` switches it off. See [Commands in a skill](../skills-and-mcp.md#commands-in-a-skill).
+
 ## Why did a turn end with "conflict: task is not finished (state RUNNING) (status 409)"?
 
 Older daemons wrote the runtime's `task.completed` event before saving the task as COMPLETED. The TUI asks for the result as soon as it sees that event, and the API refused with 409 because the task was still RUNNING. Now the daemon writes a single `task.completed`, and only after the state is saved. The TUI also uses the answer carried in the event if the result is refused. If you still see it, restart the daemon (`onlybash restart`) so it runs the fixed build.
@@ -200,7 +205,7 @@ Through the session's control socket. Each session has one at `$XDG_RUNTIME_DIR/
 
 ## Can an OnlyBash agent start another session, like `onlybash --bg`?
 
-Yes, on your own machine. On the per-user daemon an agent has `spawn_session`: give it a prompt, and optionally a `name`, a `project_dir` (an existing folder), a `model`, a `permission_mode` or `isolation: "worktree"`. It starts a new background session with its own agent, as `onlybash --bg` would; nothing is copied from the spawning session. It shows up in the agents hub marked `↳ <spawner>`, and you can `onlybash attach <name>` it. When one of its turns ends, the spawning session is told the outcome and answer before its next model call. Set `"notifySpawner": "turn"` to start a turn for it instead, or pass `notify: false` to stay silent. The agent follows or stops what it started with `session_status` (`status`, `output`, `stop`, `list`). It cannot reach sessions it did not start. Turn the tools off with `"spawnSessions": false` or `ONLYBASH_DISABLE_SPAWN_SESSIONS=1`. It can also start them on other OnlyBash servers you name in `remoteHosts` (next answer). See `docs/api.md` ("Spawned sessions").
+Yes, on your own machine. On the per-user daemon an agent has `spawn_session`: give it a prompt, and optionally a `name`, a `project_dir` (an existing folder), a `model`, a `permission_mode` or `isolation: "worktree"`. It starts a new background session with its own agent, as `onlybash --bg` would; nothing is copied from the spawning session. It shows up in the agents hub marked `↳ <spawner>`, and you can `onlybash attach <name>` it. When one of its turns ends, the spawning session is told the outcome and answer: before its next model call when it works, else in a turn that starts by itself. Set `"notifySpawner": "queue"` to have it wait for your next message instead, or pass `notify: false` to stay silent. The agent follows or stops what it started with `session_status` (`status`, `output`, `stop`, `list`). It cannot reach sessions it did not start. Turn the tools off with `"spawnSessions": false` or `ONLYBASH_DISABLE_SPAWN_SESSIONS=1`. It can also start them on other OnlyBash servers you name in `remoteHosts` (next answer). See `docs/api.md` ("Spawned sessions").
 
 ## Can an agent start a session on another machine?
 
@@ -287,6 +292,10 @@ To make the cache live longer, set `promptCacheTTL` in `~/.onlybash/settings.jso
 
 `"1h"` requests Anthropic's 1-hour cache and asks OpenAI/Responses for extended retention; `"24h"` asks OpenAI and the Responses API for their 24-hour cache (Anthropic still uses its 1-hour maximum). Cache reads from every provider's usage shape (streamed and whole-body) are reported as `cache_read_tokens` and priced at the model's `cacheRead` rate; cache writes appear as `cache_write_tokens` and are priced at `cacheWrite`. To turn hints off, set `promptCaching: false`, `DISABLE_PROMPT_CACHING=1`, or a provider's `"promptCache": "off"`. For a custom gateway, `"promptCache"` accepts `auto`, `cache_control`, `key` or `off`. See `docs/configuration.md` ("Context: output cap, prompt caching, compaction").
 
+## Why does `/model` or `/effort` ask before it changes something?
+
+Because the provider still has your long conversation in its cache, and the new model (or, for Claude and OpenAI models, the new effort) cannot use it: the next request reads all of it again, often at ten times the price. Press Enter to change anyway or Esc to leave everything as it was. To pay less, change at the start of a conversation, after `/clear` or `/compact`, or once the cache has expired. See `docs/tui.md` ("A change that costs").
+
 ## What limits does OnlyBash impose on a run or a goal-max phase?
 
 By default, none on tokens, cost, turns or wall time: a run is unlimited
@@ -347,6 +356,10 @@ then Esc. It runs once, exactly as shown. After three blocks in a row auto mode
 asks you. For a command you always want, add an allow rule on the Allow tab. A
 deny rule is never offered: change the rule. See
 [What auto mode blocks](../configuration.md#what-auto-mode-blocks).
+
+## Which of my environment variables does a command see?
+
+All but the credentials, as in Claude Code with its environment scrub on. `~`, `git commit` with your name, build caches and the ssh agent work as in your terminal. API keys, tokens and passwords are taken out, except `GITHUB_TOKEN` and `GH_TOKEN`, which `gh` needs. To see it, ask the agent to run `env`. A variable you set after the background service started counts after `onlybash restart`. The table for hooks, MCP servers and docker is in [configuration.md](../configuration.md#what-commands-see-of-your-environment).
 
 ## How do I undo the files a turn changed?
 

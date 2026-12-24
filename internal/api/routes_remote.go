@@ -22,8 +22,9 @@ const maxBundleBytes = 200 << 20
 // reach (PRD-011), the proxy to them (PRD-015), and the endpoints another
 // host calls to start a session here (PRD-012).
 type RemoteHosts interface {
-	// Hosts lists the configured hosts with their status, no secrets.
-	Hosts(ctx context.Context) any
+	// Hosts lists the configured hosts, no secrets; with check each one's
+	// status too.
+	Hosts(ctx context.Context, check bool) any
 	// Proxy forwards r to host's API at path (which starts with /v1/).
 	Proxy(w http.ResponseWriter, r *http.Request, host, path string)
 	// AcceptSpawn starts a session here for another host.
@@ -49,7 +50,7 @@ func (s *Server) mountRemoteRoutes(r chi.Router) {
 			writeJSON(w, http.StatusOK, map[string]any{"hosts": []any{}})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"hosts": s.remote.Hosts(r.Context())})
+		writeJSON(w, http.StatusOK, map[string]any{"hosts": s.remote.Hosts(r.Context(), r.URL.Query().Get("check") != "false")})
 	})
 	r.HandleFunc("/remote/hosts/{host}/*", func(w http.ResponseWriter, r *http.Request) {
 		if s.remote == nil {

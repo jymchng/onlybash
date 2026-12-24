@@ -27,6 +27,20 @@ func (c *Config) Settings() *Settings {
 	return c.settings
 }
 
+// SecretEnv names the variables the settings read a key or token from.
+func (c *Config) SecretEnv() []string {
+	var names []string
+	for _, p := range c.Settings().Providers {
+		names = append(names, p.APIKeyEnv...)
+	}
+	for _, h := range c.Settings().RemoteHosts {
+		if h.TokenEnv != "" {
+			names = append(names, h.TokenEnv)
+		}
+	}
+	return names
+}
+
 // Credentials is the credential store, ~/.onlybash/auth.json.
 func (c *Config) Credentials() *auth.Store { return auth.NewStore(Home()) }
 

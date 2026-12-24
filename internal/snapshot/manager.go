@@ -254,10 +254,9 @@ func (m *Manager) Begin(ctx context.Context, session, id, dir string, top bool) 
 	rec := &Record{ID: id, At: time.Now().UTC(), Project: dir}
 	if err == nil {
 		rec.Project, rec.Root, rec.Store = p.Dir, p.Root, p.Key
-		var st *state
-		if st, err = m.snap(ctx, p, m.limits.Time, false, func(s *store, st *state) error {
-			return s.keep(context.WithoutCancel(ctx), session, id, "before", st)
-		}); err == nil {
+		shot := &turnShot{session: session, id: id, what: "before"}
+		if err = m.shoot(ctx, p, shot); err == nil {
+			st := shot.st
 			rec.Before, rec.Excludes, rec.Skipped, rec.Nested = st.Tree, st.Excludes, st.Skipped, st.Nested
 		}
 	}
@@ -380,28 +379,15 @@ func (m *Manager) End(ctx context.Context, t *Turn) {
 	}
 	rec := f.Records[i]
 	if rec.Before != "" {
-		p := t.project
-		var files map[string]change
-		st, err := m.snap(ctx, p, m.limits.Time, false, func(s *store, st *state) error {
-			if err := s.keep(ctx, t.session, t.id, "after", st); err != nil {
-				return err
-			}
-			var err error
-			if files, err = s.diff(ctx, p, rec.Before, st.Tree); err != nil {
-				return err
-			}
-			if len(files) > 0 {
-				cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-				defer cancel()
-				rec.Insertions, rec.Deletions = s.lineCounts(cctx, p, rec.Before, st.Tree)
-			}
-			return nil
-		})
+		shot := &turnShot{session: t.session, id: t.id, what: "after", before: rec.Before}
+		err := m.shoot(ctx, t.project, shot)
 		if err != nil {
 			rec.Error, t.problem = err.Error(), err
 			m.log.Warn("snapshot after turn", "task_id", t.id, "err", err)
 		} else {
-			rec.After, rec.Files = st.Tree, len(files)
+			st := shot.st
+			rec.After = st.Tree
+			rec.Files, rec.Insertions, rec.Deletions = shot.stats.files, shot.stats.insertions, shot.stats.deletions
 			rec.Skipped, rec.Nested = mergeSkipped(rec.Skipped, st.Skipped), mergeNames(rec.Nested, st.Nested)
 		}
 	}
@@ -501,6 +487,7 @@ func (m *Manager) snap(ctx context.Context, p *project, budget time.Duration, sa
 		return nil, err
 	}
 	defer s.unlock()
+	s.begins()
 	st, err := s.snapshot(ctx, p, budget, safety)
 	if errors.Is(err, errTooSlow) && !safety {
 		m.tooSlow(s, p, err)

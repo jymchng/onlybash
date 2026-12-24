@@ -1,0 +1,30 @@
+
+● Bash(touch b.txt)
+  ⎿  (No output)
+     You said: 2 use tabs in the next file, and tell me which files you have changed before you go
+     on with the rest of the work
+Thought for 4s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false,"user_comment":"The user approved this action and told you: 2 use tabs in the next file,
+  and
+
+✻ Brewed for 4s · 240 tokens
+
+❯ run: touch c.txt
+
+● Bash(touch c.txt)
+  ⎿  Declined
+     You said: call it d.txt
+Thought for 3s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"The user declined this action; nothing was run or changed. Go on, and
+  do as they told you: call it d.txt","ok":false}
+
+✻ Pondered for 3s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

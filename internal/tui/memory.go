@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -43,13 +44,20 @@ func (m *model) openMemory() {
 	if err != nil {
 		p.problem, p.unread = m.errText(err, ""), true
 	}
-	loaded, loadErr := runtime.ProjectInstructions(context.Background(), dir, m.ruleSources())
+	loaded, index, indexErr, loadErr := m.projectInstructions(dir)
 	if loadErr != nil && p.problem == "" {
 		p.problem = loadErr.Error()
 	}
 	for _, f := range files {
 		info, err := os.Stat(f.Path())
-		if err == nil && info.Mode().IsRegular() {
+		about := ""
+		if i := loadedAt(loaded, f); i >= 0 {
+			about = loaded[i].Problem()
+		}
+		if about != "" {
+			p.about[len(p.files)] = about
+		}
+		if about != "" || err == nil && info.Mode().IsRegular() {
 			p.files = append(p.files, f)
 		} else if errors.Is(err, fs.ErrNotExist) && f.Name == "ONLYBASH.md" &&
 			(f.Scope == "User" || f.Root == base) {
@@ -60,12 +68,8 @@ func (m *model) openMemory() {
 	if notes != nil {
 		p.files = append(p.files, notes.File())
 	}
-	if m.indexer == nil {
-		m.indexer = memory.NewIndexer()
-	}
-	index, err := config.InstructionIndex(context.Background(), dir, m.indexer)
-	if err != nil && p.problem == "" {
-		p.problem, p.unread = m.errText(err, ""), true
+	if indexErr != nil && p.problem == "" {
+		p.problem, p.unread = m.errText(indexErr, ""), true
 	}
 	p.indexed, p.shown = index.Entries, index.Shown(memory.MaxIndexBytes)
 	for _, e := range p.indexed {
@@ -74,9 +78,24 @@ func (m *model) openMemory() {
 	m.memoryPanel = p
 }
 
+// projectInstructions is what a task in dir gets: the instruction files as
+// they fit, and the index of those it only names.
+func (m *model) projectInstructions(dir string) (loaded []memory.Loaded, index memory.Index, indexErr, err error) {
+	if m.indexer == nil {
+		m.indexer = memory.NewIndexer()
+	}
+	index, indexErr = config.InstructionIndex(context.Background(), dir, m.indexer)
+	loaded, err = runtime.ProjectInstructions(context.Background(), dir, m.ruleSources(), index)
+	return loaded, index, indexErr, err
+}
+
+func loadedAt(loaded []memory.Loaded, f memory.File) int {
+	return slices.IndexFunc(loaded, func(l memory.Loaded) bool { return l.From == "" && l.File == f })
+}
+
 // addImports lists what f and the files it imports name, below f.
 func (p *memorySheet) addImports(loaded []memory.Loaded, f memory.File) {
-	i := slices.IndexFunc(loaded, func(l memory.Loaded) bool { return l.From == "" && l.File == f })
+	i := loadedAt(loaded, f)
 	if i < 0 {
 		return
 	}
@@ -85,8 +104,8 @@ func (p *memorySheet) addImports(loaded []memory.Loaded, f memory.File) {
 			return
 		}
 		about := "from " + filepath.Base(l.From)
-		if l.Why != "" {
-			about = "not loaded: " + l.Why + " · " + about
+		if problem := l.Problem(); problem != "" {
+			about = problem + " · " + about
 		}
 		p.about[len(p.files)] = about
 		l.File.Scope = "Import"
@@ -233,6 +252,12 @@ type memoryEditorMsg struct {
 	path string
 }
 
+// pathRows breaks a line with a path in it for the window, after a "/" where
+// it has to: nothing of the path is left out.
+func pathRows(text string, width int) []string {
+	return strings.Split(ansi.Wrap(text, max(10, width), "/"), "\n")
+}
+
 func (m *model) renderMemorySheet(width int) string {
 	p, st := m.memoryPanel, m.styles
 	var b strings.Builder
@@ -241,42 +266,68 @@ func (m *model) renderMemorySheet(width int) string {
 	if p.notes != nil {
 		state = "on"
 	}
-	row := func(i int, line string) {
+	row := func(i int, line string) string {
 		cursor := "  "
 		if (p.toggleFocused && i == 0) || (!p.toggleFocused && p.selected == i) {
 			cursor = st.accent.Render("❯ ")
 		}
-		fmt.Fprintf(&b, "  %s%s\n", cursor, truncate(line, max(1, width-4)))
+		return "  " + cursor + strings.Join(pathRows(line, width-4), "\n      ") + "\n"
 	}
-	row(0, "Auto-memory  "+state)
-	b.WriteString("\n")
-	visible := min(6, max(1, (m.height-10)/2))
-	start := max(0, p.selected-visible)
-	for i := start; i < min(p.rows(), start+visible); i++ {
+	b.WriteString(row(0, "Auto-memory  "+state) + "\n")
+	file := func(i int) string {
 		if i == len(p.files) {
-			row(i+1, "Open learned notes folder")
-			continue
+			return row(i+1, "Open learned notes folder")
 		}
 		f := p.files[i]
+		name, detail := f.Scope+" · "+stripANSI(filepath.Base(f.Name)), []string{f.Path()}
 		if k := i - (len(p.files) - len(p.indexed)); k >= 0 {
-			e := p.indexed[k]
-			if k == 0 || i == start {
-				b.WriteString("  " + st.bold.Render("Indexed (read on demand)") + "\n")
-			}
-			row(i+1, stripANSI(e.Path))
-			detail := e.Scope
+			name, detail = stripANSI(p.indexed[k].Path), []string{p.indexed[k].Scope}
 			if k >= p.shown {
-				detail += " · not shown to the model"
+				detail[0] += " · not shown to the model"
 			}
-			b.WriteString("    " + st.dim.Render(truncate(stripANSI(detail), max(1, width-4))) + "\n")
-			continue
+		} else if about := p.about[i]; about != "" {
+			detail = []string{about, f.Path()}
+			if one := about + " · " + f.Path(); ansi.StringWidth(one) <= width-4 {
+				detail = []string{one}
+			}
 		}
-		row(i+1, f.Scope+" · "+stripANSI(filepath.Base(f.Name)))
-		detail := f.Path()
-		if about := p.about[i]; about != "" {
-			detail = about + " · " + detail
+		text := row(i+1, name)
+		for _, d := range detail {
+			for _, l := range pathRows(stripANSI(d), width-4) {
+				text += "    " + st.dim.Render(l) + "\n"
+			}
 		}
-		b.WriteString("    " + st.dim.Render(truncate(stripANSI(detail), max(1, width-4))) + "\n")
+		return text
+	}
+	// Six files at most, fewer where their paths take more rows.
+	room := max(2, m.height-10)
+	sel := max(0, p.selected-1)
+	first := sel
+	var rows []string
+	add := func(i int) bool {
+		text := file(i)
+		n := strings.Count(text, "\n")
+		if len(rows) == 6 || len(rows) > 0 && n > room {
+			return false
+		}
+		room -= n
+		if i < first {
+			rows = slices.Insert(rows, 0, text)
+		} else {
+			rows = append(rows, text)
+		}
+		return true
+	}
+	for i := sel; i >= 0 && add(i); i-- {
+		first = i
+	}
+	for i := sel + 1; i < p.rows() && add(i); i++ {
+	}
+	for j, text := range rows {
+		if k := first + j - (len(p.files) - len(p.indexed)); k == 0 || k > 0 && j == 0 && first+j < len(p.files) {
+			b.WriteString("  " + st.bold.Render("Indexed (read on demand)") + "\n")
+		}
+		b.WriteString(text)
 	}
 	if p.problem != "" {
 		b.WriteString("\n" + errorRows(st, p.problem, width))

@@ -2,10 +2,12 @@ package memory
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,7 +20,7 @@ import (
 )
 
 // The index of scoped instruction files (PRD-067): those of folders below
-// the start directory, and rules folders. They are not loaded; the prompt
+// the start directory, and rules with paths. They are not loaded; the prompt
 // names each with the paths it covers, and the model reads what it needs.
 
 // MaxIndexBytes bounds the index in the prompt.
@@ -42,10 +44,13 @@ var (
 	ruleFolders = []string{".claude/rules", ".onlybash/rules"}
 )
 
+const userRules = ".claude/rules" // in the person's home folder
+
 // Entry is one scoped instruction file.
 type Entry struct {
 	File File
-	// Path is relative to the start directory, with slashes.
+	// Path is relative to the start directory, with slashes; the person's own
+	// rules have a full path.
 	Path string
 	// Scope is the paths it applies to: globs as written, or a directory.
 	Scope       string
@@ -80,7 +85,9 @@ func (x Index) Shown(limit int) int {
 func (x Index) header(workspace string) string {
 	if workspace != x.Dir {
 		for _, e := range x.Entries {
-			if _, err := os.Stat(filepath.Join(workspace, filepath.FromSlash(e.Path))); err != nil {
+			if p := filepath.FromSlash(e.Path); filepath.IsAbs(p) {
+				continue
+			} else if _, err := os.Stat(filepath.Join(workspace, p)); err != nil {
 				return indexHeader + " Paths are\nrelative to " + strconv.Quote(x.Dir) + ".\n\n"
 			}
 		}
@@ -229,9 +236,18 @@ func scanIndex(ctx context.Context, dirs []string) (Index, error) {
 	start := dirs[len(dirs)-1]
 	index := Index{Dir: start}
 	for _, dir := range dirs {
-		index.Entries = append(index.Entries, ruleIndex(ctx, start, dir)...)
+		index.Entries = append(index.Entries, ruleIndex(ctx, start, dir, ruleFolders)...)
 	}
 	sortEntries(index.Entries)
+	if home, err := os.UserHomeDir(); err == nil && !slices.ContainsFunc(dirs, func(dir string) bool { return sameFolder(home, dir) }) {
+		own := ruleIndex(ctx, home, home, []string{userRules})
+		for i := range own {
+			own[i].Path = path.Join(filepath.ToSlash(home), own[i].Path)
+			own[i].folder = path.Join(filepath.ToSlash(home), own[i].folder)
+		}
+		sortEntries(own)
+		index.Entries = append(own, index.Entries...)
+	}
 	nested, git := nestedIndex(ctx, start)
 	index.Entries, index.git = append(index.Entries, nested...), git
 	// A search cut short is not a result.
@@ -283,7 +299,7 @@ func nestedIndex(ctx context.Context, start string) ([]Entry, bool) {
 		if seen[dir] == nil {
 			seen[dir] = &distinct{}
 		}
-		_, description, ok := indexHead(root, e.File.Name, seen[dir])
+		_, description, ok := indexHead(root, e.File.Name, indexHeadBytes, seen[dir])
 		if !ok {
 			continue
 		}
@@ -314,8 +330,15 @@ func nestedPath(p string) bool {
 	return false
 }
 
-// ruleIndex lists the rules folders of dir, the start directory or one above.
-func ruleIndex(ctx context.Context, start, dir string) []Entry {
+func sameFolder(a, b string) bool {
+	x, err1 := os.Stat(a)
+	y, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(x, y)
+}
+
+// ruleIndex lists the rules with paths in folders of dir, the start directory
+// or one above.
+func ruleIndex(ctx context.Context, start, dir string, folders []string) []Entry {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil
@@ -328,39 +351,18 @@ func ruleIndex(ctx context.Context, start, dir string) []Entry {
 	up = filepath.ToSlash(up)
 	var out []Entry
 	var seen distinct
-	for _, folder := range ruleFolders {
-		count, visited := 0, 0
-		_ = fs.WalkDir(root.FS(), folder, func(p string, d fs.DirEntry, err error) error {
-			if visited++; ctx.Err() != nil || visited > ruleEntries {
-				return fs.SkipAll
+	for _, folder := range folders {
+		for _, p := range rulesIn(ctx, root, folder) {
+			rel, name := path.Join(up, p), filepath.FromSlash(p)
+			if len(rel) > indexPathBytes {
+				continue
 			}
-			if err != nil {
-				return nil // unreadable or missing: the rest still counts
+			meta, description, ok := indexHead(root, name, maxFileBytes, &seen)
+			paths := rulePaths(meta)
+			if !ok || len(paths) == 0 {
+				continue
 			}
-			depth := strings.Count(strings.TrimPrefix(p, folder), "/")
-			if d.IsDir() {
-				if depth >= ruleDepth {
-					return fs.SkipDir
-				}
-				return nil
-			}
-			rel := path.Join(up, p)
-			if !strings.HasSuffix(p, ".md") || len(rel) > indexPathBytes {
-				return nil
-			}
-			if count++; count > ruleFiles {
-				return fs.SkipAll
-			}
-			name := filepath.FromSlash(p)
-			meta, description, ok := indexHead(root, name, &seen)
-			if !ok {
-				return nil
-			}
-			globs := meta["paths"]
-			if globs == "" {
-				globs = meta["globs"]
-			}
-			scope := cleanField(strings.Join(frontmatter.List(globs), ", "))
+			scope := cleanField(strings.Join(paths, ", "))
 			if scope == "" {
 				scope = up + "/"
 			}
@@ -368,10 +370,97 @@ func ruleIndex(ctx context.Context, start, dir string) []Entry {
 				File: File{dir, name, "Indexed"}, Path: rel, Scope: scope,
 				Description: description, folder: path.Join(up, folder),
 			})
-			return nil
-		})
+		}
 	}
 	return out
+}
+
+// rulesIn lists the Markdown files of a rules folder, and links to folders,
+// which are not followed.
+func rulesIn(ctx context.Context, root *os.Root, folder string) []string {
+	if _, err := root.Stat(folder); err != nil {
+		if _, err := root.Lstat(folder); err == nil {
+			return []string{folder} // a link that cannot be followed
+		}
+		return nil
+	}
+	var out []string
+	visited := 0
+	_ = fs.WalkDir(root.FS(), folder, func(p string, d fs.DirEntry, err error) error {
+		if visited++; ctx.Err() != nil || visited > ruleEntries || len(out) >= ruleFiles {
+			return fs.SkipAll
+		}
+		if err != nil {
+			return nil // unreadable: the rest still counts
+		}
+		if d.IsDir() {
+			if strings.Count(strings.TrimPrefix(p, folder), "/") >= ruleDepth {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		linked := false
+		if d.Type()&fs.ModeSymlink != 0 {
+			info, err := os.Stat(filepath.Join(root.Name(), filepath.FromSlash(p)))
+			linked = err == nil && info.IsDir()
+		}
+		if linked || strings.HasSuffix(p, ".md") {
+			out = append(out, p)
+		}
+		return nil
+	})
+	return out
+}
+
+// rulePaths are the paths a rule is for; none means that it is always for
+// the task.
+func rulePaths(meta map[string]string) []string {
+	if paths := frontmatter.List(meta["paths"]); len(paths) > 0 {
+		return paths
+	}
+	return frontmatter.List(meta["globs"])
+}
+
+// wholeRules lists the rules of a folder of dir that are for every task, and
+// those that cannot be read, so that this is said.
+func wholeRules(dir, folder string) []string {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil
+	}
+	defer root.Close()
+	var out []string
+	for _, p := range rulesIn(context.Background(), root, folder) {
+		text, _, _, err := readIn(root, filepath.FromSlash(p), maxFileBytes)
+		if err == nil {
+			if meta, _, err := frontmatter.Split(text); err == nil && len(rulePaths(meta)) > 0 {
+				continue
+			}
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// isRule reports whether f is from a rules folder.
+func (f File) isRule() bool {
+	name := filepath.ToSlash(f.Name)
+	return slices.ContainsFunc(ruleFolders, func(dir string) bool { return strings.HasPrefix(name, dir+"/") })
+}
+
+// unread says for a person why a file that is there was not read.
+func unread(err error) string {
+	switch {
+	case errors.Is(err, errNotRegular):
+		return importNotFile
+	case errors.Is(err, fs.ErrPermission):
+		return "no permission to read it"
+	case errors.Is(err, fs.ErrNotExist):
+		return "a link that leads nowhere"
+	case strings.Contains(err.Error(), "escapes"):
+		return "a link with a full path, or one that leads out of the folder"
+	}
+	return "it cannot be read"
 }
 
 // distinct holds the files already listed for one directory.
@@ -400,8 +489,8 @@ func (d *distinct) add(text string, info fs.FileInfo, cut bool) bool {
 // indexHead reads the start of a file for its frontmatter and description.
 // ok is false for one to leave out: empty, not regular, outside root, or the
 // same as one in seen.
-func indexHead(root *os.Root, name string, seen *distinct) (meta map[string]string, description string, ok bool) {
-	text, info, cut, err := readIn(root, name, indexHeadBytes)
+func indexHead(root *os.Root, name string, limit int, seen *distinct) (meta map[string]string, description string, ok bool) {
+	text, info, cut, err := readIn(root, name, limit)
 	if err != nil || strings.TrimSpace(text) == "" || !seen.add(text, info, cut) {
 		return nil, "", false
 	}

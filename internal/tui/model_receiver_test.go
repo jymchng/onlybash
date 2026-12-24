@@ -11,8 +11,8 @@ import (
 // The model has over 8 KB, and each method that takes it by value carries the
 // code and the stack maps for a copy (PRD-036). New ones take a pointer.
 func TestModelIsNotCopied(t *testing.T) {
-	// They change their copy.
-	byValue := " Init Update View handleEvent handleMouse historyFlatLines layout reconnectOrFinish update updateFlow "
+	// The methods of tea.Model.
+	byValue := " Init Update View "
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) == 0 {
 		t.Fatal(files, err)

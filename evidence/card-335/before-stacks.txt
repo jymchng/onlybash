@@ -1,0 +1,45 @@
+goroutine 1 gp=0x34ac16d9c1e0 m=nil [sync.WaitGroup.Wait]:
+runtime.gopark(0x16e6ec0?, 0x34ac16e1e008?, 0x50?, 0x21?, 0x486f0f?)
+	/usr/local/go/src/runtime/proc.go:474 +0xca
+runtime.goparkunlock(...)
+	/usr/local/go/src/runtime/proc.go:480
+runtime.semacquire1(0x34ac17122508, 0x0, 0x1, 0x0, 0x19)
+	/usr/local/go/src/runtime/sema.go:192 +0x232
+sync.runtime_SemacquireWaitGroup(0x34ac17028738?, 0xe0?)
+	/usr/local/go/src/runtime/sema.go:114 +0x2e
+sync.(*WaitGroup).Wait(0x34ac17122500)
+	/usr/local/go/src/sync/waitgroup.go:206 +0x85
+github.com/charmbracelet/bubbletea.channelHandlers.shutdown({0x34ac17018dc0, 0x3, 0x8f33d2a0?})
+	github.com/charmbracelet/bubbletea@v1.3.11/tea.go:131 +0x12a
+github.com/charmbracelet/bubbletea.(*Program).shutdown(0x34ac1702edc0, 0x1)
+	github.com/charmbracelet/bubbletea@v1.3.11/tea.go:814 +0x45
+github.com/charmbracelet/bubbletea.(*Program).Run(0x34ac1702edc0)
+	github.com/charmbracelet/bubbletea@v1.3.11/tea.go:743 +0xec5
+main.selectConversation({0x1625a90, 0x34ac16fac780}, 0x34ac17106230, {0x34ac1705c4b0?, 0x5c?}, 0x0, {0x0, 0x0, 0x34ac16dc5cb0?}, {0x1621228, ...})
+	cmd/onlybash/cli_resume.go:83 +0x519
+main.launchChat({0xd798af, 0x4}, {0x34ac16dbc0b0, 0x1, 0x1}, {0x1621228, 0x34ac16eee750}, {0x1621168, 0x34ac16d9a070})
+	cmd/onlybash/cli_chat.go:519 +0xa4e9
+main.dispatch({0x34ac16dbc0b0, 0x1, 0x1}, {0x1621228, 0x34ac16eee750}, {0x1621168, 0x34ac16d9a070})
+	cmd/onlybash/cli.go:37 +0x735
+main.runCLI({0x34ac16dbc0b0, 0x1, 0x1}, {0x1621228, 0x34ac16eee750}, {0x1621168, 0x34ac16d9a070})
+	cmd/onlybash/cli.go:20 +0x97
+main.main()
+	cmd/onlybash/main.go:26 +0x11a
+runtime.main()
+	/usr/local/go/src/runtime/proc.go:302 +0x427
+runtime.goexit({})
+	/usr/local/go/src/runtime/asm_amd64.s:1264 +0x1
+
+goroutine 26 gp=0x34ac170050e0 m=nil [chan send]:
+runtime.gopark(0x7f7a6a231a88?, 0x34ac16e12048?, 0x34?, 0x3f?, 0xb2996c?)
+	/usr/local/go/src/runtime/proc.go:474 +0xca
+runtime.chansend(0x34ac1702cd20, 0x34ac16de3f50, 0x1, 0x0?)
+	/usr/local/go/src/runtime/chan.go:283 +0x3fc
+runtime.chansend1(0x34ac16de3f90?, 0x34ac16de3f30?)
+	/usr/local/go/src/runtime/chan.go:161 +0x17
+github.com/charmbracelet/bubbletea.(*Program).handleSignals.func1()
+	github.com/charmbracelet/bubbletea@v1.3.11/tea.go:303 +0x1b4
+runtime.goexit({})
+	/usr/local/go/src/runtime/asm_amd64.s:1264 +0x1
+created by github.com/charmbracelet/bubbletea.(*Program).handleSignals in goroutine 1
+	github.com/charmbracelet/bubbletea@v1.3.11/tea.go:284 +0x87

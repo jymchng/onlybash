@@ -87,7 +87,7 @@ func (m *model) sendQueuedNow() tea.Cmd {
 		defer cancel()
 		var out postResultsMsg
 		for _, p := range posts {
-			ok, err := c.PostMessage(ctx, sid, taskID, p.id, p.text)
+			ok, err := c.PostTyped(ctx, sid, taskID, p.id, p.text, p.mentions, p.named)
 			out.results = append(out.results, postResultMsg{id: p.id, ok: ok && err == nil})
 		}
 		if bg {
@@ -143,7 +143,7 @@ func (m *model) takeSteerable() []postedMsg {
 		id := fmt.Sprintf("msg_tui_%d_%d", time.Now().UnixNano(), m.postSeq)
 		// before is how many local queued items precede it, so the merged
 		// block keeps the operator's order when commands stay behind.
-		p := postedMsg{id: id, text: text, before: len(keep)}
+		p := postedMsg{id: id, text: text, before: len(keep), mentions: m.fileMentions(text), named: strings.Split(m.namedFiles(text), "\n")}
 		m.posted = append(m.posted, p)
 		posts = append(posts, p)
 	}
@@ -192,8 +192,9 @@ func (m *model) dispatchQueued() tea.Cmd {
 // so the queued block and any unread prompts restored to the queue keep
 // the operator's order.
 type postedMsg struct {
-	id, text string
-	before   int
+	id, text        string
+	before          int
+	mentions, named []string // the files the person typed in it
 }
 
 // postResultMsg reports whether the running turn took a posted prompt.
@@ -227,11 +228,12 @@ func (m *model) postToTurn(text string) tea.Cmd {
 	m.postSeq++
 	id := fmt.Sprintf("msg_tui_%d_%d", time.Now().UnixNano(), m.postSeq)
 	m.posted = append(m.posted, postedMsg{id: id, text: text, before: len(m.queued)})
+	mentions, named := m.fileMentions(text), strings.Split(m.namedFiles(text), "\n")
 	m.queuePlaceholder()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		ok, err := c.PostMessage(ctx, sid, taskID, id, text)
+		ok, err := c.PostTyped(ctx, sid, taskID, id, text, mentions, named)
 		return postResultMsg{id: id, ok: ok && err == nil}
 	}
 }
@@ -278,6 +280,7 @@ func (m *model) applyUserMessage(ev *core.Event) {
 		reason, _ := ev.Data["reason"].(string)
 		m.history = append(m.history, m.errorLine("a hook blocked this message: "+termtext.Printable(reason)))
 	}
+	m.addPromptFiles(ev)
 	m.queuePlaceholder()
 }
 

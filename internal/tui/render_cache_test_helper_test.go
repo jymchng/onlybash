@@ -5,7 +5,7 @@ import "strings"
 // legacyConversationBody reproduces the pre-PRD-001 conversationBody string
 // concatenation for tests that check the cached paths against it.
 func legacyConversationBody(m model) string {
-	body := legacyHistoryBody(m)
+	body := legacyHistoryBody(&m)
 	if m.running && m.fgShell != "" {
 		body += layoutText("     "+m.styles.dim.Render(ctrlBHint())+"\n", m.contentWidth())
 	}

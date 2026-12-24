@@ -40,7 +40,7 @@ func clearTurn(t *testing.T, c *client.Client, m model, text string) model {
 		}
 		if task.State.Terminal() {
 			next, cmd := m.update(sessionLearnedMsg{taskID: task.ID, sessionID: task.SessionID})
-			m = flowStep(t, next.(model), cmd)
+			m = flowStep(t, *next, cmd)
 			m.taskID, m.running = "", false
 			return m
 		}

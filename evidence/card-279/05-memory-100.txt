@@ -1,0 +1,30 @@
+
+❯ again
+
+Thought for 0s
+
+● System prompt: 200662 bytes, request 225339 bytes. Last line of CLAUDE.md: NO. My rule: yes. Style
+  rule: yes.
+
+✻ Pondered for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+    User · me.md
+    /data/workspace/wt/tmp-279/run/home/.claude/rules/me.md
+    User · ONLYBASH.md
+    /data/workspace/wt/tmp-279/run/home/.onlybash/ONLYBASH.md
+    Project · CLAUDE.md
+    only the first 191 kB of 260 kB loaded · /data/workspace/wt/tmp-279/run/proj/CLAUDE.md
+    Project · linked
+    not loaded: a link with a full path, or one that leads out of the folder ·
+    /data/workspace/wt/tm…
+  ❯ Project · style.md
+    /data/workspace/wt/tmp-279/run/proj/.claude/rules/style.md
+    Project · ONLYBASH.md
+    /data/workspace/wt/tmp-279/run/proj/ONLYBASH.md
+
+  ↑/↓ choose file · enter open · tab auto-memory · esc close
+

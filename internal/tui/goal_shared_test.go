@@ -102,7 +102,7 @@ func runFollow(t *testing.T, m model, cmd tea.Cmd) (model, []tea.Cmd) {
 		}
 	default:
 		next, f := m.update(msg)
-		m = next.(model)
+		m = *next
 		if f != nil {
 			follow = append(follow, f)
 		}
@@ -354,7 +354,7 @@ func TestCtrlCWithQueueStopsTurnAndKeepsQueue(t *testing.T) {
 	m.running, m.taskID, m.sessionID = true, "tsk_live", "ses_live"
 	m.queued = []string{"next question"}
 	next, cmd := m.update(tea.KeyMsg{Type: tea.KeyCtrlC})
-	m = next.(model)
+	m = *next
 	if m.running || m.steerPending {
 		t.Fatal("ctrl+c with a queue should stop the turn, not switch to send-now")
 	}

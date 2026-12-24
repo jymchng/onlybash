@@ -20,6 +20,7 @@ type rewoundMsg struct {
 	list    []string         // /rewind with no argument: the prompts, oldest first
 	entries []map[string]any // what is left
 	prompt  string           // the prompt rewound to, put back in the input
+	files   []string         // what came of its @file mentions
 	fresh   bool             // rewound past the first prompt: start a new session
 	note    string           // said instead of the usual line
 	filesNo string           // with list: why files cannot be restored
@@ -132,8 +133,9 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 		}
 		cut := prompts[n-1]
 		prompt, _ := entries[cut]["content"].(string)
+		files := skills.Mentioned(prompt)
 		prompt = skills.Typed(prompt)
-		msg := rewoundMsg{command: command, prompt: prompt, fresh: n == 1, target: rewindTarget{n: n, session: id}}
+		msg := rewoundMsg{command: command, prompt: prompt, files: files, fresh: n == 1, target: rewindTarget{n: n, session: id}}
 		if info != nil {
 			msg.target.task = info.Prompts[n-1].TaskID
 			changed := false

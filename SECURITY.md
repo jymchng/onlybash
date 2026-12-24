@@ -73,6 +73,7 @@ file; this is about a daemon that is already running.
 | `sandbox` | No command runs, unless the file can be parsed and has no `sandbox`. |
 | `sandboxNetwork` (with the sandbox on) | No network. |
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `subagentWorktrees` | Off, with a message once in a session. |
+| `disableSkillShellExecution` | No command in a skill runs. |
 | `projectWorkspace` | A run for a project folder does not start. |
 | `backgroundWake`, `fileSnapshots`, `agentDefinitions` | Off. |
 | `autoMemoryEnabled`, `autoMemoryDirectory`, `instructionIndex` | Notes and index are not loaded. |

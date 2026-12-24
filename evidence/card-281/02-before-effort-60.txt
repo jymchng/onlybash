@@ -1,0 +1,30 @@
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-281/run1/…
+
+❯ /effort low --session
+  ⎿  Set effort level to low for this session only: quick
+     answers and simple edits; fewest tokens.
+
+❯ hello there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · 920 tokens · $0.00
+
+❯ and again
+
+Thought for 0s
+
+● Hello from the stand-in. You said: and again
+
+✻ Pondered for 0s · 520 tokens · $0.02
+
+❯ /effort high
+  ⎿  Set effort level to high, saved for gpt-standin-1 in
+     new sessions: careful work on harder problems.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -11,7 +11,7 @@ onlybash --resume
 git diff --cached | onlybash -p "Write a one-line summary"
 ```
 
-Use `/model` to change the model of the conversation on screen. Enter saves the choice as the default for new sessions and applies it here; Tab (or ctrl+s) applies it to this session only, leaving the default alone. The session keeps its choice across renders, reads and restarts. Resuming a conversation reuses its existing agent and the session's model.
+Use `/model` to change the model of the conversation on screen. Enter saves the choice as the default for new sessions and applies it here; Tab (or ctrl+s) applies it to this session only, leaving the default alone. In a long conversation it may first ask, as [below](#a-change-that-costs). The session keeps its choice across renders, reads and restarts. Resuming a conversation reuses its existing agent and the session's model.
 
 With `-p`, the prompt argument comes first and piped text follows on a new line. The final assistant text goes to stdout. A failed turn returns a nonzero exit status. Use `--max-budget-usd` with a positive amount to cap the cost of a print-mode task.
 
@@ -79,13 +79,45 @@ category (estimated from sizes, scaled to the provider's total).
 model in use, so new sessions start with it. `/effort LEVEL --session` and
 `/effort max` are for this session only, `/effort auto` removes the saved level,
 and `/effort` says the level and where it comes from
-([the order](configuration.md#reasoning-effort)).
+([the order](configuration.md#reasoning-effort)); it may
+[ask first](#a-change-that-costs).
 `/add-dir <path>` adds a working directory (`--add-dir`), and `/copy [n]`
 copies the latest (or nth latest) answer to the clipboard through the system
 clipboard tool and OSC 52.
 
 `onlybash --disable-slash-commands` turns the command menu, slash commands
 and skills off: text starting with `/` is sent to the model as typed.
+
+### A change that costs
+
+A provider keeps a long conversation in its cache, and reading it from there is
+much cheaper. Another model does not have it, and with many models another
+effort does not either: the next request reads all of it again. So `/model` and
+`/effort` ask first, as Claude Code does:
+
+```
+  Change the model to claude-opus-5-6?
+
+  The provider has 182.3k tokens of this conversation in its cache. Each model
+  has a cache of its own, so the next request reads them again without it:
+  about $1.14 instead of $0.02.
+
+  enter to change · esc to keep gpt-5.6
+```
+
+The tokens are what the provider reported for the last answer. The amounts need
+both models' prices in [`modelPricing`](configuration.md#prices-and-costs) and are
+left out without them. After esc nothing has changed. There is no question
+
+* below 50,000 cached tokens, or when the provider reports none;
+* once the cache has expired: five minutes after the last answer, or as long as
+  [`promptCacheTTL`](configuration.md) says;
+* for the model that gave the last answer, or a level that this model runs at
+  anyway or does not take;
+* for the effort of models whose cache is not known to depend on it
+  ([which do](configuration.md#reasoning-effort));
+* in a conversation that has had no answer in this terminal yet (just resumed,
+  or opened from the agents hub), and after `/clear`, `/compact` or `/rewind`.
 
 ## Working with a goal
 
@@ -403,9 +435,19 @@ it, and a change made in another terminal shows here too.
 **Permission prompt.** In the prompt box's place, as Claude Code's:
 `Bash command` / the command / `Do you want to proceed?` / `1. Yes`,
 ``2. Yes, and don't ask again for `touch` commands this session``,
-`3. No, and tell OnlyBash what to do differently (esc)`. Esc is "No": the
-call's row reads `⎿ Interrupted · What should OnlyBash do instead?` and the
-turn ends. Where a rule can be saved ([when](configuration.md#permissions)),
+`3. No, and tell OnlyBash what to do differently (esc)`. `Tab` on `Yes` or
+`No` opens a comment field on that row: Enter sends the answer with the
+comment, Tab or Shift+Tab closes the field (your text stays for the next Tab,
+but a closed field sends nothing), and Esc still declines. No other key answers
+while it is open. With `Yes` the action runs and the agent reads the comment
+with the result; with `No` the comment is the reason and the agent goes on
+without a new prompt. The conversation shows it as `You said: …` under the call.
+The rows that save a rule or allow something for the session take no comment.
+All of this works for subagents and for sessions on other machines; where the
+session's daemon is older and cannot pass a comment on, Tab says so.
+Esc, or "No" without a comment, stops the turn: the call's row reads
+`⎿ Interrupted · What should OnlyBash do instead?`. Where a rule can be saved
+([when](configuration.md#permissions)),
 `Yes, and don't ask again in this project` comes before "No", with the rule and its
 file on the next line; afterwards the transcript says that it was saved, or why
 not. A [dangerous removal](configuration.md#dangerous-removals) has the title
@@ -478,13 +520,51 @@ fallback, no box drawing).
 | `Ctrl+O` | View the most recently spawned subagent. |
 | `Ctrl+X Ctrl+K` | Stop all live agents. |
 | `Tab` | Complete the highlighted slash command or accept the highlighted `@` mention (inserting `@token `). |
+| `Tab` in a permission prompt | On `Yes` or `No`: open or close the comment field (see "Permission prompt"). |
 | `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> ` and never runs it. When nothing in the menu matches, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
-| `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
+| `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model. |
 | `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
 | `?` | Toggle the shortcut guide below the composer. Typing closes it and keeps the text as your draft. |
+
+### Files in a prompt
+
+`explain @docs/note.txt` sends the file with the prompt, so the agent does not
+spend a call on reading it. A line under the prompt says what came of each
+file, also when the conversation is reopened:
+
+```
+❯ explain @docs/note.txt and @assets/logo.png
+
+  ⎿  Read docs/note.txt (12 lines)
+     Not read assets/logo.png (48.2KB, not text)
+```
+
+* A path is relative to the folder of the conversation, absolute, or starts
+  with `~/`. One with spaces goes in quotes: `@"my notes.txt"`; the picker
+  writes them. Up to 100 mentions of a prompt count.
+* A text file goes along up to 25,000 tokens, counted as 100,000 bytes. A
+  longer one, one that is not text, and files that together would take half of
+  the room before automatic compaction are named with their size, not cut.
+* A folder gives its names, at most 200, not what is in them.
+* A file mentioned again unchanged is not sent again while it is still in the
+  conversation. A changed one is.
+* `Read(…)` rules hold, also for the file a link leads to: a denied file does
+  not go along, a folder's list leaves denied names out, and an `ask` rule
+  asks. A file outside the working folders goes along only if you typed its
+  full path, it is in an added folder, or an allow rule names it.
+* Only what you type counts, or choose in the picker. An `@` in pasted text, in
+  a command's output, in a file or in text piped to `onlybash -p` brings
+  nothing, and neither does a name that is no file (`@types/node`) or that is
+  an agent, an MCP server or a repository.
+* It works in `onlybash "…"`, in `onlybash -p "…"`, which writes what did not go
+  along to stderr, and in messages typed while a turn runs. It does not in a
+  message to a subagent, nor with `--input-format stream-json`.
+* `ONLYBASH_DISABLE_FILE_MENTIONS=1`, in the shell or in the `env` of your own
+  or managed settings, turns it off: the agent then gets the paths only. In a
+  project's settings it is ignored.
 
 ## Notifications
 
@@ -583,12 +663,14 @@ and specification live in `research/claude-code-agent-ux/`.
   `⎿  Started "<name>" (<id>) · onlybash attach <name>`; `session_status`
   renders `● SessionStatus(<action> <name>)` with one status line
   (`<name> · running · 3 turns · $0.12`). When a spawned session finishes a
-  turn while its spawner's turn is streaming, the transcript gets
+  turn, the transcript gets at once, also when the spawner is idle,
   `● Session "<name>" finished: completed` and the answer's first line
-  under `⎿` (from `session.notice_delivered`). In the hub a spawned
+  under `⎿` (from `session.notice_delivered`), and an idle spawner starts a turn to
+  react; when it does not, the line ends `· the agent will hear of it with
+  your next message`. In the hub a spawned
   session's row starts its brief with `↳ <spawner title> · ` (`↳ spawned · `
   when the spawner has no title).
-  `onlybash session list` has a `SPAWNED BY` column and `--spawned-by`.
+  `onlybash session list` has a `NAME` and a `SPAWNED BY` column and `--spawned-by`.
 * **Sessions on remote hosts** (`spawn_session {host: "box"}`): the tool
   row reads `● Session(<name> · @box)`; in the hub the row carries an
   `@box` badge after the name and the host's last state (`✔`, `?` needs
@@ -596,7 +678,8 @@ and specification live in `research/claude-code-agent-ux/`.
   answer (the session keeps running there; the row catches up when it is
   back). Enter on such a row prints `<name> runs on box: open it with
   onlybash attach box:<id>` (its transcript lives on the host; `attach`
-  goes through the daemon's proxy and the TUI frame reads `box:<name>`);
+  goes through the daemon's proxy, says `Connecting to box…` until it is
+  there, and the TUI frame reads `box:<name>`);
   ctrl+x stops its turn on the host, twice forgets the row here and leaves
   the session on the host (`onlybash rm --on-host` deletes it there). The
   footer adds the remote share: `← 3 agents · 1 on box` (`· 2 remote` across
@@ -615,11 +698,11 @@ Commands manage the active session, client settings or local project files:
 | --- | --- |
 | `/help` | Browse General, Commands and Custom commands. Left and Right switch tabs, Up and Down select a command, and Esc returns to the composer. |
 | `/model` | Choose a provider and model for the conversation on screen (a session opened from the agents hub included, not the launch agent): every provider from `GET /v1/models` with its models underneath, ready providers first, the current model marked and selected; type to filter, ↑/↓ to select. Enter applies the choice and saves it as the default for new sessions (`provider` and `model` in user settings); Tab toggles the scope so Enter applies to this session only, and ctrl+s applies to this session only at once. The result is a short notification above the prompt, not a transcript line. Esc clears the filter then closes. Providers that need a key or sign-in are collapsed to one line saying what they need. The command menu and the help sheet name the current model in the description (`Choose a Provider and Model (currently gpt-6-luna)`), as Claude Code's `Switch model (currently …)` does. |
-| `/memory` | On the per-user daemon, view user and project instruction files and the project's `MEMORY.md`, each followed by what it [imports](configuration.md#importing-files) (`from CLAUDE.md`, or `not loaded:` and why), then the scoped instruction files under **Indexed (read on demand)** with the paths they cover ("not shown to the model" when the prompt has no room for them). Use ↑/↓ to select, Enter to view or edit in your editor, and Esc to close. Tab focuses Auto-memory and Space toggles learned notes for the project. The folder action opens the notes directory. |
+| `/memory` | On the per-user daemon, view user and project instruction files and the project's `MEMORY.md`, each followed by what it [imports](configuration.md#importing-files) (`from CLAUDE.md`, or `not loaded:` and why), with a note on a file that is large, cut or left out, then the scoped instruction files under **Indexed (read on demand)** with the paths they cover ("not shown to the model" when the prompt has no room for them). Use ↑/↓ to select, Enter to view or edit in your editor, and Esc to close. Tab focuses Auto-memory and Space toggles learned notes for the project. The folder action opens the notes directory. |
 | `/compact [instructions]` | Summarise the conversation so the next turn starts from the summary (`POST /v1/sessions/{id}/compact`); text after the command steers the summary. Refused while a turn runs. |
 | `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. `auto` removes the saved threshold (default 400k). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |
 | `/goal [condition\|clear]` | Set, inspect or clear a goal. See [Working with a goal](#working-with-a-goal) for status and retry behavior. |
-| `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, effort and where it comes from, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, goal. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
+| `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, effort and where it comes from, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, goal, and instruction files that are large, cut or left out. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
 | `/config` | The Settings sheet on Config: the effective settings (provider, model, mode, auto-compact, max output tokens, prompt caching, executor…); change them with `onlybash config set`. |
 | `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens, then what all conversations spent per day, project and model (`d` today, `w` 7 days, `m` 30 days, `r` reload; [details](configuration.md#what-was-spent)). Stats lists the session's tool calls by tool. |
 | `/hooks` | The **Hooks** panel: settings files with hooks and their state (`✔` approved, `⚠` needs approval, `✘` cannot be checked, `◯` denied or off). Enter shows one file in full: event, matcher, whole command, pinned scripts, what changed since the last decision, with Approve, Deny and Back (selected first). Approve works once every line was on screen, and approves what is shown. Against another machine the panel only reads. |

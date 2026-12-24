@@ -1,0 +1,30 @@
+
+❯ /effort low --session
+  ⎿  Set effort level to low for this session only: quick
+     answers and simple edits; fewest tokens.
+
+❯ hello there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · 920 tokens · $0.00
+
+❯ and again
+
+Thought for 0s
+
+● Hello from the stand-in. You said: and again
+
+✻ Pondered for 0s · 520 tokens · $0.02
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Change the effort to high?
+
+  The provider has 182.3k tokens of this conversation in
+  its cache. With this model each effort level has a cache
+  of its own, so the next request reads them again without
+  it: about $0.23 instead of $0.02.
+
+  enter to change · esc to keep low
+

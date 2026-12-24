@@ -84,6 +84,12 @@ daemon. Either mount the socket, grant the server user access, or switch to
   clients start the next one and go on. A turn that was running fails with one
   sentence and the log's path. It is not started again: what it had done stays
   done, and the model is told about calls it does not remember.
+- On Windows with a server processor that has AMX (Intel Xeon from 2023 on; many
+  cloud machines), a mistake that touches memory it must not, such as a nil
+  pointer, can end the whole daemon instead of one turn. The log then says
+  `exception dispatched below goroutine stack bottom`. This is a fault in Go
+  ([golang/go#81238](https://github.com/golang/go/issues/81238)), without a
+  released fix so far. Clients go on as described above.
 - A request that was cut off is not sent again, because it may have arrived.
 - A daemon that you stopped (`onlybash stop`) stays stopped: open clients say
   so. `/restart-daemon` or `onlybash restart` starts it.

@@ -191,6 +191,12 @@ func (s *Settings) narrowed() *Settings {
 		}
 		return b
 	}
+	on := func(b *bool) *bool {
+		if b != nil && !*b {
+			return nil
+		}
+		return b
+	}
 	o := &Settings{
 		// Which provider and model, by name. narrowTo drops unknown ones.
 		Provider: s.Provider, Model: s.Model, GoalFlow: s.GoalFlow, AvailableModels: s.AvailableModels,
@@ -209,6 +215,7 @@ func (s *Settings) narrowed() *Settings {
 		WebTools: off(s.WebTools), ProjectWorkspace: off(s.ProjectWorkspace), SpawnSessions: off(s.SpawnSessions),
 		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
 		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers,
+		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		// These wait for an approval (MCPEntries, internal/hooks, plugins.go).
 		EnabledPlugins: s.EnabledPlugins, ExtraKnownMarketplaces: s.ExtraKnownMarketplaces,
 		MCPServers: s.MCPServers,

@@ -36,6 +36,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS` | (OnlyBash's own) | goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts |
 | `ONLYBASH_GOAL_FLOW_MAX_GOALS` | (OnlyBash's own) | most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals |
 | `ONLYBASH_HANDOVER_MAX_WAIT` | (OnlyBash's own) | how long a daemon handover waits for running tasks and background shells (a Go duration, default 30m; 0 for no limit); past it, idle-but-for-shells exits and busy gives the handover up |
+| `ONLYBASH_DISABLE_FILE_MENTIONS` | `CLAUDE_CODE_DISABLE_FILE_MENTIONS` | `@file` in a prompt only names the file: its content is not sent along (from the environment or your own or managed settings, not a project's) |
 | `ONLYBASH_MENTION_MAX_FILES` | (OnlyBash's own) | most workspace files the @ picker indexes (default 100000) |
 | `ONLYBASH_HISTORY_MAX_BYTES` | (OnlyBash's own) | size of ~/.onlybash/history.jsonl past which it is compacted (default 4194304) |
 | `ONLYBASH_STOP_HOOK_BLOCK_CAP` | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50) |
@@ -262,7 +263,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING` | ✅ `ONLYBASH_DISABLE_FILE_CHECKPOINTING`: take no file snapshots, so /rewind restores the conversation only (settings fileSnapshots) |
-| `CLAUDE_CODE_DISABLE_FILE_MENTIONS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_FILE_MENTIONS` | ✅ `ONLYBASH_DISABLE_FILE_MENTIONS`: `@file` in a prompt only names the file: its content is not sent along (from the environment or your own or managed settings, not a project's) |
 | `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_INLINE_SHELL_RM_PROMPT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -428,7 +429,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SUBAGENT_MODEL` | ✅ `ONLYBASH_SUBAGENT_MODEL`: model for new subagents (default: the parent's) |
 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | — see ONLYBASH_SUBAGENT_MODEL |
 | `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL` | — one cache lifetime for all requests |
-| `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` | — agents run with the user's environment |
+| `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` | — always on for the agent's commands (docs/configuration.md, What commands see of your environment) |
 | `CLAUDE_CODE_SYNC_PLUGIN_INSTALL` | — plugins are never installed without a person |
 | `CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS` | — plugins are never installed without a person |
 | `CLAUDE_CODE_SYNC_SKILLS` | — claude.ai skills are not synced |
@@ -553,4 +554,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-59 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+60 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

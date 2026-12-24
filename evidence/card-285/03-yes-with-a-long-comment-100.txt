@@ -1,0 +1,30 @@
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.9.0 · standin-1
+/data/workspace/wt/tmp-285/run/proj
+
+❯ run: touch b.txt
+
+● Bash(touch b.txt)
+     (ctrl+b to run in background)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  touch b.txt
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+       2 use tabs in the next file, and tell me which files you have changed before you go on with
+       the rest of the work█
+    2. Yes, and don't ask again for `touch` commands this session
+    3. Yes, and don't ask again in this project
+       saves Bash(touch b.txt) in .onlybash/settings.local.json
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  enter to send · tab to close · esc to decline
+

@@ -186,14 +186,15 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
-	w.WriteHeader(http.StatusOK)
-	flusher.Flush()
-
 	if s.notes == nil {
 		s.notes = newNotificationHub()
 	}
+	// First, so that who sees the answer misses nothing from then on.
 	ch := s.notes.subscribe()
 	defer s.notes.unsubscribe(ch)
+	w.WriteHeader(http.StatusOK)
+	flusher.Flush()
+
 	// A terminal says which session it shows, and hears of others that do.
 	v := &viewer{}
 	if t, sid := r.URL.Query().Get("terminal"), r.URL.Query().Get("viewing"); t != "" && sid != "" {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -89,6 +90,10 @@ func (w *Writer) Add(e Entry) error {
 	case strings.HasPrefix(text, "<task-notification>"), strings.HasPrefix(text, "<system-reminder>"):
 		w.block("Notice", "※ Notice\n", text)
 	default:
+		// Of a mentioned file the line, as in the conversation.
+		if files := skills.Mentioned(text); files != nil {
+			text = skills.WithoutMentions(text) + "\n\n" + strings.Join(files, "\n")
+		}
 		w.block("User", "❯ ", text)
 	}
 	w.calls = append(w.calls, e.ToolCalls...)

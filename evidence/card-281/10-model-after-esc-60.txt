@@ -1,0 +1,30 @@
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · 920 tokens · $0.00
+
+❯ and again
+
+Thought for 0s
+
+● Hello from the stand-in. You said: and again
+
+✻ Pondered for 0s · 520 tokens · $0.02
+
+❯ /effort high
+  ⎿  Not changed. Effort level: low (chosen in this
+     session).
+
+❯ /effort high
+  ⎿  Set effort level to high, saved for gpt-standin-1 in
+     new sessions: careful work on harder problems.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model  current: standin · gpt-standin-1
+  ⌕ standin-2
+  standin (default)  standin  ● ready · 2 models
+  ❯ standin-2
+  Scope: default for new sessions · tab to change
+  ↑/↓ to select · enter to apply · ctrl+s this session only
+  · type to filter · esc to close
+

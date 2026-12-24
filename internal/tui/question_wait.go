@@ -110,6 +110,9 @@ func (s *questionSheet) takesText(msg tea.KeyMsg) bool {
 	if s.tab == len(s.questions) {
 		return false
 	}
+	if s.comment {
+		return true
+	}
 	if s.cursor[s.tab] == s.otherRow(s.tab) {
 		return true
 	}

@@ -181,7 +181,7 @@ func gateStep(t *testing.T, m model, cmd tea.Cmd) model {
 		return m
 	}
 	mm, next := m.update(msg)
-	m = mm.(model)
+	m = *mm
 	if next != nil {
 		m = gateStep(t, m, next)
 	}
@@ -193,7 +193,7 @@ func gateOpenModel(t *testing.T, m model) model {
 	t.Helper()
 	m.input.SetValue("/model")
 	mm, cmd := m.update(tea.KeyMsg{Type: tea.KeyEnter})
-	m = mm.(model)
+	m = *mm
 	if cmd == nil {
 		t.Fatal("gate: /model produced no command")
 	}
@@ -213,17 +213,17 @@ func gatePick(t *testing.T, m model, filter string, sessionOnly bool) model {
 	t.Helper()
 	if filter != "" {
 		mm, _ := m.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(filter)})
-		m = mm.(model)
+		m = *mm
 	}
 	if sessionOnly {
 		mm, _ := m.update(tea.KeyMsg{Type: tea.KeyTab})
-		m = mm.(model)
+		m = *mm
 		if m.picker == nil || !m.picker.sessionOnly {
 			t.Fatal("gate: tab did not switch the picker to this session only")
 		}
 	}
 	mm, cmd := m.update(tea.KeyMsg{Type: tea.KeyEnter})
-	m = mm.(model)
+	m = *mm
 	if cmd == nil {
 		t.Fatalf("gate: enter did not switch (picker=%+v)", m.picker)
 	}
@@ -240,7 +240,7 @@ func gateSay(t *testing.T, m model, text string) (model, string) {
 	t.Helper()
 	m.input.SetValue(text)
 	mm, cmd := m.update(tea.KeyMsg{Type: tea.KeyEnter})
-	m = mm.(model)
+	m = *mm
 	if cmd == nil {
 		t.Fatal("gate: sending a prompt produced no command")
 	}
@@ -466,7 +466,7 @@ func TestModelGateViewedSessionIsRetargeted(t *testing.T) {
 		}
 	}
 	mm, _ := m.update(tea.KeyMsg{Type: tea.KeyEnter})
-	m = mm.(model)
+	m = *mm
 	if m.viewKey == "" || m.viewedEntry() == nil || m.viewedEntry().SessionID != other.ID {
 		t.Fatalf("gate: hub enter did not open the session (viewKey=%q entry=%+v)", m.viewKey, m.viewedEntry())
 	}
@@ -498,7 +498,7 @@ func TestModelGateViewedSessionIsRetargeted(t *testing.T) {
 		t.Fatalf("cursor not on beta: sel=%d rows=%+v", m.picker.sel, rows)
 	}
 	mm, _ = m.update(tea.KeyMsg{Type: tea.KeyEsc})
-	m = mm.(model)
+	m = *mm
 	if m.picker != nil {
 		t.Fatal("gate: esc did not close the picker")
 	}
@@ -554,7 +554,7 @@ func TestModelGateSessionChoiceSurvivesReattach(t *testing.T) {
 		t.Fatalf("reattached picker target=%q current=%q, want %q/beta", m2.picker.targetSession, m2.picker.currentModel, sess.ID)
 	}
 	mm, _ := m2.update(tea.KeyMsg{Type: tea.KeyEsc})
-	m2 = mm.(model)
+	m2 = *mm
 	stub.reset()
 	m2, task = gateSay(t, m2, "after reattach")
 	res := gateWait(t, c, task)

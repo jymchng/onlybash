@@ -255,7 +255,7 @@ func TestCallsOutsideTurnsAddCost(t *testing.T) {
 	}
 	before := len(m.history)
 	mm, _ := m.handleEvent(&core.Event{Type: "budget.unpriced", Data: map[string]any{"model": "m1", "max_cost": 5.0}})
-	if got := stripANSI(strings.Join(mm.(model).history[before:], "")); !strings.Contains(got, "$5.00 budget cannot be enforced: no price for m1") {
+	if got := stripANSI(strings.Join(mm.history[before:], "")); !strings.Contains(got, "$5.00 budget cannot be enforced: no price for m1") {
 		t.Fatalf("line %q", got)
 	}
 }

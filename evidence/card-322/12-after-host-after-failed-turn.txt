@@ -1,0 +1,8 @@
+$ onlybash session list    # on box; the turn of "failing" failed
+ID                            NAME       AGENT                         STATUS   MACHINE  SPAWNED BY                           CREATED
+ses_my154jt356725bfa13410a41  scout      agt_my154jt3a074be9acd78358a  stopped  box-1    laptop:ses_my154fpvea81d74d001251b8  2026-12-24 05:48:06
+ses_my15508jb37a1a672f787264  scout two  agt_my15508j1fb27e141f483302  stopped  box-1    laptop:ses_my154fpvea81d74d001251b8  2026-12-24 05:48:27
+ses_my155dfvd62763a1589797d8  failing    agt_my155dfv859a767f0a8dd6b3  stopped  box-1    -                                    2026-12-24 05:48:44
+"name":"failing"	"state":"FAILED"
+"name":"scout"	"state":"COMPLETED"
+"name":"scout two"	"state":"COMPLETED"

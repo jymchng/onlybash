@@ -63,7 +63,7 @@ func TestQuestionTimeLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(1300 * time.Millisecond)
-	if err := c.AnswerQuestions(ctx, id, map[string]string{"ok?": "Yes"}); err != nil {
+	if err := c.AnswerQuestions(ctx, id, map[string]string{"ok?": "Yes"}, ""); err != nil {
 		t.Fatalf("answer after the limit: %v", err)
 	}
 	if err := <-got; err != nil {

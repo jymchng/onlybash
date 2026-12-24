@@ -64,9 +64,13 @@ type Options struct {
 	// are the levels in the settings files.
 	EffortPicked bool
 	SavedEffort  *config.EffortSettings
+	// PipedInput says that InitialPrompt has text from standard input.
+	PipedInput bool
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
 	// (PRD-075); they come from the environment onlybash was started in.
 	SkipCriticalRm, SkipMountedRm bool
+	MentionsOff                   bool   // @file names a file and does not bring it along
+	PromptArgument                string // the part of InitialPrompt that was not piped in
 	StatusLineCommand             string // statusLine setting: its output shows under the footer
 	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
 	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt
@@ -1241,6 +1245,9 @@ func sessionNoticeRow(o Options, data map[string]any) string {
 	head := fmt.Sprintf("Session %q finished: %s", name, outcome)
 	if data["kind"] == "message" {
 		head = fmt.Sprintf("Message from session %q", name)
+	}
+	if data["held"] == true {
+		head += st.dim.Render(" · the agent will hear of it with your next message")
 	}
 	row := "● " + head + "\n"
 	if !o.Plain {

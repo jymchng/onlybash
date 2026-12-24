@@ -375,8 +375,12 @@ type RemoteRef struct {
 	LastTaskID    string    `json:"last_task_id,omitempty"`
 	LastTaskState TaskState `json:"last_task_state,omitempty"`
 	LastBrief     string    `json:"last_brief,omitempty"`
-	ProjectDir    string    `json:"project_dir,omitempty"`
-	Reason        string    `json:"reason,omitempty"`
+	// LastStarted and LastFinished are the last turn's times, by the clock of
+	// the machine that said them; only their difference is compared.
+	LastStarted  time.Time `json:"last_started,omitzero"`
+	LastFinished time.Time `json:"last_finished,omitzero"`
+	ProjectDir   string    `json:"project_dir,omitempty"`
+	Reason       string    `json:"reason,omitempty"`
 	// Notified lists remote task ids whose completion notice was already
 	// delivered, so a reconnect never sends one twice.
 	Notified []string `json:"notified,omitempty"`
@@ -596,7 +600,14 @@ const (
 type QuestionOption struct {
 	Label       string `json:"label"`
 	Description string `json:"description"`
+	// Comment says that a permission prompt takes a comment with this answer.
+	// A daemon that would drop the comment does not set it.
+	Comment bool `json:"comment,omitempty"`
 }
+
+// CommentAnswer is the key of Approval.Answers with the comment the person
+// gave with the answer to a permission prompt.
+const CommentAnswer = "comment"
 
 // Approval states.
 const (

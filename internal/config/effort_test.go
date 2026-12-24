@@ -124,3 +124,26 @@ func TestEffortSettingsChecked(t *testing.T) {
 		t.Fatalf("%v", errs)
 	}
 }
+
+// Without is what Save("") leaves, before anything is written.
+func TestEffortWithout(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "none.json"))
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile(SettingsPath(), []byte(`{"effortLevel":"low","modelSettings":{"m":{"effortLevel":"high"},"n":{"effortLevel":"medium"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e, err := LoadEffort(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	without := e.Without("m")
+	if e.For("m").Level != "high" || without.For("m").Level != "low" || without.For("n").Level != "medium" {
+		t.Errorf("%v, without: %v and %v", e.For("m"), without.For("m"), without.For("n"))
+	}
+	saved, err := e.Save("m", "")
+	if err != nil || saved.For("m") != without.For("m") {
+		t.Errorf("Save leaves %v, Without says %v (%v)", saved.For("m"), without.For("m"), err)
+	}
+}

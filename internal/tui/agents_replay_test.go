@@ -109,9 +109,9 @@ func TestAgentViewMatchesMain(t *testing.T) {
 func TestAgentReplayIncremental(t *testing.T) {
 	t.Parallel()
 	evs := parityEvents("t1", true)
-	whole := newAgentReplay(agentModel())
+	whole := newAgentReplay(ptr(agentModel()))
 	whole.apply([]replayTask{{ID: "t1", Input: "go", State: core.TaskCompleted, Events: evs, Output: "All done."}})
-	parts := newAgentReplay(agentModel())
+	parts := newAgentReplay(ptr(agentModel()))
 	parts.apply([]replayTask{{ID: "t1", Input: "go", State: core.TaskRunning, Events: evs[:4]}})
 	if !parts.unsettled() {
 		t.Fatal("a running turn keeps the view loading")
@@ -129,7 +129,7 @@ func TestAgentReplayIncremental(t *testing.T) {
 // as in main.
 func TestAgentReplaySkipsWakePrompts(t *testing.T) {
 	t.Parallel()
-	r := newAgentReplay(agentModel())
+	r := newAgentReplay(ptr(agentModel()))
 	r.apply([]replayTask{{ID: "t1", Input: wakeAgentInput, State: core.TaskCompleted, Events: parityEvents("t1", true), Output: "ok"}})
 	if strings.Contains(r.m.conversationBody(), "background agent finished") {
 		t.Fatal("wake input drawn as a prompt")
@@ -166,7 +166,7 @@ func TestAgentReplayFirstCompletionOnly(t *testing.T) {
 	dup.Data = map[string]any{"tokens": 15000.0, "elapsed_ms": 9000.0}
 	evs = append(evs, &dup)
 	start := time.Now().Add(-time.Hour)
-	r := newAgentReplay(agentModel())
+	r := newAgentReplay(ptr(agentModel()))
 	r.apply([]replayTask{{ID: "t1", Input: "go", State: core.TaskCompleted, Started: start, Finished: start.Add(4 * time.Second), Events: evs, Output: "All done."}})
 	body := stripANSI(r.m.conversationBody())
 	if strings.Count(body, "✻") != 1 || strings.Count(body, "Thought for") != 1 {

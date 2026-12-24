@@ -1,0 +1,30 @@
+● Bash(echo ~; go env GOCACHE)
+  ⎿  ~
+     off
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"~\noff\n","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ run: echo keys: $OPENAI_API_KEY $NPM_TOKEN; env | cut -d=
+  -f1 | sort | tr '\n' ' '
+
+● Bash(echo keys: $OPENAI_API_KEY $NPM_TOKEN; env | cut -d…)
+  ⎿  keys:
+     PATH PWD
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"keys:\nPATH PWD
+  ","timed_out":false}
+
+✻ Noodled for 0s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
