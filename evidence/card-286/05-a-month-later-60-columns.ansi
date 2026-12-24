@@ -1,23 +1,23 @@
 cleanupPeriodDays is 7: what was last used before 2026-12-17
- 06:16 is deleted, once a day.
+ 07:05 is deleted, once a day.
 
-To delete: 3 conversations, 1 typed prompt
-  2026-11-24  ses_my1643qj94531e0e793b68de  this one stays o
+Typed prompts to delete: 1
+
+Conversations to delete: 3
+  2026-11-24  ses_my17vgx74764fa5a7dfa8826  this one stays o
 pen
-  2026-11-24  ses_my16452ja65166c793d32f2a  How do I rename
+  2026-11-24  ses_my17vhj8674056b1f3d9c72e  How do I rename
 a branch?
-  2026-11-24  ses_my1645rja21a27e515c4aa97  Explain how the
+  2026-11-24  ses_my17vhx7b1a41031982fefd5  Explain how the
 parser recovers from a missing br…
 
 As old, but kept: 2
-  2026-11-24  ses_my16467r6ce7dacc27d5ab03  Notes on the rel
+  2026-11-24  ses_my17viavb5c1c07381d59aed  Notes on the rel
 ease
               it is pinned
-  2026-11-24  ses_my1646wv2481338cefe25285  Broken one
-              its transcript cannot be read
+  2026-11-24  ses_my17vimb4bcd101f5faea181  Broken one
+              its transcript is damaged
 $
-
-
 
 
 

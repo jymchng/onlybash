@@ -10,11 +10,11 @@ OnlyBash v0.8.286 · standin-1
 
 ❯ this one stays open
 
-Thought for 1s
+Thought for 0s
 
 ● Hello from the stand-in. You said: this one stays open
 
-✻ Brewed for 1s · 120 tokens
+✻ Brewed for 0s · 120 tokens
 
 ❯ still here
 

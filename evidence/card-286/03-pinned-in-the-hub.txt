@@ -11,7 +11,7 @@
   ✔ onlybash-cli  Broken one                                                                      0s
   ✔ onlybash-cli  Explain how the parser recovers from a missing bracket and where it is tested   0s
   ✔ onlybash-cli  How do I rename a branch?                                                       0s
-  ✔ onlybash-cli  this one stays open                                                             1s
+  ✔ onlybash-cli  this one stays open                                                             0s
 
 
 
