@@ -1040,6 +1040,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 		return nil
 	}
 	if e.cancel.Load() || (st.callerCtx != nil && st.callerCtx.Err() != nil) {
+		st.tr.markStopped()
 		_ = e.checkpoint(context.WithoutCancel(ctx), st, "cancelled")
 		e.transitionTask(st.cfg, core.TaskCancelled, "", "cancelled")
 		e.emit(st.cfg, "task.cancelled", endPayload(st, "reason", "cancelled"))

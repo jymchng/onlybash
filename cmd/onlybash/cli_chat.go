@@ -400,7 +400,15 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if cfg.NothingSetUp() && cfg.Model == "" && *model+*provider+*agent == "" && !latest && !resume && command != "agents" {
 			// No turn could run: say what to do, and start no daemon that
 			// would not know the key the person sets next.
-			return fail(stderr, errors.New(cfg.ProviderProblem(cfg.Provider)))
+			problem := cfg.ProviderProblem(cfg.Provider)
+			if printResult && outputFormat != "text" {
+				// A script reads it where Claude Code says that a login is missing.
+				if err := tui.PrintNotStarted(stdout, problem); err != nil {
+					return fail(stderr, err)
+				}
+				return exitError
+			}
+			return fail(stderr, errors.New(problem))
 		}
 		if !cfg.Configured(cfg.Provider) {
 			// A warning, not a blocker: the TUI may still be used to pick

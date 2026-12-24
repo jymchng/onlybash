@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -117,5 +118,44 @@ func TestShellsNotifyDeliversOnce(t *testing.T) {
 	}
 	if got := r.TakeNotices("ses_1"); len(got) != 0 {
 		t.Fatalf("delivered twice: %v", got)
+	}
+}
+
+// Card #411: a command stopped with its turn keeps what it had printed, for
+// the model too, and the turn reads as stopped.
+func TestStoppedCommandKeepsItsOutput(t *testing.T) {
+	t.Parallel()
+	tr := newTestRun(t, toolTurn(call("c1", "bash", map[string]any{"command": "echo one; echo two >&2; sleep 30"})))
+	ex := sandbox.NewLocal(sandbox.Policy{Workspace: tr.workdir})
+	t.Cleanup(func() { _ = ex.Close() })
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	events := tr.cfg.Events
+	tr.cfg.Executor, tr.cfg.Shells = ex, runtime.NewShells()
+	tr.cfg.Events = func(ev core.Event) {
+		if events != nil {
+			events(ev)
+		}
+		if ev.Type == "tool.output" {
+			stop()
+		}
+	}
+	if _, err := tr.engine.Run(ctx, tr.cfg); err == nil {
+		t.Fatal("not stopped")
+	}
+	saved := runtime.NewTranscript(tr.cfg.TranscriptPath)
+	if err := saved.Load(); err != nil {
+		t.Fatal(err)
+	}
+	entries := saved.Entries()
+	last := entries[len(entries)-1]
+	if last.Role != model.RoleTool || !last.Stopped || !strings.Contains(last.Content, `"error":"command interrupted"`) ||
+		!strings.Contains(last.Content, `"stdout":"one\n"`) || !strings.Contains(last.Content, `"stderr":"two\n"`) {
+		t.Errorf("%+v", last)
+	}
+	for _, e := range entries[:len(entries)-1] {
+		if e.Stopped {
+			t.Errorf("also stopped: %+v", e)
+		}
 	}
 }

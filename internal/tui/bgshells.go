@@ -221,6 +221,12 @@ func (m *model) backgroundNow() tea.Cmd {
 	}, m.pollShells(), m.scheduleShellPoll())
 }
 
+// commandRuns reports a command that the turn waits on, which ctrl+b can move
+// to the background: not one that still waits for the person's yes.
+func (m *model) commandRuns() bool {
+	return m.running && m.fgShell != "" && (m.question == nil || m.question.agent != "")
+}
+
 // ctrlBHint is the hint under a running foreground Bash row; inside tmux,
 // whose prefix is ctrl+b, the key must be pressed twice.
 func ctrlBHint() string {

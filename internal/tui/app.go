@@ -814,7 +814,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if cmd, ok := m.backgroundAgentShell(); ok {
 				return m, cmd
 			}
-		} else if msg.String() == "ctrl+b" && m.running && m.fgShell != "" {
+		} else if msg.String() == "ctrl+b" && m.commandRuns() {
 			return m, m.backgroundNow()
 		}
 		if m.panelFocus {
@@ -2107,7 +2107,7 @@ func (m *model) interrupt() tea.Cmd {
 	m.notify.turnEnd = turnStopped
 	m.interrupts++
 	m.pauseGoal()
-	m.history = append(m.history, m.styles.yellow.Render("■ Interrupted, what should the Agent do?")+"\n\n")
+	m.history = append(m.history, stoppedMark(&m.opts))
 	if taskID == "" || c == nil {
 		return nil
 	}
@@ -2556,7 +2556,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.notify.turnEnd = turnStopped
 		m.closeStream()
 		m.flushAnswer()
-		m.history = append(m.history, m.styles.yellow.Render("■ cancelled")+"\n\n")
+		m.history = append(m.history, stoppedMark(&m.opts))
 		return m, m.readEvent()
 	}
 	return m, tea.Batch(append(cmds, m.readEvent())...)
@@ -2706,7 +2706,7 @@ const defaultPlaceholder = `Try "how does <filepath> work?"`
 // that remain, keeping the prompt anchored however many agents are listed.
 func (m model) View() string {
 	out, _ := m.layout()
-	return termtext.Filter(out)
+	return termtext.NoWrap(termtext.Filter(out))
 }
 
 // layout renders the screen and reports the clickable spans in absolute
@@ -3191,11 +3191,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	if opts.PrintResult && opts.NoPersistence {
-		defer forgetRun(opts, opts.SessionID, ref.TaskID)
-	}
-	defer endPrinted(ctx, opts, opts.SessionID, ref.TaskID)
-	defer stopPrinted(ctx, &opts, ref.TaskID)
+	defer endPrinted(ctx, &opts, opts.SessionID, ref.TaskID)
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 	defer stop()
 	if opts.PrintResult && (opts.OutputFormat == "json" || opts.OutputFormat == "stream-json") {

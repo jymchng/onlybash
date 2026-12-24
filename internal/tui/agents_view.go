@@ -334,7 +334,10 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 			b.WriteString(commentLine(o, comment))
 		}
 	}
-	for _, en := range p.entries {
+	for i, en := range p.entries {
+		if i > 0 && p.entries[i-1]["stopped"] == true {
+			b.WriteString(stoppedMark(o))
+		}
 		role, _ := en["role"].(string)
 		content, _ := en["content"].(string)
 		switch role {
@@ -395,7 +398,15 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 			}
 		}
 	}
+	if n := len(p.entries); n > 0 && p.entries[n-1]["stopped"] == true {
+		b.WriteString(stoppedMark(o))
+	}
 	return b.String()
+}
+
+// stoppedMark stands where the person stopped a turn.
+func stoppedMark(o *Options) string {
+	return stylesFor(o).yellow.Render("■ Interrupted, what should the Agent do?") + "\n\n"
 }
 
 // argsPreviewData shapes a call's raw arguments like a tool.start event's
@@ -437,7 +448,9 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 	if obj["unsandboxed"] == true {
 		defer func() { summary = outsideNote(true, "") + " · " + summary }()
 	}
-	if msg, _ := obj["error"].(string); msg != "" {
+	msg, _ := obj["error"].(string)
+	stopped := strings.HasPrefix(msg, "command interrupted") && str(obj["stdout"])+str(obj["stderr"]) != ""
+	if msg != "" && !stopped {
 		return "Error: " + previewOneLine(msg), nil, nil, 0, true
 	}
 	lines := func(s string) []string {
@@ -460,7 +473,7 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 		}
 		out, errOut := lines(str(obj["stdout"])), lines(str(obj["stderr"]))
 		code, _ := obj["exit_code"].(float64)
-		if code != 0 {
+		if code != 0 && !stopped {
 			e, n := clip(append(out, errOut...))
 			return fmt.Sprintf("Error: Exit code %d", int(code)), nil, e, n, true
 		}

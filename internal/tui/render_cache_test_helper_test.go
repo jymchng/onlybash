@@ -6,7 +6,7 @@ import "strings"
 // concatenation for tests that check the cached paths against it.
 func legacyConversationBody(m model) string {
 	body := legacyHistoryBody(&m)
-	if m.running && m.fgShell != "" {
+	if m.commandRuns() {
 		body += layoutText("     "+m.styles.dim.Render(ctrlBHint())+"\n", m.contentWidth())
 	}
 	if m.shellRunning {
