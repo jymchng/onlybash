@@ -99,7 +99,7 @@ func TestProvidersFollowTheSettings(t *testing.T) {
 	if id, err := s.providers.defaultModel(context.Background(), ""); err != nil || id != "m" {
 		t.Fatalf("default model %q, %v", id, err)
 	}
-	if c := s.providers.Catalog(context.Background()); c.Provider != "gw" || c.Model != "m" {
+	if c := s.providers.Catalog(context.Background(), ""); c.Provider != "gw" || c.Model != "m" {
 		t.Fatalf("catalog of %q, model %q", c.Provider, c.Model)
 	}
 	rec := httptest.NewRecorder()
@@ -119,7 +119,7 @@ func TestProvidersFollowTheSettings(t *testing.T) {
 	if p, err := s.providerFor("gw"); err != nil || says(p) != "two" {
 		t.Fatalf("changed: %v", err)
 	}
-	if c := s.providers.Catalog(context.Background()); !strings.Contains(strings.Join(modelsOf(c.Providers, "gw"), " "), "two-1") {
+	if c := s.providers.Catalog(context.Background(), ""); !strings.Contains(strings.Join(modelsOf(c.Providers, "gw"), " "), "two-1") {
 		t.Fatalf("the model list is still the old address's: %v", modelsOf(c.Providers, "gw"))
 	}
 	if says(running) != "one" {

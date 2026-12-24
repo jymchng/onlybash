@@ -33,6 +33,7 @@ type providerSet struct {
 	providers map[string]builtProvider
 	lists     map[string]cachedList
 	asking    map[string]chan struct{} // see alone
+	local     localLook
 }
 
 // alone lets one caller at a time do the slow work named what (a
@@ -146,13 +147,21 @@ func (p *providerSet) forAgent(name string) (model.Provider, error) {
 // Catalog lists every provider with its models: the live list when the
 // provider answers, else the registry's curated ids. Unconfigured hosted
 // providers are listed without a fetch so the picker can say what to set.
-func (p *providerSet) Catalog(ctx context.Context) api.ModelCatalog {
+// Servers on this computer that nobody set up are looked for on the side:
+// detect (api.DetectNow, api.DetectOff or "") says whether, and what is known
+// by then is in the answer.
+func (p *providerSet) Catalog(ctx context.Context, detect string) api.ModelCatalog {
 	cfg := p.config()
 	out := api.ModelCatalog{}
 	if cfg == nil {
 		return out
 	}
 	out.Provider, out.Model = cfg.Provider, cfg.Model
+	on := cfg.Settings().LocalModelDetection
+	look := detect != api.DetectOff && (on == nil || *on)
+	if look {
+		p.lookLocal(cfg, detect == api.DetectNow)
+	}
 	names := cfg.ProviderNames()
 	entries := make([]api.ProviderModels, len(names))
 	var wg sync.WaitGroup
@@ -164,6 +173,9 @@ func (p *providerSet) Catalog(ctx context.Context) api.ModelCatalog {
 		}(i, name)
 	}
 	wg.Wait()
+	if look {
+		out.Detecting = p.addLocal(cfg, entries)
+	}
 	out.Providers = entries
 	return out
 }
@@ -173,12 +185,13 @@ func (p *providerSet) entry(ctx context.Context, cfg *config.Config, name string
 	e := api.ProviderModels{
 		Name: key, Title: firstNonEmpty(ps.Title, key), Active: key == cfg.Provider,
 		Local: ps.Local, DefaultModel: ps.Model, KeyEnv: ps.APIKeyEnv, Auth: ps.Auth,
-		Configured: cfg.Configured(key),
+		Configured: cfg.Configured(key), Start: ps.Start,
 	}
 	if e.Active && cfg.Model != "" {
 		e.DefaultModel = cfg.Model
 	}
-	if e.Configured && ps.Discover() {
+	found := !e.Active && ps.LooksFor() // by lookLocal
+	if e.Configured && ps.Discover() && !found {
 		pc, err := cfg.ProviderConfigFor(key, "")
 		if err == nil {
 			var models []string
@@ -199,6 +212,9 @@ func (p *providerSet) entry(ctx context.Context, cfg *config.Config, name string
 	}
 	if e.DefaultModel != "" && !contains(e.Models, e.DefaultModel) {
 		e.Models = append([]string{e.DefaultModel}, e.Models...)
+	}
+	if found {
+		e.Configured = len(e.Models) > 0 // named in the settings
 	}
 	if pc, err := cfg.ProviderConfigFor(key, ""); err == nil {
 		e.NoVision = model.RefusedImages(pc)

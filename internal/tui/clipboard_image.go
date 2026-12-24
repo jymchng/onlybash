@@ -380,7 +380,7 @@ func blindModel(ctx context.Context, c *client.Client, session, agent string) st
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	provider, name := conversationModel(ctx, c, session, agent)
-	cat, err := c.ListModels(ctx)
+	cat, err := c.FindModels(ctx, "off")
 	if err != nil {
 		return ""
 	}

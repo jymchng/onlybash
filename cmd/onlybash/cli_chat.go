@@ -128,7 +128,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	provider := fs.String("provider", "", "model provider")
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
 	var defMode, defPerm, statusLine, notifChannel, editorMode string
-	var noBypass, noAuto, hideVim, axSetting, reduceMotion bool
+	var noBypass, noAuto, hideVim, axSetting, reduceMotion, noLocal bool
 	var vimRemaps map[string]string
 	// The settings files say these; --settings says them again, on top.
 	fromSettings := func() {
@@ -144,6 +144,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			tui.SetTheme(st.Theme)
 		}
 		notifChannel = st.PreferredNotifChannel
+		noLocal = st.LocalModelDetection != nil && !*st.LocalModelDetection
 		axSetting = st.AxScreenReader != nil && *st.AxScreenReader
 		reduceMotion = st.PrefersReducedMotion != nil && *st.PrefersReducedMotion
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
@@ -942,6 +943,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLineCommand:    statusLine,
 		NotifChannel:         notifChannel,
+		NoLocalModels:        noLocal,
 		EditorMode:           editorMode,
 		ScreenReader:         screenReader(axFlag, axSetting),
 		ReduceMotion:         reduceMotion,

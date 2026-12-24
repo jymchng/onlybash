@@ -635,6 +635,7 @@ type ModelCatalog struct {
 	Provider  string           `json:"provider"`
 	Model     string           `json:"model"`
 	Providers []ProviderModels `json:"providers"`
+	Detecting bool             `json:"detecting,omitempty"`
 }
 
 // ProviderModels is one provider in the catalog.
@@ -650,6 +651,11 @@ type ProviderModels struct {
 	Models       []string `json:"models"`
 	Source       string   `json:"source,omitempty"`
 	Error        string   `json:"error,omitempty"`
+	// Reachable and Detected are what a look for a server on this computer
+	// found; nil when nobody has looked. Start is the command to start it.
+	Reachable *bool  `json:"reachable,omitempty"`
+	Detected  *bool  `json:"detected,omitempty"`
+	Start     string `json:"start,omitempty"`
 	// NoVision are the models known to take no images: the provider's list
 	// says so, or one refused an image since the daemon started.
 	NoVision []string `json:"no_vision,omitempty"`
@@ -657,8 +663,18 @@ type ProviderModels struct {
 
 // ListModels returns the server's model catalog.
 func (c *Client) ListModels(ctx context.Context) (*ModelCatalog, error) {
+	return c.FindModels(ctx, "")
+}
+
+// FindModels is ListModels that says what to do about servers on the server's
+// own computer: "now" looks for them again, "off" does not look.
+func (c *Client) FindModels(ctx context.Context, detect string) (*ModelCatalog, error) {
+	path := "/v1/models"
+	if detect != "" {
+		path += "?detect=" + detect
+	}
 	var out ModelCatalog
-	if err := c.do(ctx, "GET", "/v1/models", nil, &out); err != nil {
+	if err := c.do(ctx, "GET", path, nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
