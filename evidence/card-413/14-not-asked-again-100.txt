@@ -1,0 +1,30 @@
+❯ run: ls && cat main.go
+
+● Bash(ls && cat main.go)
+  ⎿  main.go
+     package main
+Thought for 4s, listed 1 directory
+
+● The command said:
+  {"duration_ms":85,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"main.go\n
+  package main\n","timed_out":false}
+
+✻ Pondered for 4s · 240 tokens
+
+❯ run: ls && cat main.go
+
+● Bash(ls && cat main.go)
+  ⎿  main.go
+     package main
+Thought for 0s, listed 1 directory
+
+● The command said:
+  {"duration_ms":223,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"main.go\
+  npackage main\n","timed_out":false}
+
+✻ Noodled for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

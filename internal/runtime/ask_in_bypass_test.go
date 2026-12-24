@@ -10,6 +10,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -96,5 +97,79 @@ func TestAskRuleInBypassAnswersAndReads(t *testing.T) {
 	}
 	if ran(tr) != 3 || asked != 3 {
 		t.Errorf("ran %d, asked %d", ran(tr), asked)
+	}
+}
+
+// An ask rule asks about a command that only reads too, in every mode that can
+// ask. Without a rule for it such a command never asks.
+func TestAskRuleForACommandThatReads(t *testing.T) {
+	const again = -1 // the answer is "don't ask again"
+	for name, c := range map[string]struct {
+		rule  string
+		cmds  []string
+		asked int // with "Yes"
+		once  int // with "don't ask again"
+	}{
+		"program":          {"Bash(cat *)", []string{"cat a", "cat b"}, 2, 1},
+		"in a line":        {"Bash(cat *)", []string{"ls && cat a | sort", "cat b"}, 2, 1},
+		"file":             {"Read(.env)", []string{"cat .env", "cat .env", "head .env"}, 3, 2},
+		"file after cd":    {"Read(sub/.env)", []string{"cd sub && cat .env", "cd sub && cat .env"}, 2, 1},
+		"program and file": {"Bash(cat *)|Read(.env)", []string{"cat a", "cat .env", "cat b"}, 3, 2},
+		"every command":    {"Bash", []string{"ls", "ls -l"}, 2, 1},
+		"another file":     {"Read(.env)", []string{"cat a", "ls"}, 0, 0},
+		"another program":  {"Bash(git push *)", []string{"cat a"}, 0, 0},
+		"beside a write":   {"Bash(cat *)", []string{"touch x && cat a", "touch x && cat a"}, 2, 1},
+		"inside $()":       {"Bash(cat *)", []string{`echo "$(cat a)"`}, 1, 1},
+	} {
+		for _, mode := range []core.PermissionMode{core.PermAuto, core.PermManual, core.PermAcceptEdits, core.PermPlan, core.PermBypass, core.PermDontAsk} {
+			if name == "beside a write" && (mode == core.PermDontAsk || mode == core.PermPlan) {
+				continue
+			}
+			for _, option := range []int{0, again} {
+				t.Run(name+" "+string(mode)+[]string{"", " always"}[-option], func(t *testing.T) {
+					turns := []*model.Response{}
+					for i, cmd := range c.cmds {
+						turns = append(turns, toolTurn(call("c"+string(rune('1'+i)), "bash", map[string]any{"command": cmd})))
+					}
+					tr := newTestRun(t, append(turns, done())...)
+					tr.cfg.Modes, tr.cfg.Execution.PermissionMode = runtime.NewModes(), mode
+					tr.cfg.Rules = &runtime.PermissionRules{Allow: []string{"Bash"}, Ask: strings.Split(c.rule, "|")}
+					asked := 0
+					tr.cfg.Ask = func(_ context.Context, qs []core.Question) (map[string]string, error) {
+						asked++
+						label := "Yes"
+						if o := qs[0].Options; option == again && strings.Contains(o[1].Label, "don't ask again") {
+							label = o[1].Label
+						}
+						return map[string]string{qs[0].Question: label}, nil
+					}
+					if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+						t.Fatal(err)
+					}
+					want, runs := c.asked, len(c.cmds)
+					if option == again {
+						want = c.once
+					}
+					if mode == core.PermDontAsk && c.asked > 0 {
+						want, runs = 0, 0
+					}
+					if asked != want || ran(tr) != runs {
+						t.Errorf("asked %d, ran %d; want %d and %d", asked, ran(tr), want, runs)
+					}
+				})
+			}
+		}
+	}
+}
+
+// Where nobody can answer, it is refused with the rule.
+func TestAskRuleForACommandThatReadsNobody(t *testing.T) {
+	for _, mode := range []core.PermissionMode{core.PermAuto, core.PermManual, core.PermDontAsk, core.PermBypass} {
+		res, tr := bashRun(t, "cat .env", &fakeHooks{}, func(cfg *runtime.Config) {
+			cfg.Execution.PermissionMode, cfg.Rules = mode, &runtime.PermissionRules{Ask: []string{"Read(.env)"}}
+		})
+		if ran(tr) != 0 || !strings.Contains(res, "Read(.env)") {
+			t.Errorf("%s: ran %d: %s", mode, ran(tr), res)
+		}
 	}
 }

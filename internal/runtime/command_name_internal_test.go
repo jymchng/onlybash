@@ -181,3 +181,23 @@ func TestScriptCalledLsAsksInEveryMode(t *testing.T) {
 		}
 	}
 }
+
+// Commands that read run side by side unless an ask rule names them.
+func TestReadsRunSideBySideWithoutAskRule(t *testing.T) {
+	root, sys := t.TempDir(), t.TempDir()
+	script(t, sys, "cat")
+	onPath(t, sys)
+	e := NewEngine(Options{})
+	for _, mode := range []core.PermissionMode{core.PermAuto, core.PermManual, core.PermBypass} {
+		for rule, asks := range map[string]bool{"": false, "Bash(git *)": false, "Bash(cat *)": true, "Read(x)": true} {
+			cfg := &Config{Workspace: root}
+			cfg.Execution.PermissionMode = mode
+			if rule != "" {
+				cfg.Rules = &PermissionRules{Ask: []string{rule}}
+			}
+			if got := e.wouldAsk(cfg, permExec, "bash", "cat x", false); got != asks {
+				t.Errorf("%s, rule %q: asks = %v", mode, rule, got)
+			}
+		}
+	}
+}

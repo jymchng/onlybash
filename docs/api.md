@@ -640,7 +640,7 @@ A change sends `session.changed` on `GET /v1/events/stream`.
 | `manual` | ask | ask unless read-only (`ls`, `git status`, `grep` …) | ask |
 | `acceptEdits` | run | ask unless read-only or `mkdir`/`touch`/`cp`/`mv` | ask |
 | `plan` | refused | read-only only | web runs, MCP asks |
-| `dontAsk` | refused | refused unless read-only | refused |
+| `dontAsk` | refused | refused unless read-only (and no `ask` rule names it) | refused |
 | `bypassPermissions` | run | run | run (`ask` rules still prompt) |
 
 An `rm` or `rmdir` on the home folder, the disk or the working folder is asked
