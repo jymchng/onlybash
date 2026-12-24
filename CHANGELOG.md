@@ -11,6 +11,15 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.171] - 2026-12-24
+
+### Security
+- Restrictions in the header of a skill, command, agent, output style or rule file count however they are written: `disable-model-invocation: true # why`, and `yes`, `on` or `1`, did not count, so the model was offered a skill that you had kept from it. Lists over several lines count too. (card #418)
+- A restriction in a header that OnlyBash cannot read restricts, and `/skills` and `onlybash config check` name it. (card #418)
+
+### Changed
+- A `#` after a blank starts a comment in a header, as in Claude Code. Put a text with ` #` in quotes. (card #418)
+
 ## [0.8.170] - 2026-12-24
 
 ### Security
