@@ -160,6 +160,10 @@ type runState struct {
 	startedAt   time.Time            // when the run began
 	watch       func() time.Duration // since then, for the completion's elapsed_ms
 	clock       func() time.Time
+	// style is the output style in the system prompt, and styleMark names
+	// the one this run's prompt changes to (output_style.go).
+	style     core.OutputStyle
+	styleMark string
 	// structured is the structured_output result (--json-schema), and
 	// nudges how often a text answer was sent back for it.
 	structured string
@@ -261,6 +265,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
+	styleNotice := st.openStyle()
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 && !exec.Unlimited {
 		st.meter.session = b
 		st.meter.nearBudget() // an earlier turn has said so
@@ -298,6 +303,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
+	}
+	if cfg.Reply != "" {
+		return e.answerAlone(st, cfg.Reply)
 	}
 	var prompt string
 	if name, args, ok := invokedReview(&cfg); ok {
@@ -350,11 +358,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if berr := e.interruption(runCtx, st); berr != nil {
 		return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 	}
-	prompt += block
+	prompt = styleNotice + prompt + block
 	if len(files) > 0 {
 		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID, Style: st.styleMark}
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
 	}
@@ -464,6 +472,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		resp, sentAt, err := e.askModel(modelCtx, st, &req, deltas)
 		if err != nil {
 			deltas.flush() // text streamed before the failure, ahead of the failure events
+			if text := deltas.sent.String(); strings.TrimSpace(text) != "" && (e.cancel.Load() || runCtx.Err() != nil) {
+				// The person saw it before they stopped the turn; the model knows it too.
+				tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: text, Timestamp: now()})
+			}
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
 			}
@@ -832,6 +844,7 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		ExtraDirs:      cfg.ExtraDirs,
 		Todos:          st.ws.Todos(),
 		OmitVolatile:   true,
+		Style:          &st.style,
 	})
 	if cfg.Task != nil {
 		// Claude Code's --system-prompt replaces the built prompt and
@@ -991,6 +1004,20 @@ func (e *EngineImpl) checkpoint(ctx context.Context, st *runState, state string)
 	return nil
 }
 
+// endPayload is what the last event of every turn says: key is text, and what
+// the turn used, however it ended.
+func endPayload(st *runState, key, text string) map[string]any {
+	used := st.meter.Usage()
+	return map[string]any{
+		key:             text,
+		"turn":          st.turn,
+		"tokens":        used.Total(),
+		"input_tokens":  used.InputTokens,
+		"output_tokens": used.OutputTokens,
+		"cost_usd":      st.meter.Cost(),
+	}
+}
+
 // interruption classifies a stopped-run condition at a loop boundary. A
 // deadline means the wall-clock budget ran out; an operator Cancel returns
 // ErrCancelled and marks the result Cancelled. It returns nil while the run
@@ -1002,7 +1029,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 	if e.cancel.Load() || (st.callerCtx != nil && st.callerCtx.Err() != nil) {
 		_ = e.checkpoint(context.WithoutCancel(ctx), st, "cancelled")
 		e.transitionTask(st.cfg, core.TaskCancelled, "", "cancelled")
-		e.emit(st.cfg, "task.cancelled", map[string]any{"turn": st.turn, "reason": "cancelled", "tokens": st.meter.Usage().Total(), "cost_usd": st.meter.Cost()})
+		e.emit(st.cfg, "task.cancelled", endPayload(st, "reason", "cancelled"))
 		return fmt.Errorf("%w: stopped after turn %d", ErrCancelled, st.turn)
 	}
 	// Context ended without an operator cancel: the wall clock ran out.
@@ -1015,7 +1042,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	_ = e.checkpoint(context.WithoutCancel(context.Background()), st, state)
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
-	e.emit(st.cfg, "task.failed", map[string]any{"error": err.Error(), "turn": st.turn, "tokens": st.meter.Usage().Total(), "cost_usd": st.meter.Cost()})
+	e.emit(st.cfg, "task.failed", endPayload(st, "error", err.Error()))
 }
 
 // answerAlone completes a run with an answer that needed no model.
@@ -1313,15 +1340,8 @@ func firstLine(s string, limit int) string {
 // completionPayload is the terminal event data. It carries the output and a
 // resource snapshot so a client can render the result from the stream alone.
 func completionPayload(st *runState, output string) map[string]any {
-	data := map[string]any{
-		"turn":          st.turn,
-		"output":        output,
-		"output_bytes":  len(output),
-		"tokens":        st.meter.Usage().Total(),
-		"input_tokens":  st.meter.Usage().InputTokens,
-		"output_tokens": st.meter.Usage().OutputTokens,
-		"cost_usd":      st.meter.Cost(),
-	}
+	data := endPayload(st, "output", output)
+	data["output_bytes"] = len(output)
 	if st.watch != nil {
 		// Clients time the turn from this, not from when they saw it.
 		data["elapsed_ms"] = st.watch().Milliseconds()
@@ -1591,6 +1611,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	watch := e.stopwatch(cfg)
 	var out toolResult
 	ctx, comments := withComments(ctx)
+	if refused == nil {
+		ctx, refused = e.permitCall(ctx, cfg, call)
+	}
 	if refused != nil {
 		out = *refused
 	} else {
@@ -1674,7 +1697,7 @@ func parallelTool(name string) bool {
 func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runState, calls []model.ToolCall) map[string]*pendingCall {
 	n := 0
 	for _, c := range calls {
-		if parallelTool(c.Name) && !hookConcerns(cfg, c) {
+		if parallelTool(c.Name) && !hookConcerns(cfg, c) && !asksAboutCall(cfg, c) {
 			n++
 		}
 	}
@@ -1683,7 +1706,7 @@ func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runStat
 	}
 	out := make(map[string]*pendingCall, n)
 	for _, c := range calls {
-		if !parallelTool(c.Name) || hookConcerns(cfg, c) {
+		if !parallelTool(c.Name) || hookConcerns(cfg, c) || asksAboutCall(cfg, c) {
 			continue
 		}
 		p := &pendingCall{done: make(chan struct{})}

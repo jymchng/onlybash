@@ -1,0 +1,3 @@
+$ onlybash -p --resume nope hi
+onlybash: no conversation in /tmp/demo has the title "nope"
+exit code 1

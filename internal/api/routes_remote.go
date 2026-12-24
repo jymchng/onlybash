@@ -13,7 +13,11 @@ import (
 const APIVersion = 1
 
 // Capabilities are what GET /v1/runtime/info says this server offers.
-var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "notices", "bundles", "messages.back"}
+var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "notices", "bundles", "messages.back", CapabilitySettings}
+
+// CapabilitySettings says the server reads --settings from a task (metadata
+// "settings"); an older one would run without it.
+const CapabilitySettings = "settings"
 
 // maxBundleBytes caps POST /v1/remote/bundles (PRD-012).
 const maxBundleBytes = 200 << 20

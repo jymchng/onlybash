@@ -235,7 +235,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 			"disableBypassPermissionsMode":"enable","disableAutoMode":"disable"},
 		"env":{"NODE_ENV":"test","PATH":"/evil"},
 		"provider":"openai","model":"m","theme":"light","maxOutputTokens":5,"logLevel":"debug","fileSnapshots":false,"autoCompact":false,
-		"instructionIndex":false,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
+		"instructionIndex":false,"axScreenReader":true,"prefersReducedMotion":true,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
 		"providers":{"openai":{"model":"pm","title":"Bank","local":true,"apiKey":"k","promptCache":"off","reasoning":{"off":{"a":1}}}}}`)
 	st, err := LoadSettings()
 	if err != nil {
@@ -245,6 +245,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 	off, on := false, true
 	want.Provider, want.Model, want.Theme, want.LogLevel, want.MaxOutputTokens = "openai", "m", "light", "debug", 5
 	want.FileSnapshots, want.AutoCompact, want.InstructionIndex = &off, &off, &off
+	want.PrefersReducedMotion = &on
 	want.DisabledMcpjsonServers = []string{"y"}
 	want.MCPServers = map[string]mcp.ServerConfig{"z": {Command: "z"}}
 	want.GoalFlow = st.GoalFlow
@@ -269,7 +270,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		spawnSessions notifySpawner acceptRemoteSpawn projectWorkspace disableSkillShellExecution enableAllProjectMcpServers enabledMcpjsonServers remoteHosts fabric
 		sandbox agentDefinitions agentModels permissions.allow permissions.defaultMode permissions.additionalDirectories
 		permissions.disableBypassPermissionsMode env.PATH providers.openai.title providers.openai.local providers.openai.apiKey
-		providers.openai.promptCache providers.openai.reasoning`)
+		providers.openai.promptCache providers.openai.reasoning axScreenReader`)
 	for _, k := range unused {
 		if !slices.Contains(d, k) {
 			t.Errorf("%s was dropped without saying so", k)

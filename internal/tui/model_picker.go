@@ -127,11 +127,23 @@ func (m *model) openModelPicker() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		cat, err := c.FindModels(ctx, detect)
+		cat, err := offeredModels(ctx, c, detect)
 		msg := modelCatalogMsg{picker: p, catalog: cat, err: err}
 		msg.currentProvider, msg.currentModel = conversationModel(ctx, c, targetSession, targetAgent)
 		return msg
 	}
+}
+
+// offeredModels is the server's catalog without the models that this process's
+// --settings leave out. Every list the picker shows comes from here.
+func offeredModels(ctx context.Context, c *client.Client, detect string) (*client.ModelCatalog, error) {
+	cat, err := c.FindModels(ctx, detect)
+	if cat != nil {
+		for i := range cat.Providers {
+			cat.Providers[i].Models = config.FlagModels(cat.Providers[i].Models)
+		}
+	}
+	return cat, err
 }
 
 // showCatalog takes a catalog in. While the server still looks for model
@@ -170,7 +182,7 @@ func (m *model) showCatalog(msg modelCatalogMsg) tea.Cmd {
 	return tea.Tick(200*time.Millisecond, func(time.Time) tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		cat, err := c.ListModels(ctx)
+		cat, err := offeredModels(ctx, c, "")
 		return modelCatalogMsg{picker: p, again: msg.again + 1, catalog: cat, err: err}
 	})
 }

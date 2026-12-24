@@ -19,7 +19,7 @@ const DefaultAutoCompactTokens = 400_000
 // `onlybash config set autoCompact…` reach a running daemon without a
 // restart. ONLYBASH_AUTOCOMPACT_TOKENS wins over the files ("0" or "off"
 // disables).
-func AutoCompactThreshold() int {
+func AutoCompactThreshold(flag ...*Settings) int {
 	// Claude Code's DISABLE_AUTO_COMPACT and DISABLE_COMPACT turn it off.
 	if envvar.Truthy("DISABLE_AUTO_COMPACT") || envvar.Truthy("DISABLE_COMPACT") {
 		return 0
@@ -28,7 +28,7 @@ func AutoCompactThreshold() int {
 	// window compaction works against; ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE
 	// (CLAUDE_AUTOCOMPACT_PCT_OVERRIDE) compacts at that share of it.
 	if pct, ok := envvar.Int("ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE"); ok && pct > 0 && pct <= 100 {
-		return compactWindow() * pct / 100
+		return compactWindow(flag...) * pct / 100
 	}
 	if w, err := ParseTokens(envvar.Get("ONLYBASH_AUTO_COMPACT_WINDOW")); err == nil && w > 0 {
 		return w
@@ -41,7 +41,7 @@ func AutoCompactThreshold() int {
 			return n
 		}
 	}
-	st, err := LoadSettings()
+	st, err := LoadSettings(flag...)
 	if err != nil {
 		return DefaultAutoCompactTokens
 	}
@@ -57,29 +57,29 @@ func AutoCompactThreshold() int {
 // CompactWarm reports whether automatic compaction reuses the turn's request
 // (PRD-057): ONLYBASH_COMPACT_METHOD, else the compactMethod setting, is
 // "warm", and prompt caching is not turned off.
-func CompactWarm() bool {
+func CompactWarm(flag ...*Settings) bool {
 	method := strings.ToLower(strings.TrimSpace(os.Getenv("ONLYBASH_COMPACT_METHOD")))
 	if method != "warm" && method != "text" {
-		st, err := LoadSettings()
+		st, err := LoadSettings(flag...)
 		if err != nil {
 			return false
 		}
 		method = st.CompactMethod
 	}
-	disabled, _ := PromptCachePolicy()
+	disabled, _ := PromptCachePolicy(flag...)
 	return method == "warm" && !disabled
 }
 
 // CompactKeepTokens is how much of the newest conversation a compaction keeps
 // word for word: ONLYBASH_COMPACT_KEEP_TOKENS, else the compactKeepTokens
 // setting, else 0.
-func CompactKeepTokens() int {
+func CompactKeepTokens(flag ...*Settings) int {
 	if v := strings.TrimSpace(os.Getenv("ONLYBASH_COMPACT_KEEP_TOKENS")); v != "" {
 		if n, err := ParseTokens(v); err == nil {
 			return n
 		}
 	}
-	if st, err := LoadSettings(); err == nil && st.CompactKeepTokens != nil {
+	if st, err := LoadSettings(flag...); err == nil && st.CompactKeepTokens != nil {
 		return max(0, *st.CompactKeepTokens)
 	}
 	return 0
@@ -108,13 +108,13 @@ const DefaultMaxOutputTokens = 128_000
 // MaxOutputTokens is the per-reply output cap: ONLYBASH_MAX_OUTPUT_TOKENS,
 // else the maxOutputTokens setting, else 128000. Like AutoCompactThreshold it
 // reads the settings on every call, so a change reaches a running daemon.
-func MaxOutputTokens() int {
+func MaxOutputTokens(flag ...*Settings) int {
 	if v := strings.TrimSpace(os.Getenv("ONLYBASH_MAX_OUTPUT_TOKENS")); v != "" {
 		if n, err := ParseTokens(v); err == nil && n > 0 {
 			return n
 		}
 	}
-	if st, err := LoadSettings(); err == nil && st.MaxOutputTokens > 0 {
+	if st, err := LoadSettings(flag...); err == nil && st.MaxOutputTokens > 0 {
 		return st.MaxOutputTokens
 	}
 	return DefaultMaxOutputTokens
@@ -124,7 +124,7 @@ func MaxOutputTokens() int {
 // cache TTL to request. DISABLE_PROMPT_CACHING (Claude Code's variable) or
 // ONLYBASH_DISABLE_PROMPT_CACHING turn caching off; ONLYBASH_PROMPT_CACHE_TTL
 // overrides the promptCacheTTL setting.
-func PromptCachePolicy() (disabled bool, ttl string) {
+func PromptCachePolicy(flag ...*Settings) (disabled bool, ttl string) {
 	defer func() {
 		// Claude Code's ENABLE_PROMPT_CACHING_1H and FORCE_PROMPT_CACHING_5M.
 		if envvar.Truthy("ENABLE_PROMPT_CACHING_1H") {
@@ -139,7 +139,7 @@ func PromptCachePolicy() (disabled bool, ttl string) {
 			disabled = true
 		}
 	}
-	st, err := LoadSettings()
+	st, err := LoadSettings(flag...)
 	if err == nil {
 		if st.PromptCaching != nil && !*st.PromptCaching {
 			disabled = true
@@ -155,9 +155,9 @@ func PromptCachePolicy() (disabled bool, ttl string) {
 // AutoCompactSettings reports the saved auto-compaction settings, ignoring
 // ONLYBASH_AUTOCOMPACT_TOKENS: whether it is on, and the threshold it uses
 // when on. envOverride is true when that variable decides instead.
-func AutoCompactSettings() (enabled bool, tokens int, envOverride bool) {
+func AutoCompactSettings(flag ...*Settings) (enabled bool, tokens int, envOverride bool) {
 	enabled, tokens = true, DefaultAutoCompactTokens
-	if st, err := LoadSettings(); err == nil {
+	if st, err := LoadSettings(flag...); err == nil {
 		if st.AutoCompact != nil {
 			enabled = *st.AutoCompact
 		}
@@ -171,11 +171,11 @@ func AutoCompactSettings() (enabled bool, tokens int, envOverride bool) {
 // compactWindow is the context window auto-compaction measures against:
 // ONLYBASH_AUTO_COMPACT_WINDOW, else the autoCompactTokens setting, else
 // the default threshold.
-func compactWindow() int {
+func compactWindow(flag ...*Settings) int {
 	if w, err := ParseTokens(envvar.Get("ONLYBASH_AUTO_COMPACT_WINDOW")); err == nil && w > 0 {
 		return w
 	}
-	if st, err := LoadSettings(); err == nil && st.AutoCompactTokens > 0 {
+	if st, err := LoadSettings(flag...); err == nil && st.AutoCompactTokens > 0 {
 		return st.AutoCompactTokens
 	}
 	return DefaultAutoCompactTokens

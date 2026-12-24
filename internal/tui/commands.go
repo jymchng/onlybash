@@ -132,6 +132,9 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/theme":
 		m.themeCommand(args)
 		return nil
+	case "/output-style":
+		m.outputStyleCommand(args)
+		return nil
 	case "/rewind":
 		return m.rewindCommand(args)
 	case "/resume":

@@ -180,12 +180,20 @@ type Settings struct {
 	// PreferredNotifChannel is how the TUI tells an absent person that it
 	// finished or needs an answer (PRD-072): one of NotifChannels.
 	PreferredNotifChannel string `json:"preferredNotifChannel,omitempty"`
+	// AxScreenReader starts the TUI as plain lines of text for a screen
+	// reader (docs/tui.md, Accessibility). Only the user's and the managed
+	// file count, as in Claude Code.
+	AxScreenReader *bool `json:"axScreenReader,omitempty"`
+	// PrefersReducedMotion keeps the working line still.
+	PrefersReducedMotion *bool `json:"prefersReducedMotion,omitempty"`
 	// EditorMode is how keys work in the TUI's prompt, as in Claude Code:
 	// normal (default) or vim (/config, PRD-079).
 	EditorMode string `json:"editorMode,omitempty"`
 	// VimInsertModeRemaps are two-key sequences that leave vim's INSERT
 	// mode, such as {"jj": "<Esc>"}. A project file cannot set them.
 	VimInsertModeRemaps map[string]string `json:"vimInsertModeRemaps,omitempty"`
+	// OutputStyle names the style of the model's answers (output_styles.go).
+	OutputStyle string `json:"outputStyle,omitempty"`
 	// AutoMemoryEnabled controls loading and saving learned project notes.
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
@@ -554,19 +562,22 @@ func cloneJSON(m map[string]any) map[string]any {
 	return m
 }
 
-// LoadSettings merges the built-in layer and every settings file. Missing
-// files are skipped; a malformed one is an error naming it.
-func LoadSettings() (*Settings, error) { return loadSettings(readLayer) }
+const noScreenReader = "project settings can't turn screen reader mode on or off"
 
-func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) {
+// LoadSettings merges the built-in layer and every settings file. Missing
+// files are skipped; a malformed one is an error naming it. flag is the
+// --settings layer of a task, else this process's own.
+func LoadSettings(flag ...*Settings) (*Settings, error) { return loadSettings(readLayer, flag...) }
+
+func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) (*Settings, error) {
 	merged := BuiltinSettings()
-	confined := sandboxRequested()
+	confined := sandboxRequested(flag...)
 	// own is the person's choice of model, chosen what is in effect and which
 	// committed file, if any, it came from.
 	type choice struct{ provider, model, providerFile, providerWhy, modelFile, modelWhy string }
 	var own, chosen choice
-	for _, p := range SettingsPaths() {
-		s, err := read(p)
+	for _, p := range withFlag(SettingsPaths(), flag) {
+		s, err := readLayerOr(p, flag, read)
 		if err != nil {
 			return nil, err
 		}
@@ -586,7 +597,7 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 				own.model, chosen.model, chosen.modelFile = s.Model, s.Model, ""
 			}
 		}
-		if p != SettingsPath() && p != ManagedSettingsPath() {
+		if p != SettingsPath() && p != ManagedSettingsPath() && p != FlagPath {
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
 			s.lowerWakeOnly(merged)
@@ -605,18 +616,30 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 				s.CleanupPeriodDays = nil
 				s.drop(p, "it deletes conversations of every folder", "cleanupPeriodDays")
 			}
+			if s.AxScreenReader != nil {
+				s.AxScreenReader = nil
+				s.drop(p, noScreenReader, "axScreenReader")
+			}
 			s.dropSandboxKeys(confined)
 			for k := range s.Env { // Windows does not tell the case apart
 				if strings.EqualFold(k, envvar.FileMentions) { // as in Claude Code
 					delete(s.Env, k)
 					s.drop(p, "only your own settings can turn off @file mentions", "env."+k)
 				}
+				if strings.EqualFold(k, envvar.ScreenReader) || strings.EqualFold(k, envvar.ScreenReaderCC) {
+					delete(s.Env, k)
+					s.drop(p, noScreenReader, "env."+k)
+				}
 			}
 		}
 		if s.DefaultSessionBudgetUSD < 0 {
 			return nil, fmt.Errorf("settings %s: defaultSessionBudgetUsd must not be negative", p)
 		}
+		own := merged.Sandbox
 		merged.merge(s)
+		if p == FlagPath && s.Sandbox != nil {
+			merged.Sandbox = own.tightened(s.Sandbox)
+		}
 		merged.addEffort(p, s)
 		merged.Dropped = append(merged.Dropped, s.Dropped...)
 	}
@@ -652,6 +675,7 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.Provider, o.Provider)
 	str(&s.Theme, o.Theme)
 	str(&s.EditorMode, o.EditorMode)
+	str(&s.OutputStyle, o.OutputStyle)
 	for keys, to := range o.VimInsertModeRemaps {
 		if s.VimInsertModeRemaps == nil {
 			s.VimInsertModeRemaps = map[string]string{}
@@ -767,6 +791,12 @@ func (s *Settings) merge(o *Settings) {
 		s.StatusLine = o.StatusLine
 	}
 	str(&s.PreferredNotifChannel, o.PreferredNotifChannel)
+	if o.AxScreenReader != nil {
+		s.AxScreenReader = o.AxScreenReader
+	}
+	if o.PrefersReducedMotion != nil {
+		s.PrefersReducedMotion = o.PrefersReducedMotion
+	}
 	if o.AutoMemoryEnabled != nil {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}
@@ -1162,8 +1192,8 @@ func setPath(m map[string]any, parts []string, val any, del bool) {
 // NotifySpawnerMode is settings "notifySpawner": "queue", "turn", else "wake"
 // (as Claude Code: an idle session hears of it in a turn). Settings that
 // cannot be read start nothing.
-func NotifySpawnerMode() string {
-	st, err := LoadSettings()
+func NotifySpawnerMode(flag ...*Settings) string {
+	st, err := LoadSettings(flag...)
 	if err != nil {
 		return "queue"
 	}
@@ -1180,7 +1210,7 @@ func NotifySpawnerMode() string {
 // snapshots (settings "fileSnapshots", default on). The project's own
 // settings files count, as for auto memory: a repository may opt out. A
 // settings file that cannot be read turns them off, since it may say so.
-func FileSnapshotsEnabled(projectDir string) bool {
+func FileSnapshotsEnabled(projectDir string, flag ...*Settings) bool {
 	if envvar.Truthy("ONLYBASH_DISABLE_FILE_CHECKPOINTING") {
 		return false
 	}
@@ -1190,8 +1220,8 @@ func FileSnapshotsEnabled(projectDir string) bool {
 		paths = append(paths, shared, local)
 	}
 	on := true
-	for _, p := range append(paths, ManagedSettingsPath()) {
-		s, err := readLayer(p)
+	for _, p := range withFlag(append(paths, ManagedSettingsPath()), flag) {
+		s, err := readLayerOr(p, flag, readLayer)
 		if err != nil {
 			return false
 		}
@@ -1231,13 +1261,9 @@ func CheckSettings(data []byte) error {
 // ParseSettingsArg reads Claude Code's --settings value: a JSON string or
 // the path of a settings file.
 func ParseSettingsArg(arg string) (*Settings, error) {
-	data := []byte(strings.TrimSpace(arg))
-	if len(data) == 0 || data[0] != '{' {
-		b, err := os.ReadFile(arg)
-		if err != nil {
-			return nil, fmt.Errorf("settings file not found: %s", arg)
-		}
-		data = b
+	data, err := readFlagArg(arg)
+	if err != nil {
+		return nil, err
 	}
 	var s Settings
 	if err := decodeSettings(data, &s); err != nil {
@@ -1263,7 +1289,7 @@ const (
 // rules, defaultMode and additionalDirectories do not. settings.local.json
 // is the user's own and applies in full, unless git tracks it or nobody
 // trusted its folder (see readLayer).
-func taskPermissions(projectDir string, sources []string, read func(path string) *PermissionSettings) *PermissionSettings {
+func taskPermissions(projectDir string, sources []string, read func(path string) *PermissionSettings, flag *Settings) *PermissionSettings {
 	use := func(s string) bool {
 		if len(sources) == 0 {
 			return true
@@ -1318,6 +1344,9 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 			}
 			full(p)
 		}
+	}
+	if flag != nil { // no source leaves out what the person typed
+		personal(flag.Permissions)
 	}
 	personal(read(ManagedSettingsPath()))
 	return out

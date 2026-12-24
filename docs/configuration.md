@@ -48,14 +48,15 @@ Settings are layered like Claude Code's. From **highest** precedence to lowest:
    `/Library/Application Support/OnlyBash/managed-settings.json` (macOS),
    `C:\ProgramData\OnlyBash\managed-settings.json` (Windows);
    `ONLYBASH_MANAGED_SETTINGS` overrides the path.
-3. `./.onlybash/settings.local.json`: personal project settings (do not commit;
+3. `--settings FILE|JSON`: [settings for one conversation](#settings-for-one-conversation).
+4. `./.onlybash/settings.local.json`: personal project settings (do not commit;
    when git tracks this file it counts as a committed one, and OnlyBash
    [asks](#trusting-a-folder) whether you trust the folder first).
-4. `./.onlybash/settings.json`: shared project settings (commit it).
+5. `./.onlybash/settings.json`: shared project settings (commit it).
    A committed project file only narrows: see [What a committed file may set](#what-a-committed-file-may-set).
    `--setting-sources user,project,local` picks which files apply.
-5. `~/.onlybash/settings.json`: user settings.
-6. **Built-in provider definitions**:
+6. `~/.onlybash/settings.json`: user settings.
+7. **Built-in provider definitions**:
    [`internal/config/defaults/providers.json`](../internal/config/defaults/providers.json),
    embedded in the binary.
 
@@ -70,6 +71,36 @@ one: in your own or the managed file as an error when a command starts, in a
 may be meant for a newer OnlyBash.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
+
+### Settings for one conversation
+
+`onlybash --settings FILE` (or the JSON text itself) means the same as a settings
+file, for this conversation: in the terminal interface, with `-p` and `--bg`, and
+in its subagents and the sessions it starts. It counts over your own and the
+project's files and under the managed settings. Rules and other lists are
+combined with theirs. `--bare` and `--setting-sources` do not leave it out; other
+flags (`--model`, `--permission-mode`) go before it. Give it again with
+`--continue` or `--resume`: it is not saved with the conversation.
+
+```sh
+onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)"]},"sandbox":{"mode":"workspace-write"}}'
+```
+
+* The daemon serves all your conversations, so a key that belongs to it cannot
+  differ in one of them: `env`, `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`, `hooks`,
+  `enableHooks`, `allowManagedHooksOnly`, `enabledPlugins`,
+  `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
+  `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
+  key ends the start with a message that names it, unless your settings files say
+  the same, so a copy of your settings file works.
+* `sandbox` can turn the [command sandbox](#command-sandbox) on or make it stricter,
+  not loosen yours; `sandboxNetwork` can be turned off.
+* `defaultSessionBudgetUsd` counts for this conversation in place of yours and the
+  project's; one in the managed settings goes before it.
+* `disableAllHooks` switches your hooks and the project's off, not the managed ones.
+* A Claude Code key that OnlyBash has no use for is named in a warning.
+* A server that others share takes only `permissions` from a conversation; any other
+  key fails the task with a message.
 
 ### A settings file that cannot be read
 
@@ -131,6 +162,7 @@ your user settings instead.
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution` | Only `true`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
+| `outputStyle` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
 | `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers` | Applies. |
 
@@ -239,8 +271,11 @@ onlybash trust --revoke             # forget the answer
   "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
   "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
+  "axScreenReader": false,             // true: the TUI as plain lines for a screen reader; user settings only (docs/tui.md, Accessibility)
+  "prefersReducedMotion": false,       // true: nothing in the TUI moves
   "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
   "vimInsertModeRemaps": {"jj": "<Esc>"}, // two keys that leave vim's INSERT mode; user settings only
+  "outputStyle": "default",           // how the model answers: default, Proactive, Concise, Explanatory, Learning or your own (docs/output-styles.md)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "preferredNotifChannel": "auto",    // how the terminal tells you that OnlyBash finished or asks (docs/tui.md, Notifications)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
@@ -1638,12 +1673,26 @@ What a command must never reach belongs in the [command
 sandbox](#command-sandbox): `sandbox.denyRead` hides a file from every program and
 `denyWrite` protects it.
 
-**Different from Claude Code.** Not supported: rules for one parameter
-(`Bash(run_in_background:true)`, `Agent(model:opus)`; on an MCP tool such a deny
-rule refuses every call), rules for one subagent (`Agent(Explore)`), and `!` to
-take paths out of a rule. `/path` is always from the project, also in user
-settings. An `ask` rule for a tool that never needs approval (`TodoWrite`,
-`Task`) does not ask. `WebFetch(domain:*.x.org)` covers `x.org` too. Other rules
+**One skill, one subagent, one parameter.** `deny` and `ask` rules can be about a
+call, in every conversation and its subagents:
+
+| Rule | Matches |
+| --- | --- |
+| `Skill(deploy)`, `Skill(deploy *)` | the skill `deploy`, with any arguments; also `plugin:deploy`. You can still type `/deploy` |
+| `Skill(plugin:*)` | every skill of that plugin |
+| `Agent(Explore)`, `Task(Explore)` | that subagent, by name in any case |
+| `Bash(run_in_background:true)`, `Agent(isolation:worktree)` | a call with that parameter; `*` in the value matches anything |
+
+`Skill` and `Agent` alone are about every such call. A parameter the call leaves out
+does not match. As in Claude Code, what a tool's own pattern is about is not a
+parameter: write `Bash(rm *)`, not `Bash(command:rm *)`. On an MCP tool, a deny
+rule with a parameter refuses every call. A rule that can match nothing is named at
+the start and by `onlybash config check`.
+
+**Different from Claude Code.** Not supported: `Agent(model:opus)`, since a call
+names no model here, and `!` to take paths out of a rule. `/path` is always from
+the project, also in user settings. An `ask` rule for another tool that never needs
+approval (`TodoWrite`) does not ask, and is named as above. `WebFetch(domain:*.x.org)` covers `x.org` too. Other rules
 match as described in Claude Code's documentation of 2026-12-23; the full
 comparison is the table in `internal/runtime/rules_table_internal_test.go`.
 
@@ -1813,6 +1862,7 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
+| `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); the other fields of `modelSettings` are accepted and not used |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |

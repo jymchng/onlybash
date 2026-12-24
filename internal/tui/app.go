@@ -296,9 +296,10 @@ type model struct {
 	ctrlOErr      bool           // ctrl+o expands errors when one is newer than any tool group or agent
 	todos         []todoItem     // the agent's todo list (todo.updated), drawn above the composer
 	commandStart  time.Time
-	agents        int    // live session count for the footer badge
-	remoteAgents  int    // of those, sessions on other hosts
-	remoteHost    string // their host, when they share one
+	agents        int       // live session count for the footer badge
+	remoteAgents  int       // of those, sessions on other hosts
+	remoteHost    string    // their host, when they share one
+	styleShown    [2]string // the row "Output style" of the open sheet
 	stashedShell  bool
 	stashedDraft  []string
 	stashCursor   int
@@ -735,6 +736,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.KeyMsg:
+		if msg.Type == tea.KeyEsc {
+			msg.Alt = false // two fast Escs that came as one
+		}
 		bound := false // keybindings.json gave the key an action: not vim's
 		if len(m.keymap) > 0 {
 			mapped, ok := m.remapKey(msg)
@@ -1809,7 +1813,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		switch {
 		case msg.err != nil:
 			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
-		case msg.prompt == "":
+		case msg.command == "/rewind": // no number: the list
 			text := rewindListText(msg.list)
 			if m.previous != "" {
 				text = "/resume " + m.previous + " (previous session) goes back to before /clear.\n" + text
@@ -1832,7 +1836,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if strings.HasSuffix(msg.command, " both") {
 				m.restoredIn = msg.target.session
 			}
-			m.sessionReply(msg.command, firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored."), false)
+			note := firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored.")
+			if msg.prompt == "" { // a summary or a notice, which nobody typed
+				note = strings.Replace(note, "this prompt; it is back in the input", "that message", 1)
+			}
+			m.sessionReply(msg.command, note, false)
 			m.input.SetValue(msg.prompt)
 			m.notePaste("restored: " + withoutRead(msg.prompt, msg.files)) // it may be a message from elsewhere
 			m.input.CursorEnd()
@@ -2086,6 +2094,12 @@ func (m *model) interrupt() tea.Cmd {
 	m.clearReconnect()
 	taskID, c := m.taskID, m.opts.Client
 	m.dropQuestion(taskID)
+	// What is on screen stays: the text so far, or the command's output.
+	m.flushAnswer()
+	if tail := m.liveTailBlock(); tail != "" {
+		m.history = append(m.history, tail+"\n")
+	}
+	m.fgShell, m.liveTails = "", nil
 	m.running = false
 	if m.hooksOf == hooks.SessionStart { // the model has not got their context
 		m.startSource = m.startedAs
@@ -2914,6 +2928,10 @@ func (m *model) conversationBody() string {
 // addPrompt adds a prompt the operator sent to the conversation, as the
 // start of a turn (shared with the agent view's replay).
 func (m *model) addPrompt(text string) {
+	if s := renderShellTurn(&m.opts, text, flowWidth); s != "" {
+		m.history = append(m.history, s)
+		return
+	}
 	m.history = append(m.history, RenderUserTurn(&m.opts, wrapPrompt(text, flowWidth)))
 }
 
@@ -3057,12 +3075,10 @@ func Run(ctx context.Context, opts Options) error {
 		return runPlain(ctx, opts)
 	}
 
-	// Alternate screen: the TUI owns the viewport and restores the operator's
-	// scrollback on exit, as the reference does.
-	programOpts := []tea.ProgramOption{
-		tea.WithAltScreen(),
-		tea.WithMouseCellMotion(),
-	}
+	// Alternate screen (below): the TUI owns the viewport and restores the
+	// operator's scrollback on exit, as the reference does.
+	var programOpts []tea.ProgramOption
+	opts.Plain = opts.Plain || opts.ScreenReader != ""
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
@@ -3079,9 +3095,19 @@ func Run(ctx context.Context, opts Options) error {
 	// SIGTERM came when the context, which the same signal or a hangup ends,
 	// has stopped the program first.
 	programOpts = append(programOpts, tea.WithContext(run), tea.WithoutSignalHandler())
-	p := tea.NewProgram(m, programOpts...)
-	final, err := p.Run()
-	fm, ok := final.(model)
+	var fm model
+	var err error
+	ok := false
+	if file, tty := termtext.File(opts.Out); opts.ScreenReader != "" && tty {
+		var last *model
+		if last, err = runScreenReader(run, &m, file, programOpts); last != nil {
+			fm, ok = *last, true
+		}
+	} else {
+		var final tea.Model
+		final, err = tea.NewProgram(m, append(programOpts, tea.WithAltScreen(), tea.WithMouseCellMotion())...).Run()
+		fm, ok = final.(model)
+	}
 	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
 	if ended {
 		ctx = client.WithoutRecovery(ctx)
@@ -3140,6 +3166,8 @@ func runPlain(ctx context.Context, opts Options) error {
 	if opts.Client == nil {
 		return fmt.Errorf("no API client configured")
 	}
+	ctx, opts.outputLost = context.WithCancelCause(ctx)
+	defer opts.outputLost(nil)
 	execution := opts.turnExecution()
 	md := taskMetadata(&opts)
 	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs); words != "" {
@@ -3366,7 +3394,7 @@ func (m *model) renderError(id int, text string) string {
 		mark, style = noticeMark, m.styles.yellow
 	}
 	lines := m.foldedErrorLines(text)
-	expanded := m.expandedErrs[id]
+	expanded := m.expandedErrs[id] || m.opts.ScreenReader != ""
 	shown := lines
 	if !expanded && len(lines) > errorFoldLines {
 		shown = append(append([]string{}, lines[:errorFoldLines]...), "…")

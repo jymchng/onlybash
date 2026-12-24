@@ -277,7 +277,7 @@ func TestRuleSources(t *testing.T) {
 	one, _, _ := h.run(h.parent, "one")
 	two, _, _ := h.run(one, "two")
 	settings := filepath.Join(h.home, "settings.json")
-	const flag = "this conversation's own rules (--disallowedTools or --settings)"
+	const flag = "this conversation's own rules (--disallowedTools)"
 	file := func(name string) string {
 		return "the agent file " + filepath.Join(h.project, ".claude", "agents", name+".md")
 	}

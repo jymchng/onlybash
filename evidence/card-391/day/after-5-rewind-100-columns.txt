@@ -1,0 +1,29 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo
+
+● Summary of earlier messages (they were compacted)
+  ⎿  ECHO what is in this folder
+! git log --oneline
+  ⎿  cbff3b4 start
+
+● Hello. You said: l mode):
+  <bash-input>git log --oneline</bash-input>
+  <bash-stdout>cbff3b4 start</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+❯ /rewind
+  ⎿  Rewind the conversation to before a prompt with /rewind <n>; /rewind <n> files puts back the
+     files changed since, /rewind <n> both does both:
+      1. Summary of earlier messages (they were compacted)
+      2. !git log --oneline
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

@@ -454,6 +454,14 @@ Start the server, open `/model` and press Enter on one of its models: they stand
 at the top. If the server is not running, `/model` says how to start it. More under
 [Local models](../configuration.md#local-models).
 
+## Can I use OnlyBash with a screen reader?
+
+Yes: start it with `onlybash --ax-screen-reader`, or put
+`"axScreenReader": true` into `~/.onlybash/settings.json`. Everything is then
+plain text with a label at the start of the line, and questions are answered
+by number. Reduced motion, contrast and the rest are under
+[Accessibility](../tui.md#accessibility).
+
 ## Are all PRDs completed?
 
 PRDs 044–053 (waiting less and typing less) are released: 044–045 in

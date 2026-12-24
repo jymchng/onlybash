@@ -192,6 +192,9 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 	}
 	st.compactRetryAt = 0
 	st.notes = nil // given again: the entries have moved
+	if cfg.OutputStyle != nil {
+		st.setStyle(cfg.OutputStyle) // the cache starts anew, and the notice may be gone
+	}
 	st.contextTokens = res.TokensAfter
 	data := map[string]any{
 		"trigger":            string(trigger),

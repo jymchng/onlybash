@@ -53,11 +53,16 @@ func DeadRules(from RuleSources) []DeadRule {
 	}
 	if files {
 		for _, r := range config.PermissionRules(from.Dir, sources) {
-			add(r.List, r.Rule, r.Path, rulecheck.Check(r.List, r.Rule))
+			add(r.List, r.Rule, r.Path, rulecheck.Explain(r.List, r.Rule))
+		}
+	}
+	if !files {
+		for _, r := range config.FlagRules() { // the settings files are not read, --settings is
+			add(r.List, r.Rule, r.Path, rulecheck.Explain(r.List, r.Rule))
 		}
 	}
 	for _, r := range from.Deny {
-		add("deny", r, "--disallowedTools or --settings", rulecheck.Check("deny", r))
+		add("deny", r, "--disallowedTools", rulecheck.Explain("deny", r))
 	}
 	if !files {
 		return out

@@ -77,6 +77,7 @@ settings:
   autoMemoryEnabled
   availableModels[]
   availableModels[].
+  axScreenReader
   backgroundWake
   backgroundWakeLimit
   budgetExceededCommand
@@ -168,6 +169,7 @@ settings:
   modelSettings{}..maxEffortLevel
   natsUrl
   notifySpawner
+  outputStyle
   permissions.$comment[]
   permissions.$comment[].
   permissions.additionalDirectories[]
@@ -183,6 +185,7 @@ settings:
   permissions.disableAutoMode
   permissions.disableBypassPermissionsMode
   preferredNotifChannel
+  prefersReducedMotion
   projectWorkspace
   promptCacheTTL
   promptCaching

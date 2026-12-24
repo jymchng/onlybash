@@ -43,7 +43,7 @@ func projectSettingsPaths(projectDir string) (shared, local string) {
 // settings (enableAllProjectMcpServers / enabledMcpjsonServers); the
 // project's shared settings.json cannot approve them. A name approves the
 // server as it was then (mcp_approval.go).
-func MCPEntries(projectDir string) ([]mcp.Entry, error) {
+func MCPEntries(projectDir string, flag ...*Settings) ([]mcp.Entry, error) {
 	user, err := readLayer(SettingsPath())
 	if err != nil {
 		return nil, err
@@ -88,6 +88,9 @@ func MCPEntries(projectDir string) ([]mcp.Entry, error) {
 		}
 		local = loc.MCPServers
 		source = filepath.Join(projectDir, mcp.ProjectFile)
+	}
+	if f := flagLayer(flag); f != nil {
+		trusted.merge(f)
 	}
 	trusted.merge(managed)
 	userServers := map[string]mcp.ServerConfig{}

@@ -511,7 +511,7 @@ fallback, no box drawing).
 | Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
 | `Ctrl+D` | Exit when input is empty. |
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
-| `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped); while viewing a live agent, stop it (otherwise return to main). |
+| `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far stays, on the screen and for the model); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
 | Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. |
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
@@ -598,9 +598,67 @@ only knows the bell.
 
 A setting changed while the client runs counts from its next start.
 
+## Accessibility
+
+| You use | Set |
+| --- | --- |
+| a screen reader | `onlybash --ax-screen-reader`, or for good `"axScreenReader": true` in `~/.onlybash/settings.json` |
+| reduced motion | `"prefersReducedMotion": true` in any settings file: the sign of the working line stands still, its tip does not change, and its time counts once a second |
+| another choice of colours | `/theme`: the two `-daltonized` themes tell states apart by blue and orange, the two `-ansi` themes use your terminal's own 16 colours |
+| no colours | `NO_COLOR=1` |
+| only a keyboard | nothing: each sheet says its keys, and what can be clicked has a key (`←` the agents, `↓` then Enter one agent) |
+
+These are Claude Code's names, and they mean the same.
+
+**Contrast.** Every colour of the dark and light themes has a contrast of at
+least 4.5 to 1 (WCAG AA) with what is behind it: black and dark grey (`#1c1c1c`),
+or white. `TestThemeContrast` measures it. The colours of the `-ansi` themes are
+your terminal's, so only it can say.
+
+### Screen reader mode
+
+OnlyBash then prints plain lines, one after the other, and never draws over them:
+no boxes, no colours, no moving signs. All of it stays in your terminal's
+scrollback. It turns on by, the first that is set:
+
+1. `--ax-screen-reader`;
+2. `ONLYBASH_AX_SCREEN_READER` or `CLAUDE_AX_SCREEN_READER`: `1` on, `0` off;
+3. `axScreenReader` in your own or the managed settings, or in `--settings`.
+   A project's settings cannot turn it on or off; the start says so if they try.
+
+The first line says that it is on, and by what: `[Screen Reader Mode: on via flag]`.
+The prompt comes three seconds later, so that the line can be read out; any key
+ends the wait, and `ONLYBASH_AX_STARTUP_QUIET_MS` changes it (in ms).
+
+| A line starts with | It is |
+| --- | --- |
+| `you:` | your message |
+| `onlybash:` | the answer; a table in it reads `Header: value. Header: value.` |
+| `tool:`, `tool error:` | a tool call; how it failed |
+| `error:`, `warning:` | a problem in the conversation; something to know |
+| `Permission Required:` | a permission prompt that waits for you |
+| `selected:` | the row of a list you moved to |
+| `Cost:` | what the session cost, when you leave (if the price is known) |
+
+- **Prompt line.** The cursor stays where you type. Only the characters you type
+  or delete are written, and a deleted word or line is read out (`deleted: …`).
+- **Questions.** Permission prompts and the agent's questions are numbered lists: type
+  the number and Enter, or `y` or `n` where there is a Yes and a No, or Escape. Another
+  number is answered with the range. Tab after a number adds a comment.
+- **Lists and sheets** (`/model`, `/config`, `/resume` …) are read once; an arrow key
+  reads the row it goes to, a page only what is new on it. Claude Code numbers these too.
+- **Permission mode.** Shift+Tab says the new one: `[plan mode on]`.
+- **Bell.** It rings when a turn ends, a question waits, or a tool that ran longer than
+  five seconds is done.
+- **Turns** are marked for your terminal (OSC 133), so its key for the last prompt works.
+
+`-p` is the same with and without it: its output is plain text already.
+Left out of Claude Code's mode: `CLAUDE_AX_PREPARK_MS`, `CLAUDE_AX_ANNOUNCEMENT_HOLD_MS` and
+the cursor for screen magnifiers (`CLAUDE_CODE_ACCESSIBILITY`).
+
 ## Vim keys
 
-`/config`, then Enter, switches **Editor mode** between `normal` and `vim` (setting `editorMode`, `normal` by default),
+`/config`, then Enter, switches **Editor mode** between `normal` and `vim` (setting `editorMode`, `normal` by default; `o` there chooses an [output style](output-styles.md)),
 as in Claude Code. Your draft stays. The prompt starts in INSERT mode, shown as `-- INSERT --` in the footer, and
 works as always; `Esc` goes to NORMAL mode, and `Esc` there interrupts a running turn. Enter sends in every mode.
 
@@ -922,7 +980,7 @@ A background agent's permission prompt opens in place of the prompt box, titled 
 
 Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+o to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 
-Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/context`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/plugin`, `/tasks`, `/doctor`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
+Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/context`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/plugin`, `/tasks`, `/doctor`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
 
 When ↓ moves the focus to the agent list (or the background-shell count) under the footer, the input bar hides its cursor; ↑ past the top or esc gives it back. On a narrow terminal the footer drops `(shift+tab to cycle)` before cutting anything, so `← for agents` stays whole.
 

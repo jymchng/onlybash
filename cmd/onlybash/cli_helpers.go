@@ -70,7 +70,10 @@ func newAPIClient(cf commonFlags) *client.Client {
 	return client.New(cf.server, opts...)
 }
 
-// signalContext returns a context cancelled on SIGINT/SIGTERM.
+// signalContext returns a context cancelled on SIGINT/SIGTERM. Not inlined: a
+// copy in each of its calls costs binary size, and a command calls it once.
+//
+//go:noinline
 func signalContext() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 }
@@ -90,6 +93,9 @@ func printContext() (context.Context, context.CancelFunc) {
 	if !signal.Ignored(syscall.SIGHUP) {
 		sigs = append(sigs, syscall.SIGHUP)
 	}
+	// Without this a closed pipe on stdout ends the program at the next write,
+	// before it can stop the turn; so the write fails instead.
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	ch, done := make(chan os.Signal, 1), make(chan struct{})
 	signal.Notify(ch, sigs...)
 	go func() {
@@ -146,13 +152,19 @@ func parseFlags(fs *flag.FlagSet, args []string, stderr io.Writer) (int, bool, [
 	return exitOK, true, fs.Args()
 }
 
-// usageError prints a usage message and returns exitUsage.
+// usageError prints a usage message and returns exitUsage. Not inlined, as
+// signalContext.
+//
+//go:noinline
 func usageError(stderr io.Writer, format string, args ...any) int {
 	say(stderr, "onlybash: "+format+"\n", args...)
 	return exitUsage
 }
 
 // fail prints err and returns exitError. API errors already carry context.
+// Not inlined, as signalContext.
+//
+//go:noinline
 func fail(stderr io.Writer, err error) int {
 	say(stderr, "onlybash: %v\n", err)
 	return exitError

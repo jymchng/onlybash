@@ -1,12 +1,16 @@
 package tui
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
 )
 
 func TestModelPickerLocalServers(t *testing.T) {
@@ -62,5 +66,50 @@ func TestModelPickerLocalServers(t *testing.T) {
 	m.picker = &modelPicker{loading: true}
 	if m = update(t, m, found); !m.picker.loading {
 		t.Error("the new sheet took the old one's answer")
+	}
+}
+
+// The models that --settings leaves out stay out when the list is asked for
+// again, with what the look at this computer found.
+func TestModelPickerRefreshKeepsTheFilter(t *testing.T) {
+	config.UseFlag(&config.Settings{AvailableModels: []string{"m1", "qwen"}})
+	defer config.UseFlag(nil)
+	var asked []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			http.NotFound(w, r)
+			return
+		}
+		asked = append(asked, r.URL.RawQuery)
+		gw := `{"name":"gw","title":"Gateway","active":true,"configured":true,"models":["m1","m2"]}`
+		if len(asked) == 1 {
+			fmt.Fprintf(w, `{"detecting":true,"providers":[%s]}`, gw)
+			return
+		}
+		fmt.Fprintf(w, `{"providers":[%s,{"name":"ollama","title":"Ollama","local":true,"configured":true,"reachable":true,"detected":true,"models":["gemma","qwen"]}]}`, gw)
+	}))
+	defer srv.Close()
+	m := agentModel()
+	m.opts.Client, m.opts.Model, m.provider = client.New(srv.URL), "m1", "gw"
+	listed := func() string {
+		var ids []string
+		for _, r := range m.selectableRows() {
+			ids = append(ids, r.model)
+		}
+		return strings.Join(ids, " ")
+	}
+
+	next, again := m.Update(m.openModelPicker()())
+	m = next.(model)
+	if got := listed(); got != "m1" || again == nil {
+		t.Fatalf("at first: %q, asks again: %t", got, again != nil)
+	}
+	next, again = m.Update(again())
+	m = next.(model)
+	if got := listed(); got != "qwen m1" || again != nil {
+		t.Errorf("after the refresh: %q, asks again: %t", got, again != nil)
+	}
+	if strings.Join(asked, " ") != "detect=now " {
+		t.Errorf("asked with %q", asked)
 	}
 }

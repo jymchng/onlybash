@@ -12,6 +12,14 @@ type panel struct {
 	view func(m *model, width int) string
 }
 
+// indentedLines writes a sheet's lines. Not inlined, and so neither is what it
+// returns: a copy at each call made the binary 20 KB larger (PRD-036).
+//
+//go:noinline
+func indentedLines(b *strings.Builder) func(string) {
+	return func(text string) { b.WriteString("  " + text + "\n") }
+}
+
 // openPanel is the open panel. A panel gets its keys and is drawn only
 // through here, so everything that has to know of an open one (a permission
 // question that must wait, text typed in a burst) asks this and no list.
