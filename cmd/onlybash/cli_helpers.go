@@ -21,6 +21,8 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/editdist"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -135,19 +137,52 @@ func envOr(key, def string) string {
 	return def
 }
 
+// flagProblem is the flag package's error with the option as it is typed, and
+// for an unknown one the nearest that there is.
+func flagProblem(fs *flag.FlagSet, err error) string {
+	msg := err.Error()
+	for _, p := range [][2]string{
+		{"flag provided but not defined: -", "unknown option -"},
+		{"flag needs an argument: -", "a value is missing after -"},
+	} {
+		if name, ok := strings.CutPrefix(msg, p[0]); ok {
+			if len(name) > 1 {
+				name = "-" + name
+			}
+			hint := " (`onlybash --help` lists the options)"
+			if near := nearestOption(fs, name); near != "" && p[1] == "unknown option -" {
+				hint = "; did you mean --" + near + "?" + hint
+			}
+			return p[1] + name + hint
+		}
+	}
+	return strings.Replace(msg, " for flag -", " for --", 1)
+}
+
+// nearestOption is the option of fs most like name (as "-name"), or "".
+func nearestOption(fs *flag.FlagSet, name string) string {
+	var known []string
+	fs.VisitAll(func(f *flag.Flag) {
+		if len(f.Name) > 1 {
+			known = append(known, f.Name)
+		}
+	})
+	return editdist.Closest(strings.TrimLeft(name, "-"), known)
+}
+
 // parseFlags parses fs, mapping parsing errors to exit codes. It returns the
 // exit code, whether parsing succeeded, and the positional arguments.
 func parseFlags(fs *flag.FlagSet, args []string, stderr io.Writer) (int, bool, []string) {
-	fs.SetOutput(stderr)
-	fs.Usage = func() {
+	fs.SetOutput(io.Discard) // it would print every option after an error
+	fs.Usage = func() {}
+	if err := fs.Parse(args); err != nil {
+		if !errors.Is(err, flag.ErrHelp) {
+			return usageError(stderr, "%s", flagProblem(fs, err)), false, nil
+		}
+		fs.SetOutput(stderr)
 		fmt.Fprintf(stderr, "usage: %s\n\n", fs.Name())
 		fs.PrintDefaults()
-	}
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return exitOK, false, nil
-		}
-		return exitUsage, false, nil
+		return exitOK, false, nil
 	}
 	return exitOK, true, fs.Args()
 }
@@ -422,7 +457,7 @@ func ensureAgent(ctx context.Context, c *client.Client, agentRef, model, provide
 		return nil, nil
 	}
 	if a, err := oldestMatch(); err != nil {
-		return "", fmt.Errorf("list ephemeral agents: %w", err)
+		return "", errs.Errorf("list ephemeral agents: %w", err)
 	} else if a != nil {
 		return a.ID, nil
 	}
@@ -439,7 +474,7 @@ func ensureAgent(ctx context.Context, c *client.Client, agentRef, model, provide
 		if errors.As(err, &api) && api.Code == "no_model" {
 			return "", errors.New(api.Message) // what to do, for the person
 		}
-		return "", fmt.Errorf("create ephemeral agent: %w", err)
+		return "", errs.Errorf("create ephemeral agent: %w", err)
 	}
 	// Concurrent launches may each have created one: every launch reuses the
 	// oldest, and a loser deletes its own record while nothing uses it yet.
@@ -483,11 +518,11 @@ func resolveAgent(ctx context.Context, c *client.Client, ref string) (string, er
 	}
 	switch len(agents) {
 	case 0:
-		return "", fmt.Errorf("agent %q not found", ref)
+		return "", errs.Errorf("agent %q not found", ref)
 	case 1:
 		return agents[0].ID, nil
 	default:
-		return "", fmt.Errorf("agent name %q is ambiguous (%d matches); use the id", ref, len(agents))
+		return "", errs.Errorf("agent name %q is ambiguous (%d matches); use the id", ref, len(agents))
 	}
 }
 

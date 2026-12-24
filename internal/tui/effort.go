@@ -8,6 +8,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // effortAbout is what each level of config.EffortLevels is for.
@@ -59,6 +60,17 @@ func savedIn(s config.SavedEffort) string {
 
 // EffortLevel is the level this conversation's turns ask for, or "".
 func (o Options) EffortLevel() string { return o.effortFor(o.Model).level }
+
+// PutEffort puts the level into a task's metadata.
+func (o *Options) PutEffort(md map[string]string) {
+	e := o.effortFor(o.Model)
+	if e.level != "" {
+		md["effort"] = e.level
+	}
+	if e.from == envvar.EffortLevel {
+		md[runtime.EffortFixedKey] = "true"
+	}
+}
 
 // effortFor is Options.effortFor with what the model runs at.
 func (m *model) effortFor(provider, id string) effortInForce {

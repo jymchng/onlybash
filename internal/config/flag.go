@@ -3,7 +3,6 @@ package config
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"os"
 	"reflect"
@@ -12,6 +11,7 @@ import (
 	"sync/atomic"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -146,7 +146,7 @@ func FlagProblem(flag *Settings) error {
 		shared = append(shared, key)
 	})
 	if len(shared) > 0 {
-		return fmt.Errorf("--settings cannot change %s for one conversation: put it in %s", strings.Join(shared, ", "), SettingsPath())
+		return errs.Errorf("--settings cannot change %s for one conversation: put it in %s", strings.Join(shared, ", "), SettingsPath())
 	}
 	var own []string
 	for _, name := range slices.Sorted(maps.Keys(flag.Env)) {
@@ -155,21 +155,21 @@ func FlagProblem(flag *Settings) error {
 		}
 	}
 	if len(own) > 0 {
-		return fmt.Errorf("--settings cannot change %s in env for one conversation, because OnlyBash reads it itself: put it in %s", termtext.Printable(strings.Join(own, ", ")), SettingsPath())
+		return errs.Errorf("--settings cannot change %s in env for one conversation, because OnlyBash reads it itself: put it in %s", termtext.Printable(strings.Join(own, ", ")), SettingsPath())
 	}
 	if flag.SandboxNetwork != nil && *flag.SandboxNetwork && !now.SandboxNetworkOn() {
-		return fmt.Errorf("--settings cannot turn sandboxNetwork on, only off: put it in %s", SettingsPath())
+		return errs.Errorf("--settings cannot turn sandboxNetwork on, only off: put it in %s", SettingsPath())
 	}
 	if flag.Sandbox != nil {
-		if errs := flag.Sandbox.check(); len(errs) > 0 {
-			return fmt.Errorf("invalid --settings: %w", errors.Join(errs...))
+		if bad := flag.Sandbox.check(); len(bad) > 0 {
+			return errs.Errorf("invalid --settings: %w", errors.Join(bad...))
 		}
 		own, err := SandboxSetting()
 		if err != nil {
 			return err
 		}
 		if own.looserThan(flag.Sandbox) {
-			return fmt.Errorf("--settings can make the sandbox stricter, not looser: your own settings have sandbox.mode %s", own.ModeName())
+			return errs.Errorf("--settings can make the sandbox stricter, not looser: your own settings have sandbox.mode %s", own.ModeName())
 		}
 	}
 	return nil
@@ -220,7 +220,7 @@ func (s *Settings) TaskFlag() (string, error) {
 	}
 	data, err := json.Marshal(out)
 	if err != nil {
-		return "", fmt.Errorf("--settings: %w", err)
+		return "", errs.Errorf("--settings: %w", err)
 	}
 	return string(data), nil
 }
@@ -233,7 +233,7 @@ func ParseTaskFlag(raw string, shared bool) (*Settings, error) {
 	}
 	var s Settings
 	if err := decodeSettings([]byte(raw), &s); err != nil {
-		return nil, fmt.Errorf("invalid --settings: %w", err)
+		return nil, errs.Errorf("invalid --settings: %w", err)
 	}
 	var not []string
 	s.eachKey(func(key string, v reflect.Value) {
@@ -242,16 +242,16 @@ func ParseTaskFlag(raw string, shared bool) (*Settings, error) {
 		}
 	})
 	if len(not) > 0 {
-		return nil, fmt.Errorf("--settings: this server does not take %s from a conversation", strings.Join(not, ", "))
+		return nil, errs.Errorf("--settings: this server does not take %s from a conversation", strings.Join(not, ", "))
 	}
 	for name := range s.Env {
 		if ownVariable(name) {
-			return nil, fmt.Errorf("--settings: env cannot change %s for one conversation", termtext.Printable(name))
+			return nil, errs.Errorf("--settings: env cannot change %s for one conversation", termtext.Printable(name))
 		}
 	}
 	if s.Sandbox != nil {
-		if errs := s.Sandbox.check(); len(errs) > 0 {
-			return nil, fmt.Errorf("invalid --settings: %w", errors.Join(errs...))
+		if bad := s.Sandbox.check(); len(bad) > 0 {
+			return nil, errs.Errorf("invalid --settings: %w", errors.Join(bad...))
 		}
 	}
 	return &s, nil
@@ -306,7 +306,7 @@ func readFlagArg(arg string) ([]byte, error) {
 	}
 	b, err := os.ReadFile(arg)
 	if err != nil {
-		return nil, fmt.Errorf("settings file not found: %s", arg)
+		return nil, errs.Errorf("settings file not found: %s", arg)
 	}
 	return b, nil
 }

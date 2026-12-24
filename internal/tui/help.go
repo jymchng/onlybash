@@ -8,7 +8,7 @@ import (
 
 func (m *model) shortcutGuide(width int) string {
 	keys := []string{"! for shell mode", "/ for commands", "ctrl+f to search", "ctrl+r to search history", "ctrl+g to edit in $EDITOR", "ctrl+v to paste images", "← for agents", "shift+tab to cycle modes", "ctrl+s to stash prompt", "ctrl+o to view latest agent", "esc to interrupt", "ctrl+x ctrl+s to send queued input", "? to toggle shortcuts"}
-	var b strings.Builder
+	var b textBuilder
 	cols := min(3, max(1, width/34))
 	cell := max(1, (width-2)/cols)
 	rows := (len(keys) + cols - 1) / cols
@@ -39,7 +39,7 @@ func (m *model) helpCommands() []slashCommand {
 
 func (m *model) renderHelpSheet(width int) string {
 	s, st := m.info, m.styles
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n  " + st.bold.Render("Help") + "  ")
 	for i, t := range s.tabs {
 		b.WriteString(tabLabel(st, t, i == s.tab) + " ")

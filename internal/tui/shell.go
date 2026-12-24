@@ -153,7 +153,7 @@ func (m *model) interruptShell() {
 func RenderShellCommand(o *Options, command string) string {
 	st := stylesFor(o)
 	lines := strings.Split(strings.TrimRight(command, "\n"), "\n")
-	var b strings.Builder
+	var b textBuilder
 	for i, l := range lines {
 		if i == 0 {
 			b.WriteString(st.accent.Render("!") + " " + l + "\n")
@@ -195,7 +195,7 @@ func RenderShellOutput(o *Options, d shellDoneMsg, width int) string {
 		lines = lines[:shellBlockLines]
 	}
 	room := max(10, min(width-5, previewCells))
-	var b strings.Builder
+	var b textBuilder
 	for i, l := range lines {
 		prefix := "     "
 		if i == 0 {
@@ -281,7 +281,7 @@ func shellTurnInput(d shellDoneMsg) string {
 	if d.err != nil {
 		stderr += d.err.Error()
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(shellTurnHead)
 	b.WriteString("<bash-input>" + d.command + "</bash-input>\n")
 	b.WriteString("<bash-stdout>" + clip(strings.TrimRight(d.stdout, "\n")) + "</bash-stdout>\n")

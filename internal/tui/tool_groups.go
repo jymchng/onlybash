@@ -122,7 +122,7 @@ func (m *model) expandToolGroups(body string) string {
 
 func (m *model) renderToolGroup(g *toolGroup) string {
 	if m.expandTools {
-		var b strings.Builder
+		var b textBuilder
 		for _, a := range g.acts {
 			b.WriteString(a.head)
 			b.WriteString(a.block)

@@ -13,10 +13,14 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
 
@@ -331,7 +335,7 @@ func scopeFlag(args []string) (scope string, rest []string, err error) {
 		switch a {
 		case "--user", "--project", "--local":
 			if scope != "" && scope != a[2:] {
-				return "", nil, fmt.Errorf("give one of --user, --project, --local")
+				return "", nil, errs.Errorf("give one of --user, --project, --local")
 			}
 			scope = a[2:]
 		default:
@@ -471,6 +475,14 @@ func configCheck(stdout, stderr io.Writer) int {
 	wd, _ := os.Getwd()
 	for _, d := range tui.DeadRules(tui.RuleSources{Dir: wd}) {
 		fmt.Fprintf(stdout, "⚠ %s\n", d.Text)
+	}
+	home, _ := os.UserHomeDir()
+	_, unread := skills.Discover(skills.Roots(config.Home(), home, config.ProjectFolders(wd)...))
+	for _, p := range agentdefs.Discover(agentdefs.Roots(config.Home(), home, wd)).Problems {
+		unread = append(unread, errors.New(p.String()))
+	}
+	for _, p := range unread {
+		fmt.Fprintf(stdout, "⚠ %s\n", termtext.Printable(p.Error())) // it has file names of the project
 	}
 	cfg, err := config.Load()
 	if err == nil {

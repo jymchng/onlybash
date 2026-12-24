@@ -5,7 +5,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
 )
@@ -650,7 +650,7 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 			}
 		}
 		if s.DefaultSessionBudgetUSD < 0 {
-			return nil, fmt.Errorf("settings %s: defaultSessionBudgetUsd must not be negative", p)
+			return nil, errs.Errorf("settings %s: defaultSessionBudgetUsd must not be negative", p)
 		}
 		own := merged.Sandbox
 		merged.merge(s)
@@ -989,7 +989,7 @@ func CleanupDays() (int, error) {
 	case d == nil || *d > 100_000:
 		return 0, nil
 	case *d < 1:
-		return 0, fmt.Errorf("cleanupPeriodDays is %d: want 1 or more days", *d)
+		return 0, errs.Errorf("cleanupPeriodDays is %d: want 1 or more days", *d)
 	}
 	return *d, nil
 }
@@ -1075,11 +1075,11 @@ func readKnown(path string) (*Settings, error) {
 		return &Settings{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("settings: %w", err)
+		return nil, errs.Errorf("settings: %w", err)
 	}
 	var s Settings
 	if err := decodeKnown(data, &s); err != nil {
-		return nil, fmt.Errorf("settings %s: %w", path, err)
+		return nil, errs.Errorf("settings %s: %w", path, err)
 	}
 	return &s, nil
 }
@@ -1125,7 +1125,7 @@ func editSettingsAt(path, key string, edit func(map[string]any)) error {
 		dec := json.NewDecoder(bytes.NewReader(data))
 		dec.UseNumber() // numbers go back as they were written
 		if err := dec.Decode(&raw); err != nil {
-			return fmt.Errorf("settings %s: %w", path, err)
+			return errs.Errorf("settings %s: %w", path, err)
 		}
 		_ = decodeSettings(data, &before) // a key it does not know is reported below
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -1146,14 +1146,14 @@ func editSettingsAt(path, key string, edit func(map[string]any)) error {
 	data := out.Bytes()
 	var check Settings
 	if err := decodeSettings(data, &check); err != nil {
-		return fmt.Errorf("%s: %w (see `onlybash config help` for keys)", key, err)
+		return errs.Errorf("%s: %w (see `onlybash config help` for keys)", key, err)
 	}
-	if errs := check.Check(); len(errs) > 0 {
+	if bad := check.Check(); len(bad) > 0 {
 		// Only values this edit touched block it; a problem already in the
 		// file is reported by `onlybash config check`, not here.
-		for _, e := range errs {
+		for _, e := range bad {
 			if strings.HasPrefix(e.Error(), key+":") || strings.HasPrefix(e.Error(), key+".") || strings.HasPrefix(key, strings.SplitN(e.Error(), ":", 2)[0]+".") {
-				return fmt.Errorf("%w (nothing written)", e)
+				return errs.Errorf("%w (nothing written)", e)
 			}
 		}
 	}
@@ -1267,7 +1267,7 @@ func (c *Comment) UnmarshalJSON(b []byte) error {
 	}
 	var many []string
 	if err := json.Unmarshal(b, &many); err != nil {
-		return fmt.Errorf("$comment must be a string or an array of strings")
+		return errs.Errorf("$comment must be a string or an array of strings")
 	}
 	*c = many
 	return nil
@@ -1289,7 +1289,7 @@ func ParseSettingsArg(arg string) (*Settings, error) {
 	}
 	var s Settings
 	if err := decodeSettings(data, &s); err != nil {
-		return nil, fmt.Errorf("invalid --settings: %w", err)
+		return nil, errs.Errorf("invalid --settings: %w", err)
 	}
 	return &s, nil
 }

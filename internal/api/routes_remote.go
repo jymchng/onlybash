@@ -13,11 +13,14 @@ import (
 const APIVersion = 1
 
 // Capabilities are what GET /v1/runtime/info says this server offers.
-var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "notices", "bundles", "messages.back", CapabilitySettings}
+var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "notices", "bundles", "messages.back", CapabilitySettings, CapabilityAgents}
 
 // CapabilitySettings says the server reads --settings from a task (metadata
 // "settings"); an older one would run without it.
 const CapabilitySettings = "settings"
+
+// CapabilityAgents says the same of --agents (metadata "agents").
+const CapabilityAgents = "agents"
 
 // maxBundleBytes caps POST /v1/remote/bundles (PRD-012).
 const maxBundleBytes = 200 << 20
@@ -44,6 +47,8 @@ func (s *Server) SetRemoteHosts(r RemoteHosts) { s.remote = r }
 
 // NewError is an API error with an HTTP status, for collaborators that
 // answer through these routes.
+//
+//go:noinline
 func NewError(status int, code, msg string) error {
 	return &apiError{Status: status, Code: code, Message: msg}
 }

@@ -199,7 +199,7 @@ func skillOrigin(k *skills.Skill, project string) string {
 func (m *model) renderSkillsSheet(width int) string {
 	s, st := m.skillsPanel, m.styles
 	vis := s.visible()
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	b.WriteString("  " + st.bold.Render("Skills") + "\n")
 	if s.loading || s.err != "" {
@@ -265,6 +265,11 @@ func (m *model) renderSkillsSheet(width int) string {
 	}
 	if s.cursor < len(vis) {
 		b.WriteString("\n  " + st.dim.Render(truncate("from "+skillOrigin(vis[s.cursor], projectDir(&m.opts)), max(10, width-4))) + "\n")
+		if un := vis[s.cursor].Unused; len(un) > 0 {
+			for _, l := range wrapText("fields without effect here: "+strings.Join(un, ", "), max(10, width-4)) {
+				b.WriteString("  " + st.yellow.Render(l) + "\n")
+			}
+		}
 	}
 	for _, p := range s.problems {
 		for _, l := range strings.Split(ansi.Wrap("⚠ "+termtext.Printable(p), max(10, width-4), "/"), "\n") { // names the file: whole

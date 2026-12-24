@@ -1,0 +1,29 @@
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;241m · standin-1[39m
+[38;5;241m/tmp/demo[39m
+
+[38;5;205m[48;5;236m❯ [39m/clear [49m
+[38;5;241m  ⎿  New conversation, with an empty context. The earlier one is kept; to go back to it:[39m
+     [38;5;241m/resume ses_my1nbly21b2178eaa8e6f53f[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: touch b.txt [49m
+
+[38;5;205m● [39mBash[38;5;241m(touch b.txt)[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [1mBash command[0m
+
+  touch b.txt
+
+  Do you want to proceed?
+
+  [38;5;37m❯[39m [38;5;241m1. [38;5;37mYes[39m
+       use a better name█
+    [38;5;241m2. [39mYes, and don't ask again for `touch` commands this session
+    [38;5;241m3. [39mYes, and don't ask again in this project
+       [38;5;241msaves Bash(touch b.txt) in .onlybash/settings.local.json[39m
+    [38;5;241m4. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;241menter to send · tab to close · esc to decline[39m

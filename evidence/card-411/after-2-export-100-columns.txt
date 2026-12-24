@@ -1,0 +1,27 @@
+
+❯ slow: 30
+
+● Slow line 1.
+  Slow line 2.
+  Slow line 3.
+  Slow line 4.
+  Slow line 5.
+
+■ Interrupted
+
+❯ run: for i in 1 2 3; do echo test $i passed; done; sleep 30
+
+● Tool: bash
+    command: for i in 1 2 3; do echo test $i passed; done; sleep 30
+  ⎿ duration_ms: 1595
+    error: command interrupted
+    exit_code: -1
+    ok: false
+    output_truncated: false
+    stdout:
+      test 1 passed
+      test 2 passed
+      test 3 passed
+    timed_out: false
+
+■ Interrupted

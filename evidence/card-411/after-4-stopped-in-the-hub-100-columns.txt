@@ -1,0 +1,30 @@
+› Session ses_my1ntcua1f416ec4043f3e1f
+
+❯ slow: 30
+
+● Slow line 1.
+  Slow line 2.
+  Slow line 3.
+  Slow line 4.
+  Slow line 5.
+  Slow line 6.
+  Slow line 7.
+  Slow line 8.
+  Slow line 9.
+  Slow line 10.
+  Slow line 11.
+  Slow line 12.
+
+■ Interrupted, what should the Agent do?
+
+
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────────────── slow: 30 ─
+❯ Message @onlybash-cli…
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to stop · ← 1 agent
+

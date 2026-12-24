@@ -17,6 +17,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/export"
 )
 
@@ -83,7 +84,7 @@ func exportPath(name string) (string, error) {
 		name = home + rest
 	}
 	if fi, err := os.Stat(name); err == nil && fi.IsDir() {
-		return "", fmt.Errorf("%s is a folder; add a file name", name)
+		return "", errs.Errorf("%s is a folder; add a file name", name)
 	}
 	if filepath.Ext(name) == "" {
 		name += ".txt"
@@ -122,9 +123,9 @@ func (m *model) exportTo(command, path string, all, replace bool) tea.Cmd {
 }
 
 // errTooLong stops an export the clipboard is not meant for.
-var errTooLong = fmt.Errorf("it is longer than %s, too long for the clipboard; export it to a file", export.Size(clipboardMax))
+var errTooLong = errs.Errorf("it is longer than %s, too long for the clipboard; export it to a file", export.Size(clipboardMax))
 
-type limitedText struct{ strings.Builder }
+type limitedText struct{ textBuilder }
 
 func (b *limitedText) Write(p []byte) (int, error) {
 	if b.Len()+len(p) > clipboardMax {

@@ -178,3 +178,20 @@ func TestConfigSetRestartHint(t *testing.T) {
 		t.Errorf("add-provider: %d %q %q", code, out, errOut)
 	}
 }
+
+// Card #418: a restriction in a skill or agent file that cannot be read is named.
+func TestCLIConfigCheckNamesUnreadHeaders(t *testing.T) {
+	_, project := configHome(t)
+	t.Setenv("HOME", t.TempDir())
+	for file, field := range map[string]string{"skills/s/SKILL.md": "disable-model-invocation: maybe", "commands/c.md": "user-invocable: maybe", "agents/a.md": "permissionMode: maybe"} {
+		file = filepath.Join(project, ".claude", filepath.FromSlash(file))
+		os.MkdirAll(filepath.Dir(file), 0o755)
+		os.WriteFile(file, []byte("---\nname: s\ndescription: d\n"+field+"\n---\nx\n"), 0o600)
+	}
+	_, out, _ := run("config", "check")
+	for _, want := range []string{`SKILL.md: disable-model-invocation: "maybe" is not true or false, so it counts as true`, `c.md: user-invocable: "maybe"`, `a.md: permissionMode "maybe"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+}
