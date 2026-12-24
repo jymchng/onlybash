@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -269,14 +270,14 @@ func Plugins(projectDir string) (list []*plugins.Plugin, problems []error) {
 	store := PluginStore()
 	st, err := store.State()
 	if err != nil {
-		return nil, []error{fmt.Errorf("plugins are off: %w", err)}
+		return nil, []error{errs.Errorf("plugins are off: %w", err)}
 	}
 	if len(st.Plugins) == 0 {
 		return nil, nil
 	}
 	set, err := readPluginSettings(projectDir)
 	if err != nil {
-		return nil, []error{fmt.Errorf("plugins are off: %w", err)}
+		return nil, []error{errs.Errorf("plugins are off: %w", err)}
 	}
 	ids := make([]string, 0, len(st.Plugins))
 	for id := range st.Plugins {
@@ -294,15 +295,15 @@ func Plugins(projectDir string) (list []*plugins.Plugin, problems []error) {
 			continue
 		}
 		if other := names[p.Name]; other != "" {
-			problems = append(problems, PluginProblem{Plugin: id, error: fmt.Errorf("plugin %s is not loaded: %s has the same name; disable one", id, other)})
+			problems = append(problems, PluginProblem{Plugin: id, error: errs.Errorf("plugin %s is not loaded: %s has the same name; disable one", id, other)})
 			continue
 		}
 		names[p.Name] = id
 		for _, s := range p.Problems {
-			problems = append(problems, PluginProblem{Plugin: id, error: fmt.Errorf("plugin %s: %s", id, s)})
+			problems = append(problems, PluginProblem{Plugin: id, error: errs.Errorf("plugin %s: %s", id, s)})
 		}
 		if err := p.EnsureData(); err != nil {
-			problems = append(problems, PluginProblem{Plugin: id, error: fmt.Errorf("plugin %s: %w", id, err)})
+			problems = append(problems, PluginProblem{Plugin: id, error: errs.Errorf("plugin %s: %w", id, err)})
 		}
 		list = append(list, p)
 	}
@@ -315,17 +316,17 @@ func DirPlugins(ctx context.Context, dirs []string, projectDir string) (list []*
 		inline := fmt.Sprintf("inline[%d]", i) // it has no name yet
 		t, err := plugins.ScanDir(ctx, d)
 		if err != nil {
-			problems = append(problems, PluginProblem{Plugin: inline, Path: d, error: fmt.Errorf("--plugin-dir %s: %w", d, err)})
+			problems = append(problems, PluginProblem{Plugin: inline, Path: d, error: errs.Errorf("--plugin-dir %s: %w", d, err)})
 			continue
 		}
 		id := plugins.ID(filepath.Base(d), plugins.InlineMarketplace)
 		p, err := plugins.LoadDir(t, plugins.DataDir(PluginStore().Root, id), projectDir)
 		if err != nil {
-			problems = append(problems, PluginProblem{Plugin: inline, Path: d, error: fmt.Errorf("--plugin-dir %s: %w", d, err)})
+			problems = append(problems, PluginProblem{Plugin: inline, Path: d, error: errs.Errorf("--plugin-dir %s: %w", d, err)})
 			continue
 		}
 		for _, s := range p.Problems {
-			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: fmt.Errorf("--plugin-dir %s: %s", d, s)})
+			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: errs.Errorf("--plugin-dir %s: %s", d, s)})
 		}
 		if err := p.EnsureData(); err != nil {
 			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: err})
@@ -375,6 +376,8 @@ type PluginHooks struct {
 	ID   string
 	Root string
 	Hash string // of the whole plugin, as approved
+	// Version is the plugins.HookVersion of its approval; 0 before 4.
+	Version int
 	// Sources are its hooks. The person saw them when they approved the
 	// plugin, so they take no second approval.
 	Sources []plugins.HookSource
@@ -402,7 +405,7 @@ func PluginHookSources(projectDir string, user, project bool) ([]PluginHooks, er
 	var out []PluginHooks
 	for _, id := range slices.Sorted(maps.Keys(st.Plugins)) {
 		r := st.Plugins[id]
-		h := PluginHooks{ID: id, Root: filepath.Join(store.Root, filepath.FromSlash(r.Dir)), Hash: r.Hash, Verify: func() error { return store.Verify(r) }}
+		h := PluginHooks{ID: id, Root: filepath.Join(store.Root, filepath.FromSlash(r.Dir)), Hash: r.Hash, Version: r.HookVersion, Verify: func() error { return store.Verify(r) }}
 		if !set.hooksOn(id, r, user, project) {
 			// A project file that cannot be read may ask for this one.
 			if setErr == nil || !project || !r.ApprovedIn(set.key) {
@@ -526,11 +529,11 @@ func pluginScopeFile(scope, projectDir string) (path, project string, err error)
 			path = local
 		}
 		if projectDir == "" || samePath(path, SettingsPath()) {
-			return "", "", fmt.Errorf("there is no project here for --scope %s", scope)
+			return "", "", errs.Errorf("there is no project here for --scope %s", scope)
 		}
 		return path, projectKey(projectDir), nil
 	}
-	return "", "", fmt.Errorf("unknown scope %q (want user, project or local)", scope)
+	return "", "", errs.Errorf("unknown scope %q (want user, project or local)", scope)
 }
 
 func setPluginState(path, id string, on *bool) error {
@@ -609,7 +612,7 @@ func SetPluginEnabled(ctx context.Context, projectDir, scope, id string, on bool
 		return err
 	}
 	if _, ok := st.Plugins[id]; !ok {
-		return fmt.Errorf("%s is not installed", plugins.Clean(id))
+		return errs.Errorf("%s is not installed", plugins.Clean(id))
 	}
 	if on {
 		if err := PluginStore().Allow(ctx, id, project); err != nil {
@@ -656,9 +659,9 @@ func ResolvePluginID(name string) (string, error) {
 	sort.Strings(hits)
 	switch len(hits) {
 	case 0:
-		return "", fmt.Errorf("no installed plugin %q", plugins.Clean(name))
+		return "", errs.Errorf("no installed plugin %q", plugins.Clean(name))
 	case 1:
 		return hits[0], nil
 	}
-	return "", fmt.Errorf("%q could be any of: %s", name, strings.Join(hits, ", "))
+	return "", errs.Errorf("%q could be any of: %s", name, strings.Join(hits, ", "))
 }

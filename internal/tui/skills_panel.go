@@ -199,7 +199,7 @@ func skillOrigin(k *skills.Skill, project string) string {
 func (m *model) renderSkillsSheet(width int) string {
 	s, st := m.skillsPanel, m.styles
 	vis := s.visible()
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	b.WriteString("  " + st.bold.Render("Skills") + "\n")
 	if s.loading || s.err != "" {

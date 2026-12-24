@@ -21,6 +21,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // parkedAgents is what the agent panel had of a conversation left.
@@ -199,7 +200,7 @@ func sessionWithModel(ctx context.Context, c *client.Client, agentID, from strin
 	}
 	if err := c.SetSessionModel(ctx, made.ID, s.Model, s.Provider); err != nil {
 		_ = c.DeleteSession(context.WithoutCancel(ctx), made.ID)
-		return "", fmt.Errorf("keep the model of the conversation before: %w", err)
+		return "", errs.Errorf("keep the model of the conversation before: %w", err)
 	}
 	return made.ID, nil
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -69,7 +70,7 @@ func trustFolder(args []string, in io.Reader, stdout, stderr io.Writer) (folder 
 	revoke := fs.Bool("revoke", false, "")
 	err := fs.Parse(args)
 	if err == nil && (fs.NArg() > 1 || *revoke && *hash != "") {
-		err = fmt.Errorf("too many arguments")
+		err = errs.Errorf("too many arguments")
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "onlybash trust: %v\n\n%s\n", err, trustUsage)
@@ -82,7 +83,7 @@ func trustFolder(args []string, in io.Reader, stdout, stderr io.Writer) (folder 
 	if st, err := os.Stat(dir); err != nil {
 		return "", fail(stderr, err)
 	} else if !st.IsDir() {
-		return "", fail(stderr, fmt.Errorf("%s is not a folder", dir))
+		return "", fail(stderr, errs.Errorf("%s is not a folder", dir))
 	}
 	if *revoke {
 		if err := config.ForgetFolder(dir); err != nil {

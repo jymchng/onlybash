@@ -3,11 +3,12 @@ package config
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // SandboxSettings is settings "sandbox" (PRD-060). Without "mode" the object
@@ -79,14 +80,14 @@ func hasSandboxMode(raw json.RawMessage) bool {
 }
 
 func (s *SandboxSettings) check() []error {
-	var errs []error
+	var found []error
 	oneOf := func(key, val string, want ...string) {
 		for _, w := range want {
 			if val == w {
 				return
 			}
 		}
-		errs = append(errs, fmt.Errorf("sandbox.%s: %q is not valid (want %s)", key, val, strings.Join(want, ", ")))
+		found = append(found, errs.Errorf("sandbox.%s: %q is not valid (want %s)", key, val, strings.Join(want, ", ")))
 	}
 	oneOf("mode", s.Mode, sandboxOff, sandboxReadOnly, sandboxWorkspaceWrite)
 	if s.Backend != "" {
@@ -99,15 +100,15 @@ func (s *SandboxSettings) check() []error {
 		for _, p := range paths {
 			switch {
 			case p != "~" && !strings.HasPrefix(p, "~/") && !filepath.IsAbs(p):
-				errs = append(errs, fmt.Errorf("sandbox.filesystem.%s: %q is not valid (want an absolute path or one starting with ~/)", key, p))
+				found = append(found, errs.Errorf("sandbox.filesystem.%s: %q is not valid (want an absolute path or one starting with ~/)", key, p))
 			case strings.ContainsAny(p, "*?["):
-				errs = append(errs, fmt.Errorf("sandbox.filesystem.%s: %q is not valid (patterns are not supported)", key, p))
+				found = append(found, errs.Errorf("sandbox.filesystem.%s: %q is not valid (patterns are not supported)", key, p))
 			case key == "allowWrite" && filepath.Clean(p) == "/":
-				errs = append(errs, fmt.Errorf("sandbox.filesystem.%s: %q is not valid (it would turn the sandbox off)", key, p))
+				found = append(found, errs.Errorf("sandbox.filesystem.%s: %q is not valid (it would turn the sandbox off)", key, p))
 			}
 		}
 	}
-	return errs
+	return found
 }
 
 // under puts the managed settings m over the user's s. When m turns the
@@ -207,7 +208,7 @@ func sandboxSetting(tries int) (*SandboxSettings, error) {
 				if object, has := hasKey(data, "sandbox"); object && !has {
 					return nil // whatever is wrong, no sandbox was asked for
 				}
-				return fmt.Errorf("cannot tell whether commands must be sandboxed: %w", err)
+				return errs.Errorf("cannot tell whether commands must be sandboxed: %w", err)
 			}
 			if s.Sandbox != nil {
 				if errs := s.Sandbox.check(); len(errs) > 0 {

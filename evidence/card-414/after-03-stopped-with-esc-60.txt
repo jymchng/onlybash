@@ -1,0 +1,26 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  limited-8
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-414/r60/p…
+
+❯ hello
+
+✗ standin accepts no more requests for now (HTTP 429). Wait
+  a little and send it again, or pick another model with
+  /model. standin says: Too many requests
+
+∷ the request was rate limited · wait before retrying or use
+  /model
+
+❯ hello again
+
+■ Interrupted, what should the Agent do?
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

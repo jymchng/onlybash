@@ -17,6 +17,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // modelPicker is the /model sheet.
@@ -113,7 +114,7 @@ func (m *model) openModelPicker() tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
 		p.loading = false
-		p.err = fmt.Errorf("no API client configured")
+		p.err = errs.Errorf("no API client configured")
 		return nil
 	}
 	targetSession, targetAgent := p.targetSession, p.targetAgent
@@ -387,7 +388,7 @@ func (m *model) setModel(provider, modelID, scope string) tea.Cmd {
 	return func() tea.Msg {
 		result := modelSetMsg{provider: provider, model: modelID, scope: scope, target: targetSession}
 		if c == nil {
-			result.err = fmt.Errorf("no API client configured")
+			result.err = errs.Errorf("no API client configured")
 			return result
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -439,7 +440,7 @@ func (m *model) renderModelPicker(width, height int) string {
 		width = 80
 	}
 	p := m.picker
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
 	curProvider, curModel := firstNonEmptyStr(m.provider, "?"), m.opts.Model
 	if p != nil {
@@ -538,7 +539,7 @@ func (m *model) renderModelPicker(width, height int) string {
 // pickerLine is not inlined: a copy for each line made the binary larger.
 //
 //go:noinline
-func pickerLine(b *strings.Builder, text string) { b.WriteString("  " + text + "\n") }
+func pickerLine(b *textBuilder, text string) { b.WriteString("  " + text + "\n") }
 
 func (m *model) pickerHeader(p *client.ProviderModels, width int) string {
 	st := m.styles

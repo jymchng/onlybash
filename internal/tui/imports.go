@@ -57,7 +57,7 @@ const instructionsAdvice = "Shorten long files, or move what concerns only some 
 // may not load, a line each. A missing file is no reason for one: many an @
 // in a text names none.
 func ImportsLeftOut(data map[string]any) string {
-	var b strings.Builder
+	var b textBuilder
 	ask := false
 	for _, r := range importRows(data) {
 		if r.why == "" || r.why == memory.ImportMissing || r.why == runtime.NoRoom {

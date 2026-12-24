@@ -64,7 +64,7 @@ func (a *answerLayout) add(line string) {
 // starts, breaking as layoutText does. full is false when s ends before the
 // line does.
 func wrapLine(s string, width int) (line string, next int, full bool) {
-	var b strings.Builder
+	var b textBuilder
 	cells := 0
 	for i := 0; i < len(s); {
 		r, size := utf8.DecodeRuneInString(s[i:])

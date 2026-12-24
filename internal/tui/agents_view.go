@@ -203,7 +203,7 @@ func (m *model) agentViewBody(width int) string {
 	if e == nil {
 		return ""
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(m.agentViewOrigin(*e))
 	v := m.view
 	if v != nil && v.replay != nil && len(v.replay.order) > 0 {
@@ -311,7 +311,7 @@ func (p *transcriptPart) follow(calls map[string]string, results map[string]map[
 
 // render draws the part. results holds every known result by call id.
 func (p *transcriptPart) render(o *Options, results map[string]map[string]any, width int) string {
-	var b strings.Builder
+	var b textBuilder
 	p.calls, p.orphans, p.open = map[string]string{}, map[string]bool{}, map[string]bool{}
 	names, done := map[string]string{}, map[string]bool{}
 	maps.Copy(names, p.names)
