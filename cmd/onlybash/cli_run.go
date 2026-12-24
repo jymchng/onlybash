@@ -99,6 +99,10 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			}
 		case "model.fallback":
 			say(stderr, "⚠ %s\n", tui.Fallback(ev.Data))
+		case "skill.model":
+			if said, problem := tui.SkillModel(ev.Data); problem {
+				say(stderr, "⚠ %s\n", said)
+			}
 		case "model.effort_off":
 			fmt.Fprintf(stderr, "⚠ %s\n", tui.EffortOff(ev.Data))
 		case "budget.unpriced":

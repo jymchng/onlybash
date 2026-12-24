@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -44,6 +45,7 @@ const (
 	ScopeUser    Scope = "user"
 	ScopeProject Scope = "project"
 	ScopePlugin  Scope = "plugin"
+	ScopeFlag    Scope = "flag" // --agents: the person's, like ScopeUser
 )
 
 // Root is one folder searched for definitions.
@@ -129,6 +131,17 @@ type Definition struct {
 	Model          string              `json:"model,omitempty"`
 	Effort         string              `json:"effort,omitempty"`
 	Isolation      string              `json:"isolation,omitempty"`
+	// MaxTurns ends the agent after so many turns; 0 is no limit.
+	MaxTurns int `json:"max_turns,omitempty"`
+	// Skills are loaded before its first turn.
+	Skills []string `json:"skills,omitempty"`
+	// MCPServers are names of configured servers.
+	MCPServers []string `json:"mcp_servers,omitempty"`
+	// Memory says where the notes of its own are: user, project or local.
+	Memory string `json:"memory,omitempty"`
+	// OmitClaudeMd leaves out the instruction files.
+	OmitClaudeMd bool   `json:"omit_claude_md,omitempty"`
+	Color        string `json:"color,omitempty"`
 	// Warnings are fields without effect.
 	Warnings []string `json:"warnings,omitempty"`
 	// Prompt is the file's body.
@@ -289,10 +302,16 @@ func Parse(text string) (Definition, error) {
 		def.Name = ""
 		return def, errors.New("name is required: letters, digits, - and _, at most 64")
 	}
-	bad := func(err error) (Definition, error) { return Definition{Name: def.Name}, err }
 	if err := checkRestrictions(text); err != nil {
-		return bad(err)
+		return Definition{Name: def.Name}, err
 	}
+	return define(def.Name, meta, body)
+}
+
+// define makes a definition of its fields. With an error it has only the name.
+func define(name string, meta map[string]string, body string) (def Definition, err error) {
+	def.Name = name
+	bad := func(err error) (Definition, error) { return Definition{Name: name}, err }
 	if def.Description = oneLine(meta["description"]); def.Description == "" {
 		return bad(errors.New("description is required"))
 	}
@@ -328,10 +347,41 @@ func Parse(text string) (Definition, error) {
 	default:
 		warn("isolation %q is not worktree or none; ignored", i)
 	}
+	if raw, ok := meta["maxTurns"]; ok {
+		// A limit that cannot be read must not become none.
+		if def.MaxTurns, err = strconv.Atoi(raw); err != nil || def.MaxTurns < 1 {
+			return bad(errs.Errorf("maxTurns %q is not a number above 0", cut(raw, 80)))
+		}
+	}
+	def.Skills = names(meta["skills"])
+	if raw := meta["mcpServers"]; writtenOut(raw) {
+		warn("mcpServers: a server written out here is not started: put it into the MCP configuration, and only its name here")
+	} else {
+		def.MCPServers = names(raw)
+	}
+	switch v := strings.ToLower(meta["memory"]); v {
+	case "", "user", "project", "local":
+		def.Memory = v
+	default:
+		warn("memory %q is not user, project or local; ignored", cut(v, 80))
+	}
+	if raw, ok := meta["omitClaudeMd"]; ok {
+		var known bool
+		if def.OmitClaudeMd, known = frontmatter.Bool(raw); !known {
+			warn("omitClaudeMd %q is not true or false; ignored", cut(raw, 80))
+		}
+	}
+	switch v := strings.ToLower(meta["color"]); v {
+	case "", "red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan":
+		def.Color = v
+	default:
+		warn("color %q is not red, blue, green, yellow, purple, orange, pink or cyan; ignored", cut(v, 80))
+	}
 	var unknown []string
 	for k := range meta {
 		switch k {
-		case "name", "description", "tools", "disallowedTools", "permissionMode", "model", "effort", "isolation", "background", "color":
+		case "name", "description", "tools", "disallowedTools", "permissionMode", "model", "effort", "isolation", "background", "color",
+			"maxTurns", "skills", "mcpServers", "memory", "omitClaudeMd":
 		default:
 			unknown = append(unknown, k)
 		}
@@ -346,6 +396,19 @@ func Parse(text string) (Definition, error) {
 		warn("the instructions are longer than %d KiB; the rest is left out", maxPromptBytes>>10)
 	}
 	return def, nil
+}
+
+// names reads a list of names in any form: [a, b], "- a" lines, or a, b.
+func names(raw string) []string {
+	if !strings.HasPrefix(raw, "[") {
+		raw = "[" + raw + "]"
+	}
+	return frontmatter.List(raw)
+}
+
+// writtenOut reports whether mcpServers has more than names: "slack: …".
+func writtenOut(raw string) bool {
+	return strings.Contains(raw, ": ") || strings.HasSuffix(raw, ":") || strings.Contains(raw, ":,") || strings.ContainsAny(raw, "{}")
 }
 
 // restricting are the fields that take something away. A mistake in one

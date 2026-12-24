@@ -157,6 +157,9 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--max-turns N` | With `-p`: the most model turns (omitted = unlimited); a run that hits it ends with `error_max_turns` |
 | `--system-prompt TEXT` | Replace OnlyBash's system prompt for this conversation (project instructions and notes still follow) |
 | `--append-system-prompt TEXT` | Add text to the end of the system prompt |
+| `--system-prompt-file FILE`, `--append-system-prompt-file FILE` | The same from a file. With the text option as well both count: the file, a blank line, the text. A file that cannot be read ends the start |
+| `--agents JSON` | Subagents for this conversation: `{"reviewer": {"description": "…", "prompt": "…", "tools": ["Read"]}}`, with the fields of [agent files](agents.md#from-the-command-line); with `-p` also the path of a JSON file |
+| `--autocompact auto\|TOKENS` | Compact this conversation at so many tokens: `200000`, `200k`, `1m`; a number from 100 to 1000 means thousands. `auto` is 400,000. Turns automatic compaction on and saves nothing. The managed settings and the [environment](configuration.md) go before it; `/autocompact` saves for later conversations and does not change this one |
 | `--json-schema SCHEMA` | With `-p`: the result must match this JSON Schema object; the agent delivers it through a `structured_output` tool, JSON output adds `structured_output` |
 | `-d`, `--debug[=FILTER]` | Log every API call (`api`) and streamed event (`events`) to `~/.onlybash/debug/<time>.log`; the path is printed on stderr. `--debug=api` keeps one category, `--debug='!events'` drops one |
 | `--debug-file PATH` | Write the debug log to PATH (turns `--debug` on) |

@@ -196,6 +196,8 @@ func readIn(root *os.Root, name string, limit int) (string, fs.FileInfo, bool, e
 // Notes is one project's editable, size-limited memory document.
 type Notes struct {
 	Dir string
+	// Agent is the subagent whose notes they are; "" for the project's.
+	Agent string
 }
 
 func (n Notes) File() File { return File{n.Dir, NoteFile, "Auto memory"} }

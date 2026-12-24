@@ -464,32 +464,6 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
-	provider, err := s.providerFor(agent.Provider)
-	if err != nil {
-		e.fail(ctx, task, err)
-		e.report(out, "", err)
-		return
-	}
-	if depth == 0 { // a subagent's are its parent's
-		e.reportSwitches(ctx, task, session)
-	}
-	if workdir == "" {
-		workdir = filepath.Join(ws, "workspace")
-	}
-	if !takenUp || !e.hasMode(session.ID) {
-		e.adoptTurnMode(task, session)
-	}
-	mode := permissionModeWith(e, task, session, perms)
-	extraDirs := taskExtraDirs(task, perms)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, taskFlag(task))
-	if err != nil {
-		e.fail(ctx, task, err)
-		e.report(out, "", err)
-		return
-	}
-	defer func() { _ = executor.Close() }()
-	e.reportUnenforced(ctx, task, session, agent)
-
 	var runSkills []skills.Skill
 	var runTools []runtime.ExternalTool
 	var about map[string]any
@@ -515,6 +489,34 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			about = s.ext.about(ctx, task.Metadata, servers)
 		}
 	}
+	if depth == 0 && task.Metadata[metaPhaseModel] == "" {
+		agent = e.skillModel(ctx, task, session, agent, runSkills)
+	}
+	provider, err := s.providerFor(agent.Provider)
+	if err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
+	}
+	if depth == 0 { // a subagent's are its parent's
+		e.reportSwitches(ctx, task, session)
+	}
+	if workdir == "" {
+		workdir = filepath.Join(ws, "workspace")
+	}
+	if !takenUp || !e.hasMode(session.ID) {
+		e.adoptTurnMode(task, session)
+	}
+	mode := permissionModeWith(e, task, session, perms)
+	extraDirs := taskExtraDirs(task, perms)
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, taskFlag(task))
+	if err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
+	}
+	defer func() { _ = executor.Close() }()
+	e.reportUnenforced(ctx, task, session, agent)
 
 	// The sandbox root is the project folder the client sent (or, without
 	// one, the session's workspace directory), matching the executor policy.
@@ -621,6 +623,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)
 		}
 	}
+	e.applyAgentFields(&cfg, task)
 	defs := e.agentDefs(task).Definitions
 	cfg.TaskAgents = agentdefs.List(defs)
 	if about != nil {

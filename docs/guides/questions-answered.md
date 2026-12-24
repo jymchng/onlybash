@@ -456,6 +456,13 @@ Start the server, open `/model` and press Enter on one of its models: they stand
 at the top. If the server is not running, `/model` says how to start it. More under
 [Local models](../configuration.md#local-models).
 
+## My skill comes from Claude Code. Does it work here?
+
+Open `/skills` and move to it. Fields of its header that do nothing in OnlyBash are
+named under it. `${CLAUDE_SKILL_DIR}` and the other variables, `arguments`,
+`when_to_use`, `model`, `effort` and `paths` work as described under
+[Skills](../skills-and-mcp.md#skills).
+
 ## Can I use OnlyBash with a screen reader?
 
 Yes: start it with `onlybash --ax-screen-reader`, or put

@@ -191,10 +191,16 @@ func autoMemoryPrompt(notes *memory.Notes, limit int) string {
 		return ""
 	}
 	text, truncated, err := notes.Read()
-	if err != nil || strings.TrimSpace(text) == "" {
+	if err != nil || strings.TrimSpace(text) == "" && notes.Agent == "" {
 		return ""
 	}
-	const header = "\n## Learned project notes\n\nThese notes are context from previous sessions. Follow current user and project instructions if they conflict.\n\n"
+	header := "\n## Learned project notes\n\nThese notes are context from previous sessions. Follow current user and project instructions if they conflict.\n\n"
+	if notes.Agent != "" {
+		header = "\n## Your notes\n\nThe tool auto_memory keeps notes that only the agent " + notes.Agent + " has, from one conversation to the next. Current user and project instructions go before them.\n\n"
+		if strings.TrimSpace(text) == "" {
+			text = "(empty so far)\n"
+		}
+	}
 	const marker = "\n[Notes truncated. Use auto_memory to read them.]\n"
 	room := limit - len(header) - len(marker)
 	if room <= 0 {
@@ -212,10 +218,14 @@ func autoMemoryPrompt(notes *memory.Notes, limit int) string {
 
 func (e *EngineImpl) autoMemoryTool(cfg *Config) tool {
 	const name = "auto_memory"
+	where := "in this project"
+	if a := cfg.AutoMemory.Agent; a != "" {
+		where = "of the agent " + a
+	}
 	return tool{
 		schema: model.ToolSchema{
 			Name:        name,
-			Description: "Read or save learned notes for future sessions in this project. Useful for durable user preferences, verified project facts, or recurring pitfalls. Keep credentials, private data, and temporary task details out of these notes. Call with no arguments to read the current Markdown and version. Supply content and version to replace the document (including any notes you want to retain).",
+			Description: "Read or save learned notes for future sessions " + where + ". Useful for durable user preferences, verified project facts, or recurring pitfalls. Keep credentials, private data, and temporary task details out of these notes. Call with no arguments to read the current Markdown and version. Supply content and version to replace the document (including any notes you want to retain).",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

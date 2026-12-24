@@ -2535,6 +2535,12 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
+	case "skill.model":
+		if said, problem := SkillModel(ev.Data); problem {
+			m.history = append(m.history, m.noticeLine(said))
+		} else {
+			m.history = append(m.history, RenderEvent(&m.opts, ev)+"\n")
+		}
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(&m.opts, ev))
 	case "budget.unpriced", "budget.warning", "storage.failed":
@@ -3264,6 +3270,10 @@ func runPlain(ctx context.Context, opts Options) error {
 			printLimit(os.Stderr, ev)
 		case "budget.unpriced", "budget.warning", "storage.failed", "model.effort_off", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
+		case "skill.model":
+			if said, problem := SkillModel(ev.Data); problem {
+				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+said)
+			}
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {
 				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)
