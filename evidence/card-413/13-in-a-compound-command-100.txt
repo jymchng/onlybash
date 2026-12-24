@@ -1,0 +1,30 @@
+OnlyBash v0.8.169 · standin-1
+/data/workspace/wt/tmp-413/run/proj
+
+❯ run: cat .env
+
+● Bash(cat .env)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 3s, ran 1 shell command · 1 failed
+
+● Stopped: you declined a permission prompt. What should OnlyBash do instead?
+
+✻ Brewed for 3s · 120 tokens
+
+❯ run: ls && cat main.go
+
+● Bash(ls && cat main.go)
+     (ctrl+b to run in background)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  ls && cat main.go
+
+  Do you want to proceed?
+
+    1. Yes
+  ❯ 2. Yes, and don't ask again for `cat` commands this session
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

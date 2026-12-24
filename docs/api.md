@@ -658,8 +658,8 @@ A change sends `session.changed` on `GET /v1/events/stream`.
 | `manual` | ask | ask unless read-only (`ls`, `git status`, `grep` …) | ask |
 | `acceptEdits` | run | ask unless read-only or `mkdir`/`touch`/`cp`/`mv` | ask |
 | `plan` | refused | read-only only | web runs, MCP asks |
-| `dontAsk` | refused | refused unless read-only | refused |
-| `bypassPermissions` | run | run | run |
+| `dontAsk` | refused | refused unless read-only (and no `ask` rule names it) | refused |
+| `bypassPermissions` | run | run | run (`ask` rules still prompt) |
 
 An `rm` or `rmdir` on the home folder, the disk or the working folder is asked
 about in `auto`, `manual`, `acceptEdits` and `bypassPermissions`, whatever the
@@ -672,7 +672,8 @@ bypass mode.
 
 The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
-`ask` rule prompts (except in bypass), an `allow` rule runs without a
+`ask` rule prompts (bypass included; where nobody can answer the call is refused
+and the result names the rule), an `allow` rule runs without a
 prompt (plan mode still refuses changes; in `dontAsk` it is the only way
 through). `Read(path)` and `Edit(path)` rules in `deny` and `ask` also apply to a `bash` command that names the file, as far as it can be [recognised](configuration.md#what-path-rules-see-in-a-command).
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those

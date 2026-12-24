@@ -1,0 +1,4 @@
+$ onlybash -p --permission-mode bypassPermissions "run: git push --dry-run origin main"
+The command said: {"error":"This action needs the user's permission (bypass permissions mode), and nobody can be asked here. The rule \"Bash(git push *)\" in the settings asks the user first. Report what you need to do
+$ onlybash -p --permission-mode bypassPermissions "run: echo hello"
+The command said: {"duration_ms":79,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hello\n","timed_out":false}

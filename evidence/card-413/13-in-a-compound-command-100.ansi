@@ -1,0 +1,30 @@
+[1mOnlyBash v0.8.169[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-413/run/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: cat .env [49m
+
+[38;5;205m● [39mBash[38;5;245m(cat .env)[39m
+  [38;5;245m⎿ [39m [38;5;203mInterrupted · What should OnlyBash do instead?[39m
+[38;5;245mThought for 3s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mStopped: you declined a permission prompt. What should OnlyBash do instead?
+
+[38;5;245m✻ Brewed for 3s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: ls && cat main.go
+
+[38;5;205m[49m● [39mBash[38;5;245m(ls && cat main.go)[39m
+     [38;5;245m(ctrl+b to run in background)[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [1mBash command[0m
+
+  ls && cat main.go
+
+  Do you want to proceed?
+
+    [38;5;245m1. [39mYes
+  [38;5;37m❯[39m [38;5;245m2. [38;5;37mYes, and don't ask again for `cat` commands this session[39m
+    [38;5;245m3. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;245m↑/↓ to navigate · enter to submit · esc to cancel[39m
+
