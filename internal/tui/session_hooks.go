@@ -127,7 +127,8 @@ func endSession(ctx context.Context, c *client.Client, session, task, reason str
 // EndSession is endSession for a command that is about to exit: it says on w
 // when the hooks take a while, and what they had to say. A cancelled ctx ends
 // the wait; when it was over before, a daemon that does not answer is not
-// waited for. It reports whether the daemon answered.
+// waited for. It reports whether the hooks are over: until then the session must
+// stay.
 func EndSession(ctx context.Context, c *client.Client, session, task, reason string, wait time.Duration, w io.Writer) bool {
 	if w == nil {
 		w = os.Stderr
@@ -146,7 +147,7 @@ func EndSession(ctx context.Context, c *client.Client, session, task, reason str
 	for _, msg := range messages {
 		fmt.Fprintln(w, "onlybash: "+termtext.Printable(msg))
 	}
-	return true
+	return end.Err() == nil
 }
 
 // answers reports whether the daemon is there and not stuck.
@@ -166,15 +167,15 @@ func endPrinted(ctx context.Context, o *Options, session string, turns ...string
 	}
 	stopPrinted(ctx, o, turns...)
 	last := turns[len(turns)-1]
-	there := true
+	over := true
 	if !o.Attached {
-		there = EndSession(ctx, o.Client, session, last, "other", endWait, o.Err)
+		over = EndSession(ctx, o.Client, session, last, "other", endWait, o.Err)
 	}
 	if !o.PrintResult || !o.NoPersistence {
 		return
 	}
-	if !there {
-		fmt.Fprintln(errOut(o), "warning: --no-session-persistence: the session was not deleted")
+	if !over {
+		fmt.Fprintln(errOut(o), "warning: --no-session-persistence: the session may not be deleted")
 		return
 	}
 	forgetRun(*o, session, last)

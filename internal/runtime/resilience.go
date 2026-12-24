@@ -30,7 +30,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 		resp, err = completeCapped(ctx, cfg.Provider, req, deltas)
 		if err == nil {
 			if first != nil {
-				st.notice = core.SwitchedModel(from, req.Model, rateLimited(first))
+				st.notice = core.SwitchedModel(from, req.Model)
 			}
 			return resp, sentAt, nil
 		}
@@ -56,19 +56,22 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 			switch {
 			case first != nil:
 				others = append(others, req.Model+" ("+truncateBytes(err.Error(), 200)+")")
-			case errors.Is(err, model.ErrUnavailable), errors.Is(err, model.ErrRateLimited):
+			case errors.Is(err, model.ErrUnavailable):
 				first = err
 			default:
 				return nil, sentAt, err
 			}
-			next := st.nextModel()
+			next := ""
+			if !rateLimited(err) { // which ends the chain, as it begins none
+				next = st.nextModel()
+			}
 			if next == "" {
 				if len(others) > 0 {
 					first = errs.Errorf("%w · The fallback models did not answer either: %s", first, strings.Join(others, "; "))
 				}
 				return nil, sentAt, first
 			}
-			e.emit(cfg, "model.fallback", map[string]any{"from": req.Model, "to": next, "error": err.Error(), "rate_limited": rateLimited(err), "turn": st.turn})
+			e.emit(cfg, "model.fallback", map[string]any{"from": req.Model, "to": next, "error": err.Error(), "turn": st.turn})
 			agent := core.Agent{}
 			if cfg.Agent != nil {
 				agent = *cfg.Agent

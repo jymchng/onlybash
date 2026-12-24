@@ -154,17 +154,41 @@ func (e *Executor) SessionHook(ctx context.Context, sessionID string, in api.Ses
 	return &api.SessionHookResult{}, nil
 }
 
+// sessionEnd is one end of a session: due, then running, then done.
+type sessionEnd struct {
+	reason string
+	task   string        // the last turn, once its hooks run
+	done   chan struct{} // closed when res and err are there
+	res    *api.SessionHookResult
+	err    error
+}
+
+// finish says that nothing more comes of it, with what came.
+func (d *sessionEnd) finish(res *api.SessionHookResult, err error) {
+	d.res, d.err = res, err
+	close(d.done)
+}
+
 // endSession runs a session's SessionEnd hooks: once for each time it is
 // used, and after the work that goes on without its terminal.
 func (e *Executor) endSession(ctx context.Context, sessionID, reason string) (*api.SessionHookResult, error) {
 	e.mu.Lock()
-	e.endDue[sessionID] = reason
+	end := e.endDue[sessionID]
+	if end == nil {
+		end = &sessionEnd{done: make(chan struct{})}
+		e.endDue[sessionID] = end
+	}
+	end.reason = reason
 	e.mu.Unlock()
 	// Set first, then looked: a turn that ends in between sees it.
 	if e.sessionBusy(ctx, sessionID) {
 		return &api.SessionHookResult{Later: true}, nil
 	}
-	return e.runSessionEnd(ctx, sessionID)
+	e.runSessionEnd(ctx, sessionID)
+	// The turn that was just over may have been first: its hooks are this
+	// caller's too. Their time limit bounds the wait.
+	<-end.done
+	return end.res, end.err
 }
 
 // sessionBusy reports whether a turn or a goal-max run still works in it.
@@ -195,39 +219,64 @@ func (e *Executor) turnOver(ctx context.Context, sessionID string) {
 	if !due || e.sessionBusy(ctx, sessionID) {
 		return
 	}
-	res, err := e.runSessionEnd(ctx, sessionID)
-	if err != nil {
-		slog.Warn("SessionEnd hooks", "session_id", sessionID, "err", err)
+	end := e.runSessionEnd(ctx, sessionID)
+	if end == nil {
 		return
 	}
-	for _, m := range res.Messages {
+	if end.err != nil {
+		slog.Warn("SessionEnd hooks", "session_id", sessionID, "err", end.err)
+		return
+	}
+	for _, m := range end.res.Messages {
 		slog.Warn(m, "session_id", sessionID)
 	}
 }
 
-func (e *Executor) runSessionEnd(ctx context.Context, sessionID string) (*api.SessionHookResult, error) {
+// runSessionEnd runs the hooks of the end that is due and returns it, done; nil
+// when another caller took it.
+func (e *Executor) runSessionEnd(ctx context.Context, sessionID string) *sessionEnd {
 	last := newestTopLevelTask(ctx, e.srv.Store, sessionID)
 	e.mu.Lock()
-	reason, due := e.endDue[sessionID]
-	delete(e.endDue, sessionID)
-	if !due || last == nil || e.ended[sessionID] == last.ID {
+	end, before := e.endDue[sessionID], e.ended[sessionID]
+	if end == nil {
 		e.mu.Unlock()
-		return &api.SessionHookResult{}, nil
+		return nil
 	}
-	e.ended[sessionID] = last.ID
+	delete(e.endDue, sessionID)
+	if last == nil || before != nil && before.task == last.ID {
+		e.mu.Unlock()
+		res, err := &api.SessionHookResult{}, error(nil)
+		if last != nil {
+			select {
+			case <-before.done: // told already
+			default:
+				<-before.done // still running: nobody may take the session away
+				res, err = before.res, before.err
+			}
+		}
+		end.finish(res, err)
+		return end
+	}
+	end.task = last.ID
+	e.ended[sessionID] = end
 	e.mu.Unlock()
 	e.asyncHooks.End(sessionID)
+	end.finish(e.sessionEndHooks(ctx, sessionID, last, end))
+	return end
+}
+
+func (e *Executor) sessionEndHooks(ctx context.Context, sessionID string, last *core.Task, end *sessionEnd) (*api.SessionHookResult, error) {
+	res := &api.SessionHookResult{}
 	session, err := e.srv.Store.GetSession(ctx, sessionID)
 	if err != nil {
 		return nil, err
 	}
 	run, req, err := e.sessionHooks(ctx, session, last)
 	if err != nil || run == nil {
-		return &api.SessionHookResult{}, err
+		return res, err
 	}
 	r := req(hooks.SessionEnd)
-	r.Kind = reason
-	res := &api.SessionHookResult{}
+	r.Kind = end.reason
 	run.Run(ctx, r, hookMessages(&res.Messages))
 	return res, nil
 }
@@ -235,6 +284,9 @@ func (e *Executor) runSessionEnd(ctx context.Context, sessionID string) (*api.Se
 // sessionContinues forgets an end that was due: a person is back.
 func (e *Executor) sessionContinues(sessionID string) {
 	e.mu.Lock()
-	delete(e.endDue, sessionID)
-	e.mu.Unlock()
+	defer e.mu.Unlock()
+	if end := e.endDue[sessionID]; end != nil {
+		delete(e.endDue, sessionID)
+		end.finish(&api.SessionHookResult{}, nil)
+	}
 }

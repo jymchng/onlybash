@@ -202,6 +202,9 @@ GET /v1/mcp?project_dir=/home/me/app
 ```
 
 `tool_loading` is `on-demand` for a server so configured and absent otherwise.
+A connected server has `resources` (`uri`, `name`, `description`, `mimeType`), those a
+person can mention as `@name:uri`, and `prompts` (`name`, `description`, `arguments` with
+`name` and `required`), which run as `/name:prompt`; at most 1,000 of each.
 `state` is `connected`, `failed`, `needs-approval` or `disabled`. A project
 server has an `approval_hash`, what an approval of it covers; one that changed
 after its approval is `needs-approval` with the reason in `error`. A connected
@@ -1070,9 +1073,9 @@ the files. A picture that is missing or over the limits becomes
 
 Task metadata `fallback_model` (comma separated) lists models the runtime
 goes on with, in order, when the turn's model is not available: its server
-failed, was overloaded or limited the rate until the retries ran out, or it
-does not exist. It goes before the setting `fallbackModel`. Each switch emits
-`model.fallback` (`from`, `to`, `error`, `rate_limited`, `turn`; or `restricted: true` when the settings do not allow `from`); the task stays on the model
+failed or was overloaded until the retries ran out, or it does not exist. A
+rate limit (429) changes no model. It goes before the setting `fallbackModel`. Each switch emits
+`model.fallback` (`from`, `to`, `error`, `turn`; or `restricted: true` when the settings do not allow `from`); the task stays on the model
 that answers, and the next one begins with its own model again. The first reply of the other
 model carries the sentence for it as `notice` in the transcript. A
 lost connection, a refused key, an invalid request and a prompt that is too
