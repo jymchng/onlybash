@@ -260,6 +260,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetProviderSettings(s.settings)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.defaultModel)
+	apiSrv.SetPersonCheck(notAPerson)
 	reg := opts.Remote
 	if reg == nil {
 		reg = remote.FromSettings()

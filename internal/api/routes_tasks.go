@@ -6,10 +6,12 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -46,6 +48,25 @@ func (s *Server) mountTaskRoutes(r chi.Router) {
 	r.Get("/tasks/{task_id}/subagents", s.listTaskSubagents)
 }
 
+// SetPersonCheck installs what says why a request did not come from a person's
+// terminal or script, "" when it did.
+func (s *Server) SetPersonCheck(fn func(*http.Request) string) { s.notAPerson = fn }
+
+// personal refuses the keys of --settings that only a person can give, when
+// the request comes from somewhere else. Everything else that starts a run
+// (a schedule, a tool of the agent, another computer) has no way to send
+// settings: it gets those of the conversation it belongs to, or none.
+func (s *Server) personal(r *http.Request, meta map[string]string) error {
+	keys := config.PersonalKeys(meta["settings"])
+	if len(keys) == 0 || s.notAPerson == nil {
+		return nil
+	}
+	if why := s.notAPerson(r); why != "" {
+		return errUnprocessable("--settings: " + strings.Join(keys, " and ") + " count only when you start OnlyBash yourself, and " + why)
+	}
+	return nil
+}
+
 func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 	if s.refuseWhileDraining(w, r) || s.refuseTurn(w, r) {
 		return
@@ -64,6 +85,10 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Input == "" {
 		respondError(w, r, errBadRequest("input is required"))
+		return
+	}
+	if err := s.personal(r, in.Metadata); err != nil {
+		respondError(w, r, err)
 		return
 	}
 

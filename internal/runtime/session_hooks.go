@@ -102,6 +102,20 @@ func (c *CompactHooks) before(ctx context.Context, trigger CompactTrigger, instr
 	return strings.Join(out.Context, "\n\n"), nil
 }
 
+// done runs PostCompact, which decides nothing.
+func (c *CompactHooks) done(ctx context.Context, trigger CompactTrigger, summary string) {
+	kind := "auto"
+	if trigger == CompactManual {
+		kind = "manual"
+	}
+	if c == nil || c.Hooks == nil || !c.Hooks.Matches(hooks.PostCompact, kind, nil) {
+		return
+	}
+	req := c.Request(hooks.PostCompact)
+	req.Kind, req.Summary = kind, summary
+	c.Hooks.Run(ctx, req, c.Emit)
+}
+
 // after runs SessionStart for the compacted conversation and returns the text
 // to keep with its summary.
 func (c *CompactHooks) after(ctx context.Context) string {

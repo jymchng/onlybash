@@ -201,6 +201,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	if p := turnNotesPath(tr); p != "" {
 		_ = os.Remove(p)
 	}
+	opts.Hooks.done(ctx, opts.Trigger, summary)
 	if add := opts.Hooks.after(ctx); add != "" {
 		compacted[0].Content += add
 		if err := tr.Replace(compacted); err != nil {

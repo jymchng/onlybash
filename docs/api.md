@@ -964,7 +964,8 @@ other restricting keys (`tools`, `bare`, `disable_skills`, `setting_sources`,
 
 Task metadata `settings` is `--settings`: a JSON object with keys of
 `settings.json` that count for this run, over the settings files and under the
-managed ones. Keys that all conversations share, and unknown ones, fail the task;
+managed ones. `env` and `hooks` in it are refused (422) when the request comes from a program that
+the daemon started, or, on Linux, from one it cannot identify. Keys that all conversations share, and unknown ones, fail the task;
 a shared server takes only `permissions`. A server that reads it has the
 capability `settings`.
 
