@@ -17,6 +17,7 @@ import (
 
 // resumeRow is one conversation /resume can switch to.
 type resumeRow struct {
+	_         [0]func()
 	id, title string
 	prompt    string // the newest one
 	auto      bool   // title is the first prompt

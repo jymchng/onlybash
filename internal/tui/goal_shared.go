@@ -149,6 +149,8 @@ func (m *model) forgetGoal(view bool) {
 }
 
 // fetchGoal reads the stored goal of session sid.
+//
+//go:noinline
 func (m *model) fetchGoal(sid string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil || sid == "" {
@@ -179,6 +181,8 @@ func (m *model) applyRemoteGoal(msg goalRemoteMsg) {
 }
 
 // viewedSessionID is the session of the agent on screen, if any.
+//
+//go:noinline
 func (m *model) viewedSessionID() string {
 	if e := m.viewedEntry(); e != nil {
 		return e.SessionID
@@ -351,7 +355,7 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 
 // pauseGoalsOnExit marks the goals this terminal drives paused, so other
 // terminals do not show them as running once nothing drives them.
-func pauseGoalsOnExit(ctx context.Context, fm model) {
+func pauseGoalsOnExit(ctx context.Context, fm *model) {
 	c := fm.opts.Client
 	if c == nil {
 		return

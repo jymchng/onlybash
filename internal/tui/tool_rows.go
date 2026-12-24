@@ -105,6 +105,8 @@ func ToolSummary(_ int, tools []string) string {
 }
 
 // anyStrings reads a []any of strings from an event payload.
+//
+//go:noinline
 func anyStrings(v any) []string {
 	if ss, ok := v.([]string); ok {
 		return ss

@@ -125,7 +125,7 @@ func TestSessionEndBudget(t *testing.T) {
 			var jobs []job
 			for i, s := range c.scopes {
 				h := Handler{Event: SessionEnd, TimeoutSec: c.timeouts[i]}
-				jobs = append(jobs, job{&Source{Scope: s}, h, h.timeout()})
+				jobs = append(jobs, job{&Source{Scope: s}, h, 0, h.timeout()})
 			}
 			limitSessionEnd(jobs)
 			for i, j := range jobs {

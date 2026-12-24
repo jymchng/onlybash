@@ -63,7 +63,8 @@ type Executor struct {
 	// end, and ended the last task they ran after, both by session.
 	endDue, ended map[string]*sessionEnd
 	asyncHooks    hooks.Async
-	closed        bool // under mu
+	usedSkills    hooks.InUse // for their hooks
+	closed        bool        // under mu
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -678,7 +679,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
 	}
-	if cfg.Hooks, err = e.hooksFor(ctx, task, session, workdir, depth); err != nil {
+	if cfg.Hooks, cfg.SkillUsed, err = e.hooksFor(ctx, task, session, workdir, depth, runSkills); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
 		return

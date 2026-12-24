@@ -244,6 +244,7 @@ func (m *model) recordInput(text string) {
 	}
 }
 
+//go:noinline
 func (m *model) historyProject() string {
 	if m.opts.Workspace != "" {
 		return m.opts.Workspace

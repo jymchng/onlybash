@@ -95,7 +95,7 @@ type model struct {
 	height  int
 	plain   bool
 
-	input   textinput.Model
+	input   promptInput
 	history []string // committed transcript blocks
 	scroll  int      // lines scrolled up from the bottom
 	// metrics remembers the last drawn transcript height, so scrolling
@@ -393,7 +393,15 @@ type model struct {
 
 // newModel builds the initial model.
 func newModel(o Options) model {
-	ti := textinput.New()
+	m := new(model)
+	m.setUp(&o)
+	return *m
+}
+
+// setUp fills an empty model. o is newModel's own copy.
+func (m *model) setUp(o *Options) {
+	ti := &m.input
+	ti.Model = textinput.New()
 	ti.Placeholder = defaultPlaceholder
 	ti.Prompt = "❯ "
 	ti.Cursor.SetMode(cursor.CursorStatic)
@@ -404,30 +412,27 @@ func newModel(o Options) model {
 	if o.Workspace == "" && o.headerDir == "" {
 		o.headerDir, _ = os.Getwd()
 	}
-	m := model{
-		provenance:   &provenance{},
-		mentionCache: &mentionFileCache{n: -1},
-		notify:       &notifier{},
-		metrics:      &viewMetrics{},
-		rc:           &renderCache{},
-		launched:     time.Now(),
-		convSince:    time.Now(),
-		titleAuto:    o.TitleAuto,
-		opts:         o,
-		sessionID:    o.SessionID,
-		startSource:  o.SessionStart,
-		styles:       newStyles(plain),
-		plain:        plain,
-		input:        ti,
-		turn:         -1,
-		reconnectRow: -1,
+	m.provenance = &provenance{}
+	m.mentionCache = &mentionFileCache{n: -1}
+	m.notify = &notifier{}
+	m.metrics = &viewMetrics{}
+	m.rc = &renderCache{}
+	m.launched = time.Now()
+	m.convSince = time.Now()
+	m.titleAuto = o.TitleAuto
+	m.opts = *o
+	m.sessionID = o.SessionID
+	m.startSource = o.SessionStart
+	m.styles = newStyles(plain)
+	m.plain = plain
+	m.turn = -1
+	m.reconnectRow = -1
+	m.agentNames = map[string]string{}
+	m.stopRequested = map[string]bool{}
+	m.errTexts = map[int]string{}
+	m.expandedErrs = map[int]bool{}
+	m.provider = o.Provider
 
-		agentNames:    map[string]string{},
-		stopRequested: map[string]bool{},
-		errTexts:      map[int]string{},
-		expandedErrs:  map[int]bool{},
-		provider:      o.Provider,
-	}
 	if isTTY(o.Out) {
 		n := newNotifier(o.NotifChannel, os.Getenv)
 		m.notify = &n
@@ -463,7 +468,7 @@ func newModel(o Options) model {
 		m.history = append(m.history, earlierRow(m.styles, o.HistoryEarlier))
 	}
 	if len(o.History) > 0 {
-		m.history = append(m.history, renderTranscriptEntries(&o, m.styles, o.History, flowWidth))
+		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, flowWidth))
 	}
 	m.startEarlier(o.History, o.HistoryEarlier)
 	if o.Warning != "" {
@@ -482,7 +487,7 @@ func newModel(o Options) model {
 		if m.running {
 			m.enqueue(o.InitialPrompt)
 		} else if !m.isCommand(o.InitialPrompt) { // a command: Init
-			m.history = append(m.history, RenderUserTurn(&o, wrapPrompt(o.InitialPrompt, flowWidth)))
+			m.history = append(m.history, RenderUserTurn(o, wrapPrompt(o.InitialPrompt, flowWidth)))
 			m.startTurn()
 		}
 	}
@@ -498,11 +503,12 @@ func newModel(o Options) model {
 	if o.Client != nil {
 		m.opts.Client = o.Client.AsTerminal(m.clientID)
 	}
-	return m
 }
 
 // Init starts the background data loads and event timers.
-func (m model) Init() tea.Cmd {
+func (m model) Init() tea.Cmd { return m.begin() }
+
+func (m *model) begin() tea.Cmd {
 	var resume tea.Cmd
 	if m.opts.ResumeTask != "" {
 		resume = m.openStream(m.opts.ResumeTask)
@@ -591,28 +597,43 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 	was := m
+	cmd := m.updated(&was, msg)
+	return m, cmd
+}
+
+// feed gives the model keys one after the other, as if each came by itself.
+func (m *model) feed(keys []tea.KeyMsg) tea.Cmd {
+	cmds := make([]tea.Cmd, 0, len(keys))
+	var cur tea.Model = *m
+	for _, k := range keys {
+		next, cmd := cur.Update(k)
+		cur, cmds = next, append(cmds, cmd)
+	}
+	*m = cur.(model)
+	return tea.Batch(cmds...)
+}
+
+// updated is Update on its own copy of the model; was is the one before.
+func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
 		runes := k.Runes
 		if m.questionReady() {
 			// Pasted text is no row of a question, whatever it holds.
 			cmd := m.questionKey(k)
-			m.finishUpdate(&was, &cmd, -1)
-			return m, cmd
+			m.finishUpdate(was, &cmd, -1)
+			return cmd
 		}
 		// Unbracketed multiline paste arrives as one rune burst on some
 		// terminals. Treat each newline as Enter, matching Claude Code.
 		if containsNewline(string(runes)) {
-			var cmds []tea.Cmd
-			var cur tea.Model = m
+			var keys []tea.KeyMsg
 			for _, line := range splitLines(string(runes)) {
 				for _, r := range line {
-					next, cmd := cur.(model).Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
-					cur, cmds = next, append(cmds, cmd)
+					keys = append(keys, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 				}
-				next, cmd := cur.(model).Update(tea.KeyMsg{Type: tea.KeyEnter})
-				cur, cmds = next, append(cmds, cmd)
+				keys = append(keys, tea.KeyMsg{Type: tea.KeyEnter})
 			}
-			return cur, tea.Batch(cmds...)
+			return m.feed(keys)
 		}
 		// Keys read in one burst (fast typing, a paste without bracketed
 		// paste) arrive as one message whose String() is the text: typed
@@ -624,16 +645,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			draft := m.draftState()
 			cmd := m.typeText(k.Runes)
 			m.noteDraft(draft, k)
-			m.finishUpdate(&was, &cmd, -1)
-			return m, cmd
+			m.finishUpdate(was, &cmd, -1)
+			return cmd
 		}
-		var cmds []tea.Cmd
-		var cur tea.Model = m
-		for _, r := range runes {
-			next, cmd := cur.(model).Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
-			cur, cmds = next, append(cmds, cmd)
+		keys := make([]tea.KeyMsg, len(runes))
+		for i, r := range runes {
+			keys[i] = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}}
 		}
-		return cur, tea.Batch(cmds...)
+		return m.feed(keys)
 	}
 	// Scrolled up, the lines on screen stay put while output arrives
 	// below them (the offset counts from the bottom).
@@ -659,8 +678,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if isKey {
 		m.noteDraft(draft, k)
 	}
-	m.finishUpdate(&was, &cmd, before)
-	return m, cmd
+	m.finishUpdate(was, &cmd, before)
+	return cmd
 }
 
 // finishUpdate is Update's common tail: it keeps a scrolled-up view in
@@ -1988,8 +2007,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	}
 
-	var cmd tea.Cmd
-	m.input, cmd = m.input.Update(msg)
+	cmd := m.input.Update(msg)
 	m.syncMenus()
 	return m, cmd
 }
@@ -2001,8 +2019,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 func (m *model) typeText(runes []rune) tea.Cmd {
 	m.showHelp = false
 	m.chordX = false
-	var cmd tea.Cmd
-	m.input, cmd = m.input.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: runes, Paste: true})
+	cmd := m.input.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: runes, Paste: true})
 	m.syncMenus()
 	return cmd
 }
@@ -2190,6 +2207,8 @@ func (m *model) applyMode() tea.Cmd {
 }
 
 // submit starts a task with a prompt this client made or was given.
+//
+//go:noinline
 func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", nil) }
 
 // submitTyped starts a task with a prompt the person wrote here: view_image
@@ -2272,6 +2291,8 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 }
 
 // openStream opens the SSE stream for a task.
+//
+//go:noinline
 func (m *model) openStream(taskID string) tea.Cmd {
 	c := m.opts.Client
 	return func() tea.Msg {
@@ -2286,6 +2307,8 @@ func (m *model) openStream(taskID string) tea.Cmd {
 }
 
 // readEvent reads exactly one event (or a stream end) from the open stream.
+//
+//go:noinline
 func (m *model) readEvent() tea.Cmd {
 	s := m.stream
 	taskID := m.taskID
@@ -2640,6 +2663,8 @@ func (m *model) readContext(ev *core.Event) {
 }
 
 // readUsage updates the token and cost counters from an event payload.
+//
+//go:noinline
 func (m *model) readUsage(ev *core.Event) {
 	if n, ok := ev.Data["used_tokens"].(float64); ok {
 		m.tokens = int64(n)
@@ -2728,6 +2753,8 @@ func (m *model) closeStream() {
 }
 
 // contentWidth is the usable body width.
+//
+//go:noinline
 func (m *model) contentWidth() int {
 	if m.width <= 0 {
 		return 80
@@ -2809,7 +2836,7 @@ func (m *model) layout() (string, []footerSpan) {
 					m.input.Placeholder = ""
 				}
 			}
-			input := m.input
+			input := &m.input // the model is View's own copy
 			if m.panelFocus || m.bgFocus {
 				// ↓ moved the focus to the agent (or shell) list below: the
 				// input bar shows no cursor until ↑ or esc brings it back.
@@ -3120,7 +3147,7 @@ func Run(ctx context.Context, opts Options) error {
 			return errs.Errorf("onlybash agents needs a terminal; use --json for scripting")
 		}
 	} else if opts.PrintResult || opts.Plain || !isTTY(opts.Out) {
-		return runPlain(ctx, opts)
+		return runPlain(ctx, &opts)
 	}
 
 	// Alternate screen (below): the TUI owns the viewport and restores the
@@ -3133,7 +3160,8 @@ func Run(ctx context.Context, opts Options) error {
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
 	}
-	m := newModel(opts)
+	m := new(model)
+	m.setUp(&opts)
 	if m.notify.channel != "" {
 		programOpts = append(programOpts, tea.WithReportFocus())
 	}
@@ -3143,30 +3171,26 @@ func Run(ctx context.Context, opts Options) error {
 	// SIGTERM came when the context, which the same signal or a hangup ends,
 	// has stopped the program first.
 	programOpts = append(programOpts, tea.WithContext(run), tea.WithoutSignalHandler())
-	var fm model
+	var fm *model
 	var err error
-	ok := false
 	if file, tty := termtext.File(opts.Out); opts.ScreenReader != "" && tty {
-		var last *model
-		if last, err = runScreenReader(run, &m, file, programOpts); last != nil {
-			fm, ok = *last, true
-		}
+		fm, err = runScreenReader(run, m, file, programOpts)
 	} else {
 		var final tea.Model
-		final, err = tea.NewProgram(m, append(programOpts, tea.WithAltScreen(), tea.WithMouseCellMotion())...).Run()
-		fm, ok = final.(model)
+		final, err = tea.NewProgram(asProgram(m), append(programOpts, tea.WithAltScreen(), tea.WithMouseCellMotion())...).Run()
+		fm = fromProgram(final)
 	}
 	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
 	if ended {
 		ctx = client.WithoutRecovery(ctx)
 	}
-	if ok && (err == nil || ended && !hungUp.Load()) {
+	if fm != nil && (err == nil || ended && !hungUp.Load()) {
 		pauseGoalsOnExit(ctx, fm)
 	}
-	if ok {
+	if fm != nil {
 		endOnExit(ctx, fm, signalled.Load() || err != nil, hungUp.Load())
 	}
-	if ok && err == nil && fm.backgrounded != nil {
+	if fm != nil && err == nil && fm.backgrounded != nil {
 		return fm.backgrounded
 	}
 	if ok && err == nil && fm.moved != nil {
@@ -3184,7 +3208,7 @@ func Run(ctx context.Context, opts Options) error {
 
 // runPlain prints the header and, when input is piped, submits a single task
 // and streams its result as plain text.
-func runPlain(ctx context.Context, opts Options) error {
+func runPlain(ctx context.Context, opts *Options) error {
 	if opts.PrintResult && opts.InputFormat == "stream-json" {
 		in := stdinReader
 		if in == nil {
@@ -3199,7 +3223,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	}
 	text := opts.InitialPrompt
 	if !opts.PrintResult {
-		fmt.Fprint(out, RenderHeader(&opts, 0), renderTranscriptEntries(&opts, newStyles(true), opts.History, width))
+		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, width))
 		if opts.Warning != "" {
 			fmt.Fprintln(out, termtext.Fold(out, "⚠ "+opts.Warning))
 		}
@@ -3215,7 +3239,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			fmt.Fprintln(out, "(interactive input unavailable; pipe a task on stdin)")
 			return nil
 		}
-		fmt.Fprint(out, RenderUserTurn(&opts, text))
+		fmt.Fprint(out, RenderUserTurn(opts, text))
 	}
 
 	if opts.Client == nil {
@@ -3224,11 +3248,11 @@ func runPlain(ctx context.Context, opts Options) error {
 	ctx, opts.outputLost = context.WithCancelCause(ctx)
 	defer opts.outputLost(nil)
 	execution := opts.turnExecution()
-	md := taskMetadata(&opts)
+	md := taskMetadata(opts)
 	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs, opts.PrintResult); words != "" {
 		md[core.MetaFileMentions] = words
 	}
-	ref, err := submitPrinted(ctx, &opts, client.TaskSubmit{
+	ref, err := submitPrinted(ctx, opts, client.TaskSubmit{
 		Input:     text,
 		SessionID: opts.SessionID,
 		Execution: &execution,
@@ -3237,7 +3261,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	defer endPrinted(ctx, &opts, opts.SessionID, ref.TaskID)
+	defer endPrinted(ctx, opts, opts.SessionID, ref.TaskID)
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 	defer stop()
 	if opts.PrintResult && (opts.OutputFormat == "json" || opts.OutputFormat == "stream-json") {
@@ -3267,7 +3291,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			}
 			return nil
 		}
-		withheld.see(&opts, ev)
+		withheld.see(opts, ev)
 		live.See(ev)
 		if sessionID == "" {
 			sessionID = ev.SessionID
@@ -3279,7 +3303,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			if opts.PrintResult {
 				sayFilesLeftOut(ev.Data)
 			} else {
-				fmt.Fprint(out, promptFiles(&opts, anyStrings(ev.Data["files"]), width))
+				fmt.Fprint(out, promptFiles(opts, anyStrings(ev.Data["files"]), width))
 			}
 		case "instructions.cut":
 			fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+InstructionsCut(ev.Data))
@@ -3291,13 +3315,13 @@ func runPlain(ctx context.Context, opts Options) error {
 			if name, _ := ev.Data["tool"].(string); name != "" {
 				names = append(names, name)
 			}
-			if line := RenderEvent(&opts, ev); line != "" {
+			if line := RenderEvent(opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
 		case "model.retry":
 			printLimit(os.Stderr, ev)
 		case "budget.unpriced", "budget.warning", "storage.failed", "model.effort_off", "model.fallback":
-			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
+			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "skill.model":
 			if said, problem := SkillModel(ev.Data); problem {
 				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+said)
@@ -3335,9 +3359,9 @@ func runPlain(ctx context.Context, opts Options) error {
 				output = "task completed"
 			}
 			fmt.Fprint(out,
-				RenderStatusSummary(&opts, "Thought", elapsed, ToolSummary(tools, names))+
-					RenderAssistant(&opts, output, width)+
-					RenderCost(&opts, CostVerb(0), elapsed, tokens, cost))
+				RenderStatusSummary(opts, "Thought", elapsed, ToolSummary(tools, names))+
+					RenderAssistant(opts, output, width)+
+					RenderCost(opts, CostVerb(0), elapsed, tokens, cost))
 			return nil
 		case "task.failed":
 			msg, _ := ev.Data["error"].(string)
@@ -3530,6 +3554,7 @@ func (m *model) confirmExit() tea.Cmd {
 	return tea.Tick(exitWindow, func(time.Time) tea.Msg { return exitDisarmMsg{at: armed} })
 }
 
+//go:noinline
 func (o *Options) turnExecution() core.ExecutionConfig {
 	e := o.Execution
 	e.Mode = o.Mode
@@ -3573,11 +3598,15 @@ const scrollLines = 3
 
 // scrollBy scrolls the transcript n lines up (n < 0: down), between the
 // bottom (0) and the top of the conversation.
+//
+//go:noinline
 func (m *model) scrollBy(n int) {
 	m.scroll = max(0, min(m.scroll+n, m.maxScroll()))
 }
 
 // bodyLines counts the transcript's lines as drawn.
+//
+//go:noinline
 func (m *model) bodyLines() int { return len(m.displayLines()) }
 
 // maxScroll is the offset that shows the transcript's first line at the top.

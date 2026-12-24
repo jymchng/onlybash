@@ -46,6 +46,8 @@ func (m *model) composedInput() string {
 
 // inputLines returns the visible input rows for the frame: the stacked paste
 // lines plus the live input line.
+//
+//go:noinline
 func (m *model) inputLines() []string {
 	lines := append([]string{}, m.pasteHead...)
 	lines = append(lines, m.input.Value())
@@ -148,17 +150,8 @@ func (m *model) setLiveLine(before, after string) {
 // expandPaste replaces the first token in the prompt that stands for text
 // with the text itself.
 func (m *model) expandPaste(text string) bool {
-	match := func(row string) []int {
-		for _, loc := range pasteTokenRE.FindAllStringSubmatchIndex(row, -1) {
-			id, _ := strconv.Atoi(row[loc[2]:loc[3]])
-			if c, ok := m.pastes[id]; ok && c == text {
-				return loc
-			}
-		}
-		return nil
-	}
 	for i, row := range m.pasteHead {
-		if loc := match(row); loc != nil {
+		if loc := m.tokenOf(row, text); loc != nil {
 			rows := strings.Split(row[:loc[0]]+text+row[loc[1]:], "\n")
 			head := append([]string{}, m.pasteHead[:i]...)
 			head = append(head, rows...)
@@ -167,7 +160,7 @@ func (m *model) expandPaste(text string) bool {
 		}
 	}
 	for i, row := range m.pasteTail {
-		if loc := match(row); loc != nil {
+		if loc := m.tokenOf(row, text); loc != nil {
 			rows := strings.Split(row[:loc[0]]+text+row[loc[1]:], "\n")
 			tail := append([]string{}, m.pasteTail[:i]...)
 			tail = append(tail, rows...)
@@ -175,12 +168,23 @@ func (m *model) expandPaste(text string) bool {
 			return true
 		}
 	}
-	if v := m.input.Value(); match(v) != nil {
-		loc := match(v)
+	if v := m.input.Value(); m.tokenOf(v, text) != nil {
+		loc := m.tokenOf(v, text)
 		m.setLiveLine(v[:loc[0]]+text, v[loc[1]:])
 		return true
 	}
 	return false
+}
+
+// tokenOf finds the token in row that stands for the pasted text.
+func (m *model) tokenOf(row, text string) []int {
+	for _, loc := range pasteTokenRE.FindAllStringSubmatchIndex(row, -1) {
+		id, _ := strconv.Atoi(row[loc[2]:loc[3]])
+		if c, ok := m.pastes[id]; ok && c == text {
+			return loc
+		}
+	}
+	return nil
 }
 
 // hasPasteToken reports whether the prompt holds a paste token.

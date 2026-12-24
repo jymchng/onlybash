@@ -133,12 +133,7 @@ func configShow(stdout, stderr io.Writer) int {
 	}
 	r := cfg.Redacted()
 	tw := tabwriter.NewWriter(stdout, 0, 2, 2, ' ', 0)
-	row := func(k, v string) {
-		if v == "" {
-			v = "-"
-		}
-		fmt.Fprintf(tw, "%s\t%s\n", k, v)
-	}
+	row := configRows(tw)
 	files := "none (built-in defaults; `onlybash config init` writes a starter file)"
 	if len(cfg.SettingsFiles) > 0 {
 		files = strings.Join(cfg.SettingsFiles, ", ")
@@ -320,6 +315,7 @@ func dash(s string) string {
 	return s
 }
 
+//go:noinline
 func firstNonEmptyStr(v ...string) string {
 	for _, s := range v {
 		if s != "" {
@@ -578,4 +574,16 @@ func configAddProvider(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	return exitOK
+}
+
+// configRows writes the rows of `onlybash config show`.
+//
+//go:noinline
+func configRows(tw io.Writer) func(k, v string) {
+	return func(k, v string) {
+		if v == "" {
+			v = "-"
+		}
+		fmt.Fprintf(tw, "%s\t%s\n", k, v)
+	}
 }

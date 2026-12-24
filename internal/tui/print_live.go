@@ -89,6 +89,8 @@ func (l *LiveOutput) See(ev *core.Event) {
 }
 
 // printLast prints the current state of the line printed last, if it changed.
+//
+//go:noinline
 func (l *LiveOutput) printLast(c *liveCall, line string) {
 	if line != c.printed {
 		l.print(c, line)

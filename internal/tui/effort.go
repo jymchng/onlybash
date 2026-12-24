@@ -59,7 +59,7 @@ func savedIn(s config.SavedEffort) string {
 }
 
 // EffortLevel is the level this conversation's turns ask for, or "".
-func (o Options) EffortLevel() string { return o.effortFor(o.Model).level }
+func (o *Options) EffortLevel() string { return o.effortFor(o.Model).level }
 
 // PutEffort puts the level into a task's metadata.
 func (o *Options) PutEffort(md map[string]string) {
@@ -142,7 +142,7 @@ func (m *model) setEffort(args string) {
 	level, session := parseEffort(args)
 	usage := "/effort LEVEL [--session]. LEVEL is " + strings.Join(config.EffortLevels, ", ") + " or auto."
 	var said []string
-	say := func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }
+	say := sayTo(&said)
 	failed := false
 	switch {
 	case (level == "" || level == "status") && !session:
@@ -193,4 +193,11 @@ func (m *model) setEffort(args string) {
 		failed = true
 	}
 	m.sessionReply(command, strings.Join(said, " "), failed)
+}
+
+// sayTo adds sentences to said.
+//
+//go:noinline
+func sayTo(said *[]string) func(format string, a ...any) {
+	return func(format string, a ...any) { *said = append(*said, fmt.Sprintf(format, a...)) }
 }

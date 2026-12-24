@@ -2114,6 +2114,35 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 - A file approved before OnlyBash ran these events, HTTP or async hooks keeps its
   other hooks; the new ones wait until you approve it again.
 
+**In skills and agent files.** The header of a `SKILL.md`, a command file or an
+[agent file](agents.md) can have the same `hooks` block, in YAML:
+
+```yaml
+---
+name: secure-operations
+description: Perform operations with security checks
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: '"${CLAUDE_PROJECT_DIR}"/scripts/security-check.sh'
+---
+```
+
+* A skill's hooks run from the moment you or the model use it to the end of the
+  conversation (quit, `/clear`, `/resume`), in its subagents too. `"once": true` ends
+  one after its first run that succeeds; one that fails or blocks stays.
+* An agent's run while that agent runs, not in agents it starts. Its `Stop` hook
+  counts as `SubagentStop`.
+* Each file needs your approval, in `/hooks` or with `onlybash hooks approve --file
+  .claude/skills/NAME/SKILL.md`. A project's file also needs a repository you trust
+  (`onlybash trust`); outside git its hooks do not run. Until then the skill or agent works without
+  them, and you are told when it is used.
+* A header that cannot be read runs nothing, and `/hooks` says which line. YAML anchors and
+  tags are not read. `hooks` of a plugin's skill or agent and of `--agents` have no
+  effect.
+
 **Plugins.** An installed plugin's hooks are approved with the plugin and listed
 here as `plugin NAME`. A project's settings cannot switch them off
 ([plugins.md](plugins.md#hooks)).
