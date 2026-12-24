@@ -151,8 +151,7 @@ func cleanupDeletes(t *testing.T, st store.Store) {
 	odd := "not JSON\n" + `{"display":"no time","project":"/p"}`
 	c.must(os.WriteFile(config.HistoryPath(), []byte(line(30*day, "old secret")+"\n"+odd+"\n"+line(day, "new")+"\n"), 0o600))
 
-	plan, err := c.CleanupPlan(ctx)
-	c.must(err)
+	plan := c.CleanupPlan(ctx)
 	if plan.Days != 7 || len(plan.Sessions) != 2 || plan.Prompts != 1 || plan.Waiting != "" {
 		t.Fatalf("%+v", plan)
 	}
@@ -480,8 +479,7 @@ func TestCleanupScale(t *testing.T) {
 			}
 			ctx := context.Background()
 			began := time.Now()
-			plan, err := c.CleanupPlan(ctx)
-			c.must(err)
+			plan := c.CleanupPlan(ctx)
 			t.Logf("listing: %s, %d go", time.Since(began), len(plan.Sessions))
 			// A turn somebody starts meanwhile: how long does its store wait?
 			c.session("ses_busy", 0, nil)

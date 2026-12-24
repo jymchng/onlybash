@@ -378,7 +378,7 @@ func (s *Server) PurgeSession(ctx context.Context, id string) error {
 
 // SetCleanup installs the plan of the cleanup and who hears of a session that
 // a terminal opens.
-func (s *Server) SetCleanup(plan func(context.Context) (*core.CleanupPlan, error), viewed func(sessionID string)) {
+func (s *Server) SetCleanup(plan func(context.Context) *core.CleanupPlan, viewed func(sessionID string)) {
 	s.cleanup, s.viewed = plan, viewed
 }
 
@@ -389,12 +389,7 @@ func (s *Server) getCleanup(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errNotFound("cleanup"))
 		return
 	}
-	plan, err := s.cleanup(r.Context())
-	if err != nil {
-		respondError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, plan)
+	writeJSON(w, http.StatusOK, s.cleanup(r.Context()))
 }
 
 func (s *Server) anyActive(tasks []*core.Task) bool {

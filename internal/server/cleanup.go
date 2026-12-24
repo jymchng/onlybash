@@ -140,316 +140,241 @@ func (s *Server) StartCleanup(ctx context.Context) {
 // open in a terminal. The folder's date outlives this server and is seen by
 // others that share the folder.
 func (s *Server) noteUse(id string) {
-	if dir, ok := s.sessionFolder(id); ok {
+	if dir := s.sessionFolder(id); dir != "" {
 		now := time.Now()
 		_ = os.Chtimes(dir, now, now)
 	}
 }
 
-func (s *Server) sessionFolder(id string) (string, bool) {
+func (s *Server) sessionFolder(id string) string {
 	root, err := s.DataDir()
-	if err != nil || id == "" || id == "." || id == ".." || strings.ContainsAny(id, `/\`) {
-		return "", false
+	if err != nil || !filepath.IsLocal(id) || id == "." || strings.ContainsAny(id, `/\`) {
+		return ""
 	}
-	return filepath.Join(root, "sessions", id), true
+	return filepath.Join(root, "sessions", id)
 }
 
-// cleaning is one look at which conversations are old.
-type cleaning struct {
-	s         *Server
-	now       time.Time
-	before    time.Time
-	schedules []*core.Schedule
-}
-
-func (s *Server) newCleaning(ctx context.Context, now, at time.Time, days int) (*cleaning, []*core.Session, error) {
-	c := &cleaning{s: s, now: now, before: at.Add(-time.Duration(days) * 24 * time.Hour)}
-	var err error
-	if c.schedules, err = s.Store.ListSchedules(ctx); err != nil {
-		return nil, nil, fmt.Errorf("the schedules cannot be read: %w", err)
-	}
-	list, err := s.Store.ListSessions(ctx, store.SessionFilter{})
-	if err != nil {
-		return nil, nil, fmt.Errorf("the conversations cannot be read: %w", err)
-	}
-	for _, x := range list {
-		if x.Remote == nil && lastOf(x).After(now.Add(time.Hour)) {
-			return nil, nil, fmt.Errorf("conversation %s has a date in the future, so the clock cannot be trusted", x.ID)
-		}
-	}
-	return c, list, nil
-}
-
-func newest(ts ...time.Time) time.Time { return slices.MaxFunc(ts, time.Time.Compare) }
-
-func lastOf(x *core.Session) time.Time {
-	return newest(x.CreatedAt, x.UpdatedAt, x.HeartbeatAt, x.PermissionModeAt)
-}
-
-// verdict is what a look at one conversation found. Only one that is old and
-// has no reason to stay goes.
+// verdict is what a look at one conversation found: the ids of it and its
+// subagents' sessions, and when it was last used. It goes when that is long ago
+// and nothing keeps it.
 type verdict struct {
-	old  bool
-	keep string
-	last time.Time
-	name string
-	ids  []string // it and its subagents' sessions
+	core.CleanupSession
+	ids []string
 }
 
-// look examines a conversation and everything that is deleted with it.
-func (c *cleaning) look(ctx context.Context, x *core.Session) (v verdict) {
-	v.last, v.name = lastOf(x), x.Title
+func (v *verdict) keep(yes bool, why string) {
+	if yes && v.Kept == "" {
+		v.Kept = why
+	}
+}
+
+func (v *verdict) used(t *time.Time) {
+	if t != nil && t.After(v.LastUsed) {
+		v.LastUsed = *t
+	}
+}
+
+func (v *verdict) session(x *core.Session) {
+	for _, t := range []*time.Time{&x.CreatedAt, &x.UpdatedAt, &x.HeartbeatAt, &x.PermissionModeAt} {
+		v.used(t)
+	}
+}
+
+// look examines a conversation and all that is deleted with it. nil: it is
+// not old, or not this server's to delete.
+func (s *Server) look(ctx context.Context, x *core.Session, before time.Time) *verdict {
+	v := &verdict{CleanupSession: core.CleanupSession{ID: x.ID, Name: x.Title}}
+	v.session(x)
 	// A mirror's conversation is on another host. On a shared database only
 	// the machine that has the files may delete them.
-	_, own := c.s.Store.(interface{ Save() error })
-	if v.last.After(c.before) || x.Remote != nil || !own && x.MachineID != c.s.Config.MachineID {
-		return v
+	_, own := s.Store.(interface{ Save() error })
+	dir := s.sessionFolder(x.ID)
+	if v.LastUsed.After(before) || x.Remote != nil || dir == "" || !own && (x.MachineID != s.Config.MachineID || !exists(dir)) {
+		return nil
 	}
-	stay := func(why string) verdict { v.old, v.keep = true, why; return v }
-	dir, ok := c.s.sessionFolder(x.ID)
-	if !ok {
-		return v
+	v.keep(v.LastUsed.IsZero(), "it has no date")
+	err := s.examine(ctx, v)
+	if v.LastUsed.After(before) || errors.Is(err, errSubagent) {
+		return nil
 	}
-	if v.last.IsZero() {
-		return stay("it has no date")
-	}
-	if _, err := os.Stat(dir); os.IsNotExist(err) && !own {
-		return v
-	}
-	seen := map[string]bool{}
-	for todo := []string{x.ID}; len(todo) > 0; todo = todo[1:] {
-		id := todo[0]
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		v.ids = append(v.ids, id)
-		tasks, err := c.s.Store.ListTasks(ctx, store.TaskFilter{SessionID: id})
-		if err != nil {
-			return stay("its turns cannot be read")
-		}
-		for _, k := range tasks {
-			if v.last = newest(v.last, k.CreatedAt, deref(k.StartedAt), deref(k.FinishedAt)); v.last.After(c.before) {
-				return v
+	// Whole transcripts are read only of those that would go.
+	for _, id := range v.ids {
+		if p := filepath.Join(s.sessionFolder(id), "memory", "transcript.json"); err == nil && v.Kept == "" && exists(p) {
+			var b []byte
+			if b, err = os.ReadFile(p); err == nil {
+				v.keep(!json.Valid(b), "its transcript is damaged")
 			}
-			if !k.State.Terminal() || c.s.executor.active(k.ID) {
-				return stay("a turn is not finished")
-			}
-			if v.name == "" && id == x.ID {
-				v.name = k.Input
-			}
-			if id == x.ID && k.ParentTaskID != "" {
-				// A subagent's session goes with the one that started it.
-				if p, err := c.s.Store.GetTask(ctx, k.ParentTaskID); err == nil && p.SessionID != id {
-					return verdict{}
-				} else if err != nil && !errors.Is(err, store.ErrNotFound) {
-					return stay("its turns cannot be read")
-				}
-			}
-			kids, err := c.s.Store.ListTasks(ctx, store.TaskFilter{ParentTaskID: k.ID})
-			if err != nil {
-				return stay("its turns cannot be read")
-			}
-			for _, kid := range kids {
-				if kid.SessionID != "" {
-					todo = append(todo, kid.SessionID)
-				} else if !kid.State.Terminal() {
-					return stay("a turn is not finished")
-				}
-			}
-		}
-		sub := x
-		if id != x.ID {
-			if sub, err = c.s.Store.GetSession(ctx, id); errors.Is(err, store.ErrNotFound) {
-				sub = &core.Session{ID: id}
-			} else if err != nil {
-				return stay("it cannot be read")
-			}
-		}
-		last, why := c.inUse(ctx, sub)
-		if v.last = newest(v.last, last); v.last.After(c.before) {
-			return v
-		}
-		if why != "" {
-			return stay(why)
+			_, unsaved := s.transcripts.Get(p)
+			v.keep(unsaved, "its transcript is not saved yet")
 		}
 	}
-	v.old = true
+	v.keep(err != nil, "it cannot be read")
 	return v
 }
 
-// inUse says why a session stays whatever its age, and when its files were
-// last used.
-func (c *cleaning) inUse(ctx context.Context, x *core.Session) (last time.Time, why string) {
-	id := x.ID
-	if last = lastOf(x); last.After(c.before) {
-		return last, ""
-	}
-	runs, err := c.s.Store.ListWorkflowRuns(ctx, store.WorkflowRunFilter{SessionID: id})
-	if err != nil {
-		return last, "its goal-max runs cannot be read"
-	}
-	sh := c.s.shells
-	switch {
-	case x.Pinned:
-		return last, "it is pinned"
-	case x.Goal != nil:
-		return last, "it has a goal"
-	case slices.Contains(c.s.API.Viewed(), id):
-		return last, "it is open in a terminal"
-	case sh.Running(id) > 0 || sh.RunningAgents(id) > 0 || sh.PendingWake(id) != "":
-		return last, "a background command or agent runs"
-	case slices.ContainsFunc(runs, func(r *core.WorkflowRun) bool { return !r.State.Terminal() }):
-		return last, "a goal-max run is not finished"
-	case slices.ContainsFunc(c.schedules, func(p *core.Schedule) bool {
-		r := p.LastRun()
-		return p.SessionID == id && p.Status != core.ScheduleEnded || r != nil && r.SessionID == id && !r.Finished()
-	}):
-		return last, "it has a schedule"
-	case c.s.turns.inTurn(id):
-		return last, "a turn is not finished"
-	}
-	dir, ok := c.s.sessionFolder(id)
-	if !ok {
-		return last, "its folder cannot be told"
-	}
-	for _, p := range []string{dir, filepath.Join(dir, "memory", "transcript.json")} {
-		fi, err := os.Stat(p)
-		if os.IsNotExist(err) {
-			continue
-		}
-		if err != nil {
-			return last, "its files cannot be read"
-		}
-		if last = newest(last, fi.ModTime()); last.After(c.before) {
-			return last, ""
-		}
-		if p == dir {
-			continue
-		}
-		if _, unsaved := c.s.transcripts.Get(p); unsaved {
-			return last, "its transcript is not saved yet"
-		}
-		if b, err := os.ReadFile(p); err != nil || !json.Valid(b) {
-			return last, "its transcript cannot be read"
-		}
-	}
-	return last, ""
-}
+// errSubagent: the session goes with the conversation that started it.
+var errSubagent = errors.New("a subagent's session")
 
-func deref(t *time.Time) time.Time {
-	if t == nil {
-		return time.Time{}
+func exists(p string) bool { _, err := os.Lstat(p); return !os.IsNotExist(err) }
+
+// examine follows a conversation to its subagents and notes when it was used
+// and what keeps it.
+func (s *Server) examine(ctx context.Context, v *verdict) error {
+	schedules, err := s.Store.ListSchedules(ctx)
+	if err != nil {
+		return err
 	}
-	return *t
+	v.ids = []string{v.ID}
+	for i := 0; i < len(v.ids); i++ {
+		id := v.ids[i]
+		x, err := s.Store.GetSession(ctx, id)
+		if err == nil {
+			v.session(x)
+			v.keep(x.Pinned, "it is pinned")
+			v.keep(x.Goal != nil, "it has a goal")
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+		v.keep(slices.Contains(s.API.Viewed(), id), "it is open in a terminal")
+		v.keep(s.shells.Running(id)+s.shells.RunningAgents(id) > 0 || s.shells.PendingWake(id) != "", "a background command or agent runs")
+		v.keep(s.turns.inTurn(id), "a turn is not finished")
+		for _, p := range schedules {
+			r := p.LastRun()
+			v.keep(p.SessionID == id && p.Status != core.ScheduleEnded || r != nil && r.SessionID == id && !r.Finished(), "it has a schedule")
+		}
+		runs, err := s.Store.ListWorkflowRuns(ctx, store.WorkflowRunFilter{SessionID: id})
+		if err != nil {
+			return err
+		}
+		for _, r := range runs {
+			v.keep(!r.State.Terminal(), "a goal-max run is not finished")
+		}
+		dir := s.sessionFolder(id)
+		if dir == "" {
+			return errors.New("no folder")
+		}
+		for _, p := range []string{dir, filepath.Join(dir, "memory", "transcript.json")} {
+			if fi, err := os.Stat(p); err == nil {
+				t := fi.ModTime()
+				v.used(&t)
+			} else if !os.IsNotExist(err) {
+				return err
+			}
+		}
+		tasks, err := s.Store.ListTasks(ctx, store.TaskFilter{SessionID: id})
+		if err != nil {
+			return err
+		}
+		for _, k := range tasks {
+			if i == 0 && k.ParentTaskID != "" {
+				if p, err := s.Store.GetTask(ctx, k.ParentTaskID); err == nil && p.SessionID != id {
+					return errSubagent
+				} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+					return err
+				}
+			}
+			if v.Name == "" {
+				v.Name = k.Input
+			}
+			kids, err := s.Store.ListTasks(ctx, store.TaskFilter{ParentTaskID: k.ID})
+			if err != nil {
+				return err
+			}
+			for _, k := range append(kids, k) {
+				v.used(&k.CreatedAt)
+				v.used(k.StartedAt)
+				v.used(k.FinishedAt)
+				v.keep(!k.State.Terminal() || s.executor.active(k.ID), "a turn is not finished")
+				if k.SessionID != "" && !slices.Contains(v.ids, k.SessionID) {
+					v.ids = append(v.ids, k.SessionID)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // CleanupPlan lists what a cleanup now would delete.
-func (s *Server) CleanupPlan(ctx context.Context) (*core.CleanupPlan, error) {
-	now := time.Now()
-	days, at, waiting := s.cleanupTime(now, false)
-	out := &core.CleanupPlan{Days: days, Waiting: waiting, Sessions: []core.CleanupSession{}, Kept: []core.CleanupSession{}}
-	if days == 0 {
-		return out, nil
+func (s *Server) CleanupPlan(ctx context.Context) *core.CleanupPlan {
+	return s.sweep(ctx, time.Now(), false)
+}
+
+// cleanUp deletes the conversations and typed prompts that are older than the
+// setting says, and returns how many conversations went.
+func (s *Server) cleanUp(ctx context.Context, now time.Time) (gone int) {
+	p := s.sweep(ctx, now, true)
+	for _, x := range p.Sessions {
+		if x.Kept == "" {
+			gone++
+		}
+	}
+	if p.Days > 0 || p.Waiting != "" {
+		s.Logger.Info("cleanup", "conversations", gone, "prompts", p.Prompts, "kept", len(p.Sessions)-gone, "days", p.Days, "stopped", p.Waiting)
+	}
+	return gone
+}
+
+// sweep goes through all conversations and lists the old ones, and with
+// remove deletes them, one at a time. Whatever goes wrong ends it.
+func (s *Server) sweep(ctx context.Context, now time.Time, remove bool) *core.CleanupPlan {
+	out := &core.CleanupPlan{Sessions: []core.CleanupSession{}}
+	var at time.Time
+	out.Days, at, out.Waiting = s.cleanupTime(now, remove)
+	if at.IsZero() && (remove || out.Days == 0) {
+		return out
 	}
 	if at.IsZero() {
 		at = now // what it will be about
 	}
-	c, list, err := s.newCleaning(ctx, now, at, days)
-	if err != nil {
-		out.Waiting = err.Error()
-		return out, nil
-	}
-	out.Before = c.before
+	out.Before = at.AddDate(0, 0, -out.Days)
+	list, err := s.Store.ListSessions(ctx, store.SessionFilter{})
 	for _, x := range list {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		v := c.look(ctx, x)
-		if !v.old {
-			continue
-		}
-		row := core.CleanupSession{ID: x.ID, Name: firstWords(v.name), LastUsed: v.last, Reason: v.keep}
-		if v.keep != "" {
-			out.Kept = append(out.Kept, row)
-		} else {
-			out.Sessions = append(out.Sessions, row)
+		v := &verdict{}
+		if v.session(x); x.Remote == nil && v.LastUsed.After(now.Add(time.Hour)) {
+			err = errors.New("the clock cannot be trusted: a date is in the future in " + x.ID)
 		}
 	}
-	if out.Prompts, err = config.OldPrompts(c.before, false); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func firstWords(s string) string {
-	r := []rune(strings.Join(strings.Fields(s), " "))
-	if len(r) > 50 {
-		r = append(r[:49], '…')
-	}
-	return string(r)
-}
-
-// cleanUp deletes the conversations and typed prompts that are older than the
-// setting says, one at a time, and returns how many conversations went.
-func (s *Server) cleanUp(ctx context.Context, now time.Time) (gone int) {
-	days, at, waiting := s.cleanupTime(now, true)
-	if waiting != "" {
-		s.Logger.Info("cleanup: nothing deleted", "reason", waiting)
-	}
-	if at.IsZero() {
-		return 0
-	}
-	c, list, err := s.newCleaning(ctx, now, at, days)
-	if err != nil {
-		s.Logger.Warn("cleanup: nothing deleted", "reason", err)
-		return 0
-	}
-	kept := 0
 	for _, x := range list {
-		if ctx.Err() != nil || s.API.Draining() {
+		if err != nil || ctx.Err() != nil {
 			break
 		}
-		v := c.look(ctx, x)
-		if !v.old {
+		v := s.look(ctx, x, out.Before)
+		if v == nil {
 			continue
 		}
-		if v.keep != "" {
-			kept++
-			continue
-		}
-		if d, err := config.CleanupDays(); err != nil || d != days {
-			s.Logger.Info("cleanup: stopped, the setting changed")
-			break
-		}
-		ok, err := s.cleanOne(ctx, c, x.ID, v.ids)
-		if ok {
-			gone++
-		}
-		if err != nil {
-			s.Logger.Warn("cleanup", "session_id", x.ID, "err", err)
-			if !ok {
-				break // the store has a problem
+		if remove && v.Kept == "" {
+			if d, serr := config.CleanupDays(); serr != nil || d != out.Days || s.API.Draining() {
+				err = errors.New("the setting changed, or the server stops")
+				break
 			}
-		}
-		if ok {
+			var ok bool
+			if ok, err = s.cleanOne(ctx, x.ID, v.ids, out.Before); !ok {
+				continue
+			}
 			s.cleanupPause(ctx)
 		}
-	}
-	prompts := 0
-	if d, err := config.CleanupDays(); err == nil && d == days && ctx.Err() == nil {
-		if prompts, err = config.OldPrompts(c.before, true); err != nil {
-			s.Logger.Warn("cleanup: the prompt history", "err", err)
-			prompts = 0
+		if r := []rune(strings.Join(strings.Fields(v.Name), " ")); len(r) > 50 {
+			v.Name = string(r[:49]) + "…"
+		} else {
+			v.Name = string(r)
 		}
+		out.Sessions = append(out.Sessions, v.CleanupSession)
 	}
-	s.Logger.Info("cleanup", "conversations", gone, "prompts", prompts, "kept", kept, "days", days)
-	return gone
+	if err == nil {
+		err = ctx.Err()
+	}
+	if d, serr := config.CleanupDays(); err == nil && serr == nil && d == out.Days {
+		out.Prompts, err = config.OldPrompts(out.Before, remove)
+	}
+	if err != nil {
+		out.Waiting = err.Error()
+	}
+	return out
 }
 
 // cleanOne looks again while no turn can start in the sessions, and deletes.
-func (s *Server) cleanOne(ctx context.Context, c *cleaning, id string, ids []string) (bool, error) {
-	ids = slices.Sorted(slices.Values(ids))
+func (s *Server) cleanOne(ctx context.Context, id string, ids []string, before time.Time) (bool, error) {
+	slices.Sort(ids)
 	for _, i := range ids {
 		defer s.turns.lock(i)()
 	}
@@ -460,18 +385,20 @@ func (s *Server) cleanOne(ctx context.Context, c *cleaning, id string, ids []str
 	if err != nil {
 		return false, err
 	}
-	if c.schedules, err = s.Store.ListSchedules(ctx); err != nil {
-		return false, err
-	}
-	v := c.look(ctx, x)
-	if !v.old || v.keep != "" || !slices.Equal(slices.Sorted(slices.Values(v.ids)), ids) {
+	v := s.look(ctx, x, before)
+	if v == nil || v.Kept != "" {
 		return false, nil
 	}
-	err = s.API.PurgeSession(context.WithoutCancel(ctx), id)
-	if _, gerr := s.Store.GetSession(context.WithoutCancel(ctx), id); err != nil && !errors.Is(gerr, store.ErrNotFound) {
-		return false, err
+	if slices.Sort(v.ids); !slices.Equal(v.ids, ids) {
+		return false, nil
 	}
-	return true, err
+	ctx = context.WithoutCancel(ctx) // whole or not at all
+	err = s.API.PurgeSession(ctx, id)
+	if err != nil {
+		_, gerr := s.Store.GetSession(ctx, id)
+		return errors.Is(gerr, store.ErrNotFound), err
+	}
+	return true, nil
 }
 
 // pauseCleaning leaves the machine to others between two deletions.

@@ -44,34 +44,35 @@ func runCleanup(args []string, stdout, stderr io.Writer) int {
 
 func printCleanup(w io.Writer, p *core.CleanupPlan) {
 	if p.Days == 0 {
-		if p.Waiting != "" {
-			fmt.Fprintf(w, "Nothing is deleted: %s\n", p.Waiting)
-			return
+		if p.Waiting == "" {
+			p.Waiting = "cleanupPeriodDays is not set.\nTo delete conversations not used for 30 days: onlybash config set cleanupPeriodDays 30"
 		}
-		fmt.Fprintln(w, "Nothing is ever deleted: cleanupPeriodDays is not set.\nTo delete conversations not used for 30 days: onlybash config set cleanupPeriodDays 30")
-		return
-	}
-	if p.Before.IsZero() {
-		fmt.Fprintf(w, "cleanupPeriodDays is %d. Nothing is deleted now: %s\n", p.Days, p.Waiting)
+		fmt.Fprintln(w, "Nothing is ever deleted:", p.Waiting)
 		return
 	}
 	fmt.Fprintf(w, "cleanupPeriodDays is %d: what was last used before %s is deleted, once a day.\n", p.Days, p.Before.Local().Format("2006-01-02 15:04"))
 	if p.Waiting != "" {
-		fmt.Fprintf(w, "Not yet: %s.\n", p.Waiting)
+		fmt.Fprintln(w, "Not now:", p.Waiting)
 	}
-	row := func(s core.CleanupSession) {
-		fmt.Fprintf(w, "  %s  %s  %s\n", s.LastUsed.Local().Format("2006-01-02"), s.ID, termtext.Printable(s.Name))
-	}
-	fmt.Fprintf(w, "\nTo delete: %d %s, %d typed %s\n", len(p.Sessions), plural(len(p.Sessions), "conversation", "conversations"), p.Prompts, plural(p.Prompts, "prompt", "prompts"))
-	for _, s := range p.Sessions {
-		row(s)
-	}
-	if len(p.Kept) == 0 {
-		return
-	}
-	fmt.Fprintf(w, "\nAs old, but kept: %d\n", len(p.Kept))
-	for _, s := range p.Kept {
-		row(s)
-		fmt.Fprintf(w, "              %s\n", s.Reason)
+	fmt.Fprintf(w, "\nTyped prompts to delete: %d\n", p.Prompts)
+	for _, kept := range []bool{false, true} {
+		n, rows := 0, ""
+		for _, s := range p.Sessions {
+			if (s.Kept != "") != kept {
+				continue
+			}
+			n++
+			rows += "  " + s.LastUsed.Local().Format("2006-01-02") + "  " + s.ID + "  " + termtext.Printable(s.Name) + "\n"
+			if kept {
+				rows += "              " + s.Kept + "\n"
+			}
+		}
+		head := "Conversations to delete"
+		if kept {
+			head = "As old, but kept"
+		}
+		if n > 0 || !kept {
+			fmt.Fprintf(w, "\n%s: %d\n%s", head, n, rows)
+		}
 	}
 }

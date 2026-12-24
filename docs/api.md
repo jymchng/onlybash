@@ -507,9 +507,9 @@ and the server drops its log.
 `GET /v1/cleanup` lists what the next cleanup deletes (setting
 `cleanupPeriodDays`) and deletes nothing: `days` (0: nothing is ever deleted),
 `waiting` (why nothing is deleted at the moment), `before` (what was last used
-earlier goes), `sessions` and `kept` (`session_id`, `name`, `last_used`, and
-for the kept ones the `reason`), and `prompts`, the number of typed prompts
-that leave the input history.
+earlier goes), `sessions`, the conversations that are as old (`session_id`,
+`name`, `last_used`, and `kept`, the reason, for one that stays), and `prompts`,
+the number of typed prompts that leave the input history.
 
 ## Spending
 

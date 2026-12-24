@@ -14,7 +14,7 @@ import (
 func HistoryPath() string { return filepath.Join(Home(), "history.jsonl") }
 
 // RewriteHistory replaces the lines of the prompt history with those pick
-// returns, through a temporary file and a rename. A lock file keeps two
+// returns, or leaves it as it is for nil, through a temporary file and a rename. A lock file keeps two
 // programs from doing it at once; lines appended meanwhile are carried over.
 func RewriteHistory(path string, pick func(lines [][]byte) [][]byte) error {
 	lock := path + ".lock"
@@ -32,8 +32,12 @@ func RewriteHistory(path string, pick func(lines [][]byte) [][]byte) error {
 		return err
 	}
 	read := int64(len(data))
+	keep := pick(bytes.Split(bytes.TrimRight(data, "\n"), []byte("\n")))
+	if keep == nil {
+		return nil
+	}
 	var b bytes.Buffer
-	for _, l := range pick(bytes.Split(bytes.TrimRight(data, "\n"), []byte("\n"))) {
+	for _, l := range keep {
 		b.Write(l)
 		b.WriteByte('\n')
 	}
@@ -65,36 +69,26 @@ func RewriteHistory(path string, pick func(lines [][]byte) [][]byte) error {
 
 // OldPrompts counts the prompts typed before the date, and with remove takes
 // them out of the history. A line without a readable date stays.
-func OldPrompts(before time.Time, remove bool) (int, error) {
-	n := 0
-	old := func(line []byte) bool {
-		var e struct {
-			Timestamp int64 `json:"timestamp"`
-		}
-		return json.Unmarshal(line, &e) == nil && e.Timestamp > 0 && e.Timestamp < before.UnixMilli()
-	}
-	data, err := os.ReadFile(HistoryPath())
-	if os.IsNotExist(err) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	for line := range bytes.Lines(data) {
-		if old(line) {
-			n++
-		}
-	}
-	if n == 0 || !remove {
-		return n, nil
-	}
-	return n, RewriteHistory(HistoryPath(), func(lines [][]byte) [][]byte {
-		var keep [][]byte
+func OldPrompts(before time.Time, remove bool) (n int, err error) {
+	err = RewriteHistory(HistoryPath(), func(lines [][]byte) [][]byte {
+		keep := [][]byte{}
 		for _, l := range lines {
-			if !old(l) {
+			var e struct {
+				Timestamp int64 `json:"timestamp"`
+			}
+			if json.Unmarshal(l, &e) == nil && e.Timestamp > 0 && e.Timestamp < before.UnixMilli() {
+				n++
+			} else {
 				keep = append(keep, l)
 			}
 		}
+		if n == 0 || !remove {
+			return nil
+		}
 		return keep
 	})
+	if os.IsNotExist(err) {
+		err = nil
+	}
+	return n, err
 }

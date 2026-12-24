@@ -178,7 +178,7 @@ const (
 func compactHistory(path string) error {
 	return config.RewriteHistory(path, func(lines [][]byte) [][]byte {
 		perProject := map[string]int{}
-		var keep [][]byte
+		keep := [][]byte{}
 		for i := len(lines) - 1; i >= 0 && len(keep) < historyKeepTotal; i-- {
 			var e historyEntry
 			if json.Unmarshal(lines[i], &e) != nil || e.Display == "" {
