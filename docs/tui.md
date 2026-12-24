@@ -421,7 +421,7 @@ lines. A prompt taller than the window shows the part around the cursor.
 `⏵⏵ auto mode on (shift+tab to cycle)` plus live facts — context usage, spend,
 connected agents. shift+tab cycles Claude Code's permission modes: auto →
 `⏸ manual mode on · ? for shortcuts` → `⏵⏵ accept edits on` → `⏸ plan mode
-on` → `⏵⏵ bypass permissions on` (nothing asks, except
+on` → `⏵⏵ bypass permissions on` (nothing asks, except what an ask rule names and
 [removing the home folder or the disk](configuration.md#dangerous-removals); deny rules still refuse) →
 auto. Bypass is left out of the cycle only when the settings set
 `permissions.disableBypassPermissionsMode: "disable"`;

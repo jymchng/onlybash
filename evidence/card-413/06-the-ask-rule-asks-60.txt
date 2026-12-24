@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.169
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-413/run/p…
+
+❯ run: git push --dry-run origin main
+
+● Bash(git push --dry-run origin main)
+     (ctrl+b to run in background)
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+  Bash command
+
+  git push --dry-run origin main
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `git push` commands this
+       session
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+
