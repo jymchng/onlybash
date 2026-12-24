@@ -345,6 +345,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// no "present your plan" reminder.
 		prompt = planReminder + "\n\n" + prompt
 	}
+	if cfg.Fork != nil {
+		prompt = forkNote + prompt
+	}
 	prompt += unknownCommandNote(&cfg)
 	shown := core.Shown{Text: cfg.Prompt}
 	if core.IsWakeInput(cfg.Prompt) {
@@ -833,13 +836,14 @@ func (e *EngineImpl) openRun(cfg *Config, exec core.ExecutionConfig, now time.Ti
 
 // baseSystemPrompt describes the environment and remaining budget.
 func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) string {
+	session, socket, transcript, artifacts := cfg.seenAs(st.ws, st.tr)
 	prompt := BuildSystemPrompt(PromptContext{
 		Mode:           st.exec.Mode,
 		WorkspaceRoot:  st.ws.Workspace,
-		SessionID:      st.ws.SessionID,
-		ControlSocket:  cfg.ControlSocket,
-		TranscriptPath: st.tr.Path(),
-		ArtifactDir:    st.ws.Artifact,
+		SessionID:      session,
+		ControlSocket:  socket,
+		TranscriptPath: transcript,
+		ArtifactDir:    artifacts,
 		Executor:       executorName(cfg),
 		Tools:          st.tools.schemas(),
 		DefaultTimeout: defaultTimeout(cfg),
@@ -1525,6 +1529,8 @@ func promptCache(cfg *Config) model.PromptCache {
 	pc := cfg.PromptCache
 	if pc.Key == "" {
 		switch {
+		case cfg.Fork != nil:
+			pc.Key = cfg.Fork.SessionID
 		case cfg.Session != nil:
 			pc.Key = cfg.Session.ID
 		case cfg.Task != nil:

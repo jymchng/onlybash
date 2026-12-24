@@ -168,6 +168,8 @@ type Config struct {
 	// ControlSocket is the session's control socket path, if it has one:
 	// stated in the system prompt so the model can give its address.
 	ControlSocket string
+	// Fork is set for a run that works on with another conversation's copy.
+	Fork *Fork
 	// Modes holds the sessions' permission modes (shift+tab), shared by
 	// all runs so a change applies mid-run. Nil: the task's own mode.
 	Modes *Modes

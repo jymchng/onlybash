@@ -246,11 +246,18 @@ func CopyImages(from, to string, entries []map[string]any) error {
 		if json.Unmarshal(raw, &refs) != nil {
 			continue
 		}
-		for _, ref := range refs {
-			if data, _, ok := loadImage(filepath.Join(from, "images"), ref); ok {
-				if err := storeImage(filepath.Join(to, "images"), ref, data); err != nil {
-					return err
-				}
+		if err := copyImages(from, to, refs); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func copyImages(from, to string, refs []ImageRef) error {
+	for _, ref := range refs {
+		if data, _, ok := loadImage(filepath.Join(from, "images"), ref); ok {
+			if err := storeImage(filepath.Join(to, "images"), ref, data); err != nil {
+				return err
 			}
 		}
 	}
