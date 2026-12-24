@@ -522,7 +522,7 @@ fallback, no box drawing).
 | `Tab` | Complete the highlighted slash command or accept the highlighted `@` mention (inserting `@token `). |
 | `Tab` in a permission prompt | On `Yes` or `No`: open or close the comment field (see "Permission prompt"). |
 | `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> ` and never runs it. When nothing in the menu matches, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
-| `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
+| `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. When nothing matches, `Enter` sends the prompt. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model. |
@@ -545,6 +545,12 @@ file, also when the conversation is reopened:
 * A path is relative to the folder of the conversation, absolute, or starts
   with `~/`. One with spaces goes in quotes: `@"my notes.txt"`; the picker
   writes them. Up to 100 mentions of a prompt count.
+* `@docs/note.txt#10-20` sends only those lines, `@docs/note.txt#10` only one:
+  `Read docs/note.txt#10-20 (11 lines)`. So a part of a long file goes along
+  too, if the file has at most 32 MB. A range that runs past the end stops
+  there and says so. One that starts behind the end, or is the wrong way round,
+  brings nothing and says why. If there is a file whose whole name is
+  `note.txt#10`, that file is meant. The rules below are those of the whole file.
 * A text file goes along up to 25,000 tokens, counted as 100,000 bytes. A
   longer one, one that is not text, and files that together would take half of
   the room before automatic compaction are named with their size, not cut.

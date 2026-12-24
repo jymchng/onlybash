@@ -480,6 +480,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			if p := (*model.Problem)(nil); !errors.As(err, &p) {
 				werr = fmt.Errorf("runtime: model turn %d: %w", st.turn, err)
 			}
+			e.stopFailureHook(runCtx, &cfg, err, werr.Error())
+			if berr := e.interruption(runCtx, st); berr != nil {
+				return finalize(berr)
+			}
 			e.failRun(st, werr, "failed")
 			return finalize(werr)
 		}

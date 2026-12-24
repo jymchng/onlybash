@@ -23,6 +23,7 @@ const (
 	PostToolUse        = "PostToolUse"
 	PostToolUseFailure = "PostToolUseFailure"
 	Stop               = "Stop"
+	StopFailure        = "StopFailure"
 	SubagentStop       = "SubagentStop"
 	SessionStart       = "SessionStart"
 	SessionEnd         = "SessionEnd"
@@ -33,14 +34,26 @@ const (
 var supportedEvents = map[string]bool{
 	UserPromptSubmit: true, PreToolUse: true, PermissionRequest: true, PostToolUse: true,
 	PostToolUseFailure: true, Stop: true, SubagentStop: true,
-	SessionStart: true, SessionEnd: true, PreCompact: true, Notification: true,
+	SessionStart: true, SessionEnd: true, PreCompact: true, Notification: true, StopFailure: true,
 }
 
-// sessionEvent reports whether the event is about the session itself. Its
-// matcher is tested against Request.Kind.
+// eventVersion tells the events OnlyBash learned later from the first ones
+// (contentHash): an older approval does not cover them.
+func eventVersion(event string) int {
+	switch {
+	case event == StopFailure:
+		return 3
+	case sessionEvent(event):
+		return 2
+	}
+	return 1
+}
+
+// sessionEvent reports whether the event is about the session itself, or how
+// a turn failed. Its matcher is tested against Request.Kind.
 func sessionEvent(event string) bool {
 	switch event {
-	case SessionStart, SessionEnd, PreCompact, Notification:
+	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure:
 		return true
 	}
 	return false
@@ -268,7 +281,7 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		set(StateInvalid, "%v", matcherErr)
 	}
 	if toolEvent(event) || sessionEvent(event) {
-		m, err := compileMatcher(matcher)
+		m, err := compileMatcher(event, matcher)
 		if err != nil {
 			set(StateInvalid, "matcher %q: %v", matcher, err)
 		}
@@ -286,12 +299,13 @@ var exactMatcher = lazyregexp.New(`^[A-Za-z0-9_\-, |]*$`)
 
 // compileMatcher returns the matcher's test for one tool name. Empty and *
 // match all; a list of plain names matches exactly; anything else is an
-// unanchored RE2 expression.
-func compileMatcher(m string) (func(string) bool, error) {
+// unanchored RE2 expression. For StopFailure only | divides a list, as in
+// Claude Code.
+func compileMatcher(event, m string) (func(string) bool, error) {
 	if t := strings.TrimSpace(m); t == "" || t == "*" {
 		return func(string) bool { return true }, nil
 	}
-	if exactMatcher.MatchString(m) {
+	if exactMatcher.MatchString(m) && !(event == StopFailure && strings.ContainsAny(m, "-, ")) {
 		names := strings.FieldsFunc(m, func(r rune) bool { return r == '|' || r == ',' })
 		for i := range names {
 			names[i] = strings.TrimSpace(names[i])

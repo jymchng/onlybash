@@ -1818,6 +1818,7 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
 | `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
 | `Stop`, `SubagentStop` | before a run ends | keeps it going, at most 8 times in a row (`ONLYBASH_STOP_HOOK_BLOCK_CAP`; a tool call resets the count) and 50 times in all |
+| `StopFailure` | when the model's API fails and that ends the turn, in place of `Stop` | nothing |
 | `SessionStart` | with the first prompt of a conversation, and after a compaction | nothing; what the hook prints is context for the model |
 | `PreCompact` | before `/compact` or automatic compaction | stops it; what the hook prints is an instruction for the summary |
 | `SessionEnd` | when you leave a conversation | nothing |
@@ -1860,6 +1861,7 @@ project's file.
 | `SessionEnd` (`reason`) | `clear`; `resume` (you went to another conversation with `/resume`); `prompt_input_exit`; `other` (`-p`, a closed terminal, a signal, `onlybash stop`) |
 | `PreCompact` (`trigger`) | `manual`, `auto` |
 | `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open |
+| `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
 
 ```jsonc
 { "hooks": {
@@ -1877,9 +1879,15 @@ project's file.
   `ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS` sets it. When you quit while a turn
   works, it goes on in the background and the hooks run after it. `/background`
   ends nothing. The hooks do not run when the daemon is stopped or killed first.
+- `StopFailure` runs after the retries and the fallback models, before the
+  error is shown, and gets it as `error`, `error_details` (the HTTP status, if
+  there was one) and `last_assistant_message` (the text you see). What the hook
+  prints and its exit code count for nothing. Only `|` divides a list in its
+  matcher. It runs for the main agent, not for a subagent, and not when you
+  stop the turn or a budget ends it.
 - `Notification` hooks do not depend on `preferredNotifChannel`.
 - A session hook that fails, prints to stderr with an error, or takes too long
-  is reported with its reason (not `Notification`), and the session goes on.
+  is reported with its reason (not `Notification` and `StopFailure`), and the session goes on.
 - A file approved before OnlyBash ran these events keeps its other hooks; the
   new ones wait until you approve it again.
 
@@ -1907,7 +1915,10 @@ the environment above; `onFailure` and `enableHooks`. Refer to scripts with
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
 is another one in a worktree. Other events and hook types than those above are
 listed as unsupported, and so are not run. `SessionStart` has no
-`CLAUDE_ENV_FILE`, `initialUserMessage`, `watchPaths` or `reloadSkills`.
+`CLAUDE_ENV_FILE`, `initialUserMessage`, `watchPaths` or `reloadSkills`, and no
+hook has `terminalSequence`. `StopFailure` never has the errors
+`oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and
+`max_output_tokens`: OnlyBash does not tell them apart, or ends no turn for them.
 
 ## Skills and MCP servers
 
