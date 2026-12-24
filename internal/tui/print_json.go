@@ -137,7 +137,11 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			if serr != nil {
 				return "", result(true, "error_during_execution", serr.Error(), nil)
 			}
-			return "", result(true, "error_during_execution", "task stream closed before completion", nil)
+			why := "task stream closed before completion"
+			if ctx.Err() != nil {
+				why = "Interrupted"
+			}
+			return "", result(true, "error_during_execution", why, nil)
 		}
 		if sessionID == "" && ev.SessionID != "" {
 			sessionID = ev.SessionID

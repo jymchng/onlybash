@@ -3160,12 +3160,12 @@ func runPlain(ctx context.Context, opts Options) error {
 	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs); words != "" {
 		md[core.MetaFileMentions] = words
 	}
-	ref, err := opts.Client.SubmitTask(ctx, opts.AgentID, client.TaskSubmit{
+	ref, err := submitPrinted(ctx, opts, client.TaskSubmit{
 		Input:     text,
 		SessionID: opts.SessionID,
 		Execution: &execution,
 		Metadata:  startMetadata(md, opts.SessionStart),
-	}, "")
+	})
 	if err != nil {
 		return err
 	}
@@ -3173,6 +3173,7 @@ func runPlain(ctx context.Context, opts Options) error {
 		defer forgetRun(opts, opts.SessionID, ref.TaskID)
 	}
 	defer endPrinted(ctx, opts, opts.SessionID, ref.TaskID)
+	defer stopPrinted(ctx, opts, ref.TaskID)
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 	defer stop()
 	if opts.PrintResult && (opts.OutputFormat == "json" || opts.OutputFormat == "stream-json") {
