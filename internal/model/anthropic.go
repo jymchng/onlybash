@@ -189,6 +189,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 		calls.SetHeader(httpReq.Header, "Content-Type", "application/json")
 		a.cfg.setAuth(httpReq, "x-api-key", false)
 		calls.SetHeader(httpReq.Header, "anthropic-version", "2023-06-01")
+		addBetas(httpReq)
 		return httpReq, nil
 	})
 	if err != nil {

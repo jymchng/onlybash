@@ -25,6 +25,9 @@ const (
 	// removals are refused, not left waiting for somebody to look, and auto
 	// mode does not ask about what it blocked (PRD-076).
 	UnattendedKey = "unattended"
+	// SubagentPromptKey is what --append-subagent-system-prompt adds to the
+	// system prompt of every subagent.
+	SubagentPromptKey = "append_subagent_system_prompt"
 )
 
 const criticalAction = "critical_removal"

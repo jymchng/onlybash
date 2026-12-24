@@ -29,7 +29,11 @@ func (e *Executor) outputStyle(ctx context.Context, task *core.Task, session *co
 		cfg.Reply = text
 		return
 	}
-	style, problem := config.ActiveOutputStyle(dir, ruleSources(task), taskFlag(task))
+	sources, flag := ruleSources(task), taskFlag(task)
+	if task.Metadata[safeModeKey] == "true" {
+		sources, flag = []string{"none"}, nil
+	}
+	style, problem := config.ActiveOutputStyle(dir, sources, flag)
 	cfg.OutputStyle = style
 	e.reportSettings(ctx, task, session, session.ID+"/style", problem)
 }

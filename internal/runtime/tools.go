@@ -403,7 +403,7 @@ func keepTools(r *toolRegistry, spec string) {
 		}
 		kept := false
 		for _, n := range names {
-			if ruleCovers(n, tool) || n == tool {
+			if ruleCovers(n, tool) || n == tool || slices.Contains(hooks.ToolNames(tool), n) {
 				kept = true
 				break
 			}

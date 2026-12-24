@@ -452,7 +452,7 @@ func (m *model) setUp(o *Options) {
 	m.tip = WorkingTips[0]
 	m.tipStart = now
 
-	if f, err := readKeybindings(); err == nil {
+	if f, err := readKeybindings(); err == nil && !o.SafeMode {
 		m.keymap = f.keys
 	}
 	m.histPos = -1

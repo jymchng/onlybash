@@ -63,6 +63,14 @@ type Options struct {
 	PluginDirs                    []string // --plugin-dir: absolute plugin folders for this conversation
 	Bare                          bool     // --bare: minimal mode
 	RequireHooks                  bool     // --require-hooks: fail unless every configured hook can run
+	SafeMode                      bool     // --safe-mode: the person's own additions stay off
+	Betas                         string   // --betas: beta features for the model requests
+	AppendSubagentPrompt          string   // --append-subagent-system-prompt
+	Setup                         string   // --init, --maintenance: the trigger of the Setup hooks
+	SetupOnly                     bool     // --init-only: run the hooks, then end
+	HookEvents                    bool     // --include-hook-events
+	ForwardSubagents              bool     // --forward-subagent-text
+	RefusePrompts                 bool     // --permission-prompts none
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	Settings                      string   // --settings, as config.TaskFlag writes it
 	SettingSources                string   // --setting-sources: user,project,local

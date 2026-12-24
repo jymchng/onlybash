@@ -23,7 +23,7 @@ func (m *model) styleRow() [2]string {
 	text := styleElsewhere
 	if dir, here := m.styleDir(); here {
 		sources := strings.Split(m.opts.SettingSources, ",")
-		if m.opts.Bare {
+		if m.opts.Bare || m.opts.SafeMode {
 			sources = []string{"none"}
 		} else if m.opts.SettingSources == "" {
 			sources = nil
