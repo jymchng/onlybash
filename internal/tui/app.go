@@ -3186,7 +3186,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	defer opts.outputLost(nil)
 	execution := opts.turnExecution()
 	md := taskMetadata(&opts)
-	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs); words != "" {
+	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs, opts.PrintResult); words != "" {
 		md[core.MetaFileMentions] = words
 	}
 	ref, err := submitPrinted(ctx, &opts, client.TaskSubmit{

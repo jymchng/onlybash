@@ -50,6 +50,11 @@ type Status struct {
 	Unpinned []string `json:"unpinned,omitempty"`
 	// Invalid reports an entry that names no server that can be started.
 	Invalid bool `json:"-"`
+	// Resources and Prompts are what a person can mention and run.
+	Resources []Resource `json:"resources,omitempty"`
+	Prompts   []Prompt   `json:"prompts,omitempty"`
+	// Live is the connected server.
+	Live *Live `json:"-"`
 }
 
 // BoundTool is a server tool ready for a run.
@@ -99,6 +104,7 @@ type conn struct {
 	mu       sync.Mutex
 	client   *Client
 	tools    []Tool
+	live     Live // without lost
 	err      error
 	failedAt time.Time
 }
@@ -159,8 +165,20 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				return
 			}
 			c.mu.Lock()
-			tools, client := c.tools, c.client
+			tools, client, live := c.tools, c.client, c.live
 			c.mu.Unlock()
+			live.lost = func(ctx context.Context, err error) {
+				var rpc *rpcError
+				if err != nil && !errors.As(err, &rpc) && ctx.Err() == nil {
+					m.drop(key, c) // transport failure: reconnect next run
+				}
+			}
+			statuses[i].Live, statuses[i].Prompts = &live, live.Prompts
+			for _, r := range live.Resources {
+				if Mentionable(r.URI) {
+					statuses[i].Resources = append(statuses[i].Resources, r)
+				}
+			}
 			statuses[i].State = StateConnected
 			if client.ServerName != "" {
 				statuses[i].Server = client.ServerName + " " + client.ServerVersion
@@ -172,10 +190,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 					Name: ToolName(e.Name, t.Name), Server: e.Name, Tool: t, OnDemand: e.Config.OnDemand(),
 					call: func(ctx context.Context, args json.RawMessage) (*CallResult, error) {
 						res, err := client.CallTool(ctx, t.Name, args)
-						var rpc *rpcError
-						if err != nil && !errors.As(err, &rpc) && ctx.Err() == nil {
-							m.drop(key, c) // transport failure: reconnect next run
-						}
+						live.lost(ctx, err)
 						return res, err
 					},
 				})
@@ -244,6 +259,8 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 			_ = client.Close()
 		} else {
 			c.client, c.tools, c.err = client, tools, nil
+			c.live = Live{Name: e.Name, Reads: client.has["resources"] != nil, client: client, timeout: m.timeout()}
+			c.live.Resources, c.live.Prompts = client.offers(cctx)
 			return c, key, nil
 		}
 	}
