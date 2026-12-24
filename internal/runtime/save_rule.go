@@ -123,6 +123,9 @@ func commandRule(cmd, root string) string {
 // arguments, or "". A program named by its path, or behind a variable that
 // may change what runs, is not one: a rule for it is for the exact line.
 func widePrefix(cmd string) string {
+	if _, exact := sessionPrefix(cmd); exact {
+		return ""
+	}
 	p := commandPrefix(cmd)
 	program, sub, ok := strings.Cut(p, " ")
 	if !ok || strings.ContainsAny(program, "=/") || runsAnything[program][sub] || !subcommand.MatchString(sub) || cmd != p && !strings.HasPrefix(cmd, p+" ") {
@@ -158,51 +161,49 @@ var runsAnything = map[string]map[string]bool{
 // grammarWords start a part of a line without being its command.
 var grammarWords = set("if then elif else fi while until for do done case esac select in function coproc time ! { } [[")
 
-// sessionPrefix is commandPrefix, or "" for a word of the shell's grammar:
-// an answer for "do" would cover whatever follows it.
-func sessionPrefix(cmd string) string {
-	p := commandPrefix(cmd)
-	if grammarWords[p] || strings.HasPrefix(p, "(") {
-		return ""
-	}
-	return p
-}
-
 // sessionPrefixes are the kinds of command "don't ask again this session"
 // covers for a line: one for each part that needs an answer. The prompt
-// shows them all; nil when it cannot.
-func sessionPrefixes(cmd, root string) []string {
+// shows them all; nil when it cannot. exact is set when the answer has to be
+// for the line itself.
+func sessionPrefixes(cmd, root string) (out []string, exact bool) {
 	parts, ok := splitQuoted(cmd)
-	first := func() []string {
-		if p := sessionPrefix(firstSegment(cmd)); p != "" {
-			return []string{p}
+	first := func() ([]string, bool) {
+		p, exact := sessionPrefix(firstSegment(cmd))
+		if p == "" {
+			return nil, exact
 		}
-		return nil
+		return []string{p}, false
 	}
 	if !ok {
 		return first()
 	}
 	changed := changesLookup(parts) // as commandAllowedBySession
-	var out []string
 	for i, p := range parts {
 		if !changed && readOnlyCommand(p.text, root) || i == 0 && entersProject(cmd, parts, root) {
 			continue
 		}
-		c := sessionPrefix(p.text)
+		c, only := sessionPrefix(p.text)
+		if only {
+			exact = true
+			continue
+		}
 		if c == "" {
-			return nil
+			return nil, false
 		}
 		if !slices.Contains(out, c) {
 			out = append(out, c)
 		}
 	}
+	if exact {
+		return nil, true
+	}
 	if len(out) == 0 {
 		return first()
 	}
 	if len(out) > maxPrefixes {
-		return nil
+		return nil, false
 	}
-	return out
+	return out, false
 }
 
 // entersProject reports whether a line starts with a cd to a folder of the

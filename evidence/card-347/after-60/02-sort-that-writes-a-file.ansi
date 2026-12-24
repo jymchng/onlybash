@@ -1,0 +1,30 @@
+[38;5;241mThought for 1s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":15,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"package
+  main\n","timed_out":false}
+
+[38;5;241m✻ Brewed for 1s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: sort -o out.txt main.go [49m
+
+[38;5;205m● [39mBash[38;5;241m(sort -o out.txt main.go)[39m
+     [38;5;241m(ctrl+b to run in background)[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [1mBash command[0m
+
+  sort -o out.txt main.go
+
+  Do you want to proceed?
+
+  [38;5;37m❯[39m [38;5;241m1. [38;5;37mYes[39m
+    [38;5;241m2. [39mYes, and don't ask again for exactly this command
+       this session
+    [38;5;241m3. [39mYes, and don't ask again in this project
+       [38;5;241msaves Bash(sort -o out.txt main.go) in[39m
+       [38;5;241m.onlybash/settings.local.json[39m
+    [38;5;241m4. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;241menter to submit · tab to add a comment · esc to cancel[39m
+

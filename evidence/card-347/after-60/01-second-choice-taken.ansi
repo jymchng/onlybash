@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;241mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;241m/data/workspace/wt/tmp-347/run/p…
+
+[38;5;205m[48;5;236m❯ [39mrun: sort "$PWD/main.go" [49m
+
+[38;5;205m● [39mBash[38;5;241m(sort "$PWD/main.go")[39m
+     [38;5;241m(ctrl+b to run in background)[39m
+
+
+
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [1mBash command[0m
+
+  sort "$PWD/main.go"
+
+  Do you want to proceed?
+
+    [38;5;241m1. [39mYes
+  [38;5;37m❯[39m [38;5;241m2. [38;5;37mYes, and don't ask again for `sort` commands this[39m
+       [38;5;37msession[39m
+       [38;5;241masks again if an option may run a program or write[39m
+       [38;5;241ma file[39m
+    [38;5;241m3. [39mYes, and don't ask again in this project
+       [38;5;241msaves Bash(sort "$PWD/main.go") in[39m
+       [38;5;241m.onlybash/settings.local.json[39m
+    [38;5;241m4. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;241m↑/↓ to navigate · enter to submit · esc to cancel[39m
+
