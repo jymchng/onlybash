@@ -359,3 +359,30 @@ func TestTheJudgeIsPaidFor(t *testing.T) {
 		t.Fatalf("spent %v", models)
 	}
 }
+
+// A skill's allowed-tools do not keep its commands from the judge when they
+// allow any command: each is judged once, and only an allowed one runs.
+func TestTheJudgeOfASkillsCommands(t *testing.T) {
+	for name, c := range map[string]struct {
+		front, reply string
+		asked        int
+		runs         bool
+	}{
+		"allowed":      {"allowed-tools: Bash", judgeAllow, 1, true},
+		"blocked":      {"allowed-tools: Bash", `{"decision":"block","rule":"r","reason":"x"}`, 1, false},
+		"no answer":    {"allowed-tools: Bash", "well", 1, false},
+		"a named one":  {"allowed-tools: Bash(./build.sh *)", judgeAllow, 0, true},
+		"not in rules": {"", judgeAllow, 0, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			j := &judging{reply: func(context.Context, model.Request) (string, error) { return c.reply, nil }}
+			seen := useSkill(t, skillUse{body: "x !`./build.sh x`", front: c.front, mode: core.PermAuto, recorded: true, set: func(cfg *runtime.Config) {
+				j.Provider, cfg.Provider = cfg.Provider, j
+				cfg.Judge = &runtime.Judge{Models: []string{"m"}}
+			}})
+			if ran := len(seen.given) == 1; ran != c.runs || len(j.seen) != c.asked {
+				t.Errorf("ran %v, %d checks: %q %q", ran, len(j.seen), seen.text, seen.err)
+			}
+		})
+	}
+}

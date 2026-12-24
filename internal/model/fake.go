@@ -41,6 +41,11 @@ type Fake struct {
 	Judge func(req Request) (*Response, error)
 }
 
+// JudgeAllows is what a stand-in answers when auto mode's judge asks.
+func JudgeAllows() (*Response, error) {
+	return &Response{Message: Message{Role: RoleAssistant, Content: `{"decision":"allow"}`}}, nil
+}
+
 // Compile-time assertion that Fake can stream.
 var _ StreamingProvider = (*Fake)(nil)
 
@@ -91,7 +96,7 @@ func (f *Fake) Complete(ctx context.Context, req Request) (*Response, error) {
 		if f.Judge != nil {
 			return f.Judge(req)
 		}
-		return &Response{Message: Message{Role: RoleAssistant, Content: `{"decision":"allow"}`}, Model: req.Model}, nil
+		return JudgeAllows()
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()

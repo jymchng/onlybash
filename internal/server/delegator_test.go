@@ -226,6 +226,9 @@ type slowProvider struct {
 func (p *slowProvider) Name() string { return "slow" }
 
 func (p *slowProvider) Complete(ctx context.Context, req model.Request) (*model.Response, error) {
+	if req.Judge {
+		return model.JudgeAllows()
+	}
 	n := p.inFlight.Add(1)
 	defer p.inFlight.Add(-1)
 	for {

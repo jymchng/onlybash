@@ -60,6 +60,9 @@ func (s *Script) Complete(ctx context.Context, req Request) (*Response, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if req.Judge {
+		return JudgeAllows()
+	}
 	phase := PhaseOf(req)
 	s.mu.Lock()
 	defer s.mu.Unlock()

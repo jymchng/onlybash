@@ -29,6 +29,9 @@ type fnProvider struct {
 
 func (p *fnProvider) Name() string { return "fake" }
 func (p *fnProvider) Complete(ctx context.Context, req model.Request) (*model.Response, error) {
+	if req.Judge {
+		return model.JudgeAllows()
+	}
 	return p.fn(ctx, req)
 }
 
