@@ -20,7 +20,7 @@ is the skill's to use.
 name: release-notes            # lowercase letters, digits, hyphens; ≤ 64
 description: Write release notes from the git log. Use when asked for a changelog or release notes.
 argument-hint: "[version]"     # optional: shown dim after `/release-notes ` when the name is complete
-allowed-tools: Bash, Read      # optional, informational
+allowed-tools: Bash(git *)     # optional: rules that allow the skill's own commands
 disable-model-invocation: true # optional: only the user can run it (/release-notes)
 user-invocable: false          # optional: only the model can load it
 ---
@@ -92,7 +92,7 @@ to get the built-in one back. When the command is the project's, the menu says
 **How the model uses them.** The `skill` tool's description lists every
 skill's name and description, which is all that costs context. When the model
 judges a skill relevant it calls `skill {"name": "release-notes"}` and receives
-the instructions (with `$ARGUMENTS`, `$0`, `$1` … filled from `args`), the
+the instructions (with `$ARGUMENTS`, `$0`, `$1` … filled from `args`; one without an argument stays as it is), the
 skill's directory and the list of files beside `SKILL.md`; `skill {"name": …,
 "file": "template.md"}` reads one of them. Paths cannot leave the skill's
 directory.
@@ -104,7 +104,87 @@ model sees it. `/skills` opens a panel to search, sort and switch them, and
 shows the file each comes from; `onlybash skills` lists them, and `onlybash
 skills path` the folders searched.
 
-**Turning skills down.** As in Claude Code, `skillOverrides` maps a skill name
+### Commands in a skill
+
+As in Claude Code, a skill or command file can hold shell commands. They run
+before the model reads the skill, and what they print stands in their place:
+
+````markdown
+---
+description: Summarise my changes
+allowed-tools: Bash(git *)
+---
+Branch: !`git branch --show-current`
+
+```!
+git status --short
+git diff --stat
+```
+
+Summarise these changes.
+````
+
+`` !`command` `` counts at the start of a line or after a blank, on one line; for
+more lines use a block that starts with ` ```! `. It is the same when you type
+`/name` and when the model loads the skill. The document is read once: a command
+in what another one printed, or in the arguments, is only text.
+
+**What may run.** Nothing is asked while a skill loads. All commands are checked
+before the first one runs, by the same [permission rules](configuration.md) as
+the `bash` tool's:
+
+| | |
+| --- | --- |
+| A `deny` or `ask` rule matches | The skill stops, and the message names the command and the rule. In bypass mode only `deny` counts, as for the `bash` tool. |
+| It only reads, an `allow` rule or an answer in this session covers it, `allowed-tools` covers it, or bypass mode is on | It runs. |
+| Anything else in auto mode | The model is told to run it itself first; that call goes through the usual checks. |
+| Anything else in another mode | The skill stops and says which rule would allow it. |
+
+In plan mode only commands that read run. Removing the home folder or the disk,
+and `onlybash trust` and the like, never run by `allowed-tools`. A run without the
+`bash` tool runs none.
+
+**Whose skill it is.** The commands in your own skills (`~/.onlybash`,
+`~/.claude`) and in those of plugins you switched on can run. In a project's skill
+**no command runs** before you have [trusted](configuration.md#trusting-a-folder)
+the repository: the skill stops and says so, whatever its `allowed-tools` and your
+own rules say. Outside a git repository OnlyBash asks no such question, so a
+project's skills run no commands there; put the skill in `~/.onlybash/skills`.
+
+**Arguments** are data. In a command, an argument that is more than a plain word
+(letters, digits and `_ . / : @ % + , -`) is put in single quotes, also inside
+quotes of yours: `/fix 1; rm x` with `` !`gh issue view $ARGUMENTS` `` runs
+`gh issue view '1; rm x'`. Where quotes do not make it safe (`sh -c "…"`, `eval`,
+a here-document, `$(…)` in double quotes, inside an `awk` or `sed` program and
+others) the skill stops and says so. Quotes do not stop an argument from being an
+option of the program, such as `--output=x`; write `--` before it where the
+program knows that. `\$1` stays `$1`, for `awk '{print \$1}'`.
+
+**How it runs.** As the `bash` tool: same shell, folder, sandbox, time limit
+(two minutes) and output limit, errors included in the output. A command that
+fails or is stopped by the time limit stops the skill, with its output in the
+message; exit code 1 of `grep`, `rg`, `find`, `diff`, `test`, `git diff` and `git
+grep` is a result. Write `|| true` after others that may fail. Hooks on the tool
+calls (`PreToolUse`) do not see these commands.
+
+**With `-p`** a skill that stops makes `onlybash -p` end with exit code 1. When the
+prompt has text from standard input, commands that take arguments are left to the
+model, unless the arguments are one plain word.
+
+**Off.** `"disableSkillShellExecution": true` in the settings puts `[shell command
+execution disabled by policy]` in the place of every command. Any settings file can
+switch them off; a project's cannot switch them on again, and nothing undoes it in
+the [managed settings](configuration.md).
+
+**Differences from Claude Code:** its documentation says nothing about quoting
+arguments; there they are part of the command as typed. It asks about trust in
+every folder. It moves a command that runs too long to the background, where
+OnlyBash stops it. `shell`, `PreSkillShellCommand` hooks and `${CLAUDE_SKILL_DIR}`
+are not supported, and `"two words"` in quotes are two arguments for `$0` and `$1`.
+
+### Turning skills down
+
+As in Claude Code, `skillOverrides` maps a skill name
 to `"name-only"` (listed to the model by name alone, saving context),
 `"user-invocable-only"` (hidden from the model; `/<name>` still runs it) or
 `"off"`. The `/skills` panel writes it to the project's

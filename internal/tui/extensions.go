@@ -78,6 +78,9 @@ func taskMetadata(o Options) map[string]string {
 	if o.PermissionPromptTool != "" {
 		md["permission_prompt_tool"] = o.PermissionPromptTool
 	}
+	if o.PipedInput {
+		md["piped_input"] = "true"
+	}
 	if o.SkipCriticalRm {
 		md["skip_critical_rm"] = "true"
 	}

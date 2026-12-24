@@ -15,6 +15,7 @@ type Switches struct {
 	AcceptRemoteSpawn bool // other hosts may start sessions here
 	ProjectWorkspace  bool // runs work in the client's folder
 	SubagentWorktrees bool // subagents get their own git worktree
+	SkillCommands     bool // a skill's !`command` lines run; off with disableSkillShellExecution
 }
 
 // ReadSwitches reads the switches for a run in projectDir ("" for none): from
@@ -31,7 +32,7 @@ func ReadSwitches(projectDir string, sources []string) (Switches, error) {
 		return Switches{}, err
 	}
 	out := Switches{WebTools: true, SpawnSessions: true, AcceptRemoteSpawn: !envvar.Truthy("ONLYBASH_REFUSE_REMOTE_SPAWN"),
-		ProjectWorkspace: true, SubagentWorktrees: true}
+		ProjectWorkspace: true, SubagentWorktrees: true, SkillCommands: true}
 	out.narrow(st)
 	if projectDir == "" {
 		return out, nil
@@ -60,6 +61,9 @@ func (w *Switches) narrow(st *Settings) {
 			*on = false
 		}
 	}
+	if v := st.DisableSkillShellExecution; v != nil && *v {
+		w.SkillCommands = false
+	}
 }
 
 // narrowSwitches drops from a project's layer the switches that would turn on
@@ -80,6 +84,10 @@ func (s *Settings) narrowSwitches(lower *Settings) []string {
 			*f.own = nil
 			keys = append(keys, f.key)
 		}
+	}
+	if own, below := s.DisableSkillShellExecution, lower.DisableSkillShellExecution; own != nil && !*own && below != nil && *below {
+		s.DisableSkillShellExecution = nil
+		keys = append(keys, "disableSkillShellExecution")
 	}
 	return keys
 }
@@ -115,6 +123,6 @@ func SwitchProblem() string {
 	if err == nil {
 		return ""
 	}
-	return "webTools, spawnSessions, acceptRemoteSpawn and subagentWorktrees count as off, because a settings file that may say so cannot be read: " +
+	return "webTools, spawnSessions, acceptRemoteSpawn and subagentWorktrees count as off, and no command in a skill runs, because a settings file that may say so cannot be read: " +
 		err.Error() + ". Correct the file; `onlybash config check` shows what is wrong"
 }

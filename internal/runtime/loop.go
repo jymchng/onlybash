@@ -288,6 +288,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		hookAdd = start + add
 	}
+	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
+		// The mode the client sent with this turn is the session's mode.
+		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
+	}
 	var prompt string
 	if name, args, ok := invokedReview(&cfg); ok {
 		text, said, err := e.reviewPrompt(runCtx, &cfg, ws.Workspace, name, args)
@@ -303,11 +307,15 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		prompt = text + hookAdd
 	} else {
-		prompt = userPrompt(&cfg) + hookAdd
-	}
-	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
-		// The mode the client sent with this turn is the session's mode.
-		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
+		text, err := e.userPrompt(runCtx, &cfg, ws, st.tools)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		if err != nil {
+			e.failRun(st, err, "failed")
+			return &Result{Elapsed: now().Sub(startedAt)}, err
+		}
+		prompt = text + hookAdd
 	}
 	if permissionMode(&cfg) == core.PermPlan && cfg.ModeCeiling != core.PermPlan {
 		// A plan ceiling (a read-only workflow phase) states its own task:

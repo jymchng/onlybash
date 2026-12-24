@@ -255,6 +255,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			return usageError(stderr, "--max-budget-usd requires print mode and a positive finite amount")
 		}
 	}
+	piped := false
 	if (printResult || background) && inputFormat != "stream-json" {
 		if !terminalFile(os.Stdin) {
 			data, waited, err := readPipedStdin(os.Stdin, stdinWait)
@@ -269,6 +270,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 					prompt += "\n"
 				}
 				prompt += string(data)
+				piped = true
 			}
 		}
 		if printResult && strings.TrimSpace(prompt) == "" && !goalFlags.set() { // a goal carries its own
@@ -762,6 +764,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if background {
 			var taskID string
 			md := backgroundMetadata(ws)
+			if piped {
+				md["piped_input"] = "true"
+			}
 			if level := (tui.Options{Effort: effort, SavedEffort: savedEffort, Model: effectiveModel}).EffortLevel(); level != "" {
 				md["effort"] = level
 			}
@@ -860,6 +865,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		RequireHooks:         requireHooks,
 		PermissionPromptTool: promptTool,
 		SettingSources:       settingSources,
+		PipedInput:           piped,
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLineCommand:    statusLine,

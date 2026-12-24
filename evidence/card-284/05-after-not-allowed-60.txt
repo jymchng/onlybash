@@ -1,0 +1,44 @@
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-284/run2/…
+
+❯ /probe it; touch RAN
+
+Thought for 0s
+
+● The model read: Branch: INJECT-42
+  Topic: it; touch RAN
+
+✻ Brewed for 0s · 120 tokens
+
+❯ load the skill
+
+● Skill(probe)
+  ⎿  Successfully loaded skill
+Thought for 0s, used 1 tool
+
+● The model read: Branch: INJECT-42
+  Topic: it; touch RAN
+
+✻ Pondered for 0s · 240 tokens
+
+❯ /theirs now
+
+Thought for 0s
+
+● The model read: Theirs: OUTPUT-2
+
+  ARGUMENTS: now
+
+✻ Noodled for 0s · 120 tokens
+
+❯ /fails now
+
+✗ /fails: shell command permission check failed for pattern
+  "!`echo the reason; exit 3`": no rule allows it, and
+  nothing is asked while a skill loads (manual mode). Allow
+  it in the settings (permissions.allow) or in the skill's
+  allowed-tools, for example: Bash(echo the reason; exit 3)
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

@@ -202,6 +202,9 @@ if the command cannot be parsed, the hook runs. All matching hooks run in parall
   or written, including through `cat` or `head`; without them it loads at launch. User rules live in `~/.claude/rules/`.
 - **Skill shell injection** (DOC/skills): a `` !`command` `` in a skill is replaced by its output before the model sees it. It is
   permission-checked, has a 2-minute limit, and a failure aborts the skill. `disableSkillShellExecution` turns it off.
+  Arguments are substituted into the command as typed; no quoting is documented. In auto mode a command that would need
+  approval is left to the model. Changelog: 2.1.346 `-p` exits 1 when a skill cannot build its prompt; 2.1.348 lines that use
+  piped arguments beyond one plain word are left to the model.
 - **`context: fork`** (DOC/skills): runs the skill in a subagent, optionally a named `agent`.
 - **One conversation in two places**: the changelog of 2.1.354 has "Added a notice when you resume a conversation in a terminal
   while it's still open in the desktop app or another terminal, because the two can't see each other's work". DOC/sessions:

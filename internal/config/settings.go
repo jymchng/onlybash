@@ -91,6 +91,10 @@ type Settings struct {
 	AgentModels map[string]string `json:"agentModels,omitempty"`
 	// SpawnSessions offers spawn_session and session_status (default on).
 	SpawnSessions *bool `json:"spawnSessions,omitempty"`
+	// DisableSkillShellExecution runs none of the commands in skills
+	// (Claude Code's key; default off). Any file can turn it on; a project's
+	// cannot turn it off again.
+	DisableSkillShellExecution *bool `json:"disableSkillShellExecution,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
 	// session that spawned it, when that one is idle: "wake" (default: the
 	// daemon starts a turn, as BackgroundWake says), "queue" (it waits for
@@ -650,6 +654,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.SpawnSessions != nil {
 		s.SpawnSessions = o.SpawnSessions
+	}
+	if o.DisableSkillShellExecution != nil {
+		s.DisableSkillShellExecution = o.DisableSkillShellExecution
 	}
 	str(&s.NotifySpawner, o.NotifySpawner)
 	if o.BackgroundWake != nil {
