@@ -381,7 +381,7 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 			offerRule(cfg, &q, rule, file)
 		}
 	}
-	answers, err := permissionPrompt(cfg)(ctx, []core.Question{q})
+	a, comment, err := askPermission(ctx, permissionPrompt(cfg), q)
 	if err != nil {
 		if errors.Is(err, ErrDeclined) {
 			return stopResult()
@@ -389,7 +389,7 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		r := errorResult("permission prompt failed: %v", err)
 		return &r
 	}
-	switch a := answers[q.Question]; {
+	switch {
 	case a == "Yes":
 		return nil
 	case a == always && always != "":
@@ -404,13 +404,7 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		e.saveRule(cfg, rule, file)
 		return nil
 	}
-	if a := answers[q.Question]; a != "" && !strings.HasPrefix(a, "No") {
-		// "Type something else": the user's words go to the model.
-		r := errorResult("%s The user said: %s", rejectedText, a)
-		r.stop = true
-		return &r
-	}
-	return stopResult()
+	return declineResult(a, comment)
 }
 
 func stopResult() *toolResult {

@@ -583,8 +583,18 @@ mind.`, or a "declined" error.
 The same dialog carries the runtime's permission prompts and plan
 approvals, marked by the question's `kind`: `"permission"` (options `Yes`,
 `Yes, and don't ask again …`, `No, and tell OnlyBash what to do differently
-(esc)`; answering `No…` or declining stops the turn) and `"plan"` (from
-`exit_plan_mode`). Questions the agent asks have no `kind`.
+(esc)`) and `"plan"` (from `exit_plan_mode`). Questions the agent asks have no
+`kind`.
+
+An option of a permission prompt with `"comment":true` (the first, which allows
+this one action, and the last, which refuses it) takes a comment with the
+answer: `{"answers":{…},"comment":"use tabs"}`. With any other answer a comment
+is `400`; a daemon older than this field marks no option and refuses it. After
+"Yes" the tool's result has the comment in `user_comment`; after "No…" it is
+the reason in the result's `error`, and the turn goes on. "No…" without a
+comment, or declining, stops the turn. An answer in the user's own words counts
+as "No" with that comment. `question.answered` has it as `answers.comment`, and
+the call's `tool.end` as `comment`.
 
 A question may have a `timeout_seconds`: the one auto mode asks after three
 blocks in a row (`action: "auto_mode_block"`) has 120. When it runs out the
@@ -680,7 +690,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`,
@@ -746,6 +756,10 @@ in it. `user.message` has the same `files` for the messages it reports.
 import files with `@path`: `files`, each with `path`, `named` (as written), `from`
 (the importing file) and either `tokens` (estimated) or `not_loaded`, the reason.
 
+`instructions.cut` comes at the start of a run in which instruction files do not reach
+the model whole: `files`, each with `path`, `bytes` (its size) and either `loaded_bytes`,
+how much of its start was loaded, or `not_loaded`, the reason.
+
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and
 `breakdown`, estimated tokens by category (`system_prompt`, `tools`,
@@ -753,6 +767,9 @@ count of the context), `autocompact_tokens` (the threshold) and
 `cache_read_tokens` and `cache_write_tokens` are that request's prompt
 tokens as the provider billed them (uncached, read from the prompt cache,
 written to it); the TUI's `/usage` sums them into the share read from cache.
+`provider` (the agent's, may be empty), `model` (the one that answered) and
+`effort` (the level asked for, may be empty) say whose cache that is;
+`effort_refused` is `true` when the provider takes no level for the model.
 
 `context.compacted` says the conversation was replaced by a summary:
 `trigger` (`auto` or `overflow`), `tokens_before`, `tokens_after`,

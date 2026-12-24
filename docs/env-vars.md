@@ -429,7 +429,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SUBAGENT_MODEL` | ✅ `ONLYBASH_SUBAGENT_MODEL`: model for new subagents (default: the parent's) |
 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | — see ONLYBASH_SUBAGENT_MODEL |
 | `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL` | — one cache lifetime for all requests |
-| `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` | — agents run with the user's environment |
+| `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` | — always on for the agent's commands (docs/configuration.md, What commands see of your environment) |
 | `CLAUDE_CODE_SYNC_PLUGIN_INSTALL` | — plugins are never installed without a person |
 | `CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS` | — plugins are never installed without a person |
 | `CLAUDE_CODE_SYNC_SKILLS` | — claude.ai skills are not synced |

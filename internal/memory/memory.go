@@ -16,13 +16,19 @@ import (
 )
 
 const (
-	NoteFile       = "MEMORY.md"
-	MaxNotesBytes  = 8 * 1024
-	maxFileBytes   = 16 * 1024
-	MaxPromptBytes = 48 * 1024
+	NoteFile      = "MEMORY.md"
+	MaxNotesBytes = 8 * 1024
+	// MaxPromptBytes bounds all instructions together: about 50,000 tokens, a
+	// quarter of a 200,000 token window. One file may take all of it.
+	MaxPromptBytes = 200_000
+	maxFileBytes   = MaxPromptBytes
+	// LargeFileChars is where a file is called large, as in Claude Code.
+	LargeFileChars = 40_000
 )
 
 var ErrConflict = errors.New("memory changed; read it again before saving")
+
+var errNotRegular = errors.New("not a regular file")
 
 // File is a candidate instruction or notes file, relative to a trusted root.
 type File struct {
@@ -90,7 +96,8 @@ func isGitProject(dir string) bool {
 }
 
 // Files returns instruction candidates in scope order, including a default
-// OnlyBash file in each scope so the operator can create it from /memory.
+// OnlyBash file in each scope so the operator can create it from /memory, and
+// the rules that are not for some paths only (see Index for those).
 func Files(home, userHome string, dirs []string) []File {
 	var files []File
 	seen := map[string]bool{}
@@ -103,6 +110,9 @@ func Files(home, userHome string, dirs []string) []File {
 	}
 	if userHome != "" {
 		add(userHome, ".claude/CLAUDE.md", "User")
+		for _, name := range wholeRules(userHome, userRules) {
+			add(userHome, name, "User")
+		}
 		add(userHome, ".codex/AGENTS.md", "User")
 	}
 	if home != "" {
@@ -113,6 +123,13 @@ func Files(home, userHome string, dirs []string) []File {
 	for _, dir := range dirs {
 		for _, name := range []string{"AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", "ONLYBASH.md", ".onlybash/ONLYBASH.md", "CLAUDE.local.md", "ONLYBASH.local.md"} {
 			add(dir, name, "Project")
+			if name == ".claude/CLAUDE.md" {
+				for _, folder := range ruleFolders {
+					for _, rule := range wholeRules(dir, folder) {
+						add(dir, rule, "Project")
+					}
+				}
+			}
 		}
 	}
 	return files
@@ -142,7 +159,7 @@ func readIn(root *os.Root, name string, limit int) (string, fs.FileInfo, bool, e
 		return "", nil, false, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", nil, false, fmt.Errorf("%s is not a regular file", name)
+		return "", nil, false, fmt.Errorf("%s: %w", name, errNotRegular)
 	}
 	f, err := root.OpenFile(name, os.O_RDONLY|nonblockRead, 0)
 	if err != nil {
@@ -154,7 +171,7 @@ func readIn(root *os.Root, name string, limit int) (string, fs.FileInfo, bool, e
 		return "", nil, false, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", nil, false, fmt.Errorf("%s is not a regular file", name)
+		return "", nil, false, fmt.Errorf("%s: %w", name, errNotRegular)
 	}
 	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
 	if err != nil {

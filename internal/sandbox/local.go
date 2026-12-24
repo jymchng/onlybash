@@ -301,7 +301,8 @@ func envKey(name string) string {
 	return name
 }
 
-// buildEnv returns the allow-listed environment plus a sane PATH.
+// buildEnv returns the allow-listed environment plus a sane PATH, and with
+// Policy.Inherit what else of the environment a command may see.
 func (l *Local) buildEnv(reqEnv map[string]string) []string {
 	host := make(map[string]string)
 	for _, kv := range os.Environ() {
@@ -326,6 +327,22 @@ func (l *Local) buildEnv(reqEnv map[string]string) []string {
 	for _, name := range systemEnv {
 		if value, ok := host[envKey(name)]; ok && !l.env[name] {
 			out = append(out, name+"="+value)
+		}
+	}
+	if l.policy.Inherit {
+		got := map[string]bool{}
+		for _, kv := range out {
+			name, _, _ := strings.Cut(kv, "=")
+			got[envKey(name)] = true
+		}
+		for _, kv := range inherited(os.Environ(), l.policy.SecretEnv) {
+			if name, _, _ := strings.Cut(kv, "="); !got[envKey(name)] {
+				out = append(out, kv)
+			}
+		}
+		// The home folder the permission checks put in the place of ~.
+		if home, err := os.UserHomeDir(); err == nil && !got["HOME"] {
+			out = append(out, "HOME="+home)
 		}
 	}
 	path := host["PATH"]

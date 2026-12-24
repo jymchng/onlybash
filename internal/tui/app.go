@@ -320,8 +320,11 @@ type model struct {
 	parked       map[string]parkedAgents
 	answers      []string           // each turn's final answer, for /copy
 	ctxUsed      int                // context tokens of the last model call, for /context
+	answered     *lastAnswer        // what /model and /effort would cost (switch_cost.go)
+	switchAsk    *switchAsk         // the question about it
 	ctxLimit     int                // the autocompact threshold it is measured against
 	ctxParts     map[string]int     // estimated tokens by category, for /context
+	saidCut      string             // the last warning about cut instructions
 	imports      []importRow        // what the last run's instruction files imported, for /context
 	statusText   string             // the statusLine command's last output
 	notify       *notifier          // terminal notifications (PRD-072)
@@ -1827,6 +1830,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.sessionID = ""
 			}
 			m.answers, m.ctxUsed, m.ctxPercent = nil, 0, 0
+			m.answered = nil // how much of the cache the shorter one keeps is not known
 			m.history, m.scroll = []string{headerMarker}, 0
 			if len(msg.entries) > 0 {
 				m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, flowWidth))
@@ -1906,6 +1910,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.history = append(m.history, m.errorLine(commandFailed[msg.label]+m.errText(msg.err, "/"+msg.label)))
 			return m, nil
+		}
+		if msg.label == "compact" {
+			m.answered = nil
 		}
 		elapsed := time.Since(m.commandStart).Round(time.Second)
 		// RenderAssistant emits no trailing blank line because in a turn the
@@ -2413,6 +2420,10 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 			block = RenderToolBlock(m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed)
 		}
 		m.endToolRow(callID, block, failed)
+		if comment := str(ev.Data["comment"]); comment != "" {
+			// Not in the call's block: folded calls would hide it.
+			m.history = append(m.history, commentLine(m.opts, comment))
+		}
 		if callID == m.openTool {
 			m.flushNotices()
 		}
@@ -2476,6 +2487,11 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.addPromptFiles(ev)
 	case "instructions.imports":
 		m.imports = importRows(ev.Data)
+	case "instructions.cut":
+		if text := InstructionsCut(ev.Data); text != m.saidCut {
+			m.saidCut = text // once, not with every turn
+			m.history = append(m.history, m.styles.yellow.Render("⚠ "+strings.ReplaceAll(text, "\n", "\n  "))+"\n")
+		}
 	case "context.usage", "context.compacting", "context.compacted", "context.compact_failed":
 		m.readContext(ev)
 		if line := RenderEvent(m.opts, ev); line != "" {
@@ -2544,7 +2560,11 @@ func (m *model) readContext(ev *core.Event) {
 	if limit > 0 {
 		m.ctxLimit = int(limit)
 	}
-	if ev.Type == "context.usage" {
+	switch ev.Type {
+	case "context.compacted":
+		m.answered = nil // the summary is a new, short prompt
+	case "context.usage":
+		m.noteAnswer(ev)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).
 		in, _ := ev.Data["input_tokens"].(float64)
 		read, _ := ev.Data["cache_read_tokens"].(float64)
@@ -3179,6 +3199,8 @@ func runPlain(ctx context.Context, opts Options) error {
 			} else {
 				fmt.Fprint(out, promptFiles(opts, eventFiles(ev.Data, false), width))
 			}
+		case "instructions.cut":
+			fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+InstructionsCut(ev.Data))
 		case "tool.start":
 			if opts.PrintResult {
 				continue

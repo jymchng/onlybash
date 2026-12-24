@@ -31,6 +31,27 @@ type providerSet struct {
 	mu        sync.Mutex
 	providers map[string]builtProvider
 	lists     map[string]cachedList
+	asking    map[string]chan struct{} // see alone
+}
+
+// alone lets one caller at a time do the slow work named what (a
+// request) and returns how to end it. Hundreds of turns that start together
+// do it once, and those of another provider do not wait for it: mu is only
+// held for the maps. A caller whose ctx ends goes on without waiting.
+func (p *providerSet) alone(ctx context.Context, what string) (end func()) {
+	p.mu.Lock()
+	turn := p.asking[what]
+	if turn == nil {
+		turn = make(chan struct{}, 1)
+		p.asking[what] = turn
+	}
+	p.mu.Unlock()
+	select {
+	case turn <- struct{}{}:
+		return func() { <-turn }
+	case <-ctx.Done():
+		return func() {}
+	}
 }
 
 type builtProvider struct {
@@ -47,7 +68,7 @@ type cachedList struct {
 }
 
 func newProviderSet(s *Server) *providerSet {
-	return &providerSet{srv: s, live: config.NewLive(s.Config), providers: map[string]builtProvider{}, lists: map[string]cachedList{}}
+	return &providerSet{srv: s, live: config.NewLive(s.Config), providers: map[string]builtProvider{}, lists: map[string]cachedList{}, asking: map[string]chan struct{}{}}
 }
 
 // config is the configuration with the providers the settings files define
@@ -196,15 +217,24 @@ func (p *providerSet) entry(ctx context.Context, cfg *config.Config, name string
 	return e
 }
 
+// list is what the provider says it offers, asked at most once in
+// modelCatalogTTL.
 func (p *providerSet) list(ctx context.Context, name string, pc model.ProviderConfig) ([]string, error) {
-	p.mu.Lock()
-	c, ok := p.lists[name]
-	p.mu.Unlock()
-	ttl := modelCatalogTTL
-	if c.err != nil {
-		ttl = 2 * time.Second // the person may have just corrected it
+	kept := func() (cachedList, bool) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		c, ok := p.lists[name]
+		ttl := modelCatalogTTL
+		if c.err != nil {
+			ttl = 2 * time.Second // the person may have just corrected it
+		}
+		return c, ok && time.Since(c.at) < ttl && sameProvider(c.from, pc)
 	}
-	if ok && time.Since(c.at) < ttl && sameProvider(c.from, pc) {
+	if c, ok := kept(); ok {
+		return c.models, c.err
+	}
+	defer p.alone(ctx, "list "+name)()
+	if c, ok := kept(); ok {
 		return c.models, c.err
 	}
 	timeout := 4 * time.Second
@@ -217,6 +247,9 @@ func (p *providerSet) list(ctx context.Context, name string, pc model.ProviderCo
 	models := make([]string, len(infos))
 	for i, m := range infos {
 		models[i] = m.ID
+	}
+	if ctx.Err() != nil {
+		return models, err // the caller gave up: that says nothing about the provider
 	}
 	p.mu.Lock()
 	p.lists[name] = cachedList{from: pc, models: models, infos: infos, err: err, at: time.Now()}

@@ -14,8 +14,8 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 )
 
-// memoryNoRoom is why an import that was read is not in the prompt.
-const memoryNoRoom = "no room left for instructions"
+// NoRoom is why an import that was read is not in the prompt.
+const NoRoom = "no room left for instructions"
 
 // loadInstructions reads the run's instruction files and what they import.
 // An import is a read like any other: the rules for it and the sandbox hold.
@@ -37,10 +37,11 @@ func loadInstructions(ctx context.Context, cfg *Config) []memory.Loaded {
 	return memory.Load(ctx, cfg.MemoryFiles, im)
 }
 
-// ProjectInstructions is what a run in dir would load, for /memory and the
-// question about imports. sources are the settings files whose rules count.
-func ProjectInstructions(ctx context.Context, dir string, sources []string) ([]memory.Loaded, error) {
-	files, _, err := config.ProjectMemory(dir)
+// ProjectInstructions is what a run in dir would load, for /memory, /status
+// and the question about imports. sources are the settings files whose rules
+// count.
+func ProjectInstructions(ctx context.Context, dir string, sources []string, index memory.Index) ([]memory.Loaded, error) {
+	files, notes, err := config.ProjectMemory(dir)
 	if len(files) == 0 {
 		return nil, err
 	}
@@ -48,10 +49,25 @@ func ProjectInstructions(ctx context.Context, dir string, sources []string) ([]m
 	if err != nil {
 		return nil, err // a rule could be missing
 	}
-	return loadInstructions(ctx, &Config{
+	cfg := &Config{
 		MemoryFiles: files, MemoryImports: config.InstructionImports(dir), Workspace: dir,
+		MemoryIndex: index, AutoMemory: notes, AutoCompactTokens: config.AutoCompactThreshold(),
 		Rules: &PermissionRules{Ask: p.Ask, Deny: p.Deny},
-	}), nil
+	}
+	loaded := loadInstructions(ctx, cfg)
+	placeInstructions(cfg, loaded, memoryPromptLimit(cfg, core.DefaultExecutionConfig(), ""), dir)
+	return loaded, nil
+}
+
+// placeInstructions is the prompt's part with the instruction files and the
+// index, in at most limit bytes less the room for learned notes. What is left
+// out or cut is marked in files.
+func placeInstructions(cfg *Config, files []memory.Loaded, limit int, workspace string) string {
+	index := cfg.MemoryIndex.Prompt(min(memory.MaxIndexBytes, limit/8), workspace)
+	if cfg.AutoMemory != nil {
+		limit -= min(limit/4, memory.MaxNotesBytes+256)
+	}
+	return memoryInstructions(files, limit-len(index)) + index
 }
 
 // refusesRead says why the rules keep path out of a prompt, or "". Nobody
@@ -86,50 +102,57 @@ func (r *PermissionRules) refusesRead(path, root string, bypass bool) string {
 
 // memoryInstructions fits the most specific files first so they survive the
 // size cap, each with its imports, then presents them in user-to-project
-// order. An import without room is marked in files.
+// order. Large files take what the others leave, so that one of them does not
+// push out all the rest. A file without room, or with room for its start, is
+// marked in files.
 func memoryInstructions(files []memory.Loaded, limit int) string {
-	sections := make([]string, len(files))
-	full := false
+	var order, large []int
 	for end := len(files); end > 0; {
 		start := end - 1
 		for start > 0 && files[start].From != "" {
 			start--
 		}
 		for i := start; i < end; i++ {
-			f := &files[i]
-			if f.Why != "" || strings.TrimSpace(f.Text) == "" {
-				continue
+			switch f := &files[i]; {
+			case f.Why != "" || strings.TrimSpace(f.Text) == "":
+			case f.Large():
+				large = append(large, i)
+			default:
+				order = append(order, i)
 			}
-			by := ""
-			if f.From != "" {
-				by = fmt.Sprintf(", imported by %q", f.From)
-			}
-			header := fmt.Sprintf("\n### %s instructions (%q%s)\n\n", f.File.Scope, f.File.Path(), by)
-			const marker = "\n[Memory file truncated]\n"
-			room := limit - len(header) - len(marker) - 1
-			if full = full || room <= 0; full {
-				f.Why = memoryNoRoom
-				continue
-			}
-			content, truncated := f.Text, f.Truncated
-			if len(content) > room {
-				content = truncateBytes(content, room)
-				truncated = true
-			}
-			section := header + content + "\n"
-			if truncated {
-				section += marker
-			}
-			limit -= len(section)
-			sections[i] = section
 		}
 		end = start
+	}
+	sections := make([]string, len(files))
+	full := false
+	for _, i := range append(order, large...) {
+		f := &files[i]
+		by := ""
+		if f.From != "" {
+			by = fmt.Sprintf(", imported by %q", f.From)
+		}
+		header := fmt.Sprintf("\n### %s instructions (%q%s)\n\n", f.File.Scope, f.File.Path(), by)
+		const marker = "\n[Memory file truncated]\n"
+		room := limit - len(header) - len(marker) - 1
+		if full = full || room <= 0; full {
+			f.Why = NoRoom
+			continue
+		}
+		if len(f.Text) > room {
+			f.Text, f.Truncated = truncateBytes(f.Text, room), true
+		}
+		section := header + f.Text + "\n"
+		if f.Truncated {
+			section += marker
+		}
+		limit -= len(section)
+		sections[i] = section
 	}
 	return strings.Join(sections, "")
 }
 
-// reportImports tells clients which files the instructions imported, and
-// which they named without effect.
+// reportImports tells clients which files the instructions imported, which
+// they named without effect, and which files were cut or left out.
 func (e *EngineImpl) reportImports(cfg *Config, files []memory.Loaded) {
 	var list []map[string]any
 	for _, f := range files {
@@ -146,6 +169,21 @@ func (e *EngineImpl) reportImports(cfg *Config, files []memory.Loaded) {
 	}
 	if len(list) > 0 {
 		e.emit(cfg, "instructions.imports", map[string]any{"files": list})
+	}
+	var cut []map[string]any
+	for _, f := range files {
+		if f.Why == NoRoom || f.Why != "" && f.From == "" || f.Why == "" && f.Truncated {
+			row := map[string]any{"path": f.File.Path(), "bytes": f.Size}
+			if f.Why != "" {
+				row["not_loaded"] = f.Why
+			} else {
+				row["loaded_bytes"] = len(f.Text)
+			}
+			cut = append(cut, row)
+		}
+	}
+	if len(cut) > 0 {
+		e.emit(cfg, "instructions.cut", map[string]any{"files": cut})
 	}
 }
 

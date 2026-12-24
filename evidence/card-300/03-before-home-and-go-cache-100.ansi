@@ -1,0 +1,30 @@
+     [38;5;203mto set your account's default identity.[39m
+     [38;5;203mOmit --global to set the identity only in this repository.[39m
+
+     [38;5;241m… +2 lines[39m
+[38;5;241mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":211,"exit_code":128,"ok":true,"output_truncated":false,"stderr":"Author identity
+  unknown\n\n*** Please tell me who you are.\n\nRun\n\n git config --global user.email
+  \"you@example.com\
+
+[38;5;241m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: echo ~; go env GOCACHE [49m
+
+[38;5;205m● [39mBash[38;5;241m(echo ~; go env GOCACHE)[39m
+  [38;5;241m⎿ [39m [38;5;241m~[39m
+     [38;5;241moff[39m
+[38;5;241mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":170,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"~\noff\n
+  ","timed_out":false}
+
+[38;5;241m✻ Pondered for 0s · 240 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

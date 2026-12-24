@@ -1,0 +1,30 @@
+
+● Bash(touch b.txt)
+  ⎿  (No output)
+     You said: 2 use tabs in the next file, and tell me which files you have changed before you go
+     on with the rest of the work
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false,"user_comment":"The user approved this action and told you: 2 use tabs in the next file,
+  and
+
+❯ run: touch c.txt
+
+● Bash(touch c.txt)
+  ⎿  Declined
+     You said: call it d.txt
+
+● The command said: {"error":"The user declined this action; nothing was run or changed. Go on, and
+  do as they told you: call it d.txt","ok":false}
+
+❯ run: touch e.txt
+
+● Bash(touch e.txt)
+  ⎿  Error: The user doesn't want to proceed with this tool use. The tool use was rejected (nothing
+     was run or changed). STOP what you are doing and wait for the user to tell you how to proceed.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

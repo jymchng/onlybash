@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // This file reads a shell line for the deny and ask rules (card #150): which
@@ -54,9 +56,51 @@ type commandReader struct {
 
 // readCommands are the simple commands of a line.
 func readCommands(line string) []simpleCommand {
+	return newCommandReader(line).cmds
+}
+
+func newCommandReader(line string) *commandReader {
 	r := &commandReader{s: line}
 	r.list(0, 0, 0)
-	return r.cmds
+	r.findHome()
+	return r
+}
+
+// findHome puts the home folder in the place of $HOME at the start of a word,
+// and in a cd without a folder: commands know it (sandbox.Policy.Inherit), so
+// what is checked has to be what the shell will use.
+func (r *commandReader) findHome() {
+	home := expandHome("~")
+	if home == "~" || strings.Contains(r.s, "HOME=") {
+		return
+	}
+	put := func(w *shellWord) {
+		for _, v := range []string{"$HOME", "${HOME}"} {
+			rest, ok := strings.CutPrefix(w.text, v)
+			if ok && w.open && !w.subst && (rest == "" || rest[0] == '/') && !strings.ContainsAny(rest, `${\`) {
+				*w = shellWord{text: home + rest, start: w.start, quoted: true, open: strings.ContainsAny(rest, "*?[")}
+				return
+			}
+		}
+	}
+	for i := range r.cmds {
+		c := &r.cmds[i]
+		for j := range c.words {
+			put(&c.words[j])
+		}
+		for j := range c.redirs {
+			put(&c.redirs[j].target)
+		}
+		if len(c.words) == 0 || c.words[0].text != "cd" {
+			continue
+		}
+		for len(c.words) > 1 && (c.words[1].text == "--" || c.words[1].text == "-L" || c.words[1].text == "-P") {
+			c.words = append(c.words[:1], c.words[2:]...)
+		}
+		if len(c.words) == 1 {
+			c.words = append(c.words, shellWord{text: home, start: c.words[0].start, quoted: true})
+		}
+	}
 }
 
 // oddVariable reports a ${…} that is more than a name: quotes in it nest in
@@ -496,6 +540,9 @@ func outputFiles(c simpleCommand) (out []shellWord) {
 		return nil
 	}
 	name, args := filepath.Base(c.words[0].text), c.words[1:]
+	if f := homeSettings(c); f != "" {
+		out = append(out, shellWord{text: expandHome("~") + "/" + f, start: c.words[0].start, quoted: true})
+	}
 	switch name {
 	case "sort", "tree", "git":
 		for i, w := range args {
@@ -520,6 +567,34 @@ func outputFiles(c simpleCommand) (out []shellWord) {
 		}
 	}
 	return out
+}
+
+// settingsCommands change a file of the home folder: a program's own command
+// for its settings, which can name programs to run.
+var settingsCommands = []struct {
+	file string
+	is   *lazyregexp.Regexp
+}{
+	{".gitconfig", lazyregexp.New(`^git (.* )?config (.* )?(--unset\S*|--edit|-e|--re\S+-section|edit|[^-\s]\S* \S* )`)},
+	{".npmrc", lazyregexp.New(`^(npm set|(npm|pnpm|yarn) (.* )?(config|c) (set|delete|rm|edit)) `)},
+	{".config/go/env", lazyregexp.New(`^go env (.* )?-[wu] `)},
+	{".config/pip/pip.conf", lazyregexp.New(`^pip3? (.* )?config (.* )?(set|unset|edit) `)},
+}
+
+var gitConfigReads = lazyregexp.New(` (--list|-l|--get\S*|get|list) `)
+
+// homeSettings is the file of the home folder such a command changes, or "".
+func homeSettings(c simpleCommand) string {
+	line := filepath.Base(c.words[0].text) + " "
+	for _, w := range c.words[1:] {
+		line += w.text + " "
+	}
+	for i, s := range settingsCommands {
+		if s.is.MatchString(line) && (i > 0 || strings.Contains(line, " --global ") && !gitConfigReads.MatchString(line)) {
+			return s.file
+		}
+	}
+	return ""
 }
 
 type optionsSeen struct {

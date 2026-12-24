@@ -782,6 +782,9 @@ func (e *Executor) transition(ctx context.Context, task *core.Task, next core.Ta
 func (e *Executor) recordEvent(ctx context.Context, task *core.Task, session *core.Session, ev core.Event) {
 	ev.ID = core.NewID(core.PrefixEvent)
 	ev.TaskID = task.ID
+	// The store numbers the events. The runtime's own number would leave a gap
+	// when a piece of text and an event of the turn come at the same moment.
+	ev.Seq = 0
 	if session != nil {
 		ev.SessionID = session.ID
 	}
@@ -1047,6 +1050,7 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
+	policy.SecretEnv = e.srv.Config.SecretEnv()
 	policy.CPULimit = firstNonEmpty(sb.CPULimit, e.srv.Config.SandboxCPUs)
 	policy.MemoryLimit = firstNonEmpty(sb.MemoryLimit, e.srv.Config.SandboxMemory)
 	name := firstNonEmpty(sb.Executor, e.srv.Config.Executor)

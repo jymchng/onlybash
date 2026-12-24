@@ -73,7 +73,7 @@ func runSandbox(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ex, err := server.ConfinedExecutor(ctx, &st, sandbox.Policy{Workspace: wd, Network: cfg.SandboxNet}, nil, cfg.DataDir, sandbox.NewProber(sandbox.HelperCommand()))
+	ex, err := server.ConfinedExecutor(ctx, &st, sandbox.Policy{Workspace: wd, Network: cfg.SandboxNet, Inherit: true, SecretEnv: cfg.SecretEnv()}, nil, cfg.DataDir, sandbox.NewProber(sandbox.HelperCommand()))
 	if err != nil {
 		return fail(stderr, err)
 	}

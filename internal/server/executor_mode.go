@@ -89,6 +89,7 @@ func sandboxPolicyFor(agent *core.Agent, workdir string, mode core.PermissionMod
 		AllowHostFS: hostFS,
 		PidsLimit:   sb.PidsLimit,
 		AllowedEnv:  sb.AllowedEnv,
+		Inherit:     true,
 		Config:      sb,
 	}
 }

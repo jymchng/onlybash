@@ -150,6 +150,8 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			fmt.Fprint(termtext.Terminal(os.Stderr), ImportsLeftOut(ev.Data))
 		case "prompt.files":
 			sayFilesLeftOut(ev.Data)
+		case "instructions.cut":
+			fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+InstructionsCut(ev.Data))
 		case "model.delta":
 			if t, ok := ev.Data["turn"].(float64); ok && int(t) > turns {
 				flush()
