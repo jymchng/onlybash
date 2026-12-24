@@ -22,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // HookRunner runs the hooks a person approved for this run.
@@ -299,7 +300,7 @@ func truncateRunes(s string, n int) string {
 // expansionHook runs the UserPromptExpansion hooks on a command that the
 // person typed, as promptHook does on the prompt.
 func (e *EngineImpl) expansionHook(ctx context.Context, cfg *Config, st *runState) (add, blocked string) {
-	sk, args, ok := invokedSkill(cfg)
+	sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt)
 	if !ok || cfg.Hooks == nil || !cfg.Hooks.Matches(hooks.UserPromptExpansion, sk.Name, nil) {
 		return "", ""
 	}
