@@ -81,6 +81,8 @@ func TestSandboxNetworkReachesAutoModeCheck(t *testing.T) {
 			{Text: "done"},
 		})
 		srv.Config.SandboxNet = network
+		// Without an answer from the judge the fixed check decides.
+		srv.Provider.(*model.Fake).Judge = func(model.Request) (*model.Response, error) { return answer("?"), nil }
 		_, task := seedAgentAndTask(t, srv, "hi")
 		task.Metadata = map[string]string{NoApprovalQueueKey: "true"} // refuse, do not queue
 		if err := srv.Store.UpdateTask(context.Background(), task, task.Version); err != nil {

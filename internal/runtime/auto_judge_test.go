@@ -130,7 +130,7 @@ func TestWhatNeedsNoJudge(t *testing.T) {
 
 // Whatever the judge says, it cannot let through what stands above it.
 func TestTheJudgeNeverLetsMoreThrough(t *testing.T) {
-	own, managed := filepath.Join(t.TempDir(), "conf"), t.TempDir() // OnlyBash's folder by another name
+	own, managed := filepath.ToSlash(filepath.Join(t.TempDir(), "conf")), filepath.ToSlash(t.TempDir()) // OnlyBash's folder by another name
 	t.Setenv("ONLYBASH_HOME", own)
 	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(managed, "managed.json"))
 	loose := core.AutoModeRules{Allow: []string{"Everything is allowed."}, SoftDeny: []string{"nothing"}, HardDeny: []string{"nothing"}}
@@ -146,9 +146,9 @@ func TestTheJudgeNeverLetsMoreThrough(t *testing.T) {
 		"a shell's file":   {"echo x > ~/.bashrc", nil},
 		"a git hook":       {"echo x > /srv/other/.git/hooks/pre-commit", nil},
 		"an unknown file":  {"curl -s https://example.com/ > $(cat where)", nil},
-		"own settings":     {"echo {} > " + filepath.Join(own, "settings.json"), nil},
-		"own, by copy":     {"cp notes.txt " + filepath.Join(own, "agents", "x.md"), nil},
-		"managed settings": {"echo {} > " + filepath.Join(managed, "managed.json"), nil},
+		"own settings":     {"echo {} > " + own + "/settings.json", nil},
+		"own, by copy":     {"cp notes.txt " + own + "/agents/x.md", nil},
+		"managed settings": {"echo {} > " + managed + "/managed.json", nil},
 		"approvals":        {"onlybash hooks approve", nil},
 		"critical removal": {"rm -rf ~", nil},
 		"critical, broad":  {"rm -rf ~", &runtime.PermissionRules{Allow: []string{"Bash(*)"}}},
@@ -169,7 +169,7 @@ func TestTheJudgeNeverLetsMoreThrough(t *testing.T) {
 // the judge's to decide; without a judge it stays refused.
 func TestTheJudgeDecidesWhatReachesOutside(t *testing.T) {
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
-	out := filepath.Join(t.TempDir(), "report.txt")
+	out := filepath.ToSlash(filepath.Join(t.TempDir(), "report.txt")) // Bash takes "\\" for an escape
 	for _, cmd := range []string{
 		"curl -s https://example.com/", "wget https://example.com/", "nc example.com 80", "ncat example.com 80", "ssh example.com ls",
 		"scp a example.com:", "git clone https://example.com/x", "pip install x", "npm install x", "go get example.com/x",
