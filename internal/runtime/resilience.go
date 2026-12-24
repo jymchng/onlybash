@@ -30,7 +30,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 		resp, err = completeCapped(ctx, cfg.Provider, req, deltas)
 		if err == nil {
 			if first != nil {
-				st.notice = core.SwitchedModel(from, req.Model)
+				st.notice = core.SwitchedModel(from, req.Model, rateLimited(first))
 			}
 			return resp, sentAt, nil
 		}
@@ -68,7 +68,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 				}
 				return nil, sentAt, first
 			}
-			e.emit(cfg, "model.fallback", map[string]any{"from": req.Model, "to": next, "error": err.Error(), "turn": st.turn})
+			e.emit(cfg, "model.fallback", map[string]any{"from": req.Model, "to": next, "error": err.Error(), "rate_limited": rateLimited(err), "turn": st.turn})
 			agent := core.Agent{}
 			if cfg.Agent != nil {
 				agent = *cfg.Agent
@@ -79,6 +79,12 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 		*req = e.turnRequest(cfg, st, e.systemPrompt(cfg, st, e.now(cfg)))
 		deltas.restart()
 	}
+}
+
+// rateLimited reports whether the provider limits the rate. An overloaded
+// server, which some clients count as both, is not available.
+func rateLimited(err error) bool {
+	return errors.Is(err, model.ErrRateLimited) && !errors.Is(err, model.ErrUnavailable)
 }
 
 // nextModel takes the next model of the chain, "" when there is none.
