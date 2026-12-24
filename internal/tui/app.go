@@ -816,7 +816,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if cmd, ok := m.backgroundAgentShell(); ok {
 				return m, cmd
 			}
-		} else if msg.String() == "ctrl+b" && m.running && m.fgShell != "" {
+		} else if msg.String() == "ctrl+b" && m.commandRuns() {
 			return m, m.backgroundNow()
 		}
 		if msg.String() == "ctrl+t" && m.viewKey == "" && len(m.todos) > 0 {
@@ -1575,23 +1575,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 
 	case modelCatalogMsg:
-		if m.picker != nil {
-			m.picker.loading, m.picker.catalog, m.picker.err = false, msg.catalog, msg.err
-			if msg.currentModel != "" {
-				m.picker.currentModel = msg.currentModel
-				m.picker.currentProvider = msg.currentProvider
-			}
-			curProvider, curModel := m.picker.currentProvider, m.picker.currentModel
-			if curModel == "" {
-				curProvider, curModel = m.provider, m.opts.Model
-			}
-			for i, r := range m.selectableRows() {
-				if r.provider.Name == curProvider && r.model == curModel {
-					m.picker.sel = i
-				}
-			}
-		}
-		return m, nil
+		return m, m.showCatalog(msg)
 
 	case modelSetMsg:
 		if msg.err != nil {
@@ -2134,7 +2118,7 @@ func (m *model) interrupt() tea.Cmd {
 	m.notify.turnEnd = turnStopped
 	m.interrupts++
 	m.pauseGoal()
-	m.history = append(m.history, m.styles.yellow.Render("■ Interrupted, what should the Agent do?")+"\n\n")
+	m.history = append(m.history, stoppedMark(&m.opts))
 	if taskID == "" || c == nil {
 		return nil
 	}
@@ -2577,7 +2561,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.notify.turnEnd = turnStopped
 		m.closeStream()
 		m.flushAnswer()
-		m.history = append(m.history, m.styles.yellow.Render("■ cancelled")+"\n\n")
+		m.history = append(m.history, stoppedMark(&m.opts))
 		return m, m.readEvent()
 	}
 	return m, tea.Batch(append(cmds, m.readEvent())...)
@@ -2727,7 +2711,7 @@ const defaultPlaceholder = `Try "how does <filepath> work?"`
 // that remain, keeping the prompt anchored however many agents are listed.
 func (m model) View() string {
 	out, _ := m.layout()
-	return termtext.Filter(out)
+	return termtext.NoWrap(termtext.Filter(out))
 }
 
 // layout renders the screen and reports the clickable spans in absolute
@@ -3213,11 +3197,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	if opts.PrintResult && opts.NoPersistence {
-		defer forgetRun(opts, opts.SessionID, ref.TaskID)
-	}
-	defer endPrinted(ctx, opts, opts.SessionID, ref.TaskID)
-	defer stopPrinted(ctx, &opts, ref.TaskID)
+	defer endPrinted(ctx, &opts, opts.SessionID, ref.TaskID)
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 	defer stop()
 	if opts.PrintResult && (opts.OutputFormat == "json" || opts.OutputFormat == "stream-json") {

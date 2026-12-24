@@ -138,6 +138,21 @@ are cached for 10 minutes; `ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS`
 bounds each request (default 4000). `error` explains a failed discovery.
 `default_model` appears only when settings name one: otherwise a new agent
 gets the first model of `models`, and top-level `"model"` is that model.
+
+**Servers on the daemon's own computer** (built-in: Ollama, LM Studio, vLLM and
+llama.cpp) are looked for by themselves ([how](configuration.md#local-models)).
+The answer never waits for that look: `detecting: true` says that one is under
+way, so ask again in a moment. It has, for each of them:
+
+| Field | Meaning |
+| --- | --- |
+| `reachable` | something listens at the address |
+| `detected` | it answered as a model server; `configured` is then `true` too, unless it asks for a key (`error` says so). `models` may be empty |
+| `start` | the command that starts the server |
+
+Without `reachable` and `detected`, nobody has looked yet or detection is off. What was
+found is kept for 3 minutes. `?detect=now` looks again, `?detect=off` does not
+look and leaves the two out; any other value is an HTTP 400 (`detect_invalid`).
 `no_vision` lists the provider's models known to take no images: its list says
 so, or one refused an image since the daemon started; most lists say nothing.
 The settings' `availableModels` filters every list (exact ids, or prefixes

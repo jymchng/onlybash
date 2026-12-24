@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -344,5 +345,64 @@ func TestFinishedCommandsLeaveNoLog(t *testing.T) {
 	cfg.Shells.wait(context.Background(), id, 30*time.Second)
 	if info, ok := cfg.Shells.Get(id); !ok || len(info.Output) != shellLogLimit {
 		t.Errorf("the background shell's output: %v, %d bytes", ok, len(info.Output))
+	}
+}
+
+// Commands that end within one tick of the clock are told of in the order
+// they ended, not in a random one (card #411; seen on Windows).
+func TestNoticesKeepTheOrderOfTheEnds(t *testing.T) {
+	t.Parallel()
+	at := time.Now()
+	for range 20 {
+		r := NewShells()
+		var want []string
+		for i := range int64(6) {
+			name := string(rune('a' + i))
+			r.shells[name] = &shell{endedNo: i, info: ShellInfo{ID: name, SessionID: "ses", Description: "job " + name, State: ShellCompleted, EndedAt: &at}}
+			want = append(want, "job "+name)
+		}
+		for i, text := range r.TakeNotices("ses") {
+			if !strings.Contains(text, want[i]) {
+				t.Fatalf("notice %d is not of %q: %s", i, want[i], text)
+			}
+		}
+	}
+}
+
+// lateStop is a turn's context that ends after some looks at it.
+type lateStop struct {
+	context.Context
+	looks atomic.Int32
+}
+
+func (c *lateStop) Err() error {
+	if c.looks.Add(-1) < 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
+// waitingExec runs a command until it is stopped.
+type waitingExec struct{ sandbox.Executor }
+
+func (waitingExec) Exec(ctx context.Context, _ sandbox.ExecRequest) (*sandbox.ExecResult, error) {
+	<-ctx.Done()
+	return &sandbox.ExecResult{}, ctx.Err()
+}
+
+// A background command does not outlive a turn that was stopped just before
+// or while it started (card #411; seen on macOS).
+func TestBackgroundCommandOfAStoppedTurn(t *testing.T) {
+	t.Parallel()
+	for looks := range int32(2) {
+		r := NewShells()
+		t.Cleanup(r.Close)
+		ctx := &lateStop{Context: context.Background()}
+		ctx.looks.Store(looks)
+		cfg := &Config{Session: &core.Session{ID: "ses"}, Executor: waitingExec{}, Shells: r}
+		res := new(EngineImpl).runShell(ctx, cfg, sandbox.ExecRequest{Command: "server"}, "", true, time.Second, "")
+		if !res.IsError || r.Running("ses") != 0 || len(r.TakeNotices("ses")) != 0 {
+			t.Errorf("stopped after %d looks: %+v, %d still run", looks, res, r.Running("ses"))
+		}
 	}
 }

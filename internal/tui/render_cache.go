@@ -397,7 +397,7 @@ func (m *model) streamedAnswer() string {
 // appendLive appends what stands before a streamed answer: the running
 // command.
 func (m *model) appendLive(body string) string {
-	if m.running && m.fgShell != "" {
+	if m.commandRuns() {
 		body += m.liveTailBlock()
 		body += layoutText("     "+m.styles.dim.Render(ctrlBHint())+"\n", m.contentWidth())
 	}

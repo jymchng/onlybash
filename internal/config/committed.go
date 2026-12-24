@@ -217,7 +217,7 @@ func (s *Settings) narrowed() *Settings {
 		BackgroundWake: s.BackgroundWake, BackgroundWakeLimit: s.BackgroundWakeLimit, DefaultSessionBudgetUSD: s.DefaultSessionBudgetUSD,
 		// Off is narrower.
 		WebTools: off(s.WebTools), ProjectWorkspace: off(s.ProjectWorkspace), SpawnSessions: off(s.SpawnSessions),
-		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
+		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), LocalModelDetection: off(s.LocalModelDetection), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
 		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers,
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		// These wait for an approval (MCPEntries, internal/hooks, plugins.go).

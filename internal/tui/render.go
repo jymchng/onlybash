@@ -74,6 +74,7 @@ type Options struct {
 	PromptArgument                string // the part of InitialPrompt that was not piped in
 	StatusLineCommand             string // statusLine setting: its output shows under the footer
 	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
+	NoLocalModels                 bool   // localModelDetection: false
 	ScreenReader                  string // screen reader mode, by what it was turned on: flag, env or settings
 	ReduceMotion                  bool   // prefersReducedMotion setting
 	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt

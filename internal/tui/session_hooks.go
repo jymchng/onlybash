@@ -126,8 +126,9 @@ func endSession(ctx context.Context, c *client.Client, session, task, reason str
 
 // EndSession is endSession for a command that is about to exit: it says on w
 // when the hooks take a while, and what they had to say. A cancelled ctx ends
-// the wait, unless it was over before.
-func EndSession(ctx context.Context, c *client.Client, session, task, reason string, wait time.Duration, w io.Writer) {
+// the wait; when it was over before, a daemon that does not answer is not
+// waited for. It reports whether the daemon answered.
+func EndSession(ctx context.Context, c *client.Client, session, task, reason string, wait time.Duration, w io.Writer) bool {
 	if w == nil {
 		w = os.Stderr
 	}
@@ -135,6 +136,9 @@ func EndSession(ctx context.Context, c *client.Client, session, task, reason str
 	defer cancel()
 	if ctx.Err() == nil {
 		defer context.AfterFunc(ctx, cancel)()
+	} else if !answers(end, c) {
+		fmt.Fprintln(w, "onlybash: the daemon does not answer; SessionEnd hooks were not run")
+		return false
 	}
 	slow := time.AfterFunc(2*time.Second, func() { fmt.Fprintln(w, "onlybash: running the SessionEnd hooks…") })
 	messages := endSession(end, c, session, task, reason)
@@ -142,13 +146,38 @@ func EndSession(ctx context.Context, c *client.Client, session, task, reason str
 	for _, msg := range messages {
 		fmt.Fprintln(w, "onlybash: "+termtext.Printable(msg))
 	}
+	return true
 }
 
-// endPrinted ends a print-mode run's session.
-func endPrinted(ctx context.Context, o Options, session, task string) {
-	if !o.Attached && task != "" {
-		EndSession(ctx, o.Client, session, task, "other", endWait, o.Err)
+// answers reports whether the daemon is there and not stuck.
+func answers(ctx context.Context, c *client.Client) bool {
+	ctx, cancel := context.WithTimeout(client.WithoutRecovery(ctx), 2*time.Second)
+	defer cancel()
+	_, err := c.Health(ctx)
+	return err == nil
+}
+
+// endPrinted ends a print-mode run's session after its turns: what is left of
+// them is stopped when the command was, and --no-session-persistence keeps
+// nothing.
+func endPrinted(ctx context.Context, o *Options, session string, turns ...string) {
+	if len(turns) == 0 {
+		return
 	}
+	stopPrinted(ctx, o, turns...)
+	last := turns[len(turns)-1]
+	there := true
+	if !o.Attached {
+		there = EndSession(ctx, o.Client, session, last, "other", endWait, o.Err)
+	}
+	if !o.PrintResult || !o.NoPersistence {
+		return
+	}
+	if !there {
+		fmt.Fprintln(errOut(o), "warning: --no-session-persistence: the session was not deleted")
+		return
+	}
+	forgetRun(*o, session, last)
 }
 
 // endOnExit ends the conversation on screen when the client exits.

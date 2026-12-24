@@ -50,6 +50,16 @@ var maxDelegationDepth = func() int {
 
 var _ runtime.Delegator = (*delegator)(nil)
 
+// stopped reports whether the parent was cancelled. A person at the prompt who
+// stops a turn keeps its subagents.
+func (d *delegator) stopped(ctx context.Context) bool {
+	if d.parent.Metadata[InteractiveKey] == "true" {
+		return false
+	}
+	t, err := d.exec.srv.Store.GetTask(ctx, d.parent.ID)
+	return err == nil && t.State == core.TaskCancelled
+}
+
 // Delegate implements runtime.Delegator.
 func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (string, error) {
 	if ctx.Err() != nil {
@@ -163,6 +173,11 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		Type: "task.accepted", At: core.Now(),
 		Data: map[string]any{"parent_task_id": d.parent.ID, "delegated": true},
 	})
+	if d.stopped(ctx) {
+		// Who stopped the parent may have looked for its subagents before
+		// this one was there to be seen.
+		d.exec.Cancel(childTask.ID)
+	}
 
 	// Announce the child on the parent's stream so clients can show it at
 	// once, without polling for it.

@@ -212,6 +212,24 @@ func TestDelegatorCancelledContext(t *testing.T) {
 	}
 }
 
+// A subagent that is still being made when its parent is stopped does not go
+// on alone; one of a person at the prompt does (card #411).
+func TestDelegatorParentStoppedMeanwhile(t *testing.T) {
+	for _, interactive := range []string{"", "true"} {
+		srv, exec := executorHarness(t, []model.FakeTurn{{Text: "child done"}})
+		_, task := seedAgentAndTask(t, srv, "delegate please")
+		task.Metadata = map[string]string{InteractiveKey: interactive}
+		d := exec.delegatorFor(task, 0)
+		if err := exec.transition(context.Background(), task, core.TaskCancelled); err != nil {
+			t.Fatal(err)
+		}
+		answer, err := d.Delegate(context.Background(), "helper", "x")
+		if went := err == nil && answer == "child done"; went != (interactive == "true") {
+			t.Errorf("interactive %q: %q %v", interactive, answer, err)
+		}
+	}
+}
+
 // slowProvider takes a fixed time per completion so a test can tell concurrent
 // delegations from serialized ones without depending on machine speed.
 type slowProvider struct {
