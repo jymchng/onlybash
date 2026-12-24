@@ -17,7 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 )
 
-func shownText(m *model) string { return stripANSI(strings.Join(m.history, "")) }
+func saidInHistory(m *model) string { return stripANSI(strings.Join(m.history, "")) }
 
 // sentServer answers like a daemon with one session and lists what is asked
 // of it, in order, as "METHOD PATH BODY".
@@ -55,8 +55,8 @@ func sentServer(t *testing.T, tasks string) (*client.Client, func() []string) {
 
 func TestStopCommand(t *testing.T) {
 	m := newModel(plainOpts())
-	if m.stopCommand() != nil || !strings.Contains(shownText(&m), "Nothing to stop yet") {
-		t.Fatalf("no session: %s", shownText(&m))
+	if m.stopCommand() != nil || !strings.Contains(saidInHistory(&m), "Nothing to stop yet") {
+		t.Fatalf("no session: %s", saidInHistory(&m))
 	}
 	c, sent := sentServer(t, `{"task_id":"tsk_1","session_id":"ses_1","state":"RUNNING"},{"task_id":"tsk_0","session_id":"ses_1","state":"COMPLETED"}`)
 	m.opts.Client, m.sessionID, m.opts.SessionTitle = c, "ses_1", "mine"
@@ -75,8 +75,8 @@ func TestStopCommand(t *testing.T) {
 		t.Fatalf("left with %v", left)
 	}
 	// A failure stays here and says so.
-	if m.applyStopped(&stoppedMsg{id: "ses_1", err: errors.New("no route")}) != nil || !strings.Contains(shownText(&m), "Not stopped. ") {
-		t.Fatalf("failure: %s", shownText(&m))
+	if m.applyStopped(&stoppedMsg{id: "ses_1", err: errors.New("no route")}) != nil || !strings.Contains(saidInHistory(&m), "Not stopped. ") {
+		t.Fatalf("failure: %s", saidInHistory(&m))
 	}
 }
 
@@ -137,12 +137,12 @@ func TestConfigSet(t *testing.T) {
 
 	m.runCommand("/config", "theme=light editorMode=vim compactKeepTokens=5")
 	if s := read(); !strings.Contains(s, `"theme": "light"`) || !strings.Contains(s, `"compactKeepTokens": 5`) || themeName() != "light" || m.vim == nil {
-		t.Fatalf("theme %s, vim %v, file:\n%s\n%s", themeName(), m.vim != nil, s, shownText(&m))
+		t.Fatalf("theme %s, vim %v, file:\n%s\n%s", themeName(), m.vim != nil, s, saidInHistory(&m))
 	}
 	before := read()
 	m.runCommand("/config", "nosuchkey=1")
-	if read() != before || !strings.Contains(shownText(&m), "nosuchkey is not saved.") {
-		t.Fatalf("an unknown key: %s", shownText(&m))
+	if read() != before || !strings.Contains(saidInHistory(&m), "nosuchkey is not saved.") {
+		t.Fatalf("an unknown key: %s", saidInHistory(&m))
 	}
 	// A secret is neither saved, nor shown, nor kept in the history.
 	for _, line := range []string{"providers.x.apiKey=hunter2hunter2", `providers={"x": {"apiKey": "hunter2hunter2"}}`, "env.MY_TOKEN=hunter2hunter2"} {
@@ -150,12 +150,12 @@ func TestConfigSet(t *testing.T) {
 		m.runCommand("/config", line)
 	}
 	kept, _ := os.ReadFile(m.opts.HistoryFile)
-	if read() != before || strings.Contains(shownText(&m)+string(kept)+strings.Join(m.inputHistory, ""), "hunter2") {
-		t.Fatalf("a secret went further: %s", shownText(&m))
+	if read() != before || strings.Contains(saidInHistory(&m)+string(kept)+strings.Join(m.inputHistory, ""), "hunter2") {
+		t.Fatalf("a secret went further: %s", saidInHistory(&m))
 	}
 	m.runCommand("/config", "autoCompactTokens=1000")
 	if !strings.Contains(read(), `"autoCompactTokens": 1000`) {
-		t.Fatalf("taken for a secret: %s", shownText(&m))
+		t.Fatalf("taken for a secret: %s", saidInHistory(&m))
 	}
 	// A file that counts more is named.
 	if err := os.MkdirAll(".onlybash", 0o700); err != nil {
@@ -165,12 +165,12 @@ func TestConfigSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.runCommand("/config", "theme=light")
-	if !strings.Contains(strings.Join(strings.Fields(shownText(&m)), ""), "settings.local.jsonsetsittoo") {
-		t.Fatalf("overridden: %s", shownText(&m))
+	if !strings.Contains(strings.Join(strings.Fields(saidInHistory(&m)), ""), "settings.local.jsonsetsittoo") {
+		t.Fatalf("overridden: %s", saidInHistory(&m))
 	}
 	m.runCommand("/config", "--help")
-	if !strings.Contains(shownText(&m), "permissions.defaultMode") || !strings.Contains(shownText(&m), "statusLine") {
-		t.Fatalf("help: %s", shownText(&m))
+	if !strings.Contains(saidInHistory(&m), "permissions.defaultMode") || !strings.Contains(saidInHistory(&m), "statusLine") {
+		t.Fatalf("help: %s", saidInHistory(&m))
 	}
 }
 
@@ -210,8 +210,8 @@ func TestDebugCommand(t *testing.T) {
 			t.Errorf("%s went to the model", s)
 		}
 	}
-	if !m.running || opened != 1 || !strings.Contains(shownText(&m), "Debug logging is on from here") {
-		t.Fatalf("running %v, opened %d: %s", m.running, opened, shownText(&m))
+	if !m.running || opened != 1 || !strings.Contains(saidInHistory(&m), "Debug logging is on from here") {
+		t.Fatalf("running %v, opened %d: %s", m.running, opened, saidInHistory(&m))
 	}
 	// Once on it stays on; the turn reads as it was typed.
 	m.running = false
@@ -234,7 +234,7 @@ func TestListAgents(t *testing.T) {
 	m.subagents = []subagentEntry{{TaskID: "tsk_c", Name: "explorer", State: core.TaskRunning, Brief: "look around"}}
 	next, _ := m.Update(m.listAgentsCommand()())
 	m = next.(model)
-	got := shownText(&m)
+	got := saidInHistory(&m)
 	for _, want := range []string{"This session: mine · ses_1", "explorer · running · look around", "docs · working · ses_2 · /work/docs"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
