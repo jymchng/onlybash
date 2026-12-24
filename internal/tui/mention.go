@@ -241,7 +241,7 @@ func mentionMenu(matches []mention, selected int, width int, st *styles) string 
 		width0 = 32
 	}
 
-	var b strings.Builder
+	var b textBuilder
 	for i, mt := range rows {
 		idx := start + i
 		cursor := "  "

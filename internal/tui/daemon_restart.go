@@ -15,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // restartInfoMsg is what the daemon runs, read before asking to confirm.
@@ -106,7 +107,7 @@ func rebindAfterHandover(c *client.Client) tea.Cmd {
 			}
 		}
 		if err == nil {
-			err = fmt.Errorf("the daemon at %s did not hand over", old)
+			err = errs.Errorf("the daemon at %s did not hand over", old)
 		}
 		return daemonReboundMsg{err: err}
 	}

@@ -7,11 +7,12 @@ package config
 // and reported. Never a start-up error.
 
 import (
-	"fmt"
 	"os"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // GoalFlowPhases are goal-max's phases, the keys of goalFlow.models.
@@ -112,10 +113,10 @@ func (b goalFlowBound) resolve(v int, problems *[]error) int {
 	case v == 0:
 		return b.def
 	case v < 0:
-		*problems = append(*problems, fmt.Errorf("%s: %d is not valid (want a positive number); using %d", b.key, v, b.def))
+		*problems = append(*problems, errs.Errorf("%s: %d is not valid (want a positive number); using %d", b.key, v, b.def))
 		return b.def
 	case v > b.ceiling:
-		*problems = append(*problems, fmt.Errorf("%s: %d is over the ceiling %d; using %d", b.key, v, b.ceiling, b.ceiling))
+		*problems = append(*problems, errs.Errorf("%s: %d is over the ceiling %d; using %d", b.key, v, b.ceiling, b.ceiling))
 		return b.ceiling
 	}
 	return v
@@ -141,7 +142,7 @@ func (s *Settings) ResolveGoalFlow() (GoalFlowConfig, []error) {
 		}
 		n, err := strconv.Atoi(v)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("%s: %q is not a number; ignored", name, v))
+			problems = append(problems, errs.Errorf("%s: %q is not a number; ignored", name, v))
 			return
 		}
 		*dst = n
@@ -175,9 +176,9 @@ func (s *Settings) ResolveGoalFlow() (GoalFlowConfig, []error) {
 		v := strings.TrimSpace(g.Models[k])
 		switch {
 		case !known[k]:
-			problems = append(problems, fmt.Errorf("goalFlow.models.%s: not a phase (want %s); ignored", k, strings.Join(GoalFlowPhases, ", ")))
+			problems = append(problems, errs.Errorf("goalFlow.models.%s: not a phase (want %s); ignored", k, strings.Join(GoalFlowPhases, ", ")))
 		case v != "" && len(s.AvailableModels) > 0 && !containsFold(s.AvailableModels, v):
-			problems = append(problems, fmt.Errorf("goalFlow.models.%s: %q is not in availableModels; using the session's model", k, v))
+			problems = append(problems, errs.Errorf("goalFlow.models.%s: %q is not in availableModels; using the session's model", k, v))
 		case v != "":
 			c.Models[k] = v
 		}

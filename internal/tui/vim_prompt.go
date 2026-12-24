@@ -295,7 +295,7 @@ func (m *model) vimPaint(row string, off int, whole bool, cur int) string {
 		}
 		return row
 	}
-	var out, run strings.Builder
+	var out, run textBuilder
 	style := 0 // 0 plain, 1 selected, 2 the cursor
 	flush := func() {
 		switch {

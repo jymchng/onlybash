@@ -17,6 +17,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // spendingView is the report in the Usage tab. With neither report nor err it
@@ -49,7 +50,7 @@ func (m *model) loadSpending(days int) tea.Cmd {
 	m.spending = &spendingView{days: days}
 	c := m.opts.Client
 	if c == nil {
-		m.spending.err = fmt.Errorf("there is no server to ask")
+		m.spending.err = errs.Errorf("there is no server to ask")
 		return nil
 	}
 	return func() tea.Msg {

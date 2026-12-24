@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -54,13 +55,13 @@ var worktreeNameRE = lazyregexp.New(`^[A-Za-z0-9._-]{1,64}$`)
 func createWorktree(ctx context.Context, dir, name string) (string, error) {
 	top, err := gitOut(ctx, dir, "rev-parse", "--show-toplevel")
 	if err != nil {
-		return "", fmt.Errorf("can only use --worktree in a git repository, but %s is not a git repository", dir)
+		return "", errs.Errorf("can only use --worktree in a git repository, but %s is not a git repository", dir)
 	}
 	if name == "" {
 		name = fmt.Sprintf("wt-%06x", rand.IntN(1<<24))
 	}
 	if !worktreeNameRE.MatchString(name) || strings.Trim(name, ".") == "" {
-		return "", fmt.Errorf("invalid worktree name %q: use letters, digits, '.', '_' and '-'", name)
+		return "", errs.Errorf("invalid worktree name %q: use letters, digits, '.', '_' and '-'", name)
 	}
 	path := filepath.Join(top, ".onlybash", "worktrees", name)
 	if fi, err := os.Stat(filepath.Join(path, ".git")); err == nil && !fi.IsDir() {
@@ -75,7 +76,7 @@ func createWorktree(ctx context.Context, dir, name string) (string, error) {
 		args = []string{"worktree", "add", path, branch}
 	}
 	if _, err := gitOut(ctx, top, args...); err != nil {
-		return "", fmt.Errorf("create worktree %s: %w", name, err)
+		return "", errs.Errorf("create worktree %s: %w", name, err)
 	}
 	return path, nil
 }
@@ -85,7 +86,7 @@ func gitOut(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return "", fmt.Errorf("git %s: %s", args[0], strings.TrimSpace(string(out)))
+		return "", errs.Errorf("git %s: %s", args[0], strings.TrimSpace(string(out)))
 	}
 	return strings.TrimSpace(string(out)), nil
 }

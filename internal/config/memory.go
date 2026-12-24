@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/memory"
 )
 
@@ -43,7 +44,7 @@ func ProjectMemory(projectDir string, flag ...*Settings) ([]memory.File, *memory
 				base = filepath.Join(userHome, rest)
 			}
 			if !filepath.IsAbs(base) {
-				return files, nil, fmt.Errorf("%s: autoMemoryDirectory requires an absolute path", path)
+				return files, nil, errs.Errorf("%s: autoMemoryDirectory requires an absolute path", path)
 			}
 		}
 	}
@@ -94,7 +95,7 @@ func InstructionIndex(ctx context.Context, projectDir string, indexer *memory.In
 func SetProjectAutoMemory(projectDir string, enabled bool) error {
 	_, dirs := memory.Project(projectDir)
 	if len(dirs) == 0 {
-		return fmt.Errorf("no project directory for auto memory")
+		return errs.Errorf("no project directory for auto memory")
 	}
 	_, local := projectSettingsPaths(dirs[len(dirs)-1])
 	return setSettingAt(local, "autoMemoryEnabled", fmt.Sprint(enabled))
@@ -120,7 +121,7 @@ func InstructionImports(projectDir string) memory.Imports {
 func AnswerOutsideImports(projectDir string, yes bool) error {
 	_, dirs := memory.Project(projectDir)
 	if len(dirs) == 0 {
-		return fmt.Errorf("%s is not a folder", projectDir)
+		return errs.Errorf("%s is not a folder", projectDir)
 	}
 	return changeFolderTrust(importsFolder(dirs[len(dirs)-1]), func(f *folderTrust) { f.OutsideImports = &yes })
 }

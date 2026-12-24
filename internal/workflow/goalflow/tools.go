@@ -61,6 +61,7 @@ func strList(desc string) map[string]any {
 	return map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": desc}
 }
 
+//go:noinline
 func fail(e *MutationError) (map[string]any, bool) {
 	return map[string]any{"ok": false, "error": e.Msg, "error_code": e.Code, "fix": e.Fix}, true
 }

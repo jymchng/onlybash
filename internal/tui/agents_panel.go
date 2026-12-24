@@ -241,7 +241,7 @@ func (m *model) renderAgentPanel(width int) (string, []footerSpan) {
 		return start + k
 	}
 
-	var b strings.Builder
+	var b textBuilder
 	var spans []footerSpan
 	for k, r := range visible {
 		ri := indexOf(k)
@@ -313,7 +313,7 @@ func fitWidth(s string, w int) string {
 	if lipgloss.Width(s) <= w {
 		return s
 	}
-	var b strings.Builder
+	var b textBuilder
 	used := 0
 	for _, r := range s {
 		rw := lipgloss.Width(string(r))

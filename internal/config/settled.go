@@ -3,11 +3,12 @@ package config
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // A settings file that holds restrictions is read here: one that cannot be
@@ -62,7 +63,7 @@ func readSettled(path string, tries int, check func(data []byte) error) error {
 				seenSettings.Delete(path)
 				return nil
 			}
-			return fmt.Errorf("settings %s: %w", path, err)
+			return errs.Errorf("settings %s: %w", path, err)
 		}
 		time.Sleep(settlePause)
 	}

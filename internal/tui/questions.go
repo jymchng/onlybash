@@ -401,7 +401,7 @@ func shownText(s string) string {
 func (m *model) renderQuestionSheet(width int) string {
 	s, st := m.question, m.styles
 	waits := m.questionWaits()
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("─", max(1, width))) + "\n")
 	// Tab bar.
 	ask, ofServer := st.bold.Render("Ask"), s.questions[0].Kind == core.QuestionServer
@@ -631,7 +631,7 @@ func whoAsked(qs []core.Question) string {
 
 // renderAnswered is the transcript block after the user answers.
 func renderAnswered(st *styles, qs []core.Question, answers map[string]string, width int) string {
-	var b strings.Builder
+	var b textBuilder
 	if len(qs) == 1 && qs[0].Kind == core.QuestionPermission {
 		// The tool row shows what ran; a "No" shows as its result.
 		return ""
@@ -652,7 +652,7 @@ func renderAnswered(st *styles, qs []core.Question, answers map[string]string, w
 
 // renderDeclined is the transcript block after the user declines.
 func renderDeclined(st *styles, qs []core.Question, width int) string {
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.accent.Render("●") + " Declined to answer " + whoAsked(qs) + ":\n")
 	for i, q := range qs {
 		prefix := "     "
