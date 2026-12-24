@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 const (
@@ -159,7 +161,7 @@ func readIn(root *os.Root, name string, limit int) (string, fs.FileInfo, bool, e
 		return "", nil, false, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", nil, false, fmt.Errorf("%s: %w", name, errNotRegular)
+		return "", nil, false, errs.Errorf("%s: %w", name, errNotRegular)
 	}
 	f, err := root.OpenFile(name, os.O_RDONLY|nonblockRead, 0)
 	if err != nil {
@@ -171,7 +173,7 @@ func readIn(root *os.Root, name string, limit int) (string, fs.FileInfo, bool, e
 		return "", nil, false, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", nil, false, fmt.Errorf("%s: %w", name, errNotRegular)
+		return "", nil, false, errs.Errorf("%s: %w", name, errNotRegular)
 	}
 	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
 	if err != nil {
@@ -216,7 +218,7 @@ func (n Notes) Save(ctx context.Context, version, text string) (bool, error) {
 		return false, err
 	}
 	if len(text) > MaxNotesBytes || !utf8.ValidString(text) {
-		return false, fmt.Errorf("memory must be UTF-8 and at most %d bytes", MaxNotesBytes)
+		return false, errs.Errorf("memory must be UTF-8 and at most %d bytes", MaxNotesBytes)
 	}
 	if err := os.MkdirAll(n.Dir, 0o700); err != nil {
 		return false, err
@@ -234,7 +236,7 @@ func (n Notes) Save(ctx context.Context, version, text string) (bool, error) {
 		return false, err
 	}
 	if truncated {
-		return false, fmt.Errorf("edit %s to bring it under %d bytes before saving", NoteFile, MaxNotesBytes)
+		return false, errs.Errorf("edit %s to bring it under %d bytes before saving", NoteFile, MaxNotesBytes)
 	}
 	if current == text {
 		return false, nil

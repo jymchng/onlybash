@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
@@ -73,7 +74,7 @@ var (
 // owner/repo form becomes its https URL.
 func GitURL(s string) (string, error) {
 	if strings.ContainsFunc(s, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
-		return "", fmt.Errorf("invalid repository address %q", Clean(s))
+		return "", errs.Errorf("invalid repository address %q", Clean(s))
 	}
 	if githubRE.MatchString(s) {
 		return "https://github.com/" + strings.TrimSuffix(s, ".git") + ".git", nil
@@ -83,13 +84,13 @@ func GitURL(s string) (string, error) {
 	}
 	u, err := url.Parse(s)
 	if err != nil || !strings.Contains(s, "://") {
-		return "", fmt.Errorf("invalid repository address %q (want https://, ssh://, git@host:path or owner/repo)", Clean(s))
+		return "", errs.Errorf("invalid repository address %q (want https://, ssh://, git@host:path or owner/repo)", Clean(s))
 	}
 	if u.Scheme != "https" && u.Scheme != "ssh" {
-		return "", fmt.Errorf("%s:// is not allowed for plugins; use https or ssh", Clean(u.Scheme))
+		return "", errs.Errorf("%s:// is not allowed for plugins; use https or ssh", Clean(u.Scheme))
 	}
 	if !hostRE.MatchString(u.Host) || strings.Contains(s, "::") {
-		return "", fmt.Errorf("invalid host in %q", Clean(u.Redacted()))
+		return "", errs.Errorf("invalid host in %q", Clean(u.Redacted()))
 	}
 	if u.User != nil {
 		if _, pw := u.User.Password(); pw || u.Scheme == "https" {
@@ -104,7 +105,7 @@ func GitURL(s string) (string, error) {
 
 func checkRef(ref string) error {
 	if ref != "" && (!refRE.MatchString(ref) || strings.Contains(ref, "..")) {
-		return fmt.Errorf("invalid branch, tag or commit %q", Clean(ref))
+		return errs.Errorf("invalid branch, tag or commit %q", Clean(ref))
 	}
 	return nil
 }
@@ -115,7 +116,7 @@ func checkRef(ref string) error {
 func ParseSource(arg, cwd string) (Source, error) {
 	arg = strings.TrimSpace(arg)
 	if arg == "" || strings.HasPrefix(arg, "-") {
-		return Source{}, fmt.Errorf("invalid source %q", Clean(arg))
+		return Source{}, errs.Errorf("invalid source %q", Clean(arg))
 	}
 	if strings.HasPrefix(arg, ".") || strings.HasPrefix(arg, "~/") || arg == "~" || filepath.IsAbs(arg) || filepath.VolumeName(arg) != "" {
 		return folderSource(arg, cwd)
@@ -127,7 +128,7 @@ func ParseSource(arg, cwd string) (Source, error) {
 		}
 	}
 	if !strings.ContainsAny(loc, "/:") {
-		return Source{}, fmt.Errorf("%q is not a source; use ./folder, owner/repo, a repository URL, or name@marketplace", Clean(arg))
+		return Source{}, errs.Errorf("%q is not a source; use ./folder, owner/repo, a repository URL, or name@marketplace", Clean(arg))
 	}
 	u, err := GitURL(loc)
 	if err != nil {
@@ -169,7 +170,7 @@ func folderSource(arg, cwd string) (Source, error) {
 	if p, ref, ok := strings.Cut(arg, "#"); ok && isDir(abs(p)) {
 		return gitSource(abs(p), ref)
 	}
-	return Source{}, fmt.Errorf("no such folder: %s", Clean(abs(arg)))
+	return Source{}, errs.Errorf("no such folder: %s", Clean(abs(arg)))
 }
 
 func isFile(p string) bool { st, err := os.Stat(p); return err == nil && st.Mode().IsRegular() }
@@ -181,7 +182,7 @@ func relDir(p string) (string, error) {
 		return "", nil
 	}
 	if !safePath(c) {
-		return "", fmt.Errorf("path %q leaves its folder or is invalid", Clean(p))
+		return "", errs.Errorf("path %q leaves its folder or is invalid", Clean(p))
 	}
 	return c, nil
 }
@@ -201,7 +202,7 @@ func fetch(ctx context.Context, s Source, dst string, only ...string) (commit st
 	if s.Subdir != "" {
 		sub, err := root.OpenRoot(filepath.FromSlash(s.Subdir))
 		if err != nil {
-			return "", nil, fmt.Errorf("plugin folder: %w", err)
+			return "", nil, errs.Errorf("plugin folder: %w", err)
 		}
 		defer sub.Close()
 		root = sub
@@ -259,7 +260,7 @@ func (g git) run(ctx context.Context, args ...string) (string, error) {
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
-			return "", fmt.Errorf("git: %w", context.Cause(ctx))
+			return "", errs.Errorf("git: %w", context.Cause(ctx))
 		}
 		if errors.Is(err, exec.ErrNotFound) {
 			return "", errors.New("git is not installed")
@@ -276,7 +277,7 @@ func (g git) run(ctx context.Context, args ...string) (string, error) {
 		if hint := netenv.GitHint(text); hint != "" {
 			text = strings.TrimRight(text, ".") + ". " + hint
 		}
-		return "", fmt.Errorf("git %s: %s", args[0], text)
+		return "", errs.Errorf("git %s: %s", args[0], text)
 	}
 	return strings.TrimSpace(out.String()), nil
 }
@@ -295,14 +296,14 @@ func fetchGit(ctx context.Context, s Source, dst string, only []string) (string,
 		return "", nil, err
 	}
 	if s.SHA != "" && !shaRE.MatchString(s.SHA) {
-		return "", nil, fmt.Errorf("invalid commit %q (want the full id)", Clean(s.SHA))
+		return "", nil, errs.Errorf("invalid commit %q (want the full id)", Clean(s.SHA))
 	}
 	scratch, err := os.MkdirTemp(filepath.Dir(dst), "git-")
 	if err != nil {
 		return "", nil, err
 	}
 	defer os.RemoveAll(scratch)
-	ctx, cancel := context.WithTimeoutCause(ctx, gitTimeout, fmt.Errorf("timed out after %s", gitTimeout))
+	ctx, cancel := context.WithTimeoutCause(ctx, gitTimeout, errs.Errorf("timed out after %s", gitTimeout))
 	defer cancel()
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
@@ -349,7 +350,7 @@ func fetchGit(ctx context.Context, s Source, dst string, only []string) (string,
 		return "", nil, err
 	}
 	if s.SHA != "" && commit != s.SHA {
-		return "", nil, fmt.Errorf("the repository no longer offers commit %s (it is at %s)", s.SHA[:12], commit[:12])
+		return "", nil, errs.Errorf("the repository no longer offers commit %s (it is at %s)", s.SHA[:12], commit[:12])
 	}
 	skipped, err := g.extract(ctx, commit, s.Subdir, dst, only)
 	return commit, skipped, err
@@ -375,7 +376,7 @@ func limitDir(ctx context.Context, dir string, stop context.CancelCauseFunc) {
 			return nil
 		})
 		if n > maxFetchBytes {
-			stop(fmt.Errorf("the repository is larger than %d MiB", maxFetchBytes>>20))
+			stop(errs.Errorf("the repository is larger than %d MiB", maxFetchBytes>>20))
 			return
 		}
 	}
@@ -392,9 +393,9 @@ func (g git) extract(ctx context.Context, commit, subdir, dst string, only []str
 	listing, err := cmd.Output()
 	if err != nil {
 		if subdir != "" {
-			return nil, fmt.Errorf("no folder %q in the repository", Clean(subdir))
+			return nil, errs.Errorf("no folder %q in the repository", Clean(subdir))
 		}
-		return nil, fmt.Errorf("git ls-tree: %w", err)
+		return nil, errs.Errorf("git ls-tree: %w", err)
 	}
 	var blobs []blob
 	var b budget
@@ -429,7 +430,7 @@ func (g git) extract(ctx context.Context, commit, subdir, dst string, only []str
 		}
 		size, err := strconv.ParseInt(f[3], 10, 64)
 		if err != nil {
-			return nil, fmt.Errorf("git ls-tree: size %q", f[3])
+			return nil, errs.Errorf("git ls-tree: size %q", f[3])
 		}
 		if err := b.add(size); err != nil {
 			return nil, err
@@ -465,10 +466,10 @@ func (g git) extract(ctx context.Context, commit, subdir, dst string, only []str
 		for _, x := range blobs {
 			head, err := r.ReadString('\n')
 			if err != nil {
-				return fmt.Errorf("git cat-file: %w", err)
+				return errs.Errorf("git cat-file: %w", err)
 			}
 			if head != fmt.Sprintf("%s blob %d\n", x.oid, x.size) {
-				return fmt.Errorf("git cat-file: unexpected reply for %s", Clean(x.path))
+				return errs.Errorf("git cat-file: unexpected reply for %s", Clean(x.path))
 			}
 			if err := writeFile(root, x.path, x.exec, io.LimitReader(r, x.size), x.size); err != nil {
 				return err

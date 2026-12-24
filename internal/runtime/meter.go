@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -103,7 +104,7 @@ func (m *BudgetMeter) Add(u model.Usage, pricing model.Pricing, now time.Time) e
 	if len(breaches) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: %s", ErrBudgetExceeded, strings.Join(breaches, ", "))
+	return errs.Errorf("%w: %s", ErrBudgetExceeded, strings.Join(breaches, ", "))
 }
 
 // ReserveTurn increments the turn counter and returns ErrMaxTurns when the
@@ -113,7 +114,7 @@ func (m *BudgetMeter) ReserveTurn() error {
 	defer m.mu.Unlock()
 	next := m.turns + 1
 	if m.exec.MaxTurns > 0 && next > m.exec.MaxTurns {
-		return fmt.Errorf("%w: %d/%d", ErrMaxTurns, m.turns, m.exec.MaxTurns)
+		return errs.Errorf("%w: %d/%d", ErrMaxTurns, m.turns, m.exec.MaxTurns)
 	}
 	m.turns = next
 	return nil

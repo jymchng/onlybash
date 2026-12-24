@@ -3,11 +3,11 @@ package fabric
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -75,7 +75,7 @@ func New(cfg Config, st store.Store) (Fabric, error) {
 		}
 		tr = natsTR
 	default:
-		return nil, fmt.Errorf("fabric: unknown transport %q (want memory or nats)", cfg.Transport)
+		return nil, errs.Errorf("fabric: unknown transport %q (want memory or nats)", cfg.Transport)
 	}
 
 	machine := cfg.MachineID
@@ -108,13 +108,13 @@ func (f *fabric) Send(ctx context.Context, m *core.Message) error {
 		return errors.New("fabric: send: nil message")
 	}
 	if m.Hops > core.MaxHops {
-		return fmt.Errorf("%w: %d > %d", ErrHopLimit, m.Hops, core.MaxHops)
+		return errs.Errorf("%w: %d > %d", ErrHopLimit, m.Hops, core.MaxHops)
 	}
 	if err := m.Validate(); err != nil {
-		return fmt.Errorf("fabric: send: invalid envelope: %w", err)
+		return errs.Errorf("fabric: send: invalid envelope: %w", err)
 	}
 	if !m.Delivery.ExpiresAt.IsZero() && !time.Now().Before(m.Delivery.ExpiresAt) {
-		return fmt.Errorf("%w: expires_at %s", ErrExpired, m.Delivery.ExpiresAt.UTC().Format(time.RFC3339))
+		return errs.Errorf("%w: expires_at %s", ErrExpired, m.Delivery.ExpiresAt.UTC().Format(time.RFC3339))
 	}
 
 	key := m.IdempotencyKey
@@ -128,7 +128,7 @@ func (f *fabric) Send(ctx context.Context, m *core.Message) error {
 
 	fresh, err := f.st.ClaimIdempotency(ctx, key, f.dedup)
 	if err != nil {
-		return fmt.Errorf("fabric: send: claim idempotency %q: %w", key, err)
+		return errs.Errorf("fabric: send: claim idempotency %q: %w", key, err)
 	}
 	if !fresh {
 		return nil
@@ -147,14 +147,14 @@ func (f *fabric) Send(ctx context.Context, m *core.Message) error {
 			// is named: that machine's inbox consumer acts for it.
 			ep = core.Endpoint{Transport: f.tr.Name(), Subject: core.MachineSubject(m.Destination.MachineID)}
 		default:
-			return fmt.Errorf("fabric: send: %w", err)
+			return errs.Errorf("fabric: send: %w", err)
 		}
 	}
 	if err := f.stamp(m); err != nil {
-		return fmt.Errorf("fabric: send: %w", err)
+		return errs.Errorf("fabric: send: %w", err)
 	}
 	if err := f.tr.Publish(ctx, ep, m); err != nil {
-		return fmt.Errorf("fabric: send: publish to %q: %w", ep.Subject, err)
+		return errs.Errorf("fabric: send: publish to %q: %w", ep.Subject, err)
 	}
 	return nil
 }
@@ -210,19 +210,19 @@ func (f *fabric) Publish(ctx context.Context, subject string, m *core.Message) e
 		return errors.New("fabric: publish: nil message")
 	}
 	if m.Hops > core.MaxHops {
-		return fmt.Errorf("%w: %d > %d", ErrHopLimit, m.Hops, core.MaxHops)
+		return errs.Errorf("%w: %d > %d", ErrHopLimit, m.Hops, core.MaxHops)
 	}
 	if err := m.Validate(); err != nil {
-		return fmt.Errorf("fabric: publish: invalid envelope: %w", err)
+		return errs.Errorf("fabric: publish: invalid envelope: %w", err)
 	}
 	if !m.Delivery.ExpiresAt.IsZero() && !time.Now().Before(m.Delivery.ExpiresAt) {
-		return fmt.Errorf("%w: expires_at %s", ErrExpired, m.Delivery.ExpiresAt.UTC().Format(time.RFC3339))
+		return errs.Errorf("%w: expires_at %s", ErrExpired, m.Delivery.ExpiresAt.UTC().Format(time.RFC3339))
 	}
 	if err := f.stamp(m); err != nil {
-		return fmt.Errorf("fabric: publish %q: %w", subject, err)
+		return errs.Errorf("fabric: publish %q: %w", subject, err)
 	}
 	if err := f.tr.Publish(ctx, core.Endpoint{Subject: subject}, m); err != nil {
-		return fmt.Errorf("fabric: publish %q: %w", subject, err)
+		return errs.Errorf("fabric: publish %q: %w", subject, err)
 	}
 	return nil
 }

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -60,7 +61,7 @@ func Latest(ctx context.Context) (*Release, error) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub releases: HTTP %d", resp.StatusCode)
+		return nil, errs.Errorf("GitHub releases: HTTP %d", resp.StatusCode)
 	}
 	var r Release
 	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
@@ -126,10 +127,10 @@ func Install(ctx context.Context, rel *Release, exe string) error {
 		}
 	}
 	if archiveURL == "" {
-		return fmt.Errorf("release %s has no %s", rel.Tag, name)
+		return errs.Errorf("release %s has no %s", rel.Tag, name)
 	}
 	if sumsURL == "" {
-		return fmt.Errorf("release %s has no checksums.txt; refusing an unverified binary", rel.Tag)
+		return errs.Errorf("release %s has no checksums.txt; refusing an unverified binary", rel.Tag)
 	}
 	archive, err := download(ctx, archiveURL)
 	if err != nil {
@@ -149,7 +150,7 @@ func Install(ctx context.Context, rel *Release, exe string) error {
 	}
 	got := sha256.Sum256(archive)
 	if want == "" || !strings.EqualFold(want, hex.EncodeToString(got[:])) {
-		return fmt.Errorf("checksum mismatch for %s; not installing", name)
+		return errs.Errorf("checksum mismatch for %s; not installing", name)
 	}
 	bin, err := unpack(archive)
 	if err != nil {
@@ -169,7 +170,7 @@ func download(ctx context.Context, url string) ([]byte, error) {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download %s: HTTP %d", filepath.Base(url), resp.StatusCode)
+		return nil, errs.Errorf("download %s: HTTP %d", filepath.Base(url), resp.StatusCode)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 256<<20))
 }
@@ -195,7 +196,7 @@ func replace(exe string, bin []byte) error {
 	}
 	tmp, err := os.CreateTemp(dir, ".onlybash-new-*")
 	if err != nil {
-		return fmt.Errorf("cannot write to %s (%w); re-run the installer or use sudo", dir, err)
+		return errs.Errorf("cannot write to %s (%w); re-run the installer or use sudo", dir, err)
 	}
 	_, err = tmp.Write(bin)
 	err = errors.Join(err, tmp.Sync(), tmp.Close())
@@ -214,7 +215,7 @@ func replace(exe string, bin []byte) error {
 	}
 	if err != nil {
 		_ = os.Remove(tmp.Name())
-		return fmt.Errorf("%w; %s is unchanged", disk.Explain(err), exe)
+		return errs.Errorf("%w; %s is unchanged", disk.Explain(err), exe)
 	}
 	return nil
 }

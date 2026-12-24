@@ -110,7 +110,9 @@ type Options struct {
 	// AllowBypass adds "bypass permissions" to the cycle
 	// (--dangerously-skip-permissions).
 	AllowBypass bool
-	Version     string
+	// NoAuto takes auto mode out of it (permissions.disableAutoMode).
+	NoAuto  bool
+	Version string
 	// UpdatedFrom is the version before the last update ("" when not known);
 	// JustUpdated is true at the first start since.
 	UpdatedFrom string
@@ -942,11 +944,15 @@ func permStyle(st *styles, p core.PermissionMode) style {
 // permOrder is the shift+tab cycle, as Claude Code's.
 var permOrder = []core.PermissionMode{core.PermAuto, core.PermManual, core.PermAcceptEdits, core.PermPlan}
 
-// nextPerm is the mode after p; bypass joins the cycle when allowed.
-func nextPerm(p core.PermissionMode, allowBypass bool) core.PermissionMode {
+// nextPerm is the mode after p; bypass joins the cycle when allowed, and auto
+// leaves it when the settings forbid it.
+func nextPerm(p core.PermissionMode, allowBypass, noAuto bool) core.PermissionMode {
 	order := permOrder
+	if noAuto {
+		order = order[1:]
+	}
 	if allowBypass {
-		order = append(append([]core.PermissionMode{}, permOrder...), core.PermBypass)
+		order = append(append([]core.PermissionMode{}, order...), core.PermBypass)
 	}
 	if p == "" {
 		p = core.PermAuto
@@ -956,7 +962,7 @@ func nextPerm(p core.PermissionMode, allowBypass bool) core.PermissionMode {
 			return order[(i+1)%len(order)]
 		}
 	}
-	return core.PermAuto
+	return order[0]
 }
 
 // RenderEvent turns a streamed core.Event into a printable line.
@@ -1072,6 +1078,9 @@ func (m *model) reviewNotice(d map[string]any) string {
 func Fallback(data map[string]any) string {
 	from, _ := data["from"].(string)
 	to, _ := data["to"].(string)
+	if data["restricted"] == true {
+		return "The settings do not allow the model " + from + " (availableModels, deniedModels). This conversation uses " + to
+	}
 	return core.SwitchedModel(from, to)
 }
 

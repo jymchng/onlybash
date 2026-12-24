@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -134,6 +135,10 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 			if len(sk.AllowedTools) > 0 {
 				res.Data["allowed_tools"] = sk.AllowedTools
 			}
+			if len(sk.DisallowedTools) > 0 {
+				res.Data["disallowed_tools"] = sk.DisallowedTools
+				cfg.useSkill(sk)
+			}
 			return res
 		},
 	}, true
@@ -177,8 +182,9 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 	}
 	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
 	if err != nil {
-		return "", fmt.Errorf("/%s: %w", sk.Name, err)
+		return "", errs.Errorf("/%s: %w", sk.Name, err)
 	}
+	cfg.useSkill(sk)
 	var b strings.Builder
 	b.WriteString(skills.CommandMarks(sk.Name, args))
 	fmt.Fprintf(&b, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", sk.Name, sk.Dir)

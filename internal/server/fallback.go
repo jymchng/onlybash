@@ -33,6 +33,6 @@ func fallbackModels(task *core.Task) []string {
 			out = append(out, m)
 		}
 	}
-	out = allowedModels(st.AvailableModels, out)
+	out = st.AllowedModels(out)
 	return out[:min(3, len(out))]
 }

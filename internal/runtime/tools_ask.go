@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -111,31 +112,31 @@ func AnswerText(questions []core.Question, answers map[string]string) string {
 // back to the model instead of reaching the user.
 func validateQuestions(qs []core.Question) error {
 	if len(qs) == 0 || len(qs) > maxQuestions {
-		return fmt.Errorf("questions: want 1 to %d, got %d", maxQuestions, len(qs))
+		return errs.Errorf("questions: want 1 to %d, got %d", maxQuestions, len(qs))
 	}
 	seen := map[string]bool{}
 	for i, q := range qs {
 		n := i + 1
 		if strings.TrimSpace(q.Question) == "" {
-			return fmt.Errorf("question %d: text is required", n)
+			return errs.Errorf("question %d: text is required", n)
 		}
 		if seen[q.Question] {
-			return fmt.Errorf("question %d: the same question twice", n)
+			return errs.Errorf("question %d: the same question twice", n)
 		}
 		seen[q.Question] = true
 		if h := strings.TrimSpace(q.Header); h == "" || len([]rune(h)) > maxHeaderLength {
-			return fmt.Errorf("question %d: header must be 1 to %d characters", n, maxHeaderLength)
+			return errs.Errorf("question %d: header must be 1 to %d characters", n, maxHeaderLength)
 		}
 		if len(q.Options) < minOptions || len(q.Options) > maxOptions {
-			return fmt.Errorf("question %d: want %d to %d options, got %d", n, minOptions, maxOptions, len(q.Options))
+			return errs.Errorf("question %d: want %d to %d options, got %d", n, minOptions, maxOptions, len(q.Options))
 		}
 		labels := map[string]bool{}
 		for j, o := range q.Options {
 			if strings.TrimSpace(o.Label) == "" {
-				return fmt.Errorf("question %d, option %d: label is required", n, j+1)
+				return errs.Errorf("question %d, option %d: label is required", n, j+1)
 			}
 			if labels[o.Label] {
-				return fmt.Errorf("question %d: option %q twice", n, o.Label)
+				return errs.Errorf("question %d: option %q twice", n, o.Label)
 			}
 			labels[o.Label] = true
 		}

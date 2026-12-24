@@ -5,10 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"os"
 	"sync"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Handler answers the requests that reach one session's socket.
@@ -36,7 +37,7 @@ func Listen(sessionID string, h Handler) (*Listener, error) {
 	if _, err := os.Lstat(path); err == nil {
 		if c, derr := net.Dial("unix", path); derr == nil {
 			_ = c.Close()
-			return nil, fmt.Errorf("%s is already served by another process", path)
+			return nil, errs.Errorf("%s is already served by another process", path)
 		}
 		if err := os.Remove(path); err != nil {
 			return nil, err

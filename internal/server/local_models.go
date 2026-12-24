@@ -84,7 +84,7 @@ func (p *providerSet) addLocal(cfg *config.Config, entries []api.ProviderModels)
 		}
 		e.Configured = l.Detected
 		if len(l.Models) > 0 {
-			e.Models, e.Source = allowedModels(cfg.Settings().AvailableModels, l.Models), "live"
+			e.Models, e.Source = cfg.Settings().AllowedModels(l.Models), "live"
 		}
 	}
 	return look.busy

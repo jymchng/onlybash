@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -158,7 +159,7 @@ func (m *Manager) Restore(ctx context.Context, req Request) (*Result, error) {
 		req.OnConflict = OnConflictRefuse
 	case OnConflictRefuse, OnConflictSkip, OnConflictForce:
 	default:
-		return nil, fmt.Errorf("unknown on_conflict %q", req.OnConflict)
+		return nil, errs.Errorf("unknown on_conflict %q", req.OnConflict)
 	}
 	recs, err := m.dropped(req)
 	if err != nil {
@@ -279,7 +280,7 @@ func (m *Manager) restore(ctx context.Context, req Request, p *project, recs []*
 	// 1. The safety snapshot. Without one nothing is written.
 	st, err := m.snap(ctx, p, restoreTime, true, keep)
 	if err != nil {
-		return nil, fmt.Errorf("the current files could not be saved first, so nothing was restored: %w", err)
+		return nil, errs.Errorf("the current files could not be saved first, so nothing was restored: %w", err)
 	}
 	recorded := false
 	defer func() {
@@ -356,7 +357,7 @@ func (m *Manager) restore(ctx context.Context, req Request, p *project, recs []*
 	unlock()
 	rec.Before, rec.Excludes, rec.Skipped, rec.Nested = st.Tree, st.Excludes, st.Skipped, st.Nested
 	if err := m.append(ctx, req.Session, rec, true); err != nil {
-		return nil, fmt.Errorf("the restore could not be recorded, so nothing was restored: %w", err)
+		return nil, errs.Errorf("the restore could not be recorded, so nothing was restored: %w", err)
 	}
 	recorded = true
 	if err := s.lock(ctx); err != nil {
@@ -548,7 +549,7 @@ func (m *Manager) plan(ctx context.Context, s *store, p *project, recs []*Record
 	}
 	root, err := os.OpenRoot(p.Dir)
 	if err != nil {
-		return nil, fmt.Errorf("open project folder: %w", err)
+		return nil, errs.Errorf("open project folder: %w", err)
 	}
 	defer root.Close()
 	gone := map[string]bool{} // deleted first, so not in the way of the rest

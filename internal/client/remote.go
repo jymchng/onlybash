@@ -3,13 +3,14 @@ package client
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // RemoteHost is one entry of GET /v1/remote/hosts (PRD-011): no URL secret,
@@ -95,7 +96,7 @@ func (c *Client) UploadBundle(ctx context.Context, r io.Reader, size int64) (str
 		BundleID string `json:"bundle_id"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return "", fmt.Errorf("decode bundle answer: %w", err)
+		return "", errs.Errorf("decode bundle answer: %w", err)
 	}
 	return out.BundleID, nil
 }

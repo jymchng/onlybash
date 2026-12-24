@@ -76,7 +76,7 @@ func projectRule(cfg *Config, class permClass, tool, detail string, decided func
 	if rule == "" || len([]rune(rule)) > maxSavedRule || visibleCommand(rule) != rule {
 		return ""
 	}
-	with := &PermissionRules{Allow: []string{rule}, Ask: cfg.Rules.Ask, Deny: cfg.Rules.Deny}
+	with := &PermissionRules{Allow: []string{rule}, Ask: cfg.Rules.Ask, Deny: cfg.Rules.denies()}
 	if d, _ := with.decide(tool, detail, cfg.Workspace); decided(d) != ruleAllow {
 		return ""
 	}

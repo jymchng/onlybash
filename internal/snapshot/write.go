@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 const (
@@ -179,7 +180,7 @@ func unchanged(root *os.Root, name string, was fs.FileInfo) error {
 func (m *Manager) write(ctx context.Context, s *store, p *project, target string, steps []step, res *Result) ([]step, error) {
 	root, err := os.OpenRoot(p.Dir)
 	if err != nil {
-		return nil, fmt.Errorf("open project folder: %w", err)
+		return nil, errs.Errorf("open project folder: %w", err)
 	}
 	defer root.Close()
 	var done, puts, dels []step
@@ -428,7 +429,7 @@ func (m *Manager) openBlobs(ctx context.Context, s *store) (*blobReader, error) 
 	}
 	if err := cmd.Start(); err != nil {
 		cancel()
-		return nil, fmt.Errorf("git cat-file: %w", err)
+		return nil, errs.Errorf("git cat-file: %w", err)
 	}
 	return &blobReader{in: in, out: bufio.NewReaderSize(out, 64<<10), cancel: cancel, wait: cmd.Wait}, nil
 }
@@ -438,12 +439,12 @@ func (b *blobReader) open(oid string) (io.Reader, int64, error) {
 		return nil, 0, b.dead
 	}
 	if _, err := io.WriteString(b.in, oid+"\n"); err != nil {
-		b.dead = fmt.Errorf("git cat-file: %w", err)
+		b.dead = errs.Errorf("git cat-file: %w", err)
 		return nil, 0, b.dead
 	}
 	line, err := b.out.ReadString('\n')
 	if err != nil {
-		b.dead = fmt.Errorf("git cat-file: %w", err)
+		b.dead = errs.Errorf("git cat-file: %w", err)
 		return nil, 0, b.dead
 	}
 	f := strings.Fields(line)
@@ -452,7 +453,7 @@ func (b *blobReader) open(oid string) (io.Reader, int64, error) {
 	}
 	size, err := strconv.ParseInt(f[2], 10, 64)
 	if err != nil {
-		b.dead = fmt.Errorf("git cat-file: %w", err)
+		b.dead = errs.Errorf("git cat-file: %w", err)
 		return nil, 0, b.dead
 	}
 	b.body = &io.LimitedReader{R: b.out, N: size}
@@ -469,7 +470,7 @@ func (b *blobReader) done() error {
 		_, err = b.out.Discard(1) // the newline after it
 	}
 	if err != nil {
-		b.dead = fmt.Errorf("git cat-file: %w", err)
+		b.dead = errs.Errorf("git cat-file: %w", err)
 	}
 	return b.dead
 }

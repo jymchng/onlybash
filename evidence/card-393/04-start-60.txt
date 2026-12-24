@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.168
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-393/w1/pr…
+
+⚠ deniedMcpServers in
+  /data/workspace/wt/tmp-393/w1/home/.onlybash/settings.json
+  has no effect in OnlyBash. Use permissions.deny: mcp__NAME
+
+⚠ maxEffortLevel in
+  /data/workspace/wt/tmp-393/w1/home/.onlybash/settings.json
+  has no effect in OnlyBash. Set effortLevel, or
+  modelSettings for one model; it can still be raised with
+  /effort
+
+⚠ The PreToolUse hook on Edit|Write in
+  /data/workspace/wt/tmp-393/w1/home/.onlybash/settings.json
+  does not see file changes: OnlyBash makes them with bash.
+  Use the matcher Bash
+
+  1 user hook needs approval · /hooks
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

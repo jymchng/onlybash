@@ -32,6 +32,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Scheme prefixes a socket address ("uds:/tmp/onlybash-socks-1000/ses_x.sock"),
@@ -148,11 +150,11 @@ func EnsureDir() (string, error) {
 		return "", err
 	}
 	if !fi.IsDir() {
-		return "", fmt.Errorf("control sockets: %s is not a folder", dir)
+		return "", errs.Errorf("control sockets: %s is not a folder", dir)
 	}
 	if fi.Mode().Perm()&0o077 != 0 {
 		if err := os.Chmod(dir, 0o700); err != nil {
-			return "", fmt.Errorf("control sockets: %s is open to other users and cannot be made private: %w", dir, err)
+			return "", errs.Errorf("control sockets: %s is open to other users and cannot be made private: %w", dir, err)
 		}
 	}
 	return dir, nil
@@ -163,7 +165,7 @@ func Call(ctx context.Context, path string, req Request) (*Response, error) {
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", path)
 	if err != nil {
-		return nil, fmt.Errorf("connect %s: %w", path, err)
+		return nil, errs.Errorf("connect %s: %w", path, err)
 	}
 	defer conn.Close()
 	if dl, ok := ctx.Deadline(); ok {
@@ -188,7 +190,7 @@ func Call(ctx context.Context, path string, req Request) (*Response, error) {
 	}
 	var resp Response
 	if err := json.Unmarshal(sc.Bytes(), &resp); err != nil {
-		return nil, fmt.Errorf("bad answer from %s: %w", path, err)
+		return nil, errs.Errorf("bad answer from %s: %w", path, err)
 	}
 	if !resp.OK && resp.Error != "" {
 		return &resp, errors.New(resp.Error)

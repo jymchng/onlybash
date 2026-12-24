@@ -43,6 +43,8 @@ var flagSamples = map[string]string{
 
 	"budgetExceededCommand": `"true"`,
 
+	"deniedModels": `["big-1"]`, "requiredMinimumVersion": `"99.0.0"`, "disableBundledSkills": `true`,
+
 	"$comment": `"why"`, "$schema": `"https://example.com"`,
 }
 
@@ -91,6 +93,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"enabledMcpjsonServers":      serverState,
 	"disabledMcpjsonServers":     serverState,
 	"skillOverrides":             func(dir string, f *Settings) any { o, _ := SkillOverrides(dir, f); return o["deploy"] },
+	"disableBundledSkills":       func(dir string, f *Settings) any { return BundledSkillsOff(dir, f) },
 	"disableAllHooks":            nil, // hooks.Load reads it: TestSettingsFlagInASession
 }
 
@@ -232,6 +235,7 @@ func TestEveryPermissionKeyOfTheSettingsFlag(t *testing.T) {
 	samples := map[string]string{
 		"allow": `["Bash(a)"]`, "ask": `["Bash(b)"]`, "deny": `["Bash(c)"]`, "additionalDirectories": `["/tmp/x"]`, "defaultMode": `"plan"`,
 		"disableBypassPermissionsMode": `"disable"`, "disableAutoMode": `"disable"`, "denyInsteadOfPrompting": `true`,
+		"blockReadsOutsideWorkingDirectories": `true`, "blockWritesOutsideWorkingDirectories": `true`,
 	}
 	typ := reflect.TypeFor[PermissionSettings]()
 	for i := range typ.NumField() {

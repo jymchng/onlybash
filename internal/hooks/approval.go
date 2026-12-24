@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // StoreFile is the approval store, in the user's OnlyBash folder and never
@@ -69,14 +70,14 @@ func readStore() (approvals, error) {
 		return approvals{Version: storeVersion}, nil
 	}
 	if err != nil {
-		return approvals{}, fmt.Errorf("hook approvals: %w", err)
+		return approvals{}, errs.Errorf("hook approvals: %w", err)
 	}
 	var s approvals
 	if err := json.Unmarshal(data, &s); err != nil {
-		return approvals{}, fmt.Errorf("hook approvals %s: %w (delete it to start again)", path, err)
+		return approvals{}, errs.Errorf("hook approvals %s: %w (delete it to start again)", path, err)
 	}
 	if s.Version != storeVersion {
-		return approvals{}, fmt.Errorf("hook approvals %s: version %d is not known to this OnlyBash", path, s.Version)
+		return approvals{}, errs.Errorf("hook approvals %s: version %d is not known to this OnlyBash", path, s.Version)
 	}
 	return s, nil
 }
@@ -97,11 +98,11 @@ func changeStore(edit func(*approvals)) error {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("hook approvals: %w", err)
+		return errs.Errorf("hook approvals: %w", err)
 	}
 	unlock, err := lockedfile.MutexAt(path + ".lock").Lock()
 	if err != nil {
-		return fmt.Errorf("lock hook approvals: %w", disk.Explain(err))
+		return errs.Errorf("lock hook approvals: %w", disk.Explain(err))
 	}
 	defer unlock()
 	s, err := readStore()
@@ -111,10 +112,10 @@ func changeStore(edit func(*approvals)) error {
 	edit(&s)
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
-		return fmt.Errorf("hook approvals: %w", err)
+		return errs.Errorf("hook approvals: %w", err)
 	}
 	if err := disk.Replace(path, append(data, '\n'), 0o600); err != nil {
-		return fmt.Errorf("hook approvals: %w", err)
+		return errs.Errorf("hook approvals: %w", err)
 	}
 	return nil
 }
@@ -123,7 +124,7 @@ func changeStore(edit func(*approvals)) error {
 // what they were shown, not what the file says by now.
 func Decide(src Source, decision string) error {
 	if decision != Approved && decision != Denied {
-		return fmt.Errorf("decision %q: use %s or %s", decision, Approved, Denied)
+		return errs.Errorf("decision %q: use %s or %s", decision, Approved, Denied)
 	}
 	if src.Project == "" || src.File == "" || src.Hash == "" {
 		return errors.New("these hooks take no approval")

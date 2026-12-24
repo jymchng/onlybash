@@ -41,7 +41,7 @@ var flagUses = map[string]flagUse{
 	"maxOutputTokens": flagTask, "promptCaching": flagTask, "promptCacheTTL": flagTask, "repeatCallNotice": flagTask,
 	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask,
 	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
-	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask,
+	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask, "disableBundledSkills": flagTask,
 
 	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient, "modelSettings": flagClient,
 	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient,
@@ -57,6 +57,7 @@ var flagUses = map[string]flagUse{
 	"hooks": flagDaemon, "allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "budgetExceededCommand": flagDaemon,
 
 	"$comment": flagNote, "$schema": flagNote,
+	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, // managed settings only
 }
 
 var ownFlag atomic.Pointer[Settings]
@@ -232,6 +233,7 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 	if f.ProtectGit == "all" {
 		out.ProtectGit = f.ProtectGit
 	}
+	out.FailIfUnavailable = requiredBy(s, f)
 	no := false
 	if f.AllowUnsandboxed != nil && !*f.AllowUnsandboxed {
 		out.AllowUnsandboxed = &no
@@ -255,24 +257,6 @@ func readFlagArg(arg string) ([]byte, error) {
 		return nil, fmt.Errorf("settings file not found: %s", arg)
 	}
 	return b, nil
-}
-
-// AllowedModels are the models that allow (settings availableModels) lets
-// through: an exact id, or a prefix ending in "*". Empty allows all.
-func AllowedModels(allow, models []string) []string {
-	if len(allow) == 0 {
-		return models
-	}
-	out := []string{}
-	for _, m := range models {
-		if slices.ContainsFunc(allow, func(a string) bool {
-			prefix, glob := strings.CutSuffix(a, "*")
-			return a == m || glob && strings.HasPrefix(m, prefix)
-		}) {
-			out = append(out, m)
-		}
-	}
-	return out
 }
 
 // FlagModels are the models /model may offer under this process's own

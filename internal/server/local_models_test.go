@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -123,6 +125,20 @@ func TestLocalModelsFoundByThemselves(t *testing.T) {
 	settle()
 	if n := asked.Load(); n != 9 {
 		t.Errorf("%d requests after the result is old", n)
+	}
+
+	// availableModels and the managed deniedModels hold for what was found.
+	managed := filepath.Join(t.TempDir(), "managed.json")
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", managed)
+	if err := os.WriteFile(managed, []byte(`{"deniedModels":["gemma3:4b"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, by = get(""); fmt.Sprint(by["ollama"].Models) != "[qwen3:8b]" {
+		t.Errorf("denied: %v", by["ollama"].Models)
+	}
+	write(`"availableModels":["m","gemma3:4b"],`)
+	if _, by = get(""); len(by["ollama"].Models) != 0 {
+		t.Errorf("not available: %v", by["ollama"].Models)
 	}
 
 	// Off by the request (a project's setting) or by the person's.

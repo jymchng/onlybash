@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"slices"
 	"sort"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Memory is a concurrency-safe, in-process Store implementation. It deep-copies
@@ -293,16 +293,16 @@ func (m *Memory) CreateAgent(ctx context.Context, a *core.Agent) error {
 		return err
 	}
 	if a == nil {
-		return fmt.Errorf("create agent: nil agent: %w", ErrInvalidArgument)
+		return errs.Errorf("create agent: nil agent: %w", ErrInvalidArgument)
 	}
 	if a.ID == "" {
-		return fmt.Errorf("create agent: empty id: %w", ErrInvalidArgument)
+		return errs.Errorf("create agent: empty id: %w", ErrInvalidArgument)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.initLocked()
 	if _, ok := m.agents[a.ID]; ok {
-		return fmt.Errorf("agent %s already exists: %w", a.ID, ErrConflict)
+		return errs.Errorf("agent %s already exists: %w", a.ID, ErrConflict)
 	}
 	m.agents[a.ID] = cloneAgent(a)
 	return nil
@@ -317,7 +317,7 @@ func (m *Memory) GetAgent(ctx context.Context, id string) (*core.Agent, error) {
 	a, ok := m.agents[id]
 	m.mu.RUnlock()
 	if !ok {
-		return nil, fmt.Errorf("agent %s: %w", id, ErrNotFound)
+		return nil, errs.Errorf("agent %s: %w", id, ErrNotFound)
 	}
 	return cloneAgent(a), nil // records are replaced, never changed in place
 }
@@ -328,16 +328,16 @@ func (m *Memory) UpdateAgent(ctx context.Context, a *core.Agent, expectedVersion
 		return err
 	}
 	if a == nil {
-		return fmt.Errorf("update agent: nil agent: %w", ErrInvalidArgument)
+		return errs.Errorf("update agent: nil agent: %w", ErrInvalidArgument)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cur, ok := m.agents[a.ID]
 	if !ok {
-		return fmt.Errorf("agent %s: %w", a.ID, ErrNotFound)
+		return errs.Errorf("agent %s: %w", a.ID, ErrNotFound)
 	}
 	if cur.Version != expectedVersion {
-		return fmt.Errorf("agent %s version %d != %d: %w", a.ID, cur.Version, expectedVersion, ErrConflict)
+		return errs.Errorf("agent %s version %d != %d: %w", a.ID, cur.Version, expectedVersion, ErrConflict)
 	}
 	next := cloneAgent(a)
 	next.Version = expectedVersion + 1
@@ -353,7 +353,7 @@ func (m *Memory) DeleteAgent(ctx context.Context, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, ok := m.agents[id]; !ok {
-		return fmt.Errorf("agent %s: %w", id, ErrNotFound)
+		return errs.Errorf("agent %s: %w", id, ErrNotFound)
 	}
 	delete(m.agents, id)
 	return nil
@@ -448,16 +448,16 @@ func (m *Memory) CreateSession(ctx context.Context, s *core.Session) error {
 		return err
 	}
 	if s == nil {
-		return fmt.Errorf("create session: nil session: %w", ErrInvalidArgument)
+		return errs.Errorf("create session: nil session: %w", ErrInvalidArgument)
 	}
 	if s.ID == "" {
-		return fmt.Errorf("create session: empty id: %w", ErrInvalidArgument)
+		return errs.Errorf("create session: empty id: %w", ErrInvalidArgument)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.initLocked()
 	if _, ok := m.sessions[s.ID]; ok {
-		return fmt.Errorf("session %s already exists: %w", s.ID, ErrConflict)
+		return errs.Errorf("session %s already exists: %w", s.ID, ErrConflict)
 	}
 	m.sessions[s.ID] = cloneSession(s)
 	m.indexSessionLocked(m.sessions[s.ID])
@@ -473,7 +473,7 @@ func (m *Memory) GetSession(ctx context.Context, id string) (*core.Session, erro
 	s, ok := m.sessions[id]
 	m.mu.RUnlock()
 	if !ok {
-		return nil, fmt.Errorf("session %s: %w", id, ErrNotFound)
+		return nil, errs.Errorf("session %s: %w", id, ErrNotFound)
 	}
 	return cloneSession(s), nil // records are replaced, never changed in place
 }
@@ -484,16 +484,16 @@ func (m *Memory) UpdateSession(ctx context.Context, s *core.Session, expectedVer
 		return err
 	}
 	if s == nil {
-		return fmt.Errorf("update session: nil session: %w", ErrInvalidArgument)
+		return errs.Errorf("update session: nil session: %w", ErrInvalidArgument)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cur, ok := m.sessions[s.ID]
 	if !ok {
-		return fmt.Errorf("session %s: %w", s.ID, ErrNotFound)
+		return errs.Errorf("session %s: %w", s.ID, ErrNotFound)
 	}
 	if cur.Version != expectedVersion {
-		return fmt.Errorf("session %s version %d != %d: %w", s.ID, cur.Version, expectedVersion, ErrConflict)
+		return errs.Errorf("session %s version %d != %d: %w", s.ID, cur.Version, expectedVersion, ErrConflict)
 	}
 	next := cloneSession(s)
 	next.Version = expectedVersion + 1
@@ -511,7 +511,7 @@ func (m *Memory) HeartbeatSession(ctx context.Context, id string, at time.Time, 
 	defer m.mu.Unlock()
 	s, ok := m.sessions[id]
 	if !ok {
-		return fmt.Errorf("session %s: %w", id, ErrNotFound)
+		return errs.Errorf("session %s: %w", id, ErrNotFound)
 	}
 	next := cloneSession(s)
 	next.HeartbeatAt = at
@@ -531,7 +531,7 @@ func (m *Memory) DeleteSession(ctx context.Context, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if s, ok := m.sessions[id]; !ok {
-		return fmt.Errorf("session %s: %w", id, ErrNotFound)
+		return errs.Errorf("session %s: %w", id, ErrNotFound)
 	} else if s.AgentID != "" {
 		delete(m.sessionsByAgent[s.AgentID], id)
 	}
@@ -570,7 +570,7 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	}
 	_, found := m.sessions[id]
 	if !found && len(tasks) == 0 {
-		return nil, fmt.Errorf("session %s: %w", id, ErrNotFound)
+		return nil, errs.Errorf("session %s: %w", id, ErrNotFound)
 	}
 	removed := make([]string, 0, len(sessions))
 	for sid := range sessions {
@@ -727,16 +727,16 @@ func (m *Memory) CreateTask(ctx context.Context, t *core.Task) error {
 		return err
 	}
 	if t == nil {
-		return fmt.Errorf("create task: nil task: %w", ErrInvalidArgument)
+		return errs.Errorf("create task: nil task: %w", ErrInvalidArgument)
 	}
 	if t.ID == "" {
-		return fmt.Errorf("create task: empty id: %w", ErrInvalidArgument)
+		return errs.Errorf("create task: empty id: %w", ErrInvalidArgument)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.initLocked()
 	if _, ok := m.tasks[t.ID]; ok {
-		return fmt.Errorf("task %s already exists: %w", t.ID, ErrConflict)
+		return errs.Errorf("task %s already exists: %w", t.ID, ErrConflict)
 	}
 	m.tasks[t.ID] = cloneTask(t)
 	m.indexTaskLocked(m.tasks[t.ID])
@@ -756,7 +756,7 @@ func (m *Memory) GetTask(ctx context.Context, id string) (*core.Task, error) {
 	t, ok := m.tasks[id]
 	m.mu.RUnlock()
 	if !ok {
-		return nil, fmt.Errorf("task %s: %w", id, ErrNotFound)
+		return nil, errs.Errorf("task %s: %w", id, ErrNotFound)
 	}
 	return cloneTask(t), nil // records are replaced, never changed in place
 }
@@ -769,16 +769,16 @@ func (m *Memory) CompareAndSwapTask(ctx context.Context, t *core.Task, expectedS
 		return err
 	}
 	if t == nil {
-		return fmt.Errorf("compare-and-swap task: nil task: %w", ErrInvalidArgument)
+		return errs.Errorf("compare-and-swap task: nil task: %w", ErrInvalidArgument)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cur, ok := m.tasks[t.ID]
 	if !ok {
-		return fmt.Errorf("task %s: %w", t.ID, ErrNotFound)
+		return errs.Errorf("task %s: %w", t.ID, ErrNotFound)
 	}
 	if cur.State != expectedState || cur.Version != expectedVersion {
-		return fmt.Errorf("task %s state/version %s/%d != %s/%d: %w",
+		return errs.Errorf("task %s state/version %s/%d != %s/%d: %w",
 			t.ID, cur.State, cur.Version, expectedState, expectedVersion, ErrConflict)
 	}
 	next := cloneTask(t)
@@ -795,16 +795,16 @@ func (m *Memory) UpdateTask(ctx context.Context, t *core.Task, expectedVersion i
 		return err
 	}
 	if t == nil {
-		return fmt.Errorf("update task: nil task: %w", ErrInvalidArgument)
+		return errs.Errorf("update task: nil task: %w", ErrInvalidArgument)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cur, ok := m.tasks[t.ID]
 	if !ok {
-		return fmt.Errorf("task %s: %w", t.ID, ErrNotFound)
+		return errs.Errorf("task %s: %w", t.ID, ErrNotFound)
 	}
 	if cur.Version != expectedVersion {
-		return fmt.Errorf("task %s version %d != %d: %w", t.ID, cur.Version, expectedVersion, ErrConflict)
+		return errs.Errorf("task %s version %d != %d: %w", t.ID, cur.Version, expectedVersion, ErrConflict)
 	}
 	next := cloneTask(t)
 	next.Version = expectedVersion + 1
@@ -963,7 +963,7 @@ func (m *Memory) AppendEvents(ctx context.Context, events []*core.Event) error {
 	}
 	for _, e := range events {
 		if e == nil {
-			return fmt.Errorf("append event: nil event: %w", ErrInvalidArgument)
+			return errs.Errorf("append event: nil event: %w", ErrInvalidArgument)
 		}
 	}
 	if len(events) == 0 {
@@ -1007,7 +1007,7 @@ func (m *Memory) AppendEvents(ctx context.Context, events []*core.Event) error {
 		if e := m.logs.AppendAll(sid, bySession[sid]); e != nil {
 			refused[sid] = true
 			if err == nil {
-				err = fmt.Errorf("append event to session log: %w", e)
+				err = errs.Errorf("append event to session log: %w", e)
 			}
 		}
 	}
@@ -1255,7 +1255,7 @@ func (m *Memory) ListEvents(ctx context.Context, taskID string, afterSeq int64, 
 		}
 		after, first, err := m.loggedEvents(taskID, logs, afterSeq)
 		if err != nil {
-			return nil, fmt.Errorf("list events of %s: %w", taskID, err)
+			return nil, errs.Errorf("list events of %s: %w", taskID, err)
 		}
 		return pageEvents(taskID, after, afterSeq, first, limit), nil
 	}
@@ -1285,7 +1285,7 @@ func (m *Memory) PutArtifact(ctx context.Context, a *core.Artifact) error {
 		return err
 	}
 	if a == nil || a.ID == "" {
-		return fmt.Errorf("put artifact: missing id: %w", ErrInvalidArgument)
+		return errs.Errorf("put artifact: missing id: %w", ErrInvalidArgument)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1303,7 +1303,7 @@ func (m *Memory) GetArtifact(ctx context.Context, id string) (*core.Artifact, er
 	defer m.mu.RUnlock()
 	a, ok := m.artifacts[id]
 	if !ok {
-		return nil, fmt.Errorf("artifact %s: %w", id, ErrNotFound)
+		return nil, errs.Errorf("artifact %s: %w", id, ErrNotFound)
 	}
 	return cloneArtifact(a), nil
 }
@@ -1337,7 +1337,7 @@ func (m *Memory) PutCheckpoint(ctx context.Context, c *core.Checkpoint) error {
 		return err
 	}
 	if c == nil {
-		return fmt.Errorf("put checkpoint: nil checkpoint: %w", ErrInvalidArgument)
+		return errs.Errorf("put checkpoint: nil checkpoint: %w", ErrInvalidArgument)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1368,7 +1368,7 @@ func (m *Memory) LatestCheckpoint(ctx context.Context, sessionID string) (*core.
 		}
 	}
 	if latest == nil {
-		return nil, fmt.Errorf("checkpoint for session %s: %w", sessionID, ErrNotFound)
+		return nil, errs.Errorf("checkpoint for session %s: %w", sessionID, ErrNotFound)
 	}
 	return cloneCheckpoint(latest), nil
 }
@@ -1405,13 +1405,13 @@ func (m *Memory) CreateApproval(ctx context.Context, a *core.Approval) error {
 		return err
 	}
 	if a == nil || a.ID == "" {
-		return fmt.Errorf("create approval: missing id: %w", ErrInvalidArgument)
+		return errs.Errorf("create approval: missing id: %w", ErrInvalidArgument)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.initLocked()
 	if _, ok := m.approvals[a.ID]; ok {
-		return fmt.Errorf("approval %s already exists: %w", a.ID, ErrConflict)
+		return errs.Errorf("approval %s already exists: %w", a.ID, ErrConflict)
 	}
 	m.approvals[a.ID] = cloneApproval(a)
 	return nil
@@ -1426,7 +1426,7 @@ func (m *Memory) GetApproval(ctx context.Context, id string) (*core.Approval, er
 	defer m.mu.RUnlock()
 	a, ok := m.approvals[id]
 	if !ok {
-		return nil, fmt.Errorf("approval %s: %w", id, ErrNotFound)
+		return nil, errs.Errorf("approval %s: %w", id, ErrNotFound)
 	}
 	return cloneApproval(a), nil
 }
@@ -1440,7 +1440,7 @@ func (m *Memory) DecideApproval(ctx context.Context, id, decision, by string, at
 	defer m.mu.Unlock()
 	a, ok := m.approvals[id]
 	if !ok {
-		return fmt.Errorf("approval %s: %w", id, ErrNotFound)
+		return errs.Errorf("approval %s: %w", id, ErrNotFound)
 	}
 	next := cloneApproval(a)
 	next.State = decision
@@ -1460,7 +1460,7 @@ func (m *Memory) AnswerApproval(ctx context.Context, id string, answers map[stri
 	defer m.mu.Unlock()
 	a, ok := m.approvals[id]
 	if !ok {
-		return fmt.Errorf("approval %s: %w", id, ErrNotFound)
+		return errs.Errorf("approval %s: %w", id, ErrNotFound)
 	}
 	next := cloneApproval(a)
 	next.State = core.ApprovalApproved
@@ -1533,18 +1533,18 @@ func (m *Memory) FindTaskByIdempotencyKey(ctx context.Context, key string) (*cor
 	defer m.mu.RUnlock()
 	id, ok := m.taskByKey[key]
 	if !ok {
-		return nil, fmt.Errorf("idempotent task: %w", ErrNotFound)
+		return nil, errs.Errorf("idempotent task: %w", ErrNotFound)
 	}
 	t, ok := m.tasks[id]
 	if !ok {
-		return nil, fmt.Errorf("idempotent task: %w", ErrNotFound)
+		return nil, errs.Errorf("idempotent task: %w", ErrNotFound)
 	}
 	return cloneTask(t), nil
 }
 
 // ErrInvalidArgument is returned when a store operation receives a nil or
 // incomplete value.
-var ErrInvalidArgument = fmt.Errorf("invalid argument")
+var ErrInvalidArgument = errs.Errorf("invalid argument")
 
 func labelsMatch(have, want map[string]string) bool {
 	for k, v := range want {

@@ -11,11 +11,11 @@ package workflow
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"sort"
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -190,5 +190,5 @@ var (
 )
 
 func badState(run *core.WorkflowRun, op string) error {
-	return fmt.Errorf("%w: cannot %s a %s run", ErrBadState, op, run.State)
+	return errs.Errorf("%w: cannot %s a %s run", ErrBadState, op, run.State)
 }

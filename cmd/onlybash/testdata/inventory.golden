@@ -89,7 +89,10 @@ settings:
   dataDir
   dbUrl
   defaultSessionBudgetUsd
+  deniedModels[]
+  deniedModels[].
   disableAllHooks
+  disableBundledSkills
   disableSkillShellExecution
   disabledMcpjsonServers[]
   disabledMcpjsonServers[].
@@ -178,6 +181,8 @@ settings:
   permissions.allow[].
   permissions.ask[]
   permissions.ask[].
+  permissions.blockReadsOutsideWorkingDirectories
+  permissions.blockWritesOutsideWorkingDirectories
   permissions.defaultMode
   permissions.denyInsteadOfPrompting
   permissions.deny[]
@@ -253,11 +258,13 @@ settings:
   remoteHosts{}..url
   repeatCallNotice[]
   repeatCallNotice[].
+  requiredMinimumVersion
   sandbox.$comment[]
   sandbox.$comment[].
   sandbox.allowUnsandboxed
   sandbox.autoAllow
   sandbox.backend
+  sandbox.failIfUnavailable
   sandbox.filesystem.allowWrite[]
   sandbox.filesystem.allowWrite[].
   sandbox.filesystem.denyRead[]

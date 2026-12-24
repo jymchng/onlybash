@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -136,7 +137,7 @@ func (e *EngineImpl) openForRead(ctx context.Context, cfg *Config, ws *Workspace
 		if p, named, nerr := namedImage(cfg, path); named {
 			abs, err = p, nerr
 		} else if filepath.IsAbs(path) {
-			err = fmt.Errorf("%w; an image outside it opens only if the user's own prompt of this turn names it by its full path", err)
+			err = errs.Errorf("%w; an image outside it opens only if the user's own prompt of this turn names it by its full path", err)
 		}
 	}
 	if err != nil {
