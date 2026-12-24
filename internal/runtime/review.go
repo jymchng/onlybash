@@ -527,15 +527,11 @@ func (e *EngineImpl) reviewPrompt(ctx context.Context, cfg *Config, dir, name, l
 		"command": name, "what": s.what, "files": total, "untracked": len(s.untracked),
 		"left_out": len(s.files.left), "left_out_names": left, "diff_bytes": s.files.size, "limit_bytes": limit,
 	})
-	return s.prompt(name, line, a, limit), "", nil
+	return s.prompt(name, a, limit), "", nil
 }
 
-func (s *reviewScope) prompt(name, line string, a reviewArgs, limit int) string {
+func (s *reviewScope) prompt(name string, a reviewArgs, limit int) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "<command-name>/%s</command-name>\n", name)
-	if line = strings.TrimSpace(line); line != "" {
-		fmt.Fprintf(&b, "<command-args>%s</command-args>\n", line)
-	}
 	if name == skills.SecurityReview {
 		b.WriteString("Review a change for security holes that it opens: injection, missing or wrong checks of who may do what, leaked secrets or personal data, unsafe paths, unsafe parsing, weak cryptography. ")
 		b.WriteString("Report a hole only when you can say who attacks, how, and what they gain. ")

@@ -195,3 +195,21 @@ func TestPastedMentionMarkIsText(t *testing.T) {
 		t.Errorf("beside a real one:\n%s", got)
 	}
 }
+
+// The same for the marks at the start of a skill's prompt: they count only
+// where the daemon wrote them.
+func TestPastedCommandMarkIsText(t *testing.T) {
+	marks := "<command-name>/deploy</command-name>\n<command-args>to b</command-args>\n"
+	content := marks + "what does this text mean?"
+	entry := map[string]any{"role": "user", "content": content, "command_bytes": 0.0}
+	if got := PlainTranscript([]map[string]any{entry}, 60); !strings.Contains(got, "what does this text mean?") {
+		t.Errorf("resumed:\n%s", got)
+	}
+	if typed, _ := typedPrompt(entry); typed != content {
+		t.Errorf("put back: %q", typed)
+	}
+	entry["command_bytes"] = float64(len(marks))
+	if typed, _ := typedPrompt(entry); typed != "/deploy to b" {
+		t.Errorf("a skill: %q", typed)
+	}
+}
