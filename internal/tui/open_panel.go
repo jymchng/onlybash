@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // panel is what takes the keys and the prompt box's place while it is open.
@@ -18,6 +19,13 @@ type panel struct {
 //go:noinline
 func indentedLines(b *textBuilder) func(string) {
 	return func(text string) { b.WriteString("  " + text + "\n") }
+}
+
+// cutLines writes lines that end at width cells, after indent.
+//
+//go:noinline
+func cutLines(b *textBuilder, indent string, width int) func(string) {
+	return func(text string) { b.WriteString(indent + ansi.Truncate(text, width, "…") + "\n") }
 }
 
 // openPanel is the open panel. A panel gets its keys and is drawn only

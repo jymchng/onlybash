@@ -103,7 +103,8 @@ func NewResumePicker(c *client.Client, dir string, tasks []*core.Task, titles ma
 	}
 	// On its own it is a program in a shell, where slash commands do not work:
 	// errText says that as it does for the hub.
-	m := model{overlay: &overlayState{}}
+	m := new(model)
+	m.overlay = &overlayState{}
 	m.opts.Client, m.opts.RemoteServer = c, c != nil && !c.Reconnects()
 	return newResumePicker(c, dir, rows, newStyles(plainForced(out)), m.errText)
 }
@@ -135,6 +136,8 @@ func (p *ResumePicker) Selected() string {
 }
 
 // Close stops a running search.
+//
+//go:noinline
 func (p *ResumePicker) Close() {
 	if p.stop != nil {
 		p.stop()
@@ -327,7 +330,7 @@ func (p *ResumePicker) View(width, height int) string {
 		height = 24
 	}
 	var b textBuilder
-	line := func(text string) { b.WriteString(ansi.Truncate(text, width-1, "…") + "\n") }
+	line := cutLines(&b, "", width-1)
 	line(p.st.bold.Render("Resume conversation") + p.st.dim.Render(" · this project ("+safeLine(p.scope)+")"))
 	typed := []rune(p.query)
 	for ansi.StringWidth(string(typed)) > max(1, width-11) {

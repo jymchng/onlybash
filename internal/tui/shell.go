@@ -39,6 +39,7 @@ const shellContextBytes = 30000
 
 // shellDoneMsg reports a finished shell-mode command.
 type shellDoneMsg struct {
+	_        [0]func()
 	command  string
 	stdout   string
 	stderr   string

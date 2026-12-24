@@ -21,6 +21,8 @@ func (m *model) enqueue(text string) {
 	m.menuOpen = false
 	m.queuePlaceholder()
 }
+
+//go:noinline
 func (m *model) queuePlaceholder() {
 	m.input.Placeholder = defaultPlaceholder
 	if len(m.queued) > 0 {

@@ -91,7 +91,7 @@ func TestPrintLinesGolden(t *testing.T) {
 			}
 			var buf bytes.Buffer
 			c.opts.Out, c.opts.OutputFormat, c.opts.Model, c.opts.Workspace, c.opts.Permission = &buf, "stream-json", "big-1", "/work", core.PermManual
-			_ = printJSON(context.Background(), c.opts, "tsk_1", fakeStream(evs...))
+			_ = printJSON(context.Background(), &c.opts, "tsk_1", fakeStream(evs...))
 			got := buf.String()
 			seen := map[string]bool{}
 			for _, line := range strings.Split(strings.TrimSpace(got), "\n") {

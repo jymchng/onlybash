@@ -164,6 +164,8 @@ func spendingCost(g core.SpendingGroup) string {
 }
 
 // Dollars is an amount for a person: one below a cent is not shown as nothing.
+//
+//go:noinline
 func Dollars(usd float64) string {
 	if usd > 0 && usd < 0.01 {
 		return "<$0.01"
@@ -204,6 +206,8 @@ func homeShort(dir string) string {
 }
 
 // spendingName is s without characters that could disturb the terminal.
+//
+//go:noinline
 func spendingName(s string) string {
 	return strings.Map(func(r rune) rune {
 		if strconv.IsPrint(r) {

@@ -106,6 +106,7 @@ func slashCommandsWith(current string, extra ...slashCommand) []slashCommand {
 	return all
 }
 
+//go:noinline
 func hasCommand(list []slashCommand, name string) bool {
 	return slices.ContainsFunc(list, func(c slashCommand) bool { return c.Name == name })
 }
@@ -219,6 +220,8 @@ func parseSlashLine(text string, extra ...slashCommand) (name, args string, ok b
 }
 
 // fullCommandName is the builtin an alias stands for; other names stay.
+//
+//go:noinline
 func fullCommandName(name string) string {
 	for _, c := range slashCommands {
 		if slices.Contains(c.Aliases, name) {

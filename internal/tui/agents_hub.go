@@ -84,6 +84,7 @@ type hubSession struct {
 	FromHost string
 }
 
+//go:noinline
 func (h hubSession) group() string {
 	switch {
 	case h.State == core.TaskWaitingApproval:
@@ -384,6 +385,8 @@ func (m *model) openAgentHub() tea.Cmd {
 // loadHub fetches the hub's rows. A closed hub costs nothing, and a refresh
 // while one fetch is in flight is dropped (the next notification or tick
 // picks up the state).
+//
+//go:noinline
 func (m *model) loadHub(refresh bool) tea.Cmd {
 	c := m.opts.Client
 	if c == nil || m.overlay == nil || m.hubLoading {
@@ -504,6 +507,7 @@ func (o *overlayState) groups() []hubGroup {
 	return groups
 }
 
+//go:noinline
 func (o *overlayState) flat() []int {
 	var flat []int
 	for _, g := range o.groups() {

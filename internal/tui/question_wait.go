@@ -46,6 +46,8 @@ func (m *model) confirming() bool {
 }
 
 // questionReady reports a question that is in view and takes the keys.
+//
+//go:noinline
 func (m *model) questionReady() bool { return m.question != nil && !m.questionWaits() }
 
 // questionBehind says that a question waits behind the panel or the hub.

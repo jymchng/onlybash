@@ -66,6 +66,8 @@ type bgSheet struct {
 const shellPollEvery = time.Second
 
 // backgroundShells is the running background shells of the last poll.
+//
+//go:noinline
 func (m *model) backgroundShells() []client.Shell {
 	var out []client.Shell
 	for _, s := range m.shells {
@@ -102,6 +104,8 @@ type serverWakesMsg struct{ on bool }
 
 // checkServerWakes asks once per connection. Until the answer is there the
 // TUI wakes as with an older server, which a newer one folds into its own.
+//
+//go:noinline
 func (m *model) checkServerWakes() tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
@@ -124,6 +128,8 @@ func (m *model) checkServerWakes() tea.Cmd {
 }
 
 // pollShells fetches the session's shells.
+//
+//go:noinline
 func (m *model) pollShells() tea.Cmd {
 	c, sid := m.opts.Client, m.sessionID
 	if c == nil || sid == "" {
@@ -251,6 +257,8 @@ func (m *model) openBackground() tea.Cmd {
 // loadShellDetail fetches the open shell page. Once the page holds output
 // read from an offset, later polls ask only for what came after it
 // (PRD-048), instead of the whole log every second.
+//
+//go:noinline
 func (m *model) loadShellDetail(id string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil {

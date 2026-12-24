@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // RequireHooksKey is the task metadata key ("true") that fails a run before
@@ -41,20 +44,23 @@ func settingSources(task *core.Task) []string {
 //
 // Hooks run on the per-user daemon only. A shared server must not run
 // commands from files its callers name.
-func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.Session, workdir string, depth int) (runtime.HookRunner, error) {
+//
+// known are the skills the run has. Their hooks begin when the returned
+// function is told that one is used.
+func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.Session, workdir string, depth int, known []skills.Skill) (_ runtime.HookRunner, use func(skill string), _ error) {
 	require := task.Metadata[RequireHooksKey] == "true"
 	x := e.srv.ext
 	switch {
 	case x == nil || !x.localProjects:
 		if require {
-			return nil, errors.New("hooks are required, but this server runs none (only the per-user daemon does)")
+			return nil, nil, errors.New("hooks are required, but this server runs none (only the per-user daemon does)")
 		}
-		return nil, nil
+		return nil, nil, nil
 	case task.Metadata["bare"] == "true":
 		if require {
-			return nil, errors.New("hooks are required, but none run with --bare")
+			return nil, nil, errors.New("hooks are required, but none run with --bare")
 		}
-		return nil, nil
+		return nil, nil, nil
 	}
 	dir := x.projectDir(settingsDir(task))
 	set := hooks.Load(dir, settingSources(task), taskFlag(task))
@@ -62,8 +68,34 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 		list, _ := config.DirPlugins(ctx, strings.Split(raw, "\n"), dir)
 		set.AddPluginDirs(list)
 	}
+	set.AddFiles(hooks.SkillHooks(known))
+	if path := task.Metadata[agentHooksKey]; path != "" {
+		defs := slices.DeleteFunc(e.agentDefs(task).Definitions, func(d agentdefs.Definition) bool { return d.Path != path })
+		set.AddFiles(hooks.AgentHooks(defs))
+	}
+	if depth > 0 {
+		set.Subagent()
+	}
+	owner := e.conversation(ctx, task, session)
+	withheld := func(src *hooks.Source) {
+		e.recordEvent(ctx, task, session, core.Event{Type: "hooks.withheld", Data: map[string]any{
+			"file": src.Label(), "count": max(1, len(src.Handlers)), // a changed plugin's are not read
+			"reason": string(src.Status), "kind": src.Kind, "how": hooks.HowTo(*src),
+		}})
+	}
+	use = func(name string) {
+		src := set.Skill(name)
+		if src == nil || e.usedSkills.Has(owner, src.Path) {
+			return
+		}
+		e.usedSkills.Use(owner, src.Path)
+		if src.Status != hooks.StatusApproved && src.Status != hooks.StatusDenied && src.Status != hooks.StatusDisabled {
+			withheld(src)
+		}
+	}
 	approved := false
-	for _, src := range set.Sources {
+	for i := range set.Sources {
+		src := &set.Sources[i]
 		switch src.Status {
 		case hooks.StatusApproved:
 			approved = true
@@ -71,20 +103,18 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 		case hooks.StatusDenied, hooks.StatusDisabled:
 			continue // the person knows
 		}
-		if depth == 0 { // a subagent's are its parent's
-			e.recordEvent(ctx, task, session, core.Event{Type: "hooks.withheld", Data: map[string]any{
-				"file": src.Label(), "count": max(1, len(src.Handlers)), // a changed plugin's are not read
-				"reason": string(src.Status),
-			}})
+		// A subagent's are its parent's, and a skill's count when it is used.
+		if src.Kind == hooks.KindAgent || depth == 0 && src.Kind == "" {
+			withheld(src)
 		}
 	}
 	if require {
 		if err := set.Missing(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	if !approved {
-		return nil, nil
+		return nil, use, nil
 	}
 	run := hooks.NewRunner(set, workdir, func(rule, tool string, input json.RawMessage) bool {
 		return runtime.HookRuleMatches(rule, tool, input, workdir)
@@ -92,15 +122,21 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 	if flag := taskFlag(task); flag != nil {
 		run.Env = flag.Env
 	}
-	run.Async, run.Session = &e.asyncHooks, session.ID
-	for up := task; up.ParentTaskID != ""; { // to the conversation it works for
+	run.Async, run.InUse, run.Session = &e.asyncHooks, &e.usedSkills, owner
+	return run, use, nil
+}
+
+// conversation is the session of the conversation that a task works for.
+func (e *Executor) conversation(ctx context.Context, task *core.Task, session *core.Session) string {
+	id := session.ID
+	for up := task; up.ParentTaskID != ""; {
 		parent, err := e.srv.Store.GetTask(ctx, up.ParentTaskID)
 		if err != nil {
 			break
 		}
-		up, run.Session = parent, parent.SessionID
+		up, id = parent, parent.SessionID
 	}
-	return run, nil
+	return id
 }
 
 // Hooks implements api.Extensions.
@@ -108,6 +144,6 @@ func (x *extensions) Hooks(_ context.Context, rawDir string) api.HookList {
 	if !x.localProjects {
 		return api.HookList{Set: hooks.Set{Sources: []hooks.Source{}, Problems: []string{"this server runs no hooks: only the per-user daemon does"}}}
 	}
-	set := hooks.Load(x.projectDir(rawDir), nil)
+	set := hooks.LoadAll(x.projectDir(rawDir))
 	return api.HookList{Set: *set, Pending: set.PendingCount()}
 }

@@ -336,6 +336,8 @@ const (
 
 // shown is the model whose conversation is on the screen: m, or the replay
 // of the viewed agent.
+//
+//go:noinline
 func (m *model) shown() *model {
 	if m.viewKey != "" && m.view != nil && m.view.replay != nil {
 		return m.view.replay.view(m)
