@@ -13,6 +13,7 @@ import (
 	"sync"
 	"unicode"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
@@ -183,7 +184,7 @@ func (m *lineMatcher) take(s ShellInfo) string {
 	if n == 1 {
 		lines = "line"
 	}
-	var b strings.Builder
+	var b calls.Builder
 	fmt.Fprintf(&b, "Background command %q (shell %s) printed %d %s matching %q:\n", s.Title(), s.ID, n, lines, m.re.String())
 	if m.dropped > 0 {
 		fmt.Fprintf(&b, "(the newest %d; %d earlier not shown)\n", len(m.kept), m.dropped)

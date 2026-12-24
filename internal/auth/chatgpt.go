@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
@@ -233,7 +234,7 @@ func tokenRequest(ctx context.Context, form url.Values, oldRefresh string) (Cred
 	if err != nil {
 		return Credential{}, err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	calls.SetHeader(req.Header, "Content-Type", "application/x-www-form-urlencoded")
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		return Credential{}, err
@@ -330,7 +331,7 @@ func postJSON(ctx context.Context, u string, body any, out any) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	calls.SetHeader(req.Header, "Content-Type", "application/json")
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		return 0, err
