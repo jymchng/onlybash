@@ -40,7 +40,7 @@ var flagUses = map[string]flagUse{
 	"autoCompact": flagTask, "autoCompactTokens": flagTask, "compactMethod": flagTask, "compactKeepTokens": flagTask,
 	"autoMemoryEnabled": flagTask, "autoMemoryDirectory": flagTask, "instructionIndex": flagTask,
 	"maxOutputTokens": flagTask, "promptCaching": flagTask, "promptCacheTTL": flagTask, "repeatCallNotice": flagTask,
-	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask,
+	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask, "disabledMcpServers": flagTask,
 	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
 	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask, "disableBundledSkills": flagTask,
 

@@ -375,6 +375,15 @@ about by an `ask` rule.
 Both lists are read when the server is connected, and again when it says that they
 changed.
 
+### Reconnect, enable, disable
+
+`/mcp reconnect NAME` closes the connection and makes a new one; `/mcp reconnect all`
+tries those that are not connected. `/mcp disable NAME` switches a server off in this
+project and `/mcp enable NAME` on again; both take `all`. They write
+`disabledMcpServers` in the project's `settings.local.json`, or for a project's own
+server take back the approval. `enable` does not approve one: use `/mcp approve NAME`
+after looking at it.
+
 ### Questions of a server
 
 A server can ask you something while it works on a call, such as a branch or a date.

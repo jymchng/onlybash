@@ -212,3 +212,24 @@ func TestMCPApprovalInWorktree(t *testing.T) {
 		t.Error("a worktree's changed server starts")
 	}
 }
+
+func TestSwitchMCP(t *testing.T) {
+	r := newApprovalRepo(t)
+	r.write(filepath.Join(r.home, "settings.json"), `{"mcpServers":{"db":{"command":"a"}}}`)
+	other := t.TempDir()
+	for _, on := range []bool{false, false, true} {
+		if err := SwitchMCP(r.dir, "db", on); err != nil {
+			t.Fatal(err)
+		}
+		if got := r.entry(r.dir).Config.Disabled; got == on {
+			t.Errorf("switched to %v, disabled %v", on, got)
+		}
+		if r.entry(other).Config.Disabled {
+			t.Error("off in another project")
+		}
+	}
+	r.write(filepath.Join(r.home, "settings.json"), `{"mcpServers":{"db":{"command":"a","disabled":true}}}`)
+	if err := SwitchMCP(r.dir, "db", true); err == nil {
+		t.Error("said to be on, but its entry has it off")
+	}
+}

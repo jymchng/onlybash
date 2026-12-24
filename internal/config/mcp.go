@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
 
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -111,7 +112,13 @@ func MCPEntries(projectDir string, flag ...*Settings) ([]mcp.Entry, error) {
 	// cannot collide with a configured name.
 	entries := mcp.Merge(local, project, userServers, approval, source)
 	checkMCPApprovals(projectDir, entries, approval, localNames)
-	return append(entries, pluginServers(projectDir)...), nil
+	entries = append(entries, pluginServers(projectDir)...)
+	for i := range entries {
+		if e := &entries[i]; e.Scope != mcp.ScopeProject && slices.Contains(trusted.DisabledMcpServers, e.Name) {
+			e.Config.Disabled = true
+		}
+	}
+	return entries, nil
 }
 
 // MCPEntry returns the merged config for one server by name.
@@ -158,6 +165,38 @@ func SetMCPServer(scope mcp.Scope, projectDir, name string, cfg *mcp.ServerConfi
 		return mcp.WriteProjectFile(projectDir, name, cfg)
 	}
 	return errs.Errorf("unknown scope %q (want user, project or local)", scope)
+}
+
+// SwitchMCP switches a server that is not a project's off or on in one project
+// (its settings.local.json), or without a project in the user's settings.
+func SwitchMCP(projectDir, name string, on bool) error {
+	path := SettingsPath()
+	if projectDir != "" {
+		_, path = projectSettingsPaths(projectDir)
+	}
+	cur, err := readSettings(path)
+	if err != nil {
+		return err
+	}
+	off := slices.DeleteFunc(cur.DisabledMcpServers, func(n string) bool { return n == name })
+	if !on {
+		off = append(off, name)
+	}
+	value := ""
+	if len(off) > 0 {
+		b, _ := json.Marshal(off)
+		value = string(b)
+	}
+	if err := setSettingAt(path, "disabledMcpServers", value); err != nil || !on {
+		return err
+	}
+	entries, err := MCPEntries(projectDir)
+	for _, e := range entries {
+		if e.Name == name && e.Config.Disabled {
+			return errs.Errorf("%s is still off: its entry has \"disabled\": true, or your other settings name it in disabledMcpServers", name)
+		}
+	}
+	return err
 }
 
 // nameProjectMCP adds a project server to enabledMcpjsonServers or
