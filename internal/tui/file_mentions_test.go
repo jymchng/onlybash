@@ -167,13 +167,10 @@ func TestMentionedFilesInTheConversation(t *testing.T) {
 	}
 	m := newModel(plainOpts())
 	m.width, m.height = 60, 30
-	files := []any{map[string]any{"text": line, "left_out": false}}
+	files := []any{line}
 	next, _ := m.handleEvent(&core.Event{Type: "prompt.files", Data: map[string]any{"files": files}})
 	next, _ = next.(model).handleEvent(&core.Event{Type: "user.message", Data: map[string]any{"ids": []any{"m1"}, "texts": []any{"more"}, "files": files}})
 	if n := strings.Count(strings.Join(next.(model).history, ""), line); n != 2 {
 		t.Errorf("live: %d lines", n)
-	}
-	if got := eventFiles(map[string]any{"files": []any{files[0], map[string]any{"text": "Not read .env (denied)", "left_out": true}}}, true); !slices.Equal(got, []string{"Not read .env (denied)"}) {
-		t.Errorf("without a screen: %q", got)
 	}
 }

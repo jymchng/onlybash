@@ -25,24 +25,11 @@ const (
 	mentionEntries = 200    // most names of one folder
 )
 
-// mentionedFile is what became of one mention.
-type mentionedFile struct {
-	line    string // the conversation shows it: "Read a.txt (12 lines)"
-	leftOut bool
-	block   string // the model gets it as well
-}
-
-const tooLong = ": more than 25,000 tokens"
-
-func leftOut(word, why string) (mentionedFile, bool) {
-	return mentionedFile{line: "Not read " + word + " (" + why + ")", leftOut: true}, true
-}
-
-// mentionFiles reads the files that mentions name. files is for events: what
-// the conversation shows for each. block goes at the end of the prompt. named
+// mentionFiles reads the files that mentions name. lines are what the
+// conversation shows, one for each: "Read a.txt (12 lines)". block goes at the end of the prompt. named
 // are the absolute paths the person typed: only these may lie outside the
 // working folders. A mention that is no file stays text and is not reported.
-func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState, mentions, named []string) (files []map[string]any, block string) {
+func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState, mentions, named []string) (lines []string, block string) {
 	if len(mentions) == 0 {
 		return nil, ""
 	}
@@ -54,7 +41,7 @@ func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState
 		room = min(room, most/2)
 	}
 	entries := st.tr.Entries()
-	var lines, blocks []string
+	var blocks []string
 	seen := map[string]bool{}
 	skipped := false
 	for _, word := range mentions[:min(len(mentions), core.MaxFileMentions)] {
@@ -63,23 +50,23 @@ func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState
 			continue
 		}
 		seen[abs] = true
-		f, ok := e.mentionFile(ctx, cfg, st.ws, word, abs, slices.Contains(named, abs))
-		if !ok {
-			continue
-		}
+		line, text, why := e.mentionFile(ctx, cfg, st.ws, word, abs, slices.Contains(named, abs))
 		switch {
-		case f.block == "":
-		case slices.ContainsFunc(entries, func(en TranscriptEntry) bool { return strings.Contains(en.Content, f.block) }):
-			f.line, f.block = strings.TrimSuffix(f.line, ")")+", unchanged)", ""
-		case len(f.block) > room:
-			f, _ = leftOut(word, humanBytes(len(f.block))+": too much for one message")
+		case line == "" && why == "":
+			continue // no file
+		case why != "":
+		case slices.ContainsFunc(entries, func(en TranscriptEntry) bool { return strings.Contains(en.Content, text) }):
+			line += ", unchanged"
+		case len(text) > room:
+			why = humanBytes(len(text)) + ": too much for one message"
 		default:
-			room -= len(f.block)
-			blocks = append(blocks, f.block)
+			room -= len(text)
+			blocks = append(blocks, text)
 		}
-		skipped = skipped || f.leftOut
-		lines = append(lines, f.line)
-		files = append(files, map[string]any{"text": f.line, "left_out": f.leftOut})
+		if why != "" {
+			line, skipped = "Not read "+word+" ("+why, true
+		}
+		lines = append(lines, line+")")
 	}
 	if len(lines) == 0 {
 		return nil, ""
@@ -94,7 +81,7 @@ func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState
 		b.WriteString(" The contents, as they are now:\n\n" + strings.Join(blocks, "\n"))
 	}
 	b.WriteString(skills.MentionsClose)
-	return files, b.String()
+	return lines, b.String()
 }
 
 // mentionPath is the absolute path a mention means. There is none for a
@@ -115,21 +102,23 @@ func mentionPath(cfg *Config, word string) (string, bool) {
 	return abs, true
 }
 
-// mentionFile reads one file or folder; ok is false when there is none.
-func (e *EngineImpl) mentionFile(ctx context.Context, cfg *Config, ws *Workspace, word, abs string, named bool) (f mentionedFile, ok bool) {
+// mentionFile reads one file or folder: the line for the conversation, up to
+// its closing bracket, and the text for the model, or why it is left out.
+// Without a line and a why there is no such file.
+func (e *EngineImpl) mentionFile(ctx context.Context, cfg *Config, ws *Workspace, word, abs string, named bool) (line, text, why string) {
 	real, err := filepath.EvalSymlinks(abs)
 	if errors.Is(err, os.ErrPermission) {
-		return leftOut(word, "permission denied")
+		return "", "", "permission denied"
 	}
 	if err != nil {
-		return f, false
+		return "", "", ""
 	}
 	if cfg.MentionsOff {
-		return leftOut(word, "mentions are turned off")
+		return "", "", "mentions are turned off"
 	}
 	decision, rule := cfg.Rules.decide("read", abs, cfg.Workspace)
 	if decision == ruleDeny {
-		return leftOut(word, "denied by the rule "+strconv.Quote(rule))
+		return "", "", "denied by the rule " + strconv.Quote(rule)
 	}
 	if decision != ruleAllow {
 		inside := within(cfg.Workspace, abs)
@@ -141,52 +130,51 @@ func (e *EngineImpl) mentionFile(ctx context.Context, cfg *Config, ws *Workspace
 			fi, lerr := os.Lstat(abs)
 			switch {
 			case inside || slices.ContainsFunc(cfg.ExtraDirs, func(d string) bool { return within(d, abs) }):
-				return leftOut(word, "a link to a place outside the working folders")
+				return "", "", "a link to a place outside the working folders"
 			case !named:
-				return leftOut(word, "outside the working folders")
+				return "", "", "outside the working folders"
 			case lerr != nil || fi.Mode()&os.ModeSymlink != 0:
-				return leftOut(word, "a link to another file")
+				return "", "", "a link to another file"
 			}
 		}
 	}
 	if err := checkHostFile(cfg, real, false); err != nil {
-		return leftOut(word, "the sandbox hides it")
+		return "", "", "the sandbox hides it"
 	}
 	if r := e.permitRead(ctx, cfg, "read", abs); r != nil {
-		return leftOut(word, "not permitted")
+		return "", "", "not permitted"
 	}
 	info, err := os.Stat(real)
 	switch {
 	case err != nil:
-		return leftOut(word, "it cannot be read")
+		return "", "", "it cannot be read"
 	case info.IsDir():
 		return mentionFolder(cfg, word, real)
 	case !info.Mode().IsRegular():
-		return leftOut(word, "not a file")
+		return "", "", "not a file"
 	case EstimateTokens(int(min(info.Size(), math.MaxInt32))) > mentionTokens:
-		return leftOut(word, humanBytes(int(info.Size()))+tooLong)
+		return "", "", humanBytes(int(info.Size())) + ": more than 25,000 tokens"
 	}
 	data, err := readHostFile(cfg, real)
 	switch {
 	case err != nil:
-		return leftOut(word, "it cannot be read")
+		return "", "", "it cannot be read"
 	case EstimateTokens(len(data)) > mentionTokens: // it grew
-		return leftOut(word, humanBytes(len(data))+tooLong)
+		return "", "", humanBytes(len(data)) + ": more than 25,000 tokens"
 	case !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0:
-		return leftOut(word, humanBytes(len(data))+", not text")
+		return "", "", humanBytes(len(data)) + ", not text"
 	}
-	text := string(data)
-	f.line = fmt.Sprintf("Read %s (%d %s)", word, countLines(text), pluralWord(countLines(text), "line", "lines"))
-	f.block = fmt.Sprintf("<file path=%q>\n%s\n</file>", word, strings.TrimSuffix(text, "\n"))
-	return f, true
+	n := countLines(string(data))
+	return fmt.Sprintf("Read %s (%d %s", word, n, pluralWord(n, "line", "lines")),
+		fmt.Sprintf("<file path=%q>\n%s\n</file>", word, bytes.TrimSuffix(data, []byte("\n"))), ""
 }
 
 // mentionFolder lists the names in a folder, without those a rule or the
 // sandbox denies.
-func mentionFolder(cfg *Config, word, dir string) (f mentionedFile, ok bool) {
+func mentionFolder(cfg *Config, word, dir string) (line, text, why string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return leftOut(word, "it cannot be read")
+		return "", "", "it cannot be read"
 	}
 	var b strings.Builder
 	shown, denied, more := 0, 0, 0
@@ -208,14 +196,12 @@ func mentionFolder(cfg *Config, word, dir string) (f mentionedFile, ok bool) {
 		b.WriteString(strings.ReplaceAll(name, "\n", "?") + "\n")
 		shown++
 	}
-	f.line = fmt.Sprintf("Listed %s (%d %s", word, shown, pluralWord(shown, "name", "names"))
+	line = fmt.Sprintf("Listed %s (%d %s", word, shown, pluralWord(shown, "name", "names"))
 	if more > 0 {
-		f.line += fmt.Sprintf(" of %d", len(entries))
+		line += fmt.Sprintf(" of %d", len(entries))
 	}
 	if denied > 0 {
-		f.line += fmt.Sprintf(", %d denied", denied)
+		line += fmt.Sprintf(", %d denied", denied)
 	}
-	f.line += ")"
-	f.block = fmt.Sprintf("<folder path=%q>\n%s</folder>", word, b.String())
-	return f, true
+	return line, fmt.Sprintf("<folder path=%q>\n%s</folder>", word, b.String()), ""
 }

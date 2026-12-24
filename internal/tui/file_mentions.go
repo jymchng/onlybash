@@ -98,31 +98,19 @@ func ArgumentMentions(argument, workspace string, addDirs []string) string {
 func withoutRead(prompt string, files []string) string {
 	for _, w := range findMentions(prompt) {
 		if slices.ContainsFunc(files, func(l string) bool { return strings.Contains(l, " "+w+" (") }) {
-			prompt = strings.NewReplacer("@"+w, "", `@"`+w+`"`, "").Replace(prompt)
+			prompt = strings.ReplaceAll(strings.ReplaceAll(prompt, `@"`+w+`"`, ""), "@"+w, "")
 		}
 	}
 	return prompt
 }
 
-// eventFiles are the lines of a prompt.files or user.message event, all or
-// only those of files that did not go along.
-func eventFiles(data map[string]any, leftOut bool) []string {
-	var out []string
-	files, _ := data["files"].([]any)
-	for _, f := range files {
-		f, _ := f.(map[string]any)
-		if s, _ := f["text"].(string); s != "" && (!leftOut || f["left_out"] == true) {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
 // sayFilesLeftOut says, for a run without a screen, which files did not go
 // along.
 func sayFilesLeftOut(data map[string]any) {
-	for _, l := range eventFiles(data, true) {
-		fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+termtext.Printable(l))
+	for _, l := range anyStrings(data["files"]) {
+		if strings.HasPrefix(l, "Not read ") {
+			fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+termtext.Printable(l))
+		}
 	}
 }
 
@@ -140,7 +128,7 @@ func promptFiles(o Options, files []string, width int) string {
 }
 
 func (m *model) addPromptFiles(ev *core.Event) {
-	if s := promptFiles(m.opts, eventFiles(ev.Data, false), flowWidth); s != "" {
+	if s := promptFiles(m.opts, anyStrings(ev.Data["files"]), flowWidth); s != "" {
 		m.history = append(m.history, s)
 	}
 }

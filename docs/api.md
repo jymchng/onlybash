@@ -748,9 +748,9 @@ changed during the run. A denied or disabled file is not reported.
 because a settings file cannot be read. It comes once in a session for each
 problem.
 
-`prompt.files` says what came of the files mentioned in the prompt: `files`, each
-with `text` (`Read docs/note.txt (12 lines)`) and `left_out`. The contents are not
-in it. `user.message` has the same `files` for the messages it reports.
+`prompt.files` says what came of the files mentioned in the prompt: `files`, a
+line for each, such as `Read docs/note.txt (12 lines)`; the line of one that did
+not go along starts with `Not read `. The contents are not in it. `user.message` has the same `files` for the messages it reports.
 
 `instructions.imports` comes once at the start of a run whose instruction files
 import files with `@path`: `files`, each with `path`, `named` (as written), `from`

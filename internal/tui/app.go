@@ -3197,7 +3197,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			if opts.PrintResult {
 				sayFilesLeftOut(ev.Data)
 			} else {
-				fmt.Fprint(out, promptFiles(opts, eventFiles(ev.Data, false), width))
+				fmt.Fprint(out, promptFiles(opts, anyStrings(ev.Data["files"]), width))
 			}
 		case "instructions.cut":
 			fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+InstructionsCut(ev.Data))
