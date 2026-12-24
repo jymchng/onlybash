@@ -18,7 +18,7 @@ type PrintShell struct {
 // RunningShells lists the session's running background shells. It returns
 // nil when they cannot be listed, and with --no-session-persistence, where
 // the daemon stops them as it deletes the session.
-func RunningShells(ctx context.Context, opts Options, sessionID string) []PrintShell {
+func RunningShells(ctx context.Context, opts *Options, sessionID string) []PrintShell {
 	if opts.Client == nil || sessionID == "" || opts.NoPersistence {
 		return nil
 	}
@@ -38,7 +38,7 @@ func RunningShells(ctx context.Context, opts Options, sessionID string) []PrintS
 }
 
 // ReportShells writes one line to stderr about shells still running.
-func ReportShells(ctx context.Context, opts Options, sessionID string) {
+func ReportShells(ctx context.Context, opts *Options, sessionID string) {
 	shells := RunningShells(ctx, opts, sessionID)
 	if len(shells) == 0 {
 		return

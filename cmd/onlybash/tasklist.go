@@ -40,6 +40,7 @@ func (g *goalsFile) notice() string {
 	return b.String()
 }
 
+//go:noinline
 func countOf(n int, what string) string {
 	if n == 1 {
 		return "1 " + what

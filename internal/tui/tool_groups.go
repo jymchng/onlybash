@@ -22,6 +22,7 @@ import (
 
 // toolGroupAct is one call: its header row and, once it ended, its ⎿ block.
 type toolGroupAct struct {
+	_                      [0]func()
 	name, command, preview string
 	head, block            string
 	failed, done           bool

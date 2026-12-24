@@ -110,6 +110,8 @@ type Config struct {
 	// session id so every turn of a conversation shares a cache.
 	PromptCache model.PromptCache
 	Prompt      string // the task input; "/<skill> args" invokes a skill
+	// SkillUsed is told each skill that the person or the model uses.
+	SkillUsed func(name string)
 	// Skills are the agent skills this run may load (see internal/skills).
 	Skills []skills.Skill
 	// ProjectTrusted says that the person trusts the folder the project's

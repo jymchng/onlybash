@@ -392,6 +392,8 @@ func taskResult(args []string, stdout, stderr io.Writer) int {
 }
 
 // truncateRunes shortens s to n runes, appending an ellipsis when cut.
+//
+//go:noinline
 func truncateRunes(s string, n int) string {
 	r := []rune(s)
 	if n <= 0 || len(r) <= n {

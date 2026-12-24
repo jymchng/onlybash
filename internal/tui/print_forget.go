@@ -28,7 +28,7 @@ func ForgetSession(c *client.Client, sessionID string, stderr io.Writer) {
 // forgetRun is ForgetSession for the session task taskID runs in. A new
 // conversation gets its session as the task starts, so it may not be known
 // yet when the run is interrupted.
-func forgetRun(opts Options, sessionID, taskID string) {
+func forgetRun(opts *Options, sessionID, taskID string) {
 	for wait := time.Now().Add(3 * time.Second); sessionID == ""; time.Sleep(20 * time.Millisecond) {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		t, err := opts.Client.GetTask(ctx, taskID)

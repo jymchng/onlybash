@@ -24,7 +24,8 @@ const hooksUsage = `Usage:
   onlybash hooks revoke [flags]    Forget the decision
 
 Flags:
-  --file NAME      settings.json (default) or settings.local.json, in this folder's .onlybash
+  --file NAME      settings.json (default) or settings.local.json, in this folder's .onlybash,
+                   or the path of a skill or agent file with hooks in its header
   --user           your own ~/.onlybash/settings.json
   --hash HASH      approve without a prompt, only if the content still has this hash (see list)
 
@@ -84,8 +85,9 @@ func hooksCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	if err == nil && user && file != "" {
 		err = errs.Errorf("--user and --file name different files")
 	}
-	if err == nil && file != "" && file != config.SettingsFile && file != config.LocalSettingsFile {
-		err = errs.Errorf("--file is %s or %s", config.SettingsFile, config.LocalSettingsFile)
+	settings := file == "" || file == config.SettingsFile || file == config.LocalSettingsFile
+	if err == nil && !settings && !strings.HasSuffix(file, ".md") {
+		err = errs.Errorf("--file is %s, %s or a skill or agent file (.md)", config.SettingsFile, config.LocalSettingsFile)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "onlybash hooks %s: %v\n\n%s\n", verb, err, hooksUsage)
@@ -95,7 +97,7 @@ func hooksCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	set := hooks.Load(wd, nil)
+	set := hooks.LoadAll(wd)
 	if verb == "list" {
 		return hooksList(set, asJSON, stdout)
 	}
@@ -109,9 +111,13 @@ func hooksCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	}
 	var src *hooks.Source
 	for i := range set.Sources {
-		if set.Sources[i].Scope == scope {
+		if settings && set.Sources[i].Kind == "" && set.Sources[i].Scope == scope {
 			src = &set.Sources[i]
 		}
+	}
+	where := config.PermissionScopePath(wd, scope)
+	if !settings {
+		src, where = set.Find(file, wd), file
 	}
 	if src == nil {
 		// With no flag, the one file that waits is the one meant.
@@ -121,7 +127,7 @@ func hooksCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 				waiting = append(waiting, hooks.ApproveCommand(s))
 			}
 		}
-		fmt.Fprintf(stderr, "onlybash hooks: no hooks in %s\n", config.PermissionScopePath(wd, scope))
+		fmt.Fprintf(stderr, "onlybash hooks: no hooks in %s\n", termtext.Printable(where))
 		if len(waiting) > 0 {
 			fmt.Fprintf(stderr, "waiting for a decision: %s\n", strings.Join(waiting, ", "))
 		}
@@ -169,6 +175,10 @@ func hooksCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	if err := hooks.Decide(*src, hooks.Approved); err != nil {
 		return fail(stderr, err)
 	}
+	if src.Kind != "" && src.Scope == config.ScopeProject && !config.TrustedRepository(wd) {
+		fmt.Fprintln(stdout, "Approved. They run once you trust the repository too: onlybash trust")
+		return exitOK
+	}
 	fmt.Fprintln(stdout, "Approved. They run from the next turn on.")
 	return exitOK
 }
@@ -205,7 +215,7 @@ func hookProblems() []string {
 	if err != nil {
 		return nil
 	}
-	set := hooks.Load(wd, nil)
+	set := hooks.LoadAll(wd)
 	var out []string
 	for _, src := range set.Sources {
 		if len(src.Handlers) == 0 && src.Scope != hooks.ScopePlugin {

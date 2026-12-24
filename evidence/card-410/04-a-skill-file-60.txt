@@ -1,0 +1,30 @@
+  Be careful.
+
+✻ Brewed for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks in ~/.claude/skills/guard/SKILL.md
+
+  /data/workspace/wt/tmp-410/run/home/.claude/skills/gua
+  rd/SKILL.md
+  In the skill guard: from its first use to the end of t
+  he conversation
+  Status: needs approval
+
+  1. PreToolUse on Bash
+     runs: echo checked >> guard.log
+
+  2. Stop
+     runs: echo done >> guard.log
+     once: not again after it succeeded
+
+  Hooks run outside the sandbox with your rights. Files
+  these scripts load
+  in turn are not checked.
+  lines 1-16 of 18 · pgup/pgdn
+
+    Approve
+    Deny
+  ❯ Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

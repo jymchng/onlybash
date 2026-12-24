@@ -60,6 +60,7 @@ func (m *provenance) noteInput(msg tea.KeyMsg, now time.Time) {
 	}
 }
 
+//go:noinline
 func (m *provenance) endBurst() {
 	if utf8.RuneCountInString(m.burst) >= burstMin {
 		m.notePaste(m.burst)

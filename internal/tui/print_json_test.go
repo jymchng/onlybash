@@ -37,7 +37,7 @@ func jsonLines(t *testing.T, out string) []map[string]any {
 func TestPrintJSONStream(t *testing.T) {
 	var buf bytes.Buffer
 	opts := Options{Out: &buf, OutputFormat: "stream-json", Model: "m"}
-	err := printJSON(context.Background(), opts, "tsk_1", fakeStream(
+	err := printJSON(context.Background(), &opts, "tsk_1", fakeStream(
 		&core.Event{Type: "tool.start", SessionID: "ses_1", Data: map[string]any{"tool_call_id": "c1", "tool": "bash", "arguments": `{"command":"ls"}`}},
 		&core.Event{Type: "tool.end", Data: map[string]any{"tool_call_id": "c1", "summary": "2 files"}},
 		&core.Event{Type: "model.delta", Data: map[string]any{"text": "Two ", "turn": 2.0}},
@@ -76,7 +76,7 @@ func TestPrintJSONStream(t *testing.T) {
 func TestPrintJSONResultOnly(t *testing.T) {
 	var buf bytes.Buffer
 	opts := Options{Out: &buf, OutputFormat: "json"}
-	if err := printJSON(context.Background(), opts, "tsk_1", fakeStream(
+	if err := printJSON(context.Background(), &opts, "tsk_1", fakeStream(
 		&core.Event{Type: "model.delta", SessionID: "ses_1", Data: map[string]any{"text": "Hi", "turn": 1.0}},
 		&core.Event{Type: "task.completed", Data: map[string]any{"output": "Hi", "turn": 1.0}},
 	)); err != nil {
@@ -91,7 +91,7 @@ func TestPrintJSONResultOnly(t *testing.T) {
 func TestPrintJSONFailure(t *testing.T) {
 	var buf bytes.Buffer
 	opts := Options{Out: &buf, OutputFormat: "json"}
-	err := printJSON(context.Background(), opts, "tsk_1", fakeStream(
+	err := printJSON(context.Background(), &opts, "tsk_1", fakeStream(
 		&core.Event{Type: "task.failed", SessionID: "ses_1", Data: map[string]any{"error": "HTTP 429"}},
 	))
 	if !errors.Is(err, ErrPrintFailed) {
@@ -123,7 +123,7 @@ func TestPrintJSONPartialAndReplay(t *testing.T) {
 	var buf bytes.Buffer
 	opts := Options{Out: &buf, OutputFormat: "stream-json", Model: "m", PartialMessages: true,
 		replay: map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": "hi"}}}
-	if err := printJSON(context.Background(), opts, "tsk_1", fakeStream(
+	if err := printJSON(context.Background(), &opts, "tsk_1", fakeStream(
 		&core.Event{Type: "model.delta", SessionID: "ses_1", Data: map[string]any{"text": "one", "turn": 1.0}},
 		&core.Event{Type: "model.delta", Data: map[string]any{"text": " two", "turn": 1.0}},
 		&core.Event{Type: "task.completed", Data: map[string]any{"output": "one two", "turn": 1.0}},
