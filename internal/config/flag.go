@@ -47,6 +47,7 @@ var flagUses = map[string]flagUse{
 	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient, "modelSettings": flagClient,
 	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient,
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
+	"localModelDetection": flagClient,
 
 	"server": flagDaemon, "apiToken": flagDaemon, "env": flagDaemon, "providers": flagDaemon, "apiAddr": flagDaemon,
 	"dataDir": flagDaemon, "executor": flagDaemon, "sandboxImage": flagDaemon, "remoteHosts": flagDaemon,

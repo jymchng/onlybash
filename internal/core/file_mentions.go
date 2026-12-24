@@ -15,6 +15,11 @@ const MetaFileMentions = "file_mentions"
 // none of them.
 const MetaMentionsOff = "file_mentions_off"
 
+// MetaDescribe ("true") asks for what a script reads from onlybash -p: the
+// turn's task.started says what it has (its tools, MCP servers, plugins, …),
+// its last event what each model used.
+const MetaDescribe = "describe"
+
 // MaxFileMentions is how many mentions of one prompt count, as in Claude Code.
 const MaxFileMentions = 100
 

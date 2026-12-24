@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"path"
@@ -263,6 +264,8 @@ func (p *pluginSettings) hooksOn(id string, r plugins.Record, user, project bool
 
 // Plugins loads the plugins that are on for a project ("" = none). Without
 // installed plugins it reads one missing file and returns nothing.
+//
+// The problems of one plugin are of type PluginProblem.
 func Plugins(projectDir string) (list []*plugins.Plugin, problems []error) {
 	store := PluginStore()
 	st, err := store.State()
@@ -288,19 +291,19 @@ func Plugins(projectDir string) (list []*plugins.Plugin, problems []error) {
 		}
 		p, err := store.Load(id, st.Plugins[id], projectDir)
 		if err != nil {
-			problems = append(problems, err)
+			problems = append(problems, PluginProblem{Plugin: id, error: err})
 			continue
 		}
 		if other := names[p.Name]; other != "" {
-			problems = append(problems, errs.Errorf("plugin %s is not loaded: %s has the same name; disable one", id, other))
+			problems = append(problems, PluginProblem{Plugin: id, error: errs.Errorf("plugin %s is not loaded: %s has the same name; disable one", id, other)})
 			continue
 		}
 		names[p.Name] = id
 		for _, s := range p.Problems {
-			problems = append(problems, errs.Errorf("plugin %s: %s", id, s))
+			problems = append(problems, PluginProblem{Plugin: id, error: errs.Errorf("plugin %s: %s", id, s)})
 		}
 		if err := p.EnsureData(); err != nil {
-			problems = append(problems, errs.Errorf("plugin %s: %w", id, err))
+			problems = append(problems, PluginProblem{Plugin: id, error: errs.Errorf("plugin %s: %w", id, err)})
 		}
 		list = append(list, p)
 	}
@@ -309,28 +312,39 @@ func Plugins(projectDir string) (list []*plugins.Plugin, problems []error) {
 
 // DirPlugins loads folders given with --plugin-dir for one conversation.
 func DirPlugins(ctx context.Context, dirs []string, projectDir string) (list []*plugins.Plugin, problems []error) {
-	for _, d := range dirs {
+	for i, d := range dirs {
+		inline := fmt.Sprintf("inline[%d]", i) // it has no name yet
 		t, err := plugins.ScanDir(ctx, d)
 		if err != nil {
-			problems = append(problems, errs.Errorf("--plugin-dir %s: %w", d, err))
+			problems = append(problems, PluginProblem{Plugin: inline, Path: d, error: errs.Errorf("--plugin-dir %s: %w", d, err)})
 			continue
 		}
 		id := plugins.ID(filepath.Base(d), plugins.InlineMarketplace)
 		p, err := plugins.LoadDir(t, plugins.DataDir(PluginStore().Root, id), projectDir)
 		if err != nil {
-			problems = append(problems, errs.Errorf("--plugin-dir %s: %w", d, err))
+			problems = append(problems, PluginProblem{Plugin: inline, Path: d, error: errs.Errorf("--plugin-dir %s: %w", d, err)})
 			continue
 		}
 		for _, s := range p.Problems {
-			problems = append(problems, errs.Errorf("--plugin-dir %s: %s", d, s))
+			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: errs.Errorf("--plugin-dir %s: %s", d, s)})
 		}
 		if err := p.EnsureData(); err != nil {
-			problems = append(problems, err)
+			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: err})
 		}
 		list = append(list, p)
 	}
 	return list, problems
 }
+
+// PluginProblem says why a plugin, or a part of it, did not load.
+type PluginProblem struct {
+	Plugin string // its id, or inline[N] for a --plugin-dir folder that is none
+	Path   string // of a --plugin-dir folder
+	error
+}
+
+// Unwrap is for errors.Is.
+func (p PluginProblem) Unwrap() error { return p.error }
 
 // PluginSkills are the plugins' skills and commands.
 func PluginSkills(list []*plugins.Plugin) []skills.Skill {

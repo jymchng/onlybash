@@ -1,0 +1,30 @@
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;241m · standin-1[39m
+[38;5;241m/tmp/ob-397/home/proj[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSelect model[0m  [38;5;241mcurrent: standin · standin-1[39m
+  [38;5;205m⌕ [38;5;241mtype to filter providers and models[39m
+  [1mOllama[0m  [38;5;241mollama[39m  [38;5;42m● running[38;5;241m · 3 models[39m
+    qwen3:8b
+    gemma3:4b
+    llama3.2:3b
+  [1mstandin[0m[38;5;241m (default)[39m  [38;5;241mstandin[39m  [38;5;42m● ready[39m
+  [38;5;205m❯ standin-1[38;5;42m ✔[39m
+  [1mllama.cpp server[0m  [38;5;241mllamacpp[39m  [38;5;241m○ not running · start: llama-server -m MODEL.gguf[39m
+  [1mLM Studio[0m  [38;5;241mlmstudio[39m  [38;5;241m○ not running · start: lms server start[39m
+  [1mvLLM[0m  [38;5;241mvllm[39m  [38;5;241m○ not running: another program has its address[39m
+  [1mAnthropic[0m  [38;5;241manthropic[39m  [38;5;241m○ needs $ANTHROPIC_API_KEY[39m
+  [1mAzure OpenAI[0m  [38;5;241mazure[39m  [38;5;241m○ needs $AZURE_OPENAI_API_KEY[39m
+  [1mCerebras[0m  [38;5;241mcerebras[39m  [38;5;241m○ needs $CEREBRAS_API_KEY[39m
+  [1mChatGPT subscription[0m  [38;5;241mchatgpt[39m  [38;5;241m○ onlybash auth login chatgpt[39m
+  [1mCommand Code[0m  [38;5;241mcommandcode[39m  [38;5;241m○ needs $COMMANDCODE_API_KEY[39m
+  [1mDeepSeek[0m  [38;5;241mdeepseek[39m  [38;5;241m○ needs $DEEPSEEK_API_KEY[39m
+  [1mFireworks AI[0m  [38;5;241mfireworks[39m  [38;5;241m○ needs $FIREWORKS_API_KEY[39m
+  [38;5;241m↓ 10 more[39m
+  [38;5;205mScope: default for new sessions[38;5;241m · tab to change[39m
+  [38;5;241m↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close[39m
+

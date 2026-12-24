@@ -82,6 +82,9 @@ func taskMetadata(o *Options) map[string]string {
 	if o.PermissionPromptTool != "" {
 		md["permission_prompt_tool"] = o.PermissionPromptTool
 	}
+	if o.PrintResult && strings.HasSuffix(o.OutputFormat, "json") {
+		md[core.MetaDescribe] = "true"
+	}
 	if o.PipedInput {
 		md["piped_input"] = "true"
 	}

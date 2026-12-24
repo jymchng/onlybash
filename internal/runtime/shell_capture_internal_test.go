@@ -346,3 +346,24 @@ func TestFinishedCommandsLeaveNoLog(t *testing.T) {
 		t.Errorf("the background shell's output: %v, %d bytes", ok, len(info.Output))
 	}
 }
+
+// Commands that end within one tick of the clock are told of in the order
+// they ended, not in a random one (card #411; seen on Windows).
+func TestNoticesKeepTheOrderOfTheEnds(t *testing.T) {
+	t.Parallel()
+	at := time.Now()
+	for range 20 {
+		r := NewShells()
+		var want []string
+		for i := range int64(6) {
+			name := string(rune('a' + i))
+			r.shells[name] = &shell{endedNo: i, info: ShellInfo{ID: name, SessionID: "ses", Description: "job " + name, State: ShellCompleted, EndedAt: &at}}
+			want = append(want, "job "+name)
+		}
+		for i, text := range r.TakeNotices("ses") {
+			if !strings.Contains(text, want[i]) {
+				t.Fatalf("notice %d is not of %q: %s", i, want[i], text)
+			}
+		}
+	}
+}

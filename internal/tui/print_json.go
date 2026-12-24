@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 	"time"
@@ -43,6 +44,9 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		if !streaming || ctx.Err() != nil {
 			return
 		}
+		if v["uuid"] == nil {
+			v["uuid"] = lineUUID()
+		}
 		if err := enc.Encode(v); err != nil && opts.outputLost != nil {
 			opts.outputLost(&lostOutput{err})
 		}
@@ -64,9 +68,7 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		if text.Len() == 0 {
 			return
 		}
-		emit(map[string]any{"type": "assistant", "session_id": sessionID, "parent_tool_use_id": nil,
-			"message": map[string]any{"role": "assistant", "type": "message", "model": opts.Model,
-				"content": []any{map[string]any{"type": "text", "text": text.String()}}}})
+		emit(messageLine(sessionID, "assistant", opts.Model, map[string]any{"type": "text", "text": text.String()}))
 		text.Reset()
 		if partialOpen {
 			partialOpen = false
@@ -75,14 +77,22 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		}
 	}
 	initSent := !withInit
+	var about map[string]any // what the turn has: the daemon tells it when it starts
 	defer func() { sessionOut = sessionID }()
 	sendInit := func() {
 		if initSent {
 			return
 		}
 		initSent = true
-		emit(map[string]any{"type": "system", "subtype": "init", "session_id": sessionID,
-			"cwd": opts.Workspace, "model": opts.Model, "permissionMode": string(opts.Permission)})
+		line := map[string]any{"type": "system", "subtype": "init", "session_id": sessionID,
+			"cwd": opts.Workspace, "model": opts.Model, "permissionMode": string(opts.Permission)}
+		maps.Copy(line, about)
+		for _, k := range []string{"tools", "mcp_servers", "slash_commands", "agents", "plugins"} {
+			if line[k] == nil { // none, or the turn failed before it had any
+				line[k] = []any{}
+			}
+		}
+		emit(line)
 	}
 	replayed := false
 	sendReplay := func() {
@@ -94,6 +104,16 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		for k, v := range opts.replay {
 			line[k] = v
 		}
+		emit(line)
+	}
+	type openCall struct {
+		denial
+		done bool
+	}
+	calls := map[string]*openCall{}
+	denied := []denial{}
+	system := func(line map[string]any) {
+		line["type"], line["session_id"] = "system", sessionID
 		emit(line)
 	}
 	result := func(isError bool, subtype, res string, data map[string]any) error {
@@ -109,24 +129,29 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		if t := num("turns"); t > 0 {
 			turns = int(t)
 		}
-		obj := map[string]any{
-			"type": "result", "subtype": subtype, "is_error": isError,
-			"result": res, "session_id": sessionID, "num_turns": turns,
-			"duration_ms": durationMS, "total_cost_usd": num("cost_usd"),
-			"usage": map[string]any{
-				"input_tokens":  int64(num("input_tokens")),
-				"output_tokens": int64(num("output_tokens")),
-			},
-			"stop_reason": "end_turn", "terminal_reason": "completed",
+		obj := resultLine(subtype, res, sessionID, data)
+		obj["num_turns"], obj["duration_ms"], obj["permission_denials"] = turns, durationMS, denied
+		reason, _ := data["reason"].(string)
+		switch {
+		case !isError:
+			obj["terminal_reason"] = "completed"
+		case reason == "cancelled" || ctx.Err() != nil:
+			obj["terminal_reason"] = "aborted_streaming"
+			for _, c := range calls {
+				if !c.done {
+					obj["terminal_reason"] = "aborted_tools"
+				}
+			}
+		case reason != "":
+			obj["terminal_reason"] = reason
+		case about != nil:
+			obj["terminal_reason"] = nil // it began, and nobody said why it ended
 		}
 		if so, ok := data["structured_output"]; ok {
 			obj["structured_output"] = so
 		}
 		if shells := RunningShells(ctx, opts, sessionID); len(shells) > 0 {
 			obj["background_shells"] = shells
-		}
-		if isError {
-			obj["stop_reason"], obj["terminal_reason"] = nil, subtype
 		}
 		if err := enc.Encode(obj); err != nil {
 			return err
@@ -157,9 +182,17 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			sessionID = ev.SessionID
 		}
 		withheld.see(&opts, ev)
-		sendInit()
-		sendReplay()
 		switch ev.Type {
+		case "task.started", "model.delta", "tool.start", "tool.end", "model.retry", "task.completed", "task.failed", "task.cancelled":
+			if a, ok := ev.Data["about"].(map[string]any); ok {
+				about = a
+			}
+			sendInit()
+			sendReplay()
+		}
+		switch ev.Type {
+		case "model.retry":
+			system(retryLine(ev.Data))
 		case "instructions.imports":
 			fmt.Fprint(termtext.Terminal(os.Stderr), ImportsLeftOut(ev.Data))
 		case "prompt.files":
@@ -201,9 +234,8 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			if raw, _ := ev.Data["arguments"].(string); raw != "" {
 				_ = json.Unmarshal([]byte(raw), &input)
 			}
-			emit(map[string]any{"type": "assistant", "session_id": sessionID, "parent_tool_use_id": nil,
-				"message": map[string]any{"role": "assistant", "type": "message", "model": opts.Model,
-					"content": []any{map[string]any{"type": "tool_use", "id": id, "name": name, "input": input}}}})
+			calls[id] = &openCall{denial: denial{name, id, input}}
+			emit(messageLine(sessionID, "assistant", opts.Model, map[string]any{"type": "tool_use", "id": id, "name": name, "input": input}))
 		case "tool.end":
 			id, _ := ev.Data["tool_call_id"].(string)
 			isErr, _ := ev.Data["is_error"].(bool)
@@ -211,9 +243,18 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			if p, _ := ev.Data["output"].(string); p != "" {
 				content = p
 			}
-			emit(map[string]any{"type": "user", "session_id": sessionID, "parent_tool_use_id": nil,
-				"message": map[string]any{"role": "user",
-					"content": []any{map[string]any{"type": "tool_result", "tool_use_id": id, "content": content, "is_error": isErr}}}})
+			c := calls[id]
+			if c == nil {
+				c = &openCall{}
+			}
+			c.done = true
+			if why, refused := ev.Data["refused"].(string); refused && c.ID != "" {
+				denied = append(denied, c.denial)
+				if ev.Data["refused_by_hook"] != true && opts.PermissionPromptTool == "" {
+					system(map[string]any{"subtype": "permission_denied", "tool_name": c.Tool, "tool_use_id": id, "message": why})
+				}
+			}
+			emit(messageLine(sessionID, "user", "", map[string]any{"type": "tool_result", "tool_use_id": id, "content": content, "is_error": isErr}))
 		case "task.completed":
 			res, _ := ev.Data["output"].(string)
 			if res == "" {
@@ -230,10 +271,14 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			subtype := "error_during_execution"
 			if strings.Contains(msg, "max turns reached") {
 				subtype = "error_max_turns" // Claude Code's subtype for --max-turns
+			} else if ev.Data["reason"] == "budget_exhausted" && strings.Contains(msg, "cost ") {
+				subtype = "error_max_budget_usd"
 			}
 			return "", result(true, subtype, msg, ev.Data)
 		case "task.cancelled":
-			return "", result(true, "error_during_execution", "task cancelled", ev.Data)
+			data := map[string]any{"reason": "cancelled"}
+			maps.Copy(data, ev.Data)
+			return "", result(true, "error_during_execution", "task cancelled", data)
 		}
 	}
 }
