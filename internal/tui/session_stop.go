@@ -110,6 +110,7 @@ func (m *model) backgroundPrompt(prompt string) tea.Cmd {
 		return nil
 	}
 	execution, meta := m.opts.turnExecution(), startMetadata(taskMetadata(&m.opts), m.startSource)
+	turn := &client.TaskSubmit{Input: prompt, SessionID: id, Execution: &execution, Metadata: meta}
 	if title == "" {
 		title = m.pendingTitle
 	}
@@ -127,7 +128,7 @@ func (m *model) backgroundPrompt(prompt string) tea.Cmd {
 		delete(meta, k) // in the background it asks (PRD-075), and somebody may answer later
 	}
 	meta["unattended"], meta["interactive"] = "true", "true"
-	agentID, running, taskID := m.opts.AgentID, m.running, m.taskID
+	agentID, running, taskID, mode := m.opts.AgentID, m.running, m.taskID, string(execution.PermissionMode)
 	m.postSeq++
 	postID := fmt.Sprintf("msg_tui_%d_%d", time.Now().UnixNano(), m.postSeq)
 	return func() tea.Msg {
@@ -146,8 +147,8 @@ func (m *model) backgroundPrompt(prompt string) tea.Cmd {
 			if err != nil {
 				return failed(err)
 			}
-			id = s.ID
-			if err := c.SetPermissionMode(ctx, id, string(execution.PermissionMode)); err != nil {
+			id, turn.SessionID = s.ID, s.ID
+			if err := c.SetPermissionMode(ctx, id, mode); err != nil {
 				return failed(err)
 			}
 		}
@@ -155,7 +156,7 @@ func (m *model) backgroundPrompt(prompt string) tea.Cmd {
 			return failed(err)
 		}
 		if !posted {
-			if _, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{Input: prompt, SessionID: id, Execution: &execution, Metadata: meta}, ""); err != nil {
+			if _, err := c.SubmitTask(ctx, agentID, *turn, ""); err != nil {
 				return failed(err)
 			}
 		}
