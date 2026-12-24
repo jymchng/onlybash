@@ -6,6 +6,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"sync"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
@@ -38,7 +39,8 @@ type Server struct {
 	mux  http.Handler
 	// Exec runs a submitted task; injected by wiring so the API does not
 	// depend on runtime internals.
-	Exec TaskExecutor
+	Exec   TaskExecutor
+	starts sync.WaitGroup // the submitted tasks that Exec starts now
 	// CancelTask stops an in-flight task. Optional.
 	CancelTask func(taskID string)
 	// TaskActive reports whether a task (a subagent's too) still runs in
@@ -57,6 +59,7 @@ type Server struct {
 	catalog func(ctx context.Context, detect string) ModelCatalog
 	// defaultModel picks a model for agents created without one. Optional.
 	defaultModel func(ctx context.Context, provider string) (string, error)
+	notAPerson   func(*http.Request) string // see SetPersonCheck
 	// compact serves POST /v1/sessions/{id}/compact. Optional.
 	compact SessionCompactor
 	// sessionHooks runs the SessionEnd and Notification hooks.

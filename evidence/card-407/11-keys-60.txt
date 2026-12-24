@@ -1,0 +1,30 @@
+❯ /rewind
+  ⎿  Rewind the conversation to before a prompt with /rewind
+     <n>; /rewind <n> files puts back the files changed
+     since, /rewind <n> both does both:
+      1. run: seq 1 12; echo done
+      2. run: ls /nope
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ! for shell mode
+  / for commands
+  ctrl+f to search
+  ctrl+r to search history
+  ctrl+g to edit in $EDITOR
+  ctrl+v to paste images
+  ← for agents
+  shift+tab to cycle modes
+  ctrl+s to stash prompt
+  ctrl+o for the transcript
+  ctrl+x a to view latest agent
+  ctrl+t to toggle tasks
+  alt+p or /model for models
+  alt+t or /config for thinking
+  shift+↑/↓ or /effort for effort
+  ctrl+_ to undo
+  esc esc to clear or /rewind
+  esc to interrupt
+  ctrl+x ctrl+s to send queued input
+  ? to toggle shortcuts
+

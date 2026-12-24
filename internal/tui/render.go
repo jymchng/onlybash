@@ -77,6 +77,7 @@ type Options struct {
 	// are the levels in the settings files.
 	EffortPicked bool
 	SavedEffort  *config.EffortSettings
+	NoThinking   bool // alt+t
 	// PipedInput says that InitialPrompt has text from standard input.
 	PipedInput bool
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals

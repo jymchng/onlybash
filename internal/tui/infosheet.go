@@ -101,6 +101,10 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 			m.outputStyleCommand("")
 			m.input.SetValue("/output-style ")
 		}
+	case "t":
+		if s.tabs[s.tab] == "Config" {
+			m.toggleThinking()
+		}
 	case "enter":
 		if s.tabs[s.tab] == "Config" {
 			return m.toggleEditorMode()
@@ -199,7 +203,7 @@ func (m *model) renderInfoSheet(width int) string {
 	}
 	hint := "←/→ to switch · esc to close"
 	if s.tabs[s.tab] == "Config" {
-		hint = "enter to change Editor mode · o for Output style · " + hint
+		hint = "enter to change Editor mode · t for Thinking · o for Output style · " + hint
 	}
 	if s.tabs[s.tab] == "Usage" && m.spending != nil { // here, as the list is longer than the window
 		hint = spendingHint + " · " + hint
@@ -428,6 +432,7 @@ func (m *model) configTab() []string {
 	confined, network := sandbox.Describe(s.Executor, s.Sandbox.ModeName(), s.SandboxNetworkOn())
 	rows := [][2]string{
 		{"Editor mode", m.editorMode()},
+		{"Thinking", m.thinkingState()},
 		{"Reduce motion", onOff(&m.opts.ReduceMotion, false)},
 		m.styleShown,
 		{"Provider", orDefault(s.Provider, "auto")},

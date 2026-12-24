@@ -1,0 +1,30 @@
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-404/run2/…
+
+  5 user hooks need approval · /hooks
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks in ~/.onlybash/settings.json
+
+  /data/workspace/wt/tmp-404/run2/home/.onlybash/setting
+  s.json
+  Status: needs approval
+
+  1. CwdChanged
+     unsupported, does not run: it never happens: OnlyBa
+  sh starts every command in the project's folder
+     runs: true
+
+  2. InstructionsLoaded
+     runs: cat >> ../input.jsonl; echo >> ../input.jsonl
+
+  3. PostCompact
+     runs: cat >> ../input.jsonl; echo >> ../input.jsonl
+
+  4. PostToolUse on Bash
+  lines 1-16 of 30 · pgup/pgdn
+
+    Approve
+    Deny
+  ❯ Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

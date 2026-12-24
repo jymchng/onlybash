@@ -1,0 +1,30 @@
+     [38;5;245m7[39m
+     [38;5;245m8[39m
+     [38;5;245m9[39m
+     [38;5;245m10[39m
+     [38;5;245m11[39m
+     [38;5;245m12[39m
+     [38;5;245mdone[39m
+
+[38;5;245m                                           18:18 · standin-1
+[38;5;205m● [39mThe command said:
+  {"duration_ms":2,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"1\n2\n3\n4\n5\n6\n7\n8\n9\n1
+  0\n11\n12\ndone\n","timed_out":false}
+
+[38;5;205m[48;5;236m❯ [39mrun: ls /nope [49m
+
+[38;5;245m                                           18:18 · standin-1
+[38;5;205m[48;5;236m● [39m[49mBash[38;5;245m(ls /nope)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: Exit code 2[39m
+[48;5;236m     [38;5;203mls: cannot access '/nope': No such file or directory[39m[49m
+
+[38;5;245m                                           18:18 · standin-1
+[38;5;205m● [39mThe command said:
+  {"duration_ms":20,"exit_code":2,"ok":true,"output_truncate
+[48;5;236m  d":false,"stderr":"ls: cannot access '/nope': No such file
+[49m  or directory\n","stdout":"","timed_out":false}
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · 1/4 · n/N for the next/previous match ·[39m
+[38;5;245m  ctrl+o to close[39m
+

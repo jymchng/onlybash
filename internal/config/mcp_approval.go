@@ -159,12 +159,18 @@ func mcpApprovalHash(projectDir string, c mcp.ServerConfig) (string, error) {
 
 	real, _ := c.Expanded(os.LookupEnv) // an unset variable is reported at the start
 	words := []string{real.Command}
-	for _, a := range real.Args {
+	for _, a := range append(slices.Clone(real.Args), real.HeadersHelper) {
 		words = append(append(words, a), pin.Words(a)...)
 	}
 	slices.Sort(words)
 	home, _ := os.UserHomeDir()
-	pl := pin.Places{Project: projectDir, Cwd: projectDir, Home: home, Roots: []string{projectDir, approvalProject(projectDir)}}
+	cwd := projectDir
+	if real.Cwd != "" && real.Transport() == mcp.TypeStdio {
+		if cwd = real.Cwd; !filepath.IsAbs(cwd) {
+			cwd = filepath.Join(projectDir, cwd)
+		}
+	}
+	pl := pin.Places{Project: projectDir, Cwd: cwd, Home: home, Roots: []string{projectDir, approvalProject(projectDir)}}
 	for _, w := range slices.Compact(words) {
 		path := pl.File(w)
 		if path == "" || !runnable(path) {

@@ -119,7 +119,7 @@ func (m *model) nearTop() bool {
 
 // maybeLoadEarlier loads the next window when the view nears the top.
 func (m *model) maybeLoadEarlier() tea.Cmd {
-	if m.earlier == nil || !m.nearTop() {
+	if m.earlier == nil || m.transcript != nil || !m.nearTop() {
 		return nil
 	}
 	return m.loadEarlier(false)
