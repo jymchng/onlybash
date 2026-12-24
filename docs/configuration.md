@@ -1310,6 +1310,20 @@ The `permissions` block is Claude Code's:
   out. "Don't ask again this session" covers the programs it names, and a
   `cd` to a folder of the project in front of them; the daemon forgets it when it
   stops.
+  For a program that reads (`rg`, `sort`, `find`, `sed`, `git log` …) that is only
+  its use with options known to be harmless: after "`rg` commands",
+  `rg --pre=./x foo` asks again. So do options of `tar`, `git fetch`, `git push` and
+  `go` that name a program to run. A line that already has such an option, or a
+  word that may become one (`rg foo *`), can be allowed as exactly this line. So can
+  what runs its arguments (`env`, `sudo`, `watch`, `xargs` with options);
+  `timeout 60 go test ./a` is allowed as `timeout go test`, and `git -C web log` as
+  just that, in that folder.
+  **What a rule with `*` leaves out**, as in Claude Code: `Bash(find *)` does not
+  cover `find` with `-exec`, `-ok`, `-delete`, `-fprint`, `-fls` or `-files0-from`, and no rule with `*`
+  covers `watch`, `setsid`, `ionice` or `flock`. In OnlyBash it also leaves out
+  `--upload-pack`, `--receive-pack` and `--exec` of `git fetch`, `git push` and their like. Write a rule
+  for the exact line instead: `Bash(find build -type f -delete)`. Other rules cover
+  every option: `Bash(rg *)` also allows `rg --pre=./x`.
   **Saving a rule from the prompt.** `Yes, and don't ask again in this project`
   adds an allow rule to `.onlybash/settings.local.json`; the line below it
   shows the rule and the file. For `go test ./...` it is `Bash(go test:*)`,

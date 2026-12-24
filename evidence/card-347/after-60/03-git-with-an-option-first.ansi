@@ -1,0 +1,30 @@
+[38;5;205m● [39mBash[38;5;241m(sort -o out.txt main.go)[39m
+  [38;5;241m⎿ [39m [38;5;203mInterrupted · What should OnlyBash do instead?[39m
+[38;5;241mThought for 3s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mStopped: you declined a permission prompt. What should
+  OnlyBash do instead?
+
+[38;5;241m✻ Pondered for 3s · 120 tokens
+
+[38;5;205m[48;5;236m❯ [39mrun: git -C . push [49m
+
+[38;5;205m● [39mBash[38;5;241m(git -C . push)[39m
+     [38;5;241m(ctrl+b to run in background)[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [1mBash command[0m
+
+  git -C . push
+
+  Do you want to proceed?
+
+  [38;5;37m❯[39m [38;5;241m1. [38;5;37mYes[39m
+    [38;5;241m2. [39mYes, and don't ask again for `git -C . push` commands
+       this session
+    [38;5;241m3. [39mYes, and don't ask again in this project
+       [38;5;241msaves Bash(git -C . push) in[39m
+       [38;5;241m.onlybash/settings.local.json[39m
+    [38;5;241m4. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;241menter to submit · tab to add a comment · esc to cancel[39m
+

@@ -647,8 +647,9 @@ may have the option `Yes, and don't ask again in this project`, whose
 `description` shows the rule and the file it is saved in; `permission.saved`
 (`rule`, `file`, and `error` when it failed) follows. "Don't ask again … this session"
 lasts for the session: for edits it switches the session to `acceptEdits`;
-for commands it covers the program (and subcommand, e.g. `git push`); for
-web fetches the host. Where nobody can answer (no interactive client, a
+for commands it covers the program (and subcommand, e.g. `git push`), but not
+options that may run a program or write a file, or exactly the line when it
+has one ([more](configuration.md#permissions)); for web fetches the host. Where nobody can answer (no interactive client, a
 subagent) the approval gate decides, or the action is refused. In `plan`
 the agent gets `exit_plan_mode`; approving the plan switches the session to
 `acceptEdits` or `manual` and emits `permission.mode {"mode":"…"}`.

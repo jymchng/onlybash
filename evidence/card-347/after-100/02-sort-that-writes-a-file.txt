@@ -1,0 +1,30 @@
+
+● Bash(sort "$PWD/main.go")
+  ⎿  package main
+Thought for 1s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"package
+  main\n","timed_out":false}
+
+✻ Brewed for 1s · 240 tokens
+
+❯ run: sort -o out.txt main.go
+
+● Bash(sort -o out.txt main.go)
+     (ctrl+b to run in background)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  sort -o out.txt main.go
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for exactly this command this session
+    3. Yes, and don't ask again in this project
+       saves Bash(sort -o out.txt main.go) in .onlybash/settings.local.json
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel
+

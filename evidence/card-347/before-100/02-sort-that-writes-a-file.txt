@@ -1,0 +1,30 @@
+/data/workspace/wt/tmp-347/run/proj
+
+❯ run: sort "$PWD/main.go"
+
+● Bash(sort "$PWD/main.go")
+  ⎿  package main
+Thought for 1s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":3,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"package
+  main\n","timed_out":false}
+
+✻ Brewed for 1s · 240 tokens
+
+❯ run: sort -o out.txt main.go
+
+● Bash(sort -o out.txt main.go)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

@@ -1,0 +1,30 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-347/run/proj
+
+❯ run: sort "$PWD/main.go"
+
+● Bash(sort "$PWD/main.go")
+     (ctrl+b to run in background)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  sort "$PWD/main.go"
+
+  Do you want to proceed?
+
+    1. Yes
+  ❯ 2. Yes, and don't ask again for `sort` commands this session
+       asks again if an option may run a program or write a file
+    3. Yes, and don't ask again in this project
+       saves Bash(sort "$PWD/main.go") in .onlybash/settings.local.json
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

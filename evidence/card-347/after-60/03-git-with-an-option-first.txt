@@ -1,0 +1,30 @@
+● Bash(sort -o out.txt main.go)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 3s, ran 1 shell command · 1 failed
+
+● Stopped: you declined a permission prompt. What should
+  OnlyBash do instead?
+
+✻ Pondered for 3s · 120 tokens
+
+❯ run: git -C . push
+
+● Bash(git -C . push)
+     (ctrl+b to run in background)
+────────────────────────────────────────────────────────────
+  Bash command
+
+  git -C . push
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `git -C . push` commands
+       this session
+    3. Yes, and don't ask again in this project
+       saves Bash(git -C . push) in
+       .onlybash/settings.local.json
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+
