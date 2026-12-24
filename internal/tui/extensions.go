@@ -214,6 +214,21 @@ func skillCommands(list []skills.Skill) []slashCommand {
 	return out
 }
 
+// setCommands puts the skills and the prompts of MCP servers in the / menu.
+func (m *model) setCommands() {
+	m.skillCmds = skillCommands(append(m.pluginDirSkills(), m.skillList...))
+	for i := range m.mcpStatus {
+		s := &m.mcpStatus[i]
+		for j := range s.Prompts {
+			shown, other := mcp.CommandNames(s.Name, s.Prompts[j].Name)
+			if !hasCommand(m.skillCmds, "/"+shown) { // a plugin's skill goes first
+				m.skillCmds = append(m.skillCmds, slashCommand{Name: "/" + shown, Aliases: []string{"/" + other}, Skill: true,
+					Description: strings.TrimSpace(s.Prompts[j].Description + " (MCP)"), Hint: s.Prompts[j].Hint()})
+			}
+		}
+	}
+}
+
 // applySkills records a skills fetch.
 func (m *model) applySkills(msg skillsLoadedMsg) {
 	if msg.err != nil {
@@ -224,7 +239,7 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 	}
 	m.agentDefs = msg.agents
 	m.skillList = msg.list.Skills
-	m.skillCmds = skillCommands(append(m.pluginDirSkills(), msg.list.Skills...))
+	m.setCommands()
 	if msg.show && m.skillsPanel != nil { // not closed meanwhile
 		m.openSkillsSheet(msg.list.Skills, msg.list.Problems)
 	}
@@ -250,6 +265,7 @@ func (m *model) applyMCP(msg mcpLoadedMsg) {
 		return
 	}
 	m.mcpStatus = msg.list.Servers
+	m.setCommands()
 	switch {
 	case msg.show && m.mcpPanel != nil:
 		// The panel draws the fresh state.

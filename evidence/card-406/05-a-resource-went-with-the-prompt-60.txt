@@ -1,0 +1,30 @@
+
+Thought for 0s
+
+● Hello from the stand-in. You said: ts text:
+
+  Review pull request 12, mostly for speed and size.
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /docs:review
+
+✗ /docs:review: it needs <number> [focus]
+
+❯ explain @docs:doc://api/auth
+
+  ⎿  Read docs:doc://api/auth (2 lines)
+
+Thought for 0s
+
+● Hello from the stand-in. You said: oken.
+  A token lives one hour.
+  </resource>
+  </mentioned-files>
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

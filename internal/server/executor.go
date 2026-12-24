@@ -61,7 +61,7 @@ type Executor struct {
 	toldSwitches map[string]string
 	// endDue are the reasons of the SessionEnd hooks that wait for a turn to
 	// end, and ended the last task they ran after, both by session.
-	endDue, ended map[string]string
+	endDue, ended map[string]*sessionEnd
 	asyncHooks    hooks.Async
 }
 
@@ -75,8 +75,8 @@ func (s *Server) NewExecutor() *Executor {
 		engineOpts: runtime.Options{},
 
 		toldSwitches: map[string]string{},
-		endDue:       map[string]string{},
-		ended:        map[string]string{},
+		endDue:       map[string]*sessionEnd{},
+		ended:        map[string]*sessionEnd{},
 	}
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
@@ -467,6 +467,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var runSkills []skills.Skill
 	var runTools []runtime.ExternalTool
 	var about map[string]any
+	var live []*mcp.Live
 	bare := task.Metadata["bare"] == "true"
 	if s.ext != nil {
 		md := task.Metadata
@@ -478,6 +479,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
 		if bare {
 			runSkills = nil
+		}
+		for i := range servers {
+			if l := servers[i].Live; l != nil {
+				live = append(live, l)
+			}
 		}
 		if task.Metadata[core.MetaDescribe] == "true" {
 			about = s.ext.about(ctx, task.Metadata, servers)
@@ -577,6 +583,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		RuleStore:         e.ruleStore(task),
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
+		MCP:               live,
+		MCPCommands:       s.ext.typedHere(task),
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
 		Clock:             core.Now,
@@ -619,7 +627,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	defs := e.agentDefs(task).Definitions
 	cfg.TaskAgents = agentdefs.List(defs)
 	if about != nil {
-		about["slash_commands"], about["agents"] = typedNames(task, runSkills), definitionNames(defs)
+		about["slash_commands"], about["agents"] = typedNames(task, runSkills, live), definitionNames(defs)
 		cfg.About = about
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)

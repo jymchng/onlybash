@@ -112,6 +112,8 @@ func (m *model) mentionTargets(filter string) []mention {
 		out = append(out, mention{Token: token, Description: desc, Kind: "mcp"})
 	}
 
+	out = append(out, m.resourceMentions(strings.TrimPrefix(filter, "@"))...)
+
 	// Files and folders, ranked by fuzzy match (PRD-050): at most
 	// mentionFileRows of them, best first; with no filter, the listing's
 	// order (folders and shallow paths are cheap to reach by typing).
@@ -162,6 +164,43 @@ func (m *model) mentionTargets(filter string) []mention {
 		c.query, c.n, c.rows, c.first = query, len(m.files), append([]mention(nil), out[fileStart:]...), nil
 		if len(m.files) > 0 {
 			c.first = &m.files[0]
+		}
+	}
+	return out
+}
+
+// resourceMentions are the resources of MCP servers that fit query, best
+// first.
+func (m *model) resourceMentions(query string) []mention {
+	var out []mention
+	var scores []int
+	for i := range m.mcpStatus {
+		s := &m.mcpStatus[i]
+		for _, r := range s.Resources {
+			word := s.Name + ":" + r.URI
+			score, ok := 0, true
+			if query != "" {
+				score, ok = fuzzyScore(query, word)
+				if n, named := fuzzyScore(query, r.Name); named && (!ok || n > score) {
+					score, ok = n, true
+				}
+			}
+			if !ok {
+				continue
+			}
+			about := r.Name
+			if r.Description != "" {
+				about += " · " + r.Description
+			}
+			out = append(out, mention{Token: "@" + word, Description: strings.TrimPrefix(about, " · ") + " (MCP)", Kind: "mcp"})
+			scores = append(scores, score)
+			for at := len(out) - 1; at > 0 && scores[at-1] < score; at-- {
+				out[at-1], out[at] = out[at], out[at-1]
+				scores[at-1], scores[at] = scores[at], scores[at-1]
+			}
+			if len(out) > mentionFileRows {
+				out, scores = out[:mentionFileRows], scores[:mentionFileRows]
+			}
 		}
 	}
 	return out
