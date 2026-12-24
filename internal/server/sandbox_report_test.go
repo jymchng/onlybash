@@ -148,7 +148,7 @@ func TestTheJudgeKeepsATurnedOffNetwork(t *testing.T) {
 			}
 			task.Metadata = map[string]string{NoApprovalQueueKey: "true"}
 			if c.flag != "" {
-				task.Metadata[flagKey] = c.flag
+				task.Metadata[flagKey] = sent(t, c.flag)
 			}
 			if err := srv.Store.UpdateTask(context.Background(), task, task.Version); err != nil {
 				t.Fatal(err)

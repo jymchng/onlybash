@@ -60,4 +60,4 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
 ## Limits
 
 Named for the person in [configuration.md](../configuration.md#auto-mode). Besides: answers to the agent's questions are forgotten when the daemon
-restarts, and with them limits stated there; what was typed to a subagent does not bind the main agent, which gets it only as a report; a subagent on a model of its own that is not Claude is judged by that model; a web fetch in auto mode no longer runs beside others, as a block can lead to a question.
+restarts, and with them limits stated there; what was typed to a subagent does not bind the main agent, which gets it only as a report; a subagent on a model of its own that is not Claude is judged by that model; `sandbox.network: false` in an agent's definition is stored like one that does not name it, so it does not count as turned off; a web fetch in auto mode no longer runs beside others, as a block can lead to a question.

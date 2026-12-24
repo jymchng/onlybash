@@ -1610,6 +1610,7 @@ the judge, that reads the call before it runs. It works as Claude Code's classif
    settings and approvals, or redirecting to a file whose name is not known beforehand (`> "$F"`).
    So are programs for the network (`curl`, `ssh`, `npm install` and the like) when you, `--settings`, `ONLYBASH_SANDBOX_NETWORK` or the
    managed settings turned `sandboxNetwork` off. Left alone it is off too, but then the judge decides about them.
+   `sandbox.network: false` in an agent's definition counts as left alone: it cannot be told from a definition that does not name it.
 4. Everything else goes to the judge: other commands, also those that write a known file outside the project, web fetches and searches, MCP tools, the task of a subagent before it
    starts, and each call of a subagent. The judge lets it run or blocks it.
 
