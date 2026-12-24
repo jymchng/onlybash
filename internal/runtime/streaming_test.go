@@ -7,6 +7,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 func (tr *testRun) deltaText() (string, int) {
@@ -104,5 +105,42 @@ func TestStreamRestartWithdrawsText(t *testing.T) {
 	}
 	if run.cfg.Task.State != core.TaskCompleted {
 		t.Fatalf("state %s", run.cfg.Task.State)
+	}
+}
+
+// stoppedProvider is stopped by the person in the middle of its answer.
+type stoppedProvider struct{ stop context.CancelFunc }
+
+func (stoppedProvider) Name() string { return "stopped" }
+func (p stoppedProvider) Complete(ctx context.Context, req model.Request) (*model.Response, error) {
+	return p.CompleteStream(ctx, req, model.StreamHandler{})
+}
+func (p stoppedProvider) CompleteStream(ctx context.Context, _ model.Request, h model.StreamHandler) (*model.Response, error) {
+	h.Text("the first half")
+	p.stop()
+	return nil, ctx.Err()
+}
+
+// Card #391: what an answer had said before the person stopped it stays in
+// the conversation.
+func TestStoppedAnswerIsKept(t *testing.T) {
+	t.Parallel()
+	run := newTestRun(t)
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	run.cfg.Provider = stoppedProvider{stop}
+	if _, err := run.engine.Run(ctx, run.cfg); err == nil {
+		t.Fatal("not stopped")
+	}
+	tr := runtime.NewTranscript(run.cfg.TranscriptPath)
+	if err := tr.Load(); err != nil {
+		t.Fatal(err)
+	}
+	entries := tr.Entries()
+	if last := entries[len(entries)-1]; last.Role != model.RoleAssistant || last.Content != "the first half" {
+		t.Errorf("%+v", entries)
+	}
+	if ev := run.eventOfType("task.cancelled"); ev == nil || ev.Data["input_tokens"] == nil {
+		t.Errorf("%+v", ev)
 	}
 }

@@ -1,0 +1,6 @@
+$ onlybash -p --resume nope hi
+Resume conversation · this project (/tmp/demo
+Search: nope▏
+
+No conversation has “nope” in its title or messages.
+↑/↓ select · enter resume · esc cancel

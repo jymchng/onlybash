@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -132,6 +133,10 @@ func sayFilesLeftOut(data map[string]any) {
 // shownOf is what a person sees of a user entry of a transcript.
 func shownOf(entry map[string]any) core.Shown {
 	content, _ := entry["content"].(string)
+	if entry["task_id"] == nil && entry["shown"] == nil && runtime.IsSummary(content) {
+		_, summary, _ := strings.Cut(content, "Summary:\n")
+		return core.Shown{Notices: []core.Notice{{Text: "Summary of earlier messages (they were compacted)", Detail: summary}}}
+	}
 	var e struct {
 		Shown    *core.Shown `json:"shown"`
 		Mentions *int        `json:"mention_bytes"`

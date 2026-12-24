@@ -735,6 +735,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.KeyMsg:
+		if msg.Type == tea.KeyEsc {
+			msg.Alt = false // two fast Escs that came as one
+		}
 		bound := false // keybindings.json gave the key an action: not vim's
 		if len(m.keymap) > 0 {
 			mapped, ok := m.remapKey(msg)
@@ -1825,7 +1828,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		switch {
 		case msg.err != nil:
 			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
-		case msg.prompt == "":
+		case msg.command == "/rewind": // no number: the list
 			text := rewindListText(msg.list)
 			if m.previous != "" {
 				text = "/resume " + m.previous + " (previous session) goes back to before /clear.\n" + text
@@ -1848,7 +1851,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if strings.HasSuffix(msg.command, " both") {
 				m.restoredIn = msg.target.session
 			}
-			m.sessionReply(msg.command, firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored."), false)
+			note := firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored.")
+			if msg.prompt == "" { // a summary or a notice, which nobody typed
+				note = strings.Replace(note, "this prompt; it is back in the input", "that message", 1)
+			}
+			m.sessionReply(msg.command, note, false)
 			m.input.SetValue(msg.prompt)
 			m.notePaste("restored: " + withoutRead(msg.prompt, msg.files)) // it may be a message from elsewhere
 			m.input.CursorEnd()
@@ -2102,6 +2109,12 @@ func (m *model) interrupt() tea.Cmd {
 	m.clearReconnect()
 	taskID, c := m.taskID, m.opts.Client
 	m.dropQuestion(taskID)
+	// What is on screen stays: the text so far, or the command's output.
+	m.flushAnswer()
+	if tail := m.liveTailBlock(); tail != "" {
+		m.history = append(m.history, tail+"\n")
+	}
+	m.fgShell, m.liveTails = "", nil
 	m.running = false
 	if m.hooksOf == hooks.SessionStart { // the model has not got their context
 		m.startSource = m.startedAs
@@ -2930,6 +2943,10 @@ func (m *model) conversationBody() string {
 // addPrompt adds a prompt the operator sent to the conversation, as the
 // start of a turn (shared with the agent view's replay).
 func (m *model) addPrompt(text string) {
+	if s := renderShellTurn(&m.opts, text, flowWidth); s != "" {
+		m.history = append(m.history, s)
+		return
+	}
 	m.history = append(m.history, RenderUserTurn(&m.opts, wrapPrompt(text, flowWidth)))
 }
 
@@ -3156,6 +3173,8 @@ func runPlain(ctx context.Context, opts Options) error {
 	if opts.Client == nil {
 		return fmt.Errorf("no API client configured")
 	}
+	ctx, opts.outputLost = context.WithCancelCause(ctx)
+	defer opts.outputLost(nil)
 	execution := opts.turnExecution()
 	md := taskMetadata(&opts)
 	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs); words != "" {
