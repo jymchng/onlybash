@@ -22,6 +22,7 @@ import (
 
 // modelPicker is the /model sheet.
 type modelPicker struct {
+	_       [0]func()
 	catalog *client.ModelCatalog
 	err     error
 	loading bool
@@ -56,6 +57,7 @@ type pickerRow struct {
 }
 
 type modelCatalogMsg struct {
+	_ [0]func()
 	// picker is the sheet that asked; the answer to a closed one is dropped.
 	// again counts how often it asked for what a look at this computer finds.
 	picker  *modelPicker
@@ -69,6 +71,7 @@ type modelCatalogMsg struct {
 }
 
 type modelSetMsg struct {
+	_               [0]func()
 	provider, model string
 	// scope is modelScopeDefault or modelScopeSession.
 	scope string
@@ -597,6 +600,7 @@ func (m *model) shortHint(p *client.ProviderModels) string {
 	return "not configured"
 }
 
+//go:noinline
 func firstNonEmptyStr(v ...string) string {
 	for _, s := range v {
 		if s != "" {

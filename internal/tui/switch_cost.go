@@ -25,6 +25,7 @@ const askFromTokens = 50_000
 // lastAnswer is what the provider reported about its last answer in the main
 // conversation, and what was asked for: nil for one not answered here.
 type lastAnswer struct {
+	_                       [0]func()
 	provider, model, effort string
 	refused                 bool  // the provider takes no effort for the model
 	cached                  int64 // tokens read from its cache or written to it

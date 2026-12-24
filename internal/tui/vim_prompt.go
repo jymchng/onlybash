@@ -415,6 +415,7 @@ func (m *model) vimOtherKey(msg tea.KeyMsg) bool {
 	return true
 }
 
+//go:noinline
 func vimOneLine(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {

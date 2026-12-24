@@ -46,6 +46,7 @@ const (
 
 // subagentEntry is one delegated child task as the TUI knows it.
 type subagentEntry struct {
+	_         [0]func()
 	Directory string // originating project for a session opened from the hub
 	// HubSession marks a conversation opened from the agents hub: it is its
 	// own session, not a subagent of "main", so the view shows "› Session
@@ -90,6 +91,7 @@ type subagentEntry struct {
 	Dismissed  bool
 }
 
+//go:noinline
 func (e subagentEntry) live() bool {
 	if e.TaskID == "" && e.SessionID != "" && e.State == "" {
 		return e.Resumed != ""

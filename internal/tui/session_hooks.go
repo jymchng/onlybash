@@ -80,6 +80,7 @@ func (m *model) taskOf() string {
 	return m.taskID
 }
 
+//go:noinline
 func waitEnded(ctx context.Context, ending <-chan struct{}) {
 	if ending == nil {
 		return
@@ -178,11 +179,11 @@ func endPrinted(ctx context.Context, o *Options, session string, turns ...string
 		fmt.Fprintln(errOut(o), "warning: --no-session-persistence: the session may not be deleted")
 		return
 	}
-	forgetRun(*o, session, last)
+	forgetRun(o, session, last)
 }
 
 // endOnExit ends the conversation on screen when the client exits.
-func endOnExit(ctx context.Context, m model, signalled, hungUp bool) {
+func endOnExit(ctx context.Context, m *model, signalled, hungUp bool) {
 	if m.opts.Client == nil {
 		return
 	}
@@ -255,6 +256,7 @@ func (m *model) hookNotice(before *model) tea.Cmd {
 	return nil
 }
 
+//go:noinline
 func hookNoticeIn(d time.Duration, msg hookNoticeMsg) tea.Cmd {
 	return tea.Tick(d, func(time.Time) tea.Msg { return msg })
 }
