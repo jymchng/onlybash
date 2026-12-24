@@ -1,0 +1,30 @@
+     [38;5;37mYou said: 2 use tabs in the next file, and tell me[39m
+     [38;5;37mwhich files you have changed before you go on with the[39m
+     [38;5;37mrest of the work[39m
+[38;5;241mThought for 4s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false,"user_co
+  mment":"The user approved this action and told you: 2 use
+  tabs in the next file, and
+
+[38;5;241m✻ Brewed for 4s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: touch c.txt [49m
+
+[38;5;205m● [39mBash[38;5;241m(touch c.txt)[39m
+  [38;5;241m⎿ [39m [38;5;203mDeclined[39m
+     [38;5;37mYou said: call it d.txt[39m
+[38;5;241mThought for 3s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"error":"The user declined this action;
+  nothing was run or changed. Go on, and do as they told
+  you: call it d.txt","ok":false}
+
+[38;5;241m✻ Pondered for 3s · 240 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [37m⏸ manual mode on[38;5;241m · ? for shortcuts · ← for agents[39m
+

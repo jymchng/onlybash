@@ -1,0 +1,30 @@
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.9.0[0m[38;5;241m · standin-1[39m
+[38;5;241m/data/workspace/wt/tmp-285/run/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: touch b.txt [49m
+
+[38;5;205m● [39mBash[38;5;241m(touch b.txt)[39m
+  [38;5;241m⎿ [39m [38;5;241m(No output)[39m
+     [38;5;37mYou said: 2 use tabs in the next file, and tell me which files you have changed before you go[39m
+     [38;5;37mon with the rest of the work[39m
+[38;5;241mThought for 4s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false,"user_comment":"The user approved this action and told you: 2 use tabs in the next file,
+  and
+
+[38;5;241m✻ Brewed for 4s · 240 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [37m⏸ manual mode on[38;5;241m · ? for shortcuts · ← for agents[39m
+

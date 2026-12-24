@@ -2416,6 +2416,10 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 			block = RenderToolBlock(m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed)
 		}
 		m.endToolRow(callID, block, failed)
+		if comment := str(ev.Data["comment"]); comment != "" {
+			// Not in the call's block: folded calls would hide it.
+			m.history = append(m.history, commentLine(m.opts, comment))
+		}
 		if callID == m.openTool {
 			m.flushNotices()
 		}
