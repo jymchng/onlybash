@@ -13,7 +13,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
@@ -55,6 +55,10 @@ type pickerRow struct {
 }
 
 type modelCatalogMsg struct {
+	// picker is the sheet that asked; the answer to a closed one is dropped.
+	// again counts how often it asked for what a look at this computer finds.
+	picker  *modelPicker
+	again   int
 	catalog *client.ModelCatalog
 	err     error
 	// currentProvider and currentModel are the target conversation's model
@@ -116,60 +120,131 @@ func (m *model) openModelPicker() tea.Cmd {
 	if targetSession == "" {
 		targetSession = m.modelFrom // after /clear: what the next prompt will use
 	}
+	detect := "now"
+	if m.opts.NoLocalModels {
+		detect = "off"
+	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		cat, err := c.ListModels(ctx)
-		msg := modelCatalogMsg{catalog: cat, err: err}
+		cat, err := c.FindModels(ctx, detect)
+		msg := modelCatalogMsg{picker: p, catalog: cat, err: err}
 		msg.currentProvider, msg.currentModel = conversationModel(ctx, c, targetSession, targetAgent)
 		return msg
 	}
 }
 
-// pickerRows flattens the catalog under the current filter. Configured
-// providers come first; the active one leads.
+// showCatalog takes a catalog in. While the server still looks for model
+// servers on its computer, it is asked again in a moment.
+func (m *model) showCatalog(msg modelCatalogMsg) tea.Cmd {
+	p := m.picker
+	if p == nil || msg.picker != nil && msg.picker != p {
+		return nil
+	}
+	if msg.again == 0 {
+		p.loading, p.catalog, p.err = false, msg.catalog, msg.err
+		if msg.currentModel != "" {
+			p.currentModel, p.currentProvider = msg.currentModel, msg.currentProvider
+		}
+		provider, id := p.currentProvider, p.currentModel
+		if id == "" {
+			provider, id = m.provider, m.opts.Model
+		}
+		m.selectModel(provider, id)
+	} else if msg.err == nil {
+		// Found servers go to the top: the cursor stays on its model.
+		var on pickerRow
+		if rows := m.selectableRows(); p.sel < len(rows) {
+			on = rows[p.sel]
+		}
+		p.catalog = msg.catalog
+		if on.provider != nil {
+			m.selectModel(on.provider.Name, on.model)
+		}
+		p.sel = max(0, min(p.sel, len(m.selectableRows())-1))
+	}
+	c := m.opts.Client
+	if c == nil || p.catalog == nil || !p.catalog.Detecting || msg.again >= 20 {
+		return nil
+	}
+	return tea.Tick(200*time.Millisecond, func(time.Time) tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		cat, err := c.ListModels(ctx)
+		return modelCatalogMsg{picker: p, again: msg.again + 1, catalog: cat, err: err}
+	})
+}
+
+// selectModel puts the cursor on a model, if the list has it.
+func (m *model) selectModel(provider, id string) {
+	for i, r := range m.selectableRows() {
+		if r.provider.Name == provider && r.model == id {
+			m.picker.sel = i
+		}
+	}
+}
+
+// pickerRows flattens the catalog under the current filter, by pickerRank.
 func (m *model) pickerRows() []pickerRow {
 	if m.picker == nil || m.picker.catalog == nil {
 		return nil
 	}
 	f := strings.ToLower(strings.TrimSpace(m.picker.filter))
-	var ready, other []pickerRow
+	var out []pickerRow
 	provs := m.picker.catalog.Providers
-	order := make([]int, 0, len(provs))
-	for i := range provs {
-		if provs[i].Active {
-			order = append([]int{i}, order...)
-		} else {
-			order = append(order, i)
-		}
-	}
-	for _, i := range order {
-		p := &provs[i]
-		provMatch := f == "" || strings.Contains(strings.ToLower(p.Name+" "+p.Title), f)
-		var rows []pickerRow
-		// Providers that are not ready stay collapsed to their header unless
-		// the filter is looking for them.
-		if p.Configured || f != "" {
-			for _, id := range p.Models {
-				if provMatch || strings.Contains(strings.ToLower(id), f) {
-					rows = append(rows, pickerRow{provider: p, model: id})
+	for rank := range pickerRanks {
+		for i := range provs {
+			p := &provs[i]
+			if pickerRank(p) != rank {
+				continue
+			}
+			provMatch := f == "" || strings.Contains(strings.ToLower(p.Name+" "+p.Title), f)
+			header := len(out)
+			out = append(out, pickerRow{provider: p})
+			// Providers that are not ready stay collapsed to their header unless
+			// the filter is looking for them.
+			if p.Configured || f != "" {
+				for _, id := range p.Models {
+					if provMatch || strings.Contains(strings.ToLower(id), f) {
+						out = append(out, pickerRow{provider: p, model: id})
+					}
 				}
 			}
-		}
-		if len(rows) == 0 && !provMatch {
-			continue
-		}
-		block := append([]pickerRow{{provider: p}}, rows...)
-		if p.Configured {
-			ready = append(ready, block...)
-		} else {
-			other = append(other, block...)
+			if len(out) == header+1 && !provMatch {
+				out = out[:header]
+			}
 		}
 	}
-	return append(ready, other...)
+	return out
 }
 
-// selectableRows are the model rows (headers are not selectable).
+const pickerRanks = 6
+
+// pickerRank is a provider's place in the list: the servers found on this
+// computer, the active provider, the other ready ones; then what is not ready,
+// servers of this computer before the ones that need a key.
+func pickerRank(p *client.ProviderModels) int {
+	switch {
+	case p.Local && p.Configured && isTrue(p.Detected):
+		return 0
+	case p.Configured && p.Active:
+		return 1
+	case p.Configured:
+		return 2
+	case p.Active:
+		return 3
+	case p.Local:
+		return 4
+	}
+	return 5
+}
+
+func isTrue(b *bool) bool { return b != nil && *b }
+
+// selectableRows are the model rows (headers are not selectable). Not inlined,
+// for the size, like localState and pickerLine.
+//
+//go:noinline
 func (m *model) selectableRows() []pickerRow {
 	var out []pickerRow
 	for _, r := range m.pickerRows() {
@@ -248,7 +323,7 @@ func (m *model) applyPickerRow(rows []pickerRow, scope string) tea.Cmd {
 	r := rows[p.sel]
 	p.status, p.failed = "", ""
 	if !r.provider.Configured {
-		p.status = providerHint(r.provider)
+		p.status = m.providerHint(r.provider)
 		return nil
 	}
 	provider, id, text := r.provider.Name, r.model, ""
@@ -266,10 +341,10 @@ func (m *model) applyPickerRow(rows []pickerRow, scope string) tea.Cmd {
 }
 
 // providerHint says what an unconfigured provider needs.
-func providerHint(p *client.ProviderModels) string {
+func (m *model) providerHint(p *client.ProviderModels) string {
 	switch {
 	case p.Local:
-		return fmt.Sprintf("%s is not answering; start it, then reopen /model", p.Title)
+		return fmt.Sprintf("%s is %s. Then reopen /model", p.Title, m.localState(p))
 	case p.Auth == "chatgpt-oauth":
 		return "Sign in first: onlybash auth login " + p.Name
 	case len(p.KeyEnv) > 0:
@@ -369,11 +444,11 @@ func (m *model) renderModelPicker(width, height int) string {
 	if filter == "" {
 		filter = st.dim.Render("type to filter providers and models")
 	}
-	b.WriteString("  " + st.accent.Render("⌕ ") + filter + "\n")
+	pickerLine(&b, st.accent.Render("⌕ ")+filter)
 
 	switch {
 	case p.loading:
-		b.WriteString("  " + st.dim.Render("Loading models from every provider…") + "\n")
+		pickerLine(&b, st.dim.Render("Loading models from every provider…"))
 	case p.err != nil:
 		b.WriteString(errorRows(st, "Could not load the models. "+m.errText(p.err, ""), width))
 	default:
@@ -397,11 +472,11 @@ func (m *model) renderModelPicker(width, height int) string {
 		}
 		end := min(len(rows), start+maxRows)
 		if start > 0 {
-			b.WriteString("  " + st.dim.Render(fmt.Sprintf("↑ %d more", start)) + "\n")
+			pickerLine(&b, st.dim.Render(fmt.Sprintf("↑ %d more", start)))
 		}
 		for _, r := range rows[start:end] {
 			if r.model == "" {
-				b.WriteString(m.pickerHeader(r.provider, width) + "\n")
+				pickerLine(&b, m.pickerHeader(r.provider, width))
 				continue
 			}
 			mark := ""
@@ -410,22 +485,22 @@ func (m *model) renderModelPicker(width, height int) string {
 			}
 			label := fitWidth(r.model, width-8)
 			if r.provider == selRow.provider && r.model == selRow.model {
-				b.WriteString("  " + st.accent.Render("❯ "+label) + mark + "\n")
+				pickerLine(&b, st.accent.Render("❯ "+label)+mark)
 			} else if !r.provider.Configured {
-				b.WriteString("    " + st.dim.Render(label) + "\n")
+				pickerLine(&b, "  "+st.dim.Render(label))
 			} else {
-				b.WriteString("    " + label + mark + "\n")
+				pickerLine(&b, "  "+label+mark)
 			}
 		}
 		if end < len(rows) {
-			b.WriteString("  " + st.dim.Render(fmt.Sprintf("↓ %d more", len(rows)-end)) + "\n")
+			pickerLine(&b, st.dim.Render(fmt.Sprintf("↓ %d more", len(rows)-end)))
 		}
 		if len(rows) == 0 {
-			b.WriteString("  " + st.dim.Render("No provider or model matches") + "\n")
+			pickerLine(&b, st.dim.Render("No provider or model matches"))
 		}
 	}
 	if p.status != "" {
-		b.WriteString("  " + st.yellow.Render(p.status) + "\n")
+		pickerLine(&b, st.yellow.Render(p.status))
 	}
 	if p.failed != "" {
 		b.WriteString(errorRows(st, p.failed, width))
@@ -435,44 +510,72 @@ func (m *model) renderModelPicker(width, height int) string {
 		if p.err != nil {
 			hint = retryHint
 		}
-		b.WriteString("\n  " + st.dim.Render(hint) + "\n")
+		b.WriteString("\n")
+		pickerLine(&b, st.dim.Render(hint))
 		return b.String()
 	}
 	scope := "default for new sessions"
 	if p.sessionOnly {
 		scope = "this session only"
 	}
-	b.WriteString("  " + st.accent.Render("Scope: "+scope) + st.dim.Render(" · tab to change") + "\n")
-	b.WriteString("  " + st.dim.Render("↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close") + "\n")
+	pickerLine(&b, st.accent.Render("Scope: "+scope)+st.dim.Render(" · tab to change"))
+	pickerLine(&b, st.dim.Render("↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close"))
 	return b.String()
 }
+
+// pickerLine is not inlined: a copy for each line made the binary larger.
+//
+//go:noinline
+func pickerLine(b *strings.Builder, text string) { b.WriteString("  " + text + "\n") }
 
 func (m *model) pickerHeader(p *client.ProviderModels, width int) string {
 	st := m.styles
 	state := ""
 	switch {
+	case p.Configured && isTrue(p.Detected):
+		n := fmt.Sprintf(" · %d models", len(p.Models))
+		if len(p.Models) < 2 {
+			n = [...]string{" · no models", " · 1 model"}[len(p.Models)]
+		}
+		state = st.green.Render("● running") + st.dim.Render(n)
 	case p.Configured && p.Source == "live":
 		state = st.green.Render("● ready") + st.dim.Render(fmt.Sprintf(" · %d models", len(p.Models)))
 	case p.Configured:
 		state = st.green.Render("● ready")
 	default:
-		state = st.dim.Render("○ " + shortHint(p))
+		state = st.dim.Render("○ " + m.shortHint(p))
 	}
 	title := st.bold.Render(p.Title)
 	if p.Active {
 		title += st.dim.Render(" (default)")
 	}
-	line := "  " + title + "  " + st.dim.Render(p.Name) + "  " + state
-	if lipgloss.Width(line) > width {
-		line = fitWidth(line, width)
-	}
-	return line
+	line := title + "  " + st.dim.Render(p.Name) + "  " + state
+	return ansi.Truncate(line, width-2, "…") // also inside the hint: its start says most
 }
 
-func shortHint(p *client.ProviderModels) string {
+// localState says why a server on this computer cannot be chosen.
+//
+//go:noinline
+func (m *model) localState(p *client.ProviderModels) string {
+	switch {
+	case isTrue(p.Detected):
+		return "running, but it asks for a key: onlybash --provider " + p.Name
+	case isTrue(p.Reachable):
+		return "not running: another program has its address"
+	case p.Reachable == nil && p.Error == "" && m.picker.catalog.Detecting:
+		return "looking…"
+	case p.Reachable == nil && p.Error == "":
+		return "not looked for (localModelDetection)"
+	case p.Start != "":
+		return "not running · start: " + p.Start
+	}
+	return "not running"
+}
+
+func (m *model) shortHint(p *client.ProviderModels) string {
 	switch {
 	case p.Local:
-		return "not running"
+		return m.localState(p)
 	case p.Auth == "chatgpt-oauth":
 		return "onlybash auth login " + p.Name
 	case len(p.KeyEnv) > 0:

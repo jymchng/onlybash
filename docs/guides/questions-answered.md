@@ -448,6 +448,12 @@ that the repository's configuration names. Answer yes once, and neither its
 worktrees nor later changes to its settings ask again. A script that uses `--bg`
 in a repository needs `onlybash trust` run there first; `-p` never asks.
 
+## How do I use my local models (Ollama, LM Studio)?
+
+Start the server, open `/model` and press Enter on one of its models: they stand
+at the top. If the server is not running, `/model` says how to start it. More under
+[Local models](../configuration.md#local-models).
+
 ## Are all PRDs completed?
 
 PRDs 044–053 (waiting less and typing less) are released: 044–045 in

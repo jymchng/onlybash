@@ -128,12 +128,14 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
 	defPerm, noBypass := "auto", false
 	statusLine, hideVim, notifChannel := "", false, ""
+	noLocal := false
 	editorMode, vimRemaps := "", map[string]string(nil)
 	if st, err := config.LoadSettings(); err == nil {
 		if st.Theme != "" {
 			tui.SetTheme(st.Theme)
 		}
 		notifChannel = st.PreferredNotifChannel
+		noLocal = st.LocalModelDetection != nil && !*st.LocalModelDetection
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
 			statusLine, hideVim = st.StatusLine.Command, st.StatusLine.HideVimModeIndicator
 		}
@@ -303,6 +305,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 		flagSettings = extra
+		noLocal = noLocal || extra.LocalModelDetection != nil && !*extra.LocalModelDetection
 		// Flags win over --settings, as in Claude Code.
 		explicit := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
@@ -880,6 +883,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLineCommand:    statusLine,
 		NotifChannel:         notifChannel,
+		NoLocalModels:        noLocal,
 		EditorMode:           editorMode,
 		VimRemaps:            vimRemaps,
 		HideVimIndicator:     hideVim,
