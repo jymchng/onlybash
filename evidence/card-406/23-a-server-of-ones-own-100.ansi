@@ -1,0 +1,40 @@
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-406/r100/proj[39m
+
+[38;5;245m  1 project MCP server needs approval · /mcp[39m
+
+  [1mMCP Servers[0m
+  api  [38;5;245mproject[39m  [38;5;214mneeds approval[38;5;245m · /mcp approve api[39m
+  git  [38;5;245muser   [39m  [38;5;245mdisabled[39m
+
+[38;5;203m✗ api comes with the project: look at it in /mcp, then /mcp approve api[39m
+
+  [1mMCP Servers[0m
+  api  [38;5;245mproject[39m  [38;5;214mneeds approval[38;5;245m · /mcp approve api[39m
+  git  [38;5;245muser   [39m  [38;5;42m✔ connected[38;5;245m · 1 tool[39m
+
+[38;5;203m✗ No MCP server is called nothing.[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mgit[0m
+  [38;5;245mMCP server[39m
+
+  [1mStatus:[0m        [38;5;42m✔[39m connected
+  [1mScope:[0m         user
+  [1mCommand:[0m       python3 -I /data/workspace/wt/tmp-406/git_server.py
+  [1mServer:[0m        git 1.0
+  [1mCapabilities:[0m  1 tool
+
+  [38;5;37m❯ View tools[39m
+    Reconnect
+    Disable
+    Back
+
+  [38;5;245m↑/↓ to navigate · enter to select · esc to go back[39m
+

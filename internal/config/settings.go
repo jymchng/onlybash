@@ -225,6 +225,9 @@ type Settings struct {
 	EnableAllProjectMcpServers *bool    `json:"enableAllProjectMcpServers,omitempty"`
 	EnabledMcpjsonServers      []string `json:"enabledMcpjsonServers,omitempty"`
 	DisabledMcpjsonServers     []string `json:"disabledMcpjsonServers,omitempty"`
+	// DisabledMcpServers switches off any other server by name, such as a
+	// plugin's (/mcp disable writes the project's settings.local.json).
+	DisabledMcpServers []string `json:"disabledMcpServers,omitempty"`
 
 	// SkillOverrides changes how skills reach the model, by name, as Claude
 	// Code's: "name-only", "user-invocable-only" or "off" (the /skills
@@ -897,6 +900,7 @@ func (s *Settings) merge(o *Settings) {
 	}
 	s.EnabledMcpjsonServers = appendNew(s.EnabledMcpjsonServers, o.EnabledMcpjsonServers...)
 	s.DisabledMcpjsonServers = appendNew(s.DisabledMcpjsonServers, o.DisabledMcpjsonServers...)
+	s.DisabledMcpServers = appendNew(s.DisabledMcpServers, o.DisabledMcpServers...)
 	for k, v := range o.Env {
 		if s.Env == nil {
 			s.Env = map[string]string{}

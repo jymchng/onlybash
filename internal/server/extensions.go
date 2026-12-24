@@ -116,6 +116,15 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 	return found, tools, statuses
 }
 
+func liveServers(list []mcp.Status) (out []*mcp.Live) {
+	for i := range list {
+		if l := list[i].Live; l != nil {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 // withPluginDirs adds the plugins given with --plugin-dir. Such a folder is
 // read as it is, for a plugin under development, and hides an installed
 // plugin of the same name. Like project_dir, it is honoured only from the
@@ -162,11 +171,14 @@ func (x *extensions) Skills(_ context.Context, rawDir string) api.SkillList {
 
 // MCP implements api.Extensions: it connects every startable server, so the
 // states are live.
-func (x *extensions) MCP(ctx context.Context, rawDir string) api.MCPList {
+func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string) api.MCPList {
 	dir := x.projectDir(rawDir)
 	entries, err := config.MCPEntries(dir)
 	if err != nil {
 		return api.MCPList{Servers: []mcp.Status{}, Error: err.Error()}
+	}
+	if reconnect != "" {
+		x.mcp.Reconnect(entries, reconnect, serverDir(dir))
 	}
 	_, statuses := x.mcp.Tools(ctx, entries, serverDir(dir))
 	if statuses == nil {

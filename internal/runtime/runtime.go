@@ -130,6 +130,9 @@ type Config struct {
 	// MCPCommands lets the prompt be a server's command: a person typed it.
 	MCP         []*mcp.Live
 	MCPCommands bool
+	// MCPAgain returns ExternalTools and MCP as they are after a server
+	// changed one of its lists.
+	MCPAgain func(context.Context) ([]ExternalTool, []*mcp.Live)
 	// About, when set, goes out with task.started, and the names of the run's
 	// tools in it: what the turn has, for a client that asked (MetaDescribe).
 	About map[string]any

@@ -800,6 +800,16 @@ func (c *Client) ListMCP(ctx context.Context, projectDir string) (*MCPList, erro
 	return &out, nil
 }
 
+// ReconnectMCP is ListMCP after connecting again to a server, or for "all" to
+// those that are not connected.
+func (c *Client) ReconnectMCP(ctx context.Context, projectDir, server string) (*MCPList, error) {
+	var out MCPList
+	if err := c.do(ctx, "POST", "/v1/mcp/"+url.PathEscape(server)+"/reconnect?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // RenameSession sets a session's title ("" clears it).
 //
 //go:noinline

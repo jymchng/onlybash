@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -68,6 +69,32 @@ func TestQuestionTimeLimit(t *testing.T) {
 	}
 	if err := <-got; err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The call of an MCP server ended while its question was open: the question is
+// settled, and the clients are told to close it.
+func TestServerQuestionWithdrawn(t *testing.T) {
+	srv, exec := executorHarness(t, nil)
+	_, task := seedAgentAndTask(t, srv, "x")
+	ctx, cancel := context.WithCancel(context.Background())
+	got := make(chan error, 1)
+	go func() {
+		_, err := exec.questionAsker(task, nil)(ctx, []core.Question{{Kind: core.QuestionServer, From: "git", Question: "Which?"}})
+		got <- err
+	}()
+	id := pendingQuestion(t, srv, task.ID).ID
+	cancel()
+	if err := <-got; !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	ctx = context.Background()
+	if a, err := srv.Store.GetApproval(ctx, id); err != nil || a.State != core.ApprovalExpired {
+		t.Errorf("approval %+v %v", a, err)
+	}
+	evs, _ := srv.Store.ListEvents(ctx, task.ID, 0, 0)
+	if last := evs[len(evs)-1]; !slices.ContainsFunc(evs, func(e *core.Event) bool { return e.Type == "question.answered" && e.Data["withdrawn"] == true }) {
+		t.Errorf("no event, the last is %+v", last)
 	}
 }
 

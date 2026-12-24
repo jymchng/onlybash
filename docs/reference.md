@@ -250,7 +250,7 @@ note that nothing was run for it.
 | `/usage` (`/cost`) | Context and session usage, and spending per day, project and model: today, 7 days, 30 days, all |
 | `/config` | The effective settings |
 | `/hooks` | Command hooks: read, approve, deny |
-| `/mcp` | MCP servers: status, tools, approve, reconnect |
+| `/mcp` | MCP servers: status, tools; `approve`, `deny`, `reconnect`, `enable`, `disable` |
 | `/memory` | View and edit project and user memory; toggle auto memory |
 | `/plugin [install SOURCE\|enable\|disable\|update\|uninstall NAME]` (`/plugins`) | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
 | `/skills` | The skills available here |

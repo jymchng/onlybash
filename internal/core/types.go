@@ -589,8 +589,11 @@ type Question struct {
 	// Kind is empty for the agent's own questions (ask_user_question);
 	// QuestionPermission and QuestionPlan mark the runtime's permission
 	// prompt and exit_plan_mode's approval, which clients draw as Claude
-	// Code does.
+	// Code does. QuestionServer marks one of the MCP server From.
 	Kind string `json:"kind,omitempty"`
+	From string `json:"from,omitempty"`
+	// Closed says that only the options are answers.
+	Closed bool `json:"closed,omitempty"`
 	// Action names what a permission prompt is about when that is more than
 	// the tool's usual use: "bash_unsandboxed" (PRD-061).
 	Action string `json:"action,omitempty"`
@@ -603,6 +606,7 @@ type Question struct {
 const (
 	QuestionPermission = "permission"
 	QuestionPlan       = "plan"
+	QuestionServer     = "mcp_server"
 )
 
 // QuestionOption is one choice.

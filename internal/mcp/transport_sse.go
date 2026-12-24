@@ -41,9 +41,10 @@ type sseTransport struct {
 	ready    chan struct{} // closed once the endpoint is known
 	done     chan struct{} // closed when the event stream ends
 	cancelFn context.CancelFunc
+	inbound  receiver
 }
 
-func newSSE(cfg ServerConfig) (*sseTransport, error) {
+func newSSE(cfg ServerConfig, inbound receiver) (*sseTransport, error) {
 	if cfg.URL == "" {
 		return nil, errors.New("sse server needs a url")
 	}
@@ -56,6 +57,7 @@ func newSSE(cfg ServerConfig) (*sseTransport, error) {
 		ready:    make(chan struct{}),
 		done:     make(chan struct{}),
 		cancelFn: cancel,
+		inbound:  inbound,
 	}
 	go t.readLoop(ctx)
 	return t, nil
@@ -198,8 +200,12 @@ func (t *sseTransport) readLoop(ctx context.Context) {
 }
 
 func (t *sseTransport) dispatch(m message) {
-	if len(m.ID) == 0 {
-		return // a notification: ignored
+	if t.inbound(context.Background(), &m, func(reply *message) {
+		if resp, err := t.post(context.Background(), *reply); err == nil {
+			resp.Body.Close()
+		}
+	}) {
+		return
 	}
 	t.mu.Lock()
 	ch := t.pending[string(m.ID)]
