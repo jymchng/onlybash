@@ -280,8 +280,13 @@ func save(home, token string, a *Account) error {
 	if aside != "" {
 		a.Note = fmt.Sprintf("%s was damaged and is now %s. Keys of model providers that were in it have to be set again.", store.Path(), aside)
 	}
-	return store.Put(storeKey, auth.Credential{Type: storeType, AccessToken: token, Email: a.Email,
+	err = store.Put(storeKey, auth.Credential{Type: storeType, AccessToken: token, Email: a.Email,
 		ExpiresAt: a.ExpiresAt.UTC(), Seen: a.IssuedAt.UTC()})
+	// Two changes in one tick of the clock of Windows look like one.
+	last.Lock()
+	last.info = nil
+	last.Unlock()
+	return err
 }
 
 // SignOut forgets the login of this computer and reports whether there was one.
