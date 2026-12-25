@@ -16,6 +16,7 @@ import (
 
 	"github.com/charmbracelet/x/term"
 
+	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/config"
 )
@@ -33,6 +34,8 @@ const authUsage = `Usage:
                                          can see it, so prefer the question or stdin
   onlybash auth logout PROVIDER          Remove a stored credential
 
+This is about model providers. For your OnlyBash account: onlybash login
+
 Credentials are kept in ~/.onlybash/auth.json (mode 0600). An API key in the
 environment (e.g. OPENAI_API_KEY) or in settings.json takes precedence.`
 
@@ -40,6 +43,9 @@ environment (e.g. OPENAI_API_KEY) or in settings.json takes precedence.`
 // internal/auth (credential store and ChatGPT OAuth).
 func runAuth(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "status" || args[0] == "list" {
+		if len(args) > 1 && !wantsHelp(args) {
+			return usageError(stderr, "auth %s takes no name or option\n\n%s", args[0], authUsage)
+		}
 		return authStatus(stdout, stderr)
 	}
 	switch args[0] {
@@ -58,13 +64,18 @@ func runAuth(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 		if !ok {
+			if cfg := loadedConfig(); cfg != nil {
+				if _, _, ok := cfg.LookupProvider(name); !ok {
+					name = "that name (to see them: onlybash auth)" // it could be a key
+				}
+			}
 			fmt.Fprintf(stdout, "no stored credential for %s\n", name)
 			return exitOK
 		}
 		fmt.Fprintf(stdout, "logged out of %s\n", name)
 		return exitOK
 	default:
-		return usageError(stderr, "auth: unknown subcommand %q%s\n\n%s", args[0], didYouMean("auth", args[0]), authUsage)
+		return usageError(stderr, "auth: unknown subcommand%s\n\n%s", didYouMean("auth", args[0]), authUsage)
 	}
 }
 
@@ -89,23 +100,27 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	device := fs.Bool("device-auth", false, "ChatGPT: sign in with a device code (no browser)")
 	key := fs.String("key", "", "API key (otherwise prompted or read from stdin)")
-	// Accept flags before or after the provider name.
-	var name string
-	var rest []string
-	for _, a := range args {
-		if !strings.HasPrefix(a, "-") && name == "" {
-			name = a
-			continue
+	// Accept flags before or after the provider name. A word that is no
+	// provider's name could be the key: no message has it.
+	const how = "Write: onlybash auth login PROVIDER (such as codex, anthropic, openai or openrouter). It asks for the key, reads it from stdin, or takes it after --key"
+	var names []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return exitUsage
 		}
-		rest = append(rest, a)
+		if args = fs.Args(); len(args) == 0 {
+			break
+		}
+		names, args = append(names, args[0]), args[1:]
 	}
-	if err := fs.Parse(rest); err != nil {
-		return exitUsage
+	switch len(names) {
+	case 0:
+		return usageError(stderr, "the provider's name is missing. %s", how)
+	case 1:
+	default:
+		return usageError(stderr, "auth login takes one name, the provider's. %s", how)
 	}
-	if name == "" {
-		return usageError(stderr, "auth login PROVIDER  (e.g. codex, anthropic, openai, openrouter)")
-	}
-	name = canonicalProvider(name)
+	name := canonicalProvider(names[0])
 	cfg := loadedConfig()
 	if cfg != nil {
 		if _, _, ok := cfg.LookupProvider(name); !ok {
@@ -113,7 +128,7 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 			if s := suggest(name, cfg.ProviderNames()); s != "" {
 				hint = fmt.Sprintf(" · Did you mean: onlybash auth login %s", s)
 			}
-			return fail(stderr, errors.New(cfg.ProviderProblem(name)+hint))
+			return fail(stderr, errors.New("the provider's name is missing or not known. "+how+". To see the providers: onlybash config providers"+hint))
 		}
 	}
 	store := auth.NewStore(config.Home())
@@ -192,7 +207,7 @@ func loginNext(name string, w io.Writer) {
 func chatgptLogin(ctx context.Context, device bool, stdout io.Writer) (auth.Credential, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
-	if !device && canOpenBrowser() {
+	if !device && account.CanOpenBrowser() {
 		fmt.Fprintln(stdout, "Opening your browser to sign in to ChatGPT…")
 		cred, err := auth.BrowserLogin(ctx, func(u string) {
 			if err := openBrowser(u); err != nil {
@@ -212,24 +227,6 @@ func chatgptLogin(ctx context.Context, device bool, stdout io.Writer) (auth.Cred
 	}
 	fmt.Fprintf(stdout, "To sign in, open this page on any device:\n\n  %s\n\nand enter the code:\n\n  %s\n\nWaiting for approval… (ctrl+c to cancel)\n", dc.VerifyURL, dc.UserCode)
 	return auth.PollDeviceLogin(ctx, dc)
-}
-
-// canOpenBrowser reports whether this looks like a desktop session rather
-// than a headless or remote (SSH) one.
-func canOpenBrowser() bool {
-	if os.Getenv("SSH_CONNECTION") != "" || os.Getenv("SSH_TTY") != "" {
-		return false
-	}
-	switch runtime.GOOS {
-	case "darwin", "windows":
-		return true
-	default:
-		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
-			return false
-		}
-		_, err := exec.LookPath("xdg-open")
-		return err == nil
-	}
 }
 
 func openBrowser(u string) error {

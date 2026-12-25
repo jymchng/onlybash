@@ -66,6 +66,8 @@ const (
 	ScopeProject Scope = "project"
 	// ScopePlugin is a skill or command from an enabled plugin.
 	ScopePlugin Scope = "plugin"
+	// ScopeMCP is a skill that an MCP server has (see Remote).
+	ScopeMCP Scope = "mcp"
 )
 
 // Skill is one discovered skill.
@@ -131,6 +133,9 @@ type Skill struct {
 
 	// Workflow says that /<name> starts a saved workflow script (PRD-081).
 	Workflow bool `json:"workflow,omitempty"`
+
+	// Remote is where the files of a ScopeMCP skill are; nil for every other.
+	Remote *Remote `json:"-"`
 
 	source pluginSource
 }
@@ -445,6 +450,9 @@ func (s Skill) Body() (string, error) {
 
 // document is Body as it is written.
 func (s Skill) document() (string, error) {
+	if s.Remote != nil {
+		return "", errs.Errorf("%s is a skill of an MCP server", s.Name)
+	}
 	var body string
 	if s.source.inline != nil {
 		body = *s.source.inline
@@ -468,6 +476,9 @@ func (s Skill) document() (string, error) {
 // Files lists the skill's supporting files (relative paths, SKILL.md
 // excluded), so the model knows what it can load next.
 func (s Skill) Files() []string {
+	if s.Remote != nil {
+		return s.Remote.Files
+	}
 	if s.File != "" {
 		return nil // a command is one file; its neighbours are other commands
 	}
@@ -493,7 +504,7 @@ func (s Skill) Files() []string {
 
 // ReadFile reads a supporting file, confined to the skill directory.
 func (s Skill) ReadFile(rel string) (string, error) {
-	if s.File != "" {
+	if s.File != "" || s.Remote != nil {
 		return "", errs.Errorf("%q has no supporting files", s.Name)
 	}
 	clean := filepath.Clean(filepath.FromSlash(rel))
@@ -522,6 +533,9 @@ func (s Skill) ReadFile(rel string) (string, error) {
 }
 
 var nameRE = lazyregexp.New(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// ValidName reports a name as the Agent Skills specification has it.
+func ValidName(n string) bool { return validName(n) }
 
 func validName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchString(n) }
 

@@ -28,7 +28,7 @@ Three usual servers, asked for their tools on 25 December 2026; tokens are bytes
 | all, with the tool `mcp` | 65 | 11,349 | about 630 |
 
 The first use of a tool by name costs one or two more requests, and at most 450 tokens for one schema or
-725 for the list of a server here. The three stay whole at a window of 200,000 tokens (5.7%), and go by name from
-113,000 tokens down. The `modern` server alone, with its one tool, is 117 tokens whole and 714 by name.
+725 for the list of a server here. With `ENABLE_TOOL_SEARCH=auto` the three stay
+whole at a window of 200,000 tokens (5.7%), and go by name from 113,000 tokens down. The `modern` server alone, with its one tool, is 117 tokens whole and 714 by name.
 
-Not measured: how often a real model's calls succeed by name.
+How often a real model's calls succeed by name is in [card-p42-by-name](../card-p42-by-name/README.md).

@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	// deferPercent of the context window is what the schemas may take before
-	// the tools are loaded on demand.
+	// deferPercent of the context window is what the schemas may take with
+	// auto before the tools are loaded on demand.
 	deferPercent = 10
 	// usualWindow stands for a context window nobody knows.
 	usualWindow = 200_000
@@ -28,20 +28,21 @@ const (
 )
 
 // deferAbove reads ENABLE_TOOL_SEARCH: the share of the context window in
-// percent from which tools are loaded on demand. off is never.
+// percent from which tools are loaded on demand, 0 (always) unless it says
+// something else. off is never.
 func deferAbove() (percent int, off bool) {
 	switch v := strings.ToLower(envvar.Get("ENABLE_TOOL_SEARCH")); v {
 	case "false", "0", "no", "off":
 		return 0, true
-	case "true", "1", "yes", "on":
-		return 0, false
+	case "auto":
+		return deferPercent, false
 	default:
 		share, ok := strings.CutPrefix(v, "auto:")
 		if n, err := strconv.Atoi(share); ok && err == nil && n >= 0 && n <= 100 {
 			return n, false
 		}
 	}
-	return deferPercent, false
+	return 0, false
 }
 
 // deferMCP decides for the tools that leave it open, all of them alike.

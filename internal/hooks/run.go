@@ -113,6 +113,10 @@ type Outcome struct {
 	Context []string
 	// Title is the name a SessionStart hook gives the session.
 	Title string
+	// FirstMessage is the user message with which a SessionStart hook has a
+	// print-mode conversation begin; ReloadSkills has the skills read again.
+	FirstMessage string
+	ReloadSkills bool
 	// Watch are the further files whose changes FileChanged hooks hear of, nil
 	// when no hook said.
 	Watch *[]string
@@ -139,11 +143,13 @@ type Runner struct {
 	Async   *Async
 	Session string
 	InUse   *InUse // the skills whose hooks run
+	EnvDir  string // where the conversation keeps what hooks write to CLAUDE_ENV_FILE
 	// Show says of which events the output goes into hook.finished, for a
 	// client that prints it (-p --output-format stream-json).
 	Show func(event string) bool
 	// Rewake tells the conversation what an asyncRewake hook found.
 	Rewake func(event, text string)
+	Alone  bool // alone.go
 
 	mu       sync.Mutex
 	reported map[string]bool // sources already reported as changed
@@ -159,6 +165,7 @@ type job struct {
 	h     Handler
 	at    int // its place in src
 	limit time.Duration
+	env   string // its CLAUDE_ENV_FILE
 }
 
 // jobs are the approved handlers an event concerns, in file order. For a
@@ -175,8 +182,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 			if h.Event != event || !r.runsNow(src, at) || h.State == StateUnsupported || h.State == StateUnapproved || h.State == StateInvalid && !h.failsClosed() {
 				continue
 			}
-			if toolEvent(event) && (!h.matchesTool(tool) ||
-				h.If != "" && h.State == "" && r.match != nil && !r.match(h.If, tool, input)) {
+			if toolEvent(event) && !r.about(h, tool, input) {
 				continue
 			}
 			unnamed := tool == "" && (event == PreModelSwitch || event == PostModelSwitch)
@@ -191,7 +197,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 				continue
 			}
 			seen[key] = true
-			out = append(out, job{src, h, at, h.timeout()})
+			out = append(out, job{src: src, h: h, at: at, limit: h.timeout()})
 		}
 	}
 	if event == SessionEnd {
@@ -220,7 +226,7 @@ func limitSessionEnd(jobs []job) {
 
 // Matches reports whether any hook concerns the event.
 func (r *Runner) Matches(event, tool string, input json.RawMessage) bool {
-	return len(r.jobs(event, tool, input)) > 0
+	return len(r.jobs(event, tool, input)) > 0 || r.Alone && event == PreToolUse && r.heldBack(tool, input) != ""
 }
 
 // result is one hook's answer.
@@ -234,6 +240,8 @@ type result struct {
 	stopWhy  string
 	context  string
 	title    string
+	first    string
+	reload   bool
 	watch    *[]string
 	worktree string
 }
@@ -244,6 +252,11 @@ func (r *Runner) Run(ctx context.Context, req Request, emit Emit) Outcome {
 	about := req.Tool
 	if kindEvent(req.Event) {
 		about = req.Kind
+	}
+	if r.Alone && req.Event == PreToolUse {
+		if why := r.heldBack(about, req.Input); why != "" {
+			return Outcome{Decision: Block, Reason: "a hook for this command cannot run here: " + why}
+		}
 	}
 	jobs := r.jobs(req.Event, about, req.Input)
 	if len(jobs) == 0 {
@@ -286,6 +299,10 @@ func combine(results []result) Outcome {
 		if res.title != "" {
 			out.Title = res.title
 		}
+		if res.first != "" {
+			out.FirstMessage = res.first
+		}
+		out.ReloadSkills = out.ReloadSkills || res.reload
 		if res.watch != nil {
 			if out.Watch == nil {
 				out.Watch = &[]string{}
@@ -433,9 +450,15 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		}
 		return result{}
 	}
+	noAnswer := func(what string) result { // it did not run, or not to its end
+		if r.Alone && h.Event == PreToolUse {
+			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q %s", h.Event, h.name(), what)}
+		}
+		return fail(what)
+	}
 	// What went wrong with a session event's hook is said to the person: no
 	// tool call or prompt shows it.
-	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch || h.Event == FileChanged || h.Event == ConfigChange
+	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch || h.Event == FileChanged || h.Event == ConfigChange || h.Event == CwdChanged
 	broke := "could not be started"
 	away := h.Type == typeHTTP || h.Type == typeMCP || h.Type == typePrompt
 	if away { // the person cannot see that a server is away
@@ -476,6 +499,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	if ctx.Err() != nil {
 		return result{decision: Block, reason: "the run was cancelled"}
 	}
+	j.env = r.envFile(&j, &req)
 	if h.Async {
 		r.Async.start(r.Session, func(ctx context.Context) {
 			res, err := r.exec(ctx, j, stdin)
@@ -543,14 +567,14 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		if away {
 			broke += " (" + err.Error() + ")"
 		}
-		return fail(broke)
+		return noAnswer(broke)
 	case res.TimedOut:
 		tell(fmt.Sprintf("was stopped after %s, its time limit", j.limit), nil)
 		finish("timeout")
 		if h.Event == PreModelSwitch { // as documented: no answer is a no
 			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q took longer than %s", h.Event, h.name(), j.limit)}
 		}
-		return fail(fmt.Sprintf("took longer than %s", j.limit))
+		return noAnswer(fmt.Sprintf("took longer than %s", j.limit))
 	}
 	d["exit_code"] = res.ExitCode
 	if id != "" {
@@ -575,6 +599,9 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		finish("error")
 		if h.Event == WorktreeCreate || h.Event == WorktreeRemove {
 			return fail(fmt.Sprintf("exited with code %d: %s", res.ExitCode, strings.TrimSpace(res.Stderr)))
+		}
+		if res.ExitCode == 126 || res.ExitCode == 127 { // the shell's, for a program that cannot run
+			return noAnswer(fmt.Sprintf("could not be started (exit code %d)", res.ExitCode))
 		}
 		return fail(fmt.Sprintf("exited with code %d", res.ExitCode))
 	}
@@ -741,6 +768,9 @@ func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecRe
 		}
 	}
 	env["CLAUDE_PROJECT_DIR"], env["ONLYBASH_PROJECT_DIR"] = dir, dir
+	if j.env != "" {
+		env["CLAUDE_ENV_FILE"] = j.env
+	}
 	var vars []string
 	for k, v := range j.src.options {
 		vars = append(vars, "${user_config."+k+"}", v)
@@ -855,8 +885,10 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	case SessionStart:
 		take(specific, "additionalContext", &extra)
 		take(specific, "sessionTitle", &a.title)
+		take(specific, "initialUserMessage", &a.first)
+		take(specific, "reloadSkills", &a.reload)
 		take(specific, "watchPaths", &a.watch)
-	case FileChanged:
+	case FileChanged, CwdChanged:
 		take(specific, "watchPaths", &a.watch)
 	case WorktreeCreate:
 		take(specific, "worktreePath", &a.worktree)
@@ -877,7 +909,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	switch decision {
 	case "":
 	case "block":
-		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch && event != FileChanged && event != WorktreeCreate { // nothing to block
+		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch && event != FileChanged && event != CwdChanged && event != WorktreeCreate { // nothing to block
 			set(Block, reason)
 		}
 	case "approve": // Claude Code's older name for allow

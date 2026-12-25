@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -293,6 +294,82 @@ func TestConfinedLogins(t *testing.T) {
 	if _, err := b.ReadHostFile(u + "/.ssh/id"); !errors.Is(err, ErrDenied) {
 		t.Errorf("the read tool read a key: %v", err)
 	}
+}
+
+// meanwhile runs command, which starts with waiting, and calls change while it
+// waits. It returns what the command wrote.
+func (b *boxed) meanwhile(command string, change func()) string {
+	b.t.Helper()
+	ready, sign := b.ws+"/ready", b.ws+"/go"
+	done := make(chan string)
+	go func() {
+		out := b.run("touch ready; while [ ! -e go ]; do sleep 0.02; done; " + command + " 2>&1; true").Stdout
+		done <- out
+	}()
+	for {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	change()
+	if err := os.WriteFile(sign, nil, 0o600); err != nil {
+		b.t.Fatal(err)
+	}
+	out := <-done
+	_, _ = os.Remove(ready), os.Remove(sign)
+	return out
+}
+
+// A secret file that is replaced while a command runs, as a renewed login is,
+// or that is first made then, stays as hidden as before.
+func TestConfinedSecretReplaced(t *testing.T) {
+	files := []string{"home/auth.json", "home/daemon/control.key", "user/.claude/.credentials.json", "user/app/token"}
+	missing := []string{"home/mcp-auth.json", "home/plugins/options.json", "user/.terraform.d/credentials.tfrc.json", "user/app/token2"}
+	b := newBox(t, 0, func(r string, c *Confinement) {
+		for _, f := range append([]string{"home/settings.json", "home/skills/s/run.sh", "home/plugins/cache/p", "user/.claude/skills/s", "user/.terraform.d/plugins/p", "user/app/config"}, files...) {
+			if err := os.MkdirAll(filepath.Dir(r+"/"+f), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			text := "echo open\n"
+			if slices.Contains(files, f) {
+				text = "secret"
+			}
+			if err := os.WriteFile(r+"/"+f, []byte(text), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, f := range append(append([]string{}, files...), missing...) {
+			switch {
+			case strings.HasPrefix(f, "home/"):
+				c.Secrets = append(c.Secrets, r+"/"+f)
+			case strings.HasPrefix(f, "user/app/"):
+				c.DenyRead = append(c.DenyRead, r+"/"+f)
+			}
+		}
+		c.Logins, c.Shown = Logins(r+"/user"), []string{"settings.json", "skills", "plugins/cache"}
+		symlink(t, r+"/user/app", r+"/home/agents")
+		c.Shown = append(c.Shown, "agents")
+	})
+	r := b.root + "/"
+	put := func(f string) { // as disk.Replace does it
+		if err := os.WriteFile(r+f+".new", []byte("secret"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(r+f+".new", r+f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range append(append([]string{}, files...), missing...) {
+		if out := b.meanwhile("cat "+r+f+"; cat "+r+f+".new", func() { put(f) }); strings.Contains(out, "secret") {
+			t.Errorf("%s could be read after it was replaced or made", f)
+		}
+		if out := b.run("cat " + r + f + " 2>&1; true").Stdout; strings.Contains(out, "secret") {
+			t.Errorf("%s could be read by the next command", f)
+		}
+	}
+	b.works("sh "+r+"home/skills/s/run.sh", "cat "+r+"home/settings.json "+r+"home/plugins/cache/p "+r+"user/.claude/skills/s "+r+"user/.terraform.d/plugins/p "+r+"user/app/config "+r+"home/agents/config")
+	b.fails("echo a > "+r+"home/new", "echo a > "+r+"user/.claude/new")
 }
 
 // With hosts allowed one by one a command reaches those, through the proxy,

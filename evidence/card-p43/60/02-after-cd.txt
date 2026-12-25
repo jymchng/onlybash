@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/demo-b
+
+❯ which environment is it?
+
+● Bash(echo NODE_ENV=$NODE_ENV FOLDER=$FOLDER)
+  ⎿  NODE_ENV=development FOLDER=
+
+● It is there.
+
+❯ /cd /var/tmp/demo-b
+  ⎿  Now in /var/tmp/demo-b. The settings, rules, hooks, MCP
+     servers, instructions and skills of this folder apply.
+
+❯ which environment is it now?
+
+● Bash(echo NODE_ENV=$NODE_ENV FOLDER=$FOLDER)
+  ⎿  NODE_ENV=development FOLDER=demo-b
+Thought for 0s, ran 1 shell command
+
+● It is there.
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+

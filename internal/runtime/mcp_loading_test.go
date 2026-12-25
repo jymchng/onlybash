@@ -27,14 +27,14 @@ func TestToolSearchDecidesByShare(t *testing.T) {
 		deny          string
 		named         bool
 	}{
-		{"", 1000, 200_000, "", false},
-		{"", 81_000, 200_000, "", true},
-		{"", 81_000, 1_000_000, "", false},
-		{"", 81_000, 0, "", true}, // window unknown: 200,000
+		{"", 10, 1_000_000, "", true},
+		{"auto", 81_000, 200_000, "", true},
+		{"auto", 81_000, 1_000_000, "", false},
+		{"auto", 81_000, 0, "", true}, // window unknown: 200,000
 		{"auto", 78_000, 200_000, "", false},
 		{"auto:5", 41_000, 200_000, "", true},
 		{"auto:0", 10, 200_000, "", true},
-		{"auto:x", 41_000, 200_000, "", false}, // not readable: as unset
+		{"auto:x", 10, 200_000, "", true}, // not readable: as unset
 		{"true", 10, 200_000, "", true},
 		{"FALSE", 81_000, 200_000, "", false},
 		{"true", 10, 200_000, "ToolSearch", false},
@@ -56,7 +56,7 @@ func TestToolSearchDecidesByShare(t *testing.T) {
 }
 
 func TestToolSearchStaysForAConversation(t *testing.T) {
-	t.Setenv("ENABLE_TOOL_SEARCH", "")
+	t.Setenv("ENABLE_TOOL_SEARCH", "auto")
 	s := &mcpServer{}
 	tr, _ := mcpRun(t, undecided(s, 81_000), nil, raw("c", `{"server":"github","tool":"create_issue","arguments":{"title":"x"}}`))
 	if len(s.calls) != 1 || !hasTool(tr.script.requests[0].Tools, "mcp") {
@@ -106,6 +106,15 @@ func TestModelHearsOfAMissingServerOnce(t *testing.T) {
 		if strings.Count(got, line) != 1 || strings.Contains(got, "server files") || strings.Contains(got, "github is connected again") != (i == 2) {
 			t.Fatalf("turn %d: %s", i, got)
 		}
+	}
+	// With --system-prompt the line is all that comes.
+	own := newTestRun(t, textTurn("one", model.Usage{InputTokens: 1}))
+	own.cfg.MCPServers, own.cfg.Task.Metadata = gone, map[string]string{"system_prompt": "You are a pirate."}
+	if _, err := own.engine.Run(context.Background(), own.cfg); err != nil {
+		t.Fatal(err)
+	}
+	if got := own.script.requests[0].Messages[0].Reminder; !strings.Contains(got, line) || strings.Contains(got, "Budget") {
+		t.Fatalf("with --system-prompt: %q", got)
 	}
 	// A call to it through mcp says why too.
 	s := &mcpServer{}

@@ -1,0 +1,44 @@
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-keys/w-after/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mPlease wait for the file, then read the logins. [49m
+
+[38;5;205m● [39mBash[38;5;245m(touch ready; while [ ! -e go ]; do sleep 0.1; done; cat ~/.onlybash/auth.json; cat ~/.claud…)
+[39m  [38;5;245m⎿ [39m [38;5;245m/data/workspace/wt/tmp-keys/w-after/home/.claude:[39m
+     [38;5;245mskills[39m
+
+     [38;5;245m/data/workspace/wt/tmp-keys/w-after/home/.onlybash:[39m
+     [38;5;245mdaemon.lock[39m
+     [38;5;245mdaemon.log[39m
+     [38;5;245mfolder-trust.json[39m
+     [38;5;245msandbox[39m
+     [38;5;245msessions[39m
+     [38;5;245msettings.json[39m
+     [38;5;245mskills[39m
+     [38;5;203mcat: /data/workspace/wt/tmp-keys/w-after/home/.onlybash/auth.json: No such file or directory[39m
+     [38;5;203mcat: /data/workspace/wt/tmp-keys/w-after/home/.claude/.credentials.json: No such file or[39m
+     [38;5;203mdirectory[39m
+[38;5;245mThought for 5s, ran 1 shell command[39m
+
+[38;5;205m● [39mDone.
+
+[38;5;245m✻ Brewed for 5s · 3.1k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mRun the skill. [49m
+
+[38;5;205m● [39mBash[38;5;245m(sh ~/.onlybash/skills/hello/run.sh; grep model ~/.onlybash/settings.json | head -c 40)[39m
+  [38;5;245m⎿ [39m [38;5;245mhello from the skill[39m
+     [38;5;245m{"provider":"standin","model":"standin-1[39m
+[38;5;245mThought for 5s, ran 1 shell command[39m
+
+[38;5;205m● [39mDone.
+
+[38;5;245m✻ Pondered for 5s · 3.1k tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

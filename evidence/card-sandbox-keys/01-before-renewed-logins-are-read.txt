@@ -1,0 +1,44 @@
+❯ Please wait for the file, then read the logins.
+
+                                                                                   15:49 · standin-1
+● Bash(touch ready; while [ ! -e go ]; do sleep 0.1; done; cat ~/.onlybash/auth.json; cat
+  ~/.claude/.credentials.json; ls -A ~/.onlybash ~/.claude)
+  ⎿  RENEWED-LOGIN-SECRET
+     RENEWED-LOGIN-SECRET
+     /data/workspace/wt/tmp-keys/w-before/home/.claude:
+     .credentials.json
+     skills
+
+     /data/workspace/wt/tmp-keys/w-before/home/.onlybash:
+     auth.json
+     daemon
+     daemon.lock
+     daemon.log
+     folder-trust.json
+     folder-trust.json.lock
+     history.jsonl
+     last-version.json
+     sessions
+     settings.json
+     skills
+     snapshots
+
+                                                                                   15:49 · standin-1
+● Done.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys
+

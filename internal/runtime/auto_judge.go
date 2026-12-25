@@ -483,7 +483,7 @@ func (e *EngineImpl) autoJudge(ctx context.Context, cfg *Config, class permClass
 	}
 	if effectiveMode(cfg) != core.PermAuto {
 		// The person changed the mode meanwhile: that mode decides.
-		if class == permCall {
+		if class == permCall && tool != "skill" {
 			return nil // no other mode asks about a subagent
 		}
 		return e.judge(ctx, cfg, class, tool, detail, false)

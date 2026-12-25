@@ -162,7 +162,7 @@ func setMounts(p *Plan) error {
 
 func applyRule(p *Plan, r Rule) error {
 	if r.Access == AccessHidden {
-		return hide(r.Path, p.shownIn(r.Path))
+		return p.hide(r.Path)
 	}
 	mounted, err := bindSelf(r.Path)
 	if err != nil || !mounted {
@@ -250,9 +250,10 @@ func mountsBelow(path string) ([]string, error) {
 	return out, nil
 }
 
-// hide covers a folder with one that has only shown in it, and anything else
-// with /dev/null.
-func hide(path string, shown []string) error {
+// hide covers a folder with one that has only what the plan shows in it, and
+// anything else with /dev/null.
+func (p *Plan) hide(path string) error {
+	shown, links := p.shownIn(path), p.linksIn(path)
 	fd, proc, st, err := openPath(path)
 	if err != nil {
 		return err
@@ -262,7 +263,7 @@ func hide(path string, shown []string) error {
 	switch {
 	case st.Mode&unix.S_IFMT != unix.S_IFDIR:
 		return unix.Mount("/dev/null", proc, "", unix.MS_BIND, "")
-	case len(shown) == 0:
+	case len(shown)+len(links) == 0:
 		return unix.Mount("tmpfs", proc, "tmpfs", unix.MS_RDONLY|flags, "mode=0555,size=4k")
 	}
 	keep := make([]kept, 0, len(shown)) // opened before the cover hides them
@@ -273,6 +274,9 @@ func hide(path string, shown []string) error {
 	}()
 	for _, s := range shown {
 		fd, proc, st, err := openPath(s)
+		if p.removed(s, err) {
+			continue
+		}
 		if err != nil {
 			return err
 		}
@@ -292,6 +296,12 @@ func hide(path string, shown []string) error {
 	for _, k := range keep {
 		if err := k.show(inside); err != nil {
 			return errs.Errorf("keep %s: %w", k.name, err)
+		}
+	}
+	for _, l := range links {
+		at := inside + l.Path[len(path):]
+		if err := errors.Join(os.MkdirAll(filepath.Dir(at), 0o755), os.Symlink(l.Target, at)); err != nil {
+			return errs.Errorf("keep %s: %w", l.Path, err)
 		}
 	}
 	return unix.MountSetattr(cover, "", unix.AT_EMPTY_PATH, &unix.MountAttr{Attr_set: unix.MOUNT_ATTR_RDONLY})

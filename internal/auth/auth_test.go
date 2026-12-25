@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -141,6 +143,53 @@ func TestSignInGuidanceUsesCodexCommand(t *testing.T) {
 	for _, got := range []error{err, ErrSignInAgain} {
 		if got == nil || !strings.Contains(got.Error(), "onlybash auth login codex") || strings.Contains(got.Error(), "auth login chatgpt") {
 			t.Fatalf("guidance: %v", got)
+		}
+	}
+}
+
+// Two stores of one file, as the daemon and a command have, undo nothing of
+// each other.
+func TestStoresOfOneFile(t *testing.T) {
+	dir := t.TempDir()
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range 10 {
+				if err := NewStore(dir).Put(fmt.Sprintf("p%d-%d", i, j), Credential{Type: "api_key", Key: "k"}); err != nil {
+					t.Error(err)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if _, names, err := NewStore(dir).List(); err != nil || len(names) != 80 {
+		t.Errorf("%d of 80 are left: %v", len(names), err)
+	}
+}
+
+// At most a quarter of a key is shown, and nothing of a short one.
+func TestMaskOfAnyLength(t *testing.T) {
+	const key = "sk-fake_0a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t"
+	for n := range len(key) + 1 {
+		m := Mask(key[:n])
+		shown := len(m) - len("…")
+		if n < 20 && m != Hidden || n >= 20 && (shown > n/4 || !strings.HasPrefix(m, "s") || !strings.HasSuffix(m, key[n-4:n])) {
+			t.Errorf("%d letters: %s", n, m)
+		}
+	}
+}
+
+func TestShown(t *testing.T) {
+	for _, name := range []string{"opnai", "my-gateway", "gw2", "MyGateway", "local-llama"} {
+		if Shown(name) != `"`+name+`"` {
+			t.Errorf("%s is a name", name)
+		}
+	}
+	for _, key := range []string{"sk-abc", "a1b2c3d4e5f6", "Zz9Yy8", "abcdefghijklmnopqrstuvwxyz"} {
+		if Shown(key) != Hidden {
+			t.Errorf("%s could be a key", key)
 		}
 	}
 }

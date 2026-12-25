@@ -88,6 +88,9 @@ choose; with several, `onlybash config set provider NAME` does. If something
 fails, the message says what to run, and `onlybash doctor` tests the key and the
 connection.
 
+`onlybash login` signs you in to your OnlyBash account with Google or GitHub. That
+is optional and separate from the model provider: [docs/account.md](docs/account.md).
+
 Bare `onlybash` opens the TUI. In a git repository it asks once whether you
 trust it; `--bg` needs that answer too (`onlybash trust`). A per-user daemon
 starts on demand and keeps your conversations available after you close the

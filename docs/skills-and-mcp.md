@@ -436,12 +436,15 @@ Servers are configured in Claude Code's format:
   a `GET` event stream advertising a message `endpoint`, then `POST`s whose
   responses return on the stream. Several servers still use it; new ones use
   `http`.
+* `"type": "ws"` / `url` / `headers`: a **WebSocket** server, `ws://` or `wss://`. It takes
+  a token in `headers` or from [`headersHelper`](#headers-from-a-command), not OAuth. Add it
+  with `onlybash mcp add-json`. If the connection ends, the next prompt makes a new one.
 * `${VAR}` and `${VAR:-default}` are expanded when the server starts; an unset
   variable without a default is reported instead of being sent empty.
 * `"disabled": true` keeps an entry without starting it.
 * `"toolLoading": "on-demand"` sends only the tools' names until one is used,
-  `eager` every schema with each request. Without it the size of all decides
-  (see [On-demand tools](#on-demand-tools)).
+  `eager` every schema with each request. Without it `ENABLE_TOOL_SEARCH` decides,
+  usually for the names (see [On-demand tools](#on-demand-tools)).
 * `MCP_TIMEOUT` (milliseconds, default 30000) bounds a server's start-up.
 
 **Scopes** (as in Claude Code; a name in a higher scope hides the same name
@@ -548,6 +551,38 @@ about by an `ask` rule.
 
 Both lists are read when the server is connected, and again when it says that they
 changed.
+
+### Skills of a server
+
+A server can have skills beside its tools
+([Skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview)). They are named
+`server:skill`: type `/docs:pdf report.pdf`, or let the agent load one. `/skills` lists them
+and turns them off, `onlybash mcp get docs` names them and says why some are left out.
+
+The server's owner wrote such a skill and can change it at any time, so it can do less than
+your own:
+
+* Its `` !`command` `` lines do not run; the agent reads them as text. `allowed-tools`, `hooks`,
+  `model` and the like have no effect.
+* Before the agent loads one, you are asked, except in bypass mode; in auto mode its check
+  decides. `Yes, and don't ask again` holds for this version in this conversation: when the
+  server changes a file of the skill, you are asked again. What you type yourself needs no answer.
+* A file is fetched when it is used, and only used if it is the one that the server listed. A
+  skill without a digest for each file, with over 512 files or 16 MB, or after the first 100 of
+  a server is left out.
+* A plugin's skill of the same name goes first.
+
+| Rule | For |
+| --- | --- |
+| `Skill(docs:pdf)` | this skill |
+| `Skill(mcp__docs__*)` | every skill of `docs` |
+| `mcp__docs` | in `deny` and `ask` its skills too; in `allow` only its tools |
+
+A `deny` rule also stops what you type. An `allow` rule does not count for the servers of a
+project (`.mcp.json`) or of a plugin.
+
+A subagent's `skills` list cannot name one; it loads it with the skill tool. A prompt that
+no person typed, such as a scheduled one, does not start one as a command.
 
 ### Headers from a command
 
@@ -681,20 +716,15 @@ that it names. `/mcp` shows the revision on the server's page, as `Protocol`. A 
 ### On-demand tools
 
 MCP tools take context in every request, used or not (`/context` shows how
-much). When the schemas of all of them reach 10% of the model's context window,
-OnlyBash sends only their names, and the model loads what it needs. A
-conversation in which that has begun stays with it, so that the provider's prompt
-cache holds. `ENABLE_TOOL_SEARCH`, as in Claude Code, changes when:
+much). So OnlyBash sends only their names, and the model loads what it needs.
+`ENABLE_TOOL_SEARCH`, as in Claude Code, changes when:
 
 | Value | Tools are sent by name |
 | --- | --- |
-| `auto`, or unset | from 10% of the context window on |
-| `auto:5` | from 5% on (0 to 100) |
-| `true` | always |
+| `true`, or unset | always |
+| `auto` | when the schemas of all of them take 10% of the context window or more; a conversation in which that has begun stays with it, so that the provider's prompt cache holds |
+| `auto:5` | the same from 5% on (0 to 100) |
 | `false` | never |
-
-Claude Code's default is `true`. Here a tool sent by name costs one or two more
-requests, which is not worth it for a few small ones.
 
 For one server the settings win over that. `"alwaysLoad": true` always sends its tools
 whole; a server can ask the same for a single tool (`"anthropic/alwaysLoad": true` in
@@ -778,8 +808,9 @@ onlybash mcp add -s user -t http github https://api.githubcopilot.com/mcp/ -H "A
 onlybash mcp add -s project -e API_KEY='${API_KEY}' db uvx my-db-server   # writes .mcp.json
 onlybash mcp add db -s user -- uvx my-db-server --read-only   # flags also after the name; after -- comes the command
 onlybash mcp add-json docs '{"type":"http","url":"https://docs.example/mcp"}'
+onlybash mcp add-json docs - < server.json   # the same from standard input
 onlybash mcp list        # scope and live health of every server
-onlybash mcp get github  # configuration and tool names
+onlybash mcp get github  # configuration, without secret values, and tool names
 onlybash mcp approve db  # approve a project server here
 onlybash mcp login github   # OAuth sign-in (--paste for a headless machine)
 onlybash mcp logout github  # forget a stored OAuth token
@@ -792,6 +823,45 @@ In the TUI, `/mcp` shows the same list, and a start-up line such as
 There is no restart step: each run reads the current config, and connections
 are keyed by the server's config, so an added server or an edited entry is
 used on the next run (a changed entry gets a fresh connection).
+
+`mcp get`, `mcp list` and `/mcp` show `***` for the value of every header, of variables and arguments whose names
+look like credentials, and of logins in an address. `${NAME}` stays as it is. A project's server that waits for your
+approval is shown whole, so that you see what you approve.
+
+### Importing servers from Claude Desktop
+
+`onlybash mcp add-from-claude-desktop` lists the servers in Claude Desktop's settings and asks
+which to add: `all`, `none`, or numbers. They go into the local scope; `-s user` makes them
+available in every project. Keys written there are copied too.
+
+It finds the settings on macOS, Windows and WSL. Elsewhere, name the file:
+`onlybash mcp add-from-claude-desktop FILE`. A server whose name you have already gets a
+number (`files_1`). One with a space or another character in its name is left out, and the
+command says so.
+
+### OnlyBash as an MCP server
+
+`onlybash mcp serve` is an MCP server on standard input and output. It gives another program,
+such as Claude Desktop, one tool: `bash`, which runs commands in the folder where it was
+started.
+
+```json
+{"mcpServers": {"onlybash": {"command": "/home/me/.local/bin/onlybash", "args": ["mcp", "serve"]}}}
+```
+
+A client that cannot set the folder needs a small script that changes to it first.
+
+* **The other program asks you, not OnlyBash.** What your settings do not refuse runs.
+* Your `deny` rules for the folder hold. What an `ask` rule names is refused, as nobody can be
+  asked, and so is a [dangerous removal](configuration.md#dangerous-removals). A change of the rules counts at once.
+* With `disableBypassPermissionsMode` only commands that read run, and those you allowed.
+* The [sandbox](configuration.md#command-sandbox) of your settings holds. It is off unless you turned it on.
+* Your [hooks](configuration.md#hooks) for `Bash` run before and after each command, once you
+  approved them, and can refuse or change it. When a hook asks, the command is refused. So it is
+  when a hook for it cannot run: it is not approved, its script changed or is gone, it takes too
+  long, or it is a `prompt` or `mcp_tool` hook, as there is no model and no server here. The
+  answer says which hook. Hooks for other events, such as `SessionStart`, do not run.
+* Nothing stays in the background.
 
 ## How a run gets them
 
