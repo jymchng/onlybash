@@ -110,6 +110,10 @@ The job becomes required once it has run green for one release.
 
 - **`-gcflags` hand tuning** (`-l=4`, `-d=ssa/...`): global, unmeasured
   trade-offs, and they regress as the code changes. PGO adapts.
+  What PRD-036 does since card #421 is something else: `-l` for ten named
+  packages that work at start, on files or around a process, measured before
+  and after, and only to make the file smaller. Hot packages are not among
+  them, so a profile would still decide what is inlined there.
 - **Rewrite the hot functions first, PGO later.** 039–042 do that; PGO is
   complementary and cheap. The order in this set is deliberate: hot-path
   PRDs first, profile last.

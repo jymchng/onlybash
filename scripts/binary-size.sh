@@ -2,7 +2,7 @@
 # binary-size.sh [--json|--check|--timing] - the shipped binary's size,
 # reproducibility and (with --timing) startup. PRD-036.
 #
-# The build recipe here is the canonical one (Makefile LDFLAGS/GOFLAGS_BUILD):
+# The build recipe here is the canonical one, `make build`:
 # CGO off, -trimpath, -s -w and deterministic -X values, so two builds of one
 # commit are byte-identical and a size regression is a reviewed diff.
 set -euo pipefail
@@ -23,14 +23,12 @@ esac
 version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
 commit=$(git rev-parse --short HEAD 2>/dev/null || echo none)
 date=$(git log -1 --format=%cI 2>/dev/null || echo unknown)
-ldflags_full="-X main.version=$version -X main.commit=$commit -X main.date=$date"
-ldflags="-s -w $ldflags_full"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-build() {
-  CGO_ENABLED=0 go build -trimpath -ldflags "$ldflags" -o "$1" ./cmd/onlybash
+build() { # FILE [VARIABLE=VALUE]
+  make -s build CGO_ENABLED=0 BIN="$@"
 }
 build "$tmp/a"
 build "$tmp/b"
@@ -87,7 +85,7 @@ fi
 
 echo
 echo "modules by attributed symbol size (top 15, from an unstripped build)"
-CGO_ENABLED=0 go build -trimpath -ldflags "$ldflags_full" -o "$tmp/full" ./cmd/onlybash
+build "$tmp/full" STRIP=
 go list -deps -f '{{.ImportPath}}|{{if .Module}}{{.Module.Path}}{{else}}stdlib{{end}}' ./cmd/onlybash > "$tmp/pkgs"
 go tool nm -size -sort size "$tmp/full" > "$tmp/nm"
 awk -F'|' '{print length($1), $1, $2}' "$tmp/pkgs" | sort -rn > "$tmp/pkgs.sorted"

@@ -5,8 +5,22 @@ COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 DATE    ?= $(shell git log -1 --format=%cI 2>/dev/null || echo unknown)
 # One release recipe everywhere (PRD-036): stripped, trimmed and
 # deterministic, so the Makefile, goreleaser and CI build the same bytes.
-LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DATE)
-GOFLAGS_BUILD := -trimpath
+#
+# This is the one place for the flags. scripts/binary-size.sh and CI build with
+# `make build`; .goreleaser.yml, which cannot read them, repeats them, and
+# TestReleaseFlags (cmd/onlybash) compares the two.
+STRIP ?= -s -w
+# Go starts each function at a multiple of 32 bytes on amd64; 16 leaves less
+# empty space between them.
+LDFLAGS := $(STRIP) -funcalign=16 -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DATE)
+# Packages that work when the program starts, on settings and files, or around
+# another process: nothing is inlined in them, which makes the file smaller.
+# None that a request, a streamed answer or a redraw goes through often belongs
+# here: measure first (PRD-036, "Build flags that make it smaller").
+NOT_INLINED := cmd/onlybash internal/agentdefs internal/config internal/export \
+	internal/hooks internal/plugins internal/remote internal/skills \
+	internal/update internal/workflow/goalflow
+GOFLAGS_BUILD := -trimpath $(foreach p,$(NOT_INLINED),-gcflags=github.com/jymchng/onlybash/$(p)=-l)
 CGO_ENABLED ?= 0
 
 .PHONY: all build test lint vet fmt e2e gate run tidy clean install
