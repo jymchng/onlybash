@@ -434,6 +434,7 @@ var claudeNames = map[string][]string{
 	"ask_user_question": {"AskUserQuestion"},
 	"shell_output":      {"BashOutput"},
 	"kill_shell":        {"KillShell"},
+	"lsp":               {"LSP"},
 	"mcp_resources":     {"ListMcpResourcesTool"},
 }
 

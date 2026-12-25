@@ -55,6 +55,8 @@ type Record struct {
 	// Helpers says that the cwd and headersHelper of its MCP servers were
 	// shown, which an older OnlyBash did not do.
 	Helpers bool `json:"helpers,omitempty"`
+	// Languages says the same of its language servers.
+	Languages bool `json:"languages,omitempty"`
 	// HookVersion is OnlyBash's at the approval: a kind of hook it did not run
 	// then waits for another one.
 	HookVersion int `json:"hook_version,omitempty"`
@@ -190,7 +192,7 @@ func (s Store) Load(id string, r Record, projectDir string) (*Plugin, error) {
 	if err != nil {
 		return nil, errs.Errorf("plugin %s is not loaded: %w since you approved it; reinstall it with: onlybash plugin update %s", id, err, id)
 	}
-	return load(t, loadOptions{id: id, data: DataDir(s.Root, id), projectDir: projectDir, entry: r.Entry, unseen: !r.Helpers})
+	return load(t, loadOptions{id: id, data: DataDir(s.Root, id), projectDir: projectDir, entry: r.Entry, unseen: !r.Helpers, noLanguages: !r.Languages})
 }
 
 // Staged is a fetched plugin waiting for a person's decision.
@@ -358,7 +360,7 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 		p.ID, p.Data = id, DataDir(s.Root, id)
 	}
 	g := &Staged{ID: id, Plugin: p, DefaultOff: p.defaultOff, tree: t, store: s, rec: Record{
-		Name: p.Name, Version: p.Version, Source: src, Commit: commit, Hash: t.Hash(), Files: t.Files, Entry: entry, Helpers: true,
+		Name: p.Name, Version: p.Version, Source: src, Commit: commit, Hash: t.Hash(), Files: t.Files, Entry: entry, Helpers: true, Languages: true,
 	}}
 	old, ok := st.Plugins[id]
 	if !ok {
@@ -372,7 +374,7 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 	if terr == nil {
 		terr = oldTree.verify()
 	}
-	g.Unchanged = terr == nil && old.Hash == g.rec.Hash && sameJSON(old.Entry, entry) && (old.Helpers || !p.helpers)
+	g.Unchanged = terr == nil && old.Hash == g.rec.Hash && sameJSON(old.Entry, entry) && (old.Helpers || !p.helpers) && (old.Languages || len(p.Languages) == 0)
 	if g.Unchanged && len(p.Hooks) > 0 && old.HookVersion < HookVersion {
 		g.Unchanged = false
 		g.changes = []string{"The plugin is the same, but OnlyBash runs more kinds of hooks than when you approved it. Read all of it:"}
@@ -382,7 +384,7 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 		return g, nil
 	}
 	if terr == nil {
-		if oldP, err := load(oldTree, loadOptions{id: id, data: p.Data, entry: old.Entry, unseen: !old.Helpers}); err == nil {
+		if oldP, err := load(oldTree, loadOptions{id: id, data: p.Data, entry: old.Entry, unseen: !old.Helpers, noLanguages: !old.Languages}); err == nil {
 			g.changes = Changes(oldP, p, oldTree, t)
 			return g, nil
 		}

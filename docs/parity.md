@@ -213,7 +213,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) |
 | `McpEvents` | missing | P24 |
 | `WaitForMcpServers` | missing | a turn waits until its servers are connected |
-| `LSP` | missing | P23 |
+| `LSP` | partly | the lookups, with a plugin's server; no errors after a change ([Language servers](plugins.md#language-servers); `internal/lsp`) |
 | `Monitor` | partly | `bash` with `notify_on` wakes the model at a line that matches |
 | `PowerShell` | missing | Windows uses Git Bash; P23 |
 | `PushNotification` | missing | OnlyBash notifies by itself ([Notifications](tui.md#notifications)) |
@@ -397,7 +397,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | marketplace entries of the types `npm`, `archive`, `command` | missing | P11 |
 | automatic installation and updates | on purpose | only when you ask |
 | `userConfig`, dependencies, `bin/`, output styles, themes, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet); P11 |
-| language servers, monitors, workflows, mods | missing | P22, P23 |
+| language servers | partly | only in a git repository you trust ([Language servers](plugins.md#language-servers)) |
+| monitors, workflows, mods | missing | P22 |
 
 ## Memory
 

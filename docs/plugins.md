@@ -132,11 +132,34 @@ you have looked at it with `plugin update`.
 Commands in a plugin's skills and command files (`` !`command` ``) run as in your
 own: see [Commands in a skill](skills-and-mcp.md#commands-in-a-skill).
 
+## Language servers
+
+A plugin can name the language server of a language, in `.lsp.json` or as `lspServers`
+in its manifest, as in Claude Code; Anthropic's marketplace has one for most
+languages. You install the server's program yourself. The agent then has the tool
+`lsp`: where a symbol is defined, used and implemented, its type, who calls it and what
+it calls, what a file declares, and names in the whole project.
+
+- The review before an installation shows the command. A plugin that you approved
+  before OnlyBash ran language servers waits until you have looked at it with
+  `plugin update`.
+- A server starts at the first lookup, and only in a git repository that you
+  trust: to understand a project, many servers run code of it, such as build scripts.
+  It gets your environment without the secrets, and no sandbox.
+- It ends after 20 minutes without a lookup, and with the daemon. One that crashes
+  starts again, three times (`maxRestarts`, `restartOnCrash`).
+- `Read(…)` rules decide which files a lookup may show; `LSP` in a deny rule takes the
+  tool away.
+- `command` is a name on your `PATH` or a full path, never one in the project. The first
+  server for an extension gets its files. `transport` is always stdio.
+- OnlyBash does not tell the model about errors after a change (`diagnostics`), and does
+  not suggest plugins.
+
 ## Not supported yet
 
 - Options a plugin asks for (`userConfig`): only their defaults are used. A
   server that needs one without a default is not started.
 - `.mcpb` bundles; options in a `headersHelper`.
-- Language servers, monitors, output styles, themes, workflows, `bin/`.
+- Monitors, output styles, themes, workflows, `bin/`.
 - Marketplace entries of type `npm`, `archive` or `command`.
 - Dependencies are listed for you to install.

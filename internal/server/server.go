@@ -222,6 +222,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.crashes = opts.Crashes
 	s.API = apiSrv
 	s.ext = newExtensions(opts.Version, opts.LocalProjects)
+	s.ext.lsp.Env = func() []string { return sandbox.Environ(s.Config.SecretEnv()) }
 	s.closers = append(s.closers, s.ext.close)
 	apiSrv.SetExtensions(s.ext)
 	// Background shells outlive the turn that started them; stop them last.

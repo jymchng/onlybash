@@ -14,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/lsp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -30,6 +31,7 @@ const ProjectDirKey = "project_dir"
 // extensions gives runs their skills and MCP tools.
 type extensions struct {
 	mcp *mcp.Manager
+	lsp *lsp.Manager
 	// localProjects honours a client's project_dir. Only the per-user
 	// daemon sets it: there the client is the user on the same machine. A
 	// shared server must not read paths its callers name.
@@ -39,7 +41,7 @@ type extensions struct {
 }
 
 func newExtensions(version string, localProjects bool) *extensions {
-	return &extensions{mcp: &mcp.Manager{ClientVersion: version}, localProjects: localProjects, indexer: memory.NewIndexer()}
+	return &extensions{mcp: &mcp.Manager{ClientVersion: version}, lsp: &lsp.Manager{}, localProjects: localProjects, indexer: memory.NewIndexer()}
 }
 
 // projectDir validates a client-supplied project directory.
@@ -119,6 +121,27 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		})
 	}
 	return found, tools, statuses
+}
+
+// languages are the language servers of the plugins a run has.
+func (x *extensions) languages(ctx context.Context, rawDir string, md map[string]string) *runtime.Languages {
+	dir := x.projectDir(rawDir)
+	if dir == "" || md["bare"] == "true" || md[safeModeKey] == "true" {
+		return nil
+	}
+	on, _ := config.Plugins(dir)
+	if md["plugin_dirs"] != "" {
+		dirs, _ := config.DirPlugins(ctx, strings.Split(md["plugin_dirs"], "\n"), dir)
+		for _, p := range dirs {
+			on = slices.DeleteFunc(on, func(o *plugins.Plugin) bool { return o.Name == p.Name })
+			on = append(on, p)
+		}
+	}
+	out := &runtime.Languages{Manager: x.lsp}
+	for _, p := range on {
+		out.Servers = append(out.Servers, p.Languages...)
+	}
+	return out
 }
 
 // withEnv gives the servers the variables of --settings, for ${NAME} in
@@ -213,7 +236,10 @@ func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string) api.MCPL
 	return api.MCPList{Servers: statuses}
 }
 
-func (x *extensions) close() error { return x.mcp.Close() }
+func (x *extensions) close() error {
+	x.lsp.Close()
+	return x.mcp.Close()
+}
 
 func sortedKeys(m map[string]mcp.ServerConfig) []string {
 	keys := make([]string, 0, len(m))

@@ -5,15 +5,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/lsp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -41,6 +44,8 @@ type Plugin struct {
 	Servers  []Server
 	Agents   []AgentFile
 	Hooks    []HookSource
+	// Languages are its language servers, ready to start.
+	Languages []*lsp.Server
 
 	// Unsupported names parts OnlyBash does not use; Problems are parts it
 	// could not read.
@@ -48,7 +53,8 @@ type Plugin struct {
 	Problems    []string
 
 	defaultOff bool
-	helpers    bool // a server has a cwd or headersHelper
+	helpers    bool     // a server has a cwd or headersHelper
+	languages  []string // the language servers as declared, for review
 }
 
 // Server is one MCP server.
@@ -94,6 +100,7 @@ type manifest struct {
 	Agents         json.RawMessage `json:"agents"`
 	Hooks          json.RawMessage `json:"hooks"`
 	MCPServers     json.RawMessage `json:"mcpServers"`
+	LSPServers     json.RawMessage `json:"lspServers"`
 	UserConfig     map[string]struct {
 		Default any `json:"default"`
 	} `json:"userConfig"`
@@ -116,6 +123,8 @@ type loadOptions struct {
 	entry json.RawMessage
 	// unseen: see Record.Helpers.
 	unseen bool
+	// noLanguages: see Record.Languages.
+	noLanguages bool
 }
 
 // load reads a plugin's components from its listed files. A part that is
@@ -157,8 +166,8 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 			return nil, errors.New("conflicting manifests: both plugin.json and the marketplace entry list components")
 		}
 		extra = []json.RawMessage{entry.Skills, entry.Commands, entry.Agents}
-		if set(entry.Hooks) || set(entry.MCPServers) {
-			p.Problems = append(p.Problems, "hooks and MCP servers in the marketplace entry are ignored: the plugin has its own manifest")
+		if set(entry.Hooks) || set(entry.MCPServers) || set(entry.LSPServers) {
+			p.Problems = append(p.Problems, "hooks, MCP servers and language servers in the marketplace entry are ignored: the plugin has its own manifest")
 		}
 		if m.Version == "" {
 			m.Version = entry.Version
@@ -217,8 +226,17 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 		p.Servers = append(p.Servers, servers[n])
 	}
 
+	if t.has(".lsp.json") {
+		l.languages(json.RawMessage(`"./.lsp.json"`))
+	}
+	l.languages(m.LSPServers)
+	if o.noLanguages && len(p.Languages) > 0 {
+		p.Languages, p.languages = nil, nil
+		l.problem("its language servers do not run: you approved it before OnlyBash had them; look at it with: onlybash plugin update %s", p.ID)
+	}
+
 	for _, x := range []struct{ path, what string }{
-		{".lsp.json", "language servers"}, {"monitors/monitors.json", "monitors"}, {"output-styles", "output styles"},
+		{"monitors/monitors.json", "monitors"}, {"output-styles", "output styles"},
 		{"themes", "themes"}, {"workflows", "workflows"}, {"bin", "commands on PATH (bin/)"}, {".app.json", "apps"},
 	} {
 		if t.has(x.path) || t.hasDir(x.path) {
@@ -255,7 +273,7 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // empty reports a folder with nothing a plugin could contribute.
 func (p *Plugin) empty() bool {
-	return len(p.Skills)+len(p.Commands)+len(p.Servers)+len(p.Agents)+len(p.Hooks)+len(p.Problems)+len(p.Unsupported) == 0
+	return len(p.Skills)+len(p.Commands)+len(p.Servers)+len(p.Agents)+len(p.Hooks)+len(p.Languages)+len(p.Problems)+len(p.Unsupported) == 0
 }
 
 // vars are the path variables a plugin may use.
@@ -572,6 +590,54 @@ func (l *loader) servers(out map[string]Server, raw json.RawMessage) {
 				continue
 			}
 			out[name] = s
+		}
+	})
+}
+
+// languages reads language servers. One with the name of an earlier one takes
+// its place.
+func (l *loader) languages(raw json.RawMessage) {
+	l.each("lspServers", "manifest", raw, func(file string, obj json.RawMessage) {
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(obj, &m); err != nil {
+			l.problem("%s: %v", file, err)
+			return
+		}
+		for _, name := range sortedKeys(m) {
+			s, err := lsp.Parse(name, m[name])
+			if err != nil {
+				l.problem("language server %q in %s is not used: %v", name, file, err)
+				continue
+			}
+			s.Plugin = l.p.ID
+			line := "language server " + Clean(name) + " for " + quoted(sortedKeys(s.Languages)...) + ": runs " + quoted(append([]string{s.Command}, s.Args...)...)
+			for _, k := range sortedKeys(s.Env) {
+				line += " " + quoted(k+"="+s.Env[k])
+			}
+			if s.Folder != "" {
+				line += " in " + quoted(s.Folder)
+			}
+			for _, x := range []json.RawMessage{s.Options, s.Settings} { // they can name programs
+				if set(x) {
+					line += " with " + Clean(string(x))
+				}
+			}
+			rep := strings.NewReplacer(l.varPairs()...).Replace
+			s.Command, s.Folder = rep(s.Command), rep(s.Folder)
+			for i := range s.Args {
+				s.Args[i] = rep(s.Args[i])
+			}
+			env := maps.Clone(l.vars)
+			for k, v := range s.Env {
+				env[k] = rep(v)
+			}
+			s.Env = env
+			at := slices.IndexFunc(l.p.Languages, func(o *lsp.Server) bool { return o.Name == name })
+			if at < 0 {
+				l.p.Languages, l.p.languages = append(l.p.Languages, s), append(l.p.languages, line)
+			} else {
+				l.p.Languages[at], l.p.languages[at] = s, line
+			}
 		}
 	})
 }

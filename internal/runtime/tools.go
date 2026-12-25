@@ -301,7 +301,7 @@ var builtinNames = map[string]bool{
 	"auto_memory": true, "task": true, "send_message": true, "spawn_session": true, "session_status": true,
 	"exit_plan_mode": true, "enter_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
-	mcpToolName: true, resourcesName: true,
+	mcpToolName: true, resourcesName: true, lspToolName: true,
 	"task_create": true, "task_get": true, "task_list": true, "task_update": true,
 }
 
@@ -315,6 +315,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(e.editTool(cfg, ws))
 	} else {
 		r.register(e.imageTool(cfg, ws))
+	}
+	if cfg.Languages != nil && len(cfg.Languages.Servers) > 0 {
+		r.register(e.lspTool(cfg, ws))
 	}
 	r.register(e.transcriptTool(cfg, tr))
 	r.register(e.todoTool(cfg, ws))
