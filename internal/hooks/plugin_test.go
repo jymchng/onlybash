@@ -225,6 +225,29 @@ func TestPluginHookOptions(t *testing.T) {
 	if out := w.guarded(); out.Decision != Block || out.Reason != "$(echo no); x/s3cret" {
 		t.Fatalf("%+v", out)
 	}
+	// An approval from before OnlyBash had options (10) does not cover it.
+	path := filepath.Join(config.PluginStore().Root, "installed.json")
+	data, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(data), `"hook_version": 11`) {
+		t.Fatalf("%v %s", err, data)
+	}
+	w.write(path, strings.Replace(string(data), `"hook_version": 11`, `"hook_version": 10`, 1))
+	if h := first(); h.State != StateUnapproved || !strings.Contains(h.Problem, "onlybash plugin update "+guardID) {
+		t.Fatalf("%+v", h)
+	}
+	if out := w.guarded(); out.Reason != "" {
+		t.Fatalf("it ran: %+v", out)
+	}
+	g, err := config.PluginStore().PrepareUpdate(context.Background(), guardID)
+	if err != nil || g.Unchanged {
+		t.Fatalf("not asked again: %+v %v", g, err)
+	}
+	if err := config.UpdatePlugin(context.Background(), g); err != nil {
+		t.Fatal(err)
+	}
+	if out := w.guarded(); out.Decision != Block {
+		t.Fatalf("%+v", out)
+	}
 	if text := strings.Join(Describe(Load(w.project, nil).Sources[0]), "\n"); strings.Contains(text, "s3cret") {
 		t.Fatal(text)
 	}
