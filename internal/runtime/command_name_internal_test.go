@@ -10,8 +10,8 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 )
 
-// script puts an executable file at dir/name; no test runs it.
-func script(t *testing.T, dir, name string) string {
+// program puts an executable file at dir/name; no test runs it.
+func program(t *testing.T, dir, name string) string {
 	t.Helper()
 	p := filepath.Join(dir, name)
 	if goruntime.GOOS == "windows" {
@@ -34,7 +34,7 @@ func onPath(t *testing.T, dirs ...string) {
 func TestReadOnlyNeedsTheRealProgram(t *testing.T) {
 	root, sys := t.TempDir(), t.TempDir()
 	for _, n := range []string{"ls", "cat", "touch", "echo"} {
-		script(t, sys, n)
+		program(t, sys, n)
 	}
 	onPath(t, sys)
 	own := &Config{Workspace: root}
@@ -81,7 +81,7 @@ func TestReadOnlyNeedsTheRealProgram(t *testing.T) {
 		if !readOnlyCommand(ls+" -la", root) {
 			t.Error("the path the plain name leads to is the same program")
 		}
-		if other := script(t, t.TempDir(), "ls"); readOnlyCommand(other, root) {
+		if other := program(t, t.TempDir(), "ls"); readOnlyCommand(other, root) {
 			t.Error("another program called ls is not ls")
 		}
 		if !changesOwnFiles(own, filepath.Join(sys, "touch")+" a") {
@@ -95,9 +95,9 @@ func TestReadOnlyNeedsTheRealProgram(t *testing.T) {
 func TestReadOnlyWithProjectFoldersInPath(t *testing.T) {
 	root, sys := t.TempDir(), t.TempDir()
 	bin := filepath.Join(root, "node_modules", ".bin")
-	script(t, sys, "ls")
-	script(t, sys, "jq")
-	script(t, bin, "jq")
+	program(t, sys, "ls")
+	program(t, sys, "jq")
+	program(t, bin, "jq")
 	link := filepath.Join(t.TempDir(), "link")
 	linked := os.Symlink(root, link) == nil
 	check := func(name string, wantLs, wantJq bool, path ...string) {
@@ -126,7 +126,7 @@ func TestReadOnlyWithProjectFoldersInPath(t *testing.T) {
 // The same names in allow rules, session answers and the auto check.
 func TestAllowedNamesAreTheRealProgram(t *testing.T) {
 	root, sys := t.TempDir(), t.TempDir()
-	script(t, sys, "ls")
+	program(t, sys, "ls")
 	onPath(t, sys)
 	r := &PermissionRules{Allow: []string{"Bash(ls:*)", "Bash(npm test *)"}}
 	for cmd, want := range map[string]ruleDecision{
@@ -167,8 +167,8 @@ func TestAllowedNamesAreTheRealProgram(t *testing.T) {
 // Every mode that asks before a script asks before a script called ls.
 func TestScriptCalledLsAsksInEveryMode(t *testing.T) {
 	root, sys := t.TempDir(), t.TempDir()
-	script(t, root, "ls")
-	script(t, sys, "ls")
+	program(t, root, "ls")
+	program(t, sys, "ls")
 	onPath(t, sys)
 	e := NewEngine(Options{})
 	for _, mode := range []core.PermissionMode{core.PermManual, core.PermPlan, core.PermAcceptEdits, core.PermDontAsk} {
@@ -185,7 +185,7 @@ func TestScriptCalledLsAsksInEveryMode(t *testing.T) {
 // Commands that read run side by side unless an ask rule names them.
 func TestReadsRunSideBySideWithoutAskRule(t *testing.T) {
 	root, sys := t.TempDir(), t.TempDir()
-	script(t, sys, "cat")
+	program(t, sys, "cat")
 	onPath(t, sys)
 	e := NewEngine(Options{})
 	for _, mode := range []core.PermissionMode{core.PermAuto, core.PermManual, core.PermBypass} {

@@ -1,0 +1,13 @@
+$ onlybash -p run\ triage --permission-mode bypassPermissions 
+It did not start: {"error":"The workflow triage comes with the repository (/tmp/demo/.claude/workflows/triage.js) and the user has not allowed its content. Nobody can be asked here: they start it once in an interactive session and choose not to be asked again. Report that; do not run its steps another way.","ok":false}
+exit 0
+
+$ onlybash -p Use\ a\ tool\ in\ print\ mode:\ use\ a\ workflow\ for\ issues\ 12\ and\ 14 
+It did not start: {"error":"Auto mode could not check this action, so it was not run: its answer was not a clear yes or no. It needs the user's approval, and nobody can be asked here. This says nothing about the action itself: wait a moment and try once more, go on with what only reads, or tell the user.","ok":false}
+exit 0
+
+$ onlybash -p Use\ a\ tool\ in\ print\ mode:\ use\ a\ workflow\ for\ issues\ 12\ and\ 14 --permission-mode bypassPermissions 
+The workflow is over. It says: 1. Issue 14
+2. Issue 12
+exit 0
+

@@ -1,0 +1,30 @@
+✻ Brewed for 6s · 2.2k tokens · 1 workflow still running
+
+● Workflow "triage" finished · 4 agents · 11s · /workflows
+  shows it
+
+Thought for 0s
+
+● The workflow is over. Its answer is in the notice above.
+
+✻ Pondered for 0s · 1.1k tokens
+
+❯ /triage [12, 21]
+
+Thought for 4s
+
+● The workflow triage runs now.
+
+✻ Noodled for 4s · 1.1k tokens
+
+❯ /triage [12]
+
+✗ /triage: you said no, so it did not start
+────────────────────────────────────────────────────────────
+  Workflows
+
+  ❯ ● triage · running · 1/2 agents · 9s · 1.1k tokens
+    ✔ triage · completed · 4/4 agents · 11s · 3.4k tokens
+
+  ↑/↓ to select · enter to open · x to stop · esc to close
+

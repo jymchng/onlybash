@@ -46,6 +46,7 @@ type Server struct {
 	lastSeen   atomic.Int64 // unix nanos of the latest request
 	httpServer *http.Server
 	stopOnce   sync.Once // stopWork
+	leaving    *leaving  // workflows of conversations nobody has open
 	// budgetCommands are the runs of budgetExceededCommand.
 	budgetCommands commandRuns
 	closers        []func() error
@@ -288,6 +289,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.startInbox(ctx)
 	s.startWorkflows(ctx)
 	s.shells.SetOnNotice(s.turns.poke)
+	s.leaving = newLeaving(s)
+	s.closers = append(s.closers, s.leaving.close)
 	return s, nil
 }
 
@@ -369,7 +372,7 @@ func (s *Server) IdleFor() time.Duration {
 	if s.executor != nil && s.executor.Active() > 0 {
 		return 0
 	}
-	if s.turns.pending() > 0 || (s.shells != nil && s.shells.Watched() > 0) {
+	if s.turns.pending() > 0 || (s.shells != nil && (s.shells.Watched() > 0 || len(s.shells.RunningScripts()) > 0)) {
 		return 0
 	}
 	if s.HasSchedules() {
