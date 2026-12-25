@@ -514,3 +514,14 @@ func TestFlowCheckCommand(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+// The end of a run is an answer like any other: whole, and in Markdown.
+func TestFlowCompletedShowsWholeAnswer(t *testing.T) {
+	m := newModel(plainOpts())
+	m.flow = &flowState{}
+	text := "## Findings\n\n" + strings.Repeat("- one of **many** findings\n", 60) + "\nThe last word is PEAR."
+	row := ansi.Strip(m.flowRow(flowEv("workflow.completed", map[string]any{"summary": text, "goals": map[string]any{"verified": 2.0}})))
+	if strings.Count(row, "one of **many** findings") != 60 || !strings.Contains(row, "The last word is PEAR.") || strings.Contains(row, "…") {
+		t.Fatalf("not the whole answer:\n%s", row)
+	}
+}

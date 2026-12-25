@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/work
+
+❯ /effort s/goal-max --skip-clarify Explore this machine with three read-only subagents (hardware;
+  installed tools; folders of /usr) and give me a detailed report with a section and a table for
+  each.
+  ⎿  Unknown effort level "s/goal-max --skip-clarify explore this machine with three read-only
+     subagents (hardware; installed tools; folders of /usr) and give me a detailed report with a
+     section and a table for each.". Usage: /effort LEVEL [--session]. LEVEL is low, medium, high,
+     xhigh, max auto, or ultracode [on|off].
+
+❯ /effort high --session
+  ⎿  Set effort level to high for this session only: careful work on harder problems.
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
