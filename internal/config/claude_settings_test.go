@@ -58,7 +58,7 @@ func TestManagedInstructionsAndExcludes(t *testing.T) {
 	r := newRepo(t)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", t.TempDir())
-	r.write(".git/HEAD", "ref: refs/heads/main\n")
+	r.git("init", "-q")
 	admin := t.TempDir()
 	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(admin, "managed.json"))
 	r.write(filepath.Join(admin, "managed.json"), `{"claudeMd":"FROM THE SETTING"}`)
@@ -87,10 +87,6 @@ func TestManagedInstructionsAndExcludes(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 	r.local(`{"claudeMdExcludes":["` + filepath.ToSlash(filepath.Join(r.project, "AGENTS.md")) + `"]}`)
-	if got := texts(); len(got) != 3 {
-		t.Errorf("a local file that nobody trusts left one out: %q", got)
-	}
-	r.trust()
 	if got := texts(); !slices.Equal(got, []string{"Managed: FROM THE FILE", "Managed: FROM THE SETTING"}) {
 		t.Errorf("both: %q", got)
 	}

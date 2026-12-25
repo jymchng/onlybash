@@ -92,6 +92,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `MAX_MCP_OUTPUT_TOKENS` | same name | MCP tool output cap in tokens (default 25000) |
 | `ONLYBASH_MAX_TURNS` | `CLAUDE_CODE_MAX_TURNS` | cap on model turns per task |
 | `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | subagent nesting allowed (default 4) |
+| `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS` | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | agent teams: a conversation and its agents share one task list (default off) |
 | `ONLYBASH_SUBAGENT_MODEL` | `CLAUDE_CODE_SUBAGENT_MODEL` | model for new subagents (default: the parent's) |
 | `ONLYBASH_CONFIG_DIR` | `CLAUDE_CONFIG_DIR` | per-user directory (default ~/.onlybash); ONLYBASH_HOME wins |
 | `DEBUG` | same name | debug logging (when ONLYBASH_LOG_LEVEL is unset) |
@@ -327,7 +328,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ENABLE_TODO_TOOLS` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | ✅ `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS`: in bypass mode, remove the home folder, the disk or the working folder without asking (only from the environment onlybash is started in, never a settings file) |
 | `CLAUDE_CODE_EXIT_AFTER_STOP_DELAY` | — Agent SDK behaviour |
-| `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | — a Claude Code experiment |
+| `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | ✅ `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS`: agent teams: a conversation and its agents share one task list (default off) |
 | `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` | — a Claude Code experiment |
 | `CLAUDE_CODE_EXTRA_BODY` | ✅ `ONLYBASH_EXTRA_BODY`: JSON object merged into the top level of every model request body |
 | `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS` | — the read tool is capped by the run's max_tool_output |
@@ -564,4 +565,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-68 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+69 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
