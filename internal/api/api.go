@@ -64,6 +64,9 @@ type Server struct {
 	// compact serves POST /v1/sessions/{id}/compact. Optional.
 	compact SessionCompactor
 	// sessionHooks runs the SessionEnd and Notification hooks.
+	modelSwitch ModelSwitchHooks
+	// Interrupted hears how a turn is stopped, before CancelTask. Optional.
+	Interrupted  func(taskID string, by InterruptedBy)
 	sessionHooks func(context.Context, string, SessionHookRequest) (*SessionHookResult, error)
 	// extensions serves GET /v1/skills and GET /v1/mcp. Optional.
 	extensions Extensions

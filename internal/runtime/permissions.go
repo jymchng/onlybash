@@ -55,10 +55,12 @@ type Modes struct {
 	rules    map[string]map[string]bool
 	dirs     map[string]string // the folder rules are about
 	override map[string]bool
-	auto     map[string]*autoState // what auto mode blocked (auto_blocks.go)
-	said     map[string]*said      // what the person wrote (auto_judge.go)
-	held     map[string]bool       // questions whose time limit was lifted
-	unsaved  map[string]bool       // Save failed: the next Set tries again
+	// beforePlan is the mode from which the model turned plan mode on.
+	beforePlan map[string]core.PermissionMode
+	auto       map[string]*autoState // what auto mode blocked (auto_blocks.go)
+	said       map[string]*said      // what the person wrote (auto_judge.go)
+	held       map[string]bool       // questions whose time limit was lifted
+	unsaved    map[string]bool       // Save failed: the next Set tries again
 }
 
 // NewModes returns an empty registry.
@@ -111,6 +113,9 @@ func (r *Modes) set(sessionID string, m core.PermissionMode, override bool) erro
 	if override {
 		r.override[sessionID] = true
 	}
+	if m != core.PermPlan {
+		delete(r.beforePlan, sessionID)
+	}
 	r.mu.Unlock()
 	if r.Save == nil || same {
 		return nil
@@ -147,6 +152,29 @@ func (r *Modes) ClearCeilingOverride(sessionID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.override, sessionID)
+}
+
+// planned remembers the mode was, from which the model turned plan mode on.
+func (r *Modes) planned(sessionID string, was core.PermissionMode) {
+	if r == nil || sessionID == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.beforePlan == nil {
+		r.beforePlan = map[string]core.PermissionMode{}
+	}
+	r.beforePlan[sessionID] = was
+}
+
+// wasBeforePlan is that mode, "" when a person chose plan mode.
+func (r *Modes) wasBeforePlan(sessionID string) core.PermissionMode {
+	if r == nil {
+		return ""
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.beforePlan[sessionID]
 }
 
 func (r *Modes) allowed(sessionID, key string) bool {

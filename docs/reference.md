@@ -329,6 +329,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation`; `name` with [agent teams](agents.md#agent-teams) on | Start a subagent and get its answer; with `name`, a teammate that stays |
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
 | `ask_user_question` | `questions*` (1–4, each with `question`, `header`, `options`, `multiSelect`) | Ask the user multiple-choice questions (interactive sessions) |
+| `enter_plan_mode` | none | Turn plan mode on before a larger change; the main agent only |
 | `exit_plan_mode` | `plan*` | Present a plan for approval (plan mode) |
 | `skill` | `name*`, `file`, `args` | Load a skill's instructions or one of its files |
 | `web_search` | `query*`, `allowed_domains`, `blocked_domains` | Search the web ([web-tools.md](web-tools.md)) |
@@ -341,8 +342,8 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 
 `view_image` (`path*`) shows the model a PNG, JPEG, GIF or WebP file of the project, or one elsewhere whose full path you typed or dropped in this turn's prompt (at most 3,750,000 bytes and 8,000 pixels a side). The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)
 
-Which tools a run gets depends on the session: `ask_user_question` and
-`exit_plan_mode` only when someone is watching, `skill` only when skills
+Which tools a run gets depends on the session: `ask_user_question`,
+`enter_plan_mode` and `exit_plan_mode` only when someone is watching, `skill` only when skills
 exist, `finish` only in guided mode, the shell tools only with a shell
 registry. The permission mode decides which calls need approval
 ([configuration.md](configuration.md)).

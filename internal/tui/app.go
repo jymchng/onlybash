@@ -328,40 +328,41 @@ type model struct {
 	// was opened; previous is the one /clear left; modelFrom is the one whose
 	// /model choice the next one takes over; parked is what is shown of the
 	// agents of conversations left.
-	conv         int
-	convSince    time.Time
-	previous     string
-	modelFrom    string
-	parked       map[string]parkedAgents
-	answers      []string       // each turn's final answer, for /copy
-	ctxUsed      int            // context tokens of the last model call, for /context
-	answered     *lastAnswer    // what /model and /effort would cost (switch_cost.go)
-	switchAsk    *switchAsk     // the question about it
-	ctxLimit     int            // the autocompact threshold it is measured against
-	ctxParts     map[string]int // estimated tokens by category, for /context
-	saidCut      string         // the last warning about cut instructions
-	imports      []importRow    // what the last run's instruction files imported, for /context
-	statusText   string         // the statusLine command's last output
-	status       statusState
-	progressBar  bool // the terminal shows progress; progressOn is what it shows
-	progressOn   bool
-	background   chan bool         // the terminal's answers: a light background
-	notify       *notifier         // terminal notifications (PRD-072)
-	outChars     int               // model output this turn, for the working line's ↓ tokens
-	keymap       map[string]string // keybindings.json (keyFile.keys)
-	chordKey     string            // the first key of a chord bound there
-	chordKeyAt   time.Time
-	backgrounded *BackgroundedError // set by /background; Run returns it
-	moved        *MovedError        // set by /cd; Run returns it
-	moving       bool               // /cd asks, or is about to leave: nothing is sent
-	skillList    []skills.Skill     // this project's skills (extensions.go)
-	toldReplaced map[string]bool    // builtins whose replacement by the project was said (runSkill)
-	skillCmds    []slashCommand     // their slash-menu rows
-	mcpStatus    []mcp.Status       // MCP servers, as last fetched
-	shellMode    bool               // "!" typed on an empty prompt; see shell.go
-	shellRunning bool               // a shell-mode command is running
-	shellCancel  context.CancelFunc // stops it
-	ctxPercent   int                // context used, as a share of the auto-compact threshold
+	conv           int
+	convSince      time.Time
+	previous       string
+	modelFrom      string
+	parked         map[string]parkedAgents
+	answers        []string       // each turn's final answer, for /copy
+	ctxUsed        int            // context tokens of the last model call, for /context
+	answered       *lastAnswer    // what /model and /effort would cost (switch_cost.go)
+	switchAsk      *switchAsk     // the question about it
+	ctxLimit       int            // the autocompact threshold it is measured against
+	ctxParts       map[string]int // estimated tokens by category, for /context
+	saidCut        string         // the last warning about cut instructions
+	imports        []importRow    // what the last run's instruction files imported, for /context
+	statusText     string         // the statusLine command's last output
+	status         *statusState
+	statusRequests int  // answers of the model, for the status line
+	progressBar    bool // the terminal shows progress; progressOn is what it shows
+	progressOn     bool
+	background     chan bool         // the terminal's answers: a light background
+	notify         *notifier         // terminal notifications (PRD-072)
+	outChars       int               // model output this turn, for the working line's ↓ tokens
+	keymap         map[string]string // keybindings.json (keyFile.keys)
+	chordKey       string            // the first key of a chord bound there
+	chordKeyAt     time.Time
+	backgrounded   *BackgroundedError // set by /background; Run returns it
+	moved          *MovedError        // set by /cd; Run returns it
+	moving         bool               // /cd asks, or is about to leave: nothing is sent
+	skillList      []skills.Skill     // this project's skills (extensions.go)
+	toldReplaced   map[string]bool    // builtins whose replacement by the project was said (runSkill)
+	skillCmds      []slashCommand     // their slash-menu rows
+	mcpStatus      []mcp.Status       // MCP servers, as last fetched
+	shellMode      bool               // "!" typed on an empty prompt; see shell.go
+	shellRunning   bool               // a shell-mode command is running
+	shellCancel    context.CancelFunc // stops it
+	ctxPercent     int                // context used, as a share of the auto-compact threshold
 	// promptIn, promptCacheRead and promptCacheWrite sum the prompt tokens
 	// of this session's requests by how the provider billed them (PRD-044).
 	promptIn, promptCacheRead, promptCacheWrite int64
@@ -423,6 +424,7 @@ func (m *model) setUp(o *Options) {
 	m.provenance = &provenance{}
 	m.mentionCache = &mentionFileCache{n: -1}
 	m.notify = &notifier{}
+	m.status = &statusState{}
 	m.metrics = &viewMetrics{}
 	m.rc = &renderCache{}
 	m.launched = time.Now()
@@ -1639,6 +1641,16 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, m.showCatalog(msg)
 
 	case modelSetMsg:
+		if ask := client.AsksToSwitch(msg.err); ask != "" && m.picker != nil {
+			m.askSwitch(&switchAsk{title: "Change the model to " + msg.model + "?", text: ask,
+				keep: firstNonEmptyStr(m.picker.currentModel, m.opts.Model, "the model"),
+				yes:  func(m *model) tea.Cmd { return m.setModel(msg.provider, msg.model, msg.scope, true) },
+				no:   func(*model) tea.Cmd { return nil }})
+			return m, nil
+		}
+		for _, said := range msg.said {
+			m.history = append(m.history, m.styles.dim.Render("  "+termtext.Printable(said))+"\n")
+		}
 		if msg.err != nil {
 			if m.picker != nil {
 				m.picker.failed = "Could not switch. " + m.errText(msg.err, "press enter.")
@@ -2194,7 +2206,7 @@ func (m *model) interrupt() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
-		if err := c.CancelTask(ctx, taskID); err != nil && !client.IsConflict(err) {
+		if err := c.Interrupt(ctx, taskID, "stop"); err != nil && !client.IsConflict(err) {
 			return interruptFailMsg{err: err}
 		}
 		return nil
@@ -2673,7 +2685,7 @@ func (m *model) readContext(ev *core.Event) {
 		m.answered = nil // the summary is a new, short prompt
 	case "context.usage":
 		m.noteAnswer(ev)
-		m.status.noteUsage(ev.Data)
+		m.noteUsage(ev.Data)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).
 		in, _ := ev.Data["input_tokens"].(float64)
 		read, _ := ev.Data["cache_read_tokens"].(float64)

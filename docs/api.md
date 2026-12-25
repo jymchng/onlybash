@@ -290,7 +290,7 @@ replaced by `[API key]`.
 | `GET` | `/v1/tasks/{task_id}/events` | Event log (`?after_seq=&limit=`). |
 | `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream (`?after_seq=<n>`, or the `Last-Event-ID` header). |
 | `GET` | `/v1/tasks/{task_id}/result` | Final result, or `409` while running. |
-| `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. The task moves to `CANCELLED` and the run stops; every client watching it sees `task.cancelled`. The TUI's Esc and ctrl+c call it, so stopping a turn is recorded on the server rather than only in the terminal that stopped it. |
+| `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. The task moves to `CANCELLED` and the run stops; every client watching it sees `task.cancelled`. The TUI's Esc and ctrl+c call it, so stopping a turn is recorded on the server rather than only in the terminal that stopped it. For the `Interrupt` [hooks](configuration.md#hooks) `?via=terminal` names the conversation's own terminal, and `reason` is `stop` (the default), `permission_denied`, `rewind` or `other`; with `exit` none run. |
 | `POST` | `/v1/tasks/{task_id}/resume` | Resume from latest checkpoint: `202`, or `409` when the task has finished or is running, in this server or in another one on the same database. A run that ends, or a server that stops cleanly, lets go of its tasks at once. Only after a crash, on Postgres, does a task answer `409` until the dead server's lease on it lapses (`ONLYBASH_LEASE_TTL`, default 30s); then it resumes. |
 | `GET` | `/v1/tasks/{task_id}/artifacts` | Artifacts produced by the task. |
 | `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task (`?limit=&after=&order=`), or `404` if unknown. Answered from the store's parent index where available. |
@@ -414,7 +414,12 @@ session (the hub's ctrl+r); `""` clears it. Sessions carry `title` when set.
 session's future turns run on (the TUI's `/model` choice); an empty string
 falls back to the session's agent. The session's stored model wins over its
 agent's for its turns, compaction and goal checks, so it survives reattach and
-a daemon restart. Any of these fields may be sent; none is `400`, an unknown
+a daemon restart. A change of model runs the approved `PreModelSwitch` and
+`PostModelSwitch` [hooks](configuration.md#hooks); `"source"` (`command`, `picker`, else
+`sdk`) is for them. A hook that refuses it gives `409` with the code
+`model_switch_blocked`; one that wants a yes `model_switch_ask`, and then the same request
+with `"confirmed": true` goes through. `hook_messages` in the answer is what they have to say.
+Any of these fields may be sent; none is `400`, an unknown
 mode or unknown provider is `400`.
 
 ## Goals (`/goal`)
@@ -600,8 +605,12 @@ Two task metadata keys decide who answers a permission request:
   goes `WAITING_FOR_APPROVAL`, and `/v1/approvals/{id}/answer` (or a
   denial) resumes it. The TUI finds these through its subagent poll and
   shows them titled with the agent (`Bash command · @writer`).
-* `unattended = "true"` is set by `--bg`, by `spawn_session` and on background
-  subagents: auto mode then never asks about repeated blocks.
+* `unattended = "true"` is set by `--bg`, by `spawn_session`, on background
+  subagents and on turns that a message started: auto mode then never asks about
+  repeated blocks.
+* A turn that a message started (`message_from`) takes `interactive`,
+  `prompt_user` and `no_approval_queue` from the session's newest turn that a
+  client submitted, so it asks where that one would have.
 * `no_approval_queue = "true"` is set by the onlybash client (TUI and
   print mode) and copied to every child. Such a task gets no approval gate:
   an action that needs permission is asked of the person when someone can
@@ -709,7 +718,8 @@ options that may run a program or write a file, or exactly the line when it
 has one ([more](configuration.md#permissions)); for web fetches the host. Where nobody can answer (no interactive client, a
 subagent) the approval gate decides, or the action is refused. In `plan`
 the agent gets `exit_plan_mode`; approving the plan switches the session to
-`acceptEdits` or `manual` and emits `permission.mode {"mode":"…"}`.
+`acceptEdits` or `manual`, or back to `auto` or `bypassPermissions` when the agent came from
+there with `enter_plan_mode`, and emits `permission.mode {"mode":"…"}`.
 Subagents inherit the parent session's mode.
 
 With the command sandbox on, a `bash` call with `unsandboxed` asks to run outside

@@ -595,3 +595,26 @@ func TestDenyInsteadOfPromptingScope(t *testing.T) {
 		os.Remove(path)
 	}
 }
+
+// "!" in one file carves nothing out of another's rules, not even out of the
+// same rule there.
+func TestCarveOutStaysInItsFile(t *testing.T) {
+	r := newRepo(t)
+	r.user(`{"permissions":{"deny":["Read(*.env)"],"ask":["Read(*.key)","Read(!my.key)"]}}`)
+	r.shared(`{"permissions":{"deny":["Read(!a.env)","Read(*.env)","Read(!b.env)"],"ask":["Read(!c.key)"]}}`)
+	p := TaskPermissions(r.project, nil)
+	if want := []string{"Read(*.env)", "Read(!a.env)", "Read(*.env\x00b.env)", "Read(!b.env)"}; !slices.Equal(p.Deny, want) {
+		t.Errorf("deny %q, want %q", p.Deny, want)
+	}
+	if want := []string{"Read(*.key\x00my.key)", "Read(!my.key)", "Read(!c.key)"}; !slices.Equal(p.Ask, want) {
+		t.Errorf("ask %q, want %q", p.Ask, want)
+	}
+	for _, rule := range PermissionRules(r.project, nil) {
+		if strings.Contains(rule.Rule, "\x00") {
+			t.Errorf("/permissions shows %q", rule.Rule)
+		}
+	}
+	if got := RuleText("Read(*.env\x00b.env)"); got != "Read(*.env)" {
+		t.Error(got)
+	}
+}

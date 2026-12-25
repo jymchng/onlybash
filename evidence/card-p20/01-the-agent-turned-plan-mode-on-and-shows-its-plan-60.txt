@@ -1,0 +1,32 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p20/run60…
+
+❯ This is a larger change: split main.go
+
+● EnterPlanMode
+  ⎿  Completed
+
+
+
+
+────────────────────────────────────────────────────────────
+  Plan
+
+  Here is OnlyBash's plan:
+
+  1. Split main.go into two files
+  2. Run go build
+
+  Would you like to proceed?
+
+  ❯ 1. Yes, and use auto mode
+       Leave plan mode; auto mode goes on as before
+    2. Yes, and manually approve edits
+       Leave plan mode; each edit asks first
+    3. No, keep planning
+       Stay in plan mode
+    4. Type something else
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

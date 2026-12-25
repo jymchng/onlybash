@@ -8,8 +8,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# The linux/amd64 budget. Raising it is a reviewed change, not an accident.
-SIZE_BUDGET=19700000
+# The linux/amd64 budget. Raising it is a reviewed change, not an accident. The
+# owner raised it last on 2026-12-25, from 19,700,000, for new features.
+SIZE_BUDGET=21000000
 
 mode=report
 case "${1:-}" in
