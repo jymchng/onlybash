@@ -1,0 +1,44 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/run-2/…
+
+[38;5;205m[48;5;236m❯ [39mPlan the release [49m
+
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: Plan the release
+
+[38;5;245m✻ Brewed for 1s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/cd ../closed [49m
+[38;5;245m  ⎿  [38;5;203mNot moved to /tmp/run-2/closed:[39m
+     [38;5;203mthe deny rule[39m
+     [38;5;203mCd(//tmp/run-2/closed) refuses it.
+
+[38;5;205m[48;5;236m❯ [39m/cd ../other
+[38;5;245m[49m  ⎿  [38;5;203mNot moved: you did not trust[39m
+     [38;5;203m/tmp/run-2/other.[39m
+
+[38;5;205m[48;5;236m❯ [39mwait: think [49m
+
+[38;5;205m[48;5;236m❯ [39m/cd ../other
+[38;5;205m❯ [39mGo on there [49m
+[38;5;245m  ⎿  Queued · ctrl+x ctrl+s to send now[39m
+
+
+
+
+
+
+
+
+
+
+
+[38;5;205m✢[38;5;245m Marinating…[39m
+[38;5;245m  ⎿  Tip: Say "fan out subagents" to run work in parallel[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mP[0m[38;5;240mress up to edit queued messages[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m · esc to interrupt · ← for agents[39m
+

@@ -36,6 +36,14 @@ type Fake struct {
 	// AfterStream, when set, runs after the chunks were passed on and
 	// before CompleteStream returns (tests observe that text arrived first).
 	AfterStream func()
+	// Judge answers the requests of auto mode's judge, which use no turn of
+	// the script and are not in Requests; nil allows every call.
+	Judge func(req Request) (*Response, error)
+}
+
+// JudgeAllows is what a stand-in answers when auto mode's judge asks.
+func JudgeAllows() (*Response, error) {
+	return &Response{Message: Message{Role: RoleAssistant, Content: `{"decision":"allow"}`}}, nil
 }
 
 // Compile-time assertion that Fake can stream.
@@ -83,6 +91,12 @@ func (f *Fake) Name() string { return "fake" }
 func (f *Fake) Complete(ctx context.Context, req Request) (*Response, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if req.Judge {
+		if f.Judge != nil {
+			return f.Judge(req)
+		}
+		return JudgeAllows()
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
