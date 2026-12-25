@@ -1,0 +1,60 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · gpt-6-luna[39m
+[38;5;245m/work/rproj[39m
+
+[38;5;205m[48;5;236m❯ [39m/deep-research small: In which year was the Go programming language first announced publicly, and
+  in which year was Go 1.0 released?
+
+[38;5;245m[49mThought for 6s[39m
+
+[38;5;205m● [39mThe deep-research workflow is running; I’ll share its result when it finishes.The deep-research
+  workflow is running; I’ll share its result when it finishes.
+
+[38;5;245m✻ Brewed for 6s · 7.3k tokens[39m
+
+[38;5;42m●[39m Workflow "deep-research" finished · 9 agents · 51s · /workflows shows it
+
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mThe report says Go 1 was announced on March 28, 2012, but it does not answer what year Go was
+  first publicly announced. [1]
+
+  [1] Go 1 — The Go Programming Language Blog: https://go.dev/blog/go1
+
+[38;5;245m✻ Pondered for 1s · 7.5k tokens[39m
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;42m✔[39m deep-research · completed · 9/9 agents · 51s · 179.2k tokens
+
+  [38;5;37m❯[39m [38;5;42m✔[39m [38;5;37mPlan  1/1 agent[39m
+    [38;5;42m✔[39m Search  2/2 agents
+    [38;5;42m✔[39m Read  2/2 agents
+    [38;5;42m✔[39m Check  2/2 agents
+    [38;5;42m✔[39m Report  2/2 agents
+
+  [1mResult[0m
+  Go 1 was announced on March 28, 2012. [1]
+
+  Not answered by the sources:
+  - The year Go was first publicly announced.
+
+  Sources:
+  [1] Go 1 — The Go Programming Language Blog: https://go.dev/blog/go1
+
+  [38;5;245m↑/↓ to select · enter for its agents · s to save its script · ← for all runs · esc to close[39m
+

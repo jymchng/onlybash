@@ -286,7 +286,7 @@ func (s *scriptRun) call(ctx context.Context, out *lineWriter, c script.Call) (j
 	began := false
 	opts := DelegationOptions{
 		Description: name, Background: true, ToolCallID: s.callID, Isolation: cmp.Or(c.Isolation, "none"),
-		Model: c.Model, Schema: string(c.Schema), Script: s.workflow.Name,
+		Model: c.Model, Schema: string(c.Schema), MaxTurns: c.MaxTurns, Script: s.workflow.Name,
 		Started: func(t *core.Task) {
 			began = true
 			s.change(c.ID, func(a *ScriptAgent) { a.TaskID = t.ID })

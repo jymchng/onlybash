@@ -157,7 +157,7 @@ func withWorkflows(list []skills.Skill, all []saved.Workflow) []skills.Skill {
 		sk := skills.Skill{Name: w.Name, Description: w.Description, Scope: skills.ScopeUser, Plugin: w.Plugin,
 			UserInvocable: true, ArgumentHint: "[input]", Workflow: true}
 		if w.Bundled {
-			sk.Scope, sk.ArgumentHint = skills.ScopeBundled, "QUESTION"
+			sk.Scope, sk.ArgumentHint = skills.ScopeBundled, "[small:] QUESTION"
 		} else {
 			sk.File, sk.Dir, sk.Source = w.File, filepath.Dir(w.File), filepath.Dir(w.File)
 		}

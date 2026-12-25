@@ -3,9 +3,11 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -357,6 +359,69 @@ return 'RESULT ' + (good.n + 1) + ' ' + bad`
 	k := waitTask(t, w.srv, w.start("", "go", withMode("bypassPermissions")))
 	if got := w.heard(k.SessionID); !strings.Contains(got, "RESULT 5 failed") {
 		t.Fatal(got)
+	}
+}
+
+// An agent at its limit is told to answer with what it has, so that the limit
+// does not cost its work.
+func TestScriptAgentAnswersAtItsLimit(t *testing.T) {
+	src := `export const meta = {name: 'w', description: 'd'}
+const schema = {type: 'object', properties: {n: {type: 'number'}}, required: ['n']}
+const got = await agent('AGENT', {schema, maxTurns: 3})
+const deaf = await agent('AGENT deaf', {schema, maxTurns: 3}).catch(() => null)
+return 'RESULT ' + got.n + ' ' + deaf`
+	var asked atomic.Int32
+	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
+		if lastMessage(req) == "go" {
+			return toolCall("c1", "workflow", map[string]any{"script": src}), nil
+		}
+		deaf := slices.ContainsFunc(req.Messages, func(m model.Message) bool { return strings.HasPrefix(m.Content, "AGENT deaf") })
+		if !deaf && !slices.ContainsFunc(req.Messages, func(m model.Message) bool { return strings.HasPrefix(m.Content, "AGENT") }) {
+			return say("ok")
+		}
+		n := asked.Add(1)
+		if !deaf && strings.Contains(req.Messages[len(req.Messages)-1].Content, "This is your last step. Call structured_output now") {
+			return toolCall("s1", "structured_output", map[string]any{"n": n}), nil
+		}
+		return toolCall(fmt.Sprint("b", n), "bash", map[string]any{"command": "true"}), nil
+	})
+	k := waitTask(t, w.srv, w.start("", "go", withMode("bypassPermissions")))
+	if got := w.heard(k.SessionID); !strings.Contains(got, "RESULT 3 null") || asked.Load() != 6 {
+		t.Fatalf("%d requests: %s", asked.Load(), got)
+	}
+}
+
+// What /deep-research may cost stands in the question before it. Only the
+// person starts it: the model does not hear of it and cannot.
+func TestResearchAsksWithItsSize(t *testing.T) {
+	for args, want := range map[string]string{
+		"why?": "Size normal: up to 51 agents, usually about 260 model requests. Its agents end after 276 turns", "--size small why?": "Size small: up to 15 agents, usually about 50 model requests. Its agents end after 72 turns",
+	} {
+		w := newWakeHarness(t, scriptModel(nil, echo))
+		id := w.start("", "/deep-research "+args, withMode("manual"))
+		a := w.asked(id)
+		if q := a.Questions[0]; !strings.Contains(q.Question, want) || strings.Contains(q.Question, "up to 1000 agents") {
+			t.Errorf("%q: %+v", args, q)
+		}
+		w.answer(a, a.Questions[0].Options[len(a.Questions[0].Options)-1].Label)
+		waitTask(t, w.srv, id)
+	}
+	var told atomic.Value
+	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
+		for _, tool := range req.Tools {
+			if tool.Name == "workflow" && strings.Contains(tool.Description, "deep-research") {
+				t.Error("the model is offered it")
+			}
+		}
+		if lastMessage(req) == "go" {
+			return toolCall("c1", "workflow", map[string]any{"name": "deep-research", "args": "why?"}), nil
+		}
+		told.CompareAndSwap(nil, req.Messages[len(req.Messages)-1].Content)
+		return say("ok")
+	})
+	waitTask(t, w.srv, w.start("", "go", withMode("bypassPermissions")))
+	if got, _ := told.Load().(string); !strings.Contains(got, "only the user starts deep-research") || len(w.srv.shells.RunningScripts()) != 0 {
+		t.Errorf("it was told %q", got)
 	}
 }
 

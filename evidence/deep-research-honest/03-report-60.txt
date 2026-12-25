@@ -1,0 +1,36 @@
+
+✻ Pondered for 2s · 120 tokens
+
+● Workflow "deep-research" finished · 10 agents · 1s ·
+  /workflows shows it
+
+Thought for 0s
+
+● The report is there.
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+  ✔ deep-research · completed · 10/10 agents · 1s · 1.2k to…
+
+  ❯ ✔ Plan  1/1 agent
+    ✔ Search  1/1 agent
+    ✔ Read  2/2 agents
+    ✔ Check  4/4 agents
+    ✔ Report  2/2 agents
+
+  Result
+  Go 1 was released on 28 March 2012. [1]
+
+  Not answered by the sources:
+  - when Go was first announced
+
+  Not confirmed, and so not part of the answer:
+  - Go was first announced in 2009. (its pages do not say
+  it)
+
+  Sources:
+  [1] Go version 1 is released: https://go.dev/blog/go1
+
+  ↑/↓ to select · enter for its agents · s to save its
+  script · ← for all runs · esc to close
+

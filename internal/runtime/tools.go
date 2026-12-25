@@ -52,6 +52,8 @@ type DelegationOptions struct {
 	// Model and Schema are what a workflow's script asks for: the model the
 	// child runs on, and the JSON Schema of its answer.
 	Model, Schema string
+	// MaxTurns ends the child after so many model turns; 0 is no limit.
+	MaxTurns int
 	// Effort is the level the call asks for; TurnEffort the one that a skill
 	// gave the parent's turn.
 	Effort, TurnEffort string
