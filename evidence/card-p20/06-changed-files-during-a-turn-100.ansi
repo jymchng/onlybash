@@ -1,0 +1,32 @@
+[38;5;245m/data/workspace/wt/tmp-p20/r100/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: echo hello [49m
+
+[38;5;205m● [39mBash[38;5;245m(echo hello)[39m
+  [38;5;245m⎿ [39m [38;5;245mhello[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hello\n","
+  timed_out":false}
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: sleep 8 [49m
+
+[38;5;205m● [39mBash[38;5;245m(sleep 8)[39m
+[38;5;245m  FileChanged hook: .env changed: restart the dev server[39m
+
+[38;5;245m  ConfigChange hook: it refuses the change of[39m
+[38;5;245m  /data/workspace/wt/tmp-p20/r100/proj/.onlybash/settings.local.json. OnlyBash cannot keep the old[39m
+[38;5;245m  settings: undo the change in the file, or it counts from the next turn.[39m
+
+     [38;5;245m(ctrl+b to run in background)[39m
+
+[38;5;205m*[38;5;245m Cogitating…[39m
+[38;5;245m  ⎿  Tip: Say "fan out subagents" to run work in parallel[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · esc to interrupt · ← for agents[39m
+
