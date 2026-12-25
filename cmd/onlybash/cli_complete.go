@@ -44,13 +44,15 @@ var sessionArgCommands = map[string]bool{"attach": true, "stop": true, "kill": t
 
 // commandFlags are the flags offered after a dash.
 var commandFlags = map[string][]string{
-	"":        {"--continue", "--resume", "--print", "--bg", "--name", "--model", "--provider", "--permission-mode", "--add-dir", "--server", "--token", "--json", "--help", "--version", "--goal-max", "--goal-max-goals", "--skip-clarify", "--output-format", "--require-hooks"},
-	"hooks":   {"--json", "--file", "--user", "--hash"},
-	"respawn": {"--all", "--json"},
-	"trust":   {"--hash", "--revoke"},
-	"usage":   {"--days", "--json"},
-	"cleanup": {"--dry-run", "--json"},
-	"purge":   {"--dry-run", "--yes", "--interactive", "--json"},
+	"login":       {"--no-browser"},
+	"setup-token": {"--no-browser"},
+	"":            {"--continue", "--resume", "--print", "--bg", "--name", "--model", "--provider", "--permission-mode", "--add-dir", "--server", "--token", "--json", "--help", "--version", "--goal-max", "--goal-max-goals", "--skip-clarify", "--output-format", "--require-hooks"},
+	"hooks":       {"--json", "--file", "--user", "--hash"},
+	"respawn":     {"--all", "--json"},
+	"trust":       {"--hash", "--revoke"},
+	"usage":       {"--days", "--json"},
+	"cleanup":     {"--dry-run", "--json"},
+	"purge":       {"--dry-run", "--yes", "--interactive", "--json"},
 }
 
 const (

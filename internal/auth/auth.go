@@ -1,5 +1,4 @@
-// Package auth stores provider credentials in ~/.onlybash/auth.json (mode
-// 0600) and implements ChatGPT sign-in (OAuth, as the Codex CLI does it).
+// Package auth stores credentials in ~/.onlybash/auth.json (mode 0600) and implements ChatGPT sign-in (OAuth, as the Codex CLI does it).
 //
 // Two kinds of credential live there: API keys pasted by the user
 // (`onlybash auth login <provider>`), and ChatGPT OAuth sessions
@@ -12,6 +11,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -40,6 +40,9 @@ type Credential struct {
 	AccountID    string    `json:"account_id,omitempty"`
 	Email        string    `json:"email,omitempty"`
 	Plan         string    `json:"plan,omitempty"`
+
+	// Seen is, for the OnlyBash account, the latest time that a clock showed.
+	Seen time.Time `json:"seen,omitzero"`
 
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -71,6 +74,10 @@ func (s *Store) read() (fileShape, error) {
 	}
 	if err != nil {
 		return f, err
+	}
+	// Others could read it: a copy, or a umask of long ago.
+	if info, err := os.Stat(s.path); err == nil && info.Mode()&0o077 != 0 && runtime.GOOS != "windows" {
+		_ = os.Chmod(s.path, 0o600)
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
 		return f, errs.Errorf("%s: %w", s.path, err)
@@ -117,6 +124,24 @@ func (s *Store) Put(provider string, c Credential) error {
 	return s.write(f)
 }
 
+// Change lets change edit the credential of provider, and saves it when that
+// reports true. There is nothing to do without one.
+func (s *Store) Change(provider string, change func(*Credential) bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, err := s.read()
+	if err != nil {
+		return err
+	}
+	c, ok := f.Credentials[norm(provider)]
+	if !ok || !change(&c) {
+		return nil
+	}
+	c.UpdatedAt = time.Now().UTC()
+	f.Credentials[norm(provider)] = c
+	return s.write(f)
+}
+
 // Delete removes provider's credential; it reports whether one existed.
 func (s *Store) Delete(provider string) (bool, error) {
 	s.mu.Lock()
@@ -132,7 +157,8 @@ func (s *Store) Delete(provider string) (bool, error) {
 	return true, s.write(f)
 }
 
-// List returns stored provider names, sorted.
+// List returns stored provider names, sorted. The OnlyBash account is no
+// provider.
 func (s *Store) List() (map[string]Credential, []string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -141,7 +167,10 @@ func (s *Store) List() (map[string]Credential, []string, error) {
 		return nil, nil, err
 	}
 	names := make([]string, 0, len(f.Credentials))
-	for n := range f.Credentials {
+	for n, c := range f.Credentials {
+		if c.Type == "account" {
+			continue
+		}
 		names = append(names, n)
 	}
 	sort.Strings(names)

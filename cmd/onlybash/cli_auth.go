@@ -16,6 +16,7 @@ import (
 
 	"github.com/charmbracelet/x/term"
 
+	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/config"
 )
@@ -32,6 +33,8 @@ const authUsage = `Usage:
       --key KEY                          the key itself; other users and your shell's history
                                          can see it, so prefer the question or stdin
   onlybash auth logout PROVIDER          Remove a stored credential
+
+This is about model providers. For your OnlyBash account: onlybash login
 
 Credentials are kept in ~/.onlybash/auth.json (mode 0600). An API key in the
 environment (e.g. OPENAI_API_KEY) or in settings.json takes precedence.`
@@ -192,7 +195,7 @@ func loginNext(name string, w io.Writer) {
 func chatgptLogin(ctx context.Context, device bool, stdout io.Writer) (auth.Credential, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
-	if !device && canOpenBrowser() {
+	if !device && account.CanOpenBrowser() {
 		fmt.Fprintln(stdout, "Opening your browser to sign in to ChatGPT…")
 		cred, err := auth.BrowserLogin(ctx, func(u string) {
 			if err := openBrowser(u); err != nil {
@@ -212,24 +215,6 @@ func chatgptLogin(ctx context.Context, device bool, stdout io.Writer) (auth.Cred
 	}
 	fmt.Fprintf(stdout, "To sign in, open this page on any device:\n\n  %s\n\nand enter the code:\n\n  %s\n\nWaiting for approval… (ctrl+c to cancel)\n", dc.VerifyURL, dc.UserCode)
 	return auth.PollDeviceLogin(ctx, dc)
-}
-
-// canOpenBrowser reports whether this looks like a desktop session rather
-// than a headless or remote (SSH) one.
-func canOpenBrowser() bool {
-	if os.Getenv("SSH_CONNECTION") != "" || os.Getenv("SSH_TTY") != "" {
-		return false
-	}
-	switch runtime.GOOS {
-	case "darwin", "windows":
-		return true
-	default:
-		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
-			return false
-		}
-		_, err := exec.LookPath("xdg-open")
-		return err == nil
-	}
 }
 
 func openBrowser(u string) error {

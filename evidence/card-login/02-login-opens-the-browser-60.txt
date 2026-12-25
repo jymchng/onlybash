@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/…
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Login
+
+  Opening browser to sign in…
+
+  Browser didn't open? Use the address below to sign in (c
+  to copy)
+
+http://127.0.0.1:8791/auth/cli?challenge=MCoAvFTU3x5vj8qtsgQ
+AmRC-N0gJIKDUHLddFoQM4mI&state=7rxHfS4UHPrWbLF7Mnoftj9KJi7bo
+XPBK7KhWtFqX-o
+
+  Paste code here if prompted > █
+
+  Esc to cancel
+

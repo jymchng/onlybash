@@ -64,6 +64,8 @@ var slashCommands = []slashCommand{
 	{Name: "/reload-plugins", Description: "Say What Changed in Plugins and Load It"},
 	{Name: "/reload-skills", Description: "Pick Up Skills Added or Changed on Disk"},
 	{Name: "/debug", Description: "Turn On the Debug Log and Let the Model Look for the Cause", Hint: "[what is wrong]"},
+	{Name: "/login", Description: "Sign In to Your OnlyBash Account With Google or GitHub"},
+	{Name: "/logout", Description: "Sign Out of Your OnlyBash Account"},
 	{Name: "/doctor", Description: "Check the Installation and Settings"},
 	{Name: "/schedule", Description: "List Scheduled Prompts, or Add One (/schedule add …)"},
 	{Name: "/restart-daemon", Description: "Restart the Background Daemon on This Build"},

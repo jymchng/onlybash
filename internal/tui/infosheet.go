@@ -331,6 +331,7 @@ func (m *model) statusTab() []string {
 		{"cwd", cwd},
 		{"Server", server},
 		{"Control socket", m.controlSocketLabel(session)},
+		{"Login", loginLabel()},
 		{"Agent", agentID},
 		{"Model", shownModel},
 		{"Effort", m.effortFor(shownProvider, shownModel).String()},

@@ -1,0 +1,30 @@
+To sign in, open this address in a browser, on any computer:
+
+http://127.0.0.1:8791/auth/cli?challenge=yHqVaZ5lwaBA7CHf9QC
+SGh7urbYvO_sED_BBodPGezg&kind=automation&state=z_wUk1yK2-0Dy
+0iLZQ1tlDjtjXKAGG6-zihhk2O2cPc
+
+Paste code here if prompted > code-1
+
+Your token for automation, for Test Person (person@example.c
+om), valid until 25 December 2027:
+
+
+Keep it like a password: it is not shown again. Use it with:
+ export ONLYBASH_LOGIN_TOKEN=<token>
+-rw-rw-r--
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
@@ -37,6 +38,13 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "Path: %s\n", exe)
 	}
 	fmt.Fprintf(stdout, "Home: %s\n", config.Home())
+
+	fmt.Fprintln(stdout, "\nAccount")
+	if a, err := account.Current(config.Home()); err != nil {
+		fmt.Fprintf(stdout, "- %v (onlybash login)\n", err)
+	} else {
+		fmt.Fprintf(stdout, "- Signed in as %s, %s, %s\n", a, a.Method(), a.Until())
+	}
 
 	fmt.Fprintln(stdout, "\nSettings")
 	for _, p := range append([]string{config.ManagedSettingsPath()}, config.SettingsPaths()...) {

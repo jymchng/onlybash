@@ -121,6 +121,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_API_KEY` | (OnlyBash's own) | key for the active provider |
 | `ONLYBASH_BASE_URL` | (OnlyBash's own) | base URL for the active provider |
 | `ONLYBASH_SERVER` | (OnlyBash's own) | OnlyBash API URL to use instead of the per-user daemon |
+| `ONLYBASH_LOGIN_TOKEN` | (OnlyBash's own) | login of your OnlyBash account for scripts and CI, from `onlybash setup-token`; no command gets it |
 | `ONLYBASH_API_TOKEN` | (OnlyBash's own) | bearer token for the API |
 | `ONLYBASH_API_ADDR` | (OnlyBash's own) | listen address of `onlybash server` |
 | `ONLYBASH_DATA_DIR` | (OnlyBash's own) | where sessions and state are kept |
@@ -578,4 +579,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-76 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+77 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

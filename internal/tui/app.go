@@ -220,6 +220,7 @@ type model struct {
 	spending                          *spendingView // in /usage
 	info                              *infoSheet    // /status, /usage, /goal sheet
 	mcpPanel                          *mcpSheet     // the /mcp panel
+	login                             *loginSheet   // the /login panel
 	hooksPanel                        *hooksSheet   // the /hooks panel
 	permPanel                         *permSheet    // the /permissions dialog
 	permBlocks                        []permBlock   // "Recently blocked" in /permissions
@@ -1878,6 +1879,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case hooksLoadedMsg:
 		m.applyHooks(msg)
+		return m, nil
+
+	case loginMsg:
+		m.applyLogin(msg)
 		return m, nil
 
 	case mcpAuthMsg:

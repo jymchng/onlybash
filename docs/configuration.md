@@ -6,7 +6,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | Path | What |
 | --- | --- |
 | `settings.json` | User settings (`onlybash config init` writes a starter one; `onlybash config set` edits it). |
-| `auth.json` | Stored credentials: API keys and the ChatGPT session (mode 0600). |
+| `auth.json` | Stored credentials: API keys, the ChatGPT session and your [OnlyBash account](account.md) (mode 0600). |
 | `daemon.lock` | The running per-user daemon: pid, version, URL, start time, who started it. |
 | `daemon/control.key` | Bearer token for the daemon (0600). |
 | `daemon.log` | The daemon's log (`onlybash logs`). |
@@ -836,6 +836,7 @@ client per provider.
 
 ```sh
 onlybash auth                              # what is configured, from where (keys masked)
+# Model providers. For your OnlyBash account: onlybash login (account.md)
 onlybash auth login codex                # ChatGPT subscription via OAuth
 onlybash auth login codex --device-auth  # always use a device code
 onlybash auth login openrouter             # store an API key (prompted without echo)

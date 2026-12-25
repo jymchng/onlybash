@@ -1,0 +1,96 @@
+package main
+
+import (
+	"bytes"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/jymchng/onlybash/internal/account"
+	"github.com/jymchng/onlybash/internal/account/accounttest"
+	"github.com/jymchng/onlybash/internal/sandbox"
+)
+
+// visitor opens the address that a sign-in prints and pastes what it shows.
+type visitor struct {
+	mu    sync.Mutex
+	out   bytes.Buffer
+	in    *io.PipeWriter
+	first string // pasted before
+}
+
+func (v *visitor) Write(p []byte) (int, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.out.Write(p)
+	if strings.Contains(string(p), "Paste code here") {
+		text := v.first
+		if v.first = ""; text == "" {
+			for _, line := range strings.Split(v.out.String(), "\n") {
+				if strings.HasPrefix(line, "http") {
+					if resp, err := http.Get(line); err == nil {
+						b, _ := io.ReadAll(resp.Body)
+						resp.Body.Close()
+						text = string(b)
+					}
+				}
+			}
+		}
+		go func() { _, _ = io.WriteString(v.in, text+"\n") }()
+	}
+	return len(p), nil
+}
+
+func TestLoginWithACode(t *testing.T) {
+	_, stop := accounttest.Start()
+	defer stop()
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	r, w := io.Pipe()
+	defer w.Close()
+	v := &visitor{in: w, first: "wrong"}
+	token, a, err := signIn(account.Person, true, r, true, v)
+	if err != nil || a.Email != "person@example.com" {
+		t.Fatal(a, err)
+	}
+	if out := v.out.String(); !strings.Contains(out, "invalid_code") || strings.Contains(out, token) || strings.Contains(out, "port=") {
+		t.Errorf("shown:\n%s", out)
+	}
+	if _, err := account.Save(home, token); err != nil {
+		t.Fatal(err)
+	}
+	var out, errb bytes.Buffer
+	if code := runCLI([]string{"auth"}, &out, &errb); code != 0 || strings.Contains(out.String(), "account") {
+		t.Errorf("auth lists it as a provider:\n%s", out.String())
+	}
+	out.Reset()
+	if code := runCLI([]string{"logout"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "Successfully logged out") {
+		t.Errorf("%d %s%s", code, out.String(), errb.String())
+	}
+	if data, _ := os.ReadFile(filepath.Join(home, "auth.json")); strings.Contains(string(data), token) {
+		t.Error("the token is still in the file")
+	}
+}
+
+// A command of the agent cannot sign in, sign out or print a token.
+func TestLoginIsThePersons(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	t.Setenv(sandbox.InCommand, "1")
+	for _, cmd := range []string{"login", "logout", "setup-token"} {
+		var out, errb bytes.Buffer
+		if code := runCLI([]string{cmd}, &out, &errb); code != exitError || !strings.Contains(errb.String(), "only you can do this") {
+			t.Errorf("%s: %d %s", cmd, code, errb.String())
+		}
+	}
+}
+
+func TestLoginOfAProviderIsElsewhere(t *testing.T) {
+	var out, errb bytes.Buffer
+	if code := runCLI([]string{"login", "codex"}, &out, &errb); code != exitUsage || !strings.Contains(errb.String(), "onlybash auth login codex") {
+		t.Errorf("%d %s", code, errb.String())
+	}
+}

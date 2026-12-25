@@ -13,6 +13,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -242,7 +243,9 @@ func configEnv(args []string, stdout, stderr io.Writer) int {
 			cc = "same"
 		}
 		set := ""
-		if val, ok := os.LookupEnv(v.Name); ok {
+		if v.Name == account.TokenVar && len(account.Env()) > 0 { // taken out at the start
+			set = "yes (hidden)"
+		} else if val, ok := os.LookupEnv(v.Name); ok {
 			set = "yes"
 			if secretVar(v.Name) || len(val) > 24 {
 				set = "yes (hidden)"
