@@ -2590,6 +2590,10 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.applyAgentRowEvent(ev)
 		m.applySubagentEvent(ev)
 		return m, tea.Batch(m.readEvent(), m.ensurePolling(), m.wakeForAgents())
+	case core.EventHostRefused:
+		host, _ := ev.Data["host"].(string)
+		m.turnBlocked = true
+		m.toast, m.toastUntil = "The sandbox refused a connection to "+shownText(host)+" · /permissions", time.Now().Add(8*time.Second)
 	case "session.notice_delivered":
 		// A session this one spawned finished its turn (spawn_session).
 		m.showSessionNotice(ev)

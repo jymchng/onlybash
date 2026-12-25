@@ -2102,7 +2102,11 @@ executor writes and reaches (PRD-060). It is off by default.
     "denyRead": ["~/.netrc"],
     "allowRead": ["~/.aws"]           // opens a login that is hidden by default
   },
-  "credentials": {"preset": "standard"} // standard: hide the usual logins | none
+  "credentials": {"preset": "standard"}, // standard: hide the usual logins | none
+  "network": {                        // hosts, while sandboxNetwork is not set
+    "allowedDomains": ["github.com", "*.npmjs.org"],
+    "deniedDomains": []
+  }
 }
 ```
 
@@ -2126,8 +2130,8 @@ executor writes and reaches (PRD-060). It is off by default.
   effect. With `protectGit: "all"` these Git folders are read-only as a whole.
   Commands can still create `commondir` and `rebase-merge` there: see
   [SECURITY.md](../SECURITY.md#known-limitations).
-* **Network** is off unless `sandboxNetwork` or the agent's `sandbox.network` is
-  on. Off means none at all, including localhost. On hides the Unix sockets
+* **Network**: only the [hosts you allow](#allowed-hosts), unless `sandboxNetwork` or the agent's `sandbox.network` is
+  on, which opens it as a whole. With `sandboxNetwork: false` there is none at all. On hides the Unix sockets
   that exist when a command starts, and needs Linux 6.12 (Landlock ABI 6).
 * **Fail closed.** Each new policy is tried first. If it cannot be enforced, or
   the setting is not valid, the task fails with the reason and no command runs.
@@ -2135,16 +2139,16 @@ executor writes and reaches (PRD-060). It is off by default.
 * **Who can set it.** User and managed settings only. A project's `sandbox` is
   not used (`onlybash config` says so), and a project
   cannot turn the network on. A user can make a managed sandbox stricter, not
-  looser; a managed `allowWrite` replaces the user's. Logins hidden by default are
-  the exception: see [below](#hidden-logins).
+  looser; a managed `allowWrite` replaces the user's. Logins hidden by default and
+  hosts are the exceptions: see [Hidden logins](#hidden-logins) and [Allowed hosts](#allowed-hosts).
 * **Where it applies.** Local runs and their subagents, in every permission
   mode, bypass included. Docker, MCP servers and commands you type yourself are not affected.
 * Claude Code's `sandbox` object, which has no `mode`, counts when it says
   `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`,
-  `denyRead` and `allowRead` and `credentials.preset` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
+  `denyRead` and `allowRead`, `credentials.preset`, `network.allowedDomains` and
+  `network.deniedDomains` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
   and `autoAllowBashIfSandboxed` are `allowUnsandboxed` and `autoAllow` (off unless
-  set). What it has besides, such as `network.allowedDomains` and `credentials.files`, is named at the start:
-  sandboxed commands have no network unless `sandboxNetwork` is on.
+  set). What it has besides, such as `network.strictAllowlist` and `credentials.files`, is named at the start.
 * `failIfUnavailable` says what happens where there is no sandbox. `true`: OnlyBash
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
   Code: commands run without one, and the start says so. With `mode` and without the
@@ -2194,7 +2198,7 @@ where programs usually keep keys and sign-ins. They are Claude Code's:
   "none"}` opens them all. Every sandboxed command can then read them.
 * `allowRead` also opens a path inside a folder that `denyRead` hides. For the same
   path `denyRead` wins. OnlyBash's own keys stay hidden whatever it says.
-* **git over SSH** needs the network on and your key: put the key file, and
+* **git over SSH** needs `sandboxNetwork` on and your key: put the key file, and
   `~/.ssh/config` if you have one, in `allowRead`, or let the agent ask to run that
   command outside. A sandboxed command cannot use an ssh agent: its socket is
   hidden, as every other.
@@ -2209,6 +2213,39 @@ where programs usually keep keys and sign-ins. They are Claude Code's:
   your own keep hidden.
 * With [`/sandbox`](tui.md) these keys count from your settings too, if the object
   there has a `mode` (`"off"` will do).
+
+### Allowed hosts
+
+With the sandbox on and `sandboxNetwork` not set, commands connect only to the hosts in
+`sandbox.network.allowedDomains`. Every other host is refused at once, with a message
+that names the setting.
+
+* **After the turn** a note above the prompt offers the host that was refused last:
+  `ctrl+x o` allows it for this session, `ctrl+x y` always, in your `settings.json`.
+  The agent is then told to run again what needs it. `/permissions`, Recently blocked,
+  has all of them. Restarting the daemon forgets what was allowed for a session.
+* **Nobody is asked** in `-p` and in the background: the host stays refused, and the
+  message says what to add to `allowedDomains`. One that a subagent wanted is in
+  `/permissions`. Bypass mode does not open hosts either.
+* **An entry** is a host (`example.com`, only that one), `*.example.com` for everything
+  below it, or an address, with `:443` for one port only. `deniedDomains` wins over
+  `allowedDomains`. The lists of your settings and the managed ones are added up. A
+  project's are not used, and `--settings` can deny a host but not allow one that a
+  sandbox of yours does not.
+* **How it works.** Each command has a network of its own with nothing in it but a
+  proxy of OnlyBash, which `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY` name. git over
+  HTTPS, curl, npm, pip and go use it. Programs that do not, such as `ssh`, `dig` and
+  most database clients, cannot connect: let the agent ask to run them outside, or set
+  `sandboxNetwork`. A server that a command starts can be reached by that command only,
+  and Unix sockets cannot be used.
+* The proxy goes by the name a program asks for and does not look into encrypted
+  traffic, so allow only hosts you trust with what a command can read. A name that leads
+  to this computer needs its address in the list too, such as `127.0.0.1:3000`. Without
+  a port, `127.0.0.1` opens every server on this computer, also when you allow it after a turn.
+* With `sandboxNetwork: true` everything is open; with a `deniedDomains` list then too
+  everything but those and this computer's own addresses, through the same proxy.
+* Not with `"backend": "landlock"`, where the network is on or off, nor for a command in
+  a read-only sandbox in plan mode, which has none.
 
 ### Leaving the sandbox
 
@@ -2269,6 +2306,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
 | `disableBundledSkills` | the same: none of the [skills that come with OnlyBash](skills-and-mcp.md#bundled-code-review-and-security-review) |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
+| `sandbox.network.allowedDomains`, `deniedDomains` | the same, from your settings and the managed ones ([Allowed hosts](#allowed-hosts)) |
 | `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | the same, from your settings and the managed ones ([Hidden logins](#hidden-logins)) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |

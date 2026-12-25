@@ -14,12 +14,12 @@ import (
 const supported = false
 
 // guard follows one confined command's start.
-type guard struct{}
+type guard struct{ proxy *proxy }
 
-func attach(*exec.Cmd, []string, *Plan) (*guard, error) { return nil, errUnsupported() }
-func (*guard) started() error                           { return errUnsupported() }
-func (*guard) startFailed(err error) error              { return err }
-func (*guard) close()                                   {}
+func attach(*exec.Cmd, []string, *Plan, Hosts) (*guard, error) { return nil, errUnsupported() }
+func (*guard) started() error                                  { return errUnsupported() }
+func (*guard) startFailed(err error) error                     { return err }
+func (*guard) close()                                          {}
 
 func probePlan(context.Context, []string, *Plan) error { return errUnsupported() }
 func readNoLinks(string) ([]byte, error)               { return nil, errUnsupported() }

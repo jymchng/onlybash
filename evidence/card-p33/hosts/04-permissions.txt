@@ -1,0 +1,36 @@
+✻ Brewed for 0s · 240 tokens
+
+  ⎿  Commands may connect to 127.0.0.1 in this session
+
+❯ Commands in the sandbox may connect to 127.0.0.1 now. Run again what needs it.
+
+Thought for 0s
+
+● Hello from the stand-in. You said: ndbox may connect to 127.0.0.1 now. Run again what needs it.
+
+✻ Pondered for 0s · 120 tokens
+
+❯ run: curl -sS --noproxy '' http://127.0.0.1:29673/ http://example.test/
+
+● Bash(curl -sS --noproxy '' http://127.0.0.1:29673/ http://example.test/)
+  ⎿  a page of the server
+     OnlyBash's sandbox: example.test is not among the hosts that commands may connect to
+     (sandbox.network.allowedDomains in /data/workspace/wt/tmp-p33/w/home/.onlybash/settings.json)
+Thought for 1s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":891,"exit_code":0,"hosts_refused":{"hosts":["example.test"],"note":"The sandbox
+  does not let commands connect to these hosts, because the user has not allowed them. Do not look
+  for anot
+
+✻ Noodled for 1s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny   Workspace   Auto mode
+  Tool calls refused in this conversation, newest first.
+  ❯ Network(example.test)
+
+    example.test
+    Sandbox: a command wanted to connect to this host, which you have not allowed.
+  ↑/↓ to navigate · r to allow it in this session and retry · enter to allow it for later · esc to
+  close
+

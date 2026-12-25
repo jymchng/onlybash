@@ -28,6 +28,9 @@ const (
 	offArgs = 16
 
 	afUnix        = 1
+	afInet        = 2
+	afInet6       = 10
+	afNetlink     = 16
 	sockStream    = 1
 	sockSeqpacket = 5
 
@@ -74,8 +77,10 @@ var (
 
 // filter builds the program. Denied calls fail with EPERM; a call through
 // another architecture's entry (a 32-bit program) ends the process, since its
-// numbers mean something else.
-func (s syscalls) filter(network bool) []bpfInsn {
+// numbers mean something else. proxy, with network off, is for a command with
+// a network of its own: it may use that one, and no Unix socket but a pair,
+// since those could lead out.
+func (s syscalls) filter(network, proxy bool) []bpfInsn {
 	ret := func(v uint32) bpfInsn { return bpfInsn{Code: bpfRet, K: v} }
 	eperm := ret(retErrno | errPERM)
 	arg := func(i int) bpfInsn { return bpfInsn{Code: bpfLoad, K: uint32(offArgs + 8*i)} } // low half
@@ -103,17 +108,26 @@ func (s syscalls) filter(network bool) []bpfInsn {
 	on(s.clone3, ret(retErrno|errNOSYS))
 	// Typing into the terminal the server was started from.
 	on(s.ioctl, arg(1), bpfInsn{Code: bpfJeq, Jt: 1, K: ioctlTIOCSTI}, bpfInsn{Code: bpfJeq, Jf: 1, K: ioctlTIOCLINUX}, eperm, ret(retAllow))
-	if !network {
+	// Only connected Unix sockets. A datagram one could be given any
+	// address with sendmsg, whose arguments a filter cannot read.
+	connected := []bpfInsn{
+		arg(1), {Code: bpfAnd, K: 0xf},
+		{Code: bpfJeq, Jt: 2, K: sockStream},
+		{Code: bpfJeq, Jt: 1, K: sockSeqpacket},
+		eperm, ret(retAllow),
+	}
+	switch {
+	case network:
+	case proxy:
+		// Of netlink only the first protocol, which lists the own addresses.
+		on(s.socket, arg(0),
+			bpfInsn{Code: bpfJeq, Jt: 5, K: afInet}, bpfInsn{Code: bpfJeq, Jt: 4, K: afInet6},
+			bpfInsn{Code: bpfJeq, Jf: 2, K: afNetlink}, arg(2), bpfInsn{Code: bpfJeq, Jt: 1, K: 0},
+			eperm, ret(retAllow))
+		on(s.socketpair, connected...)
+	default:
 		for _, nr := range s.net {
 			on(nr, eperm)
-		}
-		// Only connected Unix sockets. A datagram one could be given any
-		// address with sendmsg, whose arguments a filter cannot read.
-		connected := []bpfInsn{
-			arg(1), {Code: bpfAnd, K: 0xf},
-			{Code: bpfJeq, Jt: 2, K: sockStream},
-			{Code: bpfJeq, Jt: 1, K: sockSeqpacket},
-			eperm, ret(retAllow),
 		}
 		on(s.socket, append([]bpfInsn{arg(0), {Code: bpfJeq, Jt: 1, K: afUnix}, eperm}, connected...)...)
 		on(s.socketpair, connected...)
