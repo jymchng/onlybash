@@ -1,0 +1,39 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-p32/h60/h…
+
+[38;5;214m⚠ requiredMaximumVersion in[39m
+[38;5;214m  /data/workspace/wt/tmp-p32/h60/home/managed.json has no[39m
+[38;5;214m  effect in OnlyBash. Install the version that you allow[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort high --session [49m
+[38;5;245m  ⎿  Set effort level to high for this session only: careful
+[39m     [38;5;245mwork on harder problems. In force now: high (chosen in[39m
+     [38;5;245mthis session), which runs as low on this model.[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m · ← for agents[39m

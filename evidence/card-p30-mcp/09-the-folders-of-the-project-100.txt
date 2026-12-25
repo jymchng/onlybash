@@ -1,0 +1,34 @@
+❯ call: mcp__calendar__choices
+
+● calendar - choices (MCP)
+
+● Answered the MCP server calendar:
+  ⎿  · What should the release have? Tell → Mailing list
+     · What should the release have? Parts → binaries, container image
+
+  ⎿  The server got {"action": "accept", "content": {"notify": ["m"], "parts": ["binaries",
+     "container image"]}}
+Thought for 7s, used 1 tool
+
+● The tool said: {"content":"The server got {\"action\": \"accept\", \"content\": {\"notify\":
+  [\"m\"], \"parts\": [\"binaries\", \"container image\"]}}","ok":true,"server":"calendar"}
+
+✻ Noodled for 7s · 240 tokens
+
+❯ call: mcp__calendar__folders
+
+● calendar - folders (MCP)
+  ⎿  The server got {"roots": [{"name": "proj", "uri": "file:///work/proj"},
+     {"name": "libs", "uri": "file:///work/libs"}]}
+Thought for 0s, used 1 tool
+
+● The tool said: {"content":"The server got {\"roots\": [{\"name\": \"proj\", \"uri\":
+  \"file:///work/proj\"}, {\"name\": \"libs\", \"uri\":
+  \"file:///work/libs\"}]}","ok":true,"server":"calendar"}
+
+✻ Brewed for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

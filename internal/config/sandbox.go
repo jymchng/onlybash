@@ -33,6 +33,8 @@ type SandboxSettings struct {
 	FailIfUnavailable *bool `json:"failIfUnavailable,omitempty"`
 	// Filesystem adds paths, absolute or starting with ~/.
 	Filesystem SandboxFilesystem `json:"filesystem,omitzero"`
+	// Credentials is Claude Code's key of that name.
+	Credentials SandboxCredentials `json:"credentials,omitzero"`
 }
 
 // SandboxFilesystem is settings "sandbox.filesystem".
@@ -40,7 +42,24 @@ type SandboxFilesystem struct {
 	AllowWrite []string `json:"allowWrite,omitempty"`
 	DenyWrite  []string `json:"denyWrite,omitempty"`
 	DenyRead   []string `json:"denyRead,omitempty"`
+	// AllowRead opens a path inside DenyRead or a login hidden by default.
+	AllowRead []string `json:"allowRead,omitempty"`
 }
+
+// SandboxCredentials is settings "sandbox.credentials".
+type SandboxCredentials struct {
+	// Preset is standard (default: sandbox.Logins are hidden) or none.
+	Preset string `json:"preset,omitempty"`
+}
+
+const (
+	presetStandard = "standard"
+	presetNone     = "none"
+)
+
+// HidesLogins reports whether the usual places of keys and sign-ins are
+// hidden from sandboxed commands.
+func (s *SandboxSettings) HidesLogins() bool { return s.Credentials.Preset != presetNone }
 
 const (
 	sandboxOff            = "off"
@@ -98,7 +117,10 @@ func (s *SandboxSettings) check() []error {
 	if s.ProtectGit != "" {
 		oneOf("protectGit", s.ProtectGit, "hooks", "all")
 	}
-	for key, paths := range map[string][]string{"allowWrite": s.Filesystem.AllowWrite, "denyWrite": s.Filesystem.DenyWrite, "denyRead": s.Filesystem.DenyRead} {
+	if s.Credentials.Preset != "" {
+		oneOf("credentials.preset", s.Credentials.Preset, presetStandard, presetNone)
+	}
+	for key, paths := range map[string][]string{"allowWrite": s.Filesystem.AllowWrite, "denyWrite": s.Filesystem.DenyWrite, "denyRead": s.Filesystem.DenyRead, "allowRead": s.Filesystem.AllowRead} {
 		for _, p := range paths {
 			switch {
 			case p != "~" && !strings.HasPrefix(p, "~/") && !filepath.IsAbs(p):
@@ -142,7 +164,21 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 	}
 	out.Filesystem.DenyWrite = appendNew(append([]string{}, s.Filesystem.DenyWrite...), m.Filesystem.DenyWrite...)
 	out.Filesystem.DenyRead = appendNew(append([]string{}, s.Filesystem.DenyRead...), m.Filesystem.DenyRead...)
+	out.opens(s, m)
 	return &out
+}
+
+// opens sets what s and over, whose word goes before, let commands read
+// although it is hidden. Where over hides something itself, only it opens.
+func (s *SandboxSettings) opens(a, over *SandboxSettings) {
+	s.Filesystem.AllowRead = over.Filesystem.AllowRead
+	if len(over.Filesystem.DenyRead) == 0 {
+		s.Filesystem.AllowRead = appendNew(slices.Clone(a.Filesystem.AllowRead), over.Filesystem.AllowRead...)
+	}
+	s.Credentials.Preset = a.Credentials.Preset
+	if over.Credentials.Preset == presetStandard || a.Credentials.Preset == "" {
+		s.Credentials.Preset = over.Credentials.Preset
+	}
 }
 
 // requiredBy is the stricter FailIfUnavailable of the two that are on: true,

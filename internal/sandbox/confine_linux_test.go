@@ -250,6 +250,32 @@ func TestConfinedFiles(t *testing.T) {
 	b.unchanged()
 }
 
+// What is hidden by default cannot be read or listed, what is not still can,
+// and nothing in the cover can be written.
+func TestConfinedLogins(t *testing.T) {
+	b := newBox(t, 0, func(r string, c *Confinement) {
+		for f, text := range map[string]string{".ssh/id": "secret", ".ssh/id.pub": "public", ".ssh/known_hosts": "hosts", ".aws/credentials": "secret", ".aws/sso/a/b": "opened", ".vault-token": "secret", ".gnupg/k": "secret"} {
+			f = r + "/user/" + f
+			if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(f, []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c.Logins, c.AllowRead = Logins(r+"/user"), []string{r + "/user/.aws/sso/a"}
+	})
+	u := b.root + "/user"
+	if out := b.run("cd " + u + "; cat .ssh/* .aws/credentials .vault-token .gnupg/* .aws/sso/a/b; ls -A .ssh .aws .gnupg"); strings.Contains(out.Stdout, "secret") || !strings.Contains(out.Stdout, "public") || !strings.Contains(out.Stdout, "opened") || strings.Contains(out.Stdout, "id\n") || strings.Contains(out.Stdout, "credentials") {
+		t.Errorf("%s%s", out.Stdout, out.Stderr)
+	}
+	b.works("grep hosts " + u + "/.ssh/known_hosts")
+	b.fails("echo a > "+u+"/.ssh/known_hosts", "echo a > "+u+"/.ssh/new", "rm "+u+"/.ssh/id.pub", "echo a > "+u+"/.aws/sso/a/b", "echo a > "+u+"/.aws/sso/new")
+	if _, err := b.ReadHostFile(u + "/.ssh/id"); !errors.Is(err, ErrDenied) {
+		t.Errorf("the read tool read a key: %v", err)
+	}
+}
+
 func TestConfinedReadOnly(t *testing.T) {
 	b := newBox(t, 0, func(r string, c *Confinement) { c.Mode = ModeReadOnly })
 	b.works("echo a > "+b.root+"/tmp/a", "ls")

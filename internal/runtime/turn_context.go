@@ -20,6 +20,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
@@ -71,6 +73,10 @@ func (n *turnNotes) save() {
 	if os.WriteFile(tmp, data, 0o600) == nil {
 		_ = disk.Rename(tmp, n.path)
 	}
+}
+
+func (n *turnNotes) has(line string) bool {
+	return slices.ContainsFunc(n.notes, func(t turnNote) bool { return strings.Contains(t.Text, line) })
 }
 
 // apply adds the blocks given earlier and, when text differs from the last

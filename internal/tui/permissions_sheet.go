@@ -164,7 +164,9 @@ func (m *model) permRules(list string) []config.PermissionRule {
 	var flags []string
 	switch list {
 	case "allow":
-		flags = m.opts.AllowedTools
+		if !config.ManagedOnly().AllowManagedPermissionRulesOnly {
+			flags = m.opts.AllowedTools
+		}
 	case "deny":
 		flags = m.opts.DisallowedTools
 	}

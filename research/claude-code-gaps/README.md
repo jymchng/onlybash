@@ -33,6 +33,7 @@ In order of worth. The first twelve are written as cards.
 | 11 | `cleanupPeriodDays`: old transcripts are deleted, after 30 days by default (settings-reference) | **Built** (card #286), when it is set. Without it nothing is ever deleted: the user's decision, unlike Claude Code's 30 days | seldom | M |
 | 11a | `claude purge [path]` deletes the local state of one project (claude-directory) | **Built** (card P24), see [purge.md](purge.md) | seldom, privacy | S |
 | 11b | what bypass mode lets a command do to Claude Code itself (permission-modes) | **On purpose stricter**, see [person-only.md](person-only.md) | safety | S |
+| 11c | restrictions for MCP servers, marketplaces, folders, effort and permission rules (settings-reference, managed-mcp, model-config) | **Built** (card P32), see [restrictions.md](restrictions.md) | seldom, organizations | M |
 | 12 | SessionStart hooks add context at the start (hooks) | **Missing.** Never runs; the start screen still says it "needs approval", and only `/hooks` says "unsupported" (T) | daily, where used | M |
 | 13 | `@file` "includes the content of the file in the conversation" (common-workflows) | **Different.** Only the name is sent (T). Followed in card #287, see [file-mentions.md](file-mentions.md) | daily | M |
 | 14 | Esc twice opens a menu of prompts; choose one, then restore code, conversation or both, or summarize from there (checkpointing) | **Different.** Esc twice does nothing; `/rewind` prints a list and wants a number; no summary of a part (T) | weekly | M |
@@ -49,6 +50,7 @@ In order of worth. The first twelve are written as cards.
 | 25 | "Idle compaction": a conversation over 200,000 tokens is summarized before its one-hour cache expires (settings-reference) | **Missing, costs money**, but only with a one-hour cache, which is not the default with an API key (C) | seldom | M |
 | 26 | An AGENTS.md is read only when there is no CLAUDE.md (memory) | **Different.** Both are read (C) | seldom | S |
 | 27 | Output styles, `/output-style` (output-styles) | **Missing**, rejected in the [earlier study](../claude-code-features/README.md), issue #39 (T) | seldom | M |
+| 28 | The sandbox hides `~/.ssh`, `~/.aws` and other logins by default (sandbox-reference) | **Built** (card P33), see [sandbox-logins.md](sandbox-logins.md) | where the sandbox is on, safety | S |
 
 ## The same
 

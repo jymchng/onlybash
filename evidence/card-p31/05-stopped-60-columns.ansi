@@ -1,0 +1,40 @@
+
+[38;5;205m[48;5;236m❯ [39m/tasks [49m
+[38;5;245m  ⎿  Running (1)[39m
+     [38;5;245m  MCP call sh_89597_1 · reports - build_report ·[39m
+       [38;5;245mrunning 8s[39m
+     [38;5;245mEarlier in this session (0)[39m
+
+[38;5;42m●[39m MCP call "reports - build_report" completed
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mI was told: MCP call "reports - build_report" (sh_89597_1)
+  ended. Its result:
+  Report for 2025: 1204 orders, 3 late.
+
+[38;5;245m✻ Pondered for 0s · 13 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mbuild the report for 2024 [49m
+
+[38;5;205m● [39mreports - build_report (MCP)[38;5;245m(year: 2024)[39m
+  [38;5;245m⎿ [39m [38;5;245mRunning in the background (↓ to manage)[39m
+[38;5;245mThought for 4s, used 1 tool[39m
+
+[38;5;205m● [39mThe report is being built. I can do something else
+  meanwhile.
+
+[38;5;245m✻ Noodled for 4s · 26 tokens · 1 MCP call still running[39m
+
+[38;5;214m●[39m MCP call "reports - build_report" was stopped by the user
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mI was told: MCP call "reports - build_report" (sh_89621_2)
+  was stopped by the user. The server may still finish the
+  work.
+
+[38;5;245m✻ Brewed for 0s · 13 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;205m⏵⏵ accept edits on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

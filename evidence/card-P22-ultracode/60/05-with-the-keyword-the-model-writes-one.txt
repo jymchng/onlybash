@@ -1,0 +1,30 @@
+❯ ultracode: audit issues 12 and 13
+
+● Workflow(triage)
+────────────────────────────────────────────────────────────
+  Run a workflow
+
+  triage: Reads issues and sorts them by urgency
+  Written by the model for this task
+  Phases: 1. Read 2. Sort
+  Input: [12, 13]
+  It can start up to 1000 agents, 16 at a time. Each works
+  in this conversation's permission mode, or a stricter
+  one.
+
+  export const meta = {
+    name: 'triage',
+    description: 'Reads issues and sorts them by urgency',
+    phases: [{ title: 'Read' }, { title: 'Sort' }],
+  }
+
+  phase('Read')
+  log('Reading ' + args.length + ' issues')
+  const notes = await pipeline(args, async (id) => {
+  Lines 1 to 17 of 36 · pgdown to read on
+
+  ❯ 1. Yes, run it
+    2. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+

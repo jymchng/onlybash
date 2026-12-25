@@ -579,7 +579,7 @@ func (d *diffFiles) end() {
 // invokedBundled is the bundled skill a prompt asks for.
 func invokedBundled(cfg *Config) (name, args string, ok bool) {
 	sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt)
-	if !ok || sk.Scope != skills.ScopeBundled {
+	if !ok || sk.Scope != skills.ScopeBundled || sk.Workflow {
 		return "", "", false
 	}
 	return sk.Name, args, true

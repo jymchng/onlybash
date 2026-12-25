@@ -34,6 +34,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -80,6 +81,11 @@ func (m *model) openQuestions(ev *core.Event) {
 		cursor: make([]int, len(qs)), picked: make([]map[int]bool, len(qs)), other: make([]string, len(qs))}
 	for i := range qs {
 		s.picked[i] = map[int]bool{}
+		for j := range qs[i].Options {
+			if qs[i].MultiSelect && qs[i].Options[j].Selected {
+				s.picked[i][j] = true
+			}
+		}
 	}
 	if n := qs[0].TimeoutSeconds; n > 0 {
 		// The daemon keeps the time; this only shows it.
@@ -122,12 +128,19 @@ func (s *questionSheet) otherRow(i int) int {
 //go:noinline
 func (s *questionSheet) rows() int {
 	q := s.questions[s.tab]
-	n := len(q.Options)
-	if s.hasOther(s.tab) {
-		n++ // free text
-	}
+	n := s.nextRow()
 	if q.MultiSelect {
-		n++ // Next
+		n++
+	}
+	return n
+}
+
+// nextRow is the row "Next" of a question with several answers: behind the
+// options and the free text.
+func (s *questionSheet) nextRow() int {
+	n := len(s.questions[s.tab].Options)
+	if s.hasOther(s.tab) {
+		n++
 	}
 	return n
 }
@@ -268,7 +281,7 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 		return m.selectQuestionRow()
 	case " ":
 		if q.MultiSelect && cur != otherRow {
-			if cur < otherRow {
+			if cur < len(q.Options) {
 				s.picked[s.tab][cur] = !s.picked[s.tab][cur]
 			}
 			return nil
@@ -306,7 +319,7 @@ func (m *model) selectQuestionRow() tea.Cmd {
 	cur := s.cursor[s.tab]
 	otherRow := s.otherRow(s.tab)
 	switch {
-	case q.MultiSelect && cur == otherRow+1: // Next
+	case q.MultiSelect && cur == s.nextRow():
 		if s.advance() {
 			return m.submitAnswers()
 		}
@@ -345,6 +358,9 @@ func (m *model) submitAnswers() tea.Cmd {
 	if s.questions[0].Action == actionAutoBlock {
 		m.turnBlocked = false // they have just decided: do not offer it again
 	}
+	if q := &s.questions[0]; q.Kind == core.QuestionServer && q.URL != "" && s.answer(0) == core.AnswerOpenLink {
+		m.openLink(q.URL)
+	}
 	c, id, answers, comment := m.opts.Client, s.approvalID, s.answers(), s.givenComment()
 	if c == nil {
 		return nil
@@ -354,6 +370,20 @@ func (m *model) submitAnswers() tea.Cmd {
 		defer cancel()
 		return questionAnsweredMsg{err: c.AnswerQuestions(ctx, id, answers, comment)}
 	}
+}
+
+var openLinkWith = openInBrowser // tests replace it
+
+// openLink opens the address a server asked for, which the person has seen and
+// agreed to. It checks the address itself: the daemon can be another one.
+func (m *model) openLink(address string) {
+	said := "Opened in your browser. If nothing shows, open it yourself:"
+	if _, err := mcp.CheckLink(address); err != nil {
+		said = "Not opened: " + err.Error() + "."
+	} else if openLinkWith(address) != nil {
+		said = "No browser could be started here. Open it yourself:"
+	}
+	m.history = append(m.history, "  "+m.styles.dim.Render(said)+"\n  "+shownText(address)+"\n\n")
 }
 
 // declineQuestions tells the server and ends the turn, as Claude Code does.
@@ -416,7 +446,10 @@ func (m *model) renderQuestionSheet(width int) string {
 		if s.agent != "" {
 			ask += st.dim.Render(" · ") + st.cyan.Render("@"+shownText(s.agent))
 		}
-		b.WriteString("  " + ask + "\n  " + st.dim.Render("Answers go to this server. Do not enter passwords.") + "\n")
+		b.WriteString("  " + ask + "\n")
+		if s.questions[0].URL == "" {
+			b.WriteString("  " + st.dim.Render("Answers go to this server. Do not enter passwords.") + "\n")
+		}
 		ask = ""
 	}
 	if s.single() && s.questions[0].Kind != "" && !ofServer {
@@ -484,7 +517,7 @@ func (m *model) renderQuestionSheet(width int) string {
 			para = shownText(para)
 			inScript = inScript || para == ""
 		}
-		if q.Action == actionAutoBlock || inScript {
+		if q.Action == actionAutoBlock || inScript || q.URL != "" && para == q.URL {
 			// Every space of a command counts.
 			for _, line := range commandLines(para, width-4) {
 				text = append(text, "  "+line)
@@ -507,7 +540,7 @@ func (m *model) renderQuestionSheet(width int) string {
 	s.page = 0
 	if q.Action == actionWorkflow && m.height > 0 && len(text) > room {
 		text = s.scriptWindow(st, text, room)
-	} else if q.Action != "" && m.height > 0 && len(text) > room {
+	} else if (q.Action != "" || q.URL != "") && m.height > 0 && len(text) > room {
 		// What does not fit would scroll away unseen: say so (PRD-061).
 		cut := len(text) - room + 1
 		note := "  " + st.red.Render(fmt.Sprintf("… %d lines NOT SHOWN: enlarge the window to read all of it …", cut))
@@ -578,9 +611,9 @@ func (m *model) renderQuestionSheet(width int) string {
 	if q.MultiSelect {
 		number := "   "
 		if m.opts.ScreenReader != "" {
-			number = fmt.Sprintf("%d. ", otherRow+2) // chosen by it (screen_reader.go)
+			number = fmt.Sprintf("%d. ", s.nextRow()+1) // chosen by it (screen_reader.go)
 		}
-		b.WriteString(cursor(cur == otherRow+1) + number + selected(cur == otherRow+1, "Next") + "\n")
+		b.WriteString(cursor(cur == s.nextRow()) + number + selected(cur == s.nextRow(), "Next") + "\n")
 	}
 	if s.counting() {
 		b.WriteString("\n")

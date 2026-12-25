@@ -129,3 +129,21 @@ func TestProjectFolder(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestOfPlugin(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	root := t.TempDir()
+	write(t, root, "release.js", "audit", "")
+	write(t, root, "same.js", "audit", "")
+	if err := os.WriteFile(filepath.Join(root, "workflows", "bad.js"), []byte("let x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, problems := OfPlugin("acme", root, []string{"workflows/bad.js", "workflows/release.js", "workflows/same.js"})
+	if len(got) != 1 || len(problems) != 1 || got[0].Name != "acme:audit" || got[0].FileName() != "audit.js" || !strings.HasSuffix(got[0].File, "release.js") {
+		t.Fatalf("%+v %v", got, problems)
+	}
+	w := DeepResearch()
+	if w.Approved("/p") || w.Approve("/p") != nil || !w.Approved("/p") || w.Approved("/q") {
+		t.Error("the answer about a bundled one does not last for its project only")
+	}
+}

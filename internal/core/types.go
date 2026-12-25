@@ -629,7 +629,13 @@ type Question struct {
 	// TimeoutSeconds is how long the question waits for an answer; 0: until
 	// there is one. POST /v1/approvals/{id}/hold lifts it.
 	TimeoutSeconds int `json:"timeout_seconds,omitempty"`
+	// URL is what an MCP server wants the person to open. The client that gets
+	// the answer AnswerOpenLink opens it, and nothing does before.
+	URL string `json:"url,omitempty"`
 }
+
+// AnswerOpenLink is the answer that opens Question.URL.
+const AnswerOpenLink = "Open the link"
 
 // Question kinds.
 const (
@@ -646,6 +652,8 @@ type QuestionOption struct {
 	// Comment says that a permission prompt takes a comment with this answer.
 	// A daemon that would drop the comment does not set it.
 	Comment bool `json:"comment,omitempty"`
+	// Selected says that a question with several answers starts with this one.
+	Selected bool `json:"selected,omitempty"`
 }
 
 // CommentAnswer is the key of Approval.Answers with the comment the person

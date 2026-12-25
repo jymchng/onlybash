@@ -1,0 +1,40 @@
+
+❯ /tasks
+  ⎿  Running (1)
+       MCP call sh_89597_1 · reports - build_report ·
+       running 8s
+     Earlier in this session (0)
+
+● MCP call "reports - build_report" completed
+Thought for 0s
+
+● I was told: MCP call "reports - build_report" (sh_89597_1)
+  ended. Its result:
+  Report for 2025: 1204 orders, 3 late.
+
+✻ Pondered for 0s · 13 tokens
+
+❯ build the report for 2024
+
+● reports - build_report (MCP)(year: 2024)
+  ⎿  Running in the background (↓ to manage)
+Thought for 4s, used 1 tool
+
+● The report is being built. I can do something else
+  meanwhile.
+
+✻ Noodled for 4s · 26 tokens · 1 MCP call still running
+
+● MCP call "reports - build_report" was stopped by the user
+Thought for 0s
+
+● I was told: MCP call "reports - build_report" (sh_89621_2)
+  was stopped by the user. The server may still finish the
+  work.
+
+✻ Brewed for 0s · 13 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+

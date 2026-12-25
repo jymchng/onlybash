@@ -797,11 +797,19 @@ type MCPList struct {
 	Error   string       `json:"error,omitempty"`
 }
 
+// extensionQuery names a project and the --plugin-dir folders of a
+// conversation.
+func extensionQuery(projectDir string, pluginDirs []string) url.Values {
+	return url.Values{"project_dir": {projectDir}, "plugin_dir": pluginDirs}
+}
+
 // ListSkills returns the skills runs get for projectDir ("" = none; the
 // server honours it only as the per-user daemon).
-func (c *Client) ListSkills(ctx context.Context, projectDir, session string) (*SkillList, error) {
+func (c *Client) ListSkills(ctx context.Context, projectDir, session string, pluginDirs ...string) (*SkillList, error) {
 	var out SkillList
-	if err := c.do(ctx, "GET", "/v1/skills?project_dir="+url.QueryEscape(projectDir)+"&session_id="+url.QueryEscape(session), nil, &out); err != nil {
+	q := extensionQuery(projectDir, pluginDirs)
+	q.Set("session_id", session)
+	if err := c.do(ctx, "GET", "/v1/skills?"+q.Encode(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -814,9 +822,9 @@ type AgentDefinitionList struct {
 }
 
 // ListAgentDefinitions returns the agents defined in files for projectDir.
-func (c *Client) ListAgentDefinitions(ctx context.Context, projectDir string) (*AgentDefinitionList, error) {
+func (c *Client) ListAgentDefinitions(ctx context.Context, projectDir string, pluginDirs ...string) (*AgentDefinitionList, error) {
 	var out AgentDefinitionList
-	if err := c.do(ctx, "GET", "/v1/agent-definitions?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
+	if err := c.do(ctx, "GET", "/v1/agent-definitions?"+extensionQuery(projectDir, pluginDirs).Encode(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

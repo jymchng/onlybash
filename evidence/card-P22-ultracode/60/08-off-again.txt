@@ -1,0 +1,30 @@
+     ultracode off ends it.
+
+❯ audit issues 12 and 13
+
+● Workflow(triage)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 0s, used 1 tool
+
+● The workflow runs in the background; its answer comes
+  here.
+
+✻ Noodled for 0s · 3.4k tokens · 1 workflow still running
+
+● Workflow "triage" finished · 3 agents · 12s · /workflows
+  shows it
+
+Thought for 0s
+
+● The workflow is over. Its answer is in the notice above.
+
+✻ Brewed for 0s · 1.1k tokens
+
+❯ /effort ultracode off
+  ⎿  Ultracode is off: a workflow starts only when you ask
+     for one.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

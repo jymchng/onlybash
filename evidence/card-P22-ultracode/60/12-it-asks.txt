@@ -1,0 +1,30 @@
+❯ /deep-research Is the permission model of Node.js stable?
+────────────────────────────────────────────────────────────
+  Run a workflow
+
+  deep-research: Research a Question on the Web and Write
+  a Report with Its Sources
+  Comes with OnlyBash
+  Phases: 1. Plan 2. Search 3. Read 4. Check 5. Report
+  Input: "Is the permission model of Node.js stable?"
+  It can start up to 1000 agents, 16 at a time. Each works
+  in this conversation's permission mode, or a stricter
+  one.
+
+  export const meta = {
+    name: 'deep-research',
+    description: 'Research a Question on the Web and Write
+   a Report with Its Sources',
+    phases: [{ title: 'Plan' }, { title: 'Search' }, { tit
+  le: 'Read' }, { title: 'Check' }, { title: 'Report' }],
+  }
+
+  Lines 1 to 17 of 145 · pgdown to read on
+
+  ❯ 1. Yes, run it
+    2. Yes, and don't ask again for deep-research in
+       /var/tmp/demo/proj
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+

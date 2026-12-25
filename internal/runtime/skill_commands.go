@@ -121,6 +121,9 @@ func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspac
 	}
 	decision, rule := cfg.Rules.decide("bash", cmd, cfg.Workspace)
 	critical := criticalRemoval(cfg, cmd)
+	if r := cfg.outside(permExec, cmd); r != nil {
+		return refuse("%v", r.Data["error"])
+	}
 	switch {
 	case decision == ruleDeny:
 		return refuse("the rule %q in %s denies it", rule, cfg.Rules.source(rule))
@@ -156,7 +159,10 @@ func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspac
 		session = cfg.Session.ID
 	}
 	always := mode == core.PermAuto && e.approvalPolicy(cfg) == core.ApprovalAlways
-	theirs := &PermissionRules{Allow: sk.Rules(cfg.skillVars()...)}
+	theirs := &PermissionRules{}
+	if !cfg.ManagedRulesOnly || sk.Scope == skills.ScopeBundled {
+		theirs.Allow = sk.Rules(cfg.skillVars()...)
+	}
 	// What the person approved is theirs to change, not a skill's.
 	ruled := allows(cfg.Rules) || allows(theirs) && !touchesApprovals(cmd)
 	if ruled && mode == core.PermAuto && cfg.Judge != nil && needsJudge(cfg, permExec, cmd) && !allows(cfg.autoRules()) &&
