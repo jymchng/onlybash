@@ -108,7 +108,7 @@ Cards and the names P11 to P24 are explained under
 | `/tasks`, `/bashes` | partly | a list, not a panel (`internal/tui/extra_cmds.go`) |
 | `/team-onboarding` | missing | P24 |
 | `/terminal-setup` | missing | Shift+Enter needs a terminal that sends it; `Ctrl+J` always works; P24 |
-| `/theme` | partly | six themes; no `auto`, no themes of your own; P16 |
+| `/theme` | partly | [Themes](tui.md#themes): `auto`, files, nine of the tokens; no editor; a changed file counts on the next focus (`internal/tui/theme_file_test.go`) |
 | `/tui`, `/scroll-speed` | missing | OnlyBash always uses the whole screen; P16 |
 | `/update-config` | missing | P19 |
 | `/usage`, `/cost` | same | with spending per day, project and model |
@@ -285,7 +285,10 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `bashOutputMaxChars`, `taskOutputMaxChars` | missing | the first as `BASH_MAX_OUTPUT_LENGTH`; P18 |
 | `autoMode`, `useAutoModeDuringPlan` | missing | auto mode has fixed rules; card 415 |
 | `showThinkingSummaries`, `alwaysThinkingEnabled` | missing | reasoning is set by effort and provider; `Alt+T` turns it off for a session |
-| spinner, voice, wheel, time and title settings, `viewMode`, `tui`, `copyOnSelect`, `diffTool`, `autoScrollEnabled`, `syntaxHighlightingDisabled` and other matters of the screen | missing | P16 |
+| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |
+| `timeFormat`, `timeZone` | partly | the times in the transcript view; without a format, 24 hours |
+| `syntaxHighlightingDisabled`, `copyOnSelect` | on purpose | nothing to turn off: code is not coloured by language, and text is selected with the terminal |
+| `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
 | `enableWorkflows` and other workflow keys, `worktree`, `teammateMode` | missing | card 416, P21, P22 |
 | account, claude.ai, desktop, Chrome, artifacts, AWS, Google and OpenTelemetry keys | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |
 
@@ -415,7 +418,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+D`, `Ctrl+L`, `Ctrl+R`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Shift+Tab`, `Tab`, `↑`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` |
 | `Ctrl+O`, `Ctrl+T`, `Alt+P`, `Alt+T`, `Shift+↑` and `Shift+↓`, `Esc Esc`, `Ctrl+X Ctrl+E`, `Ctrl+_`, `Ctrl+Y`, `Alt+Y`, `Alt+D` | same | `internal/tui/prompt_keys_test.go`; `Esc Esc` runs `/rewind`, which is a list here |
 | `Alt+O` | not for OnlyBash | fast mode |
-| `:name:` for emoji | missing | P16 |
+| `:name:` for emoji | same | [Emoji](tui.md#emoji), about 320 names |
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
 | `keybindings.json` | partly | the contexts Global, Chat, Autocomplete and HistorySearch, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
@@ -456,7 +459,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P11 | options and parts of plugins |
 | P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
-| P16 | themes, screen settings |
 | P17 | PDF files and notebooks |
 | P18 | small flags, settings and memory files |
 | P19 | bundled skills: `/simplify`, `/verify`, `/batch` and others |

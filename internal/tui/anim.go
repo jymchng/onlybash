@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"math/rand"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -76,8 +75,6 @@ func (m *model) spinnerGlyph() string {
 	}
 	return AnimFrames[m.animFrame]
 }
-
-func randomVerb() string { return WorkingVerbs[rand.Intn(len(WorkingVerbs))] }
 
 func (m *model) animationVisible() bool {
 	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.hooksPanel != nil || m.bg != nil || m.rewindPanel != nil || m.resumePanel != nil {

@@ -152,6 +152,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	var noBypass, noAuto, axSetting, reduceMotion, noLocal bool
 	var vimRemaps map[string]string
 	var statusLine config.StatusLine
+	var screen *config.Settings
 	// The settings files say these; --settings says them again, on top.
 	fromSettings := func() {
 		defMode, defPerm, noBypass, noAuto = string(core.ModeAutonomous), "auto", false, false
@@ -162,6 +163,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		if err != nil {
 			return
 		}
+		screen = st
 		if st.Theme != "" {
 			tui.SetTheme(st.Theme)
 		}
@@ -970,6 +972,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLine:           statusLine,
+		Screen:               screen,
 		Worktree:             inWorktree,
 		DataDir:              dataDir,
 		NotifChannel:         notifChannel,
