@@ -2683,6 +2683,8 @@ direnv export bash >> "$CLAUDE_ENV_FILE"
 again replaces what it wrote before (for `FileChanged`: about the same file), and what a hook wrote
 counts only while it is approved. `/cd` ends what `CwdChanged` and `FileChanged` hooks wrote. The code cannot change `HOME`, the folder a command starts in, or
 where OnlyBash keeps its files. Over 64 KiB together, the rest is left out. PowerShell hooks get no such file.
+A command that names a file, such as `cat .envrc`, is approved with what the file holds, so it stops running when
+the file changes; `direnv export bash >> "$CLAUDE_ENV_FILE"` names none.
 
 **Starting a conversation.** A `SessionStart` hook that installs skills returns
 `"reloadSkills": true`: they are read again before the first prompt. In `-p`, `"initialUserMessage"` is the first user message. Your own prompt, if there is one,

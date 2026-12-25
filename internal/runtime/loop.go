@@ -341,12 +341,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if cfg.SetupOnly {
 			return e.answerAlone(st, "")
 		}
-		if cfg.NoPrompt {
-			e.failRun(st, errNoPrompt, "failed")
-			return &Result{Elapsed: now().Sub(startedAt)}, errNoPrompt
+		add, blocked, by := "", "", errPromptBlocked
+		if !cfg.NoPrompt {
+			add, blocked = e.promptHook(runCtx, &cfg, st, cfg.Prompt)
 		}
-		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
-		by := errPromptBlocked
 		if blocked == "" {
 			start += add
 			add, blocked = e.expansionHook(runCtx, &cfg, st)
@@ -369,6 +367,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	if cfg.Reply != "" || cfg.SetupOnly {
 		return e.answerAlone(st, cfg.Reply)
+	}
+	if cfg.NoPrompt {
+		e.failRun(st, errNoPrompt, "failed")
+		return &Result{Elapsed: watch()}, errNoPrompt
 	}
 	var prompt string
 	if args, ok := invokedLoop(&cfg); ok {

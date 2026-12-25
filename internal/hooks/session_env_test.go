@@ -23,12 +23,14 @@ func (r *Runner) after(t *testing.T, command string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// The files here are named by a variable: a hook whose command names a file
+// is approved with what the file holds.
 func TestHooksSetTheEnvironment(t *testing.T) {
 	w := newWorld(t)
 	w.write("vars", "export A=1\n")
 	settings := func(more string) string {
-		return `{"hooks":{"SessionStart":[{"hooks":[{` + `"type":"command",` + command(`cat vars >> "$CLAUDE_ENV_FILE"`) + `}` + more + `]}],
-			"FileChanged":[{"matcher":".envrc|.env","hooks":[{"type":"command",` + command(`cat .envrc >> "$CLAUDE_ENV_FILE"`) + `}]}],
+		return `{"hooks":{"SessionStart":[{"hooks":[{` + `"type":"command",` + command(`f=vars; cat $f >> "$CLAUDE_ENV_FILE"`) + `}` + more + `]}],
+			"FileChanged":[{"matcher":".envrc|.env","hooks":[{"type":"command",` + command(`f=.envrc; cat $f >> "$CLAUDE_ENV_FILE"`) + `}]}],
 			"Stop":[{"hooks":[{"type":"command",` + command(`echo "${CLAUDE_ENV_FILE-none}" > stop`) + `}]}]}}`
 	}
 	r := w.ready(settings(`,{"type":"command",` + command(`echo 'export B="$A-2"' >> "$CLAUDE_ENV_FILE"`) + `}`))
@@ -78,7 +80,7 @@ func TestHooksSetTheEnvironment(t *testing.T) {
 
 func TestSessionEnvCannotBreakOrMislead(t *testing.T) {
 	w := newWorld(t)
-	r := w.ready(hook(SessionStart, "", command(`cat vars >> "$CLAUDE_ENV_FILE"`)))
+	r := w.ready(hook(SessionStart, "", command(`f=vars; cat $f >> "$CLAUDE_ENV_FILE"`)))
 	r.EnvDir = filepath.Join(w.home, "env")
 	t.Setenv("ONLYBASH_IN_COMMAND", "1")
 	for name, c := range map[string]struct{ vars, command, want string }{

@@ -129,6 +129,11 @@ func (e *EngineImpl) goOn(ctx context.Context, cfg *Config, st *runState) (bool,
 	if blocked != "" {
 		return false, errs.Errorf("%w: %s", errPromptBlocked, blocked)
 	}
+	more, blocked := e.expansionHook(ctx, cfg, st)
+	if blocked != "" {
+		return false, errs.Errorf("%w: %s", errExpansionBlocked, blocked)
+	}
+	add += more
 	text, err := "", error(nil)
 	if name, args, ok := invokedBundled(cfg); ok {
 		if text, _, err = e.bundledPrompt(ctx, cfg, st.ws.Workspace, name, args); text == "" {

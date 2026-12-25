@@ -450,7 +450,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				}
 			}
 		}
-	}	if noPrompt {
+	}
+	if noPrompt {
 		dir, _ := os.Getwd()
 		if bare || given.safe || cf.server != "" || !hookMayBegin(dir, settingSources, pluginDirs, flagSettings) {
 			return fail(stderr, errs.Errorf("input must be provided either through stdin or as a prompt argument when using --print"))
