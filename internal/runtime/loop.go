@@ -1849,10 +1849,13 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	if comment != "" {
 		endData["comment"] = comment
 	}
-	add := e.scopedInstructions(ctx, cfg, st, call, out)
+	add := e.scopedFor(ctx, cfg, st, call, out)
 	if len(add.notes) > 0 {
 		lines, _ := endData["output"].([]string)
 		endData["output"] = append(lines, add.notes...)
+	}
+	if add.skills != "" {
+		endData["skills"] = true // a client's list of commands changes
 	}
 	e.emit(cfg, "tool.end", endData)
 	more, output := e.postToolUse(ctx, cfg, st, call, out, took)
@@ -1864,8 +1867,11 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	notes = append(notes, more...)
 	if add.text != "" {
 		payload = withField(payload, scopedField, add.text)
-		out.instructions = add.files
 	}
+	if add.skills != "" {
+		payload = withField(payload, skillsField, add.skills)
+	}
+	out.instructions = add.files
 	return out, withHookNotes(payload, notes)
 }
 

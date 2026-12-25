@@ -50,18 +50,9 @@ func (x Index) For(ctx context.Context, p, named string) (out []Scoped) {
 		}
 	}
 	rules(x.Entries)
-	rel, err := filepath.Rel(x.Dir, filepath.Dir(p))
-	if err != nil || rel == "." || !filepath.IsLocal(rel) {
-		return out
-	}
-	dir := x.Dir
-	for i, part := range strings.Split(rel, string(filepath.Separator)) {
-		dir = filepath.Join(dir, part)
-		if i == maxFolders || othersFolder(part) || ctx.Err() != nil {
+	for _, dir := range FoldersBelow(x.Dir, p) {
+		if ctx.Err() != nil {
 			break
-		}
-		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
-			break // another repository, which the person did not agree to
 		}
 		for _, f := range folderFiles(dir) {
 			if _, err := os.Lstat(f.Path()); err == nil && f.Path() != p {
@@ -71,6 +62,33 @@ func (x Index) For(ctx context.Context, p, named string) (out []Scoped) {
 		rules(ruleIndex(ctx, x.Dir, dir, ruleFolders))
 	}
 	return out
+}
+
+// FoldersBelow are the folders between start and the file at p, start itself
+// not included, outermost first, as far as they are the project's own.
+func FoldersBelow(start, p string) (out []string) {
+	rel, err := filepath.Rel(start, filepath.Dir(p))
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return nil
+	}
+	dir := start
+	for i, part := range strings.Split(rel, string(filepath.Separator)) {
+		dir = filepath.Join(dir, part)
+		if i == maxFolders || othersFolder(part) {
+			break
+		}
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+			break // another repository, which the person did not agree to
+		}
+		out = append(out, dir)
+	}
+	return out
+}
+
+// PathMatches reports whether paths, a frontmatter's list or string of
+// patterns relative to base, names the file at p.
+func PathMatches(base, paths, p string) bool {
+	return matches(base, rulePaths(map[string]string{"paths": paths}), p)
 }
 
 // othersFolder reports a folder whose instructions are not the project's: of

@@ -76,7 +76,8 @@ limits where a command may write and whether it has a network.
 memory. Task state, permissions, checkpoints and artifact references live in the
 store and are never derived from the transcript. A model may summarise away its
 history without breaking recovery. User and project Markdown instructions
-are loaded separately. Learned project notes are scoped to a local checkout
+are loaded separately; those for some files or folders only come with the result of the
+first command that uses such a file. Learned project notes are scoped to a local checkout
 and carry across sessions independently of the transcript.
 
 **At-least-once, not exactly-once.** Messages carry an idempotency key; handlers

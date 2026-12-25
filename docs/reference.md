@@ -364,7 +364,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 
 Which tools a run gets depends on the session: `ask_user_question`,
 `enter_plan_mode` and `exit_plan_mode` only when someone is watching, `skill` only when skills
-exist, `finish` only in guided mode, the shell tools only with a shell
+exist or [folders below](skills-and-mcp.md#skills-of-folders-below) may have some, `finish` only in guided mode, the shell tools only with a shell
 registry. The permission mode decides which calls need approval
 ([configuration.md](configuration.md)).
 

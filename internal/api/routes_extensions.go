@@ -44,7 +44,7 @@ type HookList struct {
 // Extensions serves the skills and MCP servers a run would get for a
 // project directory ("" = none; honoured only where the server allows it).
 type Extensions interface {
-	Skills(ctx context.Context, projectDir string) SkillList
+	Skills(ctx context.Context, projectDir, session string) SkillList
 	// MCP connects again first to the server called reconnect, or for "all"
 	// to those that are not connected.
 	MCP(ctx context.Context, projectDir, reconnect string) MCPList
@@ -59,7 +59,8 @@ func (s *Server) mountExtensionRoutes(r chi.Router) {
 	r.Get("/skills", func(w http.ResponseWriter, r *http.Request) {
 		out := SkillList{Skills: []skills.Skill{}}
 		if s.extensions != nil {
-			out = s.extensions.Skills(r.Context(), r.URL.Query().Get("project_dir"))
+			q := r.URL.Query()
+			out = s.extensions.Skills(r.Context(), q.Get("project_dir"), q.Get("session_id"))
 		}
 		writeJSON(w, http.StatusOK, out)
 	})

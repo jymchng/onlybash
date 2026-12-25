@@ -131,6 +131,11 @@ type Config struct {
 	SkillUsed func(name string)
 	// Skills are the agent skills this run may load (see internal/skills).
 	Skills []skills.Skill
+	// SkillsBelow are those of the folders between the start folder and the
+	// file at path, which the conversation has from then on; for "" all that it
+	// has. SkillsDir is the folder that a skill's paths are relative to.
+	SkillsBelow func(ctx context.Context, path string) []skills.Skill
+	SkillsDir   string
 	// ProjectTrusted says that the person trusts the folder the project's
 	// skills came with; without it no command in them runs. NoSkillCommands
 	// (settings "disableSkillShellExecution") runs none in any skill.
