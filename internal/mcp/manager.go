@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -434,4 +435,14 @@ func onlybashHome() string {
 		return filepath.Join(home, ".onlybash")
 	}
 	return ".onlybash"
+}
+
+// NoCommand is what to tell of a server whose command starts with a flag, as
+// "mcp add NAME -- COMMAND" stored it up to 0.8.178; nil for any other.
+func NoCommand(command string) error {
+	if !strings.HasPrefix(command, "-") {
+		return nil
+	}
+	flag, _, _ := strings.Cut(command, " ")
+	return errs.Errorf("its command is stored as %q, which is a flag: remove it and add it again with onlybash mcp add NAME -- COMMAND [ARGS...]", flag)
 }
