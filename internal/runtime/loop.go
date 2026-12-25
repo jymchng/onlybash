@@ -1351,7 +1351,7 @@ func resultSummary(tool string, out toolResult) string {
 	case lspToolName:
 		text, _ := out.Data["result"].(string)
 		if n := strings.Count(text, "\n"); n > 0 {
-			return fmt.Sprintf("%s (+%d lines)", firstLine(text, 120), n)
+			return fmt.Sprintf("%s (+%d %s)", firstLine(text, 120), n, pluralWord(n, "line", "lines"))
 		}
 		return firstLine(text, 200)
 	case "spawn_session":
