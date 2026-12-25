@@ -28,7 +28,9 @@ func mcpServe(wd string, in io.Reader, stdout, stderr io.Writer) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	bash, schema := server.BashFor(cfg, wd), runtime.ServedBash()
+	bash, end := server.BashFor(cfg, wd)
+	defer end()
+	schema := runtime.ServedBash()
 	s := &mcp.Served{Name: "onlybash", Version: version, Tools: []mcp.Tool{{Name: schema.Name, Description: schema.Description, InputSchema: schema.Parameters}},
 		Call: func(ctx context.Context, _ string, args json.RawMessage) (string, bool) { return bash(ctx, args) }}
 	if err := s.Run(ctx, in, stdout); err != nil {

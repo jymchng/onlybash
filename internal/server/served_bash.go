@@ -14,7 +14,7 @@ import (
 // in dir with the permission rules and the sandbox that the settings have for
 // it, read anew for each call. The program that calls asks its own person, so
 // what no rule refuses runs.
-func BashFor(cfg *config.Config, dir string) func(ctx context.Context, args json.RawMessage) (text string, isError bool) {
+func BashFor(cfg *config.Config, dir string) (run func(ctx context.Context, args json.RawMessage) (text string, isError bool), end func()) {
 	e := &Executor{srv: &Server{Config: cfg, sandboxProber: sandbox.NewProber(sandbox.HelperCommand())}}
 	engine := runtime.NewEngine(runtime.Options{})
 	return func(ctx context.Context, args json.RawMessage) (string, bool) {
@@ -35,5 +35,5 @@ func BashFor(cfg *config.Config, dir string) func(ctx context.Context, args json
 		run.NetworkOff = !network && config.SandboxNetworkOff(nil)
 		run.Sandbox = SandboxInfo(ex, sandboxDirs(task))
 		return engine.RunServed(ctx, run, args)
-	}
+	}, e.asyncHooks.Close
 }

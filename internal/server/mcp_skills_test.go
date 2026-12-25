@@ -151,7 +151,8 @@ func TestBashFor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	bash := BashFor(&config.Config{DataDir: home}, dir)
+	bash, end := BashFor(&config.Config{DataDir: home}, dir)
+	defer end()
 	call := func(command string) (map[string]any, bool) {
 		t.Helper()
 		args, _ := json.Marshal(map[string]string{"command": command})
