@@ -49,7 +49,7 @@ Cards and the names P11 to P39 are explained under
 | `/cd` | partly | the client starts again in the folder, on the same conversation (`cmd/onlybash/cli_cd.go`); Tab does not complete folders; `CwdChanged` hooks do not run |
 | `/changelog`, `/release-notes` | same | `internal/tui/changelog_panel.go` |
 | `/clear`, `/reset`, `/new` | same | with a name for the one before ([Starting a new conversation](tui.md#starting-a-new-conversation)) |
-| `/code-review`, `/review` | partly | levels, `--fix`, `--comment`, `--max-findings`, pull requests, branches, commits and paths; no `ultra`, `--include-nits`, `--include-pre-existing` or GitLab; a level or limit is not remembered; it runs in the conversation, and the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
+| `/code-review`, `/review` | partly | levels, `--fix`, `--comment`, `--max-findings`, pull requests, branches, commits and paths; `--include-nits`, `--include-pre-existing`, `--stack`, [`REVIEW.md`](skills-and-mcp.md#reviewmd) without its `@` lines; no `ultra` or GitLab; it runs in the conversation, and the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/color` | same | `slash.go` |
 | `/compact` | same | with instructions |
 | `/config`, `/settings` | partly | `key=value` for every setting, in the user's file (`internal/tui/config_set.go`); the sheet shows the settings and changes editor mode and output style; not with `-p` |
@@ -502,6 +502,5 @@ What each card asks for is with the maintainers; this is the order.
 | P35 | a suggested next prompt, a recap on return |
 | P36 | `/statusline` in words, `/context`, `/doctor` |
 | P37 | MCP: skills, WebSocket, importing servers, `mcp serve` |
-| P39 | `/code-review` with `REVIEW.md`, nits, a stack |
 | P19 | bundled skills: `/batch`, `/ship`, `/steward` |
 | P24 | the rest, for few people |

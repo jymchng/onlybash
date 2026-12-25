@@ -326,7 +326,7 @@ note that nothing was run for it.
 | `/output-style [style]` | List the [output styles](output-styles.md), or switch to one from the next message on; saved as `outputStyle` in the project's `settings.local.json`. Also with `-p` |
 | `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |
 | `/search [text]` | Search the conversation |
-| `/code-review [level] [--fix] [--comment] [--max-findings N] [target]` (`/review`) | Review the branch's changes, a pull request, branch, commit, range or path for bugs ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |
+| `/code-review [level] [--fix] [--comment] [--include-nits] [--include-pre-existing] [--max-findings N] [--stack] [target]` (`/review`) | Review the branch's changes, a pull request, branch, commit, range or path for bugs ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/security-review [target]` | The same for security holes ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/simplify [target]` | Clean up a change without changing what it does ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/verify [what]`, `/run [what]` | Start the app to see that a change works, or just to use it ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |

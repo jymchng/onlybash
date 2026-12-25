@@ -16,8 +16,10 @@ import (
 )
 
 type reviewRepo struct {
-	t   *testing.T
-	dir string
+	t       *testing.T
+	dir     string
+	choices string // Config.ReviewChoices
+	typed   bool   // by a person at a terminal
 }
 
 func (r reviewRepo) git(args ...string) string {
@@ -55,7 +57,7 @@ func newReviewRepo(t *testing.T) reviewRepo {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
-	r := reviewRepo{t, t.TempDir()}
+	r := reviewRepo{t: t, dir: t.TempDir()}
 	r.git("init", "-q", "-b", "main")
 	r.write("a.go", "package a\n")
 	r.write("sub/b.go", "package b\n")
@@ -81,7 +83,10 @@ func (r reviewRepo) review(prompt string, own ...skills.Skill) reviewed {
 	defer ex.Close()
 	tr.cfg.Executor, tr.cfg.Workspace, tr.cfg.StateDir = ex, r.dir, r.t.TempDir()
 	tr.cfg.Skills = skills.WithBundled(own, nil)
-	tr.cfg.Prompt = prompt
+	tr.cfg.Prompt, tr.cfg.ReviewChoices = prompt, r.choices
+	if r.typed {
+		tr.cfg.Task.Metadata = map[string]string{"interactive": "true"}
+	}
 	res, err := tr.engine.Run(context.Background(), tr.cfg)
 	out := reviewed{err: err}
 	if res != nil {
@@ -164,8 +169,8 @@ func TestReviewTargets(t *testing.T) {
 // error that says what is possible.
 func TestReviewWithoutAModel(t *testing.T) {
 	r := newReviewRepo(t)
-	bare := reviewRepo{t, t.TempDir()}
-	fresh := reviewRepo{t, t.TempDir()}
+	bare := reviewRepo{t: t, dir: t.TempDir()}
+	fresh := reviewRepo{t: t, dir: t.TempDir()}
 	fresh.git("init", "-q")
 	for _, c := range []struct {
 		r         reviewRepo
@@ -229,7 +234,7 @@ func TestReviewCutsALargeDiffAloud(t *testing.T) {
 func TestOwnSkillReplacesTheReview(t *testing.T) {
 	r := newReviewRepo(t)
 	dir := filepath.Join(t.TempDir(), "code-review")
-	reviewRepo{t, dir}.write("SKILL.md", "---\nname: code-review\ndescription: Mine\n---\nMy own way.\n")
+	reviewRepo{t: t, dir: dir}.write("SKILL.md", "---\nname: code-review\ndescription: Mine\n---\nMy own way.\n")
 	own, err := skills.Load(dir)
 	if err != nil {
 		t.Fatal(err)

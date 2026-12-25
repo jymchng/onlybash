@@ -319,7 +319,8 @@ the TUI and with `-p` (`onlybash -p "/code-review"`). `/review` is another name
 for `/code-review`.
 
 ```text
-/code-review [low|medium|high|xhigh|max] [--fix] [--comment] [--max-findings N|all] [pr|branch|commit|range|path]
+/code-review [low|medium|high|xhigh|max|default] [--fix] [--comment] [--include-nits] [--include-pre-existing]
+             [--max-findings N|all|default] [--stack] [pr|branch|commit|range|path]
 /security-review [pr|branch|commit|range|path]
 ```
 
@@ -335,7 +336,21 @@ for `/code-review`.
 | `main...topic internal/server` | the commits, only this file or folder |
 | other text | the default, with the text as a wish: `/code-review look at the locking` |
 
-- A level sets the reasoning effort for this one turn.
+- A level sets the reasoning effort for this one turn. The level and the
+  `--max-findings` you typed last count for later reviews too, also in other
+  conversations; the first lines of the review say so. `/code-review default` ends that
+  for the level, `--max-findings default` for the limit. What a `-p` run is given is not
+  remembered. They are in `~/.onlybash/review.json`.
+- Each finding is **Important**, a **Nit** (small: a broken project rule, or a bug that harms nobody)
+  or **Pre-existing** (there before the change). Nits and pre-existing bugs are left out
+  unless they are security holes or break `REVIEW.md`; `--include-nits` and
+  `--include-pre-existing` ask for them, and the level `max` for both.
+- `--stack` reviews this branch, or the one you name, and all branches it stands on up to the
+  default branch: each against the one below it, with the findings by branch. Which they are
+  comes from git-town or Graphite if you use one of them, else from the commits: the
+  local branches that this one contains. A branch below that got new commits since is
+  then not found; rebase first. With git-town or Graphite a plain `/code-review` compares
+  with the branch below, not with the default branch.
 - Without `--fix` the model is told to report only. With it, it then fixes its
   findings in the working tree and does not commit. The permission mode decides
   about every edit and command either way; plan mode allows no edit at all.
@@ -343,7 +358,7 @@ for `/code-review`.
   comment on each line. Without a target it takes the pull request of this
   branch. The model runs `gh` for it, and the permission mode decides about that.
 - `--max-findings N` asks for the N most severe ones at most, `all` for every
-  one. It counts for this review only.
+  one.
 - With no changes the command says so and no model is asked. A target that names
   nothing, or an unknown option, fails with a message; also without the model.
 - The diff goes into the prompt up to 120,000 bytes (less with a smaller
@@ -360,6 +375,22 @@ for `/code-review`.
   bundled one (`/review` still runs the bundled one, unless you have a `review`
   too). `"skillOverrides": { "code-review": "off" }` switches it off with
   `/review`. `/skills` shows only your own.
+
+#### REVIEW.md
+
+`REVIEW.md` at the top of a repository says how `/code-review` reviews there: what counts as
+important, what to leave out, what to check always. One in a folder adds to it for the files below that
+folder. The first line of the review names those that count.
+
+They are read from the default branch of `origin` as you last fetched it, never from the
+change under review, so a pull request cannot decide how it is reviewed. To try a new one, it must be
+merged first. Without `origin` your own `main` or `master` counts, except for
+a file that the change itself touches. They cannot allow the model anything: the permission mode decides as always.
+
+As in Claude Code, a `REVIEW.md` in or below folders for tests, examples, generated code or
+other people's code does not count (`tests`, `testdata`, `fixtures`, `examples`, `generated`, `vendor`,
+`node_modules` and the like). Together they may have 120,000 bytes; one that does not fit is
+left out whole, and you see which. A line `@other-file.md` is not replaced by that file.
 
 ### Bundled: /simplify, /verify, /run and the settings
 

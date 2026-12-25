@@ -1145,28 +1145,54 @@ func reviewScope(d map[string]any) string {
 	what, _ := d["what"].(string)
 	files, _ := d["files"].(float64)
 	untracked, _ := d["untracked"].(float64)
-	return "Reviewing " + stripANSI(what) + " · " + plural(int(files+untracked), "file", "files")
+	said := "Reviewing " + stripANSI(what) + " · " + plural(int(files+untracked), "file", "files")
+	if rules := texts(d["rules"]); len(rules) > 0 {
+		from, _ := d["rules_from"].(string)
+		said += " · by " + strings.Join(rules, ", ") + " of " + stripANSI(from)
+	}
+	return said
+}
+
+func texts(v any) (out []string) {
+	list, _ := v.([]any)
+	for _, e := range list {
+		if s, ok := e.(string); ok {
+			out = append(out, stripANSI(s))
+		}
+	}
+	return out
+}
+
+// ReviewReused says which choices of an earlier /code-review count, "" for
+// none.
+func ReviewReused(d map[string]any) string {
+	reused := texts(d["reused"])
+	if len(reused) == 0 {
+		return ""
+	}
+	return "Reusing " + strings.Join(reused, " and ") + ", typed last time (default instead of the value ends that)"
 }
 
 // ReviewCut says what of a large diff the review.scope event left out; "" for
 // nothing.
 func ReviewCut(d map[string]any) string {
+	said := ""
+	if rules := texts(d["rules_left_out"]); len(rules) > 0 {
+		said = "Too large, so not followed: " + strings.Join(rules, ", ")
+	}
 	left, _ := d["left_out"].(float64)
 	if left == 0 {
-		return ""
+		return said
+	}
+	if said != "" {
+		said += "\n"
 	}
 	limit, _ := d["limit_bytes"].(float64)
-	names, _ := d["left_out_names"].([]any)
-	var list []string
-	for _, n := range names {
-		if s, ok := n.(string); ok {
-			list = append(list, stripANSI(s))
-		}
-	}
+	list := texts(d["left_out_names"])
 	if more := int(left) - len(list); more > 0 {
 		list = append(list, fmt.Sprintf("%d more", more))
 	}
-	return fmt.Sprintf("The diff is too large, so the model has to read these files itself: %s (at most %d kB are given)", strings.Join(list, ", "), int(limit)/1000)
+	return said + fmt.Sprintf("The diff is too large, so the model has to read these files itself: %s (at most %d kB are given)", strings.Join(list, ", "), int(limit)/1000)
 }
 
 // reviewNotice is the transcript's lines for a review.scope event.
@@ -1175,6 +1201,9 @@ func (m *model) reviewNotice(d map[string]any) string {
 		return st.Render(sign+strings.ReplaceAll(text, "\n", "\n  ")) + "\n"
 	}
 	out := lines(m.styles.dim, "✻ ", reviewScope(d))
+	if reused := ReviewReused(d); reused != "" {
+		out += lines(m.styles.dim, "  ", reused)
+	}
 	if cut := ReviewCut(d); cut != "" {
 		out += lines(m.styles.yellow, "⚠ ", cut)
 	}
