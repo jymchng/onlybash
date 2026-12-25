@@ -265,13 +265,16 @@ func textSummary(ctx context.Context, complete CompleteFunc, modelName string, e
 // count adds one call's usage; its prompt is the size of the conversation.
 func (r *CompactResult) count(u model.Usage) {
 	r.Tokens += promptAndReply(u)
-	if n := int(u.InputTokens + u.CacheRead); n > 0 {
+	if n := int(promptAndReply(u) - u.OutputTokens); n > 0 {
 		r.TokensBefore = n
 	}
 }
 
-// promptAndReply counts the tokens of one call, cached ones included.
-func promptAndReply(u model.Usage) int64 { return u.InputTokens + u.OutputTokens + u.CacheRead }
+// promptAndReply counts the tokens of one call, with those read from the cache
+// and those written to it: providers leave both out of the input tokens.
+func promptAndReply(u model.Usage) int64 {
+	return u.InputTokens + u.OutputTokens + u.CacheRead + u.CacheWrite
+}
 
 // EstimateTokens approximates a token count from a byte size (about four
 // bytes a token for English text and code).

@@ -837,7 +837,7 @@ the model whole: `files`, each with `path`, `bytes` (its size) and either `loade
 how much of its start was loaded, or `not_loaded`, the reason.
 
 `context.usage` follows each model call: `context_tokens` (the provider's
-count of the context), `autocompact_tokens` (the threshold) and
+count of the context, with what the cache read and stored), `autocompact_tokens` (the threshold) and
 `breakdown`, estimated tokens by category (`system_prompt`, `tools`,
 `mcp_tools`, `messages`) computed from sizes. `input_tokens`,
 `cache_read_tokens` and `cache_write_tokens` are that request's prompt
