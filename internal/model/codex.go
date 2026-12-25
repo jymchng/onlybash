@@ -8,9 +8,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/calls"
@@ -301,10 +303,10 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 			if msg == "" {
 				msg = string(ev.Response)
 			}
-			if strings.TrimSpace(msg) == "" || ev.Code != "" {
+			if strings.TrimSpace(msg) == "" || ev.Code != nil && ev.Code != "" {
 				msg = string(data)
 			}
-			if transientStreamMessage(msg) {
+			if passingError(msg, codexErrorCodes(data)...) {
 				return nil, errs.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), errDown)
 			}
 			if text.Len() == 0 && strings.Contains(strings.ToLower(msg), "image") {
@@ -334,7 +336,25 @@ type codexStreamEvent struct {
 	Response json.RawMessage `json:"response"`
 	Error    json.RawMessage `json:"error"`
 	Message  string          `json:"message"`
-	Code     string          `json:"code"`
+	Code     any             `json:"code"` // a word, or a gateway's HTTP status
+}
+
+// codexErrorCodes is what an error event says about its kind besides its text.
+func codexErrorCodes(data []byte) []any {
+	type kind struct {
+		Code any `json:"code"`
+		Type any `json:"type"`
+	}
+	var ev struct {
+		Code     any     `json:"code"`
+		Status   float64 `json:"status"`
+		Error    kind    `json:"error"`
+		Response struct {
+			Error kind `json:"error"`
+		} `json:"response"`
+	}
+	_ = json.Unmarshal(data, &ev) // a field of another type stays empty
+	return []any{ev.Status, ev.Code, ev.Error.Code, ev.Error.Type, ev.Response.Error.Code, ev.Response.Error.Type}
 }
 
 type codexOutItem struct {
@@ -551,6 +571,41 @@ func codexHTTPError(status int, modelName string, body []byte) (err error) {
 // errDown is a server's own failure in the middle of its stream: sent again,
 // and when that does not help the model is not available.
 var errDown = errs.Errorf("%w (%w)", ErrTransient, ErrUnavailable)
+
+// passingError reports whether an error event in a stream is worth another
+// try. Its codes (a word, a type or an HTTP status) decide; its text does
+// only when they say nothing.
+func passingError(msg string, codes ...any) bool {
+	named, passing := false, false
+	for _, c := range codes {
+		if c == nil {
+			continue
+		}
+		s := strings.ToLower(fmt.Sprint(c))
+		if n, err := strconv.Atoi(s); err == nil {
+			switch {
+			case n >= 500 || n == http.StatusRequestTimeout:
+				passing = true
+			case n >= 400 && n != http.StatusTooManyRequests:
+				return false
+			}
+			continue
+		}
+		switch s {
+		case "", "error", "none", "null", "unknown", "unknown_error":
+			continue
+		}
+		if strings.HasPrefix(s, "invalid_request") {
+			return false
+		}
+		named = true
+		for _, hint := range []string{"timeout", "timed_out", "unavailable", "connection", "upstream", "gateway", "servererror", "api_error", "apierror", "stream_error"} {
+			passing = passing || strings.Contains(s, hint)
+		}
+		passing = passing || transientStreamMessage(s)
+	}
+	return passing || !named && transientStreamMessage(msg)
+}
 
 // transientStreamMessage reports whether a stream's error event describes a
 // passing upstream failure (a reset connection, a broken upstream stream, a
