@@ -589,7 +589,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return finalize(err)
 		}
 
-		if n := int(resp.Usage.InputTokens + resp.Usage.CacheRead + resp.Usage.OutputTokens); n > 0 {
+		if n := int(promptAndReply(resp.Usage)); n > 0 {
 			st.contextTokens = n
 		} else {
 			st.contextTokens = EstimateTokens(len(req.System) + tr.Size() + tr.ImageBytes() + len(resp.Message.Content))
