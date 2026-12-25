@@ -1,0 +1,29 @@
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+
+● Agent(Write the parser)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 2 agents, used 2 tools · 0/2 todos
+
+● Ann and bob have started.
+
+✻ Brewed for 0s · 1.6k tokens
+
+● Teammate "bob" is idle · 0s
+
+Thought for 0s, 0/2 todos
+
+● Hello. You said: (A background agent finished; see the
+  task notification above.)
+
+✻ Pondered for 0s · 1.0k tokens
+
+● Teammate "ann" was stopped · 3s
+□ 1. Write the parser
+□ 2. Test the parser · waits for 1
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  enter to view · x to dismiss
+  ● main
+  ◯ bob  Idle · Test the parser                          0s
+❯ ◯ ann  Stopped · Write the parser                      3s

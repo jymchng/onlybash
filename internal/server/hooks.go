@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // RequireHooksKey is the task metadata key ("true") that fails a run before
@@ -146,4 +148,50 @@ func (x *extensions) Hooks(_ context.Context, rawDir string) api.HookList {
 	}
 	set := hooks.LoadAll(x.projectDir(rawDir))
 	return api.HookList{Set: *set, Pending: set.PendingCount()}
+}
+
+func (e *Executor) loadSkillHooks(sessionID string) ([]string, bool) {
+	sess, err := e.srv.Store.GetSession(context.Background(), sessionID)
+	if err != nil {
+		slog.Warn("the skills in use", "session_id", sessionID, "err", err)
+		return nil, false
+	}
+	return sess.SkillHooks, true
+}
+
+// saveSkillHooks has the keys on disk when it returns: a daemon killed a moment
+// later must not come back without a skill's guard.
+func (e *Executor) saveSkillHooks(sessionID string, keys []string) {
+	if !e.changeSession(context.Background(), sessionID, func(s *core.Session) { s.SkillHooks = keys }) {
+		return // logged
+	}
+	if mem, ok := e.srv.Store.(*store.Memory); ok {
+		if err := mem.Save(); err != nil {
+			slog.Warn("the skills in use", "session_id", sessionID, "err", err)
+		}
+	}
+}
+
+// resumesWithoutSkills ends the hooks of skills used before the person left a
+// conversation that they now resume, also when nothing said that they left: a
+// terminal that was killed, or a daemon that was not running. While another
+// terminal shows the conversation, nobody has left it.
+func (e *Executor) resumesWithoutSkills(task *core.Task, sessionID string) {
+	if task.Metadata[SessionStartKey] != runtime.StartResume {
+		return
+	}
+	others := 0
+	if e.srv.API != nil {
+		for _, id := range e.srv.API.Viewed() {
+			if id == sessionID {
+				others++
+			}
+		}
+	}
+	if task.Metadata[InteractiveKey] == "true" {
+		others-- // the terminal that resumes
+	}
+	if others <= 0 {
+		e.usedSkills.End(sessionID)
+	}
 }

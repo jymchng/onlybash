@@ -788,6 +788,9 @@ func claudeToolName(tool string) string {
 	case "todo_write":
 		return "TodoWrite"
 	}
+	if strings.HasPrefix(tool, "task_") {
+		return "Task" + strings.ToUpper(tool[5:6]) + tool[6:]
+	}
 	return tool
 }
 

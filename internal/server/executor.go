@@ -80,6 +80,7 @@ func (s *Server) NewExecutor() *Executor {
 		endDue:       map[string]*sessionEnd{},
 		ended:        map[string]*sessionEnd{},
 	}
+	e.usedSkills.Load, e.usedSkills.Save = e.loadSkillHooks, e.saveSkillHooks
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
 }
@@ -408,6 +409,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		s.turns.began(session.ID, task) // a first turn had no session yet
 		if task.Metadata[SessionStartKey] != "" {
 			e.sessionContinues(session.ID)
+			e.resumesWithoutSkills(task, session.ID)
 		}
 	}
 	if depth == 0 && task.Metadata["no_session_persistence"] == "true" && e.onlyTask(ctx, session.ID, task.ID) {
@@ -573,10 +575,17 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	conversation, below := conversationPath(ctx, s.Store, session.ID, task)
 	of := ""
 	var budget *runtime.SessionBudget
+	team := false // it spends from the budget of the lead's conversation
 	if depth > 0 {
 		of = conversation // a subagent's cost counts there
+		team = task.Metadata[teammateKey] != ""
+	} else if s.teams.of(session.ID) != nil { // the person wrote to a teammate
+		of, team = conversation, true
 	}
-	if depth == 0 || forked != nil { // other subagents have none (childExecution)
+	switch {
+	case team:
+		budget = s.teamBudget(ctx, conversation, tally, on.SessionBudgetUSD)
+	case depth == 0 || forked != nil: // other subagents have none (childExecution)
 		budget, err = s.sessionBudget(ctx, task, agent, firstNonEmpty(of, session.ID), on.SessionBudgetUSD)
 	}
 	if err != nil {
@@ -616,6 +625,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
+		Team:              e.teamFor(conversation, session, agent),
 		Messenger:         &messenger{exec: e, task: task, session: session},
 		Spawner:           e.spawnerFor(task, session, on),
 		ControlSocket:     s.ctl.ensure(session.ID),
@@ -1017,7 +1027,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 	}
 	now := core.Now()
 	id := core.NewID(core.PrefixSession)
-	if task.SessionID != "" && task.Metadata["new_session_id"] == "true" && validSessionID(task.SessionID) {
+	if task.SessionID != "" && task.Metadata["new_session_id"] == "true" && (validSessionID(task.SessionID) || task.Metadata[teammateKey] != "") {
 		id = task.SessionID // Claude Code's --session-id: the caller's UUID
 	}
 	sess := &core.Session{

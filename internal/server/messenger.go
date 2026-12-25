@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
+	"github.com/jymchng/onlybash/internal/teamtask"
 )
 
 type messenger struct {
@@ -107,6 +108,19 @@ func (m *messenger) recipients(ctx context.Context) ([]*recipient, error) {
 		seen[id], seen[o.session] = true, seen[o.session] || o.fabric
 		out = append(out, &recipient{Recipient: runtime.Recipient{Name: id, Kind: "remote", SessionID: id},
 			aliases: []string{o.session}, origin: &o})
+	}
+	if m.exec.srv.teamsOn() {
+		lead := m.session.ID
+		if me := m.exec.srv.teams.of(lead); me != nil {
+			lead = me.lead
+			add("lead", lead, teamtask.Lead, "parent")
+		}
+		for _, mate := range m.exec.srv.teams.members(lead) {
+			if !seen[mate.SessionID] {
+				seen[mate.SessionID] = true
+				out = append(out, &recipient{Recipient: mate})
+			}
+		}
 	}
 	// The agent that spawned this one.
 	if p := byID[m.task.ParentTaskID]; p != nil {
@@ -257,6 +271,9 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 	if path, ok := ctlsock.ParseAddress(to); ok {
 		return m.sendSocket(ctx, to, path, message)
 	}
+	if d, err := m.sendTeam(ctx, to, message); d != nil || err != nil {
+		return d, err
+	}
 	all, err := m.recipients(ctx)
 	if err != nil {
 		return nil, err
@@ -399,6 +416,8 @@ type turnStart struct {
 	admit func() error
 	// edit adjusts the task before it is stored.
 	edit func(*core.Task)
+	// run, when set, runs the stored task in place of start.
+	run func(*core.Task) error
 }
 
 func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from string, how turnStart) (string, error) {
@@ -460,6 +479,9 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 	}
 	if err := e.srv.turns.create(ctx, t, how.admit); err != nil {
 		return "", err
+	}
+	if how.run != nil {
+		return t.ID, how.run(t)
 	}
 	if err := e.start(context.WithoutCancel(ctx), t); err != nil {
 		return "", err

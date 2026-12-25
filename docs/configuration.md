@@ -2177,7 +2177,9 @@ hooks:
 ```
 
 * A skill's hooks run from the moment you or the model use it to the end of the
-  conversation (quit, `/clear`, `/resume`), in its subagents too. `"once": true` ends
+  conversation (quit, `/clear`, `/resume`), in its subagents too. A restart of the
+  daemon does not end them, and a copy of the conversation (`/branch`, `/fork`,
+  `--fork-session`) goes on with them. `"once": true` ends
   one after its first run that succeeds; one that fails or blocks stays.
 * An agent's run while that agent runs, not in agents it starts. Its `Stop` hook
   counts as `SubagentStop`.

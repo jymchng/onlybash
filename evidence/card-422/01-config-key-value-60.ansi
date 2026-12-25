@@ -1,0 +1,40 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/run-1/…
+
+[38;5;205m[48;5;236m❯ [39m/config theme=dark compactKeepTokens=5 nosuch=1 [49m
+[38;5;245m  ⎿  [38;5;203mSet theme to dark in ~/.onlybash/settings.json.[39m
+     [38;5;203mSet compactKeepTokens to 5 in[39m
+     [38;5;203m~/.onlybash/settings.json. Turns take it over from the[39m
+     [38;5;203mnext one, this window when it opens again.[39m
+     [38;5;203mnosuch is not saved. nosuch: unknown field nosuch (see[39m
+     [38;5;203m`onlybash config help` for keys)[39m
+
+[38;5;205m[48;5;236m❯ [39m/config providers.standin.apiKey=… [49m
+[38;5;245m  ⎿  [38;5;203mNot saved: providers.standin.apiKey is a secret, and[39m
+     [38;5;203mwhat is typed here stays on the screen. Use onlybash[39m
+     [38;5;203mauth, or an environment variable named in the settings.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

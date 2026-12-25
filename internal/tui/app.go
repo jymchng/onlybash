@@ -306,6 +306,8 @@ type model struct {
 	errTimes      map[int]time.Time
 	transcript    *transcriptView // ctrl+o
 	todos         []todoItem      // the agent's todo list (todo.updated), drawn above the composer
+	teamList      bool            // todos is the list shared with the agents (team_tasks.go)
+	idleOpen      bool            // the panel shows every idle teammate
 	commandStart  time.Time
 	agents        int       // live session count for the footer badge
 	remoteAgents  int       // of those, sessions on other hosts
@@ -527,7 +529,7 @@ func (m *model) begin() tea.Cmd {
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
-		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
+		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
 
@@ -1267,6 +1269,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case shellsMsg:
 		return m, m.applyShells(msg)
+	case teamTasksMsg:
+		m.applyTeamTasks(msg)
+		return m, nil
 
 	case goalCheckedMsg:
 		return m, m.applyGoalCheck(msg)
@@ -1444,6 +1449,13 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case viewPermissionMsg:
 		m.applyViewPermission(msg)
+		return m, nil
+
+	case stoppedMsg:
+		return m, m.applyStopped(&msg)
+
+	case agentsListedMsg:
+		m.applyAgentsListed(&msg)
 		return m, nil
 
 	case backgroundedMsg:
@@ -2100,7 +2112,9 @@ func (m *model) startTurn() {
 	m.toolNames = nil
 	m.toolActs = nil
 	m.actIndex = map[string]int{}
-	m.todos = nil // the agent re-records its list each turn
+	if !m.teamList {
+		m.todos = nil // the agent re-records its list each turn
+	}
 	if m.taskID != "" {
 		m.lastTaskID = m.taskID
 	}
@@ -2887,10 +2901,11 @@ func (m *model) layout() (string, []footerSpan) {
 				live := ""
 				if m.viewKey == "" && m.animationVisible() {
 					live = m.liveView()
-					// The live block also carries the todo checklist when set.
-					live += m.todoBlock()
 				} else if s := m.agentLiveStatus(); s != "" {
 					live = s
+				}
+				if m.viewKey == "" {
+					live += m.todoBlock()
 				}
 				if live != "" {
 					overhead += rowsOf(live, width)

@@ -33,10 +33,14 @@ type Options struct {
 	// RestartDaemon restarts the per-user daemon (/restart-daemon,
 	// PRD-052); nil when the session talks to a named server.
 	RestartDaemon func(ctx context.Context) error
-	PrintResult   bool
-	OutputFormat  string // with PrintResult: "text" (default), "json" or "stream-json"
-	Verbose       bool   // with PrintResult and text output: running commands' new output lines on Err
-	InputFormat   string // with PrintResult: "stream-json" reads user messages from stdin
+	// DebugLog is the debug log this client writes, "" while there is none;
+	// OpenDebug starts one (/debug). DaemonLog is the per-user daemon's log.
+	DebugLog, DaemonLog string
+	OpenDebug           func() (path string, err error)
+	PrintResult         bool
+	OutputFormat        string // with PrintResult: "text" (default), "json" or "stream-json"
+	Verbose             bool   // with PrintResult and text output: running commands' new output lines on Err
+	InputFormat         string // with PrintResult: "stream-json" reads user messages from stdin
 	// SystemPrompt replaces OnlyBash's system prompt for this conversation;
 	// AppendSystemPrompt is added after it (Claude Code's flags).
 	SystemPrompt       string
@@ -530,6 +534,9 @@ var previewKeys = map[string][]string{
 	"send_message":   {"to", "command"},
 	"spawn_session":  {"command"},
 	"session_status": {"command"},
+	"task_create":    {"subject"},
+	"task_get":       {"task_id"},
+	"task_update":    {"task_id"},
 }
 
 // previewOneLine collapses a multi-line value to its first line.
@@ -595,6 +602,14 @@ func toolDisplayName(name string) string {
 		return "SessionStatus"
 	case "todo_write":
 		return "TodoWrite"
+	case "task_create":
+		return "TaskCreate"
+	case "task_get":
+		return "TaskGet"
+	case "task_list":
+		return "TaskList"
+	case "task_update":
+		return "TaskUpdate"
 	case "web_search":
 		return "Web Search"
 	case "kill_shell":

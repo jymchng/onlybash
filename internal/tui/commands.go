@@ -51,11 +51,23 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		m.openInfo("Status")
 		return m.fetchControlSocket()
 	case "/config":
+		if strings.TrimSpace(args) != "" {
+			return m.configSet(args)
+		}
 		m.openInfo("Config")
 		return m.fetchControlSocket()
 	case "/usage":
 		m.openInfo("Usage")
 		return tea.Batch(m.fetchControlSocket(), m.loadSpending(0))
+	case "/stats":
+		m.openInfo("Stats")
+		return m.fetchControlSocket()
+	case "/stop":
+		return m.stopCommand()
+	case "/debug":
+		return m.debugCommand(args)
+	case "/list-agents":
+		return m.listAgentsCommand()
 	case "/autocompact":
 		if strings.TrimSpace(args) == "" {
 			m.openAutocompactSheet()
@@ -85,7 +97,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/export":
 		return m.exportCommand(args)
 	case "/background":
-		return m.backgroundCommand()
+		return m.backgroundCommand(args)
 	case "/effort":
 		m.effortCommand(args)
 		return nil

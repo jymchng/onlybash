@@ -1,0 +1,30 @@
+[48;5;236m  task.                                                 [49m
+
+[38;5;205m● [39mUsed 3 tools[38;5;245m (ctrl+o to expand)[39m
+  [38;5;245m⎿  TaskCreate[39m
+
+[38;5;205m● [39mAgent[38;5;245m(Design it)[39m
+  [38;5;245m⎿ [39m [38;5;245mBackgrounded agent (↓ to manage · ctrl+o to view)[39m
+[38;5;245mThought for 0s, ran 1 agent, used 3 tools · 0/3 todos[39m
+
+[38;5;205m● [39mStarted.
+
+[38;5;245m✻ Brewed for 0s · 1.7k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mTake task 1 yourself. [49m
+
+[38;5;205m● [39mTaskUpdate
+  [38;5;245m⎿ [39m [38;5;203mError: task 1 is in progress with explorer-a868; name[39m
+     [38;5;203manother owner to move it[39m
+[38;5;245mThought for 0s, used 1 tool · 1 failed · 0/3 todos
+
+[38;5;205m● [39mThe agent has task 1.
+
+[38;5;245m✻ Pondered for 0s · 2.2k tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m · ← for agents · ↓ to manage[39m
+  [1m● main[0m
+  [38;5;245m◯ explorer  Bash(sleep 40)                            10s[39m
+

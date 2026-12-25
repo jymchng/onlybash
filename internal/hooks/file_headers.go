@@ -153,20 +153,43 @@ func (set *Set) Skill(name string) *Source {
 // InUse has the skills that conversations use, whose hooks run, and the once
 // hooks that ran.
 type InUse struct {
+	// Load and Save keep a conversation's part where a restart finds it.
+	Load func(session string) (keys []string, ok bool)
+	Save func(session string, keys []string)
+
 	mu   sync.Mutex
-	used map[string]map[string]bool // by session: paths, and keys of once hooks
+	used map[string][]string // by session: paths, and keys of once hooks
+}
+
+func (u *InUse) ofLocked(session string) []string {
+	keys, ok := u.used[session]
+	if !ok && u.Load != nil {
+		if keys, ok = u.Load(session); ok {
+			u.setLocked(session, keys)
+		}
+	}
+	return keys
+}
+
+func (u *InUse) setLocked(session string, keys []string) {
+	if u.used == nil {
+		u.used = map[string][]string{}
+	}
+	u.used[session] = keys
 }
 
 func (u *InUse) mark(session, key string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if u.used == nil {
-		u.used = map[string]map[string]bool{}
+	keys := u.ofLocked(session)
+	if slices.Contains(keys, key) {
+		return
 	}
-	if u.used[session] == nil {
-		u.used[session] = map[string]bool{}
+	keys = append(slices.Clip(keys), key)
+	u.setLocked(session, keys)
+	if u.Save != nil {
+		u.Save(session, keys)
 	}
-	u.used[session][key] = true
 }
 
 // Has reports whether a skill's file is in use in a conversation, or a once
@@ -174,7 +197,7 @@ func (u *InUse) mark(session, key string) {
 func (u *InUse) Has(session, key string) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return u.used[session][key]
+	return slices.Contains(u.ofLocked(session), key)
 }
 
 // Use begins the hooks of a skill's file in a conversation.
@@ -184,18 +207,21 @@ func (u *InUse) Use(session, path string) { u.mark(session, path) }
 func (u *InUse) Any(session string) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return len(u.used[session]) > 0
+	return len(u.ofLocked(session)) > 0
 }
 
 // End forgets a conversation that ended.
 func (u *InUse) End(session string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	if len(u.ofLocked(session)) > 0 && u.Save != nil {
+		u.Save(session, nil)
+	}
 	delete(u.used, session)
 }
 
 // onceKey names the hook at place i of a skill's file, as it was approved.
-func onceKey(src *Source, i int) string { return fmt.Sprintf("%s\x00%s\x00%d", src.Path, src.Hash, i) }
+func onceKey(src *Source, i int) string { return fmt.Sprintf("%s\n%s\n%d", src.Path, src.Hash, i) }
 
 // runsNow reports whether the source's hook at place i can run in this
 // conversation now.

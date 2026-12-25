@@ -1,0 +1,34 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/tmp/run-1/proj[39m
+
+[38;5;205m[48;5;236m❯ [39m/config theme=dark compactKeepTokens=5 nosuch=1 [49m
+[38;5;245m  ⎿  [38;5;203mSet theme to dark in ~/.onlybash/settings.json.[39m
+     [38;5;203mSet compactKeepTokens to 5 in ~/.onlybash/settings.json. Turns take it over from the next one,[39m
+     [38;5;203mthis window when it opens again.[39m
+     [38;5;203mnosuch is not saved. nosuch: unknown field nosuch (see `onlybash config help` for keys)[39m
+
+[38;5;205m[48;5;236m❯ [39m/config providers.standin.apiKey=… [49m
+[38;5;245m  ⎿  [38;5;203mNot saved: providers.standin.apiKey is a secret, and what is typed here stays on the screen.[39m
+     [38;5;203mUse onlybash auth, or an environment variable named in the settings.[39m
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

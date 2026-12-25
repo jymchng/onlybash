@@ -12,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/teamtask"
 )
 
 // maxDelegationBytes caps the text handed back from a child agent so a large
@@ -37,6 +38,7 @@ type taskArgs struct {
 	Wait            *bool  `json:"wait,omitempty"`
 	RunInBackground bool   `json:"run_in_background,omitempty"`
 	Isolation       string `json:"isolation,omitempty"`
+	Name            string `json:"name,omitempty"`
 }
 
 // finishArgs is the argument object for the guided-mode finish tool.
@@ -162,7 +164,11 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 	if cfg.TaskAgents != "" {
 		description += taskAgentsIntro + cfg.TaskAgents
 	}
-	return tool{
+	leads := cfg.Team != nil && cfg.Team.Me == teamtask.Lead && cfg.Task != nil && cfg.Task.Metadata["interactive"] == "true"
+	if leads {
+		description += teammateDescription
+	}
+	t := tool{
 		schema: model.ToolSchema{
 			Name:        "task",
 			Description: description,
@@ -200,15 +206,25 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 				return errorResult("isolation must be \"worktree\" or \"none\"")
 			}
 			opts := DelegationOptions{Description: args.Description, Background: !wait, ToolCallID: toolCallIDFrom(ctx), Isolation: args.Isolation}
+			if leads && args.Isolation == "" {
+				opts.Teammate = args.Name
+			}
 			ctx = WithDelegationOptions(ctx, opts)
 			if !wait {
 				sid := ""
 				if cfg.Session != nil {
 					sid = cfg.Session.ID
 				}
-				cfg.Shells.InBackground(ctx, sid, args.Description, args.AgentID, func(bg context.Context) (string, error) {
+				run := func(bg context.Context) (string, error) {
 					return e.delegator.Delegate(bg, args.AgentID, args.Input)
-				})
+				}
+				if opts.Teammate != "" {
+					cfg.Shells.inBackground(ctx, sid, run, func(answer string, err error) {
+						cfg.Shells.TeammateIdle(sid, opts.Teammate, answer, err)
+					})
+				} else {
+					cfg.Shells.InBackground(ctx, sid, args.Description, args.AgentID, run)
+				}
 				return toolResult{Data: map[string]any{
 					"agent_id": args.AgentID,
 					"status":   "dispatched",
@@ -231,6 +247,10 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 			return toolResult{Data: data}
 		},
 	}
+	if leads {
+		t.schema.Parameters["properties"].(map[string]any)["name"] = stringSchema("Makes the agent a teammate of this name, which others write to. Not with isolation.")
+	}
+	return t
 }
 
 // finishTool is only registered in guided mode: it ends the run with an answer.

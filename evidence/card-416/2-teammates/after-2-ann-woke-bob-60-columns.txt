@@ -1,0 +1,29 @@
+
+✻ Brewed for 0s · 1.6k tokens
+
+● Teammate "bob" is idle · 0s
+
+Thought for 0s, 0/2 todos
+
+● Hello. You said: (A background agent finished; see the
+  task notification above.)
+
+✻ Pondered for 0s · 1.0k tokens
+
+● Teammate "ann" is idle · 9s
+
+Thought for 0s, 1/2 todos
+
+● Hello. You said: (A background agent finished; see the
+  task notification above.)
+
+✻ Noodled for 0s · 1.2k tokens
+■ 1. Write the parser (ann)
+▸ 2. Test the parser (bob)
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · ← for agents · ↓ to manage
+  ● main
+  ◯ bob  Bash(sleep 25)                                  4s
+  ◯ ann  Idle · Write the parser                         9s

@@ -23,6 +23,10 @@ built-in names:
   spawn_session
   structured_output
   task
+  task_create
+  task_get
+  task_list
+  task_update
   todo_write
   transcript
   view_image

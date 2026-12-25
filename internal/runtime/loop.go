@@ -273,7 +273,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
 	styleNotice := st.openStyle()
-	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 && !exec.Unlimited {
+	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
 		st.meter.nearBudget() // an earlier turn has said so
 	}
@@ -1312,6 +1312,8 @@ func resultSummary(tool string, out toolResult) string {
 	case "web_search":
 		n, _ := out.Data["count"].(int)
 		return fmt.Sprintf("Did 1 search · %d %s", n, pluralWord(n, "result", "results"))
+	case "task_create", "task_get", "task_list", "task_update":
+		return teamSummary(out.Data)
 	case "spawn_session":
 		return spawnSummary(out.Data)
 	case "session_status":

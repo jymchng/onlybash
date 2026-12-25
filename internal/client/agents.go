@@ -619,6 +619,13 @@ func (c *Client) CopyTranscript(ctx context.Context, from, to string, entries []
 			break
 		}
 	}
+	src, err := c.GetSession(ctx, from)
+	if err != nil {
+		return err
+	}
+	if len(src.SkillHooks) > 0 {
+		body["images_from"] = from // the hooks of its skills go on in the copy
+	}
 	return c.PutTranscript(ctx, to, body)
 }
 

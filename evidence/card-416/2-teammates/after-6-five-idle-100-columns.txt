@@ -1,0 +1,29 @@
+
+● Five helpers look.
+
+✻ Brewed for 0s · 1.0k tokens
+
+● Teammate "cy" is idle · 0s
+
+● Teammate "eve" is idle · 0s
+
+● Teammate "ann" is idle · 0s
+
+● Teammate "bob" is idle · 0s
+
+● Teammate "dee" is idle · 0s
+
+Thought for 0s
+
+● Hello. You said: (A background agent finished; see the task notification above.)
+
+✻ Pondered for 0s · 1.0k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents · ↓ to manage
+  ● main
+  ◯ dee  Idle · Look at part 4                                                                   0s
+  ◯ cy  Idle · Look at part 3                                                                    0s
+  ◯ eve  Idle · Look at part 5                                                    0s · ↓ 220 tokens
+  ◯ 2 idle agents

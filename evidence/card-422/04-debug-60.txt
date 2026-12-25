@@ -1,0 +1,40 @@
+
+❯ run: ls
+
+● Bash(ls)
+  ⎿  main.go
+Thought for 0s, listed 1 directory
+
+● The tool said:
+  {"duration_ms":20,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"main.go\n","timed_out":fals
+  e}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ /list-agents
+  ⎿  This session: (no name; /rename gives it one) ·
+     ses_my26lmod4f06690fbfae629b
+     No other sessions.
+
+❯ /tasks
+  ⎿  No tasks currently running
+     Earlier in this session (0)
+
+❯ /debug the answers are slow
+  ⎿  Debug logging is on from here:
+     /tmp/run-1/home/.onlybash/debug/20
+     261224-231716.log. When the problem comes again, /debug
+     shows more.
+
+Thought for 0s
+
+● Hello from the stand-in. You said: ":"launching
+  task","task_id":"tsk_my26lnut48634b46e9423755"}
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
