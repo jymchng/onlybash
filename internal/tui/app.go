@@ -342,6 +342,7 @@ type model struct {
 	confirmRestart bool
 	// confirmSchedule is the schedule the next line saves or drops (PRD-063).
 	confirmSchedule *core.ScheduleRequest
+	reminders       *reminderState // as last read, never changed
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
 	// vim is vim mode, nil while it is off (vim_prompt.go).
@@ -1072,6 +1073,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				// after it, as when main's turn is interrupted.
 				return m, m.interrupt()
 			}
+			if cmd, done := m.endLoop(); done {
+				return m, cmd
+			}
 			return m, m.escAgain(escs)
 		case "up":
 			if len(m.queued) > 0 && m.composedInput() == "" {
@@ -1320,6 +1324,13 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case restartInfoMsg:
 		return m, m.applyRestartInfo(msg)
+	case *reminderState:
+		m.setReminders(msg)
+		return m, nil
+
+	case loopEndedMsg:
+		return m, m.loopEnded(msg)
+
 	case scheduleMsg:
 		m.applySchedule(msg)
 		return m, nil
@@ -1413,7 +1424,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.notesFor = msg.session
 		m.notes = msg.stream
 		m.noteStart = time.Now()
-		return m, tea.Batch(m.readNote(), m.refreshPermission())
+		return m, tea.Batch(m.readNote(), m.refreshPermission(), m.loadReminders())
 
 	case notifyEventMsg:
 		return m, tea.Batch(m.handleNote(msg.note), m.readNote())
@@ -2992,6 +3003,7 @@ func (m *model) layout() (string, []footerSpan) {
 			Status:     m.statusRows(),
 			StatusPad:  max(0, min(m.opts.StatusLine.Padding, width/2)), // any number may be in the settings
 			Vim:        m.vimIndicator(),
+			Next:       m.nextReminder(),
 		}
 		bottom.WriteString(m.stoppedLines(width) + m.notesLine(width))
 		if m.panelFocus {

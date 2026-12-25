@@ -348,7 +348,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		return e.answerAlone(st, cfg.Reply)
 	}
 	var prompt string
-	if name, args, ok := invokedBundled(&cfg); ok {
+	if args, ok := invokedLoop(&cfg); ok {
+		if !st.tools.has("reminder") {
+			return e.answerAlone(st, "/loop does not work here. It needs a conversation that stays open, and the tool reminder, which ONLYBASH_DISABLE_CRON or a deny rule takes away.")
+		}
+		prompt = skills.CommandMarks(skills.Loop, strings.TrimSpace(args)) + loopPrompt(&cfg, ws.Workspace, args) + hookAdd
+	} else if name, args, ok := invokedBundled(&cfg); ok {
 		text, said, err := e.bundledPrompt(runCtx, &cfg, ws.Workspace, name, args)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
@@ -1348,6 +1353,11 @@ func resultSummary(tool string, out toolResult) string {
 		return fmt.Sprintf("Did 1 search · %d %s", n, pluralWord(n, "result", "results"))
 	case "task_create", "task_get", "task_list", "task_update":
 		return teamSummary(out.Data)
+	case "reminder":
+		if next, _ := out.Data["next"].(string); next != "" {
+			return "next " + next
+		}
+		return "Done"
 	case "spawn_session":
 		return spawnSummary(out.Data)
 	case "session_status":

@@ -183,6 +183,8 @@ type Config struct {
 	// StateDir holds the run's artifact/ and memory/ folders when the
 	// workspace is the user's project (empty: inside the workspace).
 	StateDir string
+	// Remind offers the tool reminder and /loop (nil: neither).
+	Remind func(ctx context.Context, r *Reminder) (map[string]any, error)
 	// Team offers the shared task list (nil: todo_write instead).
 	Team *Team
 	// Messenger delivers send_message (nil: the tool is not offered).
