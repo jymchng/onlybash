@@ -10,4 +10,4 @@ the token.
 | `02-*` | a sensitive option is asked for and shows as dots |
 | `03-*` | both are installed; `c` opens the options |
 | `04-*` | `/reload-plugins` after another terminal switched one off and changed an option |
-| `05-*` | the plugin's theme (100 columns) and output style in the lists |
+| `05-*` | the plugin's theme and output style in the lists |
