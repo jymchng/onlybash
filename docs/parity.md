@@ -256,7 +256,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | before the first run | on purpose | every hook of yours or a project waits for your approval, with `-p` too (**approval**) |
-| `type: command`, `if`, `timeout`, `shell: bash`, `args` | partly | `args` not on Windows; matchers are RE2 |
+| `type: command`, `if`, `timeout`, `shell`, `args` | partly | `args` not on Windows, where a hook without `shell` never runs in PowerShell; matchers are RE2 |
 | `type: http`, `onFailure` | on purpose | the approval names the URL, the headers and their variables; no redirects ([Hooks](configuration.md#hooks), `internal/hooks/http_test.go`, `evidence/card-404`) |
 | `async` | partly | nothing it prints reaches the model (`internal/hooks/http_test.go`) |
 | `type: mcp_tool`, `prompt`, `agent`; `asyncRewake` | missing | listed as unsupported (run) |
@@ -386,7 +386,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `paths` | partly | shown to the model with the description, not matched ([Skills](skills-and-mcp.md#skills)) |
 | `context: fork`, `agent`, `background` | partly | no built-in `Explore`; a second use of a skill that still works does not wait ([A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent)) |
 | `hooks` | partly | after an approval; not of a plugin's skill ([Hooks](configuration.md#hooks)) |
-| `shell` | missing | P23 |
+| `shell` | partly | bash runs the commands, as in Claude Code without its PowerShell tool |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
 | `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | same | a variable inside an argument stays text |
 | `` !`command` `` | on purpose | arguments are quoted; a project's skill needs a trusted repository ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)) |

@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/shell"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -173,7 +174,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 			}
 			// Identical hooks run once.
 			// Plugins share command lines that name different files.
-			key := string(encode([]any{src.Plugin, h.State, h.URL, h.headers, h.EnvVars, h.Async, h.Command, h.hasArgs, h.Args, h.timeout(), h.OnFailure}))
+			key := string(encode([]any{src.Plugin, h.State, h.URL, h.headers, h.EnvVars, h.Async, h.Command, h.Shell, h.hasArgs, h.Args, h.timeout(), h.OnFailure}))
 			if seen[key] {
 				continue
 			}
@@ -699,7 +700,15 @@ func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecRe
 	for k, v := range env {
 		allowed, vars = append(allowed, k), append(vars, "${"+k+"}", v)
 	}
-	command := h.Command
+	command, path := h.Command, ""
+	if h.Shell != "" {
+		path = shell.PowerShell()
+		var names []string
+		for k := range env {
+			names = append(names, "${"+k+"}", "${env:"+k+"}")
+		}
+		command = strings.NewReplacer(names...).Replace(command)
+	}
 	if h.hasArgs { // the program and its arguments, with no shell reading them
 		expand := strings.NewReplacer(vars...).Replace
 		// Quoted even when plain: a bare word could be a shell keyword.
@@ -712,7 +721,7 @@ func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecRe
 	local := sandbox.NewLocal(sandbox.Policy{Workspace: r.cwd, AllowedEnv: allowed})
 	defer local.Close()
 	res, err := local.Exec(ctx, sandbox.ExecRequest{
-		Command: command, Stdin: stdin, Timeout: j.limit, MaxOutput: maxOutput,
+		Command: command, Shell: path, Stdin: stdin, Timeout: j.limit, MaxOutput: maxOutput,
 		Env: env,
 	})
 	if errors.Is(err, exec.ErrWaitDelay) && res != nil {

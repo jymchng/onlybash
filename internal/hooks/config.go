@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/shell"
 )
 
 // Events a hook can be attached to.
@@ -64,10 +65,15 @@ var supportedEvents = map[string]bool{
 	Setup: true,
 }
 
+const powerShell = "powershell" // Handler.Shell
+
 // version tells the hooks an older OnlyBash did not run from those it did: an
 // approval from then does not cover them. plugins.HookVersion is the newest.
 func (h Handler) version() int {
 	v := eventVersion(h.Event)
+	if h.Shell != "" {
+		return 9
+	}
 	if h.Type == typeHTTP || h.Async {
 		v = max(v, 4)
 	}
@@ -77,6 +83,8 @@ func (h Handler) version() int {
 // newKind names what version is about.
 func (h Handler) newKind() string {
 	switch {
+	case h.Shell != "":
+		return "PowerShell"
 	case eventVersion(h.Event) > 4:
 		return h.Event
 	case h.Type == typeHTTP:
@@ -157,6 +165,8 @@ type Handler struct {
 	Command string   `json:"command,omitempty"`
 	Args    []string `json:"args,omitempty"`
 	If      string   `json:"if,omitempty"`
+	// Shell is "powershell" for a command that PowerShell reads.
+	Shell string `json:"shell,omitempty"`
 	// TimeoutSec is the time limit in seconds (0: the event's default).
 	TimeoutSec float64 `json:"timeout,omitempty"`
 	OnFailure  string  `json:"on_failure,omitempty"`
@@ -312,7 +322,7 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		}
 	}
 	var asyncRewake bool
-	var shell string
+	var sh string
 	field("type", &h.Type, "text")
 	field("command", &h.Command, "text")
 	field("args", &h.Args, "a list of text")
@@ -322,7 +332,7 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	field("async", &h.Async, "true or false")
 	field("once", &h.Once, "true or false")
 	field("asyncRewake", &asyncRewake, "true or false")
-	field("shell", &shell, "text")
+	field("shell", &sh, "text")
 	if h.Type == typeHTTP {
 		h.Command, h.Args = "", nil
 		field("url", &h.URL, "text")
@@ -331,6 +341,9 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		h.HeaderNames = slices.Sorted(maps.Keys(h.headers))
 	}
 	h.hasArgs = h.Args != nil
+	if sh == powerShell && h.Type == "command" && !h.hasArgs { // with args, no shell reads them
+		h.Shell = sh
+	}
 
 	switch {
 	case event == CwdChanged:
@@ -349,8 +362,10 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		set(StateUnsupported, "asyncRewake hooks do not run")
 	case h.Async && h.Type == typeHTTP:
 		set(StateUnsupported, "async is for \"command\" hooks")
-	case shell != "" && shell != "bash":
-		set(StateUnsupported, "shell %q is not available", shell)
+	case h.Shell != "" && shell.PowerShell() == "":
+		set(StateUnsupported, "PowerShell is not installed: it needs pwsh on the PATH")
+	case sh != "" && sh != "bash" && sh != powerShell:
+		set(StateUnsupported, "shell %q is not available", sh)
 	case h.hasArgs && runtime.GOOS == "windows":
 		set(StateUnsupported, "args does not work on Windows")
 	}

@@ -5,11 +5,16 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/pin"
 )
 
 func (h Handler) words() []string {
-	words := pin.Words(h.Command)
+	command := h.Command
+	if h.Shell != "" {
+		command = posixPaths(command)
+	}
+	words := pin.Words(command)
 	if h.hasArgs {
 		words = append(words, h.Command)
 	}
@@ -18,6 +23,21 @@ func (h Handler) words() []string {
 	}
 	slices.Sort(words)
 	return slices.Compact(words)
+}
+
+var psVar = lazyregexp.New(`(?i)\$(?:env:(\w+)|\{env:(\w+)\})`)
+
+// posixPaths writes the paths of a PowerShell command as pin reads them:
+// $env:NAME\file is ${NAME}/file.
+func posixPaths(command string) string {
+	command = strings.ReplaceAll(strings.ReplaceAll(command, "`", ""), `\`, "/")
+	return psVar.ReplaceAllStringFunc(command, func(v string) string {
+		name := strings.ToUpper(strings.Trim(v[len("$"):], "{}")[len("env:"):])
+		if name == "USERPROFILE" {
+			name = "HOME"
+		}
+		return "${" + name + "}"
+	})
 }
 
 // pin hashes every regular file the handler's words name, by word.
