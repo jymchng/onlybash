@@ -160,7 +160,7 @@ func (e *EngineImpl) permitUnsandboxed(ctx context.Context, cfg *Config, command
 		return no("policy", "the settings (sandbox.allowUnsandboxed) do not allow it.")
 	case mode == core.PermPlan:
 		return no("policy", "plan mode is on.")
-	case own == ruleAllow && !ruled && critical == "":
+	case own == ruleAllow && !ruled && critical == "" && !cfg.careful:
 		record("approved", "rule")
 		return nil
 	case mode == core.PermBypass || mode == core.PermDontAsk:
@@ -194,7 +194,7 @@ func (e *EngineImpl) permitUnsandboxed(ctx context.Context, cfg *Config, command
 // which is what makes any command fit for plan mode.
 func (e *EngineImpl) permitCommand(ctx context.Context, cfg *Config, command string, network bool, ws *Workspace) (readOnly bool, refused *toolResult) {
 	sensitive := commandSensitive(cfg, command, network, ws.Workspace)
-	if cfg.Sandbox != nil && cfg.Sandbox.AutoAllow && criticalRemoval(cfg, command) == "" {
+	if cfg.Sandbox != nil && cfg.Sandbox.AutoAllow && !cfg.careful && criticalRemoval(cfg, command) == "" {
 		mode := effectiveMode(cfg)
 		readOnly = mode == core.PermPlan
 		decision, _ := cfg.Rules.decide("bash", command, cfg.Workspace)

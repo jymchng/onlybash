@@ -1,0 +1,40 @@
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-p19/run100/proj
+
+❯ run: npm outdated
+
+● Bash(npm outdated)
+  ⎿  (No output)
+Thought for 2s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":1983,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","time
+  d_out":false}
+
+✻ Brewed for 2s · 240 tokens
+
+❯ run: npm outdated
+
+● Bash(npm outdated)
+  ⎿  (No output)
+Thought for 2s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":2179,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","time
+  d_out":false}
+
+✻ Pondered for 2s · 240 tokens
+
+❯ /fewer-permission-prompts
+
+Thought for 0s
+
+● Hello from the stand-in. You said: , say so and stop. After writing, run onlybash config check.
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

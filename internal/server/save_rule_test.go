@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -204,5 +205,33 @@ func TestRuleStoreOnlyWhereItCounts(t *testing.T) {
 	srv.ext.localProjects = false
 	if store(here) != nil {
 		t.Error("a shared server has a store")
+	}
+}
+
+// /fewer-permission-prompts reads the conversations of the task's project, and
+// of no other folder.
+func TestConversationsOfTheProject(t *testing.T) {
+	srv, _, _, _ := spawnHarness(t, nil)
+	repo, now := gitRepo(t), core.Now()
+	for i, c := range [][2]string{{"ses_here", repo}, {"ses_here", repo}, {"ses_below", filepath.Join(repo, "web")}, {"ses_other", t.TempDir()}} {
+		id, dir := c[0], c[1]
+		if i != 1 {
+			if err := srv.Store.CreateSession(context.Background(), &core.Session{ID: id, AgentID: "agt_spawner", MachineID: "machine-test",
+				Status: core.SessionRunning, CreatedAt: now, UpdatedAt: now, Version: 1}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := srv.Store.CreateTask(context.Background(), &core.Task{ID: fmt.Sprint("tsk_", i), AgentID: "agt_spawner", SessionID: id, State: core.TaskCompleted,
+			Input: "go", Metadata: map[string]string{ProjectDirKey: dir}, CreatedAt: now, Version: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := srv.executor.conversations(&core.Task{Metadata: map[string]string{ProjectDirKey: repo}})(context.Background())
+	got := strings.Join(list, "\n")
+	if len(list) != 2 || !strings.Contains(got, filepath.Join("ses_here", "memory", "transcript.json")) || strings.Contains(got, "ses_other") {
+		t.Errorf("conversations:\n%s", got)
+	}
+	if srv.executor.conversations(&core.Task{}) != nil {
+		t.Error("a task without a project has conversations")
 	}
 }

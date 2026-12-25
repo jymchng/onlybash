@@ -879,7 +879,7 @@ by an older version, by another provider or through the `transcript` tool),
 so thinking is turned off for these requests (a provider's `reasoning.off`
 setting). It is sent once per run. Reasoning itself is never in an event.
 
-`review.scope` says what a `/code-review` or `/security-review` looks at, before
+`review.scope` says what a `/code-review`, `/security-review` or `/simplify` looks at, before
 the model is asked: `command`, `what` (words for a person), `files` (in the
 diff), `untracked` (new files outside it), `diff_bytes`, `limit_bytes`, and
 `left_out` with up to five `left_out_names` for the files that did not fit. A
