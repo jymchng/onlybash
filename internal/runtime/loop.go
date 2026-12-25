@@ -164,9 +164,11 @@ type runState struct {
 	endedByTool string
 	// stopReason is why the model's last reply ended.
 	stopReason string
-	startedAt  time.Time            // when the run began
-	watch      func() time.Duration // since then, for the completion's elapsed_ms
-	clock      func() time.Time
+	// sent is the last request that was answered (aside.go).
+	sent      sentRequest
+	startedAt time.Time            // when the run began
+	watch     func() time.Duration // since then, for the completion's elapsed_ms
+	clock     func() time.Time
 	// style is the output style in the system prompt, and styleMark names
 	// the one this run's prompt changes to (output_style.go).
 	style     core.OutputStyle
@@ -587,6 +589,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			resp = &model.Response{}
 		}
 		st.stopReason = resp.StopReason
+		if cfg.Ended != nil {
+			st.sent = sentRequest{req: req, entries: tr.Len(), at: now(), cached: int64(resp.Usage.CacheRead) + int64(resp.Usage.CacheWrite)}
+		}
 		replied := req.Model
 		if resp.ReasoningOff > 0 && !st.reasoningOff {
 			st.reasoningOff = true
@@ -710,6 +715,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 			_ = e.checkpoint(runCtx, st, "completed")
 			e.transitionTask(&cfg, core.TaskCompleted, text, "")
+			e.reportEnded(&cfg, st)
 			e.emit(&cfg, "task.completed", completionPayload(st, text))
 			return finalize(nil)
 		}
@@ -870,6 +876,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 			_ = e.checkpoint(runCtx, st, "completed")
 			e.transitionTask(&cfg, core.TaskCompleted, result.Output, "")
+			e.reportEnded(&cfg, st)
 			e.emit(&cfg, "task.completed", completionPayload(st, result.Output))
 			return finalize(nil)
 		}

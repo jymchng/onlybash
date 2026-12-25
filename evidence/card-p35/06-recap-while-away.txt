@@ -1,0 +1,34 @@
+OnlyBash v0.1.0-dev · stand-in
+/tmp/shop
+
+❯ why does the login test fail?
+
+Thought for 0s
+
+● The handler returns before it sets the session cookie, so the next request has no session.
+
+✻ Brewed for 0s · 1.0k tokens · <$0.01
+
+❯ fix it
+
+Thought for 0s
+
+● Done: the cookie is set before the handler returns.
+
+✻ Pondered for 0s · 1.0k tokens · <$0.01
+
+❯ fix it for the admin page too
+
+Thought for 0s
+
+● Done: the cookie is set before the handler returns.
+
+✻ Noodled for 0s · 1.0k tokens · <$0.01
+
+※ recap: The login test failed on a missing cookie. The cookie is set now and the tests pass; the
+change is not committed yet.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ run the tests again and fix what still fails
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

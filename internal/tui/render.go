@@ -89,6 +89,8 @@ type Options struct {
 	DataDir      string           // the local server's, "" for another computer's
 	NotifChannel string           // preferredNotifChannel setting (PRD-072)
 	ScreenReader string           // screen reader mode, by what it was turned on: flag, env or settings
+	Suggestions  bool             // suggest a next prompt; with PrintResult: --prompt-suggestions
+	Recap        bool             // recap the conversation for a person who was away
 	EditorMode   string           // editorMode setting: "vim" for vim keys in the prompt
 	VimRemaps    map[string]string
 	PromptColor  string // /color: the prompt bar's ANSI colour ("" dim)

@@ -195,6 +195,24 @@ func (c *Client) CheckGoal(ctx context.Context, sessionID, goal string) (*GoalCh
 	return &out, nil
 }
 
+// Aside is the answer to a question beside a conversation. Skipped says why
+// the model was not asked.
+type Aside struct {
+	Text    string   `json:"text"`
+	Skipped string   `json:"skipped"`
+	CostUSD *float64 `json:"cost_usd"`
+}
+
+// Aside asks for a "suggestion" of the next prompt or a "recap"
+// (POST /v1/sessions/{id}/aside).
+func (c *Client) Aside(ctx context.Context, sessionID, kind string) (*Aside, error) {
+	var out Aside
+	if err := c.do(ctx, "POST", "/v1/sessions/"+url.PathEscape(sessionID)+"/aside", map[string]string{"kind": kind}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // SetSessionGoal stores the session's /goal (PUT /v1/sessions/{id}/goal).
 func (c *Client) SetSessionGoal(ctx context.Context, sessionID string, goal core.SessionGoal) error {
 	return c.do(ctx, "PUT", "/v1/sessions/"+url.PathEscape(sessionID)+"/goal", goal, nil)

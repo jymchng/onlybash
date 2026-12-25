@@ -422,6 +422,24 @@ comes back the same way, unless a hook allows the switch or has its own. `hook_m
 Any of these fields may be sent; none is `400`, an unknown
 mode or unknown provider is `400`.
 
+## Questions beside a conversation
+
+`POST /v1/sessions/{session_id}/aside` with `{"kind":"suggestion"}` asks the
+conversation's model for the prompt the person is likely to send next, and with
+`{"kind":"recap"}` for a recap of at most 400 characters:
+`200 {"text":"run the tests","cost_usd":0.0012}` (`cost_usd` is absent when the
+model has no known price). The question goes at the end of the last request, which
+the provider has in its prompt cache; nothing is added to the conversation.
+`text` may be empty: the model had nothing to suggest.
+
+The daemon keeps that request only for a turn whose metadata has
+`"aside": "true"`, until the next turn starts or the cache's time is over, and for the
+16 newest conversations. When it does not ask the model, `skipped` says why:
+`cold` (no such request, or, for a suggestion, nothing of it is cached), `plan` (plan
+mode, suggestion), `short` (fewer than two answered prompts, or three for a recap),
+`changed` (the conversation was rewound or compacted since) or `again` (this turn was
+recapped already). Another `kind` is `400`.
+
 ## Goals (`/goal`)
 
 `POST /v1/sessions/{session_id}/goal/check` with `{"goal":"<condition>"}`

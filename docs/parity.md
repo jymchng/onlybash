@@ -85,7 +85,7 @@ Cards and the names P11 to P24 are explained under
 | `/permissions`, `/allowed-tools` | same | the tabs Recently blocked, Allow, Ask, Deny, Workspace and Auto mode; a blocked command can be allowed once or get a rule (`internal/tui/auto_rules_tab_test.go`, [PRD-076](prds/076-allow-what-auto-mode-blocked.md)) |
 | `/plan` | partly | mode, description and view; no sidebar |
 | `/plugin` | partly | list, install, configure, enable, disable, uninstall; what is not supported is under [Plugins](#plugins) |
-| `/recap` | partly | on demand; not by itself after an absence |
+| `/recap` | same | on demand, and by itself after an absence while the prompt cache is warm ([Recap](tui.md#recap), `internal/tui/aside_test.go`) |
 | `/reload-plugins` | same | changes count from the next prompt, so there is no `--force` (`internal/tui/plugin_panel_test.go`) |
 | `/reload-skills` | same | |
 | `/rename` | same | |
@@ -148,7 +148,7 @@ prints `usage: onlybash root`; card 401.
 | `--fallback-model` | same | [When the model is not available](configuration.md#when-the-model-is-not-available-fallbackmodel) |
 | `--forward-subagent-text` | partly | no thinking blocks; without the flag nothing of a subagent is printed, in Claude Code its tool calls are (`internal/tui/print_forward_test.go`) |
 | `--include-hook-events` | partly | no `hook_progress`; `Notification`, `SessionEnd` and hooks of subagents are not in it (`internal/server/run_flags_test.go`) |
-| `--prompt-suggestions` | missing | |
+| `--prompt-suggestions` | same | `internal/tui/aside_test.go`; in the terminal suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt)) |
 | `--from-pr` | same | [Pull requests](tui.md#pull-requests); a push is looked up once, not again after later commands (`cmd/onlybash/resume_scale_test.go`) |
 | `--ide` | missing | P23 |
 | `--init`, `--init-only`, `--maintenance` | same | `--init-only` needs a provider that is set up (`evidence/card-p18`) |
@@ -305,6 +305,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `taskOutputMaxChars` | not for OnlyBash | Claude Code took it out in 2.1.277 |
 | `autoMode`, `useAutoModeDuringPlan` | missing | auto mode has fixed rules; card 415 |
 | `showThinkingSummaries`, `alwaysThinkingEnabled` | missing | reasoning is set by effort and provider; `Alt+T` turns it off for a session |
+| `promptSuggestionEnabled`, `awaySummaryEnabled` | same | the first is off by default, as in Claude Code with other providers; from a committed file only `false` counts (`internal/config/aside_test.go`) |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |
 | `timeFormat`, `timeZone` | partly | the times in the transcript view; without a format, 24 hours |
 | `syntaxHighlightingDisabled`, `copyOnSelect` | on purpose | nothing to turn off: code is not coloured by language, and text is selected with the terminal |

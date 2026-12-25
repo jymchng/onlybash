@@ -544,6 +544,8 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `timeZone` | the zone of those times, such as `Europe/Dublin` |
 | `terminalProgressBarEnabled` | `false`: does not tell ConEmu, Ghostty 1.2 or iTerm2 3.6.6 (and later) that a turn is running; not told in tmux |
 | `emojiCompletionEnabled` | `false`: `:heart:` in the prompt stays as it is, see [Emoji](#emoji) |
+| `promptSuggestionEnabled` | `true`: suggests a [next prompt](#suggested-next-prompt) after an answer |
+| `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
 | `syntaxHighlightingDisabled` | accepted; OnlyBash does not colour code by language |
 
 ## Interaction
@@ -712,6 +714,51 @@ along: `@shot.png`, `@paper.pdf`, `@analysis.ipynb`.
 * To a model that sees no pictures the call says so; the agent can take the
   text of a PDF file with `pdftotext`. After `/model` to another provider, a PDF
   file that went whole is opened again page by page.
+
+### Suggested next prompt
+
+Off unless you turn it on, because each suggestion is one more request to the
+model: `s` in `/config`, or the setting `"promptSuggestionEnabled": true`. After an
+answer the empty prompt then shows, in grey, what you are likely to ask next. Tab
+or → puts it into the prompt, where you can change it, and Enter sends it. Typing
+removes it.
+
+The request goes to the model of the conversation and repeats its last request
+with one message at the end, so the provider reads the rest from its prompt cache.
+There is no suggestion:
+
+- when that cache is cold: prompt caching is off, the provider reported nothing
+  read from it or written to it, or its time (`promptCacheTTL`) is over;
+- after the first prompt, after an error or an interrupted turn, and in plan mode;
+- while a goal is set, prompts are queued or something is in the prompt line;
+- when 80% of the turn's or the conversation's budget is spent;
+- in screen reader mode.
+
+`ONLYBASH_ENABLE_PROMPT_SUGGESTION` (`1` or `0`) wins over the setting. With `-p`
+there is none unless you ask for it with
+[`--prompt-suggestions`](reference.md#conversation-flags).
+
+### Recap
+
+When you have been away for a while, one or two sentences wait for you that say
+what the conversation is about and where it stands:
+
+```
+※ recap: The login test failed on a missing cookie; it is fixed and all tests pass.
+```
+
+The recap is written once at least three minutes have passed since the last answer
+and the terminal is not focused. It has at most 400 characters and is not added to the
+conversation. It comes only after three answered prompts, never twice in a row,
+and only while the provider still has the conversation in its prompt cache (five
+minutes, or an hour with `"promptCacheTTL": "1h"`), so that it costs little.
+The terminal has to report its focus; in tmux that needs `set -g focus-events on`.
+
+It is on; `r` in `/config`, `"awaySummaryEnabled": false` or
+`ONLYBASH_ENABLE_AWAY_SUMMARY=0` turns it off, and the variable wins. `-p` never
+writes one. `/recap` gives you one at any time.
+
+What both cost is in `/usage`, in the sums of the conversation and of the project.
 
 ## Notifications
 

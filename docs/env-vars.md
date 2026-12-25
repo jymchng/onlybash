@@ -43,6 +43,8 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_SAFE_MODE` | `CLAUDE_CODE_SAFE_MODE` | `1` starts in safe mode, as `--safe-mode` (not with `--bg`) |
 | `ONLYBASH_EFFORT_LEVEL` | `CLAUDE_CODE_EFFORT_LEVEL` | reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
 | `ONLYBASH_AUTO_MODE_MODEL` | `CLAUDE_CODE_AUTO_MODE_MODEL` | full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
+| `ONLYBASH_ENABLE_PROMPT_SUGGESTION` | `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION` | `1` suggests a next prompt after an answer, `0` does not ([Suggested next prompt](tui.md#suggested-next-prompt)); wins over the setting `promptSuggestionEnabled` |
+| `ONLYBASH_ENABLE_AWAY_SUMMARY` | `CLAUDE_CODE_ENABLE_AWAY_SUMMARY` | `1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled` |
 | `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
 | `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `ONLYBASH_DISABLE_CRON` | `CLAUDE_CODE_DISABLE_CRON` | set to 1 to turn off /loop and the tool reminder; reminders that are set do not come |
@@ -324,7 +326,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_EFFORT_LEVEL` | ✅ `ONLYBASH_EFFORT_LEVEL`: reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
 | `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS` | — Agent SDK behaviour |
 | `CLAUDE_CODE_ENABLE_AUTO_MODE` | — a Claude Code feature OnlyBash does not have |
-| `CLAUDE_CODE_ENABLE_AWAY_SUMMARY` | — a Claude Code feature OnlyBash does not have |
+| `CLAUDE_CODE_ENABLE_AWAY_SUMMARY` | ✅ `ONLYBASH_ENABLE_AWAY_SUMMARY`: `1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled` |
 | `CLAUDE_CODE_ENABLE_BACKGROUND_PLUGIN_REFRESH` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_SKIP_AWS_CRED_CACHE` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_ENABLE_CFC` | — a Claude Code feature OnlyBash does not have |
@@ -332,7 +334,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` | ✅ `ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY`: turn on discoverModels for the active provider: /model lists <baseUrl>/models |
 | `CLAUDE_CODE_ENABLE_OPUS_4_7_FAST_MODE` | — a Claude Code feature OnlyBash does not have |
-| `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION` | — a Claude Code feature OnlyBash does not have |
+| `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION` | ✅ `ONLYBASH_ENABLE_PROMPT_SUGGESTION`: `1` suggests a next prompt after an answer, `0` does not ([Suggested next prompt](tui.md#suggested-next-prompt)); wins over the setting `promptSuggestionEnabled` |
 | `CLAUDE_CODE_ENABLE_SHARE_BUNDLE` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_ENABLE_TASKS` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_ENABLE_TELEMETRY` | — OnlyBash has no OpenTelemetry export |
@@ -576,4 +578,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-75 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+77 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

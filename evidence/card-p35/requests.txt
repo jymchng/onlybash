@@ -1,0 +1,8 @@
+turn: 2 messages, the first 0 as in the request before (it had 0)
+turn: 4 messages, the first 2 as in the request before (it had 2)
+suggestion: 6 messages, the first 4 as in the request before (it had 4)
+turn: 6 messages, the first 5 as in the request before (it had 6)
+suggestion: 8 messages, the first 6 as in the request before (it had 6)
+recap: 8 messages, the first 7 as in the request before (it had 8)
+turn: 8 messages, the first 0 as in the request before (it had 8)
+suggestion: 10 messages, the first 8 as in the request before (it had 8)

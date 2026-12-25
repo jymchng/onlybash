@@ -1,0 +1,34 @@
+[38;5;205m● [39mThe handler returns before it sets the session cookie, so the next request has no session.
+
+[38;5;245m✻ Brewed for 0s · 1.0k tokens · <$0.01[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m   Status  [1;7m Config [0m  Usage   Stats
+
+  [1mEditor mode:[0m              normal
+  [1mThinking:[0m                 on
+  [1mReduce motion:[0m            off
+  [1mOutput style:[0m             default
+  [1mPrompt suggestions:[0m       on · s to change
+  [1mSession recap:[0m            on · r to change
+  [1mProvider:[0m                 stand
+  [1mModel:[0m                    stand-in
+  [1mDefault permission mode:[0m  auto (default)
+  [1mAutonomy mode:[0m            autonomous (default)
+  [1mAuto-compact:[0m             on
+  [1mAuto-compact at tokens:[0m   auto (default)
+  [1mMax output tokens:[0m        128000 (default)
+  [1mPrompt caching:[0m           on
+  [1mPrompt cache TTL:[0m         5m (default)
+  [1mExecutor:[0m                 local (default)
+  [1mSandbox:[0m                  off
+  [1mNetwork:[0m                  not restricted (local executor)
+  [1mTransport:[0m                memory (default)
+  [1mDaemon idle minutes:[0m      30 (default)
+  [1mLog level:[0m                info (default)
+  [1mMCP servers (user):[0m       0
+  [1mSkill overrides:[0m          0
+
+  [38;5;245m↓ 1 more[39m
+
+  [38;5;245menter to change Editor mode · t for Thinking · o for Output style · ←/→ to switch · esc to close[39m
+
