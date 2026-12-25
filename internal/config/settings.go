@@ -195,13 +195,21 @@ type Settings struct {
 	// PrefersReducedMotion keeps the working line still.
 	PrefersReducedMotion *bool `json:"prefersReducedMotion,omitempty"`
 	// What the TUI shows, with Claude Code's names (docs/tui.md, "Screen").
-	SpinnerVerbs               *SpinnerVerbs `json:"spinnerVerbs,omitempty"`
-	SpinnerTipsEnabled         *bool         `json:"spinnerTipsEnabled,omitempty"`
-	ShowTurnDuration           *bool         `json:"showTurnDuration,omitempty"`
-	TimeFormat                 string        `json:"timeFormat,omitempty"`
-	TimeZone                   string        `json:"timeZone,omitempty"`
-	TerminalProgressBarEnabled *bool         `json:"terminalProgressBarEnabled,omitempty"`
-	EmojiCompletionEnabled     *bool         `json:"emojiCompletionEnabled,omitempty"`
+	SpinnerVerbs *SpinnerVerbs `json:"spinnerVerbs,omitempty"`
+	// Ultracode has the model plan workflows without being asked, and
+	// WorkflowKeywordTriggerEnabled lets the word in a prompt ask for one
+	// (PRD-081). WorkflowSizeGuideline is how many agents it should aim for:
+	// small, medium, large or unrestricted.
+	Ultracode                     *bool  `json:"ultracode,omitempty"`
+	WorkflowKeywordTriggerEnabled *bool  `json:"workflowKeywordTriggerEnabled,omitempty"`
+	WorkflowSizeGuideline         string `json:"workflowSizeGuideline,omitempty"`
+
+	SpinnerTipsEnabled         *bool  `json:"spinnerTipsEnabled,omitempty"`
+	ShowTurnDuration           *bool  `json:"showTurnDuration,omitempty"`
+	TimeFormat                 string `json:"timeFormat,omitempty"`
+	TimeZone                   string `json:"timeZone,omitempty"`
+	TerminalProgressBarEnabled *bool  `json:"terminalProgressBarEnabled,omitempty"`
+	EmojiCompletionEnabled     *bool  `json:"emojiCompletionEnabled,omitempty"`
 	// SyntaxHighlightingDisabled changes nothing: code is never coloured by
 	// language here.
 	SyntaxHighlightingDisabled *bool `json:"syntaxHighlightingDisabled,omitempty"`
@@ -918,11 +926,13 @@ func (s *Settings) merge(o *Settings) {
 	for _, b := range [][2]**bool{
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
+		{&s.Ultracode, &o.Ultracode}, {&s.WorkflowKeywordTriggerEnabled, &o.WorkflowKeywordTriggerEnabled},
 	} {
 		if *b[1] != nil {
 			*b[0] = *b[1]
 		}
 	}
+	str(&s.WorkflowSizeGuideline, o.WorkflowSizeGuideline)
 	str(&s.TimeFormat, o.TimeFormat)
 	str(&s.TimeZone, o.TimeZone)
 	if o.AutoMemoryEnabled != nil {

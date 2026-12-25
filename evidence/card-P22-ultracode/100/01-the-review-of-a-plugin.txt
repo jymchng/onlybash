@@ -1,0 +1,32 @@
+acme@local
+From /var/tmp/acme
+Content sha256:65a9589411d7db86feb273692821201666051cffe156feb12f2a0d5a4ae1e30c
+
+It starts nothing by itself: no MCP servers and no hooks.
+
+Workflows, which start agents: workflows/audit.js
+Programs in the package: workflows/audit.js
+2 files, 1 KiB
+
+Install acme@local? It runs with your rights. [y/N]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

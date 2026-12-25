@@ -55,11 +55,12 @@ Cards and the names P11 to P24 are explained under
 | `/config`, `/settings` | partly | `key=value` for every setting, in the user's file (`internal/tui/config_set.go`); the sheet shows the settings and changes editor mode and output style; not with `-p` |
 | `/context` | partly | the parts and what they cost; no suggestions, no `all` |
 | `/copy` | partly | the Nth reply; no choice between code blocks |
-| `/dataviz`, `/deep-research` | missing | a skill and a workflow of Claude Code; P19 |
+| `/dataviz` | missing | a skill of Claude Code; P19 |
+| `/deep-research` | same | a [workflow](workflows.md) of our own making; `internal/workflow/script/deep_research_test.go` |
 | `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`) |
 | `/diff` | partly | the uncommitted changes; not the turns' own edits, no comparison base |
 | `/doctor` | partly | checks and says what to do; does not repair, no `prompt-audit` |
-| `/effort` | same | `status` and `auto` too; no `ultracode` (`internal/tui/effort.go`) |
+| `/effort` | same | `status`, `auto` and `ultracode` too; ultracode works with every model and does not lift the limit of subagents at once (`internal/tui/effort.go`) |
 | `/exit`, `/quit` | same | |
 | `/export` | same | also Markdown and `--all`; keeps a file that exists ([Exporting](tui.md#exporting-a-conversation)) |
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
@@ -144,7 +145,7 @@ prints `usage: onlybash root`; card 401.
 | `--bg`, `--background` | partly | without `--exec`: a background job here is a conversation, and there is no view of a command without one |
 | `--debug`, `--debug-file` | same | |
 | `--disable-slash-commands` | same | |
-| `--effort` | same | an unknown level is refused (run); no `ultracode` |
+| `--effort` | same | an unknown level is refused (run); `ultracode` too |
 | `--fallback-model` | same | [When the model is not available](configuration.md#when-the-model-is-not-available-fallbackmodel) |
 | `--forward-subagent-text` | partly | no thinking blocks; without the flag nothing of a subagent is printed, in Claude Code its tool calls are (`internal/tui/print_forward_test.go`) |
 | `--include-hook-events` | partly | no `hook_progress`; `Notification`, `SessionEnd` and hooks of subagents are not in it (`internal/server/run_flags_test.go`) |
@@ -225,7 +226,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
 | `WebSearch` | partly | Anthropic's own search with `"webSearch": "provider"` (test); without it Bing, whose unrelated results are left out and reported as "no good result" (test, [measured](../research/web-search-results.md)); no limit of searches per session |
-| `Workflow` | partly | tool `workflow`; no workflows of plugins; P22 |
+| `Workflow` | same | tool `workflow` ([workflows.md](workflows.md)); `stallMs` has no effect |
 | `Artifact`, `CodeHost`, `EndConversation`, `ListConnectors`, `ListPlugins`, `ListSkills`, `RemoteTrigger`, `REPL`, `SendUserFile`, `ShareOnboardingGuide`, the claude.ai searches and suggestions | not for OnlyBash | Anthropic's services |
 
 ## Hooks
@@ -311,7 +312,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. No `bgIsolation`, `sparsePaths`, `symlinkDirectories` (`internal/worktree/base_test.go`) |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |
-| `enableWorkflows` and other workflow keys, `teammateMode` | missing | card 416, P22 |
+| `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` | same | a repository may only switch the first two off; [workflows.md](workflows.md#ultracode) |
+| `enableWorkflows`, `teammateMode` | missing | card 416, P22 |
 | account, claude.ai, desktop, Chrome, artifacts, AWS, Google and OpenTelemetry keys | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |
 
 ## Environment variables
@@ -414,7 +416,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | dependencies | partly | installed after one question; no search for an older version that fits (`internal/plugins/options_test.go`) |
 | `bin/`, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
 | language servers | partly | only in a git repository you trust ([Language servers](plugins.md#language-servers)) |
-| monitors, workflows, mods | missing | P22 |
+| workflows | same | [workflows.md](workflows.md) |
+| monitors, mods | missing | P22 |
 
 ## Memory
 
@@ -484,7 +487,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 409 | the fields of agent files |
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
-| P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
+| P19 | bundled skills: `/batch`, `/ship`, `/steward` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |
 | P23 | `/ide` and `--ide` |

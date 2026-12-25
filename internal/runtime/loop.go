@@ -406,6 +406,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		prompt = forkNote + prompt
 	}
 	prompt += unknownCommandNote(&cfg)
+	if taskFlag(&cfg, WorkflowKeywordKey) && e.startsWorkflows(&cfg) {
+		prompt += keywordNote
+	}
 	shown := core.Shown{Text: cfg.Prompt}
 	if core.IsWakeInput(cfg.Prompt) {
 		shown.Text = "" // nobody typed it
@@ -1031,7 +1034,14 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 	if st.notes == nil {
 		st.notes = loadTurnNotes(turnNotesPath(st.tr))
 	}
+	ultra := ""
+	if e.ultracode(cfg) {
+		ultra = ultracodeOn
+	} else if st.notes.has(ultracodeOn) {
+		ultra = ultracodeOff // the blocks before still say it is on
+	}
 	text := BuildTurnContext(PromptContext{
+		Ultracode:      ultra,
 		Todos:          st.ws.Todos(),
 		Budget:         st.meter.Snapshot(now),
 		SpendUnknown:   st.spendUnmeasured(cfg),

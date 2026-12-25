@@ -59,9 +59,9 @@ func init() {
 	spellcheck spinnerTipsOverride sshConfigs sshHostAllowlist sshHostCommands
 	strictKnownMarketplaces strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
-	teammateMode terminalTitleFromRename tui ultracode
+	teammateMode terminalTitleFromRename tui
 	useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
-	workflowKeywordTriggerEnabled workflowSizeGuideline wslInheritsWindowsSettings`) {
+	wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}
 }
