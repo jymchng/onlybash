@@ -208,7 +208,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | partly | one tool, `reminder`, which takes intervals, times and days instead of cron lines; rules and agent files take the names of Claude Code |
 | `EnterPlanMode` | same | tool `enter_plan_mode`; the main agent only (`internal/runtime/permissions_test.go`) |
 | `ExitPlanMode` | partly | tool `exit_plan_mode`; "use auto mode" is offered when the model came from auto mode, else accepting edits |
-| `EnterWorktree`, `ExitWorktree` | missing | `--worktree` and subagents have them; P21 |
+| `EnterWorktree`, `ExitWorktree` | partly | tools `enter_worktree`, `exit_worktree`; from the current commit, no question about the worktree when you quit yet; P21 ([Worktrees](reference.md#worktrees), `internal/server/session_worktree_test.go`) |
 | `ListAgents`, `SendMessage` | partly | `send_message` and `session_status` |
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) |
 | `McpEvents` | missing | P24 |
@@ -250,7 +250,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `FileChanged` | partly | from the first prompt, looked at once a second; no `CLAUDE_ENV_FILE` (`internal/server/hook_watch_test.go`) |
 | `ConfigChange` | partly | a block is told, but cannot keep the old settings (`internal/server/hook_watch_test.go`) |
 | `WorktreeCreate` | same | `--worktree`, subagents, background sessions (`internal/server/hook_watch_test.go`, `internal/hooks/more_events_test.go`) |
-| `WorktreeRemove` | on purpose | never happens: OnlyBash removes only worktrees that it made with git; listed as unsupported with that reason |
+| `WorktreeRemove` | partly | with `exit_worktree`; worktrees of `--worktree` and subagents that a hook made are never removed (`internal/server/session_worktree_test.go`) |
 | `PreSkillShellCommand`, `MessageDisplay`, `TeammateIdle`, `DirectoryAdded`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported |
 
 | Part | Status | Difference, and proof |

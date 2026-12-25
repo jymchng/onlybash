@@ -1,19 +1,18 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/worktree"
 )
 
 // optionalValue is a flag whose value may be left out (-w/--worktree
@@ -69,17 +68,22 @@ func hookedWorktree(ctx context.Context, dir, name string, set *hooks.Set, env m
 	}
 	run := hooks.NewRunner(set, dir, func(string, string, json.RawMessage) bool { return true })
 	run.Env = env
-	top, _ := gitOut(ctx, dir, "rev-parse", "--show-toplevel")
+	top, _ := worktree.Git(ctx, dir, "rev-parse", "--show-toplevel")
 	path, ok, err = run.MakeWorktree(ctx, hooks.Request{}, name, top, func(string, map[string]any) {})
+	if ok && err == nil {
+		err = worktree.Check(ctx, path, cmp.Or(top, dir))
+	}
 	return path, ok, warn, err
 }
 
 // createWorktree makes (or reuses) <repo>/.onlybash/worktrees/<name> on
-// branch worktree-<name> from HEAD, as Claude Code's --worktree does under
-// .claude/worktrees.
-func createWorktree(ctx context.Context, dir, name string) (string, error) {
-	top, err := gitOut(ctx, dir, "rev-parse", "--show-toplevel")
-	if err != nil {
+// branch worktree-<name>, as Claude Code's --worktree does under
+// .claude/worktrees. base is the commit to start from; "" is HEAD.
+func createWorktree(ctx context.Context, dir, name, base string) (string, error) {
+	if _, err := worktree.Git(ctx, dir, "rev-parse", "--show-toplevel"); err != nil {
+		if strings.Contains(err.Error(), "includeIf") {
+			return "", err
+		}
 		return "", errs.Errorf("can only use --worktree in a git repository, but %s is not a git repository", dir)
 	}
 	if name == "" {
@@ -88,30 +92,15 @@ func createWorktree(ctx context.Context, dir, name string) (string, error) {
 	if !worktreeNameRE.MatchString(name) || strings.Trim(name, ".") == "" {
 		return "", errs.Errorf("invalid worktree name %q: use letters, digits, '.', '_' and '-'", name)
 	}
-	path := filepath.Join(top, ".onlybash", "worktrees", name)
-	if fi, err := os.Stat(filepath.Join(path, ".git")); err == nil && !fi.IsDir() {
-		return path, nil // an earlier session's worktree: continue in it
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return "", err
-	}
-	branch := "worktree-" + name
-	args := []string{"worktree", "add", "-b", branch, path, "HEAD"}
-	if _, err := gitOut(ctx, top, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
-		args = []string{"worktree", "add", path, branch}
-	}
-	if _, err := gitOut(ctx, top, args...); err != nil {
+	t, err := worktree.Add(ctx, dir, name, worktree.Options{Branch: "worktree-" + name, Base: base, Reuse: true})
+	if err != nil {
 		return "", errs.Errorf("create worktree %s: %w", name, err)
 	}
-	return path, nil
+	return t.Path, nil
 }
 
-func gitOut(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return "", errs.Errorf("git %s: %s", args[0], strings.TrimSpace(string(out)))
-	}
-	return strings.TrimSpace(string(out)), nil
+// branchOf is the branch checked out in dir, or "".
+func branchOf(ctx context.Context, dir string) string {
+	branch, _ := worktree.Git(ctx, dir, "branch", "--show-current")
+	return branch
 }

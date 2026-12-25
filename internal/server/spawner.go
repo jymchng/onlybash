@@ -182,7 +182,7 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		id := strings.ToLower(taskID)
 		of := &core.Task{ID: taskID, SessionID: sessID, Metadata: meta}
 		in := &core.Session{ID: sessID, Title: strings.TrimSpace(req.Name), Model: req.Model}
-		w, werr := sp.exec.makeWorktree(ctx, of, in, dir, "session-"+id[len(id)-8:], func(_ string, data map[string]any) {
+		w, werr := sp.exec.makeWorktree(ctx, of, in, dir, "session-"+id[len(id)-8:], ownBranch("session-"+id[len(id)-8:]), func(_ string, data map[string]any) {
 			if msg, _ := data["message"].(string); msg != "" { // no turn to tell it in yet
 				slog.Warn(msg, "event", data["event"], "session_id", sessID)
 			}
