@@ -178,6 +178,8 @@ type skillsLoadedMsg struct {
 	list   *client.SkillList
 	err    error
 	show   bool // render the list (/skills)
+	// plugins is set when they were not read before (/reload-plugins).
+	plugins map[string]seenPlugin
 }
 
 // mcpLoadedMsg carries GET /v1/mcp.
@@ -195,11 +197,17 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 	if c == nil || m.opts.SafeMode && !show {
 		return nil
 	}
+	unseen := m.pluginsSeen == nil
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		list, err := c.ListSkills(ctx, dir)
 		msg := skillsLoadedMsg{list: list, err: err, show: show}
+		if unseen {
+			if on, _, perr := config.PluginList(dir); perr == nil {
+				msg.plugins = seePlugins(on)
+			}
+		}
 		// An older daemon has no such route: no agents to offer then.
 		if defs, derr := c.ListAgentDefinitions(ctx, dir); derr == nil {
 			msg.agents = agentdefs.ParseJSON(own).Over(agentdefs.Set{Definitions: defs.Definitions}).Definitions
@@ -268,6 +276,9 @@ func (m *model) setCommands() {
 
 // applySkills records a skills fetch.
 func (m *model) applySkills(msg skillsLoadedMsg) {
+	if m.pluginsSeen == nil {
+		m.pluginsSeen = msg.plugins
+	}
 	if msg.err != nil {
 		if s := m.skillsPanel; msg.show && s != nil {
 			s.loading, s.err = false, m.errText(msg.err, "")
