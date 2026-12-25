@@ -126,6 +126,11 @@ func TestReviewTargets(t *testing.T) {
 		{"/code-review look at the locking", []string{committed, "What the person asked for: look at the locking"}, nil},
 		{"/code-review high --fix", []string{committed, "Then fix the findings"}, []string{"do not change"}},
 		{"/code-review main...topic --fix", []string{committed, "Then fix the findings"}, nil},
+		{"/code-review --max-findings 3 high main...topic", []string{committed, "at most 3 findings"}, []string{uncommitted}},
+		{"/code-review main...topic --max-findings=all --fix", []string{committed, "Report every finding", "Then fix the findings"}, nil},
+		{"/code-review --max-findings default", []string{committed}, []string{"Report every", "Report at most"}},
+		{"/simplify", []string{committed, uncommitted, untracked, "four subagents", "without committing"}, []string{"`path:line`", "do not change, create"}},
+		{"/simplify main..topic", []string{committed, "Fix only where the files on disk"}, []string{uncommitted}},
 	} {
 		got := r.review(c.cmd)
 		if got.err != nil {
@@ -175,7 +180,11 @@ func TestReviewWithoutAModel(t *testing.T) {
 		{bare, "/code-review", "this folder is in none", true},
 		{r, "/code-review nosuch", "nosuch is no branch, commit, range or path here", true},
 		{r, "/code-review main..nosuch", "nosuch in main..nosuch is no branch or commit", true},
-		{r, "/code-review 1234", "Pull requests are not fetched", true},
+		{r, "/code-review HEAD --comment", "--comment needs a pull request", true},
+		{r, "/code-review --max-findings 0", "--max-findings takes a number", true},
+		{r, "/code-review topic --max-findings many", "--max-findings takes a number", true},
+		{r, "/simplify --fix", "no option --fix", true},
+		{r, "/simplify HEAD", "nothing is uncommitted", false},
 		{r, "/code-review --fixx", "no option --fixx", true},
 		{r, "/code-review ultra", "no ultra review", true},
 		{r, "/security-review --fix", "no option --fix", true},
@@ -233,7 +242,7 @@ func TestOwnSkillReplacesTheReview(t *testing.T) {
 	}
 	list := skills.WithBundled(nil, map[string]string{"code-review": skills.ModeOff})
 	for _, s := range list {
-		if s.Enabled() != (s.Name == skills.SecurityReview || s.Name == skills.Loop) || s.ListedToModel() {
+		if s.Enabled() == (s.Name == skills.CodeReview || s.Name == skills.Review) || s.ListedToModel() {
 			t.Errorf("%s: enabled %v, listed %v", s.Name, s.Enabled(), s.ListedToModel())
 		}
 	}

@@ -1,13 +1,16 @@
 package server
 
 import (
+	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // ruleStore is where a task's permission prompt can save a rule: the
@@ -48,4 +51,26 @@ func (dir projectRules) Save(rule string) error {
 	}
 	_, err := config.EditPermissionRule(config.LocalProjectSettingsPath(string(dir)), "allow", rule, true)
 	return err
+}
+
+// conversations lists the transcripts of the latest conversations in the
+// task's project, for a person whose own computer this is.
+func (e *Executor) conversations(task *core.Task) func(context.Context) []string {
+	dir := settingsDir(task)
+	if e.srv.ext == nil || e.srv.ext.projectDir(dir) == "" {
+		return nil
+	}
+	return func(ctx context.Context) (paths []string) {
+		// A session does not know its folder; its turns do.
+		list, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{ProjectDir: dir, LatestPerSession: true, Descending: true, Limit: 50})
+		if err != nil {
+			return nil
+		}
+		for _, t := range list {
+			if f := e.srv.sessionFolder(t.SessionID); f != "" {
+				paths = append(paths, filepath.Join(f, "memory", "transcript.json"))
+			}
+		}
+		return paths
+	}
 }

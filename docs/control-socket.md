@@ -80,12 +80,14 @@ Delivery follows `send_message`:
 
 * **Busy session** (a turn is running): the message is queued and the model
   reads it before its next call (`status: queued`, `task_id` is the running
-  turn).
+  turn). If the turn makes no more calls, the message starts a new turn when
+  this one ends. After a turn that somebody stopped it waits for the next one.
 * **Idle session:** the message starts a new turn (`status: started`).
 
 An open TUI on that session shows the message and streams the turn. With
-`wait`, the response comes when that turn ends. `output` is its final
-answer; a failed or cancelled turn gives `ok: false` with the reason.
+`wait`, the response comes when the turn that read the message ends, and
+`task_id` names that turn. `output` is its final answer; a failed or cancelled
+turn gives `ok: false` with the reason.
 
 The session's model receives:
 

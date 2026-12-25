@@ -3,7 +3,7 @@ package skills
 import "strings"
 
 // ScopeBundled is a skill that comes with OnlyBash. The runtime builds its
-// prompt (internal/runtime/review.go), so there is no file to read. Only a
+// prompt (review.go and bundled.go in internal/runtime), so there is no file to read. Only a
 // person starts one: it is not listed to the model and costs no context.
 const ScopeBundled Scope = "bundled"
 
@@ -12,15 +12,28 @@ const (
 	CodeReview     = "code-review"
 	Review         = "review" // Claude Code's alias of CodeReview
 	SecurityReview = "security-review"
+	Simplify       = "simplify"
+	Verify         = "verify"
+	Run            = "run"
+	FewerPrompts   = "fewer-permission-prompts"
+	UpdateConfig   = "update-config"
 	Loop           = "loop"
 )
 
-const reviewTarget = "[branch|commit|range|path]"
+const (
+	reviewTarget = "[pr|branch|commit|range|path]"
+	reviewHint   = "[low|medium|high|xhigh|max] [--fix] [--comment] [--max-findings n|all] " + reviewTarget
+)
 
 var bundled = []Skill{
-	{Name: CodeReview, Description: "Review the Pending Changes for Bugs", ArgumentHint: "[low|medium|high|xhigh|max] [--fix] " + reviewTarget},
-	{Name: Review, Description: "Same as /code-review", ArgumentHint: "[low|medium|high|xhigh|max] [--fix] " + reviewTarget},
+	{Name: CodeReview, Description: "Review the Pending Changes for Bugs", ArgumentHint: reviewHint},
+	{Name: Review, Description: "Same as /code-review", ArgumentHint: reviewHint},
 	{Name: SecurityReview, Description: "Review the Pending Changes for Security Holes", ArgumentHint: reviewTarget},
+	{Name: Simplify, Description: "Clean Up the Pending Changes", ArgumentHint: reviewTarget},
+	{Name: Verify, Description: "Run the App to See That a Change Works", ArgumentHint: "[what to check]"},
+	{Name: Run, Description: "Start This Project's App and Use It", ArgumentHint: "[what to do]"},
+	{Name: FewerPrompts, Description: "Allow the Harmless Commands You Are Asked About Most"},
+	{Name: UpdateConfig, Description: "Change the Settings in Your Own Words", ArgumentHint: "[request]"},
 	{Name: Loop, Description: "Repeat a Prompt While This Conversation Is Open", ArgumentHint: "[interval] [prompt]"},
 }
 

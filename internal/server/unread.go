@@ -1,0 +1,120 @@
+package server
+
+// Messages that a turn did not read. A message to a busy session waits for the
+// turn's next model call. One that comes after the last call, or when the
+// sender saw a turn that has ended meanwhile, starts a turn as it would have in
+// an idle session.
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/store"
+)
+
+// queueMessage leaves m for the running turn of a session. If that turn does
+// not read it, the end of the turn or this call, whichever is later, starts
+// another. It returns nil when nobody can tell which turn reads m.
+func (e *Executor) queueMessage(sessionID string, m *runtime.SessionMessage) *runtime.SessionMessage {
+	if e.srv.teams.of(sessionID) != nil {
+		e.srv.shells.NotifyWake(sessionID, m.Text, m.Row) // teammates have turns of their own kind
+		return nil
+	}
+	e.srv.shells.QueueMessage(sessionID, m)
+	e.srv.turns.deliver(sessionID)
+	return m
+}
+
+// deliver starts a turn for the session's unread messages if nothing runs in
+// it. It does not block.
+func (t *turnGates) deliver(sessionID string) {
+	if t == nil || t.srv.shells.NextMessage(sessionID) == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.closed {
+		return
+	}
+	t.tries++ // keeps the daemon up
+	t.trying.Add(1)
+	go func() {
+		defer func() {
+			t.mu.Lock()
+			t.tries--
+			t.mu.Unlock()
+			t.trying.Done()
+		}()
+		t.startUnread(context.Background(), sessionID)
+	}()
+}
+
+func (t *turnGates) startUnread(ctx context.Context, sessionID string) {
+	shells, st := t.srv.shells, t.srv.Store
+	m := shells.NextMessage(sessionID)
+	if m == nil {
+		return
+	}
+	sess, err := st.GetSession(ctx, sessionID)
+	if errors.Is(err, store.ErrNotFound) {
+		shells.DropMessages(sessionID)
+		return
+	}
+	if err != nil {
+		slog.Warn("unread message: read the session", "session_id", sessionID, "err", err)
+		return
+	}
+	last, _, err := t.newest(ctx, sessionID)
+	if err != nil || last == nil {
+		return
+	}
+	r := &recipient{Recipient: runtime.Recipient{Name: firstNonEmpty(sess.Title, sess.ID), SessionID: sessionID}, agentID: last.AgentID, last: last}
+	id, claimed := core.NewID(core.PrefixTask), false
+	_, err = t.srv.executor.startTurnWith(ctx, r, m.Text, m.From, turnStart{extra: m.Reply, taskID: id, admit: func() error {
+		last, idle, err := t.newest(ctx, sessionID)
+		if err != nil {
+			return err
+		}
+		// Who stopped the turn does not want it to go on by itself: the
+		// message waits for the next one.
+		if !idle || last == nil || last.State == core.TaskCancelled {
+			return errSessionBusy
+		}
+		if claimed = shells.ClaimMessage(sessionID, m, id); !claimed {
+			return errSessionBusy // a turn has read it
+		}
+		return nil
+	}})
+	if err == nil || errors.Is(err, errSessionBusy) {
+		return
+	}
+	slog.Warn("unread message: start a turn", "session_id", sessionID, "err", err)
+	if _, gerr := st.GetTask(ctx, id); claimed && errors.Is(gerr, store.ErrNotFound) {
+		shells.UnclaimMessage(sessionID, m)
+	}
+}
+
+// newest is the session's newest task, a subagent's included, and whether
+// nothing runs in the session.
+func (t *turnGates) newest(ctx context.Context, sessionID string) (last *core.Task, idle bool, err error) {
+	tasks, err := t.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+	if err != nil {
+		return nil, false, err
+	}
+	idle = !t.inTurn(sessionID)
+	for _, k := range tasks {
+		if last == nil || !k.CreatedAt.Before(last.CreatedAt) {
+			last = k
+		}
+		idle = idle && k.State.Terminal()
+	}
+	if _, err := t.srv.Store.ActiveWorkflowRun(ctx, sessionID); err == nil {
+		idle = false // its end looks again
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return nil, false, err
+	}
+	return last, idle, nil
+}

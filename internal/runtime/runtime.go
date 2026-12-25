@@ -75,6 +75,9 @@ type Config struct {
 	AgentTurns int
 	// PreloadSkills are skills whose text goes before the prompt.
 	PreloadSkills []string
+	// careful asks about everything that may change something, whatever the
+	// mode and the rules: the run is about the person's own settings.
+	careful bool
 	// effort replaces the task's for this run (/code-review high).
 	effort string
 	// Crashes keeps the stack of a tool that panicked. Optional.
@@ -91,6 +94,9 @@ type Config struct {
 	// Unsaved keeps the transcript when it cannot be written. Optional:
 	// without it the run fails.
 	Unsaved *Unsaved
+	// Conversations lists the transcripts of this project's latest
+	// conversations, for /fewer-permission-prompts. Optional.
+	Conversations func(ctx context.Context) []string
 	// AutoCompactTokens compacts the transcript (see Compact) before a turn
 	// whose context has reached this many tokens; 0 disables it. A request
 	// the provider rejects as too long is compacted and retried either way.
