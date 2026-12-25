@@ -188,7 +188,7 @@ func (m *model) renderRewindMenu(b *textBuilder, line func(string)) {
 		line(mark + text)
 	}
 	b.WriteString("\n")
-	line(st.dim.Render("↑/↓ or a number to choose · enter to apply · esc to leave"))
+	line(st.dim.Render("↑/↓ or a number · enter to apply · esc to leave"))
 }
 
 // countSummary adds what a summary cost, also one that failed.
