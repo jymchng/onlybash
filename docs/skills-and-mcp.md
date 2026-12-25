@@ -446,6 +446,9 @@ of the result under it. A call is submitted for approval when the approval
 policy is `always`; under the default `sensitive` policy, configuring the
 server is the consent.
 
+Pictures in a tool's answer, such as a screenshot, are shown to the model, at most 20
+of one call. One that is too large is [made smaller first](guides/questions-answered.md#how-do-i-show-the-agent-a-picture).
+
 ### Resources and prompts
 
 **Resources.** Type `@` and part of a name to find what your servers hand out. A

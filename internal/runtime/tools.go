@@ -372,10 +372,10 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	cfg.ExternalTools = agentExternalTools(cfg)
 	for _, x := range cfg.ExternalTools {
 		if !x.OnDemand && !r.has(x.Schema.Name) { // built-ins keep their names
-			r.register(e.externalTool(cfg, x))
+			r.register(e.externalTool(cfg, ws, x))
 		}
 	}
-	e.registerMCP(r, cfg)
+	e.registerMCP(r, cfg, ws)
 	e.registerResources(r, cfg)
 	if schema := taskSchema(cfg); schema != nil {
 		r.register(structuredOutputTool(schema))

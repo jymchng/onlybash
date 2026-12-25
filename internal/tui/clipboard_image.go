@@ -75,7 +75,7 @@ func runTool(ctx context.Context, limit int, name string, args ...string) ([]byt
 // before; a spreadsheet offers a picture of its cells as well.
 var errIsText = errors.New("the clipboard holds text")
 
-var errTooLarge = errs.Errorf("the picture is larger than %d bytes", runtime.MaxImageBytes)
+var errTooLarge = errs.Errorf("the picture is larger than %d bytes", runtime.MaxPictureBytes)
 
 //go:noinline
 func (c clipboardSystem) wsl() bool { return c.goos == "linux" && c.getenv("WSL_DISTRO_NAME") != "" }
@@ -130,7 +130,7 @@ $i = [Windows.Forms.Clipboard]::GetImage()
 if ($i) { $m = New-Object IO.MemoryStream; $i.Save($m, [Drawing.Imaging.ImageFormat]::Png); [Convert]::ToBase64String($m.ToArray()) }`
 
 func (c clipboardSystem) powershell(ctx context.Context) ([]byte, error) {
-	out, err := c.run(ctx, runtime.MaxImageBytes/3*4+64, "powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command", readScript)
+	out, err := c.run(ctx, runtime.MaxPictureBytes/3*4+64, "powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command", readScript)
 	if err != nil {
 		return nil, err
 	}
@@ -152,9 +152,9 @@ func (c clipboardSystem) mac(ctx context.Context) ([]byte, error) {
 		}
 	}
 	if c.has("pngpaste") {
-		return c.run(ctx, runtime.MaxImageBytes, "pngpaste", "-")
+		return c.run(ctx, runtime.MaxPictureBytes, "pngpaste", "-")
 	}
-	out, err := c.run(ctx, 2*runtime.MaxImageBytes+64, "osascript", "-e", "the clipboard as «class PNGf»")
+	out, err := c.run(ctx, 2*runtime.MaxPictureBytes+64, "osascript", "-e", "the clipboard as «class PNGf»")
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +197,7 @@ func (c clipboardSystem) linux(ctx context.Context, screen bool) (data []byte, w
 		}
 		for _, want := range pictureTypes {
 			if slices.Contains(types, want) {
-				data, err = c.run(ctx, runtime.MaxImageBytes, t.name, append(get, want)...)
+				data, err = c.run(ctx, runtime.MaxPictureBytes, t.name, append(get, want)...)
 				return data, "", err
 			}
 		}
@@ -255,7 +255,7 @@ func (m *model) pasteClipboard() tea.Cmd {
 		defer cancel()
 		msg := clipboardMsg{before: before}
 		if msg.picture, msg.why = sys.picture(ctx); msg.picture != nil {
-			if _, err := runtime.CheckImage(msg.picture); err != nil {
+			if err := runtime.CheckImage(msg.picture); err != nil {
 				msg.picture, msg.why = nil, "The picture cannot be sent: "+err.Error()+"."
 			} else if remote {
 				msg.picture, msg.why = nil, "A picture can be pasted only when OnlyBash's daemon runs on this computer. Copy it there and paste its full path."
