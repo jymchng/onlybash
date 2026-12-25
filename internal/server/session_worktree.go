@@ -186,8 +186,12 @@ func workIn(ctx context.Context, in *core.SessionWorktree) string {
 	if in.Hooked { // only its maker knows
 		return "maybe work of its own (a WorktreeCreate hook made it)"
 	}
-	return trees.Work(ctx, in.Path, in.Branch, in.Base)
+	return trees.Work(ctx, in.Path, madeBranch(in), in.Base)
 }
+
+// madeBranch is the branch that was made with the worktree. Another one that is
+// checked out there is the person's, and stays.
+func madeBranch(in *core.SessionWorktree) string { return "worktree-" + filepath.Base(in.Path) }
 
 func (s *sessionTrees) remove(ctx context.Context, in *core.SessionWorktree) (note string, err error) {
 	ctx = context.WithoutCancel(ctx)
@@ -209,7 +213,7 @@ func (s *sessionTrees) remove(ctx context.Context, in *core.SessionWorktree) (no
 		}
 		return "The worktree was removed; a branch that the hook made stays.", trees.Remove(ctx, in.Repo, in.Path, "")
 	}
-	return "The worktree and its branch were removed.", trees.Remove(ctx, in.Repo, in.Path, in.Branch)
+	return "The worktree and its branch were removed.", trees.Remove(ctx, in.Repo, in.Path, madeBranch(in))
 }
 
 func (s *sessionTrees) emit(kind string, data map[string]any) {
@@ -304,8 +308,9 @@ func (e *Executor) enterStored(ctx context.Context, task *core.Task, session *co
 		"message": "The conversation left the worktree " + wt.Path + ": " + why + ". It goes on in " + wt.From + "."}})
 }
 
-// otherIn names another session that works at path, a subagent's too, "" for
-// none.
+// otherIn names another session that works at path, "" for none. A terminal may
+// show one that is idle, so any session of a person that was there counts; a
+// subagent's does while it runs.
 func (e *Executor) otherIn(ctx context.Context, session, path string) string {
 	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{ProjectDir: path, LatestPerSession: true})
 	if err != nil {
@@ -319,8 +324,8 @@ func (e *Executor) otherIn(ctx context.Context, session, path string) string {
 		if !t.State.Terminal() {
 			return true
 		}
-		other, err := e.srv.Store.GetSession(ctx, t.SessionID)
-		return err == nil && (other.Background || other.Worktree != nil && other.Worktree.Path == path)
+		last := newestTopLevelTask(ctx, e.srv.Store, t.SessionID) // it may have left
+		return last != nil && last.ParentTaskID == "" && isWithin(last.Metadata[ProjectDirKey], path)
 	})
 	if i < 0 {
 		return ""
@@ -332,4 +337,9 @@ func sameFolder(a, b string) bool {
 	x, errX := os.Stat(a)
 	y, errY := os.Stat(b)
 	return errX == nil && errY == nil && os.SameFile(x, y)
+}
+
+func isWithin(dir, path string) bool {
+	rel, err := filepath.Rel(path, dir)
+	return err == nil && filepath.IsLocal(rel)
 }

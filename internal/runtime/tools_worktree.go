@@ -164,7 +164,7 @@ func (cfg *Config) apart(class permClass, detail string) *toolResult {
 		if !abs {
 			p = filepath.Join(from, p)
 		}
-		real := pin.Resolved(p)
+		real := resolvedFar(p)
 		if found == "" && within(pin.Resolved(cfg.Apart.Main), real) && !within(pin.Resolved(cfg.Apart.Top), real) {
 			found = p
 		}
@@ -187,7 +187,7 @@ func (cfg *Config) apart(class permClass, detail string) *toolResult {
 				}
 				return expandHome(c.words[i].text), true
 			}
-			switch filepath.Base(c.words[0].text) {
+			switch strings.TrimSuffix(strings.ToLower(filepath.Base(c.words[0].text)), ".exe") {
 			case "cd", "pushd":
 				if to, ok := word(1); ok && !strings.HasPrefix(to, "-") {
 					at = look(at, to)
@@ -228,4 +228,18 @@ func (cfg *Config) apart(class permClass, detail string) *toolResult {
 	r := errorResult("This conversation works in the worktree %s, so nothing was done in the main checkout (%s). Work with the files of the worktree; to go back, the user can ask you to use exit_worktree.", cfg.Apart.Top, found)
 	r.refused = true
 	return &r
+}
+
+// resolvedFar follows the links in p as far as p exists.
+func resolvedFar(p string) string {
+	rest := ""
+	for at := filepath.Clean(p); ; at = filepath.Dir(at) {
+		if real, err := filepath.EvalSymlinks(at); err == nil {
+			return filepath.Join(real, rest)
+		}
+		if filepath.Dir(at) == at {
+			return p
+		}
+		rest = filepath.Join(filepath.Base(at), rest)
+	}
 }

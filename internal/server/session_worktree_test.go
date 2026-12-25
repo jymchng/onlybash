@@ -210,3 +210,34 @@ func TestRemoveWorktreeOfAnEarlierTurn(t *testing.T) {
 		t.Errorf("%+v %s", ev, h.lastResults())
 	}
 }
+
+// Removing a worktree that was there before keeps another branch that is
+// checked out in it, and one in which another session is stays.
+func TestRemoveReopenedWorktree(t *testing.T) {
+	bypass := map[string]string{"permission_mode": "bypassPermissions", InteractiveKey: "true"}
+	remove := toolCalls(`enter_worktree {"name":"try"}`, `exit_worktree {"action":"remove"}`)
+	h := treeHarness(t, toolCalls(`enter_worktree {"name":"try"}`, "bash git switch -qc mine && git commit -q --allow-empty -m y"),
+		remove, toolCalls(`exit_worktree {"action":"keep"}`), remove)
+	tree := filepath.Join(h.project, ".onlybash", "worktrees", "try")
+	id := h.turn("", "one", map[string]string{"permission_mode": "bypassPermissions"}).SessionID
+	task := h.submit("", "two", bypass)
+	if asked := answerAll(t, h.srv, task, "Yes"); len(asked) != 0 {
+		t.Errorf("%+v", asked)
+	}
+	if _, err := os.Stat(tree); err != nil || !strings.Contains(h.lastResults(), id) {
+		t.Fatalf("another session is there: %v %s", err, h.lastResults())
+	}
+	h.turn(id, "three", nil)
+	task = h.submit("", "four", bypass)
+	if asked := answerAll(t, h.srv, task, "Yes"); len(asked) != 1 {
+		t.Errorf("%+v %s", asked, h.lastResults())
+	}
+	if _, err := os.Stat(tree); !os.IsNotExist(err) {
+		t.Fatalf("%v %s", err, h.lastResults())
+	}
+	for branch, there := range map[string]bool{"mine": true, "worktree-try": false} {
+		if hasBranch(t, h.project, branch) != there {
+			t.Errorf("branch %s: want %v", branch, there)
+		}
+	}
+}
