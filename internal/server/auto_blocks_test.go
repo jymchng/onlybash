@@ -202,6 +202,7 @@ func TestBlocksOfASubagent(t *testing.T) {
 	srv, exec := executorHarness(t, []model.FakeTurn{bash("rm -rf ob-not-there"), bash("rm -rf ~"), bash("touch no"), {Text: "blocked"}})
 	_, task := seedAgentAndTask(t, srv, "clean")
 	task.SessionID = "ses_main"
+	task.Metadata = map[string]string{NoApprovalQueueKey: "true"} // refused at once, as for a person at the terminal
 	if _, err := exec.delegatorFor(task, 0).Delegate(context.Background(), "helper", "clean"); err != nil {
 		t.Fatal(err)
 	}
