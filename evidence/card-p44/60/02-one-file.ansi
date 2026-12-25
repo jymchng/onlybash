@@ -1,0 +1,34 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/var/tmp/demo[39m
+
+[38;5;205m[48;5;236m❯ [39mcorrect the total [49m
+
+[38;5;205m● [39mBash[38;5;245m(sed -i 's/a - b/a + b/' total.go && printf 'package…)
+[39m  [38;5;245m⎿ [39m [38;5;245m(No output)[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe total adds now.
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+
+
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mUncommitted changes[0m
+  [1m[demo][0m  demo-b
+  [38;5;245msource [39mCurrent
+
+  [1mtotal.go[0m  [38;5;42m+1[39m [38;5;203m-1[38;5;245m  [ask][39m
+  [38;5;245m@@ -1,5 +1,5 @@[39m
+   package shop
+
+   func Total(a, b int) int {
+  [38;5;203m-    return a - b[39m
+  [38;5;42m+    return a + b[39m
+   }
+
+  [38;5;245m↑/↓ to scroll · tab to ask about it · esc to go back[39m
+

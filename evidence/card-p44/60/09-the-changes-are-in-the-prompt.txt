@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/demo
+
+❯ correct the total
+
+● Bash(sed -i 's/a - b/a + b/' total.go && printf 'package…)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The total adds now.
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ [Pasted text #1 +12 lines]
+────────────────────────────────────────────────────────────
+  paste again to expand
+
