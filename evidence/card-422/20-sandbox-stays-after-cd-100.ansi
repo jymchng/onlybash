@@ -1,0 +1,36 @@
+
+[38;5;205m[48;5;236m❯ [39mrun: pwd [49m
+
+[38;5;205m● [39mBash[38;5;245m(pwd)[39m
+  [38;5;245m⎿ [39m [38;5;245m/tmp/run-2/other[39m
+
+[38;5;205m● [39mThe tool said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"/tmp/
+  run-2/other\n","timed_out":false}
+
+[38;5;205m[48;5;236m❯ [39mrun: python3 -c 'open("/tmp/run-2/home/x", chr(119))' [49m
+
+[38;5;205m● [39mBash[38;5;245m(python3 -c 'open("/tmp/run-2/home/x", chr(119))')[39m
+  [38;5;245m⎿ [39m [38;5;203mError: Exit code 1[39m
+     [38;5;203mTraceback (most recent call last):[39m
+     [38;5;203m  File "<string>", line 1, in <module>[39m
+     [38;5;203m    open("/tmp/run-2/home/x", chr(119))[39m
+     [38;5;245m… +2 lines[39m
+
+[38;5;205m● [39mThe tool said:
+  {"duration_ms":576,"exit_code":1,"ok":true,"output_truncated":false,"sandbox":{"likely_denied":tru
+  e,"mode":"workspace-write","network":false},"stderr":"Traceback (most recent call last):\n File
+  \"\u0
+
+[38;5;205m[48;5;236m❯ [39m/cd /tmp/run-2/proj [49m
+[38;5;245m  ⎿  Now in /tmp/run-2/proj. The settings, rules, hooks, MCP servers,[39m
+     [38;5;245minstructions and skills of this folder apply.[39m
+
+[38;5;205m[48;5;236m❯ [39m/sandbox off [49m
+[38;5;245m  ⎿  The sandbox stays on (workspace-write): /sandbox in /tmp/run-2/other asks[39m
+     [38;5;245mfor it. /sandbox off is kept for this project.[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

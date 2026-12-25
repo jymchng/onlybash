@@ -1598,9 +1598,100 @@ The `permissions` block is Claude Code's:
   `Read(//srv/scans/**)`, `Read(~/Pictures/**)`; a rule without such a start is
   about the project.
 
+### Auto mode
+
+In auto mode nothing asks you before each step. Two checks decide instead: OnlyBash's fixed rules, and then a model,
+the judge, that reads the call before it runs. It works as Claude Code's classifier does. The order, first match wins:
+
+1. Deny rules refuse, ask rules ask, dangerous removals ask. An allow rule lets the call run, except a broad one (below).
+2. What only reads, and commands that only write files of the project (`cat > x.go`, `mkdir`, `sed -i`), run at once.
+   Files in `.git`, `.onlybash`, `.vscode` and the like, or `.bashrc` and `.npmrc`, are not among them, and neither is `rm`.
+3. The fixed rules refuse what must not run by itself: `rm -rf`, `sudo`, `dd` and the like, writing protected files, OnlyBash's own
+   settings and approvals, or redirecting to a file whose name is not known beforehand (`> "$F"`).
+   So are programs for the network (`curl`, `ssh`, `npm install` and the like) when you, `--settings`, `ONLYBASH_SANDBOX_NETWORK` or the
+   managed settings turned `sandboxNetwork` off. Left alone it is off too, but then the judge decides about them.
+   `sandbox.network: false` in an agent's definition counts as left alone: it cannot be told from a definition that does not name it.
+4. Everything else goes to the judge: other commands, also those that write a known file outside the project, web fetches and searches, MCP tools, the task of a subagent before it
+   starts, and each call of a subagent. The judge lets it run or blocks it.
+
+To keep something from the judge, so that it is always refused, set `"sandboxNetwork": false` for programs for the network, or use deny rules: `Bash(curl *)`, `Bash(wget *)`, `Bash(npm install *)`
+for programs, `Edit(//srv/**)` or `Edit(~/Documents/**)` for files that a command writes there. No rule says "everything outside the project".
+
+The judge comes last. **It cannot let through what a rule, the sandbox or the fixed rules stop**, whatever `autoMode.allow` says. With a
+[command sandbox](#command-sandbox) a command that it allows still runs inside, and only you or a rule can let one run outside.
+
+**What the judge reads:** what you wrote in this conversation, your answers to the agent's questions, your own instruction files, the
+project's instruction files, the folder and its Git remotes, and the calls the agent made. Not what tools returned: text in a file or
+on a web page never reaches it from there. A project's instruction files can forbid, but not permit. So say it in the
+conversation ("don't push until I have looked") and the judge holds the agent to it; for a limit that must hold, use a deny or ask rule.
+What you write to a subagent, in `/subtask` or in its view while it works, counts for that subagent and the ones it starts;
+what you write in the conversation counts for all of them. Messages from other agents and sessions, and a skill's text, are never your word.
+
+**Your own rules**, in plain words, in your settings (`~/.onlybash/settings.json`), the managed settings or `--settings`:
+
+```json
+{
+  "autoMode": {
+    "environment": ["$defaults", "Source control: github.example.com/acme and every repository there"],
+    "allow": ["$defaults", "Deploying to the staging namespace: it is reset every night"],
+    "soft_deny": ["$defaults", "Database migrations without the migrations tool"],
+    "hard_deny": ["$defaults", "Sending code of this repository to a review service"]
+  }
+}
+```
+
+| List | Meaning |
+| --- | --- |
+| `hard_deny` | always blocked, also when you ask for it |
+| `soft_deny` | blocked, unless `allow` describes it or you asked for exactly this action |
+| `allow` | exceptions to `soft_deny` |
+| `environment` | what is yours and trusted, and what is sensitive |
+
+`"$defaults"` stands for the built-in entries. A list without it replaces them, a list you do not set (or leave empty) is the built-in
+one. Lists from several files are added together. `/permissions`, Auto mode, shows and edits the entries of your own settings; it adds `"$defaults"` for you. **A project's files do not count**, neither `settings.json` nor
+`settings.local.json`: a repository could loosen the check with them. OnlyBash says so when it finds one.
+
+**Broad allow rules** do not keep a command from the judge: `Bash`, `Bash(*)`, `Bash(python *)`, `Bash(npm run *)`,
+`Bash(sudo *)` and others that cover any code. `Bash(npm test)` does. With `"classifyAllShell": true` no allow rule does, and
+every command is judged.
+
+**The model** is Claude Sonnet 5 when the conversation uses a Claude model and the provider has it, and otherwise the conversation's
+own, with every provider and gateway. `ONLYBASH_AUTO_MODE_MODEL` (or `CLAUDE_CODE_AUTO_MODE_MODEL`) names another one.
+
+**Without a clear answer** (the model fails, is limited, takes more than 45 seconds or answers something else) the call does not run
+by itself. You are asked about this one call; with `-p`, in the background, and wherever nobody can answer, it is refused. That is no block:
+it does not count below and is not listed. Only what a program for the network does, or what is written outside the project, is blocked then as if there were no judge.
+
+**What it costs:** one request for each judged call, which waits for it: some 1,600 tokens of fixed text, which providers with a prompt cache keep, your messages, your instruction files and the earlier calls. In a small change with nine commands, four were judged. Its tokens are in `/usage` under the judge's model
+and count against budgets. An allow rule for a command you use often saves both.
+
+**What it cannot promise.** The judge is a model: it can let something harmful run, and block something harmless. It sees the call, not
+what a script it did not see written will do. A command can be made to look harmless. Text in a file can still mislead the agent, which then writes
+calls that the judge reads. The oldest messages of a very long conversation are left out, and long earlier calls are cut, which the judge is told. So it is no replacement
+for deny rules, the [sandbox](#command-sandbox) and a backup. `disableAutoMode: "disable"` turns auto mode off, judge included.
+
+### Where `/cd` may go
+
+`Cd(path)` rules say to which folders your own `/cd` may move the conversation.
+They are not about a `cd` in a command.
+
+| Rule | Effect |
+| --- | --- |
+| `Cd` in `deny` | `/cd` is refused |
+| `Cd(~/secret/**)` in `deny` | not to that folder or below it, nor through a link that leads there |
+| `Cd(~/code/*)` in `allow` | **only** to the folders directly in `~/code`; one allow rule for `Cd` makes the allow rules the list of all that is allowed |
+
+The pattern is compared with the whole path of the folder: `*` stays within a
+segment, `**` crosses them, and a `/**` at the end is also the folder itself.
+Paths start as in `Read` rules (`//` the root, `~/` your home, else the folder
+you are in). A deny rule sees each link on the way; for an allow rule the folder
+it really is counts. Deny wins. An allow rule in a repository's committed settings
+does not count, and an `ask` rule does nothing. The rules of the folder you leave
+decide; after that, those of the new one.
+
 ### What auto mode blocks
 
-Auto mode refuses a command that its fixed rules find risky, and tells you
+Auto mode refuses a command that its fixed rules or the judge find risky, and tells you
 (`bash blocked by auto mode · /permissions`). As in Claude Code, you can allow it:
 
 * **`/permissions`, Recently blocked**: select the command and read it, then
@@ -1619,7 +1710,7 @@ the refusal stays, unless a `PermissionRequest` hook or
 `--permission-prompt-tool` allows the command past those counts. What a deny
 rule refuses is never offered, nor is a dangerous removal (below): it always
 has its own question. With `denyInsteadOfPrompting` it is refused in every mode. Restarting the daemon forgets the list and the
-approvals. To let a command through from now on, add an allow rule.
+approvals. To let a command through from now on, add an allow rule: `a` in Recently blocked does it for that command.
 
 ### Allowed commands that write a file
 
@@ -1654,10 +1745,10 @@ sandbox limits the files, work as before. Files a program writes by itself
 | The command writes | `acceptEdits` | `auto` |
 | --- | --- | --- |
 | a file of the project or an additional folder | runs, for the commands below | runs |
-| a file elsewhere (`> ~/x`, `2>/tmp/x`, `cp a ../b`) | asks | [blocked](#what-auto-mode-blocks) |
+| a file elsewhere (`> ~/x`, `2>/tmp/x`, `cp a ../b`) | asks | [the judge decides](#auto-mode); blocked without its answer |
 | a protected file (`.git/config`, `.envrc`, as above) | asks | blocked |
 | a redirection to a name not known beforehand (`> "$LOG"`) | asks | blocked |
-| the same as an argument (`cp a "$DIR"`) | asks | runs |
+| the same as an argument (`cp a "$DIR"`) | asks | the judge decides |
 
 As in Claude Code, `acceptEdits` runs without a question: commands that only read, also with
 a redirection or a here-document (`echo x > notes.txt`, `cat > a.go <<'EOF'`), and
@@ -1829,6 +1920,14 @@ executor writes and reaches (PRD-060). It is off by default.
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
   Code: commands run without one, and the start says so. With `mode` and without the
   key, commands are refused.
+* **`/sandbox`** turns it on for one project, from the next turn on: with
+  auto-allow, or with the usual questions. The choice is kept in
+  `~/.onlybash/folder-trust.json`, not in the project, where a command could change
+  it; a repository's worktrees and subfolders share it. It only adds to the settings:
+  what they turn on or refuse stays, and "No sandbox" removes the choice, nothing
+  else. It counts for every run in the project (`-p`, the background, subagents), for
+  the sessions the agent starts from there in other folders, and it stays with a
+  conversation that goes on elsewhere with `/cd`.
 * Changes apply to the next turn; run `onlybash restart` after changing
   `sandboxNetwork`.
 * `"backend": "landlock"` is for systems without unprivileged user namespaces.
@@ -1898,6 +1997,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | --- | --- |
 | `model`, `fallbackModel`, `env`, `apiKeyHelper`, `availableModels` | the same |
 | `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above); `disableAutoMode` also at the top |
+| `autoMode` (`environment`, `allow`, `soft_deny`, `hard_deny`, `classifyAllShell`) | the same: [Auto mode](#auto-mode) |
 | `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
 | `disableBundledSkills` | the same: no `/code-review`, `/review` and `/security-review` |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |

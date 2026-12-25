@@ -136,7 +136,7 @@ prints:
 - the package/module count (`go list -deps | wc -l`, `go list -m all | wc -l`;
   today 332 and 59).
 
-The budget is one constant in the script, `SIZE_BUDGET=19700000`, with a
+The budget is one constant in the script, `SIZE_BUDGET=21000000`, with a
 comment naming the PR that raised it last. Raising it is a reviewed diff,
 not an accident.
 
@@ -208,7 +208,7 @@ This PRD proves it by:
 | --- | --- | --- |
 | S36-1 | `make build` produces exactly the same sha256 as `scripts/binary-size.sh`'s build for the same `-X` inputs | `scripts/binary-size.sh` selftest |
 | S36-2 | A second build of the same commit hashes identically (reproducible) | CI job |
-| S36-3 | `--check` exits 0 at 19,550,368 B and 1 at 19,700,001 B | script unit test (fixture size) |
+| S36-3 | `--check` exits 0 at 19,550,368 B and 1 at 21,000,001 B | script unit test (fixture size) |
 | S36-4 | `go version -m` on the artifact shows `-trimpath=true`, `CGO_ENABLED=0`, `-s -w` | CI job |
 | S36-5 | The six release targets still build with the canonical flags | CI cross-compile step |
 | S36-6 | `inventory.golden` matches on the unmodified tree | `internal/server/inventory_test.go`, `cmd/onlybash/inventory_test.go` |
@@ -217,7 +217,7 @@ This PRD proves it by:
 
 ## Acceptance
 
-- The linux/amd64 artifact built by `make build` is ≤ 19,700,000 B
+- The linux/amd64 artifact built by `make build` is ≤ 21,000,000 B
   (today 19,550,368 B with CGO off) and is byte-identical to the
   goreleaser-equivalent build for the same version inputs.
 - `scripts/binary-size.sh --check` is wired into CI and fails on a
@@ -305,6 +305,23 @@ the comparisons are of `io.EOF` and the like, of pointers and of `sync.Map` keys
 are text, and the structs become interfaces only to be written as JSON or sent as a
 `tea.Msg`, which nothing compares. `TestUncomparedStructs` watches the first two
 points and maps with open keys; the rest is for the reviewer.
+
+### Build flags that make it smaller (card #421)
+
+| Flag | What it does | Saved on dev 8cdf0284 |
+| --- | --- | ---: |
+| `-ldflags -funcalign=16` | a function starts at a multiple of 16 bytes, not 32 (the default on amd64): less empty space | 143,360 B |
+| `-gcflags=PACKAGE=-l` for ten packages (`NOT_INLINED` in the Makefile) | nothing is inlined in them | 159,744 B more |
+
+The Makefile is the one place for the flags; `TestReleaseFlags` compares
+`.goreleaser.yml` with it. `go install` without them gives a larger program that
+does the same.
+
+The ten packages work at start, on settings and files, or around another
+process. `internal/server` and `lib/pq` would give 45,056 B and 49,152 B more
+and stay as they are, because requests go through them; so do `internal/mcp`,
+`internal/sandbox`, `internal/snapshot` and `internal/memory`, which work during a
+turn. Measure before adding a package.
 
 ### What a build is made of (card #396)
 

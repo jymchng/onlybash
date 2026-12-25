@@ -99,7 +99,7 @@ func holdsHome(dir string) bool {
 
 // SandboxInfo tells a run about the sandbox ex confines its commands with;
 // nil when it does not. Settings that cannot be read allow nothing extra.
-func SandboxInfo(ex sandbox.Executor, flag ...*config.Settings) *runtime.SandboxInfo {
+func SandboxInfo(ex sandbox.Executor, dirs []string, flag ...*config.Settings) *runtime.SandboxInfo {
 	c, ok := ex.(*sandbox.Confined)
 	if !ok {
 		return nil
@@ -108,7 +108,7 @@ func SandboxInfo(ex sandbox.Executor, flag ...*config.Settings) *runtime.Sandbox
 	info := &runtime.SandboxInfo{Mode: want.Mode, Network: want.Network,
 		Writable:     append(append([]string{}, want.ExtraDirs...), want.AllowWrite...),
 		ReadOnlyRepo: want.ReadOnlyRepository()}
-	if st, err := config.SandboxSetting(flag...); err == nil && st.On() {
+	if st, err := config.SandboxSettingIn(dirs, flag...); err == nil && st.On() {
 		info.AllowUnsandboxed = st.UnsandboxedAllowed()
 		info.AutoAllow = st.AutoAllowed() && want.Backend != sandbox.BackendLandlock
 	}
@@ -119,14 +119,19 @@ func SandboxInfo(ex sandbox.Executor, flag ...*config.Settings) *runtime.Sandbox
 // or sandboxNetwork as the user or the administrator set it. The server's
 // own value may have been read when no sandbox was on and a project's
 // settings still counted.
-func (e *Executor) sandboxNetwork(agent *core.Agent, flag *config.Settings) bool {
+func (e *Executor) sandboxNetwork(agent *core.Agent, flag *config.Settings, on *config.SandboxSettings) bool {
 	if flag != nil && flag.SandboxNetwork != nil && !*flag.SandboxNetwork {
 		return false
 	}
 	if agent.Sandbox.Network {
 		return true
 	}
-	st, err := config.LoadSettings(flag)
+	asked := config.Settings{}
+	if flag != nil {
+		asked = *flag
+	}
+	asked.Sandbox = on // also when it was chosen for another folder than this process is in
+	st, err := config.LoadSettings(&asked)
 	return err == nil && e.srv.Config.SandboxNet && st.SandboxNetworkOn()
 }
 

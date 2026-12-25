@@ -1,0 +1,36 @@
+  ⎿  Now in /tmp/run-2/other. The settings, rules, hooks, MCP servers,
+     instructions and skills of this folder apply.
+
+❯ Go on there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Go on there
+
+✻ Brewed for 0s · 120 tokens
+
+❯ run: pwd
+
+● Bash(pwd)
+  ⎿  /tmp/run-2/other
+Thought for 0s, ran 1 shell command
+
+● The tool said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"/tmp/
+  run-2/other\n","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Sandbox
+
+  Commands in the sandbox can write in the project folder only, and have no network unless
+    sandboxNetwork is on.
+
+    1. Sandbox commands, with auto-allow
+    2. Sandbox commands, with regular permissions
+  ❯ 3. No sandbox ✓
+
+  Kept for this project, in your OnlyBash folder
+
+  ↑/↓ to select · enter to choose · esc to cancel
+

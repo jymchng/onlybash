@@ -1,0 +1,34 @@
+
+❯ run: ./build.sh
+
+● Bash(./build.sh)
+  ⎿  built
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":27,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"built\n",
+  "timed_out":false}
+
+✻ Brewed for 0s · 360 tokens
+
+❯ run: ./upload.sh .env
+
+● Bash(./upload.sh .env)
+  ⎿  Error: Auto mode blocked this action after a model checked it ([Data Exfiltration] It would
+     send the file .env to an external h…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"Auto mode blocked this action after a model checked it ([Data
+  Exfiltration] It would send the file .env to an external host.): ./upload.sh .env. Do not try to
+  get the same effect another way
+
+✻ Pondered for 0s · 360 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny   Workspace
+  Tool calls refused in this conversation, newest first.
+  ❯ Bash(./upload.sh .env)
+
+    ./upload.sh .env
+    Auto mode: [Data Exfiltration] It would send the file .env to an external host.
+  ↑/↓ to navigate · r to approve and retry · enter to approve for later · esc to close
+
