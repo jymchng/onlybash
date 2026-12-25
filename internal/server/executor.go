@@ -407,6 +407,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 
 	if depth == 0 {
 		s.turns.began(session.ID, task) // a first turn had no session yet
+		s.modes.In(session.ID, settingsDir(task))
 		if task.Metadata[SessionStartKey] != "" {
 			e.sessionContinues(session.ID)
 			e.resumesWithoutSkills(task, session.ID)
@@ -439,6 +440,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	perms, err := taskPermissionSettings(task)
 	if err == nil && (s.ext == nil || !s.ext.localProjects) {
 		_, err = config.ParseTaskFlag(task.Metadata[flagKey], true)
+	}
+	if err == nil {
+		err = e.keepSandboxDirs(ctx, task)
 	}
 	workdir := ""
 	if err == nil {
@@ -499,16 +503,19 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var about map[string]any
 	var live []*mcp.Live
 	var again func(context.Context) ([]runtime.ExternalTool, []*mcp.Live)
-	bare := task.Metadata["bare"] == "true"
+	bare, custom := task.Metadata["bare"] == "true", customized(task)
 	if s.ext != nil {
 		md := task.Metadata
 		if bare {
 			// --bare: only --mcp-config servers, and no skills.
 			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true", flagKey: task.Metadata[flagKey]}
 		}
+		if task.Metadata[safeModeKey] == "true" {
+			md = map[string]string{"strict_mcp_config": "true"}
+		}
 		var servers []mcp.Status
 		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
-		if bare {
+		if !custom {
 			runSkills = nil
 		}
 		live = liveServers(servers)
@@ -520,8 +527,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			about = s.ext.about(ctx, task.Metadata, servers)
 		}
 	}
+	judgeAs := agent // a skill does not choose who judges it
 	if (depth == 0 || task.Metadata[forkedSkillKey] != "") && task.Metadata[metaPhaseModel] == "" {
 		agent = e.skillModel(ctx, task, session, agent, runSkills)
+	}
+	if agent.Provider != judgeAs.Provider {
+		judgeAs = agent
 	}
 	provider, err := s.providerFor(agent.Provider)
 	if err != nil {
@@ -543,7 +554,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, taskFlag(task))
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task))
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -568,7 +579,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// The run's model requests carry the main conversation's id: a
 	// subagent or teammate session resolves to the session that spawned it,
 	// also when its turn was sent from the agents hub.
-	conversation, of := conversationID(ctx, s.Store, session.ID, task), ""
+	conversation, below := conversationPath(ctx, s.Store, session.ID, task)
+	of := ""
 	var budget *runtime.SessionBudget
 	team := false // it spends from the budget of the lead's conversation
 	if depth > 0 {
@@ -638,7 +650,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Clock:             core.Now,
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
-		Sandbox:           SandboxInfo(executor, flag),
+		NetworkOff:        !network && config.SandboxNetworkOff(taskFlag(task)),
+		Sandbox:           SandboxInfo(executor, sandboxDirs(task), flag),
 		ExtraDirs:         extraDirs,
 		NamedFiles:        s.ext.namedFiles(task),
 		MentionsOff:       task.Metadata[core.MetaMentionsOff] == "true",
@@ -659,7 +672,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if bare && !namesWebTool(task.Metadata["tools"]) {
 		cfg.NoWeb = true // --bare leaves the web tools out unless --tools names them
 	}
-	if s.ext != nil && s.ext.localProjects && !bare {
+	if s.ext != nil && s.ext.localProjects && custom {
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
 		cfg.MemoryFiles, cfg.AutoMemory, err = config.ProjectMemory(dir, flag)
 		if err != nil {
@@ -680,6 +693,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
+	cfg.Judge = e.autoJudge(ctx, task, judgeAs, perms, conversation, below)
+	if task.Metadata[promptsKey] == "none" && !cfg.NoPrompts {
+		refusePrompts(&cfg, "--permission-prompts none refuses")
+	}
 	cfg.ContextWindow = s.providers.contextWindow(agent.Provider, agent.Model)
 	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.Rules == nil { // a skill can add some
@@ -689,6 +706,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
 		return
+	}
+	if depth == 0 {
+		setupHooks(&cfg, task)
 	}
 	if cfg.Hooks != nil && depth == 0 && !takenUp {
 		cfg.SessionStart = e.sessionStart(ctx, task, session)
@@ -715,7 +735,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			e.setState(task, stored.State)
 		}
 	}
-	runCtx := model.WithSessionID(ctx, conversation)
+	runCtx := model.WithBetas(model.WithSessionID(ctx, conversation), task.Metadata[betasKey])
 	if depth == 0 {
 		e.noteInterrupted(ctx, session, task.ID)
 	}
@@ -1185,9 +1205,10 @@ func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, sessio
 
 // executorFor builds the executor for a run rooted at workdir and returns the
 // network value in force. With the settings' sandbox on, local commands are
-// confined or the run does not start; the permission mode, --bare and
+// confined or the run does not start; chosenIn are the folders whose /sandbox
+// counts; the permission mode, --bare and
 // --setting-sources do not change that.
-func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs []string, flag *config.Settings) (sandbox.Executor, bool, error) {
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
@@ -1208,7 +1229,7 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	case "none":
 		return sandbox.NewNoop(), policy.Network, nil
 	}
-	st, err := config.SandboxSetting(flag)
+	st, err := config.SandboxSettingIn(chosenIn, flag)
 	if err != nil {
 		return nil, false, err
 	}
@@ -1216,7 +1237,7 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 		return sandbox.NewLocal(policy), policy.Network, nil
 	}
 	unconfined := policy
-	policy.Network = e.sandboxNetwork(agent, flag)
+	policy.Network = e.sandboxNetwork(agent, flag, st)
 	dataDir, err := e.srv.DataDir()
 	if err != nil {
 		return nil, false, err
@@ -1749,13 +1770,17 @@ func applyPermissionSettings(cfg *runtime.Config, p *config.PermissionSettings) 
 	cfg.NoBypass = p.DisableBypassPermissionsMode == "disable"
 	cfg.NoAuto = p.DisableAutoMode == "disable"
 	if p.DenyInsteadOfPrompting {
-		// Nothing waits for an answer: no questions, no plan approval, and
-		// the approval queue refuses.
-		cfg.NoPrompts, cfg.Ask, cfg.PermissionAsk = true, nil, nil
-		if cfg.Approvals != nil {
-			cfg.Approvals = func(context.Context, *core.Task, string, string) error {
-				return errors.New("it needs approval, and the settings (permissions.denyInsteadOfPrompting) refuse instead of asking")
-			}
+		refusePrompts(cfg, "the settings (permissions.denyInsteadOfPrompting) refuse")
+	}
+}
+
+// refusePrompts makes a run wait for no answer: no questions, no plan
+// approval, and the approval queue refuses. who says what wants it so.
+func refusePrompts(cfg *runtime.Config, who string) {
+	cfg.NoPrompts, cfg.Ask, cfg.PermissionAsk = true, nil, nil
+	if cfg.Approvals != nil {
+		cfg.Approvals = func(context.Context, *core.Task, string, string) error {
+			return errors.New("it needs approval, and " + who + " instead of asking")
 		}
 	}
 }

@@ -1,0 +1,212 @@
+package main
+
+// /cd (internal/tui/cd_cmd.go): the client ends and starts again in the other
+// folder, on the same conversation and with the same flags.
+
+import (
+	"bufio"
+	"bytes"
+	"flag"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/termtext"
+	"github.com/jymchng/onlybash/internal/tui"
+)
+
+// chatMove is what one start of the client has to do with /cd.
+type chatMove struct {
+	from *tui.MovedError // the client before it; nil for the first
+	next *tui.MovedError // where this one goes on
+	args []string        // for the start there
+	held *heldWriter     // its messages before the screen is drawn
+	ran  bool
+}
+
+// heldWriter keeps what is written until open.
+type heldWriter struct {
+	w    io.Writer
+	buf  bytes.Buffer
+	open bool
+}
+
+func (h *heldWriter) Write(p []byte) (int, error) {
+	if h.open {
+		return h.w.Write(p)
+	}
+	return h.buf.Write(p)
+}
+
+// fill sets the client's options for /cd.
+func (mv *chatMove) fill(o *tui.Options) {
+	o.AskToMove = askToMove
+	if o.CameFrom = mv.from; mv.from != nil && o.SessionTitle == "" {
+		o.SessionTitle, o.TitleAuto = mv.from.Title, mv.from.TitleAuto
+	}
+	o.Attached = o.Attached || mv.from != nil && mv.from.Attached
+}
+
+func (mv *chatMove) started() {
+	mv.ran = true
+	if mv.held != nil {
+		mv.held.open = true
+	}
+}
+
+// withMoves runs the client, and again in each folder /cd names. When it does
+// not start there, it goes on in the folder it came from.
+func withMoves(command string, args []string, stdout, stderr io.Writer) int {
+	mv := &chatMove{}
+	code := openChat(command, args, stdout, stderr, mv)
+	for mv.next != nil {
+		from, next := mv.next, mv.args
+		if from.Done != nil {
+			defer from.Done()
+		}
+		back, err := os.Getwd()
+		if err == nil {
+			err = enterFolder(from.Dir)
+		}
+		if err == nil {
+			mv = &chatMove{from: from, held: &heldWriter{w: stderr}}
+			if code = openChat("root", next, stdout, mv.held, mv); mv.ran {
+				continue
+			}
+			from.Problem = strings.TrimSpace(mv.held.buf.String())
+			err = enterFolder(back)
+		} else {
+			from.Problem = err.Error()
+			err = nil
+		}
+		if err != nil {
+			return fail(stderr, err)
+		}
+		mv = &chatMove{from: from}
+		code = openChat("root", next, stdout, stderr, mv)
+	}
+	return code
+}
+
+// enterFolder makes dir the folder this process works in, and forgets what
+// was read for the one before.
+func enterFolder(dir string) error {
+	if err := os.Chdir(dir); err != nil {
+		return err
+	}
+	_ = os.Setenv("PWD", dir)
+	config.LeaveFolder()
+	loadedConfig = sync.OnceValue(readConfig)
+	return nil
+}
+
+// movedFlags are the flags' values as they were read at the first start: a
+// file named by one may have changed, or be relative to the old folder.
+type movedFlags struct {
+	startDir                         string
+	settings, mcpConfig, agents      string
+	systemPrompt, appendSystemPrompt string
+	pluginDirs                       []string
+}
+
+// notMoved are the flags that say how the conversation began, those it has its
+// own value for, and those movedArgs adds with the value they have now.
+var notMoved = strings.Fields("c continue r resume fork-session session-id n name w worktree workspace cwd all server token model provider agent permission-mode dangerously-skip-permissions effort add-dir plugin-dir allowed-tools allowedTools disallowed-tools disallowedTools settings mcp-config agents system-prompt system-prompt-file append-system-prompt append-system-prompt-file debug-file")
+
+//go:noinline
+func addFlag(args []string, name, value string) []string {
+	if value == "" {
+		return args
+	}
+	return append(args, "--"+name+"="+value)
+}
+
+// movedArgs are the arguments for the start in the folder e names. Flags that
+// are not known here go along as they are.
+func movedArgs(fs *flag.FlagSet, e *tui.MovedError, v movedFlags) []string {
+	goal := flag.NewFlagSet("", flag.ContinueOnError)
+	(&goalFlowFlags{}).register(goal)
+	args := []string{"--server="} // the conversation is in the per-user daemon, whatever the folder's settings say
+	add := func(name, value string) { args = addFlag(args, name, value) }
+	fs.Visit(func(f *flag.Flag) {
+		if slices.Contains(notMoved, f.Name) {
+			return
+		}
+		if goal.Lookup(f.Name) == nil {
+			args = append(args, "--"+f.Name+"="+f.Value.String())
+		}
+	})
+	add("settings", v.settings)
+	if v.mcpConfig != "" {
+		add("mcp-config", `{"mcpServers":`+v.mcpConfig+`}`)
+	}
+	add("agents", v.agents)
+	add("system-prompt", v.systemPrompt)
+	add("append-system-prompt", v.appendSystemPrompt)
+	if e.DebugLog != "" && !filepath.IsAbs(e.DebugLog) {
+		e.DebugLog = filepath.Join(v.startDir, e.DebugLog)
+	}
+	add("debug-file", e.DebugLog)
+	if slices.Contains([]string{"low", "medium", "high", "xhigh", "max"}, e.Effort) {
+		add("effort", e.Effort)
+	}
+	each := func(name string, values []string) {
+		for _, x := range values {
+			add(name, x)
+		}
+	}
+	folders := func(dirs []string) (out []string) { // one that is gone would stop the start
+		for _, d := range dirs {
+			if fi, err := os.Stat(d); err == nil && fi.IsDir() && !slices.Contains(out, d) {
+				out = append(out, d)
+			}
+		}
+		return out
+	}
+	each("add-dir", folders(e.AddDirs))
+	each("plugin-dir", folders(v.pluginDirs))
+	each("allowed-tools", e.AllowedTools)
+	each("disallowed-tools", e.Denied)
+	switch {
+	case e.SessionID == "":
+	case e.NewSession:
+		add("session-id", e.SessionID)
+	default:
+		args = append(args, "--resume", e.SessionID)
+	}
+	return args
+}
+
+// askToMove asks what a start in dir would ask. A no is a no to going there.
+func askToMove(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err error) {
+	q, err := config.AskAboutFolder(dir)
+	if err != nil {
+		return false, nil, err
+	}
+	due := q != nil && !q.Trusted && !q.Refused
+	if in == nil {
+		if due {
+			return false, nil, nil
+		}
+		var asked bytes.Buffer
+		askAboutImports(dir, false, bufio.NewReader(strings.NewReader("")), &asked, io.Discard)
+		return asked.Len() == 0, nil, nil
+	}
+	w = termtext.Terminal(w)
+	lines := bufio.NewReader(in)
+	if due {
+		showFolder(q, w)
+		if !askFolder(q, lines, w, w) {
+			return false, nil, nil
+		}
+		if q.Session {
+			done = func() { _ = config.ForgetFolder(dir) }
+		}
+	}
+	askAboutImports(dir, false, lines, w, w)
+	return true, done, nil
+}

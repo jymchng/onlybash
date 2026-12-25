@@ -18,10 +18,7 @@ With `-p`, the prompt argument comes first and piped text follows on a new line.
 `/btw <question>` and `/recap` are answered from a throwaway copy of the
 conversation with no tools; neither joins the conversation. `/branch`
 continues in a copy of the conversation and names the original to resume.
-`/statusline <command>` sets the status line: the command gets the session
-as JSON on stdin (`session_id`, `cwd`, `model`, `workspace`, `version`,
-`cost`, `context_window`, `permission_mode`) and the first line it prints
-shows under the footer, refreshed at start and after each turn.
+`/statusline <command>` sets the status line: see [Status line](#status-line).
 `/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
 and, when already on, shows the latest plan the agent proposed. `/color`
 colours the prompt bar for this session. `/tasks` lists background shells
@@ -72,8 +69,11 @@ there for one retry (`r`, or Enter for later; see
 approvable, the tool calls a rule or the sandbox
 refused in this conversation. Esc clears the search, then closes; what
 changed goes to the transcript (`⎿ Added allow rule …`), nothing when
-nothing did. Claude Code's Auto mode tab is left out: OnlyBash has no
-auto-mode classifier rules. `/permissions list` prints the mode, its
+nothing did. On a blocked command `a` adds an allow rule for exactly it and asks where to
+save it; not for a line with several commands or a `*`. Auto mode, the last tab, lists your entries for
+[auto mode's judge](configuration.md#auto-mode), adds one (the list, then your words) and
+deletes one; entries from managed settings and `--settings` are only shown. It is
+not there when auto mode is disabled. `/permissions list` prints the mode, its
 shift+tab cycle and the rules as text; `/permissions allow|ask|deny <rule>`
 saves a rule to the project's `settings.local.json` (`--user` for user
 settings) and `remove` deletes one.
@@ -775,6 +775,34 @@ keys, set `"vimInsertModeRemaps": {"jj": "<Esc>"}` in your user settings. In the
 `Esc` goes to NORMAL mode and the next one cancels. The status line command gets `vim.mode`;
 `statusLine.hideVimModeIndicator` hides the footer's text.
 
+## Status line
+
+`/statusline <command>` or the setting `statusLine` shows your command's output under the footer, with its lines (up to a
+third of the screen), colours and links. The command gets the session as JSON on stdin, with the names and types that Claude Code's
+status line scripts read:
+
+| Field | Value |
+| --- | --- |
+| `session_id`, `session_name`, `prompt_id`, `transcript_path`, `version` | `prompt_id` is the id of the prompt's task; the transcript is OnlyBash's own `transcript.json` |
+| `cwd`, `workspace` | `current_dir`, `project_dir`, `added_dirs`, `git_worktree`, `repo` with `host`, `owner`, `name` |
+| `model`, `effort.level`, `thinking.enabled`, `output_style.name`, `fast_mode` | `fast_mode` is always false |
+| `cost` | `total_cost_usd`, `total_duration_ms` (since you opened or cleared the conversation here), `total_api_duration_ms`, `total_lines_added` and `total_lines_removed` (from the file snapshots, absent without them) |
+| `context_window` | `total_input_tokens`, `total_output_tokens`, `context_window_size` (absent when the provider does not say), `used_percentage` of the auto-compact threshold, `remaining_percentage`, `current_usage`; OnlyBash's own `used_tokens` and `autocompact_tokens` |
+| `exceeds_200k_tokens`, `permission_mode`, `vim.mode` | |
+| `prompt_cache` | `warm`, `ttl`, `expires_at`, `caching_observed`, `requests`, `hit_ratio`, `cache_write_tokens`; OnlyBash does not count misses |
+| `pr` | `number`, `url`, `review_state` of the branch's open pull request, asked with `gh` at most once a minute |
+| `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree` |
+
+`rate_limits` and `agent` are never there. `COLUMNS` and `LINES` are the terminal's size.
+
+The command runs at the start, 0.3 seconds after an answer, a compaction or a change of mode, model or effort, and every
+`refreshInterval` seconds (1 to 86,400) if you set that. A new run ends the one before, and ten seconds end any. `padding` (up to half the window) indents the
+text on both sides.
+
+```json
+{"statusLine": {"type": "command", "command": "~/.claude/statusline.sh", "padding": 2, "refreshInterval": 10}}
+```
+
 ## Searching the transcript
 
 `ctrl+r` searches what you typed before, as in a shell: `(reverse-i-search)'query': match` above the prompt, newest match first, case ignored. Typing narrows, `ctrl+r` (or `↑`) steps to an older match, `enter` puts the match in the input without sending it, `esc` or `ctrl+g` restores your draft, `tab` switches between this project's history and every project's. `ctrl+g` (outside a search) opens the prompt in `$VISUAL`, else `$EDITOR`, else `vi`; the saved text replaces the input, and an editor that fails or a file left empty keeps it. Both keys can be remapped in `keybindings.json` as `history-search` and `external-editor`. The history file (`~/.onlybash/history.jsonl`) is read from its end, so start-up does not slow down as it grows, and is compacted once it passes `ONLYBASH_HISTORY_MAX_BYTES` (default 4 MiB) to the newest 1,000 entries of each project and 10,000 overall. With `cleanupPeriodDays` set, prompts older than that many days leave it too.
@@ -901,6 +929,8 @@ Commands manage the active session, client settings or local project files:
 | `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
 | `/tasks` (`/bashes`) | This session's background shells and subagents, running ones first. |
 | `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
+| `/cd <path>` | Go on with this conversation in another folder. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
+| `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |

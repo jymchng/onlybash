@@ -1,0 +1,19 @@
+$ onlybash --init-only; echo "exit $?"
+exit 0
+
+$ cat ~/ran
+Setup
+SessionStart
+
+$ onlybash -p --init --output-format stream-json --verbose "hi" | grep hook_ | cut -c1-330
+{"hook_event":"Setup","hook_id":"hook_my27tvi1c8c3f3fd9634a581","hook_name":"Setup:init","session_id":"ses_my27tv7h60d9018564cd8c26","subtype":"hook_started","type":"system","uuid":"a26ed7e0-a779-4e30-aa2c-e4db3917e962"}
+{"exit_code":0,"hook_event":"Setup","hook_id":"hook_my27tvi1c8c3f3fd9634a581","hook_name":"Setup:init","outcome":"success","output":"installing dependencies\n","session_id":"ses_my27tv7h60d9018564cd8c26","stderr":"","stdout":"installing dependencies\n","subtype":"hook_response","type":"system","uuid":"9261c1da-347f-4b2a-a3e6-922
+{"hook_event":"SessionStart","hook_id":"hook_my27tvic7462e3976de4e58e","hook_name":"SessionStart:startup","session_id":"ses_my27tv7h60d9018564cd8c26","subtype":"hook_started","type":"system","uuid":"e2eedfec-42c3-43ad-b0d8-14c567c421ca"}
+{"exit_code":0,"hook_event":"SessionStart","hook_id":"hook_my27tvic7462e3976de4e58e","hook_name":"SessionStart:startup","outcome":"success","output":"","session_id":"ses_my27tv7h60d9018564cd8c26","stderr":"","stdout":"","subtype":"hook_response","type":"system","uuid":"7d2ab39d-d9b6-4bb8-b8b6-e491abc6db09"}
+
+$ onlybash --init-only --output-format json
+onlybash: --init-only starts no conversation: use it without --maintenance and --output-format
+
+$ onlybash -p --init --maintenance hi
+onlybash: --init and --maintenance cannot be used together
+

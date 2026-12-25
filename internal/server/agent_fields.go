@@ -82,7 +82,7 @@ func (d *delegator) fields(file *agentdefs.Definition) (meta map[string]string, 
 // agentSkills are the skills an agent starts with: those the model may use.
 func (d *delegator) agentSkills(x *extensions, want []string) (names, warnings []string) {
 	var found []skills.Skill
-	if d.parent.Metadata["bare"] != "true" && d.parent.Metadata["disable_skills"] != "true" {
+	if customized(d.parent) && d.parent.Metadata["disable_skills"] != "true" {
 		found, _ = x.skills(x.projectDir(settingsDir(d.parent)), taskFlag(d.parent))
 	}
 	for _, name := range want {
@@ -106,7 +106,9 @@ func (d *delegator) agentSkills(x *extensions, want []string) (names, warnings [
 // starts none: it only names what is configured and approved.
 func (d *delegator) agentServers(x *extensions, want []string) (names, warnings []string) {
 	md := d.parent.Metadata
-	if md["bare"] == "true" {
+	if md[safeModeKey] == "true" {
+		md = map[string]string{"strict_mcp_config": "true"}
+	} else if md["bare"] == "true" {
 		md = map[string]string{"mcp_config": md["mcp_config"], "strict_mcp_config": "true"}
 	}
 	entries := runEntries(x.projectDir(settingsDir(d.parent)), md)

@@ -317,6 +317,11 @@ func TestSendNowToolBoundaryLive(t *testing.T) {
 			Messages []map[string]any `json:"messages"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&in)
+		if last, _ := in.Messages[len(in.Messages)-1]["content"].(string); strings.Contains(last, `"call_to_judge"`) { // auto mode's judge
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "j", "object": "chat.completion", "created": 1, "model": "alpha",
+				"choices": []map[string]any{{"index": 0, "finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": `{"decision":"allow"}`}}}})
+			return
+		}
 		mu.Lock()
 		call++
 		n := call

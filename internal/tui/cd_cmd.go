@@ -1,0 +1,195 @@
+package tui
+
+// /cd PATH, after Claude Code's documentation: the conversation goes on in
+// another folder. What applies there (the trust question, settings, rules,
+// hooks, MCP servers, instructions, skills) is all read when a client starts,
+// so this one ends and cmd/onlybash starts the next in that folder, on the
+// same conversation.
+
+import (
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/termtext"
+)
+
+// MovedError is what Run returns when /cd moves the conversation on. The
+// client started for it gets it as Options.CameFrom.
+type MovedError struct {
+	Dir          string
+	SessionID    string // "" before the first prompt
+	Attached     bool   // it goes on without this terminal
+	NewSession   bool   // SessionID names a session that is still to be created
+	Title        string
+	TitleAuto    bool
+	Permission   core.PermissionMode
+	Effort       string
+	AddDirs      []string // --add-dir and /add-dir, not those of the settings
+	AllowedTools []string
+	Denied       []string // --disallowedTools
+	DebugLog     string
+	Done         func() // ends a trust that is for one session
+	Problem      string // why it did not start in Dir: this is the way back
+
+	from *model
+}
+
+func (e *MovedError) Error() string { return "the conversation goes on in " + e.Dir }
+
+type cdAnswerMsg struct {
+	command, dir string
+	ok           bool
+	done         func()
+	err          error
+}
+
+// cdQuestion asks whether the person trusts dir, with the terminal to itself.
+type cdQuestion struct {
+	ask func(dir string, in io.Reader, w io.Writer) (bool, func(), error)
+	msg *cdAnswerMsg
+	in  io.Reader
+	out io.Writer
+}
+
+func (q *cdQuestion) SetStdin(r io.Reader) { q.in = r }
+func (q *cdQuestion) SetStdout(io.Writer)  { q.out = os.Stdout } // the program's own may be muted (onTerminal)
+func (q *cdQuestion) SetStderr(io.Writer)  {}
+func (q *cdQuestion) Run() error {
+	q.msg.ok, q.msg.done, q.msg.err = q.ask(q.msg.dir, q.in, q.out)
+	return nil
+}
+
+func (m *model) cdCommand(args string) tea.Cmd {
+	command := strings.TrimSpace("/cd " + args)
+	say := func(text string) tea.Cmd {
+		m.sessionReply(command, text, true)
+		return nil
+	}
+	cwd, err := os.Getwd()
+	switch {
+	case err != nil:
+		return say(m.errText(err, command))
+	case m.opts.RemoteServer:
+		return say("This session runs on another server, which has folders of its own.")
+	case m.viewedEntry() != nil:
+		return say("/cd moves the conversation this terminal was started with; esc returns to it.")
+	case m.opts.AskToMove == nil:
+		return say("/cd needs OnlyBash's own terminal client.")
+	case m.flow.active():
+		return say("goal-max works in this folder. Let it finish, or cancel it first.")
+	case strings.TrimSpace(args) == "":
+		return say("Usage: /cd <path>. This is " + termtext.Printable(cwd))
+	}
+	dir, err := cdTarget(args)
+	if err != nil {
+		return say(termtext.Printable(err.Error()))
+	}
+	here, err1 := os.Stat(cwd)
+	there, err2 := os.Stat(dir)
+	if err1 == nil && err2 == nil && os.SameFile(here, there) {
+		m.sessionReply(command, "The conversation is in "+termtext.Printable(cwd)+" already.", false)
+		return nil
+	}
+	rules, err := config.ReadTaskPermissions(cwd, m.ruleSources())
+	if err != nil {
+		return say("Not moved: the rules for Cd cannot be read. " + m.errText(err, command))
+	}
+	if why := runtime.RefusesCd(slices.Concat(rules.Allow, m.opts.AllowedTools), slices.Concat(rules.Deny, m.opts.DisallowedTools), dir, cwd); why != "" {
+		return say("Not moved to " + termtext.Printable(dir) + ": " + termtext.Printable(why) + ".")
+	}
+	m.moving = true // what is queued waits for the new folder, or for a no
+	msg := &cdAnswerMsg{command: command, dir: dir}
+	if msg.ok, msg.done, msg.err = m.opts.AskToMove(dir, nil, io.Discard); msg.ok || msg.err != nil {
+		return m.applyCd(msg)
+	}
+	return tea.Exec(&cdQuestion{ask: m.opts.AskToMove, msg: msg}, func(err error) tea.Msg {
+		if err != nil {
+			msg.ok, msg.err = false, err
+		}
+		return msg
+	})
+}
+
+// cdTarget is the folder a typed path means.
+func cdTarget(path string) (string, error) {
+	path = strings.TrimSpace(path)
+	if n := len(path); n >= 2 && (path[0] == '"' || path[0] == '\'') && path[n-1] == path[0] {
+		path = path[1 : n-1]
+	}
+	if rest, ok := strings.CutPrefix(path, "~"); ok && (rest == "" || os.IsPathSeparator(rest[0]) || rest[0] == '/') {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		path = home + rest
+	}
+	dir, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	if fi, err := os.Stat(dir); err != nil {
+		return "", errs.Errorf("There is no folder %s", dir)
+	} else if !fi.IsDir() {
+		return "", errs.Errorf("%s is not a folder", dir)
+	}
+	return dir, nil
+}
+
+// applyCd leaves for the new folder, or stays after a no.
+func (m *model) applyCd(msg *cdAnswerMsg) tea.Cmd {
+	if !msg.ok || msg.err != nil {
+		m.moving = false
+		text := "Not moved: you did not trust " + termtext.Printable(msg.dir) + "."
+		if msg.err != nil {
+			text = "Not moved. " + m.errText(msg.err, msg.command)
+		}
+		m.sessionReply(msg.command, text, true)
+		if m.canDrainQueue() {
+			return func() tea.Msg { return advanceQueue{} }
+		}
+		return nil
+	}
+	m.closeStream()
+	o := &m.opts
+	m.moved = &MovedError{Dir: msg.dir, SessionID: m.sessionID, Attached: o.Attached, NewSession: o.NewSession && !m.used, Title: firstNonEmptyStr(o.SessionTitle, m.pendingTitle),
+		TitleAuto: m.titleAuto, Permission: o.Permission, Effort: o.Effort, AddDirs: o.AddDirs, AllowedTools: o.AllowedTools,
+		Denied: o.DisallowedTools, DebugLog: o.DebugLog, Done: msg.done}
+	return tea.Quit
+}
+
+// arrive takes over from the client that ran before /cd what is not in the
+// conversation: what was typed and not sent, and how it is to end.
+func (m *model) arrive(e *MovedError) {
+	text := "Now in " + termtext.Printable(e.Dir) + ". The settings, rules, hooks, MCP servers, instructions and skills of this folder apply."
+	if e.Problem != "" {
+		text = "Not moved: " + e.Problem
+	}
+	m.sessionReply("/cd "+termtext.Printable(e.Dir), text, e.Problem != "")
+	old := e.from
+	if old == nil {
+		return
+	}
+	m.queued, m.used, m.startSource, m.pendingTitle = old.queued, old.used, old.startSource, old.pendingTitle
+	m.pastes, m.pasteSeq, m.pictures, m.pictureSeq = old.pastes, old.pasteSeq, old.pictures, old.pictureSeq
+	m.pasteHead, m.pasteTail = old.pasteHead, old.pasteTail
+	m.input.SetValue(old.input.Value())
+	m.input.SetCursor(old.input.Position())
+	m.stashedDraft, m.stashedShell, m.stashCursor = old.stashedDraft, old.stashedShell, old.stashCursor
+	m.queuePlaceholder()
+}
+
+// changesPlace reports whether what is typed after text is not for the turn
+// that runs: it belongs to a new conversation, or to another folder.
+func (m *model) changesPlace(text string) bool {
+	name, _, ok := m.slashLine(text)
+	return m.isClear(text) || ok && name == "/cd" && !hasCommand(m.skillCmds, name)
+}

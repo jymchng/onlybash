@@ -6,6 +6,7 @@ package runtime
 //
 //	mode          file edits   commands                          web, MCP
 //	auto          run          risky ones refused with a reason   run
+//	                           (a model judges what would run, auto_judge.go)
 //	manual        ask          ask unless read-only               ask
 //	acceptEdits   run          ask unless read-only or mkdir/…    ask
 //	plan          refused      read-only only                     web runs, MCP asks
@@ -52,15 +53,17 @@ type Modes struct {
 	mu       sync.Mutex
 	modes    map[string]core.PermissionMode
 	rules    map[string]map[string]bool
+	dirs     map[string]string // the folder rules are about
 	override map[string]bool
 	auto     map[string]*autoState // what auto mode blocked (auto_blocks.go)
+	said     map[string]*said      // what the person wrote (auto_judge.go)
 	held     map[string]bool       // questions whose time limit was lifted
 	unsaved  map[string]bool       // Save failed: the next Set tries again
 }
 
 // NewModes returns an empty registry.
 func NewModes() *Modes {
-	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, override: map[string]bool{}, unsaved: map[string]bool{}}
+	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, dirs: map[string]string{}, override: map[string]bool{}, unsaved: map[string]bool{}}
 }
 
 // Get returns a session's mode, if one was set, by this process or before.
@@ -153,6 +156,21 @@ func (r *Modes) allowed(sessionID, key string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.rules[sessionID][key]
+}
+
+// In says which folder a session's turn runs in. What the person allowed for
+// the rest of the session was about the folder it was in, so it ends when
+// the conversation goes on in another one (/cd).
+func (r *Modes) In(sessionID, dir string) {
+	if r == nil || sessionID == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if was, ok := r.dirs[sessionID]; ok && was != dir {
+		delete(r.rules, sessionID)
+	}
+	r.dirs[sessionID] = dir
 }
 
 func (r *Modes) allow(sessionID, key string) {
@@ -267,6 +285,9 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return nil
 	case decision == ruleAsk:
 		return e.ask(ctx, cfg, class, tool, detail, true, asked)
+	case decision == ruleAllow && mode == core.PermAuto && hookedRule(ctx, ruleNone) != ruleAllow && cfg.judged(class, tool, detail):
+		// The rule lets it run; the judge may still stop it.
+		return e.autoJudge(ctx, cfg, class, tool, detail, false)
 	case decision == ruleAllow && (mode != core.PermPlan || (class != permEdit && class != permExec)):
 		return nil
 	}
@@ -315,8 +336,12 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		}
 		return nil
 	}
-	if sensitive && policy != core.ApprovalNever {
-		return e.autoBlocked(ctx, cfg, class, tool, detail)
+	sensitive = sensitive && policy != core.ApprovalNever
+	if sensitive && !(class == permExec && cfg.judgeDecides(detail)) {
+		return e.autoBlocked(ctx, cfg, class, tool, detail, "")
+	}
+	if r := e.autoJudge(ctx, cfg, class, tool, detail, sensitive); r != nil {
+		return r
 	}
 	cfg.Modes.autoRan(cfg, class, detail)
 	return nil

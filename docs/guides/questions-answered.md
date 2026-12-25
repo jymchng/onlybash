@@ -361,6 +361,13 @@ asks you. For a command you always want, add an allow rule on the Allow tab. A
 deny rule is never offered: change the rule. See
 [What auto mode blocks](../configuration.md#what-auto-mode-blocks).
 
+## How do I tell auto mode in my own words what it may do?
+
+A model checks what your rules and OnlyBash's fixed checks let through. For this conversation, just say it: "don't push until I
+have looked". For every conversation, open `/permissions`, Auto mode, or write it under `autoMode` in `~/.onlybash/settings.json`, for example
+`"soft_deny": ["$defaults", "Database migrations"]`. Keep `"$defaults"`, or the built-in entries of that list are gone. It costs one
+request for each checked call; an allow rule for a command you use often saves it. See [Auto mode](../configuration.md#auto-mode).
+
 ## Which of my environment variables does a command see?
 
 All but the credentials, as in Claude Code with its environment scrub on. `~`, `git commit` with your name, build caches and the ssh agent work as in your terminal. API keys, tokens and passwords are taken out, except `GITHUB_TOKEN` and `GH_TOKEN`, which `gh` needs. To see it, ask the agent to run `env`. A variable you set after the background service started counts after `onlybash restart`. The table for hooks, MCP servers and docker is in [configuration.md](../configuration.md#what-commands-see-of-your-environment).

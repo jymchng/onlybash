@@ -90,6 +90,8 @@ func (e *EngineImpl) wouldAsk(cfg *Config, class permClass, tool, detail string,
 		return true
 	case mode == core.PermBypass:
 		return false
+	case mode == core.PermAuto && cfg.Judge != nil && (decision != ruleAllow || cfg.judged(class, tool, detail)) && needsJudge(cfg, class, detail):
+		return true // the judge may say no, which can be a question
 	case decision == ruleAllow && (mode != core.PermPlan || (class != permEdit && class != permExec)):
 		return false
 	}

@@ -1,0 +1,30 @@
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-p16/run100/proj
+
+❯ run: echo hi
+
+● Bash(echo hi)
+  ⎿  hi
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":199,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hi\n","t
+  imed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ /rename Fix the build
+  ⎿  Session renamed to: Fix the build
+
+❯ /statusline jq -c ".workspace, .context_window, .cost, .effort, .prompt_cache"
+  ⎿  Status line set. It runs after each answer.
+──────────────────────────────────────────────────────────────────────────────────── Fix the build ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+   {"added_dirs":[],"current_dir":"/data/workspace/wt/tmp-p16/run100/proj","project_dir":"/data/w…
+   {"autocompact_tokens":400000,"current_usage":{"cache_creation_input_tokens":0,"cache_read_inpu…
+   {"total_api_duration_ms":300,"total_cost_usd":0,"total_duration_ms":14895,"total_lines_added":…
+   null
+   {"cache_write_tokens":0,"caching_observed":false,"expires_at":null,"hit_ratio":0,"requests":2,…
+

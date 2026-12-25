@@ -1,0 +1,10 @@
+$ onlybash -p "what do you have"
+Instruction file: read. Skills offered: yes. Tools: 14.
+
+$ onlybash --safe-mode -p "what do you have"
+⚠ Safe mode: your instruction files, skills, plugins, hooks, MCP servers, agents, output style, key bindings, status line and auto memory are off. Start without --safe-mode to have them again.
+Instruction file: none. Skills offered: no. Tools: 12.
+
+$ cat ~/ran
+SessionStart
+

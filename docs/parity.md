@@ -46,7 +46,7 @@ Cards and the names P11 to P24 are explained under
 | `/branch` | same | `internal/tui/session_cmds.go` |
 | `/btw` | same | `internal/tui/side_cmds.go` |
 | `/bug`, `/feedback` | missing | nowhere to send a report to; P24 |
-| `/cd` | missing | P15 |
+| `/cd` | partly | the client starts again in the folder, on the same conversation (`cmd/onlybash/cli_cd.go`); Tab does not complete folders; `CwdChanged` hooks do not run |
 | `/changelog`, `/release-notes` | same | `internal/tui/changelog_panel.go` |
 | `/clear`, `/reset`, `/new` | same | with a name for the one before ([Starting a new conversation](tui.md#starting-a-new-conversation)) |
 | `/code-review`, `/review` | partly | levels, `--fix`, branch, commits and paths; no `ultra`, `--comment`, `--max-findings` or pull request number; the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
@@ -93,7 +93,7 @@ Cards and the names P11 to P24 are explained under
 | `/resume`, `/continue` | partly | with the picker; no archive |
 | `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; the prompts are a numbered list (`/rewind n`), not one to walk with the arrows |
 | `/run`, `/verify`, `/run-skill-generator` | missing | P19 |
-| `/sandbox` | missing | settings and `onlybash sandbox`; P15 |
+| `/sandbox` | partly | the three modes, kept for the project but in your own folder, and only stricter than the settings (`internal/config/sandbox_choice.go`); a missing sandbox is named in the panel, not on a Dependencies tab; no Overrides and Config tabs |
 | `/schedule` | on purpose | prompts on this machine, not in Anthropic's cloud (PRD-063) |
 | `/security-review` | same | |
 | `/simplify` | missing | P19 |
@@ -132,22 +132,25 @@ prints `usage: onlybash root`; card 401.
 | `--agent` | same | an unknown name is refused (run) |
 | `--agents` | partly | fields without effect in [agent files](agents.md#fields) have none here; also checked with `--resume` |
 | `--append-system-prompt-file`, `--system-prompt-file` | same | `prompt_files.go` |
-| `--append-subagent-system-prompt`, `…-file`, `--system-prompt-snapshot`, `--exclude-dynamic-system-prompt-sections` | missing | P18 |
+| `--append-subagent-system-prompt`, `…-file` | same | `internal/server/run_flags_test.go` |
+| `--system-prompt-snapshot`, `--exclude-dynamic-system-prompt-sections` | missing | |
 | `--allowedTools`, `--disallowedTools` | same | a rule that can match nothing is named (`TestCLIDeadRules`) |
 | `--allow-dangerously-skip-permissions`, `--dangerously-skip-permissions`, `--permission-mode` | same | an unknown mode is refused (run) |
 | `--autocompact` | partly | the managed settings go before it; `auto` is a fixed 400,000 tokens; less than 100,000 is accepted |
 | `--ax-screen-reader` | same | [Screen reader mode](tui.md#screen-reader-mode) |
 | `--bare` | same | |
-| `--betas` | missing | `ANTHROPIC_BETAS` does it; P18 |
-| `--bg`, `--background` | partly | without `--exec`; P18 |
+| `--betas` | same | goes to Anthropic-style APIs only (`internal/model/betas_test.go`) |
+| `--bg`, `--background` | partly | without `--exec`: a background job here is a conversation, and there is no view of a command without one |
 | `--debug`, `--debug-file` | same | |
 | `--disable-slash-commands` | same | |
 | `--effort` | same | an unknown level is refused (run); no `ultracode` |
 | `--fallback-model` | same | [When the model is not available](configuration.md#when-the-model-is-not-available-fallbackmodel) |
-| `--forward-subagent-text`, `--include-hook-events`, `--prompt-suggestions` | missing | run; P18 |
+| `--forward-subagent-text` | partly | no thinking blocks; without the flag nothing of a subagent is printed, in Claude Code its tool calls are (`internal/tui/print_forward_test.go`) |
+| `--include-hook-events` | partly | no `hook_progress`; `Notification`, `SessionEnd` and hooks of subagents are not in it (`internal/server/run_flags_test.go`) |
+| `--prompt-suggestions` | missing | |
 | `--from-pr` | missing | P23 |
 | `--ide` | missing | P23 |
-| `--init`, `--init-only`, `--maintenance` | missing | `--init` run; no `Setup` event either; P18 |
+| `--init`, `--init-only`, `--maintenance` | same | `--init-only` needs a provider that is set up (`evidence/card-p18`) |
 | `--include-partial-messages`, `--input-format`, `--output-format`, `--replay-user-messages`, `--verbose` | same | `internal/tui/print_json_test.go`; the fields differ, see [Input and output of -p](#input-and-output-of--p) |
 | `--json-schema` | same | |
 | `--max-budget-usd` | partly | works with a known price; without one a warning says that it cannot (run) |
@@ -155,14 +158,15 @@ prints `usage: onlybash root`; card 401.
 | `--mcp-config`, `--strict-mcp-config` | same | |
 | `--model` | partly | any provider's model; `availableModels` is not applied to it (run); card 393 |
 | `--permission-prompt-tool` | same | |
-| `--permission-prompts` | missing | the setting `permissions.denyInsteadOfPrompting` does it; P18 |
+| `--permission-prompts` | same | `internal/server/run_flags_test.go` |
 | `--plugin-dir` | partly | a folder; no `.zip` |
 | `--plugin-url` | missing | P11 |
-| `--restricted`, `--safe-mode` | missing | run; P18 |
+| `--restricted` | missing | |
+| `--safe-mode` | same | `internal/server/run_flags_test.go`, `evidence/card-p18` |
 | `--setting-sources` | same | an unknown word is refused (run) |
 | `--settings` | partly | every key that can count for one conversation; what the daemon shares (`providers`, `enabledPlugins` and others) is refused by name (run); `env` cannot change what OnlyBash reads itself (`evidence/card-408`) |
 | `--teammate-mode`, `--tmux` | missing | `--tmux` run; card 416 |
-| `--tools` | partly | `Read` stands for looking at pictures (**P58**); an unknown name is left out without a word (run); P18 |
+| `--tools` | partly | `Read` stands for looking at pictures (**P58**); a name that is no tool is said on stderr |
 | `--version` | same | run |
 | `--worktree` | partly | from `HEAD`, in `.onlybash/worktrees`; no `#123` for a pull request |
 | `--advisor`, `--allow-account-switch`, `--channels`, `--chrome`, `--cloud`, `--correlation-id`, `--desktop`, `--environment`, `--metadata`, `--no-chrome`, `--ref`, `--remote…`, `--teleport` | not for OnlyBash | Anthropic's account, cloud and apps |
@@ -237,7 +241,8 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `SubagentStart`, `PostCompact`, `PermissionDenied`, `UserPromptExpansion` | same | `internal/hooks/more_events_test.go`, `internal/runtime/more_hooks_test.go` |
 | `InstructionsLoaded` | partly | at the start only, not for rules for some paths (`internal/server/more_hooks_test.go`) |
 | `CwdChanged` | on purpose | never happens: every command starts in the project's folder; listed as unsupported with that reason |
-| `Setup`, `PreSkillShellCommand`, `MessageDisplay`, `PostToolBatch`, `TaskCreated`, `TaskCompleted`, `Interrupt`, `TeammateIdle`, `ConfigChange`, `DirectoryAdded`, `FileChanged`, `WorktreeCreate`, `WorktreeRemove`, `PreModelSwitch`, `PostModelSwitch`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported; P20 |
+| `Setup` | partly | no `CLAUDE_ENV_FILE` (`internal/server/run_flags_test.go`) |
+| `PreSkillShellCommand`, `MessageDisplay`, `PostToolBatch`, `TaskCreated`, `TaskCompleted`, `Interrupt`, `TeammateIdle`, `ConfigChange`, `DirectoryAdded`, `FileChanged`, `WorktreeCreate`, `WorktreeRemove`, `PreModelSwitch`, `PostModelSwitch`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported; P20 |
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
@@ -276,7 +281,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `enabledMcpjsonServers`, `disabledMcpjsonServers`, `enableAllProjectMcpServers` | same | an approval ends when the server changes |
 | `enabledPlugins`, `extraKnownMarketplaces` | on purpose | a project only suggests (**repository**) |
 | `autoMemoryEnabled`, `autoMemoryDirectory`, `disableSkillShellExecution`, `preferredNotifChannel` | same | |
-| `statusLine` | partly | fewer fields, see [Keys and screen](#keys-and-screen) |
+| `statusLine` | same | [Status line](tui.md#status-line) |
 | restrictions that are only listed as ignored: `deniedModels`, `maxEffortLevel`, `enforceAvailableModels`, `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `strictKnownMarketplaces`, `blockedMarketplaces`, `strictPluginOnlyCustomization`, `disableBundledSkills`, `requiredMinimumVersion`, `requiredMaximumVersion` | missing | most of them run; card 393 |
 | `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | on purpose | a project's lists can only limit (`internal/hooks/http_test.go`) |
 | `attribution`, `includeCoAuthoredBy`, `includeGitInstructions` | missing | P18 |
@@ -315,7 +320,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `!` in a path rule | missing | P20 |
 | `WebFetch(domain:…)`, `mcp__server__*` | same | |
 | `Skill(…)`, `Agent(…)`, `Tool(parameter:value)` | partly | no `Agent(model:…)` (`internal/runtime/rules_call.go`) |
-| `Cd(…)` | missing | there is no `/cd`; P15 |
+| `Cd(…)` | same | `internal/runtime/cd_rules.go`; [permissions](configuration.md#where-cd-may-go) |
 | dangerous removals | same | [Dangerous removals](configuration.md#dangerous-removals) |
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
 | trusting a folder | partly | asked only in a git repository ([Trusting a folder](configuration.md#trusting-a-folder)) |
@@ -419,7 +424,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
 | `keybindings.json` | partly | the contexts Global, Chat, Autocomplete and HistorySearch, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
-| status line: session, folder, model, version, cost, vim mode | partly | `internal/tui/statusline.go`; missing are `session_name`, `transcript_path`, `prompt_id`, `output_style`, `effort`, `agent`, `pr`, `worktree`, `prompt_cache`, `rate_limits`, and most documented names in `context_window` and `cost`; P16 |
+| status line | partly | no `rate_limits`, `agent`, GitLab merge requests or counts of cache misses; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
 | screen reader, reduced motion, colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
 | editor extensions | missing | P23 |
@@ -430,7 +435,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | `text` | same | |
 | `system/init` | partly | `tools`, `mcp_servers`, `plugins` and the others for a script (run); `slash_commands` without the built-in commands; no `skills`, `output_style`, `apiKeySource` and version; [What a script reads](reference.md#what-a-script-reads-from--p) |
-| `assistant` and `user` lines | partly | a subagent's text is not in it; P18 |
+| `assistant` and `user` lines | partly | a subagent's only with `--forward-subagent-text`, without its thinking |
 | `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); no `contextWindow` in `modelUsage`, no `ttft_ms`; the message of an error is in `result`, not in `errors` |
 | `total_cost_usd` | on purpose | `null` when the price is not known, as a number would be wrong (run) |
 | `system/api_retry`, `system/permission_denied` | partly | (run); what a subagent was refused is not reported |
@@ -456,8 +461,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P11 | options and parts of plugins |
 | P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
-| P15 | small commands: `/cd`, `/sandbox` |
-| P16 | status line fields, themes, screen settings |
+| P16 | themes, screen settings |
 | P18 | small flags, settings and memory files |
 | P19 | bundled skills: `/simplify`, `/verify`, `/batch` and others |
 | P20 | what auto mode refused lately, `!` in path rules, more hook events |

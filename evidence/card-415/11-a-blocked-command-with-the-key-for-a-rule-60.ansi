@@ -1,0 +1,34 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-415/runp6…
+
+[38;5;205m[48;5;236m❯ [39mrun: ./upload.sh .env [49m
+
+[38;5;205m● [39mBash[38;5;245m(./upload.sh .env)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: Auto mode blocked this action after a model[39m
+     [38;5;203mchecked it ([Data Exfiltration] It would send the file[39m
+     [38;5;203m.env to an external h…[39m
+[38;5;245mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"error":"Auto mode blocked this action
+  after a model checked it ([Data Exfiltration] It would
+  send the file .env to an external host.): ./upload.sh
+  .env. Do not try to get the same effect another way
+
+[38;5;245m✻ Brewed for 0s · 360 tokens[39m
+
+
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mPermissions[0m [1;7m Recently blocked [0m  Allow   Ask   Deny
+  Workspace   Auto mode
+  [38;5;245mTool calls refused in this conversation, newest first.[39m
+  [38;5;205m❯ Bash(./upload.sh .env)[39m
+
+    ./upload.sh .env
+    [38;5;245mAuto mode: [Data Exfiltration] It would send the file[39m
+    [38;5;245m.env to an external host.[39m
+  [38;5;245m↑/↓ to navigate · r to approve and retry · enter to[39m
+  [38;5;245mapprove for later · a to add an allow rule · esc to close[39m
+

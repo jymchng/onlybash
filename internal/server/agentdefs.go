@@ -34,7 +34,10 @@ func (e *Executor) agentDefs(task *core.Task) agentdefs.Set {
 		return agentdefs.Set{}
 	}
 	own, x := agentdefs.ParseJSON(task.Metadata[agentsKey]), e.srv.ext
-	if x == nil || task.Metadata["bare"] == "true" {
+	if task.Metadata[safeModeKey] == "true" {
+		return agentdefs.ParseJSON("")
+	}
+	if x == nil || !customized(task) {
 		return own
 	}
 	dir := settingsDir(task)
