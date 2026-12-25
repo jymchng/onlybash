@@ -70,6 +70,18 @@ func TestLoopSetsItsOwnPace(t *testing.T) {
 		t.Fatalf("%d turns too early", n)
 	}
 	w.clock.Advance(time.Second)
+	defer func() { // DEBUG
+		if t.Failed() {
+			l, _ := w.srv.schedules.List(context.Background())
+			for _, x := range l {
+				t.Logf("SCHED %+v runs %+v", x.Schedule, x.Runs)
+			}
+			for _, k := range w.tasks(sid) {
+				t.Logf("TASK %s %s %v %s", k.ID, k.State, k.Metadata, k.Error)
+			}
+			t.Logf("ASKED %d %v %.3000q", len(asked), w.clock.Now(), asked)
+		}
+	}() // DEBUG
 	eventually(t, "the second turn", func() bool {
 		w.clock.Advance(0)
 		l, _ := w.srv.schedules.List(t.Context())
