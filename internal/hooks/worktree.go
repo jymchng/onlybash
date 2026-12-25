@@ -52,6 +52,21 @@ func (r *Runner) MakeWorktree(ctx context.Context, req Request, name, top string
 	return path, true, err
 }
 
+// RemoveWorktree has the WorktreeRemove hooks remove a worktree that a hook
+// made. ok is false when there is no such hook. A hook that failed did remove
+// it when the folder is gone.
+func (r *Runner) RemoveWorktree(ctx context.Context, req Request, path string, emit Emit) (ok bool, err error) {
+	if !r.Has(WorktreeRemove) {
+		return false, nil
+	}
+	req.Event, req.More = WorktreeRemove, map[string]any{"worktree_path": path}
+	out := r.Run(ctx, req, emit)
+	if _, err := os.Lstat(path); out.Decision == Block && !os.IsNotExist(err) {
+		return true, errs.Errorf("the worktree stays: %s", out.Reason)
+	}
+	return true, nil
+}
+
 // worktreePath checks the folder that a hook named. A link in the repository
 // could lead the work out of it, so none may be on the way.
 func worktreePath(path, cwd, top string) (string, error) {

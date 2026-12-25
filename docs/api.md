@@ -551,6 +551,20 @@ earlier goes), `sessions`, the conversations that are as old (`session_id`,
 `name`, `last_used`, and `kept`, the reason, for one that stays), and `prompts`,
 the number of typed prompts that leave the input history.
 
+## Purge
+
+Only the per-user daemon has these. `GET /v1/purge?path=/abs/folder` lists what is
+kept about a project and deletes nothing: `path` (links resolved), `items` (`id`,
+`kind`: `conversation`, `memory`, `prompts`, `trust` or `hooks`, `what`, `dir`,
+`last_used`, and `problem` for one that cannot be deleted), `running` (the sessions
+that work or are open; `problem` says how) and `stays` (sentences about what is not
+deleted). `POST /v1/purge` with `{"path":…,"items":["ses_…",…]}` deletes the items
+named, as far as they are still in the list, and answers with these; `problem` is
+why one stays. While something is `running` it deletes nothing and answers 409; so do both for `/`, a
+folder above the home folder and OnlyBash's own. A `POST` from a command, hook or MCP
+server that the daemon started gets 422 (seen on Linux). See
+[Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project).
+
 ## Spending
 
 `GET /v1/spending?days=7` is what every conversation spent in the last days (1 to
@@ -769,7 +783,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
-`hook.started`, `hook.finished`, `hooks.withheld`, `session.titled` (`title`, given by a hook), `settings.switches_off`.
+`hook.started`, `hook.finished`, `hooks.withheld`, `session.titled` (`title`, given by a hook), `session.worktree` (`folder` it works in now, `worktree` when that is one, `message`), `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
 before any command runs when the sandbox cannot be enforced, or when its agent
@@ -1031,6 +1045,8 @@ The daemon reads project settings from the task's `settings_dir`, else its
 `settings_dir` when it makes a worktree: the run works in the worktree under
 the permission rules of the project it came from, whose untracked
 `settings.local.json` is not in the worktree. Later turns there keep it.
+A session whose agent went into a worktree has `worktree` (`path`, `dir`, `from`, `branch`, …):
+a task that names the folder it came from works in the worktree, and has `worktree_from`.
 
 Task metadata `session_start` (`resume`, `clear` or `fork`) says how the
 conversation starts with this prompt, for `SessionStart` hooks; a session's first

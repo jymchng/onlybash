@@ -44,8 +44,16 @@ func themeFiles() (slugs []string) {
 			}
 		}
 	}
+	for slug := range pluginThemes() {
+		slugs = append(slugs, slug)
+	}
 	slices.Sort(slugs)
 	return slugs
+}
+
+func pluginThemes() map[string]string {
+	dir, _ := os.Getwd()
+	return config.PluginThemes(dir)
 }
 
 // loadTheme reads a theme's file. Tokens and colours it does not know are
@@ -56,7 +64,16 @@ func loadTheme(slug string) (*themeFile, error) {
 	}
 	var data []byte
 	var err error
-	for _, dir := range themeDirs() {
+	dirs := themeDirs()
+	if strings.Contains(slug, ":") {
+		file, ok := pluginThemes()[slug]
+		if !ok {
+			return nil, errs.Errorf("no plugin that is on has the theme %q", slug)
+		}
+		dirs = nil
+		data, err = os.ReadFile(file)
+	}
+	for _, dir := range dirs {
 		if data, err = os.ReadFile(filepath.Join(dir, slug+".json")); err == nil {
 			break
 		}

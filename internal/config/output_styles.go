@@ -75,6 +75,20 @@ func OutputStyles(dir string, sources []string) (list []*core.OutputStyle, withh
 			list = readStyleFolder(list, home, claudeStyles, false)
 		}
 	}
+	on, _ := Plugins(dir) // reads one missing file when there are none
+	for _, p := range on {
+		for _, f := range p.Styles {
+			full := filepath.Join(p.Root, filepath.FromSlash(f))
+			file, err := os.Open(full)
+			if err != nil {
+				continue
+			}
+			s := readStyle(file, strings.TrimSuffix(filepath.Base(full), ".md"))
+			if s.Name = p.Name + ":" + s.Name; findStyle(list, s.Name) == nil {
+				list = append(list, s)
+			}
+		}
+	}
 	return list, withheld
 }
 
@@ -120,18 +134,7 @@ func readStyleFolder(list []*core.OutputStyle, base, sub string, inside bool) []
 		if err != nil {
 			continue
 		}
-		data, _ := io.ReadAll(io.LimitReader(file, maxStyleBytes))
-		_ = file.Close()
-		meta, body, err := frontmatter.Split(string(data))
-		if err != nil { // as in Claude Code: the file counts, its fields do not
-			body = string(data)
-		}
-		if n := meta["name"]; n != "" {
-			name = n
-		}
-		keep, _ := frontmatter.Bool(meta["keep-coding-instructions"])
-		s := &core.OutputStyle{Name: styleLabel(name), Description: styleLabel(meta["description"]),
-			Prompt: strings.TrimSpace(body) + "\n", KeepCoding: keep}
+		s := readStyle(file, name)
 		if old := findStyle(list, s.Name); old == nil {
 			list = append(list, s)
 		} else if i := slices.Index(builtinStyles, old); i > 0 { // the default stays
@@ -139,6 +142,22 @@ func readStyleFolder(list []*core.OutputStyle, base, sub string, inside bool) []
 		}
 	}
 	return list
+}
+
+// readStyle reads and closes a style file; name is its own.
+func readStyle(file *os.File, name string) *core.OutputStyle {
+	data, _ := io.ReadAll(io.LimitReader(file, maxStyleBytes))
+	_ = file.Close()
+	meta, body, err := frontmatter.Split(string(data))
+	if err != nil { // as in Claude Code: the file counts, its fields do not
+		body = string(data)
+	}
+	if n := meta["name"]; n != "" {
+		name = n
+	}
+	keep, _ := frontmatter.Bool(meta["keep-coding-instructions"])
+	return &core.OutputStyle{Name: styleLabel(name), Description: styleLabel(meta["description"]),
+		Prompt: strings.TrimSpace(body) + "\n", KeepCoding: keep}
 }
 
 // styleLabel is a text of a style file for one line of a terminal.

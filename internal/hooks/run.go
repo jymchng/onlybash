@@ -417,7 +417,7 @@ func (r *Runner) stillPinned(j job) bool {
 func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit Emit) result {
 	h := j.h
 	fail := func(what string) result {
-		if h.Event == WorktreeCreate {
+		if h.Event == WorktreeCreate || h.Event == WorktreeRemove {
 			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q %s", h.Event, h.name(), what)}
 		}
 		if h.failsClosed() {
@@ -551,7 +551,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	default:
 		tell(fmt.Sprintf("failed (exit code %d)", res.ExitCode), res)
 		finish("error")
-		if h.Event == WorktreeCreate {
+		if h.Event == WorktreeCreate || h.Event == WorktreeRemove {
 			return fail(fmt.Sprintf("exited with code %d: %s", res.ExitCode, strings.TrimSpace(res.Stderr)))
 		}
 		return fail(fmt.Sprintf("exited with code %d", res.ExitCode))
@@ -706,6 +706,10 @@ func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecRe
 	}
 	env["CLAUDE_PROJECT_DIR"], env["ONLYBASH_PROJECT_DIR"] = dir, dir
 	var vars []string
+	for k, v := range j.src.options {
+		vars = append(vars, "${user_config."+k+"}", v)
+		env["CLAUDE_PLUGIN_OPTION_"+strings.ToUpper(k)] = v
+	}
 	for k, v := range env {
 		allowed, vars = append(allowed, k), append(vars, "${"+k+"}", v)
 	}

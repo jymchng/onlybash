@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p11/run60…
+
+❯ /reload-plugins
+  ⎿  Reloaded: 2 plugins, 2 on. Changes count from the next
+     prompt.
+     Nothing changed.
+
+❯ /reload-plugins
+  ⎿  Reloaded: 2 plugins, 1 on. Changes count from the next
+     prompt.
+       base@acme switched off
+       tools@acme has other option values
+     ⚠ tools@acme: it needs base@acme ^1.2, which is not on
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

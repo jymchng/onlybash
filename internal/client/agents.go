@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -237,6 +238,19 @@ func (c *Client) Conversations(ctx context.Context, dir string) ([]*core.Task, m
 	tasks, err := c.ListTasks(ctx, f)
 	if err != nil {
 		return nil, nil, err
+	}
+	// Those that went into a worktree of dir are still its own.
+	f["project_dir"] = filepath.Join(dir, ".onlybash", "worktrees")
+	delete(f, "exact_dir")
+	inTrees, err := c.ListTasks(ctx, f)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, t := range inTrees {
+		if t.Metadata["worktree_from"] == dir {
+			t.Metadata["project_dir"] = dir
+			tasks = append(tasks, t)
+		}
 	}
 	// By name, not by folder: most session records have no workspace.
 	sessions, err := c.ListSessions(ctx, map[string]string{"named": "true", "slim": "true"})
@@ -870,6 +884,22 @@ func (c *Client) PinSession(ctx context.Context, id string, pinned bool) error {
 func (c *Client) CleanupPlan(ctx context.Context) (*core.CleanupPlan, error) {
 	var out core.CleanupPlan
 	return &out, c.do(ctx, "GET", "/v1/cleanup", nil, &out)
+}
+
+// PurgePlan lists what is kept about the project in the folder path.
+func (c *Client) PurgePlan(ctx context.Context, path string) (*core.PurgePlan, error) {
+	var out core.PurgePlan
+	return &out, c.do(ctx, "GET", "/v1/purge?path="+url.QueryEscape(path), nil, &out)
+}
+
+// Purge deletes items, by the ids of a PurgePlan, however long it takes.
+func (c *Client) Purge(ctx context.Context, path string, items []string) (*core.PurgePlan, error) {
+	hc := *c.http
+	hc.Timeout = 0
+	slow := *c
+	slow.http = &hc
+	var out core.PurgePlan
+	return &out, slow.do(ctx, "POST", "/v1/purge", map[string]any{"path": path, "items": items}, &out)
 }
 
 // SetSessionBackground keeps a session listed between tasks and optionally sets its title.

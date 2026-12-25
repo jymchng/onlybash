@@ -79,28 +79,31 @@ type Options struct {
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
 	// (PRD-075); they come from the environment onlybash was started in.
 	SkipCriticalRm, SkipMountedRm bool
-	PromptArgument                string            // the part of InitialPrompt that was not piped in
-	StatusLine                    config.StatusLine // its command's output shows under the footer
-	Worktree                      *StatusWorktree   // --worktree
-	Screen                        *config.Settings  // the settings of the screen (screen_settings.go)
-	DataDir                       string            // the local server's, "" for another computer's
-	NotifChannel                  string            // preferredNotifChannel setting (PRD-072)
-	ScreenReader                  string            // screen reader mode, by what it was turned on: flag, env or settings
-	EditorMode                    string            // editorMode setting: "vim" for vim keys in the prompt
-	VimRemaps                     map[string]string
-	PromptColor                   string // /color: the prompt bar's ANSI colour ("" dim)
-	replay                        map[string]any
-	outputLost                    context.CancelCauseFunc // stream-json: a line could not be written
-	JSONSchema                    string                  // with PrintResult: the result's JSON Schema (--json-schema)
-	MaxCost                       float64
-	SessionTitle                  string
-	SessionStart                  string // how the conversation opened goes on: resume, fork; "" for a new one
-	ResumeTask                    string
-	Client                        *client.Client
-	AgentID                       string
-	HubDirectory                  string
-	SessionID                     string
-	History                       []map[string]any
+	PromptArgument                string                // the part of InitialPrompt that was not piped in
+	StatusLine                    config.StatusLine     // its command's output shows under the footer
+	Worktree                      *StatusWorktree       // --worktree
+	InWorktree                    *core.SessionWorktree // the one the conversation went into
+	// Quit is called when the person has quit, with the terminal restored.
+	Quit         func(Quit)
+	Screen       *config.Settings // the settings of the screen (screen_settings.go)
+	DataDir      string           // the local server's, "" for another computer's
+	NotifChannel string           // preferredNotifChannel setting (PRD-072)
+	ScreenReader string           // screen reader mode, by what it was turned on: flag, env or settings
+	EditorMode   string           // editorMode setting: "vim" for vim keys in the prompt
+	VimRemaps    map[string]string
+	PromptColor  string // /color: the prompt bar's ANSI colour ("" dim)
+	replay       map[string]any
+	outputLost   context.CancelCauseFunc // stream-json: a line could not be written
+	JSONSchema   string                  // with PrintResult: the result's JSON Schema (--json-schema)
+	MaxCost      float64
+	SessionTitle string
+	SessionStart string // how the conversation opened goes on: resume, fork; "" for a new one
+	ResumeTask   string
+	Client       *client.Client
+	AgentID      string
+	HubDirectory string
+	SessionID    string
+	History      []map[string]any
 	// HistoryEarlier is how many entries came before History and were not
 	// fetched yet: a resume draws the newest first and loads the rest after
 	// the first frame (PRD-049).
@@ -628,6 +631,10 @@ func toolDisplayName(name string) string {
 		return "TodoWrite"
 	case "enter_plan_mode":
 		return "EnterPlanMode"
+	case "enter_worktree":
+		return "EnterWorktree"
+	case "exit_worktree":
+		return "ExitWorktree"
 	case "task_create":
 		return "TaskCreate"
 	case "task_get":

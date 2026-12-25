@@ -50,9 +50,9 @@ const (
 	FileChanged     = "FileChanged"
 	ConfigChange    = "ConfigChange"
 	WorktreeCreate  = "WorktreeCreate"
-	// These are known and never happen: see parseHandler.
-	CwdChanged     = "CwdChanged"
-	WorktreeRemove = "WorktreeRemove"
+	WorktreeRemove  = "WorktreeRemove"
+	// CwdChanged is known and never happens: see parseHandler.
+	CwdChanged = "CwdChanged"
 )
 
 var supportedEvents = map[string]bool{
@@ -61,7 +61,7 @@ var supportedEvents = map[string]bool{
 	SessionStart: true, SessionEnd: true, PreCompact: true, Notification: true, StopFailure: true,
 	SubagentStart: true, PostCompact: true, PermissionDenied: true, InstructionsLoaded: true, UserPromptExpansion: true,
 	PostToolBatch: true, Interrupt: true, PreModelSwitch: true, PostModelSwitch: true, TaskCreated: true, TaskCompleted: true,
-	FileChanged: true, ConfigChange: true, WorktreeCreate: true,
+	FileChanged: true, ConfigChange: true, WorktreeCreate: true, WorktreeRemove: true,
 	Setup: true,
 }
 
@@ -72,10 +72,13 @@ const powerShell = "powershell" // Handler.Shell
 func (h Handler) version() int {
 	v := eventVersion(h.Event)
 	if h.Shell != "" {
-		return 9
+		v = max(v, 9)
 	}
 	if h.Type == typeHTTP || h.Async {
 		v = max(v, 4)
+	}
+	if h.usesOption() {
+		v = max(v, 11)
 	}
 	return v
 }
@@ -83,7 +86,9 @@ func (h Handler) version() int {
 // newKind names what version is about.
 func (h Handler) newKind() string {
 	switch {
-	case h.Shell != "":
+	case h.usesOption():
+		return "plugin option"
+	case h.Shell != "" && eventVersion(h.Event) < 9:
 		return "PowerShell"
 	case eventVersion(h.Event) > 4:
 		return h.Event
@@ -99,6 +104,8 @@ func (h Handler) newKind() string {
 // (contentHash): an older approval does not cover them.
 func eventVersion(event string) int {
 	switch {
+	case event == WorktreeRemove:
+		return 10
 	case event == FileChanged || event == ConfigChange || event == WorktreeCreate:
 		return 8
 	case event == Setup:
@@ -231,7 +238,7 @@ func (h Handler) timeout() time.Duration {
 
 // failsClosed reports whether a failure of this handler refuses the action.
 func (h Handler) failsClosed() bool {
-	return h.Event == WorktreeCreate || h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async
+	return h.Event == WorktreeCreate || h.Event == WorktreeRemove || h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async
 }
 
 // canonical re-encodes JSON compactly with sorted keys, the form that is
@@ -348,10 +355,8 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	switch {
 	case event == CwdChanged:
 		set(StateUnsupported, "it never happens: OnlyBash starts every command in the project's folder")
-	case event == WorktreeRemove:
-		set(StateUnsupported, "it never happens: OnlyBash removes only worktrees that it made itself with git")
-	case event == WorktreeCreate && h.Async:
-		set(StateInvalid, "a WorktreeCreate hook must say where the worktree is, so it cannot be async")
+	case (event == WorktreeCreate || event == WorktreeRemove) && h.Async:
+		set(StateInvalid, "OnlyBash waits for a %s hook, so it cannot be async", event)
 	case !supportedEvents[event]:
 		set(StateUnsupported, "OnlyBash has no %s event", event)
 	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP:
@@ -458,6 +463,8 @@ var claudeNames = map[string][]string{
 	"skill":             {"Skill"},
 	"exit_plan_mode":    {"ExitPlanMode"},
 	"enter_plan_mode":   {"EnterPlanMode"},
+	"enter_worktree":    {"EnterWorktree"},
+	"exit_worktree":     {"ExitWorktree"},
 	"ask_user_question": {"AskUserQuestion"},
 	"shell_output":      {"BashOutput"},
 	"kill_shell":        {"KillShell"},

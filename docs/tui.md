@@ -338,7 +338,9 @@ child's last three tool calls (`+N more tool uses`), then
 `❯ ✔ fmt@team 1.2.0   user · 2 skills · 1 MCP server`; `space` switches one on or
 off, `u` fetches an update, `esc` closes. `/plugin install SOURCE` shows
 `Fetching …`, then the review (`Install this plugin?`), which scrolls; `y` works
-once its last line has been on screen, `n` or `esc` refuses. See `docs/plugins.md`.
+once its last line has been on screen, `n` or `esc` refuses. Then, and with `c` later,
+it asks for the plugin's options one by one; sensitive ones show as dots, `esc` leaves
+the rest as it is. `/reload-plugins` says what changed since the plugins were last read. See `docs/plugins.md`.
 
 **Skills and MCP.** `/skills` opens Claude Code's skills panel in the prompt
 box's place (`Skills` / `N skills` / `⌕ Search skills…`, then rows such as
@@ -833,7 +835,7 @@ status line scripts read:
 | `exceeds_200k_tokens`, `permission_mode`, `vim.mode` | |
 | `prompt_cache` | `warm`, `ttl`, `expires_at`, `caching_observed`, `requests`, `hit_ratio`, `cache_write_tokens`; OnlyBash does not count misses |
 | `pr` | `number`, `url`, `review_state` of the branch's open pull request, as in the [footer](#pull-requests) |
-| `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree` |
+| `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree`, and when the agent went into one |
 
 `rate_limits` and `agent` are never there. `COLUMNS` and `LINES` are the terminal's size.
 

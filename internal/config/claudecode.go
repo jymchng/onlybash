@@ -50,7 +50,7 @@ func init() {
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
 	leftArrowOpensAgents managedMcpServers managedSourcesBehavior maxEffortLevel maxProseWidth minimumVersion
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior
-	permissionExplainerEnabled plansDirectory pluginConfigs pluginSuggestionMarketplaces pluginTrustMessage
+	permissionExplainerEnabled plansDirectory pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled prependPlugins
 	processWrapper promptSuggestionEnabled prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
 	requiredMaximumVersion respondToBashCommands
@@ -61,7 +61,7 @@ func init() {
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode terminalTitleFromRename tui ultracode
 	useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
-	workflowKeywordTriggerEnabled workflowSizeGuideline worktree wslInheritsWindowsSettings`) {
+	workflowKeywordTriggerEnabled workflowSizeGuideline wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}
 }
