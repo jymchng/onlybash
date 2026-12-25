@@ -382,8 +382,8 @@ func TestToolLoading(t *testing.T) {
 		t.Fatalf("invalid value: %+v", st[3])
 	}
 	for _, b := range tools {
-		if fake := b.Server == "fake"; b.OnDemand != fake || b.Ambiguous == fake {
-			t.Errorf("%s: on demand %v, ambiguous %v", b.Name, b.OnDemand, b.Ambiguous)
+		if fake := b.Server == "fake"; (b.Loading == LoadOnDemand) != fake || b.Ambiguous == fake {
+			t.Errorf("%s: loading %q, ambiguous %v", b.Name, b.Loading, b.Ambiguous)
 		}
 	}
 }
