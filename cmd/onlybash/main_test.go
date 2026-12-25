@@ -27,6 +27,8 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	_ = os.Setenv("ONLYBASH_HOME", dir)
+	// The tests act as a person, also when an agent runs them.
+	_ = os.Unsetenv(sandbox.InCommand)
 	// The tests start in this repository, where --bg needs its trust.
 	if q, err := config.AskAboutFolder("."); err == nil && q != nil {
 		if err := q.Answer(true); err != nil {

@@ -26,6 +26,7 @@ func TestOutsideTheWorkingFolders(t *testing.T) {
 		"cat '" + o + "'/*":                        true,
 		"cat " + o + "/*":                          true,
 		"wc -l < " + o + "/f":                      true,
+		"sudo sh -c 'cat " + o + "/f'":             true,
 		"cd sub && cat ../../x":                    true,
 		"cd " + o + " && ls":                       true,
 		"cd && ls":                                 true,

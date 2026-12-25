@@ -28,7 +28,7 @@ func (cfg *Config) outside(class permClass, detail string) *toolResult {
 		return nil
 	}
 	at := cfg.Workspace
-	for _, c := range readCommands(detail) {
+	for _, c := range commandsInside(detail) {
 		if len(c.words) > 0 && slices.Contains([]string{"cd", "pushd"}, c.words[0].text) {
 			to, ok := cdTarget(c, at)
 			if !ok {

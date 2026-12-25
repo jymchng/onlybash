@@ -177,7 +177,7 @@ func (cfg *Config) apart(class permClass, detail string) *toolResult {
 		look(cfg.Workspace, detail)
 	} else {
 		at := cfg.Workspace
-		for _, c := range readCommands(detail) {
+		for _, c := range commandsInside(detail) {
 			if len(c.words) == 0 {
 				continue
 			}

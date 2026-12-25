@@ -229,8 +229,8 @@ func TestRemoveReopenedWorktree(t *testing.T) {
 	}
 	h.turn(id, "three", nil)
 	task = h.submit("", "four", bypass)
-	if asked := answerAll(t, h.srv, task, "Yes"); len(asked) != 1 {
-		t.Errorf("%+v %s", asked, h.lastResults())
+	if asked := answerAll(t, h.srv, task, "Yes"); len(asked) != 0 {
+		t.Errorf("the branch keeps the commit, so nothing is lost: %+v %s", asked, h.lastResults())
 	}
 	if _, err := os.Stat(tree); !os.IsNotExist(err) {
 		t.Fatalf("%v %s", err, h.lastResults())

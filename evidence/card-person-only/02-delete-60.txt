@@ -1,0 +1,39 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-po/h60/ho…
+
+  1 project hook needs approval · /hooks
+
+❯ run: python3 delete.py ses_my2ngavw9e9079b8e22ada84
+
+● Bash(python3 delete.py ses_my2ngavw9e9079b8e22ada84)
+  ⎿  422 the conversation is not deleted: only you can do
+     that, in any permission mode, and a command, a hook or
+     an MCP server that OnlyBash runs asked for this. Do it
+     yourself in a terminal of your own: onlybash agents,
+     then ctrl+x twice on the conversation
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":686,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":"422 the conversation is
+  not deleted: only you can do that, in any permission mode,
+  and a command, a hook or an
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents

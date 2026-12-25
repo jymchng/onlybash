@@ -60,11 +60,16 @@ func TestTurnIsDescribedToAScript(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitTask(t, srv, task.ID)
-	srv.executor.flushEvents(task.ID)
-	events, err := srv.Store.ListEvents(ctx, task.ID, 0, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The task has ended a moment before its last event is stored.
+	var events []*core.Event
+	waitFor(t, "task.completed", func() bool {
+		srv.executor.flushEvents(task.ID)
+		var err error
+		if events, err = srv.Store.ListEvents(ctx, task.ID, 0, 0); err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(events, func(ev *core.Event) bool { return ev.Type == "task.completed" })
+	})
 	var about struct {
 		Tools, Agents []string
 		Commands      []string            `json:"slash_commands"`

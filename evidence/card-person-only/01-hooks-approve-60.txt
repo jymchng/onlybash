@@ -1,0 +1,39 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-po/h60/ho…
+
+  1 project hook needs approval · /hooks
+
+❯ run: onlybash hooks approve
+
+● Bash(onlybash hooks approve)
+  ⎿  Error: Exit code 1
+     onlybash: nothing is changed: only you can do this, in
+     any permission mode, and not a command that OnlyBash
+     runs. Run it yourself, in a terminal of your own in
+     /data/workspace/wt/tmp-po/h60/home/app:
+       onlybash hooks approve
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said:
+  {"duration_ms":171,"exit_code":1,"ok":true,"output_truncat
+  ed":false,"stderr":"onlybash: nothing is changed: only you
+  can do this, in any permission mode, and not a command
+  that OnlyBash runs. Run it y
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
