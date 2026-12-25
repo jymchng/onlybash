@@ -237,27 +237,62 @@ func (e *EngineImpl) externalTool(cfg *Config, ws *Workspace, x ExternalTool) to
 }
 
 // userPrompt is the task input as the model receives it: a "/<skill>
-// [args]" line becomes the skill's instructions, with marks before them;
+// [args]" line becomes the skill's instructions, or those of several skills
+// (skills.Typed), with marks before them that say what was typed;
 // anything else is passed through unchanged.
 func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry) (string, error) {
-	sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt)
-	if !ok {
+	list, args := cfg.typedSkills()
+	if len(list) == 0 {
 		if l, p, args := invokedPrompt(cfg); p != nil {
 			return e.serverPrompt(ctx, cfg, l, p, args)
 		}
 		return cfg.Prompt, nil
 	}
+	for _, sk := range list {
+		if sk.Remote == nil && !sk.Workflow {
+			cfg.skillEffort(sk) // before the first text, which may name it
+		}
+	}
+	_, line := skills.CutCommand(cfg.Prompt)
+	prompt := skills.CommandMarks(list[0].Name, line)
+	for i, sk := range list {
+		text, err := e.typedSkill(ctx, cfg, ws, tools, sk, args)
+		if err != nil {
+			return "", err
+		}
+		if i > 0 {
+			prompt += "\n\n"
+		}
+		prompt += text
+	}
+	return prompt, nil
+}
+
+// typedSkills are the skills that the prompt runs, with their arguments.
+func (cfg *Config) typedSkills() ([]skills.Skill, string) {
+	var md map[string]string
+	if cfg.Task != nil {
+		md = cfg.Task.Metadata
+	}
+	return skills.Typed(cfg.Skills, cfg.Prompt, md)
+}
+
+// typedSkill is what one of the skills of a prompt gives the model.
+func (e *EngineImpl) typedSkill(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry, sk skills.Skill, args string) (string, error) {
 	if sk.Remote != nil {
 		return e.typedServerSkill(ctx, cfg, &sk, args)
+	}
+	if sk.Scope == skills.ScopeBundled && !sk.Workflow {
+		text, _, err := e.bundledPrompt(ctx, cfg, ws.Workspace, sk.Name, args)
+		return text, err
 	}
 	if sk.Workflow {
 		text, err := e.typedWorkflow(ctx, cfg, ws, sk.Name, args)
 		if err != nil {
 			return "", errs.Errorf("/%s: %w", sk.Name, err)
 		}
-		return skills.CommandMarks(sk.Name, args) + text, nil
+		return text, nil
 	}
-	cfg.skillEffort(sk)
 	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
 	if err != nil {
 		return "", errs.Errorf("/%s: %w", sk.Name, err)
@@ -266,7 +301,7 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 	if cfg.SkillUsed != nil {
 		cfg.SkillUsed(sk.Name)
 	}
-	return skills.CommandMarks(sk.Name, args) + skillPrompt(sk, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", text), nil
+	return skillPrompt(sk, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", text), nil
 }
 
 // skillPrompt is a skill's text as a prompt, after intro, which takes its name

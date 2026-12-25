@@ -23,7 +23,6 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
-	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/teamtask"
 )
 
@@ -449,21 +448,29 @@ func truncateRunes(s string, n int) string {
 	return s
 }
 
-// expansionHook runs the UserPromptExpansion hooks on a command that the
+// expansionHook runs the UserPromptExpansion hooks on each command that the
 // person typed, as promptHook does on the prompt.
 func (e *EngineImpl) expansionHook(ctx context.Context, cfg *Config, st *runState) (add, blocked string) {
-	sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt)
-	if !ok || cfg.Hooks == nil || !cfg.Hooks.Matches(hooks.UserPromptExpansion, sk.Name, nil) {
+	if cfg.Hooks == nil {
 		return "", ""
 	}
-	req := e.hookRequest(cfg, hooks.UserPromptExpansion)
-	req.Kind, req.Prompt = sk.Name, cfg.Prompt
-	req.More = map[string]any{"expansion_type": "slash_command", "command_name": sk.Name, "command_args": strings.TrimSpace(args), "command_source": string(sk.Scope)}
-	out := e.runHooks(ctx, cfg, req)
-	if out.Decision == hooks.Block {
-		return "", out.Reason
+	var texts []string
+	list, args := cfg.typedSkills()
+	for i := range list {
+		sk := &list[i]
+		if !cfg.Hooks.Matches(hooks.UserPromptExpansion, sk.Name, nil) {
+			continue
+		}
+		req := e.hookRequest(cfg, hooks.UserPromptExpansion)
+		req.Kind, req.Prompt = sk.Name, cfg.Prompt
+		req.More = map[string]any{"expansion_type": "slash_command", "command_name": sk.Name, "command_args": strings.TrimSpace(args), "command_source": string(sk.Scope)}
+		out := e.runHooks(ctx, cfg, req)
+		if out.Decision == hooks.Block {
+			return "", out.Reason
+		}
+		texts = append(texts, out.Context...)
 	}
-	return hookBlock(hookNotes(st.ws, hooks.UserPromptExpansion, out.Context)), ""
+	return hookBlock(hookNotes(st.ws, hooks.UserPromptExpansion, texts)), ""
 }
 
 // subagentStart runs the SubagentStart hooks and returns the text to add to

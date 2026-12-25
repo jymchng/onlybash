@@ -1,0 +1,30 @@
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-426/run/proj
+
+❯ /reload-skills
+  ⎿  Reloaded skills: 3 skills available (none added or removed).
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Discover   Installed   Marketplaces   Errors   Stats
+
+  Skills: 3. Their lines in every request: ~70 tokens. No skill has run on this computer since the
+  counting began.
+
+  ❯ pdf-tools · ~40 tokens · never used
+      ~/.onlybash/skills/pdf-tools/SKILL.md
+
+    write-tests · < 20 tokens · never used
+      ~/.onlybash/skills/write-tests/SKILL.md
+
+    fix-issue · < 20 tokens · never used
+      ~/.onlybash/skills/fix-issue/SKILL.md
+
+  Enter to turn it off · Tab for the next tab · Esc to close
+

@@ -176,7 +176,7 @@ func TestPluginOptionsAndReload(t *testing.T) {
 	}
 }
 
-// The four tabs, from a new marketplace to an installed plugin and away again.
+// The tabs, from a new marketplace to an installed plugin and away again.
 func TestPluginTabs(t *testing.T) {
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
 	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "none.json"))
@@ -219,7 +219,7 @@ func TestPluginTabs(t *testing.T) {
 	see("[Marketplaces]", "● acme", "2 available · 0 installed", "Added the marketplace acme", "Errors (1)")
 	m = pressKeys(t, m, kTab)
 	see("[Errors (1)]", "acme (marketplace)", "bad name!")
-	m = pressKeys(t, m, kTab)
+	m = pressKeys(t, m, kTab, kTab)
 	see("[Discover]", "❯ fmt · acme", "Formats what changed", "notes · acme")
 	m = pressKeys(t, m, keyRunes("release"))
 	see("⌕ release", "❯ notes · acme")

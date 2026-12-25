@@ -94,6 +94,8 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		m.skillsPanel = &skillsSheet{loading: true}
 		m.menuOpen, m.mentionOpen = false, false
 		return m.loadSkills(true)
+	case "/skill-doctor":
+		return m.pluginCommand("stats")
 	case "/clear":
 		return m.clearCommand(args)
 	case "/search":

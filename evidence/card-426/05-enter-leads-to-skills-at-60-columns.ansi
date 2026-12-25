@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-426/run/p…
+
+[38;5;205m[48;5;236m❯ [39m/reload-skills [49m
+[38;5;245m  ⎿  Reloaded skills: 3 skills available (none added or[39m
+     [38;5;245mremoved).[39m
+
+[38;5;205m[48;5;236m❯ [39m/write-tests /fix-issue 123 [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mI was given: WRITE-TESTS for 123 and FIX-ISSUE 123
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSkills[0m
+  [38;5;245m3 skills[39m
+
+  [38;5;245m⌕ Search skills…[39m
+
+    [38;5;42m✔[39m fix-issue     [38;5;245muser · < 20 tokens[39m
+  [38;5;37m❯[39m [38;5;42m✔[39m [38;5;37mpdf-tools  [39m   [38;5;245muser · ~40 tokens[39m
+    [38;5;42m✔[39m write-tests   [38;5;245muser · < 20 tokens[39m
+
+  [38;5;245mfrom ~/.onlybash/skills/pdf-tools/SKILL.md[39m
+
+  [38;5;245m↑/↓ to navigate · space to change · / to search · t to[39m
+  [38;5;245msort · esc to close[39m
+

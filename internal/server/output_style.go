@@ -17,9 +17,13 @@ func (e *Executor) outputStyle(ctx context.Context, task *core.Task, session *co
 	}
 	dir := settingsDir(task)
 	name, args := skills.CutCommand(cfg.Prompt)
-	ours := name == "/output-style" && e.srv.ext.typedHere(task) && task.Metadata["disable_skills"] != "true"
+	ours := (name == "/output-style" || name == "/skill-doctor") && e.srv.ext.typedHere(task) && task.Metadata["disable_skills"] != "true"
 	for i := range cfg.Skills {
-		ours = ours && cfg.Skills[i].Name != "output-style"
+		ours = ours && "/"+cfg.Skills[i].Name != name
+	}
+	if ours && name == "/skill-doctor" {
+		cfg.Reply = skills.CostReport(cfg.Skills, config.SkillUses())
+		return
 	}
 	if ours { // the terminal app does this itself; -p sends it on
 		text, err := config.OutputStyleCommand(dir, args)

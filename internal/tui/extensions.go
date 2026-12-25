@@ -312,11 +312,15 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 		if s := m.skillsPanel; msg.show && s != nil {
 			s.loading, s.err = false, m.errText(msg.err, "")
 		}
+		if s := m.pluginPanel; s != nil {
+			s.summary = "Could not read the skills. " + m.errText(msg.err, "/skill-doctor")
+		}
 		return
 	}
 	m.agentDefs = msg.agents
 	m.skillList = msg.list.Skills
 	m.setCommands()
+	m.showCosts(msg.list.Uses)
 	if msg.show && m.skillsPanel != nil { // not closed meanwhile
 		m.openSkillsSheet(m.allSkills(), msg.list.Problems)
 	}

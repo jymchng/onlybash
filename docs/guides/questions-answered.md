@@ -522,6 +522,12 @@ named under it. `${CLAUDE_SKILL_DIR}` and the other variables, `arguments`,
 `when_to_use`, `model`, `effort` and `paths` work as described under
 [Skills](../skills-and-mcp.md#skills).
 
+## Which of my skills can I turn off?
+
+Type `/skill-doctor`. At the top are the skills that cost context in every request and
+never ran, the dearest first; `Enter` leads to where you turn one off.
+[What is counted](../skills-and-mcp.md#finding-unused-skills).
+
 ## Can Claude Desktop, or another program, run commands with OnlyBash?
 
 Yes: `onlybash mcp serve` is an MCP server with one tool, `bash`. Your deny rules and your
