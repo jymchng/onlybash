@@ -52,7 +52,7 @@ func (q *quitTree) leave(ctx context.Context, c *client.Client, end tui.Quit, lo
 		if work == "" {
 			work = "nothing that would be lost, but this conversation has a name"
 		}
-		fmt.Fprintf(out, "\nThe worktree %s has %s.\n\n  1. Keep it\n  2. Remove the folder and its branch, with everything in them\n\nChoose 1 or 2 [1]: ", path, work)
+		fmt.Fprintf(out, "\nThe worktree %s has %s.\n\n  1. Keep it\n  2. Remove the folder and its branch for good\n\nChoose 1 or 2 [1]: ", path, work)
 		answer, _ := bufio.NewReader(in).ReadString('\n')
 		if strings.TrimSpace(answer) != "2" {
 			kept("")
