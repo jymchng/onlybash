@@ -20,7 +20,9 @@ LDFLAGS := $(STRIP) -funcalign=16 -X main.version=$(VERSION) -X main.commit=$(CO
 NOT_INLINED := cmd/onlybash internal/agentdefs internal/config internal/export \
 	internal/hooks internal/plugins internal/remote internal/skills \
 	internal/update internal/workflow/goalflow
-GOFLAGS_BUILD := -trimpath $(foreach p,$(NOT_INLINED),-gcflags=github.com/jymchng/onlybash/$(p)=-l)
+# The JavaScript of workflow scripts, which runs in a process of its own (PRD-081).
+NOT_INLINED_MODULES := github.com/dop251/goja/... github.com/dlclark/regexp2/v2/... golang.org/x/text/...
+GOFLAGS_BUILD := -trimpath $(foreach p,$(NOT_INLINED),-gcflags=github.com/jymchng/onlybash/$(p)=-l) $(foreach p,$(NOT_INLINED_MODULES),-gcflags=$(p)=-l)
 CGO_ENABLED ?= 0
 
 .PHONY: all build test lint vet fmt e2e gate run tidy clean install
