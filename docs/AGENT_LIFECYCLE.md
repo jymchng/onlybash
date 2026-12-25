@@ -1,7 +1,8 @@
 # Agent lifecycle, end to end
 
 This document traces one task from submission to result, naming the code that
-implements each step.
+implements each step. The HTTP parts are those of a shared `onlybash server`; the
+per-user daemon behind the terminal client serves the same API.
 
 ## 1. Definition
 
@@ -52,14 +53,15 @@ An agent can have many sessions. The session, not the agent, owns resources.
 
 `internal/runtime` runs the model loop:
 
-1. Build a short system prompt: workspace, tools, context management, remaining
-   budget, approval policy. No plan, no prescribed steps.
+1. Build the system prompt: environment, tools, care, context, remaining budget,
+   permission mode ([prompts.md](prompts.md)). No plan, no prescribed steps.
 2. Run a model turn with the tools available.
-3. For each tool call, execute it (`sandbox.Executor` for `bash`; workspace-safe
-   file tools for read/write/edit; the transcript tool for memory; delegation for
-   `task`).
+3. For each tool call, check the permission rules, the mode and the hooks, then
+   execute it: `sandbox.Executor` for `bash`, which also does all file work, the
+   `transcript` tool for memory, the delegator for `task`. Calls next to each other
+   that only read run side by side.
 4. Append results to `transcript.json`, emit events, record usage in the meter.
-5. Checkpoint every few turns and after tool errors.
+5. Checkpoint every five turns and after tool errors.
 6. Repeat until the model stops calling tools, the budget ends, the task is
    cancelled, or an approval is denied.
 
@@ -81,7 +83,7 @@ The task ends in exactly one of `COMPLETED`, `FAILED` or `CANCELLED`.
 * `CANCELLED` is set when the operator cancels or the session is closed.
 
 The session is unregistered from the fabric when the task finishes; its
-workspace remains on disk for inspection.
+workspace remains on disk until the session is deleted.
 
 ## 7. Delegation
 
@@ -89,12 +91,13 @@ An agent may call the `task` tool to delegate a self-contained subtask to
 another agent (`internal/runtime/tools_task.go`). The tool calls the injected
 `runtime.Delegator`; the server-side implementation is
 `internal/server/delegator.go`, installed per run by the executor
-(`internal/server/executor.go`, `Executor.executeTracked`).
+(`internal/server/executor.go`, `Executor.executeTracked`). What a person sees of
+it, and agents described in files, is in [agents.md](agents.md).
 
 ### Mechanics
 
-0. **Options and announcements.** The tool's optional `description` and its
-   `wait` flag travel to the delegator on the context
+0. **Options and announcements.** The tool's optional `description` travels to the
+   delegator on the context
    (`runtime.WithDelegationOptions`), keeping the `Delegator` interface
    unchanged. The delegator labels the child task (`metadata.description`,
    `metadata.background`) and records `subagent.started` /
@@ -102,7 +105,8 @@ another agent (`internal/runtime/tools_task.go`). The tool calls the injected
    agent panel (see `docs/api.md`).
 
 1. **Resolution.** `Delegate(ctx, agentRef, input)` resolves `agentRef` as an
-   agent id first, then as a unique name. If neither matches, a child agent is
+   agent id first, then as the unique name of an agent a person created, then as an
+   [agent file](agents.md). If none matches, a child agent is
    **spawned on the fly**: a clone of the parent agent with the same model,
    provider, capabilities and sandbox policy, labelled `delegated=true` and
    `parent=<agent id>`.
@@ -115,29 +119,27 @@ another agent (`internal/runtime/tools_task.go`). The tool calls the injected
    parent task, transitioned `CREATED → ACCEPTED` through
    `TaskState.TransitionTo`, and a `task.accepted` event is recorded with
    `parent_task_id` and `delegated` flags for traceability.
-4. **Execution.** The child runs synchronously through the same
-   `executeTracked` path as a top-level task — same state machine, same event
-   log — and its final output is returned to the parent as the tool result. If
-   the child ends `FAILED`, `Delegate` returns an error carrying the child's
-   error text rather than an empty success, so the parent's model sees the
-   failure it can react to.
-5. **Depth cap.** `maxDelegationDepth = 4` bounds recursive spawning. Depth is
+4. **Execution.** The child runs through the same `executeTracked` path as a
+   top-level task, with the same state machine and event log. The tool returns
+   `{"status": "dispatched"}` at once; the answer, or the error of a child that
+   failed, reaches the parent as a `<task-notification>` before its next model call,
+   or starts a turn when the parent is idle.
+5. **Depth cap.** Four levels (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` sets another
+   number) bound recursive spawning. Depth is
    carried on the per-run `delegator` and is immutable, so the cap survives the
    goroutine boundary each child run crosses; a delegator already at the cap
-   refuses with `delegation depth limit (4) exceeded` before resolving or
-   spawning anything.
-6. **Cancellation propagation.** The child runs in the parent's context, so a
-   cancelled (or deadline-expired) parent cancels the child run too.
-7. **No inheritance.** A child never inherits the parent's transcript,
-   credentials or permissions: it gets a fresh session, its own workspace, its
-   own `transcript.json` and its own scoped agent configuration. The only
-   thing it carries from the parent is the task input string.
+   refuses with `delegation depth limit (4) exceeded` before it starts anything.
+6. **Cancellation.** A cancelled parent cancels its children. The exception is a
+   person at the prompt who stops a turn: the subagents then go on.
+7. **What a child gets.** A session and a `transcript.json` of its own, the task's
+   text, and the parent's restrictions: permission mode, deny rules, `--tools`,
+   sandbox. In a git project it works in a worktree of its own, else in the parent's
+   folder. It does not see the parent's conversation; a `/subtask` starts with a copy.
 
 ### Parallelism
 
-Delegation is genuinely concurrent. The `task` tool fires each non-waiting call
-(`wait: false`) from its own goroutine, and every run — parent or child — gets a
-fresh `runtime.EngineImpl`. The engine's `runSerial` mutex is therefore per-run
+Subagents run at the same time. The `task` tool starts each call in its own
+goroutine, and every run, parent or child, gets a fresh `runtime.EngineImpl`. The engine's `runSerial` mutex is therefore per-run
 and never shared across delegations, so N task calls issued in one turn execute
 their children in parallel rather than queueing behind one another. The server
 `Executor`'s `inflight` map is guarded by a short-lived mutex that is not held
@@ -150,12 +152,13 @@ batch finishes well under the 2 s a serialized run would need.
 
 ## 8. Recovery
 
-If the server dies mid-task:
+The per-user daemon marks a task that ran when it died as `FAILED` and does not
+start it again; the next prompt goes on from the saved conversation. On a server
+with PostgreSQL:
 
-1. The task stays `RUNNING` in the store.
+1. The task stays `RUNNING` in the store until the dead server's lease on it ends.
 2. `POST /v1/tasks/{id}/resume` loads the latest checkpoint.
-3. The runtime replays the transcript, re-establishes the workspace and lets the
-   model continue from where it was.
+3. The runtime replays the transcript and lets the model continue from there.
 
 Restoring the process is not restoring the agent: the model reconstructs its
 position from the saved context, artifacts and task state. That is why the
@@ -164,9 +167,7 @@ transcript is model-editable but the checkpoints are not.
 ### Engine-per-run (delegation requirement)
 
 Each run gets its own `runtime.EngineImpl` (`internal/server/executor.go`,
-`executeTracked`). A shared engine would deadlock: the parent's `engine.Run`
-holds the engine's `runSerial` mutex for its entire lifetime, so a synchronous
-child run inside the same engine would block until the parent's budget expired
-(diagnosed by a SIGQUIT goroutine dump during live validation; see
-`evidence/24-delegation-final-validation.md`). Run state is per-run
+`executeTracked`). A shared engine would hold a child back until its parent ends,
+because `engine.Run` holds the engine's `runSerial` mutex for its whole life
+(`evidence/24-delegation-final-validation.md`). Run state is per-run
 (`runState`), so separate engines cost one small allocation per task.

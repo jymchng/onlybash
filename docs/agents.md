@@ -87,7 +87,7 @@ invalid. A name in `disallowedTools` that no tool has refuses nothing; OnlyBash
 OnlyBash does not, and says so: a file of a project would start a command. Put the server
 into the MCP configuration, and its name here.
 
-**Only narrower.** An agent file cannot give a tool its parent lacks, widen a start an MCP
+**Only narrower.** An agent file cannot give a tool its parent lacks, widen a rule or start an MCP
 server. Its [hooks](configuration.md#hooks) run only when you approved the file. Its limits also bind the agent's own subagents, and such an
 agent is not offered `spawn_session`, which starts sessions with their own
 permissions.
@@ -146,8 +146,7 @@ The file's `model`, else `ONLYBASH_SUBAGENT_MODEL`, else the parent's model.
 
 Off by default, as Claude Code's. Turn them on with
 `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS=1` in the environment or in `env` of
-`~/.onlybash/settings.json`, then `onlybash stop` so that the daemon starts
-with it.
+`~/.onlybash/settings.json`, then run `onlybash restart`.
 
 A conversation and the subagents it starts then share **one task list**
 instead of each writing its own (`todo_write`). A task is pending, in progress

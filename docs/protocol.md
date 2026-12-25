@@ -1,8 +1,8 @@
 # Agent Message Protocol (AMP) v1.0
 
 AMP is the single envelope used by the Distributed Agent Session Fabric. It is
-transport-independent: the same bytes travel over in-process channels, NATS
-JetStream, Unix Domain Sockets, gRPC or an A2A adapter.
+transport-independent: the same bytes travel over in-process channels
+(`ONLYBASH_TRANSPORT=memory`) or NATS JetStream (`nats`).
 
 ```json
 {
@@ -60,7 +60,7 @@ Task failure diagnostics remain in the existing `task.failed` error payload; ter
   lease has lapsed: when a destination session does not resolve but names a
   `machine_id`, the envelope goes to that machine's inbox.
 * Broadcasts use the message type as subject, e.g. `agent.task.completed`.
-* Redis/registry entries carry an endpoint `{transport, address, subject}`.
+* Registry entries carry an endpoint `{transport, address, subject}`.
 * Sending to an `agent_id` resolves to the best live session of that agent
   (least loaded, then most recently heartbeated).
 * Routing is **location transparent**: the SDK caller does not know whether the
@@ -180,7 +180,6 @@ domain socket, `uds:$XDG_RUNTIME_DIR/onlybash/<session-id>.sock` (or
 agents on the machine (Codex, Claude Code, other OnlyBash sessions) to reach
 it. The wire format is newline-delimited JSON (`send`, `status`, `ping`),
 and only the owning user may connect. See [control-socket.md](control-socket.md).
-
 
 ## Spawned-session lineage and notices
 
