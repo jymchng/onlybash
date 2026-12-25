@@ -114,7 +114,7 @@ Cards and the names P11 to P24 are explained under
 | `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
 | `/usage`, `/cost` | same | with spending per day, project and model |
 | `/voice` | missing | P24 |
-| `/workflows` | missing | P22 |
+| `/workflows` | partly | watching and stopping ([workflows.md](workflows.md)); no save, pause, resume; P22 |
 | `/access`, `/advisor`, `/artifact…`, `/artifacts`, `/auto-mode-setup`, `/autofix-pr`, `/big-bets`, `/buddy`, `/chrome`, `/claude-api`, `/claude-approvals`, `/claude-in-chrome`, `/design…`, `/desktop`, `/eval-builder`, `/install-github-app`, `/install-slack-app`, `/mobile`, `/motion`, `/passes`, `/plugin-authoring`, `/powerup`, `/privacy-settings`, `/project`, `/radio`, `/rate-limit-options`, `/remote-control`, `/remote-env`, `/setup-bedrock`, `/setup-vertex`, `/slides`, `/stickers`, `/tags`, `/teleport`, `/ultrareview`, `/upgrade`, `/usage-credits` | not for OnlyBash | Anthropic's account, cloud, apps and guides |
 | `/heapdump`, `/pr-comments`, `/ultraplan`, `/vim` | not for OnlyBash | no JavaScript heap; removed. Vim keys: `/config` |
 
@@ -213,7 +213,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) |
 | `McpEvents` | missing | P24 |
 | `WaitForMcpServers` | missing | a turn waits until its servers are connected |
-| `LSP` | missing | P23 |
+| `LSP` | partly | the lookups, with a plugin's server; no errors after a change ([Language servers](plugins.md#language-servers); `internal/lsp`) |
 | `Monitor` | partly | `bash` with `notify_on` wakes the model at a line that matches |
 | `PowerShell` | missing | Windows uses Git Bash; the rules and checks for commands do not read PowerShell, so a tool would run what they refuse |
 | `PushNotification` | missing | OnlyBash notifies by itself ([Notifications](tui.md#notifications)) |
@@ -225,7 +225,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
 | `WebSearch` | partly | Anthropic's own search with `"webSearch": "provider"` (test); without it Bing, whose unrelated results are left out and reported as "no good result" (test, [measured](../research/web-search-results.md)); no limit of searches per session |
-| `Workflow` | missing | P22 |
+| `Workflow` | partly | tool `workflow`; no `scriptPath`, no `resumeFromRunId`; P22 |
 | `Artifact`, `CodeHost`, `EndConversation`, `ListConnectors`, `ListPlugins`, `ListSkills`, `RemoteTrigger`, `REPL`, `SendUserFile`, `ShareOnboardingGuide`, the claude.ai searches and suggestions | not for OnlyBash | Anthropic's services |
 
 ## Hooks
@@ -240,7 +240,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `SessionEnd`, `StopFailure` | same | four error names never come ([Hooks](configuration.md#hooks)) |
 | `Notification` | partly | four of the fourteen kinds; the others belong to things OnlyBash does not have |
 | `SubagentStart`, `PostCompact`, `PermissionDenied`, `UserPromptExpansion` | same | `internal/hooks/more_events_test.go`, `internal/runtime/more_hooks_test.go` |
-| `InstructionsLoaded` | partly | at the start only, not for rules for some paths (`internal/server/more_hooks_test.go`) |
+| `InstructionsLoaded` | partly | at the start and when a file loads later; not with `compact` (`internal/runtime/scoped_test.go`) |
 | `CwdChanged` | on purpose | never happens: every command starts in the project's folder; listed as unsupported with that reason |
 | `Setup` | partly | no `CLAUDE_ENV_FILE` (`internal/server/run_flags_test.go`) |
 | `PostToolBatch` | same | `internal/runtime/more_hooks_test.go` |
@@ -413,7 +413,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `userConfig`, output styles, themes | same | [Options](plugins.md#options), `internal/config/plugin_options_test.go` |
 | dependencies | partly | installed after one question; no search for an older version that fits (`internal/plugins/options_test.go`) |
 | `bin/`, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
-| language servers, monitors, workflows, mods | missing | P22, P23 |
+| language servers | partly | only in a git repository you trust ([Language servers](plugins.md#language-servers)) |
+| monitors, workflows, mods | missing | P22 |
 
 ## Memory
 
@@ -423,7 +424,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `AGENTS.md` | partly | loaded besides `CLAUDE.md` (run); Claude Code reads it only when there is no `CLAUDE.md`, unless you choose both |
 | `@path` imports | same | [Importing files](configuration.md#importing-files) |
 | `.claude/rules` | same | run |
-| rules with `paths`, `CLAUDE.md` in folders below | partly | named in the prompt, and the model reads them when it needs them; opening a file does not load them ([Scoped instructions](configuration.md#scoped-instructions)) |
+| rules with `paths`, `CLAUDE.md` in folders below | same | they load with the first command that names a file they are for ([Scoped instructions](configuration.md#scoped-instructions), `internal/runtime/scoped_test.go`) |
 | an organisation's `CLAUDE.md` | same | beside the managed settings ([Project memory](configuration.md#project-memory)) |
 | auto memory | partly | one `MEMORY.md` for a project, no files by topic ([Learned notes](configuration.md#learned-notes)) |
 
@@ -486,5 +487,5 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |
-| P23 | language servers |
+| P23 | `/ide` and `--ide` |
 | P24 | the rest, for few people |

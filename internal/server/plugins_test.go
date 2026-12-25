@@ -82,3 +82,24 @@ func TestPluginDirIsForTheLocalPersonOnly(t *testing.T) {
 		_ = x.close()
 	}
 }
+
+// A run has the language servers of the plugins it has, and a turn that asks
+// for less has none.
+func TestRunGetsLanguageServers(t *testing.T) {
+	project, src := pluginFixture(t)
+	if err := os.WriteFile(filepath.Join(src, ".lsp.json"), []byte(`{"go":{"command":"gopls","extensionToLanguage":{".go":"go"}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	x := newExtensions("t", true)
+	defer x.close()
+	ctx := context.Background()
+	if l := x.languages(ctx, project, map[string]string{"plugin_dirs": src}); len(l.Servers) != 1 || l.Servers[0].Command != "gopls" {
+		t.Errorf("%+v", l)
+	}
+	if l := x.languages(ctx, project, nil); len(l.Servers) != 0 {
+		t.Errorf("without the plugin: %+v", l.Servers)
+	}
+	if l := x.languages(ctx, project, map[string]string{"plugin_dirs": src, "bare": "true"}); l != nil {
+		t.Errorf("--bare: %+v", l.Servers)
+	}
+}

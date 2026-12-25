@@ -1,0 +1,32 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash dev · standin-1
+/tmp/demo
+
+❯ Please use a workflow for issues 12, 14 and 21
+
+● Workflow(triage)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 6s, used 1 tool
+
+● The workflow runs in the background; its answer comes here.
+
+✻ Brewed for 6s · 2.2k tokens · 1 workflow still running
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ● triage · running · 1/3 agents · 3s · 1.1k tokens
+
+  ❯ ● Read  1/3 agents
+    ○ Sort  0/0 agents
+
+  ↑/↓ to select · enter for its agents · x to stop the run · ← for all runs · esc to close
+

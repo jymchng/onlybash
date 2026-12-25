@@ -67,12 +67,13 @@ func (m *model) clearCommand(args string) tea.Cmd {
 		text += "/resume " + old
 	}
 	var on []string
-	if n := len(m.backgroundShells()); n > 0 {
+	runs := m.runningRuns()
+	if n := len(m.backgroundShells()) - runs; n > 0 {
 		on = append(on, plural(n, "background command", "background commands"))
 	}
 	agents := 0
 	for _, e := range m.subagents {
-		if e.live() {
+		if e.live() && !e.Script {
 			agents++
 		}
 	}
@@ -84,6 +85,9 @@ func (m *model) clearCommand(args string) tea.Cmd {
 	}
 	if len(on) > 0 {
 		text += "\nStill going there, and reporting there: " + strings.Join(on, ", ") + "."
+	}
+	if runs > 0 { // nobody would see what it costs
+		text += "\nStopped with it: " + plural(runs, "workflow", "workflows") + "."
 	}
 	if m.goal != nil {
 		text += "\nGoal removed: " + m.goal.cond

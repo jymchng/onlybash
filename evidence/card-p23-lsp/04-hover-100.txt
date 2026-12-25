@@ -1,0 +1,44 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/work/proj
+
+❯ lsp: {"operation":"references","path":"shape.ts","line":1,"symbol":"area"}
+
+● LSP(shape.ts)
+  ⎿  shape.ts:1: export function area(w: number, h: number): number { (+2 lines)
+Thought for 8s, used 1 tool
+
+● The tool said: {"ok":true,"result":"shape.ts:1: export function area(w: number, h: number): number
+  {\nroom.ts:1: import { area } from \"./shape\";\nroom.ts:4: return area(3, 4);"}
+
+✻ Brewed for 8s · 240 tokens
+
+❯ lsp: {"operation":"hover","path":"room.ts","line":4,"symbol":"area"}
+
+● LSP(room.ts)
+  ⎿  (alias) area(w: number, h: number): number (+1 line)
+Thought for 0s, used 1 tool
+
+● The tool said: {"ok":true,"result":"(alias) area(w: number, h: number): number\nimport area"}
+
+✻ Pondered for 0s · 240 tokens
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -470,6 +470,10 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 		return ls, 0
 	}
 	switch strings.ToLower(name) {
+	case "workflow":
+		if _, ok := obj["shell_id"]; ok {
+			return workflowStarted, nil, nil, 0, false
+		}
 	case "bash":
 		if _, ok := obj["shell_id"]; ok {
 			return "Running in the background (↓ to manage)", nil, nil, 0, false

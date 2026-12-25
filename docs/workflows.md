@@ -1,0 +1,71 @@
+# Workflows
+
+A workflow is a JavaScript file that starts many subagents and combines their answers. Workflows made for Claude Code run here as they
+are. It works beside the conversation: you can go on typing, and its result arrives as a task notification.
+
+## Starting one
+
+- **A saved one:** type `/` and its name, with its input behind it: `/triage 12, 14 and 20`. Input that is valid JSON reaches the script
+  as that value, other text as a string.
+- **A new one:** ask for a workflow; the model writes it.
+
+Saved workflows are `.js` files in `.claude/workflows/` or `.onlybash/workflows/`, from the working directory up to the repository's top,
+and in `~/.claude/workflows/` or `~/.onlybash/workflows/`. The nearest one of a name counts, and a skill of the same name goes before it.
+
+```js
+export const meta = {
+  name: 'triage',
+  description: 'Reads issues and sorts them',
+  phases: [{ title: 'Read' }, { title: 'Sort' }],
+}
+phase('Read')
+const notes = await pipeline(args.split(','), id => agent('Read issue ' + id + ' and say what it needs', { label: id }))
+phase('Sort')
+return await agent('Sort these by urgency:\n' + notes.filter(Boolean).join('\n'))
+```
+
+| In a script | |
+|---|---|
+| `agent(prompt, options)` | Starts a subagent, which sees only the prompt. It gives its answer, or `null` when it was stopped or its model failed. Options: `label`, `model`, `schema` (a JSON Schema of type `object`; the answer is then an object), `agentType`, `isolation: 'worktree'` |
+| `pipeline(list, fn)`, `parallel([fn, …])` | Many at the same time; what fails becomes `null` |
+| `phase(title)`, `log(text)` | Group the agents that follow; tell you something |
+| `args` | The input |
+
+There are no files, commands, network or imports in a script, and no clock or random numbers: its agents do that work.
+
+## What you are asked
+
+Before a run you see its name, file, phases, input, how many agents it can start, and the whole script (`pgup` and `pgdown` move in it).
+
+| | Asks |
+|---|---|
+| manual, acceptEdits, plan | before each run; for a saved one you can say not to ask again in this project |
+| auto | before the first run; later the judge decides |
+| bypass | never |
+| dontAsk, and `-p` in a mode that asks | cannot ask, so it is refused; the rule `Workflow` or `Workflow(name)` in `allow` permits it |
+| **a file that came with the repository** | **in every mode, bypass too**, until you say not to ask again. That holds for its content: when the file changes, it asks again. `-p` refuses it until then |
+
+Its agents work in the conversation's permission mode, with its rules; a script cannot loosen them.
+
+## Watching and stopping
+
+`/workflows` lists the runs. Enter opens a run (its phases with their agents), a phase, and an agent with its prompt and result. `x` stops
+the run or the selected agent. The footer counts what runs.
+
+A run also ends
+
+- when the turn's or the session's limit is reached (`--max-budget-usd`, `sessionBudgetUSD`, tokens, time): all its agents count, also
+  those that its agents start;
+- when you leave the conversation: `/exit`, `/clear`, `/stop`, or a closed terminal, about a minute after it is gone. The conversation
+  says so when you open it again. `/background` keeps the run going;
+- with the daemon. `onlybash -p` waits for its workflows, and stopping it (ctrl+c, TERM) stops them. One that is
+  killed outright (KILL) leaves them to run to their end; the limits still hold.
+
+## Limits
+
+1,000 agents a run and 16 at once (fewer on a small machine; `ONLYBASH_WORKFLOW_MAX_CONCURRENT_AGENTS`, 1 to 256), 4,096 items in a list, 30
+seconds of computing without waiting for an agent, 512 MB. `"disableWorkflows": true` in the settings, or `ONLYBASH_DISABLE_WORKFLOWS=1`,
+switches workflows off.
+
+Not there yet: saving a run as a file, pausing and resuming, workflows of plugins. [PRD-081](prds/081-workflow-scripts.md) has the reasons
+and what the engine may and may not do.

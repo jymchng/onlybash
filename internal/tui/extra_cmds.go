@@ -167,6 +167,9 @@ func (m *model) tasksCommand() {
 		}
 	}
 	for _, a := range m.subagents {
+		if a.Script {
+			continue
+		}
 		line := "agent " + firstNonEmptyStr(a.Name, a.AgentID) + " · " + oneLine(a.Brief)
 		if a.State.Terminal() {
 			earlier = append(earlier, line+" · "+strings.ToLower(string(a.State)))

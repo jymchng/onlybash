@@ -1,0 +1,32 @@
+[38;5;205m[48;5;236m❯ [39m/triage [12, 21] [49m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [1mRun a workflow[0m
+
+  const notes = await pipeline(args, async (id) => {
+    const answer = await agent('Read issue ' + id + ' of this repository and say in one sentence w
+  hat it needs.', {
+      label: 'issue ' + id,
+    })
+    return answer && id + ': ' + answer
+  })
+
+  // An agent that was stopped gave null.
+  const found = notes.filter(Boolean)
+  if (found.length === 0) {
+    return 'No issue could be read.'
+  }
+
+  phase('Sort')
+  return await agent('Sort these issues by urgency, the most urgent first:\n' + found.join('\n'),
+  {
+    label: 'sort',
+  })
+  [38;5;245mLines 16 to 34 of 34 · the end · pgup to go back
+
+[39m    [38;5;245m1. [39mYes, run it
+  [38;5;37m❯[39m [38;5;245m2. [38;5;37mYes, and don't ask again for triage in /tmp/demo[39m
+       [38;5;245masks again when the file changes[39m
+    [38;5;245m3. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;245m↑/↓ to navigate · enter to submit · esc to cancel[39m
+

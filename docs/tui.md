@@ -411,8 +411,8 @@ to the model as the next turn in `<bash-input>` / `<bash-stdout>` /
 pasted as `!cmd` runs the same way.
 
 **Assistant message.** A filled accent bullet `●` at column 0, message text
-wrapped to the terminal width with a two-space hanging indent. Tool calls are
-rendered inline as a dim line with a `⏺` glyph and the tool name.
+wrapped to the terminal width with a two-space hanging indent. It grows as the
+model writes.
 
 **User messages.** Each message you send sits on a dark background band, as in
 Claude Code: `❯` and the text, wrapped lines included, with every row padded
@@ -551,7 +551,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | Key | Action |
 | --- | --- |
 | `Enter` | Submit input. On the slash menu Enter never runs the command: it fills `/<command> ` (with a space, and the argument hint) and a second Enter runs it, e.g. `/expo` Enter → `/export `. |
-| `Shift+Tab` | Cycle autonomy mode guided → adaptive → autonomous. |
+| `Shift+Tab` | The next permission mode: auto → manual → accept edits → plan → bypass permissions → auto (see "Footer" above). |
 | `Ctrl+C` | Interrupt the running turn (a draft in the prompt is kept); on an idle prompt, clear the text (`↑` restores it); press again to exit. |
 | Paste | As in Claude Code 2.1.353, a paste stays in the prompt and nothing is sent until Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor as typed, with `❯` on the first row and later rows indented. Longer text becomes one `[Pasted text #N +K lines]` token (`[Pasted text #N]` for a single long line; `N` counts up for the session, `K` counts line breaks), and the footer says `paste again to expand`. Pasting the same text again swaps the token for the text. The token acts as one character: Backspace just after it deletes it, and `←`/`→` step over it. Enter sends the pasted text in the token's place. A dropped file is a paste of its path: a picture then opens from anywhere; a path inside other pasted text does not have that effect. `↑` history recalls the prompt with the token. A newline inside an unbracketed burst of keys is still taken as Enter. |
 | `Ctrl+V` | Paste a picture from the clipboard, as in Claude Code (on Windows and WSL also `Alt+V`, for terminals that keep `Ctrl+V`). It shows as `[Image #N]` at the cursor, acts as one character, and is sent with the prompt if the token is still there on Enter. A clipboard that has plain text pastes the text, as before. Needs `wl-clipboard` (Wayland) or `xclip` (X11) on Linux and nothing on macOS (`pngpaste` is used when installed), Windows and WSL; a missing tool is named with the command that installs it. Over SSH the clipboard is on the other computer: copy the file over and paste its path. Not with a server on another computer, in shell mode or in a subagent's view; while a turn runs, the prompt waits for its end. [Limits](guides/questions-answered.md#how-do-i-show-the-agent-a-picture). |
@@ -964,13 +964,15 @@ that waits for its first prompt keeps the model and the permission mode;
 
 ## Slash commands
 
-Commands manage the active session, client settings or local project files:
+Every command is in [reference.md](reference.md#slash-commands); this table says more
+about some of them. `/effort`, `/resume`, `/rewind`, `/permissions`, `/plan`, `/btw` and
+others are described [at the top](#starting-a-conversation).
 
 | Command | Action |
 | --- | --- |
 | `/help` | Browse General, Commands and Custom commands. Left and Right switch tabs, Up and Down select a command, and Esc returns to the composer. |
 | `/model` | Choose a provider and model for the conversation on screen (a session opened from the agents hub included, not the launch agent): every provider from `GET /v1/models` with its models underneath, the running servers of this computer first ([Local models](configuration.md#local-models)), then the ready providers, the current model marked and selected; type to filter, ↑/↓ to select. Enter applies the choice and saves it as the default for new sessions (`provider` and `model` in user settings); Tab toggles the scope so Enter applies to this session only, and ctrl+s applies to this session only at once. The result is a short notification above the prompt, not a transcript line. Esc clears the filter then closes. Providers that need a key or sign-in are collapsed to one line saying what they need. The command menu and the help sheet name the current model in the description (`Choose a Provider and Model (currently gpt-6-luna)`), as Claude Code's `Switch model (currently …)` does. |
-| `/memory` | On the per-user daemon, view user and project instruction files and the project's `MEMORY.md`, each followed by what it [imports](configuration.md#importing-files) (`from CLAUDE.md`, or `not loaded:` and why), with a note on a file that is large, cut or left out, then the scoped instruction files under **Indexed (read on demand)** with the paths they cover ("not shown to the model" when the prompt has no room for them). Use ↑/↓ to select, Enter to view or edit in your editor, and Esc to close. Tab focuses Auto-memory and Space toggles learned notes for the project. The folder action opens the notes directory. |
+| `/memory` | On the per-user daemon, view user and project instruction files and the project's `MEMORY.md`, each followed by what it [imports](configuration.md#importing-files) (`from CLAUDE.md`, or `not loaded:` and why), with a note on a file that is large, cut or left out, then the scoped instruction files under **For some files (load when one is used)** with the paths they cover ("not listed in the prompt" when it has no room for them). Use ↑/↓ to select, Enter to view or edit in your editor, and Esc to close. Tab focuses Auto-memory and Space toggles learned notes for the project. The folder action opens the notes directory. |
 | `/compact [instructions]` | Summarise the conversation so the next turn starts from the summary (`POST /v1/sessions/{id}/compact`); text after the command steers the summary. Refused while a turn runs. |
 | `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. `auto` removes the saved threshold (default 400k). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |
 | `/goal [condition\|clear]` | Set, inspect or clear a goal. See [Working with a goal](#working-with-a-goal) for status and retry behavior. |
@@ -988,6 +990,7 @@ Commands manage the active session, client settings or local project files:
 | `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. With a prompt that is given to it first: to the turn that runs, else as the next one. |
 | `/stop` | Stop this session's work, take it off the background list and leave; its conversation is kept (`onlybash --resume <id>`). In a session opened from the agents hub it returns to the hub. `/exit` leaves without stopping. |
 | `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
+| `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |
 | `/tasks` (`/bashes`) | This session's background shells and subagents, running ones first. |
 | `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
 | `/cd <path>` | Go on with this conversation in another folder. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
@@ -1022,8 +1025,9 @@ ask which ones there are and to delete one. The tool is `reminder`; the rule nam
   hub as one in the background, and between turns. Once you close the terminal or use
   `/stop`, nothing more runs. What was due meanwhile is not made up for.
 - When you resume the conversation, those with an interval go on, and a reminder whose
-  time has not come yet still comes. A loop that sets its own pace is over if its next
-  turn was due while the conversation was closed.
+  time has not come yet still comes. A loop that sets its own pace is over after
+  `/stop`, or if its next turn was due while the conversation was closed.
+  `onlybash schedule list` says which ones only wait.
 - A turn that one starts has the permissions of the conversation. It starts only
   skills that the model may start itself.
 - A conversation has at most 50, and a repeating one ends after 30 days.
@@ -1131,58 +1135,20 @@ Measured in tmux with Claude Code 2.1.346:
 * `/usage` shows `Prompt cache`: the share of this session's prompt tokens
   read from the provider's cache, with tokens read and written.
 * The footer gains `· esc to interrupt` while a turn runs.
-* Tool calls render as `● ToolName(arg)` followed by `⎿ result` lines — the
-  same accent bullet as assistant messages, because they are part of the
-  conversation flow.
-
-Streaming output should append token deltas live under the `●` message, and the
-spinner should animate between the status line and the cost summary.
 
 ## Non-goals
 
 No writing to stdout when not a TTY, no animated colour gradients, no emoji in
 status information. Quiet, dense, scannable.
 
-## Captured reference (verbatim, 120x36)
+## Captured reference
 
-From Claude Code v2.1.339, local model via `localhost:4000`:
-
-```
- ▐▛███▛█   Claude Code v2.1.339
-▝▜██████▀  gpt-6-luna with xhigh effort · API Usage Billing
- ▝▝   ▝▝   /tmp/claude_study
-
-❯ list the files here and explain what you see
-
-  Thought for 15s, listed 1 directory
-
-● Current directory is empty. . means here; .. means parent directory. No files or hidden files present.
-
-✻ Brewed for 18s · done 6:19 PM
-
-────────────────────────────────────────────────────────────────
-❯ 
-────────────────────────────────────────────────────────────────
-  [CAVEMAN]
-  ⏵⏵ auto mode on (shift+tab to cycle) · ← 3 agents
-```
-
-Mapping to OnlyBash:
-
-| Claude Code | OnlyBash |
-| --- | --- |
-| `Claude Code v2.1.339` | `OnlyBash v0.1.0` |
-| `gpt-6-luna with xhigh effort · API Usage Billing` | `<model> · <mode> · native` |
-| `Thought for 15s, listed 1 directory` | `<verb> for <n>s, <n> tool calls` |
-| `✻ Brewed for 18s · done 6:19 PM` | `✻ Brewed for 18s · 12.4k tokens · $0.04` |
-| `[CAVEMAN]` | `[AUTONOMOUS]` |
-| `← 3 agents` | `← 3 agents` (connected sessions from the fabric registry) |
-
-The working pulse settles on `✻` when finished.
+How Claude Code's screen looked when this one was made is in
+[tui-reference.md](tui-reference.md).
 
 ### Reopening a conversation
 
-Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or starts the search. Typing finds a conversation by its title, ID or newest prompt at once, and then by any prompt or answer in it: matches from the messages are added below as the server reads them, newest conversation first, each with the line that matched. Typing again starts over, Esc stops a running search and otherwise closes the picker. The phrase must be in one line; tool output is not searched, nor what a compaction replaced by its summary. The picker shows conversations started in this folder and says so. The client restores the server transcript and sends the next turn to the same agent and session. The default in-memory server keeps its session index for the lifetime of the daemon. A PostgreSQL store retains it across server restarts.
+Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or starts the search. Typing finds a conversation by its title, ID or newest prompt at once, and then by any prompt or answer in it: matches from the messages are added below as the server reads them, newest conversation first, each with the line that matched. Typing again starts over, Esc stops a running search and otherwise closes the picker. The phrase must be in one line; tool output is not searched, nor what a compaction replaced by its summary. The picker shows conversations started in this folder and says so. The client restores the server transcript and sends the next turn to the same agent and session. The daemon keeps its list of conversations across restarts. A shared `onlybash server` does so only with PostgreSQL.
 
 A resumed conversation keeps its permission mode, as in Claude Code, unless `--permission-mode` or `--dangerously-skip-permissions` names another:
 

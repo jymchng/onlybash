@@ -471,6 +471,8 @@ type PluginStatus struct {
 	Skills  []string `json:"skills,omitempty"`
 	Servers []string `json:"mcp_servers,omitempty"`
 	Agents  []string `json:"agents,omitempty"`
+	// Languages are its language servers.
+	Languages []string `json:"language_servers,omitempty"`
 	// Hooks counts its hook files; HooksOn is whether they run, which they
 	// can where Enabled is false.
 	Styles []string `json:"output_styles,omitempty"`
@@ -513,6 +515,9 @@ func PluginList(projectDir string) (list []PluginStatus, suggested map[string]st
 			}
 			for _, v := range p.Servers {
 				s.Servers = append(s.Servers, v.FullName(p.Name))
+			}
+			for _, v := range p.Languages {
+				s.Languages = append(s.Languages, plugins.Clean(v.Name))
 			}
 			for _, a := range p.Agents {
 				s.Agents = append(s.Agents, plugins.Clean(p.Name+":"+strings.TrimSuffix(path.Base(a.Path), ".md")))

@@ -82,7 +82,8 @@ func memorySettingsPaths(project string, dirs []string) []string {
 
 // InstructionIndex lists the project's scoped instruction files that
 // ProjectMemory does not load (PRD-067), for the daemon, local runs and
-// /memory. It is empty without a project or with instructionIndex: false.
+// /memory. It is empty without a project; instructionIndex: false keeps it
+// out of the prompt.
 func InstructionIndex(ctx context.Context, projectDir string, indexer *memory.Indexer, flag ...*Settings) (memory.Index, error) {
 	project, dirs := memory.Project(projectDir)
 	if project == "" || indexer == nil {
@@ -98,14 +99,22 @@ func InstructionIndex(ctx context.Context, projectDir string, indexer *memory.In
 			enabled = *s.InstructionIndex
 		}
 	}
-	if !enabled {
-		return memory.Index{}, nil
-	}
 	index := indexer.Index(ctx, dirs)
+	index.Dir, index.Unlisted = dirs[len(dirs)-1], !enabled // also when the search takes longer
 	if skip := excludes(projectDir, flag); len(skip) > 0 {
 		index.Entries = slices.DeleteFunc(slices.Clone(index.Entries), func(e memory.Entry) bool { return excluded(skip, e.File.Path()) })
 	}
 	return index, nil
+}
+
+// ExcludedInstructions reports the files that claudeMdExcludes leaves out; nil
+// for none.
+func ExcludedInstructions(projectDir string, flag ...*Settings) func(path string) bool {
+	skip := excludes(projectDir, flag)
+	if len(skip) == 0 {
+		return nil
+	}
+	return func(path string) bool { return excluded(skip, path) }
 }
 
 // SetProjectAutoMemory records the operator's toggle in project-local settings.

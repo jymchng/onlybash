@@ -81,6 +81,8 @@ type ShellInfo struct {
 	NotifyOn      string `json:"notify_on,omitempty"`
 	Matches       int    `json:"matches,omitempty"`
 	PendingNotice bool   `json:"pending_notice,omitempty"`
+	// Workflow is what a workflow script's run did so far (PRD-081).
+	Workflow *ScriptInfo `json:"workflow,omitempty"`
 }
 
 // Title is the description, else the command.
@@ -101,7 +103,8 @@ type shell struct {
 	promoted chan struct{} // closed when moved to the background
 	result   *sandbox.ExecResult
 	err      error
-	stopped  bool // by kill
+	stopped  bool       // by kill
+	script   *scriptRun // of a workflow; nil for a command
 
 	startedNo, endedNo int64 // the order in which they were recorded
 }
@@ -395,6 +398,9 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 		sh.watch = &lineMatcher{log: log, re: notify, onFirst: func() { r.noticed(sessionID) }}
 		req.Output = sh.watch
 	}
+	if s, ok := ex.(*scriptRun); ok {
+		sh.script, sh.info.Notified = s, true // it tells of its end itself
+	}
 	r.mu.Lock()
 	r.prune()
 	r.shells[id] = sh
@@ -468,6 +474,9 @@ func (r *Shells) snapshot(sh *shell, withOutput bool) ShellInfo {
 		info.Matches = sh.watch.count()
 	}
 	info.PendingNotice = sh.info.Background && ((info.EndedAt != nil && !info.Notified) || sh.watch.has())
+	if sh.script != nil {
+		info.Workflow = sh.script.snapshot(withOutput)
+	}
 	if withOutput {
 		info.Output, info.Truncated = sh.log.String()
 	}
@@ -539,6 +548,9 @@ func (r *Shells) Kill(id string) (ShellInfo, bool) {
 		sh.stopped = true
 	}
 	r.mu.Unlock()
+	if running && sh.script != nil {
+		sh.script.end(context.Canceled)
+	}
 	if running {
 		sh.cancel()
 		<-sh.done

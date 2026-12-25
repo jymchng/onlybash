@@ -11,6 +11,21 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.179] - 2026-12-25
+
+### Added
+- **Workflows: scripts that start many subagents.** JavaScript workflows made for Claude Code run in OnlyBash. `/NAME input` starts one from `.claude/workflows/` or `~/.claude/workflows/`, or the model writes one when you ask for it. You see the whole script before it runs. A file that came with a repository asks in every permission mode, and again when it changes. `/workflows` shows the phases and agents of a run and stops them; the result comes back into the conversation by itself. All its agents count against your money and token limits, and a run ends when you leave the conversation, unless it is in the background. Saving, pausing and resuming a run are not there yet. `"disableWorkflows": true` switches workflows off (card #P22b).
+- Plugins can bring language servers. The agent then finds definitions, references, types and callers with the new `lsp` tool. A server starts only in a git repository that you trust, and only after you approved the plugin with its command. (card #P23lsp)
+- Rules with `paths` and the instruction files (`CLAUDE.md`, `AGENTS.md`, `ONLYBASH.md`) of folders below load by themselves when a command uses a file they are for, each once in a conversation and again after a compaction. The prompt lists them more briefly, by name only. (card #P28)
+
+### Changed
+- The README and the pages on commands, configuration and environment variables describe the program as it is. New in the reference: `cleanup`, `msg`, `sockets`, `remote`, `config add-provider`, `config check` and more. `onlybash --help` lists `completion`. (card #Pdocs)
+- The pages on the API, operations, deployment, architecture and the terminal were compared with the program and corrected. The deployment examples now set an API token. (card #Pdocs2)
+
+### Fixed
+- Reading the events of finished turns costs the daemon as little processor time as in 0.8.150 again, and less memory. (card #Praw)
+- `/stop` and `onlybash stop SESSION` also end a `/loop` that sets its own pace. `onlybash schedule list` says when a reminder only waits until its conversation is open. (card #Pstop)
+
 ## [0.8.178] - 2026-12-25
 
 ### Security
