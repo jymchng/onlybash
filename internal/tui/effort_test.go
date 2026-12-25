@@ -111,6 +111,16 @@ func TestEffortOrder(t *testing.T) {
 	}
 }
 
+// maxEffortLevel holds whoever asks for more, and /effort says so.
+func TestEffortCapIsShown(t *testing.T) {
+	m := effortModel(t, `{"maxEffortLevel":"low"}`)
+	wantIn(t, effortSaid(&m, "high --session"), "In force now: high", "runs as low")
+	m.opts.Effort, m.opts.EffortPicked = "", false
+	wantIn(t, effortSaid(&m, ""), "auto, which runs as low (maxEffortLevel)")
+	t.Setenv("ONLYBASH_EFFORT_LEVEL", "unset")
+	wantIn(t, effortSaid(&m, ""), "auto, which runs as low (maxEffortLevel)")
+}
+
 func TestEffortSaysWhatItCannotDo(t *testing.T) {
 	// A project file outranks the person's.
 	m := effortModel(t, "")

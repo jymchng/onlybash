@@ -71,6 +71,9 @@ const powerShell = "powershell" // Handler.Shell
 // approval from then does not cover them. plugins.HookVersion is the newest.
 func (h Handler) version() int {
 	v := eventVersion(h.Event)
+	if h.Type == typeMCP || h.Type == typePrompt || h.AsyncRewake {
+		return 12
+	}
 	if h.Shell != "" {
 		v = max(v, 9)
 	}
@@ -86,6 +89,10 @@ func (h Handler) version() int {
 // newKind names what version is about.
 func (h Handler) newKind() string {
 	switch {
+	case h.Type == typeMCP || h.Type == typePrompt:
+		return h.Type
+	case h.AsyncRewake:
+		return "asyncRewake"
 	case h.usesOption():
 		return "plugin option"
 	case h.Shell != "" && eventVersion(h.Event) < 9:
@@ -179,6 +186,18 @@ type Handler struct {
 	OnFailure  string  `json:"on_failure,omitempty"`
 	// Async starts a command and does not wait for it.
 	Async bool `json:"async,omitempty"`
+	// AsyncRewake tells the agent what an async command printed when it ends
+	// with exit code 2, and wakes it.
+	AsyncRewake bool `json:"async_rewake,omitempty"`
+	// Server, Tool and Input are an mcp_tool hook's call.
+	Server string          `json:"server,omitempty"`
+	Tool   string          `json:"tool,omitempty"`
+	Input  json.RawMessage `json:"input,omitempty"`
+	// Prompt is what a prompt hook asks Model, "" for the conversation's. A no
+	// ends the turn on some events, unless ContinueOnBlock tells the agent.
+	Prompt          string `json:"prompt,omitempty"`
+	Model           string `json:"model,omitempty"`
+	ContinueOnBlock bool   `json:"continue_on_block,omitempty"`
 	// Once ends a skill's hook after its first run that succeeds.
 	Once bool `json:"once,omitempty"`
 	// URL is where an http hook sends its input, EnvVars what its headers may
@@ -197,8 +216,11 @@ type Handler struct {
 
 // Line is the command as a person reads it, arguments included.
 func (h Handler) Line() string {
-	if h.Type == typeHTTP {
+	switch h.Type {
+	case typeHTTP:
 		return "POST " + h.URL
+	case typeMCP, typePrompt:
+		return h.name()
 	}
 	line := h.Command
 	for _, a := range h.Args {
@@ -226,6 +248,9 @@ func (h Handler) timeout() time.Duration {
 	if h.Async {
 		return 600 * time.Second
 	}
+	if h.Type == typePrompt {
+		return 30 * time.Second
+	}
 	if h.Event == UserPromptSubmit || h.Event == PreModelSwitch || h.Event == Interrupt {
 		return 30 * time.Second
 	}
@@ -238,7 +263,7 @@ func (h Handler) timeout() time.Duration {
 
 // failsClosed reports whether a failure of this handler refuses the action.
 func (h Handler) failsClosed() bool {
-	return h.Event == WorktreeCreate || h.Event == WorktreeRemove || h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async
+	return h.Event == WorktreeCreate || h.Event == WorktreeRemove || h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async && h.Type != typePrompt
 }
 
 // canonical re-encodes JSON compactly with sorted keys, the form that is
@@ -328,7 +353,6 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 			}
 		}
 	}
-	var asyncRewake bool
 	var sh string
 	field("type", &h.Type, "text")
 	field("command", &h.Command, "text")
@@ -338,7 +362,8 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	field("onFailure", &h.OnFailure, "text")
 	field("async", &h.Async, "true or false")
 	field("once", &h.Once, "true or false")
-	field("asyncRewake", &asyncRewake, "true or false")
+	field("asyncRewake", &h.AsyncRewake, "true or false")
+	h.Async = h.Async || h.AsyncRewake
 	field("shell", &sh, "text")
 	if h.Type == typeHTTP {
 		h.Command, h.Args = "", nil
@@ -346,6 +371,17 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		field("headers", &h.headers, "an object of text")
 		field("allowedEnvVars", &h.EnvVars, "a list of text")
 		h.HeaderNames = slices.Sorted(maps.Keys(h.headers))
+	}
+	if h.Type == typeMCP || h.Type == typePrompt {
+		h.Command, h.Args = "", nil
+		field("server", &h.Server, "text")
+		field("tool", &h.Tool, "text")
+		field("prompt", &h.Prompt, "text")
+		field("model", &h.Model, "text")
+		field("continueOnBlock", &h.ContinueOnBlock, "true or false")
+		if in := f["input"]; len(in) > 0 && string(in) != "null" {
+			h.Input = in
+		}
 	}
 	h.hasArgs = h.Args != nil
 	if sh == powerShell && h.Type == "command" && !h.hasArgs { // with args, no shell reads them
@@ -359,13 +395,17 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		set(StateInvalid, "OnlyBash waits for a %s hook, so it cannot be async", event)
 	case !supportedEvents[event]:
 		set(StateUnsupported, "OnlyBash has no %s event", event)
-	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP:
-		set(StateUnsupported, "only \"command\" and \"http\" hooks run, not %q", h.Type)
-	case event == Setup && h.Type == typeHTTP:
+	case h.Type == "agent":
+		set(StateUnsupported, "\"agent\" hooks do not run; use a \"prompt\" or a \"command\" hook")
+	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP && h.Type != typeMCP && h.Type != typePrompt:
+		set(StateUnsupported, "OnlyBash knows no hook of the type %q", h.Type)
+	case event == Setup && h.Type != "" && h.Type != "command":
 		set(StateUnsupported, "Setup runs only \"command\" hooks")
-	case asyncRewake:
-		set(StateUnsupported, "asyncRewake hooks do not run")
-	case h.Async && h.Type == typeHTTP:
+	case h.Type == typeMCP && !mcpEvent(event):
+		set(StateUnsupported, "no MCP server is at hand when %s happens", event)
+	case h.Type == typePrompt && !promptEvent(event):
+		set(StateUnsupported, "%s takes no \"prompt\" hooks", event)
+	case h.Async && h.Type != "" && h.Type != "command":
 		set(StateUnsupported, "async is for \"command\" hooks")
 	case h.Shell != "" && shell.PowerShell() == "":
 		set(StateUnsupported, "PowerShell is not installed: it needs pwsh on the PATH")
@@ -377,11 +417,23 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	if h.Type == "" {
 		set(StateInvalid, "type is missing (use \"command\")")
 	}
-	if h.Type == typeHTTP {
+	switch {
+	case h.Type == typeHTTP:
 		if err := checkURL(h.URL); err != nil {
 			set(StateInvalid, "%v", err)
 		}
-	} else if strings.TrimSpace(h.Command) == "" {
+	case h.Type == typeMCP:
+		if _, ok := object(h.Input); h.Input != nil && !ok {
+			set(StateInvalid, "input must be an object")
+		}
+		if h.Server == "" || h.Tool == "" {
+			set(StateInvalid, "an \"mcp_tool\" hook needs server and tool")
+		}
+	case h.Type == typePrompt:
+		if strings.TrimSpace(h.Prompt) == "" {
+			set(StateInvalid, "prompt is missing")
+		}
+	case strings.TrimSpace(h.Command) == "":
 		set(StateInvalid, "command is missing")
 	}
 	if strings.ContainsRune(h.Command, 0) || slices.ContainsFunc(h.Args, func(a string) bool { return strings.ContainsRune(a, 0) }) {

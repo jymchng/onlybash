@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -411,6 +412,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		prompt = forkNote + prompt
 	}
 	prompt += unknownCommandNote(&cfg)
+	if taskFlag(&cfg, WorkflowKeywordKey) && e.startsWorkflows(&cfg) {
+		prompt += keywordNote
+	}
 	shown := core.Shown{Text: cfg.Prompt}
 	if core.IsWakeInput(cfg.Prompt) {
 		shown.Text = "" // nobody typed it
@@ -517,6 +521,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		st.lastStep = fmt.Sprintf("turn-%d", st.turn)
 		if cfg.MCPAgain != nil && slices.ContainsFunc(cfg.MCP, (*mcp.Live).Changed) {
 			cfg.ExternalTools, cfg.MCP = cfg.MCPAgain(runCtx)
+			cfg.HookTools = cfg.ExternalTools
 			st.tools = e.buildTools(&cfg, ws, tr)
 		}
 
@@ -1046,7 +1051,14 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 	if st.notes == nil {
 		st.notes = loadTurnNotes(turnNotesPath(st.tr))
 	}
+	ultra := ""
+	if e.ultracode(cfg) {
+		ultra = ultracodeOn
+	} else if st.notes.has(ultracodeOn) {
+		ultra = ultracodeOff // the blocks before still say it is on
+	}
 	text := BuildTurnContext(PromptContext{
+		Ultracode:      ultra,
 		Todos:          st.ws.Todos(),
 		Budget:         st.meter.Snapshot(now),
 		SpendUnknown:   st.spendUnmeasured(cfg),
@@ -1449,6 +1461,9 @@ func resultSummary(tool string, out toolResult) string {
 	}
 	if strings.HasPrefix(tool, "mcp__") {
 		// As Claude Code: the tool's own output, first line.
+		if id, _ := out.Data["shell_id"].(string); id != "" {
+			return "Running in the background (↓ to manage)"
+		}
 		content, _ := out.Data["content"].(string)
 		if lines := outputLines(content); len(lines) > 0 {
 			return firstLine(lines[0], 200)
@@ -1886,7 +1901,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		endData["skills"] = true // a client's list of commands changes
 	}
 	e.emit(cfg, "tool.end", endData)
-	more, output := e.postToolUse(ctx, cfg, st, call, out, took)
+	more, output := e.postToolUse(ctx, cfg, st, call, &out, took)
 	if output != nil {
 		after := strings.TrimPrefix(payload, strings.TrimSuffix(own, "}"))
 		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), most), "}") + after
@@ -1959,8 +1974,18 @@ func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runStat
 // effortTold are the providers' models a person was told take no effort.
 var effortTold sync.Map
 
-// taskEffort is the task's reasoning effort (metadata effort, --effort).
+// taskEffort is the reasoning effort of the run's next request.
 func taskEffort(cfg *Config) string {
+	want := wantedEffort(cfg)
+	if cfg.EffortCap == nil {
+		return want
+	}
+	id := agentModel(cfg)
+	return config.CappedEffort(id, want, cfg.EffortCap(id))
+}
+
+// wantedEffort is what a skill or the task (metadata effort, --effort) asks for.
+func wantedEffort(cfg *Config) string {
 	if cfg.effort != "" {
 		return cfg.effort
 	}

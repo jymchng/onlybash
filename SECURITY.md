@@ -19,7 +19,7 @@ OnlyBash executes model-authored shell commands. The security boundary is the
 * With settings `sandbox.mode` the local executor's commands are confined by the
   Linux kernel (namespaces, Landlock, seccomp; PRD-060): writes only to the
   workspace, added folders and `/tmp`, no network unless allowed, and no access
-  to OnlyBash's keys. If the sandbox cannot be enforced the run fails and no
+  to OnlyBash's keys or to `~/.ssh`, `~/.aws` and other usual places of logins. If the sandbox cannot be enforced the run fails and no
   command starts. It is off by default. See "Command sandbox" in
   [docs/configuration.md](docs/configuration.md).
 * A command leaves that sandbox only if a person approves that exact command, or
@@ -122,7 +122,9 @@ file; this is about a daemon that is already running.
   repository and add it to the index; a plain `git status` of the outer
   repository then runs what that config says.
 * In the sandbox, files are readable
-  unless listed in `denyRead`. The daemon, MCP servers, and commands you type
+  unless listed in `denyRead` or among the [logins hidden by
+  default](docs/configuration.md#hidden-logins). Those of npm, the GitHub CLI, git over
+  HTTPS, Docker and Kubernetes are not among them. The daemon, MCP servers, and commands you type
   yourself are not confined.
 * The check for dangerous removals reads the command's text and can miss one: a
   script file, `find -delete`, another program that deletes, a variable set

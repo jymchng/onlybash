@@ -1,0 +1,24 @@
+~/.onlybash/settings.json
+Status: needs approval
+
+1. PostToolUse on Bash
+   runs: grep -q lint-me || exit 0; sleep 2; echo 'lint: main.go has 2 problems' >&2; exit 2
+   in the background; with exit code 2 the agent is told what it printed
+
+2. PreToolUse on Bash
+   calls the MCP tool: scan_command of the server security, without asking
+   with: {"command":"${tool_input.command}"}
+   on failure: block
+
+3. PreToolUse on Bash
+   asks the conversation's model, at your cost, with the event's data: Never deploy on a Friday. $ARGUMENTS
+
+4. Stop
+   asks the conversation's model, at your cost, with the event's data: Were the tests run? $ARGUMENTS
+   timeout: 20s
+
+Hooks run outside the sandbox with your rights. Files these scripts load
+in turn are not checked.
+Hash: sha256:18560f611562680c1857854895dc1910c78a2f22f23171e3fa5d016f20487018
+
+Let these hooks run? [y/N] Not approved.

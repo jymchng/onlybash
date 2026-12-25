@@ -1,0 +1,30 @@
+
+❯ /effort ultracode off
+  ⎿  Ultracode is off: a workflow starts only when you ask
+     for one.
+
+❯ /acme:audit [12, 13]
+
+✗ /acme:audit: you said no, so it did not start
+
+❯ /deep-research Is the permission model of Node.js stable?
+
+Thought for 2s
+
+● It runs now; its answer comes here.
+
+✻ Simmering for 2s · 1.1k tokens
+
+● Workflow "deep-research" finished · 18 agents · 12s ·
+  /workflows shows it
+
+Thought for 0s
+
+● The workflow is over. Its answer is in the notice above.
+
+✻ Cogitating for 0s · 1.1k tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

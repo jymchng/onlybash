@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-1671-gc941788e-dirty · standin-1
+/work/proj
+
+❯ call: mcp__calendar__link
+
+● calendar - link (MCP)
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  MCP server calendar asks
+
+  Connect your calendar account.
+
+  https://accounts.example.com/connect?service=calendar&state=5f0c1d7e9a3b4c6d8e0f&return=https%3A
+  %2F%2Fmcp.example.com%2Fdone
+
+  Host: accounts.example.com
+
+  ❯ 1. Open the link
+    2. Decline
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

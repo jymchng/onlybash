@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -71,7 +72,7 @@ func (x *extensions) skills(projectDir string, flag *config.Settings) ([]skills.
 		return nil, append(problems, errs.Errorf("no skills are offered: %w", err))
 	}
 	found = skills.ApplyOverrides(found, overrides)
-	found = withWorkflows(found, x.offeredWorkflows(projectDir, flag))
+	found = withWorkflows(found, x.offeredWorkflows(projectDir, on, flag))
 	if config.BundledSkillsOff(projectDir, flag) {
 		return found, problems
 	}
@@ -87,6 +88,44 @@ func (x *extensions) workflows(projectDir string) ([]saved.Workflow, []error) {
 	return saved.Discover([]string{config.Home(), filepath.Join(home, ".claude")}, config.ProjectFolders(projectDir))
 }
 
+// pluginWorkflows are the scripts of plugins.
+func pluginWorkflows(list []*plugins.Plugin) (found []saved.Workflow) {
+	for _, p := range list {
+		of, problems := saved.OfPlugin(p.Name, p.Root, p.Workflows)
+		for _, err := range problems {
+			slog.Warn("a workflow of a plugin is not offered", "err", err)
+		}
+		found = append(found, of...)
+	}
+	return found
+}
+
+// runWorkflows are the workflows of a run: the saved ones, those of its
+// plugins, and those that come with OnlyBash.
+func (x *extensions) runWorkflows(ctx context.Context, rawDir string, md map[string]string, on config.Switches) []saved.Workflow {
+	dir := x.projectDir(rawDir)
+	flag := taskFlag(&core.Task{Metadata: md})
+	found, _ := x.workflows(dir)
+	if md[safeModeKey] != "true" {
+		found = append(found, pluginWorkflows(x.pluginsOf(ctx, dir, md))...)
+	}
+	return withBundledWorkflows(found, dir, on, flag)
+}
+
+// withBundledWorkflows adds what comes with OnlyBash, unless the person has a
+// workflow of that name or switched it off.
+func withBundledWorkflows(found []saved.Workflow, dir string, on config.Switches, flag *config.Settings) []saved.Workflow {
+	w := saved.DeepResearch()
+	_, own := saved.Find(found, w.Name)
+	if own || !on.WebTools || config.BundledSkillsOff(dir, flag) {
+		return found
+	}
+	if off, err := config.SkillOverrides(dir, flag); err != nil || off[w.Name] == skills.ModeOff {
+		return found
+	}
+	return append(found, w)
+}
+
 // saveWorkflowsIn are the project's and the person's folder for a new one.
 func (x *extensions) saveWorkflowsIn(projectDir string) (in [2]string) {
 	if !x.localProjects {
@@ -99,12 +138,13 @@ func (x *extensions) saveWorkflowsIn(projectDir string) (in [2]string) {
 	return in
 }
 
-func (x *extensions) offeredWorkflows(projectDir string, flag *config.Settings) []saved.Workflow {
-	if on, err := config.ReadSwitches(projectDir, nil, flag); err != nil || !on.Workflows {
+func (x *extensions) offeredWorkflows(projectDir string, plugged []*plugins.Plugin, flag *config.Settings) []saved.Workflow {
+	on, err := config.ReadSwitches(projectDir, nil, flag)
+	if err != nil || !on.Workflows {
 		return nil
 	}
 	found, _ := x.workflows(projectDir)
-	return found
+	return withBundledWorkflows(append(found, pluginWorkflows(plugged)...), projectDir, on, flag)
 }
 
 // withWorkflows adds a command for each saved workflow. A skill of the same
@@ -114,12 +154,20 @@ func withWorkflows(list []skills.Skill, all []saved.Workflow) []skills.Skill {
 		if _, taken := skills.Find(list, w.Name); taken {
 			continue
 		}
-		scope := skills.ScopeUser
-		if w.Project != "" {
-			scope = skills.ScopeProject
+		sk := skills.Skill{Name: w.Name, Description: w.Description, Scope: skills.ScopeUser, Plugin: w.Plugin,
+			UserInvocable: true, ArgumentHint: "[input]", Workflow: true}
+		if w.Bundled {
+			sk.Scope, sk.ArgumentHint = skills.ScopeBundled, "QUESTION"
+		} else {
+			sk.File, sk.Dir, sk.Source = w.File, filepath.Dir(w.File), filepath.Dir(w.File)
 		}
-		list = append(list, skills.Skill{Name: w.Name, Description: w.Description, Dir: filepath.Dir(w.File), File: w.File,
-			Source: filepath.Dir(w.File), Scope: scope, UserInvocable: true, ArgumentHint: "[input]", Workflow: true})
+		switch {
+		case w.Project != "":
+			sk.Scope = skills.ScopeProject
+		case w.Plugin != "":
+			sk.Scope = skills.ScopePlugin
+		}
+		list = append(list, sk)
 	}
 	return list
 }
@@ -147,7 +195,8 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 	if flag != nil && len(flag.Env) > 0 {
 		entries = withEnv(entries, flag.Env)
 	}
-	bound, statuses := x.mcp.Tools(ctx, entries, serverDir(dir))
+	config.BlockMCP(dir, entries, flag) // those of --mcp-config and --plugin-dir too
+	bound, statuses := x.mcp.Tools(mcp.WithRoots(ctx, rootsFor(dir, md)), entries, serverDir(dir))
 	tools := make([]runtime.ExternalTool, 0, len(bound))
 	for _, b := range bound {
 		b := b
@@ -188,19 +237,44 @@ func (x *extensions) languages(ctx context.Context, rawDir string, md map[string
 	if dir == "" || md["bare"] == "true" || md[safeModeKey] == "true" {
 		return nil
 	}
+	out := &runtime.Languages{Manager: x.lsp}
+	for _, p := range x.pluginsOf(ctx, dir, md) {
+		out.Servers = append(out.Servers, p.Languages...)
+	}
+	return out
+}
+
+// pluginsOf are the plugins that are on for a run, those of --plugin-dir in
+// the place of installed ones of the same name.
+func (x *extensions) pluginsOf(ctx context.Context, dir string, md map[string]string) []*plugins.Plugin {
 	on, _ := config.Plugins(dir)
-	if md["plugin_dirs"] != "" {
+	if md["plugin_dirs"] != "" && x.localProjects {
 		dirs, _ := config.DirPlugins(ctx, strings.Split(md["plugin_dirs"], "\n"), dir)
 		for _, p := range dirs {
 			on = slices.DeleteFunc(on, func(o *plugins.Plugin) bool { return o.Name == p.Name })
 			on = append(on, p)
 		}
 	}
-	out := &runtime.Languages{Manager: x.lsp}
-	for _, p := range on {
-		out.Servers = append(out.Servers, p.Languages...)
+	return on
+}
+
+// rootsFor are the folders that MCP servers are told about when they ask: the
+// project's and those added to it. The latest run or list decides.
+func rootsFor(dir string, md map[string]string) []string {
+	roots := []string{}
+	if dir == "" {
+		return roots
 	}
-	return out
+	roots = append(roots, dir)
+	task := &core.Task{Metadata: md}
+	if perms, err := taskPermissionSettings(task); err == nil && perms != nil {
+		for _, d := range taskExtraDirs(task, perms) {
+			if !slices.Contains(roots, d) {
+				roots = append(roots, d)
+			}
+		}
+	}
+	return roots
 }
 
 // withEnv gives the servers the variables of --settings, for ${NAME} in
@@ -250,6 +324,9 @@ func (x *extensions) withPluginDirs(ctx context.Context, dir string, md map[stri
 			}
 		}
 		found = append(keptSkills, config.PluginSkills([]*plugins.Plugin{p})...)
+		if on, err := config.ReadSwitches(dir, nil, taskFlag(&core.Task{Metadata: md})); err == nil && on.Workflows {
+			found = withWorkflows(found, pluginWorkflows([]*plugins.Plugin{p}))
+		}
 		kept := entries[:0:0]
 		for _, e := range entries {
 			if e.Scope != mcp.ScopePlugin || !strings.HasPrefix(e.Name, "plugin:"+p.Name+":") {
@@ -265,9 +342,10 @@ func (x *extensions) withPluginDirs(ctx context.Context, dir string, md map[stri
 }
 
 // Skills implements api.Extensions.
-func (x *extensions) Skills(ctx context.Context, rawDir, session string) api.SkillList {
+func (x *extensions) Skills(ctx context.Context, rawDir, session string, pluginDirs []string) api.SkillList {
 	dir := x.projectDir(rawDir)
 	found, problems := x.skills(dir, nil)
+	found, _ = x.withPluginDirs(ctx, dir, map[string]string{"plugin_dirs": strings.Join(pluginDirs, "\n")}, found, nil)
 	if session != "" && x.session != nil {
 		if s, err := x.session(ctx, session); err == nil && len(s.SkillFolders) > 0 {
 			if b := x.skillsBelow(dir, found, nil, s.SkillFolders); b != nil {
@@ -296,7 +374,7 @@ func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string) api.MCPL
 	if reconnect != "" {
 		x.mcp.Reconnect(entries, reconnect, serverDir(dir))
 	}
-	_, statuses := x.mcp.Tools(ctx, entries, serverDir(dir))
+	_, statuses := x.mcp.Tools(mcp.WithRoots(ctx, rootsFor(dir, map[string]string{ProjectDirKey: dir})), entries, serverDir(dir))
 	if statuses == nil {
 		statuses = []mcp.Status{}
 	}

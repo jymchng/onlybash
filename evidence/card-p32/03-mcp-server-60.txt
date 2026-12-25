@@ -1,0 +1,39 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p32/h60/h…
+
+⚠ requiredMaximumVersion in
+  /data/workspace/wt/tmp-p32/h60/home/managed.json has no
+  effect in OnlyBash. Install the version that you allow
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  db
+  MCP server
+
+  Status:        ✘ blocked
+  Scope:         user
+  Command:       db-server
+  Capabilities:  blocked
+
+  Not started: blocked by deniedMcpServers in
+  /data/workspace/wt/tmp-p32/h60/home/.onlybash/settings.j
+  son
+
+  ❯ Back
+
+  ↑/↓ to navigate · enter to select · esc to go back

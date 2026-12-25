@@ -21,11 +21,15 @@ const (
 	StateFailed        = "failed"
 	StateNeedsApproval = "needs-approval"
 	StateDisabled      = "disabled"
+	StateBlocked       = "blocked" // by the settings; Error says which
 )
 
 // retryAfter is how long a failed server is left alone before the next run
 // tries it again, so a broken entry does not slow every turn.
 const retryAfter = 30 * time.Second
+
+// firstWait is before the second try to reach a server; it doubles twice.
+var firstWait = 250 * time.Millisecond
 
 // Status describes one configured server.
 type Status struct {
@@ -150,6 +154,9 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 			st.SignedIn = serverHasToken(m.home(), e.Name)
 		}
 		switch {
+		case e.Blocked != "":
+			st.State, st.Error = StateBlocked, e.Blocked
+			m.forget(&entries[i], dir, false)
 		case e.Config.Disabled:
 			st.State = StateDisabled
 			m.forget(&entries[i], dir, false)
@@ -170,6 +177,9 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				return
 			}
 			c.mu.Lock()
+			if c.client != nil && c.client.setRoots(ctx) {
+				_ = c.client.t.notify(ctx, "notifications/roots/list_changed", nil)
+			}
 			m.reread(ctx, e.Name, c)
 			tools, client, live := c.tools, c.client, c.live
 			c.mu.Unlock()
@@ -268,6 +278,9 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 		token = NewTokenSource(cctx, m.home(), e.Name, oauthCfg, cfg.URL)
 	}
 	client, err := ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)
+	for wait := firstWait; wait <= 4*firstWait && passing(err) && pause(cctx, wait); wait *= 2 {
+		client, err = ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)
+	}
 	if err == nil {
 		var tools []Tool
 		tools, err = client.ListTools(cctx)

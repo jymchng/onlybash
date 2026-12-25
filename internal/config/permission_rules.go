@@ -69,6 +69,10 @@ func PermissionRules(projectDir string, sources []string, flag ...*Settings) []P
 			}
 		}
 	}
+	if m, err := readKnown(ManagedSettingsPath()); err != nil || m.AllowManagedPermissionRulesOnly {
+		add(ScopeManaged, ManagedSettingsPath(), "allow", "ask", "deny")
+		return out
+	}
 	if use(SourceUser) {
 		add(ScopeUser, SettingsPath(), "allow", "ask", "deny")
 	}

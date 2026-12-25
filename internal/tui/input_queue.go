@@ -134,7 +134,7 @@ func (m *model) takeSteerable() []postedMsg {
 			keep = append(keep, m.queued[i:]...) // the rest is for the new conversation or folder
 			break
 		}
-		if strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
+		if strings.HasPrefix(text, "!") || m.asksWorkflow[text] || len(m.picturesIn(text)) > 0 {
 			keep = append(keep, text)
 			continue
 		}
@@ -221,7 +221,7 @@ type postResultsMsg struct {
 // so do prompts with pictures: a message to a running turn is text.
 func (m *model) postToTurn(text string) tea.Cmd {
 	c, sid, taskID := m.opts.Client, m.sessionID, m.taskID
-	if c == nil || sid == "" || taskID == "" || !m.running || m.compacting || strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
+	if c == nil || sid == "" || taskID == "" || !m.running || m.compacting || strings.HasPrefix(text, "!") || m.asksWorkflow[text] || len(m.picturesIn(text)) > 0 {
 		return nil
 	}
 	if _, _, ok := m.slashLine(text); ok || slices.ContainsFunc(m.queued, m.changesPlace) {

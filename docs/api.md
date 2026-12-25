@@ -168,8 +168,8 @@ compactions and `web_fetch` answers included.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. |
-| `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
+| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. `&plugin_dir=FOLDER` (repeatable) adds the plugins of `--plugin-dir`, for the per-user daemon only. |
+| `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`, `&plugin_dir=` as above): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`); connects each startable server. |
 | `POST` | `/v1/mcp/{server}/reconnect` | The same after connecting again to that server; `all`: to those not connected. |
 | `GET` | `/v1/hooks` | Command hooks configured for a folder and what was decided about them (`?project_dir=`). Read-only: approving is done on the daemon's machine with `onlybash hooks approve` or `/hooks`. |
@@ -206,7 +206,7 @@ GET /v1/mcp?project_dir=/home/me/app
 A connected server has `resources` (`uri`, `name`, `description`, `mimeType`), those a
 person can mention as `@name:uri`, and `prompts` (`name`, `description`, `arguments` with
 `name` and `required`), which run as `/name:prompt`; at most 1,000 of each.
-`state` is `connected`, `failed`, `needs-approval` or `disabled`. A project
+`state` is `connected`, `failed`, `needs-approval`, `disabled` or `blocked` (by the settings; `error` says which). A project
 server has an `approval_hash`, what an approval of it covers; one that changed
 after its approval is `needs-approval` with the reason in `error`. A connected
 server's tools reach the model as `mcp__<server>__<tool>`; the `skill` tool
@@ -229,7 +229,9 @@ skill's hook after its first success. `pending` counts the hooks waiting
 for a decision. A plugin's hooks have `"scope":"plugin"` and its id in `plugin`;
 they are decided with the plugin. An http hook (`"type":"http"`) has `url`,
 `header_names` (never the values) and `allowed_env_vars`; `"async":true` is a
-command nobody waits for. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
+command nobody waits for, and `"async_rewake":true` one that tells the agent when it ends with
+exit code 2. `"type":"mcp_tool"` has `server`, `tool` and `input`, `"type":"prompt"` has `prompt`,
+`model` and `continue_on_block`. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
 and `problem` says why. A shared server runs no hooks and lists none.
 
 ## Sessions
@@ -534,7 +536,7 @@ and the server drops its log.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/sessions/{session_id}/shells` | `{"shells":[{"id":"sh_…","session_id":…,"task_id":…,"tool_call_id":…,"command":…,"description":…,"state":"running\|completed\|failed\|killed","background":true,"exit_code":0,"started_at":…,"ended_at":…,"notified":false,"wake_held":true}]}` With `notify_on` (PRD-065) a shell also has `notify_on`, `matches` and `pending_notice`. `wake_held`: the agent hears of this end with the session's next prompt only; no turn starts for it. |
+| `GET` | `/v1/sessions/{session_id}/shells` | `{"shells":[{"id":"sh_…","session_id":…,"task_id":…,"tool_call_id":…,"command":…,"description":…,"state":"running\|completed\|failed\|killed","background":true,"exit_code":0,"started_at":…,"ended_at":…,"notified":false,"wake_held":true}]}` With `notify_on` (PRD-065) a shell also has `notify_on`, `matches` and `pending_notice`. `mcp`: a call to an MCP server that went on in the background. `wake_held`: the agent hears of this end with the session's next prompt only; no turn starts for it. |
 | `GET` | `/v1/sessions/{session_id}/team-tasks` | The task list the conversation shares with its agents: `{"tasks":[{"id":"1","subject":…,"status":"pending\|in_progress\|completed","owner":…,"blocked_by":["2"]}]}`; `blocked_by` has only unfinished tasks. Empty while agent teams are off. The notice `team.tasks` says that it changed. |
 | `GET` | `/v1/shells/{shell_id}` | One shell, with `output` (stdout and stderr interleaved, last 1 MiB), `output_bytes` (written so far) and `output_path` (complete output, when it outgrew the result). `?offset=N[&max_bytes=M]` returns only the output written since byte N, with `next_offset` and `gap` (output before it was dropped from the 1 MiB log). |
 | `POST` | `/v1/shells/{shell_id}/kill` | Stop it; the next turn hears "stopped by the user". |
@@ -677,6 +679,11 @@ the reason in the result's `error`, and the turn goes on. "No…" without a
 comment, or declining, stops the turn. An answer in the user's own words counts
 as "No" with that comment. `question.answered` has it as `answers.comment`, and
 the call's `tool.end` as `comment`.
+
+A question of an MCP server (`"kind":"mcp_server"`, its name in `from`) may have a `url`:
+what the server wants the person to open. Show all of it, and open it only when the
+answer is `Open the link`; the daemon opens nothing. An option with `"selected":true` of a
+`multiSelect` question is marked from the start.
 
 A question may have a `timeout_seconds`: the one auto mode asks after three
 blocks in a row (`action: "auto_mode_block"`) has 120. When it runs out the
@@ -1089,6 +1096,9 @@ Task metadata `piped_input: "true"` says that the input has text from standard
 input in it: a skill's commands that take arguments are then left to the model,
 unless the arguments are one plain word.
 
+Task metadata `ultracode` = `"true"` has the model plan [workflows](workflows.md#ultracode) without being asked;
+`workflow_keyword` = `"true"` says that the person asked for one in this prompt, and holds for this task only.
+
 Task metadata `thinking` = `off` asks for replies without thinking, where the model
 and the provider's `reasoning.off` allow it.
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
@@ -1455,7 +1465,8 @@ spawner's running task (else the task that spawned it) records
 `session.notice_delivered` (`session_id`, `name`, `task_id`, `outcome`,
 `delivery`: `queued|turn`, `summary`; `held: true` when the spawner is idle
 and no turn starts for the notice; `kind: "message"` and no `outcome` for a
-message from a session on another machine). The change stream says so with
+message from a session on another machine; `kind: "hook"`, with the hook's event as
+`name`, for an `asyncRewake` hook that found a problem). The change stream says so with
 `session.notice` (`session_id`, `task_id`, `seq` of that event), so a terminal
 shows it when no turn runs. Queued notices live in the daemon's
 memory: a restart before the spawner reads them loses them.

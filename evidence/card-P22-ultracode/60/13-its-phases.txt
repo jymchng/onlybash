@@ -1,0 +1,30 @@
+✻ Brewed for 0s · 1.1k tokens
+
+❯ /effort ultracode off
+  ⎿  Ultracode is off: a workflow starts only when you ask
+     for one.
+
+❯ /acme:audit [12, 13]
+
+✗ /acme:audit: you said no, so it did not start
+
+❯ /deep-research Is the permission model of Node.js stable?
+
+Thought for 2s
+
+● It runs now; its answer comes here.
+
+✻ Simmering for 2s · 1.1k tokens
+────────────────────────────────────────────────────────────
+  ● deep-research · running · 10/11 agents · 7s · 11.2k tok…
+
+  ❯ ✔ Plan  1/1 agent
+    ✔ Search  3/3 agents
+    ● Read  6/7 agents
+    ○ Check  0/0 agents
+    ○ Report  0/0 agents
+
+  ↑/↓ to select · enter for its agents · p to pause · x to
+  stop the run · s to save its script · ← for all runs ·
+  esc to close
+

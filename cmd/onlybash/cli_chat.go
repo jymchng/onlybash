@@ -129,7 +129,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.BoolVar(&bare, "bare", false, "minimal mode: no skills, project instruction files, auto-memory, configured MCP servers, permission rules except managed ones, or web tools unless --tools names them")
 		fs.BoolVar(&requireHooks, "require-hooks", false, "fail before the first model call if a configured hook would not run (not approved, changed, denied or invalid)")
 		fs.BoolVar(&noSlash, "disable-slash-commands", false, "turn off slash commands and skills: text starting with / goes to the model")
-		fs.StringVar(&effort, "effort", "", "reasoning effort for the conversation: low, medium, high, xhigh or max")
+		fs.StringVar(&effort, "effort", "", "reasoning effort for the conversation: low, medium, high, xhigh, max, or ultracode (xhigh, and workflows without being asked)")
 		fs.Var(&toolsFlag, "tools", `built-in tools to offer: "" for none, "default" for all, or names (e.g. "Bash,Edit,Read")`)
 		fs.Var(&pluginDirs, "plugin-dir", "load a plugin from this folder for this conversation, without installing it (repeatable; for plugin development)")
 		fs.Var(&addDirs, "add-dir", "another folder the file tools may use (repeatable)")
@@ -309,10 +309,15 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	default:
 		return usageError(stderr, "%s must be low, medium, high, xhigh or max, or auto to send no level", envvar.EffortLevel)
 	}
+	var ultracode *bool
+	if effort == "ultracode" {
+		on := true
+		effort, ultracode = "xhigh", &on
+	}
 	switch effort {
 	case "", "low", "medium", "high", "xhigh", "max":
 	default:
-		return usageError(stderr, "--effort must be low, medium, high, xhigh or max")
+		return usageError(stderr, "--effort must be low, medium, high, xhigh, max or ultracode")
 	}
 	if partialMessages && (!printResult || outputFormat != "stream-json") {
 		return fail(stderr, errs.Errorf("--include-partial-messages requires --print and --output-format=stream-json"))
@@ -950,6 +955,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				md["piped_input"] = "true"
 			}
 			run.Effort, run.SavedEffort, run.Model = effort, savedEffort, effectiveModel
+			run.Ultracode, run.Screen = ultracode, screen
 			run.PutEffort(md)
 			execution.Mode, execution.PermissionMode = autonomy, perm
 			if goalStart != nil {
@@ -1049,6 +1055,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		PluginDirs:           pluginDirs,
 		Tools:                toolsFlag.metadata(),
 		Effort:               effort,
+		Ultracode:            ultracode,
 		SavedEffort:          savedEffort,
 		DisableSlashCommands: noSlash,
 		MCPConfig:            mcpConfig,

@@ -11,6 +11,44 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.182] - 2026-12-25
+
+### Added
+- Restrictions written for Claude Code hold: `deniedMcpServers` and `allowedMcpServers`, `maxEffortLevel` (also per model), `permissions.blockReadsOutsideWorkingDirectories` and `permissions.blockWritesOutsideWorkingDirectories`, and in the managed settings `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `strictKnownMarketplaces` and `blockedMarketplaces`. What is still without effect is named at the start. (card #P32)
+- A call to an MCP server that takes longer than two minutes goes on in the background: the agent works on and gets the result when it is there. `/tasks` lists it, and you can stop it there. `ONLYBASH_MCP_AUTO_BACKGROUND_MS` sets another time, `0` turns it off. (card #P31)
+- MCP servers can ask you to open a link, for example to sign in at another service. You see the whole address, its host and the server's name; your browser opens it only after your yes, and a call that needed it goes on when the server says that you are finished. Only `https://`, or `http://` on this computer (card #P30)
+- Forms of MCP servers can have fields with several choices (card #P30)
+- MCP servers can ask for the project's folder and the additional folders (`roots/list`) and are told when they change (card #P30)
+- MCP servers over HTTP can say at any time that their tools changed: a stream is held open for it, and opened again with growing waits (card #P30)
+- `bareElicitationCapability` in an MCP server's entry, for older Java servers that refuse the connection otherwise (card #P30)
+- **`/deep-research`, workflows of plugins, and ultracode.** `/deep-research QUESTION` sends agents to search the web from several angles, has each claim checked three times, and reports with sources. A plugin's workflows run as `/PLUGIN:NAME`. Write `ultracode` in a prompt to ask for a workflow for that task, or turn on `/effort ultracode` to have the model plan one for every larger task; that costs far more tokens, and the footer shows it. Settings: `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` (card #P22d).
+- Hooks can call a tool of a connected MCP server (`"type": "mcp_tool"`, with `server`, `tool` and an `input` that takes values such as `${tool_input.file_path}`), or ask a model for a yes or a no (`"type": "prompt"`, with `$ARGUMENTS`, `model`, `timeout` and `continueOnBlock`; its tokens count in the session's cost). An async command with `"asyncRewake": true` tells the agent when it ends with exit code 2, and wakes an idle session. Each needs your approval, which names the server, the tool and its input, or the whole prompt; hooks of these types in a file you approved earlier wait until you approve it again. (card #P34)
+
+### Changed
+- OnlyBash offers MCP 2025-11-25 and still works with older servers; it resumes a reply whose stream the server closed. A server that has only 2026-07-28 fails with a message that says so (card #P30)
+- The first connection to an MCP server by URL is tried up to three more times when the server cannot be reached for the moment (card #P30)
+
+### Fixed
+- A subagent or teammate that was at work when the daemon was killed or restarted no longer vanishes in silence: the next turn of the conversation is told once that it was interrupted, with its name, and how `send_message` has a subagent go on.
+- **What a `--plugin-dir` folder brings is offered.** Its workflows are in the `/` menu, its agents after `@`, and its skills in `/skills`; before, only its skills and commands were in the menu (card #P22e).
+
+## [0.8.181] - 2026-12-25
+
+### Added
+- After a command that changed files, the agent is told the errors and warnings of a plugin's language server that are new. `"diagnostics": false` in the server's entry turns it off. (card #P23diag)
+- `opus`, `sonnet`, `haiku`, `fable`, `best`, `default` and `opusplan` work in `--model`, `/model`, the `model` setting and `ANTHROPIC_MODEL`. They stand for the newest such model that the provider lists; `opusplan` asks Opus in plan mode and Sonnet otherwise. (card #P25)
+- `ONLYBASH_DISABLE_1M_CONTEXT=1` counts every context window as 200,000 tokens at most. (card #P25)
+- A PNG or JPEG picture that is too large, such as a phone photo or a screenshot of a large display, is made smaller instead of refused, and a phone photo is turned upright. The agent is told how large it was. A GIF or WebP picture that is too large is still refused, with its size and the limit. (card #P29)
+- Pictures in the answer of an MCP tool, such as a screenshot, are shown to the model. (card #P29)
+
+### Changed
+- An allow rule now also covers its command behind `timeout`, `time`, `nice`, `nohup`, `stdbuf`, `command`, `builtin`, `noglob` or a harmless variable, as in Claude Code: `Bash(npm test *)` covers `timeout 30 npm test`. Behind `xargs` without options it does so only for programs that read. `Bash(npm run *)` is also `npm run` alone. `sudo`, `env` and `sh -c` are never looked past. (card #P26)
+- Automatic compaction starts 33,000 tokens before the window is full, as in Claude Code: at 367,000 tokens by default (until now 400,000) and at 967,000 with `/autocompact 1m`. A model's own window counts when it is smaller and its provider names it, Anthropic now included: at 167,000 for a model with 200,000. `/context` shows that window. Models that Anthropic lists as retired are not offered. (card #P25)
+
+### Fixed
+- A daemon that is killed just after the `task` tool said that a subagent was sent, and before it was stored, no longer loses it in silence: the next turn of the conversation is told that the subagent never started.
+- When the provider refuses a picture for its size, the picture is taken out and the turn goes on. (card #P29)
+
 ## [0.8.180] - 2026-12-25
 
 ### Added

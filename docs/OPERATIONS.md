@@ -63,6 +63,15 @@ records the calls itself. Limits:
   killed in that moment, the next turn is told that the subagent never started.
   This looks at the crashed runs and the last one before them, and not at
   teammates.
+
+**The daemon stopped while a subagent worked** (killed, or `onlybash restart`).
+The subagent is not started again. The next turn of the conversation that sent it
+is told so once, with its name, and with the session that still has its context: a
+message there (`send_message`) has it go on. What it had changed stays. The same
+holds for a teammate that was at work, and what it had claimed of the team's list
+is free again; the team itself is over. Not covered: an agent of a workflow, whose
+run has its own report, and one that worked on a later message to it. On Postgres
+a killed server's subagents are not told of; those of one that stops cleanly are.
 - If the log cannot be read, the daemon logs a warning and the turn runs
   without a notice.
 
@@ -275,7 +284,7 @@ a slow or busy machine does not fail them. `-short` skips them.
 | SSE delivery of an appended event | pushed: arrives with every timer at one hour | push, ms | PRD-002 |
 | Git processes that keep a turn's snapshots | 2: one before, one after | 2 (3 until card #357) | start of a turn |
 | Best of five starts: `version`, `-p` with a stand-in model | 2 s, 6 s (`TestStartupCeiling`, e2e) | see below | a start that waits for something |
-| Binary size, linux/amd64 | ≤ 31,000,000 B | 29,532,322 B | PRD-036, PRD-081 |
+| Binary size, linux/amd64 | ≤ 31,000,000 B | 29,769,890 B | PRD-036, PRD-081 |
 
 **Start-up** (card #357: linux/amd64, 9 runs each, a shared machine with a load
 of 9 to 10; the times vary by a factor of two and more, so read them as a size):
