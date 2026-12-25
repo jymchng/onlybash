@@ -146,6 +146,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 	if flag != nil && len(flag.Env) > 0 {
 		entries = withEnv(entries, flag.Env)
 	}
+	config.BlockMCP(dir, entries, flag) // those of --mcp-config and --plugin-dir too
 	bound, statuses := x.mcp.Tools(ctx, entries, serverDir(dir))
 	tools := make([]runtime.ExternalTool, 0, len(bound))
 	for _, b := range bound {

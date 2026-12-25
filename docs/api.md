@@ -206,7 +206,7 @@ GET /v1/mcp?project_dir=/home/me/app
 A connected server has `resources` (`uri`, `name`, `description`, `mimeType`), those a
 person can mention as `@name:uri`, and `prompts` (`name`, `description`, `arguments` with
 `name` and `required`), which run as `/name:prompt`; at most 1,000 of each.
-`state` is `connected`, `failed`, `needs-approval` or `disabled`. A project
+`state` is `connected`, `failed`, `needs-approval`, `disabled` or `blocked` (by the settings; `error` says which). A project
 server has an `approval_hash`, what an approval of it covers; one that changed
 after its approval is `needs-approval` with the reason in `error`. A connected
 server's tools reach the model as `mcp__<server>__<tool>`; the `skill` tool

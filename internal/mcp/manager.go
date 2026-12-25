@@ -21,6 +21,7 @@ const (
 	StateFailed        = "failed"
 	StateNeedsApproval = "needs-approval"
 	StateDisabled      = "disabled"
+	StateBlocked       = "blocked" // by the settings; Error says which
 )
 
 // retryAfter is how long a failed server is left alone before the next run
@@ -150,6 +151,9 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 			st.SignedIn = serverHasToken(m.home(), e.Name)
 		}
 		switch {
+		case e.Blocked != "":
+			st.State, st.Error = StateBlocked, e.Blocked
+			m.forget(&entries[i], dir, false)
 		case e.Config.Disabled:
 			st.State = StateDisabled
 			m.forget(&entries[i], dir, false)

@@ -328,6 +328,10 @@ type Entry struct {
 	ApprovalHash string `json:"approval_hash,omitempty"`
 	// Source is the file it came from.
 	Source string `json:"source,omitempty"`
+	// Managed is set for one of the managed settings.
+	Managed bool `json:"-"`
+	// Blocked says why it must not start (Policy).
+	Blocked string `json:"blocked,omitempty"`
 	// Root is the folder of the plugin it came from.
 	Root string `json:"-"`
 	// Secrets are values in Config that nobody is to see: a plugin's

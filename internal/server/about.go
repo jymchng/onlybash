@@ -30,6 +30,8 @@ func (x *extensions) about(ctx context.Context, md map[string]string, servers []
 			state = "pending"
 		case state == mcp.StateFailed && s.OAuth && !s.SignedIn:
 			state = "needs-auth"
+		case state == mcp.StateBlocked:
+			state = mcp.StateDisabled // a script knows no other word for one that is kept off
 		}
 		list = append(list, map[string]any{"name": s.Name, "status": state})
 	}

@@ -617,6 +617,20 @@ the hidden instructions). Other vendors' models are not asked about.
 {"effortLevel": "medium", "modelSettings": {"claude-opus-4-8": {"effortLevel": "xhigh"}}}
 ```
 
+#### A limit for the effort
+
+```json
+{"maxEffortLevel": "medium", "modelSettings": {"claude-sonnet-4-6": {"maxEffortLevel": "max"}}}
+```
+
+`maxEffortLevel` is the highest level that is sent, whoever asks for more: `/effort`,
+`--effort`, the variable, a skill or a subagent. In one file a model's own entry
+stands in its place (`max`: no limit). Of several files the lowest counts, a
+repository's too, so in the managed settings it holds for everyone. `/effort` and
+`/status` say what a level runs as. When nobody asks for a level, the limit itself is
+sent if the model's default may be above it: for a Claude model from `high` down, for
+others from `medium` down.
+
 The settings take `low`, `medium`, `high` and `xhigh`. `max` lasts for one
 session: choose it with `/effort max`, `--effort max` or the variable. All
 spellings of one Claude model (with a date, `[1m]` or a provider's prefix) share
@@ -1966,6 +1980,41 @@ approval (`TodoWrite`) does not ask, and is named as above. `WebFetch(domain:*.x
 match as described in Claude Code's documentation of 2026-12-23; the full
 comparison is the table in `internal/runtime/rules_table_internal_test.go`.
 
+### Keep the agent in the project
+
+```jsonc
+"permissions": {
+  "blockReadsOutsideWorkingDirectories": true,
+  "blockWritesOutsideWorkingDirectories": true
+}
+```
+
+Nothing outside the project and the folders you added (`--add-dir`, `/add-dir`,
+`additionalDirectories` in your own or managed settings) is then read or changed, in
+any permission mode, whatever an allow rule says. `true` in any file counts, a
+repository's too; a folder that only a repository adds does not. This holds for the
+file tools, `@file` and bash commands. In a command OnlyBash sees what path rules see
+(the table above), files that `*` and `?` stand for, and the folder a `cd` goes to.
+The rest of the list above is **not seen**, nor is `ls /etc` or an MCP server: to
+limit every program, turn on the [command sandbox](#command-sandbox).
+
+* What OnlyBash needs stays readable: skills, plugins, agents, commands, rules and
+  instruction files of your home folder, and the saved output of long commands.
+* The write block also refuses settings files (`settings.json`, `settings.local.json`
+  in `.onlybash` and `.claude`), since one of them could lift it. `/tmp` is outside:
+  add it with `--add-dir /tmp` if commands need it.
+* Claude Code asks about commands that read outside, and its write block leaves
+  commands alone. OnlyBash changes files with commands, so both refuse here.
+
+### Only the administrator's rules
+
+`"allowManagedPermissionRulesOnly": true` in the managed settings leaves out the
+`allow`, `ask` and `deny` rules of every other settings file and of `--settings`,
+`--allowedTools`, and the `allowed-tools` of skills and commands other than those that
+come with OnlyBash (here also of a `--plugin-dir`). Prompts then offer no rule to save.
+`--disallowedTools`, a skill's `disallowed-tools` and the folder blocks above still
+count: they only take away.
+
 ### Dangerous removals
 
 `rm` or `rmdir` on your home folder, the disk or the folder you work in is never
@@ -2171,6 +2220,10 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `model`, `fallbackModel`, `env`, `apiKeyHelper`, `availableModels` | the same |
 | `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above); `disableAutoMode` also at the top |
 | `autoMode` (`environment`, `allow`, `soft_deny`, `hard_deny`, `classifyAllShell`) | the same: [Auto mode](#auto-mode) |
+| `permissions.blockReadsOutsideWorkingDirectories`, `permissions.blockWritesOutsideWorkingDirectories` | the same, for commands too: [Keep the agent in the project](#keep-the-agent-in-the-project) |
+| `allowManagedPermissionRulesOnly` | the same, in the managed settings only: [Only the administrator's rules](#only-the-administrators-rules) |
+| `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly` | the same, except for a list of allowed servers in a repository: [Which servers may start](skills-and-mcp.md#which-servers-may-start) |
+| `strictKnownMarketplaces` (or `allowedMarketplaces`), `blockedMarketplaces` | the same, in the managed settings only; they hold for a plugin installed from an address or folder too: [plugins.md](plugins.md#what-an-administrator-allows) |
 | `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
 | `disableBundledSkills` | the same: none of the [skills that come with OnlyBash](skills-and-mcp.md#bundled-code-review-and-security-review) |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
@@ -2186,7 +2239,8 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | the same ([Screen settings](tui.md#screen-settings)); `syntaxHighlightingDisabled` has nothing to turn off |
-| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); the other fields of `modelSettings` are accepted and not used |
+| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow` is accepted and not used |
+| `maxEffortLevel`, `modelSettings.MODEL.maxEffortLevel` | the same ([A limit for the effort](#a-limit-for-the-effort)) |
 | `pluginConfigs` | the same, from your settings and the managed ones; sensitive values are kept apart ([plugins.md](plugins.md#options)) |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
@@ -2203,12 +2257,11 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 
 | Not supported | Use instead |
 | --- | --- |
-| `maxEffortLevel`, also in `modelSettings` | `effortLevel`; it can still be raised |
-| `allowedMcpServers`, `deniedMcpServers` | `permissions.deny`: `mcp__NAME` |
-| `allowManagedPermissionRulesOnly` | deny rules in the managed settings: they go before every allow rule |
+| `requiredMaximumVersion` | install the version that you allow |
 | `strictPluginOnlyCustomization` | `allowManagedHooksOnly`, `agentDefinitions: false` |
-| `permissions.blockReadsOutsideWorkingDirectories` | `permissions.deny`: `Read(~/FOLDER/**)`, or the sandbox's `denyRead` |
-| `permissions.blockWritesOutsideWorkingDirectories` | `"sandbox": {"mode": "workspace-write"}` |
+| a key for the managed settings in another file | the managed file |
+| an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
+| a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
 | a tool hook on `Edit` or `Write` | the matcher `Bash`: OnlyBash changes files with bash |
 
 

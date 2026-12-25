@@ -534,6 +534,35 @@ project and `/mcp enable NAME` on again; both take `all`. They write
 server take back the approval. `enable` does not approve one: use `/mcp approve NAME`
 after looking at it.
 
+### Which servers may start
+
+`deniedMcpServers` names servers that must not start, `allowedMcpServers` the only
+ones that may (`[]`: none), in any settings file or `--settings`. Each entry has one of:
+
+| Entry | Is about |
+| --- | --- |
+| `{"serverName": "github"}` | the server of that name; a plugin's is `plugin:PLUGIN:SERVER` |
+| `{"serverCommand": ["npx", "-y", "db-server"]}` | a stdio server with exactly this command and these arguments |
+| `{"serverUrl": "https://*.example.com/*"}` | a remote server; `*` is any text, and without a path every path counts |
+
+A denied server is not started or connected, wherever it comes from: settings,
+`.mcp.json`, a plugin, `--mcp-config`, an agent file. `/mcp` and `onlybash mcp list` show
+it as blocked, with the setting and its file, and `onlybash mcp add` refuses it.
+
+* A denial in any file counts, and goes before a list that allows. Once a list of
+  allowed servers has an entry with a command, stdio servers need a matching command;
+  the same goes for addresses and remote servers. A name is then not enough.
+* The lists of your own and the managed settings add up. With
+  `"allowManagedMcpServersOnly": true` in the managed settings only the list there
+  allows; without a list there every server may start. Servers of the managed settings
+  need no entry.
+* **Different from Claude Code:** a list of allowed servers that comes with a
+  repository counts only where neither you nor the administrator has one. It can take
+  servers away, not add any.
+* A name is only a label: anyone can give it to another server. To hold a server to
+  what it is, use its command or address. The lists are about MCP servers; a command
+  that the agent runs is not one.
+
 ### Questions of a server
 
 A server can ask you something while it works on a call, such as a branch or a date.

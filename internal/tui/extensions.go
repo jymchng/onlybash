@@ -384,6 +384,8 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 			}
 		case mcp.StateDisabled:
 			state = st.dim.Render("disabled")
+		case mcp.StateBlocked:
+			state = st.red.Render(truncate("✘ "+s.Error, max(10, width-nameW-20)))
 		default:
 			if s.OAuth && !s.SignedIn {
 				state = st.yellow.Render("sign-in required") + st.dim.Render(" · onlybash mcp login "+s.Name)
@@ -407,6 +409,10 @@ func (m *model) switchMCP(verb, name string) tea.Cmd {
 			continue
 		}
 		known = true
+		if s.State == mcp.StateBlocked {
+			problems = append(problems, mcp.ErrBlocked(s.Name, s.Error).Error())
+			continue
+		}
 		on := verb == "enable"
 		if verb == "reconnect" || on != (s.State == mcp.StateDisabled || s.State == mcp.StateNeedsApproval) {
 			continue
