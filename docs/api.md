@@ -302,10 +302,9 @@ retained window the response starts with one synthetic `events.gap` event
 (`data.requested_after`, `data.oldest_seq`). It is never stored and has no
 `event_id`.
 
-The `task` tool takes `agent_id`, `input`, an optional `description` (a 3-5
-word label shown to the operator) and an optional `wait` (default `true`). A
-background spawn (`wait: false`) reports `Backgrounded agent (↓ to manage · …)`
-as its tool result summary; a waited-on child reports `Done`.
+The `task` tool takes `agent_id`, `input` and an optional `description` (a 3-5
+word label shown to the operator). It returns at once: see
+[Subagent lifecycle events](#subagent-lifecycle-events).
 
 `/v1/tasks/{task_id}/subagents` returns every task whose `parent_task_id` is
 the given task — the children an agent created through the `task` tool. A task
@@ -332,7 +331,7 @@ fails before a model is asked.
 ```json
 POST /v1/agents/research-agent/tasks
 { "input": "Compare vision-language models released in 2026", "execution": { "mode": "adaptive" } }
-→ 202 { "task_id": "tsk_...", "state": "CREATED" }
+→ 202 { "task_id": "tsk_...", "state": "ACCEPTED" }
 ```
 
 Learned project notes are available to the model through `auto_memory` on
@@ -455,8 +454,7 @@ or replaced there means another terminal cleared it, and the loop stops.
 
 ## Workflow runs (`/goal-max`)
 
-PRD-024. Goal-max is no longer behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW`
-(the variable is gone). A session without a run sees no phase tool, phase
+PRD-024. A session without a run sees no phase tool, phase
 prompt or workflow event.
 
 | Route | Does |
@@ -540,6 +538,9 @@ and the server drops its log.
 | `GET` | `/v1/sessions/{session_id}/team-tasks` | The task list the conversation shares with its agents: `{"tasks":[{"id":"1","subject":…,"status":"pending\|in_progress\|completed","owner":…,"blocked_by":["2"]}]}`; `blocked_by` has only unfinished tasks. Empty while agent teams are off. The notice `team.tasks` says that it changed. |
 | `GET` | `/v1/shells/{shell_id}` | One shell, with `output` (stdout and stderr interleaved, last 1 MiB), `output_bytes` (written so far) and `output_path` (complete output, when it outgrew the result). `?offset=N[&max_bytes=M]` returns only the output written since byte N, with `next_offset` and `gap` (output before it was dropped from the 1 MiB log). |
 | `POST` | `/v1/shells/{shell_id}/kill` | Stop it; the next turn hears "stopped by the user". |
+| `POST` | `/v1/shells/{shell_id}/pause`, `/resume` | For the run of a [workflow](workflows.md): end it to go on later, and start a run that goes on from it (the answer is the new shell). `409` when it still runs, finished, or went on already. |
+| `POST` | `/v1/shells/{shell_id}/agents/{agent}/restart` | Have a running agent of a workflow begin again. |
+| `POST` | `/v1/shells/{shell_id}/save` | Keep a workflow's script: `{"project": true}` in the project, else in the person's own folder; `"overwrite": true` replaces another one. Answer: `path`, and `exists: true` when another is there and nothing was saved. |
 | `POST` | `/v1/tasks/{task_id}/background` | Move the shells the task's turn waits on to the background (`ctrl+b`, and send now `ctrl+x ctrl+s` so the turn reaches its next tool boundary): `{"backgrounded":1}`. The shell keeps running; the waiting tool returns "manually backgrounded". |
 
 ## Cleanup
@@ -599,7 +600,7 @@ A run's task has the metadata `schedule_id`.
 
 A schedule with `reminder` was made by the model of the session `session_id`:
 `set`, or `wake` for the next turn of a `/loop` that sets its own pace. It runs only
-while the session is open, does not count among the 50, and is removed after its last
+while the session is open (`status_reason` says when it is not), does not count among the 50, and is removed after its last
 run. Its tasks also have the metadata `reminder`. No request can set the field.
 
 ## Approvals
@@ -779,7 +780,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -863,7 +864,9 @@ absent when the provider does not say; the TUI's `/usage` sums them into the sha
 `effort` (the level asked for, may be empty) say whose cache that is;
 `effort_refused` is `true` when the provider takes no level for the model.
 
-`context.compacted` says the conversation was replaced by a summary:
+`context.compacting` (`trigger`, `context_tokens`) says that a summary is being made;
+`context.compact_failed` (`trigger`, `error`) that it did not work and the conversation
+stays as it was. `context.compacted` says the conversation was replaced by a summary:
 `trigger` (`auto` or `overflow`), `tokens_before`, `tokens_after`,
 `autocompact_tokens`, `method` (`warm` when the summary came from a request
 that reuses the cached prompt, else `text`), `kept_entries` (recent messages
@@ -986,6 +989,11 @@ to their width). For shell tools `tool.end` carries `summary` (the first
 stdout line, `(No output)`, or `Error: Exit code N`), `output` (up to 12
 further stdout lines), `stderr` (stderr lines, at least the first two) and
 `more` (lines left out).
+
+When a call names files that rules or instruction files of folders below are
+for, `output` ends with a line `Loaded <path>` for each file that loaded with
+it. Their text is in `project_instructions` of the tool result; the transcript
+entry records their paths in `instructions`.
 
 When a rule, a mode, a hook or the person did not let a call run, its
 `tool.end` has `refused`: what the model was told. `refused_by_hook` is `true`
@@ -1453,7 +1461,7 @@ tokens, cost_usd, started_at, updated_at, spawned_by}` from the store, with
 no model call. `output` adds the last `limit` (default 20, at most 200)
 transcript entries, each cut to 2000 bytes, and `last_result` /
 `last_error`. `stop` cancels the session's running turns (the session stays;
-`onlybash rm` deletes it). `list` returns `sessions[]` and `count`.
+`DELETE /v1/sessions/{id}` deletes it). `list` returns `sessions[]` and `count`.
 `hosts` returns the remote hosts with `{name, description, status,
 allow_spawn, max_sessions, running}` (no URL, no token). A session on a
 host is named `<host>:<name|id>`; `status`, `output` and `stop` read and

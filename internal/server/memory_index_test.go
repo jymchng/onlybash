@@ -60,7 +60,7 @@ func TestInstructionIndexInRuns(t *testing.T) {
 	write(".onlybash/settings.json", `{"instructionIndex": false}`)
 	run("tsk_index_3", map[string]string{})
 
-	const line = "- \"services/billing/AGENTS.md\" (services/billing/): Billing service\n"
+	const line = "- \"services/billing/AGENTS.md\"\n"
 	reqs := p.Requests()
 	if len(reqs) != 4 {
 		t.Fatalf("%d requests", len(reqs))

@@ -283,7 +283,7 @@ func (m *model) renderMemorySheet(width int) string {
 		if k := i - (len(p.files) - len(p.indexed)); k >= 0 {
 			name, detail = stripANSI(p.indexed[k].Path), []string{p.indexed[k].Scope}
 			if k >= p.shown {
-				detail[0] += " · not shown to the model"
+				detail[0] += " · not listed in the prompt"
 			}
 		} else if about := p.about[i]; about != "" {
 			detail = []string{about, f.Path()}
@@ -325,7 +325,7 @@ func (m *model) renderMemorySheet(width int) string {
 	}
 	for j, text := range rows {
 		if k := first + j - (len(p.files) - len(p.indexed)); k == 0 || k > 0 && j == 0 && first+j < len(p.files) {
-			b.WriteString("  " + st.bold.Render("Indexed (read on demand)") + "\n")
+			b.WriteString("  " + st.bold.Render("For some files (load when one is used)") + "\n")
 		}
 		b.WriteString(text)
 	}

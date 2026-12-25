@@ -65,6 +65,8 @@ type replyFacts struct {
 	cutOff bool
 	// repeats are the counts to report, by tool call id.
 	repeats map[string]int
+	// brought are the instruction files that its calls have added so far.
+	brought map[string]bool
 }
 
 // readReply collects the facts of a reply, in call order.

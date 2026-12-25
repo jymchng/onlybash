@@ -52,6 +52,15 @@ type Runner struct {
 	// calls. It must not block.
 	Queued func(Call)
 
+	// Saved are the answers of an earlier run. An agent() call that has one is
+	// not made; Reused tells of it, after Queued.
+	Saved  []Answer
+	Reused func(Call, json.RawMessage)
+	// Answered tells of each answer that the script gets, a saved one too, in
+	// their order: what Saved is for the next run. null and errors are not
+	// among them. It must not block.
+	Answered func(Answer)
+
 	AtOnce int // agents at the same time; 0: 16
 
 	// Compute is how long the script may work without waiting for an agent;
@@ -117,6 +126,8 @@ type run struct {
 	slots  chan struct{}
 	agents sync.WaitGroup
 
+	replay *replay
+
 	in      io.WriteCloser
 	writing sync.Mutex
 
@@ -164,6 +175,9 @@ func (r *run) do(src string, args json.RawMessage) (json.RawMessage, error) {
 			killGroup(cmd.Process)
 		}
 	}
+	r.replay = newReplay(r.Saved, func(a Answer) { r.send(Order{ID: a.ID, Value: a.Value}, a.Key) })
+	go r.replay.run()
+	defer r.replay.close()
 	stop := context.AfterFunc(r.ctx, func() { end("it was stopped") })
 	defer stop()
 	tooLong := fmt.Sprintf("it computed for more than %s without waiting for an agent", r.Compute)
@@ -174,7 +188,7 @@ func (r *run) do(src string, args json.RawMessage) (json.RawMessage, error) {
 
 	// On a goroutine of its own: an engine that does not read must not hold
 	// up what ends it.
-	go r.send(Order{Script: src, Args: args, Memory: r.Memory})
+	go r.send(Order{Script: src, Args: args, Memory: r.Memory}, "")
 	value, err := r.listen(bufio.NewReaderSize(out, 64<<10))
 	if err != nil {
 		end("")
@@ -221,6 +235,11 @@ func gone(err error, stderr string) error {
 		return errs.Errorf("the workflow script was ended: it is nested too deeply")
 	}
 	slog.Warn("workflow engine ended", "err", err, "stderr", stderr)
+	// A crash of Go's own runtime, outside every goroutine. The collector does
+	// that when the system refuses it memory: it does not check each answer.
+	if strings.HasPrefix(stderr, "SIGSEGV") && strings.Contains(stderr, "\ngoroutine 0 ") {
+		return errs.Errorf("the workflow script was ended: %s", outOfMemory)
+	}
 	return errs.Errorf("the workflow engine ended by itself: %v", err)
 }
 
@@ -248,6 +267,7 @@ func (r *run) listen(out *bufio.Reader) (json.RawMessage, error) {
 			r.mu.Lock()
 			if m.Seen == r.sent {
 				r.clock.Stop()
+				r.replay.waits(true)
 			}
 			r.mu.Unlock()
 		case KindError:
@@ -289,12 +309,19 @@ func (r *run) call(m Report) error {
 	c := Call{ID: m.ID, Prompt: m.Prompt, Phase: m.Phase}
 	if len(m.Options) > 0 {
 		if err := json.Unmarshal(m.Options, &c.Options); err != nil {
-			go r.send(Order{ID: m.ID, Error: "agent(): " + optionProblem(err)})
+			go r.send(Order{ID: m.ID, Error: "agent(): " + optionProblem(err)}, "")
 			return nil
 		}
 	}
 	if r.Queued != nil {
 		r.Queued(c)
+	}
+	key := callKey(m)
+	if a, ok := r.replay.call(m.ID, key); ok {
+		if r.Reused != nil {
+			r.Reused(c, a.Value)
+		}
+		return nil
 	}
 	r.agents.Go(func() {
 		select {
@@ -311,7 +338,7 @@ func (r *run) call(m Report) error {
 		case len(value) > MaxResult:
 			o.Error, o.Value = fmt.Sprintf("the answer is longer than %d bytes", MaxResult), nil
 		}
-		r.send(o)
+		r.send(o, key)
 	})
 	return nil
 }
@@ -331,10 +358,12 @@ func firstNonEmpty(a, b string) string {
 	return b
 }
 
-func (r *run) send(o Order) {
+// send tells the engine something; key is the call's that o answers.
+func (r *run) send(o Order, key string) {
 	b, err := json.Marshal(o)
 	if err != nil { // a value that is no JSON
-		b, _ = json.Marshal(Order{ID: o.ID, Error: "the answer is not JSON"})
+		o = Order{ID: o.ID, Error: "the answer is not JSON"}
+		b, _ = json.Marshal(o)
 	}
 	r.writing.Lock()
 	defer r.writing.Unlock()
@@ -342,7 +371,11 @@ func (r *run) send(o Order) {
 		r.mu.Lock()
 		r.sent++
 		r.clock.Reset(r.Compute)
+		r.replay.waits(false)
 		r.mu.Unlock()
+		if r.Answered != nil && o.Error == "" && len(o.Value) > 0 && string(o.Value) != "null" {
+			r.Answered(Answer{o.ID, key, o.Value})
+		}
 	}
 	_, _ = r.in.Write(append(b, '\n')) // an engine that is gone is noticed elsewhere
 }

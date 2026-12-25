@@ -88,8 +88,10 @@ choose; with several, `onlybash config set provider NAME` does. If something
 fails, the message says what to run, and `onlybash doctor` tests the key and the
 connection.
 
-Bare `onlybash` opens the TUI. A per-user daemon starts on demand and keeps your
-conversations available after you close the client.
+Bare `onlybash` opens the TUI. In a git repository it asks once whether you
+trust it; `--bg` needs that answer too (`onlybash trust`). A per-user daemon
+starts on demand and keeps your conversations available after you close the
+client.
 
 | Task | Command |
 | --- | --- |
@@ -115,22 +117,25 @@ Three ideas, one binary:
 
 ## Tools
 
-Exactly these, plus any MCP servers you add:
+The main ones. [The reference](docs/reference.md#tools) has all of them; MCP servers add their own.
 
 | Tool | Purpose |
 | --- | --- |
 | `bash`, `shell_output`, `kill_shell` | Run a command (and read, create and change files), read or stop a background one |
-| `transcript` | Edit the model's own working memory |
-| `task` | Delegate to a narrower child agent |
-| `send_message` | Message another session |
-| `ask_user_question` | Ask a human instead of guessing |
+| `view_image` | Look at a picture, a PDF file or a notebook |
+| `transcript`, `todo_write`, `auto_memory` | Edit the model's own working memory, keep a task list, save notes about the project |
+| `task`, `spawn_session`, `send_message` | Start a subagent or another session, and write to them |
+| `ask_user_question`, `enter_plan_mode`, `exit_plan_mode` | Ask you instead of guessing; plan before a larger change |
+| `enter_worktree`, `exit_worktree` | Work in a git worktree and come back |
 | `web_fetch`, `web_search` | Read a URL, search the web |
-| `skill` | Load a project `SKILL.md` |
+| `skill`, `reminder` | Load a `SKILL.md`; look again later (`/loop`) |
+
+There is no tool to edit files: the agent changes them with `bash`.
 
 ## Configuration
 
 Settings live in `~/.onlybash` and follow Claude Code's `settings.json` format,
-layered user → project → managed, with `ONLYBASH_*` environment variables
+layered user → project → local → managed, with `ONLYBASH_*` environment variables
 winning. Providers are data: an entry under `"providers"` with an `api`, a
 `baseUrl` and a key.
 
@@ -144,8 +149,9 @@ winning. Providers are data: an entry under `"providers"` with an `api`, a
 }
 ```
 
-22 providers are built in — Anthropic, OpenAI, ChatGPT, Gemini, xAI, OpenRouter,
-Azure, Ollama, LM Studio, vLLM and more.
+21 providers are built in: Anthropic, OpenAI, ChatGPT, Gemini, xAI, OpenRouter,
+Azure, Ollama, LM Studio, vLLM and more. A local server that runs shows up in
+`/model` by itself.
 
 **Guides:** [setup recipes](docs/config-guide.md) ·
 [questions answered](docs/guides/questions-answered.md) ·
@@ -155,7 +161,8 @@ Azure, Ollama, LM Studio, vLLM and more.
 
 ## Skills and MCP
 
-Claude Code's skill and MCP files work unchanged.
+OnlyBash reads Claude Code's skills, commands, subagents and `.mcp.json`.
+[What is the same and what is not](docs/parity.md).
 
 ```sh
 onlybash mcp add files npx -y @modelcontextprotocol/server-filesystem .
@@ -165,9 +172,12 @@ onlybash skills
 
 ## Documentation
 
+[All documents](docs/README.md) · [Commands and tools](docs/reference.md) ·
+[TUI](docs/tui.md) · [Configuration](docs/configuration.md) ·
+[Permissions](docs/configuration.md#permissions) ·
+[Compared with Claude Code](docs/parity.md) ·
 [Architecture](docs/ARCHITECTURE.md) · [API](docs/api.md) ·
-[Protocol](docs/protocol.md) · [TUI](docs/tui.md) ·
-[Configuration](docs/configuration.md) · [Deployment](docs/DEPLOYMENT.md) ·
+[Protocol](docs/protocol.md) · [Deployment](docs/DEPLOYMENT.md) ·
 [Contributing](CONTRIBUTING.md)
 
 ## License

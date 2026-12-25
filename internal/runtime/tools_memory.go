@@ -21,6 +21,10 @@ const NoRoom = "no room left for instructions"
 // loadInstructions reads the run's instruction files and what they import.
 // An import is a read like any other: the rules for it and the sandbox hold.
 func loadInstructions(ctx context.Context, cfg *Config) []memory.Loaded {
+	return memory.Load(ctx, cfg.MemoryFiles, instructionImports(cfg))
+}
+
+func instructionImports(cfg *Config) memory.Imports {
 	im := cfg.MemoryImports
 	own := im.Refuse
 	im.Refuse = func(path string) string {
@@ -34,7 +38,7 @@ func loadInstructions(ctx context.Context, cfg *Config) []memory.Loaded {
 		}
 		return cfg.Rules.refusesRead(path, cfg.Workspace)
 	}
-	return memory.Load(ctx, cfg.MemoryFiles, im)
+	return im
 }
 
 // ProjectInstructions is what a run in dir would load, for /memory, /status

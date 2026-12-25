@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-1631-gc47786fb…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/demo/proj
+
+❯ Please use a workflow for issues 12, 14 and 21
+
+● Workflow(triage)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 1s, used 1 tool
+
+● The workflow runs in the background; its answer comes
+  here.
+
+✻ Brewed for 1s · 2.2k tokens · 1 workflow still running
+
+● Workflow "triage" is paused · p in /workflows goes on
+
+────────────────────────────────────────────────────────────
+  ● triage · running · 2/3 agents · 14s
+
+  Save as /triage
+  ❯ /var/tmp/demo/proj/.claude/workflows/triage.js
+    this project, for everyone who clones it
+    /var/tmp/demo/home/.claude/workflows/triage.js
+    only you, in every project
+
+  Another workflow is in that file. Enter replaces it.
+
+  tab to switch · enter to save · esc to go back
+

@@ -29,7 +29,26 @@ type runSheet struct {
 	inside bool
 	agent  int // the open agent's ID, 0 for none
 	scroll int
+	filter string // the state of the agents that are shown, "" for all
+	save   *runSave
+	note   string // what became of the last key
+	failed string // why it did nothing
 	err    string
+}
+
+// runSave is the question where to keep a run's script.
+type runSave struct {
+	project bool
+	exists  bool // another workflow is in the file: enter replaces it
+}
+
+// runNoteMsg is what became of p, r or s; run is to be shown now, if any.
+type runNoteMsg struct {
+	note   string
+	run    string
+	exists bool
+	saved  bool // there is a new /NAME
+	err    error
 }
 
 // workflowStarted is the result row of a call that started a run.
@@ -40,7 +59,7 @@ const noPhase = "Agents" // those that the script started before any phase()
 // allRuns are the session's runs, the newest first.
 func (m *model) allRuns() (out []client.Shell) {
 	for _, s := range m.shells {
-		if s.Workflow != nil {
+		if s.Workflow != nil && s.Workflow.ResumedAs == "" { // the run that went on stands for it
 			out = append(out, s)
 		}
 	}
@@ -129,11 +148,16 @@ func phasesOf(w *client.WorkflowRun) (out []phaseCount) {
 	for _, a := range w.Agents {
 		i := add(agentPhase(a))
 		out[i].all++
-		if a.EndedAt != nil {
+		if agentDone(w, a) {
 			out[i].done++
 		}
 	}
 	return out
+}
+
+// agentDone: one that ended with a run that was stopped is not done.
+func agentDone(w *client.WorkflowRun, a client.WorkflowAgent) bool {
+	return a.EndedAt != nil && (w.Error == "" || a.State != "killed")
 }
 
 func agentPhase(a client.WorkflowAgent) string {
@@ -152,6 +176,28 @@ func agentsIn(w *client.WorkflowRun, phase string) (out []client.WorkflowAgent) 
 	return out
 }
 
+// shownAgents are the agents of the open phase that the filter leaves.
+func (r *runSheet) shownAgents(w *client.WorkflowRun) []client.WorkflowAgent {
+	in := agentsIn(w, r.phase)
+	if r.filter == "" {
+		return in
+	}
+	return slices.DeleteFunc(in, func(a client.WorkflowAgent) bool { return a.State != r.filter })
+}
+
+// nextFilter goes to the next state that an agent of the phase has.
+func (r *runSheet) nextFilter(w *client.WorkflowRun) {
+	states := []string{"", "running", "queued", "completed", "failed", "killed"}
+	at := slices.Index(states, r.filter)
+	for _, s := range states[at+1:] {
+		if slices.ContainsFunc(agentsIn(w, r.phase), func(a client.WorkflowAgent) bool { return a.State == s }) {
+			r.filter, r.cursor = s, 0
+			return
+		}
+	}
+	r.filter, r.cursor = "", 0
+}
+
 // runLine is a run in one line.
 func runLine(s *client.Shell, now time.Time) string {
 	w := s.Workflow
@@ -161,11 +207,15 @@ func runLine(s *client.Shell, now time.Time) string {
 	}
 	done := 0
 	for _, a := range w.Agents {
-		if a.EndedAt != nil {
+		if agentDone(w, a) {
 			done++
 		}
 	}
-	line := fmt.Sprintf("%s · %s · %d/%s · %s", w.Name, runState(s.State), done, plural(len(w.Agents), "agent", "agents"),
+	state := runState(s.State)
+	if w.Paused {
+		state = "paused"
+	}
+	line := fmt.Sprintf("%s · %s · %d/%s · %s", w.Name, state, done, plural(len(w.Agents), "agent", "agents"),
 		shortDuration(end.Sub(s.StartedAt).Round(time.Second)))
 	if w.Tokens > 0 {
 		line += " · " + humanTokens(w.Tokens) + " tokens"
@@ -196,10 +246,14 @@ func (m *model) handleRunsKey(msg tea.KeyMsg) tea.Cmd {
 	case r.loaded != nil:
 		w = r.loaded.Workflow
 		if n = len(phasesOf(w)); r.inside {
-			n = len(agentsIn(w, r.phase))
+			n = len(r.shownAgents(w))
 		}
 	}
 	r.cursor = max(0, min(r.cursor, n-1))
+	r.note, r.failed = "", ""
+	if r.save != nil {
+		return m.handleRunSaveKey(key, w)
+	}
 	switch key {
 	case "esc", "ctrl+c":
 		m.runs = nil
@@ -208,6 +262,7 @@ func (m *model) handleRunsKey(msg tea.KeyMsg) tea.Cmd {
 		case r.agent != 0:
 			r.agent, r.scroll = 0, 0
 		case r.inside:
+			r.filter = ""
 			r.inside, r.cursor = false, max(0, slices.IndexFunc(phasesOf(w), func(p phaseCount) bool { return p.title == r.phase }))
 		case r.run != "":
 			at := r.run
@@ -234,12 +289,31 @@ func (m *model) handleRunsKey(msg tea.KeyMsg) tea.Cmd {
 			*r = runSheet{run: id}
 			return m.loadRun(id)
 		case r.inside:
-			r.agent, r.scroll = agentsIn(w, r.phase)[r.cursor].ID, 0
+			r.agent, r.scroll = r.shownAgents(w)[r.cursor].ID, 0
 		default:
 			r.phase, r.inside, r.cursor = phasesOf(w)[r.cursor].title, true, 0
 		}
 	case "x":
 		return m.stopInRun(w)
+	case "f":
+		if r.inside && r.agent == 0 {
+			r.nextFilter(w)
+		}
+	case "p":
+		if w != nil {
+			return m.pauseOrResume(r.loaded)
+		}
+	case "r":
+		if a := r.selected(w); a != nil && a.State == "running" {
+			id, n := r.run, a.ID
+			return m.onRun(func(ctx context.Context, c *client.Client) runNoteMsg {
+				return runNoteMsg{run: id, note: "It begins again.", err: c.RestartRunAgent(ctx, id, n)}
+			})
+		}
+	case "s":
+		if w != nil && w.SaveTo != nil {
+			r.save = &runSave{project: w.SaveTo.Project != ""}
+		}
 	}
 	return nil
 }
@@ -259,15 +333,11 @@ func (m *model) stopInRun(w *client.WorkflowRun) tea.Cmd {
 	if !r.inside {
 		return m.killShell(r.run)
 	}
-	in := agentsIn(w, r.phase)
-	i := r.cursor
-	if r.agent != 0 {
-		i = slices.IndexFunc(in, func(a client.WorkflowAgent) bool { return a.ID == r.agent })
-	}
-	if i < 0 || i >= len(in) || in[i].TaskID == "" || in[i].EndedAt != nil {
+	a := r.selected(w)
+	if a == nil || a.TaskID == "" || a.EndedAt != nil {
 		return nil
 	}
-	task, run := in[i].TaskID, r.run
+	task, run := a.TaskID, r.run
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -277,6 +347,133 @@ func (m *model) stopInRun(w *client.WorkflowRun) tea.Cmd {
 		s, err := c.GetShell(ctx, run)
 		return shellDetailMsg{id: run, shell: s, err: err}
 	}
+}
+
+// selected is the open agent, or the one under the cursor.
+func (r *runSheet) selected(w *client.WorkflowRun) *client.WorkflowAgent {
+	if w == nil || !r.inside {
+		return nil
+	}
+	in := r.shownAgents(w)
+	i := r.cursor
+	if r.agent != 0 {
+		in = w.Agents
+		i = slices.IndexFunc(in, func(a client.WorkflowAgent) bool { return a.ID == r.agent })
+	}
+	if i < 0 || i >= len(in) {
+		return nil
+	}
+	return &in[i]
+}
+
+// onRun asks the daemon for something about a run.
+func (m *model) onRun(do func(context.Context, *client.Client) runNoteMsg) tea.Cmd {
+	c := m.opts.Client
+	if c == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		return do(ctx, c)
+	}
+}
+
+func (m *model) pauseOrResume(s *client.Shell) tea.Cmd {
+	id := s.ID
+	switch {
+	case s.State == "running":
+		return m.onRun(func(ctx context.Context, c *client.Client) runNoteMsg {
+			return runNoteMsg{run: id, note: "Paused. p goes on; finished agents keep their answers.", err: c.PauseRun(ctx, id)}
+		})
+	case s.Workflow.Resumable:
+		return m.onRun(func(ctx context.Context, c *client.Client) runNoteMsg {
+			next, err := c.ResumeRun(ctx, id)
+			if err != nil {
+				return runNoteMsg{run: id, err: err}
+			}
+			return runNoteMsg{run: next.ID, note: "It goes on."}
+		})
+	}
+	return nil
+}
+
+// ranOnRun shows what became of p, r or s.
+func (m *model) ranOnRun(msg runNoteMsg) tea.Cmd {
+	r := m.runs
+	var cmds []tea.Cmd
+	if msg.saved && msg.err == nil {
+		cmds = append(cmds, m.loadSkills(false))
+	}
+	if r == nil {
+		return tea.Batch(cmds...)
+	}
+	r.note = msg.note
+	switch {
+	case msg.exists:
+		r.note = ""
+		if r.save != nil {
+			r.save.exists = true
+		}
+	case msg.err != nil:
+		r.note, r.failed = "", m.errText(msg.err, "")
+	default:
+		r.save = nil
+	}
+	cmds = append(cmds, m.pollShells(), m.scheduleShellPoll())
+	if msg.run != "" && r.run != "" {
+		r.run = msg.run
+		cmds = append(cmds, m.loadRun(msg.run))
+	}
+	return tea.Batch(cmds...)
+}
+
+// handleRunSaveKey is a key while the question where to save is open.
+func (m *model) handleRunSaveKey(key string, w *client.WorkflowRun) tea.Cmd {
+	r := m.runs
+	switch key {
+	case "esc", "ctrl+c", "left":
+		r.save = nil
+	case "tab", "up", "down":
+		if w.SaveTo.Project != "" && w.SaveTo.User != "" {
+			r.save.project, r.save.exists = !r.save.project, false
+		}
+	case "enter":
+		id, project, replace, name := r.run, r.save.project, r.save.exists, w.Name
+		return m.onRun(func(ctx context.Context, c *client.Client) runNoteMsg {
+			path, exists, err := c.SaveRun(ctx, id, project, replace)
+			return runNoteMsg{run: id, exists: exists, saved: !exists, err: err, note: "Saved as " + path + ". /" + name + " starts it."}
+		})
+	}
+	return nil
+}
+
+// runSaveLines is that question.
+func runSaveLines(st *styles, s *runSave, w *client.WorkflowRun, width int) (out []string) {
+	out = append(out, st.bold.Render("Save as /"+shownText(w.Name)))
+	for _, p := range []struct {
+		project    bool
+		path, what string
+	}{{true, w.SaveTo.Project, "this project, for everyone who clones it"}, {false, w.SaveTo.User, "only you, in every project"}} {
+		if p.path == "" {
+			continue
+		}
+		mark, show := "  ", func(s string) string { return s }
+		if p.project == s.project {
+			mark, show = st.cyan.Render("❯")+" ", func(s string) string { return st.cyan.Render(s) }
+		}
+		for i, l := range wrapText(shownText(p.path), max(10, width-6)) {
+			if i > 0 {
+				mark = "  "
+			}
+			out = append(out, mark+show(l))
+		}
+		out = append(out, "  "+st.dim.Render(p.what))
+	}
+	if s.exists {
+		out = append(out, "", st.yellow.Render("Another workflow is in that file. Enter replaces it."))
+	}
+	return out
 }
 
 func (m *model) renderRunsSheet(width int) string {
@@ -341,6 +538,13 @@ func (m *model) renderRunsSheet(width int) string {
 		w := s.Workflow
 		live := s.State == "running"
 		out.WriteString("  " + runMark(st, s.State) + " " + truncate(shownText(runLine(s, time.Now())), max(10, width-5)) + "\n\n")
+		if r.save != nil && w.SaveTo != nil {
+			for _, l := range runSaveLines(st, r.save, w, width) {
+				out.WriteString("  " + l + "\n")
+			}
+			hint = "tab to switch · enter to save · esc to go back"
+			break
+		}
 		if r.agent != 0 {
 			i := slices.IndexFunc(w.Agents, func(a client.WorkflowAgent) bool { return a.ID == r.agent })
 			if i < 0 {
@@ -348,26 +552,30 @@ func (m *model) renderRunsSheet(width int) string {
 				break
 			}
 			a := w.Agents[i]
-			out.WriteString("  " + st.bold.Render(truncate(shownText(a.Label), max(10, width-4))) + "\n")
+			out.WriteString("  " + st.bold.Render(truncate(shownText(agentName(a)), max(10, width-4))) + "\n")
 			line(st.dim.Render(agentFacts(a, time.Now())))
 			out.WriteString("\n")
 			box(slices.Concat([]string{st.bold.Render("Prompt")}, textLines(a.Prompt, width-4),
 				[]string{"", st.bold.Render("Result")}, textLines(resultOf(a), width-4)), max(5, room-3))
 			hint = "↑/↓ to scroll · ← to go back · esc to close"
 			if live && a.EndedAt == nil && a.TaskID != "" {
-				hint = "↑/↓ to scroll · x to stop it · ← to go back · esc to close"
+				hint = "↑/↓ to scroll · x to stop it · r to start it again · ← to go back · esc to close"
 			}
 			break
 		}
 		if r.inside {
-			in := agentsIn(w, r.phase)
-			out.WriteString("  " + st.bold.Render(truncate(shownText(r.phase), max(10, width-4))) + "\n")
+			in := r.shownAgents(w)
+			title := shownText(r.phase)
+			if r.filter != "" {
+				title += " · only " + runState(r.filter)
+			}
+			out.WriteString("  " + st.bold.Render(truncate(title, max(10, width-4))) + "\n")
 			rows(len(in), func(i int) {
-				row(i, runMark(st, in[i].State), shownText(in[i].Label)+" · "+agentFacts(in[i], time.Now()))
+				row(i, runMark(st, in[i].State), shownText(agentName(in[i]))+" · "+agentFacts(in[i], time.Now()))
 			})
-			hint = "↑/↓ to select · enter for its prompt and result · x to stop it · ← to go back · esc to close"
+			hint = "↑/↓ to select · enter for its prompt and result · x to stop it · r to start it again · f to filter · ← to go back · esc to close"
 			if !live {
-				hint = "↑/↓ to select · enter for its prompt and result · ← to go back · esc to close"
+				hint = "↑/↓ to select · enter for its prompt and result · f to filter · ← to go back · esc to close"
 			}
 			break
 		}
@@ -379,12 +587,17 @@ func (m *model) renderRunsSheet(width int) string {
 				state = "completed"
 			case p.all > 0 && live:
 				state = "running"
+			case p.all > 0:
+				state = "killed"
 			}
 			row(i, runMark(st, state), fmt.Sprintf("%s  %d/%s", shownText(p.title), p.done, plural(p.all, "agent", "agents")))
 		})
 		if end := w.Result + w.Error; end != "" {
 			title := "Result"
-			if w.Error != "" {
+			switch {
+			case w.Paused:
+				title = "Paused"
+			case w.Error != "":
 				title = "It did not finish"
 			}
 			out.WriteString("\n  " + st.bold.Render(title) + "\n")
@@ -397,13 +610,28 @@ func (m *model) renderRunsSheet(width int) string {
 				out.WriteString("  " + l + "\n")
 			}
 		}
-		hint = "↑/↓ to select · enter for its agents · ← for all runs · esc to close"
-		if live {
-			hint = "↑/↓ to select · enter for its agents · x to stop the run · ← for all runs · esc to close"
+		hint = "↑/↓ to select · enter for its agents"
+		switch {
+		case live:
+			hint += " · p to pause · x to stop the run"
+		case w.Resumable:
+			hint += " · p to go on"
+		}
+		if w.SaveTo != nil && w.SaveTo.Project+w.SaveTo.User != "" {
+			hint += " · s to save its script"
+		}
+		hint += " · ← for all runs · esc to close"
+	}
+	if r.note != "" {
+		out.WriteString("\n")
+		for _, l := range textLines(r.note, width-4) {
+			out.WriteString("  " + st.green.Render(l) + "\n")
 		}
 	}
-	if r.err != "" {
-		out.WriteString("\n" + errorRows(st, r.err, width))
+	for _, err := range []string{r.failed, r.err} {
+		if err != "" {
+			out.WriteString("\n" + errorRows(st, err, width))
+		}
 	}
 	out.WriteString("\n")
 	for _, l := range wrapText(hint, max(10, width-4)) {
@@ -425,6 +653,9 @@ func runNotice(s *client.Shell) core.Notice {
 	n := core.Notice{Text: fmt.Sprintf("Workflow %q finished", s.Workflow.Name), State: "completed"}
 	switch s.State {
 	case "killed":
+		if s.Workflow.Paused {
+			return core.Notice{Text: fmt.Sprintf("Workflow %q is paused · p in /workflows goes on", s.Workflow.Name), State: "stopped"}
+		}
 		n = core.Notice{Text: fmt.Sprintf("Workflow %q was stopped", s.Workflow.Name), State: "stopped"}
 	case "failed":
 		n = core.Notice{Text: fmt.Sprintf("Workflow %q did not finish: %s", s.Workflow.Name, s.Workflow.Error), State: "failed"}
@@ -449,8 +680,19 @@ func resultOf(a client.WorkflowAgent) string {
 	return "(empty)"
 }
 
+// agentName is the label, and how often the agent began again.
+func agentName(a client.WorkflowAgent) string {
+	if a.Tries > 1 {
+		return fmt.Sprintf("%s (retry %d)", a.Label, a.Tries-1)
+	}
+	return a.Label
+}
+
 func agentFacts(a client.WorkflowAgent, now time.Time) string {
 	parts := []string{runState(a.State)}
+	if a.Saved {
+		return parts[0] + " · kept from before"
+	}
 	if a.StartedAt != nil {
 		if a.EndedAt != nil {
 			now = *a.EndedAt

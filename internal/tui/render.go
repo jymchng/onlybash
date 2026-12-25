@@ -554,6 +554,7 @@ var previewKeys = map[string][]string{
 	"transcript":     {"action", "command"},
 	"task":           {"agent_id", "command"},
 	"mcp":            {"command"},
+	"lsp":            {"symbol", "path", "command"},
 	"skill":          {"command"},
 	"web_fetch":      {"url", "command"},
 	"web_search":     {"query", "command"},
@@ -654,6 +655,8 @@ func toolDisplayName(name string) string {
 		return "Finish"
 	case "mcp":
 		return "MCP"
+	case "lsp":
+		return "LSP"
 	case "skill":
 		return "Skill"
 	}
