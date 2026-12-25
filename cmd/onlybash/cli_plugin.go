@@ -455,7 +455,7 @@ func (c pluginCLI) list(asJSON bool) int {
 		for _, x := range []struct {
 			label string
 			items []string
-		}{{"skills and commands", p.Skills}, {"MCP servers", p.Servers}, {"agents", p.Agents}, {"output styles", p.Styles}, {"themes", p.Themes}, {"language servers", p.Languages}} {
+		}{{"skills and commands", p.Skills}, {"MCP servers", p.Servers}, {"agents", p.Agents}, {"output styles", p.Styles}, {"themes", p.Themes}, {"workflows", p.Workflows}, {"language servers", p.Languages}} {
 			if len(x.items) > 0 {
 				fmt.Fprintf(c.out, "  %s: %s\n", x.label, strings.Join(x.items, ", "))
 			}

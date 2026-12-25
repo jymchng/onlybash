@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -110,7 +111,7 @@ func setMounts(p *Plan) error {
 			pins = pins[1:]
 			continue
 		}
-		if err := applyRule(rules[0]); err != nil && !p.removed(rules[0].Path, err) {
+		if err := applyRule(p, rules[0]); err != nil && !p.removed(rules[0].Path, err) {
 			return errs.Errorf("%s: %w", rules[0].Path, err)
 		}
 		rules = rules[1:]
@@ -123,9 +124,9 @@ func setMounts(p *Plan) error {
 	return nil
 }
 
-func applyRule(r Rule) error {
+func applyRule(p *Plan, r Rule) error {
 	if r.Access == AccessHidden {
-		return hide(r.Path)
+		return hide(r.Path, p.shownIn(r.Path))
 	}
 	mounted, err := bindSelf(r.Path)
 	if err != nil || !mounted {
@@ -213,17 +214,78 @@ func mountsBelow(path string) ([]string, error) {
 	return out, nil
 }
 
-// hide covers a folder with an empty one and anything else with /dev/null.
-func hide(path string) error {
+// hide covers a folder with one that has only shown in it, and anything else
+// with /dev/null.
+func hide(path string, shown []string) error {
 	fd, proc, st, err := openPath(path)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = unix.Close(fd) }()
-	if st.Mode&unix.S_IFMT == unix.S_IFDIR {
-		return unix.Mount("tmpfs", proc, "tmpfs", unix.MS_RDONLY|unix.MS_NOSUID|unix.MS_NODEV|unix.MS_NOEXEC, "mode=0555,size=4k")
+	const flags = unix.MS_NOSUID | unix.MS_NODEV | unix.MS_NOEXEC
+	switch {
+	case st.Mode&unix.S_IFMT != unix.S_IFDIR:
+		return unix.Mount("/dev/null", proc, "", unix.MS_BIND, "")
+	case len(shown) == 0:
+		return unix.Mount("tmpfs", proc, "tmpfs", unix.MS_RDONLY|flags, "mode=0555,size=4k")
 	}
-	return unix.Mount("/dev/null", proc, "", unix.MS_BIND, "")
+	keep := make([]kept, 0, len(shown)) // opened before the cover hides them
+	defer func() {
+		for _, k := range keep {
+			_ = unix.Close(k.fd)
+		}
+	}()
+	for _, s := range shown {
+		fd, proc, st, err := openPath(s)
+		if err != nil {
+			return err
+		}
+		keep = append(keep, kept{fd: fd, proc: proc, name: s[len(path):], dir: st.Mode&unix.S_IFMT == unix.S_IFDIR})
+	}
+	if err := unix.Mount("tmpfs", proc, "tmpfs", flags, "mode=0755,size=64k"); err != nil {
+		return err
+	}
+	cover, inside, now, err := openPath(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(cover) }()
+	if now.Dev == st.Dev {
+		return errs.Errorf("%s was replaced", path)
+	}
+	for _, k := range keep {
+		if err := k.show(inside); err != nil {
+			return errs.Errorf("keep %s: %w", k.name, err)
+		}
+	}
+	return unix.MountSetattr(cover, "", unix.AT_EMPTY_PATH, &unix.MountAttr{Attr_set: unix.MOUNT_ATTR_RDONLY})
+}
+
+// kept is a file or folder that stays visible in a hidden folder.
+type kept struct {
+	fd         int
+	proc, name string // name is relative to the hidden folder
+	dir        bool
+}
+
+// show puts it into the cover, which has nothing in it but what show made.
+func (k kept) show(cover string) error {
+	target := cover + k.name
+	made := target
+	if !k.dir {
+		made = filepath.Dir(target)
+	}
+	if err := os.MkdirAll(made, 0o755); err != nil {
+		return err
+	}
+	if !k.dir {
+		f, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err != nil {
+			return err
+		}
+		_ = f.Close()
+	}
+	return unix.Mount(k.proc, target, "", unix.MS_BIND|unix.MS_REC, "")
 }
 
 // listSockets returns the paths of the listening and bound Unix sockets.
@@ -417,8 +479,13 @@ func runProbe(arg string) int {
 	}
 	for _, p := range s.Read {
 		if fi, err := os.Stat(p); err == nil && fi.IsDir() {
-			if names, err := os.ReadDir(p); err == nil && len(names) > 0 {
-				fmt.Printf("%s could be listed\n", p)
+			names, _ := os.ReadDir(p)
+			for _, n := range names {
+				name := filepath.Join(p, n.Name())
+				if !slices.ContainsFunc(s.Shown, func(d string) bool { return within(name, d) }) {
+					fmt.Printf("%s could be listed\n", p)
+					break
+				}
 			}
 		} else if f, err := os.Open(p); err == nil {
 			var b bytes.Buffer

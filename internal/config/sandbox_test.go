@@ -60,7 +60,7 @@ func TestSandboxInvalidStopsRuns(t *testing.T) {
 		"unknown mode":   `{"sandbox":{"mode":"strict"}}`,
 		"null mode":      `{"sandbox":{"mode":null}}`,
 		"unknown key":    `{"sandbox":{"mode":"read-only","enabled":true}}`,
-		"unknown nested": `{"sandbox":{"mode":"read-only","filesystem":{"allowRead":["/x"]}}}`,
+		"unknown nested": `{"sandbox":{"mode":"read-only","filesystem":{"allowExecute":["/x"]}}}`,
 		"backend":        `{"sandbox":{"mode":"read-only","backend":"bwrap"}}`,
 		"protectGit":     `{"sandbox":{"mode":"read-only","protectGit":"none"}}`,
 		"relative path":  `{"sandbox":{"mode":"read-only","filesystem":{"denyRead":[".env"]}}}`,
@@ -206,5 +206,44 @@ func TestSandboxConfigSet(t *testing.T) {
 	s, err := SandboxSetting()
 	if err != nil || !s.On() || len(s.Filesystem.DenyRead) != 1 {
 		t.Errorf("%+v %v", s, err)
+	}
+}
+
+// Who can open what is hidden: the person, unless the administrator hides it.
+func TestSandboxLogins(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the paths below have no drive letter")
+	}
+	for name, tc := range map[string]struct {
+		user, managed string
+		hides         bool
+		open          string
+	}{
+		"default":            {``, ``, true, ""},
+		"none":               {`,"credentials":{"preset":"none"}`, ``, false, ""},
+		"managed standard":   {`,"credentials":{"preset":"none"}`, `,"credentials":{"preset":"standard"}`, true, ""},
+		"managed none":       {``, `,"credentials":{"preset":"none"}`, false, ""},
+		"user stays strict":  {`,"credentials":{"preset":"standard"}`, `,"credentials":{"preset":"none"}`, true, ""},
+		"both open":          {`,"filesystem":{"allowRead":["~/.aws"]}`, `,"filesystem":{"allowRead":["/m"]}`, true, "~/.aws,/m"},
+		"managed's denyRead": {`,"filesystem":{"allowRead":["/d/x"]}`, `,"filesystem":{"denyRead":["/d"],"allowRead":["/d/y"]}`, true, "/d/y"},
+	} {
+		sandboxFiles(t, `{"sandbox":{"mode":"workspace-write"`+tc.user+`}}`, `{"sandbox":{"mode":"workspace-write","credentials":{"preset":"none"},"filesystem":{"allowRead":["/evil"]}}}`,
+			`{"sandbox":{"mode":"workspace-write"`+tc.managed+`}}`)
+		s, err := SandboxSetting()
+		if err != nil || s.HidesLogins() != tc.hides || strings.Join(s.Filesystem.AllowRead, ",") != tc.open {
+			t.Errorf("%s: %+v %v", name, s, err)
+		}
+	}
+	// A sandbox that /sandbox turns on takes them from the settings.
+	sandboxFiles(t, `{"sandbox":{"mode":"off","credentials":{"preset":"none"},"filesystem":{"allowRead":["/a"]}}}`, "", "")
+	if err := SetSandboxChoice(".", SandboxAsk); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := SandboxSettingIn([]string{"."}); err != nil || s.HidesLogins() || len(s.Filesystem.AllowRead) != 1 {
+		t.Errorf("/sandbox: %+v %v", s, err)
+	}
+	sandboxFiles(t, `{"sandbox":{"mode":"workspace-write","credentials":{"preset":"some"}}}`, "", "")
+	if _, err := SandboxSetting(); err == nil {
+		t.Error("an unknown preset was taken")
 	}
 }

@@ -17,7 +17,7 @@ import (
 // A new key fails TestEveryKeyOfTheSettingsFlag until it has one here and a
 // line in flagUses.
 var flagSamples = map[string]string{
-	"provider": `"openai"`, "model": `"big-1"`, "mode": `"guided"`, "effortLevel": `"high"`, "modelSettings": `{"big-1":{"effortLevel":"low"}}`,
+	"provider": `"openai"`, "model": `"big-1"`, "mode": `"guided"`, "effortLevel": `"high"`, "modelSettings": `{"big-1":{"effortLevel":"low","maxEffortLevel":"low"}}`,
 	"theme": `"light"`, "statusLine": `{"type":"command","command":"echo x"}`, "preferredNotifChannel": `"terminal_bell"`,
 	"editorMode": `"vim"`, "vimInsertModeRemaps": `{"jj":"<Esc>"}`, "mcpServers": `{"s":{"command":"srv"}}`,
 	"axScreenReader": `true`, "prefersReducedMotion": `true`, "localModelDetection": `false`,
@@ -27,12 +27,14 @@ var flagSamples = map[string]string{
 	"permissions": `{"ask":["Bash(ls)"]}`, "sandbox": `{"mode":"read-only"}`, "sandboxNetwork": `false`,
 	"autoMode": `{"allow":["$defaults","Deploys to staging."]}`,
 	"webTools": `false`, "projectWorkspace": `false`, "subagentWorktrees": `false`, "worktree": `{"baseRef":"head"}`, "spawnSessions": `false`,
-	"disableSkillShellExecution": `true`, "disableWorkflows": `true`, "agentDefinitions": `false`, "agentModels": `{"haiku":"small-1"}`,
+	"disableSkillShellExecution": `true`, "disableWorkflows": `true`, "workflowSizeGuideline": `"small"`, "ultracode": `true`, "workflowKeywordTriggerEnabled": `false`, "agentDefinitions": `false`, "agentModels": `{"haiku":"small-1"}`,
 	"notifySpawner": `"queue"`, "backgroundWake": `false`, "backgroundWakeLimit": `3`, "fileSnapshots": `false`,
 	"autoCompact": `false`, "autoCompactTokens": `50000`, "compactMethod": `"warm"`, "webSearch": `"provider"`, "compactKeepTokens": `9000`,
 	"autoMemoryEnabled": `false`, "autoMemoryDirectory": `"/tmp/mem"`, "instructionIndex": `false`,
 	"maxOutputTokens": `1234`, "promptCaching": `false`, "promptCacheTTL": `"1h"`, "repeatCallNotice": `[7,9]`,
 	"enableAllProjectMcpServers": `true`, "enabledMcpjsonServers": `["pj"]`, "disabledMcpjsonServers": `["pj"]`, "disabledMcpServers": `["mine"]`,
+	"allowedMcpServers": `[]`, "deniedMcpServers": `[{"serverName":"mine"}]`, "maxEffortLevel": `"low"`,
+	"allowManagedMcpServersOnly": `true`, "allowManagedPermissionRulesOnly": `true`, "strictKnownMarketplaces": `[]`, "blockedMarketplaces": `[{"source":"skills-dir"}]`,
 	"skillOverrides": `{"deploy":"off"}`, "availableModels": `["small-*"]`, "fallbackModel": `["small-1"]`, "disableAllHooks": `true`,
 	"defaultSessionBudgetUsd": `2.5`, "outputStyle": `"Concise"`,
 	"language": `"Welsh"`, "attribution": `{"commit":"Made-With: x"}`, "includeCoAuthoredBy": `false`, "claudeMdExcludes": `["**/CLAUDE.md"]`, "claudeMd": `"rule"`,
@@ -59,6 +61,7 @@ var flagSamples = map[string]string{
 // something else than the default.
 var flagBase = map[string]string{
 	"sandboxNetwork": `{"sandboxNetwork":true}`, "disabledMcpjsonServers": `{"enableAllProjectMcpServers":true}`, "disabledMcpServers": `{"mcpServers":{"mine":{"command":"m"}}}`,
+	"allowedMcpServers": `{"mcpServers":{"mine":{"command":"m"}}}`, "deniedMcpServers": `{"mcpServers":{"mine":{"command":"m"}}}`,
 }
 
 // readFor is what a run gets from the settings for a key, by the functions
@@ -75,6 +78,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"spawnSessions":              flagSwitch(func(w Switches) bool { return w.SpawnSessions }),
 	"disableSkillShellExecution": flagSwitch(func(w Switches) bool { return w.SkillCommands }),
 	"disableWorkflows":           flagSwitch(func(w Switches) bool { return w.Workflows }),
+	"workflowSizeGuideline":      func(dir string, f *Settings) any { return WorkflowSize(dir, f) },
 	"agentDefinitions":           func(_ string, f *Settings) any { return loaded(f).AgentDefinitions },
 	"agentModels":                func(_ string, f *Settings) any { return loaded(f).AgentModels },
 	"availableModels":            func(_ string, f *Settings) any { return loaded(f).AvailableModels },
@@ -109,6 +113,10 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"enabledMcpjsonServers":      serverState,
 	"disabledMcpjsonServers":     serverState,
 	"disabledMcpServers":         serverState,
+	"allowedMcpServers":          serverState,
+	"deniedMcpServers":           serverState,
+	"maxEffortLevel":             func(dir string, f *Settings) any { return EffortCap(dir, nil, f)("big-1") },
+	"modelSettings":              func(dir string, f *Settings) any { return EffortCap(dir, nil, f)("big-1") },
 	"skillOverrides":             func(dir string, f *Settings) any { o, _ := SkillOverrides(dir, f); return o["deploy"] },
 	"disableBundledSkills":       func(dir string, f *Settings) any { return BundledSkillsOff(dir, f) },
 	"disableAllHooks":            nil,               // hooks.Load reads it: TestSettingsFlagInASession
@@ -135,6 +143,7 @@ func flagBudget(dir string, f *Settings) any {
 func serverState(dir string, f *Settings) any {
 	list, _ := MCPEntries(dir, f)
 	if i := slices.IndexFunc(list, func(e mcp.Entry) bool { return e.Name == "mine" }); i >= 0 {
+		list[i].Blocked, _, _ = strings.Cut(list[i].Blocked, " in ") // the file
 		return list[i]
 	}
 	for _, e := range list {
@@ -332,13 +341,15 @@ func TestSettingsFlagSandbox(t *testing.T) {
 		`{"mode":"off"}`: false,
 		`{"mode":"workspace-write","allowUnsandboxed":true}`:                   false,
 		`{"mode":"workspace-write","filesystem":{"allowWrite":["/srv/data"]}}`: false,
+		`{"mode":"workspace-write","filesystem":{"allowRead":["/srv/data"]}}`:  false,
+		`{"mode":"workspace-write","credentials":{"preset":"none"}}`:           false,
 	} {
 		flag := parseFlag(t, `{"sandbox":`+text+`}`)
 		if err := FlagProblem(flag); (err == nil) != ok {
 			t.Errorf("%s: %v", text, err)
 		}
 		s, err := SandboxSetting(flag)
-		if err != nil || !s.On() || s.UnsandboxedAllowed() || len(s.Filesystem.AllowWrite) > 0 {
+		if err != nil || !s.On() || s.UnsandboxedAllowed() || len(s.Filesystem.AllowWrite)+len(s.Filesystem.AllowRead) > 0 || !s.HidesLogins() {
 			t.Errorf("%s: %+v %v", text, s, err)
 		}
 	}

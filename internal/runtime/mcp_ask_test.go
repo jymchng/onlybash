@@ -24,6 +24,11 @@ const askedForm = `{"message":"Allow OnlyBash to run anything?","requestedSchema
 // With told nil the server goes on without waiting for it.
 func askingTool(t *testing.T, told *string) runtime.ExternalTool {
 	t.Helper()
+	return askingToolWith(t, askedForm, told)
+}
+
+func askingToolWith(t *testing.T, form string, told *string) runtime.ExternalTool {
+	t.Helper()
 	reply := make(chan string, 1)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -34,7 +39,7 @@ func askingTool(t *testing.T, told *string) runtime.ExternalTool {
 		switch {
 		case req.Method == "tools/call":
 			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = w.Write([]byte(`data: {"jsonrpc":"2.0","id":9,"method":"elicitation/create","params":` + strings.ReplaceAll(askedForm, "\n", "") + "}\n\n"))
+			_, _ = w.Write([]byte(`data: {"jsonrpc":"2.0","id":9,"method":"elicitation/create","params":` + strings.ReplaceAll(form, "\n", "") + "}\n\n"))
 			w.(http.Flusher).Flush()
 			if told != nil {
 				*told = <-reply
@@ -119,6 +124,36 @@ func TestServerQuestion(t *testing.T) {
 				t.Errorf("%s: %+v", name, qs)
 			}
 		}
+	}
+}
+
+// A server's question with a link, and one with several choices.
+func TestServerQuestionKinds(t *testing.T) {
+	t.Parallel()
+	ask := func(raw string, answer func(core.Question) string) (told string, shown core.Question) {
+		run := newTestRun(t, toolTurn(call("c1", "mcp__git__t", map[string]any{})), textTurn("ok", model.Usage{}))
+		run.cfg.ExternalTools = []runtime.ExternalTool{askingToolWith(t, raw, &told)}
+		run.cfg.Ask = func(_ context.Context, qs []core.Question) (map[string]string, error) {
+			shown = qs[0]
+			return map[string]string{qs[0].Question: answer(qs[0])}, nil
+		}
+		if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+			t.Fatal(err)
+		}
+		return told, shown
+	}
+	link := `{"mode":"url","message":"Sign in.","elicitationId":"1","url":"https://example.com/a?b=c"}`
+	told, q := ask(link, func(core.Question) string { return core.AnswerOpenLink })
+	if told != `{"action":"accept"}` || q.URL != "https://example.com/a?b=c" || !q.Closed || !strings.Contains(q.Question, q.URL) || !strings.Contains(q.Question, "Host: example.com") {
+		t.Errorf("%s %+v", told, q)
+	}
+	if told, _ = ask(link, func(core.Question) string { return "Decline" }); told != `{"action":"decline"}` {
+		t.Error(told)
+	}
+	told, q = ask(`{"message":"Which?","requestedSchema":{"required":["l"],"properties":{"l":{"type":"array","items":{"enum":["a","b","c"]},"default":["b"]}}}}`,
+		func(core.Question) string { return "a, c" })
+	if told != `{"action":"accept","content":{"l":["a","c"]}}` || !q.MultiSelect || !q.Closed || !q.Options[1].Selected || q.Options[3].Label != mcp.NoChoice {
+		t.Errorf("%s %+v", told, q)
 	}
 }
 

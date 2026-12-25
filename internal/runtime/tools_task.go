@@ -364,6 +364,22 @@ func (r *Shells) AgentLost(sessionID, desc, agentID string) {
 	r.Notify(sessionID, agentNotice(desc, agentID, "", err), agentRow(desc, agentID, err))
 }
 
+// AgentInterrupted tells a session of an agent that was at work when the daemon
+// stopped. to is the agent's session, taskID the turn that was cut short.
+func (r *Shells) AgentInterrupted(sessionID, desc, agentID, teammate, to, taskID string) {
+	head, name := AgentFailedHead(desc, agentID), fmt.Sprintf("Agent %q", cmp.Or(desc, agentID))
+	if teammate != "" {
+		name = fmt.Sprintf("Teammate %q", teammate)
+		head = name + " failed: "
+	}
+	text := head + "the daemon stopped while it was at work (task " + taskID + "). What it had done by then is still there; the rest is not done, and no answer will come."
+	if teammate != "" {
+		text += " The team ended with the daemon, so the name no longer reaches it."
+	}
+	text += fmt.Sprintf("\n\nIt keeps its context: send_message to=%q has it go on. Ask it to send you a message with its result when it is done.", to)
+	r.Notify(sessionID, text, core.Notice{Text: name + " was interrupted: the daemon stopped", State: "stopped"})
+}
+
 // agentNotice tells the parent that a background agent finished, with its
 // answer, as Claude Code's task notification does.
 func agentNotice(desc, agentID, answer string, err error) string {

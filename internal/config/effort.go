@@ -13,8 +13,9 @@ import (
 type ModelSetting struct {
 	// EffortLevel is the reasoning effort saved for the model (/effort).
 	EffortLevel string `json:"effortLevel,omitempty"`
-	// Claude Code's other fields: accepted, not used.
-	MaxEffortLevel    string  `json:"maxEffortLevel,omitempty"`
+	// MaxEffortLevel stands for the file's own maxEffortLevel.
+	MaxEffortLevel string `json:"maxEffortLevel,omitempty"`
+	// Claude Code's other field: accepted, not used.
 	AutoCompactWindow any     `json:"autoCompactWindow,omitempty"`
 	Comment           Comment `json:"$comment,omitempty"`
 }
@@ -40,7 +41,81 @@ type effortLayer struct {
 	path   string // "--settings" for the flag
 	user   bool   // the person's own file for every project
 	level  string
+	max    string
 	models map[string]ModelSetting
+}
+
+// cap is the highest level the file lets a model have, "" for no limit.
+func (l *effortLayer) cap(id string) string {
+	most := l.max
+	for _, k := range entriesOf(l.models, id) {
+		if v := l.models[k].MaxEffortLevel; slices.Contains(EffortLevels, v) {
+			most = v
+			break
+		}
+	}
+	if !savesEffort(most) { // max, or no level
+		return ""
+	}
+	return most
+}
+
+// Cap is the highest effort a model may run at, the lowest of what the files
+// say, or "".
+func (e *EffortSettings) Cap(id string) string {
+	out := ""
+	if e != nil {
+		for i := range e.layers {
+			out = lowerEffort(out, e.layers[i].cap(id))
+		}
+	}
+	return out
+}
+
+// lowerEffort is the lower of two levels; "" is no level.
+func lowerEffort(a, b string) string {
+	if a == "" || b != "" && slices.Index(EffortLevels, b) < slices.Index(EffortLevels, a) {
+		return b
+	}
+	return a
+}
+
+// CappedEffort is the level to ask a model for when level is wanted and most
+// is its Cap. Without a wanted level the provider's default counts, which can
+// be above: high for a Claude, medium or nothing known for the others.
+func CappedEffort(id, level, most string) string {
+	if level != "" {
+		return lowerEffort(level, most)
+	}
+	if family, _ := model.ClaudeVersion(id); most == "low" || most == "medium" || most == "high" && family != "" {
+		return most
+	}
+	return ""
+}
+
+// EffortCap gives the Cap of each model for a run in projectDir. sources are
+// as for PermissionRules. A file that cannot be read stops the run elsewhere.
+func EffortCap(projectDir string, sources []string, flag ...*Settings) func(id string) string {
+	e := &EffortSettings{}
+	add := func(source, path string) {
+		if source != "" && len(sources) > 0 && !slices.Contains(sources, source) {
+			return
+		}
+		if s, err := readLayerOr(path, flag, readKnownLayer); err == nil && s != nil {
+			e.layers = append(e.layers, effortLayer{max: s.MaxEffortLevel, models: s.ModelSettings})
+		}
+	}
+	add(SourceUser, SettingsPath())
+	if projectDir != "" {
+		shared, local := projectSettingsPaths(projectDir)
+		add(SourceProject, shared)
+		add(SourceLocal, local)
+	}
+	if flagLayer(flag) != nil {
+		add("", FlagPath)
+	}
+	add("", ManagedSettingsPath())
+	return e.Cap
 }
 
 // SavedEffort is a level found in the settings.
@@ -51,9 +126,9 @@ type SavedEffort struct {
 }
 
 func (s *Settings) addEffort(path string, from *Settings) {
-	if from.EffortLevel != "" || len(from.ModelSettings) > 0 {
+	if from.EffortLevel != "" || from.MaxEffortLevel != "" || len(from.ModelSettings) > 0 {
 		s.efforts = append(s.efforts, effortLayer{path: path, user: path == SettingsPath() && !from.committed,
-			level: from.EffortLevel, models: from.ModelSettings})
+			level: from.EffortLevel, max: from.MaxEffortLevel, models: from.ModelSettings})
 	}
 }
 
@@ -148,10 +223,13 @@ func entriesOf[V any](models map[string]V, id string) []string {
 	return out
 }
 
-// Taken is what the model runs at when level is asked for ("" for none); an
-// unknown provider is taken to have every level.
+// Taken is what the model runs at when level is asked for ("" for none), with
+// its Cap; an unknown provider is taken to have every level.
 func (e *EffortSettings) Taken(provider, id, level string) string {
-	if e == nil || level == "" {
+	if e == nil {
+		return level
+	}
+	if level = CappedEffort(id, level, e.Cap(id)); level == "" {
 		return level
 	}
 	_, p, ok := e.providers.LookupProvider(provider)

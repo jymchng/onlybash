@@ -1,0 +1,39 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p32/h60/h…
+
+⚠ requiredMaximumVersion in
+  /data/workspace/wt/tmp-p32/h60/home/managed.json has no
+  effect in OnlyBash. Install the version that you allow
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  MCP servers
+  3 servers
+
+    Project MCPs (.mcp.json)
+  ❯ ✘ tracker   blocked · enter shows why
+    User MCPs
+    ✘ db        blocked · enter shows why
+    ✔ notes     1 tool
+
+  Learn more: docs/skills-and-mcp.md
+
+  ↑/↓ to navigate · enter to view · esc to close

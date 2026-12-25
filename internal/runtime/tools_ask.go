@@ -78,7 +78,8 @@ func (e *EngineImpl) askTool(cfg *Config) tool {
 				return errorResult("%v", err)
 			}
 			for i := range args.Questions {
-				args.Questions[i].Action = "" // the runtime's own prompts set it
+				q := &args.Questions[i] // the runtime's own prompts set these
+				q.Action, q.Kind, q.From, q.URL = "", "", "", ""
 			}
 			answers, err := cfg.Ask(ctx, args.Questions)
 			if errors.Is(err, ErrDeclined) {

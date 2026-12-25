@@ -141,4 +141,9 @@ func TestAgentServers(t *testing.T) {
 	if !slices.Equal(tools, []string{"mcp__mine"}) || len(warnings) != 3 || !strings.Contains(warnings[0], `"off" is off`) || !strings.Contains(warnings[1], `"theirs" waits for your approval`) || !strings.Contains(warnings[2], `"nosuch" is not configured`) {
 		t.Errorf("%q %q", tools, warnings)
 	}
+	h.settings(`{"mcpServers":{"mine":{"command":"x"}},"deniedMcpServers":[{"serverCommand":["x"]}]}`)
+	_, tools, warnings = d.fields(&agentdefs.Definition{Name: "a", Scope: agentdefs.ScopeProject, MCPServers: []string{"mine"}})
+	if len(tools) != 0 || len(warnings) != 1 || !strings.Contains(warnings[0], "is blocked by deniedMcpServers in ") {
+		t.Errorf("a denied server: %q %q", tools, warnings)
+	}
 }

@@ -49,6 +49,8 @@ type Plugin struct {
 	// Styles and Themes are its output style and theme files, with slashes.
 	Styles []string
 	Themes []string
+	// Workflows are its workflow scripts (PRD-081), with slashes.
+	Workflows []string
 	// Options are the values it asks for (options.go).
 	Options []Option
 	// Needs are the plugins it depends on.
@@ -113,6 +115,7 @@ type manifest struct {
 	LSPServers     json.RawMessage `json:"lspServers"`
 	OutputStyles   json.RawMessage `json:"outputStyles"`
 	Themes         json.RawMessage `json:"themes"`
+	Workflows      json.RawMessage `json:"workflows"`
 	Experimental   struct {
 		Themes json.RawMessage `json:"themes"`
 	} `json:"experimental"`
@@ -240,9 +243,11 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 	}
 	p.Styles = l.files("outputStyles", m.OutputStyles, "output-styles", ".md")
 	p.Themes = l.files("themes", m.Experimental.Themes, "themes", ".json")
+	p.Workflows = l.files("workflows", m.Workflows, "workflows", ".js")
 	if where != "marketplace entry" {
 		p.Styles = append(p.Styles, l.files("outputStyles", entry.OutputStyles, "", ".md")...)
 		p.Themes = append(p.Themes, l.files("themes", entry.Themes, "", ".json")...)
+		p.Workflows = append(p.Workflows, l.files("workflows", entry.Workflows, "", ".js")...)
 	}
 	if t.has("hooks/hooks.json") {
 		l.hooks(where, json.RawMessage(`"./hooks/hooks.json"`))
@@ -271,7 +276,7 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 
 	for _, x := range []struct{ path, what string }{
 		{"monitors/monitors.json", "monitors"},
-		{"workflows", "workflows"}, {"bin", "commands on PATH (bin/)"}, {".app.json", "apps"},
+		{"bin", "commands on PATH (bin/)"}, {".app.json", "apps"},
 	} {
 		if t.has(x.path) || t.hasDir(x.path) {
 			p.Unsupported = append(p.Unsupported, x.what)
@@ -297,7 +302,7 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // empty reports a folder with nothing a plugin could contribute.
 func (p *Plugin) empty() bool {
-	return len(p.Skills)+len(p.Commands)+len(p.Servers)+len(p.Agents)+len(p.Hooks)+len(p.Styles)+len(p.Themes)+len(p.Languages)+len(p.Options)+len(p.Needs)+len(p.Problems)+len(p.Unsupported) == 0
+	return len(p.Skills)+len(p.Commands)+len(p.Servers)+len(p.Agents)+len(p.Hooks)+len(p.Styles)+len(p.Themes)+len(p.Workflows)+len(p.Languages)+len(p.Options)+len(p.Needs)+len(p.Problems)+len(p.Unsupported) == 0
 }
 
 // vars are the path variables a plugin may use.
@@ -335,6 +340,9 @@ func (l *loader) files(key string, raw json.RawMessage, folder, ending string) (
 		return nil
 	}
 	for _, a := range list {
+		if l.t.has(a) && !strings.HasSuffix(a, ending) {
+			l.problem("%s: %s is not used: its name does not end in %s", key, a, ending)
+		}
 		for _, f := range l.t.paths() {
 			if (f == a || a == "." || within(f, a)) && strings.HasSuffix(f, ending) {
 				out = append(out, f)

@@ -76,3 +76,23 @@ func TestBackgroundWakeFollowsServer(t *testing.T) {
 		srv.Close()
 	}
 }
+
+func TestCallInTheBackground(t *testing.T) {
+	m := newModel(Options{AgentID: "agt_1", SessionID: "ses_1"})
+	m.sessionID = "ses_1"
+	call := client.Shell{ID: "sh_1", Command: `mcp__web__shot {"url":"a"}`, Description: "web - shot", MCP: true, State: "running", Background: true}
+	m.applyShells(shellsMsg{shells: []client.Shell{call}})
+	if got := shellsLabel(len(m.backgroundShells()), 0, m.runningRuns(), m.runningCalls()); got != "1 MCP call" {
+		t.Errorf("the footer says %q", got)
+	}
+	m.bg = &bgSheet{detail: "sh_1"}
+	if got := m.renderBackgroundSheet(80); !strings.Contains(got, "web - shot") || !strings.Contains(got, "MCP call") {
+		t.Errorf("%q", got)
+	}
+	code := 1
+	call.State, call.ExitCode = "failed", &code
+	m.applyShells(shellsMsg{shells: []client.Shell{call}})
+	if got := strings.Join(m.history, ""); !strings.Contains(got, `MCP call "web - shot" failed`) || strings.Contains(got, "exit code") {
+		t.Errorf("%q", got)
+	}
+}

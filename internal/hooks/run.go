@@ -76,7 +76,12 @@ type Request struct {
 	SinceResponse int64
 	ContextTokens int
 	Instructions  string // PreCompact: what the person typed after /compact
-	Message       string // Notification
+
+	// Ask sends a prompt hook's question to a model, "" for the run's own.
+	Ask func(ctx context.Context, model, prompt string) (string, error)
+	// CallTool calls a tool of a connected MCP server.
+	CallTool func(ctx context.Context, server, tool string, args json.RawMessage) (text string, isError bool, err error)
+	Message  string // Notification
 }
 
 // Decision is what the hooks of one event decided together.
@@ -137,6 +142,8 @@ type Runner struct {
 	// Show says of which events the output goes into hook.finished, for a
 	// client that prints it (-p --output-format stream-json).
 	Show func(event string) bool
+	// Rewake tells the conversation what an asyncRewake hook found.
+	Rewake func(event, text string)
 
 	mu       sync.Mutex
 	reported map[string]bool // sources already reported as changed
@@ -178,7 +185,8 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 			}
 			// Identical hooks run once.
 			// Plugins share command lines that name different files.
-			key := string(encode([]any{src.Plugin, h.State, h.URL, h.headers, h.EnvVars, h.Async, h.Command, h.Shell, h.hasArgs, h.Args, h.timeout(), h.OnFailure}))
+			key := string(encode([]any{src.Plugin, h.State, h.URL, h.headers, h.EnvVars, h.Async, h.Command, h.Shell, h.hasArgs, h.Args, h.timeout(), h.OnFailure,
+				h.Server, h.Tool, h.Input, h.Prompt, h.Model, h.ContinueOnBlock, h.AsyncRewake}))
 			if seen[key] {
 				continue
 			}
@@ -429,7 +437,8 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	// tool call or prompt shows it.
 	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch || h.Event == FileChanged || h.Event == ConfigChange
 	broke := "could not be started"
-	if h.Type == typeHTTP { // the person cannot see that a server is away
+	away := h.Type == typeHTTP || h.Type == typeMCP || h.Type == typePrompt
+	if away { // the person cannot see that a server is away
 		told, broke = !silent(h.Event), "got no usable answer"
 	}
 	id := ""
@@ -476,6 +485,10 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 			if err == nil && res.ExitCode == 0 && !res.TimedOut {
 				r.ranWell(j)
 			}
+			if h.AsyncRewake && h.Event != SessionEnd && err == nil && res.ExitCode == 2 && !res.TimedOut && ctx.Err() == nil && r.Rewake != nil {
+				said := firstOf(strings.TrimSpace(res.Stderr), strings.TrimSpace(res.Stdout))
+				r.Rewake(h.Event, fmt.Sprintf("The background %s hook %q the user configured reports a problem:\n%s", h.Event, h.name(), shown(firstOf(said, "(it printed nothing)"))))
+			}
 		})
 		d := base()
 		d["outcome"] = "async"
@@ -485,8 +498,17 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	emit("hook.started", base())
 	started := time.Now()
 	run := r.exec
-	if h.Type == typeHTTP {
+	switch h.Type {
+	case typeHTTP:
 		run = r.post
+	case typeMCP:
+		run = func(ctx context.Context, j job, stdin string) (*sandbox.ExecResult, error) {
+			return callTool(ctx, j, stdin, req.CallTool)
+		}
+	case typePrompt:
+		run = func(ctx context.Context, j job, stdin string) (*sandbox.ExecResult, error) {
+			return ask(ctx, j, stdin, req.Ask)
+		}
 	}
 	res, err := run(ctx, j, stdin)
 	d := base()
@@ -498,8 +520,8 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		if res != nil && strings.TrimSpace(res.Stderr) != "" {
 			what += ": " + strings.Join(strings.Fields(res.Stderr), " ")
 		}
-		if h.Type == typeHTTP {
-			what, d["failed"] = termtext.Printable(h.URL)+" "+what, true
+		if away {
+			what, d["failed"] = termtext.Printable(h.name())+" "+what, true
 		}
 		if r := []rune(what); len(r) > maxTold {
 			what = string(r[:maxTold]) + "…"
@@ -518,7 +540,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		d["error"] = err.Error()
 		tell(broke+" ("+err.Error()+")", nil)
 		finish("error")
-		if h.Type == typeHTTP {
+		if away {
 			broke += " (" + err.Error() + ")"
 		}
 		return fail(broke)
@@ -545,7 +567,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		finish("block")
 		reason := strings.TrimSpace(res.Stderr)
 		if reason == "" {
-			reason = fmt.Sprintf("the %s hook %q gave no reason", h.Event, h.Command)
+			reason = fmt.Sprintf("the %s hook %q gave no reason", h.Event, h.name())
 		}
 		return result{decision: Block, reason: reason}
 	default:
@@ -561,7 +583,12 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		finish("ok")
 		return result{}
 	}
-	ans, err := readAnswer(h.Event, req.Tool, res.Stdout)
+	ans, err := answer{}, error(nil)
+	if h.Type == typePrompt {
+		ans.result, err = readVerdict(h, res.Stdout)
+	} else {
+		ans, err = readAnswer(h.Event, req.Tool, res.Stdout)
+	}
 	if err != nil {
 		d["error"] = err.Error()
 		tell("printed JSON that cannot be used ("+err.Error()+")", nil)
@@ -598,8 +625,17 @@ func silent(event string) bool {
 
 // name is how a hook is called in a message.
 func (h Handler) name() string {
-	if h.Type == typeHTTP {
+	switch h.Type {
+	case typeHTTP:
 		return h.URL
+	case typeMCP:
+		return h.Server + "/" + h.Tool
+	case typePrompt:
+		line := []rune(strings.Join(strings.Fields(h.Prompt), " "))
+		if len(line) > 80 {
+			line = append(line[:79], '…')
+		}
+		return "prompt: " + string(line)
 	}
 	return h.Command
 }

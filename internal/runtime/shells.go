@@ -81,6 +81,8 @@ type ShellInfo struct {
 	NotifyOn      string `json:"notify_on,omitempty"`
 	Matches       int    `json:"matches,omitempty"`
 	PendingNotice bool   `json:"pending_notice,omitempty"`
+	// MCP marks a call to an MCP server that went to the background.
+	MCP bool `json:"mcp,omitempty"`
 	// Workflow is what a workflow script's run did so far (PRD-081).
 	Workflow *ScriptInfo `json:"workflow,omitempty"`
 }
@@ -103,8 +105,9 @@ type shell struct {
 	promoted chan struct{} // closed when moved to the background
 	result   *sandbox.ExecResult
 	err      error
-	stopped  bool       // by kill
-	script   *scriptRun // of a workflow; nil for a command
+	stopped  bool          // by kill
+	script   *scriptRun    // of a workflow; nil for a command
+	call     *externalCall // of an MCP server's tool; nil for a command
 
 	startedNo, endedNo int64 // the order in which they were recorded
 }
@@ -398,6 +401,10 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 		sh.watch = &lineMatcher{log: log, re: notify, onFirst: func() { r.noticed(sessionID) }}
 		req.Output = sh.watch
 	}
+	call, _ := ex.(*externalCall)
+	if sh.call = call; call != nil {
+		sh.info.MCP, sh.info.StartedAt = true, call.from.UTC()
+	}
 	if s, ok := ex.(*scriptRun); ok {
 		sh.script, sh.info.Notified = s, true // it tells of its end itself
 	}
@@ -636,7 +643,11 @@ func (r *Shells) takeNotices(sessionID, turn string, matches bool) notices {
 		if m := sh.watch.take(sh.info); m != "" {
 			notice = m + "\n" + notice
 		}
-		out.add(notice, core.ShellNotice(sh.info.Title(), sh.info.State == ShellKilled, sh.info.ExitCode))
+		row := core.ShellNotice
+		if sh.call != nil {
+			notice, row = callNotice(&sh.info, sh.call), core.CallNotice
+		}
+		out.add(notice, row(sh.info.Title(), sh.info.State == ShellKilled, sh.info.ExitCode))
 	}
 	if n := r.notes[sessionID]; n != nil {
 		out.texts, out.rows = append(out.texts, n.texts...), append(out.rows, n.rows...)

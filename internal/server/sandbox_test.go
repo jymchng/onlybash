@@ -260,3 +260,29 @@ func TestSandboxedNetwork(t *testing.T) {
 		}
 	}
 }
+
+// A run does not see the person's keys unless the settings open them.
+func TestLoginsHiddenFromRuns(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for f, text := range map[string]string{".ssh/id": "ssh-hush", ".ssh/id.pub": "public", ".aws/credentials": "aws-hush"} {
+		if err := os.MkdirAll(filepath.Join(home, filepath.Dir(f)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, f), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for more, want := range map[string][3]bool{ // ssh key, public key, AWS
+		``:                                       {false, true, false},
+		`,"filesystem":{"allowRead":["~/.aws"]}`: {false, true, true},
+		`,"credentials":{"preset":"none"}`:       {true, true, true},
+	} {
+		task, _, results := sandboxRun(t, `{"sandbox":{"mode":"workspace-write"`+more+`}}`, sandbox.HelperCommand(), nil, bash("cat ~/.ssh/* ~/.aws/*"))
+		needSandbox(t, task)
+		out := strings.Join(results, "")
+		if got := [3]bool{strings.Contains(out, "ssh-hush"), strings.Contains(out, "public"), strings.Contains(out, "aws-hush")}; got != want || task.State != core.TaskCompleted {
+			t.Errorf("%s: %v, want %v\n%s %s", more, got, want, out, task.Error)
+		}
+	}
+}

@@ -392,6 +392,9 @@ func mcpSummary(st []mcp.Status) string {
 	if n := counts[string(mcp.StateNeedsApproval)]; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d need approval", n))
 	}
+	if n := counts[string(mcp.StateBlocked)]; n > 0 {
+		parts = append(parts, fmt.Sprintf("%d blocked", n))
+	}
 	if len(parts) == 0 {
 		parts = append(parts, plural(len(st), "server", "servers"))
 	}

@@ -210,6 +210,7 @@ func Review(p *Plugin, t *Tree) []string {
 	}
 	add("Output styles", fileNames(p.Name, p.Styles))
 	add("Themes", fileNames(p.Name, p.Themes))
+	add("Workflows, which start agents", listed(p.Workflows))
 	var asks []string
 	for _, o := range p.Options {
 		ask := o.Title
