@@ -125,7 +125,7 @@ func (h *scheduler) open(ctx context.Context, sessionID string) bool {
 func (h *scheduler) told(ctx context.Context, s *core.Schedule) *core.Schedule {
 	if s.Reminder != "" && s.Status == core.ScheduleActive && !h.open(ctx, s.SessionID) {
 		s = s.Clone()
-		s.StatusReason = "waits, its conversation is closed"
+		s.StatusReason = "waits until its conversation is open"
 	}
 	return s
 }

@@ -103,7 +103,7 @@ func TestRemindersWaitForTheConversation(t *testing.T) {
 		t.Errorf("%d reminders of a closed conversation keep the daemon up", n)
 	}
 	list, _ := w.srv.schedules.List(t.Context())
-	if len(list) != 2 || !strings.Contains(list[0].StatusReason, "conversation is closed") {
+	if len(list) != 2 || !strings.Contains(list[0].StatusReason, "conversation is open") {
 		t.Errorf("listed as if it ran: %+v", list)
 	}
 	w.background(sid, true)
