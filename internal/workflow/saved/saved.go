@@ -39,9 +39,12 @@ func Discover(own, project []string) (found []Workflow, problems []error) {
 			return
 		}
 		seen[dir] = true
-		files, _ := filepath.Glob(filepath.Join(globQuoted(dir), "*.js"))
-		slices.Sort(files)
-		for _, f := range files {
+		files, _ := os.ReadDir(dir) // no Glob: a [ in the path has no quoting on Windows
+		for _, e := range files {
+			f := filepath.Join(dir, e.Name())
+			if filepath.Ext(f) != ".js" {
+				continue
+			}
 			w, err := read(f)
 			if err != nil {
 				problems = append(problems, errs.Errorf("%s: %w", f, err))
@@ -73,15 +76,6 @@ func Discover(own, project []string) (found []Workflow, problems []error) {
 	}
 	slices.SortFunc(found, func(a, b Workflow) int { return strings.Compare(a.Name, b.Name) })
 	return found, problems
-}
-
-// globQuoted takes the meaning from the characters of a folder's name that
-// have one in a pattern.
-func globQuoted(dir string) string {
-	if os.PathSeparator == '\\' {
-		return dir // there is no way to on Windows
-	}
-	return strings.NewReplacer(`\`, `\\`, "*", `\*`, "?", `\?`, "[", `\[`).Replace(dir)
 }
 
 func read(file string) (w Workflow, err error) {
