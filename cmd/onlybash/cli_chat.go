@@ -148,6 +148,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	var vimRemaps map[string]string
 	var announcements []string
 	var ignoredFiles bool
+	var suggestFiles *config.StatusLine
 	// The settings files say these; --settings says them again, on top.
 	fromSettings := func() {
 		defMode, defPerm, noBypass, noAuto = string(core.ModeAutonomous), "auto", false, false
@@ -168,6 +169,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
 			statusLine, hideVim = st.StatusLine.Command, st.StatusLine.HideVimModeIndicator
 		}
+		suggestFiles = st.FileSuggestion
 		announcements, ignoredFiles = st.CompanyAnnouncements, st.RespectGitignore != nil && !*st.RespectGitignore
 		editorMode, vimRemaps = st.EditorMode, st.VimInsertModeRemaps
 		if st.Permissions != nil {
@@ -228,6 +230,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if given.safe = given.safe || !background && envvar.Truthy(envvar.SafeMode); given.safe {
 		statusLine, hideVim = managedStatusLine()
+		suggestFiles = config.ManagedOnly().FileSuggestion
 	}
 	if problem = given.check(printResult, outputFormat); problem != nil {
 		return fail(stderr, problem)
@@ -971,6 +974,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		StatusLineCommand:    statusLine,
 		Announcements:        announcements,
 		MentionIgnored:       ignoredFiles,
+		FileSuggestion:       suggestFiles.Run(),
 		NotifChannel:         notifChannel,
 		NoLocalModels:        noLocal,
 		EditorMode:           editorMode,

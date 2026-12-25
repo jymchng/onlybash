@@ -36,7 +36,9 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		m.info = &infoSheet{help: true, tabs: []string{"General", "Commands", "Custom commands"}}
 		return nil
 	case "/model":
-		return m.openModelPicker()
+		open := m.openModelPicker()
+		m.picker.filter = strings.TrimSpace(args)
+		return open
 	case "/compact":
 		return m.compactCommand(args)
 	case "/goal":

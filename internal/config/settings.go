@@ -208,6 +208,8 @@ type Settings struct {
 	CompanyAnnouncements []string `json:"companyAnnouncements,omitempty"`
 	// RespectGitignore false lists ignored files after @, too.
 	RespectGitignore *bool `json:"respectGitignore,omitempty"`
+	// FileSuggestion is a command that lists the files after @ instead.
+	FileSuggestion *StatusLine `json:"fileSuggestion,omitempty"`
 	// BashOutputMaxChars is how much of a command's output the model reads.
 	BashOutputMaxChars int `json:"bashOutputMaxChars,omitempty"`
 	// AutoMemoryEnabled controls loading and saving learned project notes.
@@ -734,6 +736,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.RespectGitignore != nil {
 		s.RespectGitignore = o.RespectGitignore
+	}
+	if o.FileSuggestion != nil {
+		s.FileSuggestion = o.FileSuggestion
 	}
 	if o.BashOutputMaxChars != 0 {
 		s.BashOutputMaxChars = o.BashOutputMaxChars
@@ -1478,6 +1483,14 @@ func LocalProjectSettingsPath(projectDir string) string {
 
 // NotifChannels are the values of preferredNotifChannel (Claude Code's).
 var NotifChannels = []string{"auto", "terminal_bell", "iterm2", "iterm2_with_bell", "ghostty", "kitty", "notifications_disabled"}
+
+// Run is the command to start, "" for none or another type.
+func (s *StatusLine) Run() string {
+	if s == nil || s.Type != "" && s.Type != "command" {
+		return ""
+	}
+	return s.Command
+}
 
 // StatusLine is the statusLine setting: {"type": "command", "command": …}.
 // The command gets the session as JSON on stdin.

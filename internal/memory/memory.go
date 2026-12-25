@@ -112,7 +112,7 @@ func Files(home, userHome string, dirs []string) []File {
 	var files []File
 	seen := map[string]bool{}
 	add := func(root, name, scope string) {
-		f := File{root, filepath.FromSlash(name), scope}
+		f := File{Root: root, Name: filepath.FromSlash(name), Scope: scope}
 		if !seen[f.Path()] {
 			seen[f.Path()] = true
 			files = append(files, f)
@@ -208,7 +208,7 @@ type Notes struct {
 	Agent string
 }
 
-func (n Notes) File() File { return File{n.Dir, NoteFile, "Auto memory"} }
+func (n Notes) File() File { return File{Root: n.Dir, Name: NoteFile, Scope: "Auto memory"} }
 
 func Version(text string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(text))) }
 

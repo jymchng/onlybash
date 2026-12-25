@@ -187,7 +187,7 @@ func (l *loader) follow(named []string, from, scope string, own bool, hop int) {
 		if path == "" {
 			continue
 		}
-		in := Loaded{File: File{filepath.Dir(path), filepath.Base(path), scope}, From: from, Named: name}
+		in := Loaded{File: File{Root: filepath.Dir(path), Name: filepath.Base(path), Scope: scope}, From: from, Named: name}
 		var info fs.FileInfo
 		if real == "" {
 			if in.Why = ImportMissing; !strings.ContainsAny(name, "/.") {

@@ -62,6 +62,7 @@ type Options struct {
 	StrictMCPConfig               bool     // --strict-mcp-config: only the MCPConfig servers
 	PluginDirs                    []string // --plugin-dir: absolute plugin folders for this conversation
 	MentionIgnored                bool     // respectGitignore: false
+	FileSuggestion                string   // the command of fileSuggestion
 	Announcements                 []string // companyAnnouncements
 	Bare                          bool     // --bare: minimal mode
 	RequireHooks                  bool     // --require-hooks: fail unless every configured hook can run

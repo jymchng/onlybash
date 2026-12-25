@@ -70,6 +70,32 @@ func TestNoIndexKeepsPrompt(t *testing.T) {
 	}
 }
 
+// However much the project's files say, the administrator's are there whole.
+func TestManagedInstructionsKeepTheirRoom(t *testing.T) {
+	files := []memory.Loaded{{File: memory.File{Scope: memory.ScopeManaged}, Text: "COMPANY " + strings.Repeat("a", 900)}}
+	for range 5 {
+		files = append(files, memory.Loaded{File: memory.File{Scope: "Project"}, Text: strings.Repeat("p", 900)})
+	}
+	if got := memoryInstructions(files, 2_000); !strings.Contains(got, files[0].Text) || strings.Index(got, "COMPANY") > strings.Index(got, "ppp") {
+		t.Errorf("%s", got)
+	}
+}
+
+// bashOutputMaxChars goes before the budget and BASH_MAX_OUTPUT_LENGTH.
+func TestBashOutputMaxChars(t *testing.T) {
+	t.Setenv("BASH_MAX_OUTPUT_LENGTH", "100")
+	p := model.NewFake([]model.FakeTurn{{ToolCalls: []model.ToolCall{{ID: "1", Name: "bash", Arguments: `{"command":"head -c 60000 /dev/zero | tr '\\0' x"}`}}}, {Text: "done"}})
+	exec := core.DefaultExecutionConfig()
+	exec.PermissionMode = core.PermBypass
+	if _, err := NewEngine(Options{}).Run(t.Context(), Config{Provider: p, Workspace: t.TempDir(), Prompt: "task", Execution: exec, BashOutput: 50_000}); err != nil {
+		t.Fatal(err)
+	}
+	msgs := p.Requests()[1].Messages
+	if n := strings.Count(msgs[len(msgs)-1].Content, "x"); n < 45_000 || n > 50_100 {
+		t.Errorf("%d characters", n)
+	}
+}
+
 // S067-11: with a small input budget the index keeps to an eighth, instruction
 // text gives way, and learned notes still fit.
 func TestIndexSharesBudget(t *testing.T) {

@@ -149,7 +149,7 @@ func (d *delegator) define(child *core.Agent, file *agentdefs.Definition, parent
 	}
 
 	var warning string
-	child.Model, child.Provider, warning = d.definitionModel(file, parentModel, child.Provider)
+	child.Model, child.Provider, warning = d.definitionModel(ctx, file, parentModel, child.Provider)
 	if warning != "" {
 		def.warnings = append(def.warnings, warning)
 	}
@@ -277,7 +277,7 @@ func readOnlyDefinition(def *agentdefs.Definition) bool {
 // ONLYBASH_SUBAGENT_MODEL, else the parent's. Only a person's own file or
 // their agentModels setting may choose another provider: a repository must
 // not decide where code is sent.
-func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, provider string) (model, prov, warning string) {
+func (d *delegator) definitionModel(ctx context.Context, def *agentdefs.Definition, parentModel, provider string) (model, prov, warning string) {
 	next := subagentModel(parentModel)
 	want, trusted := def.Model, def.Scope == agentdefs.ScopeUser || def.Scope == agentdefs.ScopeFlag
 	if want == "" || strings.EqualFold(want, "inherit") {
@@ -295,6 +295,11 @@ func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, prov
 		return skip("cannot be looked up: " + err.Error())
 	}
 	model, prov, why := namedModel(cfg, st, want, trusted, provider)
+	if ps := d.exec.srv.providers; why == noSuchModel && ps != nil {
+		if id := ps.offered(ctx, cfg, provider, want); id != "" {
+			model, prov, why = id, provider, ""
+		}
+	}
 	if why != "" {
 		return skip(why)
 	}
@@ -304,7 +309,7 @@ func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, prov
 	return model, prov, ""
 }
 
-const noSuchModel = "is not provider/model and has no entry in the setting agentModels"
+const noSuchModel = "is not in the /model list, not provider/model, and has no entry in the setting agentModels"
 
 // namedModel reads the model that a file asks for: an entry of agentModels, or
 // provider/model. why says what is wrong with it. Only one that is trusted may

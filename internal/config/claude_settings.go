@@ -134,9 +134,10 @@ func BashOutputLimit(dir string, flag ...*Settings) int { return writing(dir, fl
 // managedInstructions are the administrator's instructions: CLAUDE.md beside
 // the managed settings, and the setting claudeMd.
 func managedInstructions() []memory.File {
-	files := []memory.File{{Root: filepath.Dir(ManagedSettingsPath()), Name: "CLAUDE.md", Scope: memory.ScopeManaged}}
+	path := ManagedSettingsPath()
+	files := []memory.File{{Root: filepath.Dir(path), Name: "CLAUDE.md", Scope: memory.ScopeManaged}}
 	if s := ManagedOnly(); strings.TrimSpace(s.ClaudeMd) != "" {
-		files = append(files, memory.File{Root: ManagedSettingsPath(), Name: "claudeMd", Scope: memory.ScopeManaged, Text: s.ClaudeMd})
+		files = append(files, memory.File{Root: filepath.Dir(path), Name: filepath.Base(path), Scope: memory.ScopeManaged, Text: s.ClaudeMd})
 	}
 	return files
 }
@@ -170,14 +171,4 @@ func excluded(patterns []string, path string) bool {
 			return filelist.Match(p, name)
 		})
 	})
-}
-
-// ManagedOnly is what the managed settings say, nothing when they say
-// nothing or cannot be read.
-func ManagedOnly() *Settings {
-	s, err := readKnown(ManagedSettingsPath())
-	if err != nil {
-		return &Settings{}
-	}
-	return s
 }

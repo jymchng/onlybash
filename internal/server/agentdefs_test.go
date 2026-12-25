@@ -339,11 +339,37 @@ func TestDefinitionModel(t *testing.T) {
 		{"user", "fake/unlisted", "", "fake-1", "fake", true},
 	} {
 		t.Setenv("ONLYBASH_SUBAGENT_MODEL", c.env)
-		m, p, warning := d.definitionModel(&agentdefs.Definition{Scope: c.scope, Model: c.model}, "fake-1", "fake")
+		m, p, warning := d.definitionModel(context.Background(), &agentdefs.Definition{Scope: c.scope, Model: c.model}, "fake-1", "fake")
 		if m != c.want || p != c.prov || (warning != "") != c.wantWarning {
 			t.Errorf("%s file, model %q: %s/%s %q", c.scope, c.model, p, m, warning)
 		}
 	}
+}
+
+// "haiku" is the newest of that family that the provider lists, or what the
+// environment says.
+func TestDefinitionModelFamily(t *testing.T) {
+	h := newDefsHarness(t)
+	h.srv.Config.APIKey = ""
+	h.settings(`{"providers":{"anthropic":{"apiKey":"k","discoverModels":false,"models":["claude-haiku-4-5","claude-haiku-5","claude-opus-5-5"]}}}`)
+	d := &delegator{exec: h.srv.executor, parent: h.parent}
+	is := func(name, provider, want string, warns bool) {
+		t.Helper()
+		m, p, warning := d.definitionModel(context.Background(), &agentdefs.Definition{Scope: "project", Model: name}, "parent", provider)
+		if m != want || p != provider || (warning != "") != warns {
+			t.Errorf("%s of %s: %s/%s %q", name, provider, p, m, warning)
+		}
+	}
+	is("haiku", "anthropic", "claude-haiku-5", false)
+	is("claude-opus-5-5", "anthropic", "claude-opus-5-5", false)
+	is("sonnet", "anthropic", "parent", true)
+	t.Setenv("ANTHROPIC_DEFAULT_HAIKU_MODEL", "gateway/small")
+	t.Setenv("ANTHROPIC_DEFAULT_SONNET_MODEL", "gateway/middle")
+	is("haiku", "anthropic", "gateway/small", false)
+	is("sonnet", "anthropic", "gateway/middle", false)
+	is("haiku", "fake", "parent", true)
+	h.settings(`{"agentModels":{"haiku":"mine"}}`)
+	is("haiku", "anthropic", "mine", false)
 }
 
 func TestDefinitionSwitches(t *testing.T) {
