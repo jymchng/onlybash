@@ -35,6 +35,9 @@ func (e *EngineImpl) enterPlanModeTool(cfg *Config) tool {
 			Parameters: objectSchema(map[string]any{}),
 		},
 		exec: func(context.Context, json.RawMessage) toolResult {
+			if isSubagent(cfg) {
+				return errorResult("only the main agent can turn plan mode on; carry on with your task")
+			}
 			was := effectiveMode(cfg)
 			if was == core.PermPlan {
 				return errorResult("plan mode is already on")

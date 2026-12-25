@@ -336,7 +336,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	if cfg.Ask != nil && cfg.ModeCeiling == "" {
 		// Under a mode ceiling, leaving plan mode is not the model's call.
 		r.register(e.exitPlanModeTool(cfg))
-		if !isSubagent(cfg) {
+		if !isSubagent(cfg) || cfg.Fork != nil { // a copy has its conversation's tools, for the cache
 			r.register(e.enterPlanModeTool(cfg))
 		}
 	}
