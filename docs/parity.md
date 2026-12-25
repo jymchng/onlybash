@@ -169,7 +169,7 @@ prints `usage: onlybash root`; card 401.
 | `--teammate-mode`, `--tmux` | missing | `--tmux` run; card 416 |
 | `--tools` | partly | `Read` stands for looking at pictures (**P58**); a name that is no tool is said on stderr |
 | `--version` | same | run |
-| `--worktree` | partly | from `HEAD`, in `.onlybash/worktrees`; no `#123` for a pull request |
+| `--worktree` | partly | from `HEAD`, in `.onlybash/worktrees`; the worktree of a pull request (`"#123"`) has a trust of its own (`cmd/onlybash/cli_worktree_pr_test.go`) |
 | `--advisor`, `--allow-account-switch`, `--channels`, `--chrome`, `--cloud`, `--correlation-id`, `--desktop`, `--environment`, `--metadata`, `--no-chrome`, `--ref`, `--remote…`, `--teleport` | not for OnlyBash | Anthropic's account, cloud and apps |
 
 ## Subcommands
