@@ -18,6 +18,7 @@ import (
 //
 //	Skill(deploy)  Skill(deploy *)   one skill; the name alone finds a
 //	                                 plugin's skill too
+//	Skill(mcp__docs__*)              every skill of an MCP server
 //	Agent(Explore)                   one subagent (Task is the same tool)
 //	Bash(run_in_background:true)     one parameter of a call, for every
 //	                                 built-in tool; * in the value is a glob
@@ -100,6 +101,10 @@ func callMatches(rule, tool, named string, args map[string]any) bool {
 // any arguments, and what is in a namespace of that name.
 func nameMatches(spec, name string) bool {
 	spec, name = strings.ToLower(strings.TrimPrefix(spec, "/")), strings.ToLower(name)
+	if server, ok := strings.CutPrefix(spec, "mcp__"); ok {
+		server, ok = strings.CutSuffix(server, "__*")
+		return ok && strings.HasPrefix(name, server+":")
+	}
 	base, any := strings.CutSuffix(spec, " *")
 	if !any {
 		base, any = strings.CutSuffix(spec, ":*")

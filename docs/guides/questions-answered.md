@@ -522,6 +522,12 @@ named under it. `${CLAUDE_SKILL_DIR}` and the other variables, `arguments`,
 `when_to_use`, `model`, `effort` and `paths` work as described under
 [Skills](../skills-and-mcp.md#skills).
 
+## Can Claude Desktop, or another program, run commands with OnlyBash?
+
+Yes: `onlybash mcp serve` is an MCP server with one tool, `bash`. Your deny rules and your
+sandbox hold; the other program asks you for permission, not OnlyBash.
+[How to set it up](../skills-and-mcp.md#onlybash-as-an-mcp-server).
+
 ## Why does a web search say "No good result"?
 
 Without a key the search reads Bing's page, and Bing often answers programs

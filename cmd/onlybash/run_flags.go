@@ -1,14 +1,17 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/rulecheck"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -119,4 +122,17 @@ func toolNote(spec string) []string {
 		return nil
 	}
 	return []string{"--tools: OnlyBash has no tool named " + strings.Join(none, ", ")}
+}
+
+// hookMayBegin reports whether an approved SessionStart hook could supply the
+// first message of a print-mode run that got no prompt.
+func hookMayBegin(dir, settingSources string, pluginDirs []string, flag *config.Settings) bool {
+	set := hooks.Load(dir, strings.FieldsFunc(settingSources, func(r rune) bool { return r == ',' || r == ' ' }), flag)
+	if len(pluginDirs) > 0 {
+		list, _ := config.DirPlugins(context.Background(), pluginDirs, dir)
+		set.AddPluginDirs(list)
+	}
+	return slices.ContainsFunc(set.Sources, func(s hooks.Source) bool {
+		return s.Status == hooks.StatusApproved && slices.ContainsFunc(s.Handlers, func(h hooks.Handler) bool { return h.Event == hooks.SessionStart })
+	})
 }

@@ -65,8 +65,11 @@ type Confinement struct {
 	// Private are OnlyBash's own folders: never writable, created when
 	// missing. The first also holds the probe's scratch folder.
 	Private []string
-	// Secrets are files no command may read (keys and tokens).
+	// Secrets are files no command may read (keys and tokens). With one, the
+	// first folder of Private is hidden, but for what Shown names in it:
+	// "a", "a/b" or "*.a".
 	Secrets []string
+	Shown   []string
 	// SocketDir holds OnlyBash's control sockets, hidden with network on.
 	SocketDir string
 }
@@ -84,9 +87,11 @@ type Plan struct {
 	// path. They are mounted onto themselves so that they cannot be renamed
 	// and replaced, which would replace the protected path with them.
 	Pins []string `json:"pins"`
-	// Siblings are the Git folders of other linked worktrees. One may be
-	// removed between planning and mounting; then nothing is left to protect.
+	// Siblings are the Git folders of other linked worktrees, and what is
+	// shown in a hidden folder. One may be removed between planning and
+	// mounting; then nothing is left to protect.
 	Siblings []string `json:"siblings,omitempty"`
+	Links    []Link   `json:"links,omitempty"` // shown in hidden folders
 
 	probeDir string
 }
@@ -115,8 +120,7 @@ func (p *Plan) Access(path string) Access {
 	return access
 }
 
-// removed reports whether err says that path, part of another worktree's Git
-// folder, went away with it.
+// removed reports whether err says that path, in one of p.Siblings, went away.
 func (p *Plan) removed(path string, err error) bool {
 	return errors.Is(err, fs.ErrNotExist) && slices.ContainsFunc(p.Siblings, func(d string) bool { return within(d, path) })
 }
@@ -137,6 +141,10 @@ type planner struct {
 	// allowed are the roots the user added to the workspace.
 	allowed  []allowedRoot
 	siblings []string
+	links    []Link
+	work     []string // where commands work, resolved
+	home     string   // OnlyBash's folder, resolved, once it is hidden
+	userHome string   // resolved
 }
 
 type allowedRoot struct {
@@ -148,6 +156,14 @@ type allowedRoot struct {
 // that must exist to be protected. What cannot be protected is an error.
 func (c Confinement) Plan() (*Plan, error) {
 	b := &planner{c: c, rules: map[string]Access{}, opened: map[string]bool{}}
+	if h, err := os.UserHomeDir(); err == nil {
+		b.userHome, _, _, _ = realPath(h)
+	}
+	for _, d := range append(append([]string{c.Workspace}, c.ExtraDirs...), c.AllowWrite...) {
+		if real, _, exists, err := realPath(d); err == nil && exists {
+			b.work = append(b.work, real)
+		}
+	}
 	projects, err := b.addRoots()
 	if err != nil {
 		return nil, err
@@ -165,13 +181,16 @@ func (c Confinement) Plan() (*Plan, error) {
 	if err := b.addDenied(); err != nil {
 		return nil, err
 	}
-	p := &Plan{Backend: c.Backend, Network: c.Network, Proxy: c.Hosts != nil && !c.Network && c.Backend != BackendLandlock, Siblings: b.siblings}
+	p := &Plan{Backend: c.Backend, Network: c.Network, Proxy: c.Hosts != nil && !c.Network && c.Backend != BackendLandlock, Siblings: b.siblings, Links: b.links}
 	if p.Workspace, _, _, err = realPath(c.Workspace); err != nil {
 		return nil, err
 	}
 	if len(c.Private) > 0 {
 		if p.probeDir, _, _, err = realPath(c.Private[0]); err != nil {
 			return nil, err
+		}
+		if b.home != "" {
+			p.probeDir = filepath.Join(b.home, probeFolder)
 		}
 	}
 	if err := b.finish(p); err != nil {
@@ -677,6 +696,17 @@ func (b *planner) addDenied() error {
 			return err
 		}
 	}
+	if err := b.hideHome(); err != nil {
+		return err
+	}
+	if err := b.openAllowed(); err != nil {
+		return err
+	}
+	b.hideFiles(b.c.DenyRead)
+	b.hideFiles(slices.DeleteFunc(slices.Clone(b.c.Logins), func(p string) bool {
+		_, err := os.Lstat(p)
+		return err != nil && filepath.Ext(p) != ".json" // a folder, or a file next to everything else
+	}))
 	return nil
 }
 
@@ -721,7 +751,7 @@ func (b *planner) finish(p *Plan) error {
 			pins[d] = true
 		}
 	}
-	if p.Access(p.Workspace) == AccessHidden {
+	if p.Access(p.Workspace) == AccessHidden && p.Workspace != b.home {
 		return errs.Errorf("sandbox: filesystem.denyRead hides the workspace %s", p.Workspace)
 	}
 	for d := range pins {

@@ -13,7 +13,9 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/agentdefs"
+	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -122,7 +124,7 @@ func runConfig(args []string, stdout, stderr io.Writer) int {
 	case "add-provider":
 		return configAddProvider(args[1:], stdout, stderr)
 	default:
-		return usageError(stderr, "config: unknown subcommand %q%s\n\n%s", args[0], didYouMean("config", args[0]), configUsage)
+		return usageError(stderr, "config: unknown subcommand %s%s\n\n%s", auth.Shown(args[0]), didYouMean("config", args[0]), configUsage)
 	}
 }
 
@@ -242,7 +244,9 @@ func configEnv(args []string, stdout, stderr io.Writer) int {
 			cc = "same"
 		}
 		set := ""
-		if val, ok := os.LookupEnv(v.Name); ok {
+		if v.Name == account.TokenVar && len(account.Env()) > 0 { // taken out at the start
+			set = "yes (hidden)"
+		} else if val, ok := os.LookupEnv(v.Name); ok {
 			set = "yes"
 			if secretVar(v.Name) || len(val) > 24 {
 				set = "yes (hidden)"
@@ -401,7 +405,7 @@ func configGet(key string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	if len(srcs) == 0 {
-		fmt.Fprintf(stderr, "%s is not set in any settings file (`onlybash config` shows the effective configuration)\n", key)
+		fmt.Fprintf(stderr, "%s is not set in any settings file (`onlybash config` shows the effective configuration)\n", strings.Trim(auth.Shown(key), `"`))
 		return exitError
 	}
 	show := func(v any) string {

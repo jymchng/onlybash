@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+
+	"github.com/jymchng/onlybash/internal/auth"
 )
 
 // Live is a server's Config with the provider settings as the files have
@@ -90,10 +92,18 @@ func NeedsRestart(key string) bool {
 // NotDefined says that a server knows no provider of that name, and where it
 // looks for one.
 func NotDefined(name string) string {
-	msg := "provider \"" + name + "\" is not defined in " + SettingsPath() + ". Define it there: onlybash config add-provider " + name +
+	msg := "provider " + auth.Shown(name) + " is not defined in " + SettingsPath() + ". Define it there: onlybash config add-provider " + shownOr(name, "NAME") +
 		" --api ... --base-url ... · or pick another with /model"
 	if wd, err := os.Getwd(); err == nil && samePath(wd, Home()) {
 		msg += " · the per-user daemon does not read the settings in a project's folder"
 	}
 	return msg
+}
+
+// shownOr is name for a command to copy, or other when it could be a key.
+func shownOr(name, other string) string {
+	if auth.Shown(name) == auth.Hidden {
+		return other
+	}
+	return name
 }

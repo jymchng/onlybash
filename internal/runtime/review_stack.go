@@ -136,6 +136,9 @@ func (g reviewGit) stackScope(s *reviewScope, top string) error {
 	if len(names) == 1 {
 		s.what = "the changes of " + top + " since " + base + " (it stands on no other branch)"
 	}
+	if top == base {
+		s.what = "the uncommitted changes of " + top + " (the default branch, so there is no stack)"
+	}
 	s.none = fmt.Sprintf("No changes to review: %s has nothing that %s does not have.", top, base)
 	return nil
 }

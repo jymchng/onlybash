@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/auth"
 )
 
 // chooseProvider picks the provider when neither the settings nor
@@ -53,7 +55,7 @@ func (c *Config) ProviderProblem(name string) string {
 	key, ps, ok := c.LookupProvider(name)
 	switch {
 	case !ok:
-		return fmt.Sprintf("There is no provider %q. To see them: onlybash config providers", name)
+		return fmt.Sprintf("There is no provider %s. To see them: onlybash config providers", auth.Shown(name))
 	case c.Configured(key):
 		return ""
 	case key == c.Provider && c.unchosen && len(c.withKey) > 0:

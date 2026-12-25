@@ -13,10 +13,24 @@ import (
 	"github.com/jymchng/onlybash/internal/ctlsock"
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
+
+// shownToCommands is what sandboxed commands see of ~/.onlybash: what the agent
+// is pointed to, what the person writes there, and what `onlybash doctor`,
+// `config`, `hooks` and `plugin list` read. All else is hidden, also a file
+// that a later version adds: keys, other projects' snapshots, the history of
+// prompts, the daemon's state. See docs/configuration.md, "Command sandbox".
+var shownToCommands = []string{
+	"*.md", "*.sh", config.SettingsFile, config.LocalSettingsFile, "settings.example.json", "keybindings.json",
+	hooks.StoreFile, config.MCPApprovalsFile, config.FolderTrustFile, "last-version.json", "daemon.lock", "daemon.log",
+	"agents", "bin", "ca", "commands", "crashes", "debug", "hooks", "output-styles", "pasted", "projects", "rules", "scripts",
+	"sessions", "skills", "tasks", "themes", "workflows", "worktrees",
+	"plugins/installed.json", "plugins/marketplaces", "plugins/cache", "plugins/data", "plugins/staging",
+}
 
 // ConfinedExecutor is the local executor under the sandbox st describes
 // (settings "sandbox", PRD-060). policy.Network is the network value in
@@ -45,7 +59,12 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 			daemon.Manager{Home: home}.KeyPath(),
 			filepath.Join(home, auth.FileName),
 			filepath.Join(home, mcp.MCPAuthFileName),
+			filepath.Join(home, "plugins", "options.json"),
 		},
+		Shown: shownToCommands,
+	}
+	if aside, err := filepath.Glob(filepath.Join(home, auth.FileName+auth.Damaged+"*")); err == nil {
+		c.Secrets = append(c.Secrets, aside...)
 	}
 	if policy.Inherit || slices.ContainsFunc(policy.AllowedEnv, func(n string) bool { return strings.TrimSpace(n) == "TMPDIR" }) {
 		if d := os.Getenv("TMPDIR"); filepath.IsAbs(d) && !holdsHome(d) {

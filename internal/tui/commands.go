@@ -140,6 +140,11 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/tasks":
 		m.tasksCommand()
 		return nil
+	case "/login":
+		return m.openLogin()
+	case "/logout":
+		m.logoutCommand()
+		return nil
 	case "/doctor":
 		return m.doctorCommand(args)
 	case "/changelog":

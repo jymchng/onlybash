@@ -27,7 +27,9 @@ const mcpUsage = `Usage (as Claude Code's "claude mcp"):
   onlybash mcp get NAME                      One server's configuration and tools
   onlybash mcp add [flags] NAME [--] COMMAND [ARGS...]   Add a stdio server
   onlybash mcp add [flags] -t http NAME URL         Add a Streamable HTTP server
-  onlybash mcp add-json [-s SCOPE] NAME JSON        Add a server from its JSON entry
+  onlybash mcp add-json [-s SCOPE] NAME JSON        Add a server from its JSON entry (-: read it from standard input)
+  onlybash mcp add-from-claude-desktop [-s SCOPE] [FILE]   Choose servers of Claude Desktop to add
+  onlybash mcp serve                         Be an MCP server: offer bash in this folder to another program
   onlybash mcp remove [-s SCOPE] NAME        Remove a server
   onlybash mcp approve NAME                  Approve a project (.mcp.json) server for this project
   onlybash mcp deny NAME                     Refuse a project server
@@ -39,11 +41,12 @@ Flags for add (before or after NAME; everything after COMMAND or -- belongs to t
   -s, --scope local|project|user   local (default): ./.onlybash/settings.local.json, just you, this project
                                    project: ./.mcp.json, shared with the team (and with Claude Code)
                                    user: ~/.onlybash/settings.json, you, every project
-  -t, --transport stdio|http|sse   default stdio, or http when the target is a URL; sse for a legacy HTTP+SSE server
+  -t, --transport stdio|http|sse   default stdio, or http when the target is a URL; sse for a legacy HTTP+SSE server;
+                                   a WebSocket (ws) server is added with add-json
   -e, --env KEY=VALUE              environment for a stdio server (repeatable)
   -H, --header "Name: value"       header for an http server (repeatable)
       --tool-loading eager|on-demand   send every tool's schema, or only its name until one is used
-                                   (default: by name when all are large, see ENABLE_TOOL_SEARCH)
+                                   (default: only its name, see ENABLE_TOOL_SEARCH)
 
 Values may use ${VAR} and ${VAR:-default}; they are expanded when the server starts.
 Project servers start only after "onlybash mcp approve NAME" (or enableAllProjectMcpServers),
@@ -53,6 +56,9 @@ Examples:
   onlybash mcp add files npx -y @modelcontextprotocol/server-filesystem .
   onlybash mcp add -s user -t http github https://api.githubcopilot.com/mcp/ -H "Authorization: Bearer ${GITHUB_TOKEN}"
   onlybash mcp add -s project -e API_KEY='${API_KEY}' db uvx my-db-server`
+
+// mcpInput is where add-json -, the import and serve read.
+var mcpInput io.Reader = os.Stdin
 
 // runMCP implements `onlybash mcp`.
 func runMCP(args []string, stdout, stderr io.Writer) int {
@@ -77,6 +83,14 @@ func runMCP(args []string, stdout, stderr io.Writer) int {
 		return mcpAdd(wd, args[1:], false, stdout, stderr)
 	case "add-json":
 		return mcpAdd(wd, args[1:], true, stdout, stderr)
+	case "add-from-claude-desktop":
+		return mcpImport(wd, args[1:], mcpInput, stdout, stderr)
+	case "serve":
+		if len(args) != 1 {
+			fmt.Fprintln(stderr, "usage: onlybash mcp serve")
+			return exitUsage
+		}
+		return mcpServe(wd, mcpInput, stdout, stderr)
 	case "remove", "rm":
 		return mcpRemove(wd, args[1:], stdout, stderr)
 	case "approve", "deny":
@@ -215,7 +229,7 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 		if e.Name != name {
 			continue
 		}
-		cfg, _ := json.MarshalIndent(e.Shown(), "  ", "  ")
+		cfg, _ := json.MarshalIndent(e.Readable(), "  ", "  ")
 		fmt.Fprintf(stdout, "%s (%s scope)\n  %s\n", e.Name, e.Scope, cfg)
 		for _, s := range st {
 			if s.Name == name {
@@ -225,6 +239,12 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 				}
 				for _, t := range s.Tools {
 					fmt.Fprintf(stdout, "    %s\n", mcp.ToolName(name, t))
+				}
+				for i := range s.Skills {
+					fmt.Fprintf(stdout, "    /%s (skill)\n", s.Skills[i].Name)
+				}
+				for _, p := range s.SkillProblems {
+					fmt.Fprintf(stdout, "  Skill left out: %s\n", p)
 				}
 			}
 		}
@@ -264,7 +284,7 @@ func (f mcpFlags) parse(args []string) (mcpFlags, []string, error) {
 			i++
 			break
 		}
-		if !strings.HasPrefix(a, "-") {
+		if !strings.HasPrefix(a, "-") || a == "-" { // - is standard input
 			break
 		}
 		flag, val, hasVal := strings.Cut(a, "=")
@@ -333,7 +353,13 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 	var cfg mcp.ServerConfig
 	switch {
 	case fromJSON:
-		if err := json.Unmarshal([]byte(strings.Join(rest, " ")), &cfg); err != nil {
+		text := []byte(strings.Join(rest, " "))
+		if len(rest) == 1 && rest[0] == "-" {
+			if text, err = io.ReadAll(io.LimitReader(mcpInput, 1<<20)); err != nil {
+				return fail(stderr, err)
+			}
+		}
+		if err := json.Unmarshal(text, &cfg); err != nil {
 			fmt.Fprintln(stderr, "onlybash mcp: invalid JSON:", err)
 			return exitUsage
 		}
@@ -355,6 +381,10 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 		cfg = mcp.ServerConfig{Type: t, URL: rest[0], Headers: f.headers}
 	default:
 		cfg = mcp.ServerConfig{Command: rest[0], Args: rest[1:], Env: f.env}
+		if f.transport == mcp.TypeWS {
+			fmt.Fprintf(stderr, "onlybash mcp: a WebSocket server is added with: onlybash mcp add-json %s '{\"type\":\"ws\",\"url\":\"wss://…\"}'\n", name)
+			return exitUsage
+		}
 		if f.transport != "" && f.transport != mcp.TypeStdio {
 			fmt.Fprintf(stderr, "onlybash mcp: unknown transport %q\n", f.transport)
 			return exitUsage
@@ -363,17 +393,21 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 	if f.loading != "" {
 		cfg.ToolLoading = f.loading
 	}
-	added := []mcp.Entry{{Name: name, Scope: f.scope, Config: cfg}}
+	return addServer(wd, f.scope, name, &cfg, stdout, stderr)
+}
+
+func addServer(wd string, scope mcp.Scope, name string, cfg *mcp.ServerConfig, stdout, stderr io.Writer) int {
+	added := []mcp.Entry{{Name: name, Scope: scope, Config: *cfg}}
 	if config.BlockMCP(wd, added); added[0].Blocked != "" {
 		fmt.Fprintln(stderr, "onlybash mcp: nothing was added:", mcp.ErrBlocked(name, added[0].Blocked))
 		return exitError
 	}
-	if err := config.SetMCPServer(f.scope, wd, name, &cfg); err != nil {
+	if err := config.SetMCPServer(scope, wd, name, cfg); err != nil {
 		fmt.Fprintln(stderr, "onlybash mcp:", err)
 		return exitError
 	}
-	fmt.Fprintf(stdout, "Added %s MCP server %q (%s scope)\n", cfg.Transport(), name, f.scope)
-	if f.scope == mcp.ScopeProject {
+	fmt.Fprintf(stdout, "Added %s MCP server %q (%s scope)\n", cfg.Transport(), name, scope)
+	if scope == mcp.ScopeProject {
 		fmt.Fprintf(stdout, "Wrote ./%s. Approve it to use it here: onlybash mcp approve %s\n", mcp.ProjectFile, name)
 	}
 	return exitOK

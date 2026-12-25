@@ -162,6 +162,14 @@ func asOwnTurn(t, last *core.Task, id string) {
 	t.Metadata = meta
 }
 
+// untypedSkills has a prompt that no person typed start no skill of an MCP
+// server: only their word takes the place of the question.
+func untypedSkills(list []skills.Skill) {
+	for i := range list {
+		list[i].UserInvocable = list[i].UserInvocable && list[i].Remote == nil
+	}
+}
+
 // reminderSkills are the skills a reminder's prompt may start: those that the
 // model may start itself, and /loop.
 func reminderSkills(list []skills.Skill) []skills.Skill {
