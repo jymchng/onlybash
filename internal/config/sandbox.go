@@ -181,19 +181,50 @@ func modeRank(mode string) int {
 // A run's --settings can only make it stricter. Nil means none was asked for. When it cannot be told whether one was, or
 // what was asked for is not valid, that is an error and nothing may run.
 func SandboxSetting(flag ...*Settings) (*SandboxSettings, error) {
-	out, err := sandboxSetting(settleTries)
-	f := flagLayer(flag)
-	if err != nil || f == nil || f.Sandbox == nil {
-		return out, err
+	return SandboxSettingIn(nil, flag...)
+}
+
+// SandboxSettingIn is SandboxSetting for a run that belongs to the folders
+// dirs, where the person's choices with /sandbox count too. Those also only
+// make it stricter.
+func SandboxSettingIn(dirs []string, flag ...*Settings) (*SandboxSettings, error) {
+	return sandboxSetting(settleTries, dirs, flag...)
+}
+
+func sandboxSetting(tries int, dirs []string, flag ...*Settings) (*SandboxSettings, error) {
+	own, managed, err := sandboxLayers(tries)
+	if err != nil {
+		return nil, err
 	}
-	if out = out.tightened(f.Sandbox); !out.On() {
+	out := own
+	if managed != nil {
+		out = own.under(managed)
+	}
+	choice, err := SandboxChoice(dirs...)
+	if err != nil {
+		return nil, errs.Errorf("cannot tell whether commands must be sandboxed: %w", err)
+	}
+	more := []*SandboxSettings{choice.settings()}
+	if f := flagLayer(flag); f != nil {
+		more = append(more, f.Sandbox)
+	}
+	for _, f := range more {
+		if f == nil {
+			continue
+		}
+		off := !out.On()
+		if out = out.tightened(f); off && managed != nil {
+			out = out.under(managed) // it had nothing to restrict before
+		}
+	}
+	if !out.On() {
 		return nil, nil
 	}
 	return out, nil
 }
 
-func sandboxSetting(tries int) (*SandboxSettings, error) {
-	var out *SandboxSettings
+// sandboxLayers are the sandboxes of the user's and of the managed settings.
+func sandboxLayers(tries int) (user, managed *SandboxSettings, err error) {
 	for _, path := range []string{SettingsPath(), ManagedSettingsPath()} {
 		var own *SandboxSettings
 		err := readSettled(path, tries, func(data []byte) error {
@@ -222,26 +253,21 @@ func sandboxSetting(tries int) (*SandboxSettings, error) {
 		})
 		switch {
 		case err != nil:
-			return nil, err
-		case own == nil:
-		case out == nil:
-			out = own
+			return nil, nil, err
+		case path == SettingsPath():
+			user = own
 		default:
-			out = out.under(own)
+			managed = own
 		}
 	}
-	if !out.On() {
-		return nil, nil
-	}
-	return out, nil
+	return user, managed, nil
 }
 
 // sandboxRequested errs towards yes. It is asked at every read of the
 // settings, so it does not wait for a file that is being saved.
 func sandboxRequested(flag ...*Settings) bool {
-	s, err := sandboxSetting(1)
-	f := flagLayer(flag)
-	return err != nil || s != nil || f != nil && f.Sandbox.On()
+	s, err := sandboxSetting(1, []string{"."}, flag...)
+	return err != nil || s != nil
 }
 
 // sandboxEnv are the variables that would change what the sandbox allows or

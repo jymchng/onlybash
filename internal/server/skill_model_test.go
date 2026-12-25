@@ -9,6 +9,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // Card #403: model and effort of a skill count for the turn in which a person
@@ -84,5 +85,55 @@ func TestSkillModelAndEffort(t *testing.T) {
 				t.Errorf("said %q", said)
 			}
 		})
+	}
+}
+
+// A skill that names its model does not choose who judges its calls.
+func TestSkillModelDoesNotJudge(t *testing.T) {
+	t.Run("here", func(t *testing.T) { skillModelJudge(t, "") })
+	t.Run("in a subagent", func(t *testing.T) { skillModelJudge(t, "context: fork\nbackground: false\n") })
+}
+
+func skillModelJudge(t *testing.T, head string) {
+	var asked []string
+	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
+		if len(req.Tools) == 0 {
+			return answer("ok"), nil
+		}
+		if asked = append(asked, req.Model); len(asked) > 1 {
+			return answer("ok"), nil
+		}
+		return &model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"./ob-not-there.sh"}`}}}}, nil
+	})
+	writeSettings(t, config.Home(), `{"provider":"fake","model":"fake-1","providers":{"fake":{"api":"openai","auth":"none","baseUrl":"http://127.0.0.1:1/v1","models":["fake-1","small"]}}}`)
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Executor, cfg.DataDir, cfg.MachineID = "local", w.srv.Config.DataDir, w.srv.Config.MachineID
+	w.srv.Config = cfg
+	w.srv.providers = newProviderSet(w.srv)
+	project := t.TempDir()
+	dir := filepath.Join(project, ".onlybash", "skills", "probe")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\ndescription: d\nmodel: small\n"+head+"---\nDo it"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitTask(t, w.srv, w.mustSubmit("", "/probe", map[string]string{ProjectDirKey: project}))
+	tasks, _ := w.srv.Store.ListTasks(context.Background(), store.TaskFilter{})
+	judge := ""
+	for _, task := range tasks {
+		w.srv.executor.flushEvents(task.ID)
+		events, _ := w.srv.Store.ListEvents(context.Background(), task.ID, 0, 0)
+		for _, ev := range events {
+			if ev.Type == "auto_mode.check" {
+				judge, _ = ev.Data["model"].(string)
+			}
+		}
+	}
+	if len(asked) == 0 || asked[0] != "small" || judge != "fake-1" {
+		t.Fatalf("the agent's model %q, the judge's %q", asked, judge)
 	}
 }

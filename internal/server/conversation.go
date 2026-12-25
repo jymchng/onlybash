@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/store"
@@ -18,12 +19,17 @@ const maxConversationDepth = 16
 // compaction). Model requests send this id, so everything under one
 // conversation shares it, also a turn sent to a teammate from the agents hub.
 func conversationID(ctx context.Context, st store.Store, sessionID string, task *core.Task) string {
-	seen := map[string]bool{}
+	id, _ := conversationPath(ctx, st, sessionID, task)
+	return id
+}
+
+// conversationPath is conversationID with the subagents' sessions on the way,
+// sessionID first.
+func conversationPath(ctx context.Context, st store.Store, sessionID string, task *core.Task) (id string, below []string) {
 	for range maxConversationDepth {
-		if sessionID == "" || seen[sessionID] {
-			return sessionID
+		if sessionID == "" || slices.Contains(below, sessionID) {
+			return sessionID, below
 		}
-		seen[sessionID] = true
 		parentID := ""
 		if task != nil && task.SessionID == sessionID {
 			parentID = task.ParentTaskID
@@ -32,15 +38,16 @@ func conversationID(ctx context.Context, st store.Store, sessionID string, task 
 			parentID = spawnedBy(ctx, st, sessionID)
 		}
 		if parentID == "" {
-			return sessionID
+			return sessionID, below
 		}
 		parent, err := st.GetTask(ctx, parentID)
 		if err != nil || parent.SessionID == "" {
-			return sessionID
+			return sessionID, below
 		}
+		below = append(below, sessionID)
 		task, sessionID = parent, parent.SessionID
 	}
-	return sessionID
+	return sessionID, below
 }
 
 // spawnedBy is the parent task of the subagent task that started

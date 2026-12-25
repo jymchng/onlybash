@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -536,7 +537,7 @@ func capToolPayload(payload string, max int) string {
 // agent's flag or the server's setting. A run without an agent is the
 // caller's own and is not restricted.
 func networkAllowed(cfg *Config) bool {
-	return cfg.Agent == nil || cfg.Agent.Sandbox.Network || cfg.Network
+	return cfg.Agent == nil || !cfg.NetworkOff && (cfg.Agent.Sandbox.Network || cfg.Network)
 }
 
 // commandSensitive reports whether a shell command matches the sensitive
@@ -546,15 +547,15 @@ func commandSensitive(cfg *Config, cmd string, networkAllowed bool, workspace st
 	if commandDangerous(cmd, workspace) || workspace != "" && writesElsewhere(cfg, cmd, workspace) != nil {
 		return true
 	}
-	if !networkAllowed {
-		lower := strings.ToLower(cmd)
-		for _, p := range []string{"curl ", "wget ", "nc ", "ncat ", "ssh ", "scp ", "git clone", "pip install", "npm install", "go get "} {
-			if strings.Contains(lower, p) {
-				return true
-			}
-		}
-	}
-	return false
+	return !networkAllowed && namesNetwork(cmd)
+}
+
+// namesNetwork reports whether a line names a program for the network.
+func namesNetwork(cmd string) bool {
+	lower := strings.ToLower(cmd)
+	return slices.ContainsFunc([]string{"curl ", "wget ", "nc ", "ncat ", "ssh ", "scp ", "git clone", "pip install", "npm install", "go get "}, func(p string) bool {
+		return strings.Contains(lower, p)
+	})
 }
 
 // commandDangerous is the part of commandSensitive no sandbox stands in for:
