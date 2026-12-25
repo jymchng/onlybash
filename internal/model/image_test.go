@@ -224,3 +224,45 @@ func TestImageDataNeverShown(t *testing.T) {
 		}
 	}
 }
+
+// Card P17: only Anthropic's API gets a whole PDF file, and a refused one is
+// left out without the pictures beside it.
+func TestPDFRequests(t *testing.T) {
+	msgs := []Message{{Role: RoleUser, Content: "see", Images: []Image{{MediaType: PDFType, Data: pixel}, {MediaType: "image/png", Data: pixel}}}}
+	a := (&Anthropic{}).buildRequest(Request{Messages: msgs, Cache: PromptCache{Disabled: true}})
+	if got := asJSON(t, a.Messages); !strings.Contains(got, `{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"DATA"}},{"type":"image"`) {
+		t.Error(got)
+	}
+	for _, name := range []string{"anthropic", "openai"} {
+		sent := []string{}
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			sent = append(sent, string(b))
+			if strings.Contains(string(b), PDFType) {
+				refuse(400, `{"error":{"message":"The PDF specified was not valid."}}`)(w, "")
+				return
+			}
+			if name == "openai" {
+				fmt.Fprint(w, `{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}`)
+			} else {
+				fmt.Fprint(w, `{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`)
+			}
+		}))
+		cfg := ProviderConfig{Name: "pdf " + name, Model: "m", BaseURL: srv.URL, APIKey: "k", HTTPClient: srv.Client()}
+		var p Provider
+		want, text := 2, pdfRefusedText
+		if p, _ = NewAnthropic(cfg); name == "openai" {
+			p, _ = NewOpenAI(cfg)
+			want, text = 1, pdfNotTakenText
+		}
+		_, err := p.Complete(context.Background(), Request{Messages: msgs})
+		srv.Close()
+		last := sent[len(sent)-1]
+		if err != nil || len(sent) != want || !strings.Contains(last, strings.ReplaceAll(text, `"`, `\"`)) || !strings.Contains(last, "image/png") {
+			t.Errorf("%s: %v, %d requests, %.900s", name, err, len(sent), last)
+		}
+	}
+	if len(msgs[0].Images) != 2 {
+		t.Error("the caller's messages changed")
+	}
+}

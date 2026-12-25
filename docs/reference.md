@@ -327,7 +327,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `mcp_resources` | `server`, `uri` | List and read the resources of connected MCP servers ([skills-and-mcp.md](skills-and-mcp.md#resources-and-prompts)); only when a server has some |
 | `mcp__<server>__<tool>` | as the server declares | Tools of connected MCP servers ([skills-and-mcp.md](skills-and-mcp.md)) |
 
-`view_image` (`path*`) shows the model a PNG, JPEG, GIF or WebP file of the project, or one elsewhere whose full path you typed or dropped in this turn's prompt (at most 3,750,000 bytes and 8,000 pixels a side). The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)
+`view_image` (`path*`, `pages`, `offset`, `limit`) shows the model a PNG, JPEG, GIF or WebP file, a [PDF file or a notebook](tui.md#pictures-pdf-files-and-notebooks) of the project, or one elsewhere whose full path you typed or dropped in this turn's prompt (a picture has at most 3,750,000 bytes and 8,000 pixels a side). The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)
 
 Which tools a run gets depends on the session: `ask_user_question` and
 `exit_plan_mode` only when someone is watching, `skill` only when skills

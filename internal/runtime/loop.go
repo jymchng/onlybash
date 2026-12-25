@@ -393,7 +393,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
-	files, block := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
+	files, block, pictures := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
 	if berr := e.interruption(runCtx, st); berr != nil {
 		return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 	}
@@ -401,7 +401,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if len(files) > 0 {
 		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID, Style: st.styleMark}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: append(slices.Clip(cfg.Images), pictures...), Timestamp: now(), TaskID: taskID, Style: st.styleMark}
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
 	}
@@ -1280,6 +1280,9 @@ func resultSummary(tool string, out toolResult) string {
 		if img, ok := out.Data["image"].(string); ok {
 			return fmt.Sprintf("Viewed image %s (%s)", path, img)
 		}
+		if part, ok := out.Data["shown"].(string); ok {
+			return "Read " + path + " (" + part + ")"
+		}
 		if n, ok := out.Data["lines"].(int); ok {
 			return fmt.Sprintf("Read %d %s from %s", n, pluralWord(n, "line", "lines"), path)
 		}
@@ -1886,14 +1889,14 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 			mentions, named = append(mentions, m.FileMentions...), append(named, m.NamedFiles...)
 		}
 	}
-	files, block := e.mentionFiles(ctx, cfg, st, mentions, named)
+	files, block, pictures := e.mentionFiles(ctx, cfg, st, mentions, named)
 	ids := make([]string, 0, len(kept))
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg),
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Images: pictures, Timestamp: e.now(cfg),
 		Shown: &core.Shown{Text: strings.Join(texts, "\n\n"), Files: files}})
 	data := map[string]any{"ids": ids, "texts": texts}
 	if len(files) > 0 {
