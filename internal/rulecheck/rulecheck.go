@@ -31,6 +31,7 @@ var ruleNames = map[string]string{
 	"taskcreate": "task_create", "taskget": "task_get", "tasklist": "task_list", "taskupdate": "task_update",
 	"agent": "Task", "bashoutput": "shell_output", "killshell": "kill_shell",
 	"askuserquestion": "ask_user_question", "exitplanmode": "exit_plan_mode", "enterplanmode": "enter_plan_mode",
+	"enter_worktree": "enter_worktree", "exit_worktree": "exit_worktree", "enterworktree": "enter_worktree", "exitworktree": "exit_worktree",
 }
 
 // checked are the tools whose calls are compared with the rules. A deny rule
@@ -48,7 +49,6 @@ var claudeNames = map[string]string{
 // rule for one is right there and harmless here.
 var claudeOnly = []string{
 	"grep", "glob", "ls", "notebookedit", "notebookread", "slashcommand", "toolsearch", "lsp", "monitor",
-	"enterworktree", "exitworktree",
 	"teamcreate", "teamdelete", "powershell",
 	"listmcpresources", "readmcpresource", "listmcpresourcestool", "readmcpresourcetool", "mcpsearch",
 	"structuredoutput", "pushnotification", "remotetrigger", "sendusermessage", "sendfile",

@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // HistoryPath is the file of the prompts a person typed, one JSON object per
@@ -64,7 +66,7 @@ func RewriteHistory(path string, pick func(lines [][]byte) [][]byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	return disk.Rename(tmp.Name(), path)
 }
 
 // OldPrompts counts the prompts typed before the date, and with remove takes

@@ -7,6 +7,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -78,12 +79,18 @@ func (e *Executor) beginSnapshot(ctx context.Context, task *core.Task, session *
 }
 
 // endSnapshot records the files as the turn left them.
-func (e *Executor) endSnapshot(ctx context.Context, task *core.Task, session *core.Session, t *snapshot.Turn) {
+// It says nothing when the turn removed the worktree it began in, from.
+func (e *Executor) endSnapshot(ctx context.Context, task *core.Task, session *core.Session, t *snapshot.Turn, from string) {
 	if t == nil {
 		return
 	}
 	defer e.sayWhenSlow(ctx, task, session, "after", snapshotPatience)()
 	e.srv.snapshots.End(ctx, t)
+	if from != projectWorkdir(task) {
+		if _, err := os.Stat(from); os.IsNotExist(err) {
+			return
+		}
+	}
 	e.reportSnapshot(ctx, task, session, t)
 }
 

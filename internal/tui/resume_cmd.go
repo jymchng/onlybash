@@ -41,6 +41,7 @@ type resumedMsg struct {
 	entries   []map[string]any
 	earlier   int                 // entries before these, loaded after (PRD-049)
 	mode      core.PermissionMode // the one it was in
+	tree      *core.SessionWorktree
 	err       error
 }
 
@@ -96,7 +97,7 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 		if title == "" {
 			title, auto = s.Title, s.Title == ""
 		}
-		return resumedMsg{command: command, id: pick.id, title: title, auto: auto, entries: entries, earlier: earlier, mode: s.PermissionMode}
+		return resumedMsg{command: command, id: pick.id, title: title, auto: auto, entries: entries, earlier: earlier, mode: s.PermissionMode, tree: s.Worktree}
 	}
 }
 

@@ -12,6 +12,7 @@ const (
 	errWriteProtect     = syscall.Errno(19)
 	errHandleDiskFull   = syscall.Errno(39)
 	errDiskFull         = syscall.Errno(112)
+	errNotReplaced      = syscall.Errno(1175) // ReplaceFile's: it was open
 )
 
 func isFull(err error) bool {
@@ -21,5 +22,5 @@ func isFull(err error) bool {
 func isReadOnly(err error) bool { return errors.Is(err, errWriteProtect) }
 
 func inUse(err error) bool {
-	return errors.Is(err, errAccessDenied) || errors.Is(err, errSharingViolation)
+	return errors.Is(err, errAccessDenied) || errors.Is(err, errSharingViolation) || errors.Is(err, errNotReplaced)
 }

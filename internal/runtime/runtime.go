@@ -227,6 +227,10 @@ type Config struct {
 	SetupOnly bool
 	// SwitchTexts takes what PostModelSwitch hooks said since the last turn.
 	SwitchTexts func(context.Context) []string
+	// Worktrees, when set, lets the main agent go on in a worktree.
+	Worktrees Worktrees
+	// Apart is set for a run in a worktree.
+	Apart *Apart
 	// WatchPaths takes the files a SessionStart hook wants FileChanged for.
 	WatchPaths func([]string)
 	// SetTitle names the session, as a SessionStart hook may.

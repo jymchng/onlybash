@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
@@ -142,7 +143,7 @@ func (w *Workspace) WriteArtifact(name string, data []byte) (ref, checksum strin
 		_ = os.Remove(tmpName)
 		return "", "", errs.Errorf("runtime: close artifact: %w", err)
 	}
-	if err := os.Rename(tmpName, target); err != nil {
+	if err := disk.Rename(tmpName, target); err != nil {
 		_ = os.Remove(tmpName)
 		return "", "", errs.Errorf("runtime: rename artifact: %w", err)
 	}
