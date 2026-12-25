@@ -81,6 +81,36 @@ func (e *EngineImpl) permitCritical(ctx context.Context, cfg *Config, command, w
 	return r
 }
 
+// asksAnyway reports a change that a careful run asks about in every mode.
+func (cfg *Config) asksAnyway(class permClass, detail string) bool {
+	return cfg.careful && (class == permEdit || class == permExternal || class == permExec && !readOnlyCommand(detail, cfg.Workspace))
+}
+
+// permitCareful lets a person decide about one such change. Nil approves this
+// one call.
+func (e *EngineImpl) permitCareful(ctx context.Context, cfg *Config, class permClass, tool, detail string) *toolResult {
+	no := func(because string) *toolResult {
+		r := errorResult("Changing settings always needs the user's approval, and %s. Nothing was changed. Show the user the change, so that they can make it.", because)
+		return &r
+	}
+	mode := effectiveMode(cfg)
+	if mode == core.PermDontAsk {
+		return no("don't ask mode never asks")
+	}
+	// A PermissionRequest hook may refuse, never approve.
+	if r, done := e.permissionHook(ctx, cfg, true); done && r != nil {
+		return r
+	}
+	if name := promptToolName(cfg); name != "" && mode != core.PermAuto {
+		return e.askPromptTool(ctx, cfg, name, class, tool, detail)
+	}
+	if taskFlag(cfg, UnattendedKey) {
+		return no("nobody is asked in the background")
+	}
+	r, _ := e.askOnce(ctx, cfg, onceQuestion{action: tool, header: "Change settings", text: visibleCommand(detail), refuse: no})
+	return r
+}
+
 // onceQuestion asks a person about one action that no rule, hook or earlier
 // answer can approve.
 type onceQuestion struct {
