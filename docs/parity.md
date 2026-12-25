@@ -257,8 +257,9 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | before the first run | on purpose | every hook of yours or a project waits for your approval, with `-p` too (**approval**) |
 | `type: command`, `if`, `timeout`, `shell`, `args` | partly | `args` not on Windows, where a hook without `shell` never runs in PowerShell; matchers are RE2 |
 | `type: http`, `onFailure` | on purpose | the approval names the URL, the headers and their variables; no redirects ([Hooks](configuration.md#hooks), `internal/hooks/http_test.go`, `evidence/card-404`) |
-| `async` | partly | nothing it prints reaches the model (`internal/hooks/http_test.go`) |
-| `type: mcp_tool`, `prompt`, `agent`; `asyncRewake` | missing | listed as unsupported (run) |
+| `async` | partly | nothing it prints reaches the model, unless it has `asyncRewake` (`internal/hooks/http_test.go`) |
+| `type: mcp_tool`, `prompt`; `asyncRewake` | partly | `mcp_tool` not on the events outside a turn; a `prompt` hook without `model` asks the conversation's model ([Hooks](configuration.md#hooks), `internal/hooks/model_test.go`) |
+| `type: agent` | missing | experimental in Claude Code, which prefers command hooks; listed as unsupported (run) |
 | `once` | same | in skills only, `internal/server/file_hooks_test.go` |
 | input `session_id`, `prompt_id`, `transcript_path`, `cwd`, `permission_mode`, `model`, `hook_event_name` | same | `internal/hooks/run.go` |
 | input `scratchpad_dir`, `effort`, `context_window`, `agent_id`, `agent_type` | partly | `context_window` has the size only, when the provider's list says it (`internal/hooks/more_events_test.go`) |
@@ -486,7 +487,6 @@ What each card asks for is with the maintainers; this is the order.
 | P31 | long MCP calls go to the background |
 | P32 | the restrictions that do nothing yet |
 | P33 | the sandbox hides logins and asks about single hosts |
-| P34 | hooks that call an MCP tool or ask a model |
 | P35 | a suggested next prompt, a recap on return |
 | P36 | `/statusline` in words, `/context`, `/doctor` |
 | P37 | MCP: skills, WebSocket, importing servers, `mcp serve` |

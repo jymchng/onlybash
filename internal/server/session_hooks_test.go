@@ -396,3 +396,27 @@ func TestAsyncHookEndsWithTheSession(t *testing.T) {
 		t.Error("it ran to its end")
 	}
 }
+
+// Card P34: a background check that ends with exit code 2 starts a turn of an
+// idle conversation, which reads what the check printed.
+func TestAsyncRewakeStartsATurn(t *testing.T) {
+	h := newHookHarness(t, texts(3))
+	h.write(h.shared(), `{"hooks":{"Stop":[{"hooks":[{"type":"command","asyncRewake":true,"command":"[ -e '`+h.mark+`' ] && exit 0; touch '`+h.mark+`'; sleep 0.3; echo 'two tests fail' >&2; exit 2"}]}]}}`)
+	h.approve()
+	first := h.turn("", "one", interactive)
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if reqs := h.fake.Requests(); len(reqs) > 1 {
+			if last := fmt.Sprint(reqs[len(reqs)-1].Messages); !strings.Contains(last, "two tests fail") {
+				t.Errorf("the model read %s", last)
+			}
+			ev := parentEvents(t, h.srv, first.ID, "session.notice_delivered")
+			if len(ev) != 1 || ev[0].Data["kind"] != "hook" || ev[0].Data["name"] != "Stop" || ev[0].Data["summary"] != "two tests fail" {
+				t.Errorf("the person sees %+v", ev)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no turn started")
+		}
+	}
+}

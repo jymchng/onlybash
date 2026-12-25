@@ -2182,8 +2182,8 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 
 ## Hooks
 
-A hook is a shell command OnlyBash runs, or a URL it calls, at a point in a turn or a session; it
-can refuse, allow or change what happens, or give the model context. The `hooks` block is Claude Code's:
+A hook is a shell command OnlyBash runs, a URL or an MCP tool it calls, or a question to a model,
+at a point in a turn or a session; it can refuse, allow or change what happens, or give the model context. The `hooks` block is Claude Code's:
 
 ```jsonc
 {
@@ -2288,6 +2288,52 @@ conversation (with `-p`, when the answer is there) and with the daemon. An async
 `SessionEnd` hook runs on after the conversation. At most 16 run at once; more of
 them wait.
 
+With `"asyncRewake": true` (which implies `async`) the agent is told when the command ends
+with exit code 2: it reads stderr, or stdout when stderr is empty, and a session that is
+idle starts a turn for it. After `SessionEnd` there is no one to tell.
+
+**MCP tool hooks** call a tool of an MCP server that the conversation is connected to:
+
+```jsonc
+{ "type": "mcp_tool", "server": "security", "tool": "scan_file",
+  "input": { "path": "${tool_input.file_path}" }, "onFailure": "block" }
+```
+
+- `${...}` in the texts of `input` is a value of the hook's JSON input. A path that is not
+  there leaves nothing.
+- `server` is the name in `/mcp`, `plugin:PLUGIN:SERVER` for a plugin's. A hook connects
+  and approves no server: one that you did not approve is not there for it.
+- The tool is called without a permission prompt; the hook's approval names server, tool and input.
+- An answer that is one JSON object counts as a command's output does. Other text counts for
+  nothing. A tool that fails, a server that is not connected and the timeout (600 seconds, 30
+  for `UserPromptSubmit`) are a warning, and the action goes ahead unless the hook has
+  `"onFailure": "block"`. With that, an answer that is not empty and holds no decision fails, too.
+- They run on the events of a turn, `SessionStart`, `StopFailure`, `SubagentStart` and
+  `InstructionsLoaded`. Elsewhere no server is at hand, and they are listed as unsupported.
+
+**Prompt hooks** ask a model for a yes or a no:
+
+```jsonc
+{ "type": "prompt", "prompt": "Are all the tasks of the user done? $ARGUMENTS", "timeout": 30 }
+```
+
+- `$ARGUMENTS` is the hook's JSON input; without it the input follows the prompt. `\$` is a
+  dollar sign.
+- `model` is one you could name in an [agent file](agents.md), of the conversation's provider;
+  without it the conversation's model answers. **Each question costs tokens**; they count in
+  the session's cost and in a budget.
+- They run on `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`,
+  `PermissionRequest`, `PermissionDenied`, `UserPromptSubmit`, `UserPromptExpansion`, `Stop`,
+  `SubagentStop`, `TaskCreated` and `TaskCompleted`.
+- A no does what `"decision": "block"` does, with the model's reason. On `PreToolUse`,
+  `PostToolUse` and `TaskCompleted` (when a teammate is about to stop) it also ends the turn;
+  with `"continueOnBlock": true` the agent goes on with the reason. On `PermissionRequest` and
+  `PermissionDenied` it does nothing. For `Stop`, a model that finds the condition can never be
+  met lets the run end.
+- No answer within `timeout` (30 seconds), an error, or an answer that is no verdict is a
+  warning, and the action goes ahead: `onFailure` has no effect here. A model can be talked
+  into a yes by what it reads. For a rule that must hold, use a command.
+
 **What the input says.** Next to the event's own fields, every hook gets these when
 they are known: `agent_id` (in a subagent), `agent_type` (the subagent's name, or
 that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
@@ -2361,7 +2407,7 @@ sessions are not removed.
 | `SubagentStart`, `SubagentStop` (`agent_type`) | the subagent's name |
 | `InstructionsLoaded` (`load_reason`) | `session_start`; `include` (a file that another one imports); `nested_traversal` (of a folder below); `path_glob_match` (a rule with `paths`, given as `globs`). The last two have `trigger_file_path` |
 | `UserPromptExpansion` (`command_name`) | the command's name without `/` |
-| `Interrupt` (`source`) | `user`; `system`, when a `PermissionRequest` hook ended the turn. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
+| `Interrupt` (`source`) | `user`; `system`, when a hook ended the turn. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
 | `PreModelSwitch`, `PostModelSwitch` | the new model's usual name, such as `claude-opus-5` for every spelling of it. For a model that is not a Claude model every hook runs: check `to_model` |
 | `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open |
 | `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
@@ -2394,7 +2440,7 @@ sessions are not removed.
 - `Notification` hooks do not depend on `preferredNotifChannel`.
 - A session hook that fails, prints to stderr with an error, or takes too long
   is reported with its reason (not `Notification`, `StopFailure`, `PostCompact`, `InstructionsLoaded` and `Interrupt`), and the session goes on.
-- A file approved before OnlyBash ran these events, HTTP or async hooks keeps its
+- A file approved before OnlyBash ran these events or a type of hook keeps its
   other hooks; the new ones wait until you approve it again.
 
 **In skills and agent files.** The header of a `SKILL.md`, a command file or an
@@ -2455,11 +2501,12 @@ execution policy `Bypass` for this process. Name a script as
 **Different from Claude Code:** the approval, in `-p` too; `PermissionRequest`
 cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
 the environment above; `enableHooks`; redirects of an HTTP hook, and a project's
-`allowedHttpHookUrls`; an async hook tells the model nothing. Refer to scripts with
+`allowedHttpHookUrls`; an async hook tells the model nothing, unless it has `asyncRewake`; a
+prompt hook without `model` asks the conversation's model, not a small one. Refer to scripts with
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
 is another one in a worktree. Other events and hook types than those above are
-listed as unsupported, and so are not run: the types `prompt`, `agent` and
-`mcp_tool`, and `asyncRewake`. `SessionStart` has no
+listed as unsupported, and so are not run: the type `agent` (Claude Code calls it
+experimental and prefers command hooks). `SessionStart` has no
 `CLAUDE_ENV_FILE`, `initialUserMessage` or `reloadSkills`, `FileChanged` no `CLAUDE_ENV_FILE`, and no
 hook has `terminalSequence`. `CwdChanged` never happens, because every command
 starts in the project's folder; it is listed as unsupported. `InstructionsLoaded` does

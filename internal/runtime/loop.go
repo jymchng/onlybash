@@ -507,6 +507,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		st.lastStep = fmt.Sprintf("turn-%d", st.turn)
 		if cfg.MCPAgain != nil && slices.ContainsFunc(cfg.MCP, (*mcp.Live).Changed) {
 			cfg.ExternalTools, cfg.MCP = cfg.MCPAgain(runCtx)
+			cfg.HookTools = cfg.ExternalTools
 			st.tools = e.buildTools(&cfg, ws, tr)
 		}
 
@@ -1862,7 +1863,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		endData["skills"] = true // a client's list of commands changes
 	}
 	e.emit(cfg, "tool.end", endData)
-	more, output := e.postToolUse(ctx, cfg, st, call, out, took)
+	more, output := e.postToolUse(ctx, cfg, st, call, &out, took)
 	if output != nil {
 		after := strings.TrimPrefix(payload, strings.TrimSuffix(own, "}"))
 		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), most), "}") + after

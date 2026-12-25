@@ -50,10 +50,14 @@ func ShellNotice(title string, killed bool, exit *int) Notice {
 }
 
 // SessionNotice is the row for news from another session: a message (kind is
-// "message"), else the end of its turn.
+// "message"), else the end of its turn. An asyncRewake hook's news (kind is
+// "hook", name its event) goes the same way.
 func SessionNotice(kind, name, outcome, detail string) Notice {
 	if kind == "message" {
 		return Notice{Text: fmt.Sprintf("Message from session %q", name), Detail: clipNotice(detail)}
+	}
+	if kind == "hook" {
+		return Notice{Text: "A background " + name + " hook reports a problem", State: "failed", Detail: clipNotice(detail)}
 	}
 	return Notice{Text: fmt.Sprintf("Session %q finished: %s", name, outcome), Detail: clipNotice(detail)}
 }

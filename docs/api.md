@@ -229,7 +229,9 @@ skill's hook after its first success. `pending` counts the hooks waiting
 for a decision. A plugin's hooks have `"scope":"plugin"` and its id in `plugin`;
 they are decided with the plugin. An http hook (`"type":"http"`) has `url`,
 `header_names` (never the values) and `allowed_env_vars`; `"async":true` is a
-command nobody waits for. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
+command nobody waits for, and `"async_rewake":true` one that tells the agent when it ends with
+exit code 2. `"type":"mcp_tool"` has `server`, `tool` and `input`, `"type":"prompt"` has `prompt`,
+`model` and `continue_on_block`. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
 and `problem` says why. A shared server runs no hooks and lists none.
 
 ## Sessions
@@ -1448,7 +1450,8 @@ spawner's running task (else the task that spawned it) records
 `session.notice_delivered` (`session_id`, `name`, `task_id`, `outcome`,
 `delivery`: `queued|turn`, `summary`; `held: true` when the spawner is idle
 and no turn starts for the notice; `kind: "message"` and no `outcome` for a
-message from a session on another machine). The change stream says so with
+message from a session on another machine; `kind: "hook"`, with the hook's event as
+`name`, for an `asyncRewake` hook that found a problem). The change stream says so with
 `session.notice` (`session_id`, `task_id`, `seq` of that event), so a terminal
 shows it when no turn runs. Queued notices live in the daemon's
 memory: a restart before the spawner reads them loses them.

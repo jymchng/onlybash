@@ -66,10 +66,26 @@ func Describe(src Source) []string {
 			if len(h.EnvVars) > 0 {
 				add("   which may hold: $%s", termtext.Printable(strings.Join(h.EnvVars, ", $")))
 			}
+		case h.Type == typeMCP:
+			add("   calls the MCP tool: %s of the server %s, without asking", termtext.Printable(h.Tool), termtext.Printable(h.Server))
+			if h.Input != nil {
+				add("   with: %s", termtext.Printable(string(h.Input)))
+			}
+		case h.Type == typePrompt:
+			with := "the conversation's model"
+			if h.Model != "" {
+				with = termtext.Printable(h.Model)
+			}
+			add("   asks %s, at your cost, with the event's data: %s", with, termtext.Printable(h.Prompt))
+			if h.ContinueOnBlock {
+				add("   after a no the agent goes on, with the reason")
+			}
 		case h.Command != "":
 			add("   runs: %s", termtext.Printable(h.Line()))
 		}
-		if h.Async {
+		if h.AsyncRewake {
+			add("   in the background; with exit code 2 the agent is told what it printed")
+		} else if h.Async {
 			add("   in the background; its output is not read")
 		}
 		if h.Once && src.Kind == KindSkill {

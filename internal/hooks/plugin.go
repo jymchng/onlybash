@@ -82,7 +82,7 @@ func (h *Handler) usesOption() bool {
 // the args of a command take values: a shell would read a value as code.
 func (h *Handler) optionProblem(options map[string]string, plugin string) string {
 	const mark = "${user_config."
-	if strings.Contains(string(encode([]any{h.URL, h.headers, h.Command})), mark) {
+	if strings.Contains(string(encode([]any{h.URL, h.headers, h.Command, h.Server, h.Tool, h.Input, h.Prompt, h.Model})), mark) {
 		return "it names a plugin option outside args; it can use args, or the variable CLAUDE_PLUGIN_OPTION_NAME"
 	}
 	for _, a := range h.Args {
