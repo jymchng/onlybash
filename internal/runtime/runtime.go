@@ -71,6 +71,9 @@ type Config struct {
 	Workflows   []saved.Workflow
 	NoWorkflows bool
 	WorkflowsIn string
+	// SaveWorkflowsIn are the project's and the person's folder for a script
+	// that the person saves; "" for none.
+	SaveWorkflowsIn [2]string
 	// meter is this run's (set by Run).
 	meter *BudgetMeter
 	// RepeatNotice lists the counts of identical tool calls in a row at which

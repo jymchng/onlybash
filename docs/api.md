@@ -538,6 +538,9 @@ and the server drops its log.
 | `GET` | `/v1/sessions/{session_id}/team-tasks` | The task list the conversation shares with its agents: `{"tasks":[{"id":"1","subject":…,"status":"pending\|in_progress\|completed","owner":…,"blocked_by":["2"]}]}`; `blocked_by` has only unfinished tasks. Empty while agent teams are off. The notice `team.tasks` says that it changed. |
 | `GET` | `/v1/shells/{shell_id}` | One shell, with `output` (stdout and stderr interleaved, last 1 MiB), `output_bytes` (written so far) and `output_path` (complete output, when it outgrew the result). `?offset=N[&max_bytes=M]` returns only the output written since byte N, with `next_offset` and `gap` (output before it was dropped from the 1 MiB log). |
 | `POST` | `/v1/shells/{shell_id}/kill` | Stop it; the next turn hears "stopped by the user". |
+| `POST` | `/v1/shells/{shell_id}/pause`, `/resume` | For the run of a [workflow](workflows.md): end it to go on later, and start a run that goes on from it (the answer is the new shell). `409` when it still runs, finished, or went on already. |
+| `POST` | `/v1/shells/{shell_id}/agents/{agent}/restart` | Have a running agent of a workflow begin again. |
+| `POST` | `/v1/shells/{shell_id}/save` | Keep a workflow's script: `{"project": true}` in the project, else in the person's own folder; `"overwrite": true` replaces another one. Answer: `path`, and `exists: true` when another is there and nothing was saved. |
 | `POST` | `/v1/tasks/{task_id}/background` | Move the shells the task's turn waits on to the background (`ctrl+b`, and send now `ctrl+x ctrl+s` so the turn reaches its next tool boundary): `{"backgrounded":1}`. The shell keeps running; the waiting tool returns "manually backgrounded". |
 
 ## Cleanup

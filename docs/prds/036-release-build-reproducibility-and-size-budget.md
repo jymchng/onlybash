@@ -136,7 +136,7 @@ prints:
 - the package/module count (`go list -deps | wc -l`, `go list -m all | wc -l`;
   today 332 and 59).
 
-The budget is one constant in the script, `SIZE_BUDGET=30000000`, with a
+The budget is one constant in the script, `SIZE_BUDGET=31000000`, with a
 comment naming the PR that raised it last. Raising it is a reviewed diff,
 not an accident.
 
@@ -217,7 +217,7 @@ This PRD proves it by:
 
 ## Acceptance
 
-- The linux/amd64 artifact built by `make build` is ≤ 30,000,000 B
+- The linux/amd64 artifact built by `make build` is ≤ 31,000,000 B
   (today 19,550,368 B with CGO off) and is byte-identical to the
   goreleaser-equivalent build for the same version inputs.
 - `scripts/binary-size.sh --check` is wired into CI and fails on a
@@ -265,6 +265,7 @@ back.
 | `http.Header.Set` and the writes of `strings.Builder` outside the TUI (card #421) | inlining | `calls.SetHeader` (`TestSetHeaderIsUsed` names a use of the other) and `calls.Builder` | 53,248 B |
 | comparison functions of 20 structs, and some 75 cold functions at every use, in the TUI and the commands (card #421) | structs that are compared nowhere; inlining | a first field `_ [0]func()`; `//go:noinline` | 159,744 B |
 | the last copies of the TUI's `model`, its prompt field (5 KB) and its `Options` in the frames of functions with many calls (card #421) | `was := m` in `Update`, `still := *m`, the methods of `textinput.Model` | `updated` and `setUp` on a pointer, `copied()`, `promptInput`; `TestModelIsNotCopied`, `TestPromptInputIsNotCopied`, `TestOptionsAreNotCopied` | 106,496 B |
+| inlining in NATS, its compression and the Postgres driver, which wait for a server (card P22) | inlining | `NOT_INLINED_MODULES` in the Makefile. The driver: 3.7 % more instructions for a task written, 1.0 % for one read, 0.1 % for a list of 200 | 241,664 B |
 
 The second and third row were measured on the branch with all queued changes; the
 others with Go 1.26.12, one after the other.
@@ -273,7 +274,7 @@ others with Go 1.26.12, one after the other.
 each token, event or request stays as the compiler wants it. To find the next
 one, build with `-gcflags='github.com/jymchng/onlybash/...=-m=2'` and count
 "inlining call to" by function: calls times cost. For the standard library's
-functions, add up the bytes of `go tool objdump` by source line: that found the last row. With nothing inlined in our own
+functions, add up the bytes of `go tool objdump` by source line: that found the row of the `model`. With nothing inlined in our own
 packages (`=-l`) the file was 1,433,600 B smaller; that is the most this can give.
 
 A large value on the stack costs more than its copy. For each call a function

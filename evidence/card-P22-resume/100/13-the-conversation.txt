@@ -1,0 +1,32 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-1631-gc47786fb-dirty · standin-1
+/var/tmp/demo/proj
+
+❯ Please use a workflow for issues 12, 14 and 21
+
+● Workflow(triage)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 1s, used 1 tool
+
+● The workflow runs in the background; its answer comes here.
+
+✻ Brewed for 1s · 2.2k tokens · 1 workflow still running
+
+● Workflow "triage" is paused · p in /workflows goes on
+
+● Workflow "triage" finished · 4 agents · 18s · /workflows shows it
+
+Thought for 0s
+
+● The workflow is over. Its answer is in the notice above.
+
+✻ Pondered for 0s · 1.1k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
