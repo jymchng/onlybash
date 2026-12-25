@@ -173,7 +173,10 @@ func (s *scriptRun) Exec(ctx context.Context, req sandbox.ExecRequest) (*sandbox
 	code := 0
 	if err != nil {
 		s.info.Result, s.info.Error, code = "", err.Error(), 1
-		out.line("Failed: " + err.Error())
+		if errors.Is(err, context.Canceled) {
+			s.info.Error = "it was stopped; p in /workflows resumes it"
+		}
+		out.line("Failed: " + s.info.Error)
 	} else {
 		out.line("Result:\n" + s.info.Result)
 	}
