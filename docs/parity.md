@@ -496,11 +496,7 @@ What each card asks for is with the maintainers; this is the order.
 | P23 | `/ide` and `--ide` |
 | P28 | skills of folders below load by themselves |
 | P29 | pictures that are too large are made smaller |
-| P30 | MCP: questions with a link, roots, newer servers |
 | P31 | long MCP calls go to the background |
-| P32 | the restrictions that do nothing yet |
-| P33 | the sandbox hides logins and asks about single hosts |
-| P35 | a suggested next prompt, a recap on return |
 | P37 | MCP: skills, WebSocket, importing servers, `mcp serve` |
 | P19 | bundled skills: `/batch`, `/ship`, `/steward` |
 | P24 | the rest, for few people |

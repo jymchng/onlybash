@@ -88,7 +88,7 @@ Research $ARGUMENTS in this project. Name the files.
 
 - `agent` is an [agent file](agents.md), with its tools, model and permission mode. Any
   other name makes a new subagent with your conversation's settings; without the field it is
-  `general-purpose`. There is no built-in `Explore`.
+  `general-purpose`. [`Explore` and `Plan`](agents.md#built-in) are built in.
 - It works in the background and its answer comes back as a notification. With
   `background: false`, with `-p` and in a subagent the turn waits for the answer instead.
 - `effort`, `model` and `disallowed-tools` of the skill are the subagent's, not the
