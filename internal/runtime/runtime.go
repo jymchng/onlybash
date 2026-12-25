@@ -124,6 +124,10 @@ type Config struct {
 	// skills came with; without it no command in them runs. NoSkillCommands
 	// (settings "disableSkillShellExecution") runs none in any skill.
 	ProjectTrusted, NoSkillCommands bool
+	// Writing is what the settings language and attribution tell the model.
+	Writing string
+	// BashOutput is the setting bashOutputMaxChars; 0: the budget of any tool.
+	BashOutput int
 	// MemoryFiles supply durable user and project instructions.
 	MemoryFiles []memory.File
 	// MemoryImports says what those may import with @path.
@@ -179,6 +183,8 @@ type Config struct {
 	// StateDir holds the run's artifact/ and memory/ folders when the
 	// workspace is the user's project (empty: inside the workspace).
 	StateDir string
+	// Remind offers the tool reminder and /loop (nil: neither).
+	Remind func(ctx context.Context, r *Reminder) (map[string]any, error)
 	// Team offers the shared task list (nil: todo_write instead).
 	Team *Team
 	// Messenger delivers send_message (nil: the tool is not offered).

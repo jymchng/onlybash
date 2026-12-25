@@ -435,6 +435,7 @@ var claudeNames = map[string][]string{
 	"web_search":        {"WebSearch"},
 	"todo_write":        {"TodoWrite"},
 	"task_create":       {"TaskCreate"},
+	"reminder":          {"CronCreate"},
 	"task_get":          {"TaskGet"},
 	"task_list":         {"TaskList"},
 	"task_update":       {"TaskUpdate"},

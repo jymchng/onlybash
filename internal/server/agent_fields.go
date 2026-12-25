@@ -138,7 +138,7 @@ func (e *Executor) applyAgentFields(cfg *runtime.Config, task *core.Task) {
 		cfg.PreloadSkills = strings.Split(md[agentSkillsKey], "\n")
 	}
 	if md[agentOmitKey] == "true" {
-		cfg.MemoryFiles = nil
+		cfg.MemoryFiles = slices.DeleteFunc(slices.Clone(cfg.MemoryFiles), func(f memory.File) bool { return f.Scope != memory.ScopeManaged })
 	}
 	if md[agentMemoryKey] == "" || cfg.AutoMemory == nil { // off in the settings
 		return

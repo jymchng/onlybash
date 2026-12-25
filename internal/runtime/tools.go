@@ -302,7 +302,7 @@ var builtinNames = map[string]bool{
 	"exit_plan_mode": true, "enter_plan_mode": true, "enter_worktree": true, "exit_worktree": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
 	mcpToolName: true, resourcesName: true,
-	"task_create": true, "task_get": true, "task_list": true, "task_update": true,
+	"task_create": true, "task_get": true, "task_list": true, "task_update": true, "reminder": true,
 }
 
 // buildTools registers the standard tool set for a run.
@@ -320,6 +320,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	r.register(e.todoTool(cfg, ws))
 	if cfg.Team != nil {
 		e.registerTeam(r, cfg, ws)
+	}
+	if cfg.Remind != nil {
+		r.register(reminderTool(cfg))
 	}
 	if cfg.AutoMemory != nil {
 		r.register(e.autoMemoryTool(cfg))
@@ -447,6 +450,17 @@ func (e *EngineImpl) toolOutputBudget(cfg *Config) int {
 		return cfg.Execution.MaxToolOutput
 	}
 	return e.maxToolOutput
+}
+
+// bashOutputBudget is toolOutputBudget for commands: bashOutputMaxChars goes
+// before it.
+//
+//go:noinline
+func (e *EngineImpl) bashOutputBudget(cfg *Config) int {
+	if cfg.BashOutput > 0 {
+		return cfg.BashOutput
+	}
+	return e.toolOutputBudget(cfg)
 }
 
 // defaultTimeout is the effective bash timeout.

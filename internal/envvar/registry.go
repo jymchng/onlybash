@@ -35,6 +35,9 @@ const (
 	ScreenReaderQuiet = "ONLYBASH_AX_STARTUP_QUIET_MS"
 )
 
+// DisableCron turns /loop and reminders off.
+const DisableCron = "ONLYBASH_DISABLE_CRON"
+
 // AutoModeModel is the model of auto mode's judge. A project's settings cannot
 // set it.
 const AutoModeModel = "ONLYBASH_AUTO_MODE_MODEL"
@@ -58,12 +61,17 @@ var Vars = []Var{
 	{"ANTHROPIC_BETAS", "ANTHROPIC_BETAS", "anthropic-beta header value for the anthropic provider"},
 	{"ANTHROPIC_MODEL", "ANTHROPIC_MODEL", "model for the anthropic provider (the default model when it is active)"},
 	{"ANTHROPIC_DEFAULT_MODEL", "ANTHROPIC_DEFAULT_MODEL", "same as ANTHROPIC_MODEL, which wins"},
+	{"ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "anthropic provider: the model that \"haiku\" means in an agent or skill file"},
+	{"ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "anthropic provider: the model that \"sonnet\" means in an agent or skill file"},
+	{"ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "anthropic provider: the model that \"opus\" means in an agent or skill file"},
+	{"ANTHROPIC_DEFAULT_FABLE_MODEL", "ANTHROPIC_DEFAULT_FABLE_MODEL", "anthropic provider: the model that \"fable\" means in an agent or skill file"},
 	{ForwardSubagents, "CLAUDE_CODE_FORWARD_SUBAGENT_TEXT", "`1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text`"},
 	{SafeMode, "CLAUDE_CODE_SAFE_MODE", "`1` starts in safe mode, as `--safe-mode` (not with `--bg`)"},
 	{EffortLevel, "CLAUDE_CODE_EFFORT_LEVEL", "reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings"},
 	{AutoModeModel, "CLAUDE_CODE_AUTO_MODE_MODEL", "full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings)"},
 	{"API_TIMEOUT_MS", "API_TIMEOUT_MS", "timeout of one model request in ms (default 300000)"},
 	{"ONLYBASH_MAX_RETRIES", "CLAUDE_CODE_MAX_RETRIES", "retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4)"},
+	{DisableCron, "CLAUDE_CODE_DISABLE_CRON", "set to 1 to turn off /loop and the tool reminder; reminders that are set do not come"},
 	{"ONLYBASH_DISABLE_GOAL_FLOW", "", "set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable)"},
 	{"ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS", "", "goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts"},
 	{"ONLYBASH_GOAL_FLOW_MAX_GOALS", "", "most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals"},
@@ -195,7 +203,7 @@ var notApplicable = map[string]string{
 	"ANTHROPIC_GOOGLE_CLOUD":             "Google Cloud hosting is not offered",
 	"VERTEX_REGION_":                     "Google Cloud hosting is not offered",
 	"ANTHROPIC_FOUNDRY":                  "Microsoft Foundry hosting is not offered",
-	"ANTHROPIC_DEFAULT_":                 "model tiers (opus/sonnet/haiku/fable aliases) are Claude-specific; OnlyBash lists models from the provider",
+	"ANTHROPIC_DEFAULT_":                 "a label for Claude Code's own model menu; OnlyBash lists the provider's models",
 	"ANTHROPIC_SMALL_FAST":               "no separate small model",
 	"ANTHROPIC_CUSTOM_MODEL_OPTION":      "the /model list comes from <baseUrl>/models (discoverModels) or settings",
 	"ANTHROPIC_FEDERATION":               "claude.ai organisation sign-in is not used",

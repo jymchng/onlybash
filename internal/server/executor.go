@@ -527,6 +527,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		if !custom {
 			runSkills = nil
 		}
+		if task.Metadata[core.MetaReminder] != "" {
+			runSkills = reminderSkills(runSkills)
+		}
 		live = liveServers(servers)
 		again = func(ctx context.Context) ([]runtime.ExternalTool, []*mcp.Live) {
 			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
@@ -643,6 +646,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
+		Remind:            s.schedules.reminders(task),
 		Team:              e.teamFor(conversation, session, agent),
 		Messenger:         &messenger{exec: e, task: task, session: session},
 		Spawner:           e.spawnerFor(task, session, on),
@@ -683,6 +687,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if bare && !namesWebTool(task.Metadata["tools"]) {
 		cfg.NoWeb = true // --bare leaves the web tools out unless --tools names them
+	}
+	if s.ext != nil && s.ext.localProjects {
+		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
+		cfg.Writing, cfg.BashOutput = config.WritingInstructions(dir, depth > 0, flag), config.BashOutputLimit(dir, flag)
 	}
 	if s.ext != nil && s.ext.localProjects && custom {
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])

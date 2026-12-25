@@ -582,6 +582,11 @@ Prompts the per-user daemon starts by itself (PRD-063); 404
 
 A run's task has the metadata `schedule_id`.
 
+A schedule with `reminder` was made by the model of the session `session_id`:
+`set`, or `wake` for the next turn of a `/loop` that sets its own pace. It runs only
+while the session is open, does not count among the 50, and is removed after its last
+run. Its tasks also have the metadata `reminder`. No request can set the field.
+
 ## Approvals
 
 | Method | Path | Description |
@@ -832,7 +837,7 @@ the model whole: `files`, each with `path`, `bytes` (its size) and either `loade
 how much of its start was loaded, or `not_loaded`, the reason.
 
 `context.usage` follows each model call: `context_tokens` (the provider's
-count of the context), `autocompact_tokens` (the threshold) and
+count of the context, with what the cache read and stored), `autocompact_tokens` (the threshold) and
 `breakdown`, estimated tokens by category (`system_prompt`, `tools`,
 `mcp_tools`, `messages`) computed from sizes. `input_tokens`,
 `cache_read_tokens` and `cache_write_tokens` are that request's prompt

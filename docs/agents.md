@@ -133,6 +133,10 @@ The file's `model`, else `ONLYBASH_SUBAGENT_MODEL`, else the parent's model.
 - `inherit` or nothing: the next in that order.
 - A name in your `agentModels` setting, for example
   `"agentModels": {"haiku": "openrouter/some-small-model"}`: its value.
+- `haiku`, `sonnet`, `opus` or `fable`: the newest of that family in the `/model` list
+  of the parent's provider. With the `anthropic` provider, `ANTHROPIC_DEFAULT_HAIKU_MODEL`
+  and its like name it instead, for a gateway with names of its own.
+- The name of a model in that list.
 - `provider/model`: in your own files, any configured provider; in a project's
   files, only the parent's provider.
 - Anything else, or a model `availableModels` leaves out: the next in that
