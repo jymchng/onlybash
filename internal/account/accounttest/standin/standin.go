@@ -2,10 +2,9 @@
 package standin
 
 import (
-	"os"
 	_ "unsafe" // for go:linkname
 
-	"github.com/jymchng/onlybash/internal/account"
+	_ "github.com/jymchng/onlybash/internal/account" // has the variables
 	"github.com/jymchng/onlybash/internal/account/accounttest"
 )
 
@@ -21,11 +20,4 @@ func Start() (s *accounttest.Site, stop func()) {
 	o, k := origin, publicKeys
 	origin, publicKeys = s.URL, accounttest.PublicKeys
 	return s, func() { origin, publicKeys = o, k; s.Close() }
-}
-
-// SignIn signs a whole test program in, as ONLYBASH_LOGIN_TOKEN does.
-func SignIn() {
-	publicKeys = accounttest.PublicKeys
-	_ = os.Setenv(account.TokenVar, accounttest.Token(account.Automation))
-	account.TakeEnv()
 }

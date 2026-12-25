@@ -111,19 +111,16 @@ func TestLoginNotSetUp(t *testing.T) {
 func TestLoginNotice(t *testing.T) {
 	_, stop := standin.Start()
 	defer stop()
-	t.Setenv(account.TokenVar, "") // the one of TestMain
-	account.TakeEnv()
-	defer standin.SignIn()
 	home := t.TempDir()
 	t.Setenv("ONLYBASH_HOME", home)
-	if n := loginNotice(true); !strings.Contains(n, "onlybash setup-token") || !strings.Contains(n, account.TokenVar) || loginNotice(false) != "" {
-		t.Error(n, loginNotice(false))
+	if n := loginNotice(); n != "" {
+		t.Error("nobody signed in, and it says:", n)
 	}
 	for days, soon := range map[int]bool{1: false, 20: true} {
 		if _, err := account.Save(home, accounttest.Sign(accounttest.New("person", time.Now().AddDate(0, 0, -days)))); err != nil {
 			t.Fatal(err)
 		}
-		if n := loginNotice(false); soon != strings.Contains(n, "ends on") {
+		if n := loginNotice(); soon != strings.Contains(n, "ends on") {
 			t.Errorf("%d days: %q", days, n)
 		}
 	}

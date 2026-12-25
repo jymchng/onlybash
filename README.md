@@ -89,7 +89,7 @@ fails, the message says what to run, and `onlybash doctor` tests the key and the
 connection.
 
 `onlybash login` signs you in to your OnlyBash account with Google or GitHub. That
-is separate from the model provider, and not required yet: [docs/account.md](docs/account.md).
+is optional and separate from the model provider: [docs/account.md](docs/account.md).
 
 Bare `onlybash` opens the TUI. In a git repository it asks once whether you
 trust it; `--bg` needs that answer too (`onlybash trust`). A per-user daemon

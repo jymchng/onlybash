@@ -21,8 +21,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	"github.com/jymchng/onlybash/internal/account/accounttest"
 )
 
 // The tests in terminal_test.go walk through the real program in tmux. This
@@ -53,7 +51,7 @@ var buildOnlyBash = sync.OnceValues(func() (string, error) {
 	}
 	binaryDir = dir
 	exe := filepath.Join(dir, "onlybash")
-	cmd := exec.Command("go", "build", "-ldflags", accounttest.LDFlags(), "-o", exe, "../../cmd/onlybash")
+	cmd := exec.Command("go", "build", "-o", exe, "../../cmd/onlybash")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("go build: %w\n%s", err, out)
 	}
@@ -138,7 +136,7 @@ func newWalk(t *testing.T) *walk {
 	home := filepath.Join(dir, "home")
 	w.env = []string{
 		"PATH=" + os.Getenv("PATH"), "SHELL=/bin/sh", "TERM=xterm-256color", "LANG=C.UTF-8",
-		"ONLYBASH_LOGIN_TOKEN=" + accounttest.Token("automation"), "HOME=" + home, "ONLYBASH_HOME=" + filepath.Join(home, ".onlybash"), "TMUX_TMPDIR=" + dir,
+		"HOME=" + home, "ONLYBASH_HOME=" + filepath.Join(home, ".onlybash"), "TMUX_TMPDIR=" + dir,
 		walkMark + "=" + w.id,
 	}
 	w.write(filepath.Join(home, ".onlybash", "settings.json"), `{"provider":"standin","providers":{"standin":`+

@@ -40,7 +40,9 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "Home: %s\n", config.Home())
 
 	fmt.Fprintln(stdout, "\nAccount")
-	if a, err := account.Current(config.Home()); err != nil {
+	if a, err := account.Current(config.Home()); errors.Is(err, account.ErrSignedOut) {
+		fmt.Fprintln(stdout, "- Not signed in, which is optional (onlybash login)")
+	} else if err != nil {
 		fmt.Fprintf(stdout, "- %v (onlybash login)\n", err)
 	} else {
 		fmt.Fprintf(stdout, "- Signed in as %s, %s, %s\n", a, a.Method(), a.Until())

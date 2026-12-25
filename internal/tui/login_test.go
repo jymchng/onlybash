@@ -94,7 +94,7 @@ func TestLoginPanel(t *testing.T) {
 	if _, err := account.Current(config.Home()); err == nil || !m.running {
 		t.Error("still signed in, or the turn ended")
 	}
-	if got := loginLabel(); got != "not signed in to OnlyBash · /login" {
+	if got := loginLabel(); got != "not signed in (optional) · /login" {
 		t.Error(got)
 	}
 }

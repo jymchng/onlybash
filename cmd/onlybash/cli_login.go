@@ -186,15 +186,12 @@ func signIn(kind string, noBrowser bool, in io.Reader, canPaste bool, w io.Write
 	}
 }
 
-// loginNotice is what a start says about the login: that it ends soon, or in
-// a script that one will be needed.
-func loginNotice(script bool) string {
+// loginNotice says that the login of somebody who signed in ends soon, else "".
+// Nobody has to have one.
+func loginNotice() string {
 	a, err := account.Current(config.Home())
 	if err == nil {
 		return a.EndsSoon(time.Now())
-	}
-	if script {
-		return "a coming version needs an OnlyBash login. For scripts and CI, run `onlybash setup-token` on your own computer and set " + account.TokenVar + " to what it prints (docs/account.md)."
 	}
 	return ""
 }

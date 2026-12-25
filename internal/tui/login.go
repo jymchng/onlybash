@@ -228,8 +228,11 @@ func (m *model) logoutCommand() {
 // loginLabel is /status' line about the account.
 func loginLabel() string {
 	a, err := account.Current(config.Home())
+	if errors.Is(err, account.ErrSignedOut) {
+		return "not signed in (optional) · /login"
+	}
 	if err != nil {
-		return strings.TrimPrefix(err.Error(), "you are ") + " · /login"
+		return err.Error() + " · /login"
 	}
 	label := a.String() + " · " + a.Method()
 	if a.FromEnv {

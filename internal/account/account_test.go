@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -491,5 +492,33 @@ func TestLastDayOfRenewing(t *testing.T) {
 	}
 	if _, err := current(home, first.LastDay.Add(time.Second)); !errors.Is(err, ErrExpired) {
 		t.Error(err)
+	}
+}
+
+// Before somebody signs in, the website is asked nothing.
+func TestNothingSentWithoutALogin(t *testing.T) {
+	s := site(t)
+	var asked atomic.Int32
+	s.Config.Handler = http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked.Add(1) })
+	home := t.TempDir()
+	_, _ = Current(home)
+	if err := renew(t.Context(), home, time.Now(), true); err != nil || asked.Load() != 0 {
+		t.Error(asked.Load(), err)
+	}
+	if _, err := os.Stat(auth.NewStore(home).Path()); err == nil {
+		t.Error("a file was written")
+	}
+}
+
+// The website gets its providers while this program runs.
+func TestReadyWithoutANewRelease(t *testing.T) {
+	s := site(t)
+	for _, down := range []bool{true, false} {
+		s.Set(func(s *accounttest.Site) { s.NotSetUp = down })
+		l := Start(Person)
+		if err := l.Ready(t.Context()); (err != nil) != down {
+			t.Errorf("not set up: %v, says %v", down, err)
+		}
+		l.Close()
 	}
 }

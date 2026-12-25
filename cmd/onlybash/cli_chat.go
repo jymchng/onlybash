@@ -515,7 +515,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			warning = providerNotReadyWarning(cfg)
 		}
 	}
-	if soon := loginNotice(printResult); soon != "" && cf.server == "" && !cf.json {
+	if soon := loginNotice(); soon != "" && cf.server == "" && !cf.json {
 		if printResult {
 			// The answer comes first where a person reads both together.
 			if !onTerminal(stderr) {

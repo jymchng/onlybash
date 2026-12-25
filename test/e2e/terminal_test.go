@@ -199,22 +199,6 @@ func TestTerminalPrint(t *testing.T) {
 	}
 }
 
-// Without a login -p says after the answer that one will be needed, and once a
-// day is enough.
-func TestTerminalPrintSignedOut(t *testing.T) {
-	t.Parallel()
-	w := newWalk(t)
-	w.env = slices.DeleteFunc(w.env, func(v string) bool { return strings.HasPrefix(v, "ONLYBASH_LOGIN_TOKEN=") })
-	for i := range 2 {
-		p := w.open(60, "-p", "tell a story")
-		p.wait("[exit 0]")
-		answer, notice, _ := strings.Cut(p.unbroken(), prose)
-		if answer != "" || strings.Contains(notice, "onlybash setup-token") != (i == 0) {
-			p.fail(fmt.Sprintf("run %d: before the answer %q, after it %q", i, answer, notice), p.screen())
-		}
-	}
-}
-
 func TestBrokenWords(t *testing.T) {
 	words := map[string]bool{"may": true, "not": true, "be": true, "yours.": true, "the": true, "me": true, "theme": true}
 	for screen, want := range map[string]string{

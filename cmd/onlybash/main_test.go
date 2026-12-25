@@ -4,7 +4,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/jymchng/onlybash/internal/account/accounttest/standin"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/steadytest"
@@ -40,7 +39,6 @@ func TestMain(m *testing.M) {
 	if os.Getenv("ONLYBASH_SERVER") == "" {
 		_ = os.Setenv("ONLYBASH_SERVER", "http://127.0.0.1:1")
 	}
-	standin.SignIn()
 	steadytest.SeparateConnections()
 	code := m.Run()
 	_ = os.RemoveAll(dir)
