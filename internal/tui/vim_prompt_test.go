@@ -271,7 +271,7 @@ func TestVimFooterAndSelection(t *testing.T) {
 	if got := rows(vimType(t, m, "vgg")); got != plain || strings.Count(plain, "\n") < 2 {
 		t.Fatalf("selected:\n%s\nplain:\n%s", got, plain)
 	}
-	m = vimModel(t, func(o *Options) { o.HideVimIndicator = true })
+	m = vimModel(t, func(o *Options) { o.StatusLine.HideVimModeIndicator = true })
 	if strings.Contains(footer(m), "INSERT") {
 		t.Fatal("hideVimModeIndicator has no effect")
 	}
@@ -318,7 +318,7 @@ func TestVimForgetsWhatWasSent(t *testing.T) {
 
 func TestVimStatusLine(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "in.json")
-	m := vimModel(t, func(o *Options) { o.StatusLineCommand = "cat > '" + filepath.ToSlash(out) + "'" })
+	m := vimModel(t, func(o *Options) { o.StatusLine.Command = "cat > '" + filepath.ToSlash(out) + "'" })
 	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	m = next.(model)
 	if m.refreshStatusLine()(); cmd == nil {

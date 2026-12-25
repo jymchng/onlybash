@@ -169,7 +169,7 @@ func endPrinted(ctx context.Context, o *Options, session string, turns ...string
 	stopPrinted(ctx, o, turns...)
 	last := turns[len(turns)-1]
 	over := true
-	if !o.Attached {
+	if !o.Attached && !o.SetupOnly {
 		over = EndSession(ctx, o.Client, session, last, "other", endWait, o.Err)
 	}
 	if !o.PrintResult || !o.NoPersistence {

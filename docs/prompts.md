@@ -65,7 +65,7 @@ sentence that stands alone, because the prompt lists it.
 | Tool | Description covers |
 |---|---|
 | `bash` | fresh shell per call, quoting, what not to use it for, `&&` vs `;`, output cap, `run_in_background`, `notify_on`, non-interactive flags, git safety; with the command sandbox on, two more arguments whose descriptions say what the sandbox allows (`runtime/escalate.go`) |
-| `view_image` | shows an image file and nothing else: what it is for, that text is read with `bash`, that an image elsewhere opens only when the user's prompt gives its full path, and is copied into the workspace otherwise |
+| `view_image` | shows an image file, a PDF file or a notebook: what it is for, that a long PDF file opens in parts, that text is read with `bash`, that an image elsewhere opens only when the user's prompt gives its full path, and is copied into the workspace otherwise |
 | `read`, `write`, `edit` | not offered to the model (removed from its toolset; the code stays behind `runtime.Options.FileTools`, which tests use). The `bash` description and the "Using your tools" section tell it to read files with `cat -n`/`sed -n`/`head`/`tail`, create them with a quoted heredoc and change part of one with `sed -i` or a patch, then check the result |
 | `transcript` | view/append/replace/prune, what working memory is for |
 | `task` | new or existing agents, self-contained input, parallel calls, wait by default and when to background, relay the answer, worktrees; the agents defined in files, when there are any |
@@ -73,7 +73,7 @@ sentence that stands alone, because the prompt lists it.
 | `mcp` | the three forms (list, schema, run), read a schema before first use; then the on-demand servers and their tool names, at most 4 KiB |
 | `skill` | load a matching skill, `/name` means that skill, `file` for reference files |
 | `structured_output` | only with `--json-schema`: deliver the result in the required format; the system prompt says so too |
-| `exit_plan_mode`, `send_message`, `web_fetch`, `web_search`, `shell_output`, `kill_shell`, `auto_memory`, `finish` | in their own files under `internal/runtime/` |
+| `enter_plan_mode`, `exit_plan_mode`, `send_message`, `web_fetch`, `web_search`, `shell_output`, `kill_shell`, `auto_memory`, `finish` | in their own files under `internal/runtime/` |
 
 Every parameter has a description that says what it is, its default and its
 limits.

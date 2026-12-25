@@ -17,16 +17,22 @@ import (
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
-// socketHarness is executorHarness with control sockets on, in a short
-// private folder (socket paths are limited to ~104 bytes).
-func socketHarness(t *testing.T, script []model.FakeTurn) (*Server, *model.Fake) {
+// shortDir is for sockets.
+func shortDir(t *testing.T) string {
 	t.Helper()
 	d, err := os.MkdirTemp("", "obs")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(d) })
-	t.Setenv("ONLYBASH_SOCKET_DIR", d+"/s")
+	return d + "/s"
+}
+
+// socketHarness is executorHarness with control sockets on, in a short
+// private folder (socket paths are limited to ~104 bytes).
+func socketHarness(t *testing.T, script []model.FakeTurn) (*Server, *model.Fake) {
+	t.Helper()
+	t.Setenv("ONLYBASH_SOCKET_DIR", shortDir(t))
 	fake := model.NewFake(script)
 	cfg := &config.Config{APIAddr: "127.0.0.1:0", MachineID: "machine-test", DataDir: t.TempDir(),
 		Transport: "memory", LeaseTTL: 30 * time.Second, Executor: "local", Provider: "fake", Model: "fake-1"}

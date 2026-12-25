@@ -1,0 +1,10 @@
+$ onlybash -p --tools Bash,Grepp,Bsh "what do you have"
+⚠ --tools: OnlyBash has no tool named Grepp, Bsh (did you mean Bash?)
+Instruction file: read. Skills offered: no. Tools: 1.
+
+$ onlybash -p --permission-mode manual --permission-prompts none "remove"
+I was told: {"error":"This action needs the user's permission (manual mode), and nobody can be asked here. Report what you need to do instead of doing it.","ok":false}
+
+$ onlybash -p --permission-prompts never hi
+onlybash: --permission-prompts must be host or none
+

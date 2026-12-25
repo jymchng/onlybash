@@ -75,6 +75,9 @@ type Config struct {
 	AgentTurns int
 	// PreloadSkills are skills whose text goes before the prompt.
 	PreloadSkills []string
+	// careful asks about everything that may change something, whatever the
+	// mode and the rules: the run is about the person's own settings.
+	careful bool
 	// effort replaces the task's for this run (/code-review high).
 	effort string
 	// Crashes keeps the stack of a tool that panicked. Optional.
@@ -91,6 +94,9 @@ type Config struct {
 	// Unsaved keeps the transcript when it cannot be written. Optional:
 	// without it the run fails.
 	Unsaved *Unsaved
+	// Conversations lists the transcripts of this project's latest
+	// conversations, for /fewer-permission-prompts. Optional.
+	Conversations func(ctx context.Context) []string
 	// AutoCompactTokens compacts the transcript (see Compact) before a turn
 	// whose context has reached this many tokens; 0 disables it. A request
 	// the provider rejects as too long is compacted and retried either way.
@@ -161,6 +167,9 @@ type Config struct {
 	// background (run_in_background, or ctrl+b through the API) and offers
 	// shell_output and kill_shell. Nil: bash runs and waits.
 	Shells *Shells
+	// ProviderSearch has web_search ask the model provider, where its API can
+	// search (setting webSearch).
+	ProviderSearch bool
 	// Web points web_fetch and web_search at their services (nil: the
 	// public ones). NoWeb withholds both (settings "webTools": false).
 	// They run in the server, not the sandbox, as Claude Code's do, so the
@@ -198,6 +207,12 @@ type Config struct {
 	// SessionStart is how the conversation starts with this run (StartStartup
 	// …), for its hooks; empty when it just goes on.
 	SessionStart string
+	// Setup is the trigger of the Setup hooks to run before that (SetupInit,
+	// SetupMaintenance), SetupOnly ends the run after both.
+	Setup     string
+	SetupOnly bool
+	// SwitchTexts takes what PostModelSwitch hooks said since the last turn.
+	SwitchTexts func(context.Context) []string
 	// SetTitle names the session, as a SessionStart hook may.
 	SetTitle func(title string)
 	// DefaultPermission is the mode when neither the session nor the task

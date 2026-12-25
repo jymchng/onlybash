@@ -41,7 +41,7 @@ type hooksLoadedMsg struct {
 
 func (m *model) loadHooks(startup bool) tea.Cmd {
 	c, dir := m.opts.Client, projectDir(&m.opts)
-	if c == nil || (startup && m.opts.Bare) {
+	if c == nil || (startup && (m.opts.Bare || m.opts.SafeMode)) {
 		return nil
 	}
 	return func() tea.Msg {

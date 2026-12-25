@@ -111,6 +111,7 @@ settings:
   disabledMcpjsonServers[].
   editorMode
   effortLevel
+  emojiCompletionEnabled
   enableAllProjectMcpServers
   enableHooks
   enabledMcpjsonServers[]
@@ -292,18 +293,29 @@ settings:
   sandboxImage
   sandboxNetwork
   server
+  showTurnDuration
   skillOverrides{}
   skillOverrides{}.
   spawnSessions
+  spinnerTipsEnabled
+  spinnerVerbs.mode
+  spinnerVerbs.verbs[]
+  spinnerVerbs.verbs[].
   statusLine.command
   statusLine.hideVimModeIndicator
   statusLine.padding
+  statusLine.refreshInterval
   statusLine.type
   subagentWorktrees
+  syntaxHighlightingDisabled
+  terminalProgressBarEnabled
   theme
+  timeFormat
+  timeZone
   transport
   vimInsertModeRemaps{}
   vimInsertModeRemaps{}.
+  webSearch
   webTools
 usage:
   onlybash — autonomous agent infrastructure

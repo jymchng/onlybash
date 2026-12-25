@@ -2,11 +2,13 @@ package tui
 
 import (
 	"fmt"
-	"github.com/jymchng/onlybash/internal/config"
 	"strings"
 	"sync/atomic"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/jymchng/onlybash/internal/config"
 )
 
 // palette is a theme's colours for the styles buildThemedStyles builds.
@@ -31,37 +33,70 @@ var themes = []struct {
 	{"light-ansi", "Light mode (ANSI colors only)", palette{"4", "5", "8", "6", "2", "3", "1", "7", "0"}},
 }
 
-var activeTheme atomic.Int32 // index into themes
+// themeChoice is a theme as it was chosen: by its name, "auto", or
+// "custom:<slug>" for a file.
+type themeChoice struct {
+	name string
+	st   *styles
+}
+
+var (
+	activeTheme atomic.Pointer[themeChoice] // nil: the first of themes
+	// themeStyles holds the built-in themes' styles, built on first use.
+	themeStyles = make([]atomic.Pointer[styles], len(themes))
+	// lightTerminal says that the terminal has a light background, for auto.
+	lightTerminal atomic.Bool
+)
 
 // SetTheme makes name the theme of styles built from now on. It reports
 // whether name is a theme.
 func SetTheme(name string) bool {
-	for i, t := range themes {
-		if t.name == name {
-			activeTheme.Store(int32(i))
-			return true
+	st := findTheme(name)
+	if st == nil {
+		return false
+	}
+	activeTheme.Store(&themeChoice{name, st})
+	return true
+}
+
+func findTheme(name string) *styles {
+	if name == "auto" {
+		if name = "dark"; lightTerminal.Load() {
+			name = "light"
 		}
 	}
-	return false
+	if slug, ok := strings.CutPrefix(name, "custom:"); ok {
+		t, err := loadTheme(slug)
+		if err != nil {
+			return nil
+		}
+		return buildThemedStyles(t.p)
+	}
+	for i := range themes {
+		if themes[i].name == name {
+			if themeStyles[i].Load() == nil {
+				themeStyles[i].CompareAndSwap(nil, buildThemedStyles(themes[i].p))
+			}
+			return themeStyles[i].Load()
+		}
+	}
+	return nil
 }
 
 // themeName is the active theme's name.
-func themeName() string { return themes[activeTheme.Load()].name }
-
-// themedCache holds each theme's style set, built on first use. Theme
-// palettes never change, so a set is valid for the process's lifetime;
-// switching theme (SetTheme) selects another slot.
-var themedCache = make([]atomic.Pointer[styles], len(themes))
-
-// themedStyles is the active theme's cached style set.
-func themedStyles() *styles {
-	i := activeTheme.Load()
-	if st := themedCache[i].Load(); st != nil {
-		return st
+func themeName() string {
+	if c := activeTheme.Load(); c != nil {
+		return c.name
 	}
-	st := buildThemedStyles(themes[i].p)
-	themedCache[i].CompareAndSwap(nil, st)
-	return themedCache[i].Load()
+	return themes[0].name
+}
+
+// themedStyles is the active theme's style set.
+func themedStyles() *styles {
+	if c := activeTheme.Load(); c != nil {
+		return c.st
+	}
+	return findTheme(themes[0].name)
 }
 
 // coloured is a style of a text and a background colour, "" for none.
@@ -93,25 +128,39 @@ func buildThemedStyles(p palette) *styles {
 
 // themeCommand runs /theme [name]: it lists the themes, marking the one in
 // use, or switches to one and saves it as "theme" in the user settings.
-func (m *model) themeCommand(args string) {
-	name := strings.ToLower(strings.TrimSpace(args))
+func (m *model) themeCommand(args string) tea.Cmd {
+	name := strings.TrimSpace(args)
+	if !strings.HasPrefix(name, "custom:") {
+		name = strings.ToLower(name)
+	}
 	command := strings.TrimSpace("/theme " + args)
 	if name == "" {
 		var b textBuilder
 		b.WriteString("Themes (choose one with /theme <name>):")
-		for _, t := range themes {
+		list := func(name, label string) {
 			mark := "  "
-			if t.name == themeName() {
+			if name == themeName() {
 				mark = "✔ "
 			}
-			fmt.Fprintf(&b, "\n%s%-17s %s", mark, t.name, t.label)
+			fmt.Fprintf(&b, "\n%s%-17s %s", mark, name, label)
+		}
+		list("auto", "Follows your terminal's background")
+		for i := range themes {
+			list(themes[i].name, themes[i].label)
+		}
+		for _, slug := range themeFiles() {
+			if t, err := loadTheme(slug); err != nil {
+				list("custom:"+slug, m.errText(err, "/theme"))
+			} else {
+				list("custom:"+slug, t.label)
+			}
 		}
 		m.sessionReply(command, b.String(), false)
-		return
+		return nil
 	}
 	if !SetTheme(name) {
 		m.sessionReply(command, fmt.Sprintf("Unknown theme %q. /theme lists them.", name), true)
-		return
+		return nil
 	}
 	m.styles = newStyles(m.opts.Plain)
 	text := "Theme set to " + name + "."
@@ -119,6 +168,7 @@ func (m *model) themeCommand(args string) {
 		text += " Not saved. " + m.errText(err, command)
 	}
 	m.sessionReply(command, text, false)
+	return tea.Batch(m.askBackground(), m.followTheme())
 }
 
 // saveTheme keeps the theme for later sessions.

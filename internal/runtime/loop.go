@@ -22,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -310,9 +311,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 	}
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
+		e.setup(runCtx, &cfg)
 		start := e.sessionStart(runCtx, &cfg, st)
+		if cfg.SwitchTexts != nil {
+			start += hookBlock(hookNotes(st.ws, hooks.PostModelSwitch, cfg.SwitchTexts(runCtx)))
+		}
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		if cfg.SetupOnly {
+			return e.answerAlone(st, "")
 		}
 		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
 		by := errPromptBlocked
@@ -336,12 +344,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
 	}
-	if cfg.Reply != "" {
+	if cfg.Reply != "" || cfg.SetupOnly {
 		return e.answerAlone(st, cfg.Reply)
 	}
 	var prompt string
-	if name, args, ok := invokedReview(&cfg); ok {
-		text, said, err := e.reviewPrompt(runCtx, &cfg, ws.Workspace, name, args)
+	if name, args, ok := invokedBundled(&cfg); ok {
+		text, said, err := e.bundledPrompt(runCtx, &cfg, ws.Workspace, name, args)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
@@ -387,19 +395,19 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if core.IsWakeInput(cfg.Prompt) {
 		shown.Text = "" // nobody typed it
 	}
-	if cfg.Shells != nil && cfg.Session != nil {
-		// Background shells that ended since the last turn, as Claude Code
-		// tells the model.
-		if n := cfg.Shells.takeNotices(cfg.Session.ID, true); len(n.texts) > 0 {
-			prompt = noticeMessage(n.texts) + "\n\n" + prompt
-			shown.Notices = n.rows
-		}
-	}
 	taskID := ""
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
-	files, block := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
+	if cfg.Shells != nil && cfg.Session != nil {
+		// Background shells that ended since the last turn, as Claude Code
+		// tells the model.
+		if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, true); len(n.texts) > 0 {
+			prompt = noticeMessage(n.texts) + "\n\n" + prompt
+			shown.Notices = n.rows
+		}
+	}
+	files, block, pictures := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
 	if berr := e.interruption(runCtx, st); berr != nil {
 		return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 	}
@@ -407,7 +415,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if len(files) > 0 {
 		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID, Style: st.styleMark}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: append(slices.Clip(cfg.Images), pictures...), Timestamp: now(), TaskID: taskID, Style: st.styleMark}
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
 	}
@@ -581,7 +589,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return finalize(err)
 		}
 
-		if n := int(resp.Usage.InputTokens + resp.Usage.CacheRead + resp.Usage.OutputTokens); n > 0 {
+		if n := int(promptAndReply(resp.Usage)); n > 0 {
 			st.contextTokens = n
 		} else {
 			st.contextTokens = EstimateTokens(len(req.System) + tr.Size() + tr.ImageBytes() + len(resp.Message.Content))
@@ -596,6 +604,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// This request's prompt accounting, so clients can show how much
 			// of the prompt was read from the provider's cache (PRD-044).
 			"input_tokens":       resp.Usage.InputTokens,
+			"output_tokens":      resp.Usage.OutputTokens,
 			"cache_read_tokens":  resp.Usage.CacheRead,
 			"cache_write_tokens": resp.Usage.CacheWrite,
 			// Whose cache that is: another model, or for some another
@@ -606,6 +615,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		if resp.EffortRefused != nil {
 			usage["effort_refused"] = true
+		}
+		if cfg.ContextWindow > 0 {
+			usage["context_window"] = cfg.ContextWindow
 		}
 		e.emit(&cfg, "context.usage", usage)
 
@@ -629,7 +641,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if len(resp.Message.ToolCalls) == 0 && cfg.Shells != nil && cfg.Session != nil {
 			// Something ended during this last call: tell the model and go
 			// on rather than finish without it.
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, false); len(n.texts) > 0 {
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 				continue
 			}
@@ -639,7 +651,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
 			// answer.
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, false); len(n.texts) > 0 {
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 				continue
 			}
@@ -699,6 +711,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if parallel == nil {
 			parallel = map[string]*pendingCall{}
 		}
+		var batch []map[string]any // for the PostToolBatch hooks
+		batched := cfg.Hooks != nil && len(resp.Message.ToolCalls) > 0 && cfg.Hooks.Matches(hooks.PostToolBatch, "", nil)
 		endedAt, doneAt := -1, -1 // the call that ended the turn, or gave the result
 		for i, call := range resp.Message.ToolCalls {
 			var out toolResult
@@ -738,6 +752,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Images:     out.images,
 				Timestamp:  now(),
 			})
+			if batched {
+				batch = append(batch, hooks.BatchCall(call.Name, call.ID, callInput(call), payload))
+			}
 			if call.Name == structuredToolName && !out.IsError {
 				finished, doneAt = true, i
 				st.structured, _ = out.Data["structured"].(string)
@@ -777,10 +794,15 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now()})
 			}
 		}
+		if batched && stopErr == nil && !finished && !stopTurn {
+			result.Output = e.batchHook(runCtx, &cfg, st, batch)
+			finished = result.Output != ""
+			stopErr = e.interruption(runCtx, st)
+		}
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
 		if stopErr == nil && !finished && cfg.Shells != nil && cfg.Session != nil {
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, true); len(n.texts) > 0 {
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, true); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 			}
 			// Messages the user typed meanwhile: at the tool boundary, as
@@ -800,6 +822,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// The user said no to a permission prompt: stop and let them
 			// say what to do instead, as Claude Code does.
 			finished = true
+			e.interruptHook(runCtx, &cfg)
 			result.Output = "Stopped: you declined a permission prompt. What should OnlyBash do instead?"
 		}
 		if doneAt != 0 {
@@ -920,6 +943,11 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 			prompt += "\nThe user wants the result in a set format: when the task is done, call " + structuredToolName + " with the result as its parameters. That call ends the run.\n"
 		}
 		if ap := strings.TrimSpace(cfg.Task.Metadata["append_system_prompt"]); ap != "" {
+			prompt += "\n" + ap + "\n"
+		}
+		// --append-subagent-system-prompt; a copy of the conversation keeps
+		// the conversation's own prompt.
+		if ap := strings.TrimSpace(cfg.Task.Metadata[SubagentPromptKey]); ap != "" && cfg.Fork == nil && cfg.Task.Metadata["delegated"] == "true" {
 			prompt += "\n" + ap + "\n"
 		}
 	}
@@ -1285,6 +1313,9 @@ func resultSummary(tool string, out toolResult) string {
 		path, _ := out.Data["path"].(string)
 		if img, ok := out.Data["image"].(string); ok {
 			return fmt.Sprintf("Viewed image %s (%s)", path, img)
+		}
+		if part, ok := out.Data["shown"].(string); ok {
+			return "Read " + path + " (" + part + ")"
 		}
 		if n, ok := out.Data["lines"].(int); ok {
 			return fmt.Sprintf("Read %d %s from %s", n, pluralWord(n, "line", "lines"), path)
@@ -1892,7 +1923,7 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 			mentions, named = append(mentions, m.FileMentions...), append(named, m.NamedFiles...)
 		}
 	}
-	files, block := e.mentionFiles(ctx, cfg, st, mentions, named)
+	files, block, pictures := e.mentionFiles(ctx, cfg, st, mentions, named)
 	ids, typed := make([]string, 0, len(kept)), make([]string, 0, len(kept))
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {
@@ -1903,7 +1934,7 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg),
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Images: pictures, Timestamp: e.now(cfg),
 		Shown: &core.Shown{Text: strings.Join(texts, "\n\n"), Files: files}})
 	data := map[string]any{"ids": ids, "texts": texts, "typed_ids": typed}
 	if len(files) > 0 {

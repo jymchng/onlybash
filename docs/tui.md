@@ -18,10 +18,7 @@ With `-p`, the prompt argument comes first and piped text follows on a new line.
 `/btw <question>` and `/recap` are answered from a throwaway copy of the
 conversation with no tools; neither joins the conversation. `/branch`
 continues in a copy of the conversation and names the original to resume.
-`/statusline <command>` sets the status line: the command gets the session
-as JSON on stdin (`session_id`, `cwd`, `model`, `workspace`, `version`,
-`cost`, `context_window`, `permission_mode`) and the first line it prints
-shows under the footer, refreshed at start and after each turn.
+`/statusline <command>` sets the status line: see [Status line](#status-line).
 `/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
 and, when already on, shows the latest plan the agent proposed. `/color`
 colours the prompt bar for this session. `/tasks` lists background shells
@@ -31,7 +28,7 @@ and subagents. `/reload-skills` refetches skills. `/doctor` runs
 with what each brought, as Claude Code; see "Updating" in
 [configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json`,
 reads it again and lists the [bindings](#keybindings).
-`/theme` lists the colour themes and `/theme <name>` switches and saves it.
+`/theme` lists the [colour themes](#themes) and `/theme <name>` switches and saves it.
 `/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
 and `/rewind <n>` opens a menu for prompt n: restore files and conversation,
 the conversation or the files, or summarize the conversation from there or up
@@ -464,7 +461,8 @@ file on the next line; afterwards the transcript says that it was saved, or why
 not. A [dangerous removal](configuration.md#dangerous-removals) has the title
 `Dangerous removal`, says why it is asked and offers only `Yes, this once` and
 `No`. Plan approval (`exit_plan_mode`) uses the same box, titled
-`Plan`, and switches the footer to accept edits or manual. The first ctrl+c on an idle prompt replaces it with
+`Plan`, and switches the footer to accept edits or manual. The agent can turn plan mode on by
+itself before a larger change; when it did so in auto mode, the first answer goes back there. The first ctrl+c on an idle prompt replaces it with
 `ctrl+c again to exit` for two seconds; a second ctrl+c in that time exits.
 As in Claude Code, if the idle prompt holds text, that first ctrl+c also
 clears it (pasted rows too), and `↑` brings the text back from history.
@@ -509,6 +507,37 @@ question is open.
 
 Setting `NO_COLOR=1` keeps the interactive composer, menus and keyboard controls on a terminal. Use 256-colour-safe values and honour non-TTY output (plain text
 fallback, no box drawing).
+
+### Themes
+
+`dark`, `light`, their `-daltonized` and `-ansi` forms, and:
+
+- `auto` takes `dark` or `light` as your terminal's background is. OnlyBash asks the terminal at the start, on `/theme auto` and
+  whenever the window gets the focus. A terminal that does not answer counts as dark.
+- `custom:NAME` is a file `NAME.json` in `~/.onlybash/themes` or in Claude Code's `~/.claude/themes`:
+
+```json
+{"name": "Dracula", "base": "dark", "overrides": {"claude": "#bd93f9", "error": "#ff5555", "success": "#50fa7b"}}
+```
+
+A colour is `#rrggbb`, `#rgb`, `rgb(r,g,b)`, `ansi256(n)` or `ansi:name`, such as `ansi:cyanBright`. These of Claude Code's tokens
+have a colour here: `claude`, `inactive`, `suggestion`, `permission` (goals and questions), `success`, `warning`, `error`, `userMessageBackground` and
+`inverseText`. Others are ignored. A changed file counts when the window gets the focus, or after `/theme custom:NAME`.
+
+### Screen settings
+
+These have Claude Code's names and may stand in any settings file. They count from the next start.
+
+| Setting | What it does |
+| --- | --- |
+| `spinnerVerbs` | `{"mode": "append", "verbs": ["Pondering"]}`: words for the working line, beside the built-in ones or, with `replace`, instead of them |
+| `spinnerTipsEnabled` | `false`: no tips under the working line; notices such as a wait for a rate limit stay |
+| `showTurnDuration` | `false`: no line with the time, tokens and cost after an answer |
+| `timeFormat` | times in the [transcript view](#transcript-view): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
+| `timeZone` | the zone of those times, such as `Europe/Dublin` |
+| `terminalProgressBarEnabled` | `false`: does not tell ConEmu, Ghostty 1.2 or iTerm2 3.6.6 (and later) that a turn is running; not told in tmux |
+| `emojiCompletionEnabled` | `false`: `:heart:` in the prompt stays as it is, see [Emoji](#emoji) |
+| `syntaxHighlightingDisabled` | accepted; OnlyBash does not colour code by language |
 
 ## Interaction
 
@@ -606,6 +635,11 @@ help, exit, expand, clear-input, history-prev, history-next, complete,
 clear-screen, search, history-search, external-editor), to another key, or to
 `none`. A letter alone cannot be bound there.
 
+### Emoji
+
+`:heart:` becomes the emoji when you type its last colon. A colon with two characters, at the start or after a space, opens a menu of the
+names; `Tab` or `Enter` takes one. About 320 common names are known. Pasted text and shell lines stay as they are.
+
 ### Files in a prompt
 
 `explain @docs/note.txt` sends the file with the prompt, so the agent does not
@@ -613,10 +647,10 @@ spend a call on reading it. A line under the prompt says what came of each
 file, also when the conversation is reopened:
 
 ```
-❯ explain @docs/note.txt and @assets/logo.png
+❯ explain @docs/note.txt and @assets/font.woff
 
   ⎿  Read docs/note.txt (12 lines)
-     Not read assets/logo.png (48.2KB, not text)
+     Not read assets/font.woff (48.2KB, not text)
 ```
 
 * A path is relative to the folder of the conversation, absolute, or starts
@@ -631,6 +665,7 @@ file, also when the conversation is reopened:
 * A text file goes along up to 25,000 tokens, counted as 100,000 bytes. A
   longer one, one that is not text, and files that together would take half of
   the room before automatic compaction are named with their size, not cut.
+* A picture, a PDF file and a notebook go along too: see below.
 * A folder gives its names, at most 200, not what is in them.
 * A file mentioned again unchanged is not sent again while it is still in the
   conversation. A changed one is.
@@ -648,6 +683,28 @@ file, also when the conversation is reopened:
 * `ONLYBASH_DISABLE_FILE_MENTIONS=1`, in the shell or in the `env` of your own
   or managed settings, turns it off: the agent then gets the paths only. In a
   project's settings it is ignored.
+
+### Pictures, PDF files and notebooks
+
+The agent opens them with its `view_image` tool, and `@` in a prompt brings them
+along: `@shot.png`, `@paper.pdf`, `@analysis.ipynb`.
+
+| File | What the model gets |
+|---|---|
+| PNG, JPEG, GIF, WebP | the picture |
+| PDF, up to 10 pages | the whole file with the Anthropic API (up to 3,750,000 bytes), else a picture of each page |
+| PDF, more pages | a picture of each page the agent asks for: `pages` is `"3"` or `"1-5"`, at most 20 in a call. `@` only says how many pages there are |
+| `.ipynb` | the cells with their outputs and pictures. If that is too much for one call, the agent asks for some of them: `offset` and `limit` count cells |
+
+* `pdftoppm` draws the pages. It is part of poppler: `apt-get install
+  poppler-utils`, `brew install poppler`, or on Windows a build whose folder is in
+  `PATH`. It runs as the agent's commands do, in the [sandbox](configuration.md#command-sandbox)
+  if that is on, for at most a minute. One that lies in the project is not used.
+  Without it the call says what to install.
+* A PDF file or notebook has at most 100 MB. `Read(…)` rules hold as for any file.
+* To a model that sees no pictures the call says so; the agent can take the
+  text of a PDF file with `pdftotext`. After `/model` to another provider, a PDF
+  file that went whole is opened again page by page.
 
 ## Notifications
 
@@ -754,6 +811,34 @@ Keys with Ctrl and `keybindings.json` work as before; vim keys cannot be rebound
 keys, set `"vimInsertModeRemaps": {"jj": "<Esc>"}` in your user settings. In the free-text row of a question the first
 `Esc` goes to NORMAL mode and the next one cancels. The status line command gets `vim.mode`;
 `statusLine.hideVimModeIndicator` hides the footer's text.
+
+## Status line
+
+`/statusline <command>` or the setting `statusLine` shows your command's output under the footer, with its lines (up to a
+third of the screen), colours and links. The command gets the session as JSON on stdin, with the names and types that Claude Code's
+status line scripts read:
+
+| Field | Value |
+| --- | --- |
+| `session_id`, `session_name`, `prompt_id`, `transcript_path`, `version` | `prompt_id` is the id of the prompt's task; the transcript is OnlyBash's own `transcript.json` |
+| `cwd`, `workspace` | `current_dir`, `project_dir`, `added_dirs`, `git_worktree`, `repo` with `host`, `owner`, `name` |
+| `model`, `effort.level`, `thinking.enabled`, `output_style.name`, `fast_mode` | `fast_mode` is always false |
+| `cost` | `total_cost_usd`, `total_duration_ms` (since you opened or cleared the conversation here), `total_api_duration_ms`, `total_lines_added` and `total_lines_removed` (from the file snapshots, absent without them) |
+| `context_window` | `total_input_tokens`, `total_output_tokens`, `context_window_size` (absent when the provider does not say), `used_percentage` of the auto-compact threshold, `remaining_percentage`, `current_usage`; OnlyBash's own `used_tokens` and `autocompact_tokens` |
+| `exceeds_200k_tokens`, `permission_mode`, `vim.mode` | |
+| `prompt_cache` | `warm`, `ttl`, `expires_at`, `caching_observed`, `requests`, `hit_ratio`, `cache_write_tokens`; OnlyBash does not count misses |
+| `pr` | `number`, `url`, `review_state` of the branch's open pull request, asked with `gh` at most once a minute |
+| `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree` |
+
+`rate_limits` and `agent` are never there. `COLUMNS` and `LINES` are the terminal's size.
+
+The command runs at the start, 0.3 seconds after an answer, a compaction or a change of mode, model or effort, and every
+`refreshInterval` seconds (1 to 86,400) if you set that. A new run ends the one before, and ten seconds end any. `padding` (up to half the window) indents the
+text on both sides.
+
+```json
+{"statusLine": {"type": "command", "command": "~/.claude/statusline.sh", "padding": 2, "refreshInterval": 10}}
+```
 
 ## Searching the transcript
 

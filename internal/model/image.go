@@ -24,10 +24,16 @@ func (i Image) GoString() string { return i.String() }
 
 func (i Image) dataURL() string { return "data:" + i.MediaType + ";base64," + i.Data }
 
+// PDFType is the media type of an Image that is a whole PDF file. Only
+// Anthropic's API gets one.
+const PDFType = "application/pdf"
+
 // What a request says in the place of an image that is left out.
 const (
 	noVisionText     = "[image: this model cannot see images]"
 	imageRefusedText = "[image: the provider refused it]"
+	pdfRefusedText   = "[PDF file: the provider refused it; look at its pages with view_image and pages, or get its text with pdftotext]"
+	pdfNotTakenText  = "[PDF file: this provider does not take one whole; look at its pages with view_image and pages, such as \"1-5\"]"
 )
 
 // noVision remembers the endpoints and models that take no images, as
@@ -67,6 +73,14 @@ func withoutRefusedImages(cfg ProviderConfig, req Request, call func(Request) (*
 		return call(req)
 	}
 	resp, err := call(req)
+	if pdfRefusal(err) {
+		if msgs := withoutPDF(req.Messages, pdfRefusedText); msgs != nil {
+			req.Messages = msgs
+			if resp, err = call(req); !hasImages(msgs) {
+				return resp, err
+			}
+		}
+	}
 	refused, blind := imageRefusal(err)
 	if !refused {
 		return resp, err
@@ -113,6 +127,35 @@ func imageRefusal(err error) (refused, blind bool) {
 // vision, which comes with status 500.
 func unsupportedImageInput(body string) bool {
 	return strings.Contains(strings.ToLower(body), "image input is not supported")
+}
+
+// pdfRefusal reports whether err refuses a request for a PDF file in it.
+func pdfRefusal(err error) bool {
+	if err == nil || !errors.Is(err, ErrInvalidRequest) {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "pdf") || strings.Contains(msg, "document")
+}
+
+// withoutPDF is msgs with text for each PDF file, nil when there is none.
+func withoutPDF(msgs []Message, text string) (out []Message) {
+	for i, m := range msgs {
+		isPDF := func(img Image) bool { return img.MediaType == PDFType }
+		if !slices.ContainsFunc(m.Images, isPDF) {
+			continue
+		}
+		if out == nil {
+			out = slices.Clone(msgs)
+		}
+		for _, img := range m.Images {
+			if isPDF(img) {
+				out[i].Content = JoinLine(out[i].Content, text)
+			}
+		}
+		out[i].Images = slices.DeleteFunc(slices.Clone(m.Images), isPDF)
+	}
+	return out
 }
 
 func hasImages(msgs []Message) bool {
