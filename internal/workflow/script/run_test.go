@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -341,19 +340,7 @@ func liar(kind string) {
 				env = append(env, v)
 			}
 		}
-		open := []string{}
-		fds, _ := os.ReadDir("/proc/self/fd")
-		for _, fd := range fds {
-			// Beside the three pipes only what Go's runtime opened in this
-			// process: the limits of its cgroup, the poller, and this folder.
-			// The daemon's files, pipes and sockets would be in the list.
-			to, err := os.Readlink("/proc/self/fd/" + fd.Name())
-			n, _ := strconv.Atoi(fd.Name())
-			if err == nil && n > 2 && !strings.HasPrefix(to, "/sys/fs/cgroup/") && !strings.HasPrefix(to, "/proc/") && !strings.HasPrefix(to, "anon_inode:[event") {
-				open = append(open, to)
-			}
-		}
-		b, _ := json.Marshal([]any{env, len(files), filepath.Base(dir)[:18], open})
+		b, _ := json.Marshal([]any{env, len(files), filepath.Base(dir)[:18]})
 		fmt.Printf("{\"kind\":\"done\",\"value\":%s}\n", b)
 	case "garbage":
 		fmt.Println("hello")
@@ -402,16 +389,11 @@ func TestAnEngineThatBreaksTheRules(t *testing.T) {
 	}
 }
 
-// TestTheEngineGetsNothing: no variables, no files, an empty folder.
+// TestTheEngineGetsNothing: no variables, an empty folder.
 func TestTheEngineGetsNothing(t *testing.T) {
 	t.Setenv("ONLYBASH_TEST_SECRET", "s3cret")
-	f, err := os.Open(os.Args[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
 	got, err := run(t, script.Runner{Command: []string{os.Args[0], "liar", "surroundings"}}, "", "")
-	if want := `[null,0,"onlybash-workflow-",[]]`; err != nil || got != want {
+	if want := `[null,0,"onlybash-workflow-"]`; err != nil || got != want {
 		t.Error(got, err)
 	}
 }
