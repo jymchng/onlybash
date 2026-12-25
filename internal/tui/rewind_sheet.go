@@ -30,8 +30,9 @@ type rewindSheet struct {
 	undo    bool
 	plan    *snapshot.Result
 	sel     int
-	note    string // why the preview is shown again
-	busy    bool   // applying
+	note    string      // why the preview is shown again
+	busy    bool        // applying
+	menu    *rewindMenu // rewind_menu.go; nil for a preview
 }
 
 type rewindPreviewMsg struct{ sheet *rewindSheet }
@@ -209,6 +210,9 @@ func showPath(p string) string {
 // handleRewindKey drives the sheet.
 func (m *model) handleRewindKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.rewindPanel
+	if s.menu != nil {
+		return m.handleRewindMenuKey(msg)
+	}
 	if s.busy {
 		return nil // the answer is on its way
 	}
@@ -259,7 +263,9 @@ func (m *model) renderRewindSheet(width int) string {
 	}
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
 	title := fmt.Sprintf("Restore files to before prompt %d", s.n)
-	if s.undo {
+	if s.menu != nil {
+		title = fmt.Sprintf("Rewind to prompt %d", s.n)
+	} else if s.undo {
 		title = "Undo the last restore"
 	} else if s.scope == "both" {
 		title = fmt.Sprintf("Rewind the conversation and files to before prompt %d", s.n)
@@ -272,6 +278,10 @@ func (m *model) renderRewindSheet(width int) string {
 		para(st.yellow.Render(s.note))
 	}
 	b.WriteString("\n")
+	if s.menu != nil {
+		m.renderRewindMenu(&b, line)
+		return b.String()
+	}
 	paths := func(head string, names []string) {
 		if len(names) == 0 {
 			return

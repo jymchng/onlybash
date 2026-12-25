@@ -1284,7 +1284,7 @@ func (e *Executor) Active() int {
 // CompactSession summarises a session's transcript with the session agent's
 // provider and model, so the next turn starts from the summary. The caller
 // ensures no task is running in the session.
-func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions string) (*runtime.CompactResult, error) {
+func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api.CompactRequest) (*runtime.CompactResult, error) {
 	s := e.srv
 	session, err := s.Store.GetSession(ctx, sessionID)
 	if err != nil {
@@ -1312,6 +1312,12 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	if err != nil {
 		return nil, err
 	}
+	at := 0
+	if in.Part != "" {
+		if at = promptAt(tr.Entries(), in.Prompt, in.TaskID); at < 0 {
+			return nil, api.ErrNoSuchPrompt
+		}
+	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
 	last := newestTopLevelTask(ctx, s.Store, session.ID)
 	flag := taskFlag(last)
@@ -1322,7 +1328,9 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	var said []string
 	res, err := runtime.CompactWith(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactOptions{
 		Trigger:           runtime.CompactManual,
-		Instructions:      instructions,
+		Instructions:      in.Instructions,
+		Part:              in.Part,
+		At:                at,
 		KeepTokens:        config.CompactKeepTokens(flag),
 		AutoCompactTokens: config.AutoCompactThreshold(flag),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},

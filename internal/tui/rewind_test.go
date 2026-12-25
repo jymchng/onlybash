@@ -23,6 +23,7 @@ type rewindServer struct {
 	puts      int
 	refuse    int // how many applies to refuse with rewind_conflict
 	old       bool
+	summaries []map[string]any
 }
 
 func (s *rewindServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -38,6 +39,15 @@ func (s *rewindServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		s.entries = in.Entries
 		reply(200, map[string]any{})
+	case strings.HasSuffix(r.URL.Path, "/compact"):
+		in := map[string]any{}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		s.summaries = append(s.summaries, in)
+		if in["instructions"] == "wait" {
+			<-r.Context().Done()
+			return
+		}
+		reply(200, map[string]any{"tokens_before": 9000, "tokens_after": 1000, "tokens": 70, "cost_usd": 0.5})
 	case strings.HasSuffix(r.URL.Path, "/rewind") && !s.old && r.Method == "GET":
 		reply(200, s.info)
 	case strings.HasSuffix(r.URL.Path, "/rewind") && !s.old:
@@ -122,7 +132,7 @@ func TestRewindListShowsChanges(t *testing.T) {
 // server; when files changed it names the way to put them back, which works.
 func TestRewindConversationOnly(t *testing.T) {
 	m, s := rewindModel(t)
-	m = do(t, m, m.rewindCommand("2"))
+	m = do(t, m, m.rewindCommand("2 conversation"))
 	if s.puts != 1 || len(s.entries) != 2 || len(s.posts) != 0 || !strings.HasSuffix(m.input.Value(), "word end") {
 		t.Fatalf("puts %d, posts %v, input %q", s.puts, s.posts, m.input.Value())
 	}
@@ -137,7 +147,7 @@ func TestRewindConversationOnly(t *testing.T) {
 
 	m, s = rewindModel(t)
 	s.old = true
-	m = do(t, m, m.rewindCommand("2"))
+	m = do(t, m, m.rewindCommand("2 conversation"))
 	if s.puts != 1 || !strings.Contains(screen(m), "Files the agent changed are not restored.") {
 		t.Fatalf("older server:\n%s", screen(m))
 	}
@@ -224,5 +234,87 @@ func TestRewindRefusals(t *testing.T) {
 	m.running = true
 	if m.rewindCommand("undo") != nil || !strings.Contains(screen(m), "Wait for the turn") {
 		t.Fatal("restores while a turn runs")
+	}
+}
+
+// Card P14: /rewind n opens a menu; its two summaries take a wish.
+func TestRewindMenu(t *testing.T) {
+	m, s := rewindModel(t)
+	s.info["summaries"] = true
+	open := func(n string) model {
+		t.Helper()
+		m := do(t, m, m.rewindCommand(n))
+		if m.rewindPanel == nil || m.rewindPanel.menu == nil {
+			t.Fatalf("no menu:\n%s", screen(m))
+		}
+		return m
+	}
+	sheet := func(m model, width int) string { return stripANSI(m.renderRewindSheet(width)) }
+	typed := func(m model, text string) model {
+		for _, r := range text {
+			next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+			m = do(t, next.(model), cmd)
+		}
+		return m
+	}
+	view := sheet(open("2"), 100)
+	for _, want := range []string{"❯ 1. Restore files and conversation", "2. Restore conversation", "3. Restore files", "4. Summarize from here · add context (optional)", "5. Summarize up to here", "6. Never mind"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("no %q:\n%s", want, view)
+		}
+	}
+	if view := sheet(open("1"), 100); strings.Contains(view, "up to here") {
+		t.Errorf("nothing is before the first prompt:\n%s", view)
+	}
+	if left := pressKey(t, open("2"), tea.KeyEsc); left.rewindPanel != nil || s.puts != 0 || len(s.posts)+len(s.summaries) != 0 {
+		t.Error("esc did something")
+	}
+
+	// The arrows, a wish with a digit in it, and Enter.
+	o := open("2")
+	for range 3 {
+		o = pressKey(t, o, tea.KeyDown)
+	}
+	o = typed(o, "keep 2 names")
+	if view := sheet(o, 60); !strings.Contains(view, "keep 2 names") {
+		t.Errorf("the wish does not show:\n%s", view)
+	}
+	o = pressKey(t, o, tea.KeyEnter)
+	if len(s.summaries) != 1 || s.summaries[0]["part"] != "from" || s.summaries[0]["prompt"] != 2.0 || s.summaries[0]["task_id"] != "tsk_2" || s.summaries[0]["instructions"] != "keep 2 names" {
+		t.Fatalf("%v", s.summaries)
+	}
+	if out := screen(o); o.rewindPanel != nil || !strings.HasSuffix(o.input.Value(), "word end") || o.sessCost != 0.5 || o.sessTokens != 70 || !strings.Contains(out, "9.0k → 1.0k tokens") {
+		t.Errorf("%q %v %v\n%s", o.input.Value(), o.sessCost, o.sessTokens, out)
+	}
+	// Its number does it at once, without a wish and with an empty input.
+	if o = typed(open("2"), "5"); len(s.summaries) != 2 || s.summaries[1]["part"] != "up_to" || s.summaries[1]["instructions"] != "" || o.input.Value() != "" {
+		t.Errorf("%v %q", s.summaries, o.input.Value())
+	}
+	// The other rows are the commands with a word.
+	all := s.entries
+	if o = typed(open("2"), "2"); o.rewindPanel != nil {
+		t.Error("the menu stays")
+	}
+	s.entries = all
+
+	// Esc ends a summary that is being made.
+	o = open("2")
+	o.rewindPanel.sel, o.rewindPanel.menu.wish = 3, "wait"
+	next, cmd := o.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	o = next.(model)
+	if !strings.Contains(sheet(o, 100), "esc to cancel") {
+		t.Error("does not say how to stop")
+	}
+	o = pressKey(t, o, tea.KeyEsc)
+	if o = do(t, o, cmd); !strings.Contains(screen(o), "stopped; the conversation is as it was") || o.input.Value() != "" {
+		t.Errorf("%s", screen(o))
+	}
+
+	// Undo goes to the summary while that is the last thing done.
+	s.info["undo_summary"] = true
+	m.input.SetValue("draft")
+	u := do(t, m, m.rewindCommand("undo"))
+	if last := s.posts[len(s.posts)-1]; !last.Undo || last.Scope != "summary" || u.input.Value() != "draft" || !strings.Contains(screen(u), "are back") {
+		t.Errorf("%+v %q\n%s", last, u.input.Value(), screen(u))
 	}
 }

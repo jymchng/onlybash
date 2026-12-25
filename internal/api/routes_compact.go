@@ -15,15 +15,25 @@ import (
 )
 
 // SessionCompactor summarises a session's transcript in place (see
-// runtime.Compact). instructions, if any, steer the summary.
-type SessionCompactor func(ctx context.Context, sessionID, instructions string) (*runtime.CompactResult, error)
+// runtime.Compact).
+type SessionCompactor func(ctx context.Context, sessionID string, in *CompactRequest) (*runtime.CompactResult, error)
+
+// ErrNoSuchPrompt: the conversation is not the one the prompt was chosen in.
+var ErrNoSuchPrompt = errors.New("the conversation has changed since; /rewind lists its prompts")
 
 // SetSessionCompactor installs the handler for POST /v1/sessions/{id}/compact.
 func (s *Server) SetSessionCompactor(fn SessionCompactor) { s.compact = fn }
 
-// compactBody is the optional body for POST /v1/sessions/{id}/compact.
-type compactBody struct {
+// CompactRequest is the optional body for POST /v1/sessions/{id}/compact.
+type CompactRequest struct {
+	// Instructions, if any, steer the summary.
 	Instructions string `json:"instructions"`
+	// Part summarizes the messages "from" Prompt on, or "up_to" it, and
+	// leaves the others as they are; "" is the whole conversation. Prompt is
+	// a number of GET /v1/sessions/{id}/rewind, and TaskID its task there.
+	Part   runtime.CompactPart `json:"part"`
+	Prompt int                 `json:"prompt"`
+	TaskID string              `json:"task_id"`
 }
 
 func (s *Server) compactSession(w http.ResponseWriter, r *http.Request) {
@@ -36,12 +46,22 @@ func (s *Server) compactSession(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	var in compactBody
+	var in CompactRequest
 	if r.ContentLength > 0 {
 		if err := decodeJSON(w, r, &in); err != nil {
 			respondError(w, r, err)
 			return
 		}
+	}
+	switch in.Part {
+	case "", runtime.CompactFrom, runtime.CompactUpTo:
+	default:
+		respondError(w, r, errBadRequest("part must be from or up_to"))
+		return
+	}
+	if (in.Part != "") != (in.Prompt > 0) {
+		respondError(w, r, errBadRequest("part and prompt go together"))
+		return
 	}
 	if s.compact == nil {
 		respondError(w, r, &apiError{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "compaction is not available on this server"})
@@ -60,8 +80,8 @@ func (s *Server) compactSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	res, err := s.compact(r.Context(), id, in.Instructions)
-	if errors.Is(err, runtime.ErrNothingToCompact) || errors.Is(err, runtime.ErrNotSmaller) || errors.Is(err, runtime.ErrCompactBlocked) {
+	res, err := s.compact(r.Context(), id, &in)
+	if errors.Is(err, runtime.ErrNothingToCompact) || errors.Is(err, runtime.ErrNotSmaller) || errors.Is(err, runtime.ErrCompactBlocked) || errors.Is(err, ErrNoSuchPrompt) {
 		ae := errConflict(err.Error())
 		ae.Usage = compactUsage(err)
 		respondError(w, r, ae)
