@@ -41,6 +41,8 @@ type DelegationOptions struct {
 	// project), "none" (it works in the parent's folder), or "" (the
 	// server's default: a worktree when the project is a git repository).
 	Isolation string
+	// Teammate is the name of a subagent that stays (card #416).
+	Teammate string
 	// ToolCallID is the parent's tool call that spawned the child, so
 	// subagent.* events can be tied to the call's row in a client.
 	ToolCallID string
@@ -300,6 +302,7 @@ var builtinNames = map[string]bool{
 	"exit_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
 	mcpToolName: true, resourcesName: true,
+	"task_create": true, "task_get": true, "task_list": true, "task_update": true,
 }
 
 // buildTools registers the standard tool set for a run.
@@ -315,6 +318,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	}
 	r.register(e.transcriptTool(cfg, tr))
 	r.register(e.todoTool(cfg, ws))
+	if cfg.Team != nil {
+		registerTeam(r, cfg.Team)
+	}
 	if cfg.AutoMemory != nil {
 		r.register(e.autoMemoryTool(cfg))
 	}

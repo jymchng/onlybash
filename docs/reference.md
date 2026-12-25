@@ -284,9 +284,10 @@ note that nothing was run for it.
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
 | `/statusline [command\|off]` | Show, set or remove the status line command (setting `statusLine`) |
 | `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi); saved as `theme` in user settings |
-| `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts with the files their turns changed, or drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
+| `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts with the files their turns changed, or open the menu for prompt n: restore files, conversation or both, summarize from it or up to it |
+| `/rewind n conversation` | Drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
-| `/rewind undo` | Bring back the files the last restore replaced |
+| `/rewind undo` | Bring back the files the last restore replaced, or the messages of the last summary |
 | `/resume [n\|id\|title]` (`/continue`) | List this project's other conversations, or switch to one and show its transcript |
 | `/branch [name]` | Copy the conversation to a new session and continue there; the original stays |
 | `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one |
@@ -321,8 +322,9 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `kill_shell` | `shell_id*` | Stop a background shell |
 | `transcript` | `action*` (`view`, `append`, `replace`, `prune`), `content`, `role`, `entries`, `max_bytes` | Read or change the run's working memory |
 | `todo_write` | `todos*` (1–100, each with `content*`, `status*`, `activeForm`) | Record or update the task list (the plan of record); the TUI shows it in place |
+| `task_create`, `task_get`, `task_list`, `task_update` | `subject*`, `description`, `blocked_by`; `task_id*`; none; `task_id*`, `status`, `owner`, `subject`, `description`, `blocked_by`, `unblock` | With [agent teams](agents.md#agent-teams) on, in place of `todo_write`: the task list shared with the subagents |
 | `auto_memory` | `content`, `version` | Read or save learned notes for this project |
-| `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation` | Start a subagent and get its answer |
+| `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation`; `name` with [agent teams](agents.md#agent-teams) on | Start a subagent and get its answer; with `name`, a teammate that stays |
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
 | `ask_user_question` | `questions*` (1–4, each with `question`, `header`, `options`, `multiSelect`) | Ask the user multiple-choice questions (interactive sessions) |
 | `exit_plan_mode` | `plan*` | Present a plan for approval (plan mode) |

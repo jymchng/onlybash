@@ -626,6 +626,7 @@ type Turns struct {
 	full bool // older records may have been dropped
 	// CanUndo: the last restore can be taken back.
 	CanUndo bool
+	UndoAt  time.Time // when that restore was
 }
 
 // Turns reads a session's records.
@@ -634,7 +635,13 @@ func (m *Manager) Turns(session string) (*Turns, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Turns{recs: recs, full: len(recs) >= m.limits.Turns, CanUndo: undo != ""}, nil
+	t := &Turns{recs: recs, full: len(recs) >= m.limits.Turns, CanUndo: undo != ""}
+	for _, r := range recs {
+		if r.ID == undo {
+			t.UndoAt = r.At
+		}
+	}
+	return t, nil
 }
 
 // Project is the folder of the latest recorded turn, or "".

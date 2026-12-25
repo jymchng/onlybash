@@ -56,6 +56,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		}
 		writeJSON(w, http.StatusAccepted, map[string]string{"id": body.ID, "status": "queued"})
 	})
+	r.Get("/sessions/{session_id}/team-tasks", s.getTeamTasks)
 	r.Get("/sessions/{session_id}/shells", func(w http.ResponseWriter, r *http.Request) {
 		out := ShellList{Shells: []runtime.ShellInfo{}}
 		if s.shells != nil {

@@ -1,0 +1,30 @@
+  Line 62 of a long answer.
+  Line 63 of a long answer.
+  Line 64 of a long answer.
+  Line 65 of a long answer.
+  Line 66 of a long answer.
+  Line 67 of a long answer.
+  Line 68 of a long answer.
+  Line 69 of a long answer.
+  Line 70 of a long answer.
+  Line 71 of a long answer.
+  Line 72 of a long answer.
+  Line 73 of a long answer.
+  Line 74 of a long answer.
+  Line 75 of a long answer.
+  Line 76 of a long answer.
+  Line 77 of a long answer.
+  Line 78 of a long answer.
+  Line 79 of a long answer.
+
+❯ Now the tests
+
+● Hello from the stand-in. You said: Now the tests
+
+❯ /rewind undo
+  ⎿  The summarized messages are back in the conversation.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

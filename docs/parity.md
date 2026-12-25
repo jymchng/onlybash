@@ -91,7 +91,7 @@ Cards and the names P11 to P24 are explained under
 | `/rename` | same | |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
 | `/resume`, `/continue` | partly | with the picker; no archive |
-| `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; no "summarize from here"; P14 |
+| `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; the prompts are a numbered list (`/rewind n`), not one to walk with the arrows |
 | `/run`, `/verify`, `/run-skill-generator` | missing | P19 |
 | `/sandbox` | missing | settings and `onlybash sandbox`; P15 |
 | `/schedule` | on purpose | prompts on this machine, not in Anthropic's cloud (PRD-063) |
@@ -219,7 +219,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ReportFindings` | missing | findings of a review are text |
 | `Skill` | same | also reads one of the skill's files |
 | `SubagentHandback` | missing | the last answer of a subagent is its report |
-| `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | partly | one tool `todo_write`, as Claude Code's older `TodoWrite`; no dependencies |
+| `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | partly | `task_create` and so on while [agent teams](agents.md#agent-teams) are on; else one tool `todo_write`, as Claude Code's older `TodoWrite` |
 | `TaskStop` | partly | tool `kill_shell`, for shells only |
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
@@ -361,7 +361,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
 | with the conversation (`/subtask`) | partly | the model does not start one by itself ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
-| agent teams | missing | sessions can message each other; card 416 |
+| agent teams | partly | off by default, too; shared task list, teammates that stay, messages by name; missing are split panes, plan approval by the lead and the hooks `TeammateIdle`, `TaskCreated`, `TaskCompleted` |
 
 ## Skills and commands
 
@@ -461,7 +461,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P11 | options and parts of plugins |
 | P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
-| P14 | summarise from a point in `/rewind` |
 | P15 | small commands: `/cd`, `/sandbox` |
 | P16 | status line fields, themes, screen settings |
 | P17 | PDF files and notebooks |

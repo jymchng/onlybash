@@ -75,6 +75,8 @@ func TestToolSchemasAreComplete(t *testing.T) {
 	all.Execution.Mode = "guided"
 	check(all, false)
 	check(all, true)
+	all.Team = &Team{}
+	check(all, false)
 	for name := range builtinNames {
 		if !seen[name] && !slices.Contains([]string{structuredToolName, mcpToolName}, name) { // the caller's schema; a fixed object
 			t.Errorf("the schema of %s was not looked at", name)

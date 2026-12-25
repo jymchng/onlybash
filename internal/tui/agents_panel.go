@@ -3,6 +3,7 @@ package tui
 // The agent panel under the footer and its keyboard/mouse interaction.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -17,9 +18,16 @@ import (
 
 // Panel
 
+// idleRow stands for the idle teammates past the first maxIdleRows.
+const (
+	idleRow     = -3
+	maxIdleRows = 3
+)
+
 // panelRow is one row of the agent panel; index -1 is `main`.
 type panelRow struct {
 	entry int
+	idle  int // how many an idleRow stands for
 }
 
 // panelRows lists the rows the panel shows: main, then live top-level agents
@@ -38,8 +46,9 @@ func (m *model) panelRows() []panelRow {
 	}
 	now := time.Now()
 	roots := m.rootTaskIDs()
+	idleShown, idle, hidden := m.idleShown(roots, now), 0, 0
 	for i, e := range m.subagents {
-		if e.Dismissed && e.TaskID != m.viewKey {
+		if e.Dismissed && e.TaskID != m.viewKey && (e.Teammate == "" || !e.live()) {
 			continue
 		}
 		// Only the agents of the conversation on screen: main's own
@@ -58,9 +67,19 @@ func (m *model) panelRows() []panelRow {
 			!e.Finished.IsZero() && now.Sub(e.Finished) < lingerFailed {
 			show = true
 		}
+		if e.Teammate != "" && !e.live() && !show && idleShown {
+			if idle++; idle > maxIdleRows && !m.idleOpen {
+				hidden++
+			} else {
+				show = true
+			}
+		}
 		if show {
 			rows = append(rows, panelRow{entry: i})
 		}
+	}
+	if hidden > 0 {
+		rows = append(rows, panelRow{entry: idleRow, idle: hidden})
 	}
 	if m.viewEntry != nil && m.viewKey != "" && m.findEntry(m.viewKey) < 0 && !sessionView {
 		rows = append(rows, panelRow{entry: -2})
@@ -69,6 +88,17 @@ func (m *model) panelRows() []panelRow {
 		return nil
 	}
 	return rows
+}
+
+// idleShown reports whether idle teammates have a row: while any agent works,
+// and lingerFailed longer. Afterwards they are only out of sight.
+func (m *model) idleShown(roots []string, now time.Time) bool {
+	for _, e := range m.subagents {
+		if m.subagentInScope(e, roots) && (e.live() || e.Teammate != "" && now.Sub(e.Finished) < lingerFailed) {
+			return true
+		}
+	}
+	return false
 }
 
 // subagentInScope reports whether e is a descendant of one of roots (the
@@ -190,6 +220,9 @@ func (m *model) panelHint() string {
 		return "↑/↓ to select"
 	}
 	r := rows[m.panelSel]
+	if r.entry == idleRow {
+		return "↑/↓ to select · enter to expand"
+	}
 	e := m.rowEntry(r)
 	if e == nil {
 		if m.viewKey == "" {
@@ -253,7 +286,7 @@ func (m *model) renderAgentPanel(width int) (string, []footerSpan) {
 		ri := indexOf(k)
 		selected := m.panelFocus && ri == m.panelSel
 		e := m.rowEntry(r)
-		viewed := (e == nil && m.viewKey == "") || (e != nil && m.viewKey != "" && (e.TaskID == m.viewKey || r.entry == -2))
+		viewed := (e == nil && r.entry != idleRow && m.viewKey == "") || (e != nil && m.viewKey != "" && (e.TaskID == m.viewKey || r.entry == -2))
 		marker := "◯"
 		if viewed {
 			marker = "●"
@@ -263,7 +296,9 @@ func (m *model) renderAgentPanel(width int) (string, []footerSpan) {
 			pointer = "❯ "
 		}
 		var left, right string
-		if e == nil {
+		if r.entry == idleRow {
+			left = fmt.Sprintf("%s %d idle agents", marker, r.idle)
+		} else if e == nil {
 			left = marker + " main"
 		} else {
 			left = marker + " " + e.displayName() + "  " + e.label()
@@ -459,6 +494,11 @@ func (m *model) handlePanelKey(key string) (tea.Cmd, bool) {
 		cmd := m.viewRow(m.panelSel)
 		return cmd, true
 	case "esc":
+		if m.idleOpen {
+			m.idleOpen = false
+			m.clampPanel()
+			return nil, true
+		}
 		m.panelFocus = false
 		return nil, true
 	case "ctrl+x":
@@ -489,6 +529,10 @@ func (m *model) handlePanelKey(key string) (tea.Cmd, bool) {
 func (m *model) viewRow(idx int) tea.Cmd {
 	rows := m.panelRows()
 	if idx < 0 || idx >= len(rows) {
+		return nil
+	}
+	if rows[idx].entry == idleRow {
+		m.idleOpen = true
 		return nil
 	}
 	e := m.rowEntry(rows[idx])
@@ -705,7 +749,7 @@ func (m *model) applyAgentAction(msg agentActionMsg) tea.Cmd {
 			e.State = core.TaskRunning
 			e.Finished = time.Time{}
 			e.Activity = ""
-			m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf("● Agent %q was resumed by the user", e.Brief))+"\n\n")
+			m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf("● Agent %q was resumed by the user", cmp.Or(e.Teammate, e.Brief)))+"\n\n")
 		}
 		return tea.Batch(m.ensurePolling(), m.loadView())
 	}

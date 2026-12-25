@@ -552,7 +552,7 @@ func TestCallsOutsideARunReportCost(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		res, err := exec.CompactSession(context.Background(), sid, "")
+		res, err := exec.CompactSession(context.Background(), sid, &api.CompactRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}

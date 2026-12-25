@@ -92,6 +92,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// The child task is its own top-level task in the store, linked to the
 	// parent for traceability.
 	opts := runtime.DelegationOptionsFrom(ctx)
+	if opts.Teammate != "" {
+		opts.Isolation = "none" // it works beside the lead, turn after turn
+	}
 	if def != nil && opts.Isolation == "" {
 		opts.Isolation = def.isolation
 	}
@@ -184,6 +187,16 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}
 	childTask.State = accepted
 	childTask.AcceptedAt = nowPtr()
+	teams, mate := d.exec.srv.teams, ""
+	if opts.Teammate != "" {
+		// Its conversation has an id before it begins, so that others can
+		// write to it at once.
+		mate = core.NewID(core.PrefixSession)
+		if err := teams.join(d.parent.SessionID, opts.Teammate, mate, childID); err != nil {
+			return "", err
+		}
+		childTask.SessionID, meta[teammateKey], meta["new_session_id"] = mate, opts.Teammate, "true"
+	}
 	ctx, untrack := d.exec.trackChild(ctx, childTask.ID)
 	if ctx.Err() != nil && d.exec.stopping() {
 		untrack()
@@ -194,6 +207,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}
 	if err := d.exec.srv.Store.CreateTask(ctx, childTask); err != nil {
 		untrack()
+		teams.quit(mate)
 		return "", errs.Errorf("create child task: %w", err)
 	}
 	_ = d.exec.srv.Store.AppendEvent(ctx, &core.Event{
@@ -204,7 +218,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if opts.Started != nil {
 		opts.Started(childTask)
 	}
-	if d.stopped(ctx) {
+	if d.stopped(ctx) || mate != "" && teams.of(mate) == nil {
 		// Who stopped the parent may have looked for its subagents before
 		// this one was there to be seen.
 		d.exec.Cancel(childTask.ID)
@@ -214,7 +228,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// once, without polling for it.
 	ran := make(chan struct{})
 	defer func() { // last: the run and what is told about it have ended
-		go func() { <-ran; untrack() }()
+		go func() { <-ran; untrack(); d.exec.teammateOver(mate, childID, false) }()
 	}()
 	started := time.Now()
 	startData := map[string]any{"depth": d.depth + 1, "model": child.Model}
@@ -266,12 +280,20 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}()
 	select {
 	case <-ctx.Done():
+		if mate != "" && teams.of(mate) == nil {
+			return "", runtime.ErrTeamEnded
+		}
+		d.giveBack(ctx, childTask, child)
 		if wt != nil {
 			_ = wt.finish(ctx) // removed when untouched; kept otherwise
 		}
 		return "", ctx.Err()
 	case out := <-done:
+		if out.err != nil && mate != "" && teams.of(mate) == nil {
+			return "", runtime.ErrTeamEnded
+		}
 		if out.err != nil {
+			d.giveBack(ctx, childTask, child)
 			if wt != nil {
 				_ = wt.finish(ctx)
 			}
@@ -305,6 +327,9 @@ func (d *delegator) announce(ctx context.Context, typ string, childTask *core.Ta
 		"agent_name":    child.Name,
 		"description":   opts.Description,
 		"background":    opts.Background,
+	}
+	if opts.Teammate != "" {
+		data["teammate"] = opts.Teammate
 	}
 	if opts.ToolCallID != "" {
 		data["tool_call_id"] = opts.ToolCallID

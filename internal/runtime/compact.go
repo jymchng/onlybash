@@ -44,7 +44,9 @@ const continuationPreamble = "This session is being continued from a previous co
 
 // IsSummary reports whether a transcript entry's text is the summary that
 // took the place of earlier entries.
-func IsSummary(content string) bool { return strings.HasPrefix(content, continuationPreamble) }
+func IsSummary(content string) bool {
+	return strings.HasPrefix(content, continuationPreamble) || IsPartSummary(content)
+}
 
 // continueDirective follows the summary when compaction happens in the
 // middle of a run, so the model carries on with the task it was doing.
@@ -94,6 +96,9 @@ type CompactOptions struct {
 	// warm, when set, is the request the turn was about to send. The summary
 	// is asked for at its end, so the provider's prompt cache covers it.
 	warm *model.Request
+	// Part and At summarize only a part, whatever KeepTokens says.
+	Part CompactPart
+	At   int
 	// Hooks are run before and after; nil runs none.
 	Hooks *CompactHooks
 }
@@ -140,9 +145,9 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 		return nil, ErrNoModel
 	}
 	entries := tr.Entries()
-	kept := entries[keepFrom(entries, opts.keepTokens()):]
-	older := entries[:len(entries)-len(kept)]
-	if len(older) == 0 || (len(older) == 1 && strings.HasPrefix(older[0].Content, continuationPreamble) && opts.Instructions == "") {
+	from, to := opts.bounds(entries)
+	kept, older := entries[to:], entries[from:to]
+	if len(older) == 0 || (len(older) == 1 && IsSummary(older[0].Content) && opts.Instructions == "") {
 		return nil, ErrNothingToCompact
 	}
 	fromHook, err := opts.Hooks.before(ctx, opts.Trigger, opts.Instructions)
@@ -150,7 +155,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 		return nil, err
 	}
 	sizeBefore := tr.Size() + imageBytes(entries)
-	res := &CompactResult{Trigger: opts.Trigger, Entries: len(entries), TokensBefore: EstimateTokens(sizeBefore), KeptEntries: len(kept)}
+	res := &CompactResult{Trigger: opts.Trigger, Entries: len(entries), TokensBefore: EstimateTokens(sizeBefore), KeptEntries: from + len(kept)}
 	defer func() {
 		if err != nil && res.Tokens > 0 {
 			err = &CompactError{Err: err, Usage: CompactUsage{Tokens: res.Tokens}}
@@ -164,7 +169,11 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	if fromHook != "" {
 		prompt += "\n\nAdditional instructions for this summary, from a PreCompact hook the user configured:\n" + fromHook
 	}
+	toRead := entries
 	switch n := len(kept); {
+	case opts.Part != "":
+		prompt += opts.partNote(from, n)
+		toRead = older
 	case n == 1:
 		prompt += "\n\nThe last message of the conversation stays in place after the summary, word for word; do not repeat it."
 	case n > 1:
@@ -180,19 +189,29 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	}
 	if !res.warm {
 		// Also after a warm request that failed, whatever the reason.
-		if summary, err = textSummary(ctx, complete, modelName, entries, prompt, res); err != nil {
+		if summary, err = textSummary(ctx, complete, modelName, toRead, prompt, res); err != nil {
 			return nil, err
 		}
 	}
 	res.Summary = summary
 
-	content := continuationPreamble + "Summary:\n" + summary
+	content := continuationPreamble
+	if opts.Part != "" {
+		content = partPreamble + "The messages themselves are in " + summarizedPath(tr) + ".\n\n"
+	}
+	content += "Summary:\n" + summary
 	if opts.Trigger != CompactManual {
 		content += continueDirective
 	}
-	compacted := append([]TranscriptEntry{{Role: model.RoleUser, Content: content, Timestamp: time.Now().UTC()}}, kept...)
+	compacted := append(append([]TranscriptEntry{}, entries[:from]...), TranscriptEntry{Role: model.RoleUser, Content: content, Timestamp: time.Now().UTC()})
+	compacted = append(compacted, kept...)
 	if encodedSize(compacted)+imageBytes(compacted) >= sizeBefore {
 		return nil, errs.Errorf("compact: %w", ErrNotSmaller)
+	}
+	if opts.Part != "" {
+		if err := keepSummarized(tr, content, older); err != nil {
+			return nil, err
+		}
 	}
 	if err := tr.Replace(compacted); err != nil {
 		return nil, errs.Errorf("compact: save transcript: %w", err)
@@ -203,7 +222,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	}
 	opts.Hooks.done(ctx, opts.Trigger, summary)
 	if add := opts.Hooks.after(ctx); add != "" {
-		compacted[0].Content += add
+		compacted[from].Content += add
 		if err := tr.Replace(compacted); err != nil {
 			return nil, errs.Errorf("compact: save transcript: %w", err)
 		}

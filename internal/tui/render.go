@@ -542,6 +542,9 @@ var previewKeys = map[string][]string{
 	"send_message":   {"to", "command"},
 	"spawn_session":  {"command"},
 	"session_status": {"command"},
+	"task_create":    {"subject"},
+	"task_get":       {"task_id"},
+	"task_update":    {"task_id"},
 }
 
 // previewOneLine collapses a multi-line value to its first line.
@@ -607,6 +610,14 @@ func toolDisplayName(name string) string {
 		return "SessionStatus"
 	case "todo_write":
 		return "TodoWrite"
+	case "task_create":
+		return "TaskCreate"
+	case "task_get":
+		return "TaskGet"
+	case "task_list":
+		return "TaskList"
+	case "task_update":
+		return "TaskUpdate"
 	case "web_search":
 		return "Web Search"
 	case "kill_shell":
