@@ -354,7 +354,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Edit`, `Write`, `Read`, `Grep` without a pattern, in deny | on purpose | there is no such tool, so nothing is taken away; it is said at the start and by `config check` (run) |
 | `!` in a path rule | same | per file, as documented; not in agent files and skills ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) |
 | `WebFetch(domain:…)`, `mcp__server__*` | same | |
-| `Skill(…)`, `Agent(…)`, `Tool(parameter:value)` | partly | no `Agent(model:…)` (`internal/runtime/rules_call.go`) |
+| `Skill(…)`, `Agent(…)`, `Tool(parameter:value)` | partly | no `Agent(model:…)`; for a parameter of an MCP tool see `internal/runtime/rules_mcp_param_test.go` |
 | `Cd(…)` | same | `internal/runtime/cd_rules.go`; [permissions](configuration.md#where-cd-may-go) |
 | dangerous removals | same | [Dangerous removals](configuration.md#dangerous-removals) |
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
