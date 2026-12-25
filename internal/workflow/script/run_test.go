@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -177,7 +178,8 @@ func TestScriptOpensNoFile(t *testing.T) {
 // were in typed arrays.
 func TestNoRawMemory(t *testing.T) {
 	got, err := run(t, script.Runner{}, `
-const raw = /Array$|Buffer$|^DataView$|^Atomics$/, seen = new Set(), found = []
+// The constructors, not methods such as toArray.
+const raw = /^[A-Z]\w*(Array|Buffer)$|^DataView$|^Atomics$/, seen = new Set(), found = []
 const F = (async () => {}).constructor, G = (function* () {}).constructor
 const walk = (v, path) => {
   if (v === null || typeof v !== 'object' && typeof v !== 'function' || seen.has(v)) return
@@ -341,9 +343,13 @@ func liar(kind string) {
 		}
 		open := []string{}
 		fds, _ := os.ReadDir("/proc/self/fd")
-		for _, fd := range fds { // Go's runtime reads the limits of its cgroup
-			to, _ := os.Readlink("/proc/self/fd/" + fd.Name())
-			if strings.HasPrefix(to, "/") && !strings.HasPrefix(to, "/sys/fs/cgroup/") && !strings.HasPrefix(to, "/proc/") {
+		for _, fd := range fds {
+			// Beside the three pipes only what Go's runtime opened in this
+			// process: the limits of its cgroup, the poller, and this folder.
+			// The daemon's files, pipes and sockets would be in the list.
+			to, err := os.Readlink("/proc/self/fd/" + fd.Name())
+			n, _ := strconv.Atoi(fd.Name())
+			if err == nil && n > 2 && !strings.HasPrefix(to, "/sys/fs/cgroup/") && !strings.HasPrefix(to, "/proc/") && !strings.HasPrefix(to, "anon_inode:[event") {
 				open = append(open, to)
 			}
 		}
