@@ -26,7 +26,7 @@ var flagSamples = map[string]string{
 
 	"permissions": `{"ask":["Bash(ls)"]}`, "sandbox": `{"mode":"read-only"}`, "sandboxNetwork": `false`,
 	"autoMode": `{"allow":["$defaults","Deploys to staging."]}`,
-	"webTools": `false`, "projectWorkspace": `false`, "subagentWorktrees": `false`, "spawnSessions": `false`,
+	"webTools": `false`, "projectWorkspace": `false`, "subagentWorktrees": `false`, "worktree": `{"baseRef":"head"}`, "spawnSessions": `false`,
 	"disableSkillShellExecution": `true`, "agentDefinitions": `false`, "agentModels": `{"haiku":"small-1"}`,
 	"notifySpawner": `"queue"`, "backgroundWake": `false`, "backgroundWakeLimit": `3`, "fileSnapshots": `false`,
 	"autoCompact": `false`, "autoCompactTokens": `50000`, "compactMethod": `"warm"`, "webSearch": `"provider"`, "compactKeepTokens": `9000`,
@@ -71,6 +71,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"webTools":                   flagSwitch(func(w Switches) bool { return w.WebTools }),
 	"projectWorkspace":           flagSwitch(func(w Switches) bool { return w.ProjectWorkspace }),
 	"subagentWorktrees":          flagSwitch(func(w Switches) bool { return w.SubagentWorktrees }),
+	"worktree":                   func(dir string, f *Settings) any { return WorktreeBase(dir, f) },
 	"spawnSessions":              flagSwitch(func(w Switches) bool { return w.SpawnSessions }),
 	"disableSkillShellExecution": flagSwitch(func(w Switches) bool { return w.SkillCommands }),
 	"agentDefinitions":           func(_ string, f *Settings) any { return loaded(f).AgentDefinitions },

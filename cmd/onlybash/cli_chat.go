@@ -558,8 +558,13 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			say(stderr, "⚠ %s\n", note)
 		}
 		if !hooked {
-			if path, err = createWorktree(ctx, ws, worktree.name, ""); err != nil {
+			t, err := createWorktree(ctx, ws, worktree.name, "", config.WorktreeBase(ws, flagSettings) != config.WorktreeHead)
+			if err != nil {
 				return fail(stderr, err)
+			}
+			path = t.Path
+			for _, n := range t.Notes {
+				say(stderr, "⚠ %s\n", termtext.Printable(n))
 			}
 		}
 		name := filepath.Base(path)

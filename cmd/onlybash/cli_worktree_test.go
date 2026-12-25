@@ -29,10 +29,11 @@ func TestCreateWorktree(t *testing.T) {
 		}
 	}
 	ctx := context.Background()
-	path, err := createWorktree(ctx, repo, "mywt", "")
-	if err != nil {
-		t.Fatal(err)
+	made, err := createWorktree(ctx, repo, "mywt", "", true)
+	if err != nil || len(made.Notes) != 1 || !strings.Contains(made.Notes[0], "no remote") {
+		t.Fatalf("%+v %v", made, err)
 	}
+	path := made.Path
 	real, _ := filepath.EvalSymlinks(repo) // as git names it
 	if want := filepath.Join(real, ".onlybash", "worktrees", "mywt"); path != want {
 		t.Fatalf("path %s, want %s", path, want)
@@ -41,13 +42,13 @@ func TestCreateWorktree(t *testing.T) {
 		t.Fatalf("branch %q", b)
 	}
 	// The same name again continues in the same worktree.
-	if again, err := createWorktree(ctx, repo, "mywt", ""); err != nil || again != path {
-		t.Fatalf("reuse: %s %v", again, err)
+	if again, err := createWorktree(ctx, repo, "mywt", "", true); err != nil || again.Path != path || len(again.Notes) != 0 {
+		t.Fatalf("reuse: %+v %v", again, err)
 	}
-	if _, err := createWorktree(ctx, repo, "../escape", ""); err == nil {
+	if _, err := createWorktree(ctx, repo, "../escape", "", false); err == nil {
 		t.Fatal("bad name accepted")
 	}
-	if _, err := createWorktree(ctx, t.TempDir(), "x", ""); err == nil || !strings.Contains(err.Error(), "git repository") {
+	if _, err := createWorktree(ctx, t.TempDir(), "x", "", false); err == nil || !strings.Contains(err.Error(), "git repository") {
 		t.Fatalf("outside a repo: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(path, ".git")); err != nil {

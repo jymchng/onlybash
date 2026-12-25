@@ -333,6 +333,7 @@ settings:
   vimInsertModeRemaps{}.
   webSearch
   webTools
+  worktree.baseRef
 usage:
   onlybash — autonomous agent infrastructure
   

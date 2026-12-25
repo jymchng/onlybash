@@ -78,25 +78,26 @@ func hookedWorktree(ctx context.Context, dir, name string, set *hooks.Set, env m
 
 // createWorktree makes (or reuses) <repo>/.onlybash/worktrees/<name> on
 // branch worktree-<name>, as Claude Code's --worktree does under
-// .claude/worktrees. base is the commit to start from; "" is HEAD.
-func createWorktree(ctx context.Context, dir, name, base string) (string, error) {
+// .claude/worktrees. base is the commit to start from; "" is the remote's
+// default branch when fresh, else HEAD.
+func createWorktree(ctx context.Context, dir, name, base string, fresh bool) (*worktree.Tree, error) {
 	if _, err := worktree.Git(ctx, dir, "rev-parse", "--show-toplevel"); err != nil {
 		if strings.Contains(err.Error(), "includeIf") {
-			return "", err
+			return nil, err
 		}
-		return "", errs.Errorf("can only use --worktree in a git repository, but %s is not a git repository", dir)
+		return nil, errs.Errorf("can only use --worktree in a git repository, but %s is not a git repository", dir)
 	}
 	if name == "" {
 		name = fmt.Sprintf("wt-%06x", rand.IntN(1<<24))
 	}
 	if !worktreeNameRE.MatchString(name) || strings.Trim(name, ".") == "" {
-		return "", errs.Errorf("invalid worktree name %q: use letters, digits, '.', '_' and '-'", name)
+		return nil, errs.Errorf("invalid worktree name %q: use letters, digits, '.', '_' and '-'", name)
 	}
-	t, err := worktree.Add(ctx, dir, name, worktree.Options{Branch: "worktree-" + name, Base: base, Reuse: true})
+	t, err := worktree.Add(ctx, dir, name, worktree.Options{Branch: "worktree-" + name, Base: base, Fresh: fresh, Reuse: true})
 	if err != nil {
-		return "", errs.Errorf("create worktree %s: %w", name, err)
+		return nil, errs.Errorf("create worktree %s: %w", name, err)
 	}
-	return t.Path, nil
+	return t, nil
 }
 
 // branchOf is the branch checked out in dir, or "".
