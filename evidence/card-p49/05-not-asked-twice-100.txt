@@ -1,0 +1,30 @@
+❯ list my issues again
+
+● linear - list_issues (MCP)
+  Signing in to linear in your browser. The call waits.
+
+  Signed in to linear. The call goes out once more.
+
+  ⎿  ENG-1 Fix the build
+Thought for 5s, used 1 tool
+
+● The command said: {"content":"ENG-1 Fix the build","ok":true,"server":"linear"}
+
+✻ Pondered for 5s · 240 tokens
+
+❯ list my issues once more
+
+● linear - list_issues (MCP)
+  ⎿  Error: mcp__linear__list_issues: HTTP 401 unauthorized: the OAuth token was refused; sign in
+     again (onlybash mcp login) ({"erro…
+Thought for 0s, used 1 tool · 1 failed
+
+● The command said: {"error":"mcp__linear__list_issues: HTTP 401 unauthorized: the OAuth token was
+  refused; sign in again (onlybash mcp login) ({\"error\": \"token ended\"})","ok":false}
+
+✻ Noodled for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

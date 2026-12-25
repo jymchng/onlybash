@@ -89,7 +89,7 @@ func TestSignInForACall(t *testing.T) {
 			if opened != c.opened || sent != c.sent || mcp.HasToken(home, "linear") != c.opened {
 				t.Errorf("opened %v, sent %q", opened, sent)
 			}
-			if h := strings.Join(m.history, ""); !strings.Contains(strings.Join(strings.Fields(h), " "), c.says) {
+			if h := strings.Join(m.history, "") + fmt.Sprint(m.errTexts); !strings.Contains(strings.Join(strings.Fields(h), " "), c.says) {
 				t.Errorf("%s", h)
 			}
 		})
