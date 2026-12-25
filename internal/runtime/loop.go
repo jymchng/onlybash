@@ -348,8 +348,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		return e.answerAlone(st, cfg.Reply)
 	}
 	var prompt string
-	if name, args, ok := invokedReview(&cfg); ok {
-		text, said, err := e.reviewPrompt(runCtx, &cfg, ws.Workspace, name, args)
+	if name, args, ok := invokedBundled(&cfg); ok {
+		text, said, err := e.bundledPrompt(runCtx, &cfg, ws.Workspace, name, args)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
