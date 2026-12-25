@@ -149,36 +149,8 @@ func stopConversation(args []string, stdout, stderr io.Writer) int {
 	if selected == nil {
 		return fail(stderr, errs.Errorf("no session matching %q. Run 'onlybash agents' to list sessions", ref))
 	}
-	tasks, err := c.ListTasks(ctx, map[string]string{"session_id": selected.ID})
-	if err != nil {
+	if err := tui.StopSession(ctx, c, selected, stderr); err != nil {
 		return fail(stderr, err)
-	}
-	for _, task := range tasks {
-		if task.SessionID != selected.ID || task.State.Terminal() {
-			continue
-		}
-		if err := c.CancelTask(ctx, task.ID); err != nil {
-			if client.IsConflict(err) {
-				current, readErr := c.GetTask(ctx, task.ID)
-				if readErr == nil && current.State.Terminal() {
-					continue
-				}
-			}
-			return fail(stderr, err)
-		}
-	}
-	if selected.Background {
-		if err := c.SetSessionBackground(ctx, selected.ID, false, ""); err != nil {
-			return fail(stderr, err)
-		}
-	}
-	if selected.Status != core.SessionPaused && selected.Status != core.SessionStopped {
-		if err := c.PauseSession(ctx, selected.ID); err != nil {
-			return fail(stderr, err)
-		}
-	}
-	if len(tasks) > 0 {
-		tui.EndSession(ctx, c, selected.ID, "", "other", 70*time.Second, stderr)
 	}
 	if cf.json {
 		if err := emitJSON(stdout, map[string]string{"session_id": selected.ID}); err != nil {

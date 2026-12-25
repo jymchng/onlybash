@@ -298,6 +298,7 @@ var builtinNames = map[string]bool{
 	"exit_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
 	mcpToolName: true, resourcesName: true,
+	"task_create": true, "task_get": true, "task_list": true, "task_update": true,
 }
 
 // buildTools registers the standard tool set for a run.
@@ -313,6 +314,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	}
 	r.register(e.transcriptTool(cfg, tr))
 	r.register(e.todoTool(cfg, ws))
+	if cfg.Team != nil {
+		registerTeam(r, cfg.Team)
+	}
 	if cfg.AutoMemory != nil {
 		r.register(e.autoMemoryTool(cfg))
 	}

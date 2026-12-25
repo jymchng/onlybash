@@ -41,7 +41,7 @@ Cards and the names P11 to P24 are explained under
 | `/add-dir` | same | `internal/tui/extra_cmds.go` |
 | `/agents` | missing | Claude Code prints only a reminder; the hub is `←` or `onlybash agents` |
 | `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for a fixed 400,000 tokens, not one tuned to the model ([Slash commands](tui.md#slash-commands)) |
-| `/background`, `/bg` | partly | takes no prompt (`slash.go`); P15 |
+| `/background`, `/bg` | same | with a prompt too (`internal/tui/session_stop.go`) |
 | `/batch` | missing | P19 |
 | `/branch` | same | `internal/tui/session_cmds.go` |
 | `/btw` | same | `internal/tui/side_cmds.go` |
@@ -52,11 +52,11 @@ Cards and the names P11 to P24 are explained under
 | `/code-review`, `/review` | partly | levels, `--fix`, branch, commits and paths; no `ultra`, `--comment`, `--max-findings` or pull request number; the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/color` | same | `slash.go` |
 | `/compact` | same | with instructions |
-| `/config` | partly | shows the settings and changes editor mode and output style; other keys with `onlybash config set`, no `key=value` (`internal/tui/infosheet.go`); P15 |
+| `/config`, `/settings` | partly | `key=value` for every setting, in the user's file (`internal/tui/config_set.go`); the sheet shows the settings and changes editor mode and output style; not with `-p` |
 | `/context` | partly | the parts and what they cost; no suggestions, no `all` |
 | `/copy` | partly | the Nth reply; no choice between code blocks |
 | `/dataviz`, `/deep-research` | missing | a skill and a workflow of Claude Code; P19 |
-| `/debug` | missing | `--debug` and `onlybash logs` exist; P15 |
+| `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`) |
 | `/diff` | partly | the uncommitted changes; not the turns' own edits, no comparison base |
 | `/doctor` | partly | checks and says what to do; does not repair, no `prompt-audit` |
 | `/effort` | same | `status` and `auto` too; no `ultracode` (`internal/tui/effort.go`) |
@@ -74,7 +74,7 @@ Cards and the names P11 to P24 are explained under
 | `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form |
 | `/insights` | missing | `/usage` has the spending; P24 |
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) |
-| `/list-agents`, `/peers` | missing | the agent panel (`↓`) and the hub show them; P15 |
+| `/list-agents`, `/peers` | same | `internal/tui/list_agents.go` |
 | `/login`, `/logout` | missing | `onlybash auth login` and `logout` in a shell |
 | `/loop` | missing | `/schedule add` starts a new session each time instead; P13 |
 | `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does |
@@ -99,13 +99,13 @@ Cards and the names P11 to P24 are explained under
 | `/simplify` | missing | P19 |
 | `/skill-doctor` | missing | P24 |
 | `/skills` | same | search, sort, switch |
-| `/stats` | partly | a page of `/usage`, not a command of its own |
+| `/stats` | same | the Stats page of `/usage` |
 | `/status` | same | |
 | `/statusline` | partly | takes a command; the model does not write one for you |
-| `/stop` | missing | `x` in the agent panel, `onlybash stop ID`; P15 |
+| `/stop` | partly | also in a session that is not in the background; not as a reply in the hub (`internal/tui/session_stop.go`) |
 | `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) |
 | `/ship`, `/steward` | missing | P19 |
-| `/tasks`, `/bashes` | partly | without the name `/bashes` |
+| `/tasks`, `/bashes` | partly | a list, not a panel (`internal/tui/extra_cmds.go`) |
 | `/team-onboarding` | missing | P24 |
 | `/terminal-setup` | missing | Shift+Enter needs a terminal that sends it; `Ctrl+J` always works; P24 |
 | `/theme` | partly | six themes; no `auto`, no themes of your own; P16 |
@@ -187,7 +187,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | importing servers from Claude Desktop, `mcp serve` | missing | card 406 |
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
 | `purge` | missing | `onlybash cleanup` deletes by age; P24 |
-| `respawn` | missing | P15 |
+| `respawn` | same | sessions run in the daemon: a new binary needs `onlybash restart` first (`cmd/onlybash/cli_respawn.go`) |
 | `setup-token` | not for OnlyBash | a token of Anthropic's subscription |
 | `stop` | partly | without an id it stops the daemon |
 | `update` | same | |
@@ -215,7 +215,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ReportFindings` | missing | findings of a review are text |
 | `Skill` | same | also reads one of the skill's files |
 | `SubagentHandback` | missing | the last answer of a subagent is its report |
-| `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | partly | one tool `todo_write`, as Claude Code's older `TodoWrite`; no dependencies |
+| `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | partly | `task_create` and so on while [agent teams](agents.md#agent-teams) are on; else one tool `todo_write`, as Claude Code's older `TodoWrite` |
 | `TaskStop` | partly | tool `kill_shell`, for shells only |
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
@@ -356,7 +356,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
 | with the conversation (`/subtask`) | partly | the model does not start one by itself ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
-| agent teams | missing | sessions can message each other; card 416 |
+| agent teams | partly | off by default, too; a shared task list, but no named teammates that stay (card 416), no split panes, no plan approval by the lead |
 
 ## Skills and commands
 
@@ -456,7 +456,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P11 | options and parts of plugins |
 | P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
-| P15 | small commands: `/cd`, `/stop`, `/sandbox`, `/debug`, `/config key=value` |
+| P15 | small commands: `/cd`, `/sandbox` |
 | P16 | status line fields, themes, screen settings |
 | P17 | PDF files and notebooks |
 | P18 | small flags, settings and memory files |

@@ -1581,7 +1581,7 @@ func cloneSession(s *core.Session) *core.Session {
 		return nil
 	}
 	c := *s
-	c.Capabilities = cloneStrings(s.Capabilities)
+	c.Capabilities, c.SkillHooks = cloneStrings(s.Capabilities), cloneStrings(s.SkillHooks)
 	if s.Goal != nil {
 		g := *s.Goal
 		c.Goal = &g

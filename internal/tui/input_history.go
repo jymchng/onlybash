@@ -227,6 +227,9 @@ func (m *model) recordInput(text string) {
 		return
 	}
 	m.histPos, m.histDraft = -1, ""
+	if m.configSecret(text) {
+		return // refused, and not kept either
+	}
 	if n := len(m.inputHistory); n > 0 && m.inputHistory[n-1] == text {
 		return
 	}

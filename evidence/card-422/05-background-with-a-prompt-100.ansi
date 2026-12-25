@@ -1,0 +1,34 @@
+"/tmp/run-1/proj" is a git repository you have not trusted yet.
+OnlyBash works with its files and runs git there. A repository's own git configuration can start
+programs.
+
+Yes works here and does not ask again, no starts nothing.
+Do you trust this folder? [y/n]y
+Trusted.
+Session ses_my26kx5x676e7bb6b79e9bb0 is in the background. Reopen it with: onlybash attach ses_my26k
+x5x676e7bb6b79e9bb0
+EXIT 0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

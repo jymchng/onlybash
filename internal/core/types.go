@@ -351,6 +351,10 @@ type Session struct {
 	// Goal is the session's /goal condition, so every terminal showing the
 	// session (attach, the agents hub, --resume) sees and can clear it.
 	Goal *SessionGoal `json:"goal,omitempty"`
+	// SkillHooks are the skills in use whose hooks run, and the once hooks
+	// that ran, so that a restart does not end them. A copy of the
+	// conversation takes them over.
+	SkillHooks []string `json:"skill_hooks,omitempty"`
 	// SpawnedBy records the run that started this session with
 	// spawn_session. It is lineage only: the session takes nothing else
 	// from its spawner (no permissions, settings, budget or lifecycle).
