@@ -309,6 +309,8 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return &r
 	case critical != "":
 		return e.permitCritical(ctx, cfg, detail, critical)
+	case mode != core.PermPlan && cfg.asksAnyway(class, detail):
+		return e.permitCareful(ctx, cfg, class, tool, detail)
 	case mode == core.PermBypass && asked == "": // a hook's ask does not count here
 		return nil
 	case decision == ruleAsk:
