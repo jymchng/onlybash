@@ -40,6 +40,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_AUTO_MODE_MODEL` | `CLAUDE_CODE_AUTO_MODE_MODEL` | full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
 | `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
 | `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
+| `ONLYBASH_DISABLE_CRON` | `CLAUDE_CODE_DISABLE_CRON` | set to 1 to turn off /loop and the tool reminder; reminders that are set do not come |
 | `ONLYBASH_DISABLE_GOAL_FLOW` | (OnlyBash's own) | set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable) |
 | `ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS` | (OnlyBash's own) | goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts |
 | `ONLYBASH_GOAL_FLOW_MAX_GOALS` | (OnlyBash's own) | most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals |
@@ -268,7 +269,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_CFC_PROMPT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_CLAUDE_MDS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
-| `CLAUDE_CODE_DISABLE_CRON` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_CRON` | ✅ `ONLYBASH_DISABLE_CRON`: set to 1 to turn off /loop and the tool reminder; reminders that are set do not come |
 | `CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_DEFERRED_TOOL_RESUME` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -568,4 +569,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-72 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+73 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

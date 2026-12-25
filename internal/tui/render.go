@@ -560,6 +560,7 @@ var previewKeys = map[string][]string{
 	"task_create":    {"subject"},
 	"task_get":       {"task_id"},
 	"task_update":    {"task_id"},
+	"reminder":       {"action", "command"},
 }
 
 // previewOneLine collapses a multi-line value to its first line.
@@ -635,6 +636,8 @@ func toolDisplayName(name string) string {
 		return "TaskList"
 	case "task_update":
 		return "TaskUpdate"
+	case "reminder":
+		return "Reminder"
 	case "web_search":
 		return "Web Search"
 	case "kill_shell":
@@ -790,6 +793,8 @@ type footerState struct {
 	Hint string
 	// Shells counts running background shells: "· 1 shell · ↓ to manage".
 	Shells int
+	// Next says when the next reminder comes.
+	Next string
 	// Status is the statusLine command's output, shown under the footer, and
 	// StatusPad its padding.
 	Status    []string
@@ -913,6 +918,9 @@ func footerStatusText(fs footerState) string {
 	// when the context is nearly full (/usage shows both).
 	if fs.CtxPercent >= 80 {
 		parts = append(parts, fmt.Sprintf("Context left until auto-compact: %d%%", max(0, 100-fs.CtxPercent)))
+	}
+	if fs.Next != "" {
+		parts = append(parts, fs.Next)
 	}
 	// The peer count is the affordance that opens the agent hub.
 	parts = append(parts, footerAgents(fs))

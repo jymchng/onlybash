@@ -59,9 +59,10 @@ func (e *EngineImpl) bundledPrompt(ctx context.Context, cfg *Config, dir, name, 
 	line = strings.TrimSpace(line)
 	if name == skills.UpdateConfig || name == skills.FewerPrompts {
 		// Whatever the model makes of the request, no rule changes without a
-		// question: not here, and not by another agent in its own mode.
+		// question: not here, and not by another agent in its own mode
+		// or in a later turn.
 		cfg.careful = true
-		cfg.useSkill(skills.Skill{Name: name, DisallowedTools: []string{"Agent", "spawn_session", "send_message"}})
+		cfg.useSkill(skills.Skill{Name: name, DisallowedTools: []string{"Agent", "spawn_session", "send_message", "reminder"}})
 	}
 	switch name {
 	case skills.Run:

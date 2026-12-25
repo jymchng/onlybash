@@ -35,6 +35,9 @@ const (
 	ScreenReaderQuiet = "ONLYBASH_AX_STARTUP_QUIET_MS"
 )
 
+// DisableCron turns /loop and reminders off.
+const DisableCron = "ONLYBASH_DISABLE_CRON"
+
 // AutoModeModel is the model of auto mode's judge. A project's settings cannot
 // set it.
 const AutoModeModel = "ONLYBASH_AUTO_MODE_MODEL"
@@ -68,6 +71,7 @@ var Vars = []Var{
 	{AutoModeModel, "CLAUDE_CODE_AUTO_MODE_MODEL", "full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings)"},
 	{"API_TIMEOUT_MS", "API_TIMEOUT_MS", "timeout of one model request in ms (default 300000)"},
 	{"ONLYBASH_MAX_RETRIES", "CLAUDE_CODE_MAX_RETRIES", "retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4)"},
+	{DisableCron, "CLAUDE_CODE_DISABLE_CRON", "set to 1 to turn off /loop and the tool reminder; reminders that are set do not come"},
 	{"ONLYBASH_DISABLE_GOAL_FLOW", "", "set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable)"},
 	{"ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS", "", "goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts"},
 	{"ONLYBASH_GOAL_FLOW_MAX_GOALS", "", "most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals"},

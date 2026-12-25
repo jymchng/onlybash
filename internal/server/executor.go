@@ -526,6 +526,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		if !custom {
 			runSkills = nil
 		}
+		if task.Metadata[core.MetaReminder] != "" {
+			runSkills = reminderSkills(runSkills)
+		}
 		live = liveServers(servers)
 		again = func(ctx context.Context) ([]runtime.ExternalTool, []*mcp.Live) {
 			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
@@ -642,6 +645,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
+		Remind:            s.schedules.reminders(task),
 		Team:              e.teamFor(conversation, session, agent),
 		Messenger:         &messenger{exec: e, task: task, session: session},
 		Spawner:           e.spawnerFor(task, session, on),

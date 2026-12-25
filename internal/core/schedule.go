@@ -38,6 +38,15 @@ const (
 // id. Only the daemon sets it.
 const MetaSchedule = "schedule_id"
 
+// MetaReminder marks the task of a reminder: its prompt is the model's own.
+const MetaReminder = "reminder"
+
+// Kinds of Schedule.Reminder.
+const (
+	ReminderSet  = "set"  // the model created it
+	ReminderWake = "wake" // the next turn of a /loop that sets its own pace
+)
+
 const (
 	MaxSchedules         = 50
 	MaxSchedulePrompt    = 32 << 10
@@ -72,6 +81,10 @@ type Schedule struct {
 
 	SessionID  string `json:"session_id,omitempty"`
 	ProjectDir string `json:"project_dir,omitempty"`
+
+	// Reminder is set for one that the session's own model made. It runs
+	// only while the session is open, and is gone after its last run.
+	Reminder string `json:"reminder,omitempty"`
 
 	// For new sessions only.
 	Model          string         `json:"model,omitempty"`
@@ -289,6 +302,7 @@ type ScheduleRequest struct {
 	Daily          string  `json:"daily,omitempty"`
 	Weekly         string  `json:"weekly,omitempty"`
 	SessionID      string  `json:"session_id,omitempty"`
+	Reminder       string  `json:"-"` // only the daemon sets it
 	ProjectDir     string  `json:"project_dir,omitempty"`
 	Model          string  `json:"model,omitempty"`
 	Effort         string  `json:"effort,omitempty"`
@@ -314,7 +328,7 @@ func NewSchedule(in ScheduleRequest, now time.Time, loc *time.Location) (*Schedu
 	s := &Schedule{
 		ID: NewID(PrefixSchedule), Name: strings.TrimSpace(in.Name), Prompt: in.Prompt,
 		EverySeconds: in.EverySeconds, Daily: strings.TrimSpace(in.Daily), Weekly: strings.Join(strings.Fields(in.Weekly), " "),
-		SessionID: strings.TrimSpace(in.SessionID), ProjectDir: strings.TrimSpace(in.ProjectDir),
+		SessionID: strings.TrimSpace(in.SessionID), Reminder: in.Reminder, ProjectDir: strings.TrimSpace(in.ProjectDir),
 		Model: strings.TrimSpace(in.Model), Effort: strings.ToLower(strings.TrimSpace(in.Effort)), Isolation: strings.ToLower(strings.TrimSpace(in.Isolation)),
 		MaxTurns: in.MaxTurns, MaxRuntime: in.MaxRuntime, MaxBudget: in.MaxBudget,
 		Status: ScheduleActive, Version: 1, Runs: []ScheduleRun{}, CreatedAt: now, UpdatedAt: now,
