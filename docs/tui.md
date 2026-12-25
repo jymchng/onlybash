@@ -33,14 +33,22 @@ with what each brought, as Claude Code; see "Updating" in
 reads it again and lists the [bindings](#keybindings).
 `/theme` lists the colour themes and `/theme <name>` switches and saves it.
 `/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
-and `/rewind <n>` cuts the conversation back to before prompt n, putting it
-back in the input; files are left as they are. `/rewind <n> files` puts back
+and `/rewind <n>` opens a menu for prompt n: restore files and conversation,
+the conversation or the files, or summarize the conversation from there or up
+to there. A summary takes the place of those messages and leaves the rest word
+for word, like a `/compact` of one part; on its row you can type what it should
+mind before you press Enter, a number chooses a row at once, and Esc ends a
+summary that is being made. From there, the prompt is back in the input. What it
+costs is in `/usage`. `/rewind <n> conversation` cuts the conversation back to
+before prompt n without the menu, putting it back in the input; files are left
+as they are. `/rewind <n> files` puts back
 the files the turns since prompt n changed, and `/rewind <n> both` does both.
 Either opens a sheet in place of the prompt box that lists the files it would
 restore and delete; Enter applies, Esc leaves. Files that changed since (your
 own edits, or another conversation's) are listed with the reason, and the
 sheet asks whether to leave them (the default) or replace them too. `/rewind
-undo` brings back what the last restore replaced. When a restore stops half way
+undo` brings back what the last restore replaced, or the messages of the last
+summary, whichever came later; what you said since stays. When a restore stops half way
 (a full disk), the answer names the files that are back and those that are not;
 the same command again restores the rest. See "File snapshots" in
 [configuration.md](configuration.md#file-snapshots) for what is covered.
@@ -295,7 +303,7 @@ halfway.
 | `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
 | `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
 | `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists; warns of deny and ask rules that can never match |
-| `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…` | the error under the command |
+| `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…`, `Summarizing… esc to cancel` | the error under the command |
 | `/goal-max` (workflows) | `No goals yet · they are decided after clarify` | `Loading the goal list…` | `Could not read the goal list. …`; when the session's run cannot be looked up, that error and not `No goal-max on this session` |
 | `/schedule` | `No schedules. Add one with …` | none, the answer follows the command | the error; `Not saved. …` after a `y` |
 
@@ -873,6 +881,8 @@ Commands manage the active session, client settings or local project files:
 | `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
 | `/tasks` (`/bashes`) | This session's background shells and subagents, running ones first. |
 | `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
+| `/cd <path>` | Go on with this conversation in another folder. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
+| `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |

@@ -275,9 +275,10 @@ note that nothing was run for it.
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
 | `/statusline [command\|off]` | Show, set or remove the status line command (setting `statusLine`) |
 | `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi); saved as `theme` in user settings |
-| `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts with the files their turns changed, or drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
+| `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts with the files their turns changed, or open the menu for prompt n: restore files, conversation or both, summarize from it or up to it |
+| `/rewind n conversation` | Drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
-| `/rewind undo` | Bring back the files the last restore replaced |
+| `/rewind undo` | Bring back the files the last restore replaced, or the messages of the last summary |
 | `/resume [n\|id\|title]` (`/continue`) | List this project's other conversations, or switch to one and show its transcript |
 | `/branch [name]` | Copy the conversation to a new session and continue there; the original stays |
 | `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one |
@@ -292,6 +293,8 @@ note that nothing was run for it.
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
 | `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh. `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level, or with `status`, it says the level and where it comes from |
 | `/add-dir <path>` | Let the file tools use another folder from the next turn |
+| `/cd <path>` | Go on with the conversation in another folder, with its settings and rules ([Cd rules](configuration.md#where-cd-may-go)) |
+| `/sandbox [auto-allow\|regular\|off]` | Run this project's commands in the [command sandbox](configuration.md#command-sandbox), or not |
 | `/copy [n]` | Copy the latest answer (or the nth latest) to the clipboard |
 | `/clear [name]`, `/reset`, `/new` | Start a new conversation with an empty context; the earlier one stays in `/resume` |
 | `/exit`, `/quit` | Exit OnlyBash |

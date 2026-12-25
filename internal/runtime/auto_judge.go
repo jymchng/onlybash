@@ -78,10 +78,12 @@ type Judge struct {
 // here and not read from the transcript, which holds more than that and which
 // the model can edit.
 type said struct {
-	since   time.Time // before it, Earlier knows
-	known   bool
-	texts   []string
-	remotes *string // git's, when the first call was judged
+	since time.Time // before it, Earlier knows
+	known bool
+	texts []string
+	// remotes are git's when the first call in a folder was judged, by the
+	// folder and by the repository's config.
+	remotes map[string]string
 }
 
 func (r *Modes) saidLocked(id string) *said {
@@ -132,26 +134,35 @@ func (r *Modes) heard(j *Judge, session string) []string {
 	return slices.Clone(s.texts)
 }
 
-// remotes are the Git remotes as they were when the first call of the
-// conversation was judged: one added later is not trusted for that.
+// remotes are the Git remotes as they were when the first call in the folder
+// was judged: one added later is not trusted for that, not even in a new
+// worktree of the same repository.
 func (r *Modes) remotes(j *Judge, workspace string) string {
+	file := gitConfig(workspace)
 	if r == nil {
-		return gitRemotes(workspace)
+		return gitRemotes(file)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.saidLocked(j.Conversation)
-	if s.remotes == nil {
-		found := gitRemotes(workspace)
-		s.remotes = &found
+	found, ok := s.remotes[workspace]
+	if !ok {
+		if found, ok = s.remotes[file]; !ok {
+			found = gitRemotes(file)
+		}
+		if s.remotes == nil {
+			s.remotes = map[string]string{}
+		}
+		s.remotes[workspace] = found
+		if file != "" {
+			s.remotes[file] = found
+		}
 	}
-	return *s.remotes
+	return found
 }
 
-// gitRemotes reads names and addresses from the repository's own config,
-// without what an address may have as a password.
-func gitRemotes(dir string) string {
-	data := []byte(nil)
+// gitConfig is the config file of the repository dir is in, "" for none.
+func gitConfig(dir string) string {
 	for d := dir; d != ""; d = filepath.Dir(d) {
 		git := filepath.Join(d, ".git")
 		if to, err := os.ReadFile(git); err == nil { // a worktree
@@ -162,14 +173,21 @@ func gitRemotes(dir string) string {
 				git = filepath.Join(git, strings.TrimSpace(string(common)))
 			}
 		}
-		if b, err := os.ReadFile(filepath.Join(git, "config")); err == nil {
-			data = b
-			break
+		git = filepath.Join(git, "config")
+		if _, err := os.Stat(git); err == nil {
+			return git
 		}
 		if filepath.Dir(d) == d {
 			break
 		}
 	}
+	return ""
+}
+
+// gitRemotes reads names and addresses from a repository's config, without
+// what an address may have as a password.
+func gitRemotes(file string) string {
+	data, _ := os.ReadFile(file)
 	var out []string
 	name := ""
 	for _, line := range strings.Split(string(data), "\n") {

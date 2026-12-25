@@ -348,6 +348,8 @@ type model struct {
 	chordKey     string            // the first key of a chord bound there
 	chordKeyAt   time.Time
 	backgrounded *BackgroundedError // set by /background; Run returns it
+	moved        *MovedError        // set by /cd; Run returns it
+	moving       bool               // /cd asks, or is about to leave: nothing is sent
 	skillList    []skills.Skill     // this project's skills (extensions.go)
 	toldReplaced map[string]bool    // builtins whose replacement by the project was said (runSkill)
 	skillCmds    []slashCommand     // their slash-menu rows
@@ -495,6 +497,9 @@ func (m *model) setUp(o *Options) {
 	}
 	if o.AgentHub {
 		m.overlay = &overlayState{hubPreferences: m.hubPreferences}
+	}
+	if o.CameFrom != nil {
+		m.arrive(o.CameFrom)
 	}
 	m.animScheduled = m.animationVisible()
 	m.clientID = newClientID()
@@ -1454,6 +1459,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case stoppedMsg:
 		return m, m.applyStopped(&msg)
 
+	case *cdAnswerMsg:
+		return m, m.applyCd(msg)
+	case sandboxReadyMsg:
+		m.applySandboxReady(msg)
+		return m, nil
 	case agentsListedMsg:
 		m.applyAgentsListed(&msg)
 		return m, nil
@@ -1860,6 +1870,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case rewoundMsg:
 		m.rewindPanel, m.toast = nil, ""
+		m.countSummary(&msg)
 		switch {
 		case msg.err != nil:
 			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
@@ -1887,10 +1898,13 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.restoredIn = msg.target.session
 			}
 			note := firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored.")
-			if msg.prompt == "" { // a summary or a notice, which nobody typed
+			if msg.prompt == "" && msg.summary == nil { // a summary or a notice, which nobody typed
 				note = strings.Replace(note, "this prompt; it is back in the input", "that message", 1)
 			}
 			m.sessionReply(msg.command, note, false)
+			if msg.keepInput {
+				return m, nil
+			}
 			m.input.SetValue(msg.prompt)
 			m.notePaste("restored: " + withoutRead(msg.prompt, msg.files)) // it may be a message from elsewhere
 			m.input.CursorEnd()
@@ -3191,6 +3205,13 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	if fm != nil && err == nil && fm.backgrounded != nil {
 		return fm.backgrounded
+	}
+	if fm != nil && err == nil && fm.moved != nil {
+		if fm.notes != nil {
+			fm.notes.Close() // else the next client reads that another terminal shows this too
+		}
+		fm.moved.from = fm
+		return fm.moved
 	}
 	if hungUp.Load() {
 		return nil // nobody is left to tell

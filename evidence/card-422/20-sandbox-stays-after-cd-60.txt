@@ -1,0 +1,44 @@
+
+● Hello from the stand-in. You said: Go on there
+
+❯ run: pwd
+
+● Bash(pwd)
+  ⎿  /tmp/run-2/other
+
+● The tool said:
+  {"duration_ms":19,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"/tmp/
+  run-2/other\n","timed_out":false}
+
+❯ run: python3 -c
+  'open("/tmp/run-2/home/x", chr(119))'
+
+● Bash(python3 -c 'open("/tmp/run-2/h…)
+  ⎿  Error: Exit code 1
+     Traceback (most recent call last):
+       File "<string>", line 1, in <module>
+         open("/tmp/run-2/home/x",
+         chr(119))
+     … +2 lines
+
+● The tool said:
+  {"duration_ms":387,"exit_code":1,"ok":true,"output_truncat
+  ed":false,"sandbox":{"likely_denied":true,"mode":"workspac
+  e-write","network":false},"stderr":"Traceback (most recent
+  call last):\n File \"\u0
+
+❯ /cd /tmp/run-2/proj
+  ⎿  Now in /tmp/run-2/proj. The
+     settings, rules, hooks, MCP servers, instructions and
+     skills of this folder apply.
+
+❯ /sandbox off
+  ⎿  The sandbox stays on (workspace-write): /sandbox in
+     /tmp/run-2/other asks for it.
+     /sandbox off is kept for this project.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

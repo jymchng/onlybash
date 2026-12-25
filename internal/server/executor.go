@@ -407,6 +407,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 
 	if depth == 0 {
 		s.turns.began(session.ID, task) // a first turn had no session yet
+		s.modes.In(session.ID, settingsDir(task))
 		if task.Metadata[SessionStartKey] != "" {
 			e.sessionContinues(session.ID)
 			e.resumesWithoutSkills(task, session.ID)
@@ -439,6 +440,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	perms, err := taskPermissionSettings(task)
 	if err == nil && (s.ext == nil || !s.ext.localProjects) {
 		_, err = config.ParseTaskFlag(task.Metadata[flagKey], true)
+	}
+	if err == nil {
+		err = e.keepSandboxDirs(ctx, task)
 	}
 	workdir := ""
 	if err == nil {
@@ -547,7 +551,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, taskFlag(task))
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task))
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -644,7 +648,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
 		NetworkOff:        !network && config.SandboxNetworkOff(taskFlag(task)),
-		Sandbox:           SandboxInfo(executor, flag),
+		Sandbox:           SandboxInfo(executor, sandboxDirs(task), flag),
 		ExtraDirs:         extraDirs,
 		NamedFiles:        s.ext.namedFiles(task),
 		MentionsOff:       task.Metadata[core.MetaMentionsOff] == "true",
@@ -1192,9 +1196,10 @@ func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, sessio
 
 // executorFor builds the executor for a run rooted at workdir and returns the
 // network value in force. With the settings' sandbox on, local commands are
-// confined or the run does not start; the permission mode, --bare and
+// confined or the run does not start; chosenIn are the folders whose /sandbox
+// counts; the permission mode, --bare and
 // --setting-sources do not change that.
-func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs []string, flag *config.Settings) (sandbox.Executor, bool, error) {
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
@@ -1215,7 +1220,7 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	case "none":
 		return sandbox.NewNoop(), policy.Network, nil
 	}
-	st, err := config.SandboxSetting(flag)
+	st, err := config.SandboxSettingIn(chosenIn, flag)
 	if err != nil {
 		return nil, false, err
 	}
@@ -1223,7 +1228,7 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 		return sandbox.NewLocal(policy), policy.Network, nil
 	}
 	unconfined := policy
-	policy.Network = e.sandboxNetwork(agent, flag)
+	policy.Network = e.sandboxNetwork(agent, flag, st)
 	dataDir, err := e.srv.DataDir()
 	if err != nil {
 		return nil, false, err
@@ -1291,7 +1296,7 @@ func (e *Executor) Active() int {
 // CompactSession summarises a session's transcript with the session agent's
 // provider and model, so the next turn starts from the summary. The caller
 // ensures no task is running in the session.
-func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions string) (*runtime.CompactResult, error) {
+func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api.CompactRequest) (*runtime.CompactResult, error) {
 	s := e.srv
 	session, err := s.Store.GetSession(ctx, sessionID)
 	if err != nil {
@@ -1319,6 +1324,12 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	if err != nil {
 		return nil, err
 	}
+	at := 0
+	if in.Part != "" {
+		if at = promptAt(tr.Entries(), in.Prompt, in.TaskID); at < 0 {
+			return nil, api.ErrNoSuchPrompt
+		}
+	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
 	last := newestTopLevelTask(ctx, s.Store, session.ID)
 	flag := taskFlag(last)
@@ -1329,7 +1340,9 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	var said []string
 	res, err := runtime.CompactWith(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactOptions{
 		Trigger:           runtime.CompactManual,
-		Instructions:      instructions,
+		Instructions:      in.Instructions,
+		Part:              in.Part,
+		At:                at,
 		KeepTokens:        config.CompactKeepTokens(flag),
 		AutoCompactTokens: config.AutoCompactThreshold(flag),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},

@@ -1,0 +1,44 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/run-2/…
+
+❯ Plan the release
+
+Thought for 1s
+
+● Hello from the stand-in. You said: Plan the release
+
+✻ Brewed for 1s · 120 tokens
+
+❯ /cd ../closed
+  ⎿  Not moved to /tmp/run-2/closed:
+     the deny rule
+     Cd(//tmp/run-2/closed) refuses it.
+
+❯ /cd ../other
+  ⎿  Not moved: you did not trust
+     /tmp/run-2/other.
+
+❯ wait: think
+
+❯ /cd ../other
+❯ Go on there
+  ⎿  Queued · ctrl+x ctrl+s to send now
+
+
+
+
+
+
+
+
+
+
+
+✢ Marinating…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────
+❯ Press up to edit queued messages
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents
+

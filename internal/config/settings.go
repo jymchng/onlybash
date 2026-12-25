@@ -687,6 +687,11 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 		merged.addEffort(p, s)
 		merged.Dropped = append(merged.Dropped, s.Dropped...)
 	}
+	if c, err := SandboxChoice("."); err != nil || c != "" { // an error stops every run, which says so
+		if on, err := sandboxSetting(1, []string{"."}, flag...); err == nil {
+			merged.Sandbox = on
+		}
+	}
 	if chosen.providerFile != "" {
 		// A repository names a provider nobody here defined, perhaps in a
 		// part that was dropped: go on with the person's, and not with the
@@ -1080,18 +1085,37 @@ var pathEnv = map[string]bool{
 	envvar.SkipCriticalRm: true, envvar.SkipMountedRm: true,
 }
 
+// appliedEnv are the variables that came from settings files, leftEnv those
+// that may be set again since LeaveFolder. Only a client's start changes them.
+var (
+	envMu               sync.Mutex
+	appliedEnv, leftEnv = map[string]bool{}, map[string]bool{}
+)
+
+// LeaveFolder lets the settings of the folder a conversation moves to set the
+// variables that the settings read so far have set. The others stay.
+func LeaveFolder() {
+	envMu.Lock()
+	defer envMu.Unlock()
+	leftEnv = maps.Clone(appliedEnv)
+}
+
 // ApplyEnv exports s.Env into the process environment, skipping variables
 // the real environment already sets. It returns the names it set.
 func (s *Settings) ApplyEnv() []string {
 	var set []string
+	envMu.Lock()
+	defer envMu.Unlock()
 	for k, v := range s.Env {
 		if k == "" || pathEnv[strings.ToUpper(k)] {
 			continue
 		}
-		if _, ok := os.LookupEnv(k); ok {
+		if _, ok := os.LookupEnv(k); ok && !leftEnv[k] {
 			continue
 		}
 		if os.Setenv(k, v) == nil {
+			delete(leftEnv, k)
+			appliedEnv[k] = true
 			set = append(set, k)
 		}
 	}
@@ -1338,6 +1362,15 @@ func ParseSettingsArg(arg string) (*Settings, error) {
 		return nil, errs.Errorf("invalid --settings: %w", err)
 	}
 	return &s, nil
+}
+
+// SettingsText is a --settings value as JSON, so that it does not change
+// with the file it names.
+func SettingsText(arg string) string {
+	if data, err := readFlagArg(arg); err == nil && bytes.HasPrefix(bytes.TrimSpace(data), []byte("{")) {
+		return string(bytes.TrimSpace(data))
+	}
+	return arg
 }
 
 // Setting sources, as Claude Code's --setting-sources names them.

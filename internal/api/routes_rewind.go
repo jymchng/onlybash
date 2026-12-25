@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/snapshot"
 )
 
@@ -13,6 +14,7 @@ const (
 	RewindConversation = "conversation"
 	RewindFiles        = "files"
 	RewindBoth         = "both"
+	RewindSummary      = "summary" // with undo: the messages a summary stands for
 )
 
 // RewindPrompt is one prompt a session can be rewound to.
@@ -35,6 +37,10 @@ type RewindInfo struct {
 	CanUndo bool           `json:"can_undo"`
 	// FilesOff is why no file snapshots are taken for this session.
 	FilesOff string `json:"files_off,omitempty"`
+	// Summaries: POST /compact takes a part. UndoSummary: the last thing to
+	// undo is such a summary, not a restore of files.
+	Summaries   bool `json:"summaries,omitempty"`
+	UndoSummary bool `json:"undo_summary,omitempty"`
 }
 
 // RewindRequest is the body of POST /v1/sessions/{id}/rewind.
@@ -45,7 +51,8 @@ type RewindRequest struct {
 	DryRun       bool   `json:"dry_run"`
 	OnConflict   string `json:"on_conflict"`
 	ExpectedTree string `json:"expected_tree"`
-	// Undo takes the last restore back instead; files only.
+	// Undo takes the last restore back instead, of files, or with the scope
+	// summary the last summary of a part.
 	Undo bool `json:"undo"`
 }
 
@@ -54,6 +61,7 @@ const (
 	ConversationUnchanged  = "unchanged"
 	ConversationCut        = "cut"
 	ConversationNewSession = "new_session" // nothing would be left: start a new one
+	ConversationRestored   = "restored"    // the summarized messages are back
 )
 
 // RewindResult is the answer to it.
@@ -107,17 +115,24 @@ func (s *Server) postRewind(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Undo {
-		if in.TaskID != "" || in.Scope != "" && in.Scope != RewindFiles {
-			respondError(w, r, errBadRequest("undo restores files only and takes no task_id"))
+		if in.TaskID != "" || in.Scope != "" && in.Scope != RewindFiles && in.Scope != RewindSummary || in.Scope == RewindSummary && in.DryRun {
+			respondError(w, r, errBadRequest("undo restores files, or a summary's messages, and takes no task_id"))
 			return
 		}
-		in.Scope = RewindFiles
+		if in.Scope == "" {
+			in.Scope = RewindFiles
+		}
 	} else if in.TaskID == "" {
 		respondError(w, r, errBadRequest("task_id is required"))
 		return
 	}
 	switch in.Scope {
 	case RewindConversation, RewindFiles, RewindBoth:
+	case RewindSummary:
+		if !in.Undo {
+			respondError(w, r, errBadRequest("scope summary is for undo; POST /compact makes the summary"))
+			return
+		}
 	default:
 		respondError(w, r, errBadRequest("scope must be conversation, files or both"))
 		return
@@ -151,6 +166,8 @@ func respondRewindError(w http.ResponseWriter, r *http.Request, err error) {
 		e["conflicts"], e["tree"] = conflict.Result.Conflicts, conflict.Result.Tree
 		writeJSON(w, http.StatusConflict, body)
 		return
+	case errors.Is(err, runtime.ErrNoSummary):
+		code = "conflict"
 	case errors.Is(err, snapshot.ErrChanged):
 		code = "rewind_conflict"
 	case errors.Is(err, snapshot.ErrSessionBusy):
