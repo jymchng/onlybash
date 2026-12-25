@@ -1,6 +1,9 @@
 package runtime
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestReadOnlyCommand(t *testing.T) {
 	for cmd, want := range map[string]bool{
@@ -44,5 +47,16 @@ func TestReadOnlyCommand(t *testing.T) {
 	}
 	if p := commandPrefix("GOFLAGS=-x git status -s"); p != "GOFLAGS=-x git status" {
 		t.Errorf("prefix = %q", p)
+	}
+}
+
+// The arguments of a call are shown to whoever decides about it.
+func TestPermissionQuestionShowsTheArguments(t *testing.T) {
+	args := strings.Repeat("x", 2000) + " the end"
+	if q, _ := permissionQuestion(permCall, "mcp__a__b", args, "it", "", nil); !strings.Contains(q.Question, args) {
+		t.Errorf("cut: %q", q.Question)
+	}
+	if q, _ := permissionQuestion(permCall, "mcp__a__b", strings.Repeat("x", 20007), "it", "", nil); !strings.Contains(q.Question, "\n7 more characters are NOT SHOWN.") {
+		t.Error("it does not say that something is missing")
 	}
 }
