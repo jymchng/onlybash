@@ -473,7 +473,7 @@ func (e *EngineImpl) autoJudge(ctx context.Context, cfg *Config, class permClass
 	if cfg.Judge == nil || !needsJudge(cfg, class, detail) {
 		return nil
 	}
-	if cfg.Session != nil && cfg.Modes != nil && approvableBlock(class, detail) && cfg.Modes.useApproval(cfg.Session.ID, autoAction{tool, detail}) {
+	if cfg.Session != nil && cfg.Modes != nil && approvableBlock(class, detail) && cfg.approvedBlock(tool, detail) {
 		return nil // the person approved exactly this
 	}
 	v, err := e.askJudge(ctx, cfg, tool, detail)

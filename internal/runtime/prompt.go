@@ -67,6 +67,8 @@ type PromptContext struct {
 	// BuildTurnContext renders those parts for the newest message instead
 	// (PRD-044).
 	OmitVolatile bool
+	// OwnRules are the person's rules for auto mode, when they are to be said.
+	OwnRules string
 	// Style is the output style the conversation started with, if any.
 	Style *core.OutputStyle
 }
@@ -401,6 +403,9 @@ func BuildTurnContext(p PromptContext) string {
 	b.WriteString("<system-reminder>\n")
 	if line := permissionLine(p.PermissionMode); line != "" {
 		b.WriteString(line + "\n")
+	}
+	if p.OwnRules != "" {
+		b.WriteString("\n" + p.OwnRules + "\n")
 	}
 	if p.Ultracode != "" {
 		b.WriteString(p.Ultracode + "\n")

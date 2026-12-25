@@ -185,3 +185,32 @@ func TestDenyInsteadOfPrompting(t *testing.T) {
 		t.Fatalf("still asks: %+v", cfg.NoPrompts)
 	}
 }
+
+// A subagent that ended tells its conversation what auto mode blocked in it,
+// and nothing of a dangerous removal or of what a deny rule refused.
+func TestBlocksOfASubagent(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("ONLYBASH_HOME", home)
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"permissions":{"deny":["Bash(touch no*)"]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bash := func(command string) model.FakeTurn {
+		args, _ := json.Marshal(map[string]any{"command": command})
+		return model.FakeTurn{ToolCalls: []model.ToolCall{{ID: "c", Name: "bash", Arguments: string(args)}}}
+	}
+	srv, exec := executorHarness(t, []model.FakeTurn{bash("rm -rf ob-not-there"), bash("rm -rf ~"), bash("touch no"), {Text: "blocked"}})
+	_, task := seedAgentAndTask(t, srv, "clean")
+	task.SessionID = "ses_main"
+	if _, err := exec.delegatorFor(task, 0).Delegate(context.Background(), "helper", "clean"); err != nil {
+		t.Fatal(err)
+	}
+	blocks := srv.modes.AutoBlocks("ses_main")
+	if len(blocks) != 1 || blocks[0].Agent != "helper" || blocks[0].Detail != "rm -rf ob-not-there" || blocks[0].Dir == "" {
+		t.Fatalf("%+v", blocks)
+	}
+	evs, _ := srv.Store.ListEvents(context.Background(), task.ID, 0, 0)
+	if !slices.ContainsFunc(evs, func(e *core.Event) bool { return e.Type == "subagent.finished" && e.Data["blocked"] == 1 }) {
+		t.Error("its end does not say so")
+	}
+}

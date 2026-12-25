@@ -310,6 +310,14 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 			if stored.Error != "" {
 				final["error"] = stored.Error
 			}
+			name := child.Name
+			if opts.Teammate != "" {
+				name = opts.Teammate
+			}
+			main := d.exec.conversation(context.WithoutCancel(ctx), d.parent, &core.Session{ID: d.parent.SessionID})
+			if n := d.exec.srv.modes.HandUp(stored.SessionID, main, name, projectWorkdir(d.parent), d.depth == 0); n > 0 {
+				final["blocked"] = n
+			}
 		}
 		d.announce(ctx, "subagent.finished", childTask, child, opts, final)
 	}()

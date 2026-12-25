@@ -1064,12 +1064,17 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 	} else if st.notes.has(ultracodeOn) {
 		ultra = ultracodeOff // the blocks before still say it is on
 	}
+	mode, rules := effectiveMode(cfg), ""
+	if mode == core.PermAuto {
+		rules = st.notes.rulesToSay(ownRules(cfg), len(msgs)-1)
+	}
 	text := BuildTurnContext(PromptContext{
+		OwnRules:       rules,
 		Ultracode:      ultra,
 		Todos:          st.ws.Todos(),
 		Budget:         st.meter.Snapshot(now),
 		SpendUnknown:   st.spendUnmeasured(cfg),
-		PermissionMode: effectiveMode(cfg),
+		PermissionMode: mode,
 	})
 	return st.notes.apply(st.tr, msgs, text)
 }

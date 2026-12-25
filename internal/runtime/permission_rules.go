@@ -50,6 +50,8 @@ type PermissionRules struct {
 	// Source says where a deny rule comes from, after "in": a file, or
 	// "the agent file …". A rule without one is "in the settings".
 	Source map[string]string
+	// Project are the deny rules that only a file of the project has.
+	Project map[string]bool
 
 	mu    sync.RWMutex // tool calls run at once
 	saved []string     // allow rules the person saved during the run

@@ -396,11 +396,13 @@ type model struct {
 	todosPinned       bool
 	undone            bool
 	undoTyping        bool
-	yanked            bool // the last key was one of them
-	turnBlocked       bool // auto mode blocked something this turn
-	counting          bool // a countdownMsg is on its way
-	teamList          bool // todos is the list shared with the agents (team_tasks.go)
-	idleOpen          bool // the panel shows every idle teammate
+	yanked            bool   // the last key was one of them
+	turnBlocked       bool   // auto mode blocked something this turn
+	agentBlocked      bool   // and in a subagent that ended: not offered yet
+	offeredAgain      string // the ID of that block, offered a second time
+	counting          bool   // a countdownMsg is on its way
+	teamList          bool   // todos is the list shared with the agents (team_tasks.go)
+	idleOpen          bool   // the panel shows every idle teammate
 	stashedShell      bool
 	titleAuto         bool // the title is not one the person gave
 	progressBar       bool // the terminal shows progress; progressOn is what it shows
@@ -1835,7 +1837,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		ended := m.taskID
 		m.finishTurn(msg.final, msg.res, msg.err)
 		var offer tea.Cmd
-		if m.turnBlocked && msg.err == nil {
+		if (m.turnBlocked || m.agentBlocked) && msg.err == nil {
 			offer = m.loadAutoBlocks(true)
 		}
 		return m, tea.Batch(offer, m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.flowTurnEnded(ended), m.applyAskedStatus())
@@ -2203,6 +2205,9 @@ func (m *model) syncMenus() {
 // startTurn resets per-turn counters.
 func (m *model) startTurn() {
 	m.running = true
+	if b := m.stopped; b != nil && b.Agent != "" && b.ID != m.offeredAgain {
+		m.agentBlocked, m.offeredAgain = true, b.ID // the turn may be one that nobody typed
+	}
 	m.turnBlocked, m.stopped = false, nil
 	m.hooksOf = ""
 	m.notify.turnEnd = turnEndedWell
@@ -2611,7 +2616,13 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "subagent.started", "subagent.finished":
 		m.applyAgentRowEvent(ev)
 		m.applySubagentEvent(ev)
-		return m, tea.Batch(m.readEvent(), m.ensurePolling(), m.wakeForAgents())
+		cmds := []tea.Cmd{m.readEvent(), m.ensurePolling(), m.wakeForAgents()}
+		if n, _ := ev.Data["blocked"].(float64); n > 0 {
+			if m.agentBlocked = true; !m.running {
+				cmds = append(cmds, m.loadAutoBlocks(true))
+			}
+		}
+		return m, tea.Batch(cmds...)
 	case core.EventHostRefused:
 		host, _ := ev.Data["host"].(string)
 		m.turnBlocked = true
