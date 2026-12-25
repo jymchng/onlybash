@@ -37,6 +37,21 @@ func TestReviewScopeIsShown(t *testing.T) {
 	}
 }
 
+// What counts for a review besides the diff is said: the REVIEW.md files, and
+// the choices of an earlier one.
+func TestReviewSaysWhatCounts(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	data := map[string]any{"what": "the changes since main", "files": 2.0, "rules": []any{"REVIEW.md", "sub/REVIEW.md"}, "rules_from": "origin/main",
+		"rules_left_out": []any{"big/REVIEW.md"}, "reused": []any{"high effort", "--max-findings 5"}}
+	got := strings.Join(strings.Fields(stripANSI(m.reviewNotice(data))), " ")
+	for _, want := range []string{"2 files · by REVIEW.md, sub/REVIEW.md of origin/main", "Reusing high effort and --max-findings 5, typed last time", "⚠ Too large, so not followed: big/REVIEW.md"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %s", want, got)
+		}
+	}
+}
+
 // The menu has the bundled reviews; the /skills panel only the person's own.
 func TestBundledSkillsInMenuNotInPanel(t *testing.T) {
 	m := newModel(plainOpts())

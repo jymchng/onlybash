@@ -45,6 +45,20 @@ const AutoModeModel = "ONLYBASH_AUTO_MODE_MODEL"
 // EffortLevel is the reasoning effort that wins over every other choice.
 const EffortLevel = "ONLYBASH_EFFORT_LEVEL"
 
+// SubagentEffort is the reasoning effort of subagents for which nothing else
+// names one.
+const SubagentEffort = "ONLYBASH_SUBAGENT_EFFORT"
+
+// NoExplorePlan turns off the subagents Explore and Plan.
+const NoExplorePlan = "ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS"
+
+// PromptSuggestion and AwaySummary override the settings
+// promptSuggestionEnabled and awaySummaryEnabled, on and off.
+const (
+	PromptSuggestion = "ONLYBASH_ENABLE_PROMPT_SUGGESTION"
+	AwaySummary      = "ONLYBASH_ENABLE_AWAY_SUMMARY"
+)
+
 // SafeMode starts without the person's own additions, as --safe-mode.
 const SafeMode = "ONLYBASH_SAFE_MODE"
 
@@ -69,6 +83,8 @@ var Vars = []Var{
 	{SafeMode, "CLAUDE_CODE_SAFE_MODE", "`1` starts in safe mode, as `--safe-mode` (not with `--bg`)"},
 	{EffortLevel, "CLAUDE_CODE_EFFORT_LEVEL", "reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings"},
 	{AutoModeModel, "CLAUDE_CODE_AUTO_MODE_MODEL", "full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings)"},
+	{PromptSuggestion, "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION", "`1` suggests a next prompt after an answer, `0` does not ([Suggested next prompt](tui.md#suggested-next-prompt)); wins over the setting `promptSuggestionEnabled`"},
+	{AwaySummary, "CLAUDE_CODE_ENABLE_AWAY_SUMMARY", "`1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled`"},
 	{"API_TIMEOUT_MS", "API_TIMEOUT_MS", "timeout of one model request in ms (default 300000)"},
 	{"ONLYBASH_MAX_RETRIES", "CLAUDE_CODE_MAX_RETRIES", "retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4)"},
 	{DisableCron, "CLAUDE_CODE_DISABLE_CRON", "set to 1 to turn off /loop and the tool reminder; reminders that are set do not come"},
@@ -130,13 +146,17 @@ var Vars = []Var{
 	{"ONLYBASH_WEBFETCH_CACHE_TTL_MS", "CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS", "how long a fetched page is reused, in ms (default 900000)"},
 	{"MCP_TIMEOUT", "MCP_TIMEOUT", "MCP server startup timeout in ms (default 30000)"},
 	{"MCP_TOOL_TIMEOUT", "MCP_TOOL_TIMEOUT", "MCP tool call timeout in ms"},
+	{"MCP_PROTOCOL_NEGOTIATION", "MCP_PROTOCOL_NEGOTIATION", "legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer"},
+	{"MCP_SDK_GENERATION", "MCP_SDK_GENERATION", "v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay)"},
 	{"MAX_MCP_OUTPUT_TOKENS", "MAX_MCP_OUTPUT_TOKENS", "MCP tool output cap in tokens (default 25000)"},
 
 	// Agents.
 	{"ONLYBASH_MAX_TURNS", "CLAUDE_CODE_MAX_TURNS", "cap on model turns per task"},
 	{"ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH", "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "subagent nesting allowed (default 4)"},
 	{"ONLYBASH_EXPERIMENTAL_AGENT_TEAMS", "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS", "agent teams: a conversation and its agents share one task list (default off)"},
-	{"ONLYBASH_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "model for new subagents (default: the parent's)"},
+	{"ONLYBASH_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "model for new subagents (default: the parent's), except the built-in Explore and Plan"},
+	{SubagentEffort, "CLAUDE_CODE_SUBAGENT_EFFORT", "reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh` or `max` (default: the conversation's, on the same model)"},
+	{NoExplorePlan, "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS", "set to 1 to remove the built-in [subagents](agents.md#built-in) Explore and Plan"},
 
 	// Files, updates, logs.
 	{"ONLYBASH_CONFIG_DIR", "CLAUDE_CONFIG_DIR", "per-user directory (default ~/.onlybash); ONLYBASH_HOME wins"},

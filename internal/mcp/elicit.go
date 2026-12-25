@@ -423,6 +423,11 @@ func (c *Client) inbound(ctx context.Context, m *message, send func(*message)) b
 	switch {
 	case m.Method == "":
 		return false
+	case len(m.ID) > 0 && c.modern.Load(): // it may not ask here, and takes no answer
+	case m.Method == "notifications/subscriptions/acknowledged":
+		if c.subscribed.Swap(true) {
+			c.changed.Store(true) // what it said meanwhile is lost
+		}
 	case len(m.ID) > 0:
 		go func() { send(c.answer(ctx, m)) }() // the call goes on meanwhile
 	case strings.HasSuffix(m.Method, "/list_changed"):

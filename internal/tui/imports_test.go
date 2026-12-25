@@ -48,7 +48,7 @@ func TestImportsEvent(t *testing.T) {
 	mm, _ := m.handleEvent(&core.Event{Type: "instructions.imports", Data: data})
 	m = *mm
 	m.ctxUsed = 100
-	m.contextCommand()
+	m.contextCommand("")
 	if h := stripANSI(strings.Join(m.history, "")); !strings.Contains(h, "@in.md in CLAUDE.md · 12 tokens") || !strings.Contains(h, "@gone.md in CLAUDE.md · not loaded: missing") {
 		t.Errorf("/context:\n%s", h)
 	}

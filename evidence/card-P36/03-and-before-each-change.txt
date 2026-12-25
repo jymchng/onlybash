@@ -1,0 +1,60 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-p36/w100/proj
+
+❯ /statusline show the branch and the cost
+
+● Answered OnlyBash's questions:
+  ⎿  · Write statusline.sh and set it as statusLine in your settings.json? → Yes
+
+● Bash(cat > /data/workspace/wt/tmp-p36/w100/home/.onlybash/statusline.sh <<'X')
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Change settings
+
+  cat > /data/workspace/wt/tmp-p36/w100/home/.onlybash/statusline.sh <<'X'
+  #!/bin/sh
+  echo "branch $(git branch --show-current) · cost \$$(sed
+  's/.*total_cost_usd":\([0-9.]*\).*/\1/')"
+  X
+  chmod +x /data/workspace/wt/tmp-p36/w100/home/.onlybash/statusline.sh
+
+  Do you want to proceed?
+
+  ❯ 1. Yes, this once
+    2. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel
+

@@ -1,0 +1,34 @@
+[38;5;205m● [39mDone.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39multracode please make a workflow that prints blue [49m
+
+[38;5;205m● [39mWorkflow[38;5;245m(colours)[39m
+  [38;5;245m⎿ [39m [38;5;245mRunning in the background (/workflows to watch)[39m
+[38;5;245mThought for 0s, used 1 tool[39m
+
+[38;5;205m● [39mDone.
+
+[38;5;245m✻ Noodled for 0s · 360 tokens · 1 workflow still running[39m
+
+[38;5;214m●[39m Workflow "colours" was stopped · 1 agent · 15s · /workflows shows it
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mDone.
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m■[39m colours · stopped · 0/1 agent · 15s · 240 tokens
+
+  [38;5;37m❯[39m [38;5;245m○[39m [38;5;37mFirst agent  0/0 agents[39m
+    [38;5;245m○[39m Second agent  0/0 agents
+    [38;5;214m■[39m Agents  0/1 agent
+
+  [1mIt did not finish[0m
+  it was stopped; p in /workflows resumes it
+
+  [38;5;245m↑/↓ to select · enter for its agents · p to go on · s to save its script · ← for all runs · esc[39m
+  [38;5;245mto close[39m
+

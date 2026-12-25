@@ -1,0 +1,60 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-p36/w100/proj
+
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier one is kept; to go back to it:
+     /resume ses_my2z3dyw6677b7765589268f
+
+❯ /doctor fix
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Key bindings
+
+  keybindings.json names an action that does not exist. Remove the line "ctrl+g": "chat:nothing"?
+
+  ❯ 1. Yes
+       One line of keybindings.json
+    2. No
+       Leave it, go on with the next
+    3. Type something else
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

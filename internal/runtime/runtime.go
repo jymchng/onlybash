@@ -63,6 +63,9 @@ type Config struct {
 	// Spent, when set, is told what each reply used and cost. priced is
 	// false when its model has no known price.
 	Spent func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool)
+	// Ended, when set, is given the last request of a run that ended well,
+	// for a question beside the conversation (Aside).
+	Ended func(*Ended)
 	// SessionBudget limits the whole conversation when the run has no dollar
 	// budget of its own. The model is not told of it.
 	SessionBudget *SessionBudget
@@ -99,7 +102,7 @@ type Config struct {
 	// DefaultTimeout applies when the model does not request one.
 	DefaultTimeout time.Duration
 
-	// TaskAgents lists the agents defined in files for the task tool's
+	// TaskAgents lists the built-in agents and those of files for the task tool's
 	// description, one per line; empty without any (PRD-066).
 	TaskAgents string
 
@@ -208,6 +211,9 @@ type Config struct {
 	// sandbox's network switch does not govern them.
 	Web   *WebConfig
 	NoWeb bool
+	// ReviewChoices is the file with the level and limit typed for
+	// /code-review last; "" remembers nothing.
+	ReviewChoices string
 	// StateDir holds the run's artifact/ and memory/ folders when the
 	// workspace is the user's project (empty: inside the workspace).
 	StateDir string

@@ -1,0 +1,32 @@
+  [38;5;245mapi/REVIEW.md of origin/main[39m
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mHello from the stand-in.
+
+[38;5;245m✻ Brewed for 1s · 1.1k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/code-review --stack [49m
+
+[38;5;245m✻ Reviewing the stack api-routes ← api-client on origin/main · 2 files · by REVIEW.md, api/REVIEW.md
+[39m  [38;5;245mof origin/main[39m
+[38;5;245m  Reusing high effort and --max-findings 5, typed last time (default instead of the value ends that)
+Thought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in.
+
+[38;5;245m✻ Pondered for 0s · 1.1k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/code-review default --max-findings default [49m
+
+[38;5;245m✻ Reviewing the changes since origin/main, uncommitted ones included · 2 files · by REVIEW.md,[39m
+  [38;5;245mapi/REVIEW.md of origin/main[39m
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mHello from the stand-in.
+
+[38;5;245m✻ Noodled for 1s · 1.1k tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

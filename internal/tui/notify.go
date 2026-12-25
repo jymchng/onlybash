@@ -196,7 +196,7 @@ func (m *model) presence(msg tea.Msg) (cmd tea.Cmd, done bool) {
 		return m.askBackground(), true
 	case tea.BlurMsg:
 		m.notify.focus = focusAway
-		return nil, true
+		return m.planRecap(), true
 	case noticeMsg:
 		return m.sendNotice(msg), true
 	case hookNoticeMsg:

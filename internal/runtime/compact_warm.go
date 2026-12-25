@@ -59,10 +59,7 @@ func (e *EngineImpl) warmRequest(st *runState, trigger CompactTrigger) *model.Re
 // cacheWarm reports whether the last reply is recent enough for the provider
 // to still have its prompt cached.
 func cacheWarm(entries []TranscriptEntry, ttl string, now time.Time) bool {
-	life := 5 * time.Minute
-	if ttl == "1h" || ttl == "24h" {
-		life = time.Hour
-	}
+	life := CacheLife(ttl)
 	for i := len(entries) - 1; i >= 0; i-- {
 		if entries[i].Role == model.RoleAssistant {
 			return now.Sub(entries[i].Timestamp) < life

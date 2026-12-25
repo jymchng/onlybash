@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.182 · gpt-6-luna
+/data/workspace/wt/tmp-real181/run3/proj
+
+❯ /deep-research In which year was the Go programming language first announced publicly, and in
+  which year was Go 1.0 released?
+
+Thought for 5s
+
+● The deep-research workflow is running; I’ll share its result when it finishes.
+
+✻ Brewed for 5s · 7.7k tokens
+
+● Workflow "deep-research" finished · 10 agents · 2m 11s · /workflows shows it
+
+Thought for 2s
+
+● Go was first publicly announced in **2009**. **Go 1.0** was released in **2012**. The official Go
+  1.0 release post confirms the 2012 date: [“Go 1.0 is released”](https://go.dev/blog/go1).
+
+✻ Pondered for 2s · 7.9k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+
