@@ -311,7 +311,7 @@ next turn on.
 
 ## Why does a turn look stuck when the provider has failed?
 
-Read the error block for the provider's reason. A ChatGPT `usage_limit_reached` or `insufficient_quota` means quota is exhausted: check your provider limits, wait for the reset, or choose another available provider/model with `/model`. Sending the same request immediately does not restore quota. A temporary rate limit can be retried later.
+Read the error block for the provider's reason. A ChatGPT `usage_limit_reached` or `insufficient_quota` means quota is exhausted: check your provider limits, wait for the reset, or choose another available provider/model with `/model`. Sending the same request immediately does not restore quota, so OnlyBash reports a plan limit at once, as it does a bad request, a refused sign-in or a prompt that is too long. A temporary rate limit, a time-out or a server error is tried again by itself first.
 
 If the event stream disconnects before a terminal event, OnlyBash reconnects from the last event it received and keeps the turn running; a "Reconnecting…" row shows while it retries. After three failed reconnects in a row it reports the disconnect rather than success. Reattach to check the task's state; the task may still be running on the daemon. Partial response text remains above the error.
 

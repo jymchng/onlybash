@@ -1609,7 +1609,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Bash output kept | Per-tool cap; `bashOutputMaxChars` in the settings goes before `BASH_MAX_OUTPUT_LENGTH`, and that before the cap |
 | Background shell lifetime / live log | `24 h` / `1 MiB` |
 | Model request timeout | `5 minutes` (`API_TIMEOUT_MS`) |
-| Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`); at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`) |
+| Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`); at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`). An error that its code or HTTP status calls final (bad request, sign-in, plan limit, no credit, prompt too long) is not sent again, whatever its text says |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
 | Auto-compaction threshold | `367000` tokens, which is 33,000 before the window of `400000` or the model's own, if that is smaller (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
 | Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; auto-memory notes `8 KiB` |

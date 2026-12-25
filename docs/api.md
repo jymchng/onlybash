@@ -926,7 +926,10 @@ asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it 
 none. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
-asks for more than is left fails at once, saying so.
+asks for more than is left fails at once, saying so. So does an error whose own
+code is final, such as ChatGPT's `usage_limit_reached` (also with HTTP 429) or
+`invalid_request_error` in a stream; the text of a stream's error decides only
+when it has neither a code nor a status.
 
 `skill.model` (`skill`, `asked`, `model`) says that this turn runs on the model
 that a skill typed as `/name` asks for. With `problem` it does not: `model` is then

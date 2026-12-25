@@ -1,0 +1,30 @@
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-428/run/p…
+
+❯ read the bad file
+
+✗ runtime: model turn 1: chatgpt: {"type":
+  "invalid_request_error", "code": null, "message": "The
+  download of the file timed out."}
+
+❯ ask at the plan limit
+
+✗ runtime: model turn 1: chatgpt: HTTP 429
+  usage_limit_reached: The usage limit has been reached
+  (rate limited)
+
+∷ provider quota exhausted · check provider limits, wait for
+  reset, or use /model
+
+❯ ask the slow server
+
+Thought for 0s
+
+● Hello from the stand-in.
+
+✻ Noodled for 0s · 15 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
