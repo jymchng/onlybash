@@ -17,13 +17,23 @@ LDFLAGS := $(STRIP) -funcalign=16 -X main.version=$(VERSION) -X main.commit=$(CO
 # another process: nothing is inlined in them, which makes the file smaller.
 # None that a request, a streamed answer or a redraw goes through often belongs
 # here: measure first (PRD-036, "Build flags that make it smaller").
-NOT_INLINED := cmd/onlybash internal/agentdefs internal/config internal/export \
-	internal/hooks internal/plugins internal/remote internal/skills \
-	internal/update internal/workflow/goalflow
+NOT_INLINED := cmd/onlybash internal/account internal/agentdefs \
+	internal/auth internal/changelog \
+	internal/config internal/crash internal/ctlsock internal/daemon internal/disk \
+	internal/envvar internal/export internal/fabric internal/frontmatter internal/hooks \
+	internal/lsp internal/netenv internal/pin internal/plugins internal/pullrequest \
+	internal/remote internal/schedule internal/skills internal/teamtask internal/update \
+	internal/workflow internal/workflow/goalflow internal/workflow/saved \
+	internal/workflow/script internal/workflow/script/engine internal/worktree
 # The JavaScript of workflow scripts, which runs in a process of its own
 # (PRD-081), and what waits for a server on the network: NATS and Postgres.
-NOT_INLINED_MODULES := github.com/dop251/goja/... github.com/dlclark/regexp2/v2/... golang.org/x/text/... \
-	github.com/nats-io/... github.com/klauspost/... github.com/lib/pq/...
+# Then packages of the standard library that read settings, certificates and
+# files, or prepare a pattern before its first use.
+NOT_INLINED_MODULES := github.com/dop251/goja/... github.com/dlclark/regexp2/v2/... \
+	golang.org/x/text/... github.com/nats-io/... github.com/klauspost/... \
+	github.com/lib/pq/... archive/tar crypto/hpke crypto/x509/... database/sql \
+	encoding/asn1 encoding/gob encoding/pem flag image/... mime/... net/http/httputil \
+	os/user regexp/syntax text/tabwriter text/template/...
 GOFLAGS_BUILD := -trimpath $(foreach p,$(NOT_INLINED),-gcflags=github.com/jymchng/onlybash/$(p)=-l) $(foreach p,$(NOT_INLINED_MODULES),-gcflags=$(p)=-l)
 CGO_ENABLED ?= 0
 

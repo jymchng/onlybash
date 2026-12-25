@@ -13,21 +13,57 @@ builds:
       # The same as in the Makefile, which says why (TestReleaseFlags).
       - -trimpath
       - -gcflags=github.com/jymchng/onlybash/cmd/onlybash=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/account=-l
       - -gcflags=github.com/jymchng/onlybash/internal/agentdefs=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/auth=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/changelog=-l
       - -gcflags=github.com/jymchng/onlybash/internal/config=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/crash=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/ctlsock=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/daemon=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/disk=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/envvar=-l
       - -gcflags=github.com/jymchng/onlybash/internal/export=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/fabric=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/frontmatter=-l
       - -gcflags=github.com/jymchng/onlybash/internal/hooks=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/lsp=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/netenv=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/pin=-l
       - -gcflags=github.com/jymchng/onlybash/internal/plugins=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/pullrequest=-l
       - -gcflags=github.com/jymchng/onlybash/internal/remote=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/schedule=-l
       - -gcflags=github.com/jymchng/onlybash/internal/skills=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/teamtask=-l
       - -gcflags=github.com/jymchng/onlybash/internal/update=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/workflow=-l
       - -gcflags=github.com/jymchng/onlybash/internal/workflow/goalflow=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/workflow/saved=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/workflow/script=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/workflow/script/engine=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/worktree=-l
       - -gcflags=github.com/dop251/goja/...=-l
       - -gcflags=github.com/dlclark/regexp2/v2/...=-l
       - -gcflags=golang.org/x/text/...=-l
       - -gcflags=github.com/nats-io/...=-l
       - -gcflags=github.com/klauspost/...=-l
       - -gcflags=github.com/lib/pq/...=-l
+      - -gcflags=archive/tar=-l
+      - -gcflags=crypto/hpke=-l
+      - -gcflags=crypto/x509/...=-l
+      - -gcflags=database/sql=-l
+      - -gcflags=encoding/asn1=-l
+      - -gcflags=encoding/gob=-l
+      - -gcflags=encoding/pem=-l
+      - -gcflags=flag=-l
+      - -gcflags=image/...=-l
+      - -gcflags=mime/...=-l
+      - -gcflags=net/http/httputil=-l
+      - -gcflags=os/user=-l
+      - -gcflags=regexp/syntax=-l
+      - -gcflags=text/tabwriter=-l
+      - -gcflags=text/template/...=-l
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     ldflags:
