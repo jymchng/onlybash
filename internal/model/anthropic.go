@@ -116,7 +116,11 @@ func toolResultContent(m Message) any {
 
 func imageParts(m Message) (parts []anthropicPart) {
 	for _, img := range m.Images {
-		parts = append(parts, anthropicPart{Type: "image", Source: &anthropicImage{Type: "base64", MediaType: img.MediaType, Data: img.Data}})
+		kind := "image"
+		if img.MediaType == PDFType {
+			kind = "document"
+		}
+		parts = append(parts, anthropicPart{Type: kind, Source: &anthropicImage{Type: "base64", MediaType: img.MediaType, Data: img.Data}})
 	}
 	return parts
 }
@@ -124,8 +128,36 @@ func imageParts(m Message) (parts []anthropicPart) {
 type anthropicTool struct {
 	Name         string         `json:"name"`
 	Description  string         `json:"description,omitempty"`
-	InputSchema  map[string]any `json:"input_schema"`
+	InputSchema  map[string]any `json:"input_schema,omitempty"`
 	CacheControl *cacheControl  `json:"cache_control,omitempty"`
+	// Of the API's own web search (searchTool).
+	Type    string   `json:"type,omitempty"`
+	MaxUses int      `json:"max_uses,omitempty"`
+	Allowed []string `json:"allowed_domains,omitempty"`
+	Blocked []string `json:"blocked_domains,omitempty"`
+}
+
+// searchTool is the basic version of the API's web search: it needs no code
+// execution, and every platform that searches has it.
+const searchTool = "web_search_20250305"
+
+// pagesFound reads the hits out of a web_search_tool_result block.
+func pagesFound(part *anthropicPart, out *Response) {
+	switch c := part.Content.(type) {
+	case map[string]any:
+		out.SearchError, _ = c["error_code"].(string)
+	case []any:
+		for _, v := range c {
+			hit, _ := v.(map[string]any)
+			var p Page
+			p.Title, _ = hit["title"].(string)
+			p.URL, _ = hit["url"].(string)
+			p.Age, _ = hit["page_age"].(string)
+			if p.URL != "" {
+				out.Found = append(out.Found, p)
+			}
+		}
+	}
 }
 
 type anthropicResponse struct {
@@ -138,6 +170,9 @@ type anthropicResponse struct {
 		OutputTokens       int64 `json:"output_tokens"`
 		CacheReadTokens    int64 `json:"cache_read_input_tokens"`
 		CacheCreationToken int64 `json:"cache_creation_input_tokens"`
+		ServerTools        struct {
+			WebSearches int64 `json:"web_search_requests"`
+		} `json:"server_tool_use"`
 	} `json:"usage"`
 	StopReason string `json:"stop_reason"`
 	// blocks is Content as received, kept only when reasoning is.
@@ -277,7 +312,7 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 	}
 	for _, t := range req.Tools {
 		schema := t.Parameters
-		if schema == nil {
+		if len(schema) == 0 {
 			schema = map[string]any{"type": "object", "properties": map[string]any{}}
 		}
 		out.Tools = append(out.Tools, anthropicTool{
@@ -285,6 +320,9 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 			Description: t.Description,
 			InputSchema: schema,
 		})
+	}
+	if f := req.Search; f != nil {
+		out.Tools = append(out.Tools, anthropicTool{Type: searchTool, Name: "web_search", MaxUses: f.MaxUses, Allowed: f.Allowed, Blocked: f.Blocked})
 	}
 	// Tool definitions are also stable per agent; a breakpoint on the last one
 	// caches the whole tool block alongside the system prompt.
@@ -420,17 +458,24 @@ func fromAnthropicResponse(in *anthropicResponse) *Response {
 			msg.ToolCalls = append(msg.ToolCalls, ToolCall{ID: part.ID, Name: part.Name, Arguments: args})
 		}
 	}
-	return &Response{
+	out := &Response{
 		Message: msg,
 		Usage: Usage{
 			InputTokens:  in.Usage.InputTokens,
 			OutputTokens: in.Usage.OutputTokens,
 			CacheRead:    in.Usage.CacheReadTokens,
 			CacheWrite:   in.Usage.CacheCreationToken,
+			WebSearches:  in.Usage.ServerTools.WebSearches,
 		},
 		StopReason: stop,
 		Model:      in.Model,
 	}
+	for i := range in.Content {
+		if in.Content[i].Type == "web_search_tool_result" {
+			pagesFound(&in.Content[i], out)
+		}
+	}
+	return out
 }
 
 // truncateForError bounds a provider's error body, which can be arbitrarily

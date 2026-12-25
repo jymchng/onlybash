@@ -290,6 +290,9 @@ func (l *loader) use(values map[string]any) {
 			}
 		}
 		if o.Value == nil {
+			if !o.Required { // left empty, which it may be
+				l.options[o.Key] = ""
+			}
 			continue
 		}
 		l.options[o.Key] = o.Text()

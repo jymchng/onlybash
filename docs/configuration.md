@@ -310,6 +310,7 @@ onlybash trust --revoke             # forget the answer
   "instructionIndex": true,           // list nested AGENTS.md files and rules with paths in the prompt (see Project memory)
   "localModelDetection": true,        // look for Ollama, LM Studio … on this computer when /model opens (see Local models)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
+  "webSearch": "provider",            // web_search asks the model provider's API (Anthropic's); left out or "default": the search pages, or Brave with BRAVE_API_KEY
   "projectWorkspace": true,           // agents work in the folder you started from
   "fileSnapshots": true,              // snapshot the project's files around each turn, for /rewind n files|both
   "agentDefinitions": true,           // offer agents described in files; user and managed settings only (see docs/agents.md)

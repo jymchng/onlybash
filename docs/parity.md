@@ -201,7 +201,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | Tool | Status | Difference, and proof |
 | --- | --- | --- |
 | `Bash` | same | tool `bash`; background shells with `run_in_background` |
-| `Read`, `Edit`, `Write`, `Glob`, `Grep`, `NotebookEdit` | on purpose | the model uses `bash` (**P58**). `view_image` opens pictures. PDF files and notebooks have no reader of their own; P17 |
+| `Read`, `Edit`, `Write`, `Glob`, `Grep`, `NotebookEdit` | on purpose | the model uses `bash` (**P58**). `view_image` opens pictures, PDF files and notebooks. A picture that is too large is refused, not made smaller; notebooks are changed with `bash` |
 | `Agent` | partly | tool `task`; always in the background, the answer comes as a notification |
 | `AskUserQuestion` | same | tool `ask_user_question` |
 | `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | missing | the person has `/schedule`; P13 |
@@ -223,7 +223,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `TaskStop` | partly | tool `kill_shell`, for shells only |
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
-| `WebSearch` | partly | searches Bing itself; two of three searches in a test had unrelated results (run); P12 |
+| `WebSearch` | partly | Anthropic's own search with `"webSearch": "provider"` (test); without it Bing, whose unrelated results are left out and reported as "no good result" (test, [measured](../research/web-search-results.md)); no limit of searches per session |
 | `Workflow` | missing | P22 |
 | `Artifact`, `CodeHost`, `EndConversation`, `ListConnectors`, `ListPlugins`, `ListSkills`, `RemoteTrigger`, `REPL`, `SendUserFile`, `ShareOnboardingGuide`, the claude.ai searches and suggestions | not for OnlyBash | Anthropic's services |
 
@@ -468,9 +468,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 409 | the fields of agent files |
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
-| P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
-| P17 | PDF files and notebooks |
 | P18 | small flags, settings and memory files |
 | P19 | bundled skills: `/simplify`, `/verify`, `/batch` and others |
 | P20 | the hooks `FileChanged`, `ConfigChange`, `WorktreeCreate`, `WorktreeRemove` |

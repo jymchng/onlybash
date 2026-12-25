@@ -399,9 +399,21 @@ func (s *store) take(ctx context.Context, p *project, durable bool) (*state, err
 	}
 	// Trees go to the store itself, whole: --missing-ok because the blobs of
 	// unchanged files are borrowed.
+	fi, err := os.Stat(index)
+	if err != nil {
+		return nil, err
+	}
+	same := fi.ModTime().Equal(s.indexTime)
 	out, _, err := s.call(ctx, p.Root, false, nil, durableEnv(durable), "write-tree", "--missing-ok")
 	if err != nil {
 		return nil, err
+	}
+	if same {
+		// Newer git writes the index again even when it has the trees already.
+		// Its files are as they were, so its time still holds.
+		if err := s.setIndexTime(s.indexTime); err != nil {
+			return nil, err
+		}
 	}
 	st.Tree = strings.TrimSpace(out)
 	if err := s.trust(start); err != nil {
@@ -498,26 +510,21 @@ func (s *store) seed(ctx context.Context, p *project) error {
 	s.mu.Lock()
 	borrowing := s.alternes != ""
 	s.mu.Unlock()
-	args := []string{"read-tree", "--empty"}
-	if p.head != "" && borrowing {
-		args = []string{"read-tree", p.head}
-	}
-	if _, _, err := s.call(ctx, p.Root, true, nil, env, args...); err != nil {
+	if _, _, err := s.call(ctx, p.Root, true, nil, env, "read-tree", "--empty"); err != nil {
 		return err
 	}
 	if p.head != "" && borrowing {
-		out, _, err := s.call(ctx, p.Root, true, nil, env, "ls-files", "-s", "-z")
+		// Not with read-tree: the index would also name the trees of HEAD,
+		// which only the project has, and write-tree of newer git (seen with
+		// 2.53) takes them for written.
+		out, _, err := s.call(ctx, p.Root, true, nil, nil, "ls-tree", "-r", "-z", "--full-tree", p.head)
 		if err != nil {
 			return err
 		}
-		var links []string
-		for _, e := range splitZ(out) {
-			if meta, name, ok := strings.Cut(e, "\t"); ok && strings.HasPrefix(meta, "160000 ") {
-				links = append(links, name)
-			}
-		}
-		if len(links) > 0 {
-			if _, _, err := s.call(ctx, p.Root, false, links, env, "update-index", "-z", "--force-remove", "--stdin"); err != nil {
+		entries := splitZ(out)
+		entries = slices.DeleteFunc(entries, func(e string) bool { return strings.HasPrefix(e, "160000 ") }) // submodules
+		if len(entries) > 0 {
+			if _, _, err := s.call(ctx, p.Root, false, entries, env, "update-index", "-z", "--index-info"); err != nil {
 				return err
 			}
 		}
@@ -1074,6 +1081,12 @@ func (s *store) keep(ctx context.Context, session, id, what string, st *state) e
 // updateRefs runs commands of update-ref --stdin: one process for all refs.
 func (s *store) updateRefs(ctx context.Context, commands string) error {
 	_, _, err := s.m.run(ctx, gitCall{dir: s.path, args: []string{"--git-dir=" + s.path, "update-ref", "--stdin"}, stdin: strings.NewReader(commands)})
+	var ge *gitError
+	if errors.As(err, &ge) && strings.Contains(ge.stderr, "nonexistent object") {
+		// The index names trees that the store lacks, as one seeded by an
+		// earlier version can. The next snapshot begins a new one.
+		_ = os.Remove(filepath.Join(s.path, "index"))
+	}
 	return err
 }
 

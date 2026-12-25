@@ -202,7 +202,7 @@ func TestPluginHookOptions(t *testing.T) {
 	w.newProject()
 	src := filepath.Join(w.home, "src", "guard")
 	w.write(filepath.Join(src, ".claude-plugin", "plugin.json"), `{"name":"guard","userConfig":{
-		"word":{"type":"string","title":"Word","description":"d"},"key":{"type":"string","title":"Key","description":"d","sensitive":true}}}`)
+		"word":{"type":"string","title":"Word","description":"d","required":true},"key":{"type":"string","title":"Key","description":"d","sensitive":true}}}`)
 	w.write(filepath.Join(src, "guard.sh"), "#!/bin/sh\necho \"$1/$CLAUDE_PLUGIN_OPTION_KEY\" >&2\nexit 2\n")
 	args := command(`${CLAUDE_PLUGIN_ROOT}/guard.sh`) + `,"args":["${user_config.word}"]`
 	w.write(filepath.Join(src, "hooks", "hooks.json"), hook(PreToolUse, "Bash", args))

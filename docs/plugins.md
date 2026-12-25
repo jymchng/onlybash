@@ -68,8 +68,8 @@ Only your own settings and the managed ones count; a project's `pluginConfigs` i
 ignored, because the values go into commands and addresses. A managed value cannot be
 changed.
 
-A server that needs an option without a value is not started, and `plugin list` says
-which one. Where a value goes:
+A server or hook that names a required option without a value does not run, and
+`plugin list` says which one. An option you may leave empty is then empty text. Where a value goes:
 
 | In the plugin | What it gets |
 | --- | --- |

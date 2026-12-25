@@ -46,6 +46,9 @@ type anthropicStreamEvent struct {
 		OutputTokens       int64 `json:"output_tokens"`
 		CacheReadTokens    int64 `json:"cache_read_input_tokens"`
 		CacheCreationToken int64 `json:"cache_creation_input_tokens"`
+		ServerTools        struct {
+			WebSearches int64 `json:"web_search_requests"`
+		} `json:"server_tool_use"`
 	} `json:"usage"`
 	Error *struct {
 		Type    string `json:"type"`
@@ -126,6 +129,9 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 			}
 			if u := ev.Usage; u != nil {
 				out.Usage.OutputTokens = u.OutputTokens
+				if n := u.ServerTools.WebSearches; n > 0 {
+					out.Usage.ServerTools.WebSearches = n
+				}
 				if u.InputTokens > 0 {
 					out.Usage.InputTokens = u.InputTokens
 				}

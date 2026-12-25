@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -684,6 +685,9 @@ func (l *loader) server(name string, raw json.RawMessage) (Server, error) {
 	}
 	if len(headers) > 0 {
 		c.Headers = headers
+	}
+	if missing != "" && !slices.ContainsFunc(l.p.Options, func(o Option) bool { return o.Key == missing }) {
+		return Server{}, errs.Errorf("it names the option %q, which the plugin does not ask for", missing)
 	}
 	if missing != "" && l.review {
 		return s, nil

@@ -339,7 +339,7 @@ func TestChangedCopyIsWithheld(t *testing.T) {
 	r := st.Plugins["fmt@local"]
 	tr, _ := ScanDir(context.Background(), p.Root)
 	r.Files = tr.Files
-	if _, err := s.Load("fmt@local", r, ""); err == nil {
+	if _, err := s.Load("fmt@local", r, "", nil); err == nil {
 		t.Fatal("edited record loaded")
 	}
 	// So does a corrupt store: it approves nothing, and is not overwritten.
@@ -510,18 +510,18 @@ func TestCodexFormats(t *testing.T) {
 
 func TestServersThatCannotRunAreNamed(t *testing.T) {
 	t.Parallel()
-	dir := write(t, t.TempDir(), map[string]string{".claude-plugin/plugin.json": `{"name":"p","userConfig":{"region":{"default":"eu"},"token":{}},
+	dir := write(t, t.TempDir(), map[string]string{".claude-plugin/plugin.json": `{"name":"p","userConfig":{"region":{"type":"string","default":"eu"},"token":{"type":"string"}},
 		"mcpServers":{"a":{"command":"a","args":["${user_config.region}"]},"b":{"command":"b","env":{"T":"${user_config.token}"}},
 		"c":{"command":"c","type":"x"},"d__e":{"command":"d"},"f":{"url":"https://x","headersHelper":"id ${user_config.region}"}}}`})
 	g, err := newStore(t).Prepare(context.Background(), dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(g.Plugin.Servers) != 1 || g.Plugin.Servers[0].Config.Args[0] != "eu" || len(g.Plugin.Problems) != 4 {
+	if len(g.Plugin.Servers) != 2 || g.Plugin.Servers[0].Config.Args[0] != "eu" || len(g.Plugin.Problems) != 3 {
 		b, _ := json.Marshal(g.Plugin.Servers)
 		t.Fatalf("servers %s problems %q", b, g.Plugin.Problems)
 	}
-	if _, problems, err := Validate(context.Background(), dir); err != nil || len(problems) != 4 {
+	if _, problems, err := Validate(context.Background(), dir); err != nil || len(problems) != 3 {
 		t.Fatalf("validate: %v %v", problems, err)
 	}
 }
@@ -570,7 +570,7 @@ func TestHelperApprovedUnseen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := s.Load(id, st.Plugins[id], "")
+		p, err := s.Load(id, st.Plugins[id], "", nil)
 		if err != nil || len(p.Servers) != want || len(p.Problems) != 3-want {
 			t.Errorf("%d servers wanted: %+v %v", want, p, err)
 		}

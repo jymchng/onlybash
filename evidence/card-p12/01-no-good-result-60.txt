@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p12/run60…
+
+❯ search: bubbletea textinput cursor blink
+
+● Web Search(bubbletea textinput cursor blink)
+  ⎿  Did 1 search · 0 results
+Thought for 1s, used 1 tool
+
+● The search said: No good result.
+
+✻ Brewed for 1s · 1.8k tokens
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
