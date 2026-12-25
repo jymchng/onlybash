@@ -85,7 +85,7 @@ func (m *model) questionKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.question
 	switch msg.String() { // reading answers nothing
 	case "pgup", "pgdown":
-		if s.page > 0 { // more of a workflow's script
+		if s.page > 0 { // more of a script or command
 			if s.scroll += s.page; msg.String() == "pgup" {
 				s.scroll -= 2 * s.page
 			}

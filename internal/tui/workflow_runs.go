@@ -719,7 +719,7 @@ func runMark(st *styles, state string) string {
 	return st.dim.Render("○")
 }
 
-// scriptWindow is the part of a workflow's question that fits, and says that
+// scriptWindow is the part of a question that fits, and says that
 // there is more: the person decides about all of it.
 func (s *questionSheet) scriptWindow(st *styles, text []string, room int) []string {
 	room = max(4, room-1)

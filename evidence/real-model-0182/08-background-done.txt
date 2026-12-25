@@ -1,0 +1,34 @@
+● SessionStatus(list)
+  ⎿  0 sessions
+
+● Agent "Count test methods" finished · 2s
+
+● I started the subagent; its count hasn’t returned yet.
+Thought for 6s, ran 1 agent, used 1 tool
+
+● 2
+
+✻ Noodled for 6s · 34.9k tokens
+
+❯ Run 'sleep 20; echo bell' as a background command, and tell me when it has rung. Do not wait for
+  it.
+
+● Bash(sleep 20; echo bell)
+  ⎿  Running in the background (↓ to manage)
+Thought for 4s, ran 1 shell command
+
+● The background command is running; I’ll tell you when it finishes and prints `bell`.
+
+✻ Brewed for 4s · 17.8k tokens · 1 shell still running
+
+● Background command "Run a delayed bell command" completed (exit code 0)
+Thought for 2s
+
+● It rang: `bell`.
+
+✻ Marinating for 2s · 9.0k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
