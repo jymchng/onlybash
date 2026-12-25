@@ -54,6 +54,13 @@ func runChat(args []string, stdout, stderr io.Writer) int {
 func newOptions() *tui.Options { return new(tui.Options) }
 
 func launchChat(command string, args []string, stdout, stderr io.Writer) int {
+	return withMoves(command, args, stdout, stderr)
+}
+
+// openChat is one start of the client. mv says where /cd came from, and gets
+// where it goes next.
+func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatMove) int {
+	startDir, _ := os.Getwd()
 	fs := flag.NewFlagSet("onlybash "+command, flag.ContinueOnError)
 	var all bool
 	var cwd string
@@ -143,12 +150,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	model := fs.String("model", "", "model identifier")
 	provider := fs.String("provider", "", "model provider")
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
-	var defMode, defPerm, statusLine, notifChannel, editorMode string
-	var noBypass, noAuto, hideVim, axSetting, reduceMotion, noLocal bool
+	var defMode, defPerm, notifChannel, editorMode string
+	var noBypass, noAuto, axSetting, reduceMotion, noLocal bool
 	var vimRemaps map[string]string
 	var announcements []string
 	var ignoredFiles bool
 	var suggestFiles *config.StatusLine
+	var statusLine config.StatusLine
 	// The settings files say these; --settings says them again, on top.
 	fromSettings := func() {
 		defMode, defPerm, noBypass, noAuto = string(core.ModeAutonomous), "auto", false, false
@@ -167,7 +175,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		axSetting = st.AxScreenReader != nil && *st.AxScreenReader
 		reduceMotion = st.PrefersReducedMotion != nil && *st.PrefersReducedMotion
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
-			statusLine, hideVim = st.StatusLine.Command, st.StatusLine.HideVimModeIndicator
+			statusLine = *st.StatusLine
 		}
 		suggestFiles = st.FileSuggestion
 		announcements, ignoredFiles = st.CompanyAnnouncements, st.RespectGitignore != nil && !*st.RespectGitignore
@@ -229,7 +237,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, problem)
 	}
 	if given.safe = given.safe || !background && envvar.Truthy(envvar.SafeMode); given.safe {
-		statusLine, hideVim = managedStatusLine()
+		statusLine = managedStatusLine()
 		suggestFiles = config.ManagedOnly().FileSuggestion
 	}
 	if problem = given.check(printResult, outputFormat); problem != nil {
@@ -357,6 +365,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		extra := &config.Settings{}
 		var err error
 		if settingsArg != "" {
+			settingsArg = config.SettingsText(settingsArg)
 			if extra, err = config.ParseSettingsArg(settingsArg); err != nil {
 				return fail(stderr, err)
 			}
@@ -425,6 +434,12 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if *skipPerms {
 		perm = core.PermBypass
+	}
+	if mv.from != nil {
+		perm = mv.from.Permission
+		if noBypass && perm == core.PermBypass {
+			perm = core.PermManual // these settings do not offer it
+		}
 	}
 	if noBypass && perm == core.PermBypass {
 		return usageError(stderr, "chat: bypassPermissions is disabled by the settings (permissions.disableBypassPermissionsMode)")
@@ -516,11 +531,15 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if ws == "" {
 		ws, _ = os.Getwd()
 	}
+	var inWorktree *tui.StatusWorktree
 	if worktree.set {
 		path, err := createWorktree(ctx, ws, worktree.name)
 		if err != nil {
 			return fail(stderr, err)
 		}
+		name := filepath.Base(path)
+		inWorktree = &tui.StatusWorktree{Name: name, Path: path, Branch: "worktree-" + name, OriginalCwd: ws}
+		inWorktree.OriginalBranch, _ = gitOut(ctx, ws, "branch", "--show-current")
 		if err := os.Chdir(path); err != nil {
 			return fail(stderr, err)
 		}
@@ -701,7 +720,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if sess, err := getSession(); err == nil {
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
-			if !flagVisited(fs, "permission-mode") && !*skipPerms {
+			if !flagVisited(fs, "permission-mode") && !*skipPerms && mv.from == nil {
 				live := command == "attach" || resumedBackground || activeTask != "" && !background && !forkSession
 				picked := resume && resumeID != sessionID && (resumeID == "" || !strings.EqualFold(resumeID, sess.Title))
 				was, launch := sess.PermissionMode, perm
@@ -937,6 +956,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			warning = notice
 		}
 	}
+	dataDir := "" // of the server on this computer
+	if cfg := loadedConfig(); cfg != nil && cf.server == "" {
+		dataDir, _ = filepath.Abs(cfg.DataDir)
+	}
 	opts := tui.Options{
 		ResumeTask:           activeTask,
 		Attached:             command == "attach" || resumedBackground,
@@ -971,17 +994,18 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		PipedInput:           piped,
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
-		StatusLineCommand:    statusLine,
 		Announcements:        announcements,
 		MentionIgnored:       ignoredFiles,
 		FileSuggestion:       suggestFiles.Run(),
+		StatusLine:           statusLine,
+		Worktree:             inWorktree,
+		DataDir:              dataDir,
 		NotifChannel:         notifChannel,
 		NoLocalModels:        noLocal,
 		EditorMode:           editorMode,
 		ScreenReader:         screenReader(axFlag, axSetting),
 		ReduceMotion:         reduceMotion,
 		VimRemaps:            vimRemaps,
-		HideVimIndicator:     hideVim,
 		StrictMCPConfig:      strictMCP,
 		NoPersistence:        noPersistence && printResult,
 		PartialMessages:      partialMessages,
@@ -1020,12 +1044,23 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if f, ok := termtext.File(stdout); ok {
 		opts.Out = f
 	}
+	mv.fill(&opts)
 	opts.DebugLog = debugLog
 	opts.OpenDebug = func() (string, error) {
 		path, _, err := openDebugLog("") // until the client ends
 		return path, err
 	}
 	given.options(&opts)
+	opts.TrySandbox = func(ctx context.Context) error {
+		st, err := config.LoadSettings()
+		if err != nil {
+			return err
+		}
+		if !st.Sandbox.On() {
+			st.Sandbox = &config.SandboxSettings{Mode: sandbox.ModeWorkspaceWrite}
+		}
+		return trySandbox(ctx, st)
+	}
 	if cf.server == "" {
 		// /restart-daemon (PRD-052): restart, then the client rebinds.
 		opts.RestartDaemon = func(ctx context.Context) error {
@@ -1067,7 +1102,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		opts.UpdatedFrom, opts.JustUpdated = noteVersion(version)
 	}
 	connected()
+	mv.started()
 	if err := tui.Run(ctx, opts); err != nil {
+		if errors.As(err, &mv.next) {
+			mv.args = movedArgs(fs, mv.next, movedFlags{startDir: startDir, settings: settingsArg, mcpConfig: mcpConfig, agents: agents,
+				systemPrompt: systemPrompt, appendSystemPrompt: appendSystemPrompt, pluginDirs: pluginDirs})
+			return exitOK
+		}
 		var bg *tui.BackgroundedError
 		if errors.As(err, &bg) {
 			fmt.Fprintln(stdout, bg.Notice())

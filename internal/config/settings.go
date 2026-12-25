@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -212,6 +213,9 @@ type Settings struct {
 	FileSuggestion *StatusLine `json:"fileSuggestion,omitempty"`
 	// BashOutputMaxChars is how much of a command's output the model reads.
 	BashOutputMaxChars int `json:"bashOutputMaxChars,omitempty"`
+	// AutoMode are the rules of auto mode's judge, in plain words. No file in
+	// a project counts.
+	AutoMode *core.AutoModeRules `json:"autoMode,omitempty"`
 	// AutoMemoryEnabled controls loading and saving learned project notes.
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
@@ -353,6 +357,9 @@ type PermissionSettings struct {
 	DenyInsteadOfPrompting bool `json:"denyInsteadOfPrompting,omitempty"`
 	// BlockReads and BlockWrites are Claude Code's and do nothing here;
 	// Limits says so.
+	// AutoMode is Settings.AutoMode, of the person's and managed settings.
+	AutoMode core.AutoModeRules `json:"-"`
+
 	BlockReads  bool `json:"blockReadsOutsideWorkingDirectories,omitempty"`
 	BlockWrites bool `json:"blockWritesOutsideWorkingDirectories,omitempty"`
 }
@@ -660,6 +667,10 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 				s.CleanupPeriodDays = nil
 				s.drop(p, "it deletes conversations of every folder", "cleanupPeriodDays")
 			}
+			if s.AutoMode != nil {
+				s.AutoMode = nil
+				s.drop(p, "put it into your own settings: a file in the project cannot change what auto mode allows", "autoMode")
+			}
 			if s.AxScreenReader != nil {
 				s.AxScreenReader = nil
 				s.drop(p, noScreenReader, "axScreenReader")
@@ -669,6 +680,10 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 				if strings.EqualFold(k, envvar.FileMentions) { // as in Claude Code
 					delete(s.Env, k)
 					s.drop(p, "only your own settings can turn off @file mentions", "env."+k)
+				}
+				if strings.EqualFold(k, envvar.AutoModeModel) || strings.EqualFold(k, "CLAUDE_CODE_AUTO_MODE_MODEL") {
+					delete(s.Env, k)
+					s.drop(p, "only your own settings choose the model that checks calls in auto mode", "env."+k)
 				}
 				if strings.EqualFold(k, envvar.ScreenReader) || strings.EqualFold(k, envvar.ScreenReaderCC) {
 					delete(s.Env, k)
@@ -689,6 +704,11 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 		}
 		merged.addEffort(p, s)
 		merged.Dropped = append(merged.Dropped, s.Dropped...)
+	}
+	if c, err := SandboxChoice("."); err != nil || c != "" { // an error stops every run, which says so
+		if on, err := sandboxSetting(1, []string{"."}, flag...); err == nil {
+			merged.Sandbox = on
+		}
 	}
 	if chosen.providerFile != "" {
 		// A repository names a provider nobody here defined, perhaps in a
@@ -867,6 +887,12 @@ func (s *Settings) merge(o *Settings) {
 	if o.AutoMemoryEnabled != nil {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}
+	if o.AutoMode != nil {
+		sum := &core.AutoModeRules{}
+		sum.Add(s.AutoMode)
+		sum.Add(o.AutoMode)
+		s.AutoMode = sum
+	}
 	str(&s.AutoMemoryDirectory, o.AutoMemoryDirectory)
 	if o.InstructionIndex != nil {
 		s.InstructionIndex = o.InstructionIndex
@@ -1015,6 +1041,21 @@ func (s *Settings) SandboxNetworkOn() bool {
 	return s.SandboxNetwork != nil && *s.SandboxNetwork
 }
 
+// SandboxNetworkOff reports whether somebody turned that switch off in so many
+// words, rather than left it alone: in --settings (flag), the environment or
+// any settings file. Each file is asked by itself, so none hides what another
+// says. One that cannot be read counts as off.
+func SandboxNetworkOff(flag *Settings) bool {
+	off := func(s *Settings) bool { return s != nil && s.SandboxNetwork != nil && !*s.SandboxNetwork }
+	if off(flag) || os.Getenv("ONLYBASH_SANDBOX_NETWORK") != "" && !(&Settings{}).SandboxNetworkOn() {
+		return true
+	}
+	return slices.ContainsFunc(SettingsPaths(), func(p string) bool {
+		s, err := readKnown(p)
+		return err != nil || off(s)
+	})
+}
+
 // AgentRetention is the resolved agentRetentionDays: 7 unless set. -1
 // disables the reaper, 0 deletes an auto agent as soon as it is unreferenced.
 func (s *Settings) AgentRetention() int {
@@ -1082,18 +1123,37 @@ var pathEnv = map[string]bool{
 	envvar.SkipCriticalRm: true, envvar.SkipMountedRm: true,
 }
 
+// appliedEnv are the variables that came from settings files, leftEnv those
+// that may be set again since LeaveFolder. Only a client's start changes them.
+var (
+	envMu               sync.Mutex
+	appliedEnv, leftEnv = map[string]bool{}, map[string]bool{}
+)
+
+// LeaveFolder lets the settings of the folder a conversation moves to set the
+// variables that the settings read so far have set. The others stay.
+func LeaveFolder() {
+	envMu.Lock()
+	defer envMu.Unlock()
+	leftEnv = maps.Clone(appliedEnv)
+}
+
 // ApplyEnv exports s.Env into the process environment, skipping variables
 // the real environment already sets. It returns the names it set.
 func (s *Settings) ApplyEnv() []string {
 	var set []string
+	envMu.Lock()
+	defer envMu.Unlock()
 	for k, v := range s.Env {
 		if k == "" || pathEnv[strings.ToUpper(k)] {
 			continue
 		}
-		if _, ok := os.LookupEnv(k); ok {
+		if _, ok := os.LookupEnv(k); ok && !leftEnv[k] {
 			continue
 		}
 		if os.Setenv(k, v) == nil {
+			delete(leftEnv, k)
+			appliedEnv[k] = true
 			set = append(set, k)
 		}
 	}
@@ -1342,6 +1402,15 @@ func ParseSettingsArg(arg string) (*Settings, error) {
 	return &s, nil
 }
 
+// SettingsText is a --settings value as JSON, so that it does not change
+// with the file it names.
+func SettingsText(arg string) string {
+	if data, err := readFlagArg(arg); err == nil && bytes.HasPrefix(bytes.TrimSpace(data), []byte("{")) {
+		return string(bytes.TrimSpace(data))
+	}
+	return arg
+}
+
 // Setting sources, as Claude Code's --setting-sources names them.
 const (
 	SourceUser    = "user"
@@ -1396,6 +1465,7 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 			out.DenyInsteadOfPrompting = true
 		}
 		if p != nil {
+			out.AutoMode.Add(&p.AutoMode)
 			out.BlockReads, out.BlockWrites = out.BlockReads || p.BlockReads, out.BlockWrites || p.BlockWrites
 		}
 	}
@@ -1498,6 +1568,8 @@ type StatusLine struct {
 	Type    string `json:"type,omitempty"`
 	Command string `json:"command"`
 	Padding int    `json:"padding,omitempty"`
+	// RefreshInterval runs the command again every so many seconds, 1 or more.
+	RefreshInterval float64 `json:"refreshInterval,omitempty"`
 	// HideVimModeIndicator leaves "-- INSERT --" out of the footer, for a
 	// command that shows vim.mode itself.
 	HideVimModeIndicator bool `json:"hideVimModeIndicator,omitempty"`

@@ -37,6 +37,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_FORWARD_SUBAGENT_TEXT` | `CLAUDE_CODE_FORWARD_SUBAGENT_TEXT` | `1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text` |
 | `ONLYBASH_SAFE_MODE` | `CLAUDE_CODE_SAFE_MODE` | `1` starts in safe mode, as `--safe-mode` (not with `--bg`) |
 | `ONLYBASH_EFFORT_LEVEL` | `CLAUDE_CODE_EFFORT_LEVEL` | reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
+| `ONLYBASH_AUTO_MODE_MODEL` | `CLAUDE_CODE_AUTO_MODE_MODEL` | full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
 | `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
 | `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `ONLYBASH_DISABLE_GOAL_FLOW` | (OnlyBash's own) | set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable) |
@@ -228,7 +229,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ATTRIBUTION_PROJECT` | — OnlyBash adds no attribution headers |
 | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | ✅ `ONLYBASH_AUTO_COMPACT_WINDOW`: context window compaction works against, in tokens (400k, 1m …) |
 | `CLAUDE_CODE_AUTO_CONNECT_IDE` | — no IDE integration |
-| `CLAUDE_CODE_AUTO_MODE_MODEL` | — auto mode uses OnlyBash's own risk checks |
+| `CLAUDE_CODE_AUTO_MODE_MODEL` | ✅ `ONLYBASH_AUTO_MODE_MODEL`: full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
 | `CLAUDE_CODE_AUTO_MODE_SERVER` | — auto mode uses OnlyBash's own risk checks |
 | `CLAUDE_CODE_AUTOMOUNT_ROOTS` | — Claude Code internals |
 | `CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS` | — Amazon Bedrock hosting is not offered |
@@ -565,4 +566,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-69 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+70 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

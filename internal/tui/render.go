@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -37,10 +38,17 @@ type Options struct {
 	// OpenDebug starts one (/debug). DaemonLog is the per-user daemon's log.
 	DebugLog, DaemonLog string
 	OpenDebug           func() (path string, err error)
-	PrintResult         bool
-	OutputFormat        string // with PrintResult: "text" (default), "json" or "stream-json"
-	Verbose             bool   // with PrintResult and text output: running commands' new output lines on Err
-	InputFormat         string // with PrintResult: "stream-json" reads user messages from stdin
+	// AskToMove asks, for /cd, whether the person trusts dir. With no in it
+	// says yes only when there is nothing to ask. CameFrom is the client that
+	// moved the conversation here.
+	AskToMove func(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err error)
+	CameFrom  *MovedError
+	// TrySandbox runs a command in the sandbox and says why it cannot.
+	TrySandbox   func(ctx context.Context) error
+	PrintResult  bool
+	OutputFormat string // with PrintResult: "text" (default), "json" or "stream-json"
+	Verbose      bool   // with PrintResult and text output: running commands' new output lines on Err
+	InputFormat  string // with PrintResult: "stream-json" reads user messages from stdin
 	// SystemPrompt replaces OnlyBash's system prompt for this conversation;
 	// AppendSystemPrompt is added after it (Claude Code's flags).
 	SystemPrompt       string
@@ -87,16 +95,17 @@ type Options struct {
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
 	// (PRD-075); they come from the environment onlybash was started in.
 	SkipCriticalRm, SkipMountedRm bool
-	MentionsOff                   bool   // @file names a file and does not bring it along
-	PromptArgument                string // the part of InitialPrompt that was not piped in
-	StatusLineCommand             string // statusLine setting: its output shows under the footer
-	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
-	NoLocalModels                 bool   // localModelDetection: false
-	ScreenReader                  string // screen reader mode, by what it was turned on: flag, env or settings
-	ReduceMotion                  bool   // prefersReducedMotion setting
-	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt
+	MentionsOff                   bool              // @file names a file and does not bring it along
+	PromptArgument                string            // the part of InitialPrompt that was not piped in
+	StatusLine                    config.StatusLine // its command's output shows under the footer
+	Worktree                      *StatusWorktree   // --worktree
+	DataDir                       string            // the local server's, "" for another computer's
+	NotifChannel                  string            // preferredNotifChannel setting (PRD-072)
+	NoLocalModels                 bool              // localModelDetection: false
+	ScreenReader                  string            // screen reader mode, by what it was turned on: flag, env or settings
+	ReduceMotion                  bool              // prefersReducedMotion setting
+	EditorMode                    string            // editorMode setting: "vim" for vim keys in the prompt
 	VimRemaps                     map[string]string
-	HideVimIndicator              bool   // statusLine.hideVimModeIndicator
 	PromptColor                   string // /color: the prompt bar's ANSI colour ("" dim)
 	ReplayUserMessages            bool   // stream-json input: echo each user line (--replay-user-messages)
 	replay                        map[string]any
@@ -740,8 +749,11 @@ func renderInputFrame(o *Options, lines []string, width int, fs footerState, tit
 	} else {
 		b.WriteString(renderFooter(o, fs, width))
 	}
-	if fs.Status != "" {
-		b.WriteString("  " + fitWidth(fs.Status, max(1, width-3)) + "\n")
+	for _, row := range fs.Status {
+		if row = ansi.Truncate(row, max(1, width-3-2*fs.StatusPad), "…"); strings.Contains(row, "\x1b") {
+			row += ansi.ResetStyle
+		}
+		b.WriteString("  " + strings.Repeat(" ", fs.StatusPad) + row + "\n")
 	}
 	return b.String()
 }
@@ -770,8 +782,10 @@ type footerState struct {
 	Hint string
 	// Shells counts running background shells: "· 1 shell · ↓ to manage".
 	Shells int
-	// Status is the statusLine command's output, shown under the footer.
-	Status string
+	// Status is the statusLine command's output, shown under the footer, and
+	// StatusPad its padding.
+	Status    []string
+	StatusPad int
 	// BgFocus: ↓ focused that count ("enter to view tasks").
 	BgFocus bool
 	// Vim is vim mode's "-- INSERT --", before the rest.

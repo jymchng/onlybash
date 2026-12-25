@@ -100,12 +100,12 @@ const safeModeNote = "Safe mode: your instruction files, skills, plugins, hooks,
 
 // managedStatusLine is the status line of the managed settings, which safe
 // mode keeps.
-func managedStatusLine() (command string, hideVim bool) {
+func managedStatusLine() config.StatusLine {
 	s := config.ManagedOnly()
 	if s.StatusLine == nil || s.StatusLine.Type != "" && s.StatusLine.Type != "command" {
-		return "", false
+		return config.StatusLine{}
 	}
-	return s.StatusLine.Command, s.StatusLine.HideVimModeIndicator
+	return *s.StatusLine
 }
 
 // toolNote names the words of --tools that are no tool: they are left out, and

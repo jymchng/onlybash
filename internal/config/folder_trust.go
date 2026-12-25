@@ -48,6 +48,8 @@ type folderTrust struct {
 	Repository bool `json:"repository,omitempty"` // trusted as a git repository, whatever its settings
 
 	OutsideImports *bool `json:"outside_imports,omitempty"` // whether its instruction files may import files from outside
+
+	Sandbox Choice `json:"sandbox,omitempty"` // for commands of the project (/sandbox)
 }
 
 type folderTrusts struct {
@@ -107,7 +109,7 @@ func changeFolderTrust(folder string, edit func(*folderTrust)) error {
 			edit(f)
 			f.At = time.Now().UTC().Truncate(time.Second)
 			s.Folders = slices.DeleteFunc(s.Folders, func(f folderTrust) bool {
-				return len(f.Hashes) == 0 && f.Refused == "" && !f.Repository && f.OutsideImports == nil
+				return len(f.Hashes) == 0 && f.Refused == "" && !f.Repository && f.OutsideImports == nil && f.Sandbox == ""
 			})
 			return s, nil
 		})

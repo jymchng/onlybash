@@ -46,7 +46,7 @@ Cards and the names P11 to P24 are explained under
 | `/branch` | same | `internal/tui/session_cmds.go` |
 | `/btw` | same | `internal/tui/side_cmds.go` |
 | `/bug`, `/feedback` | missing | nowhere to send a report to; P24 |
-| `/cd` | missing | P15 |
+| `/cd` | partly | the client starts again in the folder, on the same conversation (`cmd/onlybash/cli_cd.go`); Tab does not complete folders; `CwdChanged` hooks do not run |
 | `/changelog`, `/release-notes` | same | `internal/tui/changelog_panel.go` |
 | `/clear`, `/reset`, `/new` | same | with a name for the one before ([Starting a new conversation](tui.md#starting-a-new-conversation)) |
 | `/code-review`, `/review` | partly | levels, `--fix`, branch, commits and paths; no `ultra`, `--comment`, `--max-findings` or pull request number; the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
@@ -93,7 +93,7 @@ Cards and the names P11 to P24 are explained under
 | `/resume`, `/continue` | partly | with the picker; no archive |
 | `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; the prompts are a numbered list (`/rewind n`), not one to walk with the arrows |
 | `/run`, `/verify`, `/run-skill-generator` | missing | P19 |
-| `/sandbox` | missing | settings and `onlybash sandbox`; P15 |
+| `/sandbox` | partly | the three modes, kept for the project but in your own folder, and only stricter than the settings (`internal/config/sandbox_choice.go`); a missing sandbox is named in the panel, not on a Dependencies tab; no Overrides and Config tabs |
 | `/schedule` | on purpose | prompts on this machine, not in Anthropic's cloud (PRD-063) |
 | `/security-review` | same | |
 | `/simplify` | missing | P19 |
@@ -281,7 +281,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `enabledMcpjsonServers`, `disabledMcpjsonServers`, `enableAllProjectMcpServers` | same | an approval ends when the server changes |
 | `enabledPlugins`, `extraKnownMarketplaces` | on purpose | a project only suggests (**repository**) |
 | `autoMemoryEnabled`, `autoMemoryDirectory`, `disableSkillShellExecution`, `preferredNotifChannel` | same | |
-| `statusLine` | partly | fewer fields, see [Keys and screen](#keys-and-screen) |
+| `statusLine` | same | [Status line](tui.md#status-line) |
 | restrictions that are only listed as ignored: `deniedModels`, `maxEffortLevel`, `enforceAvailableModels`, `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `strictKnownMarketplaces`, `blockedMarketplaces`, `strictPluginOnlyCustomization`, `disableBundledSkills`, `requiredMinimumVersion`, `requiredMaximumVersion` | missing | most of them run; card 393 |
 | `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | on purpose | a project's lists can only limit (`internal/hooks/http_test.go`) |
 | `attribution`, `includeCoAuthoredBy` | partly | OnlyBash adds no line by default; what is set is an instruction to the model (`internal/config/claude_settings_test.go`) |
@@ -327,7 +327,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `!` in a path rule | missing | P20 |
 | `WebFetch(domain:…)`, `mcp__server__*` | same | |
 | `Skill(…)`, `Agent(…)`, `Tool(parameter:value)` | partly | no `Agent(model:…)` (`internal/runtime/rules_call.go`) |
-| `Cd(…)` | missing | there is no `/cd`; P15 |
+| `Cd(…)` | same | `internal/runtime/cd_rules.go`; [permissions](configuration.md#where-cd-may-go) |
 | dangerous removals | same | [Dangerous removals](configuration.md#dangerous-removals) |
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
 | trusting a folder | partly | asked only in a git repository ([Trusting a folder](configuration.md#trusting-a-folder)) |
@@ -431,7 +431,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
 | `keybindings.json` | partly | the contexts Global, Chat, Autocomplete and HistorySearch, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
-| status line: session, folder, model, version, cost, vim mode | partly | `internal/tui/statusline.go`; missing are `session_name`, `transcript_path`, `prompt_id`, `output_style`, `effort`, `agent`, `pr`, `worktree`, `prompt_cache`, `rate_limits`, and most documented names in `context_window` and `cost`; P16 |
+| status line | partly | no `rate_limits`, `agent`, GitLab merge requests or counts of cache misses; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
 | screen reader, reduced motion, colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
 | editor extensions | missing | P23 |
@@ -468,8 +468,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P11 | options and parts of plugins |
 | P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
-| P15 | small commands: `/cd`, `/sandbox` |
-| P16 | status line fields, themes, screen settings |
+| P16 | themes, screen settings |
 | P17 | PDF files and notebooks |
 | P18 | small flags, settings and memory files |
 | P19 | bundled skills: `/simplify`, `/verify`, `/batch` and others |

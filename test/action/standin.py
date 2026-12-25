@@ -26,7 +26,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         text = json.dumps(last)
         if "fail please" in text:
             return self.answer(400, "application/json", {"error": {"message": "::error::from outside"}})
-        if last["role"] == "tool":
+        if "call_to_judge" in text:  # auto mode's judge
+            message = {"content": '{"decision": "allow"}'}
+        elif last["role"] == "tool":
             message = {"content": "bash said: " + text}
         elif "say your key" in text:
             message = {"content": key}

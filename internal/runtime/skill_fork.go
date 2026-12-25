@@ -80,6 +80,9 @@ func (e *EngineImpl) skillInFork(ctx context.Context, cfg *Config, ws *Workspace
 	if _, r := e.permitCall(context.WithValue(ctx, hookedCallKey{}, hookedCall{}), cfg, model.ToolCall{Name: "task", Arguments: string(call)}); r != nil {
 		return *r
 	}
+	if r := e.permitAgent(ctx, cfg, agent, "The skill "+strings.TrimSpace("/"+sk.Name+" "+args)); r != nil {
+		return *r
+	}
 	answer, err := e.runForked(ctx, cfg, ws, tools, sk, args)
 	if err != nil {
 		return errorResult("%v", err)

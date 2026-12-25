@@ -302,6 +302,8 @@ note that nothing was run for it.
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
 | `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh. `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level, or with `status`, it says the level and where it comes from |
 | `/add-dir <path>` | Let the file tools use another folder from the next turn |
+| `/cd <path>` | Go on with the conversation in another folder, with its settings and rules ([Cd rules](configuration.md#where-cd-may-go)) |
+| `/sandbox [auto-allow\|regular\|off]` | Run this project's commands in the [command sandbox](configuration.md#command-sandbox), or not |
 | `/copy [n]` | Copy the latest answer (or the nth latest) to the clipboard |
 | `/clear [name]`, `/reset`, `/new` | Start a new conversation with an empty context; the earlier one stays in `/resume` |
 | `/exit`, `/quit` | Exit OnlyBash |

@@ -1,0 +1,44 @@
+
+[38;5;205m● [39mBash[38;5;245m(pwd)[39m
+  [38;5;245m⎿ [39m [38;5;245m/tmp/run-2/other[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe tool said:
+  {"duration_ms":19,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"/tmp/
+  run-2/other\n","timed_out":false}
+
+[38;5;245m✻ Pondered for 0s · 240 tokens
+
+[38;5;205m[48;5;236m❯ [39m/sandbox regular [49m
+[38;5;245m  ⎿  ✓ Sandbox enabled with regular bash permissions[39m
+     [38;5;245mIt counts from the next turn, in every conversation in[39m
+     [38;5;245mthis project.[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: python3 -c
+  'open("/tmp/run-2/home/x", chr(119))'
+
+[38;5;205m[49m● [39mBash[38;5;245m(python3 -c 'open("/tmp/run-2/h…)
+[39m  [38;5;245m⎿ [39m [38;5;203mError: Exit code 1[39m
+     [38;5;203mTraceback (most recent call last):[39m
+     [38;5;203m  File "<string>", line 1, in <module>[39m
+     [38;5;203m    open("/tmp/run-2/home/x",[39m
+         [38;5;203mchr(119))[39m
+     [38;5;203m    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[39m         [38;5;203m^^^^^[39m
+     [38;5;203mOSError: [Errno 30] Read-only file system:[39m
+     [38;5;203m'/tmp/run-2/home/x'[39m
+[38;5;245mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe tool said:
+  {"duration_ms":387,"exit_code":1,"ok":true,"output_truncat
+  ed":false,"sandbox":{"likely_denied":true,"mode":"workspac
+  e-write","network":false},"stderr":"Traceback (most recent
+  call last):\n File \"\u0
+
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

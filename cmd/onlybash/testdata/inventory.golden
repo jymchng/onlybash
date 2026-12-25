@@ -79,6 +79,15 @@ settings:
   autoCompactTokens
   autoMemoryDirectory
   autoMemoryEnabled
+  autoMode.allow[]
+  autoMode.allow[].
+  autoMode.classifyAllShell
+  autoMode.environment[]
+  autoMode.environment[].
+  autoMode.hard_deny[]
+  autoMode.hard_deny[].
+  autoMode.soft_deny[]
+  autoMode.soft_deny[].
   availableModels[]
   availableModels[].
   axScreenReader
@@ -128,6 +137,7 @@ settings:
   fileSuggestion.command
   fileSuggestion.hideVimModeIndicator
   fileSuggestion.padding
+  fileSuggestion.refreshInterval
   fileSuggestion.type
   goalFlow.limits.maxGoalTextChars
   goalFlow.limits.maxGoals
@@ -304,6 +314,7 @@ settings:
   statusLine.command
   statusLine.hideVimModeIndicator
   statusLine.padding
+  statusLine.refreshInterval
   statusLine.type
   subagentWorktrees
   theme
