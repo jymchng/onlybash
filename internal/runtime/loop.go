@@ -654,6 +654,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if resp.EffortRefused != nil {
 			usage["effort_refused"] = true
 		}
+		if st.tools.onDemand != nil {
+			usage["mcp_on_demand"] = true
+		}
 		if cfg.ContextWindow > 0 {
 			usage["context_window"] = cfg.ContextWindow
 		}
@@ -1066,6 +1069,7 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 	}
 	text := BuildTurnContext(PromptContext{
 		Ultracode:      ultra,
+		Servers:        st.notes.servers(st.tr, len(msgs)-1, cfg.MCPServers),
 		Todos:          st.ws.Todos(),
 		Budget:         st.meter.Snapshot(now),
 		SpendUnknown:   st.spendUnmeasured(cfg),

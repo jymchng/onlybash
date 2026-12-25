@@ -390,6 +390,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(t)
 	}
 	cfg.ExternalTools = agentExternalTools(cfg)
+	e.deferMCP(cfg, tr)
 	for _, x := range cfg.ExternalTools {
 		if !x.OnDemand && !r.has(x.Schema.Name) { // built-ins keep their names
 			r.register(e.externalTool(cfg, ws, x))

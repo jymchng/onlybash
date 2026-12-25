@@ -27,6 +27,7 @@ type contextPart struct {
 type contextFacts struct {
 	files   []contextPart // instruction files
 	servers []contextPart // MCP servers whose tools are in every request, with the number of tools
+	named   bool          // MCP tools were sent by name
 	results []contextPart // tool results, the largest first
 	mcp     int           // tokens of all MCP tools
 }
@@ -48,7 +49,7 @@ func (m *model) contextDetails(command, text string, limit int, all bool) tea.Cm
 		}
 	}
 	slices.SortFunc(facts.servers, largestFirst)
-	facts.mcp = m.partTokens("mcp_tools")
+	facts.mcp, facts.named = m.partTokens("mcp_tools"), m.ctxOnDemand
 	if !m.opts.RemoteServer {
 		loaded, _, _, _ := m.projectInstructions(projectDir(&m.opts))
 		for _, l := range loaded {
@@ -134,7 +135,11 @@ func (f *contextFacts) text(used, limit int, all bool) string {
 			}
 		}
 		if len(f.servers) > 0 {
-			b.WriteString("\n\nMCP servers with tools in every request · " + size(f.mcp))
+			about := "MCP servers with tools in every request"
+			if f.named {
+				about = "MCP servers, their tools loaded when one is needed"
+			}
+			b.WriteString("\n\n" + about + " · " + size(f.mcp))
 			for _, p := range f.servers {
 				b.WriteString("\n" + termtext.Printable(p.name) + " · " + plural(p.tokens, "tool", "tools"))
 			}
