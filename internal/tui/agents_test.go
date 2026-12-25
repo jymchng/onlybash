@@ -626,6 +626,38 @@ func TestHubRenameAndReply(t *testing.T) {
 	}
 }
 
+// The conversation one is in can be named from the hub, before its first
+// message too; the input rule follows.
+func TestHubRenameCurrent(t *testing.T) {
+	t.Parallel()
+	for _, id := range []string{"", "ses_1"} {
+		m := agentModel()
+		m.width, m.height, m.sessionID = 100, 40, id
+		rows := func() []hubSession { return []hubSession{{Current: true, SessionID: id}} }
+		m = update(t, m, agentHubLoadedMsg{sessions: rows()}, tea.KeyMsg{Type: tea.KeyCtrlR})
+		if !m.overlay.renaming || m.overlay.renameText != "" {
+			t.Fatalf("%q: rename: %+v", id, m.overlay)
+		}
+		m = update(t, m, keyMsg("tidy"), tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}, keyMsg("shop"), tea.KeyMsg{Type: tea.KeyEnter})
+		if m.opts.SessionTitle != "tidy shop" || hubDisplayName(m.overlay.sessions[0]) != "tidy shop" {
+			t.Fatalf("%q: title %q, row %+v", id, m.opts.SessionTitle, m.overlay.sessions[0])
+		}
+		if id == "" {
+			if m.pendingTitle != "tidy shop" {
+				t.Fatalf("the new session will not get the name: %q", m.pendingTitle)
+			}
+			m = update(t, m, agentHubLoadedMsg{sessions: rows(), refresh: true})
+			if v := m.View(); !strings.Contains(v, "tidy shop") {
+				t.Fatalf("gone with the refresh:\n%s", v)
+			}
+		}
+		m = update(t, m, tea.KeyMsg{Type: tea.KeyEsc})
+		if v := m.View(); m.overlay != nil || !strings.Contains(v, "tidy shop") {
+			t.Fatalf("%q: not on the input rule:\n%s", id, v)
+		}
+	}
+}
+
 func TestHubOpenSurvivesRefresh(t *testing.T) {
 	for _, key := range []tea.KeyType{tea.KeyEnter, tea.KeyRight} {
 		m := agentModel()
