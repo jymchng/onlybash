@@ -28,7 +28,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash auth`, `auth login PROVIDER`, `auth logout PROVIDER` | Credentials; `login codex` signs in with OAuth | [configuration.md](configuration.md) |
 | `onlybash config`, `config init\|providers\|add-provider\|get\|set\|unset\|check\|env\|path` | Settings, the starter file, providers and environment variables; `check` validates every file | [configuration.md](configuration.md#editing-from-the-command-line) |
 | `onlybash sandbox [--mode M] -- CMD…` | Run one command as an agent's command runs in the command sandbox; returns its exit code | [configuration.md](configuration.md#command-sandbox) |
-| `onlybash mcp list\|get\|status\|add\|add-json\|remove\|approve\|deny\|login\|logout` | MCP servers, as `claude mcp` | [skills-and-mcp.md](skills-and-mcp.md) |
+| `onlybash mcp list\|get\|status\|add\|add-json\|add-from-claude-desktop\|serve\|remove\|approve\|deny\|login\|logout` | MCP servers, as `claude mcp` | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash plugin list\|install\|uninstall\|configure\|enable\|disable\|update\|validate`, `plugin marketplace list\|add\|update\|remove` | Plugins and marketplaces, as `claude plugin` | [plugins.md](plugins.md) |
 | `onlybash trust [--hash HASH\|--revoke] [FOLDER]` | Say whether you trust a git repository, or outside git a folder's own `settings.local.json`, and whether its instruction files may import files from outside | [configuration.md](configuration.md#trusting-a-folder) |
 | `onlybash hooks list\|approve\|deny\|revoke` | Command hooks of this folder and your decision about them | [configuration.md](configuration.md#hooks) |

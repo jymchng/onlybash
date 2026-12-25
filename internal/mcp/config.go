@@ -14,9 +14,9 @@
 // approved, because a cloned repository must not be able to run commands on
 // its own: see Approved.
 //
-// The client speaks JSON-RPC 2.0 over stdio (newline-delimited) and over
-// Streamable HTTP (JSON or SSE responses, Mcp-Session-Id), standard library
-// only.
+// The client speaks JSON-RPC 2.0 over stdio (newline-delimited), over
+// Streamable HTTP (JSON or SSE responses, Mcp-Session-Id) and over WebSocket,
+// standard library only.
 package mcp
 
 import (
@@ -45,6 +45,7 @@ const (
 	TypeStdio = "stdio"
 	TypeHTTP  = "http"
 	TypeSSE   = "sse"
+	TypeWS    = "ws"
 )
 
 // Scope says where a server is configured.
@@ -90,7 +91,7 @@ func ParseConfigArg(arg, dir string) (map[string]ServerConfig, error) {
 
 // ServerConfig is one server entry.
 type ServerConfig struct {
-	// Type is stdio, http or sse; empty means stdio when Command is set and
+	// Type is stdio, http, sse or ws; empty means stdio when Command is set and
 	// http when URL is.
 	Type    string            `json:"type,omitempty"`
 	Command string            `json:"command,omitempty"`
@@ -164,8 +165,15 @@ func (c ServerConfig) Validate() error {
 		if c.URL == "" {
 			return errs.Errorf("%s server needs a url", c.Transport())
 		}
+	case TypeWS:
+		switch {
+		case c.URL == "":
+			return errors.New("ws server needs a url")
+		case c.OAuthEnabled():
+			return errors.New("a ws server cannot sign in with OAuth: give it a token in headers or by headersHelper, or use its http address")
+		}
 	default:
-		return errs.Errorf("unknown transport %q (want stdio, http or sse)", c.Type)
+		return errs.Errorf("unknown transport %q (want stdio, http, sse or ws)", c.Type)
 	}
 	return nil
 }

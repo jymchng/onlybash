@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // Server states reported by Status.
@@ -61,6 +62,9 @@ type Status struct {
 	// Resources and Prompts are what a person can mention and run.
 	Resources []Resource `json:"resources,omitempty"`
 	Prompts   []Prompt   `json:"prompts,omitempty"`
+	// Skills are the server's, and SkillProblems says why some are left out.
+	Skills        []skills.Skill `json:"skills,omitempty"`
+	SkillProblems []string       `json:"skill_problems,omitempty"`
 	// Live is the connected server.
 	Live *Live `json:"-"`
 }
@@ -188,6 +192,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				return
 			}
 			live.lost = func(ctx context.Context, err error) { m.lost(ctx, key, c, err) }
+			statuses[i].Skills, statuses[i].SkillProblems = live.offeredSkills(&e), live.problems
 			statuses[i].Live, statuses[i].Prompts = &live, live.Prompts
 			for _, r := range live.Resources {
 				if Mentionable(r.URI) {
@@ -256,6 +261,9 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.client != nil && c.client.gone() {
+		c.client = nil
+	}
 	if c.client != nil {
 		return c, key, nil
 	}
@@ -305,6 +313,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 func (m *Manager) live(ctx context.Context, name string, client *Client) Live {
 	l := Live{Name: name, Reads: client.has["resources"] != nil, client: client, timeout: m.timeout()}
 	l.Resources, l.Prompts = client.offers(ctx)
+	l.skills, l.problems = client.listSkills(ctx)
 	return l
 }
 

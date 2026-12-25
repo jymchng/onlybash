@@ -205,7 +205,9 @@ GET /v1/mcp?project_dir=/home/me/app
 `tool_loading` is `on-demand` for a server so configured and absent otherwise.
 A connected server has `resources` (`uri`, `name`, `description`, `mimeType`), those a
 person can mention as `@name:uri`, and `prompts` (`name`, `description`, `arguments` with
-`name` and `required`), which run as `/name:prompt`; at most 1,000 of each.
+`name` and `required`), which run as `/name:prompt`; at most 1,000 of each. Its
+`skills` are as in `GET /v1/skills` with `"scope":"mcp"`, and `skill_problems` says why
+others are left out.
 `state` is `connected`, `failed`, `needs-approval`, `disabled` or `blocked` (by the settings; `error` says which). A project
 server has an `approval_hash`, what an approval of it covers; one that changed
 after its approval is `needs-approval` with the reason in `error`. A connected

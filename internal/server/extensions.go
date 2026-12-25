@@ -197,6 +197,13 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 	}
 	config.BlockMCP(dir, entries, flag) // those of --mcp-config and --plugin-dir too
 	bound, statuses := x.mcp.Tools(mcp.WithRoots(ctx, rootsFor(dir, md)), entries, serverDir(dir))
+	for i := range serverSkills(dir, flag, statuses) {
+		for _, sk := range statuses[i].Skills {
+			if _, taken := skills.Find(found, sk.Name); !taken { // a plugin's goes first
+				found = append(found, sk)
+			}
+		}
+	}
 	tools := make([]runtime.ExternalTool, 0, len(bound))
 	for _, b := range bound {
 		b := b
@@ -375,10 +382,24 @@ func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string) api.MCPL
 		x.mcp.Reconnect(entries, reconnect, serverDir(dir))
 	}
 	_, statuses := x.mcp.Tools(mcp.WithRoots(ctx, rootsFor(dir, map[string]string{ProjectDirKey: dir})), entries, serverDir(dir))
-	if statuses == nil {
+	if serverSkills(dir, nil, statuses); statuses == nil {
 		statuses = []mcp.Status{}
 	}
 	return api.MCPList{Servers: statuses}
+}
+
+// serverSkills applies the person's /skills choices to those of the servers.
+// When they cannot be read no skill is offered, as with the person's own.
+func serverSkills(dir string, flag *config.Settings, list []mcp.Status) []mcp.Status {
+	overrides, err := config.SkillOverrides(dir, flag)
+	for i := range list {
+		if err != nil {
+			list[i].Skills = nil
+		} else if len(list[i].Skills) > 0 {
+			list[i].Skills = skills.ApplyOverrides(list[i].Skills, overrides)
+		}
+	}
+	return list
 }
 
 func (x *extensions) close() error {

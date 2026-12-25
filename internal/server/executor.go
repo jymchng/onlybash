@@ -527,6 +527,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		if !custom {
 			runSkills = nil
 		}
+		if !s.ext.typedHere(task) {
+			untypedSkills(runSkills)
+		}
 		if task.Metadata[core.MetaReminder] != "" {
 			runSkills = reminderSkills(runSkills)
 		}

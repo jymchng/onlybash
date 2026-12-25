@@ -29,7 +29,7 @@ var commandWords = map[string][]string{
 	"task":      {"submit", "get", "list", "watch", "cancel", "result"},
 	"auth":      {"status", "login", "logout"},
 	"config":    {"path", "providers", "init", "env", "set", "unset", "get", "check", "add-provider"},
-	"mcp":       {"list", "get", "add", "add-json", "remove", "approve", "deny", "login", "logout"},
+	"mcp":       {"list", "get", "add", "add-json", "add-from-claude-desktop", "serve", "remove", "approve", "deny", "login", "logout"},
 	"hooks":     {"list", "approve", "deny", "revoke"},
 	"skills":    {"list", "path"},
 	"remote":    {"list", "test", "login", "add"},
