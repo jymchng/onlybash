@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/pin"
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -122,6 +123,9 @@ func projectKey(dir string) string {
 // mainCheckout resolves a worktree's .git file. The repository must name the
 // worktree back, so a downloaded folder cannot pass as an approved project.
 func mainCheckout(worktree, gitFile string) string {
+	if pin.OfPullRequest(worktree) {
+		return ""
+	}
 	dir, ok := strings.CutPrefix(strings.TrimSpace(gitFile), "gitdir: ")
 	if !ok {
 		return ""

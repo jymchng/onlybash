@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/…
+
+  1 project hook needs approval · /hooks
+
+  1 project MCP server needs approval · /mcp
+
+❯ run: git log --oneline -1
+
+● Bash(git log --oneline -1)
+  ⎿  f3665dd the pull request
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":103,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":"f3665dd the pull
+  request\n","timed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
