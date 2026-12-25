@@ -843,9 +843,9 @@ func (c *Client) ListHooks(ctx context.Context, projectDir string) (*HookList, e
 
 // ListMCP returns the MCP servers configured for projectDir and their live
 // state; the server connects each one to report it.
-func (c *Client) ListMCP(ctx context.Context, projectDir string) (*MCPList, error) {
+func (c *Client) ListMCP(ctx context.Context, projectDir string, pluginDirs ...string) (*MCPList, error) {
 	var out MCPList
-	if err := c.do(ctx, "GET", "/v1/mcp?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
+	if err := c.do(ctx, "GET", "/v1/mcp?"+extensionQuery(projectDir, pluginDirs).Encode(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -853,9 +853,9 @@ func (c *Client) ListMCP(ctx context.Context, projectDir string) (*MCPList, erro
 
 // ReconnectMCP is ListMCP after connecting again to a server, or for "all" to
 // those that are not connected.
-func (c *Client) ReconnectMCP(ctx context.Context, projectDir, server string) (*MCPList, error) {
+func (c *Client) ReconnectMCP(ctx context.Context, projectDir, server string, pluginDirs ...string) (*MCPList, error) {
 	var out MCPList
-	if err := c.do(ctx, "POST", "/v1/mcp/"+url.PathEscape(server)+"/reconnect?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
+	if err := c.do(ctx, "POST", "/v1/mcp/"+url.PathEscape(server)+"/reconnect?"+extensionQuery(projectDir, pluginDirs).Encode(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

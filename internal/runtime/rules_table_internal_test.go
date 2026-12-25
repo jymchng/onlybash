@@ -55,7 +55,7 @@ var ruleTable = []ruleCase{
 	{"allow", "mcp__gh__g*", "mcp__gh__get", "{}", true, true},
 	{"allow", "mcp__gh__get(repo:x)", "mcp__gh__get", `{"repo":"y"}`, false, false},
 	{"deny", "mcp__gh__get(repo:x)", "mcp__gh__get", `{"repo":"x"}`, true, true},
-	{"deny", "mcp__gh__get(repo:x)", "mcp__gh__get", `{"repo":"y"}`, false, true}, // the parameter is not read: every call
+	{"deny", "mcp__gh__get(repo:x)", "mcp__gh__get", `{"repo":"y"}`, false, false},
 	{"deny", "Bash", offered, "bash", true, true},
 	{"deny", "Bash(*)", offered, "bash", true, true},
 	{"deny", "Bash(*)", "bash", "ls", true, true},
