@@ -3404,6 +3404,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 	var tools int
 	var names []string
 	var withheld withheldNote
+	var waiting waitingNote
 	var live *LiveOutput
 	if opts.PrintResult && opts.Verbose {
 		live = NewLiveOutput(opts.Err)
@@ -3420,6 +3421,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 			return nil
 		}
 		withheld.see(opts, ev)
+		waiting.see(opts, ev)
 		live.See(ev)
 		if sessionID == "" {
 			sessionID = ev.SessionID
