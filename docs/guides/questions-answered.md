@@ -437,6 +437,19 @@ on only when you raise the setting. The models you use need a price
 (`modelPricing`, or one the provider publishes). See
 [configuration.md](../configuration.md#budgets).
 
+## How do I delete everything OnlyBash keeps about one project?
+
+```sh
+onlybash purge ~/work/my-app --dry-run
+onlybash purge ~/work/my-app
+```
+
+The first lists it: conversations, snapshots, logs, memory, typed prompts, and your
+answers about trust and hooks. The second lists it and asks. The project's own files
+are never touched, and nothing is deleted while one of its sessions runs or is open.
+What stays, and why:
+[Deleting what is kept about a project](../configuration.md#deleting-what-is-kept-about-a-project).
+
 <a id="repository-trust"></a>
 ## How do I have old conversations deleted?
 

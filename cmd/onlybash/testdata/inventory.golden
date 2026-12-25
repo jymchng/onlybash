@@ -20,6 +20,7 @@ commands:
   mcp
   msg
   plugin
+  purge
   release-notes
   remote
   respawn
@@ -376,6 +377,7 @@ usage:
     sockets    List sessions with their control sockets
     remote     Name and check other OnlyBash servers (list, test, login, add); <host>:<name> reaches their sessions
     cleanup    List the old conversations that will be deleted (--dry-run; setting cleanupPeriodDays)
+    purge PATH  Delete what OnlyBash keeps about one project (--dry-run, --yes, --interactive)
     usage      Show what was spent per day, project and model (--days N, --json)
     schedule   Start prompts at a time or repeatedly (add, list, show, pause, resume, run, rm)
     update     Install the latest release (--check to only look)
