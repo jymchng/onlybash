@@ -9,6 +9,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/pin"
 )
 
 // Dir is where worktrees are, in the repository they are of.
@@ -118,7 +119,12 @@ func Add(ctx context.Context, dir, name string, o Options) (*Tree, error) {
 		t.Base = ""
 	}
 	t.place(ctx, dir)
-	if note := includeNote(copyIncluded(ctx, top, t.Path)); note != "" {
+	if pin.OfPullRequest(t.Path) {
+		// They may hold secrets, and its code may be a stranger's.
+		if _, err := os.Lstat(filepath.Join(top, includeFile)); err == nil {
+			t.Notes = append(t.Notes, "The files that "+includeFile+" names were not copied, because this is somebody's pull request. Copy what you need yourself.")
+		}
+	} else if note := includeNote(copyIncluded(ctx, top, t.Path)); note != "" {
 		t.Notes = append(t.Notes, note)
 	}
 	if note := filterNote(ctx, top); note != "" {

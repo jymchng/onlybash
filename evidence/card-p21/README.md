@@ -12,3 +12,5 @@ The real program in tmux with a stand-in model, at 100 and 60 columns. `cat` an 
 | 06 | Quitting with work in a worktree of `--worktree` asks; the line above says where it started |
 | 07 | Enter keeps it, and says how to go on there |
 | 08 | A clean one goes by itself |
+| 09 | `--worktree "#7"`: files of `.worktreeinclude` are not copied into a pull request's worktree (paths shortened) |
+| 10 | Quitting there with work in it asks |
