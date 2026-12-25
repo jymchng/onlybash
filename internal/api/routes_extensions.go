@@ -49,7 +49,7 @@ type Extensions interface {
 	Skills(ctx context.Context, projectDir, session string, pluginDirs []string) SkillList
 	// MCP connects again first to the server called reconnect, or for "all"
 	// to those that are not connected.
-	MCP(ctx context.Context, projectDir, reconnect string) MCPList
+	MCP(ctx context.Context, projectDir, reconnect string, pluginDirs []string) MCPList
 	AgentDefinitions(ctx context.Context, projectDir string, pluginDirs []string) AgentDefinitionList
 	Hooks(ctx context.Context, projectDir string) HookList
 }
@@ -84,7 +84,8 @@ func (s *Server) mountExtensionRoutes(r chi.Router) {
 	servers := func(w http.ResponseWriter, r *http.Request) {
 		out := MCPList{Servers: []mcp.Status{}}
 		if s.extensions != nil {
-			out = s.extensions.MCP(r.Context(), r.URL.Query().Get("project_dir"), chi.URLParam(r, "server"))
+			q := r.URL.Query()
+			out = s.extensions.MCP(r.Context(), q.Get("project_dir"), chi.URLParam(r, "server"), q["plugin_dir"])
 		}
 		writeJSON(w, http.StatusOK, out)
 	}

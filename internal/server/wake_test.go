@@ -26,6 +26,8 @@ import (
 type fnProvider struct {
 	fn     func(ctx context.Context, req model.Request) (*model.Response, error)
 	judged func(facts string) // sees what the judge gets
+	// verdict is the judge's answer; nil allows everything.
+	verdict func(facts string) string
 }
 
 func (p *fnProvider) Name() string { return "fake" }
@@ -33,6 +35,9 @@ func (p *fnProvider) Complete(ctx context.Context, req model.Request) (*model.Re
 	if req.Judge {
 		if p.judged != nil {
 			p.judged(req.Messages[0].Content)
+		}
+		if p.verdict != nil {
+			return say(p.verdict(req.Messages[0].Content))
 		}
 		return model.JudgeAllows()
 	}

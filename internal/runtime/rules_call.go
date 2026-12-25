@@ -108,6 +108,69 @@ func nameMatches(spec, name string) bool {
 	return globMatch(base, name) || globMatch(base, short) || any && strings.HasPrefix(name, base+":")
 }
 
+// paramMatches reports whether a deny or ask rule for one parameter of an MCP
+// tool, "name:value", is about a call with this input, as Claude Code
+// documents it: case does not count, one element of a list is enough, and an
+// object always matches. What cannot be read matches too.
+func paramMatches(spec, input string) bool {
+	key, want, ok := strings.Cut(spec, ":")
+	key, want = strings.TrimSpace(key), strings.ToLower(strings.TrimSpace(want))
+	dec := json.NewDecoder(strings.NewReader(input))
+	dec.UseNumber()
+	if t, err := dec.Token(); !ok || key == "" || err != nil || t != json.Delim('{') {
+		return true
+	}
+	// Entry by entry: a server may take either of two with the same name.
+	for dec.More() {
+		name, err := dec.Token()
+		var v any
+		if err != nil || dec.Decode(&v) != nil {
+			return true
+		}
+		if s, _ := name.(string); strings.EqualFold(strings.TrimSpace(s), key) && valueMatches(want, v) {
+			return true
+		}
+	}
+	return false
+}
+
+// valueMatches compares a value with a pattern in lower case.
+func valueMatches(want string, v any) bool {
+	switch v := v.(type) {
+	case string:
+		s := strings.ToLower(v)
+		return globMatch(want, s) || globMatch(want, strings.TrimSpace(s))
+	case json.Number:
+		if globMatch(want, strings.ToLower(v.String())) {
+			return true
+		}
+		n, err := v.Float64() // 5.0 and 5e0 are 5
+		return err != nil || globMatch(want, strconv.FormatFloat(n, 'f', -1, 64))
+	case bool:
+		return globMatch(want, strconv.FormatBool(v))
+	case nil:
+		return globMatch(want, "null")
+	case []any:
+		return slices.ContainsFunc(v, func(e any) bool {
+			if _, ok := e.([]any); ok {
+				return true
+			}
+			return valueMatches(want, e)
+		})
+	}
+	return true
+}
+
+// asksParam reports whether an ask rule for one parameter names this call of
+// an MCP tool.
+func (r *PermissionRules) asksParam(tool, input string) bool {
+	return r != nil && slices.ContainsFunc(r.Ask, func(rule string) bool {
+		name, spec, _ := strings.Cut(strings.TrimSpace(rule), "(")
+		spec = strings.TrimSpace(strings.TrimSuffix(spec, ")"))
+		return spec != "" && spec != "*" && strings.HasPrefix(name, "mcp__") && ruleMatches(rule, tool, input, "", ruleAsk)
+	})
+}
+
 // calledName is the skill or the subagent a call is for.
 func calledName(tool string, args map[string]any) string {
 	switch tool {
