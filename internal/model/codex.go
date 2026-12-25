@@ -117,6 +117,9 @@ func (c *Codex) Complete(ctx context.Context, req Request) (*Response, error) {
 // CompleteStream performs one Responses API turn, passing each output text
 // delta to h.Text as it arrives.
 func (c *Codex) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
+	if msgs := withoutPDF(req.Messages, pdfNotTakenText); msgs != nil {
+		req.Messages = msgs
+	}
 	return withoutRefusedImages(c.cfg, req, func(req Request) (*Response, error) {
 		return withoutRefusedEffort(c.cfg, req, func(req Request) (*Response, error) { return c.completeStream(ctx, req, h) })
 	})

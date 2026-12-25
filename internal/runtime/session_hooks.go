@@ -27,6 +27,23 @@ const (
 	StartFork    = "fork"
 )
 
+// Triggers of the Setup hooks (--init, --maintenance).
+const (
+	SetupInit        = "init"
+	SetupMaintenance = "maintenance"
+)
+
+// setup runs the Setup hooks. As in Claude Code they decide nothing, and
+// what they say goes nowhere but into the events.
+func (e *EngineImpl) setup(ctx context.Context, cfg *Config) {
+	if cfg.Setup == "" || cfg.Hooks == nil || !cfg.Hooks.Matches(hooks.Setup, cfg.Setup, nil) {
+		return
+	}
+	req := e.hookRequest(cfg, hooks.Setup)
+	req.Kind = cfg.Setup
+	e.runHooks(ctx, cfg, req)
+}
+
 // ErrCompactBlocked is a compaction a PreCompact hook stopped.
 var ErrCompactBlocked = errors.New("a PreCompact hook stopped the compaction")
 

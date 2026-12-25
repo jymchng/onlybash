@@ -953,9 +953,9 @@ them. When the command's output outgrew the result, the complete output
 in `tool-output/<shell id>.log` in the session's state folder and the result
 names it in `output_path`; the `view_image` tool may open that folder, read-only.
 
-The `view_image` tool shows the model a picture. Its transcript entry, like that
+The `view_image` tool shows the model a picture, a PDF file or a notebook. Its transcript entry, like that
 of a prompt with pasted pictures, has
-`images: [{"sha256","media_type","width","height","bytes"}]`; the bytes are in
+`images: [{"sha256","media_type","width","height","bytes"}]`, with `pages` for a whole PDF file (`application/pdf`); the bytes are in
 `images/<sha256>` in the session's state folder, never in the transcript or in
 events.
 

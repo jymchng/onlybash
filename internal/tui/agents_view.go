@@ -490,6 +490,9 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 		if img, ok := obj["image"].(string); ok {
 			return "Viewed image " + str(obj["path"]) + " (" + img + ")", nil, nil, 0, false
 		}
+		if part, ok := obj["shown"].(string); ok {
+			return "Read " + str(obj["path"]) + " (" + part + ")", nil, nil, 0, false
+		}
 		if n, ok := obj["lines"].(float64); ok {
 			return fmt.Sprintf("Read %d %s", int(n), pluralWord(int(n), "line", "lines")), nil, nil, 0, false
 		}

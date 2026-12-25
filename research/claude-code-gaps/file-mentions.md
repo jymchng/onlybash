@@ -15,5 +15,6 @@ and its changelog. The installed Claude Code was not used.
 | `CLAUDE_CODE_DISABLE_FILE_MENTIONS=1` sends the paths with a note; ignored in project and local settings | `ONLYBASH_DISABLE_FILE_MENTIONS`, by the naming rule of docs/env-vars.md |
 | `@file#10-12` attaches those lines | Not done |
 | CLAUDE.md files of the mentioned file's folders are added | Not done |
+| Pictures, PDF files, notebooks | [pdf-and-notebooks.md](pdf-and-notebooks.md) |
 | `PreToolUse` hooks do not run for a mention | The same |
 | Pasted text, piped text: nothing is said | They bring nothing |

@@ -73,6 +73,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	var printResult, allowBypass, verbose bool
 	outputFormat, inputFormat := "text", "text"
 	var systemPromptFile, appendSystemPromptFile, agentsArg, autocompact string
+	given := runFlags{prompts: "host"} // agents and attach define no such flag
 	var systemPrompt, appendSystemPrompt, fallbackModel, jsonSchema, newSessionID, effort string
 	var maxTurns int
 	var allowedTools, disallowedTools toolRuleList
@@ -114,6 +115,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.Var(&debugFlag, "debug", "write API calls and events to ~/.onlybash/debug/; --debug=api,events or --debug='!events' filters")
 		fs.Var(&debugFlag, "d", "short for --debug")
 		fs.StringVar(&debugFile, "debug-file", "", "write the debug log to this file (turns --debug on)")
+		given.define(fs)
 		fs.StringVar(&promptTool, "permission-prompt-tool", "", "with --print: an MCP tool (mcp__server__tool) that answers permission prompts")
 		fs.StringVar(&settingSources, "setting-sources", "", "comma-separated settings files to use for permissions: user, project, local (managed settings always apply)")
 		fs.StringVar(&settingsArg, "settings", "", "a settings file or JSON string for this conversation, over the settings files")
@@ -218,6 +220,12 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		out, ok := termtext.File(stdout)
 		printResult = printResult || !ok || !terminalFile(out)
 	}
+	if given.initOnly {
+		if background || goalFlags.set() || prompt != "" || resume || latest {
+			return usageError(stderr, "--init-only starts no conversation: use it without a prompt, --bg, --goal-max, --resume and --continue")
+		}
+		printResult, prompt = true, "Setup"
+	}
 	var problem error
 	if systemPrompt, problem = withFile("system-prompt", systemPromptFile, systemPrompt); problem != nil {
 		return fail(stderr, problem)
@@ -225,9 +233,19 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	if appendSystemPrompt, problem = withFile("append-system-prompt", appendSystemPromptFile, appendSystemPrompt); problem != nil {
 		return fail(stderr, problem)
 	}
+	if given.safe = given.safe || !background && envvar.Truthy(envvar.SafeMode); given.safe {
+		statusLine = managedStatusLine()
+	}
+	if problem = given.check(printResult, outputFormat); problem != nil {
+		return fail(stderr, problem)
+	}
 	agents, agentNotes, problem := agentsFlag(agentsArg, printResult)
 	if problem != nil {
 		return fail(stderr, problem)
+	}
+	agentNotes = append(agentNotes, toolNote(toolsFlag.metadata())...)
+	if given.safe {
+		agentNotes = append(agentNotes, safeModeNote)
 	}
 	if printResult || background {
 		for _, n := range agentNotes {
@@ -296,7 +314,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	piped := false
 	argument := prompt // what follows is data, whose @ mentions nothing
-	if (printResult || background) && inputFormat != "stream-json" {
+	if (printResult || background) && inputFormat != "stream-json" && !given.initOnly {
 		if !terminalFile(os.Stdin) {
 			data, waited, err := readPipedStdin(os.Stdin, stdinWait)
 			if err != nil {
@@ -854,6 +872,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			run.DisableSlashCommands, run.MCPConfig, run.StrictMCPConfig = noSlash, mcpConfig, strictMCP
 			run.AddDirs, run.PluginDirs, run.FallbackModel = addDirs, pluginDirs, fallbackModel
 			run.SystemPrompt, run.AppendSystemPrompt, run.Agents = systemPrompt, appendSystemPrompt, agents
+			run.SafeMode = given.safe
 			md := tui.TaskMetadata(run)
 			delete(md, "no_approval_queue") // a person may answer later
 			maps.Copy(md, backgroundMetadata(ws))
@@ -1025,6 +1044,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		path, _, err := openDebugLog("") // until the client ends
 		return path, err
 	}
+	given.options(&opts)
 	opts.TrySandbox = func(ctx context.Context) error {
 		st, err := config.LoadSettings()
 		if err != nil {

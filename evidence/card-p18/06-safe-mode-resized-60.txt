@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  stand-in
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   ~/proj
+
+⚠ Safe mode: your instruction files, skills, plugins,
+  hooks, MCP servers, agents, output style, key bindings,
+  status line and auto memory are off. Start without
+  --safe-mode to have them again.
+
+❯ what do you have
+
+Thought for 0s
+
+● Instruction file: none. Skills offered: no. Tools: 14.
+
+✻ Brewed for 0s · 13 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
