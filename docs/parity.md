@@ -285,6 +285,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `disableAutoMode` at the top level | missing | listed as ignored; inside `permissions` it holds (run); card 393 |
 | `sandbox` | on purpose | a form of its own with `mode`, off by default (**defaults**); Claude Code's `{"enabled": true}` turns it on too, from your own or the managed settings; card 393 |
 | `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | same | the same list of logins is hidden, on Linux; the agent's file tools do not read them either; not from a project (`internal/sandbox/logins.go`) |
+| `sandbox.network.allowedDomains`, `deniedDomains` | partly | the same entries, on Linux, from your own and the managed settings; through a proxy for HTTP and HTTPS, not for SSH; a host that is not listed is refused and offered after the turn, not asked about while the command waits, in every mode, `bypassPermissions` too; `WebFetch(domain:…)` rules do not count for commands (`internal/sandbox/hosts.go`) |
+| `sandbox.network.strictAllowlist`, `allowManagedDomainsOnly` and the others of `network` | missing | named at the start |
 | `sandbox.credentials.files`, `envVars` | missing | named at the start; `denyRead` hides a file, and variables that hold a secret are taken out of every command's environment (`internal/sandbox/env.go`) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl`, `fileCheckpointingEnabled` | same | read under OnlyBash's names (`internal/config/claudecode.go`) |
 | `modelSettings` | partly | `effortLevel` only |

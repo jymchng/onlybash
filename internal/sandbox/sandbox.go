@@ -50,6 +50,8 @@ type ExecResult struct {
 	TimedOut  bool
 	Truncated bool
 	PID       int // set for background commands
+	// RefusedHosts are those a confined command was not let connect to.
+	RefusedHosts []string
 }
 
 // Executor runs commands under isolation.
@@ -70,6 +72,7 @@ type Executor interface {
 type Policy struct {
 	Workspace   string // absolute path of the session workspace
 	Network     bool   // allow outbound network
+	Hosts       Hosts  // with Network off, for the confined executor: see Confinement
 	AllowHostFS bool   // allow paths outside Workspace
 	CPULimit    string
 	MemoryLimit string

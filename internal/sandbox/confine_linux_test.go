@@ -4,12 +4,15 @@ package sandbox
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +39,22 @@ func attempt(what string, args []string) int {
 			c, err := net.DialTimeout(what, args[0], 2*time.Second)
 			if err == nil {
 				_ = c.Close()
+			}
+			return err
+		case "get": // through the proxy
+			at, err := url.Parse(os.Getenv("HTTPS_PROXY"))
+			if err != nil {
+				return err
+			}
+			c := http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(at), TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+			res, err := c.Get(args[0])
+			if err != nil {
+				return err
+			}
+			defer func() { _ = res.Body.Close() }()
+			body, err := io.ReadAll(res.Body)
+			if err == nil {
+				err = fmt.Errorf("%d %s", res.StatusCode, body)
 			}
 			return err
 		case "datagram": // sendmsg with an address, past the connect check
@@ -273,6 +292,73 @@ func TestConfinedLogins(t *testing.T) {
 	b.fails("echo a > "+u+"/.ssh/known_hosts", "echo a > "+u+"/.ssh/new", "rm "+u+"/.ssh/id.pub", "echo a > "+u+"/.aws/sso/a/b", "echo a > "+u+"/.aws/sso/new")
 	if _, err := b.ReadHostFile(u + "/.ssh/id"); !errors.Is(err, ErrDenied) {
 		t.Errorf("the read tool read a key: %v", err)
+	}
+}
+
+// With hosts allowed one by one a command reaches those, through the proxy,
+// and nothing else on the way there.
+func TestConfinedHosts(t *testing.T) {
+	hello := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "hello") })
+	plain, secure := httptest.NewServer(hello), httptest.NewTLSServer(hello)
+	defer plain.Close()
+	defer secure.Close()
+	dir, err := os.MkdirTemp("", "ob-hosts-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	unixAddr := dir + "/s"
+	ln, err := net.Listen("unix", unixAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	b := newBox(t, 0, func(r string, c *Confinement) {
+		c.Hosts = func(host string, port uint16) (bool, error) {
+			if host != "127.0.0.1" {
+				return false, fmt.Errorf("%s:%d is not allowed", host, port)
+			}
+			return true, nil
+		}
+	})
+	for _, u := range []string{plain.URL, secure.URL} {
+		if out := b.attempt("get", u); out != "200 hello" {
+			t.Errorf("%s: %s", u, out)
+		}
+	}
+	if out := b.attempt("get", "http://other.test/x"); !strings.HasPrefix(out, "403 ") || !strings.Contains(out, "other.test:80 is not allowed") {
+		t.Errorf("refused over http: %s", out)
+	}
+	if out := b.attempt("get", "https://other.test/x"); !strings.Contains(out, "Forbidden") {
+		t.Errorf("refused over https: %s", out)
+	}
+	b.blocked("tcp", strings.TrimPrefix(plain.URL, "http://"))
+	b.blocked("unix", unixAddr)
+	b.blocked("datagram", unixAddr)
+	exe, _ := os.Executable()
+	res := b.run("for h in a b a; do '" + exe + "' " + attemptArg + " get http://$h.test/; done; test -n \"$http_proxy\"")
+	if got := strings.Join(res.RefusedHosts, " "); got != "a.test b.test" || res.ExitCode != 0 {
+		t.Errorf("reported %q, exit %d %s", got, res.ExitCode, res.Stderr)
+	}
+	// The proxy of a background command serves it after Exec has returned.
+	if _, err := b.Exec(context.Background(), ExecRequest{Command: "sleep 0.3; '" + exe + "' " + attemptArg + " get " + plain.URL + " > part; mv part done", Background: true}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; ; i++ {
+		data, err := os.ReadFile(b.ws + "/done")
+		if err == nil && strings.TrimSpace(string(data)) == "200 hello" {
+			break
+		}
+		if err == nil || i > 200 {
+			t.Errorf("in the background: %q %v", data, err)
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	// A read-only command, as in plan mode, has no network at all.
+	ro, err := b.Exec(context.Background(), ExecRequest{Command: "'" + exe + "' " + attemptArg + " get " + plain.URL, ReadOnly: true, Timeout: 30 * time.Second})
+	if err != nil || strings.Contains(ro.Stdout, "hello") {
+		t.Errorf("read-only: %+v %v", ro, err)
 	}
 }
 

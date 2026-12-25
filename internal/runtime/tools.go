@@ -98,6 +98,8 @@ type toolResult struct {
 	refused bool
 	// instructions are the files added to the result (scoped.go).
 	instructions []string
+	// hosts are those the sandbox did not let the command connect to.
+	hosts []string
 }
 
 func newResult() toolResult { return toolResult{Data: map[string]any{}} }

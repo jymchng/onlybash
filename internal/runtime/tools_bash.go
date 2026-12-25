@@ -194,9 +194,9 @@ func bashResultAt(res *sandbox.ExecResult, maxOut int, path string) toolResult {
 		data["pid"] = res.PID
 		data["background"] = true
 	}
-	r := toolResult{Data: data}
+	r := toolResult{Data: data, hosts: res.RefusedHosts}
 	if res.TimedOut {
-		return toolResult{Data: data, IsError: true}
+		r.IsError = true
 	}
 	return r
 }

@@ -254,3 +254,36 @@ func TestBlockedReasonWhole(t *testing.T) {
 		}
 	}
 }
+
+// A host the sandbox refused is offered after the turn, by its name.
+func TestOfferHost(t *testing.T) {
+	for key, want := range map[string][3]string{
+		"o": {`"always":false`, "may connect to example.test in this session"},
+		"y": {`"always":true`, "may always connect to example.test"},
+	} {
+		b := block("blk_h", "example.test", true)
+		b.Tool = toolNetwork
+		m, srv := blockModel(t, b)
+		m.startTurn()
+		m.started = time.Now().Add(-time.Hour)
+		m.taskID = "tsk_1"
+		m = update(t, m, eventMsg{ev: &core.Event{Type: core.EventHostRefused, Data: map[string]any{"host": "example.test"}}})
+		if !m.turnBlocked || !strings.Contains(m.toast, "refused a connection to example.test") {
+			t.Fatalf("notice %q", m.toast)
+		}
+		m = update(t, m, resultMsg{res: &client.TaskResult{Output: "I could not connect."}})
+		m = update(t, m, m.loadAutoBlocks(true)())
+		if v := stripANSI(m.View()); !strings.Contains(v, "The sandbox refused a connection to") || !strings.Contains(v, "ctrl+x y to always allow it") {
+			t.Fatalf("not offered:\n%s", v)
+		}
+		m = update(t, m, tea.KeyMsg{Type: tea.KeyCtrlX})
+		m, msg := pressCmd(t, m, keyMsg(key))
+		if got := srv.sent("approve"); len(got) != 1 || !strings.Contains(got[0], want[0]) {
+			t.Fatalf("%s sent %v", key, got)
+		}
+		m = update(t, m, msg)
+		if h := stripANSI(strings.Join(m.history, "")); !m.running || !strings.Contains(h, want[1]) || !strings.Contains(h, "Run again what needs it.") || strings.Contains(h, "auto mode") {
+			t.Errorf("after it:\n%s", h)
+		}
+	}
+}

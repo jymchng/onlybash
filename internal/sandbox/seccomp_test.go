@@ -90,13 +90,13 @@ func TestSeccompVerdicts(t *testing.T) {
 			{"sendto a high address", s.sendto, []uint64{3, 9, 9, 0, 1 << 32, 16}, perm, allow},
 		} {
 			for network, want := range map[bool]uint32{false: c.off, true: c.on} {
-				if got := runBPF(t, s.filter(network), seccompData(s.audit, c.nr, c.args...)); got != want {
+				if got := runBPF(t, s.filter(network, false), seccompData(s.audit, c.nr, c.args...)); got != want {
 					t.Errorf("%s, network %t: %s: verdict %#x, want %#x", name, network, c.what, got, want)
 				}
 			}
 		}
 		for _, network := range []bool{false, true} {
-			prog := s.filter(network)
+			prog := s.filter(network, false)
 			if got := runBPF(t, prog, seccompData(0x40000003, read)); got != retKill { // i386
 				t.Errorf("%s: another architecture: %#x", name, got)
 			}
@@ -125,4 +125,29 @@ func uint32In(list []uint32, v uint32) bool {
 		}
 	}
 	return false
+}
+
+// With a proxy a command has a network of its own: it may use that, and
+// nothing that leads out of it.
+func TestFilterForProxy(t *testing.T) {
+	const allow, perm = retAllow, retErrno | errPERM
+	for name, s := range map[string]syscalls{"amd64": syscallsAMD64, "arm64": syscallsARM64} {
+		prog := s.filter(false, true)
+		for _, c := range []struct {
+			what string
+			nr   uint32
+			args []uint64
+			want uint32
+		}{
+			{"inet", s.socket, []uint64{2, 1 | 0x80000, 6}, allow}, {"inet6", s.socket, []uint64{10, 1}, allow},
+			{"unix", s.socket, []uint64{1, 1}, perm}, {"vsock", s.socket, []uint64{40, 1}, perm}, {"packet", s.socket, []uint64{17, 3}, perm},
+			{"netlink route", s.socket, []uint64{16, 3, 0}, allow}, {"another netlink", s.socket, []uint64{16, 3, 15}, perm},
+			{"stream pair", s.socketpair, []uint64{1, 1}, allow}, {"datagram pair", s.socketpair, []uint64{1, 2}, perm},
+			{"connect", s.net[0], nil, allow}, {"io_uring", 425, nil, perm},
+		} {
+			if got := runBPF(t, prog, seccompData(s.audit, c.nr, c.args...)); got != uint32(c.want) {
+				t.Errorf("%s: %s: %#x, want %#x", name, c.what, got, c.want)
+			}
+		}
+	}
 }

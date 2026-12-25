@@ -510,6 +510,10 @@ type Event struct {
 // that a crash cut short: the run itself never got to end.
 const EventInterrupted = "interrupted"
 
+// EventHostRefused says that a sandboxed command was not let connect to a
+// host the person has not allowed; Data["host"].
+const EventHostRefused = "sandbox.host_refused"
+
 // InterruptedNext tells the person what a run cut short by a crash left, and
 // what to do.
 const InterruptedNext = "This turn was interrupted and is not started again by itself; the conversation is kept, so send a message to go on."
