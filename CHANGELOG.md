@@ -11,6 +11,48 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.187] - 2026-12-25
+
+### Security
+- The agent reads the files with your stored keys and sign-ins (`auth.json` and the like in `~/.onlybash`) in no mode without asking you, also not with commands that only read, such as `cat`, `cp` or `grep -r` through your home folder; where nobody can be asked it is refused ([OnlyBash's own keys](docs/configuration.md#onlybashs-own-keys)) (card #own-keys)
+
+### Changed
+- The program is about 0.5 MB smaller. It now talks to a NATS server through one client library instead of two. Settings, existing streams and stored messages stay as they are; nothing changes if you do not use NATS.
+- **The questions about leaving the sandbox, dangerous removals and settings can be paged.** `PgDn` shows the rest of a long command; the reason and the warning stay in view.
+
+### Fixed
+- **Agents of a workflow's first phase are counted there.** They were listed under an extra "Agents" when the script did not begin its first phase.
+
+## [0.8.186] - 2026-12-25
+
+### Security
+- In the Linux command sandbox, a login or key that was replaced or first saved while a command ran could be read by that command, for example when OnlyBash renewed your sign-in. OnlyBash's own folder is now hidden except for what commands need, such as settings, skills and plugins, so new files in it stay out of sight. This also hides the saved secret options of plugins, your prompt history and file snapshots, which sandboxed commands could read before. Other single secret files, such as those in `sandbox.filesystem.denyRead`, are hidden together with their folder where possible. For a file directly in your home folder that is not possible: keep such a secret in a folder of its own and list that folder. The sandbox exists on Linux only, so on macOS and Windows nothing changes.
+- A key given in the wrong place, as in `onlybash auth login KEY`, is no longer repeated in the message. The message says how the command is written, and `--key KEY` also works before the provider's name (card #keys-shown)
+- Of a stored key at most a quarter is shown, and of one with fewer than 20 letters nothing (card #keys-shown)
+
+### Added
+- `/login` and `onlybash login`: sign in to your OnlyBash account with Google or GitHub, in the browser or with a pasted code; `/logout` and `onlybash logout` sign out. `/status` and `onlybash doctor` show who is signed in. **The login is optional**: OnlyBash asks for it nowhere and works the same without it. A login is renewed by itself for a year. It is separate from `onlybash auth login`, which is for model providers ([docs/account.md](docs/account.md)) (card #Plogin)
+- `onlybash setup-token` prints a login token for scripts and CI, valid for a year, for `ONLYBASH_LOGIN_TOKEN` (card #Plogin)
+- Skills of MCP servers, as `/server:skill` in the `/` menu and for the agent. You are asked before the agent loads one, and a "do not ask again" ends when the server changes its files; commands in them do not run and they allow no tools. Rules: `Skill(docs:pdf)`, `Skill(mcp__docs__*)` (card #P37)
+- MCP servers over WebSocket: `onlybash mcp add-json NAME '{"type":"ws","url":"wss://…"}'` (card #P37)
+- `onlybash mcp add-from-claude-desktop` lists the MCP servers of Claude Desktop and adds those you choose (card #P37)
+- `onlybash mcp serve` gives another program, such as Claude Desktop, a `bash` tool in a folder, under your deny rules and sandbox for it (card #P37)
+- `onlybash mcp add-json NAME -` reads the entry from standard input (card #P37)
+- `onlybash mcp serve`: your PreToolUse and PostToolUse hooks for Bash run there as in a conversation, so a hook that forbids a command holds. A hook that cannot run there, such as one you have not approved or one that needs a model, refuses the command and says why (card #P37b)
+- **Hooks can set the environment of the agent's commands.** `SessionStart`, `Setup`, `CwdChanged` and `FileChanged` hooks get `CLAUDE_ENV_FILE`: the `export` lines they write there apply to every later command of the conversation.
+- **`CwdChanged` hooks** run with the first prompt after `/cd`.
+- **`SessionStart` hooks can begin a run and reload skills.** With `initialUserMessage`, `-p` starts with the hook's message, and your own prompt follows; it may be left out. `reloadSkills` makes skills that the hook installed work in the first prompt.
+
+### Changed
+- `~/.onlybash/auth.json` is made readable for you alone when others could read it (card #Plogin)
+- **MCP tools go by name by default** (card #P42): only the names of MCP tools are sent, and the model loads what it needs, as in Claude Code. `ENABLE_TOOL_SEARCH=auto` does so only when the schemas take 10% of the context window, `false` never; `"alwaysLoad": true` exempts one server. With a real model 36 of 36 small tasks were solved either way, by name with a third fewer input tokens and about 1.5 more requests per task.
+- With `--system-prompt` the model also hears of an MCP server that did not connect (card #P42).
+
+### Fixed
+- The daemon and a command that changed `~/.onlybash/auth.json` at the same moment could undo each other's change, such as a refreshed ChatGPT login (card #Plogin)
+- `onlybash mcp get`, `mcp list` and `/mcp` no longer show tokens and keys that are written into a server's entry (card #P37)
+- `/code-review --stack` on the default branch no longer says "the changes of main since main" (card #P39).
+
 ## [0.8.185] - 2026-12-25
 
 ### Security

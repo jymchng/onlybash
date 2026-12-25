@@ -537,7 +537,7 @@ func (m *model) renderQuestionSheet(width int) string {
 	if waits {
 		room = max(12, room-4) // the prompt line is drawn too
 	}
-	if q.Kind == core.QuestionPermission && q.Action == "" { // rows that take more than a line
+	if q.Kind == core.QuestionPermission { // rows that take more than a line
 		for _, o := range q.Options {
 			room -= len(wrapExact(shownText(o.Label), max(10, width-7))) - 1
 			if o.Description != "" {
@@ -550,10 +550,14 @@ func (m *model) renderQuestionSheet(width int) string {
 	if (q.Action == actionWorkflow || q.Kind == core.QuestionPermission && q.Action == "") && m.height > 0 && len(text) > room {
 		text = s.scriptWindow(st, text, room)
 	} else if (q.Action != "" || q.URL != "") && m.height > 0 && len(text) > room {
-		// What does not fit would scroll away unseen: say so (PRD-061).
-		cut := len(text) - room + 1
-		note := "  " + st.red.Render(fmt.Sprintf("… %d lines NOT SHOWN: enlarge the window to read all of it …", cut))
-		text = append(append(append([]string{}, text[:room-9]...), note), text[room-9+cut:]...)
+		// The command pages; the reason and the question under it stay, if they are short (PRD-061).
+		end := len(text)
+		for i, n := len(text)-1, 0; i >= len(text)-min(8, room-5) && n < 2; i-- {
+			if text[i] == "" {
+				end, n = i, n+1
+			}
+		}
+		text = append(s.scriptWindow(st, text[:end], room-len(text)+end), text[end:]...)
 	}
 	b.WriteString(strings.Join(text, "\n") + "\n")
 	b.WriteString("\n")

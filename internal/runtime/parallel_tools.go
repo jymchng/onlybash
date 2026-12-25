@@ -48,7 +48,8 @@ func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolC
 			return false
 		}
 		d, _ := cfg.Rules.decide(call.Name, abs, cfg.Workspace)
-		return d != ruleAsk
+		k := findOwnKeys()
+		return d != ruleAsk && !k.is(abs)
 	case "web_fetch":
 		return !e.wouldAsk(cfg, permWeb, "web_fetch", str("url"), false)
 	case "web_search":
@@ -86,7 +87,7 @@ func (e *EngineImpl) wouldAsk(cfg *Config, class permClass, tool, detail string,
 		return false
 	case class == permExec && criticalRemoval(cfg, detail) != "":
 		return true
-	case decision == ruleAsk || cfg.asksAnyway(class, detail):
+	case decision == ruleAsk || cfg.asksAnyway(class, detail) || class == permExec && keysInCommand(detail, cfg.Workspace) != "":
 		return true
 	case mode == core.PermBypass:
 		return false

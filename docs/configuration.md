@@ -2070,6 +2070,19 @@ Two environment variables turn questions off. They count only in the environment
 question in bypass mode, and only there (`--bg` sessions and schedules do not get
 it). `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1` leaves mounted drives out.
 
+### OnlyBash's own keys
+
+The files with your keys and sign-ins (`auth.json`, `mcp-auth.json`, `daemon/control.key`
+and `plugins/options.json` in `~/.onlybash`) are read in no mode without your yes. That
+holds for `read`, for an `@` mention and for commands that otherwise run unasked: `cat`,
+also through a link, a wildcard or `cd`, `cp`, `find -exec`, `git diff --no-index`, and a
+search such as `grep -r` through a folder that has these files in it. Leave them out with
+`--exclude-dir=.onlybash`. No rule, hook or earlier answer approves it, and where nobody
+can be asked it is refused.
+
+**The check can miss a command**, such as a script that puts the name together itself.
+The [command sandbox](#command-sandbox) hides the files from every command.
+
 ### What only you can do
 
 A permission mode ends with the session; an approval stays for every later one, and
@@ -2289,7 +2302,8 @@ that names the setting.
 ### Leaving the sandbox
 
 While the sandbox is on, the agent can ask to run one command outside it, with
-a one-sentence reason (PRD-061). You see the command and the agent's words, and
+a one-sentence reason (PRD-061). You see the command (`PgDn` shows the rest of a
+long one) and the agent's words, and
 answer `Yes, this once` or `No`. The answer covers that one call: the same
 command asks again, and subagents and goal checks do not inherit it.
 

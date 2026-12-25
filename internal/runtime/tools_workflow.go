@@ -34,7 +34,7 @@ const workflowDescription = "Run a workflow: a JavaScript script that starts man
 	"- A script begins with `export const meta = { name: '…', description: '…' }` (plain values only; phases: [{title}] if it has some). The rest is plain JavaScript with top-level await and return.\n" +
 	"- agent(prompt, {label, schema, model, agentType, isolation}) starts one subagent, which sees only its prompt. It gives its answer as text, or with a JSON Schema of type object as an object; null when it was stopped or its model failed. isolation: 'worktree' when agents change the same files.\n" +
 	"- pipeline(list, fn) runs fn for each item and parallel([() => agent(…), …]) runs functions, at the same time; what fails becomes null, so filter(Boolean).\n" +
-	"- phase(title) groups the agents that follow, log(text) tells the user something, args is the input.\n" +
+	"- phase(title) groups the agents that follow: call it before those of each phase in meta, also the first. log(text) tells the user something, args is the input.\n" +
 	"- There are no files, commands, network, imports, Date.now() or Math.random(): agents do that work. At most 1000 agents."
 
 // workflowSizes are the guidelines of workflowSizeGuideline, as Claude Code's.

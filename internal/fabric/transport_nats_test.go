@@ -151,7 +151,7 @@ func TestNATSDurableDelivery(t *testing.T) {
 	}
 	defer sub.Unsubscribe()
 
-	m := testMessage("msg_nats_durable_1")
+	m := testMessage(core.NewID("msg_")) // the server drops an ID that it has seen
 	m.Delivery.Mode = core.DeliveryDurable
 	if err := tr.Publish(context.Background(), core.Endpoint{Subject: subject}, m); err != nil {
 		t.Fatalf("Publish durable: %v", err)
@@ -222,7 +222,7 @@ func TestNATSDurableAndBestEffortShareInbox(t *testing.T) {
 	defer sub.Unsubscribe()
 
 	for _, mode := range []string{core.DeliveryBestEffort, core.DeliveryDurable} {
-		m := testMessage("msg_" + mode)
+		m := testMessage(core.NewID("msg_" + mode))
 		m.Delivery.Mode = mode
 		if err := tr.Publish(context.Background(), core.Endpoint{Subject: inbox}, m); err != nil {
 			t.Fatalf("Publish %s: %v", mode, err)
@@ -316,5 +316,58 @@ func TestNATSMachineInboxSignedDurable(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("machine inbox received nothing over NATS")
+	}
+}
+
+// A durable message waits for its reader, comes once, and one that its handler
+// refuses does not come again.
+func TestNATSDurableWaitsAndComesOnce(t *testing.T) {
+	url := requireNATS(t)
+	tr, err := NewNATSTransport(url, "machine-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+	if tr.(*natsTransport).js == nil {
+		t.Skip("server is reachable but JetStream is unavailable")
+	}
+	inbox := core.Endpoint{Subject: core.SubjectFor(core.NewID("ses_"))}
+	const n = 50
+	for i := range n {
+		m := testMessage(fmt.Sprintf("%s_%d", inbox.Subject, i))
+		m.Delivery.Mode = core.DeliveryDurable
+		for range 2 { // the second has the same ID: the server drops it
+			if err := tr.Publish(context.Background(), inbox, m); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	got := make(chan string, 3*n)
+	for range 2 { // the second reader takes over from the first
+		sub, err := tr.Subscribe(context.Background(), inbox, func(_ context.Context, m *core.Message) error {
+			got <- m.MessageID
+			if strings.HasSuffix(m.MessageID, "_7") {
+				return fmt.Errorf("refused")
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < n && len(got) < n; i++ {
+			time.Sleep(20 * time.Millisecond)
+		}
+		time.Sleep(300 * time.Millisecond)
+		if err := sub.Unsubscribe(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(got) != n {
+		t.Fatalf("%d messages came, want %d", len(got), n)
+	}
+	for i := range n {
+		if id := <-got; !strings.HasSuffix(id, fmt.Sprintf("_%d", i)) {
+			t.Fatalf("message %d is %s", i, id)
+		}
 	}
 }
