@@ -55,6 +55,9 @@ func (s *Settings) Check() []error {
 	for _, name := range slices.Sorted(maps.Keys(s.ModelSettings)) {
 		oneOf("modelSettings."+name+".effortLevel", s.ModelSettings[name].EffortLevel, false, savedEfforts...)
 	}
+	if s.Worktree != nil {
+		oneOf("worktree.baseRef", s.Worktree.BaseRef, false, WorktreeFresh, WorktreeHead)
+	}
 	if s.CompactKeepTokens != nil && *s.CompactKeepTokens < 0 {
 		bad("compactKeepTokens", fmt.Sprint(*s.CompactKeepTokens), "0 (keep none) or a number of tokens")
 	}

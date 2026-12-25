@@ -157,9 +157,22 @@ func (r *PermissionRules) asksToRead(part, root string) (ask, byPath bool) {
 	return true, d == ruleAsk
 }
 
+// asksInside reports whether an ask rule names only what a runner of the line
+// runs (sh -c 'rm x'). An answer for the runner is none about that.
+func (r *PermissionRules) asksInside(line, root string) bool {
+	inside := &commandLine{line: line, root: root}
+	seen := &commandLine{line: line, root: root, read: true, cmds: readCommands(line)}
+	return slices.ContainsFunc(r.Ask, func(rule string) bool {
+		return inside.matches(rule, "bash") && !seen.matches(rule, "bash") && !ruleMatches(rule, "bash", line, root, ruleAsk)
+	})
+}
+
 // answered reports whether "don't ask again" covers what the ask rules name in
 // a line. That it only reads is no answer.
 func (r *PermissionRules) answered(m *Modes, session, line, root string) (yes bool) {
+	if r.asksInside(line, root) {
+		return false
+	}
 	for _, s := range splitCommand(line) {
 		ask, byPath := r.asksToRead(s.text, root)
 		if p, _ := sessionPrefix(s.text); p != "" && !byPath && m.allowed(session, "bash:"+p) {
@@ -175,6 +188,12 @@ func (r *PermissionRules) answered(m *Modes, session, line, root string) (yes bo
 // names: keys and scope, which leave out what only reads, unless the rule is
 // about just that.
 func (r *PermissionRules) askedKeys(line, root string, keys []string, scope string) ([]string, string) {
+	if r.asksInside(line, root) {
+		if hasSubstitution(line) {
+			return nil, ""
+		}
+		return []string{exactLine + line}, scopeExact
+	}
 	var prefixes []string
 	reads, exact := true, false
 	for _, s := range splitCommand(line) {

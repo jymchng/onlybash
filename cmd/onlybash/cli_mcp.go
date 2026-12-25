@@ -83,12 +83,15 @@ func runMCP(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "usage: onlybash mcp %s NAME\n", args[0])
 			return exitUsage
 		}
+		if args[0] == "approve" && notForAgent(stderr, "mcp", "approve", args[1]) {
+			return exitError
+		}
 		// What is approved is printed, and nothing else gets approved.
 		shown, unpinned := "", ""
 		if entries, err := config.MCPEntries(wd); err == nil && args[0] == "approve" {
 			for _, e := range entries {
 				if e.Name == args[1] && e.Scope == mcp.ScopeProject {
-					cfg, _ := json.MarshalIndent(e.Config, "  ", "  ")
+					cfg, _ := json.MarshalIndent(e.Shown(), "  ", "  ")
 					fmt.Fprintf(stdout, "  %s\n", cfg)
 					shown = e.ApprovalHash
 					unpinned = mcp.UnpinnedNote(e.Config.Unpinned())
@@ -206,7 +209,7 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 		if e.Name != name {
 			continue
 		}
-		cfg, _ := json.MarshalIndent(e.Config, "  ", "  ")
+		cfg, _ := json.MarshalIndent(e.Shown(), "  ", "  ")
 		fmt.Fprintf(stdout, "%s (%s scope)\n  %s\n", e.Name, e.Scope, cfg)
 		for _, s := range st {
 			if s.Name == name {

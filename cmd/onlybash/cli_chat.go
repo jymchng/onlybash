@@ -122,7 +122,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.StringVar(&promptTool, "permission-prompt-tool", "", "with --print: an MCP tool (mcp__server__tool) that answers permission prompts")
 		fs.StringVar(&settingSources, "setting-sources", "", "comma-separated settings files to use for permissions: user, project, local (managed settings always apply)")
 		fs.StringVar(&settingsArg, "settings", "", "a settings file or JSON string for this conversation, over the settings files")
-		fs.Var(&worktree, "worktree", "work in a new git worktree (.onlybash/worktrees/NAME, branch worktree-NAME); NAME is optional")
+		fs.Var(&worktree, "worktree", "work in a new git worktree (.onlybash/worktrees/NAME, branch worktree-NAME); NAME is optional; '#123' or an address takes a pull request")
 		fs.Var(&worktree, "w", "short for --worktree")
 		fs.Var(&mcpConfigs, "mcp-config", "MCP servers for this conversation: a JSON string or file with {\"mcpServers\": …} (repeatable)")
 		fs.BoolVar(&strictMCP, "strict-mcp-config", false, "use only the --mcp-config servers, ignoring every other MCP configuration")
@@ -550,32 +550,51 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		ws, _ = os.Getwd()
 	}
 	var inWorktree *tui.StatusWorktree
+	var ownTree *quitTree // the one of --worktree
+	var env map[string]string
+	if flagSettings != nil {
+		env = flagSettings.Env
+	}
+	var sources []string // the names were checked above; "," is none of them
+	for _, s := range strings.Split(settingSources, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			sources = append(sources, s)
+		}
+	}
+	if len(sources) == 0 && settingSources != "" {
+		sources = []string{"none"}
+	}
+	loadHooks := func(dir string) *hooks.Runner { return worktreeHooks(hooks.Load(dir, sources, flagSettings), dir, env) }
 	var entered *core.SessionWorktree // by the conversation that is resumed
 	hooked := false                   // a hook made the worktree, so it can be any folder
+	ofPR := false                     // it has a pull request, which has its own trust
 	if worktree.set {
 		var path, note string
-		var env map[string]string
-		if flagSettings != nil {
-			env = flagSettings.Env
-		}
-		var sources []string // the names were checked above; "," is none of them
-		for _, s := range strings.Split(settingSources, ",") {
-			if s = strings.TrimSpace(s); s != "" {
-				sources = append(sources, s)
-			}
-		}
-		if len(sources) == 0 && settingSources != "" {
-			sources = []string{"none"}
-		}
-		if path, hooked, note, err = hookedWorktree(ctx, ws, worktree.name, hooks.Load(ws, sources, flagSettings), env); err != nil {
+		var base, pr string
+		if pr, base, ofPR, err = pullRequestBase(ctx, ws, worktree.name); err != nil {
 			return fail(stderr, err)
 		}
+		if ofPR {
+			worktree.name = pr
+		} else if path, hooked, note, err = hookedWorktree(ctx, ws, worktree.name, hooks.Load(ws, sources, flagSettings), env); err != nil {
+			return fail(stderr, err)
+		}
+		ownTree = &quitTree{path: path, main: ws, hooked: true}
 		if note != "" {
 			say(stderr, "⚠ %s\n", note)
 		}
 		if !hooked {
-			if path, err = createWorktree(ctx, ws, worktree.name, ""); err != nil {
+			t, err := createWorktree(ctx, ws, worktree.name, base, !ofPR && config.WorktreeBase(ws, flagSettings) != config.WorktreeHead)
+			if err != nil {
 				return fail(stderr, err)
+			}
+			path = t.Path
+			ownTree = &quitTree{path: path, main: t.Repo, base: t.Base, branch: "worktree-" + filepath.Base(path)}
+			if base != "" && t.Base == "" {
+				say(stderr, "⚠ The branch %s was there already, so the worktree has that and not the newest commit of the pull request.\n", t.Branch)
+			}
+			for _, n := range t.Notes {
+				say(stderr, "⚠ %s\n", termtext.Printable(n))
 			}
 		}
 		name := filepath.Base(path)
@@ -589,7 +608,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		}
 		ws = path
 	}
-	if wd, err := os.Getwd(); err == nil && (hooked || pin.Resolved(wd) != pin.Resolved(ws)) {
+	if wd, err := os.Getwd(); err == nil && (hooked || ofPR || pin.Resolved(wd) != pin.Resolved(ws)) {
 		// The permissions and MCP servers are this folder's.
 		if background || !printResult && !cf.json && onTerminal(stdout) {
 			ok, done := askAbout(ws, background, stdout, stderr)
@@ -1152,6 +1171,17 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	connected()
 	mv.started()
+	if !printResult && !background && !opts.AgentHub {
+		opts.Quit = func(end tui.Quit) {
+			if in := end.Worktree; in != nil && in.Made && !opts.RemoteServer {
+				q := &quitTree{path: in.Path, main: firstNonEmptyStr(in.Repo, in.From), base: in.Base, branch: "worktree-" + filepath.Base(in.Path), hooked: in.Hooked}
+				q.leave(ctx, c, end, loadHooks, os.Stdin, stdout)
+			}
+			if ownTree != nil {
+				ownTree.leave(ctx, c, end, loadHooks, os.Stdin, stdout)
+			}
+		}
+	}
 	if err := tui.Run(ctx, opts); err != nil {
 		if errors.As(err, &mv.next) {
 			mv.args = movedArgs(fs, mv.next, movedFlags{startDir: startDir, settings: settingsArg, mcpConfig: mcpConfig, agents: agents,

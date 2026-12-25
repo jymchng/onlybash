@@ -1,0 +1,39 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-po/h100/home/app
+
+  1 project hook needs approval · /hooks
+
+❯ run: onlybash -p --no-session-persistence hello; echo status $?
+
+● Bash(onlybash -p --no-session-persistence hello; echo status $?)
+  ⎿  Hello from the stand-in. You said: hello
+     status 0
+     onlybash: 1 hook was not run (.onlybash/settings.json): see `onlybash hooks list`, then
+     `onlybash hooks approve`
+Thought for 1s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":1104,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"onlybash: 1 hook
+  was not run (.onlybash/settings.json): see `onlybash hooks list`, then `onlybash hooks
+  approve`\n","stdo
+
+✻ Brewed for 1s · 240 tokens
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents

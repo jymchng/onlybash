@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin is a folder that bundles skills, slash commands and MCP servers under
+A plugin is a folder that bundles skills, slash commands, MCP servers and more under
 one name. OnlyBash reads Claude Code's plugin format, and Codex's, so existing
 plugins and marketplaces work as they are.
 
@@ -26,7 +26,63 @@ while it is fetched, and nothing is installed until you answer `y`. There is no
 flag that answers for you, so install and update need a terminal.
 
 In the TUI, `/plugin` lists the plugins (space switches one on or off, `u`
-updates it) and `/plugin install SOURCE` installs one.
+updates it, `c` changes its options) and `/plugin install SOURCE` installs one.
+After a change made in another terminal, `/reload-plugins` says what is different.
+
+### Plugins it needs
+
+If a plugin depends on others (`dependencies`), they are fetched too, all of them
+are in the same review, and one answer decides about them together, in the same
+scope. One that you have but switched off is switched on. A plugin from another
+marketplace comes along only if the marketplace of the plugin you install allows
+it (`allowCrossMarketplaceDependenciesOn`) and you have added that marketplace;
+otherwise the review names it for you to install. A version range
+(`{"name": "base", "version": "^1.2"}`) is compared with the version the
+marketplace offers; if it does not fit, nothing is installed. Uninstalling a
+plugin leaves the ones it needed.
+
+## Options
+
+A plugin can ask for values, such as an address or a token (`userConfig`). You are
+asked after you approve it, in the terminal and in `/plugin`. An empty answer keeps
+the plugin's default. Change them later with `c` in `/plugin`, or:
+
+```sh
+onlybash plugin configure tools
+echo '{"url": "https://db.example", "token": null}' | onlybash plugin configure tools --values-stdin
+```
+
+Only you can: [a command of the agent](configuration.md#what-only-you-can-do) is refused.
+
+`null` goes back to the default. Plain values are in your `~/.onlybash/settings.json`:
+
+```json
+{"pluginConfigs": {"tools@acme": {"options": {"url": "https://db.example"}}}}
+```
+
+Values the plugin marks as `sensitive` are in `~/.onlybash/plugins/options.json`,
+which only you can read. They are not in `plugin list`, `mcp list`, `/mcp` or the
+messages about a server that fails, and the model reads "[the option token, which is
+not shown]" in their place. The plugin's own servers and hooks do get them, so what
+those print is up to the plugin.
+
+Only your own settings and the managed ones count; a project's `pluginConfigs` is
+ignored, because the values go into commands and addresses. A managed value cannot be
+changed.
+
+A server or hook that names a required option without a value does not run, and
+`plugin list` says which one. An option you may leave empty is then empty text. Where a value goes:
+
+| In the plugin | What it gets |
+| --- | --- |
+| `${user_config.KEY}` in an MCP server's `command`, `args`, `env`, `url`, `headers` | the value |
+| `${user_config.KEY}` in the `args` of a hook | the value, as one argument |
+| `CLAUDE_PLUGIN_OPTION_KEY` in the environment of a hook, KEY in capitals | the value |
+| `${user_config.KEY}` in skills, commands and agents | the value; a sensitive one not |
+| `${user_config.KEY}` in a hook's command line, or in a `headersHelper` | refused: a shell would run the value as code |
+
+If you approved a plugin before OnlyBash had options, its hooks that name one wait
+until you have looked at them with `plugin update`.
 
 ## Use it
 
@@ -37,6 +93,8 @@ Everything is named after the plugin:
 | `skills/review/SKILL.md` | `/tools:review`, and the model can load it |
 | `commands/db/migrate.md` | `/tools:db:migrate` |
 | `agents/reviewer.md` | the agent `tools:reviewer` ([agents.md](agents.md)); it can only do less than its parent |
+| `output-styles/short.md` | the [output style](output-styles.md) `tools:short` |
+| `themes/night.json` | the [theme](tui.md#themes) `tools:night`, as `custom:tools:night` in the settings |
 | `hooks/hooks.json` | hooks, in `/hooks` and `onlybash hooks list` as `plugin tools@…` |
 | server `db` in `.mcp.json` | `plugin:tools:db` in `/mcp`; its tools match the rule `mcp__plugin_tools_db__*` |
 
@@ -100,7 +158,7 @@ themselves.
 ## Where things are
 
 Under `~/.onlybash/plugins`: `installed.json` (what you approved: source, commit
-and a hash of every file), `cache/` (the copies that run) and `data/` (what
+and a hash of every file), `options.json` (sensitive [option](#options) values), `cache/` (the copies that run) and `data/` (what
 plugins keep, `${CLAUDE_PLUGIN_DATA}`). The copy is checked before every use. If a
 file in it changed, the plugin is not loaded and `plugin list` says which file;
 `plugin update` puts it right. Commands in the [sandbox](configuration.md#command-sandbox)
@@ -134,9 +192,10 @@ own: see [Commands in a skill](skills-and-mcp.md#commands-in-a-skill).
 
 ## Not supported yet
 
-- Options a plugin asks for (`userConfig`): only their defaults are used. A
-  server that needs one without a default is not started.
 - `.mcpb` bundles; options in a `headersHelper`.
-- Language servers, monitors, output styles, themes, workflows, `bin/`.
-- Marketplace entries of type `npm`, `archive` or `command`.
-- Dependencies are listed for you to install.
+- Language servers, monitors, workflows, `bin/`, `--plugin-url` and `.zip` files.
+- Marketplace entries of type `npm` and `archive`: OnlyBash fetches with git or from
+  a folder only. Type `command` runs a command before you have seen the plugin.
+- Looking for an older version of a dependency that would fit: only the version the
+  marketplace offers is compared. `plugin enable` does not switch on what a plugin
+  needs; `plugin list` says what is missing.
