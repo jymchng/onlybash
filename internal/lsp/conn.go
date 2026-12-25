@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
@@ -52,8 +53,11 @@ type conn struct {
 	done    chan struct{} // closed when it ended
 	stderr  []byte        // the end of it
 
+	busy map[string]bool // what the server said it is at, under mu
+
 	ready chan struct{} // closed when initialize was answered
 	files files
+	asked atomic.Bool // it was idle once after a file was shown
 }
 
 // start runs the server's program in root. ready is closed when it can answer.
@@ -72,7 +76,7 @@ func start(srv *Server, root string, env []string) (*conn, error) {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
 	sandbox.KillAll(cmd)
-	c := &conn{srv: srv, root: root, stop: stop, began: time.Now(), waiting: map[string]chan message{}, done: make(chan struct{}), ready: make(chan struct{})}
+	c := &conn{srv: srv, root: root, stop: stop, began: time.Now(), waiting: map[string]chan message{}, done: make(chan struct{}), ready: make(chan struct{}), busy: map[string]bool{}}
 	c.files.open = map[string]openFile{}
 	cmd.Stderr = (*tail)(c)
 	stdin, err := cmd.StdinPipe()
@@ -169,6 +173,8 @@ func (c *conn) read(r *bufio.Reader) error {
 			if len(in.ID) > 0 {
 				// Not here: the server may read only after we read on.
 				go c.answer(in.ID, in.Method, in.Params)
+			} else if in.Method == "$/progress" {
+				c.progress(in.Params)
 			}
 			continue
 		}
@@ -180,6 +186,63 @@ func (c *conn) read(r *bufio.Reader) error {
 			ch <- in.message
 		}
 	}
+}
+
+// progress notes what the server begins and ends, such as reading the project.
+func (c *conn) progress(params json.RawMessage) {
+	var p struct {
+		Token json.RawMessage `json:"token"`
+		Value struct {
+			Kind string `json:"kind"`
+		} `json:"value"`
+	}
+	if json.Unmarshal(params, &p) != nil {
+		return
+	}
+	c.mu.Lock()
+	switch p.Value.Kind {
+	case "begin":
+		c.busy[string(p.Token)] = true
+	case "end":
+		delete(c.busy, string(p.Token))
+	}
+	c.mu.Unlock()
+}
+
+// settled waits until the server has read the project, as far as it says: an
+// answer from before would leave out places without a word. false means that
+// it may not have.
+func (c *conn) settled(ctx context.Context) bool {
+	if time.Since(c.began) > time.Minute && !c.working() {
+		return true
+	}
+	wait := 300 * time.Millisecond // it begins, or begins the next thing
+	if !c.asked.Load() {
+		wait = 1500 * time.Millisecond
+	}
+	idle := time.Now()
+	for end := idle.Add(20 * time.Second); time.Now().Before(end); {
+		if c.working() {
+			idle = time.Now()
+		} else if time.Since(idle) >= wait {
+			c.asked.Store(true)
+			return true
+		}
+		select {
+		case <-time.After(30 * time.Millisecond):
+		case <-c.done:
+			return false
+		case <-ctx.Done():
+			return false
+		}
+	}
+	return false
+}
+
+func (c *conn) working() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.busy) > 0
 }
 
 // answer replies to what the server asks. It changes no file: an edit it
@@ -281,6 +344,7 @@ func (c *conn) initialize(ctx context.Context) error {
 		"processId": nil, "rootUri": toURI(c.root), "rootPath": c.root, "workspaceFolders": c.folders(),
 		"clientInfo": map[string]any{"name": "onlybash"}, "initializationOptions": c.srv.Options,
 		"capabilities": map[string]any{
+			"window": map[string]any{"workDoneProgress": true},
 			"workspace": map[string]any{"configuration": true, "workspaceFolders": true, "didChangeConfiguration": map[string]any{},
 				"didChangeWatchedFiles": map[string]any{"dynamicRegistration": true}},
 			"textDocument": map[string]any{

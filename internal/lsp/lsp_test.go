@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -27,11 +29,15 @@ func TestMain(m *testing.M) {
 // serve answers from the text it was sent, so a test sees what it knows.
 func serve(in io.Reader, out io.Writer) {
 	r := bufio.NewReader(in)
+	var mu sync.Mutex
 	send := func(m map[string]any) {
 		m["jsonrpc"] = "2.0"
 		data, _ := json.Marshal(m)
+		mu.Lock()
+		defer mu.Unlock()
 		fmt.Fprintf(out, "Content-Length: %d\r\n\r\n%s", len(data), data)
 	}
+	var read atomic.Bool
 	docs, setting, events, busy := map[string]string{}, "none", 0, 1
 	for {
 		size := 0
@@ -80,6 +86,17 @@ func serve(in io.Reader, out io.Writer) {
 			send(map[string]any{"id": "c1", "method": "workspace/configuration", "params": map[string]any{"items": []any{map[string]any{"section": "a.b"}}}})
 		case "textDocument/didOpen":
 			docs[uri] = m.Params.TextDocument.Text
+			if events == 0 { // it reads the project for a moment
+				at := func(kind string) {
+					send(map[string]any{"method": "$/progress", "params": map[string]any{"token": 1, "value": map[string]any{"kind": kind}}})
+				}
+				at("begin")
+				go func() {
+					time.Sleep(time.Second / 2)
+					read.Store(true)
+					at("end")
+				}()
+			}
 		case "textDocument/didChange":
 			docs[uri] = m.Params.Content[0].Text
 		case "workspace/didChangeWatchedFiles":
@@ -98,6 +115,10 @@ func serve(in io.Reader, out io.Writer) {
 			}
 			reply([]any{map[string]any{"targetUri": uri, "targetSelectionRange": at(1)}})
 		case "textDocument/references":
+			if !read.Load() {
+				reply([]any{})
+				continue
+			}
 			other := strings.Replace(uri, "a.x", "secret.x", 1)
 			reply([]any{map[string]any{"uri": uri, "range": at(0)}, map[string]any{"uri": other, "range": at(0)}})
 		case "textDocument/implementation":
@@ -174,9 +195,9 @@ func TestAsk(t *testing.T) {
 		q    Query
 		want string
 	}{
-		{Query{Operation: Definition, Line: 2, Symbol: "F"}, "a.x:2: ü F()"},
 		{Query{Operation: References, Line: 2, Symbol: "F"}, "a.x:1: type T\n1 in files that a permission rule keeps from you"},
-		{Query{Operation: Implementations, Line: 2, Symbol: "F"}, "Nothing found. The language server has just started and may still be reading the project: ask again, or use grep."},
+		{Query{Operation: Definition, Line: 2, Symbol: "F"}, "a.x:2: ü F()"},
+		{Query{Operation: Implementations, Line: 2, Symbol: "F"}, "Nothing found."},
 		{Query{Operation: Symbols}, "1: struct T\n2:   method F"},
 		{Query{Operation: WorkspaceSymbols, Symbol: "Q"}, "a.x:2: function Q in p"},
 		{Query{Operation: Callers, Line: 2, Symbol: "F"}, "a.x:1: function caller of F"},
