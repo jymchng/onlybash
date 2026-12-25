@@ -32,15 +32,15 @@ Thought for 0s
      ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
 
      opusplan
-     120/160k tokens (0%)
+     120/167k tokens (0%)
      The model takes 200k tokens
 
      Estimated tokens by category
-     ⛁ System prompt: 36 (<0.1%)
-     ⛁ System tools: 81 (<0.1%)
+     ⛁ System prompt: 34 (<0.1%)
+     ⛁ System tools: 83 (<0.1%)
      ⛁ Messages: 1 (<0.1%)
-     ⛶ Free space: 159.9k (99.9%)
-     Auto-compact at 160k tokens · /autocompact to change
+     ⛶ Free space: 166.9k (99.9%)
+     Auto-compact at 167k tokens · /autocompact to change
 ────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
 ────────────────────────────────────────────────────────────

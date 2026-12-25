@@ -740,7 +740,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			cfg.ContextWindow = w
 		}
 	}
-	cfg.AutoCompactTokens = config.CompactWithin(cfg.AutoCompactTokens, cfg.ContextWindow)
+	cfg.AutoCompactTokens = config.CompactAt(cfg.AutoCompactTokens, cfg.ContextWindow)
 	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
@@ -1406,7 +1406,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Part:              in.Part,
 		At:                at,
 		KeepTokens:        config.CompactKeepTokens(flag),
-		AutoCompactTokens: config.CompactWithin(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
+		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},
 	})
 	if err != nil {

@@ -40,7 +40,7 @@ Cards and the names P11 to P39 are explained under
 | --- | --- | --- |
 | `/add-dir` | same | `internal/tui/extra_cmds.go` |
 | `/agents` | missing | Claude Code prints only a reminder; the hub is `←` or `onlybash agents` |
-| `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for a fixed 400,000 tokens, or four fifths of the model's window if that is less ([Slash commands](tui.md#slash-commands)) |
+| `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for 400,000 tokens for every model, or the model's window if that is smaller; it starts 33,000 before, at 367,000 and 967,000 as in Claude Code; one size for all models ([Slash commands](tui.md#slash-commands)) |
 | `/background`, `/bg` | same | with a prompt too (`internal/tui/session_stop.go`) |
 | `/batch` | missing | P19 |
 | `/branch` | same | `internal/tui/session_cmds.go` |
@@ -136,7 +136,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--system-prompt-snapshot`, `--exclude-dynamic-system-prompt-sections` | missing | |
 | `--allowedTools`, `--disallowedTools` | same | a rule that can match nothing is named (`TestCLIDeadRules`) |
 | `--allow-dangerously-skip-permissions`, `--dangerously-skip-permissions`, `--permission-mode` | same | an unknown mode is refused (run) |
-| `--autocompact` | partly | the managed settings go before it; `auto` is 400,000 tokens, or four fifths of the model's window if that is less; less than 100,000 is accepted |
+| `--autocompact` | partly | the managed settings go before it; `auto` is 400,000 tokens, or the model's window if that is smaller; less than 100,000 is accepted |
 | `--ax-screen-reader` | same | [Screen reader mode](tui.md#screen-reader-mode) |
 | `--bare` | same | |
 | `--betas` | same | goes to Anthropic-style APIs only (`internal/model/betas_test.go`) |

@@ -281,7 +281,7 @@ onlybash trust --revoke             # forget the answer
   "promptCaching": true,              // send prompt-caching hints to providers
   "promptCacheTTL": "5m",             // 5m | 1h, where the provider lets the caller choose
   "autoCompact": true,                // summarise the conversation when it gets large
-  "autoCompactTokens": 400000,        // context size that triggers it
+  "autoCompactTokens": 400000,        // the window for it: starts 33,000 tokens earlier
   "compactMethod": "text",            // text | warm: warm reuses the provider's prompt cache (see Compaction)
   "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
@@ -1433,10 +1433,15 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
 
+`autoCompactTokens` is the window a conversation has; compaction starts 33,000 tokens
+before it is full, as in Claude Code: at 367,000 with the default of 400,000, at
+967,000 with `/autocompact 1m`. A window below 165,000 leaves a fifth instead. `ONLYBASH_AUTOCOMPACT_TOKENS`
+and the percentage name the size itself.
+
 When the provider's list of models says how large a model's context window is
-(Anthropic, OpenRouter and many gateways do), compaction starts at four fifths of
-it at the latest: at 160,000 tokens for a window of 200,000, whatever
-`autoCompactTokens` says. `/context` shows both numbers. A window below 32,000
+(Anthropic, OpenRouter and many gateways do), a larger setting counts as that
+window: a model with 200,000 tokens compacts at 167,000, whatever the setting
+says. `/context` shows the model's window and where compaction starts. A model's window below 32,000
 tokens, or one that is not known, changes nothing. `ONLYBASH_DISABLE_1M_CONTEXT=1`
 counts every window as 200,000 tokens at most. A model that the list calls
 retired is not offered.
@@ -1532,7 +1537,7 @@ User-facing ways to set them:
 | `settings.json` `defaultSessionBudgetUsd` | Cost cap of each conversation without another budget; omitted = unlimited |
 | `ONLYBASH_MAX_TURNS` | Caps turns when no tighter/unlimited setting applies |
 | `settings.json` `maxOutputTokens` | Per-reply output cap, default `128000` (`ONLYBASH_MAX_OUTPUT_TOKENS`) |
-| `settings.json` `autoCompactTokens` | Compaction threshold, default `400000` (`ONLYBASH_AUTOCOMPACT_TOKENS` / `autoCompactWindow`) |
+| `settings.json` `autoCompactTokens` | Window for compaction, default `400000`, which starts it at 367,000 (`ONLYBASH_AUTOCOMPACT_TOKENS` / `autoCompactWindow`) |
 
 A provider that reports a lower output limit than `maxOutputTokens` is
 retried at the model's limit, and later requests remember it
@@ -1578,7 +1583,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Model request timeout | `5 minutes` (`API_TIMEOUT_MS`) |
 | Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`); at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`) |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
-| Auto-compaction threshold | `400000` tokens, or four fifths of the model's window if that is less (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
+| Auto-compaction threshold | `367000` tokens, which is 33,000 before the window of `400000` or the model's own, if that is smaller (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
 | Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; auto-memory notes `8 KiB` |
 | Emergency transcript input guard | `max_tokens / 4` bytes when `max_tokens` is set; disabled when unlimited |
 | `transcript` prune default | `32 KiB` |
