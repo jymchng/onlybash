@@ -1250,7 +1250,8 @@ Several `task` calls in one model message run in parallel. A run that nobody
 wakes later does not end while its background agents work: a delegated child
 (`parent_task_id` set), or a task submitted with
 `metadata.await_background_agents = "true"` (`onlybash -p` sets it), waits
-for the next agent to finish, gets its answer as a notice and goes on, so
+for the next agent, or command that went to the background at its timeout, to
+finish, gets its answer as a notice and goes on, so
 its result includes the agents' answers. A background child's answer is delivered to the parent as
 a `<task-notification>` (before its next model call, or in a new turn the
 TUI starts when the parent is idle). A

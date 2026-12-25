@@ -386,7 +386,11 @@ sandbox: the command in full, `The agent says: …`, and `1. Yes, this once` /
 `run_in_background`, or one you move there with `Ctrl+B` while the turn waits
 on it (the row shows `(ctrl+b to run in background)`; a passing `command
 moved to the background` notice confirms), reads `⎿  Running in the
-background (↓ to manage)` and keeps running after the turn. The footer counts
+background (↓ to manage)` and keeps running after the turn. So does a command
+that is still running at its timeout (two minutes unless the call names one;
+sooner with `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS`): the agent gets the output so
+far and hears of the end. `ONLYBASH_DISABLE_BACKGROUND_TASKS=1` stops it instead.
+The footer counts
 them (`⏵⏵ auto mode on · 1 shell · … · ↓ to manage`) and the turn summary
 ends `· 1 shell still running`. `↓` focuses the count: the input's cursor
 hides and `1 shell` is drawn bold in reverse video, with `enter to view

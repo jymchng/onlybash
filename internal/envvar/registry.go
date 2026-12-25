@@ -113,8 +113,8 @@ var Vars = []Var{
 	{"ONLYBASH_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "disable loading and saving learned project notes"},
 
 	// Tools.
-	{"BASH_DEFAULT_TIMEOUT_MS", "BASH_DEFAULT_TIMEOUT_MS", "bash timeout when the model gives none (default 120000)"},
-	{"BASH_MAX_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS", "longest bash timeout the model may ask for"},
+	{"BASH_DEFAULT_TIMEOUT_MS", "BASH_DEFAULT_TIMEOUT_MS", "bash timeout when the model gives none (default 120000); above 1800000 also the time limit of background commands in runs that nobody attends"},
+	{"BASH_MAX_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS", "longest bash timeout the model may ask for; above 7200000 also the longest time limit of background commands in runs that nobody attends"},
 	{"BASH_MAX_OUTPUT_LENGTH", "BASH_MAX_OUTPUT_LENGTH", "characters of bash output kept"},
 	{"ONLYBASH_SHELL", "CLAUDE_CODE_SHELL", "shell that runs bash commands (default /bin/sh; Git Bash on Windows)"},
 	{"ONLYBASH_SHELL_PREFIX", "CLAUDE_CODE_SHELL_PREFIX", "wrapper command each bash command is passed to, for auditing"},
@@ -122,7 +122,8 @@ var Vars = []Var{
 	{SkipCriticalRm, "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS", "in bypass mode, remove the home folder, the disk or the working folder without asking (only from the environment onlybash is started in, never a settings file)"},
 	{SkipMountedRm, "CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT", "do not ask before removing a mounted drive or a folder at its top (only from the environment onlybash is started in, never a settings file)"},
 	{"ONLYBASH_IN_COMMAND", "", "set by OnlyBash for the agent's commands: an onlybash started there takes no hooks and env from --settings"},
-	{"ONLYBASH_DISABLE_BACKGROUND_TASKS", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "bash never runs in the background, nor does an MCP call"},
+	{"ONLYBASH_DISABLE_BACKGROUND_TASKS", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "bash never runs in the background, nor does an MCP call; a command is stopped at its timeout"},
+	{"ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS", "CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS", "a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout)"},
 	{"ONLYBASH_MCP_AUTO_BACKGROUND_MS", "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS", "a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never)"},
 	{"ONLYBASH_DISABLE_WEB_FETCH", "CLAUDE_CODE_DISABLE_WEB_FETCH", "no web_fetch tool"},
 	{"ONLYBASH_DISABLE_WORKFLOWS", "CLAUDE_CODE_DISABLE_WORKFLOWS", "no workflow scripts (settings disableWorkflows)"},

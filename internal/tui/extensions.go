@@ -64,6 +64,9 @@ func taskMetadata(o *Options) map[string]string {
 		// Nobody wakes a print-mode run later: it waits for its
 		// background agents before it answers.
 		md["await_background_agents"] = "true"
+		if o.InputFormat != "stream-json" {
+			md["one_prompt"] = "true" // runtime.OnePromptKey
+		}
 	}
 	if o.SystemPrompt != "" {
 		md["system_prompt"] = o.SystemPrompt
