@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/p…
+
+❯ run: gh pr create --fill
+
+● Bash(gh pr create --fill)
+  ⎿  https://github.com/o/r/pull/446
+
+● The command said:
+  {"duration_ms":695,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":"https://github.com/o/r/pul
+  l/446\n","timed_out":false}
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · ← for agents · PR #446
+
