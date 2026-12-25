@@ -422,6 +422,8 @@ func standIn(rw http.ResponseWriter, r *http.Request) {
 	command, isCommand := strings.CutPrefix(text, "run: ")
 	var lines int
 	switch _, _ = fmt.Sscanf(text, "count to %d", &lines); {
+	case strings.Contains(text, `"call_to_judge"`): // auto mode's judge
+		message["content"] = `{"decision":"allow"}`
 	case last.Role == "tool":
 		message["content"] = "The command is done."
 	case isCommand && len(req.Tools) > 0:

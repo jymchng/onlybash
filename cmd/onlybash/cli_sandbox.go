@@ -52,7 +52,7 @@ func runSandbox(args []string, stdout, stderr io.Writer) int {
 		return usageError(stderr, "no command given\n\n%s", sandboxUsage)
 	}
 	// Read before Load exports a project's "env".
-	set, err := config.SandboxSetting()
+	set, err := config.SandboxSettingIn([]string{"."})
 	if err != nil {
 		return fail(stderr, err)
 	}

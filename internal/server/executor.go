@@ -407,6 +407,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 
 	if depth == 0 {
 		s.turns.began(session.ID, task) // a first turn had no session yet
+		s.modes.In(session.ID, settingsDir(task))
 		if task.Metadata[SessionStartKey] != "" {
 			e.sessionContinues(session.ID)
 			e.resumesWithoutSkills(task, session.ID)
@@ -439,6 +440,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	perms, err := taskPermissionSettings(task)
 	if err == nil && (s.ext == nil || !s.ext.localProjects) {
 		_, err = config.ParseTaskFlag(task.Metadata[flagKey], true)
+	}
+	if err == nil {
+		err = e.keepSandboxDirs(ctx, task)
 	}
 	workdir := ""
 	if err == nil {
@@ -520,8 +524,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			about = s.ext.about(ctx, task.Metadata, servers)
 		}
 	}
+	judgeAs := agent // a skill does not choose who judges it
 	if (depth == 0 || task.Metadata[forkedSkillKey] != "") && task.Metadata[metaPhaseModel] == "" {
 		agent = e.skillModel(ctx, task, session, agent, runSkills)
+	}
+	if agent.Provider != judgeAs.Provider {
+		judgeAs = agent
 	}
 	provider, err := s.providerFor(agent.Provider)
 	if err != nil {
@@ -543,7 +551,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, taskFlag(task))
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task))
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -568,7 +576,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// The run's model requests carry the main conversation's id: a
 	// subagent or teammate session resolves to the session that spawned it,
 	// also when its turn was sent from the agents hub.
-	conversation, of := conversationID(ctx, s.Store, session.ID, task), ""
+	conversation, below := conversationPath(ctx, s.Store, session.ID, task)
+	of := ""
 	var budget *runtime.SessionBudget
 	team := false // it spends from the budget of the lead's conversation
 	if depth > 0 {
@@ -638,7 +647,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Clock:             core.Now,
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
-		Sandbox:           SandboxInfo(executor, flag),
+		NetworkOff:        !network && config.SandboxNetworkOff(taskFlag(task)),
+		Sandbox:           SandboxInfo(executor, sandboxDirs(task), flag),
 		ExtraDirs:         extraDirs,
 		NamedFiles:        s.ext.namedFiles(task),
 		MentionsOff:       task.Metadata[core.MetaMentionsOff] == "true",
@@ -680,6 +690,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
+	cfg.Judge = e.autoJudge(ctx, task, judgeAs, perms, conversation, below)
 	cfg.ContextWindow = s.providers.contextWindow(agent.Provider, agent.Model)
 	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.Rules == nil { // a skill can add some
@@ -1185,9 +1196,10 @@ func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, sessio
 
 // executorFor builds the executor for a run rooted at workdir and returns the
 // network value in force. With the settings' sandbox on, local commands are
-// confined or the run does not start; the permission mode, --bare and
+// confined or the run does not start; chosenIn are the folders whose /sandbox
+// counts; the permission mode, --bare and
 // --setting-sources do not change that.
-func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs []string, flag *config.Settings) (sandbox.Executor, bool, error) {
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
@@ -1208,7 +1220,7 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	case "none":
 		return sandbox.NewNoop(), policy.Network, nil
 	}
-	st, err := config.SandboxSetting(flag)
+	st, err := config.SandboxSettingIn(chosenIn, flag)
 	if err != nil {
 		return nil, false, err
 	}
@@ -1216,7 +1228,7 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 		return sandbox.NewLocal(policy), policy.Network, nil
 	}
 	unconfined := policy
-	policy.Network = e.sandboxNetwork(agent, flag)
+	policy.Network = e.sandboxNetwork(agent, flag, st)
 	dataDir, err := e.srv.DataDir()
 	if err != nil {
 		return nil, false, err

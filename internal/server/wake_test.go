@@ -24,11 +24,18 @@ import (
 // fnProvider answers each request with fn and checks that no two requests of
 // one session overlap.
 type fnProvider struct {
-	fn func(ctx context.Context, req model.Request) (*model.Response, error)
+	fn     func(ctx context.Context, req model.Request) (*model.Response, error)
+	judged func(facts string) // sees what the judge gets
 }
 
 func (p *fnProvider) Name() string { return "fake" }
 func (p *fnProvider) Complete(ctx context.Context, req model.Request) (*model.Response, error) {
+	if req.Judge {
+		if p.judged != nil {
+			p.judged(req.Messages[0].Content)
+		}
+		return model.JudgeAllows()
+	}
 	return p.fn(ctx, req)
 }
 
@@ -39,11 +46,12 @@ func say(text string) (*model.Response, error) {
 func lastMessage(req model.Request) string { return req.Messages[len(req.Messages)-1].Content }
 
 type wakeHarness struct {
-	t     *testing.T
-	srv   *Server
-	clock *fakeClock
-	agent *core.Agent
-	h     http.Handler
+	provider *fnProvider
+	t        *testing.T
+	srv      *Server
+	clock    *fakeClock
+	agent    *core.Agent
+	h        http.Handler
 }
 
 func newWakeHarness(t *testing.T, fn func(ctx context.Context, req model.Request) (*model.Response, error)) *wakeHarness {
@@ -64,7 +72,8 @@ func newHarnessWith(t *testing.T, fn func(ctx context.Context, req model.Request
 	if opts.StatePath != "" {
 		cfg.DataDir = filepath.Dir(opts.StatePath)
 	}
-	opts.Version, opts.Provider, opts.LocalProjects, opts.clock = "test", &fnProvider{fn}, true, c
+	provider := &fnProvider{fn: fn}
+	opts.Version, opts.Provider, opts.LocalProjects, opts.clock = "test", provider, true, c
 	srv, err := New(context.Background(), cfg, opts)
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +86,7 @@ func newHarnessWith(t *testing.T, fn func(ctx context.Context, req model.Request
 	if err := srv.Store.CreateAgent(context.Background(), agent); err != nil && !errors.Is(err, store.ErrConflict) {
 		t.Fatal(err)
 	}
-	return &wakeHarness{t: t, srv: srv, clock: c, agent: agent, h: srv.Handler()}
+	return &wakeHarness{provider: provider, t: t, srv: srv, clock: c, agent: agent, h: srv.Handler()}
 }
 
 // submit posts a task as a client does and returns its id.
