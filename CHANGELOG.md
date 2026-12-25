@@ -11,13 +11,6 @@ the GitHub release notes.
 
 ## [Unreleased]
 
-### Added
-- A PNG or JPEG picture that is too large, such as a phone photo or a screenshot of a large display, is made smaller instead of refused, and a phone photo is turned upright. The agent is told how large it was. A GIF or WebP picture that is too large is still refused, with its size and the limit. (card #P29)
-- Pictures in the answer of an MCP tool, such as a screenshot, are shown to the model. (card #P29)
-
-### Fixed
-- When the provider refuses a picture for its size, the picture is taken out and the turn goes on. (card #P29)
-
 ## [0.8.178] - 2026-12-25
 
 ### Security
