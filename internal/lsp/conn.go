@@ -54,6 +54,9 @@ type conn struct {
 
 	ready chan struct{} // closed when initialize was answered
 	files files
+
+	found map[string]published // what it says about files, under mu
+	news  chan struct{}        // has one when found changed
 }
 
 // start runs the server's program in root. ready is closed when it can answer.
@@ -72,7 +75,7 @@ func start(srv *Server, root string, env []string) (*conn, error) {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
 	sandbox.KillAll(cmd)
-	c := &conn{srv: srv, root: root, stop: stop, began: time.Now(), waiting: map[string]chan message{}, done: make(chan struct{}), ready: make(chan struct{})}
+	c := &conn{srv: srv, root: root, stop: stop, began: time.Now(), waiting: map[string]chan message{}, done: make(chan struct{}), ready: make(chan struct{}), found: map[string]published{}, news: make(chan struct{}, 1)}
 	c.files.open = map[string]openFile{}
 	cmd.Stderr = (*tail)(c)
 	stdin, err := cmd.StdinPipe()
@@ -169,6 +172,8 @@ func (c *conn) read(r *bufio.Reader) error {
 			if len(in.ID) > 0 {
 				// Not here: the server may read only after we read on.
 				go c.answer(in.ID, in.Method, in.Params)
+			} else if in.Method == "textDocument/publishDiagnostics" {
+				c.publish(in.Params)
 			}
 			continue
 		}
@@ -284,7 +289,7 @@ func (c *conn) initialize(ctx context.Context) error {
 			"workspace": map[string]any{"configuration": true, "workspaceFolders": true, "didChangeConfiguration": map[string]any{},
 				"didChangeWatchedFiles": map[string]any{"dynamicRegistration": true}},
 			"textDocument": map[string]any{
-				"synchronization": map[string]any{}, "definition": link, "implementation": link, "references": map[string]any{}, "callHierarchy": map[string]any{},
+				"synchronization": map[string]any{"didSave": true}, "publishDiagnostics": map[string]any{}, "definition": link, "implementation": link, "references": map[string]any{}, "callHierarchy": map[string]any{},
 				"hover":          map[string]any{"contentFormat": []string{"plaintext", "markdown"}},
 				"documentSymbol": map[string]any{"hierarchicalDocumentSymbolSupport": true},
 			},
