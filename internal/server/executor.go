@@ -732,6 +732,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.WatchPaths = func(paths []string) { e.watchPaths(session.ID, paths) }
 		setupHooks(&cfg, task)
 	}
+	if depth == 0 && session != nil {
+		cfg.LinkPR = func(link string) { e.linkPR(session.ID, link) }
+	}
 	if cfg.Hooks != nil && depth == 0 && !takenUp {
 		cfg.SessionStart = e.sessionStart(ctx, task, session)
 		cfg.SwitchTexts = func(ctx context.Context) []string { return e.switchTexts(ctx, session.ID) }
