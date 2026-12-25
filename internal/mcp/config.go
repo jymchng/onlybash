@@ -328,6 +328,37 @@ type Entry struct {
 	Source string `json:"source,omitempty"`
 	// Root is the folder of the plugin it came from.
 	Root string `json:"-"`
+	// Secrets are values in Config that nobody is to see: a plugin's
+	// sensitive options.
+	Secrets []string `json:"-"`
+}
+
+// Shown is Config for a person to read, without the secrets.
+func (e *Entry) Shown() ServerConfig {
+	c := e.Config
+	if len(e.Secrets) == 0 {
+		return c
+	}
+	c.Command, c.URL, c.Cwd = e.hide(c.Command), e.hide(c.URL), e.hide(c.Cwd)
+	c.Args = slices.Clone(c.Args)
+	for i := range c.Args {
+		c.Args[i] = e.hide(c.Args[i])
+	}
+	for _, m := range []*map[string]string{&c.Env, &c.Headers} {
+		*m = maps.Clone(*m)
+		for k, v := range *m {
+			(*m)[k] = e.hide(v)
+		}
+	}
+	return c
+}
+
+// hide takes the secrets out of a text about the entry.
+func (e *Entry) hide(s string) string {
+	for _, x := range e.Secrets {
+		s = strings.ReplaceAll(s, x, "***")
+	}
+	return s
 }
 
 // Merge combines the scopes: a name defined in a higher-precedence scope

@@ -289,7 +289,7 @@ func Plugins(projectDir string) (list []*plugins.Plugin, problems []error) {
 		if on, _ := set.enabled(id, st.Plugins[id]); !on {
 			continue
 		}
-		p, err := store.Load(id, st.Plugins[id], projectDir)
+		p, err := store.Load(id, st.Plugins[id], projectDir, pluginValues)
 		if err != nil {
 			problems = append(problems, PluginProblem{Plugin: id, error: err})
 			continue
@@ -307,6 +307,18 @@ func Plugins(projectDir string) (list []*plugins.Plugin, problems []error) {
 		}
 		list = append(list, p)
 	}
+	for _, p := range list {
+		_, market, _ := plugins.SplitID(p.ID)
+		for _, d := range p.Needs {
+			id := d.ID(market)
+			i := slices.IndexFunc(list, func(x *plugins.Plugin) bool {
+				return x.ID == id || market == plugins.DirectMarketplace && x.Name == d.Name
+			})
+			if i < 0 || !d.Fits(list[i].Version) {
+				problems = append(problems, PluginProblem{Plugin: p.ID, error: errs.Errorf("plugin %s: it needs %s, which is not on", p.ID, plugins.Clean(strings.TrimSpace(id+" "+d.Version)))})
+			}
+		}
+	}
 	return list, problems
 }
 
@@ -320,7 +332,7 @@ func DirPlugins(ctx context.Context, dirs []string, projectDir string) (list []*
 			continue
 		}
 		id := plugins.ID(filepath.Base(d), plugins.InlineMarketplace)
-		p, err := plugins.LoadDir(t, plugins.DataDir(PluginStore().Root, id), projectDir)
+		p, err := plugins.LoadDir(t, plugins.DataDir(PluginStore().Root, id), projectDir, pluginValues)
 		if err != nil {
 			problems = append(problems, PluginProblem{Plugin: inline, Path: d, error: errs.Errorf("--plugin-dir %s: %w", d, err)})
 			continue
@@ -360,7 +372,7 @@ func PluginServers(list []*plugins.Plugin) []mcp.Entry {
 	var out []mcp.Entry
 	for _, p := range list {
 		for _, s := range p.Servers {
-			out = append(out, mcp.Entry{Name: s.FullName(p.Name), Scope: mcp.ScopePlugin, Config: s.Config, Source: p.ID, Root: p.Root})
+			out = append(out, mcp.Entry{Name: s.FullName(p.Name), Scope: mcp.ScopePlugin, Config: s.Config, Source: p.ID, Root: p.Root, Secrets: p.Secrets()})
 		}
 	}
 	return out
@@ -415,7 +427,7 @@ func PluginHookSources(projectDir string, user, project bool) ([]PluginHooks, er
 			out = append(out, h)
 			continue
 		}
-		p, err := store.Load(id, r, projectDir)
+		p, err := store.Load(id, r, projectDir, pluginValues)
 		if err != nil {
 			h.Err = err
 			out = append(out, h)
@@ -449,9 +461,13 @@ type PluginStatus struct {
 	Agents  []string `json:"agents,omitempty"`
 	// Hooks counts its hook files; HooksOn is whether they run, which they
 	// can where Enabled is false.
-	Hooks    int      `json:"hooks,omitempty"`
-	HooksOn  bool     `json:"hooks_on,omitempty"`
-	Problems []string `json:"problems,omitempty"`
+	Styles []string `json:"output_styles,omitempty"`
+	Themes []string `json:"themes,omitempty"`
+	// Options are what the plugin asks for, a sensitive value not shown.
+	Options  []PluginOption `json:"options,omitempty"`
+	Hooks    int            `json:"hooks,omitempty"`
+	HooksOn  bool           `json:"hooks_on,omitempty"`
+	Problems []string       `json:"problems,omitempty"`
 }
 
 // PluginList reports every installed plugin and those the project's
@@ -471,7 +487,7 @@ func PluginList(projectDir string) (list []PluginStatus, suggested map[string]st
 		s := PluginStatus{ID: id, Version: plugins.Clean(r.Version), Installed: true, Source: r.Source.String(), Commit: r.Commit, Hash: r.Hash,
 			Path: filepath.Join(store.Root, filepath.FromSlash(r.Dir))}
 		s.Enabled, s.Reason = set.enabled(id, r)
-		p, err := store.Load(id, r, projectDir)
+		p, err := store.Load(id, r, projectDir, pluginValues)
 		if err != nil {
 			s.Enabled, s.Reason, s.Problems = false, "withheld", []string{err.Error()}
 		} else {
@@ -484,6 +500,15 @@ func PluginList(projectDir string) (list []PluginStatus, suggested map[string]st
 			}
 			for _, a := range p.Agents {
 				s.Agents = append(s.Agents, plugins.Clean(p.Name+":"+strings.TrimSuffix(path.Base(a.Path), ".md")))
+			}
+			for _, f := range p.Styles {
+				s.Styles = append(s.Styles, plugins.Clean(p.Name+":"+strings.TrimSuffix(path.Base(f), ".md")))
+			}
+			for _, f := range p.Themes {
+				s.Themes = append(s.Themes, plugins.Clean(p.Name+":"+strings.TrimSuffix(path.Base(f), ".json")))
+			}
+			for _, o := range p.Options {
+				s.Options = append(s.Options, PluginOption{Name: o.Key, Value: o.Shown(), Set: o.Saved, Missing: o.Missing()})
 			}
 			s.Hooks = len(p.Hooks)
 			if s.HooksOn = s.Hooks > 0 && set.hooksOn(id, r, true, true); s.HooksOn && !s.Enabled {
@@ -557,6 +582,10 @@ func setPluginState(path, id string, on *bool) error {
 // InstallPlugin installs what a person just reviewed and approved, and
 // switches it on in a scope (unless the plugin asks to start switched off).
 func InstallPlugin(ctx context.Context, g *plugins.Staged, scope, projectDir string) error {
+	return installPlugin(ctx, g, scope, projectDir, !g.DefaultOff)
+}
+
+func installPlugin(ctx context.Context, g *plugins.Staged, scope, projectDir string, on bool) error {
 	path, project, err := pluginScopeFile(scope, projectDir)
 	if err != nil {
 		g.Discard()
@@ -565,7 +594,6 @@ func InstallPlugin(ctx context.Context, g *plugins.Staged, scope, projectDir str
 	if err := g.Commit(ctx, project); err != nil {
 		return err
 	}
-	on := !g.DefaultOff
 	return setPluginState(path, g.ID, &on)
 }
 
@@ -637,6 +665,11 @@ func UninstallPlugin(ctx context.Context, projectDir, scope, id string, keepData
 	gone, err = PluginStore().Remove(ctx, id, project, keepData)
 	if err != nil {
 		return false, err
+	}
+	if gone && !keepData {
+		if err := forgetPluginOptions(ctx, id); err != nil {
+			return gone, err
+		}
 	}
 	return gone, setPluginState(path, id, nil)
 }
