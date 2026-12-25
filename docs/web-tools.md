@@ -58,6 +58,21 @@ The query must be at least two characters. The tool's description tells the
 model today's date, as Claude Code's does, so searches for recent
 information carry the right year.
 
+**The provider's own search.** With `"webSearch": "provider"` in your user or
+managed settings (`onlybash config set webSearch provider`) and a provider
+that speaks Anthropic's API, the tool sends the query to that API with its
+[web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool)
+(`web_search_20250305`, at most 8 searches a call), using the agent's own
+model. The results are the API's titles and addresses; `summary` is what the
+model there wrote about them. **Each search costs money**, next to the tokens:
+Anthropic takes 10 USD for 1,000. One call can make several searches; OnlyBash
+counts the number the API reports, at that price, into the cost and the budget.
+The rules for `WebSearch` and both domain lists hold here as well: a `deny`
+means nothing is sent. An error of the API is reported, and no other engine is
+asked. With any other provider, or without
+the setting, the engines below are used. A project's settings cannot choose
+this.
+
 **Engines, in order:**
 
 1. **Brave Search API**, when a key is set (`$BRAVE_API_KEY`, or
@@ -73,19 +88,36 @@ information carry the right year.
    localisation for the server's IP address (from this machine, French
    Google pages ranked first for an English query; asking Bing for a fixed
    market returned no results at all, so the plain query is kept).
-3. **DuckDuckGo HTML**, when Bing fails or finds nothing: `POST
+3. **DuckDuckGo HTML**, when Bing fails or finds nothing that fits: `POST
    https://html.duckduckgo.com/html/` with `q=…`, parsing `a.result__a`
    (title, link) and `a.result__snippet`; links are DuckDuckGo redirects
    whose target is the `uddg` parameter, and ad links (`/y.js`) are dropped.
    DuckDuckGo often answers automated requests with `HTTP 202` (a bot
    check), which is why it is the fallback, not the default.
 
+**No good result.** Bing often answers programs with results that belong to
+another question ([what we measured](../research/web-search-results.md)). So a
+result of Bing or DuckDuckGo stays only when its title, snippet or address
+shares two words with the query, or one when the query has at most two. Common
+words such as "how" and plain numbers do not count, other forms of a word do
+(the first five letters decide), and a code such as `E0502` is enough alone.
+So is a word of six letters or more in the title or address, unless it is the
+first of the query: a good page can be in another language.
+Chinese, Japanese, Korean and Thai are compared by characters. When none is left, the tool returns
+`count: 0` and a `note` that starts with "No good result", says how many were
+left out, and tells the model to search with other words or to fetch an address
+it knows, not to answer as if it had found something. When some are left,
+`left_out` counts the others. If you see this often, set
+`BRAVE_API_KEY` or `webSearch`.
+
 **Filtering.** `allowed_domains` keeps only results whose host is one of the
 domains or a subdomain of one (`www.` ignored); `blocked_domains` drops them.
-At most 10 results are returned.
+Both also take `https://example.com/` and `*.example.com`. At most 10 results are
+returned, 20 from the provider's search.
 
-Result fields: `query`, `engine` (`brave`, `bing` or `duckduckgo`),
-`count`, `results[]` of `{title, url, snippet}`.
+Result fields: `query`, `engine` (`brave`, `bing`, `duckduckgo`,
+`bing, duckduckgo` when neither had a good result, or `anthropic`), `count`,
+`results[]` of `{title, url, snippet, age}`, and `note` or `summary`.
 
 ## Tests and configuration hooks
 
@@ -93,4 +125,4 @@ Result fields: `query`, `engine` (`brave`, `bing` or `duckduckgo`),
 `Client` (an `*http.Client`), `SearchURL` (DuckDuckGo), `BingURL`,
 `BraveURL`, `BraveKey`, and `AllowHTTP` (keeps `http://` URLs, for local test
 servers). `runtime.Config.NoWeb` withholds both tools; the server sets it
-from `"webTools": false`.
+from `"webTools": false`. `runtime.Config.ProviderSearch` comes from `webSearch`.
