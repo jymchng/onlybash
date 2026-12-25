@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -207,6 +208,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}
 	if opts.Schema != "" {
 		meta["json_schema"] = opts.Schema
+	}
+	if opts.MaxTurns > 0 {
+		meta[agentTurnsKey] = strconv.Itoa(opts.MaxTurns)
 	}
 	if !d.fork {
 		d.setEffort(ctx, meta, &opts, child)

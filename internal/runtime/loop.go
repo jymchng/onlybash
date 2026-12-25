@@ -522,6 +522,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.emit(&cfg, "task.completed", data)
 			return finalize(nil)
 		}
+		if cfg.AgentTurns > 1 && st.meter.Turns() == cfg.AgentTurns-1 && taskSchema(&cfg) != nil {
+			tr.Append(TranscriptEntry{Role: model.RoleUser, Timestamp: now(), Content: "This is your last step. Call " + structuredToolName +
+				" now with what you have; any other call is lost."})
+		}
 		if err := st.meter.ReserveTurn(); err != nil {
 			e.failRun(st, err, "max_turns")
 			return finalize(err)
