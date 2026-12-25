@@ -37,6 +37,12 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 		if ctx.Err() != nil {
 			return nil, sentAt, err
 		}
+		if model.ImageTooLarge(err) && st.tr.refuseImages() {
+			st.notice = "A picture was taken out of the conversation: the provider refused its size."
+			*req = e.turnRequest(cfg, st, e.systemPrompt(cfg, st, e.now(cfg)))
+			deltas.restart()
+			continue
+		}
 		again := false
 		if model.IsContextOverflow(err) {
 			what := fmt.Sprintf("The conversation is still too long for %s after it was summarised to about %d tokens", req.Model, st.contextTokens)

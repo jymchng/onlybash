@@ -67,7 +67,7 @@ func documentLimit(path string) int64 {
 	if k := documentKind(path); k == "pdf" || k == "ipynb" {
 		return maxDocumentBytes
 	}
-	return MaxImageBytes
+	return MaxPictureBytes
 }
 
 // openDocument makes of data, the file path, what the model gets.
@@ -198,7 +198,7 @@ func keepPicture(ws *Workspace, data []byte) (ImageRef, error) {
 	if imageKind(data) == "" {
 		return ImageRef{}, errors.New("not a picture")
 	}
-	ref, err := describeImage(data)
+	data, ref, err := fitImage(data)
 	if err != nil {
 		return ref, err
 	}
