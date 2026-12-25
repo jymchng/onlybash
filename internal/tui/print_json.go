@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -40,16 +41,25 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 	streaming := opts.OutputFormat == "stream-json"
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
+	var writing sync.Mutex // the forwarder writes, too
 	emit := func(v map[string]any) {
 		if !streaming || ctx.Err() != nil {
 			return
 		}
+		writing.Lock()
+		defer writing.Unlock()
 		if v["uuid"] == nil {
 			v["uuid"] = lineUUID()
 		}
 		if err := enc.Encode(v); err != nil && opts.outputLost != nil {
 			opts.outputLost(&lostOutput{err})
 		}
+	}
+
+	var forward *forwarder
+	if opts.ForwardSubagents {
+		forward = newForwarder(ctx, opts.Client, emit)
+		defer forward.close()
 	}
 
 	start := time.Now()
@@ -118,6 +128,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 	}
 	result := func(isError bool, subtype, res string, data map[string]any) error {
 		flush()
+		forward.close()
 		num := func(k string) float64 { f, _ := data[k].(float64); return f }
 		durationMS := max(0, time.Since(start).Milliseconds())
 		if ms := num("elapsed_ms"); ms > 0 {
@@ -182,6 +193,10 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			sessionID = ev.SessionID
 		}
 		withheld.see(opts, ev)
+		if ev.Type == "subagent.started" {
+			flush()
+		}
+		forward.see(ev)
 		switch ev.Type {
 		case "task.started", "model.delta", "tool.start", "tool.end", "model.retry", "task.completed", "task.failed", "task.cancelled":
 			if a, ok := ev.Data["about"].(map[string]any); ok {
@@ -231,21 +246,16 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			}
 		case "tool.start":
 			flush()
-			id, _ := ev.Data["tool_call_id"].(string)
-			name, _ := ev.Data["tool"].(string)
-			var input any = map[string]any{}
-			if raw, _ := ev.Data["arguments"].(string); raw != "" {
-				_ = json.Unmarshal([]byte(raw), &input)
+			call, block := toolUse(ev)
+			calls[call.ID] = &openCall{denial: call}
+			emit(messageLine(sessionID, "assistant", opts.Model, block))
+		case "hook.started", "hook.finished":
+			if line := hookLine(ev); line != nil {
+				sendInit()
+				system(line)
 			}
-			calls[id] = &openCall{denial: denial{name, id, input}}
-			emit(messageLine(sessionID, "assistant", opts.Model, map[string]any{"type": "tool_use", "id": id, "name": name, "input": input}))
 		case "tool.end":
 			id, _ := ev.Data["tool_call_id"].(string)
-			isErr, _ := ev.Data["is_error"].(bool)
-			content, _ := ev.Data["summary"].(string)
-			if p, _ := ev.Data["output"].(string); p != "" {
-				content = p
-			}
 			c := calls[id]
 			if c == nil {
 				c = &openCall{}
@@ -257,7 +267,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 					system(map[string]any{"subtype": "permission_denied", "tool_name": c.Tool, "tool_use_id": id, "message": why})
 				}
 			}
-			emit(messageLine(sessionID, "user", "", map[string]any{"type": "tool_result", "tool_use_id": id, "content": content, "is_error": isErr}))
+			emit(messageLine(sessionID, "user", "", toolResult(ev)))
 		case "task.completed":
 			res, _ := ev.Data["output"].(string)
 			if res == "" {

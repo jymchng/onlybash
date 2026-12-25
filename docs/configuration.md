@@ -2078,6 +2078,7 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `SubagentStart` | before a subagent works | nothing; its `additionalContext` is added to the subagent's prompt |
 | `Stop`, `SubagentStop` | before a run ends | keeps it going, at most 8 times in a row (`ONLYBASH_STOP_HOOK_BLOCK_CAP`; a tool call resets the count) and 50 times in all |
 | `StopFailure` | when the model's API fails and that ends the turn, in place of `Stop` | nothing |
+| `Setup` | with `--init`, `--maintenance` or `--init-only`, before `SessionStart` | nothing; what the hook prints and its exit code count for nothing |
 | `SessionStart` | with the first prompt of a conversation, and after a compaction | nothing; what the hook prints is context for the model |
 | `PreCompact` | before `/compact` or automatic compaction | stops it; what the hook prints is an instruction for the summary |
 | `PostCompact` | after a compaction | nothing |
@@ -2186,6 +2187,7 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 
 | Event | Matcher values |
 | --- | --- |
+| `Setup` (`trigger`) | `init` (`-p --init`, `--init-only`); `maintenance` (`-p --maintenance`) |
 | `SessionStart` (`source`) | `startup`; `resume` (`--resume`, `--continue`, `/resume`); `clear` (`/clear`); `fork` (`--fork-session`, `/branch`, `--bg` with a copy); `compact` |
 | `SessionEnd` (`reason`) | `clear`; `resume` (you went to another conversation with `/resume`); `prompt_input_exit`; `other` (`-p`, a closed terminal, a signal, `onlybash stop`) |
 | `PreCompact`, `PostCompact` (`trigger`) | `manual`, `auto` |
@@ -2208,6 +2210,9 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
   opens: a conversation you only look at runs none, and then no `SessionEnd`.
   The prompt waits for the hooks. One can also name the session
   (`sessionTitle`).
+- `Setup` is for what is done once, such as installing dependencies in CI. Only
+  `command` hooks run on it. To see what they said: `-p --output-format
+  stream-json --verbose`.
 - `SessionEnd` hooks have 1.5 seconds together. A longer `timeout` on a hook in
   a settings file raises that, up to 60 seconds;
   `ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS` sets it. When you quit while a turn

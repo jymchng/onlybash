@@ -198,6 +198,10 @@ type Config struct {
 	// SessionStart is how the conversation starts with this run (StartStartup
 	// …), for its hooks; empty when it just goes on.
 	SessionStart string
+	// Setup is the trigger of the Setup hooks to run before that (SetupInit,
+	// SetupMaintenance), SetupOnly ends the run after both.
+	Setup     string
+	SetupOnly bool
 	// SwitchTexts takes what PostModelSwitch hooks said since the last turn.
 	SwitchTexts func(context.Context) []string
 	// SetTitle names the session, as a SessionStart hook may.

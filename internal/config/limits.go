@@ -163,3 +163,13 @@ func BundledSkillsOff(projectDir string, flag ...*Settings) bool {
 	}
 	return false
 }
+
+// ManagedOnly is what the managed settings say, nothing when they say
+// nothing or cannot be read.
+func ManagedOnly() *Settings {
+	s, err := readKnown(ManagedSettingsPath())
+	if err != nil {
+		return &Settings{}
+	}
+	return s
+}
