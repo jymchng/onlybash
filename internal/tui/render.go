@@ -45,9 +45,7 @@ type Options struct {
 	CameFrom  *MovedError
 	// TrySandbox runs a command in the sandbox and says why it cannot.
 	TrySandbox   func(ctx context.Context) error
-	PrintResult  bool
 	OutputFormat string // with PrintResult: "text" (default), "json" or "stream-json"
-	Verbose      bool   // with PrintResult and text output: running commands' new output lines on Err
 	InputFormat  string // with PrintResult: "stream-json" reads user messages from stdin
 	// SystemPrompt replaces OnlyBash's system prompt for this conversation;
 	// AppendSystemPrompt is added after it (Claude Code's flags).
@@ -60,25 +58,13 @@ type Options struct {
 	AllowedTools, DisallowedTools []string
 	FallbackModel                 string   // comma-separated models for a failing turn
 	AddDirs                       []string // more folders for the file tools (--add-dir)
-	NewSession                    bool     // SessionID names a session to create (--session-id)
 	Tools                         string   // --tools: "" all, "none", or the built-in tools to offer
-	PartialMessages               bool     // stream-json: also print text deltas (--include-partial-messages)
-	NoPersistence                 bool     // --no-session-persistence: the daemon deletes the session after the run
 	Effort                        string   // --effort, or /effort: reasoning effort for each turn
-	DisableSlashCommands          bool     // --disable-slash-commands: no commands or skills
 	MCPConfig                     string   // --mcp-config: JSON object of extra MCP servers
-	StrictMCPConfig               bool     // --strict-mcp-config: only the MCPConfig servers
 	PluginDirs                    []string // --plugin-dir: absolute plugin folders for this conversation
-	Bare                          bool     // --bare: minimal mode
-	RequireHooks                  bool     // --require-hooks: fail unless every configured hook can run
-	SafeMode                      bool     // --safe-mode: the person's own additions stay off
 	Betas                         string   // --betas: beta features for the model requests
 	AppendSubagentPrompt          string   // --append-subagent-system-prompt
 	Setup                         string   // --init, --maintenance: the trigger of the Setup hooks
-	SetupOnly                     bool     // --init-only: run the hooks, then end
-	HookEvents                    bool     // --include-hook-events
-	ForwardSubagents              bool     // --forward-subagent-text
-	RefusePrompts                 bool     // --permission-prompts none
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	Settings                      string   // --settings, as config.TaskFlag writes it
 	SettingSources                string   // --setting-sources: user,project,local
@@ -86,38 +72,30 @@ type Options struct {
 	// are the levels in the settings files.
 	EffortPicked bool
 	SavedEffort  *config.EffortSettings
-	NoThinking   bool // alt+t
 	// PipedInput says that InitialPrompt has text from standard input.
 	PipedInput bool
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
 	// (PRD-075); they come from the environment onlybash was started in.
 	SkipCriticalRm, SkipMountedRm bool
-	MentionsOff                   bool              // @file names a file and does not bring it along
 	PromptArgument                string            // the part of InitialPrompt that was not piped in
 	StatusLine                    config.StatusLine // its command's output shows under the footer
 	Worktree                      *StatusWorktree   // --worktree
 	Screen                        *config.Settings  // the settings of the screen (screen_settings.go)
 	DataDir                       string            // the local server's, "" for another computer's
 	NotifChannel                  string            // preferredNotifChannel setting (PRD-072)
-	NoLocalModels                 bool              // localModelDetection: false
 	ScreenReader                  string            // screen reader mode, by what it was turned on: flag, env or settings
-	ReduceMotion                  bool              // prefersReducedMotion setting
 	EditorMode                    string            // editorMode setting: "vim" for vim keys in the prompt
 	VimRemaps                     map[string]string
 	PromptColor                   string // /color: the prompt bar's ANSI colour ("" dim)
-	ReplayUserMessages            bool   // stream-json input: echo each user line (--replay-user-messages)
 	replay                        map[string]any
 	outputLost                    context.CancelCauseFunc // stream-json: a line could not be written
 	JSONSchema                    string                  // with PrintResult: the result's JSON Schema (--json-schema)
 	MaxCost                       float64
-	Attached                      bool // opened with onlybash attach; Ctrl+Z detaches the client
 	SessionTitle                  string
 	SessionStart                  string // how the conversation opened goes on: resume, fork; "" for a new one
-	TitleAuto                     bool   // SessionTitle is not a name the person gave
 	ResumeTask                    string
 	Client                        *client.Client
 	AgentID                       string
-	AgentHub                      bool
 	HubDirectory                  string
 	SessionID                     string
 	History                       []map[string]any
@@ -140,7 +118,6 @@ type Options struct {
 	// UpdatedFrom is the version before the last update ("" when not known);
 	// JustUpdated is true at the first start since.
 	UpdatedFrom string
-	JustUpdated bool
 	// Workspace is shown in the header block.
 	Workspace string
 	// HistoryFile keeps the input history ↑ recalls (HistoryPath());
@@ -163,6 +140,31 @@ type Options struct {
 	// the working directory captured once when the TUI model is built, so
 	// RenderHeader does not call os.Getwd on every frame (PRD-006).
 	headerDir string
+
+	// Side by side, so that eight take the room of one (TestModelCopySize).
+	PrintResult          bool
+	Verbose              bool // with PrintResult and text output: running commands' new output lines on Err
+	NewSession           bool // SessionID names a session to create (--session-id)
+	PartialMessages      bool // stream-json: also print text deltas (--include-partial-messages)
+	NoPersistence        bool // --no-session-persistence: the daemon deletes the session after the run
+	DisableSlashCommands bool // --disable-slash-commands: no commands or skills
+	StrictMCPConfig      bool // --strict-mcp-config: only the MCPConfig servers
+	Bare                 bool // --bare: minimal mode
+	RequireHooks         bool // --require-hooks: fail unless every configured hook can run
+	SafeMode             bool // --safe-mode: the person's own additions stay off
+	SetupOnly            bool // --init-only: run the hooks, then end
+	HookEvents           bool // --include-hook-events
+	ForwardSubagents     bool // --forward-subagent-text
+	RefusePrompts        bool // --permission-prompts none
+	NoThinking           bool // alt+t
+	MentionsOff          bool // @file names a file and does not bring it along
+	NoLocalModels        bool // localModelDetection: false
+	ReduceMotion         bool // prefersReducedMotion setting
+	ReplayUserMessages   bool // stream-json input: echo each user line (--replay-user-messages)
+	Attached             bool // opened with onlybash attach; Ctrl+Z detaches the client
+	TitleAuto            bool // SessionTitle is not a name the person gave
+	AgentHub             bool
+	JustUpdated          bool
 }
 
 // isTTY reports whether f is a terminal.
