@@ -22,8 +22,13 @@ import (
 // TestMain doubles as a fake stdio MCP server when re-executed with
 // ONLYBASH_FAKE_MCP=1, so the stdio tests need no external program.
 func TestMain(m *testing.M) {
-	if os.Getenv("ONLYBASH_FAKE_MCP") == "1" {
+	switch how := os.Getenv("ONLYBASH_FAKE_MCP"); how {
+	case "":
+	case "1":
 		fakeStdioServer(os.Stdin, os.Stdout)
+		os.Exit(0)
+	default:
+		serveStdio(how, os.Stdin, os.Stdout)
 		os.Exit(0)
 	}
 	steadytest.SeparateConnections()

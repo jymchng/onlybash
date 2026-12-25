@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/teamtask"
@@ -38,6 +40,7 @@ type taskArgs struct {
 	Wait            *bool  `json:"wait,omitempty"`
 	RunInBackground bool   `json:"run_in_background,omitempty"`
 	Isolation       string `json:"isolation,omitempty"`
+	Effort          string `json:"effort,omitempty"`
 	Name            string `json:"name,omitempty"`
 }
 
@@ -179,6 +182,7 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 					"input":       stringSchema("The whole task for the subagent. It does not see your conversation: include the goal, the context and findings it needs, constraints, and the form of answer you want."),
 					"description": stringSchema("Short (3-5 word) label for the subtask, shown to the operator while the child works."),
 					"isolation":   map[string]any{"type": "string", "enum": []string{"worktree", "none"}, "description": "worktree (the default in a git repository): the child works in its own git worktree of the project on its own branch, so parallel agents do not collide; an unchanged worktree is removed, otherwise you are told its path and branch. none: the child works in your folder."},
+					"effort":      enumSchema("The subagent's reasoning effort. Only when the user asked for a level.", "low", "medium", "high", "xhigh", "max"),
 				},
 				"required": []string{"agent_id", "input"},
 			},
@@ -205,7 +209,10 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 			if args.Isolation != "" && args.Isolation != "worktree" && args.Isolation != "none" {
 				return errorResult("isolation must be \"worktree\" or \"none\"")
 			}
-			opts := DelegationOptions{Description: args.Description, Background: !wait, ToolCallID: toolCallIDFrom(ctx), Isolation: args.Isolation}
+			if args.Effort != "" && !slices.Contains(config.EffortLevels, args.Effort) {
+				return errorResult("effort must be low, medium, high, xhigh or max")
+			}
+			opts := DelegationOptions{Effort: args.Effort, TurnEffort: cfg.effort, Description: args.Description, Background: !wait, ToolCallID: toolCallIDFrom(ctx), Isolation: args.Isolation}
 			if leads && args.Isolation == "" {
 				opts.Teammate = args.Name
 			}

@@ -341,6 +341,9 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	if s.Server != "" {
 		rows = append(rows, [2]string{"Server", s.Server})
 	}
+	if s.Protocol != "" {
+		rows = append(rows, [2]string{"Protocol", "MCP " + s.Protocol})
+	}
 	if n := len(s.Resources); n > 0 {
 		text += " · " + plural(n, "resource", "resources")
 	}

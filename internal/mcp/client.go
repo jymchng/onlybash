@@ -22,13 +22,10 @@ import (
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
-// ProtocolVersion is the MCP revision the client requests; the server may
-// answer with an earlier one it supports.
+// ProtocolVersion is the MCP revision the client requests in the handshake;
+// the server may answer with an earlier one it supports. The next one has no
+// handshake (modern.go).
 const ProtocolVersion = "2025-11-25"
-
-// statelessVersion is the first revision without a handshake. A server that
-// has no earlier one refuses initialize and names it.
-const statelessVersion = "2026-07-28"
 
 // maxMessage bounds one JSON-RPC message read from a server.
 const maxMessage = 32 << 20
@@ -142,10 +139,20 @@ type Client struct {
 	// ServerName and ServerVersion come from the initialize result.
 	ServerName    string
 	ServerVersion string
+	// Protocol is the MCP revision spoken with it.
+	Protocol string
 	// Instructions is the server's optional usage hint.
 	Instructions string
 	// has is what the server says it offers: "tools", "resources", …
 	has map[string]json.RawMessage
+
+	version    string // of this program
+	bare       bool   // ServerConfig.BareElicitationCapability
+	modern     atomic.Bool
+	stop       context.CancelFunc // of subscribe
+	subscribed atomic.Bool
+	questions  chan struct{}       // holds one while a modern server asks
+	mirrored   map[string][]mirror // by tool, guarded by mu
 
 	changed atomic.Bool // a list, since it was read
 	busy    atomic.Bool // with a question
@@ -171,7 +178,32 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	c := &Client{asking: map[*context.Context]bool{}}
+	ask, always := negotiation()
+	key := cfg.Hash()
+	if _, known := silent.Load(key); known && !always || cfg.Transport() == TypeSSE {
+		ask = false
+	}
+	c, answered, err := connect(ctx, cfg, dir, clientVersion, token, ask)
+	var ended endedError
+	if errors.As(err, &ended) { // some end at a message they do not know
+		c, _, err = connect(ctx, cfg, dir, clientVersion, token, false)
+	}
+	if err == nil && ask && !answered {
+		silent.Store(key, true)
+	}
+	return c, err
+}
+
+// endedError is that of a local server that ended after it was asked for its
+// revision.
+type endedError struct{ error }
+
+func (e endedError) Unwrap() error { return e.error }
+
+// connect is ConnectWithToken for a valid cfg. With ask the server is asked
+// for its revision first; answered is false when it did not say anything.
+func connect(ctx context.Context, cfg ServerConfig, dir, clientVersion string, token TokenSource, ask bool) (_ *Client, answered bool, _ error) {
+	c := &Client{asking: map[*context.Context]bool{}, version: clientVersion, bare: cfg.BareElicitationCapability, questions: make(chan struct{}, 1)}
 	c.setRoots(ctx)
 	var t transport
 	var err error
@@ -194,9 +226,61 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 		t = sse
 	}
 	if err != nil {
-		return nil, err
+		return nil, true, err
 	}
 	c.t = t
+	h, _ := t.(*httpTransport)
+	stdio, _ := t.(*stdioTransport)
+	fail := func(err error) (*Client, bool, error) {
+		var refusal *rpcError
+		if ask && stdio != nil && ctx.Err() == nil && !errors.As(err, &refusal) {
+			answered, err = false, endedError{err}
+		}
+		_ = t.close()
+		if s := t.stderr(); s != "" {
+			err = errs.Errorf("%w (stderr: %s)", err, s)
+		}
+		return nil, answered, errs.Errorf("initialize: %w", err)
+	}
+	actx, cancel := context.WithCancel(ctx)
+	defer cancel() // when the answer is not wanted any more
+	var late chan reply
+	if ask {
+		if h != nil {
+			h.speak(modernVersion, c.setHeaders)
+		}
+		limit := askLimit
+		if end, ok := ctx.Deadline(); ok {
+			limit = min(limit, time.Until(end)/2)
+		}
+		late = c.ask(actx)
+		timer := time.NewTimer(limit)
+		defer timer.Stop()
+		select {
+		case r := <-late:
+			late, answered = nil, true
+			if err := ctx.Err(); err != nil {
+				return fail(err)
+			}
+			var refusal *rpcError
+			if away(r.err) || stdio != nil && r.err != nil && !errors.As(r.err, &refusal) {
+				return fail(r.err)
+			}
+			d, err := r.verdict()
+			if err != nil {
+				_ = t.close()
+				return nil, true, err
+			}
+			if d != nil {
+				c.begin(d)
+				return c, true, nil
+			}
+		case <-timer.C:
+		}
+		if h != nil {
+			h.speak("", nil)
+		}
+	}
 	var init struct {
 		ProtocolVersion string `json:"protocolVersion"`
 		ServerInfo      struct {
@@ -206,46 +290,51 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 		Instructions string                     `json:"instructions"`
 		Capabilities map[string]json.RawMessage `json:"capabilities"`
 	}
-	asks := map[string]any{"form": map[string]any{}, "url": map[string]any{}}
-	if cfg.BareElicitationCapability {
-		clear(asks)
-	}
-	params := map[string]any{
-		"protocolVersion": ProtocolVersion,
-		"capabilities":    map[string]any{"elicitation": asks, "roots": map[string]any{"listChanged": true}},
-		"clientInfo":      map[string]any{"name": "onlybash", "version": clientVersion},
-	}
+	can := c.capabilities()
+	can["roots"] = map[string]any{"listChanged": true}
+	params := map[string]any{"protocolVersion": ProtocolVersion, "capabilities": can, "clientInfo": c.info()}
 	if err := c.call(ctx, "initialize", params, &init); err != nil {
-		_ = t.close()
-		if s := t.stderr(); s != "" {
-			err = errs.Errorf("%w (stderr: %s)", err, s)
-		}
+		// One that was only slow to answer, or says now what it speaks.
 		var refusal *rpcError
-		if errors.As(err, &refusal) && strings.Contains(string(refusal.Data), statelessVersion) || strings.Contains(err.Error(), statelessVersion) {
-			err = errs.Errorf("this server speaks only MCP %s, which OnlyBash does not know yet: %w", statelessVersion, err)
+		said := strings.Contains(err.Error(), modernVersion) || errors.As(err, &refusal) && strings.Contains(string(refusal.Data), modernVersion)
+		if d := c.afterAll(ctx, late, said); d != nil {
+			c.begin(d)
+			return c, true, nil
 		}
-		return nil, errs.Errorf("initialize: %w", err)
+		if said {
+			err = errs.Errorf("this server speaks only MCP %s: %w", modernVersion, err)
+			if on, _ := negotiation(); !on {
+				err = errs.Errorf("%w (MCP_PROTOCOL_NEGOTIATION or MCP_SDK_GENERATION turned that revision off)", err)
+			}
+		}
+		return fail(err)
 	}
-	h, _ := t.(*httpTransport)
 	if h != nil {
-		h.setProtocol(init.ProtocolVersion)
+		h.speak(init.ProtocolVersion, nil)
 	}
+	c.Protocol = init.ProtocolVersion
 	c.ServerName, c.ServerVersion, c.Instructions = init.ServerInfo.Name, init.ServerInfo.Version, init.Instructions
 	c.has = init.Capabilities
 	if err := t.notify(ctx, "notifications/initialized", nil); err != nil {
 		_ = t.close()
-		return nil, err
+		return nil, answered, err
 	}
 	if h != nil {
 		ctx, cancel := context.WithCancel(context.Background())
 		h.stop = cancel
 		go h.listen(ctx)
 	}
-	return c, nil
+	return c, answered, nil
 }
 
 func (c *Client) call(ctx context.Context, method string, params, out any) error {
-	raw, err := c.t.roundTrip(ctx, c.nextID.Add(1), method, params)
+	var raw json.RawMessage
+	var err error
+	if p, _ := params.(map[string]any); c.modern.Load() {
+		raw, err = c.request(ctx, method, p)
+	} else {
+		raw, err = c.t.roundTrip(ctx, c.nextID.Add(1), method, params)
+	}
 	if err != nil {
 		return err
 	}
@@ -270,7 +359,7 @@ func (c *Client) ListTools(ctx context.Context) ([]Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return all, nil
+	return c.usable(all), nil
 }
 
 // CallTool invokes a tool.
@@ -278,7 +367,7 @@ func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage
 	if len(args) == 0 {
 		args = json.RawMessage("{}")
 	}
-	if ctx.Value(askerKey{}) != nil {
+	if ctx.Value(askerKey{}) != nil && !c.modern.Load() {
 		c.mu.Lock()
 		c.asking[&ctx] = true
 		c.mu.Unlock()
@@ -300,6 +389,12 @@ func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage
 		if again {
 			err = c.call(ctx, "tools/call", params, &res)
 		}
+	} else if refusal != nil && refusal.Code == codeHeaders && c.modern.Load() {
+		// The tool wants other headers than when it was read.
+		c.changed.Store(true)
+		if _, problem := c.ListTools(ctx); problem == nil {
+			err = c.call(ctx, "tools/call", params, &res)
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -308,7 +403,12 @@ func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage
 }
 
 // Close ends the connection (and a stdio server's process).
-func (c *Client) Close() error { return c.t.close() }
+func (c *Client) Close() error {
+	if c.stop != nil {
+		c.stop()
+	}
+	return c.t.close()
+}
 
 // Stderr is a stdio server's recent stderr output.
 func (c *Client) Stderr() string { return c.t.stderr() }
@@ -436,13 +536,24 @@ func (t *stdioTransport) roundTrip(ctx context.Context, id int64, method string,
 		t.mu.Lock()
 		delete(t.pending, key)
 		t.mu.Unlock()
-		_ = t.write(message{JSONRPC: "2.0", Method: "notifications/cancelled", Params: map[string]any{"requestId": id, "reason": "cancelled"}})
+		if method != "server/discover" { // the server may have begun a handshake
+			_ = t.write(message{JSONRPC: "2.0", Method: "notifications/cancelled", Params: map[string]any{"requestId": id, "reason": "cancelled"}})
+		}
 		return nil, ctx.Err()
 	}
 }
 
 func (t *stdioTransport) notify(_ context.Context, method string, params any) error {
 	return t.write(message{JSONRPC: "2.0", Method: method, Params: params})
+}
+
+func (t *stdioTransport) ended() bool {
+	select {
+	case <-t.done:
+		return true
+	default:
+		return false
+	}
 }
 
 func (t *stdioTransport) close() error {
@@ -508,9 +619,11 @@ type httpTransport struct {
 	stop    context.CancelFunc
 	wait    time.Duration // before a stream is opened again
 
-	mu       sync.Mutex
-	session  string
-	protocol string
+	mu sync.Mutex
+	// setHeaders is set while the revision without a session is spoken.
+	setHeaders func(http.Header, *message)
+	session    string
+	protocol   string
 }
 
 func newHTTP(cfg ServerConfig) *httpTransport {
@@ -549,10 +662,18 @@ func (t *httpTransport) applyHeaders(ctx context.Context, req *http.Request) err
 	return nil
 }
 
-func (t *httpTransport) setProtocol(v string) {
+// speak sets the revision that the requests name, and what adds the headers
+// that the one without a session wants.
+func (t *httpTransport) speak(v string, headers func(http.Header, *message)) {
 	t.mu.Lock()
-	t.protocol = v
+	t.protocol, t.setHeaders = v, headers
 	t.mu.Unlock()
+}
+
+func (t *httpTransport) stateless() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.setHeaders != nil
 }
 
 func (t *httpTransport) post(ctx context.Context, m message) (*http.Response, error) {
@@ -566,10 +687,11 @@ func (t *httpTransport) post(ctx context.Context, m message) (*http.Response, er
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
-	return t.send(ctx, req)
+	return t.send(ctx, req, &m)
 }
 
-func (t *httpTransport) send(ctx context.Context, req *http.Request) (*http.Response, error) {
+// send makes a request; m is what its body says, nil without one.
+func (t *httpTransport) send(ctx context.Context, req *http.Request, m *message) (*http.Response, error) {
 	if err := t.applyHeaders(ctx, req); err != nil {
 		return nil, err
 	}
@@ -580,12 +702,16 @@ func (t *httpTransport) send(ctx context.Context, req *http.Request) (*http.Resp
 	if t.protocol != "" {
 		req.Header.Set("MCP-Protocol-Version", t.protocol)
 	}
+	setHeaders := t.setHeaders
 	t.mu.Unlock()
+	if setHeaders != nil {
+		setHeaders(req.Header, m)
+	}
 	resp, err := t.client.Do(req)
 	if err != nil {
 		return nil, err
 	}
-	if s := resp.Header.Get("Mcp-Session-Id"); s != "" {
+	if s := resp.Header.Get("Mcp-Session-Id"); s != "" && setHeaders == nil {
 		t.mu.Lock()
 		t.session = s
 		t.mu.Unlock()
@@ -594,6 +720,10 @@ func (t *httpTransport) send(ctx context.Context, req *http.Request) (*http.Resp
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 		resp.Body.Close()
 		msg := strings.TrimSpace(string(b))
+		var refusal message
+		if s := resp.StatusCode; setHeaders != nil && (s == http.StatusBadRequest || s == http.StatusNotFound) && json.Unmarshal(b, &refusal) == nil && refusal.Error != nil {
+			return nil, refusal.Error
+		}
 		switch {
 		case resp.StatusCode == http.StatusUnauthorized && t.token != nil:
 			err = errs.Errorf("HTTP 401 unauthorized: the OAuth token was refused; sign in again (onlybash mcp login) (%s)", msg)
@@ -620,7 +750,7 @@ func (t *httpTransport) roundTrip(ctx context.Context, id int64, method string, 
 	case "text/event-stream":
 		var at cursor
 		take := func(m *message) bool { return t.take(ctx, m) }
-		if m, err = readSSEResponse(resp.Body, key, &at, take); err != nil && ctx.Err() == nil {
+		if m, err = readSSEResponse(resp.Body, key, &at, take); err != nil && ctx.Err() == nil && !t.stateless() {
 			resp.Body.Close()
 			m, err = t.resume(ctx, key, &at, take, err)
 		}

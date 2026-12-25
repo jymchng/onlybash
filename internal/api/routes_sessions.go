@@ -59,6 +59,7 @@ func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Get("/sessions/{session_id}/rewind", s.getRewind)
 	r.Post("/sessions/{session_id}/rewind", s.postRewind)
 	r.Post("/sessions/{session_id}/goal/check", s.checkGoal)
+	r.Post("/sessions/{session_id}/aside", s.askAside)
 	r.Put("/sessions/{session_id}/goal", s.putGoal)
 	r.Patch("/sessions/{session_id}/goal", s.patchGoal)
 	r.Delete("/sessions/{session_id}/goal", s.deleteGoal)

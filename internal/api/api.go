@@ -74,7 +74,9 @@ type Server struct {
 	teamTasks  TeamTasks
 	modes      *runtime.Modes
 	goalCheck  GoalChecker
-	notes      *notificationHub
+	// Aside answers POST /v1/sessions/{id}/aside.
+	Aside AsideAsker
+	notes *notificationHub
 	// controlSocket names a session's control socket (per-user daemon).
 	controlSocket func(sessionID string) (string, error)
 	// remote serves the remote-host routes (PRDs 011, 012). Optional.

@@ -14,7 +14,9 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -42,6 +44,19 @@ func (e *Executor) agentDefs(task *core.Task) agentdefs.Set {
 	}
 	dir := settingsDir(task)
 	return own.Over(x.agentDefs(dir, task.Metadata["setting_sources"], taskFlag(task), x.pluginAgents(dir, task.Metadata["plugin_dirs"])...))
+}
+
+// agents are the definitions a task can start: its agent files, and behind
+// them those that come with OnlyBash.
+func (e *Executor) agents(task *core.Task) agentdefs.Set {
+	return withBuiltin(e.agentDefs(task))
+}
+
+func withBuiltin(set agentdefs.Set) agentdefs.Set {
+	if envvar.Truthy(envvar.NoExplorePlan) {
+		return set
+	}
+	return set.Over(agentdefs.Builtin())
 }
 
 // pluginAgents are the agent files of the plugins that are on, a --plugin-dir
@@ -97,7 +112,7 @@ func (x *extensions) agentDefs(dir, sources string, flag *config.Settings, extra
 
 // AgentDefinitions implements api.Extensions.
 func (x *extensions) AgentDefinitions(_ context.Context, rawDir string, pluginDirs []string) api.AgentDefinitionList {
-	set := x.agentDefs(rawDir, "", nil, x.pluginAgents(rawDir, strings.Join(pluginDirs, "\n"))...)
+	set := withBuiltin(x.agentDefs(rawDir, "", nil, x.pluginAgents(rawDir, strings.Join(pluginDirs, "\n"))...))
 	out := api.AgentDefinitionList{Definitions: set.Definitions}
 	if out.Definitions == nil {
 		out.Definitions = []agentdefs.Definition{}
@@ -278,6 +293,9 @@ func readOnlyDefinition(def *agentdefs.Definition) bool {
 // their agentModels setting may choose another provider: a repository must
 // not decide where code is sent.
 func (d *delegator) definitionModel(ctx context.Context, def *agentdefs.Definition, parentModel, provider string) (model, prov, warning string) {
+	if def.Scope == agentdefs.ScopeBuiltin {
+		return d.builtinModel(ctx, def.Name, parentModel, provider), provider, ""
+	}
 	next := subagentModel(parentModel)
 	want, trusted := def.Model, def.Scope == agentdefs.ScopeUser || def.Scope == agentdefs.ScopeFlag
 	if want == "" || strings.EqualFold(want, "inherit") {
@@ -307,6 +325,20 @@ func (d *delegator) definitionModel(ctx context.Context, def *agentdefs.Definiti
 		return skip("is not in availableModels")
 	}
 	return model, prov, ""
+}
+
+// builtinModel is the parent's model; Explore, which reads much and decides
+// little, runs on the newest Opus when the parent runs on Fable.
+func (d *delegator) builtinModel(ctx context.Context, name, parentModel, provider string) string {
+	cfg, ps := d.exec.srv.settings(), d.exec.srv.providers
+	if family, _ := model.ClaudeVersion(parentModel); name != agentdefs.Explore || !strings.EqualFold(family, "fable") || cfg == nil || ps == nil {
+		return parentModel
+	}
+	opus := ps.offered(ctx, cfg, provider, "opus")
+	if st, err := config.LoadSettings(taskFlag(d.parent)); opus == "" || err != nil || len(st.AllowedModels([]string{opus})) == 0 {
+		return parentModel
+	}
+	return opus
 }
 
 const noSuchModel = "is not in the /model list, not provider/model, and has no entry in the setting agentModels"

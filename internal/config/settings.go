@@ -214,6 +214,10 @@ type Settings struct {
 	TimeZone                   string `json:"timeZone,omitempty"`
 	TerminalProgressBarEnabled *bool  `json:"terminalProgressBarEnabled,omitempty"`
 	EmojiCompletionEnabled     *bool  `json:"emojiCompletionEnabled,omitempty"`
+	// PromptSuggestionEnabled suggests a next prompt after an answer, and
+	// AwaySummaryEnabled recaps for a person who was away (aside.go).
+	PromptSuggestionEnabled *bool `json:"promptSuggestionEnabled,omitempty"`
+	AwaySummaryEnabled      *bool `json:"awaySummaryEnabled,omitempty"`
 	// SyntaxHighlightingDisabled changes nothing: code is never coloured by
 	// language here.
 	SyntaxHighlightingDisabled *bool `json:"syntaxHighlightingDisabled,omitempty"`
@@ -945,6 +949,7 @@ func (s *Settings) merge(o *Settings) {
 	for _, b := range [][2]**bool{
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
+		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
 		{&s.Ultracode, &o.Ultracode}, {&s.WorkflowKeywordTriggerEnabled, &o.WorkflowKeywordTriggerEnabled},
 	} {
 		if *b[1] != nil {

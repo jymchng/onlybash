@@ -394,6 +394,11 @@ func TestDefinitionModelFamily(t *testing.T) {
 	is("haiku", "anthropic", "claude-haiku-5", false)
 	is("claude-opus-5-5", "anthropic", "claude-opus-5-5", false)
 	is("sonnet", "anthropic", "parent", true)
+	for _, c := range [][3]string{{"Explore", "claude-fable-5", "claude-opus-5-5"}, {"Plan", "claude-fable-5", "claude-fable-5"}, {"Explore", "claude-haiku-5", "claude-haiku-5"}} {
+		if got := d.builtinModel(context.Background(), c[0], c[1], "anthropic"); got != c[2] {
+			t.Errorf("%s of a conversation on %s runs on %s", c[0], c[1], got)
+		}
+	}
 	t.Setenv("ANTHROPIC_DEFAULT_HAIKU_MODEL", "gateway/small")
 	t.Setenv("ANTHROPIC_DEFAULT_SONNET_MODEL", "gateway/middle")
 	is("haiku", "anthropic", "gateway/small", false)
@@ -410,7 +415,7 @@ func TestDefinitionSwitches(t *testing.T) {
 	if count() != 1 {
 		t.Fatal("not found")
 	}
-	if l := h.srv.ext.AgentDefinitions(context.Background(), h.project, nil); len(l.Definitions) != 1 || l.Definitions[0].Path == "" {
+	if l := h.srv.ext.AgentDefinitions(context.Background(), h.project, nil); len(l.Definitions) != 3 || l.Definitions[0].Scope != agentdefs.ScopeBuiltin || l.Definitions[2].Path == "" {
 		t.Errorf("API: %+v", l)
 	}
 	// A child in a worktree sees the settings folder's files.

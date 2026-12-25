@@ -165,6 +165,8 @@ type runState struct {
 	endedByTool string
 	// stopReason is why the model's last reply ended.
 	stopReason string
+	// sent is the last request that was answered (aside.go).
+	sent sentRequest
 	// firstReply is how long the first reply took, 0 before it.
 	firstReply time.Duration
 	// earlier are the answers after which background work that ended had the
@@ -602,6 +604,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			resp = &model.Response{}
 		}
 		st.stopReason = resp.StopReason
+		if cfg.Ended != nil {
+			st.sent = sentRequest{req: req, entries: tr.Len(), at: now(), cached: int64(resp.Usage.CacheRead) + int64(resp.Usage.CacheWrite)}
+		}
 		if st.firstReply == 0 && st.watch != nil {
 			st.firstReply = max(st.watch(), time.Millisecond)
 		}
@@ -730,6 +735,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 			_ = e.checkpoint(runCtx, st, "completed")
 			e.transitionTask(&cfg, core.TaskCompleted, text, "")
+			e.reportEnded(&cfg, st)
 			e.emit(&cfg, "task.completed", completionPayload(st, text))
 			return finalize(nil)
 		}
@@ -890,6 +896,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 			_ = e.checkpoint(runCtx, st, "completed")
 			e.transitionTask(&cfg, core.TaskCompleted, result.Output, "")
+			e.reportEnded(&cfg, st)
 			e.emit(&cfg, "task.completed", completionPayload(st, result.Output))
 			return finalize(nil)
 		}
