@@ -203,3 +203,88 @@ func TestTaskHooks(t *testing.T) {
 		t.Errorf("%+v", last.More)
 	}
 }
+
+// "interrupt" of a PermissionRequest hook ends the turn, and it was not the
+// person who stopped it.
+func TestPermissionHookInterrupts(t *testing.T) {
+	for _, stop := range []bool{false, true} {
+		h := &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{
+			hooks.PermissionRequest: says(hooks.Outcome{Decision: hooks.Block, Reason: "not on Fridays", Stop: stop}),
+			hooks.Interrupt:         says(hooks.Outcome{}),
+		}}
+		tr := newTestRun(t, toolTurn(call("c1", "bash", map[string]any{"command": "touch a"})), done())
+		tr.cfg.Hooks, tr.cfg.Modes, tr.cfg.Execution.PermissionMode = h, runtime.NewModes(), core.PermManual
+		tr.cfg.Ask = func(context.Context, []core.Question) (map[string]string, error) {
+			t.Error("the person was asked")
+			return nil, runtime.ErrDeclined
+		}
+		res, err := tr.engine.Run(context.Background(), tr.cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := h.reqs[len(h.reqs)-1]
+		if stop {
+			if len(tr.script.requests) != 1 || !strings.Contains(res.Output, "PermissionRequest hook: not on Fridays") || last.Kind != "system" || last.Reason != "permission_denied" || strings.Contains(fmt.Sprint(tr.events), "What should OnlyBash do instead") {
+				t.Errorf("%d requests, %q, %+v", len(tr.script.requests), res.Output, last)
+			}
+		} else if len(tr.script.requests) != 2 || last.Event == hooks.Interrupt {
+			t.Errorf("%d requests, %+v", len(tr.script.requests), last)
+		}
+	}
+}
+
+// A teammate that would stop with a task in progress hears the TaskCompleted
+// hooks: they keep it working, or let it go idle all the same.
+func TestTeammateStopsWithOpenTask(t *testing.T) {
+	for name, c := range map[string]struct {
+		mate     bool
+		out      hooks.Outcome
+		requests int
+	}{
+		"blocked":          {true, hooks.Outcome{Decision: hooks.Block, Reason: "tests fail"}, 2},
+		"passes":           {true, hooks.Outcome{}, 1},
+		"idle":             {true, hooks.Outcome{Decision: hooks.Block, Reason: "tests fail", Stop: true, StopReason: "enough"}, 1},
+		"a plain subagent": {false, hooks.Outcome{Decision: hooks.Block, Reason: "tests fail"}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			list := teamtask.New(t.TempDir()).Of("ses_1")
+			for who, subject := range map[string]string{"ann": "Mine", "bob": "Theirs"} {
+				made, err := list.Create(subject, "", nil)
+				if err == nil {
+					_, err = list.Update(made.ID, who, teamtask.Change{Status: teamtask.InProgress})
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			ran := 0
+			h := &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{hooks.TaskCompleted: func(hooks.Request) hooks.Outcome {
+				if ran++; ran > 1 {
+					return hooks.Outcome{}
+				}
+				return c.out
+			}}}
+			tr := newTestRun(t, done(), done())
+			tr.cfg.Hooks, tr.cfg.Task.ParentTaskID = h, "tsk_parent"
+			tr.cfg.Team = &runtime.Team{Tasks: list, Me: "ann", Mate: c.mate}
+			if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+				t.Fatal(err)
+			}
+			if len(tr.script.requests) != c.requests {
+				t.Fatalf("%d requests, want %d", len(tr.script.requests), c.requests)
+			}
+			if !c.mate {
+				if len(h.reqs) != 0 {
+					t.Error("the hook ran")
+				}
+				return
+			}
+			if r := h.reqs[0]; r.More["task_subject"] != "Mine" || r.More["teammate_name"] != "ann" {
+				t.Errorf("%+v", r.More)
+			}
+			if name == "blocked" && (!strings.Contains(lastUser(tr.script.requests[1]), "Mine: tests fail") || ran != 2) {
+				t.Errorf("ran %d times: %q", ran, lastUser(tr.script.requests[1]))
+			}
+		})
+	}
+}

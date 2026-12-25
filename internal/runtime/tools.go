@@ -84,6 +84,8 @@ type toolResult struct {
 	// stop ends the turn after this tool round: the user said no to a
 	// permission prompt and should say what to do instead.
 	stop bool
+	// hookStop is the text when a hook stopped it, not the person.
+	hookStop string
 	// images are shown to the model with the result (PRD-073).
 	images []ImageRef
 	// refused marks a call that a rule, the person or a hook did not let

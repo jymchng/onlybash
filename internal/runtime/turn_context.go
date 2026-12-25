@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -68,7 +69,7 @@ func (n *turnNotes) save() {
 	}
 	tmp := n.path + ".tmp"
 	if os.WriteFile(tmp, data, 0o600) == nil {
-		_ = os.Rename(tmp, n.path)
+		_ = disk.Rename(tmp, n.path)
 	}
 }
 

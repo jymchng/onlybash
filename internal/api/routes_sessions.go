@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -682,7 +683,7 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	if err := s.deps.Unsaved.Replace(path, func() error { return os.Rename(tmp, path) }); err != nil {
+	if err := s.deps.Unsaved.Replace(path, func() error { return disk.Rename(tmp, path) }); err != nil {
 		respondError(w, r, err)
 		return
 	}
@@ -708,6 +709,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		// Source and Confirmed go with Model, for the hooks around a switch.
 		Source    string `json:"source"`
 		Confirmed bool   `json:"confirmed"`
+		Question  string `json:"question"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		respondError(w, r, err)
@@ -744,12 +746,16 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	from, sw, err := s.switchOf(r.Context(), id, in.Model, in.Provider, in.Source, in.Confirmed)
+	from, sw, err := s.switchOf(r.Context(), id, in.Model, in.Provider, in.Source, in.Confirmed, in.Question)
 	if err != nil {
 		respondError(w, r, err)
 		return
 	}
 	reply := func(sess *core.Session) { writeJSON(w, http.StatusOK, sess) }
+	if sw == nil && in.Model != nil && in.Question != "" && !in.Confirmed { // the same model of another provider
+		respondError(w, r, refusedSwitch(ModelSwitchAnswer{Ask: true, Reason: in.Question}))
+		return
+	}
 	if sw != nil {
 		answer := s.modelSwitch.BeforeModelSwitch(r.Context(), from, *sw)
 		if answer.Refused {
