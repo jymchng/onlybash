@@ -785,6 +785,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		setupHooks(&cfg, task)
 	}
 	if depth == 0 && session != nil {
+		s.keepEnded(&cfg, task, session, provider, agent.Provider, conversation)
 		cfg.LinkPR = func(link string) { e.linkPR(session.ID, link) }
 	}
 	if cfg.Hooks != nil && depth == 0 && !takenUp {

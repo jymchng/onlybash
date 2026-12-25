@@ -63,6 +63,9 @@ type Config struct {
 	// Spent, when set, is told what each reply used and cost. priced is
 	// false when its model has no known price.
 	Spent func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool)
+	// Ended, when set, is given the last request of a run that ended well,
+	// for a question beside the conversation (Aside).
+	Ended func(*Ended)
 	// SessionBudget limits the whole conversation when the run has no dollar
 	// budget of its own. The model is not told of it.
 	SessionBudget *SessionBudget

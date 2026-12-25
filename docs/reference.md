@@ -193,6 +193,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--init`, `--maintenance` | With `-p`: run the [`Setup` hooks](configuration.md#hooks) with this matcher first |
 | `--init-only` | Run the `Setup` hooks (matcher `init`) and the `SessionStart` hooks, then exit: no prompt, no model request, no output, and no session is kept |
 | `--replay-user-messages` | With stream-json input and output: echo each user line back with `isReplay: true` |
+| `--prompt-suggestions` | With `-p --output-format stream-json`: after each result, also print `{"type":"prompt_suggestion","suggestion":"…"}` with the prompt you are likely to send next. That is one more request to the model, and there is none after the first prompt, after an error, in plan mode or when the provider's prompt cache is cold ([Suggested next prompt](tui.md#suggested-next-prompt)) |
 | `--from-pr PR` | Pick among this folder's conversations that opened or worked on a pull request: a number or its address ([Pull requests](tui.md#pull-requests)) |
 | `--fork-session` | With `--resume`/`--continue`: continue in a new session with a copy of the conversation; the original is left as it was |
 | `--no-session-persistence` | With `-p`: leaves nothing of the run behind. Before the command returns, also after a failure or ctrl+c, the session is deleted with its folder (transcript, workspace, memory), tasks, events, artifacts, file snapshots, subagents and background shells; what still runs is stopped. With `--input-format stream-json` this happens after the last message. With `--resume`/`--continue` the run works on a copy of the conversation and only the copy is deleted; the original is left as it was (`session_id` in the output is the copy's). Not removed: files the run changed in the project, and sessions it started with `spawn_session`, which are conversations of their own. If the client is killed (SIGKILL), a plain `-p` run still loses its session and folder when it ends, but its task record and events (the prompt and the answer) and its subagents' sessions stay; after `--input-format stream-json` or `--goal-max` everything stays |
@@ -298,7 +299,7 @@ note that nothing was run for it.
 | `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal |
 | `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` (`/allowed-tools`) | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
 | `/btw <question>` | Ask aside: answered from a copy of the conversation without tools, and not added to it |
-| `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it) |
+| `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it, at most 400 characters); one also comes [by itself](tui.md#recap) after an absence |
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |
 | `/workflows` | The [workflows](workflows.md) of this session: phases, agents, stopping |
 | `/tasks` (`/bashes`) | This session's background shells and subagents, running and earlier |

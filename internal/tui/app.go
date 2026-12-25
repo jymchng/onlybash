@@ -26,6 +26,7 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -312,6 +313,7 @@ type model struct {
 	statusRequests int               // answers of the model, for the status line
 	background     chan bool         // the terminal's answers: a light background
 	notify         *notifier         // terminal notifications (PRD-072)
+	aside          *asides           // suggested prompt and recap (aside.go)
 	outChars       int               // model output this turn, for the working line's ↓ tokens
 	keymap         map[string]string // keybindings.json (keyFile.keys)
 	chordKey       string            // the first key of a chord bound there
@@ -446,6 +448,7 @@ func (m *model) setUp(o *Options) {
 	m.styles = newStyles(plain)
 	m.plain = plain
 	m.turn = -1
+	m.aside = &asides{recapped: -1}
 	m.reconnectRow = -1
 	m.agentNames = map[string]string{}
 	m.stopRequested = map[string]bool{}
@@ -764,6 +767,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if due := m.noticeDue(was); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
+	if due := m.asideDue(was); due != nil {
+		cmd = tea.Batch(cmd, due)
+	}
 	if due := m.hookNotice(was); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
@@ -1005,6 +1011,13 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 					m.mentionSel = 0
 					return m, nil
 				}
+			}
+			if m.takeSuggestion() {
+				return m, nil
+			}
+		case "right":
+			if m.takeSuggestion() {
+				return m, nil
 			}
 		case "ctrl+x":
 			m.startChord()
@@ -1899,8 +1912,16 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, m.loadMCP(true, false)
 
+	case asideMsg:
+		m.applyAside(msg)
+		return m, nil
+	case recapDueMsg:
+		return m, m.sendRecap(msg)
 	case sideAnswerMsg:
 		text, failed := msg.text, msg.err != nil
+		if msg.command == "/recap" && !failed {
+			text, m.aside.recapped = runtime.ClipRecap(text), m.turn // none by itself right after it
+		}
 		if failed {
 			text = m.errText(msg.err, msg.command)
 		}
@@ -2934,6 +2955,11 @@ func (m *model) layout() (string, []footerSpan) {
 				}
 			}
 			input := &m.input // the model is View's own copy
+			if text := m.shownSuggestion(); text != "" {
+				if input.Placeholder = text; input.Width > 0 {
+					input.Placeholder = fitWidth(text, input.Width)
+				}
+			}
 			if m.panelFocus || m.bgFocus {
 				// ↓ moved the focus to the agent (or shell) list below: the
 				// input bar shows no cursor until ↑ or esc brings it back.
@@ -3284,7 +3310,7 @@ func Run(ctx context.Context, opts Options) error {
 	m.setUp(&opts)
 	m.background = background
 	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
-	if m.notify.channel != "" || movingTheme() {
+	if m.notify.channel != "" || movingTheme() || opts.Recap {
 		programOpts = append(programOpts, tea.WithReportFocus())
 	}
 	run, signalled, hungUp, stop := watchSignals(ctx)

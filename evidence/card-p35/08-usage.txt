@@ -1,0 +1,34 @@
+
+※ recap: The login test failed on a missing cookie. The cookie is set now and the tests pass; the
+  change is not committed yet.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  3% used
+  /compact frees it · /autocompact sets when it happens by itself
+
+  Session
+  Estimated cost:         $0.0405
+  Total duration (API):   1s
+  Total duration (wall):  4m 0s
+  Turns:                  3
+  Usage:                  3.1k tokens
+  Prompt cache:           91% read from cache · 33.0k read · 0 written
+
+  All conversations, the last 7 days
+    Total                            $0.04  72.2k tokens
+
+  By day
+    2026-12-25                       $0.04  72.2k tokens
+
+  By project
+    /tmp/shop  $0.04  72.2k tokens
+
+  By model
+    stand-in                         $0.04  72.2k tokens
+
+  ↓ 3 more
+
+  d today · w 7 days · m 30 days · a all · r reload · ←/→ to switch · esc to close
+

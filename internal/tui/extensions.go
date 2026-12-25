@@ -89,6 +89,9 @@ func taskMetadata(o *Options) map[string]string {
 	if o.PrintResult && strings.HasSuffix(o.OutputFormat, "json") {
 		md[core.MetaDescribe] = "true"
 	}
+	if o.Suggestions || o.Recap {
+		md[core.MetaAside] = "true"
+	}
 	if o.PipedInput {
 		md["piped_input"] = "true"
 	}

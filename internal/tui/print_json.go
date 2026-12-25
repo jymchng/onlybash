@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -293,7 +295,15 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			if text.Len() == 0 && res != "" {
 				text.WriteString(res) // the answer arrived without deltas
 			}
-			return "", result(false, "success", res, ev.Data)
+			err := result(false, "success", res, ev.Data)
+			if err == nil && opts.Suggestions && opts.Permission != core.PermPlan {
+				actx, cancel := context.WithTimeout(ctx, asideWait)
+				if a, aerr := opts.Client.Aside(actx, sessionID, string(runtime.AsideSuggestion)); aerr == nil && a.Text != "" {
+					emit(map[string]any{"type": "prompt_suggestion", "suggestion": a.Text, "session_id": sessionID})
+				}
+				cancel()
+			}
+			return "", err
 		case "task.failed":
 			msg, _ := ev.Data["error"].(string)
 			subtype := "error_during_execution"
