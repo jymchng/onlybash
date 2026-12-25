@@ -83,6 +83,9 @@ func runMCP(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "usage: onlybash mcp %s NAME\n", args[0])
 			return exitUsage
 		}
+		if args[0] == "approve" && notForAgent(stderr, "mcp", "approve", args[1]) {
+			return exitError
+		}
 		// What is approved is printed, and nothing else gets approved.
 		shown, unpinned := "", ""
 		if entries, err := config.MCPEntries(wd); err == nil && args[0] == "approve" {
