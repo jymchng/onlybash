@@ -76,6 +76,17 @@ runuser -u name -- rm x
 echo "$(sudo rm x)"
 for f in a; do sudo rm x; done
 sudo --login rm x
+FOO=1 sudo -n --user n rm x
+env -u A -C /tmp -S 'rm x'
+env --chdir=/tmp rm x
+xargs -d '\n' rm x
+xargs -a list -P 4 -I {} rm x {}
+xargs --arg-file list --delimiter , rm x
+eval "ls; rm x"
+watch --interval 5 rm x
+watch -x rm x
+flock --timeout 5 f rm x
+flock -x -w5 f sh -c 'rm x'
 \rm x
 sudo "rm" x`, "\n")
 
@@ -116,7 +127,7 @@ func TestRulesSeeInsideRunners(t *testing.T) {
 		return d == ruleDeny, a == ruleAsk, w == ruleAllow, HookRuleMatches(rules[0], "bash", input, root)
 	}
 	for _, line := range runsRm {
-		if deny, ask, allow, hook := stops(line); !deny || !ask || allow || !hook {
+		if deny, ask, allow, hook := stops(line); !deny || !ask || !hook || allow && withoutWrappers(line) == "" {
 			t.Errorf("%s: deny %t, ask %t, allow %t, hook %t", line, deny, ask, allow, hook)
 		}
 	}
@@ -185,6 +196,53 @@ func TestLongLinesOfRunnersAreReadFast(t *testing.T) {
 		r.decide("bash", strings.Repeat(word, 5000)+"ls", "/p")
 		if d := time.Since(start); d > 5*time.Second {
 			t.Errorf("%s: %s", word, d)
+		}
+	}
+}
+
+// Allow rules look past what Claude Code's documentation lists, and no more.
+func TestAllowRulesLookPastWrappers(t *testing.T) {
+	root := t.TempDir()
+	for _, c := range []struct {
+		rule, line string
+		want       bool
+	}{
+		{"npm test *", "timeout 30 npm test", true},
+		{"npm test", "timeout -k 5 -s KILL 1.5m npm test", true},
+		{"npm test *", "NODE_ENV=test npm test --a", true},
+		{"npm test *", "NODE_ENV=test time -p nice -n 5 nohup npm test", true},
+		{"npm test *", "stdbuf -oL -e 0 command npm test && builtin npm test", true},
+		{"npm test *", "noglob npm test", true},
+		{"grep *", "ls | xargs grep pattern", true},
+		{"grep *", "ls | timeout 5 xargs grep pattern", true},
+		{"grep *", "ls | xargs -n1 grep pattern", false},
+		{"rm *", "ls | xargs rm", false},
+		{"sed *", "ls | xargs sed -i s/a/b/", false},
+		{"sort *", "ls | xargs sort", false},
+		{"find *", "ls | xargs find", false},
+		{"npm *", "ls | xargs npm", false},
+		{"npm test *", "NODE_OPTIONS=--require=./x npm test", false},
+		{"npm test *", "PATH=. npm test", false},
+		{"npm test *", "NODE_ENV=$(x) npm test", false},
+		{"npm test *", "timeout 5 PATH=. npm test", false},
+		{"npm test *", "time -o f npm test", false},
+		{"npm test *", "timeout 30 npm test; make", false},
+		{"npm test *", "timeout $X npm test", false},
+		{"npm test *", "command -v npm test", false},
+		{"npm test *", "nocorrect npm test", false},
+		{"npm test *", "env npm test", false},
+		{"npm test *", "sudo npm test", false},
+		{"npm test *", "npx npm test", false},
+		{"npm test *", "/usr/bin/timeout 5 npm test", false},
+		{"find *", "timeout 5 find . -delete", false},
+		{"find *", "nice find . -exec rm {} +", false},
+		{"watch *", "nice watch rm x", false},
+		{"rm *", "timeout 5 sudo rm x", false},
+		{"rm *", "timeout 5 sh -c 'rm x'", false},
+	} {
+		d, _ := (&PermissionRules{Allow: []string{"Bash(" + c.rule + ")"}}).decide("bash", c.line, root)
+		if got := d == ruleAllow; got != c.want {
+			t.Errorf("allow %s for %s: %t, want %t", c.rule, c.line, got, c.want)
 		}
 	}
 }

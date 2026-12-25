@@ -112,7 +112,17 @@ func allowRuleCovers(spec, cmd, root string) bool {
 		return false
 	}
 	covered := func(spec string, p commandPart) bool {
-		return !p.subst && !definesFunction(p.text) && commandMatches(spec, p.text) && (!strings.Contains(spec, "*") || !needsOwnRule(p.text))
+		if p.subst || definesFunction(p.text) {
+			return false
+		}
+		matches := func(cmd string) bool {
+			return commandMatches(spec, cmd) && (!strings.Contains(spec, "*") || !needsOwnRule(cmd))
+		}
+		if matches(p.text) {
+			return true
+		}
+		inner := withoutWrappers(p.text)
+		return inner != "" && matches(inner)
 	}
 	// A rule may spell out a compound command: "cd web && npm run *".
 	if specParts := splitCommand(spec); len(specParts) > 1 && len(specParts) == len(parts) {
