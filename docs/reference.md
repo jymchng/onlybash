@@ -296,7 +296,7 @@ note that nothing was run for it.
 | `/memory` | View and edit project and user memory; toggle auto memory |
 | `/plugin [install SOURCE\|configure\|enable\|disable\|update\|uninstall NAME]` (`/plugins`) | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
 | `/skills` | The skills available here |
-| `/skill-doctor` | What each skill costs and how often it ran, the unused ones first; also with `-p` ([skills-and-mcp.md](skills-and-mcp.md#finding-unused-skills)) |
+| `/skill-doctor` | What each skill costs and how often it ran, the unused ones first; also with `-p` ([the Stats tab](tui.md)) |
 | `/rename [name]` | Rename the conversation; without a name, one from the first prompt |
 | `/export [--all] [file]` | Save the conversation to a file (Markdown for `.md`, else plain text); without a name, choose the clipboard or a file |
 | `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal |
