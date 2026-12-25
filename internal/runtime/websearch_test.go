@@ -82,7 +82,7 @@ func TestProviderSearch(t *testing.T) {
 		"both lists": {found, map[string]any{"query": "go release", "allowed_domains": []string{"go.dev"}, "blocked_domains": []string{"spam.test"}}, true, "",
 			[]string{`"count":1`}, `"allowed_domains":["go.dev"]`},
 		"refused": {refused, map[string]any{"query": "go release"}, true, "", []string{"the provider's search failed: too_many_requests"}, ""},
-		"denied":  {found, map[string]any{"query": "go release"}, true, "WebSearch", []string{"denied by the rule"}, ""},
+		"denied":  {found, map[string]any{"query": "go release"}, true, "WebSearch", []string{`unknown tool \"web_search\"`}, ""},
 		"off":     {found, map[string]any{"query": "go release"}, false, "", []string{"No good result"}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -34,7 +34,7 @@ func TestWebFetchAndSearch(t *testing.T) {
 <div class="result"><a class="result__a" href="https://spam.test/x">Spam</a><a class="result__snippet">junk</a></div>`))
 	})
 	mux.HandleFunc("/bing", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("q") != "bing please" {
+		if r.URL.Query().Get("q") != "go downloads" {
 			http.Error(w, "bad", 400)
 			return
 		}
@@ -50,7 +50,7 @@ func TestWebFetchAndSearch(t *testing.T) {
 			call("c1", "web_fetch", map[string]any{"url": srv.URL + "/page", "prompt": ""}),
 			call("c2", "web_fetch", map[string]any{"url": srv.URL + "/moved", "prompt": "what is new?"}),
 			call("c3", "web_search", map[string]any{"query": "go release", "blocked_domains": []string{"spam.test"}}),
-			call("c4", "web_search", map[string]any{"query": "bing please"}),
+			call("c4", "web_search", map[string]any{"query": "go downloads"}),
 		),
 		textTurn("ok", model.Usage{InputTokens: 10, OutputTokens: 2}),
 	)

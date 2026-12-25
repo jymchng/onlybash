@@ -408,11 +408,11 @@ func wordsOf(s string) (out []string) {
 }
 
 // askedWords are the words that say what q is about: not the common ones,
-// numbers and single letters, unless there are no others.
+// and numbers and single letters only when there is nothing else.
 func askedWords(q string) []string {
-	all := wordsOf(q)
+	all := slices.DeleteFunc(wordsOf(q), func(w string) bool { return strings.Contains(commonWords, " "+w+" ") })
 	if out := slices.DeleteFunc(slices.Clone(all), func(w string) bool {
-		return strings.Contains(commonWords, " "+w+" ") || len(w) == 1 || strings.Trim(w, "0123456789") == ""
+		return len(w) == 1 || strings.Trim(w, "0123456789") == ""
 	}); len(out) > 0 {
 		return out
 	}
