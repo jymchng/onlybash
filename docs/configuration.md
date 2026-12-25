@@ -315,7 +315,7 @@ onlybash trust --revoke             # forget the answer
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "pluginConfigs": { "fmt@team": { "options": { "width": 100 } } }, // values plugins ask for; yours and the managed ones only (docs/plugins.md)
   "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
-  "instructionIndex": true,           // list nested AGENTS.md files and rules with paths in the prompt (see Project memory)
+  "instructionIndex": true,           // name nested AGENTS.md files and rules with paths in the prompt (see Project memory)
   "localModelDetection": true,        // look for Ollama, LM Studio … on this computer when /model opens (see Local models)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "webSearch": "provider",            // web_search asks the model provider's API (Anthropic's); left out or "default": the search pages, or Brave with BRAVE_API_KEY
@@ -1252,36 +1252,45 @@ but `.md` and `.txt`.
 
 ### Scoped instructions
 
-Instruction files that concern only part of a project are not loaded. The
-system prompt lists them, one line each, and the model reads the ones it
-needs with `bash`:
+Instruction files that concern only part of a project load by themselves when a
+`bash` command reads or changes a file that they are for, or `view_image` opens one:
 
-| Files | Paths shown |
+| Files | Load with |
 | --- | --- |
-| `AGENTS.md`, `CLAUDE.md`, `ONLYBASH.md` in folders below the starting directory | that folder |
-| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md` with `paths` in their frontmatter, from the checkout root through the starting directory, and those of `~/.claude/rules` | these `paths` |
+| `CLAUDE.md`, `AGENTS.md`, `ONLYBASH.md`, their `.local` forms, those in `.claude` and `.onlybash`, and rules, in folders below the starting directory | another file in that folder or below it |
+| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md` with `paths` in their frontmatter, from the checkout root down, and those of `~/.claude/rules` | a file that these `paths` match |
 
 ```markdown
 ---
-description: Writing SQL migrations
-paths: ["db/migrations/**"]   # a string or a list; `globs` is read too
+paths:
+  - "db/migrations/**"
+  - "src/**/*.{ts,tsx}"
 ---
 ```
 
-Without a `description` the first heading is shown, else the first line.
-A rule without `paths` is loaded at the start, as in Claude Code. OnlyBash
-shows `paths` and does not match them: **unlike Claude Code**, it does not load
-a rule because a command touches its paths. A rules folder counts four folders
+The text stands behind the result of that command, and you see `Loaded web/CLAUDE.md`
+under it. Each file loads once in a conversation, and again after a compaction. One
+result gets at most 40,000 bytes of instructions; it names those that had no room, which
+load with the next command there. Which files a command uses is read from the command:
+[the table](#what-path-rules-see-in-a-command) says what is seen. **Unlike Claude Code**, a file that
+a shell command changes counts too, because OnlyBash changes files in no other way. A
+script that opens files by itself is not seen: for that the system prompt lists the files.
+
+`paths` (a list or a string with commas; `globs` is read too) are relative to the folder that has the
+`.claude` or `.onlybash` folder, and those of your own rules to the starting directory.
+`*.md` is for files at any depth, `/*.md` for that folder only, `**` stands for any number of
+folders. Braces of one rule may make 1,000 patterns; what goes beyond is taken as it is written.
+A rule without `paths` is loaded at the start, or with the other files of its folder. A rules folder counts four folders
 deep, with at most 200 files. Links to folders, and links with a full path or out
 of the project (for `~/.claude/rules`: out of your home folder), are not followed;
 `/memory` names them.
 
-Files ignored by Git, and those in `vendor`, `node_modules`, `third_party`
-and folders whose name starts with a dot, are left out. The list takes at
+Folders ignored by Git, those named `vendor`, `node_modules`, `third_party` or with
+a dot in front, and other repositories in the project are left out, and so is what
+`claudeMdExcludes` or a `Read` rule in `deny` or `ask` names. The list in the prompt takes at
 most 4 KiB, and at most an eighth of the memory limit; its last line then
-says how many files are missing and how to find them. A new file shows from
-the next task. Set `instructionIndex: false` in any settings file to turn the
-list off; rules without `paths` are loaded all the same. A project without such files has the same prompt as before.
+says how many files are missing and how to find them. Set `instructionIndex: false` in any settings file to turn the
+list off; the files load all the same. A project without such files has the same prompt as before.
 
 ### Learned notes
 
@@ -1293,7 +1302,7 @@ version returned by a read. The model decides when a durable preference,
 project fact, or recurring pitfall is worth saving.
 
 In `onlybash chat`, `/memory` lists the active files, then the scoped ones
-under **Indexed (read on demand)**, and opens the selected
+under **For some files (load when one is used)**, and opens the selected
 file in `$VISUAL`, `$EDITOR`, or the system fallback (`vi` or Notepad).
 Press Tab to focus **Auto-memory** and Space to toggle it. This writes `autoMemoryEnabled` in the current folder's
 `.onlybash/settings.local.json`. Set `autoMemoryEnabled: false` in settings
@@ -2200,7 +2209,7 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `SessionStart` | with the first prompt of a conversation, and after a compaction | nothing; what the hook prints is context for the model |
 | `PreCompact` | before `/compact` or automatic compaction | stops it; what the hook prints is an instruction for the summary |
 | `PostCompact` | after a compaction | nothing |
-| `InstructionsLoaded` | for each instruction file, when a conversation starts | nothing; nobody waits for it |
+| `InstructionsLoaded` | for each instruction file, when a conversation starts or a file loads later | nothing; nobody waits for it |
 | `SessionEnd` | when you leave a conversation | nothing |
 | `Notification` | when OnlyBash waits for you | nothing |
 | `PostToolBatch` | after all tool calls of one answer, before the next request | ends the turn; you and the model read the reason |
@@ -2347,7 +2356,7 @@ sessions are not removed.
 | `SessionEnd` (`reason`) | `clear`; `resume` (you went to another conversation with `/resume`); `prompt_input_exit`; `other` (`-p`, a closed terminal, a signal, `onlybash stop`) |
 | `PreCompact`, `PostCompact` (`trigger`) | `manual`, `auto` |
 | `SubagentStart`, `SubagentStop` (`agent_type`) | the subagent's name |
-| `InstructionsLoaded` (`load_reason`) | `session_start`; `include` (a file that another one imports) |
+| `InstructionsLoaded` (`load_reason`) | `session_start`; `include` (a file that another one imports); `nested_traversal` (of a folder below); `path_glob_match` (a rule with `paths`, given as `globs`). The last two have `trigger_file_path` |
 | `UserPromptExpansion` (`command_name`) | the command's name without `/` |
 | `Interrupt` (`source`) | `user`; `system`, when a `PermissionRequest` hook ended the turn. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
 | `PreModelSwitch`, `PostModelSwitch` | the new model's usual name, such as `claude-opus-5` for every spelling of it. For a model that is not a Claude model every hook runs: check `to_model` |
@@ -2451,7 +2460,7 @@ listed as unsupported, and so are not run: the types `prompt`, `agent` and
 `CLAUDE_ENV_FILE`, `initialUserMessage` or `reloadSkills`, `FileChanged` no `CLAUDE_ENV_FILE`, and no
 hook has `terminalSequence`. `CwdChanged` never happens, because every command
 starts in the project's folder; it is listed as unsupported. `InstructionsLoaded` does
-not run for rules that are for some paths only, or after a compaction. `context_window`
+not run after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors
 `oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and
 `max_output_tokens`: OnlyBash does not tell them apart, or ends no turn for them.

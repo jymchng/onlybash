@@ -986,6 +986,11 @@ stdout line, `(No output)`, or `Error: Exit code N`), `output` (up to 12
 further stdout lines), `stderr` (stderr lines, at least the first two) and
 `more` (lines left out).
 
+When a call names files that rules or instruction files of folders below are
+for, `output` ends with a line `Loaded <path>` for each file that loaded with
+it. Their text is in `project_instructions` of the tool result; the transcript
+entry records their paths in `instructions`.
+
 When a rule, a mode, a hook or the person did not let a call run, its
 `tool.end` has `refused`: what the model was told. `refused_by_hook` is `true`
 when a `PreToolUse` hook decided it.

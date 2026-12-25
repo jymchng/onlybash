@@ -189,7 +189,10 @@ type runState struct {
 	turn         int
 	lastStep     string
 	instructions string
-	gitRepo      bool
+	// startFiles are the instruction files in it, by their real paths.
+	startFiles []string
+	scopedMu   sync.Mutex // calls that run together load a file once
+	gitRepo    bool
 	// contextTokens is the size of the last request plus its reply: the
 	// context the next turn starts from.
 	contextTokens int
@@ -285,6 +288,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		instructions = loadInstructions(runCtx, &cfg)
 		limit := memoryPromptLimit(&cfg, exec, e.baseSystemPrompt(&cfg, st, now()))
 		st.instructions = placeInstructions(&cfg, instructions, limit, ws.Workspace)
+		for _, f := range instructions {
+			if f.Why == "" {
+				st.startFiles = append(st.startFiles, realPath(f.File.Path()))
+			}
+		}
 	}
 	cfg.complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
 		return e.meteredComplete(ctx, &cfg, st, req)
@@ -758,6 +766,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Name:       call.Name,
 				Images:     out.images,
 				Timestamp:  now(),
+
+				Instructions: out.instructions,
 			})
 			if batched {
 				batch = append(batch, hooks.BatchCall(call.Name, call.ID, callInput(call), payload))
@@ -798,7 +808,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		for _, call := range resp.Message.ToolCalls {
 			if p := parallel[call.ID]; p != nil {
 				<-p.done
-				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now()})
+				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now(), Instructions: p.out.instructions})
 			}
 		}
 		if batched && stopErr == nil && !finished && !stopTurn {
@@ -1839,6 +1849,11 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	if comment != "" {
 		endData["comment"] = comment
 	}
+	add := e.scopedInstructions(ctx, cfg, st, call, out)
+	if len(add.notes) > 0 {
+		lines, _ := endData["output"].([]string)
+		endData["output"] = append(lines, add.notes...)
+	}
 	e.emit(cfg, "tool.end", endData)
 	more, output := e.postToolUse(ctx, cfg, st, call, out, took)
 	if output != nil {
@@ -1847,6 +1862,10 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		out.images = nil // they show the output too
 	}
 	notes = append(notes, more...)
+	if add.text != "" {
+		payload = withField(payload, scopedField, add.text)
+		out.instructions = add.files
+	}
 	return out, withHookNotes(payload, notes)
 }
 

@@ -713,6 +713,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			slog.Warn("load project memory settings", "task_id", task.ID, "err", err)
 		}
 		cfg.MemoryImports = config.InstructionImports(dir)
+		cfg.MemoryExcluded = config.ExcludedInstructions(dir, flag)
 		cfg.MemoryIndex, err = config.InstructionIndex(ctx, dir, s.ext.indexer, flag)
 		if err != nil {
 			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)

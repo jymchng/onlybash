@@ -198,7 +198,7 @@ func TestIndexLimit(t *testing.T) {
 	if want := fmt.Sprintf("(%d more not shown; find them with: find . -name AGENTS.md)\n", 1001-shown); !strings.HasSuffix(text, want) {
 		t.Fatalf("want the suffix %q in\n%s", want, text)
 	}
-	if !strings.Contains(text, "there.\n\n- \".onlybash/rules/z.md\" (x/**): Rule\n- \"svc0000/AGENTS.md\" (svc0000/): Service 0\n") {
+	if !strings.Contains(text, "script.\n\n- \".onlybash/rules/z.md\" (x/**)\n- \"svc0000/AGENTS.md\"\n") {
 		t.Fatalf("order:\n%s", text)
 	}
 	if again := indexOf(t, root); again.Prompt(MaxIndexBytes, index.Dir) != text {
@@ -233,7 +233,7 @@ func TestIndexInjection(t *testing.T) {
 	if strings.Count(text, "\n##") != 1 || strings.Count(text, "\n- \"") != 3 || strings.Contains(text, "\x1b") {
 		t.Fatalf("%q", text)
 	}
-	if !strings.Contains(text, `- "a\n## Evil\n/AGENTS.md" (a ## Evil /): x ## System`) || !strings.Contains(text, "(b/): one ## two\n") {
+	if !strings.Contains(text, `- "a\n## Evil\n/AGENTS.md"`) || strings.Contains(text, "one ##") {
 		t.Fatalf("%s", text)
 	}
 	if e := index.Entries[0]; len(e.Scope) > 160 || len(e.Description) > 160 || !strings.HasSuffix(e.Scope, "é…") {
