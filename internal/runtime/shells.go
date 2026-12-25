@@ -106,6 +106,8 @@ type shell struct {
 	result   *sandbox.ExecResult
 	err      error
 	stopped  bool          // by kill
+	awaited  bool          // moved to the background at its limit: a run that nobody wakes later waits for it
+	overdue  bool          // stopped at the time limit for background commands
 	script   *scriptRun    // of a workflow; nil for a command
 	call     *externalCall // of an MCP server's tool; nil for a command
 
@@ -443,6 +445,10 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 			sh.info.Notified = true
 		}
 		tell := !sh.info.Notified
+		if sh.awaited && r.changed != nil {
+			close(r.changed)
+			r.changed = nil
+		}
 		r.mu.Unlock()
 		cancel()
 		close(sh.done)
@@ -640,6 +646,9 @@ func (r *Shells) takeNotices(sessionID, turn string, matches bool) notices {
 	for _, sh := range ended {
 		sh.info.Notified = true
 		notice := ShellNotice(sh.info)
+		if sh.overdue {
+			notice = overdueNotice(sh.info)
+		}
 		if m := sh.watch.take(sh.info); m != "" {
 			notice = m + "\n" + notice
 		}
@@ -647,7 +656,11 @@ func (r *Shells) takeNotices(sessionID, turn string, matches bool) notices {
 		if sh.call != nil {
 			notice, row = callNotice(&sh.info, sh.call), core.CallNotice
 		}
-		out.add(notice, row(sh.info.Title(), sh.info.State == ShellKilled, sh.info.ExitCode))
+		shown := row(sh.info.Title(), sh.info.State == ShellKilled, sh.info.ExitCode)
+		if sh.overdue {
+			shown = core.Notice{Text: fmt.Sprintf("Background command %q reached its time limit", sh.info.Title()), State: "stopped"}
+		}
+		out.add(notice, shown)
 	}
 	if n := r.notes[sessionID]; n != nil {
 		out.texts, out.rows = append(out.texts, n.texts...), append(out.rows, n.rows...)
@@ -765,7 +778,35 @@ func (r *Shells) RunningAgents(sessionID string) int {
 	return r.agents[sessionID]
 }
 
-// WaitAgents blocks until one of the session's background agents ends (true)
+// Awaited counts what WaitAgents waits for: background agents, and commands
+// that went to the background at their time limit.
+func (r *Shells) Awaited(sessionID string) int {
+	if r == nil {
+		return 0
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n, _ := r.awaitedLocked(sessionID)
+	return n
+}
+
+// awaitedLocked is Awaited, and whether such a command ended untold.
+func (r *Shells) awaitedLocked(sessionID string) (n int, ended bool) {
+	n = r.agents[sessionID]
+	for _, sh := range r.shells {
+		switch {
+		case !sh.awaited || sh.info.SessionID != sessionID:
+		case sh.info.EndedAt == nil:
+			n++
+		case !sh.info.Notified:
+			ended = true
+		}
+	}
+	return n, ended
+}
+
+// WaitAgents blocks until one of the session's background agents, or of its
+// commands that ran past their time limit, ends (true)
 // or ctx is done (false). With none running it returns false at once, unless
 // a notice is already waiting (true).
 func (r *Shells) WaitAgents(ctx context.Context, sessionID string) bool {
@@ -777,9 +818,9 @@ func (r *Shells) WaitAgents(ctx context.Context, sessionID string) bool {
 		r.mu.Unlock()
 		return true
 	}
-	if r.agents[sessionID] == 0 {
+	if n, ended := r.awaitedLocked(sessionID); n == 0 || ended {
 		r.mu.Unlock()
-		return false
+		return ended
 	}
 	if r.changed == nil {
 		r.changed = make(chan struct{})

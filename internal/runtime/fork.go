@@ -41,9 +41,10 @@ func ForkTranscript(u *Unsaved, from, to string) error {
 	if err := dst.Replace(entries); err != nil {
 		return errs.Errorf("copy the conversation: %w", err)
 	}
-	// The blocks added to its messages and its output style: without them the
+	// The blocks added to its messages, its output style and how its MCP tools
+	// are loaded: without them the
 	// copy's requests would differ from the start.
-	for _, name := range []string{"turn-context.json", styleFile} {
+	for _, name := range []string{"turn-context.json", styleFile, deferredFile} {
 		if data, err := os.ReadFile(filepath.Join(from, "memory", name)); err == nil {
 			_ = os.WriteFile(filepath.Join(to, "memory", name), data, 0o600)
 		}

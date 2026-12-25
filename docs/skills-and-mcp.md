@@ -439,9 +439,9 @@ Servers are configured in Claude Code's format:
 * `${VAR}` and `${VAR:-default}` are expanded when the server starts; an unset
   variable without a default is reported instead of being sent empty.
 * `"disabled": true` keeps an entry without starting it.
-* `"toolLoading": "on-demand"` sends only the tools' names until one is used
-  (see [On-demand tools](#on-demand-tools)); `eager`, the default, sends every
-  schema with each request.
+* `"toolLoading": "on-demand"` sends only the tools' names until one is used,
+  `eager` every schema with each request. Without it the size of all decides
+  (see [On-demand tools](#on-demand-tools)).
 * `MCP_TIMEOUT` (milliseconds, default 30000) bounds a server's start-up.
 
 **Scopes** (as in Claude Code; a name in a higher scope hides the same name
@@ -653,6 +653,10 @@ time, up to 5 minutes, and the tools are read again. A server with
 the project's folder and the additional ones (`--add-dir`, `additionalDirectories`), and
 is told when they change. A project's server is connected only once you approved it.
 
+When a server does not connect, the model is told once which one and why (not found, no
+answer in time, a sign-in needed, the number of an error), and again when it is back. That is in
+OnlyBash's words: what the server or its program wrote is in `/mcp` only.
+
 ### Versions of MCP
 
 OnlyBash speaks MCP 2026-07-28, which has no handshake and no session, and the revisions
@@ -676,9 +680,26 @@ that it names. `/mcp` shows the revision on the server's page, as `Protocol`. A 
 
 ### On-demand tools
 
-A server with many tools takes context in every request, used or not
-(`/context` shows how much under MCP tools). Mark it on-demand to keep it
-available for the price of its tool names:
+MCP tools take context in every request, used or not (`/context` shows how
+much). When the schemas of all of them reach 10% of the model's context window,
+OnlyBash sends only their names, and the model loads what it needs. A
+conversation in which that has begun stays with it, so that the provider's prompt
+cache holds. `ENABLE_TOOL_SEARCH`, as in Claude Code, changes when:
+
+| Value | Tools are sent by name |
+| --- | --- |
+| `auto`, or unset | from 10% of the context window on |
+| `auto:5` | from 5% on (0 to 100) |
+| `true` | always |
+| `false` | never |
+
+Claude Code's default is `true`. Here a tool sent by name costs one or two more
+requests, which is not worth it for a few small ones.
+
+For one server the settings win over that. `"alwaysLoad": true` always sends its tools
+whole; a server can ask the same for a single tool (`"anthropic/alwaysLoad": true` in
+its `_meta`), and `"alwaysLoad": false` ignores that. `"toolLoading"` wins over all of
+these, and `on-demand` counts also when `ENABLE_TOOL_SEARCH` is `false`:
 
 ```sh
 onlybash mcp add --tool-loading on-demand github https://api.githubcopilot.com/mcp/
@@ -687,7 +708,7 @@ onlybash mcp add --tool-loading on-demand github https://api.githubcopilot.com/m
 or set `"toolLoading": "on-demand"` in its entry, in any scope or in
 `--mcp-config`. The change applies from the next run.
 
-The model then gets one tool, `mcp`, for all on-demand servers:
+The model gets one tool, `mcp`, for all tools sent by name:
 
 | Call | Result |
 | --- | --- |
@@ -704,7 +725,8 @@ Everything else is as for a direct call. Permission rules, permission modes,
 "don't ask again", approvals and the display use the real name,
 `mcp__github__create_issue`; a rule for `mcp__github` covers both ways. A tool a
 deny rule covers is left out of the lists and reported as unknown. Denying
-`mcp` itself takes every on-demand tool away. `--tools` keeps `mcp`, as it keeps
+`mcp` itself takes the tools of servers marked `on-demand` away; the others are then
+sent whole, as with a rule for `ToolSearch`. `--tools` keeps `mcp`, as it keeps
 other MCP tools.
 
 Two tools of a server whose names differ only in characters OnlyBash replaces
