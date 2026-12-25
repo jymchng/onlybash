@@ -109,6 +109,20 @@ func TestPauseAndResume(t *testing.T) {
 	w.post("/v1/shells/sh_none/pause", "", 404)
 }
 
+func TestStoppedRunSaysSo(t *testing.T) {
+	s := &slowOn{asked: map[string]int{}}
+	w := newWakeHarness(t, scriptModel(map[string]any{"script": threeSteps}, s.agent))
+	sid := waitTask(t, w.srv, w.start("", "go", withMode("bypassPermissions"))).SessionID
+	eventually(t, "b's agent", func() bool { return s.count("b") == 1 })
+	if _, ok := w.srv.shells.Kill(w.runOf(sid).ID); !ok {
+		t.Fatal("no such run")
+	}
+	eventually(t, "the end", func() bool { return w.runOf(sid).EndedAt != nil })
+	if got := w.runOf(sid).Workflow; got.Error != "it was stopped; p in /workflows resumes it" || !got.Resumable || got.Paused {
+		t.Fatalf("%+v", got)
+	}
+}
+
 func TestRestartAnAgent(t *testing.T) {
 	s := &slowOn{asked: map[string]int{}}
 	w := newWakeHarness(t, scriptModel(map[string]any{"script": threeSteps}, s.agent))
