@@ -187,7 +187,7 @@ func (cfg *Config) apart(class permClass, detail string) *toolResult {
 				}
 				return expandHome(c.words[i].text), true
 			}
-			switch filepath.Base(c.words[0].text) {
+			switch strings.TrimSuffix(strings.ToLower(filepath.Base(c.words[0].text)), ".exe") {
 			case "cd", "pushd":
 				if to, ok := word(1); ok && !strings.HasPrefix(to, "-") {
 					at = look(at, to)
