@@ -13,6 +13,7 @@ the GitHub release notes.
 
 ### Fixed
 - A turn that a message from another agent started now shows its permission prompts in the session's terminal, also when you attach later. They went to a queue that no terminal shows, and the turn waited there until its time limit. In a session started with `-p` such an action is refused with the reason.
+- `/rewind` could not restore files with git 2.53: "no snapshot was taken before this prompt". It failed for a project without uncommitted changes, among others. With that git, onlybash also compared all files of the project again on every turn.
 
 ## [0.8.173] - 2026-12-24
 
