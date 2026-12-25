@@ -1,0 +1,40 @@
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/work
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Discover   Installed   Marketplaces   Errors
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ commit▏                                                                                    │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  ❯ commit-commands · claude-plugins-official
+      Commands for git commit workflows including commit, push, and PR creation
+
+    chronograph-lp · claude-plugins-official
+      Portfolio monitoring and analytics for private-capital LP teams using the Chronograph connec…
+
+    coderabbit · claude-plugins-official
+      Your code review partner. CodeRabbit provides external validation using a specialized AI arc…
+
+    gitkraken · claude-plugins-official
+      Gives Claude access to your real Git and project context: commits, branches, pull requests, …
+
+    pagerduty · claude-plugins-official
+      Enhance code quality and security through PagerDuty risk scoring and incident correlation. S…
+
+    security-guidance · claude-plugins-official
+      Security review for Claude-generated code. Pattern-based warnings on edits, LLM-powered diff…
+
+    sourcegraph · claude-plugins-official
+      Code search and understanding across codebases. Search, read, and trace references across re…
+
+  type to search · Enter for details · Tab for the next tab · Esc to close
+

@@ -45,7 +45,7 @@ var slashCommands = []slashCommand{
 	{Name: "/hooks", Description: "Review and approve command hooks"},
 	{Name: "/mcp", Description: "Manage MCP Servers", Hint: mcpHint},
 	{Name: "/memory", Description: "View and Edit Project and User Memory"},
-	{Name: "/plugin", Description: "Manage Plugins", Hint: "[install SOURCE | configure | enable | disable | uninstall NAME]", Aliases: []string{"/plugins"}},
+	{Name: "/plugin", Description: "Manage Plugins", Hint: "[install SOURCE | marketplace add SOURCE | configure | enable | disable | update | uninstall NAME]", Aliases: []string{"/plugins"}},
 	{Name: "/skills", Description: "List Available Skills"},
 	{Name: "/clear", Description: "Start a New Conversation (also /reset, /new)", Hint: "[name for this one]", Aliases: []string{"/reset", "/new"}},
 	{Name: "/search", Description: "Search the Conversation", Hint: "[text]"},

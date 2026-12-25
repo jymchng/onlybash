@@ -25,8 +25,8 @@ run or address it would connect to**, and asks. Nothing from the plugin runs
 while it is fetched, and nothing is installed until you answer `y`. There is no
 flag that answers for you, so install and update need a terminal.
 
-In the TUI, `/plugin` lists the plugins (space switches one on or off, `u`
-updates it, `c` changes its options) and `/plugin install SOURCE` installs one.
+In the TUI, `/plugin` opens the tabs Discover, Installed, Marketplaces and Errors
+(see [the TUI guide](tui.md)), and `/plugin install SOURCE` installs one.
 After a change made in another terminal, `/reload-plugins` says what is different.
 
 ### Plugins it needs
@@ -45,7 +45,7 @@ plugin leaves the ones it needed.
 
 A plugin can ask for values, such as an address or a token (`userConfig`). You are
 asked after you approve it, in the terminal and in `/plugin`. An empty answer keeps
-the plugin's default. Change them later with `c` in `/plugin`, or:
+the plugin's default. Change them later in `/plugin` (Installed, `Enter`, Configure options), or:
 
 ```sh
 onlybash plugin configure tools
