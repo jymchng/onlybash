@@ -159,3 +159,21 @@ func TestReminderSkills(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// A copy of the conversation sees the tool, for the provider's cache, and
+// cannot set anything with it.
+func TestForkSetsNoReminder(t *testing.T) {
+	w := newWakeHarness(t, func(context.Context, model.Request) (*model.Response, error) { return say("ok") })
+	from := &core.Task{SessionID: "ses_1", Metadata: map[string]string{InteractiveKey: "true"}}
+	child := &core.Task{SessionID: "ses_2", ParentTaskID: "tsk_1", Metadata: forkMetadata(from)}
+	do := w.srv.schedules.reminders(child)
+	if do == nil {
+		t.Fatal("the tool is missing")
+	}
+	if _, err := do(t.Context(), &runtime.Reminder{Action: "create", Prompt: "p", EverySeconds: 300}); err == nil {
+		t.Error("a subagent set a reminder")
+	}
+	if l, _ := w.srv.schedules.List(t.Context()); len(l) != 0 {
+		t.Errorf("%+v", l)
+	}
+}

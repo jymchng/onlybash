@@ -23,9 +23,19 @@ const maxReminders = 50
 // loopLife is how long a loop goes on.
 const loopLife = core.ScheduleDefaultLife
 
+// forkRemindKey is task metadata: this copy of a conversation (/subtask) is
+// shown the tool reminder, since its requests must begin with the bytes of the
+// conversation's own, but may not use it.
+const forkRemindKey = "fork_reminder"
+
 // reminders is what a run's tool reminder does, nil where there is none: only
 // a conversation that a person can come back to has them.
 func (h *scheduler) reminders(task *core.Task) func(context.Context, *runtime.Reminder) (map[string]any, error) {
+	if h != nil && task.Metadata[forkRemindKey] == "true" && !envvar.Truthy(envvar.DisableCron) {
+		return func(context.Context, *runtime.Reminder) (map[string]any, error) {
+			return nil, errs.Errorf("a subagent has no reminders; leave them to the conversation")
+		}
+	}
 	if h == nil || task.ParentTaskID != "" || task.Metadata[InteractiveKey] != "true" || task.Metadata[core.MetaWorkflowRunID] != "" || envvar.Truthy(envvar.DisableCron) {
 		return nil
 	}
