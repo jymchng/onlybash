@@ -1,0 +1,9 @@
+$ onlybash -p in\ print\ mode:\ use\ a\ workflow\ for\ issues\ 1\ 2\ 3\ 4\ 5\ 6\ 7\ 8\ 9\ 10\ 11\ 12 --permission-mode bypassPermissions --max-budget-usd 6 
+onlybash: budget exceeded: cost $7.0000/$6.0000
+exit 1
+
+$ onlybash -p in\ print\ mode:\ use\ a\ workflow\ for\ issues\ 1\ 2\ 3 --permission-mode bypassPermissions --max-budget-usd 60 
+The workflow is over. It says: 1. Issue 14
+2. Issue 12
+exit 0
+

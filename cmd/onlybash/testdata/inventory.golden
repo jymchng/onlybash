@@ -114,6 +114,7 @@ settings:
   disableAllHooks
   disableBundledSkills
   disableSkillShellExecution
+  disableWorkflows
   disabledMcpServers[]
   disabledMcpServers[].
   disabledMcpjsonServers[]
@@ -337,6 +338,7 @@ settings:
   vimInsertModeRemaps{}.
   webSearch
   webTools
+  worktree.baseRef
 usage:
   onlybash — autonomous agent infrastructure
   

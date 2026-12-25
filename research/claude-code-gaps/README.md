@@ -32,6 +32,7 @@ In order of worth. The first twelve are written as cards.
 | 10 | Tab adds a comment to Yes or No; after No with one "Claude continues working" (permissions) | **Different.** No text is taken and the turn ends (T) | daily in manual mode | S |
 | 11 | `cleanupPeriodDays`: old transcripts are deleted, after 30 days by default (settings-reference) | **Built** (card #286), when it is set. Without it nothing is ever deleted: the user's decision, unlike Claude Code's 30 days | seldom | M |
 | 11a | `claude purge [path]` deletes the local state of one project (claude-directory) | **Built** (card P24), see [purge.md](purge.md) | seldom, privacy | S |
+| 11b | what bypass mode lets a command do to Claude Code itself (permission-modes) | **On purpose stricter**, see [person-only.md](person-only.md) | safety | S |
 | 12 | SessionStart hooks add context at the start (hooks) | **Missing.** Never runs; the start screen still says it "needs approval", and only `/hooks` says "unsupported" (T) | daily, where used | M |
 | 13 | `@file` "includes the content of the file in the conversation" (common-workflows) | **Different.** Only the name is sent (T). Followed in card #287, see [file-mentions.md](file-mentions.md) | daily | M |
 | 14 | Esc twice opens a menu of prompts; choose one, then restore code, conversation or both, or summarize from there (checkpointing) | **Different.** Esc twice does nothing; `/rewind` prints a list and wants a number; no summary of a part (T) | weekly | M |

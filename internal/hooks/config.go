@@ -461,6 +461,7 @@ var claudeNames = map[string][]string{
 	"task_update":       {"TaskUpdate"},
 	"task":              {"Task", "Agent"},
 	"skill":             {"Skill"},
+	"workflow":          {"Workflow"},
 	"exit_plan_mode":    {"ExitPlanMode"},
 	"enter_plan_mode":   {"EnterPlanMode"},
 	"enter_worktree":    {"EnterWorktree"},

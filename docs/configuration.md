@@ -176,11 +176,11 @@ your user settings instead.
 | `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
-| `disableSkillShellExecution` | Only `true`. |
+| `disableSkillShellExecution`, `disableWorkflows` | Only `true`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -310,6 +310,7 @@ onlybash trust --revoke             # forget the answer
   "syntaxHighlightingDisabled": false,
   "preferredNotifChannel": "auto",    // how the terminal tells you that OnlyBash finished or asks (docs/tui.md, Notifications)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
+  "disableWorkflows": false, // true: no workflow scripts (docs/workflows.md); a project may only set true
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "pluginConfigs": { "fmt@team": { "options": { "width": 100 } } }, // values plugins ask for; yours and the managed ones only (docs/plugins.md)
@@ -323,6 +324,7 @@ onlybash trust --revoke             # forget the answer
   "agentDefinitions": true,           // offer agents described in files; user and managed settings only (see docs/agents.md)
   "agentModels": {"haiku": "openrouter/some-small-model"}, // model names in agent files; user and managed settings only
   "subagentWorktrees": true,          // each subagent gets its own git worktree
+  "worktree": { "baseRef": "fresh" }, // fresh | head: where new worktrees start (docs/reference.md, Worktrees)
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
   "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it
@@ -1946,6 +1948,31 @@ Two environment variables turn questions off. They count only in the environment
 question in bypass mode, and only there (`--bg` sessions and schedules do not get
 it). `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1` leaves mounted drives out.
 
+### What only you can do
+
+A permission mode ends with the session; an approval stays for every later one, and
+a deleted conversation is gone. So these are yours in every mode, bypass included. In a
+command, hook or MCP server that OnlyBash runs they change nothing, and say what you
+can run yourself:
+
+* `onlybash hooks approve`, `deny` and `revoke` (a hook may be there to stop the agent);
+* `onlybash mcp approve`; `mcp deny` only takes away, and works;
+* `onlybash trust`, with `--hash` and `--revoke`, and the question about a folder when
+  a session starts;
+* `onlybash plugin configure`, except for listing the options, and the answer that
+  `plugin install` and `plugin update` ask for;
+* deleting a conversation: `onlybash rm --on-host`, and `DELETE /v1/sessions/ID`;
+* `onlybash purge`, except for `--dry-run`.
+
+The agent can still run `onlybash -p`, also with `--no-session-persistence`, which
+deletes its own conversation afterwards. `onlybash rm` works for it too: it takes a
+session off a list and keeps the conversation.
+
+The commands refuse on every system. The daemon looks at who sent a request to delete
+on Linux only; on macOS and Windows it does not know, and takes the request. In the
+modes that ask, such a command needs your approval each time, and auto mode refuses it.
+Your own scripts and CI jobs are not affected.
+
 ## Command sandbox
 
 On Linux (amd64, arm64) the kernel can limit what each command of the `local`
@@ -2290,7 +2317,8 @@ link inside the repository are refused, and so is a folder in which git would wo
 your main checkout. When the agent leaves such a worktree and is to remove it
 ([`exit_worktree`](reference.md#worktrees)), you are asked first, and then the `WorktreeRemove` hook gets its
 `worktree_path`. Without such a hook git removes the folder, if it is a git worktree; its
-branch stays. Folders of `--worktree`, subagents and background sessions are not removed.
+branch stays. The same goes for a folder of `--worktree` when you quit. Those of subagents and background
+sessions are not removed.
 
 ```jsonc
 { "hooks": { "WorktreeCreate": [ { "hooks": [ { "type": "command",

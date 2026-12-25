@@ -167,6 +167,9 @@ func (c pluginCLI) run(ctx context.Context, args []string) int {
 	if cmd == "install" {
 		return c.install(ctx, names[0], f.scope)
 	}
+	if cmd == "configure" && (f.values || c.interactive) && notForAgent(c.err, "plugin", "configure", names[0]) {
+		return exitError
+	}
 	id, err := config.ResolvePluginID(names[0])
 	if err != nil {
 		return c.fail(err)
@@ -211,7 +214,7 @@ func (c pluginCLI) confirm(text []string, names, verb string) bool {
 		fmt.Fprintln(c.out, l)
 	}
 	fmt.Fprintln(c.out)
-	if !c.interactive {
+	if !c.interactive || inAgentsCommand() {
 		fmt.Fprintf(c.err, "onlybash plugin: nothing was changed: a person has to read this and answer. Run it in a terminal.\n")
 		return false
 	}

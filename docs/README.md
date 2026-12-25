@@ -6,6 +6,7 @@
 | [configuration.md](configuration.md) | You are signing in, selecting a model or connecting a gateway. |
 | [network.md](network.md) | You are behind a company proxy, or your company has its own certificates. |
 | [reference.md](reference.md) | You want the list of every command, slash command and tool. |
+| [workflows.md](workflows.md) | You want a script to start many agents and combine their answers. |
 | [tui.md](tui.md) | You want to resume a session, follow a goal or navigate the agents hub. |
 | [plugins.md](plugins.md) | You want to install a plugin or a marketplace, or write one. |
 | [agents.md](agents.md) | You want to describe a subagent in a file. |

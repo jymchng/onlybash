@@ -31,6 +31,7 @@ func TestSheetsNeedNoMouse(t *testing.T) {
 		"pluginPanel": func(m *model) { m.pluginCommand("") },
 		"skillsPanel": func(m *model) { m.openSkillsSheet([]skills.Skill{{Name: "a"}, {Name: "b"}}, nil) },
 		"bg":          func(m *model) { m.openBackground() },
+		"runs":        func(m *model) { m.openRuns("") },
 		"info":        func(m *model) { m.openInfo("Config") },
 		"mcpPanel":    func(m *model) { m.openMCPSheet() },
 		"hooksPanel":  func(m *model) { m.openHooksSheet() },
