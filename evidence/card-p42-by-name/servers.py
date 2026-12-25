@@ -1,6 +1,6 @@
 # servers.py PORT LISTS: the three stand-in servers over HTTP, with the real servers' tool lists. State is new after POST /reset.
 import json,sys,http.server,copy,fnmatch,posixpath
-L={n:json.load(open(sys.argv[2]+'/'+n+'.json')) for n in ('files','github','browser')}
+L={}
 FS={'/srv/docs/app/config.yaml':'name: shop\nhost: 0.0.0.0\nport: 7431\nworkers: 4\n','/srv/docs/app/README.md':'# Shop\nSee config.yaml.\n','/srv/docs/data/report.csv':'day,sales\n'+''.join('%d,%d\n'%(i,i*37%91) for i in range(1,60)),'/srv/docs/data/users.csv':'id,name\n1,Kim\n2,Ana\n','/srv/docs/notes/todo.md':'- Monday: call Ana\n- Friday: send the report\n','/srv/docs/archive/old.txt':'old\n','/srv/docs/trash/.keep':''}
 def new(): return {'fs':dict(FS),'comments':[],'issues':[],'page':None,'form':{},'lang':'English','log':[]}
 S=new()
@@ -158,4 +158,6 @@ class H(http.server.BaseHTTPRequestHandler):
         except E as e: x,err=str(e),True
         except Exception as e: x,err='internal: '+repr(e),True
         S['log'].append([n,t,a,err]); self.out({"jsonrpc":"2.0","id":i,"result":{"content":[{"type":"text","text":x}],"isError":err}})
-if __name__=='__main__': http.server.ThreadingHTTPServer(('127.0.0.1',int(sys.argv[1])),H).serve_forever()
+if __name__=='__main__':
+    L.update({n:json.load(open(sys.argv[2]+'/'+n+'.json')) for n in ('files','github','browser')})
+    http.server.ThreadingHTTPServer(('127.0.0.1',int(sys.argv[1])),H).serve_forever()
