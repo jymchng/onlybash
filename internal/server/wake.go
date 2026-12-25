@@ -262,6 +262,7 @@ func (t *turnGates) poke(sessionID string) {
 		go t.srv.executor.wakeTeammate(m)
 		return
 	}
+	t.deliver(sessionID)
 	if t.srv.shells.PendingWake(sessionID) != "" {
 		t.schedule(sessionID, wakeGather)
 	}

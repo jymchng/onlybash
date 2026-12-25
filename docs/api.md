@@ -1317,7 +1317,9 @@ The `task` tool refuses a session, task, approval or message id as
 
 Delivery: a **busy** recipient (a non-terminal task in its session) gets the
 message queued as a notice, read as a `<task-notification>` before its next
-model call; the result's `status` is `queued`. An **idle** recipient gets a
+model call; the result's `status` is `queued`. If that turn makes no more
+model calls, the message starts a turn as soon as it ends; after a cancelled
+turn it waits for the next one. An **idle** recipient gets a
 new task in its session whose input is the framed message and whose
 metadata carries `message_from` (the sender's session id) plus the
 recipient's last `project_dir` / worktree; `status` is `started` and

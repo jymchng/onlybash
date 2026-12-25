@@ -13,6 +13,7 @@ the GitHub release notes.
 
 ### Fixed
 - A turn that a message from another agent started now shows its permission prompts in the session's terminal, also when you attach later. They went to a queue that no terminal shows, and the turn waited there until its time limit. In a session started with `-p` such an action is refused with the reason.
+- A message from another agent that came just as a turn ended stayed unread until the next message or prompt. It now starts a turn. `onlybash msg --wait` and sessions on other machines get the answer of the turn that read their message; before, it could be the answer of a turn that never saw it. After a turn that you stopped, a message still waits for the next one.
 
 ## [0.8.173] - 2026-12-24
 

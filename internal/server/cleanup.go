@@ -289,6 +289,7 @@ func (s *Server) examine(ctx context.Context, v *verdict) error {
 		}
 		v.keep(slices.Contains(s.API.Viewed(), id), "it is open in a terminal")
 		v.keep(s.shells.Running(id)+s.shells.RunningAgents(id) > 0 || s.shells.PendingWake(id) != "", "a background command or agent runs")
+		v.keep(s.shells.NextMessage(id) != nil, "a message to it is not read")
 		v.keep(s.turns.inTurn(id), "a turn is not finished")
 		for _, p := range schedules {
 			r := p.LastRun()
