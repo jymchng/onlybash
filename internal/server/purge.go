@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -77,6 +78,7 @@ type purge struct {
 	home string            // the OnlyBash folder, absolute
 	data string            // DataDir, which is most often the same
 	own  []string          // both, links resolved: they are no project
+	only bool              // root is the home folder: those below it are projects of their own
 	dirs map[string]string // each folder seen: itself resolved, "" for one that is not the project's
 }
 
@@ -88,12 +90,30 @@ func (p *purge) in(dir string) bool {
 	real, seen := p.dirs[dir]
 	if !seen {
 		real = realPath(dir)
-		if !below(p.root, real) || p.ours(real) {
+		if !below(p.root, real) || p.only && real != p.root || p.ours(real) {
 			real = ""
 		}
 		p.dirs[dir] = real
 	}
 	return real != ""
+}
+
+// isHome reports whether dir is the person's home folder, or with above one
+// of those it is in. Compared as files: a name can be spelled in several ways.
+func isHome(dir string, above bool) bool {
+	home, err := os.UserHomeDir()
+	fi, serr := os.Stat(dir)
+	if err != nil || serr != nil || !filepath.IsAbs(home) {
+		return false
+	}
+	for home = realPath(home); ; home = filepath.Dir(home) {
+		if hi, err := os.Stat(home); err == nil && os.SameFile(hi, fi) {
+			return true
+		}
+		if !above || home == filepath.Dir(home) {
+			return false
+		}
+	}
 }
 
 func (p *purge) ours(real string) bool {
@@ -114,11 +134,12 @@ func (s *Server) Purge(ctx context.Context, path string, items []string) (*core.
 		return nil, err
 	}
 	p := &purge{s: s, root: realPath(path), home: home, data: data, own: []string{realPath(home), realPath(data)}, dirs: map[string]string{}}
+	p.only = isHome(p.root, false)
 	switch {
-	case p.root == filepath.Dir(p.root):
-		return nil, errs.Errorf("%s holds every project; name one: %w", p.root, store.ErrConflict)
+	case p.root == filepath.Dir(p.root) || !p.only && isHome(p.root, true):
+		return nil, api.PurgeRefused(p.root + " holds more than one project; name one")
 	case p.ours(p.root):
-		return nil, errs.Errorf("%s is OnlyBash's own folder, not a project: %w", p.root, store.ErrConflict)
+		return nil, api.PurgeRefused(p.root + " is OnlyBash's own folder, not a project")
 	}
 	plan, err := p.plan(ctx)
 	if err != nil || items == nil {
@@ -126,7 +147,7 @@ func (s *Server) Purge(ctx context.Context, path string, items []string) (*core.
 	}
 	if len(plan.Running) > 0 {
 		x := plan.Running[0]
-		return nil, errs.Errorf("nothing is deleted: %s: %s: %w", x.ID, x.Problem, store.ErrConflict)
+		return nil, api.PurgeRefused("nothing is deleted: " + x.ID + ": " + x.Problem)
 	}
 	plan.Items = slices.DeleteFunc(plan.Items, func(x core.PurgeItem) bool { return !slices.Contains(items, x.ID) })
 	ctx = context.WithoutCancel(ctx) // whole, once it was asked for
@@ -190,6 +211,9 @@ func (p *purge) plan(ctx context.Context) (*core.PurgePlan, error) {
 		if n > 0 {
 			out.Stays = append(out.Stays, fmt.Sprintf(what, n))
 		}
+	}
+	if p.only {
+		out.Stays = append(out.Stays, "Projects below it are not included; name them one by one.")
 	}
 	for _, dir := range worktrees {
 		out.Stays = append(out.Stays, "Conversations in a git worktree outside the folder: onlybash purge "+dir)

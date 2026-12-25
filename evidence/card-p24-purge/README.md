@@ -12,3 +12,5 @@ with colours (`.ansi`), with a stand-in model and a made-up home. Two projects,
 | `04-*` | `y` deletes. The project's files had the same checksums after it |
 | `05-*` | nothing is left about `my-app` |
 | `06-*` | the session folder of `my-app-2` was replaced with a link: not followed, status 1 |
+| `07-*` | the home folder counts without the projects below it; a folder above it is refused |
+| `08-*` | a command of the agent, in bypass mode, deletes nothing |

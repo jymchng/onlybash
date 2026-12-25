@@ -538,11 +538,14 @@ var approvesHooks = lazyregexp.New(`\b(hooks|mcp)['"\\\s]+(approve|deny|revoke)\
 // its settings.local.json, which stays trusted then (config.keepTrust).
 var trustsFolder = lazyregexp.New(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+(trust\b|config['"\\\s]+(set|unset|add-provider)\b.*\blocal\b|mcp['"\\\s]+add(-json)?\b)`)
 
+// purges matches a command that deletes what is kept about a project.
+var purges = lazyregexp.New(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+purge\b|/v1/purge\b`)
+
 // touchesApprovals reports whether a command or an edited path concerns the
-// hook and MCP approvals or the trusted folders, which are the person's to change. A heuristic: the limit
+// hook and MCP approvals, the trusted folders or a purge, which are the person's to change. A heuristic: the limit
 // on what a command can reach is the sandbox (PRD-060).
 func touchesApprovals(detail string) bool {
 	detail = strings.ToLower(detail) // some systems' file names ignore case
 	return strings.Contains(detail, hooks.StoreFile) || strings.Contains(detail, config.MCPApprovalsFile) ||
-		strings.Contains(detail, config.FolderTrustFile) || approvesHooks.MatchString(detail) || trustsFolder.MatchString(detail)
+		strings.Contains(detail, config.FolderTrustFile) || approvesHooks.MatchString(detail) || trustsFolder.MatchString(detail) || purges.MatchString(detail)
 }

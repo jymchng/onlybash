@@ -1135,6 +1135,14 @@ Nothing is deleted while a session of the project has a turn, a background comma
 or agent or a goal-max run going, or is open in a terminal. Close it, or use
 `onlybash stop ID`.
 
+Only you can delete. In a command, hook or MCP server that OnlyBash runs, `purge` lists
+with `--dry-run` and refuses the rest in every permission mode, bypass included; on
+Linux the daemon also checks who sent the request. Before that, the command needs your
+approval, as `onlybash hooks approve` does, and auto mode refuses it.
+
+Your home folder counts without the folders below it: name those projects one by one.
+A folder above your home folder is refused.
+
 These stay:
 
 * the project's own files, `.onlybash/` with its settings and the worktrees in it included;

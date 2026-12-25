@@ -559,7 +559,9 @@ kept about a project and deletes nothing: `path` (links resolved), `items` (`id`
 that work or are open; `problem` says how) and `stays` (sentences about what is not
 deleted). `POST /v1/purge` with `{"path":…,"items":["ses_…",…]}` deletes the items
 named, as far as they are still in the list, and answers with these; `problem` is
-why one stays. While something is `running` it deletes nothing and answers 409. See
+why one stays. While something is `running` it deletes nothing and answers 409; so do both for `/`, a
+folder above the home folder and OnlyBash's own. A `POST` from a command, hook or MCP
+server that the daemon started gets 422 (seen on Linux). See
 [Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project).
 
 ## Spending

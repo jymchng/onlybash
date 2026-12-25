@@ -13,6 +13,8 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -58,6 +60,9 @@ func purge(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return usageError(stderr, "--interactive asks about each item: leave out --yes and --dry-run")
 	case asJSON && !yes && !dry:
 		return usageError(stderr, "--json needs --dry-run or --yes")
+	}
+	if !dry && os.Getenv(sandbox.InCommand) != "" {
+		return fail(stderr, errs.Errorf("nothing is deleted: run this yourself in a terminal of your own. In a command that OnlyBash runs, purge only lists (--dry-run)"))
 	}
 	path, err := filepath.Abs(paths[0])
 	if err != nil {

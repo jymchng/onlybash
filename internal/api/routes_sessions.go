@@ -395,6 +395,11 @@ func (s *Server) getCleanup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.cleanup(r.Context()))
 }
 
+// PurgeRefused says why nothing of a project is deleted or listed: 409.
+type PurgeRefused string
+
+func (e PurgeRefused) Error() string { return string(e) }
+
 // SetPurge installs what lists, and with items deletes, what is kept about one
 // project.
 func (s *Server) SetPurge(fn func(ctx context.Context, path string, items []string) (*core.PurgePlan, error)) {
@@ -412,6 +417,12 @@ func (s *Server) getPurge(w http.ResponseWriter, r *http.Request) {
 func (s *Server) postPurge(w http.ResponseWriter, r *http.Request) {
 	if s.refuseWhileDraining(w, r) {
 		return
+	}
+	if s.notAPerson != nil {
+		if why := s.notAPerson(r); why != "" {
+			respondError(w, r, errUnprocessable("nothing is deleted: only you can do that, from a terminal or a script of your own, and "+why))
+			return
+		}
 	}
 	var in struct {
 		Path  string   `json:"path"`
@@ -438,6 +449,10 @@ func (s *Server) answerPurge(w http.ResponseWriter, r *http.Request, path string
 		return
 	}
 	plan, err := s.purge(r.Context(), path, items)
+	var no PurgeRefused
+	if errors.As(err, &no) {
+		err = errConflict(string(no))
+	}
 	if err != nil {
 		respondError(w, r, err)
 		return

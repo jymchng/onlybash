@@ -11,6 +11,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 func TestPurgeAsksBeforeItDeletes(t *testing.T) {
@@ -49,6 +50,7 @@ func TestPurgeAsksBeforeItDeletes(t *testing.T) {
 	term, cl := purgeTerminal, purgeClient
 	defer func() { purgeTerminal, purgeClient = term, cl }()
 	purgeClient = func() *client.Client { return client.New(srv.URL) }
+	t.Setenv(sandbox.InCommand, "")
 	dir := t.TempDir()
 	t.Chdir(dir)
 	run := func(terminal bool, answer string, args ...string) (int, string) {
@@ -95,13 +97,28 @@ func TestPurgeAsksBeforeItDeletes(t *testing.T) {
 		if strings.Contains(text, "\x1b") {
 			t.Errorf("%s: an escape sequence of a name reaches the terminal", c.name)
 		}
-		if c.code == exitOK && !strings.Contains(text, filepath.Join(dir, "app")) {
+		if strings.HasSuffix(c.name, "as JSON") {
+			var got core.PurgePlan
+			if err := json.Unmarshal([]byte(text), &got); err != nil || got.Path != filepath.Join(dir, "app") {
+				t.Errorf("%s: %v, path %q", c.name, err, got.Path)
+			}
+		} else if c.code == exitOK && !strings.Contains(text, filepath.Join(dir, "app")) {
 			t.Errorf("%s: no full path in\n%s", c.name, text)
 		}
 		if i, j := strings.Index(text, "fix"), strings.Index(text, "[y/N]"); j >= 0 && (i < 0 || i > j) {
 			t.Errorf("%s: asks before it lists:\n%s", c.name, text)
 		}
 	}
+
+	// A command that OnlyBash runs may look, not delete.
+	t.Setenv(sandbox.InCommand, "1")
+	for args, want := range map[string]int{"app --yes": exitError, "app": exitError, "app -i": exitError, "app --dry-run": exitOK} {
+		fresh()
+		if code, text := run(true, "y\ny\n", strings.Fields(args)...); code != want || posts != 0 || want != exitOK && !strings.Contains(text, "yourself") {
+			t.Errorf("%s in a command: %d, %d posts\n%s", args, code, posts, text)
+		}
+	}
+	t.Setenv(sandbox.InCommand, "")
 
 	fresh()
 	plan.Running = []core.PurgeItem{{ID: "ses_1", What: "fix it", Problem: "a turn is not finished"}}

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
@@ -131,6 +132,11 @@ func itemIDs(items []core.PurgeItem) []string {
 		ids = append(ids, x.ID)
 	}
 	return ids
+}
+
+func refusedPurge(err error) bool {
+	var no api.PurgeRefused
+	return errors.As(err, &no)
 }
 
 func (p *purger) all() *core.PurgePlan {
@@ -256,7 +262,7 @@ func TestPurgeRefusesWhileASessionRuns(t *testing.T) {
 				t.Fatalf("running: %+v", plan.Running)
 			}
 			home := files(t, p.home)
-			if done, err := p.Purge(ctx, p.project, itemIDs(plan.Items)); !errors.Is(err, store.ErrConflict) {
+			if done, err := p.Purge(ctx, p.project, itemIDs(plan.Items)); !refusedPurge(err) {
 				t.Fatalf("%v %+v", err, done)
 			}
 			same(t, "refused", home, files(t, p.home))
@@ -396,11 +402,50 @@ func TestPurgeRefusesOtherFolders(t *testing.T) {
 	p := newPurger(t)
 	home := files(t, p.home)
 	for _, path := range []string{"/", p.home, filepath.Join(p.home, "sessions", "ses_a", "workspace")} {
-		if plan, err := p.Purge(context.Background(), path, []string{"ses_a"}); !errors.Is(err, store.ErrConflict) {
+		if plan, err := p.Purge(context.Background(), path, []string{"ses_a"}); !refusedPurge(err) {
 			t.Errorf("%s: %v %+v", path, err, plan)
 		}
 	}
 	same(t, "refused", home, files(t, p.home))
+}
+
+// The home folder is a project too, but not all that is below it.
+func TestPurgeOfTheHomeFolder(t *testing.T) {
+	ctx := context.Background()
+	p := newPurger(t)
+	link := filepath.Join(t.TempDir(), "home")
+	p.must(os.Symlink(p.base, link))
+	t.Setenv("HOME", link)
+	p.session("ses_home", day, func(_ *core.Session, k *core.Task) { k.Metadata = map[string]string{ProjectDirKey: p.base} })
+	home := files(t, p.home)
+	plan, err := p.Purge(ctx, p.base, nil)
+	p.must(err)
+	notes := filepath.Join(p.home, "projects", memory.Version(p.base))
+	if got := fmt.Sprint(itemIDs(plan.Items)); got != "[ses_home history.jsonl folder-trust.json hook-approvals.json "+notes+"]" {
+		t.Errorf("%s", got)
+	}
+	if plan.Items[1].What != "1 prompt typed in this project" || !strings.Contains(strings.Join(plan.Stays, "\n"), "Projects below it are not included") {
+		t.Errorf("%+v", plan)
+	}
+	for _, above := range []string{filepath.Dir(p.base), filepath.Dir(filepath.Dir(p.base))} {
+		if got, err := p.Purge(ctx, above, itemIDs(plan.Items)); !refusedPurge(err) {
+			t.Errorf("%s: %v %+v", above, err, got)
+		}
+	}
+	same(t, "listing and refusing", home, files(t, p.home))
+	_, err = p.Purge(ctx, link, append(itemIDs(plan.Items), "ses_a", "ses_like"))
+	p.must(err)
+	if p.has("ses_home") || exists(notes) {
+		t.Error("the home folder's own are left")
+	}
+	p.wantLeft(map[string]bool{"ses_a": true, "ses_b": true, "ses_sub": true, "ses_like": true})
+	if n := len(p.plan().Items); n != 8 {
+		t.Errorf("%d items of the project are left, want all 8", n)
+	}
+	// Elsewhere the folders below count, as before.
+	if fmt.Sprint(p.plan().Stays) == fmt.Sprint(plan.Stays) {
+		t.Error("the same is said of a project")
+	}
 }
 
 func TestPurgeDropsSnapshots(t *testing.T) {
@@ -446,6 +491,15 @@ func TestPurgeRoute(t *testing.T) {
 	if len(plan.Items) != 8 || !p.has("ses_a") {
 		t.Fatalf("%+v", plan)
 	}
+	// What OnlyBash runs may look and not delete.
+	why := "a command sent this"
+	p.API.SetPersonCheck(func(*http.Request) string { return why })
+	status(422, "POST", "/v1/purge", `{"path":"`+p.project+`","items":["ses_a"]}`)
+	status(200, "GET", "/v1/purge?path="+p.project, "")
+	if !p.has("ses_a") {
+		t.Fatal("deleted for a command")
+	}
+	why = ""
 	done, err := c.Purge(ctx, p.project, []string{"ses_a"})
 	if err != nil || len(done.Items) != 1 || p.has("ses_a") || !p.has("ses_b") {
 		t.Fatalf("%v %+v", err, done)

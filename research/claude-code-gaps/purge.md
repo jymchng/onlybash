@@ -27,6 +27,10 @@ it ends instead of waiting; prompts with U+2028 go too.
 The documentation says nothing of sessions that run. OnlyBash refuses then: its daemon
 would write their files again.
 
+Nor does it say who may delete, or what a home folder counts for. Here a command of the
+agent only lists, and the home folder counts without the projects below it: with
+`--yes` one word would otherwise delete all of them.
+
 Two answers stay because deleting them would allow more. A project MCP server approved
 by name, with no record of what it was, is taken as it is now
 (`checkMCPApprovals`), so a changed command would run without a question. The choice
