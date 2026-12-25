@@ -633,7 +633,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Clock:             core.Now,
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
-		NetworkOff:        !network && networkTurnedOff(taskFlag(task)),
+		NetworkOff:        !network && config.SandboxNetworkOff(taskFlag(task)),
 		Sandbox:           SandboxInfo(executor, flag),
 		ExtraDirs:         extraDirs,
 		NamedFiles:        s.ext.namedFiles(task),

@@ -999,9 +999,18 @@ func (s *Settings) SandboxNetworkOn() bool {
 }
 
 // SandboxNetworkOff reports whether somebody turned that switch off in so many
-// words, rather than left it alone.
-func (s *Settings) SandboxNetworkOff() bool {
-	return (os.Getenv("ONLYBASH_SANDBOX_NETWORK") != "" || s.SandboxNetwork != nil) && !s.SandboxNetworkOn()
+// words, rather than left it alone: in --settings (flag), the environment or
+// any settings file. Each file is asked by itself, so none hides what another
+// says. One that cannot be read counts as off.
+func SandboxNetworkOff(flag *Settings) bool {
+	off := func(s *Settings) bool { return s != nil && s.SandboxNetwork != nil && !*s.SandboxNetwork }
+	if off(flag) || os.Getenv("ONLYBASH_SANDBOX_NETWORK") != "" && !(&Settings{}).SandboxNetworkOn() {
+		return true
+	}
+	return slices.ContainsFunc(SettingsPaths(), func(p string) bool {
+		s, err := readKnown(p)
+		return err != nil || off(s)
+	})
 }
 
 // AgentRetention is the resolved agentRetentionDays: 7 unless set. -1
