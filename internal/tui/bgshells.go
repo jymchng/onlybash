@@ -89,10 +89,13 @@ func (m *model) earlierShells() []client.Shell {
 	return out
 }
 
-// shellsLabel is the footer's count: "1 shell", "2 shells", or, with
-// background agents too, "3 background tasks".
-func shellsLabel(shells, agents int) string {
-	if agents > 0 {
+// shellsLabel is the footer's count: "1 shell", "2 shells", "1 workflow",
+// or, with different ones, "3 background tasks". shells counts workflows too.
+func shellsLabel(shells, agents, workflows int) string {
+	if workflows > 0 && workflows == shells && agents == 0 {
+		return plural(shells, "workflow", "workflows")
+	}
+	if agents > 0 || workflows > 0 {
 		return plural(shells+agents, "background task", "background tasks")
 	}
 	return plural(shells, "shell", "shells")
@@ -167,13 +170,19 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 		}
 		// Ask again: one missed answer must not end the watch over
 		// commands that still run.
-		if len(m.backgroundShells()) > 0 || m.bg != nil {
+		if m.runs != nil {
+			m.runs.err = m.errText(msg.err, "")
+		}
+		if len(m.backgroundShells()) > 0 || m.bg != nil || m.runs != nil {
 			return m.scheduleShellPoll()
 		}
 		return nil
 	}
 	if m.bg != nil && m.bg.detail == "" {
 		m.bg.err = ""
+	}
+	if m.runs != nil && m.runs.run == "" {
+		m.runs.err = ""
 	}
 	m.shells = msg.shells
 	if m.shellSeen == nil {
@@ -185,6 +194,10 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 			continue
 		}
 		m.shellSeen[s.ID] = true
+		if s.Workflow != nil { // the server tells the agent
+			m.addNotice(noticeRow(&m.opts, runNotice(&s)) + "\n")
+			continue
+		}
 		row := noticeRow(&m.opts, core.ShellNotice(s.Title(), s.State == "killed", s.ExitCode))
 		if s.WakeHeld {
 			row = strings.TrimSuffix(row, "\n") + m.styles.dim.Render(" · the agent will hear of it with your next message") + "\n"
@@ -198,6 +211,9 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 	if m.bg != nil && m.bg.detail != "" {
 		cmds = append(cmds, m.loadShellDetail(m.bg.detail))
 	}
+	if m.runs != nil && m.runs.run != "" {
+		cmds = append(cmds, m.loadRun(m.runs.run))
+	}
 	if wake && !m.serverWakes && !m.running && m.question == nil {
 		// Nothing is running: start a turn so the agent hears of it, as
 		// Claude Code does. The server adds the notice to the prompt.
@@ -205,7 +221,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 		m.autoTurn = true
 		cmds = append(cmds, m.submit(wakeShellInput))
 	}
-	if len(m.backgroundShells()) > 0 || m.bg != nil {
+	if len(m.backgroundShells()) > 0 || m.bg != nil || m.runs != nil {
 		cmds = append(cmds, m.scheduleShellPoll())
 	}
 	return tea.Batch(cmds...)
@@ -248,6 +264,10 @@ func (m *model) openBackground() tea.Cmd {
 	m.bg = &bgSheet{}
 	running := m.backgroundShells()
 	if len(running) == 1 && len(m.earlierShells()) == 0 {
+		if running[0].Workflow != nil {
+			m.bg = nil
+			return m.openRuns(running[0].ID)
+		}
 		m.bg.detail, m.bg.single = running[0].ID, true
 		return tea.Batch(m.loadShellDetail(running[0].ID), m.scheduleShellPoll())
 	}
@@ -359,6 +379,10 @@ func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	case "enter", " ", "right":
 		if b.cursor < len(rows) {
+			if rows[b.cursor].Workflow != nil {
+				m.bg = nil
+				return m.openRuns(rows[b.cursor].ID)
+			}
 			b.detail, b.err = rows[b.cursor].ID, ""
 			return m.loadShellDetail(b.detail)
 		}
@@ -453,7 +477,7 @@ func (m *model) renderBackgroundSheet(width int) string {
 	}
 	rows := m.bgRows()
 	out.WriteString("  " + st.bold.Render("Background") + "\n")
-	out.WriteString("  " + st.dim.Render(plural(len(rows), "shell", "shells")) + "\n\n")
+	out.WriteString("  " + st.dim.Render(shellsLabel(len(rows), 0, m.runningRuns())) + "\n\n")
 	if b.err != "" {
 		out.WriteString(errorRows(st, b.err, width) + "\n")
 	} else if len(rows) == 0 {
@@ -464,6 +488,9 @@ func (m *model) renderBackgroundSheet(width int) string {
 		on := i == b.cursor
 		prefix := "    "
 		name := truncate(s.Command, cmdW)
+		if s.Workflow != nil {
+			name = truncate(shownText(runLine(&s, time.Now())), cmdW)
+		}
 		pad := strings.Repeat(" ", max(0, cmdW-lipgloss.Width(name)))
 		if on {
 			prefix = "  " + st.cyan.Render("❯") + " "

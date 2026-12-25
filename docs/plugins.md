@@ -52,6 +52,8 @@ onlybash plugin configure tools
 echo '{"url": "https://db.example", "token": null}' | onlybash plugin configure tools --values-stdin
 ```
 
+Only you can: [a command of the agent](configuration.md#what-only-you-can-do) is refused.
+
 `null` goes back to the default. Plain values are in your `~/.onlybash/settings.json`:
 
 ```json
@@ -73,7 +75,7 @@ A server or hook that names a required option without a value does not run, and
 
 | In the plugin | What it gets |
 | --- | --- |
-| `${user_config.KEY}` in an MCP server's `command`, `args`, `env`, `url`, `headers` | the value |
+| `${user_config.KEY}` in an MCP server's `command`, `args`, `env`, `url`, `headers`, or anywhere in a language server | the value |
 | `${user_config.KEY}` in the `args` of a hook | the value, as one argument |
 | `CLAUDE_PLUGIN_OPTION_KEY` in the environment of a hook, KEY in capitals | the value |
 | `${user_config.KEY}` in skills, commands and agents | the value; a sensitive one not |
@@ -188,10 +190,33 @@ you have looked at it with `plugin update`.
 Commands in a plugin's skills and command files (`` !`command` ``) run as in your
 own: see [Commands in a skill](skills-and-mcp.md#commands-in-a-skill).
 
+## Language servers
+
+A plugin can name the language server of a language, in `.lsp.json` or as `lspServers`
+in its manifest, as in Claude Code; Anthropic's marketplace has one for most
+languages. You install the server's program yourself. The agent then has the tool
+`lsp`: where a symbol is defined, used and implemented, its type, who calls it and what
+it calls, what a file declares, and names in the whole project.
+
+- The review before an installation shows the command. A plugin that you approved
+  before OnlyBash ran language servers waits until you have looked at it with
+  `plugin update`.
+- A server starts at the first lookup, and only in a git repository that you
+  trust: to understand a project, many servers run code of it, such as build scripts.
+  It gets your environment without the secrets, and no sandbox.
+- It ends after 20 minutes without a lookup, and with the daemon. One that crashes
+  starts again, three times (`maxRestarts`, `restartOnCrash`).
+- `Read(…)` rules decide which files a lookup may show; `LSP` in a deny rule takes the
+  tool away.
+- `command` is a name on your `PATH` or a full path, never one in the project. The first
+  server for an extension gets its files. `transport` is always stdio.
+- OnlyBash does not tell the model about errors after a change (`diagnostics`), and does
+  not suggest plugins.
+
 ## Not supported yet
 
 - `.mcpb` bundles; options in a `headersHelper`.
-- Language servers, monitors, workflows, `bin/`, `--plugin-url` and `.zip` files.
+- Monitors, workflows, `bin/`, `--plugin-url` and `.zip` files.
 - Marketplace entries of type `npm` and `archive`: OnlyBash fetches with git or from
   a folder only. Type `command` runs a command before you have seen the plugin.
 - Looking for an older version of a dependency that would fit: only the version the

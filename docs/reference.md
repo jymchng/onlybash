@@ -273,6 +273,7 @@ note that nothing was run for it.
 | `/btw <question>` | Ask aside: answered from a copy of the conversation without tools, and not added to it |
 | `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it) |
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |
+| `/workflows` | The [workflows](workflows.md) of this session: phases, agents, stopping |
 | `/tasks` (`/bashes`) | This session's background shells and subagents, running and earlier |
 | `/reload-plugins` | Say which plugins were added, removed, updated or switched since they were last read, and load them |
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
@@ -336,6 +337,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `auto_memory` | `content`, `version` | Read or save learned notes for this project |
 | `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation`; `name` with [agent teams](agents.md#agent-teams) on | Start a subagent and get its answer; with `name`, a teammate that stays |
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
+| `workflow` | `name` or `script`, `args` | Run a [workflow](workflows.md): a script that starts agents. Not offered to subagents |
 | `ask_user_question` | `questions*` (1–4, each with `question`, `header`, `options`, `multiSelect`) | Ask the user multiple-choice questions (interactive sessions) |
 | `enter_plan_mode` | none | Turn plan mode on before a larger change; the main agent only |
 | `enter_worktree` | `name` or `path` | Go on in a [git worktree](#worktrees), a new one or one that exists; the main agent only |

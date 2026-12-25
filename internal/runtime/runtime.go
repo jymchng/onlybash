@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/workflow/saved"
 )
 
 // Errors surfaced by the runtime.
@@ -65,6 +66,13 @@ type Config struct {
 	// SessionBudget limits the whole conversation when the run has no dollar
 	// budget of its own. The model is not told of it.
 	SessionBudget *SessionBudget
+	// Workflows are the saved workflow scripts, NoWorkflows switches them off,
+	// and WorkflowsIn is the folder an answer about one is kept for.
+	Workflows   []saved.Workflow
+	NoWorkflows bool
+	WorkflowsIn string
+	// meter is this run's (set by Run).
+	meter *BudgetMeter
 	// RepeatNotice lists the counts of identical tool calls in a row at which
 	// the result says so (settings repeatCallNotice). Empty: never.
 	RepeatNotice []int
@@ -143,6 +151,8 @@ type Config struct {
 	MemoryExcluded func(path string) bool
 	// AutoMemory is the project notes document. Nil disables learned memory.
 	AutoMemory *memory.Notes
+	// Languages are the language servers for the lsp tool; nil without one.
+	Languages *Languages
 	// ExternalTools are offered beside the built-in tools (MCP servers').
 	ExternalTools []ExternalTool
 	// MCP are the connected MCP servers, for their resources and prompts.

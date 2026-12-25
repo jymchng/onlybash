@@ -277,6 +277,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
+	cfg.meter = st.meter
 	styleNotice := st.openStyle()
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
@@ -1368,6 +1369,12 @@ func resultSummary(tool string, out toolResult) string {
 		return fmt.Sprintf("Did 1 search · %d %s", n, pluralWord(n, "result", "results"))
 	case "task_create", "task_get", "task_list", "task_update":
 		return teamSummary(out.Data)
+	case lspToolName:
+		text, _ := out.Data["result"].(string)
+		if n := strings.Count(text, "\n"); n > 0 {
+			return fmt.Sprintf("%s (+%d %s)", firstLine(text, 120), n, pluralWord(n, "line", "lines"))
+		}
+		return firstLine(text, 200)
 	case "reminder":
 		if next, _ := out.Data["next"].(string); next != "" {
 			return "next " + next
@@ -1380,6 +1387,8 @@ func resultSummary(tool string, out toolResult) string {
 	case "shell_output":
 		state, _ := out.Data["state"].(string)
 		return "Shell " + state
+	case workflowToolName:
+		return "Running in the background (/workflows to watch)"
 	case "kill_shell":
 		msg, _ := out.Data["message"].(string)
 		return msg
@@ -1536,6 +1545,9 @@ func commandPreview(tool, rawArgs string) string {
 		if n, _ := args["name"].(string); n != "" {
 			return n
 		}
+	}
+	if tool == workflowToolName {
+		return calledName(tool, args)
 	}
 	if p := spawnPreview(tool, args); p != "" {
 		return p

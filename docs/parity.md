@@ -114,7 +114,7 @@ Cards and the names P11 to P24 are explained under
 | `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
 | `/usage`, `/cost` | same | with spending per day, project and model |
 | `/voice` | missing | P24 |
-| `/workflows` | missing | P22 |
+| `/workflows` | partly | watching and stopping ([workflows.md](workflows.md)); no save, pause, resume; P22 |
 | `/access`, `/advisor`, `/artifact…`, `/artifacts`, `/auto-mode-setup`, `/autofix-pr`, `/big-bets`, `/buddy`, `/chrome`, `/claude-api`, `/claude-approvals`, `/claude-in-chrome`, `/design…`, `/desktop`, `/eval-builder`, `/install-github-app`, `/install-slack-app`, `/mobile`, `/motion`, `/passes`, `/plugin-authoring`, `/powerup`, `/privacy-settings`, `/project`, `/radio`, `/rate-limit-options`, `/remote-control`, `/remote-env`, `/setup-bedrock`, `/setup-vertex`, `/slides`, `/stickers`, `/tags`, `/teleport`, `/ultrareview`, `/upgrade`, `/usage-credits` | not for OnlyBash | Anthropic's account, cloud, apps and guides |
 | `/heapdump`, `/pr-comments`, `/ultraplan`, `/vim` | not for OnlyBash | no JavaScript heap; removed. Vim keys: `/config` |
 
@@ -213,7 +213,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) |
 | `McpEvents` | missing | P24 |
 | `WaitForMcpServers` | missing | a turn waits until its servers are connected |
-| `LSP` | missing | P23 |
+| `LSP` | partly | the lookups, with a plugin's server; no errors after a change ([Language servers](plugins.md#language-servers); `internal/lsp`) |
 | `Monitor` | partly | `bash` with `notify_on` wakes the model at a line that matches |
 | `PowerShell` | missing | Windows uses Git Bash; the rules and checks for commands do not read PowerShell, so a tool would run what they refuse |
 | `PushNotification` | missing | OnlyBash notifies by itself ([Notifications](tui.md#notifications)) |
@@ -225,7 +225,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
 | `WebSearch` | partly | Anthropic's own search with `"webSearch": "provider"` (test); without it Bing, whose unrelated results are left out and reported as "no good result" (test, [measured](../research/web-search-results.md)); no limit of searches per session |
-| `Workflow` | missing | P22 |
+| `Workflow` | partly | tool `workflow`; no `scriptPath`, no `resumeFromRunId`; P22 |
 | `Artifact`, `CodeHost`, `EndConversation`, `ListConnectors`, `ListPlugins`, `ListSkills`, `RemoteTrigger`, `REPL`, `SendUserFile`, `ShareOnboardingGuide`, the claude.ai searches and suggestions | not for OnlyBash | Anthropic's services |
 
 ## Hooks
@@ -344,6 +344,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Cd(…)` | same | `internal/runtime/cd_rules.go`; [permissions](configuration.md#where-cd-may-go) |
 | dangerous removals | same | [Dangerous removals](configuration.md#dangerous-removals) |
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
+| approving, trusting, configuring a plugin and deleting conversations from a command of the agent | on purpose | refused in every mode ([What only you can do](configuration.md#what-only-you-can-do)). In Claude Code bypass mode runs commands without asking, with the few exceptions it lists, and `claude …` commands are not among them |
 | trusting a folder | partly | asked only in a git repository ([Trusting a folder](configuration.md#trusting-a-folder)) |
 
 ## MCP
@@ -412,7 +413,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `userConfig`, output styles, themes | same | [Options](plugins.md#options), `internal/config/plugin_options_test.go` |
 | dependencies | partly | installed after one question; no search for an older version that fits (`internal/plugins/options_test.go`) |
 | `bin/`, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
-| language servers, monitors, workflows, mods | missing | P22, P23 |
+| language servers | partly | only in a git repository you trust ([Language servers](plugins.md#language-servers)) |
+| monitors, workflows, mods | missing | P22 |
 
 ## Memory
 
@@ -485,5 +487,5 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |
-| P23 | language servers |
+| P23 | `/ide` and `--ide` |
 | P24 | the rest, for few people |

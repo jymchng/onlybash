@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo
+
+❯ Please use a workflow for issues 12, 14 and 21
+
+● Workflow(triage)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 6s, used 1 tool
+
+● The workflow runs in the background; its answer comes
+  here.
+
+✻ Brewed for 6s · 2.2k tokens · 1 workflow still running
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · 1 workflow · ← for agents · ↓ to manage
+

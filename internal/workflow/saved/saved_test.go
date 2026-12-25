@@ -1,0 +1,82 @@
+package saved
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func write(t *testing.T, dir, file, name, more string) string {
+	t.Helper()
+	p := filepath.Join(dir, "workflows", file)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte("export const meta = {name: '"+name+"', description: 'd'}\n"+more), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestDiscover(t *testing.T) {
+	home, repo := t.TempDir(), t.TempDir()
+	own := filepath.Join(home, ".claude")
+	sub := filepath.Join(repo, "sub [x]")
+	write(t, own, "a.js", "a", "")
+	write(t, own, "mine.js", "mine", "")
+	write(t, filepath.Join(repo, ".claude"), "a.js", "a", "// top")
+	near := write(t, filepath.Join(sub, ".claude"), "a.js", "a", "// near")
+	write(t, filepath.Join(repo, ".onlybash"), "b.js", "b", "")
+	if err := os.WriteFile(filepath.Join(repo, ".claude", "workflows", "bad.js"), []byte("let x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, problems := Discover([]string{own, "relative"}, []string{sub, repo, home}) // a repository around the home folder
+	if len(got) != 3 || len(problems) != 1 || !strings.Contains(problems[0].Error(), "bad.js") {
+		t.Fatalf("%+v %v", got, problems)
+	}
+	if a, _ := Find(got, "/a"); a.File != near || a.Project != home || !strings.Contains(a.Source, "near") {
+		t.Errorf("not the nearest: %+v", a)
+	}
+	if m, _ := Find(got, "mine"); m.Project != "" {
+		t.Errorf("the person's own file counts as the repository's: %+v", m)
+	}
+}
+
+func TestApprovals(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	w, err := Parse("export const meta = {name: 'a', description: 'd'}\nreturn 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.Approve("/p") == nil {
+		t.Error("a script without a file was approved for good")
+	}
+	w.File, w.Project = "/p/.claude/workflows/a.js", "/p"
+	if w.Approved("/p") {
+		t.Fatal("approved from the start")
+	}
+	if err := w.Approve("/p"); err != nil || !w.Approved("/p") {
+		t.Fatal(err)
+	}
+	other := w
+	other.Source += " "
+	if other.Approved("/p") {
+		t.Error("another content is approved")
+	}
+	own := w
+	own.Project = ""
+	if own.Approved("/p") {
+		t.Error("the answer about a repository's file counts for the person's own")
+	}
+	if err := own.Approve("/p"); err != nil || !own.Approved("/p") || own.Approved("/q") {
+		t.Error("the person's own file:", err)
+	}
+	own.Source += " "
+	if !own.Approved("/p") {
+		t.Error("the person's own file asks again after a change")
+	}
+	if AutoAllowed() || AllowAuto() != nil || !AutoAllowed() {
+		t.Error("auto mode")
+	}
+}

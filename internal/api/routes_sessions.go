@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -324,6 +325,10 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	if err := s.agentMayDelete(r, id, onHost); err != nil {
+		respondError(w, r, err)
+		return
+	}
 	if onHost {
 		// A mirror of a session on another host: delete it there too
 		// (without on_host only the mirror goes; the session keeps
@@ -355,6 +360,42 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// FromCommand is the person check's answer for a process below a session.
+const FromCommand = "this one was started by a command, a hook or an MCP server that OnlyBash runs"
+
+// agentMayDelete refuses to delete a conversation for a process below a
+// session: bypass mode ends, and what it deleted stays deleted. Such a process
+// may be OnlyBash itself, cleaning up: a run with --no-session-persistence,
+// which every task of its session tells, or a session made for a run that did
+// not start, which has no task and nobody's name. A mirror is no conversation.
+// Who is at another computer is not known here; its own daemon asks there.
+func (s *Server) agentMayDelete(r *http.Request, id string, onHost bool) error {
+	if s.notAPerson == nil || s.notAPerson(r) != FromCommand {
+		return nil
+	}
+	sess, err := s.deps.Store.GetSession(r.Context(), id)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	if err == nil && sess.Remote != nil && !onHost {
+		return nil
+	}
+	tasks, terr := s.deps.Store.ListTasks(r.Context(), store.TaskFilter{SessionID: id})
+	if terr != nil {
+		return terr
+	}
+	own := !onHost && !slices.ContainsFunc(tasks, func(t *core.Task) bool {
+		return t.Metadata["no_session_persistence"] != "true" && t.Metadata["no_spending"] != "true"
+	})
+	if err == nil && len(tasks) == 0 && (sess.Title != "" || sess.Background || sess.Pinned || sess.SpawnedBy != nil) {
+		own = false
+	}
+	if own {
+		return nil
+	}
+	return errUnprocessable("the conversation is not deleted: only you can do that, in any permission mode, and a command, a hook or an MCP server that OnlyBash runs asked for this. Do it yourself in a terminal of your own: onlybash agents, then ctrl+x twice on the conversation")
 }
 
 var errFolderLeft = errors.New("the conversation is deleted, but not its folder")

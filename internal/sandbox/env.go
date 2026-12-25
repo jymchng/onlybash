@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"os"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -28,6 +29,12 @@ var (
 	// coreName stays whatever its value.
 	coreName = lazyregexp.New(`^(USERPROFILE|USER|USERNAME|LOGNAME|SHELL|LANG|TERM|TMPDIR|TEMP|TMP)$`)
 )
+
+// Environ is this program's environment for a program that is no command of
+// the agent, without the secrets; named are more variables that hold one.
+func Environ(named []string) []string {
+	return append(inherited(os.Environ(), named), "PATH="+os.Getenv("PATH"), "HOME="+os.Getenv("HOME"))
+}
 
 // inherited is what of environ a command gets, without PATH and HOME, which
 // buildEnv sets. named are variables known to hold a secret.
