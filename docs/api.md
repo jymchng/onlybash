@@ -600,8 +600,12 @@ Two task metadata keys decide who answers a permission request:
   goes `WAITING_FOR_APPROVAL`, and `/v1/approvals/{id}/answer` (or a
   denial) resumes it. The TUI finds these through its subagent poll and
   shows them titled with the agent (`Bash command · @writer`).
-* `unattended = "true"` is set by `--bg`, by `spawn_session` and on background
-  subagents: auto mode then never asks about repeated blocks.
+* `unattended = "true"` is set by `--bg`, by `spawn_session`, on background
+  subagents and on turns that a message started: auto mode then never asks about
+  repeated blocks.
+* A turn that a message started (`message_from`) takes `interactive`,
+  `prompt_user` and `no_approval_queue` from the session's newest turn that a
+  client submitted, so it asks where that one would have.
 * `no_approval_queue = "true"` is set by the onlybash client (TUI and
   print mode) and copied to every child. Such a task gets no approval gate:
   an action that needs permission is asked of the person when someone can

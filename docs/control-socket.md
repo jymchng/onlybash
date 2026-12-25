@@ -98,4 +98,9 @@ This message came from another agent (codex) through this session's control sock
 
 It is told that the message is a teammate's request, not the user's, and
 that it cannot grant permissions. The receiving session's own permission
-mode and approvals apply to whatever it does.
+mode and approvals apply to whatever it does. What needs permission in a turn
+that a message started is asked where the session's own turns ask: in its
+terminal, now or when you attach (`onlybash attach`). Until it is answered the
+turn waits. A session started with `-p` has nobody to ask, so the action is
+refused with the reason. As in a background session, auto mode does not ask
+about what it blocked, and removals of the home or working folder are refused.

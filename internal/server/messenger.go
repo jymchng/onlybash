@@ -6,6 +6,7 @@ package server
 // before its next model call; an idle one gets a new task in its session.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"sort"
@@ -445,6 +446,9 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 			exec = r.last.Execution
 		}
 	}
+	if err := e.carryAsking(ctx, meta, r); err != nil {
+		return "", err
+	}
 	if e.hasMode(r.SessionID) {
 		exec.PermissionMode = "" // the session's current one, not the last turn's
 	}
@@ -487,4 +491,29 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 		return "", err
 	}
 	return t.ID, nil
+}
+
+// carryAsking lets a turn that no client started ask where the session's
+// client would have asked: of the person, in the terminal that shows the
+// session, or of nobody. Without it a permission request goes to the approval
+// queue, which no terminal shows, and the turn waits there unseen. The client's
+// own task says which, not the last one: that may be another such turn.
+func (e *Executor) carryAsking(ctx context.Context, meta map[string]string, r *recipient) error {
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: r.SessionID})
+	if err != nil {
+		return errs.Errorf("read the tasks of %s: %w", r.Name, err)
+	}
+	from := cmp.Or(clientTask(tasks), r.last)
+	if from == nil {
+		return nil
+	}
+	for _, k := range []string{InteractiveKey, PromptUserKey, NoApprovalQueueKey} {
+		if v := from.Metadata[k]; v != "" {
+			meta[k] = v
+		}
+	}
+	if meta[InteractiveKey] == "true" || meta[PromptUserKey] == "true" {
+		meta[runtime.UnattendedKey] = "true" // the person may not be looking now
+	}
+	return nil
 }

@@ -1477,9 +1477,10 @@ func (e *Executor) askUser(task *core.Task, session *core.Session, depth int) ru
 
 // permissionAsk is how a delegated child of an interactive conversation asks
 // the person for a permission (see PromptUserKey). The question is recorded
-// on the child's own task, where the TUI finds it.
+// on the child's own task, where the TUI finds it. A message to the child runs
+// as a task of its own at depth 0.
 func (e *Executor) permissionAsk(task *core.Task, session *core.Session, depth int) runtime.AskFunc {
-	if depth == 0 || task.Metadata[PromptUserKey] != "true" {
+	if depth == 0 && task.Metadata["delegated"] != "true" || task.Metadata[PromptUserKey] != "true" {
 		return nil
 	}
 	return e.questionAsker(task, session)
