@@ -11,6 +11,25 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.189] - 2026-12-25
+
+### Added
+- Auto mode: the agent is told your own deny, `soft_deny` and `hard_deny` entries, so it does not try what they refuse; for one from a file of the project it is told so. Nothing changes in what is checked (card #P46)
+- Auto mode: what was blocked in a subagent is offered above the prompt after the subagent ends, with its name and the folder. `ctrl+x o` allows it once, as for your own conversation (card #P46)
+- **`/deep-research small: QUESTION`** takes about a fifth of the requests.
+- **`/copy` picks a part.** An answer with code blocks or quotes opens a list: all of it, or one block without its marks. `w` writes it to a file. The last row, or `copyFullResponse`, skips the list from then on.
+- **The footer says when a workflow is large.** `Large workflow` shows for a run of more than 25 agents, or one that is likely to take more than 1.5 million tokens. It is a hint and stops nothing.
+
+### Changed
+- **`/deep-research` tells you what it may take before it starts.** The question shows how many agents and about how many model requests, and where the hard limit is. An agent at its limit answers with what it has, so a run ends with a report, or says why there is none.
+- **`/config` has rows to switch.** Type to search, Enter changes a setting, `←/→` steps through one with several values. What your organization set is shown as such and stays. The letters `t`, `o`, `s` and `r` are gone; they now begin a search.
+- **`/tasks` is a panel.** It lists shells, MCP calls, workflows and subagents; Enter opens one, `x` stops it, and `Earlier in this session` opens what ended.
+
+### Fixed
+- The last answer of an MCP server is no longer lost when the server ends right after it (WebSocket and stdio) (card #P37)
+- **`/deep-research` cites a page only for what that page says.** Each claim is one fact in the words taken from its page, a check of the pages decides which of them are cited, and a claim that is only partly supported is left out. What was not confirmed, and what the sources do not answer, stands below the report.
+- **Only you start `/deep-research`.** The model could start it on its own.
+
 ## [0.8.188] - 2026-12-25
 
 ### Security
