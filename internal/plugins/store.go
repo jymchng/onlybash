@@ -30,7 +30,7 @@ type Store struct {
 
 // HookVersion counts the times OnlyBash learned to run more hooks
 // (internal/hooks, Handler.version).
-const HookVersion = 10
+const HookVersion = 11
 
 // Record is one approved plugin.
 type Record struct {
