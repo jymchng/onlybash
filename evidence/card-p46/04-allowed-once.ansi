@@ -1,0 +1,36 @@
+  [38;5;245m⎿ [39m [38;5;245mBackgrounded agent (↓ to manage · ctrl+o to view)[39m
+[38;5;245mThought for 0s, ran 1 agent[39m
+
+[38;5;205m● [39mA helper is on it.
+
+[38;5;245m✻ Brewed for 0s · 360 tokens[39m
+
+[38;5;42m●[39m Agent "Delete the old build" finished[38;5;245m · 0s[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mThe helper could not run ./clean.sh all.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;245m  ⎿  Approved 1 blocked command for one retry[39m
+
+[38;5;205m[48;5;236m❯ [39mI allowed what auto mode had blocked, once and exactly as written. Retry it if it is still needed:
+
+  ./clean.sh all
+
+  This was blocked for cleaner, a subagent, in the folder /tmp/project. The
+  approval holds for you and your subagents, in that folder only.
+
+[38;5;205m[49m● [39mBash[38;5;245m(./clean.sh all)[39m
+  [38;5;245m⎿ [39m [38;5;245mcleaned[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe old build is deleted.
+
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

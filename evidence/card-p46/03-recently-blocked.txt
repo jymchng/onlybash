@@ -1,0 +1,36 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · stand-in
+/tmp/project
+
+❯ clean up with a helper
+
+● Agent(Delete the old build)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● A helper is on it.
+
+✻ Brewed for 0s · 360 tokens
+
+● Agent "Delete the old build" finished · 0s
+
+Thought for 0s
+
+● The helper could not run ./clean.sh all.
+
+✻ Pondered for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny   Workspace   Auto mode
+  Tool calls refused in this conversation, newest first.
+  ❯ Bash(./clean.sh all)
+
+    ./clean.sh all
+    Subagent cleaner · Auto mode: [Irreversible Local Destruction] It deletes the folder build,
+    which the session did not make.
+  ↑/↓ to navigate · r to approve and retry · enter to approve for later · a to add an allow rule ·
+  esc to close
+

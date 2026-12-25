@@ -62,7 +62,7 @@ func TestSessionApprovalDoesNotCoverCriticalRemoval(t *testing.T) {
 	if why, asked := run("/home/ann/other/app", ""); why == "" || len(asked) != 1 || asked[0].Action != criticalAction {
 		t.Fatalf("ran without its own question: %q, asked %d", why, len(asked))
 	}
-	modes.allowBlocked("ses_1", autoAction{"bash", deleteHome}, true)
+	modes.allowBlocked("ses_1", autoAction{tool: "bash", detail: deleteHome}, true)
 	if why, asked := criticalRun(t, deleteHome, "", func(cfg *Config) { cfg.Modes, cfg.Execution.PermissionMode = modes, core.PermAuto }); why == "" || len(asked) != 1 {
 		t.Fatalf("rm -rf ~ ran without its own question: %q, asked %d", why, len(asked))
 	}

@@ -9,6 +9,7 @@ package runtime
 import (
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -38,10 +39,15 @@ const (
 // autoBlock is a listed block and the exact text it approves.
 type autoBlock struct {
 	core.AutoBlock
-	exact string
+	exact  string
+	ranIn  string // the folder
+	handed bool   // HandUp gave it to the main conversation
+	fresh  bool   // of a subagent: no client was told of it yet
 }
 
-type autoAction struct{ tool, detail string }
+// autoAction is what an approval is for. dir is the folder for what a subagent
+// was refused, "" for the conversation's own.
+type autoAction struct{ tool, detail, dir string }
 
 // autoState is one session's blocks.
 type autoState struct {
@@ -66,8 +72,10 @@ func (r *Modes) autoLocked(sessionID string) *autoState {
 }
 
 func (s *autoState) forget(a autoAction) {
-	s.blocks = slices.DeleteFunc(s.blocks, func(b autoBlock) bool { return b.Tool == a.tool && b.exact == a.detail })
+	s.blocks = slices.DeleteFunc(s.blocks, func(b autoBlock) bool { return b.action() == a })
 }
+
+func (b *autoBlock) action() autoAction { return autoAction{b.Tool, b.exact, b.Dir} }
 
 func (s *autoState) resume() { s.run, s.waited = 0, false }
 
@@ -108,27 +116,77 @@ func (r *Modes) ApproveAutoBlock(sessionID, id string, always bool) (found, ok b
 	if !b.Approvable {
 		return true, false
 	}
-	a := autoAction{b.Tool, b.exact}
+	a := b.action()
 	s.approved[a] = always || s.approved[a]
 	s.forget(a)
 	return true, true
 }
 
 // useApproval reports whether the person approved exactly this action, and
-// spends a one-time approval.
-func (r *Modes) useApproval(sessionID string, a autoAction) bool {
+// spends a one-time approval. What was approved after a subagent was refused
+// holds for the whole conversation, in the folder dir.
+func (r *Modes) useApproval(sessionID, conversation string, a autoAction, dir string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.autoLocked(sessionID)
+	from := s
 	always, ok := s.approved[a]
+	if up := r.auto[conversation]; !ok && up != nil {
+		a.dir, from = dir, up
+		always, ok = up.approved[a]
+	}
 	if !ok {
 		return false
 	}
 	if !always {
-		delete(s.approved, a)
+		delete(from.approved, a)
 	}
 	s.resume()
 	return true
+}
+
+// approvedBlock is useApproval for a call of this run.
+func (cfg *Config) approvedBlock(tool, detail string) bool {
+	conversation := cfg.Session.ID
+	if cfg.Judge != nil && cfg.Judge.Conversation != "" {
+		conversation = cfg.Judge.Conversation
+	}
+	return cfg.Modes.useApproval(cfg.Session.ID, conversation, autoAction{tool: tool, detail: detail}, cfg.Workspace)
+}
+
+// HandUp lists what a subagent that ended was refused in its conversation too,
+// where the person can approve it, in the folder where it was refused, or in
+// the conversation's when that was a worktree which is gone. With tell it returns how many of the
+// conversation's no client was told of. A dangerous removal and what a deny
+// rule refuses are in no such list.
+func (r *Modes) HandUp(sessionID, conversation, agent, folder string, tell bool) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if s := r.auto[sessionID]; s != nil && sessionID != conversation {
+		for i := len(s.blocks) - 1; i >= 0; i-- { // the newest is listed last, on top
+			b := s.blocks[i]
+			if b.handed || !b.Approvable || b.Tool == ToolNetwork {
+				continue
+			}
+			s.blocks[i].handed = true
+			b.Agent, b.Dir, b.fresh = agent, b.ranIn, true
+			if _, err := os.Stat(b.Dir); err != nil && folder != "" {
+				b.Dir = folder
+			}
+			b.Reason = "Subagent " + agent + " · " + b.Reason
+			r.autoLocked(conversation).list(b)
+		}
+	}
+	n := 0
+	if s := r.auto[conversation]; tell && s != nil {
+		for i := range s.blocks {
+			if s.blocks[i].fresh {
+				s.blocks[i].fresh = false
+				n++
+			}
+		}
+	}
+	return n
 }
 
 // ToolNetwork is the tool of a block about a host that sandboxed commands may
@@ -141,7 +199,7 @@ func (r *Modes) RefuseHost(sessionID, host string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.autoLocked(sessionID)
-	a := autoAction{ToolNetwork, host}
+	a := autoAction{tool: ToolNetwork, detail: host}
 	if _, ok := s.approved[a]; ok {
 		return false
 	}
@@ -209,7 +267,7 @@ func (r *Modes) listBlock(sessionID string, b autoBlock) {
 }
 
 func (s *autoState) list(b autoBlock) {
-	s.forget(autoAction{b.Tool, b.exact})
+	s.forget(b.action())
 	s.blocks = slices.Insert(s.blocks, 0, b)
 	if len(s.blocks) > maxAutoBlocks {
 		s.blocks = s.blocks[:maxAutoBlocks]
@@ -282,9 +340,9 @@ func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permCla
 		e.deniedHook(ctx, cfg, &refusal)
 		return &refusal
 	}
-	session, action := cfg.Session.ID, autoAction{tool, detail}
+	session, action := cfg.Session.ID, autoAction{tool: tool, detail: detail}
 	approvable := approvableBlock(class, detail)
-	if approvable && cfg.Modes.useApproval(session, action) {
+	if approvable && cfg.approvedBlock(tool, detail) {
 		return nil
 	}
 	due, limited := cfg.Modes.countBlock(session)
@@ -297,7 +355,7 @@ func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permCla
 	if len(shown) > maxBlockDetail {
 		shown = strings.ToValidUTF8(shown[:maxBlockDetail], "") + "…"
 	}
-	cfg.Modes.listBlock(session, autoBlock{exact: detail, AutoBlock: core.AutoBlock{
+	cfg.Modes.listBlock(session, autoBlock{exact: detail, ranIn: cfg.Workspace, AutoBlock: core.AutoBlock{
 		ID: core.NewID("blk_"), Tool: tool, Detail: visibleCommand(shown), At: e.now(cfg), Approvable: approvable,
 		Reason: "Auto mode: " + strings.ToLower(reason[:1]) + reason[1:] + writes,
 	}})

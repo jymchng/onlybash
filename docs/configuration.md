@@ -1836,6 +1836,10 @@ what a script it did not see written will do. A command can be made to look harm
 calls that the judge reads. The oldest messages of a very long conversation are left out, and long earlier calls are cut, which the judge is told. So it is no replacement
 for deny rules, the [sandbox](#command-sandbox) and a backup. `disableAutoMode: "disable"` turns auto mode off, judge included.
 
+**What the agent knows:** in auto mode it gets your `hard_deny` and `soft_deny` entries and the `deny` rules in force as text, so that
+it does not have to run into them. A rule from a project's file is marked as such. The built-in entries are not in it. The text is sent once in a conversation, and
+again when the rules change or after a compaction: some 30 tokens, and 10 to 30 for each rule. It changes nothing in what is checked.
+
 ### Where `/cd` may go
 
 `Cd(path)` rules say to which folders your own `/cd` may move the conversation.
@@ -1871,7 +1875,11 @@ Auto mode refuses a command that its fixed rules or the judge find risky, and te
   in the prompt line or an open panel. Without an
   answer the command is blocked and the agent goes on.
 
-Nobody is asked in `-p`, `--bg`, scheduled runs and background subagents: there
+* **Subagents**: when one has ended, what was blocked in it stands in the same note and list,
+  with its name. The approval holds for this conversation and its subagents, in the folder
+  that the note names: the subagent's, or yours when it worked in a worktree that is gone.
+
+Nobody is asked in `-p`, `--bg`, scheduled runs and, while they run, background subagents: there
 the refusal stays, unless a `PermissionRequest` hook or
 `--permission-prompt-tool` allows the command past those counts. What a deny
 rule refuses is never offered, nor is a dangerous removal (below): it always
