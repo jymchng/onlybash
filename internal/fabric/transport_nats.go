@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
-	"github.com/nats-io/nats.go/jetstream"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -33,6 +32,10 @@ const (
 	// natsConsumerAckWait is how long the server waits for an ack before
 	// redelivery; the fabric handler itself retries in-process first.
 	natsConsumerAckWait = 30 * time.Second
+	// natsPullWait is how long one request for a durable message stays open,
+	// and natsPullPause the time after one that failed.
+	natsPullWait  = 30 * time.Second
+	natsPullPause = 250 * time.Millisecond
 )
 
 // natsTransport is a Transport backed by a NATS connection.
@@ -43,7 +46,7 @@ const (
 // core NATS pub/sub, which is at-most-once.
 type natsTransport struct {
 	conn *nats.Conn
-	js   jetstream.JetStream
+	js   nats.JetStreamContext // the package nats.go/jetstream would be 0.5 MB more
 
 	mu       sync.Mutex
 	subs     map[*natsSubscription]struct{}
@@ -81,11 +84,11 @@ func NewNATSTransport(url, machineID string) (Transport, error) {
 	// JetStream is optional: servers without it still serve best-effort
 	// traffic. Probe the account so a missing JetStream is known up front
 	// rather than surfacing as a confusing error on the first durable send.
-	if js, err := jetstream.New(conn); err == nil {
+	if js, err := conn.JetStream(); err == nil {
 		probeCtx, cancel := context.WithTimeout(context.Background(), natsDialTimeout)
-		if _, err := js.AccountInfo(probeCtx); err != nil {
-			if !errors.Is(err, jetstream.ErrJetStreamNotEnabled) &&
-				!errors.Is(err, jetstream.ErrJetStreamNotEnabledForAccount) {
+		if _, err := js.AccountInfo(nats.Context(probeCtx)); err != nil {
+			if !errors.Is(err, nats.ErrJetStreamNotEnabled) &&
+				!errors.Is(err, nats.ErrJetStreamNotEnabledForAccount) {
 				// A transient failure: keep JetStream and retry lazily.
 				t.js = js
 			}
@@ -110,20 +113,24 @@ func (t *natsTransport) ensureStream(ctx context.Context) error {
 	if ok {
 		return nil
 	}
-	_, err := t.js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
+	stream := &nats.StreamConfig{
 		Name:        natsStreamName,
 		Description: "OnlyBash distributed agent session fabric",
 		Subjects:    []string{natsInboxPrefix + "*.inbox" + natsDurableSuffix, natsMachinePrefix + "*.inbox" + natsDurableSuffix},
-		Retention:   jetstream.WorkQueuePolicy,
-		Discard:     jetstream.DiscardOld,
+		Retention:   nats.WorkQueuePolicy,
+		Discard:     nats.DiscardOld,
 		MaxAge:      24 * time.Hour,
 		MaxMsgs:     1_000_000,
 		Duplicates:  5 * time.Minute,
-		Storage:     jetstream.FileStorage,
-	})
+		Storage:     nats.FileStorage,
+	}
+	_, err := t.js.UpdateStream(stream, nats.Context(ctx))
+	if errors.Is(err, nats.ErrStreamNotFound) {
+		_, err = t.js.AddStream(stream, nats.Context(ctx))
+	}
 	if err != nil {
-		if errors.Is(err, jetstream.ErrJetStreamNotEnabled) ||
-			errors.Is(err, jetstream.ErrJetStreamNotEnabledForAccount) {
+		if errors.Is(err, nats.ErrJetStreamNotEnabled) ||
+			errors.Is(err, nats.ErrJetStreamNotEnabledForAccount) {
 			return errs.Errorf("%w: %v", errJetStreamUnavailable, err)
 		}
 		return errs.Errorf("fabric: ensure nats stream: %w", err)
@@ -165,10 +172,15 @@ func (t *natsTransport) Publish(ctx context.Context, e core.Endpoint, m *core.Me
 		if t.js == nil {
 			return errors.New("fabric: nats transport: durable delivery requires jetstream")
 		}
+		if _, ok := ctx.Deadline(); !ok {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, natsOpTimeout)
+			defer cancel()
+		}
 		if err := t.ensureStream(ctx); err != nil {
 			return err
 		}
-		if _, err := t.js.Publish(ctx, durableSubject(subject), data, jetstream.WithMsgID(m.MessageID)); err != nil {
+		if _, err := t.js.Publish(durableSubject(subject), data, nats.MsgId(m.MessageID), nats.Context(ctx)); err != nil {
 			return errs.Errorf("fabric: nats publish durable %q: %w", subject, err)
 		}
 		return nil
@@ -211,10 +223,10 @@ func (t *natsTransport) Subscribe(ctx context.Context, e core.Endpoint, h Handle
 	// best-effort messages and a JetStream work-queue consumer for durable
 	// ones. Broadcast subjects have no stream, so core NATS is the only path.
 	if isInboxSubject(subject) && t.js != nil {
-		cons, err := t.consumeDurable(ctx, durableSubject(subject), h)
+		durable, err := t.consumeDurable(ctx, durableSubject(subject), h)
 		switch {
 		case err == nil:
-			sub.consume = cons
+			sub.durable = durable
 		case errors.Is(err, errJetStreamUnavailable):
 			// No JetStream: the core subscription below still handles
 			// best-effort traffic.
@@ -231,8 +243,8 @@ func (t *natsTransport) Subscribe(ctx context.Context, e core.Endpoint, h Handle
 		_ = h(context.Background(), incoming)
 	})
 	if err != nil {
-		if sub.consume != nil {
-			sub.consume.Stop()
+		if sub.durable != nil {
+			_ = sub.durable.Unsubscribe()
 		}
 		return nil, errs.Errorf("fabric: nats subscribe %q: %w", subject, err)
 	}
@@ -255,10 +267,10 @@ func durableSubject(inbox string) string { return inbox + natsDurableSuffix }
 var errJetStreamUnavailable = errors.New("fabric: jetstream unavailable")
 
 // consumeDurable creates a work-queue pull consumer keyed by subject and
-// starts a Consume loop with explicit ack. Consumers with the same filter
+// takes its messages with explicit ack until the subscription ends. Consumers with the same filter
 // subject compete for messages, which is the intended work-queue behaviour
 // for a single session inbox.
-func (t *natsTransport) consumeDurable(ctx context.Context, subject string, h Handler) (jetstream.ConsumeContext, error) {
+func (t *natsTransport) consumeDurable(ctx context.Context, subject string, h Handler) (*nats.Subscription, error) {
 	if t.js == nil {
 		return nil, errJetStreamUnavailable
 	}
@@ -273,38 +285,54 @@ func (t *natsTransport) consumeDurable(ctx context.Context, subject string, h Ha
 	}
 
 	name := consumerName(subject)
-	consumer, err := t.js.CreateOrUpdateConsumer(cctx, natsStreamName, jetstream.ConsumerConfig{
+	// The server creates the consumer when there is none.
+	_, err := t.js.UpdateConsumer(natsStreamName, &nats.ConsumerConfig{
 		Name:          name,
 		Durable:       name,
-		AckPolicy:     jetstream.AckExplicitPolicy,
-		DeliverPolicy: jetstream.DeliverAllPolicy,
+		AckPolicy:     nats.AckExplicitPolicy,
+		DeliverPolicy: nats.DeliverAllPolicy,
 		FilterSubject: subject,
 		AckWait:       natsConsumerAckWait,
 		MaxDeliver:    -1,
 		MaxAckPending: 1024,
-	})
+	}, nats.Context(cctx))
 	if err != nil {
 		return nil, errs.Errorf("fabric: nats durable consumer %q: %w", subject, err)
 	}
 
-	cc, err := consumer.Consume(func(msg jetstream.Msg) {
-		incoming, err := core.UnmarshalMessage(msg.Data())
-		if err != nil {
-			_ = msg.Term()
-			return
-		}
-		if err := h(context.Background(), incoming); err != nil {
-			// Retry is owned by the handler wrapper; remaining failures are
-			// terminated so the work queue does not poison-pill.
-			_ = msg.Term()
-			return
-		}
-		_ = msg.Ack()
-	})
+	sub, err := t.js.PullSubscribe(subject, name, nats.Bind(natsStreamName, name))
 	if err != nil {
 		return nil, errs.Errorf("fabric: nats consume %q: %w", subject, err)
 	}
-	return cc, nil
+	go takeDurable(sub, h)
+	return sub, nil
+}
+
+// takeDurable hands the messages of sub to h, one after the other. One is asked
+// for at a time, so none waits here while its time for an ack runs out.
+func takeDurable(sub *nats.Subscription, h Handler) {
+	for {
+		msgs, err := sub.Fetch(1, nats.MaxWait(natsPullWait))
+		if !sub.IsValid() {
+			return // unsubscribed, or the connection was closed
+		}
+		if err != nil && !errors.Is(err, nats.ErrTimeout) {
+			time.Sleep(natsPullPause) // no connection, or the server is not ready
+		}
+		for _, msg := range msgs {
+			incoming, err := core.UnmarshalMessage(msg.Data)
+			if err == nil {
+				err = h(context.Background(), incoming)
+			}
+			if err != nil {
+				// Retry is owned by the handler wrapper; remaining failures are
+				// terminated so the work queue does not poison-pill.
+				_ = msg.Term()
+				continue
+			}
+			_ = msg.Ack()
+		}
+	}
 }
 
 func (t *natsTransport) track(s *natsSubscription) {
@@ -353,7 +381,7 @@ type natsSubscription struct {
 	t       *natsTransport
 	subject string
 	core    *nats.Subscription
-	consume jetstream.ConsumeContext
+	durable *nats.Subscription
 	stop    chan struct{}
 	once    sync.Once
 }
@@ -362,8 +390,8 @@ type natsSubscription struct {
 func (s *natsSubscription) Unsubscribe() error {
 	s.shutdown()
 	s.t.untrack(s)
-	if s.consume != nil {
-		s.consume.Stop()
+	if s.durable != nil {
+		_ = s.durable.Unsubscribe()
 	}
 	if s.core != nil {
 		if err := s.core.Unsubscribe(); err != nil && !errors.Is(err, nats.ErrBadSubscription) {

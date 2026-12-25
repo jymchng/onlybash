@@ -266,6 +266,7 @@ back.
 | comparison functions of 20 structs, and some 75 cold functions at every use, in the TUI and the commands (card #421) | structs that are compared nowhere; inlining | a first field `_ [0]func()`; `//go:noinline` | 159,744 B |
 | the last copies of the TUI's `model`, its prompt field (5 KB) and its `Options` in the frames of functions with many calls (card #421) | `was := m` in `Update`, `still := *m`, the methods of `textinput.Model` | `updated` and `setUp` on a pointer, `copied()`, `promptInput`; `TestModelIsNotCopied`, `TestPromptInputIsNotCopied`, `TestOptionsAreNotCopied` | 106,496 B |
 | inlining in NATS, its compression and the Postgres driver, which wait for a server (card P22) | inlining | `NOT_INLINED_MODULES` in the Makefile. The driver: 3.7 % more instructions for a task written, 1.0 % for one read, 0.1 % for a list of 200 | 241,664 B |
+| `github.com/nats-io/nats.go/jetstream`, a second client for the same server calls | the NATS transport | `nats.JetStreamContext`, in the package `nats.go` that is linked anyway | 495,616 B |
 
 The second and third row were measured on the branch with all queued changes; the
 others with Go 1.26.12, one after the other.
