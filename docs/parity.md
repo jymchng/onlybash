@@ -169,7 +169,7 @@ prints `usage: onlybash root`; card 401.
 | `--teammate-mode`, `--tmux` | missing | `--tmux` run; card 416 |
 | `--tools` | partly | `Read` stands for looking at pictures (**P58**); a name that is no tool is said on stderr |
 | `--version` | same | run |
-| `--worktree` | partly | from `HEAD`, in `.onlybash/worktrees`; no `#123` for a pull request |
+| `--worktree` | partly | in `.onlybash/worktrees`; one that is there is opened as it is, never reset; no `#123` for a pull request |
 | `--advisor`, `--allow-account-switch`, `--channels`, `--chrome`, `--cloud`, `--correlation-id`, `--desktop`, `--environment`, `--metadata`, `--no-chrome`, `--ref`, `--remote…`, `--teleport` | not for OnlyBash | Anthropic's account, cloud and apps |
 
 ## Subcommands
@@ -208,7 +208,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | partly | one tool, `reminder`, which takes intervals, times and days instead of cron lines; rules and agent files take the names of Claude Code |
 | `EnterPlanMode` | same | tool `enter_plan_mode`; the main agent only (`internal/runtime/permissions_test.go`) |
 | `ExitPlanMode` | partly | tool `exit_plan_mode`; "use auto mode" is offered when the model came from auto mode, else accepting edits |
-| `EnterWorktree`, `ExitWorktree` | partly | tools `enter_worktree`, `exit_worktree`; from the current commit, no question about the worktree when you quit yet; P21 ([Worktrees](reference.md#worktrees), `internal/server/session_worktree_test.go`) |
+| `EnterWorktree`, `ExitWorktree` | partly | tools `enter_worktree`, `exit_worktree`; a question before work is lost, also when you quit; `/clear` and `/branch` leave the worktree ([Worktrees](reference.md#worktrees), `internal/server/session_worktree_test.go`) |
 | `ListAgents`, `SendMessage` | partly | `send_message` and `session_status` |
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) |
 | `McpEvents` | missing | P24 |
@@ -250,7 +250,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `FileChanged` | partly | from the first prompt, looked at once a second; no `CLAUDE_ENV_FILE` (`internal/server/hook_watch_test.go`) |
 | `ConfigChange` | partly | a block is told, but cannot keep the old settings (`internal/server/hook_watch_test.go`) |
 | `WorktreeCreate` | same | `--worktree`, subagents, background sessions (`internal/server/hook_watch_test.go`, `internal/hooks/more_events_test.go`) |
-| `WorktreeRemove` | partly | with `exit_worktree`; worktrees of `--worktree` and subagents that a hook made are never removed (`internal/server/session_worktree_test.go`) |
+| `WorktreeRemove` | partly | with `exit_worktree` and when you quit; worktrees of subagents and background sessions that a hook made are never removed (`internal/server/session_worktree_test.go`) |
 | `PreSkillShellCommand`, `MessageDisplay`, `TeammateIdle`, `DirectoryAdded`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported |
 
 | Part | Status | Difference, and proof |
@@ -309,7 +309,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `timeFormat`, `timeZone` | partly | the times in the transcript view; without a format, 24 hours |
 | `syntaxHighlightingDisabled`, `copyOnSelect` | on purpose | nothing to turn off: code is not coloured by language, and text is selected with the terminal |
 | `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
-| `enableWorkflows` and other workflow keys, `worktree`, `teammateMode` | missing | card 416, P21, P22 |
+| `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. No `bgIsolation`, `sparsePaths`, `symlinkDirectories` (`internal/worktree/base_test.go`) |
+| `.worktreeinclude` | same | `internal/worktree/base_test.go` |
+| `enableWorkflows` and other workflow keys, `teammateMode` | missing | card 416, P22 |
 | account, claude.ai, desktop, Chrome, artifacts, AWS, Google and OpenTelemetry keys | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |
 
 ## Environment variables

@@ -61,7 +61,7 @@ func init() {
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode terminalTitleFromRename tui ultracode
 	useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
-	workflowKeywordTriggerEnabled workflowSizeGuideline worktree wslInheritsWindowsSettings`) {
+	workflowKeywordTriggerEnabled workflowSizeGuideline wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}
 }

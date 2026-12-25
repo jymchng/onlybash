@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,7 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/tui"
 )
 
 func TestJoinWorktreeValue(t *testing.T) {
@@ -86,5 +92,63 @@ func TestHookedWorktree(t *testing.T) {
 	}
 	if path, ok, _, err := hookedWorktree(ctx, dir, "x", hooks.Load(dir, nil), nil); !ok || err != nil || filepath.Base(path) != "wt" {
 		t.Fatalf("%q %v %v", path, ok, err)
+	}
+}
+
+// Quitting in a worktree: a clean one goes, work and a name are asked about,
+// and anything but "2" keeps it, as does somebody else in it.
+func TestQuitInAWorktree(t *testing.T) {
+	for name, c := range map[string]struct {
+		change, named bool
+		answer, tasks string
+		why           string
+		asked, gone   bool
+	}{
+		"clean":     {gone: true},
+		"named":     {named: true, answer: "\n", asked: true},
+		"work":      {change: true, answer: "", asked: true},
+		"work, no":  {change: true, answer: "remove\n", asked: true},
+		"work, yes": {change: true, answer: "2\n", asked: true, gone: true},
+		"running":   {tasks: `{"id":"tsk_1","session_id":"ses_me","state":"RUNNING"}`, why: "work still goes on"},
+		"other":     {tasks: `{"id":"tsk_1","session_id":"ses_other","state":"COMPLETED","metadata":{"project_dir":"TREE"}}`, why: "another session works in it: ses_other"},
+		"left":      {tasks: `{"id":"tsk_1","session_id":"ses_other","state":"COMPLETED","metadata":{"project_dir":"/elsewhere"}}`, gone: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			repo := t.TempDir()
+			for _, args := range [][]string{{"init", "-q"}, {"-c", "user.email=a@b", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init"}} {
+				if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+					t.Fatalf("git %v: %s", args, out)
+				}
+			}
+			ctx := context.Background()
+			tree, err := createWorktree(ctx, repo, "try", "", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.change {
+				if err := os.WriteFile(filepath.Join(tree.Path, "new.txt"), []byte("x"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			path, _ := json.Marshal(tree.Path)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/shells") {
+					_, _ = io.WriteString(w, `{"shells":[]}`)
+					return
+				}
+				_, _ = io.WriteString(w, `{"tasks":[`+strings.ReplaceAll(c.tasks, `"TREE"`, string(path))+`]}`)
+			}))
+			defer srv.Close()
+			t.Chdir(tree.Path)
+			q := &quitTree{path: tree.Path, main: tree.Repo, base: tree.Base, branch: tree.Branch}
+			var out strings.Builder
+			q.leave(ctx, client.New(srv.URL), tui.Quit{SessionID: "ses_me", Named: c.named}, nil, strings.NewReader(c.answer), &out)
+			_, err = os.Stat(tree.Path)
+			if os.IsNotExist(err) != c.gone || strings.Contains(out.String(), "Choose 1 or 2") != c.asked || strings.Contains(out.String(), "Worktree kept at") == c.gone || !strings.Contains(out.String(), c.why) {
+				t.Errorf("gone %v\n%s", os.IsNotExist(err), out.String())
+			}
+			t.Chdir(repo)
+		})
 	}
 }

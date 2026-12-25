@@ -66,14 +66,19 @@ func hookedWorktree(ctx context.Context, dir, name string, set *hooks.Set, env m
 			warn = "A WorktreeCreate hook in " + src.Label() + " was not run: " + hooks.HowTo(src)
 		}
 	}
-	run := hooks.NewRunner(set, dir, func(string, string, json.RawMessage) bool { return true })
-	run.Env = env
+	run := worktreeHooks(set, dir, env)
 	top, _ := worktree.Git(ctx, dir, "rev-parse", "--show-toplevel")
 	path, ok, err = run.MakeWorktree(ctx, hooks.Request{}, name, top, func(string, map[string]any) {})
 	if ok && err == nil {
 		err = worktree.Check(ctx, path, cmp.Or(top, dir))
 	}
 	return path, ok, warn, err
+}
+
+func worktreeHooks(set *hooks.Set, dir string, env map[string]string) *hooks.Runner {
+	run := hooks.NewRunner(set, dir, func(string, string, json.RawMessage) bool { return true })
+	run.Env = env
+	return run
 }
 
 // createWorktree makes (or reuses) <repo>/.onlybash/worktrees/<name> on

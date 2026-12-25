@@ -180,7 +180,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -322,6 +322,7 @@ onlybash trust --revoke             # forget the answer
   "agentDefinitions": true,           // offer agents described in files; user and managed settings only (see docs/agents.md)
   "agentModels": {"haiku": "openrouter/some-small-model"}, // model names in agent files; user and managed settings only
   "subagentWorktrees": true,          // each subagent gets its own git worktree
+  "worktree": { "baseRef": "fresh" }, // fresh | head: where new worktrees start (docs/reference.md, Worktrees)
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
   "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it
@@ -2234,7 +2235,8 @@ link inside the repository are refused, and so is a folder in which git would wo
 your main checkout. When the agent leaves such a worktree and is to remove it
 ([`exit_worktree`](reference.md#worktrees)), you are asked first, and then the `WorktreeRemove` hook gets its
 `worktree_path`. Without such a hook git removes the folder, if it is a git worktree; its
-branch stays. Folders of `--worktree`, subagents and background sessions are not removed.
+branch stays. The same goes for a folder of `--worktree` when you quit. Those of subagents and background
+sessions are not removed.
 
 ```jsonc
 { "hooks": { "WorktreeCreate": [ { "hooks": [ { "type": "command",

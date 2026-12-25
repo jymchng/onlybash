@@ -43,6 +43,13 @@ type MovedError struct {
 	from *model
 }
 
+// Quit is the conversation that was on the screen when the person quit.
+type Quit struct {
+	SessionID string
+	Named     bool // by the person
+	Worktree  *core.SessionWorktree
+}
+
 func (e *MovedError) Error() string { return "the conversation goes on in " + e.Dir }
 
 type cdAnswerMsg struct {
