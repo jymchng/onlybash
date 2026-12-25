@@ -23,6 +23,9 @@ type scriptedModel struct {
 func (p *scriptedModel) Name() string { return "scripted" }
 
 func (p *scriptedModel) Complete(_ context.Context, req model.Request) (*model.Response, error) {
+	if req.Judge {
+		return model.JudgeAllows()
+	}
 	p.requests = append(p.requests, req)
 	if len(p.requests) > len(p.calls) {
 		return &model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "done"}}, nil

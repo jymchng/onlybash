@@ -89,6 +89,8 @@ type Request struct {
 	// Search offers the provider's own web search. Only Anthropic's API is
 	// asked for it.
 	Search *Search
+	// Judge marks a request of auto mode's judge, for Fake.
+	Judge bool
 	// NoThinking asks for a reply without thinking, where the model and the
 	// settings (reasoning.off) allow it.
 	NoThinking bool

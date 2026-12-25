@@ -90,6 +90,7 @@ func (e *EngineImpl) askTool(cfg *Config) tool {
 			res := newResult()
 			res.Data["answers"] = answers
 			res.Data["content"] = AnswerText(args.Questions, answers)
+			cfg.Modes.hear(cfg.Judge, "(Answers to the agent's questions; the questions and choices are the agent's words.) "+AnswerText(args.Questions, answers))
 			return res
 		},
 	}

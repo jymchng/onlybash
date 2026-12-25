@@ -157,7 +157,7 @@ func msgRemote(ctx context.Context, c *client.Client, host, ref, from, message s
 	resp := ctlsock.Response{OK: true, SessionID: host + ":" + s.ID, Status: "started"}
 	id := ""
 	if running != nil {
-		queued, err := c.PostMessage(ctx, s.ID, running.ID, "", text)
+		queued, err := c.PostFromAgent(ctx, s.ID, running.ID, text)
 		if err != nil {
 			return fail(stderr, err)
 		}

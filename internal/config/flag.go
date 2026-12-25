@@ -36,7 +36,7 @@ const (
 // flagUses says for every key of Settings who reads it from --settings.
 // TestEveryKeyOfTheSettingsFlag fails for a key that is missing here.
 var flagUses = map[string]flagUse{
-	"permissions": flagTask, "sandbox": flagTask, "sandboxNetwork": flagTask,
+	"permissions": flagTask, "autoMode": flagTask, "sandbox": flagTask, "sandboxNetwork": flagTask,
 	"webTools": flagTask, "webSearch": flagTask, "projectWorkspace": flagTask, "subagentWorktrees": flagTask, "spawnSessions": flagTask,
 	"disableSkillShellExecution": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
 	"notifySpawner": flagTask, "backgroundWake": flagTask, "backgroundWakeLimit": flagTask, "fileSnapshots": flagTask,
@@ -166,7 +166,7 @@ func FlagProblem(flag *Settings) error {
 		if bad := flag.Sandbox.check(); len(bad) > 0 {
 			return errs.Errorf("invalid --settings: %w", errors.Join(bad...))
 		}
-		own, err := SandboxSetting()
+		own, err := SandboxSettingIn([]string{"."})
 		if err != nil {
 			return err
 		}
@@ -275,10 +275,32 @@ func (s *SandboxSettings) looserThan(want *SandboxSettings) bool {
 }
 
 // tightened is the person's sandbox s with the flag's f: whatever is
-// stricter in either.
+// stricter in either. Of one that is off, what it refuses still counts, and
+// the folders it lets commands write to when f names none.
 func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
-	if !s.On() {
+	if s == nil {
 		return f
+	}
+	if !s.On() {
+		out, no := *f, false
+		if s.ProtectGit == "all" {
+			out.ProtectGit = s.ProtectGit
+		}
+		if s.AllowUnsandboxed != nil && !*s.AllowUnsandboxed {
+			out.AllowUnsandboxed = &no
+		}
+		if s.AutoAllow != nil && !*s.AutoAllow {
+			out.AutoAllow = &no
+		}
+		if s.FailIfUnavailable != nil && *s.FailIfUnavailable {
+			out.FailIfUnavailable = s.FailIfUnavailable
+		}
+		if len(f.Filesystem.AllowWrite) == 0 {
+			out.Filesystem.AllowWrite = s.Filesystem.AllowWrite
+		}
+		out.Filesystem.DenyWrite = appendNew(slices.Clone(f.Filesystem.DenyWrite), s.Filesystem.DenyWrite...)
+		out.Filesystem.DenyRead = appendNew(slices.Clone(f.Filesystem.DenyRead), s.Filesystem.DenyRead...)
+		return &out
 	}
 	out := *s
 	if modeRank(f.Mode) > modeRank(out.Mode) {

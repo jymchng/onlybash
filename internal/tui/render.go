@@ -37,10 +37,17 @@ type Options struct {
 	// OpenDebug starts one (/debug). DaemonLog is the per-user daemon's log.
 	DebugLog, DaemonLog string
 	OpenDebug           func() (path string, err error)
-	PrintResult         bool
-	OutputFormat        string // with PrintResult: "text" (default), "json" or "stream-json"
-	Verbose             bool   // with PrintResult and text output: running commands' new output lines on Err
-	InputFormat         string // with PrintResult: "stream-json" reads user messages from stdin
+	// AskToMove asks, for /cd, whether the person trusts dir. With no in it
+	// says yes only when there is nothing to ask. CameFrom is the client that
+	// moved the conversation here.
+	AskToMove func(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err error)
+	CameFrom  *MovedError
+	// TrySandbox runs a command in the sandbox and says why it cannot.
+	TrySandbox   func(ctx context.Context) error
+	PrintResult  bool
+	OutputFormat string // with PrintResult: "text" (default), "json" or "stream-json"
+	Verbose      bool   // with PrintResult and text output: running commands' new output lines on Err
+	InputFormat  string // with PrintResult: "stream-json" reads user messages from stdin
 	// SystemPrompt replaces OnlyBash's system prompt for this conversation;
 	// AppendSystemPrompt is added after it (Claude Code's flags).
 	SystemPrompt       string
