@@ -438,7 +438,7 @@ func (m *model) mcpSignOut(s mcp.Status) tea.Cmd {
 
 // mcpAuthErrText says why a sign-in or sign-out failed. The error is the MCP
 // server's or the browser flow's, not the daemon's.
-func mcpAuthErrText(msg mcpAuthMsg) string {
+func mcpAuthErrText(msg mcpAuthMsg, again string) string {
 	if !msg.signIn {
 		return "Could not sign out of " + msg.name + ": " + msg.err.Error()
 	}
@@ -450,5 +450,5 @@ func mcpAuthErrText(msg mcpAuthMsg) string {
 	case errors.Is(msg.err, context.DeadlineExceeded):
 		why = "nobody finished it in the browser within 5 minutes"
 	}
-	return "Could not sign in to " + msg.name + ": " + why + ". Choose Sign in to try again."
+	return "Could not sign in to " + msg.name + ": " + why + "." + again
 }

@@ -26,13 +26,16 @@ const (
 var credentialRE = lazyregexp.New(`(?i)TOKEN|SECRET|PASSW|KEY|AUTH|CREDENTIAL|^ANTHROPIC_CUSTOM_HEADERS$`)
 
 // refusedError is a 401 or 403 of the server.
-type refusedError struct{ error }
+type refusedError struct {
+	error
+	status int
+}
 
 func (e refusedError) Unwrap() error { return e.error }
 
 func refused(status int, err error) error {
 	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return refusedError{err}
+		return refusedError{err, status}
 	}
 	if status >= 500 || status == http.StatusRequestTimeout || status == http.StatusTooManyRequests {
 		return passingError{err, status}
@@ -134,22 +137,27 @@ func withoutCredentials(env []string, url string) ([]string, string) {
 // callHelped is a call to a server with a headersHelper: when the server
 // refuses its headers the helper runs again, and the call is tried once more.
 func (m *Manager) callHelped(ctx context.Context, e *Entry, dir, tool string, args json.RawMessage) (*CallResult, error) {
-	for again := false; ; again = true {
-		c, key, err := m.connect(ctx, *e, dir)
-		if err != nil {
-			return nil, err
-		}
-		c.mu.Lock()
-		client := c.client
-		c.mu.Unlock()
-		if client == nil {
-			return nil, errors.New("the connection was closed")
-		}
-		res, err := client.CallTool(ctx, tool, args)
-		m.lost(ctx, key, c, err)
-		var no refusedError
-		if again || !errors.As(err, &no) {
-			return res, err
-		}
+	res, err := m.callNew(ctx, e, dir, tool, args)
+	var no refusedError
+	if errors.As(err, &no) {
+		return m.callNew(ctx, e, dir, tool, args)
 	}
+	return res, err
+}
+
+// callNew is a call over the connection of now, which it makes if there is none.
+func (m *Manager) callNew(ctx context.Context, e *Entry, dir, tool string, args json.RawMessage) (*CallResult, error) {
+	c, key, err := m.connect(ctx, *e, dir)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	client := c.client
+	c.mu.Unlock()
+	if client == nil {
+		return nil, errors.New("the connection was closed")
+	}
+	res, err := client.CallTool(ctx, tool, args)
+	m.lost(ctx, key, c, err)
+	return res, err
 }

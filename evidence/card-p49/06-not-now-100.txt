@@ -1,0 +1,30 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/work/proj
+
+❯ list my issues
+
+● linear - list_issues (MCP)
+  ⎿  Error: mcp__linear__list_issues: HTTP 401 unauthorized: the OAuth token was refused; sign in
+     again (onlybash mcp login) ({"erro…
+Thought for 1s, used 1 tool · 1 failed
+
+● The command said: {"error":"mcp__linear__list_issues: HTTP 401 unauthorized: the OAuth token was
+  refused; sign in again (onlybash mcp login) ({\"error\": \"token ended\"})","ok":false}
+
+✻ Brewed for 1s · 240 tokens
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

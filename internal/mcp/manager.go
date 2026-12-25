@@ -112,6 +112,8 @@ type Manager struct {
 
 	mu    sync.Mutex
 	conns map[string]*conn
+	// signIns are the questions to sign in, by the server's name.
+	signIns map[string]*signIn
 }
 
 type conn struct {
@@ -216,8 +218,18 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 						if e.Config.HeadersHelper != "" {
 							return m.callHelped(ctx, &e, dir, t.Name, args)
 						}
-						res, err := client.CallTool(ctx, t.Name, args)
-						live.lost(ctx, err)
+						call := func() (*CallResult, error) {
+							res, err := client.CallTool(ctx, t.Name, args)
+							live.lost(ctx, err)
+							return res, err
+						}
+						var res *CallResult
+						var err error
+						if e.Config.OAuthEnabled() {
+							res, err = m.callSigned(ctx, &e, dir, t.Name, args, call)
+						} else {
+							res, err = call()
+						}
 						if err != nil && len(e.Secrets) > 0 { // it can name the address
 							err = shownError{err, plainText(e.hide(err.Error()))}
 						}
