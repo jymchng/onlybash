@@ -343,6 +343,9 @@ type model struct {
 	imports      []importRow    // what the last run's instruction files imported, for /context
 	statusText   string         // the statusLine command's last output
 	status       statusState
+	progressBar  bool // the terminal shows progress; progressOn is what it shows
+	progressOn   bool
+	background   chan bool         // the terminal's answers: a light background
 	notify       *notifier         // terminal notifications (PRD-072)
 	outChars     int               // model output this turn, for the working line's ↓ tokens
 	keymap       map[string]string // keybindings.json (keyFile.keys)
@@ -453,7 +456,7 @@ func (m *model) setUp(o *Options) {
 	// Animation state: seed the verb and tip so the working view is complete
 	// from the first frame.
 	now := time.Now()
-	m.verb = randomVerb()
+	m.verb = m.opts.randomVerb()
 	m.tip = WorkingTips[0]
 	m.tipStart = now
 
@@ -534,7 +537,7 @@ func (m *model) begin() tea.Cmd {
 		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.statusAtStart(), m.statusTimer(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -730,6 +733,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if follow := m.followTranscript(was.running); follow != nil {
 		cmd = tea.Batch(cmd, follow)
+	}
+	if show := m.showProgress(); show != nil {
+		cmd = tea.Batch(cmd, show)
 	}
 	if due := m.statusChanged(was); due != nil {
 		cmd = tea.Batch(cmd, due)
@@ -1858,6 +1864,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.history = append(append(m.history[:msg.at:msg.at], m.history[n:]...), m.history[msg.at+2:n]...)
 		}
 		return m, nil
+	case backgroundMsg:
+		if lightTerminal.Swap(msg.light) != msg.light {
+			m.reloadTheme()
+		}
+		return m, m.nextBackground()
 	case statusLineMsg, statusDueMsg, statusTimerMsg, statusPRMsg:
 		return m, m.statusMessage(msg)
 	case rewindPreviewMsg:
@@ -2131,7 +2142,7 @@ func (m *model) startTurn() {
 	m.steerPending = false
 	m.started = time.Now()
 	m.animFrame = 0
-	m.verb = randomVerb()
+	m.verb = m.opts.randomVerb()
 	m.tipStart = m.started
 	m.tools = 0
 	m.toolNames = nil
@@ -3140,12 +3151,19 @@ func (m *model) liveView() string {
 	} else if m.hooksOf != "" {
 		tip = "Running the " + m.hooksOf + " hooks…"
 	}
+	if tip == m.tip && turnedOff(m.opts.screen().SpinnerTipsEnabled) {
+		tip = ""
+	}
 	if m.plain {
 		b.WriteString("\n" + glyph + " " + status + "\n")
-		b.WriteString("  ⎿  " + tip + "\n" + m.limitHint(style{}))
+		if tip != "" {
+			b.WriteString("  ⎿  " + tip + "\n" + m.limitHint(style{}))
+		}
 	} else {
 		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(" "+status) + "\n")
-		if tip != m.tip {
+		if tip == "" {
+			return b.String()
+		} else if tip != m.tip {
 			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.limitHint(st.dim))
 		} else {
 			b.WriteString(st.dim.Render("  ⎿  "+tip) + "\n")
@@ -3178,15 +3196,25 @@ func Run(ctx context.Context, opts Options) error {
 	// operator's scrollback on exit, as the reference does.
 	var programOpts []tea.ProgramOption
 	opts.Plain = opts.Plain || opts.ScreenReader != ""
+	if themeName() == "auto" { // asked before the program had the terminal
+		lightTerminal.Store(!lipgloss.HasDarkBackground())
+		SetTheme("auto")
+	}
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
+	background := make(chan bool, 1)
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
+		if r, ok := in.(*escapeReader); ok {
+			r.background = background
+		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
 	}
 	m := new(model)
 	m.setUp(&opts)
-	if m.notify.channel != "" {
+	m.background = background
+	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
+	if m.notify.channel != "" || movingTheme() {
 		programOpts = append(programOpts, tea.WithReportFocus())
 	}
 	run, signalled, hungUp, stop := watchSignals(ctx)
@@ -3203,6 +3231,9 @@ func Run(ctx context.Context, opts Options) error {
 		var final tea.Model
 		final, err = tea.NewProgram(asProgram(m), append(programOpts, tea.WithAltScreen(), tea.WithMouseCellMotion())...).Run()
 		fm = fromProgram(final)
+		if fm != nil && fm.progressOn {
+			_, _ = io.WriteString(opts.Out, progressOff)
+		}
 	}
 	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
 	if ended {

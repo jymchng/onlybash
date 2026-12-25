@@ -35,6 +35,9 @@ type mention struct {
 // servers from the last GET /v1/mcp, and files are the workspace listing. A
 // failure on any side is silent — the menu simply shows what it could resolve.
 func (m *model) mentionTargets(filter string) []mention {
+	if strings.HasPrefix(filter, ":") {
+		return m.emojiTargets(filter)
+	}
 	f := strings.ToLower(strings.TrimPrefix(filter, "@"))
 	var out []mention
 
@@ -238,7 +241,7 @@ func mentionMenu(matches []mention, selected int, width int, st *styles) string 
 
 	width0 := 0
 	for _, mt := range rows {
-		if w := len(mt.Token); w > width0 {
+		if w := ansi.StringWidth(mt.Token); w > width0 {
 			width0 = w
 		}
 	}
@@ -254,7 +257,7 @@ func mentionMenu(matches []mention, selected int, width int, st *styles) string 
 			cursor = st.accent.Render("❯ ")
 		}
 		tok := mt.Token
-		if pad := width0 - len(tok); pad > 0 {
+		if pad := width0 - ansi.StringWidth(tok); pad > 0 {
 			tok += strings.Repeat(" ", pad)
 		}
 		line := fmt.Sprintf("%s%s  %s", cursor, tok, truncate(mt.Description, width-width0-8))
@@ -435,6 +438,9 @@ func repoMentionName(root string, roots []string) string {
 // activeMention reports whether the input currently ends in an @token being
 // typed, and returns that token.
 func activeMention(input string) (string, bool) {
+	if token, ok := emojiToken(input); ok {
+		return token, true
+	}
 	// The mention must start at the beginning of the input or after a space.
 	i := strings.LastIndex(input, "@")
 	if i < 0 {
@@ -453,6 +459,9 @@ func activeMention(input string) (string, bool) {
 // applyMention replaces the in-progress @token in the input with the chosen
 // token plus a trailing space.
 func applyMention(input, chosen string) string {
+	if token, ok := emojiToken(input); ok {
+		return strings.TrimSuffix(input, token) + chosen
+	}
 	i := strings.LastIndex(input, "@")
 	if i < 0 {
 		return input + chosen + " "

@@ -242,6 +242,22 @@ func TestEnterPlanMode(t *testing.T) {
 			}
 		}
 	}
+	// A copy of the conversation has its tools, but does not change its mode.
+	tr := newTestRun(t, toolTurn(call("c1", "enter_plan_mode", map[string]any{})), textTurn("done", model.Usage{InputTokens: 1, OutputTokens: 1}))
+	tr.cfg.Ask = func(context.Context, []core.Question) (map[string]string, error) { return nil, nil }
+	tr.cfg.Task, tr.cfg.Fork = &core.Task{ID: "tsk_c", ParentTaskID: "tsk_p"}, &runtime.Fork{SessionID: "ses_p"}
+	tr.cfg.Events = func(ev core.Event) {
+		if ev.Type == "permission.mode" {
+			t.Error("a copy turned plan mode on")
+		}
+	}
+	if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+		t.Fatal(err)
+	}
+	last := tr.script.requests[1].Messages
+	if got := last[len(last)-1].Content; !strings.Contains(got, "only the main agent") {
+		t.Errorf("a copy was told %q", got)
+	}
 }
 
 // Settings rules: allow skips the prompt in manual mode, deny refuses even
