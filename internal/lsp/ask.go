@@ -92,6 +92,7 @@ func (m *Manager) Ask(ctx context.Context, srv *Server, q Query) (string, error)
 	if err != nil {
 		return "", err
 	}
+	settled := c.settled(ctx)
 	a := &answer{q: q, files: map[string][]string{}}
 	params := map[string]any{"textDocument": document(q.Path)}
 	if needsPlace {
@@ -175,7 +176,7 @@ func (m *Manager) Ask(ctx context.Context, srv *Server, q Query) (string, error)
 	default:
 		return "", errs.Errorf("operation %q is not known: %s", q.Operation, strings.Join(Operations, ", "))
 	}
-	return a.text(time.Since(c.began)), nil
+	return a.text(settled && !c.working()), nil
 }
 
 // ask repeats a request that the server drops because its view of the files
@@ -299,20 +300,21 @@ func (a *answer) outline(list []symbol, indent string) {
 	}
 }
 
-func (a *answer) text(age time.Duration) string {
+func (a *answer) text(settled bool) string {
 	if a.more > 0 {
 		fmt.Fprintf(&a.out, "… and %d more\n", a.more)
 	}
 	if a.hidden > 0 {
 		fmt.Fprintf(&a.out, "%d in files that a permission rule keeps from you\n", a.hidden)
 	}
-	if s := strings.TrimRight(a.out.String(), "\n"); s != "" {
-		return s
+	s := strings.TrimRight(a.out.String(), "\n")
+	if s == "" {
+		s = "Nothing found."
 	}
-	if age < time.Minute {
-		return "Nothing found. The language server has just started and may still be reading the project: ask again, or use grep."
+	if !settled && a.q.Operation != Hover && a.q.Operation != Symbols {
+		s += "\nThe language server is still reading the project, so this may be incomplete: ask again, or use grep."
 	}
-	return "Nothing found."
+	return s
 }
 
 // kinds are the protocol's SymbolKind, from 1.
@@ -347,5 +349,11 @@ func marked(raw json.RawMessage) string {
 		Value string `json:"value"`
 	}
 	_ = json.Unmarshal(raw, &one)
-	return one.Value
+	var lines []string
+	for _, l := range strings.Split(one.Value, "\n") {
+		if !strings.HasPrefix(l, "```") { // some servers send Markdown whatever they are asked
+			lines = append(lines, l)
+		}
+	}
+	return strings.Join(lines, "\n")
 }

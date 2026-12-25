@@ -54,10 +54,6 @@ func (c *conn) publish(params json.RawMessage) {
 	c.mu.Lock()
 	c.found[key] = published{p.List, c.found[key].times + 1}
 	c.mu.Unlock()
-	select {
-	case c.news <- struct{}{}:
-	default:
-	}
 }
 
 func (c *conn) said(path string) published {
@@ -193,20 +189,22 @@ func (w *Watch) ask(ctx context.Context, srv *Server, paths []string) (*conn, ma
 		}
 		_ = c.notify("textDocument/didSave", map[string]any{"textDocument": document(path)})
 	}
+	last, since := -1, time.Now()
 	for {
-		waiting := false
+		waiting, times := false, 0
 		for path, n := range before {
-			answered[path] = c.said(path).times > n
-			waiting = waiting || !answered[path]
+			said := c.said(path).times
+			answered[path] = said > n
+			waiting, times = waiting || !answered[path], times+said
 		}
-		var quiet <-chan time.Time
-		if !waiting {
-			quiet = time.After(settle)
+		if times != last {
+			last, since = times, time.Now()
+		}
+		if !waiting && time.Since(since) >= settle {
+			return c, answered
 		}
 		select {
-		case <-c.news:
-		case <-quiet:
-			return c, answered
+		case <-time.After(30 * time.Millisecond):
 		case <-c.done:
 			return nil, nil
 		case <-ctx.Done():
