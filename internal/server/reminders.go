@@ -101,12 +101,14 @@ func reminderLine(s *core.Schedule) map[string]any {
 
 // open reports whether a terminal shows the session, or the agents hub lists
 // it as one that works in the background: nothing else may cost money unseen.
+// Its status does not tell: that is "stopped" after every turn, while stopping
+// or closing the session takes it off the list.
 func (h *scheduler) open(ctx context.Context, sessionID string) bool {
 	if slices.Contains(h.srv.API.Viewed(), sessionID) {
 		return true
 	}
 	s, err := h.srv.Store.GetSession(ctx, sessionID)
-	return err == nil && s.Background && s.Status != core.SessionPaused && s.Status != core.SessionStopped
+	return err == nil && s.Background
 }
 
 // skipClosed moves a reminder that is due past now while its conversation is
