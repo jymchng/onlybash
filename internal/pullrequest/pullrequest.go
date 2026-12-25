@@ -48,11 +48,9 @@ func (r Ref) Names(link string) bool {
 	return ok && l.Number == r.Number && (r.URL == "" || strings.EqualFold(l.URL, r.URL))
 }
 
-const start = `(?:^|[\s;&|(])`
-
 var (
-	works  = lazyregexp.New(start + `(?:gh\s+pr\s+(?:create|edit|comment|close|reopen|ready|merge|review)|glab\s+mr\s+(?:create|update|note|close|reopen|merge|approve))\b`)
-	pushes = lazyregexp.New(start + `(?:git\s+(?:-C\s+\S+\s+)?push|gh\s+pr\s+checkout)\b`)
+	works  = lazyregexp.New(`(?:^|[\s;&|(])(?:gh\s+pr\s+(?:create|edit|comment|close|reopen|ready|merge|review)|glab\s+mr\s+(?:create|update|note|close|reopen|merge|approve))\b`)
+	pushes = lazyregexp.New(`(?:^|[\s;&|(])(?:git\s+(?:-C\s+\S+\s+)?push|gh\s+pr\s+checkout)\b`)
 	links  = lazyregexp.New(`https?://[^\s"'<>()\x00-\x1f\x7f]+`)
 )
 
