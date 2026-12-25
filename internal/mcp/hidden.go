@@ -50,6 +50,15 @@ func (c ServerConfig) Hidden() ServerConfig {
 	return c
 }
 
+// Readable is e's configuration for a screen. One that waits for an approval is
+// shown whole: a hidden argument could be the command to look at.
+func (e Entry) Readable() ServerConfig {
+	if e.NeedsApproval {
+		return e.Shown()
+	}
+	return e.Shown().Hidden()
+}
+
 // secretText is a credential: only references, and the word before one, stay.
 func secretText(s string) string {
 	refs := varRE.ReplaceAllStringFunc(s, func(m string) string {

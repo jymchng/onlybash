@@ -1,0 +1,34 @@
+$ onlybash mcp add-from-claude-desktop ../desktop.json
+"my notes" is left out: a name has letters, digits, - and _ only. Add it with: onlybash mcp add-json
+ NAME JSON
+MCP servers in ../desktop.json:
+  1  files  npx -y @modelcontextprotocol/server-filesystem /tmp
+  2  tracker  tracker-mcp --token ***
+Which ones? [all, none, or numbers such as 1,3] 2
+Added stdio MCP server "tracker" (local scope)
+$ onlybash mcp list
+docs     local  ws://127.0.0.1:47311/mcp            ✔ connected · 1 tool
+tracker  local  tracker-mcp --token not-a-real-key  ✘ failed: start tracker-mcp: exec: "tracker-mcp"
+: executable file not found in $PATH
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

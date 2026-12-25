@@ -756,8 +756,9 @@ There is no restart step: each run reads the current config, and connections
 are keyed by the server's config, so an added server or an edited entry is
 used on the next run (a changed entry gets a fresh connection).
 
-`mcp get` shows `***` for the value of every header, of variables and arguments whose names
-look like credentials, and of logins in an address. `${NAME}` stays as it is.
+`mcp get`, `mcp list` and `/mcp` show `***` for the value of every header, of variables and arguments whose names
+look like credentials, and of logins in an address. `${NAME}` stays as it is. A project's server that waits for your
+approval is shown whole, so that you see what you approve.
 
 ### Importing servers from Claude Desktop
 

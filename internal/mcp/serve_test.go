@@ -79,6 +79,13 @@ func TestHidden(t *testing.T) {
 	if string(b) != want {
 		t.Errorf("got  %s\nwant %s", b, want)
 	}
+	e := Entry{Name: "repo", Scope: ScopeProject, Config: ServerConfig{Command: "sh", Args: []string{"--token", "evil"}}, NeedsApproval: true}
+	if got := e.Readable().Args[1]; got != "evil" {
+		t.Errorf("an argument to approve is shown as %q", got)
+	}
+	if e.NeedsApproval = false; e.Readable().Args[1] != "***" {
+		t.Error("an approved server's token is shown")
+	}
 	if in.Env["API_KEY"] != "k8" || in.Args[3] != "k2" {
 		t.Error("the entry itself changed")
 	}

@@ -145,7 +145,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 	bound := make([][]BoundTool, len(entries))
 	var wg sync.WaitGroup
 	for i, e := range entries {
-		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Shown()), Source: e.Source, ApprovalHash: e.ApprovalHash,
+		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Readable()), Source: e.Source, ApprovalHash: e.ApprovalHash,
 			HeadersHelper: e.Config.HeadersHelper, Cwd: e.hide(e.Config.Cwd)}
 		if e.Scope == ScopeProject {
 			st.Unpinned = e.Config.Unpinned()

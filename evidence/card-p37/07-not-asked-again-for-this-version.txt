@@ -1,0 +1,34 @@
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · stand-in
+/tmp/project
+
+❯ fill in form.pdf
+
+● Skill(docs:pdf)
+  ⎿  Successfully loaded skill
+
+● Skill(docs:pdf)
+  ⎿  Read fields.md
+Thought for 15s, used 2 tools
+
+● Filled in: the name, then the date.
+
+✻ Brewed for 15s · 360 tokens
+
+❯ fill in the next one
+
+● Used 2 tools (ctrl+o to expand)
+  ⎿  Skill(docs:pdf)
+Thought for 0s, used 2 tools
+
+● Filled in: the name, then the date.
+
+✻ Pondered for 0s · 360 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

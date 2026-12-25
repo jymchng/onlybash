@@ -1,0 +1,34 @@
+$ onlybash mcp add-json docs '{"type":"ws","url":"ws://127.0.0.1:47311/mcp","headers":{"Authorizatio
+n":"Bearer not-a-real-key"}}'
+Added ws MCP server "docs" (local scope)
+$ onlybash mcp get docs
+docs (local scope)
+  {
+    "type": "ws",
+    "url": "ws://127.0.0.1:47311/mcp",
+    "headers": {
+      "Authorization": "***"
+    }
+  }
+  Status: ✔ connected · 1 tool
+    mcp__docs__search
+    /docs:pdf (skill)
+  Skill left out: live: its files have no digests, so nobody could tell when they change
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

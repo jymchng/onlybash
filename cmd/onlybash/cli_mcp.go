@@ -228,7 +228,7 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 		if e.Name != name {
 			continue
 		}
-		cfg, _ := json.MarshalIndent(e.Shown().Hidden(), "  ", "  ")
+		cfg, _ := json.MarshalIndent(e.Readable(), "  ", "  ")
 		fmt.Fprintf(stdout, "%s (%s scope)\n  %s\n", e.Name, e.Scope, cfg)
 		for _, s := range st {
 			if s.Name == name {

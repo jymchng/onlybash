@@ -27,6 +27,12 @@ func TestMCPAddJSONFromInputAndGet(t *testing.T) {
 	if code != exitOK || strings.Contains(out, "k1") || strings.Contains(out, "k2") || !strings.Contains(out, `"Authorization": "***"`) {
 		t.Fatalf("%d %s", code, out)
 	}
+	if code, _, errb := run("mcp", "add", "-s", "user", "tracker", "--", "no-such-program", "--token", "k3"); code != exitOK {
+		t.Fatal(errb)
+	}
+	if _, out, _ := run("mcp", "list"); strings.Contains(out, "k1") || strings.Contains(out, "k3") || !strings.Contains(out, "no-such-program --token ***") {
+		t.Fatal(out)
+	}
 	if code, _, errb := run("mcp", "add", "-t", "ws", "other", "wss://x"); code != exitUsage || !strings.Contains(errb, "add-json other") {
 		t.Fatalf("%d %q", code, errb)
 	}
