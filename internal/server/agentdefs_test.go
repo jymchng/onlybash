@@ -299,6 +299,28 @@ func TestRuleSources(t *testing.T) {
 	}
 }
 
+// "!" in --disallowedTools carves something out of the person's own rules
+// there, not out of an agent file's or a settings file's.
+func TestCarveOutOfTheFlag(t *testing.T) {
+	h := newDefsHarness(t)
+	h.settings(`{"permissions":{"deny":["Edit(*.lock)","Edit(!my.lock)"]}}`)
+	task := &core.Task{Metadata: map[string]string{
+		"disallowed_tools": "Edit(*.env)\nEdit(!my.env)\nEdit(*.key)\nEdit(!my.lock)\nEdit(!my.key)",
+		disallowedFromKey:  "x.md\tEdit(*.key)",
+	}}
+	got := map[string]bool{}
+	for _, rule := range rulesOf(t, task).Deny {
+		name, spec, _ := strings.Cut(strings.TrimSuffix(rule, ")"), "(")
+		pattern, not := config.CarvedOut(spec)
+		got[name+" "+pattern+" - "+strings.Join(not, ",")] = true
+	}
+	for _, want := range []string{"Edit *.lock - my.lock", "Edit *.env - my.env,my.lock,my.key", "Edit *.key - "} {
+		if !got[want] {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+}
+
 func TestNarrowMode(t *testing.T) {
 	for _, c := range []struct{ parent, want, policy, out core.PermissionMode }{
 		{core.PermAuto, core.PermBypass, "", core.PermAuto},

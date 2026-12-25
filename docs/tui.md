@@ -464,7 +464,8 @@ file on the next line; afterwards the transcript says that it was saved, or why
 not. A [dangerous removal](configuration.md#dangerous-removals) has the title
 `Dangerous removal`, says why it is asked and offers only `Yes, this once` and
 `No`. Plan approval (`exit_plan_mode`) uses the same box, titled
-`Plan`, and switches the footer to accept edits or manual. The first ctrl+c on an idle prompt replaces it with
+`Plan`, and switches the footer to accept edits or manual. The agent can turn plan mode on by
+itself before a larger change; when it did so in auto mode, the first answer goes back there. The first ctrl+c on an idle prompt replaces it with
 `ctrl+c again to exit` for two seconds; a second ctrl+c in that time exits.
 As in Claude Code, if the idle prompt holds text, that first ctrl+c also
 clears it (pasted rows too), and `↑` brings the text back from history.

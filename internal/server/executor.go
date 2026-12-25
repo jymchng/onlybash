@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -62,9 +63,13 @@ type Executor struct {
 	// endDue are the reasons of the SessionEnd hooks that wait for a turn to
 	// end, and ended the last task they ran after, both by session.
 	endDue, ended map[string]*sessionEnd
-	asyncHooks    hooks.Async
-	usedSkills    hooks.InUse // for their hooks
-	closed        bool        // under mu
+	// See model_switch.go.
+	switchNotes map[string]*switchNote       // by session
+	askedSwitch map[string]bool              // by session and model
+	interrupts  map[string]api.InterruptedBy // by task
+	asyncHooks  hooks.Async
+	usedSkills  hooks.InUse // for their hooks
+	closed      bool        // under mu
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -703,6 +708,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if cfg.Hooks != nil && depth == 0 && !takenUp {
 		cfg.SessionStart = e.sessionStart(ctx, task, session)
+		cfg.SwitchTexts = func(ctx context.Context) []string { return e.switchTexts(ctx, session.ID) }
 		cfg.SetTitle = func(title string) { e.setTitle(ctx, task, session, title) }
 	}
 
@@ -746,6 +752,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
 	e.endSnapshot(ctx, task, session, snap)
 	settle()
+	e.interruptHooks(ctx, task, session, err != nil && ctx.Err() != nil)
 	switch {
 	case err == nil:
 		e.finish(ctx, task, session, result, started, hold.take())
@@ -1729,7 +1736,6 @@ func taskPermissionRules(task *core.Task, p *config.PermissionSettings) *runtime
 		merged.Deny = append(merged.Deny, rules.Deny...)
 	}
 	merged.Allow = append(merged.Allow, allow...)
-	merged.Deny = append(merged.Deny, deny...)
 	merged.Source = map[string]string{}
 	if rules != nil {
 		maps.Copy(merged.Source, rules.Source)
@@ -1739,11 +1745,17 @@ func taskPermissionRules(task *core.Task, p *config.PermissionSettings) *runtime
 			merged.Source[rule] = where
 		}
 	}
+	agents := map[string]bool{}
 	for _, l := range lines(disallowedFromKey) {
 		if path, rule, ok := strings.Cut(l, "\t"); ok {
+			agents[rule] = true
 			source(rule, "the agent file "+path)
 		}
 	}
+	// An agent file's rules stay whole, whatever the person carves out.
+	own := slices.DeleteFunc(slices.Clone(deny), func(rule string) bool { return agents[rule] })
+	theirs := slices.DeleteFunc(slices.Clone(deny), func(rule string) bool { return !agents[rule] })
+	merged.Deny = append(append(merged.Deny, config.CarveOut(own)...), theirs...)
 	for _, rule := range deny {
 		source(rule, "this conversation's own rules (--disallowedTools)")
 	}

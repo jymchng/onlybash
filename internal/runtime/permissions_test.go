@@ -175,6 +175,75 @@ func TestExitPlanMode(t *testing.T) {
 	}
 }
 
+// The model turns plan mode on by itself; then nothing changes until the
+// person approves the plan, and the mode from before is offered back.
+func TestEnterPlanMode(t *testing.T) {
+	for _, c := range []struct {
+		from    core.PermissionMode
+		noAuto  bool
+		between core.PermissionMode // chosen by the person before the plan is there
+		label   string
+		want    string
+	}{
+		{core.PermAuto, false, "", "Yes, and use auto mode", "auto"},
+		{core.PermAuto, true, "", "Yes, and auto-accept edits", "acceptEdits"},
+		{core.PermBypass, false, "", "Yes, and go back to bypassing permissions", "bypassPermissions"},
+		{core.PermManual, false, "", "Yes, and auto-accept edits", "acceptEdits"},
+		{core.PermAuto, false, core.PermManual, "Yes, and auto-accept edits", "acceptEdits"},
+	} {
+		tr := newTestRun(t,
+			toolTurn(call("c1", "enter_plan_mode", map[string]any{})),
+			toolTurn(call("c2", "bash", map[string]any{"command": "touch early.txt"})),
+			toolTurn(call("c3", "exit_plan_mode", map[string]any{"plan": "1. touch"})),
+			textTurn("done", model.Usage{InputTokens: 1, OutputTokens: 1}),
+		)
+		tr.cfg.Execution.PermissionMode, tr.cfg.NoAuto = c.from, c.noAuto
+		tr.cfg.Session = &core.Session{ID: "ses_plan"}
+		tr.cfg.Modes = runtime.NewModes()
+		var modes []string
+		tr.cfg.Events = func(ev core.Event) {
+			if ev.Type == "permission.mode" {
+				modes = append(modes, ev.Data["mode"].(string))
+				if c.between != "" && len(modes) == 1 {
+					_ = tr.cfg.Modes.Set("ses_plan", c.between)
+					_ = tr.cfg.Modes.Set("ses_plan", core.PermPlan)
+				}
+			}
+		}
+		asked := ""
+		tr.cfg.Ask = func(_ context.Context, qs []core.Question) (map[string]string, error) {
+			asked = qs[0].Options[0].Label
+			return map[string]string{qs[0].Question: asked}, nil
+		}
+		if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+			t.Fatal(err)
+		}
+		if exists(tr, "early.txt") {
+			t.Errorf("%s: a command changed something in plan mode", c.from)
+		}
+		if asked != c.label || len(modes) != 2 || modes[0] != "plan" || modes[1] != c.want {
+			t.Errorf("%s: offered %q, modes %v; want %q, %s", c.from, asked, modes, c.label, c.want)
+		}
+	}
+	// Nobody to approve a plan, or a subagent: the tool is not there.
+	for name, change := range map[string]func(*runtime.Config){
+		"nobody":   func(cfg *runtime.Config) { cfg.Ask = nil },
+		"subagent": func(cfg *runtime.Config) { cfg.Task = &core.Task{ID: "tsk_c", ParentTaskID: "tsk_p"} },
+	} {
+		tr := newTestRun(t, textTurn("done", model.Usage{InputTokens: 1, OutputTokens: 1}))
+		tr.cfg.Ask = func(context.Context, []core.Question) (map[string]string, error) { return nil, nil }
+		change(&tr.cfg)
+		if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+			t.Fatal(err)
+		}
+		for _, tool := range tr.script.requests[0].Tools {
+			if tool.Name == "enter_plan_mode" {
+				t.Errorf("%s: has enter_plan_mode", name)
+			}
+		}
+	}
+}
+
 // Settings rules: allow skips the prompt in manual mode, deny refuses even
 // in bypass mode, and dontAsk refuses what it would otherwise ask about.
 func TestPermissionRulesAndDontAsk(t *testing.T) {

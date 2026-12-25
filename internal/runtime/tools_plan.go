@@ -1,6 +1,7 @@
 package runtime
 
-// exit_plan_mode, Claude Code's ExitPlanMode: in plan mode the agent
+// enter_plan_mode and exit_plan_mode, Claude Code's EnterPlanMode and
+// ExitPlanMode: in plan mode the agent
 // researches without changing anything, then presents its plan here. The
 // user approves it (choosing whether edits are then auto-accepted or
 // approved one by one) or sends the agent back to planning.
@@ -19,7 +20,48 @@ const (
 	planAcceptEdits = "Yes, and auto-accept edits"
 	planManual      = "Yes, and manually approve edits"
 	planKeep        = "No, keep planning"
+	planAuto        = "Yes, and use auto mode"
+	planBypass      = "Yes, and go back to bypassing permissions"
 )
+
+// enterPlanModeTool is Claude Code's EnterPlanMode. It only takes something
+// away, so nobody is asked; leaving plan mode is the person's decision.
+func (e *EngineImpl) enterPlanModeTool(cfg *Config) tool {
+	return tool{
+		schema: model.ToolSchema{
+			Name: "enter_plan_mode",
+			Description: "Turn plan mode on before you start a task whose approach the user should agree to first: several reasonable ways, a change of structure, or many files. In plan mode you only read and research; exit_plan_mode then presents your plan for approval.\n" +
+				"- Not for small or clear changes, for research, or when the user told you to go ahead.",
+			Parameters: objectSchema(map[string]any{}),
+		},
+		exec: func(context.Context, json.RawMessage) toolResult {
+			was := effectiveMode(cfg)
+			if was == core.PermPlan {
+				return errorResult("plan mode is already on")
+			}
+			e.setPermissionMode(cfg, core.PermPlan)
+			if cfg.Session != nil {
+				cfg.Modes.planned(cfg.Session.ID, was)
+			}
+			return toolResult{Data: map[string]any{"mode": string(core.PermPlan), "message": "Plan mode is on: nothing that changes files or state will run. Read and research, ask the user what is unclear, then present the plan with exit_plan_mode."}}
+		},
+	}
+}
+
+// approvedMode is the mode that the first answer to a plan leads to: file
+// edits without questions, or the mode the model came from when that asks
+// less.
+func approvedMode(cfg *Config) (label, does string, mode core.PermissionMode) {
+	if cfg.Session != nil {
+		switch was := cfg.Modes.wasBeforePlan(cfg.Session.ID); {
+		case was == core.PermAuto && !cfg.NoAuto:
+			return planAuto, "Leave plan mode; auto mode goes on as before", was
+		case was == core.PermBypass && !cfg.NoBypass:
+			return planBypass, "Leave plan mode; nothing asks, as before", was
+		}
+	}
+	return planAcceptEdits, "Leave plan mode; file edits run without asking", core.PermAcceptEdits
+}
 
 type exitPlanArgs struct {
 	Plan string `json:"plan"`
@@ -47,12 +89,13 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 			if permissionMode(cfg) != core.PermPlan {
 				return errorResult("plan mode is not on; carry on with the task")
 			}
+			yes, does, next := approvedMode(cfg)
 			q := core.Question{
 				Kind:     core.QuestionPlan,
 				Header:   "Plan",
 				Question: "Here is OnlyBash's plan:\n\n" + strings.TrimSpace(args.Plan) + "\n\nWould you like to proceed?",
 				Options: []core.QuestionOption{
-					{Label: planAcceptEdits, Description: "Leave plan mode; file edits run without asking"},
+					{Label: yes, Description: does},
 					{Label: planManual, Description: "Leave plan mode; each edit asks first"},
 					{Label: planKeep, Description: "Stay in plan mode"},
 				},
@@ -67,9 +110,13 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 				return errorResult("%v", err)
 			}
 			switch a := answers[q.Question]; a {
-			case planAcceptEdits:
-				e.setPermissionMode(cfg, core.PermAcceptEdits)
-				return toolResult{Data: map[string]any{"approved": true, "mode": string(core.PermAcceptEdits), "message": "The user approved your plan. Plan mode is off and file edits are accepted automatically. Carry out the plan now."}}
+			case yes:
+				e.setPermissionMode(cfg, next)
+				told := "Plan mode is off and file edits are accepted automatically."
+				if next != core.PermAcceptEdits {
+					told = "Plan mode is off; the permission mode is again the one from before."
+				}
+				return toolResult{Data: map[string]any{"approved": true, "mode": string(next), "message": "The user approved your plan. " + told + " Carry out the plan now."}}
 			case planManual:
 				e.setPermissionMode(cfg, core.PermManual)
 				return toolResult{Data: map[string]any{"approved": true, "mode": string(core.PermManual), "message": "The user approved your plan. Plan mode is off; each edit asks the user first. Carry out the plan now."}}

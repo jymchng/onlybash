@@ -609,6 +609,8 @@ func toolDisplayName(name string) string {
 		return "SessionStatus"
 	case "todo_write":
 		return "TodoWrite"
+	case "enter_plan_mode":
+		return "EnterPlanMode"
 	case "task_create":
 		return "TaskCreate"
 	case "task_get":

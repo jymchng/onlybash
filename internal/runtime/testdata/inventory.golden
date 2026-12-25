@@ -10,6 +10,7 @@ built-in names:
   auto_memory
   bash
   edit
+  enter_plan_mode
   exit_plan_mode
   finish
   kill_shell

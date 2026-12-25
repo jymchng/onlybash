@@ -288,6 +288,15 @@ func (c *Client) CancelTask(ctx context.Context, id string) error {
 	return c.do(ctx, "POST", "/v1/tasks/"+id+"/cancel", nil, nil)
 }
 
+// Interrupt is CancelTask from the conversation's own terminal, for the
+// Interrupt hooks. reason is stop, permission_denied or, when the program
+// ends and none run, exit.
+//
+//go:noinline
+func (c *Client) Interrupt(ctx context.Context, id, reason string) error {
+	return c.do(ctx, "POST", "/v1/tasks/"+id+"/cancel?via=terminal&reason="+reason, nil, nil)
+}
+
 // ResumeTask resumes a task from its latest checkpoint.
 func (c *Client) ResumeTask(ctx context.Context, id string) error {
 	return c.do(ctx, "POST", "/v1/tasks/"+id+"/resume", nil, nil)
@@ -884,5 +893,25 @@ func (c *Client) SetPermissionMode(ctx context.Context, id, mode string) error {
 //
 //go:noinline
 func (c *Client) SetSessionModel(ctx context.Context, id, model, provider string) error {
-	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"model": model, "provider": provider}, nil)
+	_, err := c.SwitchModel(ctx, id, map[string]any{"model": model, "provider": provider})
+	return err
+}
+
+// SwitchModel is SetSessionModel with what the hooks around a switch need:
+// source (command or picker) and confirmed. It returns what they have to say.
+func (c *Client) SwitchModel(ctx context.Context, id string, fields map[string]any) ([]string, error) {
+	var out struct {
+		Messages []string `json:"hook_messages"`
+	}
+	err := c.do(ctx, "PATCH", "/v1/sessions/"+id, fields, &out)
+	return out.Messages, err
+}
+
+// AsksToSwitch is the question of a PreModelSwitch hook in err, or "".
+func AsksToSwitch(err error) string {
+	var refused *APIError
+	if errors.As(err, &refused) && refused.Code == "model_switch_ask" {
+		return refused.Message
+	}
+	return ""
 }
