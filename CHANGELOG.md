@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.176] - 2026-12-25
+
+### Added
+- Settings of Claude Code: `language`, `attribution`, `claudeMd`, `claudeMdExcludes`, `companyAnnouncements`, `respectGitignore`, `fileSuggestion` and `bashOutputMaxChars`, and `ANTHROPIC_DEFAULT_*_MODEL` for `model: haiku` and its like. From a repository only the harmless ones count (card #P18)
+
 ## [0.8.175] - 2026-12-25
 
 ### Added
