@@ -62,7 +62,7 @@ func TestContextCommand(t *testing.T) {
 	}
 	m.status.last, m.ctxLimit = map[string]float64{"context_window": 200_000}, 160_000
 	m.contextCommand()
-	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "The model takes 200k; summarized at 160k") {
+	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "The model takes 200k tokens") {
 		t.Fatalf("no window:\n%s", out)
 	}
 }
