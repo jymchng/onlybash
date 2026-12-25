@@ -2193,6 +2193,9 @@ at these files once a second (at skills and agents every five seconds), whatever
   working folder, no patterns. A hook can name more with `watchPaths` (full paths), here or in
   `SessionStart`; each such answer replaces the last one. A group without a matcher runs for
   all of them. The hook gets `file_path` and `event`: `change`, `add` or `unlink`.
+  **A hook that writes the file it watches runs again after each write**, as in Claude
+  Code. Have it write only when there is something to change, or it runs once a second
+  until the session ends: `grep -q $'\r$' "$f" && sed -i 's/\r$//' "$f"`, not `sed` alone.
 - `ConfigChange`: the matcher is tested against `source`: `user_settings`,
   `project_settings`, `local_settings`, `policy_settings` or `skills` (skills, commands and
   agents). A hook that blocks does not keep the old settings here: you are told during a turn,
