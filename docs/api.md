@@ -678,6 +678,11 @@ comment, or declining, stops the turn. An answer in the user's own words counts
 as "No" with that comment. `question.answered` has it as `answers.comment`, and
 the call's `tool.end` as `comment`.
 
+A question of an MCP server (`"kind":"mcp_server"`, its name in `from`) may have a `url`:
+what the server wants the person to open. Show all of it, and open it only when the
+answer is `Open the link`; the daemon opens nothing. An option with `"selected":true` of a
+`multiSelect` question is marked from the start.
+
 A question may have a `timeout_seconds`: the one auto mode asks after three
 blocks in a row (`action: "auto_mode_block"`) has 120. When it runs out the
 approval is `expired`, `question.answered` carries `{"expired":true}` and the

@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -68,6 +69,9 @@ func (a *serverAsker) ask(ctx context.Context, f *mcp.Form) (map[string]any, boo
 	wrong := ""
 	for range formTries {
 		answers, err := a.show(ctx, formQuestions(a.server, f, wrong))
+		if f.Finish && errors.Is(context.Cause(ctx), mcp.ErrFinished) {
+			return nil, true
+		}
 		if ctx.Err() != nil {
 			a.said = "The server asked the user something, but the call ended before there was an answer."
 			return nil, false
@@ -76,7 +80,7 @@ func (a *serverAsker) ask(ctx context.Context, f *mcp.Form) (map[string]any, boo
 			break
 		}
 		if len(f.Fields) == 0 {
-			if answers[formText(f, nil, wrong)] == "Accept" {
+			if answers[formText(f, nil, wrong)] == formYes(f) {
 				return map[string]any{}, true
 			}
 			break
@@ -105,6 +109,17 @@ func (a *serverAsker) ask(ctx context.Context, f *mcp.Form) (map[string]any, boo
 	return nil, false
 }
 
+// formYes is the answer that agrees to a question without fields.
+func formYes(f *mcp.Form) string {
+	switch {
+	case f.Link != nil:
+		return core.AnswerOpenLink
+	case f.Finish:
+		return "I am done"
+	}
+	return "Accept"
+}
+
 // formQuestions is a server's form as questions, one for each field.
 func formQuestions(server string, f *mcp.Form, wrong string) []core.Question {
 	out := make([]core.Question, max(1, len(f.Fields)))
@@ -113,11 +128,26 @@ func formQuestions(server string, f *mcp.Form, wrong string) []core.Question {
 		q.Kind, q.From, q.Header, q.Closed = core.QuestionServer, server, "Confirm", true
 		if len(f.Fields) == 0 {
 			q.Question = formText(f, nil, wrong)
-			q.Options = []core.QuestionOption{{Label: "Accept"}, {Label: "Decline"}}
+			q.Options = []core.QuestionOption{{Label: formYes(f)}, {Label: "Decline"}}
+			if f.Link != nil {
+				q.URL = f.Link.URL
+			}
 			break
 		}
 		field := &f.Fields[i]
 		q.Question, q.Header, q.Closed = formText(f, field, wrong), truncateRunes(field.Title, maxHeaderLength), len(field.Choices) > 0
+		if field.Type == "array" {
+			q.MultiSelect = true
+			for _, c := range field.Choices {
+				q.Options = append(q.Options, core.QuestionOption{Label: c.Label, Selected: slices.Contains(field.Defaults, c.Label)})
+			}
+			if !field.Required {
+				q.Options = append(q.Options, core.QuestionOption{Label: leaveEmpty})
+			} else if field.Empty() {
+				q.Options = append(q.Options, core.QuestionOption{Label: mcp.NoChoice})
+			}
+			continue
+		}
 		labels := []string{}
 		if field.Default != "" {
 			labels = append(labels, field.Default)
@@ -147,6 +177,15 @@ func formText(f *mcp.Form, field *mcp.Field, wrong string) string {
 	text := f.Message
 	if wrong != "" {
 		text = "Not accepted: " + wrong + ".\n\n" + text
+	}
+	if f.Link != nil {
+		text += "\n\n" + f.Link.URL + "\n\nHost: " + f.Link.Host
+		if f.Link.Punycode {
+			text += "\nCareful: this name is written in letters of another script and can look like another one."
+		}
+	}
+	if f.Finish {
+		text += "\n\nFinish in your browser. The call goes on by itself when the server says that you are done."
 	}
 	if field == nil {
 		return text

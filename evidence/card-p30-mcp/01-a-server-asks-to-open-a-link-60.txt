@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-1671-gc941788e…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/pr…
+
+❯ call: mcp__calendar__link
+
+● calendar - link (MCP)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+  MCP server calendar asks
+
+  Connect your calendar account.
+
+  https://accounts.example.com/connect?service=calendar&st
+  ate=5f0c1d7e9a3b4c6d8e0f&return=https%3A%2F%2Fmcp.exampl
+  e.com%2Fdone
+
+  Host: accounts.example.com
+
+  ❯ 1. Open the link
+    2. Decline
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

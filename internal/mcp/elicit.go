@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"net"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,6 +29,48 @@ const (
 type Form struct {
 	Message string
 	Fields  []Field
+	// Link is what the person is to open instead; Finish the wait for the
+	// server to say that they are done there.
+	Link   *Link
+	Finish bool
+}
+
+// Link is an address that a server wants the person to open.
+type Link struct {
+	URL  string
+	Host string
+	// Punycode says that the name of the host is written in other letters
+	// than it is shown with, so that it can look like another one.
+	Punycode bool
+}
+
+// maxLink bounds an address: all of it is shown.
+const maxLink = 2000
+
+// CheckLink reads an address that a server wants to be opened.
+func CheckLink(address string) (*Link, error) {
+	if len(address) > maxLink {
+		return nil, errs.Errorf("the link is over %d characters", maxLink)
+	}
+	for i := range len(address) {
+		if address[i] <= ' ' || address[i] > '~' {
+			return nil, errs.Errorf("the link has characters that an address cannot have")
+		}
+	}
+	u, err := url.Parse(address)
+	if err != nil {
+		return nil, errs.Errorf("the link cannot be read")
+	}
+	host := strings.ToLower(u.Hostname())
+	ip := net.ParseIP(host)
+	local := host == "localhost" || strings.HasSuffix(host, ".localhost") || ip != nil && ip.IsLoopback()
+	switch {
+	case host == "" || u.Scheme != "https" && !(u.Scheme == "http" && local):
+		return nil, errs.Errorf("the link must start with https:// (http:// only on this computer)")
+	case u.User != nil:
+		return nil, errs.Errorf("the link has a user name before the host")
+	}
+	return &Link{URL: address, Host: u.Host, Punycode: strings.Contains("."+host, ".xn--")}, nil
 }
 
 // Field is one thing to fill in.
@@ -33,11 +78,39 @@ type Field struct {
 	Name        string
 	Title       string
 	Description string
-	Type        string // string, number, integer or boolean
+	Type        string // string, number, integer, boolean or array
 	Required    bool
 	Choices     []Choice
 	Default     string
-	min, max    float64 // of a number, or of a text's length
+	Defaults    []string // labels, of an array: the choices to start with
+	min, max    float64  // of a number, of a text's length or of the choices
+}
+
+// NoChoice is the answer of an array that takes none of its choices.
+const NoChoice = "None of them"
+
+// Empty reports whether an array can have none of its choices.
+func (f *Field) Empty() bool { return f.Type == "array" && f.min <= 0 }
+
+// several is what the person chose of an array: labels in their order, with
+// ", " between them, which is in none of them.
+func (f *Field) several(s string) (any, error) {
+	chosen := []string{}
+	if s != NoChoice {
+		for _, label := range strings.Split(s, ", ") {
+			i := slices.IndexFunc(f.Choices, func(c Choice) bool { return c.Label == label })
+			if i < 0 {
+				return nil, errs.Errorf("%s must be some of the choices", f.Title)
+			}
+			chosen = append(chosen, f.Choices[i].value)
+		}
+	}
+	if n := float64(len(chosen)); n < f.min {
+		return nil, errs.Errorf("%s needs at least %v choices", f.Title, f.min)
+	} else if n > f.max {
+		return nil, errs.Errorf("%s takes at most %v choices", f.Title, f.max)
+	}
+	return chosen, nil
 }
 
 // Choice is a value to pick: what is shown and what is sent.
@@ -84,6 +157,9 @@ func (b *BoundTool) callWithin(ctx context.Context, args json.RawMessage, limit 
 
 // Value is what the person wrote for the field, as the server wants it.
 func (f *Field) Value(s string) (any, error) {
+	if f.Type == "array" {
+		return f.several(s)
+	}
 	for _, c := range f.Choices {
 		if c.Label == s {
 			if f.Type == "boolean" {
@@ -122,6 +198,7 @@ func parseForm(raw json.RawMessage) (*Form, error) {
 	var p struct {
 		Mode            string
 		Message         string
+		URL             string
 		RequestedSchema struct {
 			Properties json.RawMessage
 			Required   []string
@@ -130,12 +207,17 @@ func parseForm(raw json.RawMessage) (*Form, error) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, err
 	}
-	if p.Mode != "" && p.Mode != "form" {
+	if p.Mode != "" && p.Mode != "form" && p.Mode != "url" {
 		return nil, errs.Errorf("mode %q is not supported", p.Mode)
 	}
 	f := &Form{Message: lines(p.Message)}
 	if len([]rune(f.Message)) > maxAsked {
 		return nil, errs.Errorf("the message is over %d characters", maxAsked)
+	}
+	if p.Mode == "url" {
+		var err error
+		f.Link, err = CheckLink(p.URL)
+		return f, err
 	}
 	names, err := keysInOrder(p.RequestedSchema.Properties)
 	if err != nil {
@@ -148,9 +230,15 @@ func parseForm(raw json.RawMessage) (*Form, error) {
 		Type, Title, Description string
 		Enum, EnumNames          []string
 		OneOf                    []struct{ Const, Title string }
-		Default                  any
-		Minimum, Maximum         *float64
-		MinLength, MaxLength     *float64
+		MinItems, MaxItems       *float64
+		Items                    struct {
+			Type         string
+			Enum         []string
+			AnyOf, OneOf []struct{ Const, Title string }
+		}
+		Default              any
+		Minimum, Maximum     *float64
+		MinLength, MaxLength *float64
 	}
 	if len(names) > 0 {
 		if err := json.Unmarshal(p.RequestedSchema.Properties, &props); err != nil {
@@ -183,6 +271,28 @@ func parseForm(raw json.RawMessage) (*Form, error) {
 			for _, o := range in.OneOf {
 				out.Choices = append(out.Choices, Choice{oneLine(o.Title), o.Const})
 			}
+		case "array":
+			low, high = in.MinItems, in.MaxItems
+			for _, v := range in.Items.Enum {
+				out.Choices = append(out.Choices, Choice{oneLine(v), v})
+			}
+			for _, o := range append(in.Items.AnyOf, in.Items.OneOf...) {
+				out.Choices = append(out.Choices, Choice{oneLine(o.Title), o.Const})
+			}
+			if len(out.Choices) == 0 {
+				return nil, errs.Errorf("a list without choices is not supported")
+			}
+			for i := range out.Choices {
+				out.Choices[i].Label = strings.ReplaceAll(out.Choices[i].Label, ", ", "; ")
+			}
+			if list, _ := in.Default.([]any); list != nil {
+				for _, c := range out.Choices {
+					if slices.Contains(list, any(c.value)) {
+						out.Defaults = append(out.Defaults, c.Label)
+					}
+				}
+			}
+			in.Default = nil
 		default:
 			return nil, errs.Errorf("a field of type %q is not supported", in.Type)
 		}
@@ -267,6 +377,9 @@ func (c *Client) result(ctx context.Context, m *message) (map[string]any, *rpcEr
 	if m.Method == "ping" {
 		return map[string]any{}, nil
 	}
+	if m.Method == "roots/list" {
+		return map[string]any{"roots": c.rootList()}, nil
+	}
 	if m.Method != "elicitation/create" {
 		return nil, &rpcError{Code: -32601, Message: "method not supported by client: " + m.Method}
 	}
@@ -293,7 +406,10 @@ func (c *Client) result(ctx context.Context, m *message) (map[string]any, *rpcEr
 	result := map[string]any{"action": "decline"}
 	if ask != nil {
 		if values, ok := ask(ctx, form); ok {
-			result["action"], result["content"] = "accept", values
+			result["action"] = "accept"
+			if form.Link == nil {
+				result["content"] = values
+			}
 		} else if ctx.Err() != nil {
 			result["action"] = "cancel"
 		}
@@ -311,6 +427,16 @@ func (c *Client) inbound(ctx context.Context, m *message, send func(*message)) b
 		go func() { send(c.answer(ctx, m)) }() // the call goes on meanwhile
 	case strings.HasSuffix(m.Method, "/list_changed"):
 		c.changed.Store(true)
+	case m.Method == "notifications/elicitation/complete":
+		raw, _ := json.Marshal(m.Params)
+		var p struct{ ElicitationID string }
+		_ = json.Unmarshal(raw, &p)
+		c.mu.Lock()
+		if done := c.links[p.ElicitationID]; done != nil {
+			delete(c.links, p.ElicitationID)
+			close(done)
+		}
+		c.mu.Unlock()
 	}
 	return true
 }

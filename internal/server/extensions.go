@@ -148,7 +148,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		entries = withEnv(entries, flag.Env)
 	}
 	config.BlockMCP(dir, entries, flag) // those of --mcp-config and --plugin-dir too
-	bound, statuses := x.mcp.Tools(ctx, entries, serverDir(dir))
+	bound, statuses := x.mcp.Tools(mcp.WithRoots(ctx, rootsFor(dir, md)), entries, serverDir(dir))
 	tools := make([]runtime.ExternalTool, 0, len(bound))
 	for _, b := range bound {
 		b := b
@@ -202,6 +202,25 @@ func (x *extensions) languages(ctx context.Context, rawDir string, md map[string
 		out.Servers = append(out.Servers, p.Languages...)
 	}
 	return out
+}
+
+// rootsFor are the folders that MCP servers are told about when they ask: the
+// project's and those added to it. The latest run or list decides.
+func rootsFor(dir string, md map[string]string) []string {
+	roots := []string{}
+	if dir == "" {
+		return roots
+	}
+	roots = append(roots, dir)
+	task := &core.Task{Metadata: md}
+	if perms, err := taskPermissionSettings(task); err == nil && perms != nil {
+		for _, d := range taskExtraDirs(task, perms) {
+			if !slices.Contains(roots, d) {
+				roots = append(roots, d)
+			}
+		}
+	}
+	return roots
 }
 
 // withEnv gives the servers the variables of --settings, for ${NAME} in
@@ -297,7 +316,7 @@ func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string) api.MCPL
 	if reconnect != "" {
 		x.mcp.Reconnect(entries, reconnect, serverDir(dir))
 	}
-	_, statuses := x.mcp.Tools(ctx, entries, serverDir(dir))
+	_, statuses := x.mcp.Tools(mcp.WithRoots(ctx, rootsFor(dir, map[string]string{ProjectDirKey: dir})), entries, serverDir(dir))
 	if statuses == nil {
 		statuses = []mcp.Status{}
 	}

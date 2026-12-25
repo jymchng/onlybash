@@ -130,7 +130,7 @@ func (t *sseTransport) readLoop(ctx context.Context) {
 	}
 	if resp.StatusCode >= 300 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		t.setErr(errs.Errorf("HTTP %d opening the event stream: %s", resp.StatusCode, strings.TrimSpace(string(body))))
+		t.setErr(refused(resp.StatusCode, errs.Errorf("HTTP %d opening the event stream: %s", resp.StatusCode, strings.TrimSpace(string(body)))))
 		return
 	}
 	ct := resp.Header.Get("Content-Type")
