@@ -289,7 +289,7 @@ func nestedIndex(ctx context.Context, start string) ([]Entry, bool) {
 	for _, p := range files {
 		if !listed[p] && nestedPath(p) {
 			listed[p] = true
-			list = append(list, Entry{Path: p, File: File{start, filepath.FromSlash(p), "Indexed"}})
+			list = append(list, Entry{Path: p, File: File{Root: start, Name: filepath.FromSlash(p), Scope: "Indexed"}})
 		}
 	}
 	sortEntries(list)
@@ -371,7 +371,7 @@ func ruleIndex(ctx context.Context, start, dir string, folders []string) []Entry
 				scope = up + "/"
 			}
 			out = append(out, Entry{
-				File: File{dir, name, "Indexed"}, Path: rel, Scope: scope,
+				File: File{Root: dir, Name: name, Scope: "Indexed"}, Path: rel, Scope: scope,
 				Description: description, folder: path.Join(up, folder),
 			})
 		}

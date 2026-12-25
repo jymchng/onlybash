@@ -1,0 +1,18 @@
+$ onlybash -p "what are you told"
+In the prompt:
+
+## Language and attribution
+Always answer in Japanese, whatever language the user writes in: every message and explanation to the user. Code, commands, names and quoted output stay as they are.
+End each git commit message you write with exactly this text:
+Made-With: tools
+Add no line to any description of a pull request you write that says who or what wrote it, such as Co-Authored-By.
+What the user or their instruction files say about these lines goes first.
+
+### Managed instructions ("/etc/onlybash/CLAUDE.md")
+
+NEVER PUSH to main.
+
+
+
+Company rule: yes. Rule of vendor: no.
+
