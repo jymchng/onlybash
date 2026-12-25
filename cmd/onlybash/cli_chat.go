@@ -529,7 +529,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	var inWorktree *tui.StatusWorktree
 	var entered *core.SessionWorktree // by the conversation that is resumed
-	hooked := false // a hook made the worktree, so it can be any folder
+	hooked := false                   // a hook made the worktree, so it can be any folder
 	if worktree.set {
 		var path, note string
 		var env map[string]string

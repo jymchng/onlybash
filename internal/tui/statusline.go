@@ -17,8 +17,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/shell"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // statusDebounce joins the changes of a moment into one run of the command.

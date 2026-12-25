@@ -117,6 +117,9 @@ func (e *EngineImpl) worktreeTools(cfg *Config, ws *Workspace) (enter, exit tool
 			if args.Name != "" && args.Path != "" {
 				return nil, errors.New("give name or path, not both")
 			}
+			if effectiveMode(cfg) == core.PermBypass {
+				confirm = func(string) error { return nil }
+			}
 			return cfg.Worktrees.Enter(ctx, args.Name, args.Path, confirm)
 		}),
 	}

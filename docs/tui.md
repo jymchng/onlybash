@@ -828,7 +828,7 @@ status line scripts read:
 | `exceeds_200k_tokens`, `permission_mode`, `vim.mode` | |
 | `prompt_cache` | `warm`, `ttl`, `expires_at`, `caching_observed`, `requests`, `hit_ratio`, `cache_write_tokens`; OnlyBash does not count misses |
 | `pr` | `number`, `url`, `review_state` of the branch's open pull request, asked with `gh` at most once a minute |
-| `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree` |
+| `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree`, and when the agent went into one |
 
 `rate_limits` and `agent` are never there. `COLUMNS` and `LINES` are the terminal's size.
 

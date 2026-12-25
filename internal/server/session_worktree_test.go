@@ -53,8 +53,8 @@ func (h *hookHarness) stored(id string) *core.Session {
 	return s
 }
 
-// results are what the tools of the last turn answered.
-func (h *hookHarness) results() string {
+// lastResults are what the tools of the last turn answered.
+func (h *hookHarness) lastResults() string {
 	reqs := h.fake.Requests()
 	var b strings.Builder
 	for _, m := range reqs[len(reqs)-1].Messages {
@@ -79,26 +79,26 @@ func TestConversationInAWorktree(t *testing.T) {
 	id := first.SessionID
 	wt := h.stored(id).Worktree
 	if wt == nil || wt.Path != tree || wt.From != h.project || wt.Branch != "worktree-try" || wt.Base == "" || !wt.Made {
-		t.Fatalf("%+v\n%s", wt, h.results())
+		t.Fatalf("%+v\n%s", wt, h.lastResults())
 	}
 	if first.Metadata[ProjectDirKey] != tree || first.Metadata[SettingsDirKey] != h.project {
 		t.Errorf("%v", first.Metadata)
 	}
 	for path, want := range map[string]bool{filepath.Join(tree, "b.txt"): true, filepath.Join(h.project, "b.txt"): false, filepath.Join(h.project, "wrong.txt"): false} {
 		if _, err := os.Stat(path); (err == nil) != want {
-			t.Errorf("%s: %v\n%s", path, err, h.results())
+			t.Errorf("%s: %v\n%s", path, err, h.lastResults())
 		}
 	}
 	h.turn(id, "two", auto) // the client still names the project
 	if data, _ := os.ReadFile(filepath.Join(tree, "where.txt")); strings.TrimSpace(string(data)) != tree {
-		t.Errorf("the next turn worked in %q\n%s", data, h.results())
+		t.Errorf("the next turn worked in %q\n%s", data, h.lastResults())
 	}
-	if got := h.results(); !strings.Contains(got, "in a worktree already") {
+	if got := h.lastResults(); !strings.Contains(got, "in a worktree already") {
 		t.Errorf("a worktree in a worktree: %s", got)
 	}
 	last := h.turn(id, "three", auto)
 	if _, err := os.Stat(filepath.Join(h.project, "back.txt")); err != nil || h.stored(id).Worktree != nil || last.Metadata[SettingsDirKey] != "" {
-		t.Errorf("%v %+v %v\n%s", err, h.stored(id).Worktree, last.Metadata, h.results())
+		t.Errorf("%v %+v %v\n%s", err, h.stored(id).Worktree, last.Metadata, h.lastResults())
 	}
 	if _, err := os.Stat(tree); err != nil {
 		t.Error("keep removed it")
@@ -122,10 +122,10 @@ func TestRemoveWorktree(t *testing.T) {
 			id := h.turn("", "one", map[string]string{"permission_mode": "bypassPermissions"}).SessionID
 			_, err := os.Stat(filepath.Join(h.project, ".onlybash", "worktrees", "try"))
 			if os.IsNotExist(err) != c.gone || (h.stored(id).Worktree == nil) != c.gone {
-				t.Errorf("gone %v, in %+v\n%s", os.IsNotExist(err), h.stored(id).Worktree, h.results())
+				t.Errorf("gone %v, in %+v\n%s", os.IsNotExist(err), h.stored(id).Worktree, h.lastResults())
 			}
-			if !c.gone && !strings.Contains(h.results(), "user's yes") {
-				t.Errorf("%s", h.results())
+			if !c.gone && !strings.Contains(h.lastResults(), "user's yes") {
+				t.Errorf("%s", h.lastResults())
 			}
 		})
 	}
@@ -137,7 +137,7 @@ func TestEnterByPath(t *testing.T) {
 	h := treeHarness(t, toolCalls(`enter_worktree {"path":"/"}`, `enter_worktree {"path":"PATH"}`),
 		toolCalls(`enter_worktree {"path":".onlybash/worktrees/here"}`, `exit_worktree {"action":"remove"}`), toolCalls("bash pwd"))
 	id := h.turn("", "one", nil).SessionID
-	if got := h.results(); strings.Count(got, "not a worktree of this repository") != 2 {
+	if got := h.lastResults(); strings.Count(got, "not a worktree of this repository") != 2 {
 		t.Errorf("%s", got)
 	}
 	tree := filepath.Join(h.project, ".onlybash", "worktrees", "here")
@@ -145,14 +145,56 @@ func TestEnterByPath(t *testing.T) {
 		t.Fatal(string(out))
 	}
 	h.turn(id, "two", nil)
-	if wt := h.stored(id).Worktree; wt == nil || wt.Path != tree || wt.Made || !strings.Contains(h.results(), "was there before") {
-		t.Fatalf("%+v %s", wt, h.results())
+	if wt := h.stored(id).Worktree; wt == nil || wt.Path != tree || wt.Made || !strings.Contains(h.lastResults(), "was there before") {
+		t.Fatalf("%+v %s", wt, h.lastResults())
 	}
 	if err := os.RemoveAll(tree); err != nil {
 		t.Fatal(err)
 	}
 	h.turn(id, "three", nil)
-	if h.stored(id).Worktree != nil || !strings.Contains(h.results(), h.project) {
-		t.Errorf("%+v %s", h.stored(id).Worktree, h.results())
+	if h.stored(id).Worktree != nil || !strings.Contains(h.lastResults(), h.project) {
+		t.Errorf("%+v %s", h.stored(id).Worktree, h.lastResults())
+	}
+}
+
+// A worktree that a hook made is removed by the WorktreeRemove hook, after the
+// person's yes; one that fails leaves the folder, and the conversation in it.
+func TestWorktreeRemoveHook(t *testing.T) {
+	for name, c := range map[string]struct {
+		cmd  string
+		yes  bool
+		gone bool
+	}{
+		"yes":   {`jq -r .worktree_path | xargs rm -r`, true, true},
+		"no":    {`jq -r .worktree_path | xargs rm -r`, false, false},
+		"fails": {`echo busy >&2; exit 1`, true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := exec.LookPath("jq"); err != nil {
+				t.Skip("no jq")
+			}
+			h := treeHarness(t, toolCalls(`enter_worktree {"name":"try"}`, "bash touch here", `exit_worktree {"action":"remove"}`))
+			tree := filepath.Join(filepath.Dir(h.project), "made-"+filepath.Base(h.project))
+			t.Cleanup(func() { _ = os.RemoveAll(tree) })
+			settings, _ := json.Marshal(map[string]any{"hooks": map[string]any{
+				"WorktreeCreate": []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": "mkdir '" + tree + "' && echo '" + tree + "'"}}}},
+				"WorktreeRemove": []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": c.cmd}}}},
+			}})
+			h.write(h.shared(), string(settings))
+			h.approve()
+			answer := "No"
+			if c.yes {
+				answer = "Yes"
+			}
+			task := h.submit("", "one", map[string]string{InteractiveKey: "true", "permission_mode": "bypassPermissions"})
+			if asked := answerAll(t, h.srv, task, answer); len(asked) != 1 || !strings.Contains(asked[0].Question, tree) {
+				t.Errorf("%+v", asked)
+			}
+			id := waitTask(t, h.srv, task).SessionID
+			_, err := os.Stat(tree)
+			if os.IsNotExist(err) != c.gone || (h.stored(id).Worktree == nil) != c.gone {
+				t.Errorf("gone %v, in %+v\n%s", os.IsNotExist(err), h.stored(id).Worktree, h.lastResults())
+			}
+		})
 	}
 }
