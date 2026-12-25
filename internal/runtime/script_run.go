@@ -230,6 +230,9 @@ func (s *scriptRun) queued(c script.Call) {
 	if s.agent == nil {
 		s.agent = map[int]int{}
 	}
+	if c.Phase == "" && len(s.workflow.Phases) > 0 {
+		c.Phase = s.workflow.Phases[0].Title // models list the phases and forget to begin the first
+	}
 	s.agent[c.ID] = len(s.info.Agents)
 	s.info.Agents = append(s.info.Agents, ScriptAgent{ID: c.ID, Label: agentLabel(c), Phase: c.Phase, State: agentQueued, Prompt: truncateRunes(c.Prompt, scriptText)})
 }

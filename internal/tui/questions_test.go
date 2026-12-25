@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -320,8 +321,36 @@ func TestUnsandboxedPromptHidesNothing(t *testing.T) {
 			t.Errorf("line too wide: %s", l)
 		}
 	}
-	if v = show("first\n" + strings.Repeat("x\n", 80) + "last"); !strings.Contains(v, "first") || !strings.Contains(v, "last") || !strings.Contains(v, "NOT SHOWN") || strings.Count(v, "\n") > 30 {
-		t.Errorf("%d lines:\n%s", strings.Count(v, "\n"), v)
+	var lines []string
+	for i := range 80 {
+		lines = append(lines, fmt.Sprintf("line %d;", i))
+	}
+	m := newModel(plainOpts())
+	m.width, m.height = 60, 30
+	pq := q(strings.Join(lines, "\n")+"\n\nThe agent says: Publish it.\n\nDo you want to proceed?", "Run outside the sandbox", false, "Yes, this once", "No")
+	pq["kind"], pq["action"] = core.QuestionPermission, "bash_unsandboxed"
+	mm, _ := m.handleEvent(questionEvent(pq))
+	m = *mm
+	read := ""
+	for range 30 {
+		v = m.View()
+		for _, w := range []string{"The agent says: Publish it.", "Do you want to proceed?", "1. Yes, this once"} {
+			if !strings.Contains(v, w) || strings.Count(v, "\n") > 30 {
+				t.Fatalf("missing %q, or %d lines:\n%s", w, strings.Count(v, "\n"), v)
+			}
+		}
+		if read += v; strings.Contains(v, "the end") {
+			break
+		}
+		if !strings.Contains(v, "pgdown to read on") {
+			t.Fatalf("it does not say that there is more:\n%s", v)
+		}
+		m = pressKeys(t, m, tea.KeyMsg{Type: tea.KeyPgDown})
+	}
+	for _, l := range lines {
+		if !strings.Contains(read, l) {
+			t.Errorf("%q cannot be read", l)
+		}
 	}
 }
 

@@ -151,6 +151,22 @@ func TestScriptRunsBesideTheConversation(t *testing.T) {
 	}
 }
 
+// A script that lists phases and does not begin the first has its agents there.
+func TestScriptFirstPhase(t *testing.T) {
+	src := `export const meta = {name: 'w', description: 'd', phases: [{title: 'One'}, {title: 'Two'}]}
+await agent('AGENT a')
+phase('Two')
+await agent('AGENT b')
+return 'x'`
+	for phases, want := range map[string]string{"": "One Two", ", phases: [{title: 'One'}, {title: 'Two'}]": " Two"} {
+		w := newWakeHarness(t, scriptModel(map[string]any{"script": strings.Replace(src, phases, "", 1)}, echo))
+		got := w.ended(waitTask(t, w.srv, w.start("", "go", withMode("bypassPermissions"))).SessionID)
+		if s := got.Agents[0].Phase + " " + got.Agents[1].Phase; s != want {
+			t.Errorf("without %q the agents are in %q, want %q", phases, s, want)
+		}
+	}
+}
+
 // The person sees the whole script and what it may start, and no agent runs
 // before the answer.
 func TestScriptAsks(t *testing.T) {

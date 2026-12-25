@@ -1,0 +1,34 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/work/proj
+
+❯ do phase
+
+● Workflow(tale)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 0s, used 1 tool
+
+● OK.
+
+✻ Brewed for 0s · 240 tokens · 1 workflow still running
+
+● Workflow "tale" finished · 2 agents · 0s · /workflows shows it
+
+Thought for 0s
+
+● OK.
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ✔ tale · completed · 2/2 agents · 0s · 240 tokens
+
+  ❯ ✔ Choose animal  1/1 agent
+    ✔ Write tale  1/1 agent
+
+  Result
+  OK.
+
+  ↑/↓ to select · enter for its agents · s to save its script · ← for all runs · esc to close
+
