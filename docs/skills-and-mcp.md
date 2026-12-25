@@ -420,7 +420,8 @@ These are read from the user, local and managed settings only, never from a
 project's shared `settings.json` or a `settings.local.json` that git tracks,
 or one in a folder [you have not trusted](configuration.md#trusting-a-folder).
 `onlybash mcp approve NAME` (or `/mcp approve
-NAME` in the TUI) writes the approval to the project's `settings.local.json`.
+NAME` in the TUI) writes the approval to the project's `settings.local.json`. A command
+of the agent [cannot approve](configuration.md#what-only-you-can-do).
 
 **An approval covers what the server is, not just its name.** When a commit
 changes its command, arguments, `env`, `cwd`, URL, headers or `headersHelper`, or a script of the

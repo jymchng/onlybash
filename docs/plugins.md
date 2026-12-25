@@ -52,6 +52,8 @@ onlybash plugin configure tools
 echo '{"url": "https://db.example", "token": null}' | onlybash plugin configure tools --values-stdin
 ```
 
+Only you can: [a command of the agent](configuration.md#what-only-you-can-do) is refused.
+
 `null` goes back to the default. Plain values are in your `~/.onlybash/settings.json`:
 
 ```json

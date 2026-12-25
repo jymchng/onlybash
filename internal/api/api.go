@@ -94,6 +94,8 @@ type Server struct {
 	// terminal opened. Optional.
 	cleanup func(context.Context) *core.CleanupPlan
 	viewed  func(sessionID string)
+	// purge serves /v1/purge. Optional.
+	purge func(ctx context.Context, path string, items []string) (*core.PurgePlan, error)
 	// daemon reports the build and activity and accepts a handover
 	// (PRD-052). Optional: a plain server has none.
 	daemon *DaemonControl

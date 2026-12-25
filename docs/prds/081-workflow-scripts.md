@@ -14,9 +14,9 @@ answers of all agents fill the conversation. Claude Code's saved workflows (`.cl
 
 ## Parts
 
-1. **The engine** (this part): `internal/workflow/script` runs a script; nothing in OnlyBash starts one yet.
-2. The tool, `/NAME`, approval, the progress view, stopping.
-3. Saving, resuming, plugins, `/deep-research`, the rest of W.
+1. **The engine**: `internal/workflow/script`.
+2. **Running one**: the tool, `/NAME`, approval, budget, the progress view, stopping. For its use see [workflows.md](../workflows.md).
+3. Not there yet: saving, pausing, resuming, plugins, `/deep-research`, the rest of W.
 
 ## The language
 
@@ -59,6 +59,31 @@ sessions along.
   there the engine has the person's rights, and only goja keeps a script from them.
 
 Another program could take the engine's place, as only the messages (`messages.go`) tie the two together.
+
+## Starting one
+
+| Rule | Why |
+| --- | --- |
+| Only the conversation starts a workflow, never its subagents | One question, one place to stop it |
+| The question has the whole script, the input, and how many agents may start | The person decides about what will run, not about a summary. The script that was shown is the one that runs, whatever the file says by then |
+| A file of a repository asks in every mode, bypass too, until its content was allowed; `-p` refuses it | As with hooks in OnlyBash: cloning a repository must not start anything. Claude Code asks for no such thing |
+| Auto mode asks before the first workflow, then the judge decides | W |
+| Agents go through the same delegator as the `task` tool, with the conversation's mode, rules and ceilings. A script has no option for the mode | A script never widens anything |
+| `agent()` works in the conversation's folder unless `isolation: 'worktree'` | W |
+| An answer that does not fit the `schema` after the reminders fails the call | W |
+
+## What it may cost
+
+Each reply of each agent, and of agents that those start, is counted when it arrives: against the limits of the turn that started the
+run (money, tokens, time), also when that turn is over, and against the limit of the session. At the limit the run and its agents stop.
+A model without a known price counts tokens only, as everywhere.
+
+## Leaving
+
+Nobody may pay for work that nobody sees. A run ends when a terminal leaves its conversation (`/exit`, `/clear`, `/resume`, `/stop`) and
+no other shows it within 5 seconds, and 60 seconds after the last terminal is gone without a word. A conversation in the background
+(`/background`) keeps its runs, and one of an API client that has no terminal does too: that client has to stop them. The end is noted in the
+conversation, without a turn. The daemon does not exit for being idle while a run goes on.
 
 ## Which goja
 

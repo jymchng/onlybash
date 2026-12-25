@@ -10,6 +10,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/workflow/script"
 )
 
 // Deny and ask rules about a call as a whole, checked before the tool runs
@@ -66,7 +67,7 @@ func callMatches(rule, tool, named string, args map[string]any) bool {
 	if !refusalCovers(strings.TrimSpace(name), tool) {
 		return false
 	}
-	byName := tool == "skill" || tool == "task"
+	byName := tool == "skill" || tool == "task" || tool == workflowToolName
 	if spec == "" || spec == "*" {
 		return byName // decide knows the tools that ask permission themselves
 	}
@@ -116,6 +117,13 @@ func calledName(tool string, args map[string]any) string {
 	case "task":
 		s, _ := args["agent_id"].(string)
 		return strings.TrimSpace(s)
+	case workflowToolName:
+		if s, _ := args["name"].(string); s != "" {
+			return strings.TrimPrefix(strings.TrimSpace(s), "/")
+		}
+		s, _ := args["script"].(string)
+		m, _ := script.ReadMeta(s)
+		return m.Name
 	}
 	return ""
 }
@@ -157,9 +165,22 @@ func (r *PermissionRules) asksToRead(part, root string) (ask, byPath bool) {
 	return true, d == ruleAsk
 }
 
+// asksInside reports whether an ask rule names only what a runner of the line
+// runs (sh -c 'rm x'). An answer for the runner is none about that.
+func (r *PermissionRules) asksInside(line, root string) bool {
+	inside := &commandLine{line: line, root: root}
+	seen := &commandLine{line: line, root: root, read: true, cmds: readCommands(line)}
+	return slices.ContainsFunc(r.Ask, func(rule string) bool {
+		return inside.matches(rule, "bash") && !seen.matches(rule, "bash") && !ruleMatches(rule, "bash", line, root, ruleAsk)
+	})
+}
+
 // answered reports whether "don't ask again" covers what the ask rules name in
 // a line. That it only reads is no answer.
 func (r *PermissionRules) answered(m *Modes, session, line, root string) (yes bool) {
+	if r.asksInside(line, root) {
+		return false
+	}
 	for _, s := range splitCommand(line) {
 		ask, byPath := r.asksToRead(s.text, root)
 		if p, _ := sessionPrefix(s.text); p != "" && !byPath && m.allowed(session, "bash:"+p) {
@@ -175,6 +196,12 @@ func (r *PermissionRules) answered(m *Modes, session, line, root string) (yes bo
 // names: keys and scope, which leave out what only reads, unless the rule is
 // about just that.
 func (r *PermissionRules) askedKeys(line, root string, keys []string, scope string) ([]string, string) {
+	if r.asksInside(line, root) {
+		if hasSubstitution(line) {
+			return nil, ""
+		}
+		return []string{exactLine + line}, scopeExact
+	}
 	var prefixes []string
 	reads, exact := true, false
 	for _, s := range splitCommand(line) {
@@ -220,7 +247,7 @@ func (e *EngineImpl) permitCall(ctx context.Context, cfg *Config, call model.Too
 	named := calledName(call.Name, args)
 	d, rule := cfg.Rules.decideCall(call.Name, named, args)
 	asked := cfg.Rules.asks(ctx, d, rule)
-	byName := call.Name == "skill" || call.Name == "task"
+	byName := call.Name == "skill" || call.Name == "task" || call.Name == workflowToolName
 	if byName {
 		d = hookedRule(ctx, d)
 	}
@@ -255,7 +282,7 @@ func (e *EngineImpl) permitCall(ctx context.Context, cfg *Config, call model.Too
 // asksItself are the tools whose calls go through permit.
 func asksItself(tool string) bool {
 	switch tool {
-	case "bash", "read", "write", "edit", viewImageName, "web_fetch", "web_search", "auto_memory":
+	case "bash", "read", "write", "edit", viewImageName, "web_fetch", "web_search", "auto_memory", workflowToolName:
 		return true
 	}
 	return false

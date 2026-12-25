@@ -15,6 +15,7 @@ type Switches struct {
 	AcceptRemoteSpawn bool // other hosts may start sessions here
 	ProjectWorkspace  bool // runs work in the client's folder
 	SubagentWorktrees bool // subagents get their own git worktree
+	Workflows         bool // workflow scripts run; off with disableWorkflows
 	SkillCommands     bool // a skill's !`command` lines run; off with disableSkillShellExecution
 	// SessionBudgetUSD is defaultSessionBudgetUsd, 0 for none. A project's
 	// file can only lower it. It also holds with an error: a broken file
@@ -43,7 +44,7 @@ func ReadSwitches(projectDir string, sources []string, flag ...*Settings) (Switc
 		return out, err
 	}
 	out := Switches{WebTools: true, SpawnSessions: true, AcceptRemoteSpawn: !envvar.Truthy("ONLYBASH_REFUSE_REMOTE_SPAWN"),
-		ProjectWorkspace: true, SubagentWorktrees: true, SkillCommands: true}
+		ProjectWorkspace: true, SubagentWorktrees: true, SkillCommands: true, Workflows: !envvar.Truthy("ONLYBASH_DISABLE_WORKFLOWS")}
 	out.narrow(st)
 	if projectDir == "" {
 		return out, nil
@@ -72,6 +73,7 @@ func (s *Settings) withoutSwitches(flag *Settings) {
 	for own, v := range map[**bool]*bool{
 		&s.WebTools: flag.WebTools, &s.SpawnSessions: flag.SpawnSessions, &s.ProjectWorkspace: flag.ProjectWorkspace,
 		&s.SubagentWorktrees: flag.SubagentWorktrees, &s.DisableSkillShellExecution: flag.DisableSkillShellExecution,
+		&s.DisableWorkflows: flag.DisableWorkflows,
 	} {
 		if v != nil {
 			*own = nil
@@ -94,6 +96,9 @@ func (w *Switches) narrow(st *Settings) {
 	}
 	if v := st.DisableSkillShellExecution; v != nil && *v {
 		w.SkillCommands = false
+	}
+	if v := st.DisableWorkflows; v != nil && *v {
+		w.Workflows = false
 	}
 	w.SessionBudgetUSD = lowerBudget(w.SessionBudgetUSD, st.DefaultSessionBudgetUSD)
 }
@@ -125,9 +130,17 @@ func (s *Settings) narrowSwitches(lower *Settings) []string {
 			keys = append(keys, f.key)
 		}
 	}
-	if own, below := s.DisableSkillShellExecution, lower.DisableSkillShellExecution; own != nil && !*own && below != nil && *below {
-		s.DisableSkillShellExecution = nil
-		keys = append(keys, "disableSkillShellExecution")
+	for _, f := range []struct {
+		key        string
+		own, below **bool
+	}{
+		{"disableSkillShellExecution", &s.DisableSkillShellExecution, &lower.DisableSkillShellExecution},
+		{"disableWorkflows", &s.DisableWorkflows, &lower.DisableWorkflows},
+	} {
+		if own, below := *f.own, *f.below; own != nil && !*own && below != nil && *below {
+			*f.own = nil
+			keys = append(keys, f.key)
+		}
 	}
 	return keys
 }

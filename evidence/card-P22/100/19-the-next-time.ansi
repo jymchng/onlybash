@@ -1,0 +1,32 @@
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash dev[0m[38;5;245m · standin-1
+/tmp/demo[39m
+
+[38;5;205m[48;5;236m❯ [39mPlease use a workflow for issues 12, 14 and 21 [49m
+
+[38;5;205m● [39mWorkflow
+  [38;5;245m⎿ [39m [38;5;245mRunning in the background (/workflows to watch)[39m
+
+[38;5;205m● [39mThe workflow runs in the background; its answer comes here.
+
+[38;5;42m●[39m Workflow "triage" finished
+
+[38;5;205m● [39mThe workflow is over. Its answer is in the notice above.
+
+[38;5;205m[48;5;236m❯ [39m/triage [12, 21] [49m
+
+[38;5;205m● [39mThe workflow triage runs now.
+
+[38;5;214m●[39m Workflow "triage" was stopped: the conversation was left while it ran; /background keeps one
+  running
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

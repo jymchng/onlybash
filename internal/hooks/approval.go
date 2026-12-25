@@ -136,6 +136,27 @@ func Decide(src Source, decision string) error {
 	})
 }
 
+// ProjectDecisions counts the decisions about the files of a project, and with
+// forget removes them, so that its hooks wait for a person again. in says
+// whether a folder belongs to it.
+func ProjectDecisions(in func(dir string) bool, forget bool) (n int, err error) {
+	s, err := readStore()
+	if err != nil {
+		return 0, err
+	}
+	for _, a := range s.Approvals {
+		if in(a.Project) {
+			n++
+		}
+	}
+	if n > 0 && forget {
+		err = changeStore(func(s *approvals) {
+			s.Approvals = slices.DeleteFunc(s.Approvals, func(a approval) bool { return in(a.Project) })
+		})
+	}
+	return n, err
+}
+
 // Revoke forgets the decision about src's file.
 func Revoke(src Source) error {
 	if src.Project == "" || src.File == "" {
@@ -196,4 +217,20 @@ func (a approval) changes(src Source) []string {
 		}
 	}
 	return out
+}
+
+// WasApproved reports whether the person approved exactly what src holds. An
+// approval store that cannot be read approves nothing.
+func WasApproved(src Source) bool {
+	s, err := readStore()
+	a, ok := s.find(src.Project, src.File)
+	return err == nil && ok && a.Decision == Approved && a.Hash == src.Hash
+}
+
+// WasDecided reports whether there is a decision about src's file, whatever it
+// held then.
+func WasDecided(src Source) bool {
+	s, _ := readStore()
+	_, ok := s.find(src.Project, src.File)
+	return ok
 }

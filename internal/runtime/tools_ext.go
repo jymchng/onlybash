@@ -219,6 +219,13 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		}
 		return cfg.Prompt, nil
 	}
+	if sk.Workflow {
+		text, err := e.typedWorkflow(ctx, cfg, sk.Name, args)
+		if err != nil {
+			return "", errs.Errorf("/%s: %w", sk.Name, err)
+		}
+		return skills.CommandMarks(sk.Name, args) + text, nil
+	}
 	cfg.skillEffort(sk)
 	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
 	if err != nil {

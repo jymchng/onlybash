@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/workflow/saved"
 )
 
 // ProjectDirKey is the task metadata key a client sets to its working
@@ -66,10 +67,45 @@ func (x *extensions) skills(projectDir string, flag *config.Settings) ([]skills.
 		return nil, append(problems, errs.Errorf("no skills are offered: %w", err))
 	}
 	found = skills.ApplyOverrides(found, overrides)
+	found = withWorkflows(found, x.offeredWorkflows(projectDir, flag))
 	if config.BundledSkillsOff(projectDir, flag) {
 		return found, problems
 	}
 	return skills.WithBundled(found, overrides), problems
+}
+
+// workflows are the saved workflow scripts of the person and of the project.
+func (x *extensions) workflows(projectDir string) ([]saved.Workflow, []error) {
+	if !x.localProjects {
+		return nil, nil
+	}
+	home, _ := os.UserHomeDir()
+	return saved.Discover([]string{config.Home(), filepath.Join(home, ".claude")}, config.ProjectFolders(projectDir))
+}
+
+func (x *extensions) offeredWorkflows(projectDir string, flag *config.Settings) []saved.Workflow {
+	if on, err := config.ReadSwitches(projectDir, nil, flag); err != nil || !on.Workflows {
+		return nil
+	}
+	found, _ := x.workflows(projectDir)
+	return found
+}
+
+// withWorkflows adds a command for each saved workflow. A skill of the same
+// name goes first.
+func withWorkflows(list []skills.Skill, all []saved.Workflow) []skills.Skill {
+	for _, w := range all {
+		if _, taken := skills.Find(list, w.Name); taken {
+			continue
+		}
+		scope := skills.ScopeUser
+		if w.Project != "" {
+			scope = skills.ScopeProject
+		}
+		list = append(list, skills.Skill{Name: w.Name, Description: w.Description, Dir: filepath.Dir(w.File), File: w.File,
+			Source: filepath.Dir(w.File), Scope: scope, UserInvocable: true, ArgumentHint: "[input]", Workflow: true})
+	}
+	return list
 }
 
 // serverDir is where stdio MCP servers run: the project, else home.

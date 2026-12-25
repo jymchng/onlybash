@@ -50,6 +50,7 @@ var commandFlags = map[string][]string{
 	"trust":   {"--hash", "--revoke"},
 	"usage":   {"--days", "--json"},
 	"cleanup": {"--dry-run", "--json"},
+	"purge":   {"--dry-run", "--yes", "--interactive", "--json"},
 }
 
 const (

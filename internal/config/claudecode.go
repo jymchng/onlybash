@@ -41,7 +41,7 @@ func init() {
 	disableBrowserExternalNavigation disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
-	disableWindowsBashCommandSplit disableWorkflows
+	disableWindowsBashCommandSplit
 	enableArtifact enableWorkflows enforceAnthropicSignIn
 	enforceAvailableModels externalEditorContext fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate
@@ -61,7 +61,7 @@ func init() {
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode terminalTitleFromRename tui ultracode
 	useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
-	workflowKeywordTriggerEnabled workflowSizeGuideline worktree wslInheritsWindowsSettings`) {
+	workflowKeywordTriggerEnabled workflowSizeGuideline wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}
 }

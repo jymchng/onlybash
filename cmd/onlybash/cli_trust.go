@@ -76,6 +76,9 @@ func trustFolder(args []string, in io.Reader, stdout, stderr io.Writer) (folder 
 		fmt.Fprintf(stderr, "onlybash trust: %v\n\n%s\n", err, trustUsage)
 		return "", exitUsage
 	}
+	if notForAgent(stderr, append([]string{"trust"}, withoutHash(args)...)...) {
+		return "", exitError
+	}
 	dir := fs.Arg(0)
 	if dir == "" {
 		dir = "."
@@ -264,7 +267,7 @@ func askAbout(dir string, background bool, stdout, stderr io.Writer) (ok bool, d
 	} else {
 		w = stderr
 	}
-	return mayStart(dir, background, in, w)
+	return mayStart(dir, background, personsInput(in), w)
 }
 
 // mayStart is askAbout with the person's answer from in; nil when nobody can
