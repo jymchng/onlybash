@@ -231,7 +231,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `PostToolUse`, `PostToolUseFailure` | partly | no `classifierContext` (`internal/runtime/more_hooks_test.go`) |
 | `PermissionRequest` | on purpose | cannot allow what an ask rule sends to you; no `updatedInput` or `updatedPermissions` |
 | `UserPromptSubmit`, `Stop`, `SubagentStop`, `PreCompact` | same | `internal/hooks/run_test.go` |
-| `SessionStart` | partly | runs with the first prompt; no `CLAUDE_ENV_FILE`, `initialUserMessage`, `watchPaths`, `reloadSkills` |
+| `SessionStart` | partly | runs with the first prompt; no `CLAUDE_ENV_FILE`, `initialUserMessage`, `reloadSkills` |
 | `SessionEnd`, `StopFailure` | same | four error names never come ([Hooks](configuration.md#hooks)) |
 | `Notification` | partly | four of the fourteen kinds; the others belong to things OnlyBash does not have |
 | `SubagentStart`, `PostCompact`, `PermissionDenied`, `UserPromptExpansion` | same | `internal/hooks/more_events_test.go`, `internal/runtime/more_hooks_test.go` |
@@ -241,7 +241,11 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `Interrupt` | partly | the source is always `user`, not another session or the system; no `rewind` (`internal/server/model_switch_test.go`) |
 | `PreModelSwitch`, `PostModelSwitch` | partly | for `/model` and the API, once the conversation had a turn; `allow` does not skip the question about the cache; no `auto` or `resume` (`internal/server/model_switch_test.go`) |
 | `TaskCreated`, `TaskCompleted` | partly | not when a teammate ends its turn with open tasks (`internal/runtime/more_hooks_test.go`) |
-| `Setup`, `PreSkillShellCommand`, `MessageDisplay`, `TeammateIdle`, `ConfigChange`, `DirectoryAdded`, `FileChanged`, `WorktreeCreate`, `WorktreeRemove`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported; P20 |
+| `FileChanged` | partly | from the first prompt, looked at once a second; no `CLAUDE_ENV_FILE` (`internal/server/hook_watch_test.go`) |
+| `ConfigChange` | partly | a block is told, but cannot keep the old settings (`internal/server/hook_watch_test.go`) |
+| `WorktreeCreate` | same | `--worktree`, subagents, background sessions (`internal/server/hook_watch_test.go`, `internal/hooks/more_events_test.go`) |
+| `WorktreeRemove` | on purpose | never happens: OnlyBash removes only worktrees that it made with git; listed as unsupported with that reason |
+| `Setup`, `PreSkillShellCommand`, `MessageDisplay`, `TeammateIdle`, `DirectoryAdded`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported |
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
@@ -466,7 +470,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P17 | PDF files and notebooks |
 | P18 | small flags, settings and memory files |
 | P19 | bundled skills: `/simplify`, `/verify`, `/batch` and others |
-| P20 | the hooks `FileChanged`, `ConfigChange`, `WorktreeCreate`, `WorktreeRemove` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |
 | P23 | language servers, editors, PowerShell, pull requests |

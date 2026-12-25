@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -86,6 +87,11 @@ func TestWorktreeCreateHook(t *testing.T) {
 	}{{"made", "", true}, {"fails", "echo no space >&2; exit 1", true}, {"not approved", "", false}} {
 		t.Run(c.name, func(t *testing.T) {
 			h := newHookHarness(t, texts(4))
+			for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "--allow-empty", "-m", "x"}} {
+				if out, err := exec.Command("git", append([]string{"-C", h.project}, args...)...).CombinedOutput(); err != nil {
+					t.Fatal(string(out))
+				}
+			}
 			place := filepath.Join(filepath.Dir(h.mark), "wt")
 			cmd := c.cmd
 			if cmd == "" {

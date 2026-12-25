@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"reflect"
@@ -123,6 +124,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		(opts.Isolation == "worktree" || on.SubagentWorktrees) {
 		id := strings.ToLower(childID)
 		session, serr := d.exec.srv.Store.GetSession(ctx, d.parent.SessionID)
+		if errors.Is(serr, store.ErrNotFound) {
+			session, serr = &core.Session{ID: d.parent.SessionID}, nil
+		}
 		if serr != nil {
 			return "", serr
 		}

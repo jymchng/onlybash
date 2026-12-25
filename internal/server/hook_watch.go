@@ -242,8 +242,8 @@ func (e *Executor) fileChanged(ctx context.Context, w *hookWatch, run *hooks.Run
 		return
 	}
 	if out.Decision == hooks.Block && c.source != "" && c.source != "policy_settings" {
-		emit("hook.finished", map[string]any{"event": event, "outcome": "block", "message": "A ConfigChange hook does not want the change of " + termtext.Printable(c.path) +
-			". OnlyBash cannot keep the old settings: the change counts from the next turn. Undo it in the file."})
+		emit("hook.finished", map[string]any{"event": event, "outcome": "block", "message": "it refuses the change of " + termtext.Printable(c.path) +
+			". OnlyBash cannot keep the old settings: undo the change in the file, or it counts from the next turn."})
 	}
 	if out.Watch != nil {
 		w.watch(*out.Watch)
