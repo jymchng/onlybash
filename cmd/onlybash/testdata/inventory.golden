@@ -163,6 +163,7 @@ settings:
   mcpServers{}..args[]
   mcpServers{}..args[].
   mcpServers{}..auth
+  mcpServers{}..bareElicitationCapability
   mcpServers{}..command
   mcpServers{}..cwd
   mcpServers{}..disabled
