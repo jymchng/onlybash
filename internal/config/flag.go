@@ -46,12 +46,14 @@ var flagUses = map[string]flagUse{
 	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask, "disabledMcpServers": flagTask,
 	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
 	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask, "disableBundledSkills": flagTask,
+	"language": flagTask, "attribution": flagTask, "includeCoAuthoredBy": flagTask, "claudeMdExcludes": flagTask, "bashOutputMaxChars": flagTask,
 	"env": flagTask, "hooks": flagTask, // see PersonalKeys
 
 	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient, "modelSettings": flagClient,
 	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient,
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
-	"localModelDetection": flagClient, "spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "showTurnDuration": flagClient,
+	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "fileSuggestion": flagClient,
+	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "showTurnDuration": flagClient,
 	"timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "emojiCompletionEnabled": flagClient,
 	"syntaxHighlightingDisabled": flagClient,
 
@@ -64,7 +66,7 @@ var flagUses = map[string]flagUse{
 	"allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon,
 
 	"$comment": flagNote, "$schema": flagNote,
-	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, // managed settings only
+	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, "claudeMd": flagNote, // managed settings only
 }
 
 var ownFlag atomic.Pointer[Settings]

@@ -178,9 +178,9 @@ your user settings instead.
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution` | Only `true`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
-| `outputStyle` | Only in a repository you trust. |
+| `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -292,6 +292,13 @@ onlybash trust --revoke             # forget the answer
   "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
   "vimInsertModeRemaps": {"jj": "<Esc>"}, // two keys that leave vim's INSERT mode; user settings only
   "outputStyle": "default",           // how the model answers: default, Proactive, Concise, Explanatory, Learning or your own (docs/output-styles.md)
+  "language": "Japanese",             // the language of the answers, by any name
+  "attribution": {"commit": "Made-With: tools", "pr": ""}, // the last lines of commits and pull requests; "" or false: none
+  "claudeMdExcludes": ["**/vendor/**/CLAUDE.md"], // instruction files to leave out (see Project memory)
+  "companyAnnouncements": ["Read docs.example.com first"], // one of them shows when the TUI starts
+  "respectGitignore": true,            // false: the files after @ include those that .gitignore names
+  "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
+  "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
   "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // these eight: tui.md#screen-settings
   "spinnerTipsEnabled": true,
@@ -775,7 +782,7 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 `/model` in the TUI lists every provider with its models underneath: providers
 that are ready first, each one's live model list (when `discoverModels` is on)
 or its `models`. Providers that still need a key or a sign-in are collapsed to
-one line saying what they need. Type to filter, ↑/↓ to select. Enter saves the
+one line saying what they need. Type to filter (`/model haiku` starts with a filter), ↑/↓ to select. Enter saves the
 provider and model as the default for new sessions (user settings) and applies
 them to the conversation on screen; Tab switches the scope to this session
 only (or ctrl+s applies to this session only at once), which stores the choice
@@ -1133,6 +1140,17 @@ What it costs: 39 kB of instructions are about 9,800 tokens in every request of 
 model, at four bytes a token. They are at the start of the prompt, so after the first request
 a provider with prompt caching reads them from the cache, at Anthropic for a tenth
 of the price.
+
+**From the administrator.** `CLAUDE.md` in the folder of the managed settings
+(`/etc/onlybash/CLAUDE.md` on Linux) and the text of `claudeMd` in the managed settings
+come before all other instructions. When the room is short, they are placed first. No
+setting and no agent file leaves them out; `--bare` and `--safe-mode` start without any
+instruction file, these included.
+
+**Leaving files out.** `claudeMdExcludes` lists absolute paths and globs (`**` stands for
+any number of folders) of instruction files, rules and [scoped
+instructions](#scoped-instructions) that are not loaded. A file behind a link is matched
+under both names. The lists of all settings files count together, except a committed one.
 
 A file that is there twice, as a link or a hard link, is loaded once. HTML
 comments that start a line (`<!-- for maintainers -->`) are left out, unless they
@@ -2024,6 +2042,11 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `disabledMcpServers` | other servers that are off, by name: `/mcp disable` writes it |
 | `skillOverrides` | the same |
+| `language` | the same; it holds for the conversation, not for subagents, which answer the model |
+| `attribution`, `includeCoAuthoredBy` | OnlyBash adds no line of its own, so unset leaves it to the model; a text or `""` is an instruction to the model, not a check. `sessionUrl` is accepted and means nothing here |
+| `claudeMd`, `claudeMdExcludes` | the same ([Project memory](#project-memory)) |
+| `companyAnnouncements`, `respectGitignore`, `fileSuggestion` | the same |
+| `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | the same ([Screen settings](tui.md#screen-settings)); `syntaxHighlightingDisabled` has nothing to turn off |

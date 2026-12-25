@@ -395,17 +395,17 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if core.IsWakeInput(cfg.Prompt) {
 		shown.Text = "" // nobody typed it
 	}
-	if cfg.Shells != nil && cfg.Session != nil {
-		// Background shells that ended since the last turn, as Claude Code
-		// tells the model.
-		if n := cfg.Shells.takeNotices(cfg.Session.ID, true); len(n.texts) > 0 {
-			prompt = noticeMessage(n.texts) + "\n\n" + prompt
-			shown.Notices = n.rows
-		}
-	}
 	taskID := ""
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
+	}
+	if cfg.Shells != nil && cfg.Session != nil {
+		// Background shells that ended since the last turn, as Claude Code
+		// tells the model.
+		if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, true); len(n.texts) > 0 {
+			prompt = noticeMessage(n.texts) + "\n\n" + prompt
+			shown.Notices = n.rows
+		}
 	}
 	files, block, pictures := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
 	if berr := e.interruption(runCtx, st); berr != nil {
@@ -589,7 +589,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return finalize(err)
 		}
 
-		if n := int(resp.Usage.InputTokens + resp.Usage.CacheRead + resp.Usage.OutputTokens); n > 0 {
+		if n := int(promptAndReply(resp.Usage)); n > 0 {
 			st.contextTokens = n
 		} else {
 			st.contextTokens = EstimateTokens(len(req.System) + tr.Size() + tr.ImageBytes() + len(resp.Message.Content))
@@ -641,7 +641,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if len(resp.Message.ToolCalls) == 0 && cfg.Shells != nil && cfg.Session != nil {
 			// Something ended during this last call: tell the model and go
 			// on rather than finish without it.
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, false); len(n.texts) > 0 {
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 				continue
 			}
@@ -651,7 +651,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
 			// answer.
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, false); len(n.texts) > 0 {
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 				continue
 			}
@@ -802,7 +802,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
 		if stopErr == nil && !finished && cfg.Shells != nil && cfg.Session != nil {
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, true); len(n.texts) > 0 {
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, true); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 			}
 			// Messages the user typed meanwhile: at the tool boundary, as
@@ -941,6 +941,9 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		}
 		if taskSchema(cfg) != nil {
 			prompt += "\nThe user wants the result in a set format: when the task is done, call " + structuredToolName + " with the result as its parameters. That call ends the run.\n"
+		}
+		if cfg.Writing != "" {
+			prompt += "\n## Language and attribution\n" + cfg.Writing + "\n"
 		}
 		if ap := strings.TrimSpace(cfg.Task.Metadata["append_system_prompt"]); ap != "" {
 			prompt += "\n" + ap + "\n"
@@ -1756,7 +1759,11 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		out = safeDispatch(ctx, cfg, st, call)
 	}
 	took := watch().Milliseconds()
-	payload := capToolPayload(out.encode(), e.toolOutputBudget(cfg))
+	most := e.toolOutputBudget(cfg)
+	if call.Name == "bash" && cfg.BashOutput > 0 {
+		most = 2*cfg.BashOutput + 4096 // its output is cut already; here it is JSON
+	}
+	payload := capToolPayload(out.encode(), most)
 	own := payload // what follows it is not the tool's
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)
@@ -1809,7 +1816,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	more, output := e.postToolUse(ctx, cfg, st, call, out, took)
 	if output != nil {
 		after := strings.TrimPrefix(payload, strings.TrimSuffix(own, "}"))
-		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), e.toolOutputBudget(cfg)), "}") + after
+		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), most), "}") + after
 		out.images = nil // they show the output too
 	}
 	notes = append(notes, more...)

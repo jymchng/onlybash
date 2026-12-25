@@ -110,8 +110,8 @@ func (e *EngineImpl) commandRequest(cfg *Config, ws *Workspace, command string, 
 	if limit, ok := envvar.Millis("BASH_MAX_TIMEOUT_MS"); ok && limit > 0 && timeout > limit {
 		timeout = limit // the most the model may ask for (Claude Code's variable)
 	}
-	maxOut := int64(e.toolOutputBudget(cfg) * 4)
-	if n, ok := envvar.Int("BASH_MAX_OUTPUT_LENGTH"); ok && n > 0 {
+	maxOut := int64(e.bashOutputBudget(cfg) * 4)
+	if n, ok := envvar.Int("BASH_MAX_OUTPUT_LENGTH"); ok && n > 0 && cfg.BashOutput == 0 {
 		maxOut = int64(n)
 	}
 	return sandbox.ExecRequest{Command: shellCommand(command), Dir: ws.Workspace, Timeout: timeout, MaxOutput: maxOut}
@@ -131,14 +131,14 @@ func (e *EngineImpl) runCommand(ctx context.Context, cfg *Config, ws *Workspace,
 				return errorResult("command denied by sandbox: %v", err)
 			}
 			if ctx.Err() != nil {
-				return interruptedResult(ctx, res, e.toolOutputBudget(cfg))
+				return interruptedResult(ctx, res, e.bashOutputBudget(cfg))
 			}
 			return errorResult("command could not be run: %v", err)
 		}
 		if res == nil {
 			res = &sandbox.ExecResult{}
 		}
-		r = bashResult(res, e.toolOutputBudget(cfg))
+		r = bashResult(res, e.bashOutputBudget(cfg))
 	}
 	noteSandbox(cfg, &r, req.Unsandboxed, req.ReadOnly)
 	return r
@@ -253,14 +253,14 @@ func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandb
 	if ctx.Err() != nil {
 		return interruptedResult(ctx, nil, 0)
 	}
-	sh := cfg.Shells.startWatched(sessionID, taskID, toolCallIDFrom(ctx), desc, cfg.Executor, req, background, notify, spillDir, e.toolOutputBudget(cfg))
+	sh := cfg.Shells.startWatched(sessionID, taskID, toolCallIDFrom(ctx), desc, cfg.Executor, req, background, notify, spillDir, e.bashOutputBudget(cfg))
 	if background {
 		if ctx.Err() != nil {
 			// Stopped as it started: who stopped the turn may have looked for
 			// its background commands before this one was there to be seen.
 			cfg.Shells.markNotified(sh.info.ID)
 			cfg.Shells.Kill(sh.info.ID)
-			return interruptedResult(ctx, sh.result, e.toolOutputBudget(cfg))
+			return interruptedResult(ctx, sh.result, e.bashOutputBudget(cfg))
 		}
 		return toolResult{Data: map[string]any{
 			"shell_id":   sh.info.ID,
@@ -319,11 +319,11 @@ wait:
 				res = &sandbox.ExecResult{}
 			}
 			res.TimedOut, res.ExitCode = true, -1
-			return bashResult(res, e.toolOutputBudget(cfg))
+			return bashResult(res, e.bashOutputBudget(cfg))
 		case <-ctx.Done():
 			cfg.Shells.Kill(sh.info.ID)
 			sendTail()
-			return interruptedResult(ctx, sh.result, e.toolOutputBudget(cfg))
+			return interruptedResult(ctx, sh.result, e.bashOutputBudget(cfg))
 		}
 	}
 	if sh.err != nil {
@@ -339,7 +339,7 @@ wait:
 	cfg.Shells.mu.Lock()
 	path := sh.info.OutputPath
 	cfg.Shells.mu.Unlock()
-	return bashResultAt(res, e.toolOutputBudget(cfg), path)
+	return bashResultAt(res, e.bashOutputBudget(cfg), path)
 }
 
 type shellArgs struct {

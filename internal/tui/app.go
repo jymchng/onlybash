@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"os"
 	"strconv"
@@ -348,6 +349,8 @@ type model struct {
 	vim *vimPrompt
 	// mentionCache holds the last @ filter's file rows (PRD-050).
 	mentionCache *mentionFileCache
+	// suggest is the state of the fileSuggestion command.
+	suggest fileSuggestions
 
 	// Animation state: the glyph advances on a timer while the display verb
 	// persists for a few seconds, matching the captured reference.
@@ -471,6 +474,9 @@ func (m *model) setUp(o *Options) {
 	m.histPos = -1
 	m.inputHistory = loadInputHistory(o.HistoryFile, m.historyProject())
 	m.history = append(m.history, headerMarker)
+	if n := len(o.Announcements); n > 0 {
+		m.history = append(m.history, announcement(m.styles, o.Announcements[rand.IntN(n)]))
+	}
 	if o.JustUpdated {
 		if n := updateNotice(m.styles, o.UpdatedFrom, o.Version); n != "" {
 			m.history = append(m.history, n)
@@ -711,6 +717,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if hold := m.settleQuestion(); hold != nil {
 		cmd = tea.Batch(cmd, hold)
+	}
+	if ask := m.suggestFiles(); ask != nil {
+		cmd = tea.Batch(cmd, ask)
 	}
 	m.reclaimPosted()
 	if m.canDrainQueue() {
@@ -1735,6 +1744,14 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case hubRefreshMsg:
 		return m, m.loadHub(true)
+
+	case suggestedFilesMsg:
+		m.suggest.running = false
+		m.suggest.query, m.suggest.files = msg.query, msg.files
+		if n := len(m.mentionTargets(activeToken(m.input.Value()))); m.mentionSel >= n {
+			m.mentionSel = 0
+		}
+		return m, nil
 
 	case agentsLoadedMsg:
 		// The command goroutine did the scans (PRD-006); Update only

@@ -679,6 +679,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if bare && !namesWebTool(task.Metadata["tools"]) {
 		cfg.NoWeb = true // --bare leaves the web tools out unless --tools names them
 	}
+	if s.ext != nil && s.ext.localProjects {
+		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
+		cfg.Writing, cfg.BashOutput = config.WritingInstructions(dir, depth > 0, flag), config.BashOutputLimit(dir, flag)
+	}
 	if s.ext != nil && s.ext.localProjects && custom {
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
 		cfg.MemoryFiles, cfg.AutoMemory, err = config.ProjectMemory(dir, flag)

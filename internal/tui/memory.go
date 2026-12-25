@@ -57,7 +57,7 @@ func (m *model) openMemory() {
 		if about != "" {
 			p.about[len(p.files)] = about
 		}
-		if about != "" || err == nil && info.Mode().IsRegular() {
+		if about != "" || f.Text != "" || err == nil && info.Mode().IsRegular() {
 			p.files = append(p.files, f)
 		} else if errors.Is(err, fs.ErrNotExist) && f.Name == "ONLYBASH.md" &&
 			(f.Scope == "User" || f.Root == base) {

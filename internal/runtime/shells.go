@@ -129,6 +129,10 @@ type Shells struct {
 	agentNotes map[string]int
 	// sessionNotes are the sessions with notes from NotifyWake.
 	sessionNotes map[string]bool
+	// messages are what other agents wrote to a session and no turn has read;
+	// replies are the Reply of those a turn has read, by turn.
+	messages map[string][]*SessionMessage
+	replies  map[string][]map[string]string
 }
 
 // SetOnNotice installs fn, called (without the registry's lock) when a
@@ -564,13 +568,15 @@ func (r *Shells) Background(taskID string) int {
 // TakeNotices returns, once each, the notices for a session's background
 // shells that have ended or printed lines they watch for, in Claude Code's
 // words.
-func (r *Shells) TakeNotices(sessionID string) []string { return r.takeNotices(sessionID, true).texts }
+func (r *Shells) TakeNotices(sessionID string) []string {
+	return r.takeNotices(sessionID, "", true).texts
+}
 
 // TakeEndNotices is TakeNotices without the matches of commands still
 // running: a turn about to finish takes only these, or a command that keeps
 // matching would keep it from ever ending. The others wake the session.
 func (r *Shells) TakeEndNotices(sessionID string) []string {
-	return r.takeNotices(sessionID, false).texts
+	return r.takeNotices(sessionID, "", false).texts
 }
 
 // notices are texts for the model, and the rows that a person sees of them.
@@ -591,7 +597,8 @@ func (n notices) entry(at time.Time) TranscriptEntry {
 	return TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(n.texts), Timestamp: at, Shown: &core.Shown{Notices: n.rows}}
 }
 
-func (r *Shells) takeNotices(sessionID string, matches bool) notices {
+// takeNotices takes them for turn, "" for none in particular.
+func (r *Shells) takeNotices(sessionID, turn string, matches bool) notices {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var ended, printed []*shell
@@ -622,6 +629,7 @@ func (r *Shells) takeNotices(sessionID string, matches bool) notices {
 	if n := r.notes[sessionID]; n != nil {
 		out.texts, out.rows = append(out.texts, n.texts...), append(out.rows, n.rows...)
 	}
+	r.readMessages(sessionID, turn, &out)
 	delete(r.notes, sessionID)
 	delete(r.agentNotes, sessionID)
 	delete(r.sessionNotes, sessionID)
@@ -742,7 +750,7 @@ func (r *Shells) WaitAgents(ctx context.Context, sessionID string) bool {
 		return false
 	}
 	r.mu.Lock()
-	if r.notes[sessionID] != nil {
+	if r.notes[sessionID] != nil || len(r.messages[sessionID]) > 0 {
 		r.mu.Unlock()
 		return true
 	}
