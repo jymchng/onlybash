@@ -103,6 +103,8 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `DISABLE_TELEMETRY` | same name | no telemetry (OnlyBash sends none; accepted) |
 | `DO_NOT_TRACK` | same name | same as DISABLE_TELEMETRY |
 | `DISABLE_ERROR_REPORTING` | same name | no error reporting (OnlyBash sends none; accepted) |
+| `ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC` | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | do not ask gh for the branch's pull request (the footer and --from-pr) |
+| `FORCE_HYPERLINK` | same name | `0` shows the pull request in the footer without a link |
 | `DISABLE_COST_WARNINGS` | same name | no cost warnings (OnlyBash shows none; accepted) |
 | `ONLYBASH_HOME` | (OnlyBash's own) | per-user directory (default ~/.onlybash) |
 | `ONLYBASH_PROVIDER` | (OnlyBash's own) | active provider (a key of providers, or an alias) |
@@ -286,7 +288,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_MOUSE` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_MOUSE_CLICKS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_MTLS_RELOAD_ON_STALE_CONNECTION` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
-| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | ✅ `ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC`: do not ask gh for the branch's pull request (the footer and --from-pr) |
 | `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_NOTIFICATION_PRESENCE_CHECK` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -515,7 +517,7 @@ OnlyBash does with it.
 | `ENABLE_PROMPT_CACHING_1H_BEDROCK` | — deprecated in Claude Code |
 | `ENABLE_TOOL_SEARCH` | — set toolLoading for each MCP server instead |
 | `FORCE_AUTOUPDATE_PLUGINS` | — plugins never update by themselves |
-| `FORCE_HYPERLINK` | — terminal behaviour of Claude Code's own UI |
+| `FORCE_HYPERLINK` | ✅ read as is: `0` shows the pull request in the footer without a link |
 | `FORCE_PROMPT_CACHING_5M` | ✅ read as is: force the 5-minute cache lifetime (wins over the others) |
 | `HTTP_PROXY` | ✅ read as is: proxy for requests to http:// addresses, and to https:// ones when HTTPS_PROXY is not set (docs/network.md) |
 | `HTTPS_PROXY` | ✅ read as is: proxy for requests to https:// addresses: http://HOST:PORT or http://USER:PASSWORD@HOST:PORT; lower case works too |
@@ -567,4 +569,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-71 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+73 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

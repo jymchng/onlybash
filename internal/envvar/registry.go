@@ -142,6 +142,8 @@ var Vars = []Var{
 	{"DISABLE_TELEMETRY", "DISABLE_TELEMETRY", "no telemetry (OnlyBash sends none; accepted)"},
 	{"DO_NOT_TRACK", "DO_NOT_TRACK", "same as DISABLE_TELEMETRY"},
 	{"DISABLE_ERROR_REPORTING", "DISABLE_ERROR_REPORTING", "no error reporting (OnlyBash sends none; accepted)"},
+	{"ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "do not ask gh for the branch's pull request (the footer and --from-pr)"},
+	{"FORCE_HYPERLINK", "FORCE_HYPERLINK", "`0` shows the pull request in the footer without a link"},
 	{"DISABLE_COST_WARNINGS", "DISABLE_COST_WARNINGS", "no cost warnings (OnlyBash shows none; accepted)"},
 
 	// OnlyBash's own.
@@ -252,7 +254,6 @@ var notApplicable = map[string]string{
 	"SLASH_COMMAND_TOOL_CHAR_BUDGET":     "skills are listed whole",
 	"TASK_MAX_OUTPUT_LENGTH":             "removed in Claude Code",
 	"IS_DEMO":                            "no demo mode",
-	"FORCE_HYPERLINK":                    "terminal behaviour of Claude Code's own UI",
 	"CLAUDECODE":                         "set by Claude Code for its own commands",
 	"CLAUDE_CODE_SESSION_ID":             "set by Claude Code for its own commands",
 	"CLAUDE_CODE_MESSAGING":              "set by Claude Code for its own commands",

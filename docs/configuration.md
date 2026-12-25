@@ -2339,6 +2339,12 @@ matcher guards it (the matcher `view_image` works too). A hook that fails
 in another way (another exit code, a timeout) is a warning and the action
 goes ahead, unless it sets `"onFailure": "block"`.
 
+**PowerShell.** `"shell": "powershell"` has PowerShell read the command: `pwsh`, or
+`powershell.exe` where Windows has no other. It starts without your profile, and with the
+execution policy `Bypass` for this process. Name a script as
+`"& \"$env:CLAUDE_PROJECT_DIR\\hooks\\check.ps1\""`; `${CLAUDE_PROJECT_DIR}` works too, and
+`$CLAUDE_PROJECT_DIR` is empty there. Without PowerShell the hook is listed as unsupported.
+
 **Different from Claude Code:** the approval, in `-p` too; `PermissionRequest`
 cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
 the environment above; `enableHooks`; redirects of an HTTP hook, and a project's

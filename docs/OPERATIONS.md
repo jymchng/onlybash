@@ -268,7 +268,7 @@ a slow or busy machine does not fail them. `-short` skips them.
 | SSE delivery of an appended event | pushed: arrives with every timer at one hour | push, ms | PRD-002 |
 | Git processes that keep a turn's snapshots | 2: one before, one after | 2 (3 until card #357) | start of a turn |
 | Best of five starts: `version`, `-p` with a stand-in model | 2 s, 6 s (`TestStartupCeiling`, e2e) | see below | a start that waits for something |
-| Binary size, linux/amd64 | ≤ 21,000,000 B | 19,550,368 B | PRD-036 |
+| Binary size, linux/amd64 | ≤ 30,000,000 B | 28,962,978 B | PRD-036, PRD-081 |
 
 **Start-up** (card #357: linux/amd64, 9 runs each, a shared machine with a load
 of 9 to 10; the times vary by a factor of two and more, so read them as a size):
