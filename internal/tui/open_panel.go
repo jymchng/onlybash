@@ -47,6 +47,8 @@ func (m *model) openPanel() (panel, bool) {
 		return panel{(*model).handlePluginKey, (*model).renderPluginSheet}, true
 	case m.skillsPanel != nil:
 		return panel{(*model).handleSkillsKey, (*model).renderSkillsSheet}, true
+	case m.runs != nil:
+		return panel{(*model).handleRunsKey, (*model).renderRunsSheet}, true
 	case m.bg != nil:
 		return panel{(*model).handleBackgroundKey, (*model).renderBackgroundSheet}, true
 	case m.info != nil:

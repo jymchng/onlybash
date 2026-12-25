@@ -274,6 +274,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
+	cfg.meter = st.meter
 	styleNotice := st.openStyle()
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
@@ -1370,6 +1371,8 @@ func resultSummary(tool string, out toolResult) string {
 	case "shell_output":
 		state, _ := out.Data["state"].(string)
 		return "Shell " + state
+	case workflowToolName:
+		return "Running in the background (/workflows to watch)"
 	case "kill_shell":
 		msg, _ := out.Data["message"].(string)
 		return msg
@@ -1526,6 +1529,9 @@ func commandPreview(tool, rawArgs string) string {
 		if n, _ := args["name"].(string); n != "" {
 			return n
 		}
+	}
+	if tool == workflowToolName {
+		return calledName(tool, args)
 	}
 	if p := spawnPreview(tool, args); p != "" {
 		return p

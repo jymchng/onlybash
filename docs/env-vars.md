@@ -89,6 +89,8 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_IN_COMMAND` | (OnlyBash's own) | set by OnlyBash for the agent's commands: an onlybash started there takes no hooks and env from --settings |
 | `ONLYBASH_DISABLE_BACKGROUND_TASKS` | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | bash never runs in the background |
 | `ONLYBASH_DISABLE_WEB_FETCH` | `CLAUDE_CODE_DISABLE_WEB_FETCH` | no web_fetch tool |
+| `ONLYBASH_DISABLE_WORKFLOWS` | `CLAUDE_CODE_DISABLE_WORKFLOWS` | no workflow scripts (settings disableWorkflows) |
+| `ONLYBASH_WORKFLOW_MAX_CONCURRENT_AGENTS` | `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` | how many agents of a workflow work at once, 1 to 256 (default 16, fewer on a small machine) |
 | `ONLYBASH_WEBFETCH_CACHE_TTL_MS` | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | how long a fetched page is reused, in ms (default 900000) |
 | `MCP_TIMEOUT` | same name | MCP server startup timeout in ms (default 30000) |
 | `MCP_TOOL_TIMEOUT` | same name | MCP tool call timeout in ms |
@@ -314,7 +316,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_VIRTUAL_SCROLL` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_WEB_FETCH` | ✅ `ONLYBASH_DISABLE_WEB_FETCH`: no web_fetch tool |
 | `CLAUDE_CODE_DISABLE_WINDOWS_SHELL_LAUNCHER` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
-| `CLAUDE_CODE_DISABLE_WORKFLOWS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_WORKFLOWS` | ✅ `ONLYBASH_DISABLE_WORKFLOWS`: no workflow scripts (settings disableWorkflows) |
 | `CLAUDE_CODE_EFFORT_LEVEL` | ✅ `ONLYBASH_EFFORT_LEVEL`: reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
 | `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS` | — Agent SDK behaviour |
 | `CLAUDE_CODE_ENABLE_AUTO_MODE` | — a Claude Code feature OnlyBash does not have |
@@ -473,8 +475,8 @@ OnlyBash does with it.
 | `CLAUDE_CODE_WEBFETCH_SILENCE_MS` | — web_fetch has a fixed 30 s timeout |
 | `CLAUDE_CODE_WEB_SEARCH_REFILLS_PER_HOUR` | — web searches are not capped per session |
 | `CLAUDE_CODE_WORKER_CHECKIN_SCHEDULE` | — background agents report when they finish |
-| `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` | — no workflows |
-| `CLAUDE_CODE_WORKFLOW_PREFIX_STAGGER_MS` | — no workflows |
+| `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` | ✅ `ONLYBASH_WORKFLOW_MAX_CONCURRENT_AGENTS`: how many agents of a workflow work at once, 1 to 256 (default 16, fewer on a small machine) |
+| `CLAUDE_CODE_WORKFLOW_PREFIX_STAGGER_MS` | — no fine tuning of workflows |
 | `CLAUDE_CODE_YOU_SHOULD_KNOW_DEBUG` | — Claude Code mods |
 | `CLAUDE_CONFIG_DIR` | ✅ `ONLYBASH_CONFIG_DIR`: per-user directory (default ~/.onlybash); ONLYBASH_HOME wins |
 | `CLAUDE_EFFORT` | — set by Claude Code for its own commands |
@@ -570,4 +572,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-74 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+76 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

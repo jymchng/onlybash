@@ -48,6 +48,10 @@ type Runner struct {
 	// Note tells of phase() and log(), in their order. It must not block.
 	Note func(kind, text string)
 
+	// Queued tells of a call before it waits for its turn, in the order of the
+	// calls. It must not block.
+	Queued func(Call)
+
 	AtOnce int // agents at the same time; 0: 16
 
 	// Compute is how long the script may work without waiting for an agent;
@@ -288,6 +292,9 @@ func (r *run) call(m Report) error {
 			go r.send(Order{ID: m.ID, Error: "agent(): " + optionProblem(err)})
 			return nil
 		}
+	}
+	if r.Queued != nil {
+		r.Queued(c)
 	}
 	r.agents.Go(func() {
 		select {

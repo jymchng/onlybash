@@ -82,6 +82,9 @@ func (r *Shells) inBackground(ctx context.Context, sessionID string, run func(co
 	go func() {
 		bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Hour)
 		defer cancel()
+		if s := scriptOf(ctx); s.run != nil { // it ends with the workflow it works for
+			defer context.AfterFunc(s.run, cancel)()
+		}
 		answer, err := run(bg)
 		if errors.Is(err, ErrTeamEnded) {
 			r.AgentGone(sessionID) // nobody is to hear of it

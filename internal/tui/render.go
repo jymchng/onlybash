@@ -557,6 +557,7 @@ var previewKeys = map[string][]string{
 	"skill":          {"command"},
 	"web_fetch":      {"url", "command"},
 	"web_search":     {"query", "command"},
+	"workflow":       {"command"},
 	"send_message":   {"to", "command"},
 	"spawn_session":  {"command"},
 	"session_status": {"command"},
@@ -689,7 +690,8 @@ func RenderToolResult(o *Options, line string, detail []string) string {
 }
 
 // RenderCost renders the dim per-turn summary line.
-func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, cost float64, shells ...int) string {
+// running is how many shells still run, and how many of them are workflows.
+func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, cost float64, running ...int) string {
 	if turnedOff(o.screen().ShowTurnDuration) {
 		return ""
 	}
@@ -699,8 +701,8 @@ func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, co
 		// Unpriced models (no modelPricing, no price in /models) show none.
 		line += " · " + Dollars(cost)
 	}
-	if len(shells) > 0 && shells[0] > 0 {
-		line += " · " + plural(shells[0], "shell", "shells") + " still running"
+	if len(running) == 2 && running[0] > 0 {
+		line += " · " + shellsLabel(running[0], 0, running[1]) + " still running"
 	}
 	if o.Plain {
 		return "\n" + line + "\n\n"
@@ -800,6 +802,8 @@ type footerState struct {
 	Hint string
 	// Shells counts running background shells: "· 1 shell · ↓ to manage".
 	Shells int
+	// Workflows is how many of them are runs of a workflow script.
+	Workflows int
 	// Next says when the next reminder comes.
 	Next string
 	// Status is the statusLine command's output, shown under the footer, and
@@ -908,7 +912,7 @@ func footerStatusText(fs footerState) string {
 	}
 	if fs.Shells > 0 {
 		// As the reference: the count takes the cycling hint's room.
-		parts = []string{label, shellsLabel(fs.Shells, 0)}
+		parts = []string{label, shellsLabel(fs.Shells, 0, fs.Workflows)}
 		if fs.BgFocus {
 			return "  " + strings.Join(append(parts, "enter to view tasks"), " · ")
 		}
@@ -983,7 +987,7 @@ func footerRest(st *styles, fs footerState, rest string) string {
 		return footerRest(st, fs, before+" · ") + renderPR(st, pr, fs.PRState)
 	}
 	if fs.BgFocus && fs.Shells > 0 {
-		seg := shellsLabel(fs.Shells, 0)
+		seg := shellsLabel(fs.Shells, 0, fs.Workflows)
 		if i := strings.Index(rest, seg); i >= 0 {
 			return st.dim.Render(rest[:i]) + footerShellFocus.Render(seg) + st.dim.Render(rest[i+len(seg):])
 		}

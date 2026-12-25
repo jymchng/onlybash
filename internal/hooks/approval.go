@@ -218,3 +218,19 @@ func (a approval) changes(src Source) []string {
 	}
 	return out
 }
+
+// WasApproved reports whether the person approved exactly what src holds. An
+// approval store that cannot be read approves nothing.
+func WasApproved(src Source) bool {
+	s, err := readStore()
+	a, ok := s.find(src.Project, src.File)
+	return err == nil && ok && a.Decision == Approved && a.Hash == src.Hash
+}
+
+// WasDecided reports whether there is a decision about src's file, whatever it
+// held then.
+func WasDecided(src Source) bool {
+	s, _ := readStore()
+	_, ok := s.find(src.Project, src.File)
+	return ok
+}

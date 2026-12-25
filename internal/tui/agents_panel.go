@@ -48,6 +48,9 @@ func (m *model) panelRows() []panelRow {
 	roots := m.rootTaskIDs()
 	idleShown, idle, hidden := m.idleShown(roots, now), 0, 0
 	for i, e := range m.subagents {
+		if e.Script && e.TaskID != m.viewKey {
+			continue
+		}
 		if e.Dismissed && e.TaskID != m.viewKey && (e.Teammate == "" || !e.live()) {
 			continue
 		}

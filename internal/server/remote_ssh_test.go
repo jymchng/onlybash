@@ -16,6 +16,8 @@ import (
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/steadytest"
+	"github.com/jymchng/onlybash/internal/workflow/script"
+	"github.com/jymchng/onlybash/internal/workflow/script/engine"
 )
 
 func TestMain(m *testing.M) {
@@ -25,6 +27,9 @@ func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
 		if os.Args[1] == sandbox.HelperArg {
 			os.Exit(sandbox.RunHelper(os.Args[2:]))
+		}
+		if os.Args[1] == script.EngineArg {
+			os.Exit(engine.Main(os.Stdin, os.Stdout))
 		}
 		os.Exit(1)
 	}
