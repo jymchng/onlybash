@@ -660,7 +660,7 @@ func (h *scheduler) List(ctx context.Context) ([]*core.ScheduleView, error) {
 	}
 	out := make([]*core.ScheduleView, 0, len(list))
 	for _, s := range list {
-		out = append(out, h.view(s))
+		out = append(out, h.view(h.told(ctx, s)))
 	}
 	return out, nil
 }
@@ -671,7 +671,7 @@ func (h *scheduler) Get(ctx context.Context, id string) (*core.ScheduleView, err
 	if err != nil {
 		return nil, err
 	}
-	return h.view(s), nil
+	return h.view(h.told(ctx, s)), nil
 }
 
 func (h *scheduler) get(ctx context.Context, id string) (*core.Schedule, error) {

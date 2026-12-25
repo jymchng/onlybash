@@ -121,6 +121,15 @@ func (h *scheduler) open(ctx context.Context, sessionID string) bool {
 	return err == nil && s.Background
 }
 
+// told is s as a person is shown it: a reminder says when it only waits.
+func (h *scheduler) told(ctx context.Context, s *core.Schedule) *core.Schedule {
+	if s.Reminder != "" && s.Status == core.ScheduleActive && !h.open(ctx, s.SessionID) {
+		s = s.Clone()
+		s.StatusReason = "waits until its conversation is open"
+	}
+	return s
+}
+
 // skipClosed moves a reminder that is due past now while its conversation is
 // closed: what it missed is not made up for. A terminal that connects again
 // gets a minute.
