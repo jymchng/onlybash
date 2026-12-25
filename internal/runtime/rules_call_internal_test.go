@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lsp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -69,7 +70,7 @@ func TestToolSchemasAreComplete(t *testing.T) {
 			completeSchema(t, s.Name, s.Parameters)
 		}
 	}
-	all := &Config{Shells: NewShells(), AutoMemory: &memory.Notes{}, Messenger: struct{ Messenger }{}, Spawner: noSpawner{}, Ask: noAsk,
+	all := &Config{Languages: &Languages{Servers: []*lsp.Server{{Languages: map[string]string{".go": "go"}}}}, Shells: NewShells(), AutoMemory: &memory.Notes{}, Messenger: struct{ Messenger }{}, Spawner: noSpawner{}, Ask: noAsk,
 		MCP:    []*mcp.Live{{Name: "docs", Resources: []mcp.Resource{{URI: "doc://a"}}}},
 		Skills: []skills.Skill{{Name: "s", Description: "d", ModelInvocable: true}}}
 	all.Execution.Mode = "guided"
