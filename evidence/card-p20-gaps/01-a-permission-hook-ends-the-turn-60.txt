@@ -1,6 +1,6 @@
 ┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
 │ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  stand-in
-└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p20b/ev/p…
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   ~/proj
 
 ❯ write the file
 

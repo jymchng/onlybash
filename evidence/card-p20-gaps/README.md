@@ -16,6 +16,6 @@ A loop (card P13) in a background session, at 100 columns:
 | --- | --- |
 | 12 | `/background` in a conversation with `/loop …` |
 | 13 | The agents hub two minutes later |
-| 14 | Opened again: three turns came meanwhile |
+| 14 | Opened again: two turns came meanwhile (looks 4 and 5) |
 | 15 | `/stop` |
 | 17 | More than two minutes later: no turn came after `/stop`, and the loop is over |
