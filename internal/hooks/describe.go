@@ -75,6 +75,9 @@ func Describe(src Source) []string {
 		if h.Once && src.Kind == KindSkill {
 			add("   once: not again after it succeeded")
 		}
+		if h.Shell != "" {
+			add("   in PowerShell")
+		}
 		if h.If != "" {
 			add("   only if: %s", termtext.Printable(h.If))
 		}
