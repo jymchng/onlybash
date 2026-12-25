@@ -2,7 +2,6 @@ package account
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -47,7 +46,7 @@ func renew(ctx context.Context, home string, now time.Time, steady bool) error {
 		return nil // signed out, or to sign in again: Current says so
 	}
 	at := a.at(now, c.Seen)
-	if at.Sub(a.IssuedAt) >= renewAfter {
+	if at.Sub(a.IssuedAt) >= renewAfter && a.ExpiresAt.Before(a.LastDay) {
 		var token string
 		var fresh *Account
 		token, fresh, err = fetch(ctx, "/auth/cli/renew", c.AccessToken, nil)
@@ -55,8 +54,7 @@ func renew(ctx context.Context, home string, now time.Time, steady bool) error {
 		case err != nil:
 		case fresh.ID != a.ID || fresh.Kind != Person:
 			err = errAnswer
-		case !fresh.ExpiresAt.After(a.ExpiresAt):
-			err = errors.New("the website gave a login that ends before the one there is") // its clock is wrong
+		case !fresh.ExpiresAt.After(a.ExpiresAt): // the last days of the year, or a website whose clock is wrong
 		default:
 			return replace(store, c.AccessToken, func(c *auth.Credential) {
 				c.AccessToken, c.Email, c.ExpiresAt, c.Seen = token, fresh.Email, fresh.ExpiresAt.UTC(), fresh.IssuedAt.UTC()

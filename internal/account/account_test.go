@@ -22,8 +22,10 @@ import (
 
 func site(t *testing.T) *accounttest.Site {
 	t.Helper()
-	s, stop := accounttest.Start()
-	t.Cleanup(stop)
+	s := accounttest.Start()
+	o, k := origin, publicKeys
+	origin, publicKeys = s.URL, accounttest.PublicKeys
+	t.Cleanup(func() { origin, publicKeys = o, k; s.Close() })
 	return s
 }
 
@@ -214,13 +216,13 @@ func TestBadTokens(t *testing.T) {
 // signed, with a key that is not the real one.
 func TestTokenOfTheWebsite(t *testing.T) {
 	defer func(k string) { publicKeys = k }(publicKeys)
-	const token = "eyJ2IjoxLCJraWQiOiI5TU9VRTJkaiIsInN1YiI6ImdpdGh1YjoxMjM0NTY3IiwiZW1haWwiOiJ0ZXN0QGV4YW1wbGUuY29tIiwibmFtZSI6IlRlc3Qgw5xuw69jb2RlIiwia2luZCI6InBlcnNvbiIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAyNTkyMDAwfQ.pMZNC8KEIdM0ViKJ_raMNUVXZpZiLJVmHFtZHFOCGc2PPeDtcJeZKm44IwoGK2EwHjDBua0LFrrAqZ6RPfGGCg"
+	const token = "eyJ2IjoxLCJraWQiOiI5TU9VRTJkaiIsInN1YiI6ImdpdGh1YjoxMjM0NTY3IiwiZW1haWwiOiJ0ZXN0QGV4YW1wbGUuY29tIiwibmFtZSI6IlRlc3Qgw5xuw69jb2RlIiwia2luZCI6InBlcnNvbiIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAyNTkyMDAwLCJhdXRoX3RpbWUiOjE4MDAwMDAwMDB9.rAavkFDZV4DIGoQox_aV85rIEVYUKCgiYIhiMf9GBCfLdzzYsZDf-wz7zFjfL9SS6JyRax4uaFJFVoPuanYcDg"
 	if _, err := read(token); err == nil {
 		t.Error("the built-in key took a token of a test key")
 	}
 	publicKeys += ",9MOUE2dj=7B5WmaA5lIcOXxQQYeo-IKfWSLcM5MkEEejrTe2notM"
 	a, err := read(token)
-	if err != nil || a.ID != "github:1234567" || a.Name != "Test Ünïcode" || a.ExpiresAt.Unix() != 1802592000 {
+	if err != nil || a.ID != "github:1234567" || a.Name != "Test Ünïcode" || a.ExpiresAt.Unix() != 1802592000 || a.LastDay.Unix() != 1800000000+365*24*3600 {
 		t.Error(a, err)
 	}
 	// The key that is built in can be read.
@@ -304,7 +306,7 @@ func TestTokenStaysHere(t *testing.T) {
 		http.Redirect(w, r, "/elsewhere", http.StatusTemporaryRedirect)
 	})
 	s.Config.Handler = mux
-	err := renew(t.Context(), home, time.Now().Add(8*24*time.Hour))
+	err := renew(t.Context(), home, time.Now().Add(8*24*time.Hour), true)
 	if err == nil || reached || strings.Contains(err.Error(), c.AccessToken) {
 		t.Error(reached, err)
 	}
@@ -408,8 +410,8 @@ func TestWebsiteWithAWrongClock(t *testing.T) {
 	signIn(t, home)
 	s.Set(func(s *accounttest.Site) { s.Now = func() time.Time { return now.AddDate(0, 0, -60) } })
 	later := now.AddDate(0, 0, 8)
-	if err := renew(t.Context(), home, later, true); err == nil {
-		t.Error("no error")
+	if err := renew(t.Context(), home, later, true); err != nil {
+		t.Error(err)
 	}
 	if _, err := current(home, later); err != nil {
 		t.Error("the website signed the person out:", err)
@@ -461,5 +463,33 @@ func TestClockAheadAtSignIn(t *testing.T) {
 	a, err := Save(t.TempDir(), accounttest.Sign(accounttest.New(Person, time.Now().AddDate(0, 0, -40))))
 	if err != nil || !strings.Contains(a.Note, "Set the clock right") {
 		t.Error(a, err)
+	}
+}
+
+// Renewed for a year, then the person signs in again, and is told before.
+func TestLastDayOfRenewing(t *testing.T) {
+	s := site(t)
+	home, start, day := t.TempDir(), time.Now(), 24*time.Hour
+	first := signIn(t, home)
+	at := start
+	s.Set(func(s *accounttest.Site) { s.Now = func() time.Time { return at } })
+	for d := range 365 {
+		s.Set(func(*accounttest.Site) { at = start.Add(time.Duration(d) * day) })
+		if err := renew(t.Context(), home, at, true); err != nil {
+			t.Fatalf("day %d: %v", d, err)
+		}
+		a, err := current(home, at)
+		if err != nil {
+			t.Fatalf("day %d: %v", d, err)
+		}
+		if soon := a.EndsSoon(at) != ""; soon != (d >= 352) && d != 351 { // 351 is one second or none too early
+			t.Fatalf("day %d: told: %v, ends %v", d, soon, a.ExpiresAt)
+		}
+	}
+	if n := len(s.Posts); n > 60 {
+		t.Errorf("the website was asked %d times", n)
+	}
+	if _, err := current(home, first.LastDay.Add(time.Second)); !errors.Is(err, ErrExpired) {
+		t.Error(err)
 	}
 }

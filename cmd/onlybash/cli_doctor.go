@@ -44,8 +44,8 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "- %v (onlybash login)\n", err)
 	} else {
 		fmt.Fprintf(stdout, "- Signed in as %s, %s, %s\n", a, a.Method(), a.Until())
-		if a.FromEnv && time.Until(a.ExpiresAt) < 30*24*time.Hour {
-			issues = append(issues, account.TokenVar+" ends soon: make a new one with `onlybash setup-token`")
+		if soon := a.EndsSoon(time.Now()); soon != "" {
+			issues = append(issues, soon)
 		}
 		if err := account.EnvProblem(); err != nil {
 			issues = append(issues, err.Error()) // the stored login is used

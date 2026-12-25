@@ -11,12 +11,13 @@ import (
 
 	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/account/accounttest"
+	"github.com/jymchng/onlybash/internal/account/accounttest/standin"
 	"github.com/jymchng/onlybash/internal/config"
 )
 
 func loginModel(t *testing.T) (model, *account.Login) {
 	t.Helper()
-	site, stop := accounttest.Start()
+	site, stop := standin.Start()
 	loginSite = site
 	t.Cleanup(stop)
 	t.Setenv("ONLYBASH_HOME", t.TempDir())

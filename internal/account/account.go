@@ -69,8 +69,9 @@ type Account struct {
 	Kind      string
 	IssuedAt  time.Time
 	ExpiresAt time.Time
-	FromEnv   bool   // of TokenVar
-	Note      string // what the person should know after Save
+	LastDay   time.Time // of a person: no renewal goes beyond, a year after signing in
+	FromEnv   bool      // of TokenVar
+	Note      string    // what the person should know after Save
 }
 
 // Method is how they signed in.
@@ -103,6 +104,7 @@ func read(token string) (*Account, error) {
 		Email, Name string
 		Kind        string
 		Iat, Exp    int64
+		Auth        int64 `json:"auth_time"`
 	}
 	if err1 != nil || err2 != nil || json.Unmarshal(raw, &c) != nil {
 		return nil, errInvalid
@@ -116,7 +118,8 @@ func read(token string) (*Account, error) {
 		return nil, errInvalid
 	}
 	return &Account{ID: c.Sub, Email: shown(c.Email), Name: shown(c.Name), Kind: c.Kind,
-		IssuedAt: time.Unix(c.Iat, 0), ExpiresAt: time.Unix(c.Exp, 0)}, nil
+		IssuedAt: time.Unix(c.Iat, 0), ExpiresAt: time.Unix(c.Exp, 0),
+		LastDay: time.Unix(c.Auth, 0).Add(365 * 24 * time.Hour)}, nil
 }
 
 func keyOf(kid string) ed25519.PublicKey {
@@ -283,6 +286,19 @@ func save(home, token string, a *Account) error {
 
 // SignOut forgets the login of this computer and reports whether there was one.
 func SignOut(home string) (bool, error) { return auth.NewStore(home).Delete(storeKey) }
+
+// EndsSoon is a sentence for the last 14 days of a login, else "". One that
+// can be renewed does not get there while the website answers.
+func (a *Account) EndsSoon(now time.Time) string {
+	if a.ExpiresAt.Sub(now) >= 14*24*time.Hour {
+		return ""
+	}
+	end := a.ExpiresAt.Local().Format("2 January 2006")
+	if a.FromEnv {
+		return "The token in " + TokenVar + " ends on " + end + ": make a new one with `onlybash setup-token`."
+	}
+	return "Your OnlyBash login ends on " + end + ": sign in again with /login or `onlybash login`."
+}
 
 // Until is when a login ends, for a sentence.
 func (a *Account) Until() string {

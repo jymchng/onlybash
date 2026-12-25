@@ -15,14 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
-	_ "unsafe" // for go:linkname
 )
-
-//go:linkname origin github.com/jymchng/onlybash/internal/account.origin
-var origin string
-
-//go:linkname publicKeys github.com/jymchng/onlybash/internal/account.publicKeys
-var publicKeys string
 
 var key = ed25519.NewKeyFromSeed([]byte("the key of tests, known to all!!"))
 
@@ -35,8 +28,10 @@ var Kid = func() string {
 // PublicKeys is the list that a program for tests is built with.
 var PublicKeys = Kid + "=" + base64.RawURLEncoding.EncodeToString(key.Public().(ed25519.PublicKey))
 
-// TrustKey makes this process take the test key, for a whole test binary.
-func TrustKey() { publicKeys = PublicKeys }
+// LDFlags are for a program that a test builds, which then takes Token.
+func LDFlags() string {
+	return "-X github.com/jymchng/onlybash/internal/account.publicKeys=" + PublicKeys
+}
 
 // Claims are what a token says.
 type Claims struct {
@@ -48,6 +43,7 @@ type Claims struct {
 	Kind  string `json:"kind"`
 	Iat   int64  `json:"iat"`
 	Exp   int64  `json:"exp"`
+	Auth  int64  `json:"auth_time,omitempty"` // of a person: renewals end a year later
 }
 
 // New is a good token's content.
@@ -56,7 +52,11 @@ func New(kind string, at time.Time) Claims {
 	if kind == "automation" {
 		days = 365
 	}
-	return Claims{1, Kid, "github:1", "person@example.com", "Test Person", kind, at.Unix(), at.AddDate(0, 0, days).Unix()}
+	c := Claims{1, Kid, "github:1", "person@example.com", "Test Person", kind, at.Unix(), at.Add(time.Duration(days) * 24 * time.Hour).Unix(), 0}
+	if kind == "person" {
+		c.Auth = c.Iat
+	}
+	return c
 }
 
 // Sign makes the token of c.
@@ -93,13 +93,11 @@ func (s *Site) Handler() http.Handler {
 	return http.HandlerFunc(s.serve)
 }
 
-// Start serves a site and points this process to it until stop.
-func Start() (s *Site, stop func()) {
-	s = &Site{}
+// Start serves a site.
+func Start() *Site {
+	s := &Site{}
 	s.Server = httptest.NewServer(s.Handler())
-	o, k := origin, publicKeys
-	origin, publicKeys = s.URL, PublicKeys
-	return s, func() { origin, publicKeys = o, k; s.Close() }
+	return s
 }
 
 // Set changes the site while it runs.
@@ -165,7 +163,17 @@ func (s *Site) serve(w http.ResponseWriter, r *http.Request) {
 			fail(http.StatusUnauthorized, "invalid_token")
 			return
 		}
-		give(c.Kind)
+		year := c.Auth + 365*24*3600
+		if c.Auth == 0 || s.Now().Unix() >= year {
+			fail(http.StatusUnauthorized, "sign_in_again")
+			return
+		}
+		fresh := New(c.Kind, s.Now())
+		fresh.Auth, fresh.Exp = c.Auth, min(fresh.Exp, year)
+		if fresh.Exp <= c.Exp {
+			fresh = c
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"token": Sign(fresh)})
 	default:
 		http.NotFound(w, r)
 	}

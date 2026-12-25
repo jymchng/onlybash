@@ -9,9 +9,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/account/accounttest"
+	"github.com/jymchng/onlybash/internal/account/accounttest/standin"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -46,7 +48,7 @@ func (v *visitor) Write(p []byte) (int, error) {
 }
 
 func TestLoginWithACode(t *testing.T) {
-	_, stop := accounttest.Start()
+	_, stop := standin.Start()
 	defer stop()
 	home := t.TempDir()
 	t.Setenv("ONLYBASH_HOME", home)
@@ -96,12 +98,33 @@ func TestLoginOfAProviderIsElsewhere(t *testing.T) {
 }
 
 func TestLoginNotSetUp(t *testing.T) {
-	site, stop := accounttest.Start()
+	site, stop := standin.Start()
 	defer stop()
 	site.Set(func(s *accounttest.Site) { s.Refuse = 503 })
 	var out bytes.Buffer
 	_, _, err := signIn(account.Person, false, nil, false, &out)
 	if err == nil || !strings.Contains(err.Error(), "Google and GitHub are not set up there") || out.Len() != 0 {
 		t.Errorf("%v\n%s", err, out.String())
+	}
+}
+
+func TestLoginNotice(t *testing.T) {
+	_, stop := standin.Start()
+	defer stop()
+	t.Setenv(account.TokenVar, "") // the one of TestMain
+	account.TakeEnv()
+	defer standin.SignIn()
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	if n := loginNotice(true); !strings.Contains(n, "onlybash setup-token") || !strings.Contains(n, account.TokenVar) || loginNotice(false) != "" {
+		t.Error(n, loginNotice(false))
+	}
+	for days, soon := range map[int]bool{1: false, 20: true} {
+		if _, err := account.Save(home, accounttest.Sign(accounttest.New("person", time.Now().AddDate(0, 0, -days)))); err != nil {
+			t.Fatal(err)
+		}
+		if n := loginNotice(false); soon != strings.Contains(n, "ends on") {
+			t.Errorf("%d days: %q", days, n)
+		}
 	}
 }
