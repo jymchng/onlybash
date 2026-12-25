@@ -11,7 +11,6 @@ the GitHub release notes.
 
 ## [Unreleased]
 
-
 ### Fixed
 - `/rewind` could not restore files with git 2.53: "no snapshot was taken before this prompt". It failed for a project without uncommitted changes, among others. With that git, onlybash also compared all files of the project again on every turn.
 
