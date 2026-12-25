@@ -227,6 +227,9 @@ type model struct {
 	// /rewind (PRD-059): the open preview, the prompt it last went back to,
 	// and the session files were last restored in.
 	rewindPanel *rewindSheet
+	diff        *diffPanel // /diff
+	diffSeq     int
+	diffPaste   int           // the paste that holds a file's changes
 	resumePanel *ResumePicker // PRD-077
 	rewound     rewindTarget
 	restoredIn  string
@@ -1948,6 +1951,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			return m, nil
 		}
 		m.rewindPanel, m.panelFocus, m.toast = msg.sheet, false, ""
+		return m, nil
+	case diffReadMsg:
+		m.diffRead(msg)
 		return m, nil
 	case rewindFilesMsg:
 		m.rewindPanel, m.toast = nil, ""

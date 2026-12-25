@@ -59,7 +59,7 @@ the same command again restores the rest. See "File snapshots" in
 `/resume` opens a picker of the project's other conversations; `/resume <n>`
 (1 is the newest), an ID or an exact title switches at once, and other text
 opens the picker with it as the search (see
-[Reopening a conversation](#reopening-a-conversation)). `/diff` shows the uncommitted changes; `/init` asks for an AGENTS.md.
+[Reopening a conversation](#reopening-a-conversation)). `/diff` lists the changed files, see [The changes](#the-changes-diff); `/init` asks for an AGENTS.md.
 `/permissions` opens Claude Code's permissions dialog: tabs Recently blocked,
 Allow, Ask, Deny and Workspace (←/→; it opens on Allow). Typing searches the
 rules; ↓ moves into the list; Enter on `Add a new rule…` asks for the rule
@@ -313,6 +313,7 @@ halfway.
 | `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
 | `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists; warns of deny and ask rules that can never match |
 | `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…`, `Summarizing… esc to cancel` | the error under the command |
+| `/diff` | `No changes.` | `Reading the changes…` | the error in the panel; why a comparison is not possible, such as no default branch |
 | `/goal-max` (workflows) | `No goals yet · they are decided after clarify` | `Loading the goal list…` | `Could not read the goal list. …`; when the session's run cannot be looked up, that error and not `No goal-max on this session` |
 | `/schedule` | `No schedules. Add one with …` | none, the answer follows the command | the error; `Not saved. …` after a `y` |
 
@@ -1099,6 +1100,27 @@ ask which ones there are and to delete one. The tool is `reminder`; the rule nam
 - `ONLYBASH_DISABLE_CRON=1` turns them off, as does a deny rule for `CronCreate`.
 
 For work that should run without an open conversation, use `/schedule`.
+
+### The changes (`/diff`)
+
+`/diff` lists the changed files with their added and removed lines in place of the prompt box, also
+while the agent works. It reads them when it opens.
+
+| Key | |
+| --- | --- |
+| `↑`/`↓`, `pgup`/`pgdn`, `home`/`end` | choose a file, or scroll the open one |
+| `enter` | open the file |
+| `esc` | back to the list, then close |
+| `ctrl+x b` | compare with: the last commit (at first), where the branch left the default branch, the files as this conversation found them. Kept for each repository, in `~/.onlybash/diff-bases.json` |
+| `tab` in the list | show what one turn changed (`T1`, `T2`, …), or `Current` again |
+| `tab` in a file, then `enter` | `ask`: put the file's changes into your prompt, as a pasted text. Another file's replace them |
+| `←`/`→` | another repository: those of `/add-dir`, or those directly in a folder that is none itself |
+
+Tests, lock files and generated files are folded into one line; `enter` on it lists them. What a turn
+or the conversation changed comes from the snapshots of [`/rewind`](configuration.md#file-snapshots).
+So it has what commands changed, too, but also what you or another conversation changed while a turn
+ran, and nothing of a turn that still runs. A submodule is one entry, when its commit changed.
+No diff program or filter that the repository names is run.
 
 ### Starting a new conversation
 

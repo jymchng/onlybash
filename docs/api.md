@@ -248,6 +248,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/subtasks` | Start a subagent with a copy of the conversation: body `{"task": "…", "description": "…"}`, the description being its name on screen. Works while a turn runs. `202` with `task_id`, `parent_task_id` and `agent_id`; the answer reaches the session as a task notification. `409` before the first prompt. |
 | `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`). The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
+| `GET` | `/v1/sessions/{session_id}/diff` | What the session, or one turn, changed, as a git patch. See [Rewind](#rewind) |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
@@ -355,6 +356,10 @@ after it (settings `fileSnapshots`, PRD-059).
               "insertions": 42, "deletions": 17, "can_restore_files": true}],
  "can_undo": false, "summaries": true, "undo_summary": false}
 ```
+
+`GET /v1/sessions/{session_id}/diff` is what the kept turns changed together, and with
+`?task_id=tsk_…` what one did: `{"patch": "diff --git …"}`, at most 2 MiB (`"cut": true` when its
+last files are missing), or a `reason` why there is none.
 
 `summaries`: a part can be summarised (`POST …/compact`). `undo_summary`: the last
 thing to undo is such a summary, not a restore of files.

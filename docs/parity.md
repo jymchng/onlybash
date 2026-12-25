@@ -58,7 +58,7 @@ Cards and the names P11 to P39 are explained under
 | `/dataviz` | missing | a skill of Claude Code; P19 |
 | `/deep-research` | same | a [workflow](workflows.md) of our own making; `internal/workflow/script/deep_research_test.go` |
 | `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`) |
-| `/diff` | partly | the uncommitted changes; not the turns' own edits, no comparison base |
+| `/diff` | partly | the dialog: files with counts, one turn, three comparison bases, repositories, `ask`; not the panel beside the conversation. A turn also shows what its commands changed |
 | `/doctor` | partly | `/doctor` checks without a model; `/doctor fix` has the agent repair, with a question for each change; no `prompt-audit` |
 | `/effort` | same | `status`, `auto` and `ultracode` too; ultracode works with every model and does not lift the limit of subagents at once (`internal/tui/effort.go`) |
 | `/exit`, `/quit` | same | |

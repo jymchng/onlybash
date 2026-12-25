@@ -61,6 +61,8 @@ func (m *model) openPanel() (panel, bool) {
 		return panel{(*model).handlePermissionsKey, (*model).renderPermissionsSheet}, true
 	case m.rewindPanel != nil:
 		return panel{(*model).handleRewindKey, (*model).renderRewindSheet}, true
+	case m.diff != nil:
+		return panel{(*model).handleDiffKey, (*model).renderDiffPanel}, true
 	case m.resumePanel != nil:
 		return panel{
 			func(m *model, k tea.KeyMsg) tea.Cmd { return m.updateResumePicker(k) },
