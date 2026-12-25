@@ -612,8 +612,8 @@ run. Its tasks also have the metadata `reminder`. No request can set the field.
 | `GET` | `/v1/approvals` | List approvals (`?task_id=&state=`). |
 | `POST` | `/v1/approvals/{approval_id}/decision` | `{"decision":"approved","by":"user"}`. |
 | `POST` | `/v1/approvals/{approval_id}/hold` | Lift the time limit of a question that has `timeout_seconds`; `409` once decided. |
-| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`. |
-| `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session; `409` when not `approvable`. |
+| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, and the hosts the sandbox refused (`tool` is `network`, `detail` the host), newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`. |
+| `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session. A host: for the session, or with `always` in the user's settings; `409` when not `approvable`. |
 | `POST` | `/v1/approvals/{approval_id}/answer` | Answer a question: `{"answers":{"<question>":"<answer>"},"by":"user"}`. |
 
 A task in `WAITING_FOR_APPROVAL` resumes on approval and fails on denial.
@@ -787,9 +787,9 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
-`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
+`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
 `hook.started`, `hook.finished`, `hooks.withheld`, `session.titled` (`title`, given by a hook), `session.worktree` (`folder` it works in now, `worktree` when that is one, `message`), `settings.switches_off`.
 
@@ -882,6 +882,12 @@ kept word for word) and what it used: `input_tokens` (uncached),
 warm attempt that failed is included in those three. After `overflow` the
 request is sent again; when it is still too long, the task fails with the
 provider's words, which name the limit, and with what was tried.
+
+`run.waiting` (`count`) says that a run which has answered has waited five seconds
+for its background agents and workflows; only for a turn with
+`await_background_agents`. When they had it go on, `earlier_results` of its
+`task.completed` has the answers before the last one, and `ttft_ms` is how long the
+first reply took.
 
 `model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
 `reason`, `retry_after_ms`) says a model request is waiting to be sent again:

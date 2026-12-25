@@ -276,6 +276,9 @@ Shipped: sections 1 to 6, `onlybash sandbox`, the doctor and config rows, and th
 - Since December 2026 the usual places of logins (`~/.ssh`, `~/.aws` …) are hidden too, unless `filesystem.allowRead` or
   `credentials.preset: "none"` opens them (`internal/sandbox/logins.go`). A hidden folder can keep a few visible files: they are
   opened before it is covered and mounted into the cover, so other names in it cannot be listed.
+- Since December 2026 hosts can be allowed one by one while the network is not on. The helper turns on the loopback device of the
+  command's own network namespace, listens there and hands the socket to the daemon, which serves an HTTP proxy on it
+  (`internal/sandbox/hosts.go`). A third system call filter lets such a command use its own network, but no Unix socket.
 
 **Not done**
 

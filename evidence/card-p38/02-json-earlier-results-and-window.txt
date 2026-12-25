@@ -1,0 +1,34 @@
+Waiting for background work to finish: Count the log's lines
+{
+  "result": "It has 214 lines.",
+  "earlier_results": [
+    "The log is from the last build. A subagent counts its lines."
+  ],
+  "ttft_ms": 232,
+  "modelUsage": {
+    "stand-in": {
+      "cacheCreationInputTokens": 0,
+      "cacheReadInputTokens": 0,
+      "contextWindow": 200000,
+      "costUSD": 0.020249999999999997,
+      "inputTokens": 6000,
+      "outputTokens": 150,
+      "webSearchRequests": 0
+    }
+  }
+}
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+

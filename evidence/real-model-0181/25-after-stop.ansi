@@ -1,0 +1,34 @@
+[38;5;245m✻ Brewed for 1s · 9.2k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/deep-research In which year was the Go programming language first announced? [49m
+
+[38;5;245mThought for 5s[39m
+
+[38;5;205m● [39mThe deep-research workflow is running; I’ll share its result when it finishes.
+
+[38;5;245m✻ Marinating for 5s · 13.1k tokens[39m
+
+[38;5;214m●[39m Workflow "deep-research" is paused · p in /workflows goes on
+
+[38;5;214m●[39m Workflow "deep-research" was stopped · 4 agents · 5s · /workflows shows it
+
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mThe deep-research workflow was stopped before it returned an answer.
+
+[38;5;245m✻ Simmering for 1s · 9.6k tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m■[39m deep-research · stopped · 1/4 agents · 5s · 8.1k tokens
+
+  [38;5;37m❯[39m [38;5;42m✔[39m [38;5;37mPlan  1/1 agent[39m
+    [38;5;214m■[39m Search  0/3 agents
+    [38;5;245m○[39m Read  0/0 agents
+    [38;5;245m○[39m Check  0/0 agents
+    [38;5;245m○[39m Report  0/0 agents
+
+  [1mIt did not finish[0m
+  context canceled
+
+  [38;5;245m↑/↓ to select · enter for its agents · p to go on · s to save its script · ← for all runs · esc[39m
+  [38;5;245mto close[39m
+

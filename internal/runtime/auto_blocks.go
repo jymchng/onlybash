@@ -131,6 +131,42 @@ func (r *Modes) useApproval(sessionID string, a autoAction) bool {
 	return true
 }
 
+// ToolNetwork is the tool of a block about a host that sandboxed commands may
+// not connect to; Detail is the host. Approved, it holds for the session.
+const ToolNetwork = "network"
+
+// RefuseHost reports whether a sandboxed command may not connect to host, and
+// lists it for the person to allow.
+func (r *Modes) RefuseHost(sessionID, host string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s := r.autoLocked(sessionID)
+	a := autoAction{ToolNetwork, host}
+	if _, ok := s.approved[a]; ok {
+		return false
+	}
+	s.list(autoBlock{exact: host, AutoBlock: core.AutoBlock{ID: core.NewID("blk_"), Tool: ToolNetwork, Detail: visibleCommand(host),
+		At: core.Now(), Approvable: len(host) < 256, Reason: "Sandbox: a command wanted to connect to this host, which you have not allowed."}})
+	return true
+}
+
+// BlockedHost is the host of a listed block, "" for one about another thing.
+func (r *Modes) BlockedHost(sessionID, id string) string {
+	if r == nil {
+		return ""
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if s := r.auto[sessionID]; s != nil {
+		for _, b := range s.blocks {
+			if b.ID == id && b.Tool == ToolNetwork {
+				return b.exact
+			}
+		}
+	}
+	return ""
+}
+
 // countBlock counts a block and says whether it is due a question, and
 // whether that question has a time limit: the first of a run does.
 func (r *Modes) countBlock(sessionID string) (due, limited bool) {
@@ -169,7 +205,10 @@ func (r *Modes) allowBlocked(sessionID string, a autoAction, always bool) {
 func (r *Modes) listBlock(sessionID string, b autoBlock) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	s := r.autoLocked(sessionID)
+	r.autoLocked(sessionID).list(b)
+}
+
+func (s *autoState) list(b autoBlock) {
 	s.forget(autoAction{b.Tool, b.exact})
 	s.blocks = slices.Insert(s.blocks, 0, b)
 	if len(s.blocks) > maxAutoBlocks {
