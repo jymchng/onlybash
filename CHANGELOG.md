@@ -11,9 +11,30 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.175] - 2026-12-25
+
+### Added
+- A status line script written for Claude Code finds the fields it reads: session, repository, effort, cost, context window, cache, pull request and more. It can print several rows, and `refreshInterval` runs it again every so many seconds (card #P16)
+- `/theme auto` follows the terminal's background, and `/theme custom:NAME` takes a theme of your own from `~/.onlybash/themes` or `~/.claude/themes` (card #P16)
+- `:heart:` in the input becomes the emoji, and a colon with two letters opens a menu; `"emojiCompletionEnabled": false` turns it off (card #P16)
+- Settings with Claude Code's names: `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled` (card #P16)
+- The agent can turn plan mode on by itself before a larger change. Nothing is changed until you approve the plan; if it was in auto mode, your first answer goes back there (card #P20)
+- `!` in path rules leaves files out: after `Read(*.env)`, `Read(!sample.env)` in the same list lets that one file be read. It counts within one settings file, so a project cannot open what your own settings close (card #P20)
+- Six more hook events: `PostToolBatch`, `Interrupt`, `PreModelSwitch`, `PostModelSwitch`, `TaskCreated` and `TaskCompleted`. Approve your hooks again to run them (card #P20)
+- `--safe-mode` starts without your own additions (instructions, skills, plugins, hooks, MCP servers, agents, output style, key bindings), to find out which of them causes a problem; permission rules, model and sign-in stay (card #P18)
+- `--init`, `--init-only`, `--maintenance` with the hook event `Setup`; `--include-hook-events` and `--forward-subagent-text` for `stream-json`; `--permission-prompts none`; `--append-subagent-system-prompt`, `--betas` (card #P18)
+- PDF files and Jupyter notebooks: the agent can look at them, and `@paper.pdf`, `@notebook.ipynb` and `@picture.png` in a message bring them along. Pages of a long PDF need `pdftoppm` (poppler-utils) (card #P17)
+- With `"webSearch": "provider"` in your settings, Anthropic's API does the search. Each search costs money and counts into the cost and the budget (card #P12)
+- More skills come with OnlyBash: `/simplify`, `/verify`, `/run`, `/fewer-permission-prompts` and `/update-config`. The two that change settings ask before every change, in every mode. A skill of your own with the same name replaces a bundled one (card #P19)
+- `/code-review` takes a pull request number, `--comment` posts the findings there, and `--max-findings` limits them (card #P19)
+
 ### Fixed
 - A message from another agent that came just as a turn ended stayed unread until the next message or prompt. It now starts a turn. `onlybash msg --wait` and sessions on other machines get the answer of the turn that read their message; before, it could be the answer of a turn that never saw it. After a turn that you stopped, a message still waits for the next one.
 - `/rewind` could not restore files with git 2.53: "no snapshot was taken before this prompt". It failed for a project without uncommitted changes, among others. With that git, onlybash also compared all files of the project again on every turn.
+- `--tools` with a name that does not exist says so instead of leaving it out silently (card #P18)
+- The pages or pictures of the newest call are no longer dropped when a request holds more than 20 (card #P17)
+- `web_search` no longer hands the model results that have nothing to do with the question. It says "No good result" instead (card #P12)
+- Tokens written to the prompt cache count as context, so auto-compact comes in time, and behind a gateway they are no longer priced twice (card #F482)
 
 ## [0.8.174] - 2026-12-25
 
