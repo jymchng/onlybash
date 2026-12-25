@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
@@ -117,7 +118,7 @@ func (s *authStore) write(f authFile) error {
 	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path)
+	return disk.Rename(tmp, s.path)
 }
 
 func (s *authStore) get(server string) (OAuthToken, bool, error) {

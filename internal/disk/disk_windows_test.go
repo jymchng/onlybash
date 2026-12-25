@@ -35,6 +35,13 @@ func TestFileInUse(t *testing.T) {
 		t.Errorf("%q", b)
 	}
 	held(300 * time.Millisecond)
+	if err := Overwrite(path, []byte("newer"), 0o600); err != nil {
+		t.Error(err)
+	}
+	if b, _ := os.ReadFile(path); string(b) != "newer" {
+		t.Errorf("%q", b)
+	}
+	held(300 * time.Millisecond)
 	if err := Remove(path); err != nil {
 		t.Error(err)
 	}

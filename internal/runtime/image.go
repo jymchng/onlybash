@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
@@ -212,7 +213,7 @@ func storeImage(dir string, ref ImageRef, data []byte) error {
 	}
 	_, err = tmp.Write(data)
 	if err = errors.Join(err, tmp.Close()); err == nil {
-		err = os.Rename(tmp.Name(), filepath.Join(dir, ref.SHA256))
+		err = disk.Rename(tmp.Name(), filepath.Join(dir, ref.SHA256))
 	}
 	if err != nil {
 		_ = os.Remove(tmp.Name())
