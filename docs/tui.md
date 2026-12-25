@@ -28,7 +28,7 @@ and subagents. `/reload-skills` refetches skills. `/doctor` runs
 with what each brought, as Claude Code; see "Updating" in
 [configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json`,
 reads it again and lists the [bindings](#keybindings).
-`/theme` lists the colour themes and `/theme <name>` switches and saves it.
+`/theme` lists the [colour themes](#themes) and `/theme <name>` switches and saves it.
 `/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
 and `/rewind <n>` opens a menu for prompt n: restore files and conversation,
 the conversation or the files, or summarize the conversation from there or up
@@ -507,6 +507,37 @@ question is open.
 Setting `NO_COLOR=1` keeps the interactive composer, menus and keyboard controls on a terminal. Use 256-colour-safe values and honour non-TTY output (plain text
 fallback, no box drawing).
 
+### Themes
+
+`dark`, `light`, their `-daltonized` and `-ansi` forms, and:
+
+- `auto` takes `dark` or `light` as your terminal's background is. OnlyBash asks the terminal at the start, on `/theme auto` and
+  whenever the window gets the focus. A terminal that does not answer counts as dark.
+- `custom:NAME` is a file `NAME.json` in `~/.onlybash/themes` or in Claude Code's `~/.claude/themes`:
+
+```json
+{"name": "Dracula", "base": "dark", "overrides": {"claude": "#bd93f9", "error": "#ff5555", "success": "#50fa7b"}}
+```
+
+A colour is `#rrggbb`, `#rgb`, `rgb(r,g,b)`, `ansi256(n)` or `ansi:name`, such as `ansi:cyanBright`. These of Claude Code's tokens
+have a colour here: `claude`, `inactive`, `suggestion`, `permission` (goals and questions), `success`, `warning`, `error`, `userMessageBackground` and
+`inverseText`. Others are ignored. A changed file counts when the window gets the focus, or after `/theme custom:NAME`.
+
+### Screen settings
+
+These have Claude Code's names and may stand in any settings file. They count from the next start.
+
+| Setting | What it does |
+| --- | --- |
+| `spinnerVerbs` | `{"mode": "append", "verbs": ["Pondering"]}`: words for the working line, beside the built-in ones or, with `replace`, instead of them |
+| `spinnerTipsEnabled` | `false`: no tips under the working line; notices such as a wait for a rate limit stay |
+| `showTurnDuration` | `false`: no line with the time, tokens and cost after an answer |
+| `timeFormat` | times in the [transcript view](#transcript-view): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
+| `timeZone` | the zone of those times, such as `Europe/Dublin` |
+| `terminalProgressBarEnabled` | `false`: does not tell ConEmu, Ghostty 1.2 or iTerm2 3.6.6 (and later) that a turn is running; not told in tmux |
+| `emojiCompletionEnabled` | `false`: `:heart:` in the prompt stays as it is, see [Emoji](#emoji) |
+| `syntaxHighlightingDisabled` | accepted; OnlyBash does not colour code by language |
+
 ## Interaction
 
 | Key | Action |
@@ -602,6 +633,11 @@ The form from before keeps working: `{"bindings": {"ctrl+g": "submit",
 help, exit, expand, clear-input, history-prev, history-next, complete,
 clear-screen, search, history-search, external-editor), to another key, or to
 `none`. A letter alone cannot be bound there.
+
+### Emoji
+
+`:heart:` becomes the emoji when you type its last colon. A colon with two characters, at the start or after a space, opens a menu of the
+names; `Tab` or `Enter` takes one. About 320 common names are known. Pasted text and shell lines stay as they are.
 
 ### Files in a prompt
 

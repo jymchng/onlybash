@@ -235,7 +235,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 			"disableBypassPermissionsMode":"enable","disableAutoMode":"disable"},
 		"env":{"NODE_ENV":"test","PATH":"/evil"},
 		"provider":"openai","model":"m","theme":"light","maxOutputTokens":5,"logLevel":"debug","fileSnapshots":false,"autoCompact":false,
-		"instructionIndex":false,"axScreenReader":true,"prefersReducedMotion":true,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
+		"spinnerVerbs":{"verbs":["Baking"]},"showTurnDuration":false,"timeFormat":"12-hour","instructionIndex":false,"axScreenReader":true,"prefersReducedMotion":true,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
 		"providers":{"openai":{"model":"pm","title":"Bank","local":true,"apiKey":"k","promptCache":"off","reasoning":{"off":{"a":1}}}}}`)
 	st, err := LoadSettings()
 	if err != nil {
@@ -246,6 +246,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 	want.Provider, want.Model, want.Theme, want.LogLevel, want.MaxOutputTokens = "openai", "m", "light", "debug", 5
 	want.FileSnapshots, want.AutoCompact, want.InstructionIndex = &off, &off, &off
 	want.PrefersReducedMotion = &on
+	want.SpinnerVerbs, want.ShowTurnDuration, want.TimeFormat = &SpinnerVerbs{Verbs: []string{"Baking"}}, &off, "12-hour"
 	want.DisabledMcpjsonServers = []string{"y"}
 	want.MCPServers = map[string]mcp.ServerConfig{"z": {Command: "z"}}
 	want.GoalFlow = st.GoalFlow

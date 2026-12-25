@@ -187,6 +187,17 @@ type Settings struct {
 	AxScreenReader *bool `json:"axScreenReader,omitempty"`
 	// PrefersReducedMotion keeps the working line still.
 	PrefersReducedMotion *bool `json:"prefersReducedMotion,omitempty"`
+	// What the TUI shows, with Claude Code's names (docs/tui.md, "Screen").
+	SpinnerVerbs               *SpinnerVerbs `json:"spinnerVerbs,omitempty"`
+	SpinnerTipsEnabled         *bool         `json:"spinnerTipsEnabled,omitempty"`
+	ShowTurnDuration           *bool         `json:"showTurnDuration,omitempty"`
+	TimeFormat                 string        `json:"timeFormat,omitempty"`
+	TimeZone                   string        `json:"timeZone,omitempty"`
+	TerminalProgressBarEnabled *bool         `json:"terminalProgressBarEnabled,omitempty"`
+	EmojiCompletionEnabled     *bool         `json:"emojiCompletionEnabled,omitempty"`
+	// SyntaxHighlightingDisabled changes nothing: code is never coloured by
+	// language here.
+	SyntaxHighlightingDisabled *bool `json:"syntaxHighlightingDisabled,omitempty"`
 	// EditorMode is how keys work in the TUI's prompt, as in Claude Code:
 	// normal (default) or vim (/config, PRD-079).
 	EditorMode string `json:"editorMode,omitempty"`
@@ -846,6 +857,19 @@ func (s *Settings) merge(o *Settings) {
 	if o.PrefersReducedMotion != nil {
 		s.PrefersReducedMotion = o.PrefersReducedMotion
 	}
+	if o.SpinnerVerbs != nil {
+		s.SpinnerVerbs = o.SpinnerVerbs
+	}
+	for _, b := range [][2]**bool{
+		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
+		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
+	} {
+		if *b[1] != nil {
+			*b[0] = *b[1]
+		}
+	}
+	str(&s.TimeFormat, o.TimeFormat)
+	str(&s.TimeZone, o.TimeZone)
 	if o.AutoMemoryEnabled != nil {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}
@@ -1515,6 +1539,13 @@ func LocalProjectSettingsPath(projectDir string) string {
 
 // NotifChannels are the values of preferredNotifChannel (Claude Code's).
 var NotifChannels = []string{"auto", "terminal_bell", "iterm2", "iterm2_with_bell", "ghostty", "kitty", "notifications_disabled"}
+
+// SpinnerVerbs are words for the working line, beside the built-in ones or,
+// with the mode "replace", instead of them.
+type SpinnerVerbs struct {
+	Mode  string   `json:"mode,omitempty"`
+	Verbs []string `json:"verbs,omitempty"`
+}
 
 // StatusLine is the statusLine setting: {"type": "command", "command": …}.
 // The command gets the session as JSON on stdin.

@@ -96,6 +96,7 @@ type Options struct {
 	PromptArgument                string            // the part of InitialPrompt that was not piped in
 	StatusLine                    config.StatusLine // its command's output shows under the footer
 	Worktree                      *StatusWorktree   // --worktree
+	Screen                        *config.Settings  // the settings of the screen (screen_settings.go)
 	DataDir                       string            // the local server's, "" for another computer's
 	NotifChannel                  string            // preferredNotifChannel setting (PRD-072)
 	NoLocalModels                 bool              // localModelDetection: false
@@ -672,6 +673,9 @@ func RenderToolResult(o *Options, line string, detail []string) string {
 
 // RenderCost renders the dim per-turn summary line.
 func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, cost float64, shells ...int) string {
+	if turnedOff(o.screen().ShowTurnDuration) {
+		return ""
+	}
 	st := stylesFor(o)
 	line := fmt.Sprintf("✻ %s for %s · %s tokens", verb, shortDuration(elapsed), humanTokens(tokens))
 	if cost > 0 {
