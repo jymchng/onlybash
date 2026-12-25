@@ -119,6 +119,9 @@ func taskMetadata(o *Options) map[string]string {
 	if o.Setup != "" {
 		md["setup"] = o.Setup
 	}
+	if o.NoPrompt {
+		md["no_prompt"] = "true"
+	}
 	if o.SetupOnly {
 		md["setup_only"] = "true"
 	}

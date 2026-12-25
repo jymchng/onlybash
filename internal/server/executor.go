@@ -513,6 +513,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var live []*mcp.Live
 	var connected []runtime.MCPServer
 	var again func(context.Context) ([]runtime.ExternalTool, []*mcp.Live)
+	var skillsAgain func(context.Context) []skills.Skill
 	bare, custom := task.Metadata["bare"] == "true", customized(task)
 	if s.ext != nil {
 		md := task.Metadata
@@ -535,6 +536,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			runSkills = reminderSkills(runSkills)
 		}
 		live, connected = liveServers(servers), connections(servers)
+		if custom && task.Metadata[core.MetaReminder] == "" {
+			skillsAgain = func(ctx context.Context) []skills.Skill {
+				found, _, _ := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+				return found
+			}
+		}
 		again = func(ctx context.Context) ([]runtime.ExternalTool, []*mcp.Live) {
 			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
 			return tools, liveServers(servers)
@@ -704,7 +711,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	cfg.NoWorkflows = !on.Workflows || bare || task.Metadata["disable_skills"] == "true"
 	cfg.InheritPermissionMode = true // adoptTurnMode did it
 	cfg.Apart = apartOf(workdir, session.Worktree)
+	cfg.SkillsAgain = skillsAgain
 	if nested != nil && cfg.Sandbox == nil {
+		if skillsAgain != nil {
+			cfg.SkillsAgain = func(ctx context.Context) []skills.Skill { return append(skillsAgain(ctx), nested.all...) }
+		}
 		nested.save = func(dir string) { e.addSkillFolder(session.ID, dir) }
 		cfg.SkillsBelow = nested.find
 	} else if nested != nil { // as Claude Code: not while a sandbox is on
@@ -795,6 +806,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if cfg.Hooks != nil && depth == 0 && !takenUp {
 		cfg.SessionStart = e.sessionStart(ctx, task, session)
+		cfg.MovedFrom = e.movedFrom(ctx, task, session, workdir)
 		cfg.SwitchTexts = func(ctx context.Context) []string { return e.switchTexts(ctx, session.ID) }
 		cfg.SetTitle = func(title string) { e.setTitle(ctx, task, session, title) }
 	}

@@ -113,6 +113,10 @@ type Outcome struct {
 	Context []string
 	// Title is the name a SessionStart hook gives the session.
 	Title string
+	// FirstMessage is the user message with which a SessionStart hook has a
+	// print-mode conversation begin; ReloadSkills has the skills read again.
+	FirstMessage string
+	ReloadSkills bool
 	// Watch are the further files whose changes FileChanged hooks hear of, nil
 	// when no hook said.
 	Watch *[]string
@@ -139,6 +143,7 @@ type Runner struct {
 	Async   *Async
 	Session string
 	InUse   *InUse // the skills whose hooks run
+	EnvDir  string // where the conversation keeps what hooks write to CLAUDE_ENV_FILE
 	// Show says of which events the output goes into hook.finished, for a
 	// client that prints it (-p --output-format stream-json).
 	Show func(event string) bool
@@ -160,6 +165,7 @@ type job struct {
 	h     Handler
 	at    int // its place in src
 	limit time.Duration
+	env   string // its CLAUDE_ENV_FILE
 }
 
 // jobs are the approved handlers an event concerns, in file order. For a
@@ -191,7 +197,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 				continue
 			}
 			seen[key] = true
-			out = append(out, job{src, h, at, h.timeout()})
+			out = append(out, job{src: src, h: h, at: at, limit: h.timeout()})
 		}
 	}
 	if event == SessionEnd {
@@ -234,6 +240,8 @@ type result struct {
 	stopWhy  string
 	context  string
 	title    string
+	first    string
+	reload   bool
 	watch    *[]string
 	worktree string
 }
@@ -291,6 +299,10 @@ func combine(results []result) Outcome {
 		if res.title != "" {
 			out.Title = res.title
 		}
+		if res.first != "" {
+			out.FirstMessage = res.first
+		}
+		out.ReloadSkills = out.ReloadSkills || res.reload
 		if res.watch != nil {
 			if out.Watch == nil {
 				out.Watch = &[]string{}
@@ -446,7 +458,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	}
 	// What went wrong with a session event's hook is said to the person: no
 	// tool call or prompt shows it.
-	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch || h.Event == FileChanged || h.Event == ConfigChange
+	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch || h.Event == FileChanged || h.Event == ConfigChange || h.Event == CwdChanged
 	broke := "could not be started"
 	away := h.Type == typeHTTP || h.Type == typeMCP || h.Type == typePrompt
 	if away { // the person cannot see that a server is away
@@ -487,6 +499,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	if ctx.Err() != nil {
 		return result{decision: Block, reason: "the run was cancelled"}
 	}
+	j.env = r.envFile(&j, &req)
 	if h.Async {
 		r.Async.start(r.Session, func(ctx context.Context) {
 			res, err := r.exec(ctx, j, stdin)
@@ -755,6 +768,9 @@ func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecRe
 		}
 	}
 	env["CLAUDE_PROJECT_DIR"], env["ONLYBASH_PROJECT_DIR"] = dir, dir
+	if j.env != "" {
+		env["CLAUDE_ENV_FILE"] = j.env
+	}
 	var vars []string
 	for k, v := range j.src.options {
 		vars = append(vars, "${user_config."+k+"}", v)
@@ -869,8 +885,10 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	case SessionStart:
 		take(specific, "additionalContext", &extra)
 		take(specific, "sessionTitle", &a.title)
+		take(specific, "initialUserMessage", &a.first)
+		take(specific, "reloadSkills", &a.reload)
 		take(specific, "watchPaths", &a.watch)
-	case FileChanged:
+	case FileChanged, CwdChanged:
 		take(specific, "watchPaths", &a.watch)
 	case WorktreeCreate:
 		take(specific, "worktreePath", &a.worktree)
@@ -891,7 +909,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	switch decision {
 	case "":
 	case "block":
-		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch && event != FileChanged && event != WorktreeCreate { // nothing to block
+		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch && event != FileChanged && event != CwdChanged && event != WorktreeCreate { // nothing to block
 			set(Block, reason)
 		}
 	case "approve": // Claude Code's older name for allow

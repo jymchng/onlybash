@@ -58,7 +58,7 @@ func TestParseReportsEveryProblem(t *testing.T) {
 		{"bad if", `{"PreToolUse":[{"hooks":[{"type":"command","command":"x","if":"Bash(git"}]}]}`, StateInvalid, "if"},
 		{"if without a tool", `{"Stop":[{"hooks":[{"type":"command","command":"x","if":"Bash"}]}]}`, StateInvalid, "if"},
 		{"unknown event", `{"DirectoryAdded":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "DirectoryAdded"},
-		{"event that never happens", `{"CwdChanged":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "never happens"},
+		{"event there is not", `{"DirectoryAdded":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "no DirectoryAdded event"},
 		{"agent handler", `{"Stop":[{"hooks":[{"type":"agent","prompt":"x"}]}]}`, StateUnsupported, "prompt"},
 		{"prompt at a start", `{"SessionStart":[{"hooks":[{"type":"prompt","prompt":"x"}]}]}`, StateUnsupported, "SessionStart"},
 		{"server at an end", `{"SessionEnd":[{"hooks":[{"type":"mcp_tool","server":"s","tool":"t"}]}]}`, StateUnsupported, "SessionEnd"},

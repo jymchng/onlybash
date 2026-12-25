@@ -523,6 +523,9 @@ func (e *EngineImpl) inBackground(ctx context.Context, cfg *Config, reqs ...hook
 	}
 }
 
+// errNoPrompt ends a print-mode run without a prompt that no hook began.
+var errNoPrompt = errors.New("input must be provided either through stdin or as a prompt argument when using --print: no SessionStart hook gave an initialUserMessage")
+
 // errPromptBlocked ends a task whose prompt a hook refused.
 var errPromptBlocked = errors.New("prompt blocked by a UserPromptSubmit hook")
 

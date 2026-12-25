@@ -2425,6 +2425,7 @@ at a point in a turn or a session; it can refuse, allow or change what happens, 
 | `PreModelSwitch` | before `/model` changes the model of a conversation | keeps the model; you read the reason |
 | `PostModelSwitch` | after it | nothing; what the hook prints is context for the model, with your next prompt |
 | `TaskCreated`, `TaskCompleted` | when an agent adds a task to the list of an [agent team](agents.md#agent-teams), or sets one completed; `TaskCompleted` also when a teammate is about to stop with a task in progress | takes the task back, or leaves it open; the agent reads the reason, and a teammate goes on working |
+| `CwdChanged` | with the first prompt after `/cd` | nothing |
 | `FileChanged` | when one of the files it names changed | nothing |
 | `ConfigChange` | when a settings, skill or agent file changed | you are told; the change stays |
 | `WorktreeCreate` | in place of git, when a worktree is needed | nothing starts (any other exit code but 0, too) |
@@ -2575,11 +2576,12 @@ at these files once a second (at skills and agents every five seconds), whatever
 
 - `FileChanged`: the matcher is also the list of files, such as `.envrc|.env`: names in the
   working folder, no patterns. A hook can name more with `watchPaths` (full paths), here or in
-  `SessionStart`; each such answer replaces the last one. A group without a matcher runs for
+  `SessionStart` and `CwdChanged`; each such answer replaces the last one. A group without a matcher runs for
   all of them. The hook gets `file_path` and `event`: `change`, `add` or `unlink`.
   **A hook that writes the file it watches runs again after each write**, as in Claude
   Code. Have it write only when there is something to change, or it runs once a second
   until the session ends: `grep -q $'\r$' "$f" && sed -i 's/\r$//' "$f"`, not `sed` alone.
+- `CwdChanged` gets `old_cwd` and `new_cwd`, and runs with the hooks of the new folder. It has no matcher.
 - `ConfigChange`: the matcher is tested against `source`: `user_settings`,
   `project_settings`, `local_settings`, `policy_settings` or `skills` (skills, commands and
   agents). A hook that blocks does not keep the old settings here: you are told during a turn,
@@ -2698,6 +2700,27 @@ in another way (another exit code, a timeout) is a warning and the action
 goes ahead, unless it sets `"onFailure": "block"`. `"continue"` says what holds without
 it; a failed `WorktreeCreate` or `WorktreeRemove` hook always stops the action.
 
+**Variables for later commands.** Command hooks of `SessionStart`, `Setup`, `CwdChanged` and `FileChanged` get
+the path of a file as `CLAUDE_ENV_FILE`. The shell code they append to it runs before each later
+command of the conversation, its subagents' too, also after a restart and `--resume`:
+
+```bash
+echo 'export NODE_ENV=production' >> "$CLAUDE_ENV_FILE"
+direnv export bash >> "$CLAUDE_ENV_FILE"
+```
+
+`declare -x` and `$'…'`, as bash and direnv print them, work with any `/bin/sh`. What several hooks write runs in the order `Setup`, `SessionStart`, `CwdChanged`, `FileChanged`, and as they are configured. A hook that runs
+again replaces what it wrote before (for `FileChanged`: about the same file), and what a hook wrote
+counts only while it is approved. `/cd` ends what `CwdChanged` and `FileChanged` hooks wrote. The code cannot change `HOME`, the folder a command starts in, or
+where OnlyBash keeps its files. Over 64 KiB together, the rest is left out. PowerShell hooks get no such file.
+A command that names a file, such as `cat .envrc`, is approved with what the file holds, so it stops running when
+the file changes; `direnv export bash >> "$CLAUDE_ENV_FILE"` names none.
+
+**Starting a conversation.** A `SessionStart` hook that installs skills returns
+`"reloadSkills": true`: they are read again before the first prompt. In `-p`, `"initialUserMessage"` is the first user message. Your own prompt, if there is one,
+follows once it is answered, and the output is the last answer. With such a hook approved, `-p`
+needs no prompt.
+
 **PowerShell.** `"shell": "powershell"` has PowerShell read the command: `pwsh`, or
 `powershell.exe` where Windows has no other. It starts without your profile, and with the
 execution policy `Bypass` for this process. Name a script as
@@ -2712,10 +2735,8 @@ prompt hook without `model` asks the conversation's model, not a small one. Refe
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
 is another one in a worktree. Other events and hook types than those above are
 listed as unsupported, and so are not run: the type `agent` (Claude Code calls it
-experimental and prefers command hooks). `SessionStart` has no
-`CLAUDE_ENV_FILE`, `initialUserMessage` or `reloadSkills`, `FileChanged` no `CLAUDE_ENV_FILE`, and no
-hook has `terminalSequence`. `CwdChanged` never happens, because every command
-starts in the project's folder; it is listed as unsupported. `InstructionsLoaded` does
+experimental and prefers command hooks). No hook has `terminalSequence`. `CwdChanged` is about `/cd` only, because every command
+starts in the project's folder. `InstructionsLoaded` does
 not run after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors
 `oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and

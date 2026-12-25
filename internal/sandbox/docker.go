@@ -195,7 +195,7 @@ func (d *Docker) runArgs(workdir string, req ExecRequest) []string {
 	for name, value := range d.policy.Env {
 		args = append(args, "-e", name+"="+value)
 	}
-	args = append(args, d.image, "/bin/sh", "-c", req.Command)
+	args = append(args, d.image, "/bin/sh", "-c", req.Prelude+req.Command)
 	return args
 }
 

@@ -48,6 +48,29 @@ func (e *Executor) sessionStart(ctx context.Context, task *core.Task, session *c
 	return runtime.StartStartup
 }
 
+// movedFrom is the folder of the session's turn before this one, "" when that
+// is workdir too, or not known.
+func (e *Executor) movedFrom(ctx context.Context, task *core.Task, session *core.Session, workdir string) string {
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID})
+	if err != nil {
+		slog.Warn("look for the session's last folder", "task_id", task.ID, "err", err)
+		return ""
+	}
+	var last *core.Task
+	for _, t := range tasks {
+		if t.ID != task.ID && t.ParentTaskID == "" && t.Metadata[ProjectDirKey] != "" && !t.CreatedAt.After(task.CreatedAt) && (last == nil || t.CreatedAt.After(last.CreatedAt)) {
+			last = t
+		}
+	}
+	if last == nil || projectWorkdir(task) == "" {
+		return ""
+	}
+	if dir := filepath.Clean(last.Metadata[ProjectDirKey]); dir != workdir {
+		return dir
+	}
+	return ""
+}
+
 // setTitle names a session, as a SessionStart hook asked.
 func (e *Executor) setTitle(ctx context.Context, task *core.Task, session *core.Session, title string) {
 	if r := []rune(termtext.Printable(title)); len(r) > 0 {
