@@ -70,7 +70,7 @@ func TestRewindToWhatNobodyTyped(t *testing.T) {
 		m, s := rewindModel(t)
 		s.old = true
 		s.entries[2] = map[string]any{"role": "user", "content": content}
-		m = do(t, m, m.rewindCommand("2"))
+		m = do(t, m, m.rewindCommand("2 conversation"))
 		if s.puts != 1 || len(s.entries) != 2 || m.input.Value() != want {
 			t.Errorf("puts %d, %d entries, input %q, want %q", s.puts, len(s.entries), m.input.Value(), want)
 		}

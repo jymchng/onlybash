@@ -14,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // socketHarness is executorHarness with control sockets on, in a short
@@ -167,5 +168,74 @@ func TestControlSocketStaysWhenAskedFor(t *testing.T) {
 	defer srv.ctl.mu.Unlock()
 	if n := len(srv.ctl.asked); n != 0 {
 		t.Errorf("%d sessions are still remembered", n)
+	}
+}
+
+// A turn that a message starts asks where the session's client would have
+// asked. It used to ask in the approval queue, which no terminal shows.
+func TestMessageTurnAsksWhereTheClientWould(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		meta map[string]string
+		kind string // of the pending approval; "none": refused without one
+	}{
+		{"a person's session", map[string]string{InteractiveKey: "true", NoApprovalQueueKey: "true"}, core.ApprovalKindQuestion},
+		{"a background session", map[string]string{InteractiveKey: "true", runtime.UnattendedKey: "true"}, core.ApprovalKindQuestion},
+		{"a subagent of a person's session", map[string]string{"delegated": "true", PromptUserKey: "true", NoApprovalQueueKey: "true"}, core.ApprovalKindQuestion},
+		{"print mode", map[string]string{NoApprovalQueueKey: "true"}, "none"},
+		{"an API client that decides approvals", nil, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			touch := func(id string) model.FakeTurn {
+				return model.FakeTurn{ToolCalls: []model.ToolCall{{ID: id, Name: "bash", Arguments: `{"command":"touch made-by-message"}`}}}
+			}
+			script := []model.FakeTurn{{Text: "hello"}, touch("one"), {Text: "done"}, touch("two"), {Text: "done"}}
+			if c.kind == core.ApprovalKindQuestion { // "no" ends the turn
+				script = []model.FakeTurn{{Text: "hello"}, touch("one"), touch("two")}
+			}
+			srv, _ := socketHarness(t, script)
+			ctx := context.Background()
+			_, first := seedAgentAndTask(t, srv, "hi")
+			first.Metadata = c.meta
+			first.Execution.PermissionMode = core.PermManual
+			if err := srv.Store.UpdateTask(ctx, first, first.Version); err != nil {
+				t.Fatal(err)
+			}
+			if err := srv.executor.Run(ctx, first.ID); err != nil {
+				t.Fatal(err)
+			}
+			sid := waitTask(t, srv, first.ID).SessionID
+
+			// The second message follows a turn that no client started.
+			for range 2 {
+				resp, err := ctlsock.Call(ctx, ctlsock.PathFor(sid), ctlsock.Request{Op: "send", Message: "make the file", From: "codex"})
+				if err != nil || resp.Status != "started" {
+					t.Fatalf("send = %+v, %v", resp, err)
+				}
+				var asked *core.Approval
+				var task *core.Task
+				for end := time.Now().Add(20 * time.Second); asked == nil && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+					task, _ = srv.Store.GetTask(ctx, resp.TaskID)
+					if list, _ := srv.Store.ListApprovals(ctx, resp.TaskID, core.ApprovalPending); len(list) > 0 {
+						asked = list[0]
+					} else if task.State.Terminal() {
+						break
+					}
+				}
+				if c.kind == "none" {
+					if asked != nil || task.State != core.TaskCompleted {
+						t.Fatalf("asked %+v, task %s", asked, task.State)
+					}
+					continue
+				}
+				if asked == nil || asked.Kind != c.kind {
+					t.Fatalf("asked %+v, want kind %q", asked, c.kind)
+				}
+				if err := srv.Store.DecideApproval(ctx, asked.ID, core.ApprovalDenied, "user", core.Now()); err != nil {
+					t.Fatal(err)
+				}
+				waitTask(t, srv, resp.TaskID)
+			}
+		})
 	}
 }

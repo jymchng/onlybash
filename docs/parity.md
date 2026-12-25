@@ -91,7 +91,7 @@ Cards and the names P11 to P24 are explained under
 | `/rename` | same | |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
 | `/resume`, `/continue` | partly | with the picker; no archive |
-| `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; no "summarize from here"; P14 |
+| `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; the prompts are a numbered list (`/rewind n`), not one to walk with the arrows |
 | `/run`, `/verify`, `/run-skill-generator` | missing | P19 |
 | `/sandbox` | missing | settings and `onlybash sandbox`; P15 |
 | `/schedule` | on purpose | prompts on this machine, not in Anthropic's cloud (PRD-063) |
@@ -456,7 +456,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P11 | options and parts of plugins |
 | P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
-| P14 | summarise from a point in `/rewind` |
 | P15 | small commands: `/cd`, `/sandbox` |
 | P16 | status line fields, themes, screen settings |
 | P18 | small flags, settings and memory files |

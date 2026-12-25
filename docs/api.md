@@ -241,7 +241,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). `skill_hooks` are the skills in use whose hooks run, and their `once` hooks that ran. |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; `model` names the model that wrote it; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too, and the hooks of the skills in use there go on in the copy. |
-| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
+| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. With `"part": "from"` or `"up_to"` and `"prompt": n`, `"task_id"` (both as [`GET …/rewind`](#rewind) gives them) only the messages from that prompt on, or those before it; the others stay, and a rewind with `undo` and scope `summary` brings the summarised ones back. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
 | `POST` | `/v1/sessions/{session_id}/subtasks` | Start a subagent with a copy of the conversation: body `{"task": "…", "description": "…"}`, the description being its name on screen. Works while a turn runs. `202` with `task_id`, `parent_task_id` and `agent_id`; the answer reaches the session as a task notification. `409` before the first prompt. |
 | `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`). The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
@@ -351,8 +351,11 @@ after it (settings `fileSnapshots`, PRD-059).
 ```json
 {"prompts": [{"n": 1, "task_id": "tsk_…", "text": "fix the parser", "files": 3,
               "insertions": 42, "deletions": 17, "can_restore_files": true}],
- "can_undo": false}
+ "can_undo": false, "summaries": true, "undo_summary": false}
 ```
+
+`summaries`: a part can be summarised (`POST …/compact`). `undo_summary`: the last
+thing to undo is such a summary, not a restore of files.
 
 `text` is cut to 200 characters. `can_restore_files: false` comes with a
 `reason`. `files_off` says why no snapshots are taken for the session at all.
@@ -364,11 +367,11 @@ during a turn, have no `task_id`.
 | Field | Meaning |
 | --- | --- |
 | `task_id` | The prompt to go back to before (required unless `undo`) |
-| `scope` | `conversation`, `files` or `both` |
+| `scope` | `conversation`, `files` or `both`; `summary` with `undo` |
 | `dry_run` | Say what would happen; nothing is written |
 | `on_conflict` | `refuse` (default), `skip` (restore the rest) or `force` |
 | `expected_tree` | The `tree` of a dry run: refused when a file it would touch changed since |
-| `undo` | `true` takes the last restore of files back; no `task_id`, files only. Undoing an undo restores again |
+| `undo` | `true` takes the last restore of files back; no `task_id`. Undoing an undo restores again. With scope `summary` it puts the messages back that the last summary of a part stands for; `conversation` is then `restored`, and `409` says that there is none |
 
 ```json
 {"scope": "both", "conversation": "cut",
@@ -597,8 +600,12 @@ Two task metadata keys decide who answers a permission request:
   goes `WAITING_FOR_APPROVAL`, and `/v1/approvals/{id}/answer` (or a
   denial) resumes it. The TUI finds these through its subagent poll and
   shows them titled with the agent (`Bash command · @writer`).
-* `unattended = "true"` is set by `--bg`, by `spawn_session` and on background
-  subagents: auto mode then never asks about repeated blocks.
+* `unattended = "true"` is set by `--bg`, by `spawn_session`, on background
+  subagents and on turns that a message started: auto mode then never asks about
+  repeated blocks.
+* A turn that a message started (`message_from`) takes `interactive`,
+  `prompt_user` and `no_approval_queue` from the session's newest turn that a
+  client submitted, so it asks where that one would have.
 * `no_approval_queue = "true"` is set by the onlybash client (TUI and
   print mode) and copied to every child. Such a task gets no approval gate:
   an action that needs permission is asked of the person when someone can

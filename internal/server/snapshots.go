@@ -152,6 +152,23 @@ func isPrompt(e runtime.TranscriptEntry) bool {
 	return e.Role == model.RoleUser && strings.TrimSpace(e.Content) != ""
 }
 
+// promptAt is where prompt n is among entries, or -1. task, when known, must
+// be the prompt's own.
+func promptAt(entries []runtime.TranscriptEntry, n int, task string) int {
+	for i := range entries {
+		if !isPrompt(entries[i]) {
+			continue
+		}
+		if n--; n == 0 {
+			if entries[i].TaskID != task {
+				return -1
+			}
+			return i
+		}
+	}
+	return -1
+}
+
 // filesOff says why files are not snapshotted for a session, or "".
 func (r *rewinder) filesOff(ctx context.Context, session *core.Session, turns *snapshot.Turns) string {
 	if session.Remote != nil {
@@ -186,6 +203,12 @@ func (r *rewinder) RewindInfo(ctx context.Context, sessionID string) (*api.Rewin
 	}
 	out := &api.RewindInfo{Prompts: []api.RewindPrompt{}, FilesOff: r.filesOff(ctx, session, turns)}
 	out.CanUndo = turns.CanUndo && out.FilesOff == ""
+	out.Summaries = !config.CompactDisabled()
+	at, err := runtime.SummarizedAt(tr)
+	if err != nil {
+		return nil, err
+	}
+	out.UndoSummary = !at.IsZero() && (!out.CanUndo || at.After(turns.UndoAt))
 	for _, e := range tr.Entries() {
 		if !isPrompt(e) {
 			continue
@@ -232,6 +255,14 @@ func (r *rewinder) Rewind(ctx context.Context, sessionID string, req api.RewindR
 		}
 	}
 	out := &api.RewindResult{Scope: req.Scope, Conversation: api.ConversationUnchanged}
+	if req.Scope == api.RewindSummary {
+		tr, err := r.transcript(sessionID)
+		if err != nil {
+			return nil, err
+		}
+		out.Conversation = api.ConversationRestored
+		return out, runtime.UndoSummary(tr)
+	}
 	// cut drops the prompt and everything after it from the conversation.
 	cut := func() error {
 		tr, err := r.transcript(sessionID)
