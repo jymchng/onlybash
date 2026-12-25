@@ -21,17 +21,25 @@ const styleElsewhere = "set on the computer the session runs on"
 // styleRow is "Output style" in /status and /config.
 func (m *model) styleRow() [2]string {
 	text := styleElsewhere
-	if dir, here := m.styleDir(); here {
-		sources := strings.Split(m.opts.SettingSources, ",")
-		if m.opts.Bare {
-			sources = []string{"none"}
-		} else if m.opts.SettingSources == "" {
-			sources = nil
-		}
-		s, problem := config.ActiveOutputStyle(dir, sources)
-		text = strings.TrimSpace(s.Name + " " + termtext.Printable(problem))
+	if name, problem, here := m.activeStyle(); here {
+		text = strings.TrimSpace(name + " " + termtext.Printable(problem))
 	}
 	return [2]string{"Output style", text}
+}
+
+func (m *model) activeStyle() (name, problem string, here bool) {
+	dir, here := m.styleDir()
+	if !here {
+		return "", "", false
+	}
+	sources := strings.Split(m.opts.SettingSources, ",")
+	if m.opts.Bare || m.opts.SafeMode {
+		sources = []string{"none"}
+	} else if m.opts.SettingSources == "" {
+		sources = nil
+	}
+	s, problem := config.ActiveOutputStyle(dir, sources)
+	return s.Name, problem, true
 }
 
 // outputStyleCommand is /output-style [name] (docs/output-styles.md).

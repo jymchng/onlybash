@@ -173,6 +173,21 @@ func Explain(list, rule string) string {
 	return ""
 }
 
+// NoTool names the words that are no tool of OnlyBash, each with the name
+// that was probably meant, for a list of tools such as --tools.
+func NoTool(names []string) (out []string) {
+	for _, name := range names {
+		if ruleNames[strings.ToLower(name)] != "" || strings.HasPrefix(name, "mcp__") {
+			continue
+		}
+		if likely, _ := likelyName(name); likely != "" {
+			name += " (did you mean " + likely + "?)"
+		}
+		out = append(out, name)
+	}
+	return out
+}
+
 // likelyName is the name that name was probably meant to be, or "". claude
 // says that it is right in Claude Code.
 func likelyName(name string) (likely string, claude bool) {

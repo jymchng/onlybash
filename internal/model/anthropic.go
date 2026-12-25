@@ -116,7 +116,11 @@ func toolResultContent(m Message) any {
 
 func imageParts(m Message) (parts []anthropicPart) {
 	for _, img := range m.Images {
-		parts = append(parts, anthropicPart{Type: "image", Source: &anthropicImage{Type: "base64", MediaType: img.MediaType, Data: img.Data}})
+		kind := "image"
+		if img.MediaType == PDFType {
+			kind = "document"
+		}
+		parts = append(parts, anthropicPart{Type: kind, Source: &anthropicImage{Type: "base64", MediaType: img.MediaType, Data: img.Data}})
 	}
 	return parts
 }
@@ -220,6 +224,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 		calls.SetHeader(httpReq.Header, "Content-Type", "application/json")
 		a.cfg.setAuth(httpReq, "x-api-key", false)
 		calls.SetHeader(httpReq.Header, "anthropic-version", "2023-06-01")
+		addBetas(httpReq)
 		return httpReq, nil
 	})
 	if err != nil {

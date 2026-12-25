@@ -310,9 +310,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 	}
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
+		e.setup(runCtx, &cfg)
 		start := e.sessionStart(runCtx, &cfg, st)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		if cfg.SetupOnly {
+			return e.answerAlone(st, "")
 		}
 		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
 		by := errPromptBlocked
@@ -336,7 +340,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
 	}
-	if cfg.Reply != "" {
+	if cfg.Reply != "" || cfg.SetupOnly {
 		return e.answerAlone(st, cfg.Reply)
 	}
 	var prompt string
@@ -399,7 +403,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
-	files, block := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
+	files, block, pictures := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
 	if berr := e.interruption(runCtx, st); berr != nil {
 		return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 	}
@@ -407,7 +411,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if len(files) > 0 {
 		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID, Style: st.styleMark}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: append(slices.Clip(cfg.Images), pictures...), Timestamp: now(), TaskID: taskID, Style: st.styleMark}
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
 	}
@@ -596,6 +600,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// This request's prompt accounting, so clients can show how much
 			// of the prompt was read from the provider's cache (PRD-044).
 			"input_tokens":       resp.Usage.InputTokens,
+			"output_tokens":      resp.Usage.OutputTokens,
 			"cache_read_tokens":  resp.Usage.CacheRead,
 			"cache_write_tokens": resp.Usage.CacheWrite,
 			// Whose cache that is: another model, or for some another
@@ -606,6 +611,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		if resp.EffortRefused != nil {
 			usage["effort_refused"] = true
+		}
+		if cfg.ContextWindow > 0 {
+			usage["context_window"] = cfg.ContextWindow
 		}
 		e.emit(&cfg, "context.usage", usage)
 
@@ -920,6 +928,11 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 			prompt += "\nThe user wants the result in a set format: when the task is done, call " + structuredToolName + " with the result as its parameters. That call ends the run.\n"
 		}
 		if ap := strings.TrimSpace(cfg.Task.Metadata["append_system_prompt"]); ap != "" {
+			prompt += "\n" + ap + "\n"
+		}
+		// --append-subagent-system-prompt; a copy of the conversation keeps
+		// the conversation's own prompt.
+		if ap := strings.TrimSpace(cfg.Task.Metadata[SubagentPromptKey]); ap != "" && cfg.Fork == nil && cfg.Task.Metadata["delegated"] == "true" {
 			prompt += "\n" + ap + "\n"
 		}
 	}
@@ -1285,6 +1298,9 @@ func resultSummary(tool string, out toolResult) string {
 		path, _ := out.Data["path"].(string)
 		if img, ok := out.Data["image"].(string); ok {
 			return fmt.Sprintf("Viewed image %s (%s)", path, img)
+		}
+		if part, ok := out.Data["shown"].(string); ok {
+			return "Read " + path + " (" + part + ")"
 		}
 		if n, ok := out.Data["lines"].(int); ok {
 			return fmt.Sprintf("Read %d %s from %s", n, pluralWord(n, "line", "lines"), path)
@@ -1892,7 +1908,7 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 			mentions, named = append(mentions, m.FileMentions...), append(named, m.NamedFiles...)
 		}
 	}
-	files, block := e.mentionFiles(ctx, cfg, st, mentions, named)
+	files, block, pictures := e.mentionFiles(ctx, cfg, st, mentions, named)
 	ids, typed := make([]string, 0, len(kept)), make([]string, 0, len(kept))
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {
@@ -1903,7 +1919,7 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg),
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Images: pictures, Timestamp: e.now(cfg),
 		Shown: &core.Shown{Text: strings.Join(texts, "\n\n"), Files: files}})
 	data := map[string]any{"ids": ids, "texts": texts, "typed_ids": typed}
 	if len(files) > 0 {

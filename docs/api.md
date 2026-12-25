@@ -831,7 +831,8 @@ count of the context), `autocompact_tokens` (the threshold) and
 `mcp_tools`, `messages`) computed from sizes. `input_tokens`,
 `cache_read_tokens` and `cache_write_tokens` are that request's prompt
 tokens as the provider billed them (uncached, read from the prompt cache,
-written to it); the TUI's `/usage` sums them into the share read from cache.
+written to it), `output_tokens` its answer and `context_window` the model's window,
+absent when the provider does not say; the TUI's `/usage` sums them into the share read from cache.
 `provider` (the agent's, may be empty), `model` (the one that answered) and
 `effort` (the level asked for, may be empty) say whose cache that is;
 `effort_refused` is `true` when the provider takes no level for the model.
@@ -946,9 +947,9 @@ them. When the command's output outgrew the result, the complete output
 in `tool-output/<shell id>.log` in the session's state folder and the result
 names it in `output_path`; the `view_image` tool may open that folder, read-only.
 
-The `view_image` tool shows the model a picture. Its transcript entry, like that
+The `view_image` tool shows the model a picture, a PDF file or a notebook. Its transcript entry, like that
 of a prompt with pasted pictures, has
-`images: [{"sha256","media_type","width","height","bytes"}]`; the bytes are in
+`images: [{"sha256","media_type","width","height","bytes"}]`, with `pages` for a whole PDF file (`application/pdf`); the bytes are in
 `images/<sha256>` in the session's state folder, never in the transcript or in
 events.
 

@@ -240,7 +240,7 @@ func TestStatusLine(t *testing.T) {
 	}
 	next, _ := m.Update(cmd())
 	m = next.(model)
-	if m.statusText != "model=m-1" || !strings.Contains(m.View(), "model=m-1") {
+	if m.statusText != "model=m-1\nsecond" || !strings.Contains(m.View(), "model=m-1\n  second") {
 		t.Fatalf("status %q", m.statusText)
 	}
 	m.statusLineCommand("off")

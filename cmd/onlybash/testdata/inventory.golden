@@ -298,6 +298,7 @@ settings:
   statusLine.command
   statusLine.hideVimModeIndicator
   statusLine.padding
+  statusLine.refreshInterval
   statusLine.type
   subagentWorktrees
   theme
