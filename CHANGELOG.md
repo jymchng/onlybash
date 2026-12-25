@@ -13,6 +13,9 @@ the GitHub release notes.
 
 ## [0.8.184] - 2026-12-25
 
+### Security
+- **A permission question shows exactly what you allow.** Commands, tool arguments and the rule that would be saved stand there as they are, also for screen readers. What does not fit the window can be read with `PgDn`.
+
 ### Added
 - **The subagents Explore and Plan.** Explore searches code and Plan designs a change; both only read and leave the main conversation free of what they looked at. `@Explore` names one; your own agent file of that name replaces it, `ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS=1` removes both (card #P27).
 - **`/code-review` follows `REVIEW.md`.** Write down what counts as important in your repository, what to leave out and what to check always. It is read from `origin`'s default branch, never from the change under review; one in a folder adds to it (card #P39).
