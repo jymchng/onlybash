@@ -728,6 +728,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.NoWeb = true // --bare leaves the web tools out unless --tools names them
 	}
 	if s.ext != nil && s.ext.localProjects {
+		cfg.ReviewChoices = filepath.Join(config.Home(), "review.json")
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
 		cfg.Writing, cfg.BashOutput = config.WritingInstructions(dir, depth > 0, flag), config.BashOutputLimit(dir, flag)
 	}
@@ -745,7 +746,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 	}
 	e.applyAgentFields(&cfg, task)
-	defs := e.agentDefs(task).Definitions
+	defs := e.agents(task).Definitions
 	cfg.TaskAgents = agentdefs.List(defs)
 	if about != nil {
 		about["slash_commands"], about["agents"], about["skills"] = typedNames(task, runSkills, live), definitionNames(defs), skillNames(task, runSkills)
@@ -784,6 +785,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		setupHooks(&cfg, task)
 	}
 	if depth == 0 && session != nil {
+		s.keepEnded(&cfg, task, session, provider, agent.Provider, conversation)
 		cfg.LinkPR = func(link string) { e.linkPR(session.ID, link) }
 	}
 	if cfg.Hooks != nil && depth == 0 && !takenUp {

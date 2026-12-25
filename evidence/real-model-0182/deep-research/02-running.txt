@@ -1,0 +1,34 @@
+/data/workspace/wt/tmp-real181/run3/proj
+
+❯ /deep-research In which year was the Go programming language first announced publicly, and in
+  which year was Go 1.0 released?
+
+Thought for 5s
+
+● The deep-research workflow is running; I’ll share its result when it finishes.
+
+✻ Brewed for 5s · 7.7k tokens
+
+● Workflow "deep-research" finished · 10 agents · 2m 11s · /workflows shows it
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ✔ deep-research · completed · 10/10 agents · 2m 11s · 394.3k tokens
+
+    ✔ Plan  1/1 agent
+  ❯ ✔ Search  2/2 agents
+    ✔ Read  3/3 agents
+    ✔ Check  3/3 agents
+    ✔ Report  1/1 agent
+
+  Result
+  Go was first publicly announced in 2009, and Go 1.0 was released in 2012. [1]
+
+  The cited source directly supports the 2012 Go 1 release date. It does not mention the 2009
+  public announcement, so that part is not independently substantiated by the source provided. No
+  disagreement among the checked claims was reported. [1]
+
+  [1] “Go 1.0 is released — The Go Programming Language” — https://go.dev/blog/go1
+
+  (0 of 1 claims did not survive the check and were left out.)
+
+  ↑/↓ to select · enter for its agents · s to save its script · ← for all runs · esc to close
+

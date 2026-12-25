@@ -74,7 +74,7 @@ func TestPluginAgents(t *testing.T) {
 	})
 	installPlugin(t, src)
 	list := h.srv.ext.AgentDefinitions(context.Background(), h.project, nil)
-	if len(list.Definitions) != 1 || list.Definitions[0].Name != "demo:reviewer" || list.Definitions[0].Scope != "plugin" || len(list.Problems) != 0 {
+	if len(list.Definitions) != 3 || list.Definitions[2].Name != "demo:reviewer" || list.Definitions[2].Scope != "plugin" || len(list.Problems) != 0 {
 		t.Fatalf("%+v", list)
 	}
 	h.parent.Execution.PermissionMode = core.PermPlan

@@ -57,7 +57,8 @@ Read the file before you write it, keep everything else in it, and make it if it
 // there is nothing to do, and then no model is asked.
 func (e *EngineImpl) bundledPrompt(ctx context.Context, cfg *Config, dir, name, line string) (prompt, said string, err error) {
 	line = strings.TrimSpace(line)
-	if name == skills.UpdateConfig || name == skills.FewerPrompts {
+	switch name {
+	case skills.UpdateConfig, skills.FewerPrompts, skills.StatusLine, skills.Doctor:
 		// Whatever the model makes of the request, no rule changes without a
 		// question: not here, and not by another agent in its own mode
 		// or in a later turn.
@@ -77,6 +78,10 @@ func (e *EngineImpl) bundledPrompt(ctx context.Context, cfg *Config, dir, name, 
 		return configPrompt(cfg, line), "", nil
 	case skills.FewerPrompts:
 		return fewerPrompts(ctx, cfg)
+	case skills.StatusLine:
+		return statusLinePrompt(line), "", nil
+	case skills.Doctor:
+		return doctorPrompt(line), "", nil
 	}
 	return e.reviewPrompt(ctx, cfg, dir, name, line)
 }
@@ -107,6 +112,47 @@ Do no more than what was asked: no rule that covers more than was named, no othe
 
 `)
 	b.WriteString(askFirst)
+	return b.String()
+}
+
+// statusLinePrompt has the model write a status line.
+func statusLinePrompt(line string) string {
+	var b calls.Builder
+	b.WriteString("Set up the status line of OnlyBash: a command whose output stands under the terminal's footer.\n\n")
+	if line == "" {
+		b.WriteString("The person has not said what to show. Read the prompt of their shell (PS1 or PROMPT in ~/.bashrc, ~/.zshrc and the like, without running those files) and show the same, without the final $ or %. If there is none, show the folder, the git branch and the model.\n\n")
+	}
+	b.WriteString(wish("What it should show", line))
+	fmt.Fprintf(&b, `Write a short script to %s (on Windows for its bash), or change the one that the setting names. Then set in %s: "statusLine": {"type": "command", "command": PATH OF THE SCRIPT}, with "refreshInterval": SECONDS only for something like a clock. Make the script executable. Write nowhere else.
+
+The script gets one JSON object on stdin. Its fields, of which any can be missing or null: session_id, session_name, cwd, model.id, model.display_name, workspace.current_dir, workspace.project_dir, workspace.git_worktree, version, output_style.name, effort.level, permission_mode, cost.total_cost_usd, cost.total_duration_ms, cost.total_api_duration_ms, cost.total_lines_added, cost.total_lines_removed, context_window.used_percentage, context_window.remaining_percentage, context_window.context_window_size, context_window.total_input_tokens, context_window.total_output_tokens, pr.number, pr.url. The git branch is not in it: ask git in workspace.current_dir.
+It runs after each answer, so it must be quick, use no network and print nothing when a value is missing. Use jq only when it is installed. Colours (ANSI) and several lines are allowed. Test it with a sample object before you set it.
+
+`, filepath.Join(config.Home(), "statusline.sh"), config.SettingsPath())
+	b.WriteString(askFirst)
+	return b.String()
+}
+
+// doctorPrompt has the model repair what onlybash doctor finds.
+func doctorPrompt(line string) string {
+	exe, err := os.Executable()
+	if err != nil {
+		exe = "onlybash"
+	}
+	if line == "fix" {
+		line = ""
+	}
+	var b calls.Builder
+	b.WriteString("Check the installation of OnlyBash and offer to repair what is wrong.\n\n")
+	b.WriteString(wish("What the person asks", line))
+	fmt.Fprintf(&b, `Run '%s' doctor and read what it reports. If it finds nothing, say so in a line and stop.
+
+Go through what it found, one after the other. For each thing that you can repair by changing a file of the person's settings, agents, skills or key bindings: say what is wrong, show the exact change, and ask about this one change with ask_user_question. Make it only after a yes; a no leaves it, and you go on with the next. Never ask about several changes at once. If you have no such tool here, change nothing and list what you would change.
+What is not yours to do, name with the command for the person: a sign-in, a key, a restart or update of OnlyBash (it would end this conversation), an approval of hooks or servers, the managed settings, anything that needs administrator rights.
+Do not loosen a permission rule or the sandbox to make a message go away.
+
+Read a file before you change it, keep everything else in it, and never repeat a key, token or password that is in it. At the end run the check again and say what is still open.
+`, strings.ReplaceAll(exe, "'", `'\''`))
 	return b.String()
 }
 

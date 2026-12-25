@@ -20,6 +20,24 @@ You review code. Report only defects you can explain…
 The model sees each name and description in the `task` tool and decides when to
 use one; you can also name it (`@` offers agent files in the TUI).
 
+## Built in
+
+Two subagents come with OnlyBash, as in Claude Code:
+
+- **Explore** finds files and searches code. The model says how thorough it should
+  be: quick, medium or very thorough.
+- **Plan** reads the code and designs how to make a change.
+
+Both only read ([plan mode](configuration.md#permissions), whatever the mode of the
+conversation), work in the conversation's folder and not in a worktree, and start without
+your and the project's instruction files, which keeps them quick. They run on the
+conversation's model, also with `ONLYBASH_SUBAGENT_MODEL`; Explore runs on the newest Opus when
+the conversation runs on Fable and the provider has one.
+
+An agent file or `--agents` entry named `Explore` or `Plan` takes its place, with its own
+`model`. The rule `Agent(Explore)` under `permissions.deny` refuses one,
+`ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS=1` removes both.
+
 ## Where files are read
 
 `*.md`, up to 3 folders deep, in this order. The first file of a name wins, so a
@@ -67,7 +85,7 @@ problem; it warns about a field without effect. `color` is ignored.
 | `disallowedTools` | tools or rules such as `Bash(git push *)` to refuse, or a glob for tool names (`Web*`, `mcp__*`); `BashUnsandboxed` for commands outside the sandbox only |
 | `permissionMode` | a limit, never a grant: the stricter of this and the parent's mode |
 | `model` | see below |
-| `effort` | `low`, `medium`, `high`, `xhigh`, `max`; without it the provider's default, not the level saved with `/effort` |
+| `effort` | `low`, `medium`, `high`, `xhigh`, `max`; see [below](#effort) |
 | `isolation` | `worktree` or `none`, when the call does not say |
 | `maxTurns` | the agent stops after so many turns. Its answer is then marked as partial and has its last words; a message lets it go on, with the same limit again. Not a number above 0: the file is invalid |
 | `skills` | names of skills whose text the agent starts with, at most 32. Not those with `disable-model-invocation`. It can load others itself |
@@ -141,6 +159,23 @@ The file's `model`, else `ONLYBASH_SUBAGENT_MODEL`, else the parent's model.
   files, only the parent's provider.
 - Anything else, or a model `availableModels` leaves out: the next in that
   order, with a warning.
+
+## Effort
+
+A subagent's reasoning effort is the first of:
+
+1. `ONLYBASH_EFFORT_LEVEL`;
+2. the level the model gives with the call, which it does when you ask for one ("have
+   an agent at low effort look for …");
+3. the `effort` of the agent file, or of the skill that runs in the subagent;
+4. what was chosen in one of these ways for the agent that started it, or the `effort` of a
+   skill in this turn;
+5. `ONLYBASH_SUBAGENT_EFFORT`, also for the agents of workflows, but not for teammates and
+   skills;
+6. the conversation's level, if the subagent runs on the same model. On another model the
+   provider's default counts.
+
+When the model writes to a finished subagent, it goes on at the same level.
 
 ## Agent teams
 

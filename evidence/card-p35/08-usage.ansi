@@ -1,0 +1,34 @@
+
+[38;5;245m※ recap: The login test failed on a missing cookie. The cookie is set now and the tests pass; the[39m
+  [38;5;245mchange is not committed yet.[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m   Status   Config  [1;7m Usage [0m  Stats
+
+  [1mContext window[0m
+  [38;5;205m█[38;5;245m░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░[39m  3% used
+  [38;5;245m/compact frees it · /autocompact sets when it happens by itself[39m
+
+  [1mSession[0m
+  [1mEstimated cost:[0m         $0.0405
+  [1mTotal duration (API):[0m   1s
+  [1mTotal duration (wall):[0m  4m 0s
+  [1mTurns:[0m                  3
+  [1mUsage:[0m                  3.1k tokens
+  [1mPrompt cache:[0m           91% read from cache · 33.0k read · 0 written
+
+  [1mAll conversations, the last 7 days[0m
+    Total                            $0.04  72.2k tokens
+
+  By day
+    2026-12-25                       $0.04  72.2k tokens
+
+  By project
+    /tmp/shop  $0.04  72.2k tokens
+
+  By model
+    stand-in                         $0.04  72.2k tokens
+
+  [38;5;245m↓ 3 more[39m
+
+  [38;5;245md today · w 7 days · m 30 days · a all · r reload · ←/→ to switch · esc to close[39m
+

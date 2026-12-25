@@ -364,8 +364,14 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 		text = strings.Join(m.displayLines(), "\n") + "\n" + text
 	}
 	lines := flatLines(text)
+	asked := exact && m.question.questions[0].Kind == core.QuestionPermission
+	if asked {
+		lines = askedLines(text)
+	}
 	for i, l := range lines {
-		if exact {
+		if asked {
+			break
+		} else if exact {
 			l = strings.Replace(l, "selected: ", "  ", 1) // its number is typed
 			l = strings.ReplaceAll(l, "↑/↓ to navigate · ", "")
 			lines[i] = strings.TrimPrefix(l, "  ")
@@ -373,7 +379,7 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 			lines[i] = tightLine(l)
 		}
 	}
-	if exact && len(lines) > 0 && m.question.questions[0].Kind == core.QuestionPermission {
+	if asked && len(lines) > 0 {
 		lines[0] = "Permission Required: " + strings.TrimSpace(lines[0])
 	}
 	news := newLines(o.extras, lines, byKey)
@@ -464,6 +470,23 @@ func flatLines(text string) []string {
 		if strings.TrimSpace(body) != "" {
 			out = append(out, indent+body)
 		}
+	}
+	return out
+}
+
+// askedLines are the lines of a permission question, with what is asked about
+// as it is: no sign, space or word of it is taken for the dialog's own.
+func askedLines(text string) []string {
+	var out []string
+	for _, l := range strings.Split(stripANSI(text), "\n") {
+		l = strings.TrimRight(l, " ")
+		if strings.Trim(l, " ─") == "" {
+			continue
+		}
+		if rest, ok := strings.CutPrefix(l, "  ❯ "); ok && rest[0] >= '1' && rest[0] <= '9' {
+			l = "    " + rest // its number is typed
+		}
+		out = append(out, strings.TrimPrefix(strings.Replace(l, "  ↑/↓ to navigate · ", "  ", 1), "  "))
 	}
 	return out
 }

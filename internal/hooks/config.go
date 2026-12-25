@@ -71,6 +71,9 @@ const powerShell = "powershell" // Handler.Shell
 // approval from then does not cover them. plugins.HookVersion is the newest.
 func (h Handler) version() int {
 	v := eventVersion(h.Event)
+	if h.OnFailure == "continue" {
+		return 13
+	}
 	if h.Type == typeMCP || h.Type == typePrompt || h.AsyncRewake {
 		return 12
 	}
@@ -89,6 +92,8 @@ func (h Handler) version() int {
 // newKind names what version is about.
 func (h Handler) newKind() string {
 	switch {
+	case h.OnFailure == "continue":
+		return "\"onFailure\": \"continue\""
 	case h.Type == typeMCP || h.Type == typePrompt:
 		return h.Type
 	case h.AsyncRewake:
@@ -442,8 +447,8 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	if h.TimeoutSec < 0 || math.IsNaN(h.TimeoutSec) || h.TimeoutSec > 86400 {
 		set(StateInvalid, "timeout must be between 0 and 86400 seconds")
 	}
-	if h.OnFailure != "" && h.OnFailure != "block" {
-		set(StateInvalid, "onFailure %q is not valid (want \"block\")", h.OnFailure)
+	if h.OnFailure != "" && h.OnFailure != "block" && h.OnFailure != "continue" {
+		set(StateInvalid, "onFailure %q is not valid (want \"block\" or \"continue\")", h.OnFailure)
 		h.OnFailure = "block" // someone who writes onFailure wants a guard
 	}
 	if h.If != "" {

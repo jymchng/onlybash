@@ -94,6 +94,9 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			most, _ := ev.Data["max_attempts"].(float64)
 			fmt.Fprintf(stderr, "↻ %s · retrying in %s (%d/%d)\n", truncateRunes(reason, 100), (time.Duration(delay) * time.Millisecond).Round(time.Second), int(attempt)+1, int(most))
 		case "review.scope":
+			if reused := tui.ReviewReused(ev.Data); reused != "" {
+				fmt.Fprintf(stderr, "%s\n", reused)
+			}
 			if cut := tui.ReviewCut(ev.Data); cut != "" {
 				fmt.Fprintf(stderr, "⚠ %s\n", cut)
 			}

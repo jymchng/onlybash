@@ -166,6 +166,26 @@ func TestScreenReaderPromptLine(t *testing.T) {
 	}
 }
 
+// A permission question is read out as it is.
+func TestScreenReaderPermissionIsExact(t *testing.T) {
+	t.Parallel()
+	s := newReaderSession(t, nil)
+	s.m.m.running, s.m.m.taskID = true, "tsk_1"
+	pq := q("if x:\n  a\n    b\n        c\n● d\necho selected: ─e\n\nDo you want to proceed?", "Bash command", false, "Yes", "No")
+	pq["kind"] = core.QuestionPermission
+	ev := questionEvent(pq)
+	ev.TaskID = "tsk_1"
+	mm, _ := s.m.m.Update(eventMsg{ev: ev})
+	m := mm.(model)
+	s.m.m = &m
+	s.fresh()
+	s.send(nil)
+	got := s.fresh()
+	if want := "Permission Required: Bash command\r\nif x:\r\n  a\r\n    b\r\n        c\r\n● d\r\necho selected: ─e\r\nDo you want to proceed?\r\n  1. Yes\r\n"; !strings.Contains(got, want) {
+		t.Errorf("no %q in %q", want, got)
+	}
+}
+
 func TestScreenReaderQuestion(t *testing.T) {
 	t.Parallel()
 	ask := func() *readerSession {

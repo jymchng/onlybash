@@ -137,11 +137,18 @@ var contextParts = []struct{ key, label string }{
 
 // contextCommand runs /context: a grid of the context in use against the
 // autocompact threshold, split by category as Claude Code's is. The split
-// is estimated from sizes; the total is the provider's count.
-func (m *model) contextCommand() {
+// is estimated from sizes; the total is the provider's count. args "all" lists
+// the single parts too.
+func (m *model) contextCommand(args string) tea.Cmd {
+	args = strings.TrimSpace(args)
+	command := strings.TrimSpace("/context " + args)
+	if args != "" && args != "all" {
+		m.sessionReply(command, "Usage: /context [all]", true)
+		return nil
+	}
 	if m.ctxUsed == 0 {
-		m.sessionReply("/context", "Context usage: nothing yet. It is measured from the first model call.", false)
-		return
+		m.sessionReply(command, "Context usage: nothing yet. It is measured from the first model call.", false)
+		return nil
 	}
 	limit := m.ctxLimit
 	if limit <= 0 {
@@ -230,7 +237,7 @@ func (m *model) contextCommand() {
 		b.WriteString("\n")
 	}
 	b.WriteString("\nAuto-compact at " + windowLabel(limit) + " tokens · /autocompact to change")
-	m.sessionReply("/context", b.String(), false)
+	return m.contextDetails(command, b.String(), limit, args == "all")
 }
 
 // permissionsCommand runs /permissions: the allow, ask and deny rules in
