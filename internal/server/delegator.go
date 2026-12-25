@@ -95,6 +95,10 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		}
 	}
 
+	if !d.fork && !mayStart(d.parent, child.Name) {
+		return "", errs.Errorf("the agent %s may start only: %s", d.parent.Metadata[agentDefinitionKey], strings.ReplaceAll(d.parent.Metadata[agentTypesKey], "\n", ", "))
+	}
+
 	// The child task is its own top-level task in the store, linked to the
 	// parent for traceability.
 	opts := runtime.DelegationOptionsFrom(ctx)

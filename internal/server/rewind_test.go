@@ -503,3 +503,33 @@ func TestSlowSnapshotSaysSo(t *testing.T) {
 		t.Fatalf("events %+v", evs)
 	}
 }
+
+// GET /diff: what a command changed counts, for a turn and for the session.
+func TestSessionDiff(t *testing.T) {
+	r := newRewindRig(t, "echo two > a.txt", "echo new > new.txt")
+	first := r.turn("", "one")
+	second := r.turn(first.SessionID, "two")
+	get := func(task string) map[string]any {
+		t.Helper()
+		resp, err := http.Get(r.url + "/v1/sessions/" + first.SessionID + "/diff?task_id=" + task)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		out := map[string]any{}
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || resp.StatusCode != 200 {
+			t.Fatalf("%d, %v, %v", resp.StatusCode, out, err)
+		}
+		return out
+	}
+	patch := func(task string) string { s, _ := get(task)["patch"].(string); return s }
+	if p := patch(second.ID); !strings.Contains(p, "+new") || strings.Contains(p, "a.txt") {
+		t.Errorf("the second turn: %s", p)
+	}
+	if p := patch(""); !strings.Contains(p, "+new") || !strings.Contains(p, "+two") {
+		t.Errorf("the session: %s", p)
+	}
+	if why, _ := get("tsk_none")["reason"].(string); why == "" {
+		t.Error("an unknown turn has no reason")
+	}
+}

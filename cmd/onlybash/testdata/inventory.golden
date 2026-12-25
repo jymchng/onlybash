@@ -68,6 +68,7 @@ settings:
   $comment[].
   $schema
   acceptRemoteSpawn
+  agent
   agentDefinitions
   agentModels{}
   agentModels{}.

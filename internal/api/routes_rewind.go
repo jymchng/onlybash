@@ -77,9 +77,38 @@ type RewindResult struct {
 type Rewinder interface {
 	RewindInfo(ctx context.Context, sessionID string) (*RewindInfo, error)
 	Rewind(ctx context.Context, sessionID string, req RewindRequest) (*RewindResult, error)
+	// Diff is what one turn changed, or with taskID "" the whole session.
+	Diff(ctx context.Context, sessionID, taskID string) (*SessionDiff, error)
 	// ForgetSession drops a deleted session's snapshots; it runs before the
 	// session's folder is removed.
 	ForgetSession(ctx context.Context, sessionID string)
+}
+
+// SessionDiff is GET /v1/sessions/{id}/diff.
+type SessionDiff struct {
+	Patch string `json:"patch"` // as git writes it
+	// Cut: the patch was too long, and its last files are missing.
+	Cut bool `json:"cut,omitempty"`
+	// Reason is why there is no patch.
+	Reason string `json:"reason,omitempty"`
+}
+
+func (s *Server) getDiff(w http.ResponseWriter, r *http.Request) {
+	id := pathID(r, "session_id")
+	if _, err := s.deps.Store.GetSession(r.Context(), id); err != nil {
+		respondError(w, r, err)
+		return
+	}
+	if s.rewinder == nil {
+		respondError(w, r, &apiError{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "the changes of a session are not available on this server"})
+		return
+	}
+	out, err := s.rewinder.Diff(r.Context(), id, r.URL.Query().Get("task_id"))
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // SetRewinder installs the rewind routes' handler.

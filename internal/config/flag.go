@@ -46,7 +46,7 @@ var flagUses = map[string]flagUse{
 	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask, "disabledMcpServers": flagTask,
 	"allowedMcpServers": flagTask, "deniedMcpServers": flagTask, "maxEffortLevel": flagTask, "modelSettings": flagTask,
 	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
-	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask, "disableBundledSkills": flagTask,
+	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask, "agent": flagTask, "disableBundledSkills": flagTask,
 	"language": flagTask, "attribution": flagTask, "includeCoAuthoredBy": flagTask, "claudeMdExcludes": flagTask, "bashOutputMaxChars": flagTask,
 	"env": flagTask, "hooks": flagTask, // see PersonalKeys
 

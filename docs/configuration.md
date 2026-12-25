@@ -179,7 +179,7 @@ your user settings instead.
 | `disableSkillShellExecution`, `disableWorkflows` | Only `true`. |
 | `ultracode`, `workflowKeywordTriggerEnabled` | Only `false`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
-| `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
+| `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
 | `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
 
@@ -292,6 +292,7 @@ onlybash trust --revoke             # forget the answer
   "prefersReducedMotion": false,       // true: nothing in the TUI moves
   "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
   "vimInsertModeRemaps": {"jj": "<Esc>"}, // two keys that leave vim's INSERT mode; user settings only
+  "agent": "reviewer",                // new conversations run as this agent file (docs/agents.md); --agent wins
   "outputStyle": "default",           // how the model answers: default, Proactive, Concise, Explanatory, Learning or your own (docs/output-styles.md)
   "language": "Japanese",             // the language of the answers, by any name
   "attribution": {"commit": "Made-With: tools", "pr": ""}, // the last lines of commits and pull requests; "" or false: none
@@ -2077,6 +2078,19 @@ Two environment variables turn questions off. They count only in the environment
 question in bypass mode, and only there (`--bg` sessions and schedules do not get
 it). `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1` leaves mounted drives out.
 
+### OnlyBash's own keys
+
+The files with your keys and sign-ins (`auth.json`, `mcp-auth.json`, `daemon/control.key`
+and `plugins/options.json` in `~/.onlybash`) are read in no mode without your yes. That
+holds for `read`, for an `@` mention and for commands that otherwise run unasked: `cat`,
+also through a link, a wildcard or `cd`, `cp`, `find -exec`, `git diff --no-index`, and a
+search such as `grep -r` through a folder that has these files in it. Leave them out with
+`--exclude-dir=.onlybash`. No rule, hook or earlier answer approves it, and where nobody
+can be asked it is refused.
+
+**The check can miss a command**, such as a script that puts the name together itself.
+The [command sandbox](#command-sandbox) hides the files from every command.
+
 ### What only you can do
 
 A permission mode ends with the session; an approval stays for every later one, and
@@ -2296,7 +2310,8 @@ that names the setting.
 ### Leaving the sandbox
 
 While the sandbox is on, the agent can ask to run one command outside it, with
-a one-sentence reason (PRD-061). You see the command and the agent's words, and
+a one-sentence reason (PRD-061). You see the command (`PgDn` shows the rest of a
+long one) and the agent's words, and
 answer `Yes, this once` or `No`. The answer covers that one call: the same
 command asks again, and subagents and goal checks do not inherit it.
 
@@ -2720,7 +2735,7 @@ direnv export bash >> "$CLAUDE_ENV_FILE"
 `declare -x` and `$'…'`, as bash and direnv print them, work with any `/bin/sh`. What several hooks write runs in the order `Setup`, `SessionStart`, `CwdChanged`, `FileChanged`, and as they are configured. A hook that runs
 again replaces what it wrote before (for `FileChanged`: about the same file), and what a hook wrote
 counts only while it is approved. `/cd` ends what `CwdChanged` and `FileChanged` hooks wrote. The code cannot change `HOME`, the folder a command starts in, or
-where OnlyBash keeps its files. Over 64 KiB together, the rest is left out. PowerShell hooks get no such file.
+where OnlyBash keeps its files; a line under the prompt names such a variable the first time. Over 64 KiB together, the rest is left out. PowerShell hooks get no such file.
 A command that names a file, such as `cat .envrc`, is approved with what the file holds, so it stops running when
 the file changes; `direnv export bash >> "$CLAUDE_ENV_FILE"` names none.
 

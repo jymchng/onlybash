@@ -52,6 +52,7 @@ type Options struct {
 	SystemPrompt       string
 	AppendSystemPrompt string
 	Agents             string // --agents, as JSON
+	MainAgent          string // the agent file the conversation runs as, "" for none
 	MaxTurns           int    // with PrintResult: the most model turns (0: the agent's limit)
 	// AllowedTools and DisallowedTools are permission rules for this
 	// conversation (Claude Code's --allowedTools / --disallowedTools).
@@ -300,6 +301,9 @@ func RenderHeader(o *Options, width int) string {
 	}
 	// The header names the model only; the mode lives in the footer.
 	meta := o.Model
+	if o.MainAgent != "" {
+		meta += " · @" + o.MainAgent
+	}
 
 	ws := o.Workspace
 	if ws == "" {

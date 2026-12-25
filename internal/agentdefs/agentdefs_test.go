@@ -41,7 +41,7 @@ func TestParse(t *testing.T) {
 	if got := strings.Join(d.DisallowedTools, "|"); got != "bash(git push *)|web_search" {
 		t.Errorf("disallowed %s", got)
 	}
-	if len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], "initialPrompt") || string(d.Hooks) != "null" {
+	if len(d.Warnings) != 0 || d.InitialPrompt != "x" || string(d.Hooks) != "null" {
 		t.Errorf("warnings %q", d.Warnings)
 	}
 }
