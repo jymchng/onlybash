@@ -2,12 +2,12 @@
 ❯ /loop 1m look at the deploy
 
 ● Reminder(create)
-  ⎿  next Fri 2026-12-25 01:33
+  ⎿  next Fri 2026-12-25 01:59
 Thought for 0s, used 1 tool
 
-● It runs every minute (id sch_my2bf97xa94eec08ff872ee2). The first look: all is well.
+● It runs every minute (id sch_my2cdmyp9ee46baa5389d216). The first look: all is well.
 
-✻ Noodled for 0s · 26 tokens
+✻ Pondered for 0s · 26 tokens
 
 ❯ look at the deploy
 
@@ -15,7 +15,7 @@ Thought for 0s
 
 ● The deploy is fine.
 
-✻ Brewed for 0s · 13 tokens
+✻ Noodled for 0s · 13 tokens
 
 ❯ which reminders are there
 
@@ -23,12 +23,12 @@ Thought for 0s
   ⎿  Done
 Thought for 0s, used 1 tool
 
-● The tool says: {"ok":true,"reminders":[{"id":"sch_my2bf97xa94eec08ff872ee2","next":"Fri 2026-12-25
-  01:34","prompt":"look at the deploy","when":"every 1m"}]}
+● The tool says: {"ok":true,"reminders":[{"id":"sch_my2cdmyp9ee46baa5389d216","next":"Fri 2026-12-25
+  02:00","prompt":"look at the deploy","when":"every 1m"}]}
 
-✻ Marinating for 0s · 26 tokens
+✻ Brewed for 0s · 26 tokens
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-  ⏵⏵ auto mode on (shift+tab to cycle) · reminder 01:34 · ← for agents
+  ⏵⏵ auto mode on (shift+tab to cycle) · reminder 02:00 · ← for agents
 

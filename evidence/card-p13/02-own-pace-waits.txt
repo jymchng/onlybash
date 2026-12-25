@@ -12,10 +12,10 @@ OnlyBash v0.1.0-dev · stand-in
 
 ❯ /loop check whether CI is done
 
-● Look number 1.
+● Look number 3.
 
 ● Reminder(next)
-  ⎿  next Fri 2026-12-25 01:32
+  ⎿  next Fri 2026-12-25 01:59
 Thought for 0s, used 1 tool
 
 ● CI still runs. I look again in two minutes.
@@ -30,5 +30,5 @@ Thought for 0s, used 1 tool
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-  ⏵⏵ auto mode on (shift+tab to cycle) · loop 01:32 · ← for agents
+  ⏵⏵ auto mode on (shift+tab to cycle) · loop 01:59 · ← for agents
 

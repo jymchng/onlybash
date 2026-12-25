@@ -1,24 +1,24 @@
 
 ● Reminder(next)
-  ⎿  next Fri 2026-12-25 01:34
+  ⎿  next Fri 2026-12-25 01:59
 Thought for 0s, used 1 tool
 
 ● CI still runs. I look again in two minutes.
 
-✻ Pondered for 0s · 26 tokens
+✻ Brewed for 0s · 26 tokens
 
   Pending wakeup cancelled
 
 ❯ /loop 1m look at the deploy
 
 ● Reminder(create)
-  ⎿  next Fri 2026-12-25 01:33
+  ⎿  next Fri 2026-12-25 01:59
 Thought for 0s, used 1 tool
 
-● It runs every minute (id sch_my2bf97xa94eec08ff872ee2).
+● It runs every minute (id sch_my2cdmyp9ee46baa5389d216).
   The first look: all is well.
 
-✻ Noodled for 0s · 26 tokens
+✻ Pondered for 0s · 26 tokens
 
 ❯ look at the deploy
 
@@ -26,9 +26,9 @@ Thought for 0s
 
 ● The deploy is fine.
 
-✻ Brewed for 0s · 13 tokens
+✻ Noodled for 0s · 13 tokens
 ────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
 ────────────────────────────────────────────────────────────
-  ⏵⏵ auto mode on · reminder 01:34 · ← for agents
+  ⏵⏵ auto mode on · reminder 02:00 · ← for agents
 
