@@ -41,6 +41,7 @@ const (
 
 // ImageGoneText stands for an image whose copy is missing.
 const (
+	imageRefusedText = "[image taken out: the provider refused its size; make a smaller copy with bash and open that]"
 	imageDroppedText = "[image not sent again: open it again if you need it]"
 	ImageGoneText    = "[image no longer available]"
 )
@@ -54,6 +55,10 @@ type ImageRef struct {
 	Height    int    `json:"height"`
 	Bytes     int    `json:"bytes"`
 	Pages     int    `json:"pages,omitempty"` // of a PDF file, which has no sides
+	// From is what it was before it was made smaller, for the model to read.
+	From string `json:"from,omitempty"`
+	// Refused is set once the provider would not take it for its size.
+	Refused bool `json:"refused,omitempty"`
 
 	// behind is set on the copies that requests are built from: another
 	// image of the same entry comes before this one.
@@ -64,7 +69,11 @@ func (r ImageRef) String() string {
 	if r.MediaType == model.PDFType {
 		return fmt.Sprintf("%d %s, %s", r.Pages, pluralWord(r.Pages, "page", "pages"), humanBytes(r.Bytes))
 	}
-	return fmt.Sprintf("%s, %d×%d, %s", r.MediaType, r.Width, r.Height, humanBytes(r.Bytes))
+	s := fmt.Sprintf("%s, %d×%d, %s", r.MediaType, r.Width, r.Height, humanBytes(r.Bytes))
+	if r.From != "" {
+		s += ", made smaller; it was " + r.From
+	}
+	return s
 }
 
 // tokens is Anthropic's formula and its highest value. The entry may come
@@ -139,40 +148,47 @@ func imageSize(data []byte) (w, h int) {
 	return 0, 0
 }
 
+const smallerCopy = "make a smaller copy with bash and open that"
+
 // describeImage checks an image against the limits.
 func describeImage(data []byte) (ImageRef, error) {
 	r := ImageRef{MediaType: imageKind(data), Bytes: len(data)}
 	r.Width, r.Height = imageSize(data)
-	const smaller = "make a smaller copy with bash and open that"
 	switch {
 	case r.Width <= 0 || r.Height <= 0:
 		return r, errs.Errorf("it starts like %s but is damaged or incomplete", r.MediaType)
 	case r.Bytes > MaxImageBytes:
-		return r, errs.Errorf("the image has %d bytes and the limit is %d; %s", r.Bytes, MaxImageBytes, smaller)
+		return r, errs.Errorf("the image has %d bytes and the limit is %d; %s", r.Bytes, MaxImageBytes, smallerCopy)
 	case r.Width > maxImageSide || r.Height > maxImageSide:
-		return r, errs.Errorf("the image is %d×%d and the limit is %d pixels a side; %s", r.Width, r.Height, maxImageSide, smaller)
+		return r, errs.Errorf("the image is %d×%d and the limit is %d pixels a side; %s", r.Width, r.Height, maxImageSide, smallerCopy)
 	}
 	sum := sha256.Sum256(data)
 	r.SHA256 = hex.EncodeToString(sum[:])
 	return r, nil
 }
 
-// CheckImage says what an image is, or why it cannot be sent.
-func CheckImage(data []byte) (ImageRef, error) {
+// CheckImage says why an image cannot be sent, not even made smaller.
+func CheckImage(data []byte) error {
 	if imageKind(data) == "" {
-		return ImageRef{}, errors.New("it is not a PNG, JPEG, GIF or WebP image")
+		return errors.New("it is not a PNG, JPEG, GIF or WebP image")
 	}
 	ref, err := describeImage(data)
 	if err != nil {
-		why, _, _ := strings.Cut(err.Error(), ";") // the rest is advice for the model
-		return ref, errors.New(why)
+		err = tooLarge(data, ref, err)
 	}
-	return ref, nil
+	if err != nil {
+		why, _, _ := strings.Cut(err.Error(), ";") // the rest is advice for the model
+		return errors.New(why)
+	}
+	return nil
 }
 
 // KeepImage stores an image in state, a session's state folder, for a prompt.
 func KeepImage(state string, data []byte) (ImageRef, error) {
-	ref, err := CheckImage(data)
+	if err := CheckImage(data); err != nil {
+		return ImageRef{}, err
+	}
+	data, ref, err := fitImage(data)
 	if err != nil {
 		return ref, err
 	}
@@ -181,7 +197,7 @@ func KeepImage(state string, data []byte) (ImageRef, error) {
 
 // imageResult is the answer to a call that opens an image.
 func imageResult(ws *Workspace, path string, data []byte) toolResult {
-	ref, err := describeImage(data)
+	data, ref, err := fitImage(data)
 	if err != nil {
 		return errorResult("cannot show %q: %v", path, err)
 	}
@@ -287,11 +303,31 @@ func entryImages(e TranscriptEntry) []ImageRef {
 	if e.Role != model.RoleTool && e.Role != model.RoleUser {
 		return nil
 	}
-	refs := slices.Clone(e.Images)
+	refs := slices.DeleteFunc(slices.Clone(e.Images), func(r ImageRef) bool { return r.Refused })
 	for i := range refs {
 		refs[i].behind = i > 0
 	}
 	return refs
+}
+
+// refuseImages takes the pictures of the newest entry that sends some out of
+// the requests from now on. It is false when there are none.
+func (t *Transcript) refuseImages() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for i := len(t.entries) - 1; i >= 0; i-- {
+		if len(entryImages(t.entries[i])) == 0 {
+			continue
+		}
+		images := slices.Clone(t.entries[i].Images)
+		for j := range images {
+			images[j].Refused = true
+		}
+		t.entries[i].Images = images
+		t.reencodeLocked(i)
+		return true
+	}
+	return false
 }
 
 // firstSentImage is how many of the oldest images are left out of a request.
@@ -347,6 +383,9 @@ func (st *runState) attachImages(msgs []model.Message) {
 	var refs []ImageRef
 	st.tr.mu.Lock()
 	for i, e := range st.tr.entries[:min(len(msgs), len(st.tr.entries))] {
+		if slices.ContainsFunc(e.Images, func(r ImageRef) bool { return r.Refused }) {
+			msgs[i].Content = model.JoinLine(msgs[i].Content, imageRefusedText)
+		}
 		for _, r := range entryImages(e) {
 			all, refs = append(all, placed{i, r}), append(refs, r)
 		}

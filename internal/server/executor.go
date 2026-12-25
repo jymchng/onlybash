@@ -497,11 +497,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		a.Model = m
 		agent = &a
 	}
-	if agent.Model == "" && s.providers != nil {
-		a := *agent
-		a.Model = s.providers.DefaultModel(ctx, agent.Provider)
-		agent = &a
-	}
+	named := *agent
+	st, _ := config.ModelSettings(settingsDir(task), taskFlag(task)) // allowedModel deals with the error
+	var planModel string
+	named.Model, planModel = s.runModel(ctx, agent.Provider, agent.Model, st)
+	agent = &named
 	if agent, err = e.allowedModel(ctx, task, session, agent, depth); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -537,6 +537,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 		if task.Metadata[core.MetaDescribe] == "true" {
 			about = s.ext.about(ctx, task.Metadata, servers)
+		}
+	}
+	var nested *skillsBelow
+	if s.ext != nil && custom && task.Metadata[core.MetaReminder] == "" && session != nil {
+		nested = s.ext.skillsBelow(s.ext.projectDir(task.Metadata[ProjectDirKey]), runSkills, taskFlag(task), session.SkillFolders)
+		if nested != nil {
+			runSkills = append(runSkills, nested.all...)
 		}
 	}
 	judgeAs := agent // a skill does not choose who judges it
@@ -683,13 +690,27 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if (depth == 0 || forked != nil) && s.ext != nil && !bare {
 		cfg.Workflows, _ = s.ext.workflows(s.ext.projectDir(task.Metadata[ProjectDirKey]))
 		cfg.WorkflowsIn = settingsDir(task)
+		cfg.SaveWorkflowsIn = s.ext.saveWorkflowsIn(s.ext.projectDir(task.Metadata[ProjectDirKey]))
 	}
 	cfg.NoWorkflows = !on.Workflows || bare || task.Metadata["disable_skills"] == "true"
 	cfg.InheritPermissionMode = true // adoptTurnMode did it
 	cfg.Apart = apartOf(workdir, session.Worktree)
+	if nested != nil && cfg.Sandbox == nil {
+		nested.save = func(dir string) { e.addSkillFolder(session.ID, dir) }
+		cfg.SkillsBelow = nested.find
+	} else if nested != nil { // as Claude Code: not while a sandbox is on
+		runSkills = slices.DeleteFunc(slices.Clone(runSkills), func(sk skills.Skill) bool { return sk.Folder != "" })
+		cfg.Skills = runSkills
+	}
 	if s.ext != nil {
 		cfg.Languages = s.ext.languages(ctx, task.Metadata[ProjectDirKey], task.Metadata)
-		cfg.ProjectTrusted = config.TrustedRepository(s.ext.projectDir(task.Metadata[ProjectDirKey]))
+		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
+		cfg.ProjectTrusted = config.TrustedRepository(dir)
+		if cfg.SkillsDir = dir; dir != "" {
+			if real, err := filepath.EvalSymlinks(dir); err == nil {
+				cfg.SkillsDir = real
+			}
+		}
 	}
 	images, lost := s.ext.pastedImages(task, ws)
 	cfg.Images = images
@@ -732,7 +753,15 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if task.Metadata[promptsKey] == "none" && !cfg.NoPrompts {
 		refusePrompts(&cfg, "--permission-prompts none refuses")
 	}
-	cfg.ContextWindow = s.providers.contextWindow(agent.Provider, agent.Model)
+	cfg.ContextWindow = s.providers.contextWindow(ctx, agent.Provider, agent.Model)
+	if planModel != "" && agent.Model == named.Model { // no skill or restriction put another in its place
+		cfg.PlanModel = planModel
+		// One threshold for both, as the conversation goes from one to the other.
+		if w := s.providers.contextWindow(ctx, agent.Provider, planModel); w > 0 && (cfg.ContextWindow == 0 || w < cfg.ContextWindow) {
+			cfg.ContextWindow = w
+		}
+	}
+	cfg.AutoCompactTokens = config.CompactAt(cfg.AutoCompactTokens, cfg.ContextWindow)
 	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
@@ -1368,9 +1397,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		return nil, err
 	}
 	modelName, providerName := effectiveModel(session, agent)
-	if modelName == "" && s.providers != nil {
-		modelName = s.providers.DefaultModel(ctx, providerName)
-	}
+	modelName, _ = s.runModel(ctx, providerName, modelName, nil)
 	provider, err := s.providerFor(providerName)
 	if err != nil {
 		return nil, err
@@ -1405,7 +1432,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Part:              in.Part,
 		At:                at,
 		KeepTokens:        config.CompactKeepTokens(flag),
-		AutoCompactTokens: config.AutoCompactThreshold(flag),
+		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},
 	})
 	if err != nil {
@@ -1432,9 +1459,7 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 		return nil, err
 	}
 	modelName, providerName := effectiveModel(session, agent)
-	if modelName == "" && s.providers != nil {
-		modelName = s.providers.DefaultModel(ctx, providerName)
-	}
+	modelName, _ = s.runModel(ctx, providerName, modelName, nil)
 	provider, err := s.providerFor(providerName)
 	if err != nil {
 		return nil, err

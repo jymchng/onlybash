@@ -9,6 +9,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
+	llm "github.com/jymchng/onlybash/internal/model"
 )
 
 // modelPicker is the /model sheet.
@@ -202,6 +204,17 @@ func (m *model) selectModel(provider, id string) {
 	}
 }
 
+// newestOf is the model of ids that an alias such as opus stands for, or "".
+func newestOf(ids []string, alias string) (found string) {
+	of, newest := llm.AliasFamily(alias, false), 0
+	for _, id := range ids {
+		if family, version := llm.ClaudeVersion(id); of != "" && family == of && version > newest {
+			found, newest = id, version
+		}
+	}
+	return found
+}
+
 // pickerRows flattens the catalog under the current filter, by pickerRank.
 func (m *model) pickerRows() []pickerRow {
 	if m.picker == nil || m.picker.catalog == nil {
@@ -226,6 +239,9 @@ func (m *model) pickerRows() []pickerRow {
 					if provMatch || strings.Contains(strings.ToLower(id), f) {
 						out = append(out, pickerRow{provider: p, model: id})
 					}
+				}
+				if newestOf(p.Models, f) != "" && !slices.Contains(p.Models, f) {
+					out = append(out, pickerRow{provider: p, model: f}) // follows the newest
 				}
 			}
 			if len(out) == header+1 && !provMatch {
@@ -346,7 +362,7 @@ func (m *model) applyPickerRow(rows []pickerRow, scope string) tea.Cmd {
 	}
 	provider, id, text := r.provider.Name, r.model, ""
 	if p.targetSession == "" || p.targetSession == m.sessionID { // another's last answer is not known here
-		text = m.modelSwitchCost(provider, id)
+		text = m.modelSwitchCost(provider, firstNonEmptyStr(newestOf(r.provider.Models, id), id))
 	}
 	return m.setModel(provider, id, scope, text, false)
 }

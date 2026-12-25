@@ -137,3 +137,25 @@ func TestModelSwitchHookAsks(t *testing.T) {
 		t.Errorf("model %q, %q", m.opts.Model, bodies)
 	}
 }
+
+// /model opus offers the alias itself last, where the provider has such models.
+func TestModelPickerOffersAnAlias(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width = 100
+	m.picker = &modelPicker{catalog: &client.ModelCatalog{Providers: []client.ProviderModels{
+		{Name: "a", Title: "A", Configured: true, Models: []string{"claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6"}},
+		{Name: "b", Title: "B", Configured: true, Models: []string{"other"}},
+	}}}
+	for filter, want := range map[string]string{"opus": "claude-opus-5-5 claude-opus-5-6 opus", "OpusPlan": "opusplan", "fable": "", "clau": "claude-opus-5-5 claude-opus-5-6 claude-sonnet-5-6"} {
+		m.picker.filter = filter
+		var got []string
+		for _, r := range m.pickerRows() {
+			if r.model != "" {
+				got = append(got, r.model)
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s: %q, want %q", filter, got, want)
+		}
+	}
+}

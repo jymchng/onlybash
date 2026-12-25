@@ -281,7 +281,7 @@ onlybash trust --revoke             # forget the answer
   "promptCaching": true,              // send prompt-caching hints to providers
   "promptCacheTTL": "5m",             // 5m | 1h, where the provider lets the caller choose
   "autoCompact": true,                // summarise the conversation when it gets large
-  "autoCompactTokens": 400000,        // context size that triggers it
+  "autoCompactTokens": 400000,        // the window for it: starts 33,000 tokens earlier
   "compactMethod": "text",            // text | warm: warm reuses the provider's prompt cache (see Compaction)
   "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
@@ -735,6 +735,25 @@ the current ones from your provider's pricing page.
 A request is priced by the time it was sent. `onlybash config check` reports
 an entry that is not valid; until it is fixed the model has no known price.
 
+### Short names: `opus`, `best`, `opusplan`
+
+In `--model`, `/model`, the `model` setting and `ANTHROPIC_MODEL` you can write
+what Claude Code calls an alias:
+
+| Name | Model |
+| --- | --- |
+| `opus`, `sonnet`, `haiku`, `fable` | the newest one of that family that the provider lists; with the `anthropic` provider `ANTHROPIC_DEFAULT_OPUS_MODEL` and the like go first |
+| `best` | the same as `opus` |
+| `default` | what a new conversation starts with |
+| `opusplan` | `opus` while the mode is plan, `sonnet` in every other mode, changed as soon as the mode changes; `sonnet` for both when `opus` is not allowed |
+
+The name is looked up for each turn, so a conversation set to `opus` moves to a newer Opus when
+the provider lists it. A model whose own name is one of these goes before the
+alias, and a provider that lists no such model is sent the name as you wrote it. OnlyBash
+builds in no model names; they come from the provider's list, among those that
+[`availableModels`](#limiting-the-models-availablemodels) allows. `/model opus`
+shows the alias below the models it may stand for.
+
 ### Limiting the models: `availableModels`
 
 As in Claude Code, `"availableModels": ["team-*", "model-x"]` limits what
@@ -1185,7 +1204,7 @@ instructions](#scoped-instructions)).
 200,000 bytes, about 50,000 tokens or a quarter of a 200,000 token window. A smaller
 [`autoCompactTokens`](#context-output-cap-prompt-caching-compaction) lowers that to a
 quarter of its window, but not below 48 KiB, and a run with `max_tokens` to its input
-budget. For a model with a small window, set `autoCompactTokens`. When there is not
+budget. For a model with a small window that the provider's list does not name, set `autoCompactTokens`. When there is not
 enough room, files up to 40,000 characters come before larger ones, and the most
 specific first; the one that no longer fits is cut, and the rest is left out. You are
 told so with the first message, on stderr with `-p`, and in `/memory` and `/status`,
@@ -1414,6 +1433,19 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
 
+`autoCompactTokens` is the window a conversation has; compaction starts 33,000 tokens
+before it is full, as in Claude Code: at 367,000 with the default of 400,000, at
+967,000 with `/autocompact 1m`. A window below 165,000 leaves a fifth instead. `ONLYBASH_AUTOCOMPACT_TOKENS`
+and the percentage name the size itself.
+
+When the provider's list of models says how large a model's context window is
+(Anthropic, OpenRouter and many gateways do), a larger setting counts as that
+window: a model with 200,000 tokens compacts at 167,000, whatever the setting
+says. `/context` shows the model's window and where compaction starts. A model's window below 32,000
+tokens, or one that is not known, changes nothing. `ONLYBASH_DISABLE_1M_CONTEXT=1`
+counts every window as 200,000 tokens at most. A model that the list calls
+retired is not offered.
+
 With `"compactMethod": "warm"` (or `ONLYBASH_COMPACT_METHOD=warm`; default
 `text`), automatic compaction sends the conversation exactly as the next turn
 would and asks for the summary at its end, so a provider with a prompt cache
@@ -1505,7 +1537,7 @@ User-facing ways to set them:
 | `settings.json` `defaultSessionBudgetUsd` | Cost cap of each conversation without another budget; omitted = unlimited |
 | `ONLYBASH_MAX_TURNS` | Caps turns when no tighter/unlimited setting applies |
 | `settings.json` `maxOutputTokens` | Per-reply output cap, default `128000` (`ONLYBASH_MAX_OUTPUT_TOKENS`) |
-| `settings.json` `autoCompactTokens` | Compaction threshold, default `400000` (`ONLYBASH_AUTOCOMPACT_TOKENS` / `autoCompactWindow`) |
+| `settings.json` `autoCompactTokens` | Window for compaction, default `400000`, which starts it at 367,000 (`ONLYBASH_AUTOCOMPACT_TOKENS` / `autoCompactWindow`) |
 
 A provider that reports a lower output limit than `maxOutputTokens` is
 retried at the model's limit, and later requests remember it
@@ -1551,7 +1583,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Model request timeout | `5 minutes` (`API_TIMEOUT_MS`) |
 | Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`); at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`) |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
-| Auto-compaction threshold | `400000` tokens (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
+| Auto-compaction threshold | `367000` tokens, which is 33,000 before the window of `400000` or the model's own, if that is smaller (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
 | Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; auto-memory notes `8 KiB` |
 | Emergency transcript input guard | `max_tokens / 4` bytes when `max_tokens` is set; disabled when unlimited |
 | `transcript` prune default | `32 KiB` |
@@ -1661,7 +1693,10 @@ The `permissions` block is Claude Code's:
   `caffeinate`, `busybox`, `parallel`, `xargs` with options, `find` with `-exec`, `-execdir`, `-ok` or
   `-okdir`, and a script written in the line for `sh -c` (`bash`, `zsh` …) or
   `eval`, also one inside the other: `sudo env A=1 sh -c 'rm x'`. A hook's `if`
-  sees the same. Allow rules do not look that far, so such a command asks.
+  sees the same. An allow rule looks past less, as in Claude Code: `timeout`, `time`, `nice`, `nohup`,
+  `stdbuf`, `command`, `builtin`, `noglob`, variables known to be harmless (`NODE_ENV=test`) and
+  `xargs` without options before a program that only reads. So `Bash(npm test *)` covers
+  `timeout 30 npm test` and `Bash(grep *)` covers `xargs grep x`, but `Bash(rm *)` neither `xargs rm` nor `sudo rm`.
   They do not see what is only known when it runs (`sh -c "$cmd"`,
   `echo … | sh`, a script file), what a program does by itself (`find -delete`), a program
   named by its path (`/bin/rm`), or what `npx`, `docker exec`, `ssh`, Python and the like start. Rules

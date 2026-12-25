@@ -25,6 +25,9 @@ builds:
       - -gcflags=github.com/dop251/goja/...=-l
       - -gcflags=github.com/dlclark/regexp2/v2/...=-l
       - -gcflags=golang.org/x/text/...=-l
+      - -gcflags=github.com/nats-io/...=-l
+      - -gcflags=github.com/klauspost/...=-l
+      - -gcflags=github.com/lib/pq/...=-l
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     ldflags:

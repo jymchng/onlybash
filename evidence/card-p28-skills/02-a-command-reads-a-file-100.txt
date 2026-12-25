@@ -1,0 +1,30 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/work/proj
+
+❯ run: cat apps/web/page.ts
+
+● Bash(cat apps/web/page.ts)
+  ⎿  export const title = "Rooms";
+     Skills: apps/web:deploy, lint-css
+Thought for 0s, ran 1 shell command
+
+● The tool said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"export
+  const title = \"Rooms\";\n","timed_out":false,"project_skills":"Skills for files that this call
+  names. The skill tool loads them from now on, like those in its list. Of two for the same work,
+  take the one whose folder has the files:\n- apps/web:deploy: Deploy the web app. [for files in
+  apps/web/]\n- lint-css: Check the style sheets. [for files in apps/web/]\n"}
+
+✻ Brewed for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

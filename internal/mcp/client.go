@@ -314,6 +314,9 @@ func startStdio(cfg ServerConfig, dir string, inbound receiver) (*stdioTransport
 	t := &stdioTransport{cmd: cmd, stdin: stdin, pending: map[string]chan message{}, done: make(chan struct{}), errBuf: &tailBuffer{max: 4096}, inbound: inbound}
 	cmd.Stderr = t.errBuf
 	if err := cmd.Start(); err != nil {
+		if err := NoCommand(cfg.Command); err != nil {
+			return nil, err
+		}
 		return nil, errs.Errorf("start %s: %w", cfg.Command, err)
 	}
 	go t.readLoop(stdout)

@@ -93,8 +93,12 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			req.Background = (args.Background || args.RunInBackground) && !envvar.Truthy("ONLYBASH_DISABLE_BACKGROUND_TASKS")
 			req.Unsandboxed = args.Unsandboxed // approved above
 			req.ReadOnly = readOnly
+			watch := cfg.watchFiles(args.Command)
 			r := e.runCommand(ctx, cfg, ws, req, args.Description, notify)
 			linkPR(ctx, cfg, ws, args.Command, &r)
+			if watch != nil && !req.Background && ctx.Err() == nil {
+				noteDiagnostics(ctx, watch, &r)
+			}
 			return r
 		},
 	}

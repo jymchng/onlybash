@@ -58,29 +58,8 @@ func (c *conn) sync() {
 	if c.files.off {
 		return
 	}
-	now, count := map[string]stamp{}, 0
-	err := filepath.WalkDir(c.root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil // a folder that cannot be read
-		}
-		if count++; count > maxFiles {
-			return fs.ErrInvalid
-		}
-		name := d.Name()
-		if d.IsDir() {
-			if path != c.root && (strings.HasPrefix(name, ".") || name == "node_modules") {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if c.srv.language(name) != "" || slices.Contains(projectFiles, name) {
-			if st, err := d.Info(); err == nil {
-				now[path] = stamp{st.Size(), st.ModTime()}
-			}
-		}
-		return nil
-	})
-	if err != nil {
+	now := scan(c.root, func(name string) bool { return c.srv.language(name) != "" || slices.Contains(projectFiles, name) })
+	if now == nil {
 		c.files.off = true
 		return
 	}
@@ -107,6 +86,37 @@ func (c *conn) sync() {
 	if len(events) > 0 {
 		_ = c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": events})
 	}
+}
+
+// scan finds the files below root whose name is wanted; nil when there are
+// too many to look at.
+func scan(root string, wanted func(name string) bool) map[string]stamp {
+	now, count := map[string]stamp{}, 0
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil // a folder that cannot be read
+		}
+		if count++; count > maxFiles {
+			return fs.ErrInvalid
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if path != root && (strings.HasPrefix(name, ".") || name == "node_modules") {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if wanted(name) {
+			if st, err := d.Info(); err == nil {
+				now[path] = stamp{st.Size(), st.ModTime()}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil
+	}
+	return now
 }
 
 // show opens the file in the server, which answers only about open ones.

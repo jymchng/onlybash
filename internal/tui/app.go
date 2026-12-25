@@ -1351,6 +1351,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.applyExternalEdit(msg)
 		return m, nil
 
+	case runNoteMsg:
+		return m, m.ranOnRun(msg)
 	case shellDetailMsg:
 		if m.runs != nil && msg.id == m.runs.run {
 			m.runs.got(m, msg)
@@ -2529,6 +2531,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		summary, _ := ev.Data["summary"].(string)
 		if strings.HasPrefix(summary, "Running in the background") {
 			cmds = append(cmds, m.pollShells())
+		}
+		if more, _ := ev.Data["skills"].(bool); more {
+			cmds = append(cmds, m.loadSkills(false))
 		}
 		isErr, _ := ev.Data["is_error"].(bool)
 		failed := isErr || strings.HasPrefix(summary, "Error")

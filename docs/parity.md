@@ -3,8 +3,8 @@
 What Claude Code documents, and what OnlyBash does. This is the one table to keep
 up to date: a change that closes a gap changes its row in the same pull request.
 
-- Checked on 24 December 2026 at commit `bb8273e7`, which is v0.8.169 without card
-  391, in the source and with the built program against a stand-in
+- Checked on 24 December 2026 at commit `bb8273e7` and again on 25 December on `dev`
+  after v0.8.177, in the source and with the built program against a stand-in
   model. Later work is not in here.
 - Claude Code: its public documentation of the same day
   (<https://code.claude.com/docs>), nothing else.
@@ -31,7 +31,7 @@ such names are defined does not have it: slash commands `internal/tui/slash.go`,
 `cmd/onlybash/cli_chat.go`, tools `internal/runtime/tools*.go`, settings
 `cmd/onlybash/testdata/inventory.golden` and `internal/config/claudecode.go`, hook
 events `internal/hooks/config.go`, environment variables `internal/envvar/registry.go`.
-Cards and the names P11 to P24 are explained under
+Cards and the names P11 to P39 are explained under
 [Gaps in order of use](#gaps-in-order-of-use).
 
 ## Slash commands
@@ -40,7 +40,7 @@ Cards and the names P11 to P24 are explained under
 | --- | --- | --- |
 | `/add-dir` | same | `internal/tui/extra_cmds.go` |
 | `/agents` | missing | Claude Code prints only a reminder; the hub is `←` or `onlybash agents` |
-| `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for a fixed 400,000 tokens, not one tuned to the model ([Slash commands](tui.md#slash-commands)) |
+| `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for 400,000 tokens for every model, or the model's window if that is smaller; it starts 33,000 before, at 367,000 and 967,000 as in Claude Code; one size for all models ([Slash commands](tui.md#slash-commands)) |
 | `/background`, `/bg` | same | with a prompt too (`internal/tui/session_stop.go`) |
 | `/batch` | missing | P19 |
 | `/branch` | same | `internal/tui/session_cmds.go` |
@@ -91,7 +91,7 @@ Cards and the names P11 to P24 are explained under
 | `/rename` | same | |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
 | `/resume`, `/continue` | partly | with the picker; no archive |
-| `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; the prompts are a numbered list (`/rewind n`), not one to walk with the arrows |
+| `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; the prompts are a numbered list, and `/rewind n` opens the menu for one (`internal/tui/rewind_menu.go`) |
 | `/run`, `/verify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings); the model cannot start them |
 | `/run-skill-generator` | missing | `/verify` writes down the steps that worked |
 | `/sandbox` | partly | the three modes, kept for the project but in your own folder, and only stricter than the settings (`internal/config/sandbox_choice.go`); a missing sandbox is named in the panel, not on a Dependencies tab; no Overrides and Config tabs |
@@ -114,7 +114,7 @@ Cards and the names P11 to P24 are explained under
 | `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
 | `/usage`, `/cost` | same | with spending per day, project and model |
 | `/voice` | missing | P24 |
-| `/workflows` | partly | watching and stopping ([workflows.md](workflows.md)); no save, pause, resume; P22 |
+| `/workflows` | partly | watch, stop, pause, resume, restart an agent, filter, save ([workflows.md](workflows.md)); an agent's detail has no tool calls; P22 |
 | `/access`, `/advisor`, `/artifact…`, `/artifacts`, `/auto-mode-setup`, `/autofix-pr`, `/big-bets`, `/buddy`, `/chrome`, `/claude-api`, `/claude-approvals`, `/claude-in-chrome`, `/design…`, `/desktop`, `/eval-builder`, `/install-github-app`, `/install-slack-app`, `/mobile`, `/motion`, `/passes`, `/plugin-authoring`, `/powerup`, `/privacy-settings`, `/project`, `/radio`, `/rate-limit-options`, `/remote-control`, `/remote-env`, `/setup-bedrock`, `/setup-vertex`, `/slides`, `/stickers`, `/tags`, `/teleport`, `/ultrareview`, `/upgrade`, `/usage-credits` | not for OnlyBash | Anthropic's account, cloud, apps and guides |
 | `/heapdump`, `/pr-comments`, `/ultraplan`, `/vim` | not for OnlyBash | no JavaScript heap; removed. Vim keys: `/config` |
 
@@ -123,12 +123,11 @@ your own replaces a built-in one of the same name ([Skills](skills-and-mcp.md#sk
 
 ## Flags
 
-An unknown flag ends with a message (run). It names the flag with one dash and then
-prints `usage: onlybash root`; card 401.
+An unknown flag ends with a message that names it and the nearest one there is (run).
 
 | Flag | Status | Difference, and proof |
 | --- | --- | --- |
-| `onlybash "prompt"`, `-p`, piped text, `-c`, `-r` | partly | `-r ID` finds a conversation only from its own folder; card 400 |
+| `onlybash "prompt"`, `-p`, piped text, `-c`, `-r` | same | `-r ID` also from another folder (run) |
 | `--add-dir`, `--append-system-prompt`, `--system-prompt`, `--fork-session`, `--name`, `--session-id`, `--no-session-persistence` | same | `cli_chat.go` |
 | `--agent` | same | an unknown name is refused (run) |
 | `--agents` | partly | fields without effect in [agent files](agents.md#fields) have none here; also checked with `--resume` |
@@ -137,7 +136,7 @@ prints `usage: onlybash root`; card 401.
 | `--system-prompt-snapshot`, `--exclude-dynamic-system-prompt-sections` | missing | |
 | `--allowedTools`, `--disallowedTools` | same | a rule that can match nothing is named (`TestCLIDeadRules`) |
 | `--allow-dangerously-skip-permissions`, `--dangerously-skip-permissions`, `--permission-mode` | same | an unknown mode is refused (run) |
-| `--autocompact` | partly | the managed settings go before it; `auto` is a fixed 400,000 tokens; less than 100,000 is accepted |
+| `--autocompact` | partly | the managed settings go before it; `auto` is 400,000 tokens, or the model's window if that is smaller; less than 100,000 is accepted |
 | `--ax-screen-reader` | same | [Screen reader mode](tui.md#screen-reader-mode) |
 | `--bare` | same | |
 | `--betas` | same | goes to Anthropic-style APIs only (`internal/model/betas_test.go`) |
@@ -157,7 +156,7 @@ prints `usage: onlybash root`; card 401.
 | `--max-budget-usd` | partly | works with a known price; without one a warning says that it cannot (run) |
 | `--max-turns` | same | |
 | `--mcp-config`, `--strict-mcp-config` | same | |
-| `--model` | partly | any provider's model; `availableModels` is not applied to it (run); card 393 |
+| `--model` | partly | any provider's model; one that `availableModels` leaves out is replaced and that is said (run); the aliases, but not `[1m]` behind them ([Short names](configuration.md#short-names-opus-best-opusplan)) |
 | `--permission-prompt-tool` | same | |
 | `--permission-prompts` | same | `internal/server/run_flags_test.go` |
 | `--plugin-dir` | partly | a folder; no `.zip` |
@@ -166,7 +165,7 @@ prints `usage: onlybash root`; card 401.
 | `--safe-mode` | same | `internal/server/run_flags_test.go`, `evidence/card-p18` |
 | `--setting-sources` | same | an unknown word is refused (run) |
 | `--settings` | partly | every key that can count for one conversation; what the daemon shares (`providers`, `enabledPlugins` and others) is refused by name (run); `env` cannot change what OnlyBash reads itself (`evidence/card-408`) |
-| `--teammate-mode`, `--tmux` | missing | `--tmux` run; card 416 |
+| `--teammate-mode`, `--tmux` | missing | `--tmux` run |
 | `--tools` | partly | `Read` stands for looking at pictures (**P58**); a name that is no tool is said on stderr |
 | `--version` | same | run |
 | `--worktree` | partly | in `.onlybash/worktrees`; one that is there is opened as it is, never reset; the worktree of a pull request (`"#123"`) has a trust of its own and gets no copies of `.worktreeinclude` (`cmd/onlybash/cli_worktree_pr_test.go`) |
@@ -182,14 +181,14 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `agents`, `agents --json` | same | run |
 | `attach`, `logs`, `rm` | same | `logs` without a name shows the daemon's log (run) |
 | `auth login`, `logout`, `status` | partly | for any provider; `status` prints a table, not JSON (run) |
-| `auto-mode` | missing | auto mode has fixed rules; card 415 |
+| `auto-mode` | missing | the settings are in `onlybash config` |
 | `daemon` | same | also `onlybash status` and `restart` |
 | `doctor` | partly | see `/doctor` |
 | `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services |
 | `import` | missing | P24 |
 | `install` | missing | `update`, or the install script |
 | `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` |
-| importing servers from Claude Desktop, `mcp serve` | missing | card 406 |
+| importing servers from Claude Desktop, `mcp serve` | missing | P37 |
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
 | `purge` | partly | `onlybash purge PATH`, with `--dry-run`, `--yes` and `--interactive`; no `--all` and no list to pick a project from; see [Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project) |
 | `respawn` | same | sessions run in the daemon: a new binary needs `onlybash restart` first (`cmd/onlybash/cli_respawn.go`) |
@@ -202,7 +201,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | Tool | Status | Difference, and proof |
 | --- | --- | --- |
 | `Bash` | same | tool `bash`; background shells with `run_in_background` |
-| `Read`, `Edit`, `Write`, `Glob`, `Grep`, `NotebookEdit` | on purpose | the model uses `bash` (**P58**). `view_image` opens pictures, PDF files and notebooks. A picture that is too large is refused, not made smaller; notebooks are changed with `bash` |
+| `Read`, `Edit`, `Write`, `Glob`, `Grep`, `NotebookEdit` | on purpose | the model uses `bash` (**P58**). `view_image` opens pictures, PDF files and notebooks. A picture that is too large is made smaller, but for GIF and WebP; notebooks are changed with `bash` |
 | `Agent` | partly | tool `task`; always in the background, the answer comes as a notification |
 | `AskUserQuestion` | same | tool `ask_user_question` |
 | `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | partly | one tool, `reminder`, which takes intervals, times and days instead of cron lines; rules and agent files take the names of Claude Code |
@@ -213,7 +212,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) |
 | `McpEvents` | missing | P24 |
 | `WaitForMcpServers` | missing | a turn waits until its servers are connected |
-| `LSP` | partly | the lookups, with a plugin's server; no errors after a change ([Language servers](plugins.md#language-servers); `internal/lsp`) |
+| `LSP` | partly | the lookups and the errors after a change, with a plugin's server; errors that were there before are told once too ([Language servers](plugins.md#language-servers); `internal/lsp`) |
 | `Monitor` | partly | `bash` with `notify_on` wakes the model at a line that matches |
 | `PowerShell` | missing | Windows uses Git Bash; the rules and checks for commands do not read PowerShell, so a tool would run what they refuse |
 | `PushNotification` | missing | OnlyBash notifies by itself ([Notifications](tui.md#notifications)) |
@@ -225,14 +224,14 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
 | `WebSearch` | partly | Anthropic's own search with `"webSearch": "provider"` (test); without it Bing, whose unrelated results are left out and reported as "no good result" (test, [measured](../research/web-search-results.md)); no limit of searches per session |
-| `Workflow` | partly | tool `workflow`; no `scriptPath`, no `resumeFromRunId`; P22 |
+| `Workflow` | partly | tool `workflow`; no workflows of plugins; P22 |
 | `Artifact`, `CodeHost`, `EndConversation`, `ListConnectors`, `ListPlugins`, `ListSkills`, `RemoteTrigger`, `REPL`, `SendUserFile`, `ShareOnboardingGuide`, the claude.ai searches and suggestions | not for OnlyBash | Anthropic's services |
 
 ## Hooks
 
 | Event | Status | Difference, and proof |
 | --- | --- | --- |
-| `PreToolUse` | partly | a matcher `Edit` or `Write` never fires, as there is no such tool (run); card 393 |
+| `PreToolUse` | partly | a matcher `Edit` or `Write` never fires, as there is no such tool; it is named with that reason (`internal/hooks/config.go`) |
 | `PostToolUse`, `PostToolUseFailure` | partly | no `classifierContext` (`internal/runtime/more_hooks_test.go`) |
 | `PermissionRequest` | on purpose | cannot allow what an ask rule sends to you; no `updatedInput` or `updatedPermissions` |
 | `UserPromptSubmit`, `Stop`, `SubagentStop`, `PreCompact` | same | `internal/hooks/run_test.go` |
@@ -280,10 +279,10 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | order of the files, managed settings, `--settings`, lists that add up | same | [Settings files](configuration.md#settings-files) |
 | a repository's own `settings.json` | on purpose | only what restricts; the rest is ignored with a warning (**repository**) |
 | `model`, `fallbackModel`, `env`, `apiKeyHelper`, `effortLevel`, `outputStyle`, `skillOverrides`, `editorMode`, `vimInsertModeRemaps`, `cleanupPeriodDays`, `prefersReducedMotion`, `axScreenReader` | same | [Claude Code parity](configuration.md#claude-code-parity) |
-| `availableModels` | partly | holds in `/model` and for subagents; not for `--model` and the default model (run); card 393 |
-| `permissions.*` | partly | `internal/runtime/rules_table_internal_test.go`; `blockReadsOutsideWorkingDirectories` and `blockWritesOutsideWorkingDirectories` stop the start as unknown (run); card 393 |
-| `disableAutoMode` at the top level | missing | listed as ignored; inside `permissions` it holds (run); card 393 |
-| `sandbox` | on purpose | a form of its own with `mode`, off by default (**defaults**); Claude Code's `{"enabled": true}` turns it on too, from your own or the managed settings; card 393 |
+| `availableModels` | same | everywhere, `--model` and the default model included (run); `internal/config/allowed_models.go` |
+| `permissions.*` | partly | `internal/runtime/rules_table_internal_test.go`; `blockReadsOutsideWorkingDirectories` and `blockWritesOutsideWorkingDirectories` do nothing, and it is said what to use instead (run); P32 |
+| `disableAutoMode` at the top level | same | as inside `permissions` (`internal/config/claudecode.go`) |
+| `sandbox` | on purpose | a form of its own with `mode`, off by default (**defaults**); Claude Code's `{"enabled": true}` and its keys are translated (`internal/config/limits.go`) |
 | `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | same | the same list of logins is hidden, on Linux; the agent's file tools do not read them either; not from a project (`internal/sandbox/logins.go`) |
 | `sandbox.network.allowedDomains`, `deniedDomains` | partly | the same entries, on Linux, from your own and the managed settings; through a proxy for HTTP and HTTPS, not for SSH; a host that is not listed is refused and offered after the turn, not asked about while the command waits, in every mode, `bypassPermissions` too; `WebFetch(domain:…)` rules do not count for commands (`internal/sandbox/hosts.go`) |
 | `sandbox.network.strictAllowlist`, `allowManagedDomainsOnly` and the others of `network` | missing | named at the start |
@@ -295,7 +294,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `enabledPlugins`, `extraKnownMarketplaces` | on purpose | a project only suggests (**repository**) |
 | `autoMemoryEnabled`, `autoMemoryDirectory`, `disableSkillShellExecution`, `preferredNotifChannel` | same | |
 | `statusLine` | same | [Status line](tui.md#status-line) |
-| restrictions that are only listed as ignored: `deniedModels`, `maxEffortLevel`, `enforceAvailableModels`, `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `strictKnownMarketplaces`, `blockedMarketplaces`, `strictPluginOnlyCustomization`, `disableBundledSkills`, `requiredMinimumVersion`, `requiredMaximumVersion` | missing | most of them run; card 393 |
+| `deniedModels`, `disableBundledSkills`, `requiredMinimumVersion`, `requiredMaximumVersion` | same | `deniedModels` and the versions count in the managed settings only (run) |
+| other restrictions: `maxEffortLevel`, `enforceAvailableModels`, `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `strictKnownMarketplaces`, `blockedMarketplaces`, `strictPluginOnlyCustomization` | missing | listed as ignored; for some it is said what to use instead (`internal/config/limits.go`); P32 |
 | `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | on purpose | a project's lists can only limit (`internal/hooks/http_test.go`) |
 | `attribution`, `includeCoAuthoredBy` | partly | OnlyBash adds no line by default; what is set is an instruction to the model (`internal/config/claude_settings_test.go`) |
 | `includeGitInstructions` | not for OnlyBash | there are no such instructions and no git snapshot in the prompt to turn off |
@@ -307,7 +307,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `defaultShell`, `askUserQuestionTimeout`, `minimumVersion`, `autoUpdatesChannel` | missing | |
 | `bashOutputMaxChars` | same | failed commands included |
 | `taskOutputMaxChars` | not for OnlyBash | Claude Code took it out in 2.1.277 |
-| `autoMode`, `useAutoModeDuringPlan` | missing | auto mode has fixed rules; card 415 |
+| `autoMode` | same | a model judges ([Auto mode](configuration.md#what-auto-mode-blocks), `internal/server/auto_judge.go`) |
+| `useAutoModeDuringPlan` | missing | |
 | `showThinkingSummaries`, `alwaysThinkingEnabled` | missing | reasoning is set by effort and provider; `Alt+T` turns it off for a session |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |
 | `timeFormat`, `timeZone` | partly | the times in the transcript view; without a format, 24 hours |
@@ -315,7 +316,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. No `bgIsolation`, `sparsePaths`, `symlinkDirectories` (`internal/worktree/base_test.go`) |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |
-| `enableWorkflows` and other workflow keys, `teammateMode` | missing | card 416, P22 |
+| `enableWorkflows` and other workflow keys, `teammateMode` | missing | P22 |
 | account, claude.ai, desktop, Chrome, artifacts, AWS, Google and OpenTelemetry keys | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |
 
 ## Environment variables
@@ -326,7 +327,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY`, `_AUTH_TOKEN`, `_BASE_URL`, `_CUSTOM_HEADERS`, `_BETAS`, `_MODEL`; proxies and certificates; `API_TIMEOUT_MS`; `BASH_*`; `MCP_TIMEOUT`, `MCP_TOOL_TIMEOUT`, `MAX_MCP_OUTPUT_TOKENS`; prompt caching and compaction | same | [env-vars.md](env-vars.md) |
 | `CLAUDE_CODE_…` | on purpose | read as `ONLYBASH_…`, so that they do not leak from a Claude Code that starts OnlyBash |
-| `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `…_SONNET_…`, `…_OPUS_…`, `…_FABLE_…` | partly | for `model:` in agent and skill files, with the anthropic provider; without them the newest of the family in the provider's list; `--model haiku` is sent as it is |
+| `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `…_SONNET_…`, `…_OPUS_…`, `…_FABLE_…` | same | with the anthropic provider; without them the newest of the family in the provider's list (`internal/server/model_alias_test.go`) |
+| `CLAUDE_CODE_DISABLE_1M_CONTEXT` | same | `ONLYBASH_DISABLE_1M_CONTEXT`; a model that sends no window in the list is not known to have one |
 | `ANTHROPIC_SMALL_FAST_MODEL` | missing | no separate small model |
 | `MAX_THINKING_TOKENS`, `ENABLE_TOOL_SEARCH`, `MAX_STRUCTURED_OUTPUT_RETRIES` | missing | the effort level and `toolLoading` stand for the first two |
 | Bedrock, Vertex, Foundry | not for OnlyBash | a gateway is a provider in the settings |
@@ -337,9 +339,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | `default` (`manual`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` | same | `internal/runtime/permissions.go`; edits are recognised in the command (**P58**) |
-| `auto` | on purpose | fixed rules, no second model, and it is the default ([What auto mode blocks](configuration.md#what-auto-mode-blocks)) |
+| `auto` | on purpose | fixed rules and then a model that judges, and it is the default ([What auto mode blocks](configuration.md#what-auto-mode-blocks)) |
 | deny over ask over allow | same | an ask rule asks in every mode, bypass mode included, also for commands that only read; where nobody can answer the call is refused |
-| `Bash(…)` with `*`, compound commands, wrappers, redirections | same; `deny` and `ask` also read the script of `sh -c` and `eval` | `internal/runtime/rules_table_internal_test.go` |
+| `Bash(…)` with `*`, compound commands, wrappers, redirections | same, with one difference on purpose: `deny` and `ask` also read the script of `sh -c '…'` and `eval`, which Claude Code leaves out. A model reaches for them after a refusal, and it only refuses or asks more | `internal/runtime/rules_table_internal_test.go` |
 | `Read(…)`, `Edit(…)`, `Write(…)` | on purpose | judged by what a command names; a program that opens a file by itself is not seen ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) |
 | `Edit`, `Write`, `Read`, `Grep` without a pattern, in deny | on purpose | there is no such tool, so nothing is taken away; it is said at the start and by `config check` (run) |
 | `!` in a path rule | same | per file, as documented; not in agent files and skills ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) |
@@ -356,8 +358,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | stdio, HTTP, SSE | same | [MCP servers](skills-and-mcp.md#mcp-servers) |
-| WebSocket | missing | card 406 |
-| scopes, `.mcp.json`, `${VAR:-default}` | partly | an unset variable is an error, not empty; card 400 has the rest of `.mcp.json` |
+| WebSocket | missing | P37 |
+| scopes, `.mcp.json`, `${VAR:-default}` | partly | an unset variable is an error, not empty |
 | approval of a project's servers | same | also bound to the content |
 | packages without a version | on purpose | a warning (**npx**) |
 | OAuth, also without a browser | same | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"` |
@@ -393,18 +395,18 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
-| folders, `SKILL.md`, `commands/*.md`, files beside it | partly | not in folders below the start folder ([Skills](skills-and-mcp.md#skills)) |
+| folders, `SKILL.md`, `commands/*.md`, files beside it | partly | folders below the start folder count from the first command that names a file there, without their `commands` ([Skills of folders below](skills-and-mcp.md#skills-of-folders-below), `internal/server/skills_below_test.go`) |
 | `name`, `description`, `argument-hint`, `allowed-tools`, `disable-model-invocation`, `user-invocable` | same | `internal/skills` |
-| `disallowed-tools` | missing | ignored in silence (run); card 393 |
+| `disallowed-tools` | same | [Skills](skills-and-mcp.md), `internal/skills/fields_test.go` |
 | `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` |
-| `paths` | partly | shown to the model with the description, not matched ([Skills](skills-and-mcp.md#skills)) |
+| `paths` | same | named with the first command that uses a matching file (`internal/runtime/scoped_test.go`) |
 | `context: fork`, `agent`, `background` | partly | no built-in `Explore`; a second use of a skill that still works does not wait ([A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent)) |
 | `hooks` | partly | after an approval; not of a plugin's skill ([Hooks](configuration.md#hooks)) |
 | `shell` | partly | bash runs the commands, as in Claude Code without its PowerShell tool |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
 | `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | same | a variable inside an argument stays text |
 | `` !`command` `` | on purpose | arguments are quoted; a project's skill needs a trusted repository ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)) |
-| skills from MCP servers | missing | card 406 |
+| skills from MCP servers | missing | P37 |
 
 ## Plugins
 
@@ -439,7 +441,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | names, picker, branch | same | [Reopening a conversation](tui.md#reopening-a-conversation) |
 | sessions that go on in the background | on purpose | all of them do, the daemon runs them |
 | rewind | on purpose | also what `bash` and programs changed; on by default (**defaults**, [File snapshots](configuration.md#file-snapshots)) |
-| compaction | same | [Context](configuration.md#context-output-cap-prompt-caching-compaction); card 399 has a fault after `--resume` |
+| compaction | same | [Context](configuration.md#context-output-cap-prompt-caching-compaction) |
 | transcript files | on purpose | in OnlyBash's own store; `onlybash session export` |
 
 ## Keys and screen
@@ -475,21 +477,24 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 ## Gaps in order of use
 
-Numbers are cards on the board; P11 to P24 have no number yet.
+What each card asks for is with the maintainers; this is the order.
 
 | Card | What |
 | --- | --- |
-| 393 | restrictions that are accepted and do nothing |
-| 400 | `--resume ID` from any folder, a project's `.mcp.json` as in Claude Code |
-| 401 | the system prompt and subagents from a file or a flag |
-| 403 | the frontmatter of skills |
-| 405 | `/fork`, `/subtask` and `context: fork` |
-| 406 | the rest of MCP: importing servers, `mcp serve`, WebSocket, skills from servers |
-| 409 | the fields of agent files |
-| 415 | auto mode asks a model to judge |
-| 416 | agent teams |
-| P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
-| P21 | worktrees from within a conversation |
 | P22 | workflows |
 | P23 | `/ide` and `--ide` |
+| P27 | the subagents Explore and Plan, effort for each |
+| P28 | skills of folders below load by themselves |
+| P29 | pictures that are too large are made smaller |
+| P30 | MCP: questions with a link, roots, newer servers |
+| P31 | long MCP calls go to the background |
+| P32 | the restrictions that do nothing yet |
+| P33 | the sandbox hides logins and asks about single hosts |
+| P34 | hooks that call an MCP tool or ask a model |
+| P35 | a suggested next prompt, a recap on return |
+| P36 | `/statusline` in words, `/context`, `/doctor` |
+| P37 | MCP: skills, WebSocket, importing servers, `mcp serve` |
+| P38 | the rest of the result of `-p` |
+| P39 | `/code-review` with `REVIEW.md`, nits, a stack |
+| P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P24 | the rest, for few people |

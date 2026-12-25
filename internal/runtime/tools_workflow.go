@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -58,7 +59,7 @@ func (e *EngineImpl) startsWorkflows(cfg *Config) bool {
 	return e.offersWorkflows(cfg) && cfg.Task.ParentTaskID == ""
 }
 
-func (e *EngineImpl) workflowTool(cfg *Config) tool {
+func (e *EngineImpl) workflowTool(cfg *Config, ws *Workspace) tool {
 	object := map[string]any{"type": "object", "additionalProperties": true}
 	scalars := []any{map[string]any{"type": "string"}, map[string]any{"type": "number"}, map[string]any{"type": "boolean"}}
 	var b strings.Builder
@@ -78,8 +79,10 @@ func (e *EngineImpl) workflowTool(cfg *Config) tool {
 			Name:        workflowToolName,
 			Description: strings.TrimRight(b.String(), "\n"),
 			Parameters: objectSchema(map[string]any{
-				"name":   stringSchema("A saved workflow, as listed."),
-				"script": stringSchema("The script of a workflow that you write."),
+				"name":            stringSchema("A saved workflow, as listed."),
+				"script":          stringSchema("The script of a workflow that you write."),
+				"scriptPath":      stringSchema("A file with the script, such as script_path of an earlier run or an edited copy of it. Goes before script and name."),
+				"resumeFromRunId": stringSchema("The run_id of an earlier run in this conversation: agents that finished in it are not asked again, up to the first call that differs. Give its script too."),
 				"args": map[string]any{
 					"description": "The input: any JSON value, which the script reads as args.",
 					"anyOf": append([]any{object, map[string]any{"type": "array", "items": map[string]any{"anyOf": append([]any{object}, scalars...)}}},
@@ -96,10 +99,13 @@ func (e *EngineImpl) workflowTool(cfg *Config) tool {
 			switch {
 			case !e.startsWorkflows(cfg):
 				return errorResult("a subagent cannot start a workflow: say in your answer that one is needed")
-			case a.ScriptPath != "" || a.ResumeFromRunID != "":
-				return errorResult("scriptPath and resumeFromRunId are not supported yet: give name or script")
+			case a.ScriptPath != "":
+				var refused *toolResult
+				if w, refused = e.workflowIn(ctx, cfg, ws, a.ScriptPath); refused != nil {
+					return *refused
+				}
 			case (a.Name == "") == (a.Script == ""):
-				return errorResult("give either name or script")
+				return errorResult("give one of name, script and scriptPath")
 			case a.Name != "":
 				var ok bool
 				if w, ok = saved.Find(cfg.Workflows, a.Name); !ok {
@@ -111,17 +117,58 @@ func (e *EngineImpl) workflowTool(cfg *Config) tool {
 					return errorResult("the script cannot run: %v", err)
 				}
 			}
-			return e.startWorkflow(ctx, cfg, w, a.Args)
+			return e.startWorkflow(ctx, cfg, ws, w, a.Args, a.ResumeFromRunID)
 		},
 	}
 }
 
-// startWorkflow asks where it has to, and starts w.
-func (e *EngineImpl) startWorkflow(ctx context.Context, cfg *Config, w saved.Workflow, args json.RawMessage) toolResult {
+// workflowIn reads the script in a file that the agent may read. One from the
+// folder of an earlier run is the model's; any other counts as the
+// repository's, unless it is a saved one of the person.
+func (e *EngineImpl) workflowIn(ctx context.Context, cfg *Config, ws *Workspace, path string) (saved.Workflow, *toolResult) {
+	fail := func(format string, a ...any) (saved.Workflow, *toolResult) {
+		r := errorResult(format, a...)
+		return saved.Workflow{}, &r
+	}
+	for _, w := range cfg.Workflows {
+		if w.File == path {
+			return w, nil
+		}
+	}
+	data, refused := e.openForRead(ctx, cfg, ws, "read", path, script.MaxScript)
+	if refused != nil {
+		return saved.Workflow{}, refused
+	}
+	w, err := saved.Parse(string(data))
+	if err != nil {
+		return fail("the script in %s cannot run: %v", path, err)
+	}
+	if _, ours := insideReadOnlyRoot(toolOutputDir(ws), path); !ours {
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(ws.Root, path)
+		}
+		w.File, w.Project = filepath.Clean(path), ws.Root
+	}
+	return w, nil
+}
+
+// startWorkflow asks where it has to, and starts w; resume names the run that
+// it goes on from.
+func (e *EngineImpl) startWorkflow(ctx context.Context, cfg *Config, ws *Workspace, w saved.Workflow, args json.RawMessage, resume string) toolResult {
 	if string(args) == "null" {
 		args = nil
 	}
-	if r := e.permitWorkflow(ctx, cfg, w, args); r != nil {
+	var before []script.Answer
+	if resume != "" {
+		if cfg.Shells.runs(cfg.Session.ID, resume) {
+			return errorResult("the run %s still goes on: stop it first with kill_shell", resume)
+		}
+		var err error
+		if before, err = answersOf(toolOutputDir(ws), resume); err != nil {
+			return errorResult("%v", err)
+		}
+	}
+	if r := e.permitWorkflow(ctx, cfg, w, args, len(before)); r != nil {
 		r.refused = true
 		e.endRefusedTurn(cfg, r)
 		return *r
@@ -129,16 +176,44 @@ func (e *EngineImpl) startWorkflow(ctx context.Context, cfg *Config, w saved.Wor
 	if ctx.Err() != nil {
 		return errorResult("the turn was stopped; the workflow did not start")
 	}
+	run, id := e.launchWorkflow(context.WithoutCancel(ctx), cfg, toolOutputDir(ws), w, args, before)
+	if ctx.Err() != nil {
+		cfg.Shells.Kill(id) // who stopped the turn may have looked for it before
+	}
+	data := map[string]any{
+		"status": "started", "workflow": w.Name, "shell_id": id, "run_id": run.info.RunID,
+		"message": "It runs in the background. Its result arrives as a task notification: do not wait for it or repeat its work. shell_output reads its log, kill_shell stops it.",
+	}
+	if run.info.Script != "" {
+		data["script_path"] = run.info.Script
+	}
+	return toolResult{Data: data}
+}
+
+// launchWorkflow starts a run of w, which goes on from the answers before.
+func (e *EngineImpl) launchWorkflow(ctx context.Context, cfg *Config, outputs string, w saved.Workflow, args json.RawMessage, before []script.Answer) (*scriptRun, string) {
 	sid := cfg.Session.ID
 	started := time.Now()
 	run := &scriptRun{
-		workflow: w, args: args, from: context.WithoutCancel(ctx), callID: toolCallIDFrom(ctx),
+		workflow: w, args: args, from: ctx, callID: toolCallIDFrom(ctx), before: before,
 		delegate: e.delegator.Delegate, over: cfg.scriptBudget,
-		info: ScriptInfo{Name: w.Name, File: w.File, Phases: w.Phases},
+		info: ScriptInfo{RunID: core.NewID(runPrefix), Name: w.Name, File: w.File, Phases: w.Phases},
+	}
+	if outputs != "" {
+		run.info.Script = run.kept.keepIn(filepath.Join(outputs, run.info.RunID), w.Source)
+	}
+	for i, to := range []*string{&run.save.Project, &run.save.User} {
+		if dir := cfg.SaveWorkflowsIn[i]; dir != "" {
+			*to = filepath.Join(dir, w.Name+".js")
+		}
+	}
+	run.again = func() string {
+		_, id := e.launchWorkflow(ctx, cfg, outputs, w, args, run.kept.all())
+		return id
 	}
 	run.ended = func(s *scriptRun, err error) {
-		if errors.As(err, new(LeftError)) {
-			cfg.Shells.AgentGone(sid) // who left hears of it with the conversation
+		if errors.As(err, new(LeftError)) || errors.As(err, new(PausedError)) {
+			cfg.Shells.AgentGone(sid) // who left hears of it with the conversation, who paused knows it
 			return
 		}
 		text, row := scriptNotice(s, err, time.Since(started))
@@ -147,13 +222,7 @@ func (e *EngineImpl) startWorkflow(ctx context.Context, cfg *Config, w saved.Wor
 	cfg.Shells.AgentStarted(sid)
 	sh := cfg.Shells.startWatched(sid, cfg.Task.ID, run.callID, "Workflow "+w.Name, run,
 		sandbox.ExecRequest{Command: "workflow " + w.Name}, true, nil, "", 0)
-	if ctx.Err() != nil {
-		cfg.Shells.Kill(sh.info.ID) // who stopped the turn may have looked for it before
-	}
-	return toolResult{Data: map[string]any{
-		"status": "started", "workflow": w.Name, "shell_id": sh.info.ID,
-		"message": "It runs in the background. Its result arrives as a task notification: do not wait for it or repeat its work. shell_output reads its log, kill_shell stops it.",
-	}}
+	return run, sh.info.ID
 }
 
 // LeftError ends the workflows of a conversation that its last terminal left.
@@ -169,13 +238,17 @@ func scriptNotice(s *scriptRun, err error, took time.Duration) (string, core.Not
 	name := fmt.Sprintf("Workflow %q", info.Name)
 	n := len(info.Agents)
 	about := fmt.Sprintf("%d %s, %s", n, pluralWord(n, "agent", "agents"), took.Round(time.Second))
+	goOn := ""
+	if info.Script != "" {
+		goOn = fmt.Sprintf(" If the user wants it to go on, call workflow with scriptPath %q and resumeFromRunId %q.", info.Script, info.RunID)
+	}
 	switch {
 	case errors.Is(err, context.Canceled):
-		return name + " was stopped by the user (" + about + ").", core.Notice{Text: name + " was stopped", State: "stopped"}
+		return name + " was stopped by the user (" + about + ")." + goOn, core.Notice{Text: name + " was stopped", State: "stopped"}
 	case errors.As(err, new(LeftError)):
-		return name + " was stopped (" + about + "): " + err.Error(), core.Notice{Text: name + " was stopped: " + err.Error(), State: "stopped"}
+		return name + " was stopped (" + about + "): " + err.Error() + "." + goOn, core.Notice{Text: name + " was stopped: " + err.Error(), State: "stopped"}
 	case err != nil:
-		return fmt.Sprintf("%s failed (%s): %v", name, about, err), core.Notice{Text: name + " failed: " + truncateRunes(err.Error(), 200), State: "failed"}
+		return fmt.Sprintf("%s failed (%s): %v.%s", name, about, err, goOn), core.Notice{Text: name + " failed: " + truncateRunes(err.Error(), 200), State: "failed"}
 	}
 	result, omitted := truncateOutput(info.Result, maxDelegationBytes, "result")
 	if omitted > 0 {
@@ -190,7 +263,7 @@ func scriptNotice(s *scriptRun, err error, took time.Duration) (string, core.Not
 // acceptEdits before each unless the person said not to ask again, and bypass
 // never. A repository's file differs: whatever the mode, the person has to
 // have seen and allowed its very content.
-func (e *EngineImpl) permitWorkflow(ctx context.Context, cfg *Config, w saved.Workflow, args json.RawMessage) *toolResult {
+func (e *EngineImpl) permitWorkflow(ctx context.Context, cfg *Config, w saved.Workflow, args json.RawMessage, before int) *toolResult {
 	refuse := func(format string, a ...any) *toolResult {
 		r := errorResult(format, a...)
 		return &r
@@ -200,7 +273,7 @@ func (e *EngineImpl) permitWorkflow(ctx context.Context, cfg *Config, w saved.Wo
 	theirs := w.Project != "" && !w.Approved(cfg.WorkflowsIn)
 	ruled := hc.decision == hooks.Ask
 	allowed := cfg.Rules.allowsWorkflow(w.Name) || hc.decision == hooks.Allow && mode != core.PermPlan
-	detail := workflowDetail(w, args)
+	detail := workflowDetail(w, args, before)
 	if w.Changed(cfg.WorkflowsIn) {
 		detail = "THIS FILE CHANGED since you allowed it.\n" + detail
 	}
@@ -272,7 +345,7 @@ func (e *EngineImpl) permitWorkflow(ctx context.Context, cfg *Config, w saved.Wo
 }
 
 // workflowDetail is what the person decides about: all of it.
-func workflowDetail(w saved.Workflow, args json.RawMessage) string {
+func workflowDetail(w saved.Workflow, args json.RawMessage, before int) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s: %s\n", w.Name, w.Description)
 	switch {
@@ -292,6 +365,9 @@ func workflowDetail(w saved.Workflow, args json.RawMessage) string {
 	}
 	if len(args) > 0 {
 		fmt.Fprintf(&b, "Input: %s\n", args)
+	}
+	if before > 0 {
+		fmt.Fprintf(&b, "Goes on from an earlier run: up to %d %s kept\n", before, pluralWord(before, "answer is", "answers are"))
 	}
 	fmt.Fprintf(&b, "It can start up to %d agents, %d at a time. Each works in this conversation's permission mode, or a stricter one.\n\n%s", script.MaxAgents, agentsAtOnce(), strings.TrimRight(w.Source, "\n"))
 	return b.String()
@@ -345,7 +421,7 @@ func (m *BudgetMeter) addScript(usd float64, tokens int64) error {
 
 // typedWorkflow starts the workflow that the prompt "/name input" names, and
 // returns what the model is told of it.
-func (e *EngineImpl) typedWorkflow(ctx context.Context, cfg *Config, name, input string) (string, error) {
+func (e *EngineImpl) typedWorkflow(ctx context.Context, cfg *Config, ws *Workspace, name, input string) (string, error) {
 	w, ok := saved.Find(cfg.Workflows, name)
 	if !ok || !e.startsWorkflows(cfg) {
 		return "", errs.Errorf("the workflow cannot run here")
@@ -356,7 +432,7 @@ func (e *EngineImpl) typedWorkflow(ctx context.Context, cfg *Config, name, input
 			args, _ = json.Marshal(input)
 		}
 	}
-	r := e.startWorkflow(ctx, cfg, w, args)
+	r := e.startWorkflow(ctx, cfg, ws, w, args, "")
 	if r.stop {
 		return "", errs.Errorf("you said no, so it did not start")
 	}

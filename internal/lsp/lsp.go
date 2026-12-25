@@ -38,8 +38,9 @@ type Server struct {
 
 	StartupTimeout, ShutdownTimeout, RequestTimeout time.Duration // 0 = not set
 
-	NoRestart   bool
-	MaxRestarts *int
+	NoDiagnostics bool
+	NoRestart     bool
+	MaxRestarts   *int
 
 	Secrets []string // values in it that nobody is to see
 }
@@ -97,7 +98,8 @@ func Parse(name string, raw json.RawMessage) (*Server, error) {
 		Name: name, Command: d.Command, Args: d.Args, Env: d.Env, Languages: d.Languages,
 		Options: d.Options, Settings: d.Settings, Folder: d.Folder,
 		StartupTimeout: ms(d.Startup), ShutdownTimeout: ms(d.Shutdown), RequestTimeout: ms(d.Request),
-		NoRestart: d.Restart != nil && !*d.Restart, MaxRestarts: d.MaxRestarts,
+		NoDiagnostics: d.Diagnostics != nil && !*d.Diagnostics,
+		NoRestart:     d.Restart != nil && !*d.Restart, MaxRestarts: d.MaxRestarts,
 	}, nil
 }
 

@@ -159,10 +159,9 @@ func TestRulesForOneSubagentAndSkill(t *testing.T) {
 							t.Fatal(rec.Code, rec.Body)
 						}
 					}
-					h.turn("ses_spawner", "go", md)
-					agents, _ := h.srv.Store.ListAgents(context.Background(), storeAgentNamed("helper"))
-					for _, a := range agents { // it works in the background
-						waitTask(t, h.srv, childTaskOf(t, h.srv, a.ID).ID)
+					task := h.turn("ses_spawner", "go", md)
+					if c.tool == "task" && !c.hit {
+						waitTask(t, h.srv, onlyChild(t, h.srv.Store, task.ID))
 					}
 					if got := h.results(); (strings.Contains(got, "BODY") || strings.Contains(got, "dispatched")) == c.hit {
 						t.Errorf("the model read %s", got)
@@ -229,14 +228,9 @@ func TestAskRuleInBypassHolds(t *testing.T) {
 			if h.srv.Handler().ServeHTTP(rec, req); rec.Code != 200 {
 				t.Fatal(rec.Code, rec.Body)
 			}
-			h.turn("ses_spawner", "go", map[string]string{NoApprovalQueueKey: "true"})
-			agents, _ := h.srv.Store.ListAgents(context.Background(), storeAgentNamed("helper"))
-			child := ""
-			for _, a := range agents {
-				if name == "subagent" {
-					k := waitTask(t, h.srv, childTaskOf(t, h.srv, a.ID).ID)
-					child = string(k.Execution.PermissionMode)
-				}
+			task, child := h.turn("ses_spawner", "go", map[string]string{NoApprovalQueueKey: "true"}), ""
+			if name == "subagent" {
+				child = string(waitTask(t, h.srv, onlyChild(t, h.srv.Store, task.ID)).Execution.PermissionMode)
 			}
 			got := h.results()
 			if !strings.Contains(got, "nobody can be asked here") || !strings.Contains(got, `touch *`) || strings.Contains(got, "exit_code") {
