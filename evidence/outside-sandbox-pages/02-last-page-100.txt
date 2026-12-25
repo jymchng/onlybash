@@ -1,0 +1,34 @@
+❯ do outside
+
+● Bash(echo line 1)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Run outside the sandbox
+
+  echo line 44
+  echo line 45
+  echo line 46
+  echo line 47
+  echo line 48
+  echo line 49
+  echo line 50
+  echo line 51
+  echo line 52
+  echo line 53
+  echo line 54
+  echo line 55
+  echo line 56
+  echo line 57
+  echo line 58
+  echo line 59
+  echo line 60
+  Lines 44 to 60 of 60 · the end · pgup to go back
+
+  The agent says: The build needs the network.
+
+  Do you want to proceed?
+
+  ❯ 1. Yes, this once
+    2. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel
+
