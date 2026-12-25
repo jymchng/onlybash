@@ -338,7 +338,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `CLAUDE_CODE_DISABLE_1M_CONTEXT` | same | `ONLYBASH_DISABLE_1M_CONTEXT`; a model that sends no window in the list is not known to have one |
 | `ANTHROPIC_SMALL_FAST_MODEL` | missing | no separate small model |
 | `MAX_THINKING_TOKENS`, `MAX_STRUCTURED_OUTPUT_RETRIES` | missing | the effort level stands for the first |
-| `ENABLE_TOOL_SEARCH` | same | unset means `auto`, not `true`: small servers are sent whole, as reaching a tool by name takes one or two more requests here (`internal/runtime/mcp_loading_test.go`) |
+| `ENABLE_TOOL_SEARCH` | same | unset means `true`. With a real model 36 of 36 tasks were solved by name and 36 of 36 with the tools sent whole ([evidence](../evidence/card-p42-by-name/README.md), `internal/runtime/mcp_loading_test.go`) |
 | Bedrock, Vertex, Foundry | not for OnlyBash | a gateway is a provider in the settings |
 | OpenTelemetry | missing | no export; P24 |
 

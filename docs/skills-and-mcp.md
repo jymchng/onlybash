@@ -440,8 +440,8 @@ Servers are configured in Claude Code's format:
   variable without a default is reported instead of being sent empty.
 * `"disabled": true` keeps an entry without starting it.
 * `"toolLoading": "on-demand"` sends only the tools' names until one is used,
-  `eager` every schema with each request. Without it the size of all decides
-  (see [On-demand tools](#on-demand-tools)).
+  `eager` every schema with each request. Without it `ENABLE_TOOL_SEARCH` decides,
+  usually for the names (see [On-demand tools](#on-demand-tools)).
 * `MCP_TIMEOUT` (milliseconds, default 30000) bounds a server's start-up.
 
 **Scopes** (as in Claude Code; a name in a higher scope hides the same name
@@ -681,20 +681,15 @@ that it names. `/mcp` shows the revision on the server's page, as `Protocol`. A 
 ### On-demand tools
 
 MCP tools take context in every request, used or not (`/context` shows how
-much). When the schemas of all of them reach 10% of the model's context window,
-OnlyBash sends only their names, and the model loads what it needs. A
-conversation in which that has begun stays with it, so that the provider's prompt
-cache holds. `ENABLE_TOOL_SEARCH`, as in Claude Code, changes when:
+much). So OnlyBash sends only their names, and the model loads what it needs.
+`ENABLE_TOOL_SEARCH`, as in Claude Code, changes when:
 
 | Value | Tools are sent by name |
 | --- | --- |
-| `auto`, or unset | from 10% of the context window on |
-| `auto:5` | from 5% on (0 to 100) |
-| `true` | always |
+| `true`, or unset | always |
+| `auto` | when the schemas of all of them take 10% of the context window or more; a conversation in which that has begun stays with it, so that the provider's prompt cache holds |
+| `auto:5` | the same from 5% on (0 to 100) |
 | `false` | never |
-
-Claude Code's default is `true`. Here a tool sent by name costs one or two more
-requests, which is not worth it for a few small ones.
 
 For one server the settings win over that. `"alwaysLoad": true` always sends its tools
 whole; a server can ask the same for a single tool (`"anthropic/alwaysLoad": true` in

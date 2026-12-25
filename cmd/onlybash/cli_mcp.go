@@ -43,7 +43,7 @@ Flags for add (before or after NAME; everything after COMMAND or -- belongs to t
   -e, --env KEY=VALUE              environment for a stdio server (repeatable)
   -H, --header "Name: value"       header for an http server (repeatable)
       --tool-loading eager|on-demand   send every tool's schema, or only its name until one is used
-                                   (default: by name when all are large, see ENABLE_TOOL_SEARCH)
+                                   (default: only its name, see ENABLE_TOOL_SEARCH)
 
 Values may use ${VAR} and ${VAR:-default}; they are expanded when the server starts.
 Project servers start only after "onlybash mcp approve NAME" (or enableAllProjectMcpServers),

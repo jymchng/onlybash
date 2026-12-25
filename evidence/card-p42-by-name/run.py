@@ -1,6 +1,6 @@
-# run.py BASE_URL_OF_MODEL KEYFILE|- REPS OUT [FIRST_REP]
+# run.py MODEL_URL KEY_FILE|- REPS OUT [FIRST_REP]. Beside it: ob, the built program, and lists/{files,github,browser}.json, the servers' tools/list.
 import json,os,subprocess,sys,time,urllib.request
-D='/data/workspace/wt/tmp-p42b/'; sys.path.insert(0,D)
+D=os.path.join(os.path.dirname(os.path.abspath(__file__)),''); sys.path.insert(0,D)
 from tasks import T
 from servers import FS,bad
 base,key,reps,out=sys.argv[1:5]; first=int(sys.argv[5]) if len(sys.argv)>5 else 0; P=18742
