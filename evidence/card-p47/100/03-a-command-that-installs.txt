@@ -1,0 +1,40 @@
+  ⎿  .:
+     total 8
+     -rw-rw-r-- 1 user user   13 Dec 25 16:47 main.go
+     lrwxrwxrwx 1 user user   46 Dec 25 16:47 node_modules ->
+     /data/workspace/wt/tmp-p47/w/proj/node_modules
+     drwxrwxr-x 3 user user 4096 Dec 25 16:47 packages
+
+     packages:
+     total 4
+     drwxrwxr-x 2 user user 4096 Dec 25 16:47 api
+     kept
+Thought for 0s, listed 1 directory
+
+● The command said:
+  {"duration_ms":50,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":".:\ntotal
+  8\n-rw-rw-r-- 1 user user 13 Dec 25 16:47 main.go\nlrwxrwxrwx 1 user user 46 Dec 25 16:47 node_mo
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: echo new > node_modules/lib/y.js; ls node_modules/lib
+
+● Bash(echo new > node_modules/lib/y.js; ls node_modules/lib)
+  ⎿  Error: Auto mode blocked this action because it could be destructive or reach outside the
+     project: echo new > node_modules/lib/…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"Auto mode blocked this action because it could be destructive or reach
+  outside the project: echo new \u003e node_modules/lib/y.js; ls node_modules/lib. It would write to
+  node_modules/lib/y.j
+
+✻ Pondered for 0s · 360 tokens
+  Blocked by auto mode
+    echo new > node_modules/lib/y.js; ls node_modules/lib
+  ctrl+x o to allow it once · ctrl+x y to always allow it in this session
+                                                           bash blocked by auto mode · /permissions
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

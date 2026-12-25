@@ -181,7 +181,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories` and `sparsePaths` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -332,7 +332,11 @@ onlybash trust --revoke             # forget the answer
   "agentDefinitions": true,           // offer agents described in files; user and managed settings only (see docs/agents.md)
   "agentModels": {"haiku": "openrouter/some-small-model"}, // model names in agent files; user and managed settings only
   "subagentWorktrees": true,          // each subagent gets its own git worktree
-  "worktree": { "baseRef": "fresh" }, // fresh | head: where new worktrees start (docs/reference.md, Worktrees)
+  "worktree": {                       // new worktrees (docs/reference.md, Worktrees)
+    "baseRef": "fresh",               // fresh | head: where they start
+    "symlinkDirectories": ["node_modules"], // ignored folders they get as links
+    "sparsePaths": ["packages/api"]   // the only folders they have
+  },
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
   "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it

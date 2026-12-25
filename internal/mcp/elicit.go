@@ -33,6 +33,10 @@ type Form struct {
 	// server to say that they are done there.
 	Link   *Link
 	Finish bool
+	// SignIn is the address of the server when it is not the server that asks,
+	// but OnlyBash: whether to sign in to it. Asked is set once it was shown.
+	SignIn string
+	Asked  bool
 }
 
 // Link is an address that a server wants the person to open.

@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p47/w/pro…
+
+❯ run: ls -l . packages; cat node_modules/lib/x.js; git
+  status --short
+
+● Bash(ls -l . packages; cat node_modules/lib/x.js; git st…)
+  ⎿  .:
+     total 8
+     -rw-rw-r-- 1 user user   13 Dec 25 16:48 main.go
+     lrwxrwxrwx 1 user user   46 Dec 25 16:48 node_modules
+     -> /data/workspace/wt/tmp-p47/w/proj/node_modules
+     drwxrwxr-x 3 user user 4096 Dec 25 16:48 packages
+
+     packages:
+     total 4
+     drwxrwxr-x 2 user user 4096 Dec 25 16:48 api
+     kept
+Thought for 0s, listed 1 directory
+
+● The command said:
+  {"duration_ms":99,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":".:\ntotal 8\n-rw-rw-r-- 1
+  user user 13 Dec 25 16:48 main.go\nlrwxrwxrwx 1 user user
+  46 Dec 25 16:48 node_mo
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

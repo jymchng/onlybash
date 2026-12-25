@@ -469,6 +469,10 @@ func oauthFlow(ctx context.Context, client *http.Client, serverName, serverURL s
 	state := randomString(24)
 
 	authURL := authorizationURL(d, clientID, redirect, challenge, state, d.scopes, serverURL)
+	// The server chose this address: it may open a page, and no program.
+	if u, err := url.Parse(authURL); err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" {
+		return OAuthToken{}, errors.New("the server's sign-in page has no http address")
+	}
 	// Start serving the callback before opening the browser, or a fast
 	// redirect (a test client, or the browser's own follow) would race it.
 	cb, err := serveCallback(ln, state)
