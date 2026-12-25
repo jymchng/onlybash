@@ -335,7 +335,9 @@ func (x *extensions) withPluginDirs(ctx context.Context, dir string, md map[stri
 		}
 		entries = kept
 		if md["strict_mcp_config"] != "true" {
-			entries = append(entries, config.PluginServers([]*plugins.Plugin{p})...)
+			theirs := config.PluginServers([]*plugins.Plugin{p})
+			config.TurnOffMCP(dir, theirs, taskFlag(&core.Task{Metadata: md}))
+			entries = append(entries, theirs...)
 		}
 	}
 	return found, entries
@@ -365,11 +367,15 @@ func (x *extensions) Skills(ctx context.Context, rawDir, session string, pluginD
 
 // MCP implements api.Extensions: it connects every startable server, so the
 // states are live.
-func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string) api.MCPList {
+func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string, pluginDirs []string) api.MCPList {
 	dir := x.projectDir(rawDir)
 	entries, err := config.MCPEntries(dir)
 	if err != nil {
 		return api.MCPList{Servers: []mcp.Status{}, Error: err.Error()}
+	}
+	if len(pluginDirs) > 0 {
+		_, entries = x.withPluginDirs(ctx, dir, map[string]string{"plugin_dirs": strings.Join(pluginDirs, "\n")}, nil, entries)
+		config.BlockMCP(dir, entries)
 	}
 	if reconnect != "" {
 		x.mcp.Reconnect(entries, reconnect, serverDir(dir))
