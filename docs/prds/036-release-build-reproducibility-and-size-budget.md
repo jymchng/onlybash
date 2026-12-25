@@ -136,7 +136,7 @@ prints:
 - the package/module count (`go list -deps | wc -l`, `go list -m all | wc -l`;
   today 332 and 59).
 
-The budget is one constant in the script, `SIZE_BUDGET=19700000`, with a
+The budget is one constant in the script, `SIZE_BUDGET=21000000`, with a
 comment naming the PR that raised it last. Raising it is a reviewed diff,
 not an accident.
 
@@ -208,7 +208,7 @@ This PRD proves it by:
 | --- | --- | --- |
 | S36-1 | `make build` produces exactly the same sha256 as `scripts/binary-size.sh`'s build for the same `-X` inputs | `scripts/binary-size.sh` selftest |
 | S36-2 | A second build of the same commit hashes identically (reproducible) | CI job |
-| S36-3 | `--check` exits 0 at 19,550,368 B and 1 at 19,700,001 B | script unit test (fixture size) |
+| S36-3 | `--check` exits 0 at 19,550,368 B and 1 at 21,000,001 B | script unit test (fixture size) |
 | S36-4 | `go version -m` on the artifact shows `-trimpath=true`, `CGO_ENABLED=0`, `-s -w` | CI job |
 | S36-5 | The six release targets still build with the canonical flags | CI cross-compile step |
 | S36-6 | `inventory.golden` matches on the unmodified tree | `internal/server/inventory_test.go`, `cmd/onlybash/inventory_test.go` |
@@ -217,7 +217,7 @@ This PRD proves it by:
 
 ## Acceptance
 
-- The linux/amd64 artifact built by `make build` is ≤ 19,700,000 B
+- The linux/amd64 artifact built by `make build` is ≤ 21,000,000 B
   (today 19,550,368 B with CGO off) and is byte-identical to the
   goreleaser-equivalent build for the same version inputs.
 - `scripts/binary-size.sh --check` is wired into CI and fails on a

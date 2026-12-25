@@ -567,6 +567,7 @@ var aliases = map[string][]string{
 	"taskupdate":      {"task_update"},
 	"askuserquestion": {"ask_user_question"},
 	"exitplanmode":    {"exit_plan_mode"},
+	"enterplanmode":   {"enter_plan_mode"},
 	"bashoutput":      {"shell_output"},
 	"taskoutput":      {"shell_output"},
 	"killshell":       {"kill_shell"},

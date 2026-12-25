@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/teamtask"
 )
@@ -86,19 +87,21 @@ var teamTools = [...]struct{ name, text, parameters string }{
 }
 
 // registerTeam offers the tools of a team, and not todo_write beside them.
-func registerTeam(r *toolRegistry, t *Team) {
+func (e *EngineImpl) registerTeam(r *toolRegistry, cfg *Config, ws *Workspace) {
 	r.remove("todo_write")
 	for _, d := range teamTools {
 		var parameters map[string]any
 		_ = json.Unmarshal([]byte(d.parameters), &parameters) // TestToolSchemasAreComplete reads them
 		r.register(tool{
 			schema: model.ToolSchema{Name: d.name, Description: d.text, Parameters: parameters},
-			exec: func(_ context.Context, raw json.RawMessage) toolResult {
+			exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 				var args teamTaskArgs
 				err := decodeArgs(raw, &args)
 				var out any
 				if err == nil {
-					out, err = t.call(d.name, &args)
+					out, err = cfg.Team.call(d.name, &args, func(event string, t *teamtask.Task) string {
+						return e.taskHook(ctx, cfg, ws, event, t)
+					})
 				}
 				if err != nil {
 					return errorResult("%v", err)
@@ -109,7 +112,9 @@ func registerTeam(r *toolRegistry, t *Team) {
 	}
 }
 
-func (t *Team) call(name string, a *teamTaskArgs) (out any, err error) {
+// call does what a tool asks. refused runs the hooks of an event and says why
+// they refuse it.
+func (t *Team) call(name string, a *teamTaskArgs, refused func(event string, task *teamtask.Task) string) (out any, err error) {
 	switch name {
 	case "task_get":
 		return t.Tasks.Get(a.ID)
@@ -117,8 +122,23 @@ func (t *Team) call(name string, a *teamTaskArgs) (out any, err error) {
 		tasks, err := t.Tasks.All()
 		return teamtask.Waiting(tasks), err
 	case "task_create":
-		out, err = t.Tasks.Create(a.Subject, a.Description, a.BlockedBy)
+		var made *teamtask.Task
+		if made, err = t.Tasks.Create(a.Subject, a.Description, a.BlockedBy); err == nil {
+			if why := refused(hooks.TaskCreated, made); why != "" {
+				if _, err = t.Tasks.Update(made.ID, teamtask.Lead, teamtask.Change{Status: teamtask.Deleted}); err == nil {
+					err = errors.New(why)
+				}
+			}
+		}
+		out = made
 	default:
+		if a.Status == teamtask.Completed {
+			if task, err := t.Tasks.Get(a.ID); err == nil && task.Status != teamtask.Completed && (task.Owner == "" || task.Owner == t.Me || t.Me == teamtask.Lead) {
+				if why := refused(hooks.TaskCompleted, task); why != "" {
+					return nil, errors.New(why)
+				}
+			}
+		}
 		out, err = t.Tasks.Update(a.ID, t.Me, teamtask.Change{Subject: a.Subject, Description: a.Description,
 			Status: a.Status, Owner: a.Owner, Block: a.BlockedBy, Unblock: a.Unblock})
 	}
