@@ -7,6 +7,10 @@ import "encoding/json"
 const EngineArg = "__workflow-engine"
 
 // What the engine's process ends with when it gives up by itself.
+// Unconfined begins the line on stderr of an engine that could not give up
+// its rights.
+const Unconfined = "unconfined:"
+
 const (
 	ExitMemory = 77
 	ExitBroken = 78 // a message it could not read, or a panic

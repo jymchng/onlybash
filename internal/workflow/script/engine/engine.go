@@ -44,6 +44,9 @@ func Main(in io.Reader, out io.Writer) (code int) {
 	go e.read(in)
 	first := <-e.orders
 	limitProcess(first.Memory)
+	if err := confine(); err != nil {
+		fmt.Fprintln(os.Stderr, script.Unconfined, err)
+	}
 	go watchMemory(first.Memory)
 	value, err := e.run(first)
 	switch {
