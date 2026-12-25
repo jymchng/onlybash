@@ -456,7 +456,7 @@ func TestContextPictureStaysWhole(t *testing.T) {
 		m := newModel(o)
 		m.ctxUsed, m.ctxLimit = 20_000, 200_000
 		m.ctxParts = map[string]int{"system_prompt": 2000, "tools": 6000, "messages": 2000}
-		m.contextCommand()
+		m.contextCommand("")
 		for _, width := range captureWidths {
 			m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 40})
 			rows, beside := 0, false

@@ -20,7 +20,7 @@ func TestReconnect(t *testing.T) {
 			Method string
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
-		if req.Method == "initialize" {
+		if req.Method == "server/discover" { // asked first of all
 			connects.Add(1)
 		}
 		if !up.Load() {

@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-1711-g38fa2acc…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/demo/proj
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+❯ @Explore  Finds files, searches code and answers quest…
+  @Plan     Reads the code and designs how to make a cha…
+  @main.go  file
+────────────────────────────────────────────────────────────
+❯ @
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

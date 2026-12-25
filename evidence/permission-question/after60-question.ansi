@@ -1,0 +1,34 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-real181/r…
+
+[38;5;205m[48;5;236m❯ [39mdo: the script [49m
+
+[38;5;205m● [39mBash[38;5;245m(python3 - <<'E')[39m
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [1mBash command[0m
+
+  python3 - <<'E'
+  for n in range(3):
+      if n > 1:
+          print(n)
+      print('a  b')
+  E
+
+  Do you want to proceed?
+
+  [38;5;37m❯[39m [38;5;245m1. [38;5;37mYes[39m
+    [38;5;245m2. [39mYes, and don't ask again for `python3` commands this
+       session
+    [38;5;245m3. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;245menter to submit · tab to add a comment · esc to cancel[39m
+

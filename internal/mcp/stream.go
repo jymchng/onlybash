@@ -27,7 +27,10 @@ type cursor struct {
 }
 
 // passingError is a failure that can be over in a moment.
-type passingError struct{ error }
+type passingError struct {
+	error
+	status int // of HTTP
+}
 
 func (e passingError) Unwrap() error { return e.error }
 
@@ -58,7 +61,7 @@ func (t *httpTransport) get(ctx context.Context, last string) (io.ReadCloser, er
 	if last != "" {
 		req.Header.Set("Last-Event-ID", last)
 	}
-	resp, err := t.send(ctx, req)
+	resp, err := t.send(ctx, req, nil)
 	if err != nil {
 		return nil, err
 	}

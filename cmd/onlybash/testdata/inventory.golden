@@ -101,6 +101,7 @@ settings:
   autoMode.soft_deny[].
   availableModels[]
   availableModels[].
+  awaySummaryEnabled
   axScreenReader
   backgroundWake
   backgroundWakeLimit
@@ -256,6 +257,7 @@ settings:
   projectWorkspace
   promptCacheTTL
   promptCaching
+  promptSuggestionEnabled
   provider
   providers{}
   providers{}..$comment[]

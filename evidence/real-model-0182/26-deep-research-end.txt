@@ -1,0 +1,34 @@
+  ⎿  Running in the background (/workflows to watch)
+Thought for 8s, used 1 tool
+
+● Started workflow `tale`; I’ll return the animal word and tale’s last sentence when it finishes.
+
+✻ Simmering for 8s · 24.3k tokens · 1 workflow still running
+
+● Workflow "tale" is paused · p in /workflows goes on
+
+● Workflow "tale" finished · 2 agents · 29s · /workflows shows it
+
+Thought for 2s
+
+● Otter — Below, bright bubbles rose like tiny stars through water.
+
+✻ Cogitating for 2s · 12.3k tokens
+
+❯ /deep-research In which year was the Go programming language first announced?
+
+Thought for 6s
+
+● The deep-research workflow is running; I’ll share its sourced answer when it finishes.
+
+✻ Brewed for 6s · 12.6k tokens
+
+● Workflow "deep-research" was stopped · 5 agents · 1m 3s · /workflows shows it
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Workflows
+
+  ❯ ■ deep-research · stopped · 3/5 agents · 1m 3s · 168.7k tokens
+    ✔ tale · completed · 2/2 agents · 29s · 7.4k tokens
+
+  ↑/↓ to select · enter to open · x to stop · esc to close
+
