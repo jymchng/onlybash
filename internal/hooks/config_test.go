@@ -57,7 +57,7 @@ func TestParseReportsEveryProblem(t *testing.T) {
 		{"bad onFailure", `{"Stop":[{"hooks":[{"type":"command","command":"x","onFailure":"stop"}]}]}`, StateInvalid, "onFailure"},
 		{"bad if", `{"PreToolUse":[{"hooks":[{"type":"command","command":"x","if":"Bash(git"}]}]}`, StateInvalid, "if"},
 		{"if without a tool", `{"Stop":[{"hooks":[{"type":"command","command":"x","if":"Bash"}]}]}`, StateInvalid, "if"},
-		{"unknown event", `{"FileChanged":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "FileChanged"},
+		{"unknown event", `{"DirectoryAdded":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "DirectoryAdded"},
 		{"event that never happens", `{"CwdChanged":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "never happens"},
 		{"prompt handler", `{"Stop":[{"hooks":[{"type":"prompt","prompt":"x"}]}]}`, StateUnsupported, "http"},
 		{"asyncRewake", `{"Stop":[{"hooks":[{"type":"command","command":"x","asyncRewake":true}]}]}`, StateUnsupported, "asyncRewake"},

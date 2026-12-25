@@ -1,0 +1,32 @@
+❯ run: echo hello
+
+● Bash(echo hello)
+  ⎿  hello
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":24,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"hello\n","timed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: sleep 8
+
+● Bash(sleep 8)
+  FileChanged hook: .env changed: restart the dev server
+
+  ConfigChange hook: it refuses the change of
+  /data/workspace/wt/tmp-p20/r60/proj/.onlybash/settings.loc
+  al.json.
+  OnlyBash cannot keep the old settings: undo the change
+  in the file, or it counts from the next turn.
+
+     (ctrl+b to run in background)
+
+✢ Mulling…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents
+

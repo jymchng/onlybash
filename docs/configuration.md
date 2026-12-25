@@ -2116,6 +2116,9 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `PreModelSwitch` | before `/model` changes the model of a conversation | keeps the model; you read the reason |
 | `PostModelSwitch` | after it | nothing; what the hook prints is context for the model, with your next prompt |
 | `TaskCreated`, `TaskCompleted` | when an agent adds a task to the list of an [agent team](agents.md#agent-teams), or sets one completed | takes the task back, or leaves it open; the agent reads the reason |
+| `FileChanged` | when one of the files it names changed | nothing |
+| `ConfigChange` | when a settings, skill or agent file changed | you are told; the change stays |
+| `WorktreeCreate` | in place of git, when a worktree is needed | nothing starts (any other exit code but 0, too) |
 
 **Nothing runs before you approve it**, wherever it is written: your own
 `~/.onlybash/settings.json`, a project's shared or local file. This holds in
@@ -2208,6 +2211,32 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 - `TaskCreated` and `TaskCompleted` get `task_id`, `task_subject`, `task_description` and
   `teammate_name`. They do not run for the to-do list of a single agent, and not when a
   teammate ends its turn with open tasks.
+
+**Files and settings.** From the first prompt to the end of the session OnlyBash looks
+at these files once a second (at skills and agents every five seconds), whatever changed them:
+
+- `FileChanged`: the matcher is also the list of files, such as `.envrc|.env`: names in the
+  working folder, no patterns. A hook can name more with `watchPaths` (full paths), here or in
+  `SessionStart`; each such answer replaces the last one. A group without a matcher runs for
+  all of them. The hook gets `file_path` and `event`: `change`, `add` or `unlink`.
+  **A hook that writes the file it watches runs again after each write**, as in Claude
+  Code. Have it write only when there is something to change, or it runs once a second
+  until the session ends: `grep -q $'\r$' "$f" && sed -i 's/\r$//' "$f"`, not `sed` alone.
+- `ConfigChange`: the matcher is tested against `source`: `user_settings`,
+  `project_settings`, `local_settings`, `policy_settings` or `skills` (skills, commands and
+  agents). A hook that blocks does not keep the old settings here: you are told during a turn,
+  and the change counts from the next turn.
+
+**Worktrees.** With an approved `WorktreeCreate` hook OnlyBash does not make worktrees with
+git: the hook does, for `--worktree`, subagents and background sessions. It gets the
+`name` and prints the folder as its last line; an HTTP hook answers with `worktreePath`.
+If it fails or names no folder, nothing starts. A full path with `.` or `..` in it and a
+link inside the repository are refused. OnlyBash never removes such a folder.
+
+```jsonc
+{ "hooks": { "WorktreeCreate": [ { "hooks": [ { "type": "command",
+    "command": "D=\"$HOME/work/$(jq -r .name)\"; svn checkout https://svn.example.com/trunk \"$D\" >&2 && echo \"$D\"" } ] } ] } }
+```
 
 **Session and agent events.** The matcher is tested against:
 
@@ -2313,9 +2342,10 @@ the environment above; `enableHooks`; redirects of an HTTP hook, and a project's
 is another one in a worktree. Other events and hook types than those above are
 listed as unsupported, and so are not run: the types `prompt`, `agent` and
 `mcp_tool`, and `asyncRewake`. `SessionStart` has no
-`CLAUDE_ENV_FILE`, `initialUserMessage`, `watchPaths` or `reloadSkills`, and no
+`CLAUDE_ENV_FILE`, `initialUserMessage` or `reloadSkills`, `FileChanged` no `CLAUDE_ENV_FILE`, and no
 hook has `terminalSequence`. `CwdChanged` never happens, because every command
-starts in the project's folder, and is listed as unsupported. `InstructionsLoaded` does
+starts in the project's folder, and `WorktreeRemove` never, because OnlyBash removes only
+worktrees that it made with git; both are listed as unsupported. `InstructionsLoaded` does
 not run for rules that are for some paths only, or after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors
 `oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and
