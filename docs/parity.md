@@ -132,22 +132,25 @@ prints `usage: onlybash root`; card 401.
 | `--agent` | same | an unknown name is refused (run) |
 | `--agents` | partly | fields without effect in [agent files](agents.md#fields) have none here; also checked with `--resume` |
 | `--append-system-prompt-file`, `--system-prompt-file` | same | `prompt_files.go` |
-| `--append-subagent-system-prompt`, `…-file`, `--system-prompt-snapshot`, `--exclude-dynamic-system-prompt-sections` | missing | P18 |
+| `--append-subagent-system-prompt`, `…-file` | same | `internal/server/run_flags_test.go` |
+| `--system-prompt-snapshot`, `--exclude-dynamic-system-prompt-sections` | missing | |
 | `--allowedTools`, `--disallowedTools` | same | a rule that can match nothing is named (`TestCLIDeadRules`) |
 | `--allow-dangerously-skip-permissions`, `--dangerously-skip-permissions`, `--permission-mode` | same | an unknown mode is refused (run) |
 | `--autocompact` | partly | the managed settings go before it; `auto` is a fixed 400,000 tokens; less than 100,000 is accepted |
 | `--ax-screen-reader` | same | [Screen reader mode](tui.md#screen-reader-mode) |
 | `--bare` | same | |
-| `--betas` | missing | `ANTHROPIC_BETAS` does it; P18 |
-| `--bg`, `--background` | partly | without `--exec`; P18 |
+| `--betas` | same | goes to Anthropic-style APIs only (`internal/model/betas_test.go`) |
+| `--bg`, `--background` | partly | without `--exec`: a background job here is a conversation, and there is no view of a command without one |
 | `--debug`, `--debug-file` | same | |
 | `--disable-slash-commands` | same | |
 | `--effort` | same | an unknown level is refused (run); no `ultracode` |
 | `--fallback-model` | same | [When the model is not available](configuration.md#when-the-model-is-not-available-fallbackmodel) |
-| `--forward-subagent-text`, `--include-hook-events`, `--prompt-suggestions` | missing | run; P18 |
+| `--forward-subagent-text` | partly | no thinking blocks; without the flag nothing of a subagent is printed, in Claude Code its tool calls are (`internal/tui/print_forward_test.go`) |
+| `--include-hook-events` | partly | no `hook_progress`; `Notification`, `SessionEnd` and hooks of subagents are not in it (`internal/server/run_flags_test.go`) |
+| `--prompt-suggestions` | missing | |
 | `--from-pr` | missing | P23 |
 | `--ide` | missing | P23 |
-| `--init`, `--init-only`, `--maintenance` | missing | `--init` run; no `Setup` event either; P18 |
+| `--init`, `--init-only`, `--maintenance` | same | `--init-only` needs a provider that is set up (`evidence/card-p18`) |
 | `--include-partial-messages`, `--input-format`, `--output-format`, `--replay-user-messages`, `--verbose` | same | `internal/tui/print_json_test.go`; the fields differ, see [Input and output of -p](#input-and-output-of--p) |
 | `--json-schema` | same | |
 | `--max-budget-usd` | partly | works with a known price; without one a warning says that it cannot (run) |
@@ -155,14 +158,15 @@ prints `usage: onlybash root`; card 401.
 | `--mcp-config`, `--strict-mcp-config` | same | |
 | `--model` | partly | any provider's model; `availableModels` is not applied to it (run); card 393 |
 | `--permission-prompt-tool` | same | |
-| `--permission-prompts` | missing | the setting `permissions.denyInsteadOfPrompting` does it; P18 |
+| `--permission-prompts` | same | `internal/server/run_flags_test.go` |
 | `--plugin-dir` | partly | a folder; no `.zip` |
 | `--plugin-url` | missing | P11 |
-| `--restricted`, `--safe-mode` | missing | run; P18 |
+| `--restricted` | missing | |
+| `--safe-mode` | same | `internal/server/run_flags_test.go`, `evidence/card-p18` |
 | `--setting-sources` | same | an unknown word is refused (run) |
 | `--settings` | partly | every key that can count for one conversation; what the daemon shares (`providers`, `enabledPlugins` and others) is refused by name (run); `env` cannot change what OnlyBash reads itself (`evidence/card-408`) |
 | `--teammate-mode`, `--tmux` | missing | `--tmux` run; card 416 |
-| `--tools` | partly | `Read` stands for looking at pictures (**P58**); an unknown name is left out without a word (run); P18 |
+| `--tools` | partly | `Read` stands for looking at pictures (**P58**); a name that is no tool is said on stderr |
 | `--version` | same | run |
 | `--worktree` | partly | from `HEAD`, in `.onlybash/worktrees`; no `#123` for a pull request |
 | `--advisor`, `--allow-account-switch`, `--channels`, `--chrome`, `--cloud`, `--correlation-id`, `--desktop`, `--environment`, `--metadata`, `--no-chrome`, `--ref`, `--remote…`, `--teleport` | not for OnlyBash | Anthropic's account, cloud and apps |
@@ -197,7 +201,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | Tool | Status | Difference, and proof |
 | --- | --- | --- |
 | `Bash` | same | tool `bash`; background shells with `run_in_background` |
-| `Read`, `Edit`, `Write`, `Glob`, `Grep`, `NotebookEdit` | on purpose | the model uses `bash` (**P58**). `view_image` opens pictures. PDF files and notebooks have no reader of their own; P17 |
+| `Read`, `Edit`, `Write`, `Glob`, `Grep`, `NotebookEdit` | on purpose | the model uses `bash` (**P58**). `view_image` opens pictures, PDF files and notebooks. A picture that is too large is refused, not made smaller; notebooks are changed with `bash` |
 | `Agent` | partly | tool `task`; always in the background, the answer comes as a notification |
 | `AskUserQuestion` | same | tool `ask_user_question` |
 | `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | partly | one tool, `reminder`, which takes intervals, times and days instead of cron lines; rules and agent files take the names of Claude Code |
@@ -237,11 +241,12 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `SubagentStart`, `PostCompact`, `PermissionDenied`, `UserPromptExpansion` | same | `internal/hooks/more_events_test.go`, `internal/runtime/more_hooks_test.go` |
 | `InstructionsLoaded` | partly | at the start only, not for rules for some paths (`internal/server/more_hooks_test.go`) |
 | `CwdChanged` | on purpose | never happens: every command starts in the project's folder; listed as unsupported with that reason |
+| `Setup` | partly | no `CLAUDE_ENV_FILE` (`internal/server/run_flags_test.go`) |
 | `PostToolBatch` | same | `internal/runtime/more_hooks_test.go` |
 | `Interrupt` | partly | the source is always `user`, not another session or the system; no `rewind` (`internal/server/model_switch_test.go`) |
 | `PreModelSwitch`, `PostModelSwitch` | partly | for `/model` and the API, once the conversation had a turn; `allow` does not skip the question about the cache; no `auto` or `resume` (`internal/server/model_switch_test.go`) |
 | `TaskCreated`, `TaskCompleted` | partly | not when a teammate ends its turn with open tasks (`internal/runtime/more_hooks_test.go`) |
-| `Setup`, `PreSkillShellCommand`, `MessageDisplay`, `TeammateIdle`, `ConfigChange`, `DirectoryAdded`, `FileChanged`, `WorktreeCreate`, `WorktreeRemove`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported; P20 |
+| `PreSkillShellCommand`, `MessageDisplay`, `TeammateIdle`, `ConfigChange`, `DirectoryAdded`, `FileChanged`, `WorktreeCreate`, `WorktreeRemove`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported; P20 |
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
@@ -437,7 +442,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | `text` | same | |
 | `system/init` | partly | `tools`, `mcp_servers`, `plugins` and the others for a script (run); `slash_commands` without the built-in commands; no `skills`, `output_style`, `apiKeySource` and version; [What a script reads](reference.md#what-a-script-reads-from--p) |
-| `assistant` and `user` lines | partly | a subagent's text is not in it; P18 |
+| `assistant` and `user` lines | partly | a subagent's only with `--forward-subagent-text`, without its thinking |
 | `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); no `contextWindow` in `modelUsage`, no `ttft_ms`; the message of an error is in `result`, not in `errors` |
 | `total_cost_usd` | on purpose | `null` when the price is not known, as a number would be wrong (run) |
 | `system/api_retry`, `system/permission_denied` | partly | (run); what a subagent was refused is not reported |
@@ -462,7 +467,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 416 | agent teams |
 | P11 | options and parts of plugins |
 | P12 | better web search |
-| P17 | PDF files and notebooks |
 | P18 | small flags, settings and memory files |
 | P19 | bundled skills: `/simplify`, `/verify`, `/batch` and others |
 | P20 | the hooks `FileChanged`, `ConfigChange`, `WorktreeCreate`, `WorktreeRemove` |

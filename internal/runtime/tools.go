@@ -15,6 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -416,7 +417,7 @@ func keepTools(r *toolRegistry, spec string) {
 		}
 		kept := false
 		for _, n := range names {
-			if ruleCovers(n, tool) || n == tool {
+			if ruleCovers(n, tool) || n == tool || slices.Contains(hooks.ToolNames(tool), n) {
 				kept = true
 				break
 			}
