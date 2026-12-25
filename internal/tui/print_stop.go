@@ -67,7 +67,7 @@ func stopTurns(ctx context.Context, c *client.Client, turns []string) (failed er
 			failed = err
 		}
 	}
-	note(c.CancelTask(ctx, turns[len(turns)-1]))
+	note(c.Interrupt(ctx, turns[len(turns)-1], "exit"))
 	sessions, mine := map[string]bool{}, map[string]bool{}
 	for queue := turns; len(queue) > 0; queue = queue[1:] {
 		id := queue[0]

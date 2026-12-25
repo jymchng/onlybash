@@ -1639,6 +1639,16 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, m.showCatalog(msg)
 
 	case modelSetMsg:
+		if ask := client.AsksToSwitch(msg.err); ask != "" && m.picker != nil {
+			m.askSwitch(&switchAsk{title: "Change the model to " + msg.model + "?", text: ask,
+				keep: firstNonEmptyStr(m.picker.currentModel, m.opts.Model, "the model"),
+				yes:  func(m *model) tea.Cmd { return m.setModel(msg.provider, msg.model, msg.scope, true) },
+				no:   func(*model) tea.Cmd { return nil }})
+			return m, nil
+		}
+		for _, said := range msg.said {
+			m.history = append(m.history, m.styles.dim.Render("  "+termtext.Printable(said))+"\n")
+		}
 		if msg.err != nil {
 			if m.picker != nil {
 				m.picker.failed = "Could not switch. " + m.errText(msg.err, "press enter.")
@@ -2194,7 +2204,7 @@ func (m *model) interrupt() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
-		if err := c.CancelTask(ctx, taskID); err != nil && !client.IsConflict(err) {
+		if err := c.Interrupt(ctx, taskID, "stop"); err != nil && !client.IsConflict(err) {
 			return interruptFailMsg{err: err}
 		}
 		return nil

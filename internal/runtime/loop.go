@@ -22,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -311,6 +312,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
 		start := e.sessionStart(runCtx, &cfg, st)
+		if cfg.SwitchTexts != nil {
+			start += hookBlock(hookNotes(st.ws, hooks.PostModelSwitch, cfg.SwitchTexts(runCtx)))
+		}
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
@@ -703,6 +707,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if parallel == nil {
 			parallel = map[string]*pendingCall{}
 		}
+		var batch []map[string]any // for the PostToolBatch hooks
+		batched := cfg.Hooks != nil && len(resp.Message.ToolCalls) > 0 && cfg.Hooks.Matches(hooks.PostToolBatch, "", nil)
 		endedAt, doneAt := -1, -1 // the call that ended the turn, or gave the result
 		for i, call := range resp.Message.ToolCalls {
 			var out toolResult
@@ -742,6 +748,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Images:     out.images,
 				Timestamp:  now(),
 			})
+			if batched {
+				batch = append(batch, hooks.BatchCall(call.Name, call.ID, callInput(call), payload))
+			}
 			if call.Name == structuredToolName && !out.IsError {
 				finished, doneAt = true, i
 				st.structured, _ = out.Data["structured"].(string)
@@ -781,6 +790,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now()})
 			}
 		}
+		if batched && stopErr == nil && !finished && !stopTurn {
+			result.Output = e.batchHook(runCtx, &cfg, st, batch)
+			finished = result.Output != ""
+			stopErr = e.interruption(runCtx, st)
+		}
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
 		if stopErr == nil && !finished && cfg.Shells != nil && cfg.Session != nil {
@@ -804,6 +818,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// The user said no to a permission prompt: stop and let them
 			// say what to do instead, as Claude Code does.
 			finished = true
+			e.interruptHook(runCtx, &cfg)
 			result.Output = "Stopped: you declined a permission prompt. What should OnlyBash do instead?"
 		}
 		if doneAt != 0 {

@@ -1432,8 +1432,8 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 			return
 		}
 		out.Allow = appendNew(out.Allow, p.Allow...)
-		out.Ask = appendNew(out.Ask, p.Ask...)
-		out.Deny = appendNew(out.Deny, p.Deny...)
+		out.Ask = appendNew(out.Ask, CarveOut(p.Ask)...)
+		out.Deny = appendNew(out.Deny, CarveOut(p.Deny)...)
 		out.AdditionalDirectories = appendNew(out.AdditionalDirectories, p.AdditionalDirectories...)
 		if p.DefaultMode != "" {
 			out.DefaultMode = p.DefaultMode
@@ -1462,8 +1462,8 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 		dir := filepath.Join(projectDir, ProjectDir)
 		if use(SourceProject) && !samePath(filepath.Join(dir, SettingsFile), SettingsPath()) {
 			if p := read(filepath.Join(dir, SettingsFile)); p != nil {
-				out.Ask = appendNew(out.Ask, p.Ask...)
-				out.Deny = appendNew(out.Deny, p.Deny...)
+				out.Ask = appendNew(out.Ask, CarveOut(p.Ask)...)
+				out.Deny = appendNew(out.Deny, CarveOut(p.Deny)...)
 			}
 		}
 		if use(SourceLocal) {

@@ -257,7 +257,11 @@ func (m *model) permissionsCommand(args string) tea.Cmd {
 		if len(rules) == 0 {
 			return "none"
 		}
-		return strings.Join(rules, ", ")
+		var out []string
+		for _, r := range rules {
+			out = append(out, config.RuleText(r))
+		}
+		return strings.Join(out, ", ")
 	}
 	mode, _ := permLabel(m.opts.Permission)
 	mode = strings.TrimSpace(strings.TrimLeft(mode, "⏵⏸ "))

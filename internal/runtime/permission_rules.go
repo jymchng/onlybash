@@ -11,6 +11,8 @@ package runtime
 //	                            relative to the project, /x too (Claude Code
 //	                            reads /x from the project root), //x is
 //	                            absolute, ~/x is in the home directory
+//	Read(!x)                    leaves x out of the rules before it, in deny
+//	                            and ask (config.CarveOut)
 //	Write(…)                    as Edit, for new files only
 //	BashUnsandboxed(git push *) a command outside the sandbox (PRD-061); an
 //	                            allow rule covers one simple command only
@@ -37,6 +39,7 @@ import (
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/calls"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -169,7 +172,7 @@ func (r *PermissionRules) decide(tool, detail, root string) (ruleDecision, strin
 					return list.d, rule
 				}
 			} else if slices.ContainsFunc(details, matched) || line != nil && line.matches(rule, tool) {
-				return list.d, rule
+				return list.d, config.RuleText(rule)
 			}
 		}
 	}
@@ -240,7 +243,10 @@ func (c *commandLine) matches(rule, tool string) bool {
 		c.filesRead, c.files = true, filesOf(c.commands(), c.root)
 	}
 	// A rule for what is in a folder is also about the folder: grep -r x dir.
-	folder := strings.TrimSuffix(spec, "/**")
+	folder := spec
+	if _, not := config.CarvedOut(spec); len(not) == 0 {
+		folder = strings.TrimSuffix(spec, "/**")
+	}
 	for _, f := range c.files {
 		if (reads && f.read || writes && f.write) && slices.ContainsFunc(f.paths, func(p string) bool {
 			return pathMatches(spec, p, c.root, ruleDeny) || folder != spec && pathMatches(folder, p, c.root, ruleDeny)
@@ -440,6 +446,12 @@ func globMatch(pattern, s string) bool {
 // absolute path: a link further down may be the agent's. Deny and ask rules
 // follow all of them.
 func pathMatches(spec, p, root string, d ruleDecision) bool {
+	if strings.HasPrefix(spec, "!") {
+		return false
+	}
+	if spec, not := config.CarvedOut(spec); len(not) > 0 {
+		return pathMatches(spec, p, root, d) && !carvedOut(spec, not, p, root)
+	}
 	abs := p
 	if !filepath.IsAbs(abs) {
 		abs = filepath.Join(root, p)
@@ -461,6 +473,32 @@ func pathMatches(spec, p, root string, d ruleDecision) bool {
 	}
 	real, rest := ruleRealBase(base, spec, root)
 	return pathUnder(real, rest, abs)
+}
+
+// carvedOut reports whether one of the patterns not leaves the path p out of a
+// rule for spec. Nothing is left out in a folder that the rule covers itself.
+func carvedOut(spec string, not []string, p, root string) bool {
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(root, p)
+	}
+	for dir := filepath.Dir(filepath.Clean(p)); ; dir = filepath.Dir(dir) {
+		if rel, err := filepath.Rel(root, dir); err != nil || rel == "." || !filepath.IsLocal(rel) {
+			break
+		}
+		if pathMatches(spec, dir, root, ruleDeny) {
+			return false
+		}
+	}
+	return slices.ContainsFunc(not, func(n string) bool {
+		_, n, anchored := ruleBase(n, p, root)
+		if !anchored && !strings.HasPrefix(n, "**/") {
+			n = "**/" + n
+		}
+		return slices.ContainsFunc([]string{root, linkTarget(root, root)}, func(base string) bool {
+			rel, err := filepath.Rel(base, p)
+			return err == nil && filepath.IsLocal(rel) && globAll(n, "", filepath.ToSlash(rel)) // the file, not its folder
+		})
+	})
 }
 
 // ruleBase splits a path specifier into the folder its anchor means and the

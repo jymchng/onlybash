@@ -1782,6 +1782,15 @@ command when one of these names the file:
 | read | `< file`; `cat` `head` `tail` `less` `more` `nl` `tac` `wc` `sort` `uniq` `cut` `paste` `column` `fold` `rev` `od` `xxd` `hexdump` `strings` `base64` `diff` `cmp` `comm` `md5sum` `sha1sum` `sha256sum` `source` `.`; `grep` `egrep` `fgrep` `rg` `sed` `awk` `jq` after the pattern or script; the sources of `cp`, `mv`, `install`, `ln`; `dd if=` |
 | changed | `>` `>>` `2>` `&>` and the like; `tee`, `sed -i`, `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `truncate`, `shred`, `mv`, `chmod`, `chown`; the target of `cp`, `install`, `ln`; `dd of=` |
 
+**`!` leaves files out.** In one `deny` or `ask` list, `Read(*.env)` and then `Read(!sample.env)` is about every
+`.env` file except `sample.env`; `Edit(!…)` does the same for `Edit` rules. As in Claude Code:
+
+* it counts for the rules before it in the same file only. A project cannot open what your own or managed settings close;
+* it changes rules written as `path` or `./path`, not those that start with `/`, `~/` or `//`, and its own path is always in the project;
+* what a rule closes as a folder stays closed: after `Read(secrets/**)`, `Read(!secrets/public/**)` does nothing.
+
+In an agent file or a skill, `!` leaves nothing out.
+
 Quotes, `~`, `$HOME`, a `cd` earlier in the line and links are followed: a rule applies to
 the path as written and to the file it leads to. A bare `Read` or `Edit` is about
 the tool only.
@@ -2075,6 +2084,11 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `InstructionsLoaded` | for each instruction file, when a conversation starts | nothing; nobody waits for it |
 | `SessionEnd` | when you leave a conversation | nothing |
 | `Notification` | when OnlyBash waits for you | nothing |
+| `PostToolBatch` | after all tool calls of one answer, before the next request | ends the turn; you and the model read the reason |
+| `Interrupt` | when you stop a turn of the main agent, also by saying no to a permission prompt | nothing; nobody waits for it |
+| `PreModelSwitch` | before `/model` changes the model of a conversation | keeps the model; you read the reason |
+| `PostModelSwitch` | after it | nothing; what the hook prints is context for the model, with your next prompt |
+| `TaskCreated`, `TaskCompleted` | when an agent adds a task to the list of an [agent team](agents.md#agent-teams), or sets one completed | takes the task back, or leaves it open; the agent reads the reason |
 
 **Nothing runs before you approve it**, wherever it is written: your own
 `~/.onlybash/settings.json`, a project's shared or local file. This holds in
@@ -2155,6 +2169,19 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 - `"retry": true` (`PermissionDenied`) tells the model that it may try the call
   again. It is checked again, and nothing is allowed by it.
 
+- `PostToolBatch` gets `tool_calls`: `tool_name`, `tool_input`, `tool_use_id` and, as
+  text, the `tool_response` that the model reads. `"continue": false` ends the turn, too.
+- `PreModelSwitch` answers as `PreToolUse` does, with `permissionDecision` `deny`, `ask`
+  (you confirm it in the terminal; any other client is refused) or `allow`. It has 30
+  seconds; without an answer by then the model stays. Both events get `from_model`,
+  `to_model`, `requested_model`, `source`, `context_tokens`, `prompt_cache_warm`,
+  `cache_ttl`, `estimated_cache_write_usd` (an estimate) and `pricing`. They run for a conversation
+  that had a turn. A fallback model for one turn is no switch. `allow` does not skip
+  OnlyBash's own question about the cache, which comes first.
+- `TaskCreated` and `TaskCompleted` get `task_id`, `task_subject`, `task_description` and
+  `teammate_name`. They do not run for the to-do list of a single agent, and not when a
+  teammate ends its turn with open tasks.
+
 **Session and agent events.** The matcher is tested against:
 
 | Event | Matcher values |
@@ -2165,6 +2192,8 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 | `SubagentStart`, `SubagentStop` (`agent_type`) | the subagent's name |
 | `InstructionsLoaded` (`load_reason`) | `session_start`; `include` (a file that another one imports) |
 | `UserPromptExpansion` (`command_name`) | the command's name without `/` |
+| `Interrupt` (`source`) | `user`. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
+| `PreModelSwitch`, `PostModelSwitch` | the new model's usual name, such as `claude-opus-5` for every spelling of it. For a model that is not a Claude model every hook runs: check `to_model` |
 | `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open |
 | `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
 
@@ -2192,7 +2221,7 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
   stop the turn or a budget ends it.
 - `Notification` hooks do not depend on `preferredNotifChannel`.
 - A session hook that fails, prints to stderr with an error, or takes too long
-  is reported with its reason (not `Notification`, `StopFailure`, `PostCompact` and `InstructionsLoaded`), and the session goes on.
+  is reported with its reason (not `Notification`, `StopFailure`, `PostCompact`, `InstructionsLoaded` and `Interrupt`), and the session goes on.
 - A file approved before OnlyBash ran these events, HTTP or async hooks keeps its
   other hooks; the new ones wait until you approve it again.
 
