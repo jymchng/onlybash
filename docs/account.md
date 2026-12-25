@@ -9,7 +9,8 @@ GitHub account. That is a different thing from the login of a model provider:
 | A model provider | `onlybash auth login codex`, `onlybash auth login anthropic`, … | the model that answers ([configuration.md](configuration.md)) |
 
 You do not have to sign in yet: everything works without it. A later version will ask for it.
-Until then `onlybash -p` says so on standard error, so that a script can be prepared.
+Until then `onlybash -p` says so on standard error, so that a script can be prepared; in
+a terminal after the answer and once a day.
 
 ## Signing in
 

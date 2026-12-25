@@ -182,7 +182,7 @@ func (s *Store) SetAside() (string, error) {
 		return "", nil
 	}
 	to := s.path + time.Now().UTC().Format(Damaged+"20060102-150405.000")
-	return to, os.Rename(s.path, to)
+	return to, disk.Rename(s.path, to)
 }
 
 // Delete removes provider's credential; it reports whether one existed.

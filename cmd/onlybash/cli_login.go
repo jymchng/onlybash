@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/account"
@@ -195,4 +196,15 @@ func loginNotice(script bool) string {
 		return "a coming version needs an OnlyBash login. For scripts and CI, run `onlybash setup-token` on your own computer and set " + account.TokenVar + " to what it prints (docs/account.md)."
 	}
 	return ""
+}
+
+// firstToday reports whether 24 hours have passed since it last said so for
+// name, a file in the OnlyBash home.
+func firstToday(name string) bool {
+	path := filepath.Join(config.Home(), name)
+	if info, err := os.Stat(path); err == nil && time.Since(info.ModTime()).Abs() < 24*time.Hour {
+		return false
+	}
+	_ = os.MkdirAll(config.Home(), 0o700)
+	return os.WriteFile(path, nil, 0o600) == nil && os.Chtimes(path, time.Time{}, time.Now()) == nil
 }

@@ -128,3 +128,18 @@ func TestLoginNotice(t *testing.T) {
 		}
 	}
 }
+
+func TestFirstToday(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	if !firstToday("x") || firstToday("x") {
+		t.Error("not once")
+	}
+	old := time.Now().Add(-25 * time.Hour)
+	if err := os.Chtimes(filepath.Join(home, "x"), old, old); err != nil {
+		t.Fatal(err)
+	}
+	if !firstToday("x") || firstToday("x") {
+		t.Error("not once on the next day")
+	}
+}

@@ -511,7 +511,12 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	if soon := loginNotice(printResult); soon != "" && cf.server == "" && !cf.json {
 		if printResult {
-			fmt.Fprintln(stderr, "onlybash:", soon)
+			// The answer comes first where a person reads both together.
+			if !onTerminal(stderr) {
+				fmt.Fprintln(stderr, "onlybash:", soon)
+			} else if firstToday("login-notice") {
+				defer fmt.Fprintln(stderr, "\nonlybash:", soon)
+			}
 		} else {
 			warning = strings.TrimPrefix(warning+"\n\n⚠ "+soon, "\n\n⚠ ")
 		}
