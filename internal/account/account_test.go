@@ -1,6 +1,7 @@
 package account
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
@@ -270,6 +271,14 @@ func TestLoginReplacedAtOnce(t *testing.T) {
 		c := accounttest.New(Person, time.Now())
 		c.Email = email
 		if _, err := Save(home, accounttest.Sign(c)); err != nil {
+			t.Fatal(err)
+		}
+		// A time in the file ends without its zeros, so its length varies.
+		raw, err := os.ReadFile(path)
+		if err != nil || len(raw) > 1000 {
+			t.Fatal(len(raw), err)
+		}
+		if err := os.WriteFile(path, append(raw, bytes.Repeat([]byte("\n"), 1000-len(raw))...), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.Chtimes(path, when, when); err != nil {
