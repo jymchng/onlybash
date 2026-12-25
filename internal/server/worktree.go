@@ -9,6 +9,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -86,11 +88,15 @@ func settingsDir(task *core.Task) string {
 // client only knows the folder. Other folders are left alone.
 func (e *Executor) inheritSettingsDir(ctx context.Context, task *core.Task) {
 	dir := task.Metadata[ProjectDirKey]
-	if task.SessionID == "" || task.Metadata[SettingsDirKey] != "" ||
-		!strings.Contains(filepath.ToSlash(dir), "/"+worktreeDir+"/") {
+	if task.SessionID == "" || dir == "" || task.Metadata[SettingsDirKey] != "" {
 		return
 	}
-	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: task.SessionID})
+	which := store.TaskFilter{SessionID: task.SessionID}
+	if !strings.Contains(filepath.ToSlash(dir), "/"+worktreeDir+"/") {
+		// A WorktreeCreate hook makes one anywhere: then the first turn says.
+		which.ProjectDir, which.ExactDir, which.Limit = dir, true, 1
+	}
+	tasks, err := e.srv.Store.ListTasks(ctx, which)
 	if err != nil {
 		slog.Warn("look up the settings folder", "task_id", task.ID, "err", err)
 		return
@@ -111,7 +117,34 @@ type worktree struct {
 	Branch string
 	Base   string // the commit it started from
 	repo   string // the main repository's root
+	hooked bool   // a WorktreeCreate hook made it, so OnlyBash never removes it
 }
+
+// makeWorktree makes a worktree for work in dir: a WorktreeCreate hook that
+// the person approved for the task's folder does it, else git.
+func (e *Executor) makeWorktree(ctx context.Context, task *core.Task, session *core.Session, dir, name string, emit hooks.Emit) (*worktree, error) {
+	run, request, err := e.sessionHooks(ctx, session, task)
+	if err != nil {
+		return nil, err
+	}
+	r, _ := run.(*hooks.Runner)
+	if r == nil {
+		return addWorktree(ctx, dir, name)
+	}
+	top, _ := git(ctx, dir, "rev-parse", "--show-toplevel")
+	path, ok, err := r.MakeWorktree(ctx, request(hooks.WorktreeCreate), name, top, emit)
+	switch {
+	case !ok:
+		return addWorktree(ctx, dir, name)
+	case err != nil:
+		return nil, errs.Errorf("%w%w", errHookedWorktree, err)
+	}
+	return &worktree{Path: path, Dir: path, hooked: true}, nil
+}
+
+// errHookedWorktree marks a WorktreeCreate hook that failed: the work does
+// not go on in the shared folder then.
+var errHookedWorktree = errors.New("")
 
 func git(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
@@ -186,6 +219,9 @@ func addWorktree(ctx context.Context, dir, name string) (*worktree, error) {
 // finish removes the worktree and its branch when the subagent changed
 // nothing; otherwise it keeps both and says where the changes are.
 func (w *worktree) finish(ctx context.Context) (note string) {
+	if w.hooked {
+		return "The subagent worked in " + w.Path + ", which a WorktreeCreate hook made. It is kept: review what changed there."
+	}
 	ctx = context.WithoutCancel(ctx)
 	status, serr := git(ctx, w.Path, "status", "--porcelain")
 	ahead, aerr := git(ctx, w.Path, "rev-list", "--count", w.Base+"..HEAD")

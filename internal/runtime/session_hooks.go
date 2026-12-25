@@ -69,6 +69,9 @@ func (e *EngineImpl) sessionStart(ctx context.Context, cfg *Config, st *runState
 	if out.Title != "" && req.Kind != StartClear && cfg.SetTitle != nil {
 		cfg.SetTitle(out.Title)
 	}
+	if out.Watch != nil && cfg.WatchPaths != nil {
+		cfg.WatchPaths(*out.Watch)
+	}
 	return hookBlock(hookNotes(st.ws, hooks.SessionStart, out.Context))
 }
 

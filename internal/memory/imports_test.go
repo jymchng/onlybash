@@ -59,7 +59,7 @@ func loadedIn(t *testing.T, dir, home string, im Imports) []string {
 		im.Dir = dir
 	}
 	var got []string
-	for _, l := range Load(t.Context(), []File{{home, "CLAUDE.md", "User"}, {dir, "AGENTS.md", "Project"}, {dir, "CLAUDE.md", "Project"}}, im) {
+	for _, l := range Load(t.Context(), []File{{Root: home, Name: "CLAUDE.md", Scope: "User"}, {Root: dir, Name: "AGENTS.md", Scope: "Project"}, {Root: dir, Name: "CLAUDE.md", Scope: "Project"}}, im) {
 		s := filepath.Base(l.File.Path())
 		if l.Why != "" {
 			s += ": " + l.Why

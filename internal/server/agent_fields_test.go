@@ -53,6 +53,11 @@ func TestAgentMaxTurns(t *testing.T) {
 func TestAgentStartsWith(t *testing.T) {
 	h := newDefsHarness(t, model.FakeTurn{Text: "done"}, model.FakeTurn{Text: "done"})
 	h.file("PROJECT RULE", "CLAUDE.md")
+	admin := t.TempDir()
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(admin, "settings.json"))
+	if err := os.WriteFile(filepath.Join(admin, "settings.json"), []byte(`{"claudeMd":"COMPANY RULE","language":"Welsh","attribution":{"commit":"Made-With: x"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	h.file("---\ndescription: d\n---\nTHE CONVENTIONS", ".claude", "skills", "conventions", "SKILL.md")
 	h.file("---\ndescription: d\ndisable-model-invocation: true\n---\nONLY MINE", ".claude", "skills", "mine", "SKILL.md")
 	h.agent("plain", "")
@@ -69,6 +74,9 @@ func TestAgentStartsWith(t *testing.T) {
 	}
 	if strings.Contains(reqs[1].System+first, "PROJECT RULE") {
 		t.Error("omitClaudeMd left the project's instructions in")
+	}
+	if all := reqs[1].System + first; !strings.Contains(all, "COMPANY RULE") || !strings.Contains(reqs[1].System, "Made-With: x") || strings.Contains(all, "Welsh") {
+		t.Errorf("the administrator's settings in a subagent: %s", all)
 	}
 	if w, _ := started["warnings"].([]string); len(w) != 2 || !strings.Contains(w[0], `"mine" is only for you`) || !strings.Contains(w[1], `"nosuch" is not there`) {
 		t.Errorf("%q", w)

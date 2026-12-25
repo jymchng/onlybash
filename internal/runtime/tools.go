@@ -447,6 +447,17 @@ func (e *EngineImpl) toolOutputBudget(cfg *Config) int {
 	return e.maxToolOutput
 }
 
+// bashOutputBudget is toolOutputBudget for commands: bashOutputMaxChars goes
+// before it.
+//
+//go:noinline
+func (e *EngineImpl) bashOutputBudget(cfg *Config) int {
+	if cfg.BashOutput > 0 {
+		return cfg.BashOutput
+	}
+	return e.toolOutputBudget(cfg)
+}
+
 // defaultTimeout is the effective bash timeout.
 func defaultTimeout(cfg *Config) time.Duration {
 	if d, ok := envvar.Millis("BASH_DEFAULT_TIMEOUT_MS"); ok && d > 0 {

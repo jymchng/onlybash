@@ -64,6 +64,8 @@ type Executor struct {
 	// end, and ended the last task they ran after, both by session.
 	endDue, ended map[string]*sessionEnd
 	// See model_switch.go.
+	watches     map[string]*hookWatch // by session
+	watching    sync.WaitGroup
 	switchNotes map[string]*switchNote       // by session
 	askedSwitch map[string]bool              // by session and model
 	interrupts  map[string]api.InterruptedBy // by task
@@ -285,6 +287,7 @@ func (e *Executor) Close() {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	e.unwatchAll()
 	e.asyncHooks.Close()
 	if e.events != nil {
 		_ = e.events.Close()
@@ -680,6 +683,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if bare && !namesWebTool(task.Metadata["tools"]) {
 		cfg.NoWeb = true // --bare leaves the web tools out unless --tools names them
 	}
+	if s.ext != nil && s.ext.localProjects {
+		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
+		cfg.Writing, cfg.BashOutput = config.WritingInstructions(dir, depth > 0, flag), config.BashOutputLimit(dir, flag)
+	}
 	if s.ext != nil && s.ext.localProjects && custom {
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
 		cfg.MemoryFiles, cfg.AutoMemory, err = config.ProjectMemory(dir, flag)
@@ -716,6 +723,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		return
 	}
 	if depth == 0 {
+		e.watchFiles(ctx, task, session, cfg.Hooks)
+		cfg.WatchPaths = func(paths []string) { e.watchPaths(session.ID, paths) }
 		setupHooks(&cfg, task)
 	}
 	if cfg.Hooks != nil && depth == 0 && !takenUp {

@@ -178,9 +178,9 @@ your user settings instead.
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution` | Only `true`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
-| `outputStyle` | Only in a repository you trust. |
+| `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -292,6 +292,13 @@ onlybash trust --revoke             # forget the answer
   "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
   "vimInsertModeRemaps": {"jj": "<Esc>"}, // two keys that leave vim's INSERT mode; user settings only
   "outputStyle": "default",           // how the model answers: default, Proactive, Concise, Explanatory, Learning or your own (docs/output-styles.md)
+  "language": "Japanese",             // the language of the answers, by any name
+  "attribution": {"commit": "Made-With: tools", "pr": ""}, // the last lines of commits and pull requests; "" or false: none
+  "claudeMdExcludes": ["**/vendor/**/CLAUDE.md"], // instruction files to leave out (see Project memory)
+  "companyAnnouncements": ["Read docs.example.com first"], // one of them shows when the TUI starts
+  "respectGitignore": true,            // false: the files after @ include those that .gitignore names
+  "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
+  "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
   "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // these eight: tui.md#screen-settings
   "spinnerTipsEnabled": true,
@@ -774,7 +781,7 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 `/model` in the TUI lists every provider with its models underneath: providers
 that are ready first, each one's live model list (when `discoverModels` is on)
 or its `models`. Providers that still need a key or a sign-in are collapsed to
-one line saying what they need. Type to filter, ↑/↓ to select. Enter saves the
+one line saying what they need. Type to filter (`/model haiku` starts with a filter), ↑/↓ to select. Enter saves the
 provider and model as the default for new sessions (user settings) and applies
 them to the conversation on screen; Tab switches the scope to this session
 only (or ctrl+s applies to this session only at once), which stores the choice
@@ -1132,6 +1139,17 @@ What it costs: 39 kB of instructions are about 9,800 tokens in every request of 
 model, at four bytes a token. They are at the start of the prompt, so after the first request
 a provider with prompt caching reads them from the cache, at Anthropic for a tenth
 of the price.
+
+**From the administrator.** `CLAUDE.md` in the folder of the managed settings
+(`/etc/onlybash/CLAUDE.md` on Linux) and the text of `claudeMd` in the managed settings
+come before all other instructions. When the room is short, they are placed first. No
+setting and no agent file leaves them out; `--bare` and `--safe-mode` start without any
+instruction file, these included.
+
+**Leaving files out.** `claudeMdExcludes` lists absolute paths and globs (`**` stands for
+any number of folders) of instruction files, rules and [scoped
+instructions](#scoped-instructions) that are not loaded. A file behind a link is matched
+under both names. The lists of all settings files count together, except a committed one.
 
 A file that is there twice, as a link or a hard link, is loaded once. HTML
 comments that start a line (`<!-- for maintainers -->`) are left out, unless they
@@ -2023,6 +2041,11 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `disabledMcpServers` | other servers that are off, by name: `/mcp disable` writes it |
 | `skillOverrides` | the same |
+| `language` | the same; it holds for the conversation, not for subagents, which answer the model |
+| `attribution`, `includeCoAuthoredBy` | OnlyBash adds no line of its own, so unset leaves it to the model; a text or `""` is an instruction to the model, not a check. `sessionUrl` is accepted and means nothing here |
+| `claudeMd`, `claudeMdExcludes` | the same ([Project memory](#project-memory)) |
+| `companyAnnouncements`, `respectGitignore`, `fileSuggestion` | the same |
+| `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | the same ([Screen settings](tui.md#screen-settings)); `syntaxHighlightingDisabled` has nothing to turn off |
@@ -2091,6 +2114,9 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `PreModelSwitch` | before `/model` changes the model of a conversation | keeps the model; you read the reason |
 | `PostModelSwitch` | after it | nothing; what the hook prints is context for the model, with your next prompt |
 | `TaskCreated`, `TaskCompleted` | when an agent adds a task to the list of an [agent team](agents.md#agent-teams), or sets one completed | takes the task back, or leaves it open; the agent reads the reason |
+| `FileChanged` | when one of the files it names changed | nothing |
+| `ConfigChange` | when a settings, skill or agent file changed | you are told; the change stays |
+| `WorktreeCreate` | in place of git, when a worktree is needed | nothing starts (any other exit code but 0, too) |
 
 **Nothing runs before you approve it**, wherever it is written: your own
 `~/.onlybash/settings.json`, a project's shared or local file. This holds in
@@ -2183,6 +2209,32 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 - `TaskCreated` and `TaskCompleted` get `task_id`, `task_subject`, `task_description` and
   `teammate_name`. They do not run for the to-do list of a single agent, and not when a
   teammate ends its turn with open tasks.
+
+**Files and settings.** From the first prompt to the end of the session OnlyBash looks
+at these files once a second (at skills and agents every five seconds), whatever changed them:
+
+- `FileChanged`: the matcher is also the list of files, such as `.envrc|.env`: names in the
+  working folder, no patterns. A hook can name more with `watchPaths` (full paths), here or in
+  `SessionStart`; each such answer replaces the last one. A group without a matcher runs for
+  all of them. The hook gets `file_path` and `event`: `change`, `add` or `unlink`.
+  **A hook that writes the file it watches runs again after each write**, as in Claude
+  Code. Have it write only when there is something to change, or it runs once a second
+  until the session ends: `grep -q $'\r$' "$f" && sed -i 's/\r$//' "$f"`, not `sed` alone.
+- `ConfigChange`: the matcher is tested against `source`: `user_settings`,
+  `project_settings`, `local_settings`, `policy_settings` or `skills` (skills, commands and
+  agents). A hook that blocks does not keep the old settings here: you are told during a turn,
+  and the change counts from the next turn.
+
+**Worktrees.** With an approved `WorktreeCreate` hook OnlyBash does not make worktrees with
+git: the hook does, for `--worktree`, subagents and background sessions. It gets the
+`name` and prints the folder as its last line; an HTTP hook answers with `worktreePath`.
+If it fails or names no folder, nothing starts. A full path with `.` or `..` in it and a
+link inside the repository are refused. OnlyBash never removes such a folder.
+
+```jsonc
+{ "hooks": { "WorktreeCreate": [ { "hooks": [ { "type": "command",
+    "command": "D=\"$HOME/work/$(jq -r .name)\"; svn checkout https://svn.example.com/trunk \"$D\" >&2 && echo \"$D\"" } ] } ] } }
+```
 
 **Session and agent events.** The matcher is tested against:
 
@@ -2288,9 +2340,10 @@ the environment above; `enableHooks`; redirects of an HTTP hook, and a project's
 is another one in a worktree. Other events and hook types than those above are
 listed as unsupported, and so are not run: the types `prompt`, `agent` and
 `mcp_tool`, and `asyncRewake`. `SessionStart` has no
-`CLAUDE_ENV_FILE`, `initialUserMessage`, `watchPaths` or `reloadSkills`, and no
+`CLAUDE_ENV_FILE`, `initialUserMessage` or `reloadSkills`, `FileChanged` no `CLAUDE_ENV_FILE`, and no
 hook has `terminalSequence`. `CwdChanged` never happens, because every command
-starts in the project's folder, and is listed as unsupported. `InstructionsLoaded` does
+starts in the project's folder, and `WorktreeRemove` never, because OnlyBash removes only
+worktrees that it made with git; both are listed as unsupported. `InstructionsLoaded` does
 not run for rules that are for some paths only, or after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors
 `oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and
