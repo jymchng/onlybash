@@ -122,7 +122,13 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if dir := projectWorkdir(d.parent); dir != "" && opts.Isolation != "none" &&
 		(opts.Isolation == "worktree" || on.SubagentWorktrees) {
 		id := strings.ToLower(childID)
-		w, werr := addWorktree(ctx, dir, "agent-"+id[len(id)-8:])
+		session, serr := d.exec.srv.Store.GetSession(ctx, d.parent.SessionID)
+		if serr != nil {
+			return "", serr
+		}
+		w, werr := d.exec.makeWorktree(ctx, d.parent, session, dir, "agent-"+id[len(id)-8:], func(kind string, data map[string]any) {
+			d.exec.recordEvent(ctx, d.parent, session, core.Event{Type: kind, Data: data})
+		})
 		switch {
 		case werr == nil:
 			wt = w
@@ -130,7 +136,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 			meta[ProjectDirKey] = w.Dir
 			meta["worktree"] = w.Path
 			meta["worktree_branch"] = w.Branch
-		case opts.Isolation == "worktree":
+		case opts.Isolation == "worktree" || errors.Is(werr, errHookedWorktree):
 			return "", errs.Errorf("isolation worktree: %w", werr)
 		default:
 			slog.Info("subagent works without a worktree", "dir", dir, "err", werr)
