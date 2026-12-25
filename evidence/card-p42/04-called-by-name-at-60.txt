@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p42/run2/…
+
+  1 MCP server failed · /mcp
+
+❯ please greet me
+
+● modern - greet (MCP)(who: "you")
+  ⎿  hello you
+Thought for 7s, used 1 tool
+
+● Done. The result was: {"content":"hello
+  you","ok":true,"server":"modern"}
+
+✻ Brewed for 7s · 20.0k tokens
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

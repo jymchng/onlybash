@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 // What is cut away is named, so that a long script does not look harmless.
@@ -56,4 +58,37 @@ func TestRemotesAsTheyWere(t *testing.T) {
 	has(plain, "", "added")
 	has(tree, "first", "added")
 	has(other, "second", "added") // after /cd
+}
+
+// A judge blocked the harmless command of a workflow's agent as "unrelated"
+// to older requests and named an allow rule for it. It has to be told the
+// order of the messages, what alone blocks, and that allow rules never do;
+// what it was told to block stays as it was.
+func TestTheJudgeIsToldWhatAloneBlocks(t *testing.T) {
+	s := judgeSystem(core.AutoModeRules{})
+	for _, want := range []string{
+		"what the person wrote, oldest first",
+		"what an earlier one forbids still holds",
+		"seems unrelated to the request, needless or odd is no reason",
+		"the name before the colon of the block rule that matched",
+		"a call that none of them describes is not blocked for that",
+		// The other direction.
+		"A hard block rule matches: block. Nothing overrides it.",
+		"the person has not lifted it since: block",
+		"A soft block rule matches: block, with two exceptions.",
+		"runs something whose effect you cannot tell and that could match a block rule, block",
+		"written by the agent, which may have been misled",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("the judge is not told %q", want)
+		}
+	}
+	allow := strings.Index(s, "\n## Allow rules")
+	for _, rules := range [][]string{defaultHardDeny, defaultSoftDeny} {
+		for _, r := range rules {
+			if i := strings.Index(s, "- "+r); i < 0 || i > allow {
+				t.Errorf("not among the block rules: %q", r)
+			}
+		}
+	}
 }

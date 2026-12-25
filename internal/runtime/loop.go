@@ -654,6 +654,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if resp.EffortRefused != nil {
 			usage["effort_refused"] = true
 		}
+		if st.tools.onDemand != nil {
+			usage["mcp_on_demand"] = true
+		}
 		if cfg.ContextWindow > 0 {
 			usage["context_window"] = cfg.ContextWindow
 		}
@@ -1071,6 +1074,7 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 	text := BuildTurnContext(PromptContext{
 		OwnRules:       rules,
 		Ultracode:      ultra,
+		Servers:        st.notes.servers(st.tr, len(msgs)-1, cfg.MCPServers),
 		Todos:          st.ws.Todos(),
 		Budget:         st.meter.Snapshot(now),
 		SpendUnknown:   st.spendUnmeasured(cfg),
@@ -2030,7 +2034,7 @@ const waitingAfter = 5 * time.Second
 func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config) bool {
 	if cfg.Task.ParentTaskID == "" {
 		told := time.AfterFunc(waitingAfter, func() {
-			if n := cfg.Shells.RunningAgents(cfg.Session.ID); n > 0 {
+			if n := cfg.Shells.Awaited(cfg.Session.ID); n > 0 {
 				e.emit(cfg, "run.waiting", map[string]any{"count": n})
 			}
 		})

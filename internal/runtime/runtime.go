@@ -173,6 +173,9 @@ type Config struct {
 	// MCPCommands lets the prompt be a server's command: a person typed it.
 	MCP         []*mcp.Live
 	MCPCommands bool
+	// MCPServers are the ones that connected or failed to: the model hears of
+	// the latter.
+	MCPServers []MCPServer
 	// MCPAgain returns ExternalTools and MCP as they are after a server
 	// changed one of its lists.
 	MCPAgain func(context.Context) ([]ExternalTool, []*mcp.Live)

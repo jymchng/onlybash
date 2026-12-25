@@ -49,6 +49,8 @@ type PromptContext struct {
 	PermissionMode core.PermissionMode
 	// Ultracode says whether the model plans workflows ("" omits it).
 	Ultracode string
+	// Servers are lines about MCP servers that failed, or are back.
+	Servers string
 	// Model names the model answering this turn ("" omits it).
 	Model string
 	// GitRepo reports that the workspace is a git repository.
@@ -410,6 +412,7 @@ func BuildTurnContext(p PromptContext) string {
 	if p.Ultracode != "" {
 		b.WriteString(p.Ultracode + "\n")
 	}
+	b.WriteString(p.Servers)
 	writeTodos(&b, p.Todos)
 	b.WriteString("\n## Budget\n")
 	writeRemaining(&b, p.Budget, p.SpendUnknown)

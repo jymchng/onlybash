@@ -306,6 +306,7 @@ type model struct {
 	switchAsk      *switchAsk     // the question about it
 	ctxLimit       int            // the autocompact threshold it is measured against
 	ctxParts       map[string]int // estimated tokens by category, for /context
+	ctxOnDemand    bool           // MCP tools were sent by name
 	saidCut        string         // the last warning about cut instructions
 	imports        []importRow    // what the last run's instruction files imported, for /context
 	statusText     string         // the statusLine command's last output
@@ -2777,6 +2778,7 @@ func (m *model) readContext(ev *core.Event) {
 	case "context.compacted":
 		m.answered = nil // the summary is a new, short prompt
 	case "context.usage":
+		m.ctxOnDemand, _ = ev.Data["mcp_on_demand"].(bool)
 		m.noteAnswer(ev)
 		m.noteUsage(ev.Data)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).

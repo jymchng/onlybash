@@ -1,0 +1,30 @@
+[38;5;205m● [39mDone. The result was: {"error":"unknown server \"broken\" (available: modern; not connected:
+  broken, its command was not found)","ok":false}
+
+[38;5;245m✻ Pondered for 0s · 20.0k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/context all [49m
+[38;5;245m  ⎿  Context usage[39m
+     [38;5;245m⛁[39m [38;5;245m⛁[39m [38;5;245m⛁[39m [38;5;245m⛁[39m [38;5;37m⛁[39m [38;5;37m⛁[39m [38;5;37m⛁[39m [38;5;37m⛁[39m [38;5;37m⛁[39m [38;5;37m⛁[39m [38;5;37m⛁[39m [38;5;37m⛁[39m [38;5;37m⛁[39m [38;5;37m⛁[39m [38;5;37m⛁[39m [38;5;42m⛁[39m [38;5;205m⛁[39m ⛶ ⛶ ⛶   standin-1
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   30.0k/367k tokens (8%)[39m
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [39m
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category[39m
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁[39m System prompt: 8.2k (2.2%)
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [38;5;37m⛁[39m System tools: 20.7k (5.7%)
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [38;5;42m⛁[39m MCP tools: 714 (0.2%)
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [38;5;205m⛁[39m Messages: 366 (<0.1%)
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Free space: 337.0k (91.8%)[39m
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [39m
+     [38;5;245mAuto-compact at 367k tokens · /autocompact to change[39m
+
+     [38;5;245mMCP servers, their tools loaded when one is needed · 714 tokens[39m
+     [38;5;245mmodern · 1 tool[39m
+
+     [38;5;245mLargest tool results[39m
+     [38;5;245mmcp · 30 tokens[39m
+     [38;5;245mmcp · 13 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;245m⏸ manual mode on · ? for shortcuts · ← for agents[39m
+

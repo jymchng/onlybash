@@ -208,6 +208,8 @@ onlybash --plugin-dir ./my-plugin      # use it from the folder, without install
 onlybash plugin validate ./my-plugin   # also checks a marketplace folder
 ```
 
+`/mcp` lists the servers of such a folder with their state, and can switch one off for the project.
+
 `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` and `${CLAUDE_PROJECT_DIR}` work in
 server definitions, hooks and Markdown.
 

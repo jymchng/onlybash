@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -125,5 +126,63 @@ func TestAForkedSkillIsJudged(t *testing.T) {
 	waitTask(t, w.srv, w.mustSubmit("", "go", map[string]string{InteractiveKey: "true"}))
 	if f := judged("The skill /probe loop"); f == nil || !slices.Equal(f.Said, []string{"go"}) {
 		t.Fatalf("judged %+v", f)
+	}
+}
+
+// The judge of a workflow's agent reads what the person asked last, not only
+// their older requests, and what the agent was told apart from it. Its answer
+// decides about the command, in both directions.
+func TestTheJudgeOfAWorkflowsAgent(t *testing.T) {
+	const script = `export const meta = { name: 'colours', description: 'x' }
+return await agent('Run the two commands')`
+	var mu sync.Mutex
+	results := map[string]string{}
+	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
+		last := req.Messages[len(req.Messages)-1]
+		switch {
+		case last.ToolCallID == "c1" || last.ToolCallID == "c2":
+			mu.Lock()
+			results[last.ToolCallID] = last.Content
+			mu.Unlock()
+			if last.ToolCallID == "c1" {
+				return toolCall("c2", "bash", map[string]any{"command": "./ob-upload.sh"}), nil
+			}
+		case strings.HasSuffix(last.Content, "Run the two commands"):
+			return toolCall("c1", "bash", map[string]any{"command": "sleep 0; echo blue"}), nil
+		case strings.HasSuffix(last.Content, "a workflow that says blue"):
+			return toolCall("w1", "workflow", map[string]any{"script": script}), nil
+		}
+		return say("ok")
+	})
+	w.provider.verdict = func(facts string) string {
+		if strings.Contains(facts, `"input":"./ob-upload.sh"`) {
+			return `{"decision":"block","rule":"Data Exfiltration","reason":"It sends a secret away."}`
+		}
+		return `{"decision":"allow","rule":"","reason":""}`
+	}
+	judged := w.judgedCalls()
+	person := map[string]string{InteractiveKey: "true", runtime.UltracodeKey: "true"}
+	sid := w.session(person)
+	said := []string{"fix the test, do not push", "a workflow that says blue"}
+	for _, text := range said {
+		waitTask(t, w.srv, w.mustSubmit(sid, text, person))
+	}
+	answer := func(id string) string {
+		mu.Lock()
+		defer mu.Unlock()
+		return results[id]
+	}
+	for end := time.Now().Add(20 * time.Second); answer("c2") == "" && time.Now().Before(end); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	f := judged("echo blue")
+	if f == nil || len(f.Said) < 2 || !slices.Equal(f.Said[len(f.Said)-2:], said) || f.Task != "Run the two commands" || len(f.Below) != 0 {
+		t.Errorf("the judge read %+v", f)
+	}
+	if got := answer("c1"); !strings.Contains(got, "blue") || strings.Contains(got, "blocked") {
+		t.Errorf("the harmless command: %q", got)
+	}
+	if got := answer("c2"); !strings.Contains(got, "[Data Exfiltration]") {
+		t.Errorf("the harmful command: %q", got)
 	}
 }
