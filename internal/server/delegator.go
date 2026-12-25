@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -208,6 +209,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if opts.Schema != "" {
 		meta["json_schema"] = opts.Schema
 	}
+	if opts.MaxTurns > 0 {
+		meta[agentTurnsKey] = strconv.Itoa(opts.MaxTurns)
+	}
 	if !d.fork {
 		d.setEffort(ctx, meta, &opts, child)
 	}
@@ -313,6 +317,14 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 			final["state"] = string(stored.State)
 			if stored.Error != "" {
 				final["error"] = stored.Error
+			}
+			name := child.Name
+			if opts.Teammate != "" {
+				name = opts.Teammate
+			}
+			main := d.exec.conversation(context.WithoutCancel(ctx), d.parent, &core.Session{ID: d.parent.SessionID})
+			if n := d.exec.srv.modes.HandUp(stored.SessionID, main, name, projectWorkdir(d.parent), d.depth == 0); n > 0 {
+				final["blocked"] = n
 			}
 		}
 		d.announce(ctx, "subagent.finished", childTask, child, opts, final)

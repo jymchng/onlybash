@@ -508,6 +508,7 @@ func (m *model) noteTransition(old, cur subagentEntry, now time.Time) {
 	if !old.live() || cur.live() || cur.Script {
 		return
 	}
+	m.agentBlocked = true // perhaps: its event does not come while nothing runs here
 	stopped := m.stopRequested[cur.TaskID]
 	if !(cur.Background || !m.running || old.Resumed != "" || stopped) {
 		return

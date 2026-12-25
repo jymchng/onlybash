@@ -181,7 +181,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories` and `sparsePaths` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories` and `sparsePaths` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -298,6 +298,7 @@ onlybash trust --revoke             # forget the answer
   "attribution": {"commit": "Made-With: tools", "pr": ""}, // the last lines of commits and pull requests; "" or false: none
   "claudeMdExcludes": ["**/vendor/**/CLAUDE.md"], // instruction files to leave out (see Project memory)
   "companyAnnouncements": ["Read docs.example.com first"], // one of them shows when the TUI starts
+  "copyFullResponse": false,          // true: /copy takes the whole answer without a list
   "respectGitignore": true,            // false: the files after @ include those that .gitignore names
   "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
   "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
@@ -1836,6 +1837,10 @@ what a script it did not see written will do. A command can be made to look harm
 calls that the judge reads. The oldest messages of a very long conversation are left out, and long earlier calls are cut, which the judge is told. So it is no replacement
 for deny rules, the [sandbox](#command-sandbox) and a backup. `disableAutoMode: "disable"` turns auto mode off, judge included.
 
+**What the agent knows:** in auto mode it gets your `hard_deny` and `soft_deny` entries and the `deny` rules in force as text, so that
+it does not have to run into them. A rule from a project's file is marked as such. The built-in entries are not in it. The text is sent once in a conversation, and
+again when the rules change or after a compaction: some 30 tokens, and 10 to 30 for each rule. It changes nothing in what is checked.
+
 ### Where `/cd` may go
 
 `Cd(path)` rules say to which folders your own `/cd` may move the conversation.
@@ -1871,7 +1876,11 @@ Auto mode refuses a command that its fixed rules or the judge find risky, and te
   in the prompt line or an open panel. Without an
   answer the command is blocked and the agent goes on.
 
-Nobody is asked in `-p`, `--bg`, scheduled runs and background subagents: there
+* **Subagents**: when one has ended, what was blocked in it stands in the same note and list,
+  with its name. The approval holds for this conversation and its subagents, in the folder
+  that the note names: the subagent's, or yours when it worked in a worktree that is gone.
+
+Nobody is asked in `-p`, `--bg`, scheduled runs and, while they run, background subagents: there
 the refusal stays, unless a `PermissionRequest` hook or
 `--permission-prompt-tool` allows the command past those counts. What a deny
 rule refuses is never offered, nor is a dangerous removal (below): it always
@@ -2372,7 +2381,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `language` | the same; it holds for the conversation, not for subagents, which answer the model |
 | `attribution`, `includeCoAuthoredBy` | OnlyBash adds no line of its own, so unset leaves it to the model; a text or `""` is an instruction to the model, not a check. `sessionUrl` is accepted and means nothing here |
 | `claudeMd`, `claudeMdExcludes` | the same ([Project memory](#project-memory)) |
-| `companyAnnouncements`, `respectGitignore`, `fileSuggestion` | the same |
+| `companyAnnouncements`, `respectGitignore`, `fileSuggestion`, `copyFullResponse` | the same |
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |

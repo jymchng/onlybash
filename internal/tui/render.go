@@ -816,6 +816,7 @@ type footerState struct {
 	Shells int
 	// Workflows is how many of them are runs of a workflow script.
 	Workflows int
+	LargeRun  bool // one of them is large
 	// Calls is how many are calls to MCP servers.
 	Calls int
 	// Next says when the next reminder comes.
@@ -931,6 +932,9 @@ func footerStatusText(fs footerState) string {
 		parts = []string{label, shellsLabel(fs.Shells, 0, fs.Workflows, fs.Calls)}
 		if fs.BgFocus {
 			return "  " + strings.Join(append(parts, "enter to view tasks"), " · ")
+		}
+		if fs.LargeRun {
+			parts = append(parts, "Large workflow (/workflows)")
 		}
 	}
 	if fs.Ultracode {

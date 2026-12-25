@@ -8,13 +8,37 @@ are. It works beside the conversation: you can go on typing, and its result arri
 - **A saved one:** type `/` and its name, with its input behind it: `/triage 12, 14 and 20`. Input that is valid JSON reaches the script
   as that value, other text as a string.
 - **A new one:** ask for a workflow, or write `ultracode` somewhere in your prompt; the model writes it.
-- **`/deep-research QUESTION`** comes with OnlyBash: agents search the web from several angles, read up to 12 sources, and three check each
-  of at most 10 claims; the report has only claims that two of them confirmed, with their sources. It starts up to 50 agents. It needs
-  the web tools; `"disableBundledSkills": true` takes it away.
+- **`/deep-research QUESTION`** comes with OnlyBash: it searches the web and writes a report with its sources ([below](#deep-research)).
 
 Saved workflows are `.js` files in `.claude/workflows/` or `.onlybash/workflows/`, from the working directory up to the repository's top,
 and in `~/.claude/workflows/` or `~/.onlybash/workflows/`. The nearest one of a name counts, and a skill of the same name goes before it.
 A [plugin](plugins.md) brings those in its `workflows/` folder, or in what `workflows` in its manifest names: `/PLUGIN:NAME`.
+
+### Deep research
+
+`/deep-research QUESTION`
+
+As in Claude Code only you start it, never the model on its own, and it has one size. Of our own is a smaller one:
+`/deep-research small: QUESTION`, or `--size small QUESTION`.
+
+| | Angles | Pages read | Claims | Checks of each | Agents, at most | Model requests, usually | Turns, at most |
+|---|---|---|---|---|---|---|---|
+| without an option | 5 | 12 | 10 | 3 | 51 | 260 | 276 |
+| `small:` | 2 | 3 | 3 | 2 | 15 | 50 | 72 |
+
+You see these numbers before it starts. The usual ones were measured with one model: `small` took 30 to 60 requests and 170,000 to
+600,000 tokens in five runs, the other 260 requests and 2.8 million tokens in one. The turns are the hard limit: each agent has its own and answers with what
+it has when it gets there, so the run ends with a report, or says why there is none. A turn is a model request. Each long page that an
+agent opens costs one more, and so do a request that is sent again after an error and the checks of auto mode.
+
+- Each claim is one fact that a page states, in the words of the agent that read it. Claims from several pages can only be put together,
+  not reworded.
+- A check opens the pages of a claim. Only pages that state all of it are cited. A claim that a check finds only partly supported is left out.
+- The report rests on the claims that hold; a sentence that says more than its claims is removed. What was not confirmed, and what the
+  sources do not answer, stands below it.
+
+All of this is work of the model, so it can still be wrong: open the pages where it matters. It needs the web tools;
+`"disableBundledSkills": true` takes it away.
 
 ### Ultracode
 
@@ -40,7 +64,7 @@ return await agent('Sort these by urgency:\n' + notes.filter(Boolean).join('\n')
 
 | In a script | |
 |---|---|
-| `agent(prompt, options)` | Starts a subagent, which sees only the prompt. It gives its answer, or `null` when it was stopped or its model failed. Options: `label`, `model`, `schema` (a JSON Schema of type `object`; the answer is then an object), `agentType`, `isolation: 'worktree'` |
+| `agent(prompt, options)` | Starts a subagent, which sees only the prompt. It gives its answer, or `null` when it was stopped or its model failed. Options: `label`, `model`, `schema` (a JSON Schema of type `object`; the answer is then an object), `agentType`, `isolation: 'worktree'`, and of our own `maxTurns`: the agent ends after so many model turns, and with a `schema` the last one is for its answer |
 | `pipeline(list, fn)`, `parallel([fn, …])` | Many at the same time; what fails becomes `null` |
 | `phase(title)`, `log(text)` | Group the agents that follow (those before any `phase` count to the first one in `meta`); tell you something |
 | `args` | The input |
@@ -64,7 +88,8 @@ Its agents work in the conversation's permission mode, with its rules; a script 
 ## Watching and stopping
 
 `/workflows` lists the runs. Enter opens a run (its phases with their agents), a phase, and an agent with its prompt and result. The
-footer counts what runs.
+footer counts what runs. It says `Large workflow` for a run of more than 25 agents (with a `workflowSizeGuideline`, of more than that aims
+for), or one that is likely to take more than 1.5 million tokens. That is a hint and stops nothing; with ultracode on it is not shown.
 
 | Key | |
 |---|---|

@@ -606,6 +606,10 @@ type AutoBlock struct {
 	Detail string    `json:"detail"`
 	Reason string    `json:"reason"`
 	At     time.Time `json:"at"`
+	// Agent is the subagent that wanted it, "" for the conversation's own; Dir
+	// is the only folder where an approval holds then.
+	Agent string `json:"agent,omitempty"`
+	Dir   string `json:"dir,omitempty"`
 	// Approvable is false when Detail does not say all the action does.
 	Approvable bool `json:"approvable"`
 }

@@ -1,12 +1,14 @@
 package runtime
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -87,12 +89,14 @@ func (e *EngineImpl) workflowTool(cfg *Config, ws *Workspace) tool {
 	if n := workflowSizes[cfg.WorkflowSize]; n > 0 {
 		fmt.Fprintf(&b, "\n- The user wants workflows of fewer than %d agents, unless they ask for more.", n)
 	}
-	if len(cfg.Workflows) > 0 {
+	// As in Claude Code only the person starts /deep-research.
+	listed := slices.DeleteFunc(slices.Clone(cfg.Workflows), func(w saved.Workflow) bool { return w.Bundled })
+	if len(listed) > 0 {
 		b.WriteString("\n\nSaved workflows:\n")
 	}
-	for i, w := range cfg.Workflows {
+	for i, w := range listed {
 		if b.Len() > maxSkillListing {
-			fmt.Fprintf(&b, "- … %d more\n", len(cfg.Workflows)-i)
+			fmt.Fprintf(&b, "- … %d more\n", len(listed)-i)
 			break
 		}
 		fmt.Fprintf(&b, "- %s: %s\n", w.Name, truncateRunes(strings.Join(strings.Fields(w.Description), " "), 500))
@@ -133,6 +137,9 @@ func (e *EngineImpl) workflowTool(cfg *Config, ws *Workspace) tool {
 				var ok bool
 				if w, ok = saved.Find(cfg.Workflows, a.Name); !ok {
 					return errorResult("there is no saved workflow %q", a.Name)
+				}
+				if w.Bundled && a.ResumeFromRunID == "" {
+					return errorResult("only the user starts %s, by typing /%s and the question", w.Name, w.Name)
 				}
 			default:
 				var err error
@@ -222,6 +229,9 @@ func (e *EngineImpl) launchWorkflow(ctx context.Context, cfg *Config, outputs st
 		delegate: e.delegator.Delegate, over: cfg.scriptBudget,
 		info: ScriptInfo{RunID: core.NewID(runPrefix), Name: w.Name, File: w.File, Phases: w.Phases},
 	}
+	if !taskFlag(cfg, UltracodeKey) {
+		run.many = cmp.Or(workflowSizes[cfg.WorkflowSize], manyAgents)
+	}
 	if outputs != "" {
 		run.info.Script = run.kept.keepIn(filepath.Join(outputs, run.info.RunID), w.Source)
 	}
@@ -276,6 +286,10 @@ func scriptNotice(s *scriptRun, err error, took time.Duration) (string, core.Not
 	result, omitted := truncateOutput(info.Result, maxDelegationBytes, "result")
 	if omitted > 0 {
 		result += "\n(shell_output reads all of it)"
+	}
+	if _, ok := s.workflow.Research(nil); ok {
+		result += "\n\n<system-reminder>\nIn your answer keep the numbers and addresses of the sources, and say what the report names as not answered or not confirmed. " +
+			"Give nothing as a finding of the report that is not in it.\n</system-reminder>"
 	}
 	return fmt.Sprintf("%s finished (%s). Its result:\n%s", name, about, result), core.Notice{Text: name + " finished", State: "completed"}
 }
@@ -396,7 +410,12 @@ func workflowDetail(w saved.Workflow, args json.RawMessage, before int) string {
 	if before > 0 {
 		fmt.Fprintf(&b, "Goes on from an earlier run: up to %d %s kept\n", before, pluralWord(before, "answer is", "answers are"))
 	}
-	fmt.Fprintf(&b, "It can start up to %d agents, %d at a time. Each works in this conversation's permission mode, or a stricter one.\n\n%s", script.MaxAgents, agentsAtOnce(), strings.TrimRight(w.Source, "\n"))
+	if size, ok := w.Research(args); ok {
+		fmt.Fprintf(&b, "%s\n%d agents at a time.", size, agentsAtOnce())
+	} else {
+		fmt.Fprintf(&b, "It can start up to %d agents, %d at a time.", script.MaxAgents, agentsAtOnce())
+	}
+	fmt.Fprintf(&b, " Each works in this conversation's permission mode, or a stricter one.\n\n%s", strings.TrimRight(w.Source, "\n"))
 	return b.String()
 }
 

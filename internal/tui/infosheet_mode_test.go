@@ -20,11 +20,13 @@ func TestConfigTabNamesBothModes(t *testing.T) {
 		}
 		var got []string
 		m := newModel(plainOpts())
-		for _, l := range m.configTab() {
-			got = append(got, strings.Join(strings.Fields(stripANSI(l)), " "))
+		m.height = 80
+		m.openInfo("Config")
+		for _, l := range m.configTab(100) {
+			got = append(got, strings.Join(strings.Fields(strings.Trim(stripANSI(l), "❯ ")), " "))
 		}
 		all := strings.Join(got, "\n")
-		for _, want := range []string{"Default permission mode: " + c.perm, "Autonomy mode: " + c.autonomy} {
+		for _, want := range []string{"Default permission mode: ‹ " + c.perm, "Autonomy mode: " + c.autonomy} {
 			if !strings.Contains(all, want) {
 				t.Errorf("%s: no %q in\n%s", c.settings, want, all)
 			}

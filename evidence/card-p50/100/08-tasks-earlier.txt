@@ -1,0 +1,34 @@
+  And send this to the team:
+
+  > The build works again.
+  > Please pull.
+
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /copy
+  ⎿  Wrote 32 characters to /tmp/onlybash-copy-1895400341.txt
+
+❯ sleep for me
+
+● Ran 2 shell commands (ctrl+o to expand)
+  ⎿  Bash(echo no such target; exit 2)
+
+● Both run in the background.
+Thought for 0s, ran 2 shell commands
+
+● Hello.
+
+✻ Pondered for 0s · 360 tokens · 2 shells still running
+
+● Background command "Build the shop" failed (exit code 2)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Background
+  1 shell
+
+    ● Run the long check                                   shell · running · 30s
+      Earlier in this session (1) · enter to hide
+  ❯ ● Build the shop                                       shell · failed (exit code 2)
+
+  ↑/↓ to navigate · enter to view · esc to close
+

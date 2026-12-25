@@ -2,7 +2,6 @@ package tui
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -279,28 +279,22 @@ func TestVimFooterAndSelection(t *testing.T) {
 
 // Switching keeps the draft, and /config is where.
 func TestVimSwitch(t *testing.T) {
-	saved := ""
-	old := saveEditorMode
-	saveEditorMode = func(mode string) error { saved = mode; return nil }
-	t.Cleanup(func() { saveEditorMode = old })
+	saved := func() string { data, _ := os.ReadFile(config.SettingsPath()); return string(data) }
 	m := vimType(t, vimModel(t, func(o *Options) { o.EditorMode = "normal" }), "one<c-j>two<left>")
 	m.openInfo("Config")
-	if v := stripANSI(m.View()); !strings.Contains(v, "Editor mode:") || !strings.Contains(v, "enter to change Editor mode") {
+	if v := stripANSI(m.View()); !strings.Contains(v, "Editor mode:") || !strings.Contains(v, "enter to change") {
 		t.Fatalf("no Editor mode in\n%s", v)
 	}
-	m = vimType(t, m, "<enter><esc>")
-	if saved != "vim" || m.vim == nil || m.vim.mode != vimInsert || shown(m) != "one\ntw|o" {
-		t.Fatalf("saved %q, prompt %q", saved, shown(m))
+	m = vimType(t, m, "editor<enter><esc><esc>")
+	if !strings.Contains(saved(), `"vim"`) || m.vim == nil || m.vim.mode != vimInsert || shown(m) != "one\ntw|o" {
+		t.Fatalf("saved %q, prompt %q", saved(), shown(m))
 	}
 	m = vimType(t, m, "<esc>kx")
 	m.openInfo("Config")
-	m = vimType(t, m, "<enter><esc>")
-	if saved != "normal" || m.vim != nil || !strings.HasSuffix(shown(m), "\ntwo") {
-		t.Fatalf("saved %q, prompt %q", saved, shown(m))
-	}
-	saveEditorMode = func(string) error { return errors.New("read-only") }
-	if m.toggleEditorMode(); m.vim == nil || !strings.Contains(m.toast, "read-only") {
-		t.Fatalf("toast %q", m.toast)
+	m.View()
+	m = vimType(t, m, "editor<enter><esc><esc>")
+	if !strings.Contains(saved(), `"normal"`) || m.vim != nil || !strings.HasSuffix(shown(m), "\ntwo") {
+		t.Fatalf("saved %q, prompt %q", saved(), shown(m))
 	}
 }
 

@@ -1,0 +1,34 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/demo
+
+❯ show me the script
+
+Thought for 0s
+
+● Run this in the project:
+
+  ```sh
+  go test ./...
+  go build -o shop .
+  ```
+
+  And send this to the team:
+
+  > The build works again.
+  > Please pull.
+
+
+✻ Brewed for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Copy
+
+    Full response  12 lines · Run this in the project:
+  ❯ Code sh        2 lines · go test ./...
+    Quote          2 lines · The build works again.
+    Always copy the full response  no more question; /config turns it back
+
+  enter to copy · w to write to a file · esc to close
+

@@ -1,0 +1,34 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/var/tmp/demo
+
+❯ show me the script
+
+Thought for 0s
+
+● Run this in the project:
+
+  ```sh
+  go test ./...
+  go build -o shop .
+  ```
+
+  And send this to the team:
+
+  > The build works again.
+  > Please pull.
+
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /copy
+  ⎿  Wrote 32 characters to /tmp/onlybash-copy-1895400341.txt
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

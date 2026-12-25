@@ -4,6 +4,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -11,6 +12,10 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
+
+// configAtOnce are the settings that configChanged takes over.
+var configAtOnce = []string{"promptSuggestionEnabled", "awaySummaryEnabled", "copyFullResponse", "prefersReducedMotion",
+	"spinnerTipsEnabled", "showTurnDuration", "terminalProgressBarEnabled"}
 
 // configPair is one key=value of a /config line.
 type configPair struct{ key, value string }
@@ -99,7 +104,7 @@ func (m *model) configSet(args string) tea.Cmd {
 		out = append(out, text)
 	}
 	m.sessionReply("/config "+args, strings.Join(out, "\n"), failed)
-	return tea.Batch(m.refreshStatusLine(), m.askBackground(), m.followTheme(), m.readAsides())
+	return m.configChanged()
 }
 
 // configSecret reports whether a typed line is a /config with a secret in it.
@@ -129,12 +134,15 @@ func (m *model) setOne(p configPair) (string, error) {
 	if at, ok := config.OverriddenBy(p.key); ok {
 		return text + " It has no effect here: " + termtext.Printable(at) + " sets it too, and counts more.", nil
 	}
+	if name := envCounts(p.key); name != "" {
+		return text + " It has no effect here: " + name + " is set, and counts more.", nil
+	}
 	switch {
 	case p.key == "theme" && p.value != "" && SetTheme(p.value):
 		m.styles = newStyles(m.opts.Plain)
 	case p.key == "editorMode" && (p.value == "vim" || p.value == "normal"):
 		m.setEditorMode(p.value)
-	case p.key == "promptSuggestionEnabled" || p.key == "awaySummaryEnabled": // readAsides
+	case slices.Contains(configAtOnce, p.key):
 	case config.NeedsRestart(p.key):
 		text += " The daemon takes it over when it starts again: /restart-daemon."
 	default:

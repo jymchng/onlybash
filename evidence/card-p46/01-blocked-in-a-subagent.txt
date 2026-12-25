@@ -1,0 +1,36 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · stand-in
+/tmp/project
+
+❯ clean up with a helper
+
+● Agent(Delete the old build)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● A helper is on it.
+
+✻ Brewed for 0s · 360 tokens
+
+● Agent "Delete the old build" finished · 0s
+
+Thought for 0s
+
+● The helper could not run ./clean.sh all.
+
+✻ Pondered for 0s · 120 tokens
+  Blocked by auto mode in the subagent cleaner
+    ./clean.sh all
+  Allowed, it runs in /tmp/project
+  ctrl+x o to allow it once · ctrl+x y to always allow it in this session
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

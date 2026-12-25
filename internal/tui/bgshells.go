@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,6 +30,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // shellsMsg carries a poll of the session's shells.
@@ -55,11 +57,12 @@ type shellDetailMsg struct {
 
 // bgSheet is the open Background dialog.
 type bgSheet struct {
-	cursor int
-	detail string // shell id whose page is open
-	single bool   // opened straight on the only shell's page
-	output *client.Shell
-	err    string // why the page or the list is not up to date
+	cursor  int
+	earlier bool   // what ended is listed too
+	detail  string // shell id whose page is open
+	single  bool   // opened straight on the only shell's page
+	output  *client.Shell
+	err     string // why the page or the list is not up to date
 }
 
 // shellPollEvery is how often running shells are polled.
@@ -72,17 +75,6 @@ func (m *model) backgroundShells() []client.Shell {
 	var out []client.Shell
 	for _, s := range m.shells {
 		if s.Background && s.State == "running" {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-// earlierShells is the ended background shells.
-func (m *model) earlierShells() []client.Shell {
-	var out []client.Shell
-	for _, s := range m.shells {
-		if s.Background && s.State != "running" {
 			out = append(out, s)
 		}
 	}
@@ -271,7 +263,7 @@ func (m *model) openBackground() tea.Cmd {
 	m.bgFocus = false
 	m.bg = &bgSheet{}
 	running := m.backgroundShells()
-	if len(running) == 1 && len(m.earlierShells()) == 0 {
+	if _, all, ended := m.bgRows(); len(running) == 1 && all == 1 && ended == 0 {
 		if running[0].Workflow != nil {
 			m.bg = nil
 			return m.openRuns(running[0].ID)
@@ -350,8 +342,87 @@ func (m *model) killShell(id string) tea.Cmd {
 	}
 }
 
-// bgRows is the list's rows: running shells, then the "Earlier" row.
-func (m *model) bgRows() []client.Shell { return m.backgroundShells() }
+// bgRow is a row of the list; one with neither is "Earlier in this session".
+type bgRow struct {
+	shell *client.Shell
+	agent *subagentEntry
+}
+
+// bgRows is the list: what runs, the "Earlier" row and, when that is open,
+// what ended, the last first. running is where the "Earlier" row is.
+func (m *model) bgRows() (rows []bgRow, running, ended int) {
+	var earlier []bgRow
+	for i := range m.shells {
+		s := &m.shells[i]
+		switch {
+		case !s.Background:
+		case s.State == "running":
+			rows = append(rows, bgRow{shell: s})
+		default:
+			earlier = append(earlier, bgRow{shell: s})
+		}
+	}
+	for i := range m.subagents {
+		a := &m.subagents[i]
+		switch {
+		case a.Script: // on its workflow's page
+		case a.live():
+			rows = append(rows, bgRow{agent: a})
+		default:
+			earlier = append(earlier, bgRow{agent: a})
+		}
+	}
+	running, ended = len(rows), len(earlier)
+	rows = append(rows, bgRow{})
+	if m.bg != nil && m.bg.earlier {
+		slices.Reverse(earlier)
+		rows = append(rows, earlier...)
+	}
+	return rows, running, ended
+}
+
+// openRow shows a row's output, run or conversation.
+func (m *model) openRow(r bgRow) tea.Cmd {
+	switch {
+	case r.agent != nil:
+		m.bg = nil
+		return m.viewAgent(*r.agent)
+	case r.shell == nil:
+		m.bg.earlier = !m.bg.earlier
+		return nil
+	case r.shell.Workflow != nil:
+		m.bg = nil
+		return m.openRuns(r.shell.ID)
+	}
+	m.bg.detail, m.bg.err = r.shell.ID, ""
+	return m.loadShellDetail(m.bg.detail)
+}
+
+// bgRowText is a row's words and what stands behind them.
+func bgRowText(r bgRow, now time.Time) (name, about string) {
+	if a := r.agent; a != nil {
+		about = strings.ToLower(string(a.State))
+		if a.live() && !a.Started.IsZero() {
+			about += " · " + shortDuration(now.Sub(a.Started))
+		}
+		return firstNonEmptyStr(a.Name, a.AgentID) + ": " + oneLine(a.Brief), "agent · " + about
+	}
+	s := r.shell
+	about = s.State
+	if s.State == "running" && !s.StartedAt.IsZero() {
+		about += " · " + shortDuration(now.Sub(s.StartedAt))
+	} else if s.ExitCode != nil && *s.ExitCode != 0 && !s.MCP {
+		about += fmt.Sprintf(" (exit code %d)", *s.ExitCode)
+	}
+	about += outsideNote(s.Unsandboxed, " · ")
+	switch {
+	case s.Workflow != nil:
+		return shownText(runLine(s, now)), "workflow · " + s.State
+	case s.MCP:
+		return oneLine(s.Title()), "MCP call · " + about
+	}
+	return oneLine(firstNonEmptyStr(s.Description, s.Command)), "shell · " + about
+}
 
 func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 	b := m.bg
@@ -365,8 +436,13 @@ func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 			b.detail, b.output, b.err = "", nil, ""
 		case "x":
 			id := b.detail
+			for i := range m.shells {
+				if m.shells[i].ID == id && m.shells[i].State != "running" {
+					return nil
+				}
+			}
 			b.detail, b.output, b.err = "", nil, ""
-			if len(m.backgroundShells()) <= 1 {
+			if _, running, _ := m.bgRows(); running <= 1 {
 				m.bg = nil
 			}
 			return m.killShell(id)
@@ -375,28 +451,32 @@ func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	}
-	rows := m.bgRows()
+	rows, _, _ := m.bgRows()
+	b.cursor = min(b.cursor, len(rows)-1)
+	page := m.bgRoom() - 1
 	switch key {
 	case "up":
 		if b.cursor > 0 {
 			b.cursor--
 		}
 	case "down":
-		if b.cursor < len(rows) {
-			b.cursor++
-		}
+		b.cursor = min(len(rows)-1, b.cursor+1)
+	case "pgup":
+		b.cursor = max(0, b.cursor-page)
+	case "pgdown":
+		b.cursor = min(len(rows)-1, b.cursor+page)
+	case "home":
+		b.cursor = 0
+	case "end":
+		b.cursor = len(rows) - 1
 	case "enter", " ", "right":
-		if b.cursor < len(rows) {
-			if rows[b.cursor].Workflow != nil {
-				m.bg = nil
-				return m.openRuns(rows[b.cursor].ID)
-			}
-			b.detail, b.err = rows[b.cursor].ID, ""
-			return m.loadShellDetail(b.detail)
-		}
+		return m.openRow(rows[b.cursor])
 	case "x":
-		if b.cursor < len(rows) {
-			return m.killShell(rows[b.cursor].ID)
+		switch r := rows[b.cursor]; {
+		case r.shell != nil && r.shell.State == "running":
+			return m.killShell(r.shell.ID)
+		case r.agent != nil && r.agent.live():
+			return m.stopAgent(*r.agent)
 		}
 	case "esc", "ctrl+c":
 		m.bg = nil
@@ -487,42 +567,58 @@ func (m *model) renderBackgroundSheet(width int) string {
 		out.WriteString("\n  " + st.dim.Render(hint) + "\n")
 		return out.String()
 	}
-	rows := m.bgRows()
+	rows, running, ended := m.bgRows()
+	b.cursor = min(b.cursor, len(rows)-1)
+	shells := len(m.backgroundShells())
 	out.WriteString("  " + st.bold.Render("Background") + "\n")
-	out.WriteString("  " + st.dim.Render(shellsLabel(len(rows), 0, m.runningRuns(), m.runningCalls())) + "\n\n")
+	if running > 0 {
+		out.WriteString("  " + st.dim.Render(shellsLabel(shells, running-shells, m.runningRuns(), m.runningCalls())) + "\n")
+	}
+	out.WriteString("\n")
 	if b.err != "" {
 		out.WriteString(errorRows(st, b.err, width) + "\n")
-	} else if len(rows) == 0 {
+	} else if running == 0 {
 		out.WriteString("  " + st.dim.Render("Nothing is running. ctrl+b moves a running command here.") + "\n\n")
 	}
-	cmdW := min(50, max(10, width-20))
-	for i, s := range rows {
-		on := i == b.cursor
-		prefix := "    "
-		name := truncate(s.Command, cmdW)
-		if s.Workflow != nil {
-			name = truncate(shownText(runLine(&s, time.Now())), cmdW)
-		}
-		pad := strings.Repeat(" ", max(0, cmdW-lipgloss.Width(name)))
-		if on {
-			prefix = "  " + st.cyan.Render("❯") + " "
-			name = st.cyan.Render(name)
-		}
-		out.WriteString(prefix + st.dim.Render("●") + " " + name + pad + "   " + st.dim.Render("running"+outsideNote(s.Unsandboxed, " · ")) + "\n")
+	line := cutLines(&out, "  ", max(10, width-4))
+	from, to := window(b.cursor, len(rows), m.bgRoom())
+	if from > 0 {
+		line(st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
 	}
-	earlier := fmt.Sprintf("Earlier in this session (%d)", len(m.earlierShells()))
-	if b.cursor == len(rows) {
-		out.WriteString("  " + st.cyan.Render("❯") + "   " + earlier + "\n")
-	} else {
-		out.WriteString("      " + earlier + "\n")
+	now := time.Now()
+	for i := from; i < to; i++ {
+		mark, name, about := "  ", fmt.Sprintf("Earlier in this session (%d)", ended), ""
+		if i != running {
+			name, about = bgRowText(rows[i], now)
+			aboutW := lipgloss.Width(about)
+			nameW := min(50, max(10, width-aboutW-12))
+			name = truncate(termtext.Printable(name), nameW)
+			about = strings.Repeat(" ", max(0, nameW-lipgloss.Width(name))) + "   " + st.dim.Render(termtext.Printable(about))
+		} else if b.earlier {
+			about = st.dim.Render(" · enter to hide")
+		}
+		if i == b.cursor {
+			mark, name = st.cyan.Render("❯")+" ", st.cyan.Render(name)
+		}
+		dot := st.dim.Render("●") + " "
+		if i == running {
+			dot = "  "
+		}
+		line(mark + dot + name + about)
 	}
-	hint := "↑/↓ to navigate · x to stop · enter to view · esc to close"
-	if b.cursor == len(rows) {
-		hint = "↑/↓ to navigate · esc to close"
+	if to < len(rows) {
+		line(st.dim.Render(fmt.Sprintf("  ↓ %d more", len(rows)-to)))
+	}
+	hint := "↑/↓ to navigate · enter to view · esc to close"
+	if b.cursor < running {
+		hint = "↑/↓ to navigate · x to stop · enter to view · esc to close"
 	}
 	out.WriteString("\n  " + st.dim.Render(hint) + "\n")
 	return out.String()
 }
+
+// bgRoom is how many rows of the list fit.
+func (m *model) bgRoom() int { return max(3, m.height-14) }
 
 // decodeArgsMap reads a tool call's arguments from an event: an object, or
 // JSON text.

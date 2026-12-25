@@ -1,0 +1,34 @@
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mRun this in the project:
+
+  ```sh
+  go test ./...
+  go build -o shop .
+  ```
+
+  And send this to the team:
+
+  > The build works again.
+  > Please pull.
+
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/copy [49m
+[38;5;245m  ⎿  Wrote 32 characters to[39m
+     [38;5;245m/tmp/onlybash-copy-3037200247.txt[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m   Status  [1;7m Config [0m  Usage   Stats
+
+  [38;5;245mSearch: [39mcaching▏
+
+  [38;5;37m❯[39m [38;5;37mPrompt caching:[39m
+      off[38;5;245m · set by your organization[39m
+
+  [38;5;245mPrompt caching is set by your organization (Managed[39m
+    [38;5;245msettings).[39m
+
+  [38;5;245menter to change · esc to end the search[39m
+

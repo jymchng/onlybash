@@ -182,3 +182,14 @@ func TestWorkflowRunKeys(t *testing.T) {
 	m.ranOnRun(runNoteMsg{run: "sh_1", err: fmt.Errorf("it cannot go on")})
 	see(true, "it cannot go on")
 }
+
+func TestFooterNamesALargeWorkflow(t *testing.T) {
+	m := newModel(plainOpts())
+	for _, large := range []bool{false, true} {
+		m.shells = []client.Shell{{ID: "s1", State: "running", Background: true, Workflow: &client.WorkflowRun{Name: "w", Large: large}}}
+		line := footerStatusText(footerState{Perm: m.opts.Permission, Shells: len(m.backgroundShells()), Workflows: m.runningRuns(), LargeRun: m.largeRun()})
+		if strings.Contains(line, "1 workflow · Large workflow (/workflows)") != large || !strings.Contains(line, "1 workflow") {
+			t.Errorf("large %v: %s", large, line)
+		}
+	}
+}

@@ -1,0 +1,36 @@
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · stand-in[39m
+[38;5;245m/tmp/project[39m
+
+[38;5;205m[48;5;236m❯ [39mclean up with a helper
+
+[38;5;205m[49m● [39mAgent[38;5;245m(Delete the old build)[39m
+  [38;5;245m⎿ [39m [38;5;245mBackgrounded agent (↓ to manage · ctrl+o to view)[39m
+[38;5;245mThought for 0s, ran 1 agent[39m
+
+[38;5;205m● [39mA helper is on it.
+
+[38;5;245m✻ Brewed for 0s · 360 tokens[39m
+
+[38;5;42m●[39m Agent "Delete the old build" finished[38;5;245m · 0s[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mThe helper could not run ./clean.sh all.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mPermissions[0m [1;7m Recently blocked [0m  Allow   Ask   Deny   Workspace   Auto mode
+  [38;5;245mTool calls refused in this conversation, newest first.[39m
+  [38;5;205m❯ Bash(./clean.sh all)[39m
+
+    ./clean.sh all
+    [38;5;245mSubagent cleaner · Auto mode: [Irreversible Local Destruction] It deletes the folder build,[39m
+    [38;5;245mwhich the session did not make.[39m
+  [38;5;245m↑/↓ to navigate · r to approve and retry · enter to approve for later · a to add an allow rule ·[39m
+  [38;5;245mesc to close[39m
+

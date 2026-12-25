@@ -67,7 +67,7 @@ func TestSettingsSheet(t *testing.T) {
 		}
 	}
 	m = pressKeys(t, m, kRight)
-	if v := m.View(); !strings.Contains(v, "Max output tokens:") || !strings.Contains(v, "onlybash config set") {
+	if v := m.View(); !strings.Contains(v, "Max output tokens:") || !strings.Contains(v, "type to search") {
 		t.Fatalf("config:\n%s", v)
 	}
 	m = pressKeys(t, m, kRight)

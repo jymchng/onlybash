@@ -13,7 +13,6 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -174,47 +173,4 @@ func (m *model) readAsides() tea.Cmd {
 		m.dropSuggestion()
 	}
 	return m.followFocus()
-}
-
-// asideSwitches are the settings behind both, with their keys in /config.
-var asideSwitches = map[string]struct {
-	setting, env, name string
-	on                 func(*Options) bool
-}{
-	"s": {"promptSuggestionEnabled", envvar.PromptSuggestion, "Prompt suggestions", func(o *Options) bool { return o.Suggestions }},
-	"r": {"awaySummaryEnabled", envvar.AwaySummary, "Session recap", func(o *Options) bool { return o.Recap }},
-}
-
-// saveAside writes a switch; a variable for tests.
-var saveAside = config.SetSetting
-
-// toggleAside is /config's switch for key.
-func (m *model) toggleAside(key string) tea.Cmd {
-	sw := asideSwitches[key]
-	was, value := sw.on(&m.opts), "true"
-	if was {
-		value = "false"
-	}
-	if err := saveAside(sw.setting, value); err != nil {
-		m.say(sw.name + " not saved: " + err.Error())
-		return nil
-	}
-	cmd := m.readAsides()
-	if sw.on(&m.opts) == was {
-		why := "another settings file sets it too, and counts more"
-		if envvar.Set(sw.env) {
-			why = sw.env + " is set, and counts more"
-		}
-		m.say(sw.name + " unchanged here: " + why)
-	}
-	return cmd
-}
-
-// asideState is a switch's row in /config.
-func (m *model) asideState(key string) [2]string {
-	state := "off"
-	if asideSwitches[key].on(&m.opts) {
-		state = "on"
-	}
-	return [2]string{asideSwitches[key].name, state + " · " + key + " to change"}
 }

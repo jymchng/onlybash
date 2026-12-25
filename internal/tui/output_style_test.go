@@ -40,7 +40,9 @@ func TestOutputStyleInTheApp(t *testing.T) {
 
 	key := func(k tea.KeyMsg) { m.handleInfoKey(k) }
 	m.openInfo("Config")
-	key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("o")})
+	m.View()
+	key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("output")})
+	key(tea.KeyMsg{Type: tea.KeyEnter})
 	if m.info != nil || !strings.Contains(said(), "✔ Concise") || m.input.Value() != "/output-style " {
 		t.Errorf("%v %q %s", m.info, m.input.Value(), said())
 	}
