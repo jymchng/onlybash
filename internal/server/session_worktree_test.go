@@ -199,3 +199,14 @@ func TestWorktreeRemoveHook(t *testing.T) {
 		})
 	}
 }
+
+// Removing the worktree a turn began in is no failure of /rewind.
+func TestRemoveWorktreeOfAnEarlierTurn(t *testing.T) {
+	h := treeHarness(t, toolCalls(`enter_worktree {"name":"try"}`), toolCalls(`exit_worktree {"action":"remove"}`))
+	id := h.turn("", "one", nil).SessionID
+	task := h.turn(id, "two", nil)
+	h.srv.executor.flushEvents(task.ID)
+	if ev := taskEvents(t, h.srv, task.ID, "snapshot.failed"); len(ev) != 0 || h.stored(id).Worktree != nil {
+		t.Errorf("%+v %s", ev, h.lastResults())
+	}
+}
