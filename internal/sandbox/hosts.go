@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -108,7 +109,7 @@ func (p *proxy) refusedHosts() []string {
 func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	tunnel := r.Method == http.MethodConnect
 	if tunnel {
-		w.Header().Set("Connection", "close") // of an answer that refuses
+		calls.SetHeader(w.Header(), "Connection", "close") // of an answer that refuses
 	}
 	target, port := r.URL.Host, "80"
 	if tunnel {
@@ -270,7 +271,7 @@ func (p *proxy) connect(ctx context.Context, addr string) (net.Conn, error) {
 	req := &http.Request{Method: http.MethodConnect, URL: &url.URL{Opaque: addr}, Host: addr, Header: http.Header{}}
 	if u := via.User; u != nil {
 		pass, _ := u.Password()
-		req.Header.Set("Proxy-Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(u.Username()+":"+pass)))
+		calls.SetHeader(req.Header, "Proxy-Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(u.Username()+":"+pass)))
 	}
 	_ = c.SetDeadline(time.Now().Add(30 * time.Second))
 	if err = req.Write(c); err == nil {
