@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -185,5 +186,58 @@ func TestApprovalBeforeTurnEvents(t *testing.T) {
 		if v := eventVersion(event); v != 6 {
 			t.Errorf("%s: %d", event, v)
 		}
+	}
+}
+
+// The hook events about files and worktrees: input, answers, and which folder
+// a WorktreeCreate hook may name.
+func TestFileEvents(t *testing.T) {
+	w := newWorld(t)
+	file := filepath.Join(w.home, "in.json")
+	r := w.ready(hook(FileChanged, ".envrc|.env", command(`cat > '`+file+`'; echo '{"hookSpecificOutput":{"hookEventName":"FileChanged","watchPaths":["/a","/b"]}}'`)))
+	if got := r.WatchList(); len(got) != 2 || filepath.Base(got[0]) != ".envrc" || filepath.Base(got[1]) != ".env" {
+		t.Errorf("watched: %v", got)
+	}
+	var l log
+	out := r.Run(context.Background(), Request{Event: FileChanged, Kind: ".env", More: map[string]any{"file_path": "/p/.env", "event": "add"}}, l.emit)
+	if out.Watch == nil || len(*out.Watch) != 2 {
+		t.Errorf("%+v %v", out, l.events)
+	}
+	if data, _ := os.ReadFile(file); !strings.Contains(string(data), `"event":"add"`) || !strings.Contains(string(data), `"file_path":"/p/.env"`) {
+		t.Errorf("%s", data)
+	}
+	if r.Matches(FileChanged, "other", nil) {
+		t.Error("another file's change runs it")
+	}
+	r = newWorld(t).ready(hook(ConfigChange, "user_settings", command("echo no >&2; exit 2")))
+	if out := r.Run(context.Background(), Request{Event: ConfigChange, Kind: "user_settings"}, l.emit); out.Decision != Block {
+		t.Errorf("%+v", out)
+	}
+}
+
+func TestMakeWorktree(t *testing.T) {
+	for name, c := range map[string]struct{ cmd, want, err string }{
+		"last line":     {`mkdir -p made; echo banner; printf '\033[1m%s\033[0m\n' "$PWD/made"`, "made", ""},
+		"relative":      {"mkdir -p sub/made; echo ./sub/../sub/made", "sub/made", ""},
+		"nothing said":  {"true", "", "did not print"},
+		"exit code":     {"echo no space >&2; exit 1", "", "no space"},
+		"exit code two": {"echo not now >&2; exit 2", "", "not now"},
+		"no folder":     {`echo "$PWD/none"`, "", "not a folder"},
+		"dots":          {`mkdir -p made; echo "$PWD/made/../made"`, "", "may not have"},
+		"link":          {`mkdir -p "$HOME/out/x"; ln -sfn "$HOME/out" link; echo "$PWD/link/x"`, "", "is a link"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			r := w.ready(hook(WorktreeCreate, "", command(c.cmd)))
+			var l log
+			path, ok, err := r.MakeWorktree(context.Background(), Request{}, "agent-1", r.cwd, l.emit)
+			if !ok || c.err == "" && (err != nil || path != filepath.Join(r.cwd, c.want)) || c.err != "" && (err == nil || !strings.Contains(err.Error(), c.err)) {
+				t.Errorf("%q %v %v %v", path, ok, err, l.events)
+			}
+		})
+	}
+	w := newWorld(t)
+	if _, ok, err := w.ready(hook(Stop, "", command("true"))).MakeWorktree(context.Background(), Request{}, "x", "", (&log{}).emit); ok || err != nil {
+		t.Error("without a hook git makes it", ok, err)
 	}
 }

@@ -213,6 +213,10 @@ func (c *conn) progress(params json.RawMessage) {
 	c.mu.Unlock()
 }
 
+// firstWait is how long a new server has to begin its reading; tests
+// shorten it.
+var firstWait = 1500 * time.Millisecond
+
 // settled waits until the server has read the project, as far as it says: an
 // answer from before would leave out places without a word. false means that
 // it may not have.
@@ -222,7 +226,7 @@ func (c *conn) settled(ctx context.Context) bool {
 	}
 	wait := 300 * time.Millisecond // it begins, or begins the next thing
 	if !c.asked.Load() {
-		wait = 1500 * time.Millisecond
+		wait = firstWait
 	}
 	idle := time.Now()
 	for end := idle.Add(20 * time.Second); time.Now().Before(end); {

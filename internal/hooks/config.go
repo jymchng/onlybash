@@ -46,8 +46,12 @@ const (
 	PostModelSwitch = "PostModelSwitch"
 	TaskCreated     = "TaskCreated"
 	TaskCompleted   = "TaskCompleted"
-	// CwdChanged is known and never happens: see parseHandler.
-	CwdChanged = "CwdChanged"
+	FileChanged     = "FileChanged"
+	ConfigChange    = "ConfigChange"
+	WorktreeCreate  = "WorktreeCreate"
+	// These are known and never happen: see parseHandler.
+	CwdChanged     = "CwdChanged"
+	WorktreeRemove = "WorktreeRemove"
 )
 
 var supportedEvents = map[string]bool{
@@ -56,6 +60,7 @@ var supportedEvents = map[string]bool{
 	SessionStart: true, SessionEnd: true, PreCompact: true, Notification: true, StopFailure: true,
 	SubagentStart: true, PostCompact: true, PermissionDenied: true, InstructionsLoaded: true, UserPromptExpansion: true,
 	PostToolBatch: true, Interrupt: true, PreModelSwitch: true, PostModelSwitch: true, TaskCreated: true, TaskCompleted: true,
+	FileChanged: true, ConfigChange: true, WorktreeCreate: true,
 	Setup: true,
 }
 
@@ -86,6 +91,8 @@ func (h Handler) newKind() string {
 // (contentHash): an older approval does not cover them.
 func eventVersion(event string) int {
 	switch {
+	case event == FileChanged || event == ConfigChange || event == WorktreeCreate:
+		return 8
 	case event == Setup:
 		return 7
 	case event == PostToolBatch || event == Interrupt || event == PreModelSwitch || event == PostModelSwitch || event == TaskCreated || event == TaskCompleted:
@@ -105,7 +112,7 @@ func eventVersion(event string) int {
 // PreCompact can stop anything.
 func sessionEvent(event string) bool {
 	switch event {
-	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure, SubagentStart, PostCompact, InstructionsLoaded, Interrupt, PostModelSwitch, Setup:
+	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure, SubagentStart, PostCompact, InstructionsLoaded, Interrupt, PostModelSwitch, Setup, FileChanged:
 		return true
 	}
 	return false
@@ -113,7 +120,7 @@ func sessionEvent(event string) bool {
 
 // kindEvent reports whether the matcher is tested against Request.Kind.
 func kindEvent(event string) bool {
-	return sessionEvent(event) || event == SubagentStop || event == UserPromptExpansion || event == PreModelSwitch
+	return sessionEvent(event) || event == SubagentStop || event == UserPromptExpansion || event == PreModelSwitch || event == ConfigChange
 }
 
 func toolEvent(event string) bool {
@@ -214,7 +221,7 @@ func (h Handler) timeout() time.Duration {
 
 // failsClosed reports whether a failure of this handler refuses the action.
 func (h Handler) failsClosed() bool {
-	return h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async
+	return h.Event == WorktreeCreate || h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async
 }
 
 // canonical re-encodes JSON compactly with sorted keys, the form that is
@@ -328,6 +335,10 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	switch {
 	case event == CwdChanged:
 		set(StateUnsupported, "it never happens: OnlyBash starts every command in the project's folder")
+	case event == WorktreeRemove:
+		set(StateUnsupported, "it never happens: OnlyBash removes only worktrees that it made itself with git")
+	case event == WorktreeCreate && h.Async:
+		set(StateInvalid, "a WorktreeCreate hook must say where the worktree is, so it cannot be async")
 	case !supportedEvents[event]:
 		set(StateUnsupported, "OnlyBash has no %s event", event)
 	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP:

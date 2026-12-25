@@ -2,14 +2,17 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -48,6 +51,28 @@ func joinWorktreeValue(args []string) []string {
 }
 
 var worktreeNameRE = lazyregexp.New(`^[A-Za-z0-9._-]{1,64}$`)
+
+// hookedWorktree has an approved WorktreeCreate hook make the worktree; ok is
+// false when there is none. warn says that one waits for an approval.
+func hookedWorktree(ctx context.Context, dir, name string, set *hooks.Set, env map[string]string) (path string, ok bool, warn string, err error) {
+	if name == "" {
+		name = fmt.Sprintf("wt-%06x", rand.IntN(1<<24))
+	}
+	if !worktreeNameRE.MatchString(name) || strings.Trim(name, ".") == "" {
+		return "", false, "", nil // createWorktree says so
+	}
+	for _, src := range set.Sources {
+		if src.Status != hooks.StatusApproved && src.Status != hooks.StatusDenied && src.Status != hooks.StatusDisabled &&
+			slices.ContainsFunc(src.Handlers, func(h hooks.Handler) bool { return h.Event == hooks.WorktreeCreate }) {
+			warn = "A WorktreeCreate hook in " + src.Label() + " was not run: " + hooks.HowTo(src)
+		}
+	}
+	run := hooks.NewRunner(set, dir, func(string, string, json.RawMessage) bool { return true })
+	run.Env = env
+	top, _ := gitOut(ctx, dir, "rev-parse", "--show-toplevel")
+	path, ok, err = run.MakeWorktree(ctx, hooks.Request{}, name, top, func(string, map[string]any) {})
+	return path, ok, warn, err
+}
 
 // createWorktree makes (or reuses) <repo>/.onlybash/worktrees/<name> on
 // branch worktree-<name> from HEAD, as Claude Code's --worktree does under

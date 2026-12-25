@@ -23,6 +23,7 @@ func TestMain(m *testing.M) {
 		serve(os.Stdin, os.Stdout)
 		return
 	}
+	firstWait = 300 * time.Millisecond
 	os.Exit(m.Run())
 }
 

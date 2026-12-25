@@ -561,9 +561,26 @@ func (e *Executor) skillModel(ctx context.Context, task *core.Task, session *cor
 	return &a
 }
 
+// familyModel is the model that ANTHROPIC_DEFAULT_HAIKU_MODEL and its like
+// name for a Claude family, "" without one. As ANTHROPIC_MODEL, they are about
+// the anthropic provider.
+func familyModel(cfg *config.Config, provider, want string) string {
+	family := strings.ToUpper(want)
+	if !slices.Contains([]string{"HAIKU", "SONNET", "OPUS", "FABLE"}, family) {
+		return ""
+	}
+	if key, _, _ := cfg.LookupProvider(firstNonEmpty(provider, cfg.Provider)); key != "anthropic" {
+		return ""
+	}
+	return envvar.Get("ANTHROPIC_DEFAULT_" + family + "_MODEL")
+}
+
 // offered finds a model that a person could choose in /model for provider: its
 // id, or for a Claude family ("haiku") the newest of it. "" when there is none.
 func (p *providerSet) offered(ctx context.Context, cfg *config.Config, provider, want string) string {
+	if to := familyModel(cfg, provider, want); to != "" {
+		return to
+	}
 	found, newest := "", 0
 	for _, id := range p.entry(ctx, cfg, firstNonEmpty(provider, cfg.Provider)).Models {
 		if id == want {

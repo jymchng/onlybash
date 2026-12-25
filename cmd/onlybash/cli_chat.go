@@ -153,6 +153,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	var defMode, defPerm, notifChannel, editorMode string
 	var noBypass, noAuto, axSetting, reduceMotion, noLocal bool
 	var vimRemaps map[string]string
+	var announcements []string
+	var ignoredFiles bool
+	var suggestFiles *config.StatusLine
 	var statusLine config.StatusLine
 	var screen *config.Settings
 	// The settings files say these; --settings says them again, on top.
@@ -176,6 +179,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
 			statusLine = *st.StatusLine
 		}
+		suggestFiles = st.FileSuggestion
+		announcements, ignoredFiles = st.CompanyAnnouncements, st.RespectGitignore != nil && !*st.RespectGitignore
 		editorMode, vimRemaps = st.EditorMode, st.VimInsertModeRemaps
 		if st.Permissions != nil {
 			// permissions.defaultMode and disableBypassPermissionsMode, as Claude Code.
@@ -235,6 +240,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	if given.safe = given.safe || !background && envvar.Truthy(envvar.SafeMode); given.safe {
 		statusLine = managedStatusLine()
+		suggestFiles = config.ManagedOnly().FileSuggestion
 	}
 	if problem = given.check(printResult, outputFormat); problem != nil {
 		return fail(stderr, problem)
@@ -528,20 +534,45 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		ws, _ = os.Getwd()
 	}
 	var inWorktree *tui.StatusWorktree
+	hooked := false // a hook made the worktree, so it can be any folder
 	if worktree.set {
-		path, err := createWorktree(ctx, ws, worktree.name)
-		if err != nil {
+		var path, note string
+		var env map[string]string
+		if flagSettings != nil {
+			env = flagSettings.Env
+		}
+		var sources []string // the names were checked above; "," is none of them
+		for _, s := range strings.Split(settingSources, ",") {
+			if s = strings.TrimSpace(s); s != "" {
+				sources = append(sources, s)
+			}
+		}
+		if len(sources) == 0 && settingSources != "" {
+			sources = []string{"none"}
+		}
+		if path, hooked, note, err = hookedWorktree(ctx, ws, worktree.name, hooks.Load(ws, sources, flagSettings), env); err != nil {
 			return fail(stderr, err)
+		}
+		if note != "" {
+			say(stderr, "⚠ %s\n", note)
+		}
+		if !hooked {
+			if path, err = createWorktree(ctx, ws, worktree.name); err != nil {
+				return fail(stderr, err)
+			}
 		}
 		name := filepath.Base(path)
 		inWorktree = &tui.StatusWorktree{Name: name, Path: path, Branch: "worktree-" + name, OriginalCwd: ws}
+		if hooked {
+			inWorktree.Branch, _ = gitOut(ctx, path, "branch", "--show-current")
+		}
 		inWorktree.OriginalBranch, _ = gitOut(ctx, ws, "branch", "--show-current")
 		if err := os.Chdir(path); err != nil {
 			return fail(stderr, err)
 		}
 		ws = path
 	}
-	if wd, err := os.Getwd(); err == nil && pin.Resolved(wd) != pin.Resolved(ws) {
+	if wd, err := os.Getwd(); err == nil && (hooked || pin.Resolved(wd) != pin.Resolved(ws)) {
 		// The permissions and MCP servers are this folder's.
 		if background || !printResult && !cf.json && onTerminal(stdout) {
 			ok, done := askAbout(ws, background, stdout, stderr)
@@ -990,6 +1021,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		PipedInput:           piped,
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
+		Announcements:        announcements,
+		MentionIgnored:       ignoredFiles,
+		FileSuggestion:       suggestFiles.Run(),
 		StatusLine:           statusLine,
 		Screen:               screen,
 		Worktree:             inWorktree,
