@@ -12,21 +12,30 @@
 
 ```
 feat/x ──┐
-feat/y ──┼──▶ dev ──▶ main ──(tag vA.B.C)──▶ release workflow
+feat/y ──┼──▶ dev ──▶ main ──(CI green)──▶ tag vA.B.C and binaries
 feat/z ──┘
 ```
 
-1. Each agent works in its own worktree on a `feat/*` branch and commits
-   regularly (small, focused commits with a conventional prefix:
-   `feat:`, `fix:`, `docs:`, `test:`, `chore:`).
-2. When an agent finishes, it pushes its branch and reports. The orchestrator
-   merges it into `dev` (squash or merge commit, review-first).
-3. `dev` must be green: `go build ./...`, `go vet ./...`, `go test -race ./...`.
-4. The orchestrator opens/merges `dev` → `main`. Full CI runs on `main`.
-5. When CI on `main` passes, CI computes the next semantic version from the
-   commits since the last tag and pushes `vA.B.C`.
-6. The tag triggers the release workflow: cross-compiled binaries, checksums and
-   a GitHub release.
+1. Each change has a branch and a worktree of its own, made from `dev`. Commits
+   are small, with a prefix: `feat:`, `fix:`, `docs:`, `test:`, `chore:`.
+2. It becomes one pull request to `dev`, with its tests, documents and changelog
+   entry. It has to work alone: no long chains of branches that wait for each other.
+3. It is merged by itself as soon as `Verify` is green.
+4. `dev` goes to `main` as a release after about four changes or two hours,
+   whichever comes first. A fix for safety goes at once.
+5. When `Verify` on `main` is green, the same workflow computes the next version,
+   pushes the tag `vA.B.C` and publishes the binaries.
+
+### A release
+
+```sh
+git switch -c release-vA.B.C origin/dev
+scripts/changelog-cut.sh        # moves the Unreleased entries under the next version
+git commit -am "docs: changelog for vA.B.C"
+```
+
+Merge that branch into `dev`, then `dev` into `main`, each with a pull request.
+Without the first step the release notes come from the git log.
 
 ## Versioning
 
@@ -46,9 +55,11 @@ the `BREAKING CHANGE:` footer explicitly when you mean it.
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests.
 Three jobs run at the same time: the checks with the benchmarks, the model gate
 and the e2e tests; the tests with `-race` and Postgres; and the binary's size
-with the cross-compile of the release targets. The `Verify` job then fails unless all three succeeded; wait for that
-one before merging. The release job on `main` waits for it too. A new part goes
-into the `needs` of `verify`. Together they check:
+with the cross-compile of the release targets. The `Verify` job then fails unless
+all three succeeded; wait for that one before merging. The release job on `main`
+waits for it too. A new part goes into the `needs` of `verify`. A fourth job runs
+the tests on Windows; `Verify` does not wait for it, so look at it yourself.
+A push to `dev` is not tested again. Together they check:
 
 * `gofmt -l` must be empty.
 * `go vet ./...`.
@@ -70,11 +81,10 @@ and release. `ci.yml` still compiles for both kinds of Mac, and a release has
 their files, but nothing runs there: a change to code that only macOS uses
 needs a try on a Mac by hand.
 
-`.github/workflows/release.yml` runs on `v*` tags:
-
-* Builds linux/darwin/windows for amd64 and arm64.
-* Emits `onlybash_<version>_<os>_<arch>.tar.gz` / `.zip` plus `checksums.txt`.
-* Creates the GitHub release with generated notes.
+The release has builds for linux, darwin and windows, each for amd64 and arm64, as
+`onlybash_<version>_<os>_<arch>.tar.gz` or `.zip`, with `checksums.txt`. Its notes are
+the version's section of `CHANGELOG.md`. `.github/workflows/release.yml` does the same
+for a `v*` tag that a person pushes.
 
 ## Local gate before pushing
 
@@ -127,10 +137,5 @@ func TestTerminalHelp(t *testing.T) {
 
 ## Agent orchestration notes
 
-* Each implementation agent gets its own `git worktree` (see
-  `EnterWorktree`) rooted at a `feat/*` branch. Agents commit to their own
-  branch and never touch `dev` or `main`.
-* The orchestrator is the only writer to `dev` and `main`.
-* Run `make lint test e2e gate` before merging any branch into `dev`.
-* After `dev` → `main` merges and CI is green, the tag job pushes `vA.B.C`;
-  `release.yml` then publishes binaries.
+* Each agent has its own `git worktree` and branch, and never touches `dev` or `main`.
+* The orchestrator is the only one that merges into `dev` and `main`.

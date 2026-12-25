@@ -41,17 +41,22 @@ durability. The model owns strategy. No layer prescribes a workflow.
 | Package | Responsibility |
 | --- | --- |
 | `internal/core` | Domain model: agent, session, task, states, AMP envelope. |
-| `internal/model` | Model provider abstraction (Anthropic, OpenAI-compatible, fake). |
-| `internal/runtime` | Model loop, Bash tool, workspace, transcript, meter, checkpoints. |
-| `internal/sandbox` | Execution isolation: local process or Docker. |
+| `internal/model` | Model provider abstraction (Anthropic, OpenAI-compatible, ChatGPT, fake). |
+| `internal/runtime` | Model loop, tools, permission rules, workspace, transcript, meter, checkpoints. |
+| `internal/sandbox` | Execution: local process, local process confined by the kernel (PRD-060), or Docker. |
 | `internal/fabric` | DASF: registry, transports, at-least-once routing, heartbeats. |
 | `internal/workflow` | Workflow runs (PRD-018): phases as tasks on one session, per-task turn tools, the driver; `goalflow` is goal-max's state machine, tools and goal list; `script` runs a JavaScript workflow in a process of its own (`script/engine`, PRD-081). |
 | `internal/snapshot` | File snapshots per turn in a private git repository per project, and restoring them (PRD-059). Never writes the project's `.git`. |
 | `internal/store` | Persistence interface + memory and PostgreSQL implementations; the per-user daemon keeps each session's events in `$ONLYBASH_DATA_DIR/sessions/<id>/events.jsonl` with a bounded stream-frame tail (PRD-029). |
 | `internal/api` | HTTP/JSON Agent API, SSE event stream, auth, error model. |
-| `internal/config` | Environment/flag configuration. |
+| `internal/server` | Assembles the rest: executor, delegation, spawned sessions, schedules, hooks, cleanup. |
+| `internal/config` | Settings files, environment, providers. `internal/envvar` lists every variable. |
+| `internal/daemon` | The per-user daemon: lock file, control key, saved state. |
+| `internal/hooks`, `internal/skills`, `internal/plugins`, `internal/mcp`, `internal/agentdefs` | Hooks, skills and commands, plugins, MCP servers, agent files. |
+| `internal/remote`, `internal/ctlsock` | Sessions on other machines; the control socket of each session. |
+| `internal/client` | Typed HTTP client that the CLI and the TUI use. |
 | `internal/tui` | Interactive terminal client styled after Claude Code. |
-| `cmd/onlybash` | Single binary: `server`, `run`, `chat`, `agent`, `task`, `session`. |
+| `cmd/onlybash` | Single binary: the terminal client, the server and every subcommand ([reference.md](reference.md)). |
 
 ## Key invariants
 
@@ -63,9 +68,9 @@ migrate.
 **Autonomy is bounded by infrastructure, not by prompting.** The model may pick
 tools, write scripts, choose timeouts and prune its transcript. It cannot exceed
 CPU/memory limits, reach the network when disabled, or spend past its budget.
-The Docker executor still confines paths to the workspace; the local executor
-no longer scans bash commands for host paths (only the working directory is
-confined, unless bypass permissions mode or `AllowHostFS` lifts it). Those are enforced by the executor and the meter.
+The Docker executor confines paths to the workspace. The local executor does not,
+unless the [command sandbox](configuration.md#command-sandbox) is on: then the kernel
+limits where a command may write and whether it has a network.
 
 **Memory is not operational state.** `transcript.json` is model-editable working
 memory. Task state, permissions, checkpoints and artifact references live in the
@@ -83,9 +88,9 @@ references and checksums.
 
 **Delegation only narrows.** A subagent spawned by the `task` tool is a clone of
 its parent with an unlimited run (`Unlimited: true`, all run limits `0`), its
-own task, session and workspace, and a `maxDelegationDepth` cap on recursion.
-It never inherits the parent's transcript, credentials or permissions,
-but it does inherit its restrictions: `--disallowedTools`, `--tools`,
+own task and session, in a git project its own worktree, and a cap on recursion.
+It does not see the parent's transcript, and it inherits its restrictions: the
+permission mode, `--disallowedTools`, `--tools`,
 `--bare`, `--setting-sources`, the MCP selection and a workflow phase's
 permission ceiling bind the child too
 (`internal/server/delegator.go`, limits in `docs/configuration.md`).
@@ -107,7 +112,7 @@ edges; both the API and runtime validate through it.
 ```
 build system prompt (environment, tools, context, resources)
   └─▶ transcript.json (editable)  ──▶ model turn
-                                   ──▶ tool calls: bash / read / write / edit / task
+                                   ──▶ tool calls: bash, task, web_search, …
                                    ──▶ results appended to transcript
                                    ──▶ meter updated, budget checked
                                    ──▶ checkpoint persisted
@@ -122,24 +127,27 @@ model decides everything else. [prompts.md](prompts.md) lists every prompt.
 
 | Mode | What changes |
 | --- | --- |
-| `guided` | More explicit system guidance, smaller default timeouts, approval on sensitive commands. |
+| `guided` | More explicit system guidance, a `finish` tool, smaller default timeouts. |
 | `adaptive` | Model chooses tools and workflow within limits. |
 | `autonomous` | Full control of execution order, context pruning and delegation. |
 
 The same external API serves all three; only the runtime's scaffolding differs.
+What needs a person's yes is decided by the [permission mode](configuration.md#permissions),
+not by this.
 
 ## Security boundaries
 
-* Per-session workspace directory. The local executor confines the working
-  directory to it but does not scan bash command arguments for host paths;
-  bypass permissions mode lifts the directory confinement. The Docker executor
-  confines paths to the workspace.
+* Permission rules, permission modes, hooks and folder trust, checked before each
+  tool call.
+* The command sandbox of the local executor, off by default (Linux).
+* Per-session workspace directory. The Docker executor confines paths to it. In the
+  per-user daemon commands run in the project's folder and can reach what you can.
 * Docker executor with CPU, memory and PID limits, network on/off.
-* Environment allow-list; no inherited credentials.
+* Commands see the environment without credentials
+  ([which](configuration.md#what-commands-see-of-your-environment)).
 * Token, cost, runtime and turn budgets enforced by the meter.
 * Delegation grants no inherited privileges — a child session gets its own
   scoped agent configuration.
-* Approval gates for sensitive actions (default: sensitive).
 * Every state change is recorded as an event for audit.
 
 See [api.md](api.md) for the HTTP surface and [protocol.md](protocol.md) for the
@@ -193,7 +201,7 @@ context; the runtime stops at the next safe point and the task ends
 
 | Failure | Behaviour |
 | --- | --- |
-| Model provider error | Task `FAILED` with the provider error; retries happen inside the provider for 429/5xx. |
+| Model provider error | Task `FAILED` with the provider error; retries for 429, 5xx and broken connections happen before that, in the provider. [`fallbackModel`](configuration.md#when-the-model-is-not-available-fallbackmodel) may take over. |
 | Budget exceeded | Run stops; task `FAILED` with `budget exceeded`; the partial transcript and checkpoint remain. |
 | Sandbox timeout | Tool result reports the timeout; the model may choose to retry, background the work, or change approach. |
 | Approval denied | Tool result explains the denial; the run continues so the model can adapt. |
