@@ -35,7 +35,10 @@ type (
 	}
 	statusDueMsg   struct{ change int }
 	statusTimerMsg struct{ timer int }
-	statusPRMsg    struct{ pr map[string]any }
+	statusPRMsg    struct {
+		pr   map[string]any
+		hint string
+	}
 )
 
 // statusState is what the status line keeps between the runs of its command.
@@ -48,6 +51,7 @@ type statusState struct {
 	diff               *statusDiff
 	pr                 map[string]any
 	prAt               time.Time
+	prHint             string             // what is missing to know the pull request
 	last               map[string]float64 // the last answer's tokens
 }
 
@@ -275,7 +279,7 @@ func (m *model) statusMessage(msg tea.Msg) tea.Cmd {
 		}
 	case statusPRMsg:
 		same := reflect.DeepEqual(m.status.pr, msg.pr)
-		if m.status.pr = msg.pr; !same {
+		if m.status.pr, m.status.prHint = msg.pr, msg.hint; !same {
 			return m.statusLineSoon()
 		}
 	case statusLineMsg:
@@ -283,10 +287,6 @@ func (m *model) statusMessage(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		m.statusText, m.status.git, m.status.diff = msg.text, msg.git, msg.diff
-		if msg.git != nil && msg.git.repo != nil && time.Since(m.status.prAt) > time.Minute {
-			m.status.prAt = time.Now()
-			return askPR
-		}
 	}
 	return nil
 }
@@ -332,38 +332,6 @@ func repoOf(remote string) map[string]any {
 		return nil
 	}
 	return map[string]any{"host": host, "owner": name[:i], "name": name[i+1:]}
-}
-
-// askPR asks gh, where there is one, for the branch's open pull request.
-func askPR() tea.Msg {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "gh", "pr", "view", "--json", "number,url,state,isDraft,reviewDecision")
-	cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1")
-	out, err := cmd.Output()
-	if err != nil {
-		return statusPRMsg{}
-	}
-	return statusPRMsg{openPR(out)}
-}
-
-func openPR(out []byte) map[string]any {
-	var pr struct {
-		Number                     int
-		URL, State, ReviewDecision string
-		IsDraft                    bool
-	}
-	if json.Unmarshal(out, &pr) != nil || pr.State != "OPEN" {
-		return nil
-	}
-	state := "pending"
-	switch {
-	case pr.IsDraft:
-		state = "draft"
-	case pr.ReviewDecision == "APPROVED" || pr.ReviewDecision == "CHANGES_REQUESTED":
-		state = strings.ToLower(pr.ReviewDecision)
-	}
-	return map[string]any{"number": pr.Number, "url": pr.URL, "review_state": state}
 }
 
 // statusLineCommand runs /statusline [command|off]: it shows the status

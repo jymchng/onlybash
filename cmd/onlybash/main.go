@@ -9,6 +9,8 @@ import (
 
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
+	"github.com/jymchng/onlybash/internal/workflow/script"
+	"github.com/jymchng/onlybash/internal/workflow/script/engine"
 )
 
 // Build metadata, injected via -ldflags.
@@ -22,6 +24,10 @@ func main() {
 	// Before anything else: this process is about to confine itself.
 	if len(os.Args) > 1 && os.Args[1] == sandbox.HelperArg {
 		os.Exit(sandbox.RunHelper(os.Args[2:]))
+	}
+	// This process only runs a workflow's script (PRD-081).
+	if len(os.Args) == 2 && os.Args[1] == script.EngineArg {
+		os.Exit(engine.Main(os.Stdin, os.Stdout))
 	}
 	os.Exit(runCLI(os.Args[1:], termtext.Terminal(os.Stdout), termtext.Terminal(os.Stderr)))
 }

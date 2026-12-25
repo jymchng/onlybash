@@ -36,6 +36,8 @@ func (m *model) handleNote(n client.Notification) tea.Cmd {
 			return m.loadTeamTasks()
 		}
 		return nil
+	case "schedule.changed":
+		return m.loadReminders()
 	case "session.viewers":
 		return m.applyViewers(n)
 	case "task.changed", "session.changed":

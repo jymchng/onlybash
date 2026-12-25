@@ -221,6 +221,7 @@ func TestOpenAIUsageCacheAccounting(t *testing.T) {
 		{"openai cached", `{"prompt_tokens":1000,"completion_tokens":20,"prompt_tokens_details":{"cached_tokens":900}}`, 100, 20, 900, 0},
 		{"deepseek hit tokens", `{"prompt_tokens":1000,"completion_tokens":20,"prompt_cache_hit_tokens":800,"prompt_cache_miss_tokens":200}`, 200, 20, 800, 0},
 		{"gateway read and write", `{"prompt_tokens":1000,"completion_tokens":20,"cache_read_input_tokens":700,"cache_creation_input_tokens":100}`, 200, 20, 700, 100},
+		{"openrouter read and write", `{"prompt_tokens":1000,"completion_tokens":20,"prompt_tokens_details":{"cached_tokens":700,"cache_write_tokens":100}}`, 200, 20, 700, 100},
 		{"input tokens details", `{"prompt_tokens":500,"completion_tokens":10,"input_tokens_details":{"cached_tokens":400}}`, 100, 10, 400, 0},
 		{"cache read detail", `{"prompt_tokens":500,"completion_tokens":10,"cache_read_input_tokens_detail":250}`, 250, 10, 250, 0},
 	}

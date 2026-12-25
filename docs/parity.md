@@ -69,20 +69,20 @@ Cards and the names P11 to P24 are explained under
 | `/goal` | same | [Working with a goal](tui.md#working-with-a-goal); `/goal-max` is OnlyBash's own |
 | `/help` | same | |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
-| `/ide` | missing | P23 |
+| `/ide` | missing | it needs Claude Code's own extension in the editor |
 | `/import` | missing | files of Codex and `AGENTS.md` are read as they are; P24 |
 | `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form |
 | `/insights` | missing | `/usage` has the spending; P24 |
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) |
 | `/list-agents`, `/peers` | same | `internal/tui/list_agents.go` |
 | `/login`, `/logout` | missing | `onlybash auth login` and `logout` in a shell |
-| `/loop` | missing | `/schedule add` starts a new session each time instead; P13 |
+| `/loop` | same | with an interval, at the model's own pace, or without a prompt (`loop.md` or the built-in one). `/schedule add` is for prompts that run in a new session |
 | `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does |
 | `/memory` | same | also shows imports, sizes and what was left out |
 | `/model` | partly | saves for new sessions, Tab for this one; no effort slider in it |
 | `/notifications` | missing | P24 |
 | `/output-style` | same | [output-styles.md](output-styles.md) |
-| `/permissions`, `/allowed-tools` | partly | shows, adds and removes rules; no list of recent denials of auto mode, no folders |
+| `/permissions`, `/allowed-tools` | same | the tabs Recently blocked, Allow, Ask, Deny, Workspace and Auto mode; a blocked command can be allowed once or get a rule (`internal/tui/auto_rules_tab_test.go`, [PRD-076](prds/076-allow-what-auto-mode-blocked.md)) |
 | `/plan` | partly | mode, description and view; no sidebar |
 | `/plugin` | partly | list, install, enable, disable, uninstall; what is not supported is under [Plugins](#plugins) |
 | `/recap` | partly | on demand; not by itself after an absence |
@@ -149,7 +149,7 @@ prints `usage: onlybash root`; card 401.
 | `--forward-subagent-text` | partly | no thinking blocks; without the flag nothing of a subagent is printed, in Claude Code its tool calls are (`internal/tui/print_forward_test.go`) |
 | `--include-hook-events` | partly | no `hook_progress`; `Notification`, `SessionEnd` and hooks of subagents are not in it (`internal/server/run_flags_test.go`) |
 | `--prompt-suggestions` | missing | |
-| `--from-pr` | missing | P23 |
+| `--from-pr` | same | [Pull requests](tui.md#pull-requests); a push is looked up once, not again after later commands (`cmd/onlybash/resume_scale_test.go`) |
 | `--ide` | missing | P23 |
 | `--init`, `--init-only`, `--maintenance` | same | `--init-only` needs a provider that is set up (`evidence/card-p18`) |
 | `--include-partial-messages`, `--input-format`, `--output-format`, `--replay-user-messages`, `--verbose` | same | `internal/tui/print_json_test.go`; the fields differ, see [Input and output of -p](#input-and-output-of--p) |
@@ -205,7 +205,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `Read`, `Edit`, `Write`, `Glob`, `Grep`, `NotebookEdit` | on purpose | the model uses `bash` (**P58**). `view_image` opens pictures, PDF files and notebooks. A picture that is too large is refused, not made smaller; notebooks are changed with `bash` |
 | `Agent` | partly | tool `task`; always in the background, the answer comes as a notification |
 | `AskUserQuestion` | same | tool `ask_user_question` |
-| `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | missing | the person has `/schedule`; P13 |
+| `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | partly | one tool, `reminder`, which takes intervals, times and days instead of cron lines; rules and agent files take the names of Claude Code |
 | `EnterPlanMode` | same | tool `enter_plan_mode`; the main agent only (`internal/runtime/permissions_test.go`) |
 | `ExitPlanMode` | partly | tool `exit_plan_mode`; "use auto mode" is offered when the model came from auto mode, else accepting edits |
 | `EnterWorktree`, `ExitWorktree` | missing | `--worktree` and subagents have them; P21 |
@@ -215,7 +215,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `WaitForMcpServers` | missing | a turn waits until its servers are connected |
 | `LSP` | partly | the lookups, with a plugin's server; no errors after a change ([Language servers](plugins.md#language-servers); `internal/lsp`) |
 | `Monitor` | partly | `bash` with `notify_on` wakes the model at a line that matches |
-| `PowerShell` | missing | Windows uses Git Bash; P23 |
+| `PowerShell` | missing | Windows uses Git Bash; the rules and checks for commands do not read PowerShell, so a tool would run what they refuse |
 | `PushNotification` | missing | OnlyBash notifies by itself ([Notifications](tui.md#notifications)) |
 | `ReportFindings` | missing | findings of a review are text |
 | `Skill` | same | also reads one of the skill's files |
@@ -244,9 +244,9 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `CwdChanged` | on purpose | never happens: every command starts in the project's folder; listed as unsupported with that reason |
 | `Setup` | partly | no `CLAUDE_ENV_FILE` (`internal/server/run_flags_test.go`) |
 | `PostToolBatch` | same | `internal/runtime/more_hooks_test.go` |
-| `Interrupt` | partly | the source is always `user`, not another session or the system; no `rewind` (`internal/server/model_switch_test.go`) |
-| `PreModelSwitch`, `PostModelSwitch` | partly | for `/model` and the API, once the conversation had a turn; `allow` does not skip the question about the cache; no `auto` or `resume` (`internal/server/model_switch_test.go`) |
-| `TaskCreated`, `TaskCompleted` | partly | not when a teammate ends its turn with open tasks (`internal/runtime/more_hooks_test.go`) |
+| `Interrupt` | partly | sources `user` and `system` (`interrupt` of a `PermissionRequest` hook); not `session`, since no session can stop another's turn, and no `rewind` (`internal/server/model_switch_test.go`, `internal/runtime/more_hooks_test.go`) |
+| `PreModelSwitch`, `PostModelSwitch` | partly | for `/model` and the API, once the conversation had a turn; no `auto` or `resume`: a fallback holds for one turn, and a conversation keeps its model (`internal/server/model_switch_test.go`) |
+| `TaskCreated`, `TaskCompleted` | same | also when a teammate is about to stop with a task in progress (`internal/runtime/more_hooks_test.go`) |
 | `FileChanged` | partly | from the first prompt, looked at once a second; no `CLAUDE_ENV_FILE` (`internal/server/hook_watch_test.go`) |
 | `ConfigChange` | partly | a block is told, but cannot keep the old settings (`internal/server/hook_watch_test.go`) |
 | `WorktreeCreate` | same | `--worktree`, subagents, background sessions (`internal/server/hook_watch_test.go`, `internal/hooks/more_events_test.go`) |
@@ -256,7 +256,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | before the first run | on purpose | every hook of yours or a project waits for your approval, with `-p` too (**approval**) |
-| `type: command`, `if`, `timeout`, `shell: bash`, `args` | partly | `args` not on Windows; matchers are RE2 |
+| `type: command`, `if`, `timeout`, `shell`, `args` | partly | `args` not on Windows, where a hook without `shell` never runs in PowerShell; matchers are RE2 |
 | `type: http`, `onFailure` | on purpose | the approval names the URL, the headers and their variables; no redirects ([Hooks](configuration.md#hooks), `internal/hooks/http_test.go`, `evidence/card-404`) |
 | `async` | partly | nothing it prints reaches the model (`internal/hooks/http_test.go`) |
 | `type: mcp_tool`, `prompt`, `agent`; `asyncRewake` | missing | listed as unsupported (run) |
@@ -393,7 +393,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `paths` | partly | shown to the model with the description, not matched ([Skills](skills-and-mcp.md#skills)) |
 | `context: fork`, `agent`, `background` | partly | no built-in `Explore`; a second use of a skill that still works does not wait ([A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent)) |
 | `hooks` | partly | after an approval; not of a plugin's skill ([Hooks](configuration.md#hooks)) |
-| `shell` | missing | P23 |
+| `shell` | partly | bash runs the commands, as in Claude Code without its PowerShell tool |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
 | `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | same | a variable inside an argument stays text |
 | `` !`command` `` | on purpose | arguments are quoted; a project's skill needs a trusted repository ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)) |
@@ -447,7 +447,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | status line | partly | no `rate_limits`, `agent`, GitLab merge requests or counts of cache misses; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
 | screen reader, reduced motion, colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
-| editor extensions | missing | P23 |
+| pull request in the footer | partly | [Pull requests](tui.md#pull-requests); no GitLab merge requests (`internal/tui/pull_request_test.go`) |
+| editor extensions | missing | they are Claude Code's own and speak to it alone |
 
 ## Input and output of -p
 
@@ -479,9 +480,8 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
 | P11 | options and parts of plugins |
-| P13 | `/loop` and the model's own reminders |
 | P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |
-| P23 | language servers, editors, PowerShell, pull requests |
+| P23 | language servers, `--worktree "#123"` |
 | P24 | the rest, for few people |

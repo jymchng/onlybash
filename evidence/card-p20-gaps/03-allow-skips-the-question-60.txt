@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  free
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   ~/proj
+
+❯ write the file
+
+● Bash(touch report.txt)
+  ⎿  Error: A PermissionRequest hook refused this action.
+     Its reason: no files on release day
+Thought for 0s, ran 1 shell command · 1 failed
+
+● Stopped by a PermissionRequest hook: no files on release
+  day
+
+✻ Brewed for 0s · 13 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+       Set model to free (stand) · default for new sessions
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

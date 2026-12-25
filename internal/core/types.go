@@ -355,6 +355,9 @@ type Session struct {
 	// that ran, so that a restart does not end them. A copy of the
 	// conversation takes them over.
 	SkillHooks []string `json:"skill_hooks,omitempty"`
+	// PullRequests are the addresses of those the conversation opened or
+	// worked on with gh or glab, the latest last. --from-pr finds it by them.
+	PullRequests []string `json:"pull_requests,omitempty"`
 	// SpawnedBy records the run that started this session with
 	// spawn_session. It is lineage only: the session takes nothing else
 	// from its spawner (no permissions, settings, budget or lifecycle).

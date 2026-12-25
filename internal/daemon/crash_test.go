@@ -33,7 +33,10 @@ func fakeDaemon() {
 	if err != nil {
 		os.Exit(1)
 	}
-	_ = m.WriteLock(Lock{PID: os.Getpid(), URL: "http://" + ln.Addr().String(), StartedAt: time.Now()})
+	if err := m.WriteLock(Lock{PID: os.Getpid(), URL: "http://" + ln.Addr().String(), StartedAt: time.Now()}); err != nil {
+		fmt.Println("onlybash server: " + err.Error()) // as the real one does
+		os.Exit(1)
+	}
 	go func() {
 		time.Sleep(time.Minute)
 		os.Exit(0)
@@ -74,7 +77,15 @@ func TestCrashIsRecordedAndTheNextDaemonStarts(t *testing.T) {
 	var told []string
 	m := Manager{Home: t.TempDir(), Notice: func(s string) { told = append(told, s) }}
 	ctx := context.Background()
-	t.Cleanup(func() { _, _ = m.Stop(context.Background()) })
+	t.Cleanup(func() {
+		if t.Failed() {
+			for _, p := range []string{m.LogPath(), m.StderrPath(), m.LockPath()} {
+				b, err := os.ReadFile(p)
+				t.Logf("%s: %v\n%s", filepath.Base(p), err, b)
+			}
+		}
+		_, _ = m.Stop(context.Background())
+	})
 	_, first, err := m.Connect(ctx, "test")
 	if err != nil {
 		t.Fatal(err)
@@ -111,6 +122,39 @@ func TestCrashIsRecordedAndTheNextDaemonStarts(t *testing.T) {
 	}
 	if _, err := m.Recover(ctx, "test"); !errors.Is(err, ErrStopped) {
 		t.Fatal(err)
+	}
+}
+
+// The next daemon writes its lock over that of the one that crashed, while
+// whoever starts it reads the file again and again.
+func TestLockIsReplacedWhileItIsRead(t *testing.T) {
+	m := Manager{Home: t.TempDir()}
+	if err := m.WriteLock(Lock{PID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				_, _ = m.ReadLock()
+				time.Sleep(100 * time.Microsecond)
+			}
+		}
+	}()
+	for i := 2; i < 200; i++ {
+		if err := m.WriteLock(Lock{PID: i}); err != nil {
+			t.Errorf("lock %d: %v", i, err)
+			break
+		}
+	}
+	close(stop)
+	<-stopped
+	if l, err := m.ReadLock(); err != nil || l.PID != 199 && !t.Failed() {
+		t.Errorf("%+v %v", l, err)
 	}
 }
 
