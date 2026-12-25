@@ -453,6 +453,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if err == nil {
 		err = e.keepSandboxDirs(ctx, task)
 	}
+	if err == nil && depth == 0 {
+		err = e.runAs(ctx, task, agent, session)
+	}
 	workdir := ""
 	if err == nil {
 		workdir, err = findProjectWorkdir(task)
@@ -762,7 +765,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 	}
 	e.applyAgentFields(&cfg, task)
-	defs := e.agents(task).Definitions
+	defs := slices.DeleteFunc(e.agents(task).Definitions, func(d agentdefs.Definition) bool { return !mayStart(task, d.Name) })
 	cfg.TaskAgents = agentdefs.List(defs)
 	if about != nil {
 		about["slash_commands"], about["agents"], about["skills"] = typedNames(task, runSkills, live), definitionNames(defs), skillNames(task, runSkills)

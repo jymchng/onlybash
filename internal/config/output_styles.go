@@ -165,26 +165,39 @@ func styleLabel(s string) string {
 	return fmt.Sprintf("%.200s", termtext.Printable(strings.ReplaceAll(strings.TrimSpace(s), "\n", " ")))
 }
 
+// lastSet is a setting for a session in dir and the file that has it: the
+// managed settings before --settings, the project's settings.local.json, its
+// settings.json and the person's.
+func lastSet(dir string, sources []string, flag *Settings, get func(*Settings) string) (value, from string) {
+	paths := [4]string{SettingsPath(), "", "", ManagedSettingsPath()}
+	if dir != "" {
+		paths[1], paths[2] = projectSettingsPaths(dir)
+	}
+	for i, p := range paths {
+		if i == 3 && flag != nil && get(flag) != "" {
+			value, from = get(flag), FlagPath
+		}
+		if p == "" || i < 3 && !usesSource(sources, [...]string{SourceUser, SourceProject, SourceLocal}[i]) {
+			continue
+		}
+		if s, err := settledLayer(p, 1); err == nil && get(s) != "" {
+			value, from = get(s), p
+		}
+	}
+	return value, from
+}
+
+// MainAgent is the setting agent for a session in dir, and the file it is in.
+func MainAgent(dir string, sources []string, flag *Settings) (name, from string) {
+	return lastSet(dir, sources, flag, func(s *Settings) string { return strings.TrimSpace(s.Agent) })
+}
+
 // ActiveOutputStyle is the style for a session in dir: the setting
 // outputStyle of the managed settings, else of --settings, the project's
 // settings.local.json, its settings.json or the person's. When there is no
 // style of that name it is the default, and problem says so.
 func ActiveOutputStyle(dir string, sources []string, flag ...*Settings) (style *core.OutputStyle, problem string) {
-	paths, name, from := [4]string{SettingsPath(), "", "", ManagedSettingsPath()}, "", ""
-	if dir != "" {
-		paths[1], paths[2] = projectSettingsPaths(dir)
-	}
-	for i, p := range paths {
-		if f := flagLayer(flag); i == 3 && f != nil && f.OutputStyle != "" {
-			name, from = f.OutputStyle, FlagPath
-		}
-		if p == "" || i < 3 && !usesSource(sources, [...]string{SourceUser, SourceProject, SourceLocal}[i]) {
-			continue
-		}
-		if s, err := settledLayer(p, 1); err == nil && s.OutputStyle != "" {
-			name, from = s.OutputStyle, p
-		}
-	}
+	name, from := lastSet(dir, sources, flagLayer(flag), func(s *Settings) string { return s.OutputStyle })
 	if name == "" || name == builtinStyles[0].Name {
 		return builtinStyles[0], ""
 	}

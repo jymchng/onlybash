@@ -1,0 +1,30 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/work/proj
+
+❯ list my issues
+
+● linear - list_issues (MCP)
+  ⎿  ENG-1 Fix the build
+Thought for 0s, used 1 tool
+
+● The command said: {"content":"ENG-1 Fix the build","ok":true,"server":"linear"}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ list my issues again
+
+● linear - list_issues (MCP)
+  Signing in to linear in your browser. The call waits.
+
+✻ Simmering…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← for agents
+

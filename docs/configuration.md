@@ -179,9 +179,9 @@ your user settings instead.
 | `disableSkillShellExecution`, `disableWorkflows` | Only `true`. |
 | `ultracode`, `workflowKeywordTriggerEnabled` | Only `false`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
-| `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
+| `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories` and `sparsePaths` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -292,6 +292,7 @@ onlybash trust --revoke             # forget the answer
   "prefersReducedMotion": false,       // true: nothing in the TUI moves
   "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
   "vimInsertModeRemaps": {"jj": "<Esc>"}, // two keys that leave vim's INSERT mode; user settings only
+  "agent": "reviewer",                // new conversations run as this agent file (docs/agents.md); --agent wins
   "outputStyle": "default",           // how the model answers: default, Proactive, Concise, Explanatory, Learning or your own (docs/output-styles.md)
   "language": "Japanese",             // the language of the answers, by any name
   "attribution": {"commit": "Made-With: tools", "pr": ""}, // the last lines of commits and pull requests; "" or false: none
@@ -330,7 +331,11 @@ onlybash trust --revoke             # forget the answer
   "agentDefinitions": true,           // offer agents described in files; user and managed settings only (see docs/agents.md)
   "agentModels": {"haiku": "openrouter/some-small-model"}, // model names in agent files; user and managed settings only
   "subagentWorktrees": true,          // each subagent gets its own git worktree
-  "worktree": { "baseRef": "fresh" }, // fresh | head: where new worktrees start (docs/reference.md, Worktrees)
+  "worktree": {                       // new worktrees (docs/reference.md, Worktrees)
+    "baseRef": "fresh",               // fresh | head: where they start
+    "symlinkDirectories": ["node_modules"], // ignored folders they get as links
+    "sparsePaths": ["packages/api"]   // the only folders they have
+  },
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
   "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it
@@ -2726,7 +2731,7 @@ direnv export bash >> "$CLAUDE_ENV_FILE"
 `declare -x` and `$'…'`, as bash and direnv print them, work with any `/bin/sh`. What several hooks write runs in the order `Setup`, `SessionStart`, `CwdChanged`, `FileChanged`, and as they are configured. A hook that runs
 again replaces what it wrote before (for `FileChanged`: about the same file), and what a hook wrote
 counts only while it is approved. `/cd` ends what `CwdChanged` and `FileChanged` hooks wrote. The code cannot change `HOME`, the folder a command starts in, or
-where OnlyBash keeps its files. Over 64 KiB together, the rest is left out. PowerShell hooks get no such file.
+where OnlyBash keeps its files; a line under the prompt names such a variable the first time. Over 64 KiB together, the rest is left out. PowerShell hooks get no such file.
 A command that names a file, such as `cat .envrc`, is approved with what the file holds, so it stops running when
 the file changes; `direnv export bash >> "$CLAUDE_ENV_FILE"` names none.
 

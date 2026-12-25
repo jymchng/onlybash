@@ -71,7 +71,7 @@ func fromJSON(name string, fields map[string]any) (Definition, error) {
 		case "name", "color", "experimental":
 			continue // ignored, as in Claude Code
 		case "description", "prompt", "model", "effort", "isolation", "permissionMode", "tools", "disallowedTools",
-			"skills", "mcpServers", "memory", "maxTurns", "omitClaudeMd":
+			"skills", "mcpServers", "memory", "maxTurns", "omitClaudeMd", "initialPrompt":
 		default:
 			meta[k] = ""
 			continue

@@ -182,16 +182,6 @@ func envToken() string {
 	return env.token
 }
 
-// The file is read again only when it changed: each run asks who is there.
-var last struct {
-	sync.Mutex
-	path string
-	info os.FileInfo
-	acc  *Account
-	err  error
-	seen time.Time // Credential.Seen
-}
-
 // Current is who is signed in, on this computer or through TokenVar. The error
 // is ErrSignedOut, ErrExpired, or says what is wrong.
 func Current(home string) (*Account, error) { return current(home, time.Now()) }
@@ -231,27 +221,19 @@ func ofEnv(now time.Time) (*Account, error) {
 	return a, nil
 }
 
+// The file is read each time: nothing about a file says for certain that it is
+// still the same one, and the daemon and other sessions write it too.
 func ofFile(home string, now time.Time) (*Account, error) {
-	store := auth.NewStore(home)
-	info, statErr := os.Stat(store.Path())
-	last.Lock()
-	defer last.Unlock()
-	if statErr != nil || last.info == nil || last.path != store.Path() || !os.SameFile(info, last.info) ||
-		info.ModTime() != last.info.ModTime() || info.Size() != last.info.Size() || info.Mode() != last.info.Mode() {
-		last.path, last.info = store.Path(), info
-		var c auth.Credential
-		c, last.acc, last.err = stored(store)
-		last.seen = c.Seen
-	}
-	if last.err != nil {
-		return nil, last.err
+	c, a, err := stored(auth.NewStore(home))
+	if err != nil {
+		return nil, err
 	}
 	// Not the latest time that this process saw: a clock can be wrong for a
 	// moment, as after a virtual machine slept. renew writes down what stayed.
-	if !last.acc.at(now, last.seen).Before(last.acc.ExpiresAt) {
-		return last.acc, ErrExpired
+	if !a.at(now, c.Seen).Before(a.ExpiresAt) {
+		return a, ErrExpired
 	}
-	return last.acc, nil
+	return a, nil
 }
 
 func stored(store *auth.Store) (auth.Credential, *Account, error) {

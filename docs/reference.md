@@ -204,7 +204,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--fallback-model MODELS` | Models to go on with, in order (comma separated), when the model is overloaded or not available, not after a rate limit; goes before the setting `fallbackModel` |
 | `--allowed-tools` / `--allowedTools RULES` | Permission rules allowed without asking for this conversation, e.g. `"Bash(git *) Edit"` (comma or space separated, repeatable) |
 | `--disallowed-tools` / `--disallowedTools RULES` | Rules refused; a bare tool name (`WebSearch`) or a glob (`Web*`, `mcp__*`, `*`) removes the tool from the model's list |
-| `--agent` | Use an existing agent instead of an ephemeral one |
+| `--agent NAME` | Run the conversation as an [agent file](agents.md#a-whole-conversation-as-an-agent) or as an agent of the server (id or name); goes before the setting `agent`, and `""` turns that off |
 | `--json` | Machine-readable output |
 
 ### What a script reads from `-p`
@@ -328,7 +328,7 @@ note that nothing was run for it.
 | `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one |
 | `/subtask <task>` | Give a task to a [subagent that has this conversation](tui.md#fork-and-subtask); its answer comes back here |
 | `/output-style [style]` | List the [output styles](output-styles.md), or switch to one from the next message on; saved as `outputStyle` in the project's `settings.local.json`. Also with `-p` |
-| `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |
+| `/diff` | The changed files with their counts; `enter` opens one, `ctrl+x b` changes what they are compared with. See [The changes](tui.md#the-changes-diff) |
 | `/search [text]` | Search the conversation |
 | `/code-review [level] [--fix] [--comment] [--include-nits] [--include-pre-existing] [--max-findings N] [--stack] [target]` (`/review`) | Review the branch's changes, a pull request, branch, commit, range or path for bugs ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/security-review [target]` | The same for security holes ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |
@@ -439,6 +439,30 @@ The remote is `origin`. Its default branch is fetched when nothing was for 24 ho
 seconds and without asking you anything; when that fails, OnlyBash uses the branch as it was last fetched.
 Without a remote, or without a branch known from it, the worktree starts from your current commit, and you are told. Nothing is
 fetched in a repository you do not trust. A worktree that is there already is opened as it is.
+
+#### Folders that are linked, or left out
+
+```json
+{ "worktree": { "symlinkDirectories": ["node_modules", "web/node_modules"], "sparsePaths": ["packages/api", "shared"] } }
+```
+
+- **`symlinkDirectories`**: the new worktree gets a link to these folders of your checkout, so that tests run there without
+  installing everything again. It is the same folder: what a worktree installs or deletes in it changes for your
+  checkout too. Only a folder in the repository that git ignores is linked; one that is a link itself, or has
+  tracked files, is not, and you are told. One that is not there is left out. Removing the worktree removes the link, never what is
+  in the folder. When `.gitignore` names only folders (`node_modules/`), git would show the link as a
+  change, so OnlyBash adds the path to the repository's `.git/info/exclude`. In auto mode
+  a command that plainly writes there (`echo x > node_modules/y`) is blocked as one that reaches outside the project; what a program such
+  as `npm install` writes is only stopped by the [command sandbox](configuration.md#command-sandbox), where the linked folders are
+  read-only.
+- **`sparsePaths`**: the new worktree has only these folders and the files at the top, by git's sparse checkout.
+  Add `.onlybash` or `.claude` when the repository keeps rules, skills or settings there. With a git older than 2.25 the worktree has
+  everything, and you are told.
+
+Both hold for `--worktree`, `enter_worktree`, subagents and background sessions; paths are relative to the
+top of the repository, and the lists of all settings files count together. From a repository's own settings they
+count only after you [trust](configuration.md) it. A worktree that is there already stays as it is, one that a
+`WorktreeCreate` hook makes is the hook's matter, and that of a pull request gets no links.
 
 #### Files that git ignores
 

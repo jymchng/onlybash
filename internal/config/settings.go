@@ -227,6 +227,8 @@ type Settings struct {
 	// VimInsertModeRemaps are two-key sequences that leave vim's INSERT
 	// mode, such as {"jj": "<Esc>"}. A project file cannot set them.
 	VimInsertModeRemaps map[string]string `json:"vimInsertModeRemaps,omitempty"`
+	// Agent is the agent definition that conversations run as.
+	Agent string `json:"agent,omitempty"`
 	// OutputStyle names the style of the model's answers (output_styles.go).
 	OutputStyle string `json:"outputStyle,omitempty"`
 	// Language is the language the model answers in, whatever its name.
@@ -795,6 +797,7 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.Theme, o.Theme)
 	str(&s.EditorMode, o.EditorMode)
 	str(&s.OutputStyle, o.OutputStyle)
+	str(&s.Agent, o.Agent)
 	str(&s.Language, o.Language)
 	if o.Attribution != nil {
 		s.Attribution = o.Attribution
@@ -890,8 +893,8 @@ func (s *Settings) merge(o *Settings) {
 	if o.SubagentWorktrees != nil {
 		s.SubagentWorktrees = o.SubagentWorktrees
 	}
-	if o.Worktree != nil && o.Worktree.BaseRef != "" {
-		s.Worktree = &WorktreeSettings{BaseRef: o.Worktree.BaseRef}
+	if o.Worktree != nil {
+		s.Worktree = s.Worktree.with(o.Worktree)
 	}
 	if o.SandboxNetwork != nil {
 		s.SandboxNetwork = o.SandboxNetwork
@@ -1454,6 +1457,41 @@ type WorktreeSettings struct {
 	// branch, or "head", the current commit. Without it --worktree and
 	// enter_worktree start fresh and subagents from the current commit.
 	BaseRef string `json:"baseRef,omitempty"`
+	// SymlinkDirectories are ignored folders of the checkout, such as
+	// node_modules, that a new worktree gets as links.
+	SymlinkDirectories []string `json:"symlinkDirectories,omitempty"`
+	// SparsePaths are the only folders that a new worktree has.
+	SparsePaths []string `json:"sparsePaths,omitempty"`
+}
+
+// with is w and what the next file adds: the lists of all files count.
+func (w *WorktreeSettings) with(o *WorktreeSettings) *WorktreeSettings {
+	sum := WorktreeSettings{}
+	if w != nil {
+		sum = *w
+	}
+	if o.BaseRef != "" {
+		sum.BaseRef = o.BaseRef
+	}
+	add := func(to, more []string) []string {
+		to = slices.Clone(to)
+		for _, m := range more {
+			if !slices.Contains(to, m) {
+				to = append(to, m)
+			}
+		}
+		return to
+	}
+	sum.SymlinkDirectories, sum.SparsePaths = add(sum.SymlinkDirectories, o.SymlinkDirectories), add(sum.SparsePaths, o.SparsePaths)
+	return &sum
+}
+
+// startOnly is what a repository that is not trusted may set.
+func (w *WorktreeSettings) startOnly() *WorktreeSettings {
+	if w == nil || w.BaseRef == "" {
+		return nil
+	}
+	return &WorktreeSettings{BaseRef: w.BaseRef}
 }
 
 // The values of worktree.baseRef.
@@ -1462,21 +1500,26 @@ const (
 	WorktreeHead  = "head"
 )
 
-// WorktreeBase is worktree.baseRef for a project, "" when no file says it.
-func WorktreeBase(projectDir string, flag ...*Settings) string {
+// Worktrees is the setting worktree for a project, of all its files.
+func Worktrees(projectDir string, flag ...*Settings) WorktreeSettings {
 	paths := []string{SettingsPath()}
 	if projectDir != "" {
 		shared, local := projectSettingsPaths(projectDir)
 		paths = append(paths, shared, local)
 	}
-	base := ""
+	sum := &WorktreeSettings{}
 	for _, p := range withFlag(append(paths, ManagedSettingsPath()), flag) {
 		s, err := readLayerOr(p, flag, readLayer)
-		if err == nil && s.Worktree != nil && (s.Worktree.BaseRef == WorktreeFresh || s.Worktree.BaseRef == WorktreeHead) {
-			base = s.Worktree.BaseRef
+		if err != nil || s.Worktree == nil {
+			continue
 		}
+		next := *s.Worktree
+		if next.BaseRef != WorktreeFresh && next.BaseRef != WorktreeHead {
+			next.BaseRef = ""
+		}
+		sum = sum.with(&next)
 	}
-	return base
+	return *sum
 }
 
 // Comment is a "$comment" value: a string, or an array of strings for a

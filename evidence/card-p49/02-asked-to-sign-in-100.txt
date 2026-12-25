@@ -1,0 +1,30 @@
+
+OnlyBash v0.1.0-dev · standin-1
+/work/proj
+
+❯ list my issues
+
+● linear - list_issues (MCP)
+  ⎿  ENG-1 Fix the build
+Thought for 0s, used 1 tool
+
+● The command said: {"content":"ENG-1 Fix the build","ok":true,"server":"linear"}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ list my issues again
+
+● linear - list_issues (MCP)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  MCP server linear needs you to sign in
+
+  Your sign-in to this server has ended, and it refused a call. Sign in again? The call then goes
+  out once more.
+
+  http://127.0.0.1:8793/mcp
+
+  ❯ 1. Sign in (opens your browser)
+    2. Not now
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

@@ -171,8 +171,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/subtask":
 		return m.subtaskCommand(args)
 	case "/diff":
-		m.diffCommand()
-		return nil
+		return m.diffCommand()
 	case "/init":
 		if m.running {
 			m.sessionReply("/init", "Wait for the turn to finish.", true)

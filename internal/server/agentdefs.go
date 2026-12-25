@@ -131,6 +131,7 @@ type childDefinition struct {
 	tools      string // a line for agent_tools; "" adds none
 	disallowed []string
 	ceiling    core.PermissionMode // "" adds none
+	readOnly   bool                // the ceiling is of its tools, not of permissionMode
 	effort     string
 	isolation  string
 	warnings   []string
@@ -161,6 +162,7 @@ func (d *delegator) define(ctx context.Context, child *core.Agent, file *agentde
 	}
 	if want != "" {
 		def.ceiling = narrowMode(d.parentMode(), want, d.parent.Execution.ApprovalPolicy)
+		def.readOnly = readOnly || file.Scope == agentdefs.ScopeBuiltin
 	}
 
 	var warning string

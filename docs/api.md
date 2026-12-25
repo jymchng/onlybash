@@ -170,6 +170,7 @@ compactions and `web_fetch` answers included.
 | --- | --- | --- |
 | `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. `&plugin_dir=FOLDER` (repeatable) adds the plugins of `--plugin-dir`, for the per-user daemon only. |
 | `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`, `&plugin_dir=` as above): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
+| `POST` | `/v1/agent-definitions/main` | Looks up the agent a new conversation is to run as: `{"name","metadata","model","provider","permission_mode"}`, with the metadata of its tasks and what it would run with otherwise. The answer has `name`, `path` and, where the agent says so, `model`, `provider`, `effort`, `permission_mode`, `initial_prompt` and `warnings`; 400 says why there is none. The first task then has the metadata `main_agent`, and the session keeps it. A server that can do this has `main_agent` in the `capabilities` of `GET /v1/runtime/info`. |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`, `&plugin_dir=` as above); connects each startable server. |
 | `POST` | `/v1/mcp/{server}/reconnect` | The same after connecting again to that server; `all`: to those not connected. |
 | `GET` | `/v1/hooks` | Command hooks configured for a folder and what was decided about them (`?project_dir=`). Read-only: approving is done on the daemon's machine with `onlybash hooks approve` or `/hooks`. |
@@ -250,6 +251,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/subtasks` | Start a subagent with a copy of the conversation: body `{"task": "…", "description": "…"}`, the description being its name on screen. Works while a turn runs. `202` with `task_id`, `parent_task_id` and `agent_id`; the answer reaches the session as a task notification. `409` before the first prompt. |
 | `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`). The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
+| `GET` | `/v1/sessions/{session_id}/diff` | What the session, or one turn, changed, as a git patch. See [Rewind](#rewind) |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
@@ -357,6 +359,10 @@ after it (settings `fileSnapshots`, PRD-059).
               "insertions": 42, "deletions": 17, "can_restore_files": true}],
  "can_undo": false, "summaries": true, "undo_summary": false}
 ```
+
+`GET /v1/sessions/{session_id}/diff` is what the kept turns changed together, and with
+`?task_id=tsk_…` what one did: `{"patch": "diff --git …"}`, at most 2 MiB (`"cut": true` when its
+last files are missing), or a `reason` why there is none.
 
 `summaries`: a part can be summarised (`POST …/compact`). `undo_summary`: the last
 thing to undo is such a summary, not a restore of files.

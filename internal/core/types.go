@@ -375,6 +375,8 @@ type Session struct {
 	// SkillFolders are the folders below the start folder whose skills the
 	// conversation has, since it used a file there. A copy takes them over.
 	SkillFolders []string `json:"skill_folders,omitempty"`
+	// MainAgent is the agent definition the conversation runs as, "" for none.
+	MainAgent string `json:"main_agent,omitempty"`
 	// Worktree is the worktree the conversation went into and has not left.
 	Worktree *SessionWorktree `json:"worktree,omitempty"`
 	// PullRequests are the addresses of those the conversation opened or
@@ -640,6 +642,14 @@ type Question struct {
 
 // AnswerOpenLink is the answer that opens Question.URL.
 const AnswerOpenLink = "Open the link"
+
+// ActionMCPSignIn is the Question.Action that asks whether to sign in to the
+// MCP server From. The client that gets AnswerSignIn signs in, in the person's
+// browser, and sends the answer when that has worked.
+const (
+	ActionMCPSignIn = "mcp_sign_in"
+	AnswerSignIn    = "Sign in (opens your browser)"
+)
 
 // Question kinds.
 const (

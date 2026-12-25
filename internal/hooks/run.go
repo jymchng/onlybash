@@ -553,6 +553,10 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		d["message"] = what
 	}
 	finish := func(outcome string) {
+		if left := r.leftOut(j.env); left != "" {
+			said, _ := d["message"].(string)
+			d["message"] = strings.TrimPrefix(said+"\n"+left, "\n")
+		}
 		d["outcome"] = outcome
 		emit("hook.finished", d)
 	}

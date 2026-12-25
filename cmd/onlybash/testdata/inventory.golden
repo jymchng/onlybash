@@ -68,6 +68,7 @@ settings:
   $comment[].
   $schema
   acceptRemoteSpawn
+  agent
   agentDefinitions
   agentModels{}
   agentModels{}.
@@ -385,6 +386,10 @@ settings:
   workflowKeywordTriggerEnabled
   workflowSizeGuideline
   worktree.baseRef
+  worktree.sparsePaths[]
+  worktree.sparsePaths[].
+  worktree.symlinkDirectories[]
+  worktree.symlinkDirectories[].
 usage:
   onlybash — autonomous agent infrastructure
   

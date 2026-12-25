@@ -2,6 +2,7 @@ package auth
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -99,7 +100,7 @@ func PollDeviceLogin(ctx context.Context, dc *DeviceCode) (Credential, error) {
 		var out struct {
 			AuthorizationCode string `json:"authorization_code"`
 			CodeVerifier      string `json:"code_verifier"`
-			Code              string `json:"code"`
+			errorCode
 		}
 		status, err := postJSON(ctx, chatgptOrigin+"/api/accounts/deviceauth/token",
 			map[string]string{"device_auth_id": dc.ID, "user_code": dc.UserCode}, &out)
@@ -109,10 +110,10 @@ func PollDeviceLogin(ctx context.Context, dc *DeviceCode) (Credential, error) {
 		switch {
 		case status == http.StatusOK && out.AuthorizationCode != "":
 			return exchangeCode(ctx, out.AuthorizationCode, out.CodeVerifier, deviceRedirectURI)
-		case status == http.StatusForbidden || out.Code == "deviceauth_authorization_pending":
+		case status == http.StatusForbidden || out.code() == "deviceauth_authorization_pending":
 			// pending: wait and poll again
 		default:
-			return Credential{}, errs.Errorf("device login: HTTP %d %s", status, out.Code)
+			return Credential{}, errs.Errorf("device login: HTTP %d %s", status, out.code())
 		}
 		select {
 		case <-ctx.Done():
@@ -199,8 +200,25 @@ type tokenResponse struct {
 	RefreshToken string `json:"refresh_token"`
 	IDToken      string `json:"id_token"`
 	ExpiresIn    int64  `json:"expires_in"`
-	Error        string `json:"error"`
-	ErrorCode    string `json:"error_code"`
+	errorCode
+}
+
+// errorCode is where an answer of auth.openai.com names its error:
+// {"error": {"code": …}} (measured 2026-12-25), and three older places.
+type errorCode struct {
+	Error     json.RawMessage `json:"error"`
+	ErrorCode string          `json:"error_code"`
+	Code      string          `json:"code"`
+}
+
+func (e errorCode) code() string {
+	var object struct {
+		Code string `json:"code"`
+	}
+	var text string
+	_ = json.Unmarshal(e.Error, &object)
+	_ = json.Unmarshal(e.Error, &text)
+	return cmp.Or(object.Code, e.ErrorCode, text, e.Code)
 }
 
 func exchangeCode(ctx context.Context, code, verifier, redirect string) (Credential, error) {
@@ -243,11 +261,8 @@ func tokenRequest(ctx context.Context, form url.Values, oldRefresh string) (Cred
 	var tr tokenResponse
 	_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&tr)
 	if resp.StatusCode != http.StatusOK || tr.AccessToken == "" {
-		code := tr.ErrorCode
-		if code == "" {
-			code = tr.Error
-		}
-		if oldRefresh != "" && (strings.Contains(code, "refresh_token") || code == "invalid_grant") {
+		code := tr.code()
+		if oldRefresh != "" && (resp.StatusCode == http.StatusUnauthorized || strings.Contains(code, "refresh_token") || code == "invalid_grant") {
 			return Credential{}, ErrSignInAgain
 		}
 		// Never include the body: it may carry a credential.
