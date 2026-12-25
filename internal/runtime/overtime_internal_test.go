@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -144,7 +143,7 @@ func TestWaitForCommandAfterItsLimit(t *testing.T) {
 		if !r.WaitAgents(ctx, "ses") {
 			t.Errorf("%s: did not wait", name)
 		}
-		if n := r.takeNotices("ses", "", false); len(n.texts) != 1 || !strings.Contains(n.texts[0], want) || limit > 0 && n.rows[0] != (core.Notice{Text: `Background command "Build it" reached its time limit`, State: "stopped"}) {
+		if n := r.takeNotices("ses", "", false); len(n.texts) != 1 || !strings.Contains(n.texts[0], want) || limit > 0 && (n.rows[0].Text != `Background command "Build it" reached its time limit` || n.rows[0].State != "stopped") {
 			t.Errorf("%s: %+v", name, n)
 		}
 		if r.WaitAgents(ctx, "ses") {
