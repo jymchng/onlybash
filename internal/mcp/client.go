@@ -531,14 +531,22 @@ func (t *stdioTransport) roundTrip(ctx context.Context, id int64, method string,
 	if err := t.write(message{JSONRPC: "2.0", ID: json.RawMessage(key), Method: method, Params: params}); err != nil {
 		return nil, err
 	}
-	select {
-	case m := <-ch:
+	answer := func(m message) (json.RawMessage, error) {
 		if m.Error != nil {
 			return nil, m.Error
 		}
 		return m.Result, nil
+	}
+	select {
+	case m := <-ch:
+		return answer(m)
 	case <-t.done:
-		return nil, t.err
+		select {
+		case m := <-ch: // the last thing the server said
+			return answer(m)
+		default:
+			return nil, t.err
+		}
 	case <-ctx.Done():
 		t.mu.Lock()
 		delete(t.pending, key)
