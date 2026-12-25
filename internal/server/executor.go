@@ -570,10 +570,17 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// also when its turn was sent from the agents hub.
 	conversation, of := conversationID(ctx, s.Store, session.ID, task), ""
 	var budget *runtime.SessionBudget
+	team := false // it spends from the budget of the lead's conversation
 	if depth > 0 {
 		of = conversation // a subagent's cost counts there
+		team = task.Metadata[teammateKey] != ""
+	} else if s.teams.of(session.ID) != nil { // the person wrote to a teammate
+		of, team = conversation, true
 	}
-	if depth == 0 || forked != nil { // other subagents have none (childExecution)
+	switch {
+	case team:
+		budget = s.teamBudget(ctx, conversation, tally, on.SessionBudgetUSD)
+	case depth == 0 || forked != nil: // other subagents have none (childExecution)
 		budget, err = s.sessionBudget(ctx, task, agent, firstNonEmpty(of, session.ID), on.SessionBudgetUSD)
 	}
 	if err != nil {
@@ -1013,7 +1020,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 	}
 	now := core.Now()
 	id := core.NewID(core.PrefixSession)
-	if task.SessionID != "" && task.Metadata["new_session_id"] == "true" && validSessionID(task.SessionID) {
+	if task.SessionID != "" && task.Metadata["new_session_id"] == "true" && (validSessionID(task.SessionID) || task.Metadata[teammateKey] != "") {
 		id = task.SessionID // Claude Code's --session-id: the caller's UUID
 	}
 	sess := &core.Session{

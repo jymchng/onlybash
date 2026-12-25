@@ -822,11 +822,15 @@ func (s *Server) workflowActive(ctx context.Context, sessionID string) bool {
 	return err == nil && len(runs) > 0
 }
 
-// sessionTaskTree returns the session's tasks and their subagent descendants.
+func (s *Server) sessionTaskTree(ctx context.Context, sessionID string) ([]*core.Task, error) {
+	return SessionTaskTree(ctx, s.deps.Store, sessionID)
+}
+
+// SessionTaskTree returns the session's tasks and their subagent descendants.
 // It asks the store for each session and then each task's children, so a
 // store with parent indexes does not scan unrelated tasks.
-func (s *Server) sessionTaskTree(ctx context.Context, sessionID string) ([]*core.Task, error) {
-	roots, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+func SessionTaskTree(ctx context.Context, st store.Store, sessionID string) ([]*core.Task, error) {
+	roots, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
 	if err != nil {
 		return nil, err
 	}
@@ -841,10 +845,10 @@ func (s *Server) sessionTaskTree(ctx context.Context, sessionID string) ([]*core
 		queue = queue[1:]
 		out = append(out, t)
 		var kids []*core.Task
-		if ss, ok := s.deps.Store.(store.SubagentStore); ok {
+		if ss, ok := st.(store.SubagentStore); ok {
 			kids, err = ss.ListSubagents(ctx, t.ID, 0)
 		} else {
-			kids, err = s.deps.Store.ListTasks(ctx, store.TaskFilter{ParentTaskID: t.ID})
+			kids, err = st.ListTasks(ctx, store.TaskFilter{ParentTaskID: t.ID})
 		}
 		if err != nil {
 			return nil, err

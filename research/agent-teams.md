@@ -38,17 +38,17 @@ team with its lead.
 ## Pieces
 
 1. **Shared task list** (`internal/teamtask`). One JSON file per team,
-   `~/.onlybash/tasks/session-XXXXXXXX/tasks.json`, held in the daemon behind
+   `~/.onlybash/tasks/<session id>/tasks.json`, held in the daemon behind
    one lock per team and written by rename before a call answers. Two agents
    that claim one task meet at that lock: the second hears who has it. Another
    daemon cannot run the same session, so no lock between processes is needed.
    Tools `task_create`, `task_get`, `task_list`, `task_update`. An event
    `team.tasks` carries the list to every screen of the team; nothing polls.
 2. **Teammates.** `task` takes `name`. The server keeps the members of a team
-   (name, session, state) in memory and in `~/.onlybash/teams/…/config.json`.
+   (name, session, state) in memory; `send_message` lists them, so no file does.
    A teammate's turn that ends sends the lead one notice. A message to a member
    goes to its session by name, also from another teammate. Leaving the lead, or
-   its deletion, stops every member and removes the config.
+   its deletion, stops every member.
 3. **Screen.** Idle teammates keep a row; Ctrl+T shows the shared list with
    owners and what blocks a task.
 

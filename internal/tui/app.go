@@ -307,6 +307,7 @@ type model struct {
 	transcript    *transcriptView // ctrl+o
 	todos         []todoItem      // the agent's todo list (todo.updated), drawn above the composer
 	teamList      bool            // todos is the list shared with the agents (team_tasks.go)
+	idleOpen      bool            // the panel shows every idle teammate
 	commandStart  time.Time
 	agents        int       // live session count for the footer badge
 	remoteAgents  int       // of those, sessions on other hosts

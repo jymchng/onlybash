@@ -56,6 +56,7 @@ type subagentEntry struct {
 	ParentTaskID string
 	AgentID      string
 	Name         string
+	Teammate     string // the name of one that stays (card #416)
 	SessionID    string
 	// Model and Provider are the session's stored model and provider (its
 	// /model choice), when the server reported them.
@@ -136,6 +137,9 @@ func (e subagentEntry) label() string {
 	if e.live() && e.Activity != "" {
 		l = e.Activity
 	}
+	if e.Teammate != "" && !e.live() {
+		l = "Idle · " + e.Brief
+	}
 	if e.State == core.TaskFailed && e.Error != "" && !e.live() {
 		l = "Failed: " + previewOneLine(e.Error)
 	}
@@ -149,6 +153,9 @@ func (e subagentEntry) label() string {
 }
 
 func (e subagentEntry) displayName() string {
+	if e.Teammate != "" {
+		return e.Teammate
+	}
 	if e.Name != "" {
 		return e.Name
 	}
@@ -172,7 +179,7 @@ func entryFromTask(t *core.Task, depth int) subagentEntry {
 	if d := t.Metadata["description"]; d != "" {
 		e.Brief = d
 	}
-	e.Background = t.Metadata["background"] == "true"
+	e.Background, e.Teammate = t.Metadata["background"] == "true", t.Metadata["teammate"]
 	e.Color = t.Metadata["color"]
 	if t.StartedAt != nil {
 		e.Started = *t.StartedAt
@@ -293,6 +300,11 @@ func (m *model) rootTaskIDs() []string {
 	if len(roots) > 6 {
 		roots = roots[len(roots)-6:]
 	}
+	for _, e := range m.subagents { // a teammate stays, however long ago it was started
+		if e.Teammate != "" && e.Depth == 0 && e.ParentTaskID != "" && !containsString(roots, e.ParentTaskID) {
+			roots = append(roots, e.ParentTaskID)
+		}
+	}
 	return roots
 }
 
@@ -348,10 +360,15 @@ func fetchAgentTree(ctx context.Context, c *client.Client, roots []string, prev 
 			}
 			return
 		}
+		kids, later := foldTeammates(kids)
 		for _, t := range kids {
 			e := entryFromTask(t, depth)
 			if p, ok := prev[t.ID]; ok {
 				e.carry(p)
+			}
+			if n := later[t.ID]; n != nil && !e.ResumedAt.After(n.CreatedAt) {
+				// The turn is read below like one the person asked for.
+				e.Resumed, e.ResumedAt = n.ID, n.CreatedAt
 			}
 			if n, ok := names[t.AgentID]; ok {
 				e.Name = n
@@ -395,6 +412,23 @@ func fetchAgentTree(ctx context.Context, c *client.Client, roots []string, prev 
 		walk(r, 0)
 	}
 	return out, firstErr
+}
+
+// foldTeammates leaves one task for each teammate, its first, which names the
+// row from then on; later has the newest turn of those with several.
+func foldTeammates(kids []*core.Task) (rows []*core.Task, later map[string]*core.Task) {
+	first := map[string]*core.Task{}
+	later = map[string]*core.Task{}
+	for _, t := range kids {
+		f := first[t.SessionID]
+		if t.Metadata["teammate"] == "" || t.SessionID == "" || f == nil {
+			first[t.SessionID] = t
+			rows = append(rows, t)
+		} else if n := later[f.ID]; n == nil || t.CreatedAt.After(n.CreatedAt) {
+			later[f.ID] = t
+		}
+	}
+	return rows, later
 }
 
 // ensurePolling starts the poll loop if it is not already running.
@@ -489,7 +523,10 @@ func (m *model) noteTransition(old, cur subagentEntry, now time.Time) {
 // renderAgentNotice renders the reference's completion line:
 // `● Agent "Count words" finished · 22s`.
 func renderAgentNotice(st *styles, e subagentEntry, now time.Time) string {
-	name := fmt.Sprintf("Agent %q", e.Brief)
+	name, end := fmt.Sprintf("Agent %q", e.Brief), " finished"
+	if e.Teammate != "" {
+		name, end = fmt.Sprintf("Teammate %q", e.Teammate), " is idle"
+	}
 	dur := shortDuration(e.elapsed(now))
 	switch e.State {
 	case core.TaskFailed:
@@ -502,7 +539,7 @@ func renderAgentNotice(st *styles, e subagentEntry, now time.Time) string {
 	case core.TaskCancelled:
 		return st.yellow.Render("●") + " " + name + " was stopped" + st.dim.Render(" · "+dur) + "\n\n"
 	default:
-		return st.green.Render("●") + " " + name + " finished" + st.dim.Render(" · "+dur) + "\n\n"
+		return st.green.Render("●") + " " + name + end + st.dim.Render(" · "+dur) + "\n\n"
 	}
 }
 
@@ -528,6 +565,7 @@ func (m *model) applySubagentEvent(ev *core.Event) {
 		e := subagentEntry{TaskID: id, ParentTaskID: ev.TaskID, State: core.TaskRunning, Created: ev.At, Started: ev.At}
 		e.AgentID, _ = ev.Data["agent_id"].(string)
 		e.Name, _ = ev.Data["agent_name"].(string)
+		e.Teammate, _ = ev.Data["teammate"].(string)
 		e.Brief, _ = ev.Data["description"].(string)
 		e.Background, _ = ev.Data["background"].(bool)
 		e.Color, _ = ev.Data["color"].(string)
