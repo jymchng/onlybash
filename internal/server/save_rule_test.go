@@ -128,7 +128,7 @@ func TestPromptSavesRuleForProject(t *testing.T) {
 func TestWorktreeRunSavesToProject(t *testing.T) {
 	srv, _, _, _ := spawnHarness(t, branchTurns("one"))
 	repo := gitRepo(t)
-	wt, err := addWorktree(context.Background(), repo, "agent-x")
+	wt, err := addWorktree(context.Background(), repo, "agent-x", ownBranch("agent-x"))
 	if err != nil {
 		t.Fatal(err)
 	}

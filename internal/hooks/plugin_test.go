@@ -257,3 +257,24 @@ func TestPluginHookOptions(t *testing.T) {
 		t.Fatalf("%+v", h)
 	}
 }
+
+// Of a hook with several parts that an older OnlyBash did not run, the newest
+// counts.
+func TestVersionOfAHookIsItsNewest(t *testing.T) {
+	option := []string{"${user_config.word}"}
+	for _, c := range []struct {
+		h    Handler
+		want int
+		kind string
+	}{
+		{Handler{Event: PreToolUse, Args: option}, 11, "plugin option"},
+		{Handler{Event: PreToolUse, Shell: powerShell, Args: option}, 11, "plugin option"},
+		{Handler{Event: WorktreeRemove, Async: true, Args: option}, 11, "plugin option"},
+		{Handler{Event: PreToolUse, Shell: powerShell, Async: true}, 9, "PowerShell"},
+		{Handler{Event: Setup, Async: true}, 7, Setup},
+	} {
+		if v, kind := c.h.version(), c.h.newKind(); v != c.want || kind != c.kind {
+			t.Errorf("%+v: version %d, %s", c.h, v, kind)
+		}
+	}
+}

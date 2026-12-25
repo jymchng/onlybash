@@ -1586,6 +1586,10 @@ func cloneSession(s *core.Session) *core.Session {
 		g := *s.Goal
 		c.Goal = &g
 	}
+	if s.Worktree != nil {
+		w := *s.Worktree
+		c.Worktree = &w
+	}
 	if s.SpawnedBy != nil {
 		o := *s.SpawnedBy
 		c.SpawnedBy = &o

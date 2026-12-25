@@ -2119,6 +2119,7 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `FileChanged` | when one of the files it names changed | nothing |
 | `ConfigChange` | when a settings, skill or agent file changed | you are told; the change stays |
 | `WorktreeCreate` | in place of git, when a worktree is needed | nothing starts (any other exit code but 0, too) |
+| `WorktreeRemove` | when the agent removes a worktree that a `WorktreeCreate` hook made | the folder stays, if it is still there (any other exit code but 0, too) |
 
 **Nothing runs before you approve it**, wherever it is written: your own
 `~/.onlybash/settings.json`, a project's shared or local file. This holds in
@@ -2233,7 +2234,11 @@ at these files once a second (at skills and agents every five seconds), whatever
 git: the hook does, for `--worktree`, subagents and background sessions. It gets the
 `name` and prints the folder as its last line; an HTTP hook answers with `worktreePath`.
 If it fails or names no folder, nothing starts. A full path with `.` or `..` in it and a
-link inside the repository are refused. OnlyBash never removes such a folder.
+link inside the repository are refused, and so is a folder in which git would work on
+your main checkout. When the agent leaves such a worktree and is to remove it
+([`exit_worktree`](reference.md#worktrees)), you are asked first, and then the `WorktreeRemove` hook gets its
+`worktree_path`. Without such a hook git removes the folder, if it is a git worktree; its
+branch stays. Folders of `--worktree`, subagents and background sessions are not removed.
 
 ```jsonc
 { "hooks": { "WorktreeCreate": [ { "hooks": [ { "type": "command",
@@ -2352,8 +2357,7 @@ listed as unsupported, and so are not run: the types `prompt`, `agent` and
 `mcp_tool`, and `asyncRewake`. `SessionStart` has no
 `CLAUDE_ENV_FILE`, `initialUserMessage` or `reloadSkills`, `FileChanged` no `CLAUDE_ENV_FILE`, and no
 hook has `terminalSequence`. `CwdChanged` never happens, because every command
-starts in the project's folder, and `WorktreeRemove` never, because OnlyBash removes only
-worktrees that it made with git; both are listed as unsupported. `InstructionsLoaded` does
+starts in the project's folder; it is listed as unsupported. `InstructionsLoaded` does
 not run for rules that are for some paths only, or after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors
 `oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and
