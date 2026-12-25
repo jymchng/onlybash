@@ -221,6 +221,9 @@ settings:
   permissions.deny[].
   permissions.disableAutoMode
   permissions.disableBypassPermissionsMode
+  pluginConfigs{}
+  pluginConfigs{}..options{}
+  pluginConfigs{}..options{}.
   preferredNotifChannel
   prefersReducedMotion
   projectWorkspace

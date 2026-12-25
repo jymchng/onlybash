@@ -274,6 +274,9 @@ type Settings struct {
 	// ("name@marketplace"), as Claude Code's setting. It never installs or
 	// approves one: see plugins.go.
 	EnabledPlugins PluginStates `json:"enabledPlugins,omitempty"`
+	// PluginConfigs are the option values of plugins by id. Only the user's
+	// and the managed settings count (plugin_options.go).
+	PluginConfigs map[string]PluginConfig `json:"pluginConfigs,omitempty"`
 	// ExtraKnownMarketplaces suggests plugin marketplaces (Claude Code's
 	// shape). Nothing is added or fetched because of it.
 	ExtraKnownMarketplaces KnownMarketplaces `json:"extraKnownMarketplaces,omitempty"`
@@ -962,6 +965,12 @@ func (s *Settings) merge(o *Settings) {
 			s.ModelPricing = map[string]PriceSettings{}
 		}
 		s.ModelPricing[k] = v
+	}
+	for k, v := range o.PluginConfigs {
+		if s.PluginConfigs == nil {
+			s.PluginConfigs = map[string]PluginConfig{}
+		}
+		s.PluginConfigs[k] = v
 	}
 	for k, v := range o.EnabledPlugins {
 		if s.EnabledPlugins == nil {

@@ -84,9 +84,9 @@ Cards and the names P11 to P24 are explained under
 | `/output-style` | same | [output-styles.md](output-styles.md) |
 | `/permissions`, `/allowed-tools` | same | the tabs Recently blocked, Allow, Ask, Deny, Workspace and Auto mode; a blocked command can be allowed once or get a rule (`internal/tui/auto_rules_tab_test.go`, [PRD-076](prds/076-allow-what-auto-mode-blocked.md)) |
 | `/plan` | partly | mode, description and view; no sidebar |
-| `/plugin` | partly | list, install, enable, disable, uninstall; what is not supported is under [Plugins](#plugins) |
+| `/plugin` | partly | list, install, configure, enable, disable, uninstall; what is not supported is under [Plugins](#plugins) |
 | `/recap` | partly | on demand; not by itself after an absence |
-| `/reload-plugins` | missing | changes count from the next run; P11 |
+| `/reload-plugins` | same | changes count from the next prompt, so there is no `--force` (`internal/tui/plugin_panel_test.go`) |
 | `/reload-skills` | same | |
 | `/rename` | same | |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
@@ -161,7 +161,7 @@ prints `usage: onlybash root`; card 401.
 | `--permission-prompt-tool` | same | |
 | `--permission-prompts` | same | `internal/server/run_flags_test.go` |
 | `--plugin-dir` | partly | a folder; no `.zip` |
-| `--plugin-url` | missing | P11 |
+| `--plugin-url` | missing | |
 | `--restricted` | missing | |
 | `--safe-mode` | same | `internal/server/run_flags_test.go`, `evidence/card-p18` |
 | `--setting-sources` | same | an unknown word is refused (run) |
@@ -296,7 +296,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `attribution`, `includeCoAuthoredBy` | partly | OnlyBash adds no line by default; what is set is an instruction to the model (`internal/config/claude_settings_test.go`) |
 | `includeGitInstructions` | not for OnlyBash | there are no such instructions and no git snapshot in the prompt to turn off |
 | `language`, `claudeMd`, `claudeMdExcludes` | same | a committed file's excludes do not count (**repository**) |
-| `pluginConfigs` | missing | P11 |
+| `pluginConfigs` | same | yours and the managed ones ([Options](plugins.md#options), `internal/config/plugin_options_test.go`) |
 | `respectGitignore`, `fileSuggestion`, `companyAnnouncements` | same | `evidence/card-p18-settings`; not from a committed file, except the first; `/config` does not show `respectGitignore` |
 | `agent` | missing | `--agent` takes an agent of the server here, not an agent file |
 | `plansDirectory` | not for OnlyBash | a plan is an answer, not a file |
@@ -405,9 +405,11 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | skills, commands, agents, hooks, MCP servers | same | [plugins.md](plugins.md) |
 | marketplaces from git or a folder | same | |
-| marketplace entries of the types `npm`, `archive`, `command` | missing | P11 |
+| marketplace entries of the types `npm`, `archive`, `command` | on purpose | refused with the reason; only git and folders, and nothing runs before the review |
 | automatic installation and updates | on purpose | only when you ask |
-| `userConfig`, dependencies, `bin/`, output styles, themes, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet); P11 |
+| `userConfig`, output styles, themes | same | [Options](plugins.md#options), `internal/config/plugin_options_test.go` |
+| dependencies | partly | installed after one question; no search for an older version that fits (`internal/plugins/options_test.go`) |
+| `bin/`, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
 | language servers | partly | only in a git repository you trust ([Language servers](plugins.md#language-servers)) |
 | monitors, workflows, mods | missing | P22 |
 
@@ -479,7 +481,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 409 | the fields of agent files |
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
-| P11 | options and parts of plugins |
 | P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |

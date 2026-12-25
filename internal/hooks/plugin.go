@@ -2,10 +2,12 @@ package hooks
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/plugins"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // ScopePlugin is the Scope of a plugin's hooks (PRD-069).
@@ -60,14 +62,43 @@ func (set *Set) addPlugin(base Source, list []plugins.HookSource) {
 		}
 		for i := range src.Handlers {
 			if x := &src.Handlers[i]; x.State == "" {
-				if strings.Contains(string(encode([]any{x.Line(), x.headers})), "${user_config.") {
-					x.State, x.Problem = StateUnsupported, "it uses a plugin option, which OnlyBash does not have"
+				if why := x.optionProblem(h.Options, src.Plugin); why != "" {
+					x.State, x.Problem = StateUnsupported, why
+				} else if base.version > 0 && x.usesOption() && base.version < 9 {
+					x.State, x.Problem = StateUnapproved, "the plugin was approved before OnlyBash had plugin options; to read and approve it again: onlybash plugin update "+src.Plugin
 				} else if base.version > 0 && x.version() > base.version {
 					x.State, x.Problem = StateUnapproved, "the plugin was approved before OnlyBash ran "+x.newKind()+" hooks; to read and approve it again: onlybash plugin update "+src.Plugin
 				}
 			}
 		}
-		src.env = h.Env
+		src.env, src.options = h.Env, h.Options
 		set.Sources = append(set.Sources, src)
 	}
+}
+
+func (h *Handler) usesOption() bool {
+	return slices.ContainsFunc(h.Args, func(a string) bool { return strings.Contains(a, "${user_config.") })
+}
+
+// optionProblem says why a hook that names a plugin's option cannot run. Only
+// the args of a command take values: a shell would read a value as code.
+func (h *Handler) optionProblem(options map[string]string, plugin string) string {
+	const mark = "${user_config."
+	if strings.Contains(string(encode([]any{h.URL, h.headers, h.Command})), mark) {
+		return "it names a plugin option outside args; it can use args, or the variable CLAUDE_PLUGIN_OPTION_NAME"
+	}
+	for _, a := range h.Args {
+		for {
+			_, rest, found := strings.Cut(a, mark)
+			key, after, _ := strings.Cut(rest, "}")
+			if !found {
+				break
+			}
+			if _, set := options[key]; !set {
+				return "it needs the option " + termtext.Printable(key) + "; set it with: onlybash plugin configure " + plugin
+			}
+			a = after
+		}
+	}
+	return ""
 }

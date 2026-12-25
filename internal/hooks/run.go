@@ -706,6 +706,10 @@ func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecRe
 	}
 	env["CLAUDE_PROJECT_DIR"], env["ONLYBASH_PROJECT_DIR"] = dir, dir
 	var vars []string
+	for k, v := range j.src.options {
+		vars = append(vars, "${user_config."+k+"}", v)
+		env["CLAUDE_PLUGIN_OPTION_"+strings.ToUpper(k)] = v
+	}
 	for k, v := range env {
 		allowed, vars = append(allowed, k), append(vars, "${"+k+"}", v)
 	}

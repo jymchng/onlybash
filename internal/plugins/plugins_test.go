@@ -3,6 +3,7 @@ package plugins
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -106,7 +107,7 @@ func loaded(t *testing.T, s Store, id string) (*Plugin, error) {
 	if !ok {
 		t.Fatalf("%s not installed: %v", id, st.Plugins)
 	}
-	return s.Load(id, r, "/proj")
+	return s.Load(id, r, "/proj", nil)
 }
 
 func TestClaudeCodePluginLoadsUnchanged(t *testing.T) {
@@ -339,7 +340,7 @@ func TestChangedCopyIsWithheld(t *testing.T) {
 	r := st.Plugins["fmt@local"]
 	tr, _ := ScanDir(context.Background(), p.Root)
 	r.Files = tr.Files
-	if _, err := s.Load("fmt@local", r, ""); err == nil {
+	if _, err := s.Load("fmt@local", r, "", nil); err == nil {
 		t.Fatal("edited record loaded")
 	}
 	// So does a corrupt store: it approves nothing, and is not overwritten.
@@ -510,18 +511,18 @@ func TestCodexFormats(t *testing.T) {
 
 func TestServersThatCannotRunAreNamed(t *testing.T) {
 	t.Parallel()
-	dir := write(t, t.TempDir(), map[string]string{".claude-plugin/plugin.json": `{"name":"p","userConfig":{"region":{"default":"eu"},"token":{}},
+	dir := write(t, t.TempDir(), map[string]string{".claude-plugin/plugin.json": `{"name":"p","userConfig":{"region":{"type":"string","default":"eu"},"token":{"type":"string"}},
 		"mcpServers":{"a":{"command":"a","args":["${user_config.region}"]},"b":{"command":"b","env":{"T":"${user_config.token}"}},
 		"c":{"command":"c","type":"x"},"d__e":{"command":"d"},"f":{"url":"https://x","headersHelper":"id ${user_config.region}"}}}`})
 	g, err := newStore(t).Prepare(context.Background(), dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(g.Plugin.Servers) != 1 || g.Plugin.Servers[0].Config.Args[0] != "eu" || len(g.Plugin.Problems) != 4 {
+	if len(g.Plugin.Servers) != 2 || g.Plugin.Servers[0].Config.Args[0] != "eu" || len(g.Plugin.Problems) != 3 {
 		b, _ := json.Marshal(g.Plugin.Servers)
 		t.Fatalf("servers %s problems %q", b, g.Plugin.Problems)
 	}
-	if _, problems, err := Validate(context.Background(), dir); err != nil || len(problems) != 4 {
+	if _, problems, err := Validate(context.Background(), dir); err != nil || len(problems) != 3 {
 		t.Fatalf("validate: %v %v", problems, err)
 	}
 }
@@ -570,7 +571,7 @@ func TestHelperApprovedUnseen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := s.Load(id, st.Plugins[id], "")
+		p, err := s.Load(id, st.Plugins[id], "", nil)
 		if err != nil || len(p.Servers) != want || len(p.Problems) != 3-want {
 			t.Errorf("%d servers wanted: %+v %v", want, p, err)
 		}
@@ -595,6 +596,46 @@ func TestHelperApprovedUnseen(t *testing.T) {
 		t.Fatal(err)
 	}
 	servers(3)
+}
+
+func noValues(string) (map[string]any, error) { return nil, nil }
+
+// A language server gets the options of its plugin and waits for one that is
+// required.
+func TestLanguageServerOptions(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	src := write(t, t.TempDir(), map[string]string{
+		".claude-plugin/plugin.json": `{"name":"p","userConfig":{"key":{"type":"string","title":"K","description":"d","required":true,"sensitive":true}},
+			"lspServers":{"a":{"command":"a-server","args":["${user_config.key}"],"extensionToLanguage":{".a":"a"},"settings":{"k":"${user_config.key}"}}}}`,
+	})
+	s := newStore(t)
+	g, err := s.Prepare(ctx, src, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := strings.Join(g.Text(), "\n"); !strings.Contains(text, "runs a-server ${user_config.key}") {
+		t.Errorf("the review:\n%s", text)
+	}
+	if err := g.Commit(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	st, err := s.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := "p@" + DirectMarketplace
+	p, err := s.Load(id, st.Plugins[id], "", noValues)
+	if err != nil || len(p.Languages) != 0 || !strings.Contains(fmt.Sprint(p.Problems), `needs the option "key"`) {
+		t.Fatalf("without a value: %+v %v", p, err)
+	}
+	p, err = s.Load(id, st.Plugins[id], "", func(string) (map[string]any, error) { return map[string]any{"key": `se"cret`}, nil })
+	if err != nil || len(p.Languages) != 1 {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if l := p.Languages[0]; l.Args[0] != `se"cret` || string(l.Settings) != `{"k":"se\"cret"}` || l.Hide(`bad key se"cret`) != "bad key ***" {
+		t.Errorf("%+v", l)
+	}
 }
 
 // Language servers are shown before the approval, and one from before
@@ -630,7 +671,7 @@ func TestLanguageServers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := s.Load(id, st.Plugins[id], "")
+		p, err := s.Load(id, st.Plugins[id], "", noValues)
 		if err != nil {
 			t.Fatal(err)
 		}

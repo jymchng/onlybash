@@ -79,9 +79,9 @@ func (e *EngineImpl) lspTool(cfg *Config, ws *Workspace) tool {
 				},
 			})
 			if err != nil {
-				return errorResult("%v", err)
+				return errorResult("%s", srv.Hide(err.Error()))
 			}
-			return toolResult{Data: map[string]any{"result": text}}
+			return toolResult{Data: map[string]any{"result": srv.Hide(text)}}
 		},
 	}
 }

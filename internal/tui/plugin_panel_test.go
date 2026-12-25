@@ -95,3 +95,75 @@ func TestPluginPanel(t *testing.T) {
 		t.Fatalf("staging left: %v", left)
 	}
 }
+
+func TestPluginOptionsAndReload(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "none.json"))
+	dir := t.TempDir()
+	put := func(p, b string) {
+		full := filepath.Join(dir, p)
+		_ = os.MkdirAll(filepath.Dir(full), 0o755)
+		if err := os.WriteFile(full, []byte(b), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("p/.claude-plugin/plugin.json", `{"name":"demo","version":"1.0","userConfig":{
+		"port":{"type":"number","title":"Port","description":"Where it listens","required":true},
+		"token":{"type":"string","title":"Token","description":"The key","sensitive":true}}}`)
+	put("p/themes/night.json", `{"base":"dark"}`)
+	o := plainOpts()
+	o.Workspace = dir
+	m := newModel(o)
+	m.width, m.height = 80, 40
+	m.pluginsSeen = map[string]seenPlugin{}
+	enter := tea.KeyMsg{Type: tea.KeyEnter}
+
+	m = finish(t, m, m.execCommandArgs("/plugin", "install ./p"))
+	m = pressKeys(t, m, keyRunes("y"))
+	if v := m.View(); !strings.Contains(v, "Options of demo@local") || !strings.Contains(v, "Where it listens") || !strings.Contains(v, "1 of 2") {
+		t.Fatalf("no question:\n%s", v)
+	}
+	m = pressKeys(t, m, keyRunes("many"), enter)
+	if v := m.View(); !strings.Contains(v, "want a number") {
+		t.Fatalf("%s", v)
+	}
+	m = pressKeys(t, m, tea.KeyMsg{Type: tea.KeyCtrlU}, keyRunes("8080"), enter, keyRunes("s3cret"))
+	if v := m.View(); strings.Contains(v, "s3cret") || !strings.Contains(v, "••••••") {
+		t.Fatalf("the secret is on screen:\n%s", v)
+	}
+	next, cmd := m.Update(enter)
+	m = finish(t, next.(model), cmd)
+	got, err := config.PluginOptions("demo@local")
+	if err != nil || got[0].Text() != "8080" || got[1].Text() != "s3cret" {
+		t.Fatalf("%v %+v", err, got)
+	}
+
+	// c changes one; what is left empty stays.
+	m = pressKeys(t, m, keyRunes("c"), keyRunes("9090"), enter)
+	next, cmd = m.Update(enter)
+	m = finish(t, next.(model), cmd)
+	if got, _ = config.PluginOptions("demo@local"); got[0].Text() != "9090" || got[1].Text() != "s3cret" {
+		t.Fatalf("%+v", got)
+	}
+	m = pressKeys(t, m, kEsc)
+
+	m.pluginsSeen = map[string]seenPlugin{"demo@local": {version: "0.9"}, "old@local": {on: true}}
+	m = finish(t, m, m.execCommandArgs("/reload-plugins", ""))
+	for _, want := range []string{"1 plugin, 1 on", "demo@local switched on", "demo@local updated: 0.9 → 1.0", "- old@local uninstalled"} {
+		if v := m.View(); !strings.Contains(v, want) {
+			t.Errorf("no %q in\n%s", want, v)
+		}
+	}
+	m = finish(t, m, m.execCommandArgs("/reload-plugins", ""))
+	if v := m.View(); !strings.Contains(v, "Nothing changed.") {
+		t.Fatalf("%s", v)
+	}
+
+	t.Chdir(dir)
+	if s := themeFiles(); len(s) != 1 || s[0] != "demo:night" {
+		t.Fatalf("themes %v", s)
+	}
+	if _, err := loadTheme("demo:night"); err != nil {
+		t.Fatal(err)
+	}
+}
