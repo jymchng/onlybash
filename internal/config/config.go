@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -173,7 +174,7 @@ func (c *Config) Validate() error {
 		// A hand-built Config: take the api from the provider definition.
 		_, ps, ok := c.LookupProvider(c.Provider)
 		if !ok {
-			return errs.Errorf("provider %q is not defined (see `onlybash config providers`)", c.Provider)
+			return errs.Errorf("provider %s is not defined (see `onlybash config providers`)", auth.Shown(c.Provider))
 		}
 		c.Wire = ps.API
 	}

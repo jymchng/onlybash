@@ -1,0 +1,30 @@
+To sign in, open this address in a browser, on any computer:
+
+http://localhost:8787/auth/cli?challenge=KNFwUzWtWDbZPZ9SBuY
+_CiaTy-8rI-hT0oPeP8Sm8ho&kind=automation&state=MySQKjJbBsGz1
+JS9Bk03jU49Ktcc_QcE7WoW6EsrakQ
+
+Paste code here if prompted > eyJ2YWx1ZSI6eyJjaGFsbGVuZ2UiOi
+JLTkZ3VXpXdFdEYlpQWjlTQnVZX0NpYVR5LThySS1oVDBvUGVQOFNtOGhvIi
+wia2luZCI6ImF1dG9tYXRpb24iLCJ1c2VyIjp7ImlkIjoiZ2l0aHViOjciLC
+JlbWFpbCI6InBlcnNvbkBleGFtcGxlLmNvbSIsIm5hbWUiOiJUZXN0IFBlcn
+NvbiJ9fSwiZXhwaXJlcyI6MTc5ODIwNTIwMDc5Nn0.dgVo9mYM9GAwfu8xR0
+poFj-yQZmIJ1kU2PBAiCbDY1g
+
+Your token for automation, for Test Person (person@example.c
+om), valid until 25 December 2027:
+
+
+Keep it like a password: it is not shown again. Use it with:
+ export ONLYBASH_LOGIN_TOKEN=<token>
+exit 0
+
+
+
+
+
+
+
+
+
+

@@ -1,5 +1,4 @@
-// Package auth stores provider credentials in ~/.onlybash/auth.json (mode
-// 0600) and implements ChatGPT sign-in (OAuth, as the Codex CLI does it).
+// Package auth stores credentials in ~/.onlybash/auth.json (mode 0600) and implements ChatGPT sign-in (OAuth, as the Codex CLI does it).
 //
 // Two kinds of credential live there: API keys pasted by the user
 // (`onlybash auth login <provider>`), and ChatGPT OAuth sessions
@@ -8,21 +7,28 @@
 package auth
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/memory"
 )
 
 // FileName is the credential store inside the OnlyBash home.
 const FileName = "auth.json"
+
+// Damaged follows FileName in the name of a file that SetAside moved.
+const Damaged = ".damaged-"
 
 // Credential is one stored credential.
 type Credential struct {
@@ -41,20 +47,49 @@ type Credential struct {
 	Email        string    `json:"email,omitempty"`
 	Plan         string    `json:"plan,omitempty"`
 
+	// Seen is, for the OnlyBash account, the latest time that a clock showed.
+	Seen time.Time `json:"seen,omitzero"`
+
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// Store is the on-disk credential file. Methods are safe for concurrent use
-// within one process; writes are atomic (temp file + rename).
+// Store is the on-disk credential file. Methods are safe for concurrent use,
+// also by other Stores and processes; writes are atomic (temp file + rename).
 type Store struct {
 	path string
-	mu   sync.Mutex
+	mu   *sync.Mutex // one for each path
 }
+
+var locks sync.Map // path → *sync.Mutex
 
 // NewStore opens the store in dir (the OnlyBash home).
 //
 //go:noinline
-func NewStore(dir string) *Store { return &Store{path: filepath.Join(dir, FileName)} }
+func NewStore(dir string) *Store {
+	path := filepath.Join(dir, FileName)
+	mu, _ := locks.LoadOrStore(path, new(sync.Mutex))
+	return &Store{path: path, mu: mu.(*sync.Mutex)}
+}
+
+// lock is for a change: from reading to writing no other process comes
+// between. One that hangs with the lock does not stop us for long.
+func (s *Store) lock() (unlock func()) {
+	s.mu.Lock()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	release, err := func() (func(), error) {
+		if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+			return nil, err
+		}
+		return memory.LockFile(ctx, s.path+".lock")
+	}()
+	return func() {
+		if err == nil {
+			release()
+		}
+		s.mu.Unlock()
+	}
+}
 
 // Path is the file the store reads and writes.
 func (s *Store) Path() string { return s.path }
@@ -71,6 +106,10 @@ func (s *Store) read() (fileShape, error) {
 	}
 	if err != nil {
 		return f, err
+	}
+	// Others could read it: a copy, or a umask of long ago.
+	if info, err := os.Stat(s.path); err == nil && info.Mode()&0o077 != 0 && runtime.GOOS != "windows" {
+		_ = os.Chmod(s.path, 0o600)
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
 		return f, errs.Errorf("%s: %w", s.path, err)
@@ -106,8 +145,7 @@ func (s *Store) Get(provider string) (Credential, bool, error) {
 
 // Put saves the credential for provider.
 func (s *Store) Put(provider string, c Credential) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer s.lock()()
 	f, err := s.read()
 	if err != nil {
 		return err
@@ -117,10 +155,40 @@ func (s *Store) Put(provider string, c Credential) error {
 	return s.write(f)
 }
 
+// Change lets change edit the credential of provider, and saves it when that
+// reports true. There is nothing to do without one.
+func (s *Store) Change(provider string, change func(*Credential) bool) error {
+	defer s.lock()()
+	f, err := s.read()
+	if err != nil {
+		return err
+	}
+	c, ok := f.Credentials[norm(provider)]
+	if !ok || !change(&c) {
+		return nil
+	}
+	c.UpdatedAt = time.Now().UTC()
+	f.Credentials[norm(provider)] = c
+	return s.write(f)
+}
+
+// SetAside moves a file that is no longer JSON out of the way, so that a new
+// one can be written, and says where it is. "" means that it can be read.
+func (s *Store) SetAside() (string, error) {
+	defer s.lock()()
+	_, err := s.read()
+	var syntax *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	if !errors.As(err, &syntax) && !errors.As(err, &typ) {
+		return "", nil
+	}
+	to := s.path + time.Now().UTC().Format(Damaged+"20060102-150405.000")
+	return to, disk.Rename(s.path, to)
+}
+
 // Delete removes provider's credential; it reports whether one existed.
 func (s *Store) Delete(provider string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer s.lock()()
 	f, err := s.read()
 	if err != nil {
 		return false, err
@@ -132,7 +200,8 @@ func (s *Store) Delete(provider string) (bool, error) {
 	return true, s.write(f)
 }
 
-// List returns stored provider names, sorted.
+// List returns stored provider names, sorted. The OnlyBash account is no
+// provider.
 func (s *Store) List() (map[string]Credential, []string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -141,7 +210,10 @@ func (s *Store) List() (map[string]Credential, []string, error) {
 		return nil, nil, err
 	}
 	names := make([]string, 0, len(f.Credentials))
-	for n := range f.Credentials {
+	for n, c := range f.Credentials {
+		if c.Type == "account" {
+			continue
+		}
 		names = append(names, n)
 	}
 	sort.Strings(names)
@@ -157,16 +229,32 @@ func (s *Store) APIKey(provider string) string {
 	return c.Key
 }
 
-// Mask renders a secret for display: a short prefix and the last four.
+// Hidden stands for a secret, or for a word that could be one.
+const Hidden = "(hidden)"
+
+// Mask renders a secret for display: of a long one both ends, a quarter of it
+// at most. Of a short one the ends would give too much away.
 func Mask(secret string) string {
-	if len(secret) <= 8 {
-		return strings.Repeat("•", len(secret))
+	if len(secret) < 20 {
+		return Hidden
 	}
 	pre := secret[:4]
-	if i := strings.LastIndexAny(secret[:min(len(secret), 12)], "-_"); i > 0 {
+	if i := strings.LastIndexAny(secret[:12], "-_"); i > 0 {
 		pre = secret[:i+1]
 	}
-	return pre + "…" + secret[len(secret)-4:]
+	return pre[:min(len(pre), len(secret)/4-4)] + "…" + secret[len(secret)-4:]
+}
+
+// Shown quotes a word that somebody typed for a name nobody knows, unless it
+// could be a key in the wrong place.
+func Shown(word string) string {
+	digit := strings.ContainsAny(word, "0123456789")
+	switch {
+	case len(word) >= 20, len(word) >= 12 && digit, digit && word != strings.ToLower(word),
+		strings.HasPrefix(word, "sk-"), strings.HasPrefix(word, "sk_"):
+		return Hidden
+	}
+	return strconv.Quote(word)
 }
 
 func norm(p string) string { return strings.ToLower(strings.TrimSpace(p)) }

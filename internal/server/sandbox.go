@@ -63,6 +63,9 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 		},
 		Shown: shownToCommands,
 	}
+	if aside, err := filepath.Glob(filepath.Join(home, auth.FileName+auth.Damaged+"*")); err == nil {
+		c.Secrets = append(c.Secrets, aside...)
+	}
 	if policy.Inherit || slices.ContainsFunc(policy.AllowedEnv, func(n string) bool { return strings.TrimSpace(n) == "TMPDIR" }) {
 		if d := os.Getenv("TMPDIR"); filepath.IsAbs(d) && !holdsHome(d) {
 			c.TempDirs = append(c.TempDirs, d)

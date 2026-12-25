@@ -67,7 +67,7 @@ func runRemote(args []string, stdout, stderr io.Writer) int {
 	case "add":
 		return remoteAdd(args[1:], stdout, stderr)
 	}
-	return usageError(stderr, "unknown remote command %q%s\n\n%s", args[0], didYouMean("remote", args[0]), remoteUsage)
+	return usageError(stderr, "unknown remote command %s%s\n\n%s", auth.Shown(args[0]), didYouMean("remote", args[0]), remoteUsage)
 }
 
 func remoteList(args []string, stdout, stderr io.Writer) int {
@@ -246,7 +246,7 @@ func remoteLogin(args []string, stdout, stderr io.Writer) int {
 	name := rest[0]
 	reg := remote.FromSettings()
 	if _, ok := reg.Config(name); !ok {
-		return fail(stderr, errs.Errorf("no remote host %q in settings remoteHosts: add it first with onlybash remote add %s --url …", name, name))
+		return fail(stderr, errs.Errorf("no remote host %s in settings remoteHosts: add it first with onlybash remote add NAME --url …", auth.Shown(name)))
 	}
 	tok, err := readSecret(fmt.Sprintf("API token for %s: ", name), stdout)
 	if err != nil {

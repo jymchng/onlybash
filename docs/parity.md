@@ -76,7 +76,7 @@ Cards and the names P11 to P39 are explained under
 | `/insights` | missing | `/usage` has the spending; P24 |
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) |
 | `/list-agents`, `/peers` | same | `internal/tui/list_agents.go` |
-| `/login`, `/logout` | missing | `onlybash auth login` and `logout` in a shell |
+| `/login`, `/logout` | partly | for the OnlyBash account ([account.md](account.md)); a model provider is `onlybash auth login` in a shell. `/logout` does not leave the program |
 | `/loop` | same | with an interval, at the model's own pace, or without a prompt (`loop.md` or the built-in one). `/schedule add` is for prompts that run in a new session |
 | `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does |
 | `/memory` | same | also shows imports, sizes and what was left out |
@@ -193,7 +193,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
 | `purge` | partly | `onlybash purge PATH`, with `--dry-run`, `--yes` and `--interactive`; no `--all` and no list to pick a project from; see [Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project) |
 | `respawn` | same | sessions run in the daemon: a new binary needs `onlybash restart` first (`cmd/onlybash/cli_respawn.go`) |
-| `setup-token` | not for OnlyBash | a token of Anthropic's subscription |
+| `setup-token` | same | for the OnlyBash account ([Scripts and CI](account.md#scripts-and-ci)) |
 | `stop` | partly | without an id it stops the daemon |
 | `update` | same | |
 

@@ -10,7 +10,7 @@ import (
 
 const nonblockRead = 0
 
-func lockNotes(ctx context.Context, path string) (func(), error) {
+func LockFile(ctx context.Context, path string) (func(), error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

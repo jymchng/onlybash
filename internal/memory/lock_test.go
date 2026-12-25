@@ -13,7 +13,7 @@ import (
 func TestNotesSaveHonorsDeadlineWhileLocked(t *testing.T) {
 	t.Parallel()
 	n := Notes{Dir: t.TempDir()}
-	unlock, err := lockNotes(t.Context(), filepath.Join(n.Dir, ".lock"))
+	unlock, err := LockFile(t.Context(), filepath.Join(n.Dir, ".lock"))
 	if err != nil {
 		t.Fatal(err)
 	}

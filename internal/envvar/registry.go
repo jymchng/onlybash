@@ -179,6 +179,7 @@ var Vars = []Var{
 	{"ONLYBASH_API_KEY", "", "key for the active provider"},
 	{"ONLYBASH_BASE_URL", "", "base URL for the active provider"},
 	{"ONLYBASH_SERVER", "", "OnlyBash API URL to use instead of the per-user daemon"},
+	{"ONLYBASH_LOGIN_TOKEN", "", "login of your OnlyBash account for scripts and CI, from `onlybash setup-token`; no command gets it"},
 	{"ONLYBASH_API_TOKEN", "", "bearer token for the API"},
 	{"ONLYBASH_API_ADDR", "", "listen address of `onlybash server`"},
 	{"ONLYBASH_DATA_DIR", "", "where sessions and state are kept"},

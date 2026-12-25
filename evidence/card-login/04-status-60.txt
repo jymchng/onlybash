@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work…
+
+❯ /login
+  ⎿  Login successful. Signed in as Test Person
+     (person@example.com).
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       (starts with the first message)
+  Session kind:     interactive
+  cwd:              /work/proj
+  Server:           http://127.0.0.1:39107
+  Control socket:   (opens with the session)
+  Login:            Test Person (person@example.com) ·
+                    GitHub account
+  Agent:            agt_my30qmlkddafd88c8e28d399
+  Model:            standin-1
+  Effort:           auto (the provider's default)
+  Mode:             autonomous
+  Output style:     default
+  MCP servers:      none · /mcp
+  Skills:           0 · /skills
+  Setting sources:  User settings
+
+  ←/→ to switch · esc to close
+

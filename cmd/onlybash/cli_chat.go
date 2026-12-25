@@ -515,6 +515,18 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			warning = providerNotReadyWarning(cfg)
 		}
 	}
+	if soon := loginNotice(); soon != "" && cf.server == "" && !cf.json {
+		if printResult {
+			// The answer comes first where a person reads both together.
+			if !onTerminal(stderr) {
+				fmt.Fprintln(stderr, "onlybash:", soon)
+			} else if firstToday("login-notice") {
+				defer fmt.Fprintln(stderr, "\nonlybash:", soon)
+			}
+		} else {
+			warning = strings.TrimPrefix(warning+"\n\n⚠ "+soon, "\n\n⚠ ")
+		}
+	}
 	if !printResult {
 		for _, n := range agentNotes {
 			warning = strings.TrimPrefix(warning+"\n\n⚠ "+n, "\n\n⚠ ")

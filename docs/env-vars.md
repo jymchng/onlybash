@@ -129,6 +129,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_API_KEY` | (OnlyBash's own) | key for the active provider |
 | `ONLYBASH_BASE_URL` | (OnlyBash's own) | base URL for the active provider |
 | `ONLYBASH_SERVER` | (OnlyBash's own) | OnlyBash API URL to use instead of the per-user daemon |
+| `ONLYBASH_LOGIN_TOKEN` | (OnlyBash's own) | login of your OnlyBash account for scripts and CI, from `onlybash setup-token`; no command gets it |
 | `ONLYBASH_API_TOKEN` | (OnlyBash's own) | bearer token for the API |
 | `ONLYBASH_API_ADDR` | (OnlyBash's own) | listen address of `onlybash server` |
 | `ONLYBASH_DATA_DIR` | (OnlyBash's own) | where sessions and state are kept |
