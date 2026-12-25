@@ -137,6 +137,7 @@ func TestTheJudgeKeepsATurnedOffNetwork(t *testing.T) {
 				{ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"echo ran; true || curl http://127.0.0.1:1"}`}}},
 				{Text: "done"},
 			})
+			srv.ext.localProjects = true // as a person's daemon; a shared one takes less from --settings
 			asked := 0
 			srv.Provider.(*model.Fake).Judge = func(model.Request) (*model.Response, error) { asked++; return model.JudgeAllows() }
 			agent, task := seedAgentAndTask(t, srv, "hi")
@@ -148,7 +149,7 @@ func TestTheJudgeKeepsATurnedOffNetwork(t *testing.T) {
 			}
 			task.Metadata = map[string]string{NoApprovalQueueKey: "true"}
 			if c.flag != "" {
-				task.Metadata[flagKey] = sent(t, c.flag)
+				task.Metadata[flagKey] = c.flag
 			}
 			if err := srv.Store.UpdateTask(context.Background(), task, task.Version); err != nil {
 				t.Fatal(err)
@@ -156,7 +157,9 @@ func TestTheJudgeKeepsATurnedOffNetwork(t *testing.T) {
 			if err := exec.Run(context.Background(), task.ID); err != nil {
 				t.Fatal(err)
 			}
-			waitTask(t, srv, task.ID)
+			if got := waitTask(t, srv, task.ID); got.State != core.TaskCompleted {
+				t.Fatalf("state %s: %s", got.State, got.Error)
+			}
 			exec.flushEvents(task.ID)
 			evs := taskEvents(t, srv, task.ID, "tool.end")
 			if len(evs) != 1 {
