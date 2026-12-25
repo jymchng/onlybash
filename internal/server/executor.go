@@ -655,6 +655,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task, perms),
 		RuleStore:         e.ruleStore(task),
+		EffortCap:         config.EffortCap(settingsDir(task), ruleSources(task), flag),
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
 		MCP:               live,
@@ -1761,6 +1762,9 @@ func taskPermissionRules(task *core.Task, p *config.PermissionSettings) *runtime
 		return out
 	}
 	allow, deny := lines("allowed_tools"), lines("disallowed_tools")
+	if p != nil && p.ManagedRulesOnly {
+		allow = nil
+	}
 	if len(allow) == 0 && len(deny) == 0 {
 		return rules
 	}
@@ -1806,6 +1810,10 @@ func applyPermissionSettings(cfg *runtime.Config, p *config.PermissionSettings) 
 	}
 	cfg.NoBypass = p.DisableBypassPermissionsMode == "disable"
 	cfg.NoAuto = p.DisableAutoMode == "disable"
+	cfg.BlockReads, cfg.BlockWrites = p.BlockReads, p.BlockWrites
+	if cfg.ManagedRulesOnly = p.ManagedRulesOnly; p.ManagedRulesOnly {
+		cfg.RuleStore = nil // it would not count
+	}
 	if p.DenyInsteadOfPrompting {
 		refusePrompts(cfg, "the settings (permissions.denyInsteadOfPrompting) refuse")
 	}

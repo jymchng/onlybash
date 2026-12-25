@@ -235,6 +235,12 @@ type Config struct {
 	// NoBypass and NoAuto are permissions.disableBypassPermissionsMode and
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
+	// BlockReads and BlockWrites are permissions.block…OutsideWorkingDirectories
+	// (outside.go), ManagedRulesOnly allowManagedPermissionRulesOnly.
+	BlockReads, BlockWrites, ManagedRulesOnly bool
+	// EffortCap is the highest effort a model may run at (maxEffortLevel), ""
+	// for no limit; may be nil.
+	EffortCap func(model string) string
 	// Judge reads calls before auto mode runs them (auto_judge.go).
 	Judge *Judge
 	// ContextWindow is the model's in tokens, 0 when the provider did not say.

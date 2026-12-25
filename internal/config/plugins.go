@@ -85,7 +85,19 @@ func (k *KnownMarketplaces) UnmarshalJSON(b []byte) error {
 }
 
 // PluginStore is ~/.onlybash/plugins.
-func PluginStore() plugins.Store { return plugins.Store{Root: filepath.Join(Home(), "plugins")} }
+func PluginStore() plugins.Store {
+	return plugins.Store{Root: filepath.Join(Home(), "plugins"), Policy: func() (*plugins.SourcePolicy, error) {
+		s, err := readKnown(ManagedSettingsPath())
+		if err != nil {
+			return nil, err
+		}
+		p := &plugins.SourcePolicy{Listed: s.StrictKnownMarketplaces != nil, Blocked: s.BlockedMarketplaces, From: ManagedSettingsPath()}
+		if p.Listed {
+			p.Allowed = *s.StrictKnownMarketplaces
+		}
+		return p, nil
+	}}
+}
 
 // Scopes a plugin can be installed and switched on in.
 const (

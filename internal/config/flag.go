@@ -44,12 +44,13 @@ var flagUses = map[string]flagUse{
 	"autoMemoryEnabled": flagTask, "autoMemoryDirectory": flagTask, "instructionIndex": flagTask,
 	"maxOutputTokens": flagTask, "promptCaching": flagTask, "promptCacheTTL": flagTask, "repeatCallNotice": flagTask,
 	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask, "disabledMcpServers": flagTask,
+	"allowedMcpServers": flagTask, "deniedMcpServers": flagTask, "maxEffortLevel": flagTask, "modelSettings": flagTask,
 	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
 	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask, "disableBundledSkills": flagTask,
 	"language": flagTask, "attribution": flagTask, "includeCoAuthoredBy": flagTask, "claudeMdExcludes": flagTask, "bashOutputMaxChars": flagTask,
 	"env": flagTask, "hooks": flagTask, // see PersonalKeys
 
-	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient, "modelSettings": flagClient,
+	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient,
 	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient,
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
 	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "fileSuggestion": flagClient,
@@ -66,7 +67,8 @@ var flagUses = map[string]flagUse{
 	"allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon,
 
 	"$comment": flagNote, "$schema": flagNote,
-	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, "claudeMd": flagNote, // managed settings only
+	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, "claudeMd": flagNote, "allowManagedMcpServersOnly": flagNote,
+	"allowManagedPermissionRulesOnly": flagNote, "strictKnownMarketplaces": flagNote, "blockedMarketplaces": flagNote, // managed settings only
 }
 
 var ownFlag atomic.Pointer[Settings]

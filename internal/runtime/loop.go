@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -1894,8 +1895,18 @@ func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runStat
 // effortTold are the providers' models a person was told take no effort.
 var effortTold sync.Map
 
-// taskEffort is the task's reasoning effort (metadata effort, --effort).
+// taskEffort is the reasoning effort of the run's next request.
 func taskEffort(cfg *Config) string {
+	want := wantedEffort(cfg)
+	if cfg.EffortCap == nil {
+		return want
+	}
+	id := agentModel(cfg)
+	return config.CappedEffort(id, want, cfg.EffortCap(id))
+}
+
+// wantedEffort is what a skill or the task (metadata effort, --effort) asks for.
+func wantedEffort(cfg *Config) string {
 	if cfg.effort != "" {
 		return cfg.effort
 	}

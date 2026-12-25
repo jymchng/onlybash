@@ -236,6 +236,10 @@ func (s *Settings) narrowed() *Settings {
 		Comment: s.Comment, Schema: s.Schema, Ignored: s.Ignored, limits: s.limits,
 		// Not used from a project; Limits says so.
 		DeniedModels: s.DeniedModels, RequiredMinimumVersion: s.RequiredMinimumVersion, ClaudeMd: s.ClaudeMd,
+		AllowManagedMcpServersOnly: s.AllowManagedMcpServersOnly, AllowManagedPermissionRulesOnly: s.AllowManagedPermissionRulesOnly,
+		StrictKnownMarketplaces: s.StrictKnownMarketplaces, BlockedMarketplaces: s.BlockedMarketplaces,
+		// These only take away (MCPPolicy, EffortSettings.Cap).
+		AllowedMcpServers: s.AllowedMcpServers, DeniedMcpServers: s.DeniedMcpServers, MaxEffortLevel: s.MaxEffortLevel,
 	}
 	if s.NotifySpawner != "turn" {
 		o.NotifySpawner = s.NotifySpawner

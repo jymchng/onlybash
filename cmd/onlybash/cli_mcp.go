@@ -188,6 +188,8 @@ func describeState(s mcp.Status) string {
 		return "needs approval (onlybash mcp approve " + s.Name + ")"
 	case mcp.StateDisabled:
 		return "disabled"
+	case mcp.StateBlocked:
+		return "✘ " + s.Error
 	}
 	if s.OAuth && !s.SignedIn {
 		return "✘ sign-in required: onlybash mcp login " + s.Name
@@ -357,6 +359,11 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 	}
 	if f.loading != "" {
 		cfg.ToolLoading = f.loading
+	}
+	added := []mcp.Entry{{Name: name, Scope: f.scope, Config: cfg}}
+	if config.BlockMCP(wd, added); added[0].Blocked != "" {
+		fmt.Fprintln(stderr, "onlybash mcp: nothing was added:", mcp.ErrBlocked(name, added[0].Blocked))
+		return exitError
 	}
 	if err := config.SetMCPServer(f.scope, wd, name, &cfg); err != nil {
 		fmt.Fprintln(stderr, "onlybash mcp:", err)

@@ -81,6 +81,8 @@ func (m *model) effortFor(provider, id string) effortInForce {
 
 func (e effortInForce) String() string {
 	switch {
+	case e.level == "" && e.taken != "":
+		return "auto, which runs as " + e.taken + " (maxEffortLevel)"
 	case e.level == "" && e.from != "":
 		return "auto: no level is sent (" + e.from + ")"
 	case e.level == "":

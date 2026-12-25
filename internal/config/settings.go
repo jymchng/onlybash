@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/plugins"
 )
 
 // Settings files, modelled on Claude Code's settings.json hierarchy. From
@@ -173,8 +174,11 @@ type Settings struct {
 	CompactKeepTokens *int `json:"compactKeepTokens,omitempty"`
 	// EffortLevel is the reasoning effort of models with no level of their
 	// own in ModelSettings, which /effort writes: low, medium, high or xhigh.
-	EffortLevel   string                  `json:"effortLevel,omitempty"`
-	ModelSettings map[string]ModelSetting `json:"modelSettings,omitempty"`
+	EffortLevel string `json:"effortLevel,omitempty"`
+	// MaxEffortLevel is the highest that is sent; the lowest of all files
+	// counts (EffortCap).
+	MaxEffortLevel string                  `json:"maxEffortLevel,omitempty"`
+	ModelSettings  map[string]ModelSetting `json:"modelSettings,omitempty"`
 	// Theme is the TUI's colour theme (/theme): dark, light,
 	// dark-daltonized, light-daltonized, dark-ansi or light-ansi.
 	Theme string `json:"theme,omitempty"`
@@ -264,6 +268,12 @@ type Settings struct {
 	// DisabledMcpServers switches off any other server by name, such as a
 	// plugin's (/mcp disable writes the project's settings.local.json).
 	DisabledMcpServers []string `json:"disabledMcpServers,omitempty"`
+	// AllowedMcpServers, when set, are the only servers that may start;
+	// DeniedMcpServers may not. AllowManagedMcpServersOnly makes the managed
+	// file's list of allowed ones the only one (mcp_policy.go).
+	AllowedMcpServers          *[]mcp.Rule `json:"allowedMcpServers,omitempty"`
+	DeniedMcpServers           []mcp.Rule  `json:"deniedMcpServers,omitempty"`
+	AllowManagedMcpServersOnly bool        `json:"allowManagedMcpServersOnly,omitempty"`
 
 	// SkillOverrides changes how skills reach the model, by name, as Claude
 	// Code's: "name-only", "user-invocable-only" or "off" (the /skills
@@ -280,6 +290,10 @@ type Settings struct {
 	// ExtraKnownMarketplaces suggests plugin marketplaces (Claude Code's
 	// shape). Nothing is added or fetched because of it.
 	ExtraKnownMarketplaces KnownMarketplaces `json:"extraKnownMarketplaces,omitempty"`
+	// StrictKnownMarketplaces, when set, is from where plugins may be
+	// fetched; BlockedMarketplaces from where not. Managed settings only.
+	StrictKnownMarketplaces *[]plugins.SourceRule `json:"strictKnownMarketplaces,omitempty"`
+	BlockedMarketplaces     []plugins.SourceRule  `json:"blockedMarketplaces,omitempty"`
 
 	// ModelPricing prices models for spend accounting and budgets, USD per
 	// million tokens, keyed by model id (Claude Code's "modelPricing").
@@ -307,6 +321,9 @@ type Settings struct {
 	// RequiredMinimumVersion is the oldest OnlyBash that may start a
 	// conversation. Managed settings only.
 	RequiredMinimumVersion string `json:"requiredMinimumVersion,omitempty"`
+	// AllowManagedPermissionRulesOnly leaves out the permission rules of
+	// every other file, and what lets a tool run. Managed settings only.
+	AllowManagedPermissionRulesOnly bool `json:"allowManagedPermissionRulesOnly,omitempty"`
 	// DisableBundledSkills turns the skills that come with OnlyBash off.
 	DisableBundledSkills bool `json:"disableBundledSkills,omitempty"`
 	// FallbackModel lists models of the same provider to go on with, in
@@ -372,11 +389,13 @@ type PermissionSettings struct {
 	// DenyInsteadOfPrompting refuses a call that would wait for the
 	// person's answer. It counts in user and managed settings only.
 	DenyInsteadOfPrompting bool `json:"denyInsteadOfPrompting,omitempty"`
-	// BlockReads and BlockWrites are Claude Code's and do nothing here;
-	// Limits says so.
+	// ManagedRulesOnly is the managed allowManagedPermissionRulesOnly.
+	ManagedRulesOnly bool `json:"-"`
 	// AutoMode is Settings.AutoMode, of the person's and managed settings.
 	AutoMode core.AutoModeRules `json:"-"`
 
+	// BlockReads and BlockWrites keep the agent in the working folders; true in
+	// any file counts.
 	BlockReads  bool `json:"blockReadsOutsideWorkingDirectories,omitempty"`
 	BlockWrites bool `json:"blockWritesOutsideWorkingDirectories,omitempty"`
 }
@@ -1002,6 +1021,11 @@ func (s *Settings) merge(o *Settings) {
 	s.EnabledMcpjsonServers = appendNew(s.EnabledMcpjsonServers, o.EnabledMcpjsonServers...)
 	s.DisabledMcpjsonServers = appendNew(s.DisabledMcpjsonServers, o.DisabledMcpjsonServers...)
 	s.DisabledMcpServers = appendNew(s.DisabledMcpServers, o.DisabledMcpServers...)
+	s.DeniedMcpServers = append(s.DeniedMcpServers, o.DeniedMcpServers...)
+	if o.AllowedMcpServers != nil {
+		s.AllowedMcpServers = o.AllowedMcpServers
+	}
+	str(&s.MaxEffortLevel, o.MaxEffortLevel)
 	for k, v := range o.Env {
 		if s.Env == nil {
 			s.Env = map[string]string{}
@@ -1477,14 +1501,26 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 		}
 		return false
 	}
-	out := &PermissionSettings{}
+	managed := read(ManagedSettingsPath())
+	out := &PermissionSettings{ManagedRulesOnly: managed != nil && managed.ManagedRulesOnly}
+	restrict := func(p *PermissionSettings) { // what a repository may say too
+		if p == nil {
+			return
+		}
+		if !out.ManagedRulesOnly || p == managed {
+			out.Ask = appendNew(out.Ask, CarveOut(p.Ask)...)
+			out.Deny = appendNew(out.Deny, CarveOut(p.Deny)...)
+		}
+		out.BlockReads, out.BlockWrites = out.BlockReads || p.BlockReads, out.BlockWrites || p.BlockWrites
+	}
 	full := func(p *PermissionSettings) {
 		if p == nil {
 			return
 		}
-		out.Allow = appendNew(out.Allow, p.Allow...)
-		out.Ask = appendNew(out.Ask, CarveOut(p.Ask)...)
-		out.Deny = appendNew(out.Deny, CarveOut(p.Deny)...)
+		restrict(p)
+		if !out.ManagedRulesOnly || p == managed {
+			out.Allow = appendNew(out.Allow, p.Allow...)
+		}
 		out.AdditionalDirectories = appendNew(out.AdditionalDirectories, p.AdditionalDirectories...)
 		if p.DefaultMode != "" {
 			out.DefaultMode = p.DefaultMode
@@ -1503,7 +1539,6 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 		}
 		if p != nil {
 			out.AutoMode.Add(&p.AutoMode)
-			out.BlockReads, out.BlockWrites = out.BlockReads || p.BlockReads, out.BlockWrites || p.BlockWrites
 		}
 	}
 	if use(SourceUser) {
@@ -1512,10 +1547,7 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 	if projectDir != "" {
 		dir := filepath.Join(projectDir, ProjectDir)
 		if use(SourceProject) && !samePath(filepath.Join(dir, SettingsFile), SettingsPath()) {
-			if p := read(filepath.Join(dir, SettingsFile)); p != nil {
-				out.Ask = appendNew(out.Ask, CarveOut(p.Ask)...)
-				out.Deny = appendNew(out.Deny, CarveOut(p.Deny)...)
-			}
+			restrict(read(filepath.Join(dir, SettingsFile)))
 		}
 		if use(SourceLocal) {
 			p := read(filepath.Join(dir, LocalSettingsFile))
@@ -1528,7 +1560,7 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 	if flag != nil { // no source leaves out what the person typed
 		personal(flag.Permissions)
 	}
-	personal(read(ManagedSettingsPath()))
+	personal(managed)
 	return out
 }
 

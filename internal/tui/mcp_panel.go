@@ -96,6 +96,9 @@ func (m *model) mcpPageServer() (mcp.Status, bool) {
 // mcpActions is the server page's menu.
 func mcpActions(s mcp.Status) []string {
 	acts := []string{}
+	if s.State == mcp.StateBlocked { // only the settings change that
+		return append(acts, "Back")
+	}
 	if len(s.Tools) > 0 {
 		acts = append(acts, "View tools")
 	}
@@ -224,6 +227,8 @@ func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 		return st.yellow.Render("⚠"), "needs approval"
 	case mcp.StateDisabled:
 		return st.dim.Render("◯"), "disabled"
+	case mcp.StateBlocked:
+		return st.red.Render("✘"), "blocked"
 	}
 	if s.OAuth && !s.SignedIn {
 		return st.yellow.Render("⚠"), "sign-in required"
@@ -279,7 +284,7 @@ func (m *model) renderMCPSheet(width int) string {
 			name = st.cyan.Render(name)
 		}
 		glyph, text := mcpStateCell(st, s)
-		if text == "failed" {
+		if text == "failed" || text == "blocked" {
 			text += " · enter shows why"
 		}
 		b.WriteString(prefix + glyph + " " + name + "   " + st.dim.Render(text) + "\n")
@@ -358,7 +363,11 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 		}
 	}
 	if s.Error != "" {
-		b.WriteString("\n" + errorRows(st, "Error: "+s.Error, width))
+		label := "Error: "
+		if s.State == mcp.StateBlocked {
+			label = "Not started: "
+		}
+		b.WriteString("\n" + errorRows(st, label+s.Error, width))
 		if s.State == mcp.StateFailed && (!s.OAuth || s.SignedIn) {
 			b.WriteString("  " + st.dim.Render("Correct the server's entry or start what it needs, then Reconnect.") + "\n")
 		}

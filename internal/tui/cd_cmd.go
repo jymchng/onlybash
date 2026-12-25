@@ -103,7 +103,11 @@ func (m *model) cdCommand(args string) tea.Cmd {
 	if err != nil {
 		return say("Not moved: the rules for Cd cannot be read. " + m.errText(err, command))
 	}
-	if why := runtime.RefusesCd(slices.Concat(rules.Allow, m.opts.AllowedTools), slices.Concat(rules.Deny, m.opts.DisallowedTools), dir, cwd); why != "" {
+	allow := rules.Allow
+	if !rules.ManagedRulesOnly {
+		allow = slices.Concat(allow, m.opts.AllowedTools)
+	}
+	if why := runtime.RefusesCd(allow, slices.Concat(rules.Deny, m.opts.DisallowedTools), dir, cwd); why != "" {
 		return say("Not moved to " + termtext.Printable(dir) + ": " + termtext.Printable(why) + ".")
 	}
 	m.moving = true // what is queued waits for the new folder, or for a no

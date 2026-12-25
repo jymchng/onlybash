@@ -131,6 +131,9 @@ func (s Store) Marketplace(name string) (*Marketplace, error) {
 }
 
 func (s Store) fetchMarketplace(ctx context.Context, src Source) (*Marketplace, []byte, string, error) {
+	if err := s.allowed(src); err != nil {
+		return nil, nil, "", err
+	}
 	dir, err := s.stagingDir()
 	if err != nil {
 		return nil, nil, "", err
@@ -249,6 +252,9 @@ func (s Store) fromMarketplace(st *State, name, market string) (Source, json.Raw
 	mr, ok := st.Marketplaces[market]
 	if !ok {
 		return Source{}, nil, errs.Errorf("no marketplace %q; add it with: onlybash plugin marketplace add SOURCE", market)
+	}
+	if err := s.allowed(mr.Source); err != nil {
+		return Source{}, nil, err
 	}
 	m, err := s.marketplaceFile(market)
 	if err != nil {

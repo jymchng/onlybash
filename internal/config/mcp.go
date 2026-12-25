@@ -119,7 +119,10 @@ func MCPEntries(projectDir string, flag ...*Settings) ([]mcp.Entry, error) {
 		if e := &entries[i]; e.Scope != mcp.ScopeProject && slices.Contains(trusted.DisabledMcpServers, e.Name) {
 			e.Config.Disabled = true
 		}
+		_, own := managed.MCPServers[entries[i].Name]
+		entries[i].Managed = own && entries[i].Scope == mcp.ScopeUser
 	}
+	BlockMCP(projectDir, entries, flag...)
 	return entries, nil
 }
 
