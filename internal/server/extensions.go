@@ -84,6 +84,18 @@ func (x *extensions) workflows(projectDir string) ([]saved.Workflow, []error) {
 	return saved.Discover([]string{config.Home(), filepath.Join(home, ".claude")}, config.ProjectFolders(projectDir))
 }
 
+// saveWorkflowsIn are the project's and the person's folder for a new one.
+func (x *extensions) saveWorkflowsIn(projectDir string) (in [2]string) {
+	if !x.localProjects {
+		return in
+	}
+	in[0] = saved.ProjectFolder(config.ProjectFolders(projectDir))
+	if home, err := os.UserHomeDir(); err == nil {
+		in[1] = filepath.Join(home, ".claude", "workflows")
+	}
+	return in
+}
+
 func (x *extensions) offeredWorkflows(projectDir string, flag *config.Settings) []saved.Workflow {
 	if on, err := config.ReadSwitches(projectDir, nil, flag); err != nil || !on.Workflows {
 		return nil

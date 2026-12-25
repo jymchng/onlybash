@@ -25,7 +25,11 @@ import (
 // is kept with the background shells: both go on after their turn, are
 // listed, read and stopped.
 type ScriptInfo struct {
-	_      [0]func()
+	_ [0]func()
+	// RunID names it for resumeFromRunId, and Script is the file with what it
+	// ran, if there is one.
+	RunID  string         `json:"run_id,omitempty"`
+	Script string         `json:"script,omitempty"`
 	Name   string         `json:"name"`
 	File   string         `json:"file,omitempty"`
 	Phases []script.Phase `json:"phases,omitempty"`
@@ -37,6 +41,20 @@ type ScriptInfo struct {
 	// only, as an agent's Prompt and Result.
 	Result string `json:"result,omitempty"`
 	Error  string `json:"error,omitempty"`
+	// Paused: the person ended it to go on later. ResumedAs is the shell of the
+	// run that went on from it, and Resumable whether one can.
+	Paused    bool   `json:"paused,omitempty"`
+	Resumable bool   `json:"resumable,omitempty"`
+	ResumedAs string `json:"resumed_as,omitempty"`
+	// SaveTo are the files in which the person can keep the script, for one
+	// run only.
+	SaveTo *SavePlaces `json:"save_to,omitempty"`
+}
+
+// SavePlaces are a project's file, "" without a project, and the person's own.
+type SavePlaces struct {
+	Project string `json:"project,omitempty"`
+	User    string `json:"user,omitempty"`
 }
 
 // ScriptAgent is one agent() call.
@@ -52,6 +70,10 @@ type ScriptAgent struct {
 	EndedAt   *time.Time `json:"ended_at,omitempty"`
 	Prompt    string     `json:"prompt,omitempty"`
 	Result    string     `json:"result,omitempty"`
+	// Saved: its answer is from the run before. Tries is how often it began,
+	// when that is more than once.
+	Saved bool `json:"saved,omitempty"`
+	Tries int  `json:"tries,omitempty"`
 }
 
 const (
@@ -72,11 +94,16 @@ type scriptRun struct {
 	from     context.Context                       // for its values
 	callID   string
 	ended    func(*scriptRun, error)
+	again    func() (shellID string) // starts a run that goes on from this one
+	before   []script.Answer         // of the run that this one goes on from
+	kept     keptAnswers
+	save     SavePlaces
 
 	mu    sync.Mutex
 	info  ScriptInfo
 	agent map[int]int // where in info.Agents
-	why   error       // it was stopped for this
+	tries map[int]context.CancelCauseFunc
+	why   error // it was stopped for this
 	stop  context.CancelFunc
 }
 
@@ -87,7 +114,10 @@ func (s *scriptRun) snapshot(whole bool) *ScriptInfo {
 	out := s.info
 	out.Agents = slices.Clone(s.info.Agents)
 	out.Phases = slices.Clone(s.info.Phases)
-	if !whole {
+	out.Resumable = s.again != nil && out.ResumedAs == "" && out.Error != ""
+	if whole {
+		out.SaveTo = &s.save
+	} else {
 		out.Result = ""
 		for i := range out.Agents {
 			out.Agents[i].Prompt, out.Agents[i].Result = "", ""
@@ -122,7 +152,7 @@ func (s *scriptRun) Exec(ctx context.Context, req sandbox.ExecRequest) (*sandbox
 	out := &lineWriter{w: req.Output}
 	defer s.watchBudget(ctx)()
 	r := script.Runner{AtOnce: agentsAtOnce(), Agent: func(ctx context.Context, c script.Call) (json.RawMessage, error) { return s.call(ctx, out, c) },
-		Queued: s.queued, Note: func(kind, text string) {
+		Queued: s.queued, Saved: s.before, Answered: s.kept.add, Reused: s.reused, Note: func(kind, text string) {
 			if kind == script.KindPhase {
 				s.phase(text)
 				text = "== " + text
@@ -130,9 +160,14 @@ func (s *scriptRun) Exec(ctx context.Context, req sandbox.ExecRequest) (*sandbox
 			out.line(text)
 		}}
 	value, err := r.Run(ctx, s.workflow.Source, s.args)
+	for _, a := range s.unused() {
+		s.kept.add(a)
+	}
+	s.kept.close()
 	s.mu.Lock()
 	if s.why != nil {
 		err = s.why
+		s.info.Paused = errors.As(err, new(PausedError))
 	}
 	s.info.Result = resultText(value)
 	code := 0
@@ -196,6 +231,37 @@ func (s *scriptRun) queued(c script.Call) {
 	s.info.Agents = append(s.info.Agents, ScriptAgent{ID: c.ID, Label: agentLabel(c), Phase: c.Phase, State: agentQueued, Prompt: truncateRunes(c.Prompt, scriptText)})
 }
 
+// unused are the answers of the run before that this one was ended too early to
+// use: the next run may.
+func (s *scriptRun) unused() (out []script.Answer) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	got, differs := map[int]bool{}, script.MaxAgents+1
+	for _, a := range s.kept.all() {
+		got[a.ID] = true
+	}
+	for _, a := range s.before {
+		if i, called := s.agent[a.ID]; called && !s.info.Agents[i].Saved {
+			differs = min(differs, a.ID)
+		}
+	}
+	for _, a := range s.before {
+		if !got[a.ID] && a.ID < differs {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// reused notes an agent() call whose answer is from the run before.
+func (s *scriptRun) reused(c script.Call, value json.RawMessage) {
+	s.change(c.ID, func(a *ScriptAgent) {
+		now := time.Now().UTC()
+		a.State, a.StartedAt, a.EndedAt, a.Saved = ShellCompleted, &now, &now, true
+		a.Result = truncateRunes(resultText(value), scriptText)
+	})
+}
+
 func (s *scriptRun) change(id int, f func(*ScriptAgent)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -226,10 +292,7 @@ func (s *scriptRun) call(ctx context.Context, out *lineWriter, c script.Call) (j
 	var answer string
 	err := agentOptionProblem(c)
 	if err == nil {
-		dctx := withScript(WithDelegationOptions(valuesOf{ctx, s.from}, opts), scriptScope{ctx, func(usd float64, tokens int64) {
-			s.spent(c.ID, usd, tokens)
-		}})
-		answer, err = s.delegate(dctx, cmp.Or(c.AgentType, "workflow "+s.workflow.Name), c.Prompt)
+		answer, err = s.try(ctx, c, opts)
 		if err == nil && len(c.Schema) > 0 {
 			err = fitsSchema(c.Schema, answer)
 		}
@@ -261,6 +324,48 @@ func (s *scriptRun) call(ctx context.Context, out *lineWriter, c script.Call) (j
 		return json.RawMessage(answer), nil
 	}
 	return json.Marshal(answer)
+}
+
+// try has the agent work on its prompt, and from the start again each time the
+// person asks for that.
+func (s *scriptRun) try(ctx context.Context, c script.Call, opts DelegationOptions) (answer string, err error) {
+	for n := 1; ; n++ {
+		actx, cancel := context.WithCancelCause(ctx)
+		s.mu.Lock()
+		if s.tries == nil {
+			s.tries = map[int]context.CancelCauseFunc{}
+		}
+		delete(s.tries, c.ID)
+		if n < maxTries {
+			s.tries[c.ID] = cancel
+		}
+		s.mu.Unlock()
+		dctx := withScript(WithDelegationOptions(valuesOf{actx, s.from}, opts), scriptScope{actx, func(usd float64, tokens int64) {
+			s.spent(c.ID, usd, tokens)
+		}})
+		answer, err = s.delegate(dctx, cmp.Or(c.AgentType, "workflow "+s.workflow.Name), c.Prompt)
+		again := ctx.Err() == nil && errors.Is(context.Cause(actx), errAgain)
+		s.mu.Lock()
+		delete(s.tries, c.ID)
+		s.mu.Unlock()
+		cancel(nil)
+		if err == nil || !again {
+			return answer, err
+		}
+		s.change(c.ID, func(a *ScriptAgent) { a.Tries, a.TaskID = n+1, "" })
+	}
+}
+
+// restart has a running agent begin again and reports whether it does.
+func (s *scriptRun) restart(id int) bool {
+	s.mu.Lock()
+	cancel := s.tries[id]
+	s.mu.Unlock()
+	if cancel == nil {
+		return false
+	}
+	cancel(errAgain)
+	return true
 }
 
 // errNoSchema: an agent answered, but not in the form that was asked for.
@@ -415,4 +520,95 @@ func (r *Shells) RunningScripts() (sessions []string) {
 		}
 	}
 	return sessions
+}
+
+// PauseScript ends a workflow's run so that it can go on later.
+func (r *Shells) PauseScript(id string) (ShellInfo, error) {
+	r.mu.Lock()
+	sh, ok := r.shells[id]
+	r.mu.Unlock()
+	if !ok || sh.script == nil {
+		return ShellInfo{}, ErrNoRun
+	}
+	sh.script.end(PausedError{})
+	info, _ := r.Kill(id)
+	return info, nil
+}
+
+// ErrNoRun: there is no such run of a workflow.
+var ErrNoRun = errors.New("there is no such run of a workflow")
+
+// ResumeScript starts a run that goes on from the ended run id: the agents
+// that finished in it are not asked again.
+func (r *Shells) ResumeScript(id string) (ShellInfo, error) {
+	r.mu.Lock()
+	sh, ok := r.shells[id]
+	r.mu.Unlock()
+	if !ok || sh.script == nil {
+		return ShellInfo{}, ErrNoRun
+	}
+	select {
+	case <-sh.done:
+	default:
+		return ShellInfo{}, errs.Errorf("it still runs")
+	}
+	s := sh.script
+	s.mu.Lock()
+	again := s.again
+	if s.info.Error == "" || s.info.ResumedAs != "" {
+		again = nil
+	}
+	s.again = nil // once
+	s.mu.Unlock()
+	if again == nil {
+		return ShellInfo{}, errs.Errorf("it cannot go on: it finished, or another run went on from it")
+	}
+	next := again()
+	s.mu.Lock()
+	s.info.ResumedAs = next
+	s.mu.Unlock()
+	info, _ := r.Get(next)
+	return info, nil
+}
+
+// RestartScriptAgent has a running agent of a run begin its work again.
+func (r *Shells) RestartScriptAgent(id string, agent int) error {
+	r.mu.Lock()
+	sh, ok := r.shells[id]
+	r.mu.Unlock()
+	switch {
+	case !ok || sh.script == nil:
+		return ErrNoRun
+	case !sh.script.restart(agent):
+		return errs.Errorf("that agent does not run, or began %d times already", maxTries)
+	}
+	return nil
+}
+
+// SaveScript keeps the script of a run as a file that /NAME starts, and
+// returns its path.
+func (r *Shells) SaveScript(id string, project, overwrite bool) (string, error) {
+	r.mu.Lock()
+	sh, ok := r.shells[id]
+	r.mu.Unlock()
+	if !ok || sh.script == nil {
+		return "", ErrNoRun
+	}
+	path := sh.script.save.User
+	if project {
+		path = sh.script.save.Project
+	}
+	return path, saved.Save(path, sh.script.workflow.Source, project, overwrite)
+}
+
+// runs reports whether the run of a conversation goes on.
+func (r *Shells) runs(sessionID, runID string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, sh := range r.shells {
+		if sh.script != nil && sh.info.SessionID == sessionID && sh.info.State == ShellRunning && sh.script.info.RunID == runID {
+			return true
+		}
+	}
+	return false
 }

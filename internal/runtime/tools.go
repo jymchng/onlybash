@@ -343,7 +343,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(e.taskTool(cfg))
 	}
 	if e.offersWorkflows(cfg) {
-		r.register(e.workflowTool(cfg))
+		r.register(e.workflowTool(cfg, ws))
 	}
 	if cfg.Messenger != nil {
 		r.register(sendMessageTool(cfg))

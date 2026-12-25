@@ -197,7 +197,7 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		return cfg.Prompt, nil
 	}
 	if sk.Workflow {
-		text, err := e.typedWorkflow(ctx, cfg, sk.Name, args)
+		text, err := e.typedWorkflow(ctx, cfg, ws, sk.Name, args)
 		if err != nil {
 			return "", errs.Errorf("/%s: %w", sk.Name, err)
 		}
