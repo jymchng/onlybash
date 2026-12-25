@@ -861,7 +861,12 @@ A client that cannot set the folder needs a small script that changes to it firs
   asked, and so is a [dangerous removal](configuration.md#dangerous-removals). A change of the rules counts at once.
 * With `disableBypassPermissionsMode` only commands that read run, and those you allowed.
 * The [sandbox](configuration.md#command-sandbox) of your settings holds. It is off unless you turned it on.
-* Hooks do not run, and nothing stays in the background.
+* Your [hooks](configuration.md#hooks) for `Bash` run before and after each command, once you
+  approved them, and can refuse or change it. When a hook asks, the command is refused. So it is
+  when a hook for it cannot run: it is not approved, its script changed or is gone, it takes too
+  long, or it is a `prompt` or `mcp_tool` hook, as there is no model and no server here. The
+  answer says which hook. Hooks for other events, such as `SessionStart`, do not run.
+* Nothing stays in the background.
 
 ## How a run gets them
 

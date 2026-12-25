@@ -144,6 +144,7 @@ type Runner struct {
 	Show func(event string) bool
 	// Rewake tells the conversation what an asyncRewake hook found.
 	Rewake func(event, text string)
+	Alone  bool // alone.go
 
 	mu       sync.Mutex
 	reported map[string]bool // sources already reported as changed
@@ -175,8 +176,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 			if h.Event != event || !r.runsNow(src, at) || h.State == StateUnsupported || h.State == StateUnapproved || h.State == StateInvalid && !h.failsClosed() {
 				continue
 			}
-			if toolEvent(event) && (!h.matchesTool(tool) ||
-				h.If != "" && h.State == "" && r.match != nil && !r.match(h.If, tool, input)) {
+			if toolEvent(event) && !r.about(h, tool, input) {
 				continue
 			}
 			unnamed := tool == "" && (event == PreModelSwitch || event == PostModelSwitch)
@@ -220,7 +220,7 @@ func limitSessionEnd(jobs []job) {
 
 // Matches reports whether any hook concerns the event.
 func (r *Runner) Matches(event, tool string, input json.RawMessage) bool {
-	return len(r.jobs(event, tool, input)) > 0
+	return len(r.jobs(event, tool, input)) > 0 || r.Alone && event == PreToolUse && r.heldBack(tool, input) != ""
 }
 
 // result is one hook's answer.
@@ -244,6 +244,11 @@ func (r *Runner) Run(ctx context.Context, req Request, emit Emit) Outcome {
 	about := req.Tool
 	if kindEvent(req.Event) {
 		about = req.Kind
+	}
+	if r.Alone && req.Event == PreToolUse {
+		if why := r.heldBack(about, req.Input); why != "" {
+			return Outcome{Decision: Block, Reason: "a hook for this command cannot run here: " + why}
+		}
 	}
 	jobs := r.jobs(req.Event, about, req.Input)
 	if len(jobs) == 0 {
@@ -433,6 +438,12 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		}
 		return result{}
 	}
+	noAnswer := func(what string) result { // it did not run, or not to its end
+		if r.Alone && h.Event == PreToolUse {
+			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q %s", h.Event, h.name(), what)}
+		}
+		return fail(what)
+	}
 	// What went wrong with a session event's hook is said to the person: no
 	// tool call or prompt shows it.
 	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch || h.Event == FileChanged || h.Event == ConfigChange
@@ -543,14 +554,14 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		if away {
 			broke += " (" + err.Error() + ")"
 		}
-		return fail(broke)
+		return noAnswer(broke)
 	case res.TimedOut:
 		tell(fmt.Sprintf("was stopped after %s, its time limit", j.limit), nil)
 		finish("timeout")
 		if h.Event == PreModelSwitch { // as documented: no answer is a no
 			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q took longer than %s", h.Event, h.name(), j.limit)}
 		}
-		return fail(fmt.Sprintf("took longer than %s", j.limit))
+		return noAnswer(fmt.Sprintf("took longer than %s", j.limit))
 	}
 	d["exit_code"] = res.ExitCode
 	if id != "" {
@@ -575,6 +586,9 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		finish("error")
 		if h.Event == WorktreeCreate || h.Event == WorktreeRemove {
 			return fail(fmt.Sprintf("exited with code %d: %s", res.ExitCode, strings.TrimSpace(res.Stderr)))
+		}
+		if res.ExitCode == 126 || res.ExitCode == 127 { // the shell's, for a program that cannot run
+			return noAnswer(fmt.Sprintf("could not be started (exit code %d)", res.ExitCode))
 		}
 		return fail(fmt.Sprintf("exited with code %d", res.ExitCode))
 	}
