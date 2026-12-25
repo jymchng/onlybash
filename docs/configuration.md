@@ -1661,7 +1661,10 @@ The `permissions` block is Claude Code's:
   `caffeinate`, `busybox`, `parallel`, `xargs` with options, `find` with `-exec`, `-execdir`, `-ok` or
   `-okdir`, and a script written in the line for `sh -c` (`bash`, `zsh` …) or
   `eval`, also one inside the other: `sudo env A=1 sh -c 'rm x'`. A hook's `if`
-  sees the same. Allow rules do not look that far, so such a command asks.
+  sees the same. An allow rule looks past less, as in Claude Code: `timeout`, `time`, `nice`, `nohup`,
+  `stdbuf`, `command`, `builtin`, `noglob`, variables known to be harmless (`NODE_ENV=test`) and
+  `xargs` without options before a program that only reads. So `Bash(npm test *)` covers
+  `timeout 30 npm test` and `Bash(grep *)` covers `xargs grep x`, but `Bash(rm *)` neither `xargs rm` nor `sudo rm`.
   They do not see what is only known when it runs (`sh -c "$cmd"`,
   `echo … | sh`, a script file), what a program does by itself (`find -delete`), a program
   named by its path (`/bin/rm`), or what `npx`, `docker exec`, `ssh`, Python and the like start. Rules
