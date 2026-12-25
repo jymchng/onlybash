@@ -250,11 +250,7 @@ func splitString(env runner, args []shellWord) string {
 // allowedWrapper is what an allow rule looks past, as Claude Code's
 // documentation lists it, written so that every shell reads it alike. time
 // takes no other option: with -o it writes a file.
-var allowedWrapper = lazyregexp.New(`^(?:` +
-	`timeout(?:[ \t]+(?:--foreground|--preserve-status|--verbose|-v|(?:-k|-s|--signal|--kill-after)[ \t]+\w+|-[ks]\w+|--(?:signal|kill-after)=\w+))*[ \t]+[0-9.]+[smhd]?` +
-	`|time(?:[ \t]+-p)?|nice(?:[ \t]+-n[ \t]*-?[0-9]+|[ \t]+-[0-9]+|[ \t]+--adjustment=-?[0-9]+)?|nohup|builtin|noglob|command(?:[ \t]+-p)?` +
-	`|stdbuf(?:[ \t]+-[ioe][ \t]*\w+|[ \t]+--(?:input|output|error)=\w+)+` +
-	`)[ \t]+`)
+var allowedWrapper = lazyregexp.New(`^(?:timeout(?:[ \t]+(?:--foreground|--preserve-status|--verbose|-v|(?:-k|-s|--signal|--kill-after)[ \t]+\w+|-[ks]\w+|--(?:signal|kill-after)=\w+))*[ \t]+[0-9.]+[smhd]?|time(?:[ \t]+-p)?|nice(?:[ \t]+-n[ \t]*-?[0-9]+|[ \t]+-[0-9]+|[ \t]+--adjustment=-?[0-9]+)?|nohup|builtin|noglob|command(?:[ \t]+-p)?|stdbuf(?:[ \t]+-[ioe][ \t]*\w+|[ \t]+--(?:input|output|error)=\w+)+)[ \t]+`)
 
 var (
 	leadingAssignment = lazyregexp.New(`^([A-Za-z_][A-Za-z0-9_]*)=([^ \t]*)[ \t]+`)
