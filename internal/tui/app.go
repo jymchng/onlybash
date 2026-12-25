@@ -1783,6 +1783,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				notices = m.hubNotices(o.sessions, msg.sessions)
 			}
 			o.sessions = msg.sessions
+			m.titleCurrentRow(o.sessions)
 			o.selectSession(selected)
 		}
 		return m, tea.Batch(m.ensurePolling(), notices)

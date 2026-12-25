@@ -648,8 +648,11 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 	case "ctrl+r":
 		if o.sel < len(flat) && o.input == "" {
 			h := o.sessions[flat[o.sel]]
-			if h.SessionID != "" {
+			if h.SessionID != "" || h.Current {
 				o.renaming, o.renameText = true, hubDisplayName(h)
+				if h.Current { // no name yet: "current session" is not one
+					o.renameText = termtext.Printable(h.Title)
+				}
 			}
 		}
 		return nil
@@ -1104,6 +1107,17 @@ func hubDisplayName(h hubSession) string {
 	return h.AgentID
 }
 
+// titleCurrentRow gives the row of this conversation its name while no
+// session exists that could tell it: /rename and ctrl+r work before the first
+// message too.
+func (m *model) titleCurrentRow(rows []hubSession) {
+	for i := range rows {
+		if rows[i].Current && rows[i].SessionID == "" {
+			rows[i].Title = m.opts.SessionTitle
+		}
+	}
+}
+
 // handleHubRename edits the selected row's name (ctrl+r), as Claude Code:
 // enter saves, esc cancels.
 func (m *model) handleHubRename(msg tea.KeyMsg, flat []int) tea.Cmd {
@@ -1117,23 +1131,32 @@ func (m *model) handleHubRename(msg tea.KeyMsg, flat []int) tea.Cmd {
 			return nil
 		}
 		h := &o.sessions[flat[o.sel]]
-		title := strings.TrimSpace(o.renameText)
-		if title == hubDisplayName(*h) {
+		title := cleanTitle(o.renameText)
+		if title == h.Title || title == hubDisplayName(*h) {
 			return nil
 		}
 		h.Title = title // shown at once; the reload confirms it
 		c, id := m.opts.Client, h.SessionID
+		var setTitle tea.Cmd
+		if h.Current { // the input rule and the terminal follow, as with /rename
+			m.opts.SessionTitle, m.titleAuto = title, false
+			setTitle = tea.SetWindowTitle(firstNonEmptyStr(termtext.Printable(title), "onlybash"))
+			if id == "" || c == nil {
+				m.pendingTitle = title // applied once the session exists
+				return setTitle
+			}
+		}
 		if c == nil {
 			return nil
 		}
-		return func() tea.Msg {
+		return tea.Batch(setTitle, func() tea.Msg {
 			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 			defer cancel()
 			if err := c.RenameSession(ctx, id, title); err != nil {
 				return agentActionMsg{key: id, what: "rename", err: err}
 			}
 			return hubRefreshMsg{}
-		}
+		})
 	case "backspace":
 		if r := []rune(o.renameText); len(r) > 0 {
 			o.renameText = string(r[:len(r)-1])
