@@ -1,0 +1,30 @@
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/pr…
+
+❯ run: cat web/page.ts
+
+● Bash(cat web/page.ts)
+  ⎿  export const title = "Rooms";
+     Loaded .claude/rules/typescript.md
+     Loaded web/CLAUDE.md
+Thought for 0s, ran 1 shell command
+
+● The tool said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"export const title =
+  \"Rooms\";\n","timed_out":false,"project_instructions":"In
+  structions for files that this call names. They count from
+  now on, like those in the system prompt:\n\n### Project
+  instructions
+  (\"/work/proj/.claude/rules/typesc
+  ript.md\")\n\nUse strict types in TypeScript.\n\n\n###
+  Project instructions
+  (\"/work/proj/web/CLAUDE.md\")\n\n
+  Write every page title in sentence case.\n\n"}
+
+✻ Brewed for 0s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
