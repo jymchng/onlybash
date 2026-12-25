@@ -11,6 +11,26 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.177] - 2026-12-25
+
+### Added
+- Hook events `FileChanged` (files you name are watched), `ConfigChange` (a settings, skill, command or agent file changed) and `WorktreeCreate` (your own program makes the worktree in place of git, for `--worktree`, subagents and background sessions). Approve your hooks again to run them (card #P20)
+- `/loop 5m PROMPT` repeats a prompt while the conversation is open; without an interval the agent decides when to look again. You can also ask for a reminder ("remind me at 15:00 to push"). The footer shows the next one, and nothing runs after you close the terminal, except in sessions you sent to the background (card #P13)
+- The footer shows the branch's pull request with the colour of its review, and `--from-pr` lists the conversations that worked on one. (card #P23)
+- Command hooks may say `"shell": "powershell"`. The scripts they name are part of the approval; hooks approved before this version wait for another look. (card #P23b)
+- Hooks: `TaskCompleted` also runs when a teammate wants to stop with a task in progress, and can keep it working. A `PermissionRequest` hook can end the turn with `"interrupt": true`. A `PreModelSwitch` hook that answers `allow` skips the question about the prompt cache. (card #P20c)
+- The agent can go on in a git worktree and come back (`enter_worktree`, `exit_worktree`); work that is not committed is never removed without your yes. In a worktree, commands that would work in the main checkout are refused. New hook `WorktreeRemove`; approve your hooks again to run it. (card #P21)
+
+### Changed
+- The program carries a JavaScript engine for the coming workflows, which run in a process of their own. No command uses it yet; the size limit is now 30 MB. (card #P22)
+- On Linux the process that runs workflow scripts gives up its rights before it reads one: no files, no network, no other programs. macOS and Windows have no such step. (card #P22r)
+- In a repository that you do not trust, its git hooks and filters no longer run when OnlyBash makes a worktree, so Git LFS files stay pointers there. (card #P21)
+
+### Fixed
+- Cache writes that OpenRouter reports are counted and priced as such. (card #P23)
+- On Windows the next daemon starts reliably after a crash. Before, it could end at once with "access was refused". (card #Pcrash)
+- On Windows, saving a conversation, its state or settings no longer fails because another program reads the file at that moment: OnlyBash tries again for up to a second. (card #Prename)
+
 ## [0.8.176] - 2026-12-25
 
 ### Added
