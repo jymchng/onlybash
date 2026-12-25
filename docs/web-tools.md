@@ -101,9 +101,13 @@ result of Bing or DuckDuckGo stays only when its title, snippet or address
 shares two words with the query, or one when the query has at most two. Common
 words such as "how" and plain numbers do not count, other forms of a word do
 (the first five letters decide), and a code such as `E0502` is enough alone.
+So is a word of six letters or more in the title or address, unless it is the
+first of the query: a good page can be in another language.
 Chinese, Japanese, Korean and Thai are compared by characters. When none is left, the tool returns
-`count: 0` and a `note` that starts with "No good result" and tells the model
-not to answer as if it had found something. If you see this often, set
+`count: 0` and a `note` that starts with "No good result", says how many were
+left out, and tells the model to search with other words or to fetch an address
+it knows, not to answer as if it had found something. When some are left,
+`left_out` counts the others. If you see this often, set
 `BRAVE_API_KEY` or `webSearch`.
 
 **Filtering.** `allowed_domains` keeps only results whose host is one of the

@@ -50,7 +50,7 @@ func TestSearchResultsThatDoNotFit(t *testing.T) {
 				}
 				return
 			}
-			if !strings.Contains(got, `"count":0`) || !strings.Contains(got, "No good result") || !strings.Contains(got, "BRAVE_API_KEY") ||
+			if !strings.Contains(got, `"count":0`) || !strings.Contains(got, "No good result (4 left out)") || !strings.Contains(got, "web_fetch") || !strings.Contains(got, "BRAVE_API_KEY") ||
 				strings.Contains(got, "YouTube") || strings.Contains(got, "Survive") {
 				t.Fatalf("unrelated results went to the model: %s", got)
 			}

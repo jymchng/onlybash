@@ -305,24 +305,29 @@ func (e *EngineImpl) webSearchTool(cfg *Config) tool {
 			if cfg.ProviderSearch && cfg.Provider != nil && cfg.Provider.Name() == "anthropic" {
 				return providerSearch(ctx, cfg, q, allowed, blocked)
 			}
-			results, engine, err := search(ctx, cfg.Web, q)
+			results, engine, leftOut, err := search(ctx, cfg.Web, q)
 			if err != nil {
 				return errorResult("search failed: %v%s", err, searchAdvice)
 			}
 			if len(results) == 0 {
-				return toolResult{Data: map[string]any{"query": q, "engine": engine, "results": results, "count": 0, "note": "No good result" + searchAdvice}}
+				return toolResult{Data: map[string]any{"query": q, "engine": engine, "results": []SearchResult{}, "count": 0,
+					"note": fmt.Sprintf("No good result (%d left out)%s", leftOut, searchAdvice)}}
 			}
 			results = filterDomains(results, allowed, blocked)
 			if len(results) > 10 {
 				results = results[:10]
 			}
-			return toolResult{Data: map[string]any{"query": q, "engine": engine, "results": results, "count": len(results)}}
+			data := map[string]any{"query": q, "engine": engine, "results": results, "count": len(results)}
+			if leftOut > 0 {
+				data["left_out"] = leftOut // did not fit the query
+			}
+			return toolResult{Data: data}
 		},
 	}
 }
 
 // searchAdvice follows what a search without a good result says.
-const searchAdvice = `: the public search pages often answer programs with pages that have nothing to do with the question, and those are left out. Try other words once or read a page you know with web_fetch; do not answer as if you had found something. If it goes on, tell the user that a search with a key works better: BRAVE_API_KEY, or "webSearch": "provider" in the settings with the Anthropic API.`
+const searchAdvice = `: the public search pages often answer programs with pages that have nothing to do with the question, and those are left out. Search again with other words, or read a page whose address you know with web_fetch; do not answer as if you had found something. If it goes on, tell the user that a search with a key works better: BRAVE_API_KEY, or "webSearch": "provider" in the settings with the Anthropic API.`
 
 // providerSearch has the provider's API search. The results are its own;
 // what the model there wrote about them comes along.
@@ -438,7 +443,8 @@ func sameWord(a, b string) bool {
 // fitting are the results that share words with the question q: two, or one
 // when it has at most two. Bing answers many a program with other pages than
 // q asks for, often for the first word alone
-// (research/web-search-results.md).
+// (research/web-search-results.md). A long word that is not the first is
+// enough alone in a title or address: the page can be in another language.
 func fitting(q string, in []SearchResult) []SearchResult {
 	asked := askedWords(plainLetters.Replace(strings.ToLower(q)))
 	need := min(1, len(asked))
@@ -448,8 +454,13 @@ func fitting(q string, in []SearchResult) []SearchResult {
 	out := in[:0:0]
 	for _, r := range in {
 		text := plainLetters.Replace(strings.ToLower(r.Title + " " + r.Snippet + " " + r.URL))
+		head := plainLetters.Replace(strings.ToLower(r.Title + " " + r.URL))
 		has, n := wordsOf(text), 0
-		for _, w := range asked {
+		for i, w := range asked {
+			if i > 0 && utf8.RuneCountInString(w) >= 6 && strings.Contains(head, w) {
+				n = need
+				break
+			}
 			if len(w) >= 5 && strings.Contains(text, w) || slices.ContainsFunc(has, func(h string) bool { return sameWord(w, h) }) {
 				n++
 				if isCode(w) {
@@ -465,8 +476,9 @@ func fitting(q string, in []SearchResult) []SearchResult {
 }
 
 // search asks Brave Search when a key is configured, else Bing, then
-// DuckDuckGo when Bing fails or finds nothing that fits.
-func search(ctx context.Context, w *WebConfig, q string) ([]SearchResult, string, error) {
+// DuckDuckGo when Bing fails or finds nothing that fits. leftOut counts the
+// results that do not fit.
+func search(ctx context.Context, w *WebConfig, q string) (results []SearchResult, engine string, leftOut int, err error) {
 	key := os.Getenv("BRAVE_API_KEY")
 	braveURL, ddgURL := "https://api.search.brave.com/res/v1/web/search", "https://html.duckduckgo.com/html/"
 	bingURL := "https://www.bing.com/search"
@@ -486,20 +498,24 @@ func search(ctx context.Context, w *WebConfig, q string) ([]SearchResult, string
 	}
 	if key != "" {
 		r, err := braveSearch(ctx, w, braveURL, key, q)
-		return r, "brave", err
+		return r, "brave", 0, err
 	}
 	if w == nil || w.SearchURL == "" || w.BingURL != "" {
 		if r, err := bingSearch(ctx, w, bingURL, q); err == nil && len(r) > 0 {
-			if r = fitting(q, r); len(r) > 0 {
-				return r, "bing", nil
+			fit := fitting(q, r)
+			leftOut = len(r) - len(fit)
+			if len(fit) > 0 {
+				return fit, "bing", leftOut, nil
 			}
 			// Bing answered, so DuckDuckGo refusing is not a failed search.
 			r, _ = ddgSearch(ctx, w, ddgURL, q)
-			return fitting(q, r), "bing, duckduckgo", ctx.Err()
+			fit = fitting(q, r)
+			return fit, "bing, duckduckgo", leftOut + len(r) - len(fit), ctx.Err()
 		}
 	}
 	r, err := ddgSearch(ctx, w, ddgURL, q)
-	return fitting(q, r), "duckduckgo", err
+	fit := fitting(q, r)
+	return fit, "duckduckgo", len(r) - len(fit), err
 }
 
 var (

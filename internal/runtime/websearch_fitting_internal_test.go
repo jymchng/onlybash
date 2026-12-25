@@ -17,6 +17,10 @@ func TestFitting(t *testing.T) {
 		{"погода в Москве завтра утром", "Погода Москва", "", "https://example.ru/", true},
 		{"Versicherung kündigen Frist Vorlage", "Krankenversicherung: Fristen", "", "https://example.de/", true},
 		{"restaurants pres de Zürich centre", "Zurich restaurant guide", "", "https://example.ch/", true},
+		// The good page is in another language.
+		{"wie blinkt der Cursor in bubbletea", "bubbletea package", "TUI framework", "https://pkg.go.dev/x", true},
+		{"comment configurer nftables sous debian", "Quick reference", "", "https://wiki.nftables.org/", true},
+		{"kubernetes pod stuck terminating finalizers", "Kubernetes", "Production-grade orchestration", "https://kubernetes.io/", false},
 		// Addresses, names, error texts.
 		{"https://go.dev/doc/effective_go", "Effective Go", "", "https://go.dev/doc/effective_go", true},
 		{"https://go.dev/doc/effective_go", "Cheap flights", "Book now", "https://flights.example.com/", false},

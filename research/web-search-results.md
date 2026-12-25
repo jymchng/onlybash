@@ -60,8 +60,12 @@ On the ten saved pages it drops all results of the nine wrong pages and keeps
 all ten of the right one. The card asked for one shared word; four of the
 nine wrong pages have the first word and nothing else, so one is not enough.
 
-What it cannot see: a page with two of the words that is about something
-else, and a good page that uses only synonyms or another language.
+A word of six letters or more in the title or address is enough alone, unless
+it is the first of the question: a good page can be in another language, and
+the wrong pages that matched one word all matched the first.
+
+What it cannot see: a wrong page with such a word or with two of the words,
+and a good page that shares only the first word or none.
 
 Three of the pages, cut to four results, are the test data in
 `internal/runtime/testdata/websearch/`.
