@@ -31,7 +31,7 @@ Two subagents come with OnlyBash, as in Claude Code:
 Both only read ([plan mode](configuration.md#permissions), whatever the mode of the
 conversation), work in the conversation's folder and not in a worktree, and start without
 your and the project's instruction files, which keeps them quick. They run on the
-conversation's model, also with `ONLYBASH_SUBAGENT_MODEL`; Explore runs on the newest Opus when
+conversation's model, also with `ONLYBASH_SUBAGENT_MODEL` alone, unless the [call names another](#model); Explore runs on the newest Opus when
 the conversation runs on Fable and the provider has one.
 
 An agent file or `--agents` entry named `Explore` or `Plan` takes its place, with its own
@@ -177,19 +177,49 @@ project that leads elsewhere is not followed.
 
 ## Model
 
-The file's `model`, else `ONLYBASH_SUBAGENT_MODEL`, else the parent's model.
+A subagent runs on the first of these, as in Claude Code:
 
-- `inherit` or nothing: the next in that order.
+1. the `model` that the call names. Say it in your own words: "have a cheap model look
+   through the logs". The model is told not to take one that costs more unless you ask for it;
+2. the file's `model`;
+3. `ONLYBASH_SUBAGENT_MODEL`;
+4. the model of the conversation or agent that starts it.
+
+`/tasks` names the model in the subagent's row, and the first line of its page does too. A
+subagent keeps its model when it goes on later.
+
+What a model can be called:
+
+- `inherit`: the model of the conversation or agent that starts it. Without a `model`, the next in that order counts.
 - A name in your `agentModels` setting, for example
   `"agentModels": {"haiku": "openrouter/some-small-model"}`: its value.
 - `haiku`, `sonnet`, `opus` or `fable`: the newest of that family in the `/model` list
-  of the parent's provider. With the `anthropic` provider, `ANTHROPIC_DEFAULT_HAIKU_MODEL`
+  of the parent's provider. In a call it is the parent's own model if that is of the family. With the `anthropic` provider, `ANTHROPIC_DEFAULT_HAIKU_MODEL`
   and its like name it instead, for a gateway with names of its own.
 - The name of a model in that list.
 - `provider/model`: in your own files, any configured provider; in a project's
-  files, only the parent's provider.
-- Anything else, or a model `availableModels` leaves out: the next in that
-  order, with a warning.
+  files and in a call, only the parent's provider.
+- Anything else, or a model `availableModels` leaves out: `ONLYBASH_SUBAGENT_MODEL`,
+  else the parent's model, with a warning in the log.
+
+To run **every** subagent, teammate and workflow agent on one model, whatever the call or
+the file names, set `ONLYBASH_SUBAGENT_MODEL` and `ONLYBASH_SUBAGENT_MODEL_FORCE=1`, for example in
+`env` of `~/.onlybash/settings.json`. With the second alone they run on the conversation's
+model. A copy of the conversation ([`/subtask`](tui.md#fork-and-subtask)) keeps the conversation's.
+
+To forbid a model, or be asked before a subagent takes it, write a
+[rule](configuration.md#permissions) such as `Agent(model:opus)` under `deny` or `ask`.
+
+## How many at once
+
+At most 64 subagents of one conversation run at the same time, 32 on a computer with 4 GB
+of memory or less. Subagents of subagents count too. Over the limit a new one is refused
+with `Concurrent subagent limit reached`, and the model can start it when another has finished.
+`ONLYBASH_MAX_CONCURRENT_SUBAGENTS` sets another number; run `onlybash restart` after a change.
+
+`/subtask`, a skill that runs in a subagent and a finished subagent that goes on count, but are
+never refused. The agents of [workflows](workflows.md), which have a limit of their own, and
+[teammates](#agent-teams) do not count.
 
 ## Effort
 

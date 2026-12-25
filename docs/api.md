@@ -1261,7 +1261,8 @@ place. `subagent.progress` is recorded once per tool call the child makes
 `subagent.finished` carries the final counts. A grandchild reports to its
 own parent only.
 
-`subagent.started` also carries the child's `model` and, for an agent defined
+`subagent.started` also carries the child's `model`, which the child task's metadata
+has too, and, for an agent defined
 in a file, `definition` (its name), `color` and `warnings` (a list); the last two are
 absent when empty. The `task.completed` of an agent that reached its `maxTurns` has
 `partial: true`.

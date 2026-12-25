@@ -1,0 +1,30 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · claude-opus-4-7[39m
+[38;5;245m/data/workspace/wt/tmp-425/run/proj[39m
+
+[38;5;205m[48;5;236m❯ [39magents: reviewer=opus [49m
+
+[38;5;205m● [39mAgent[38;5;245m(Read the logs)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: Permission to use task has been denied by the rule "Agent(model:opus)" in[39m
+     [38;5;203m/data/workspace/wt/tmp-425/run/home/.onlybash/…[39m
+[38;5;245mThought for 0s, ran 1 agent · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"error":"Permission to use task has been denied by the rule
+  \"Agent(model:opus)\" in /data/workspace/wt/tmp-425/run/home/.onlybash/settings.json. Do not try
+  to get the same effect another way; tell the user what you needed.","ok":false}
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;245m⏸ manual mode on · ? for shortcuts · ← for agents[39m
+

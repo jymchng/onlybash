@@ -1,0 +1,30 @@
+[38;5;205m● [39mThe command said: {"error":"Permission to use task has been denied by the rule
+  \"Agent(model:opus)\" in /data/workspace/wt/tmp-425/run/home/.onlybash/settings.json. Do not try
+  to get the same effect another way; tell the user what you needed.","ok":false}
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39magents: helper=haiku Explore third [49m
+
+[38;5;205m● [39mAgent[38;5;245m(Read the logs)[39m
+  [38;5;245m⎿ [39m [38;5;245mBackgrounded agent (↓ to manage · ctrl+o to view)[39m
+
+[38;5;205m● [39mAgent[38;5;245m(Read the logs)[39m
+  [38;5;245m⎿ [39m [38;5;245mBackgrounded agent (↓ to manage · ctrl+o to view)[39m
+
+[38;5;205m● [39mAgent[38;5;245m(Read the logs)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: Concurrent subagent limit reached: 2 are at work in this conversation, so this one was[39m
+     [38;5;203mnot started. Start it again when …[39m
+[38;5;245mThought for 0s, ran 3 agents · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"agent_id":"third","ok":true,"status":"dispatched","waited":false}
+
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;245m⏸ manual mode on · ? for shortcuts · ← for agents · ↓ to manage[39m
+  [1m● main[0m
+  [38;5;245m◯ third  Read the logs                                                                         0s[39m
+  [38;5;245m◯ helper  Read the logs                                                                        0s[39m
+
