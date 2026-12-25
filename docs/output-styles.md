@@ -16,7 +16,7 @@ style files work unchanged.
 
 * `/output-style` lists the styles, `/output-style concise` switches. Upper and
   lower case do not matter. It also works with `-p`: `onlybash -p "/output-style concise"`.
-* `/config`, then `o`, shows the same list and starts the command for you.
+* `/config`, then **Output style**, shows the same list and starts the command for you.
 * `onlybash config set outputStyle Concise` makes it your default everywhere.
 
 The first two save `outputStyle` in the project's `.onlybash/settings.local.json`.

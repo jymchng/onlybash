@@ -241,6 +241,8 @@ type Settings struct {
 	ClaudeMd         string   `json:"claudeMd,omitempty"`
 	// CompanyAnnouncements are shown when the TUI starts, one at a time.
 	CompanyAnnouncements []string `json:"companyAnnouncements,omitempty"`
+	// CopyFullResponse has /copy take the whole answer without a question.
+	CopyFullResponse *bool `json:"copyFullResponse,omitempty"`
 	// RespectGitignore false lists ignored files after @, too.
 	RespectGitignore *bool `json:"respectGitignore,omitempty"`
 	// FileSuggestion is a command that lists the files after @ instead.
@@ -805,6 +807,9 @@ func (s *Settings) merge(o *Settings) {
 	s.ClaudeMdExcludes = appendNew(s.ClaudeMdExcludes, o.ClaudeMdExcludes...)
 	if len(o.CompanyAnnouncements) > 0 {
 		s.CompanyAnnouncements = o.CompanyAnnouncements
+	}
+	if o.CopyFullResponse != nil {
+		s.CopyFullResponse = o.CopyFullResponse
 	}
 	if o.RespectGitignore != nil {
 		s.RespectGitignore = o.RespectGitignore

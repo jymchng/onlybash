@@ -123,6 +123,7 @@ settings:
   compactMethod
   companyAnnouncements[]
   companyAnnouncements[].
+  copyFullResponse
   daemonAutoUpgrade
   daemonIdleMinutes
   dataDir

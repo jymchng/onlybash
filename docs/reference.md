@@ -290,7 +290,7 @@ note that nothing was run for it.
 | `/goal-max <request>` | Clarify the request, plan goals, then implement and verify each |
 | `/status` | Version, session, model and connections |
 | `/usage` (`/cost`) | Context and session usage, and spending per day, project and model: today, 7 days, 30 days, all |
-| `/config [key=value …]` (`/settings`) | The effective settings; with `key=value`, save settings in your own file (`--help` lists the keys) |
+| `/config [key=value …]` (`/settings`) | The settings, to switch and search; with `key=value`, save settings in your own file (`--help` lists the keys) |
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools; `approve`, `deny`, `reconnect`, `enable`, `disable` |
 | `/memory` | View and edit project and user memory; toggle auto memory |
@@ -304,7 +304,7 @@ note that nothing was run for it.
 | `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it, at most 400 characters); one also comes [by itself](tui.md#recap) after an absence |
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |
 | `/workflows` | The [workflows](workflows.md) of this session: phases, agents, stopping |
-| `/tasks` (`/bashes`) | This session's background shells and subagents, running and earlier |
+| `/tasks` (`/bashes`) | This session's background shells, MCP calls, workflows and subagents: open or stop one |
 | `/reload-plugins` | Say which plugins were added, removed, updated or switched since they were last read, and load them |
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/stop` | Stop this session's work and leave; the conversation is kept |
@@ -344,7 +344,7 @@ note that nothing was run for it.
 | `/add-dir <path>` | Let the file tools use another folder from the next turn |
 | `/cd <path>` | Go on with the conversation in another folder, with its settings and rules ([Cd rules](configuration.md#where-cd-may-go)) |
 | `/sandbox [auto-allow\|regular\|off]` | Run this project's commands in the [command sandbox](configuration.md#command-sandbox), or not |
-| `/copy [n]` | Copy the latest answer (or the nth latest) to the clipboard |
+| `/copy [n]` | Copy the latest answer (or the nth latest), or one code block or quote of it |
 | `/clear [name]`, `/reset`, `/new` | Start a new conversation with an empty context; the earlier one stays in `/resume` |
 | `/exit`, `/quit` | Exit OnlyBash |
 

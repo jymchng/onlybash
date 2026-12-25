@@ -24,7 +24,6 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
-	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -38,6 +37,8 @@ type infoSheet struct {
 	log     *changelogView // the Changelog tab
 	export  *exportView    // the Export tab
 	sandbox *sandboxView   // the Sandbox tab
+	copy    *copyView      // the Copy tab
+	config  *configView    // the Config tab, once shown
 	cut     []string       // instruction files the model gets in part, or large ones
 	notes   string         // that auto memory is over its limit
 }
@@ -82,6 +83,10 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		m.handleSandboxKey(msg)
 		return nil
 	}
+	if s.copy != nil {
+		m.handleCopyKey(msg)
+		return nil
+	}
 	if s.export != nil {
 		return m.handleExportKey(msg)
 	}
@@ -98,25 +103,12 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 	if days := spendingKeys[msg.String()]; onUsage && (days != 0 || msg.String() == "r") {
 		return m.loadSpending(days)
 	}
+	if s.tabs[s.tab] == "Config" {
+		if cmd, ok := m.handleConfigKey(msg); ok {
+			return cmd
+		}
+	}
 	switch msg.String() {
-	case "o":
-		if s.tabs[s.tab] == "Config" { // the list, and the command to choose with
-			m.info = nil
-			m.outputStyleCommand("")
-			m.input.SetValue("/output-style ")
-		}
-	case "s", "r":
-		if s.tabs[s.tab] == "Config" {
-			return m.toggleAside(msg.String())
-		}
-	case "t":
-		if s.tabs[s.tab] == "Config" {
-			m.toggleThinking()
-		}
-	case "enter":
-		if s.tabs[s.tab] == "Config" {
-			return m.toggleEditorMode()
-		}
 	case "q":
 		if !s.help {
 			m.info = nil
@@ -179,11 +171,13 @@ func (m *model) renderInfoSheet(width int) string {
 	case "Status":
 		lines = m.statusTab()
 	case "Config":
-		lines = m.configTab()
+		lines = m.configTab(max(10, width-4))
 	case "Usage":
 		lines = m.usageTab(width)
 	case "Stats":
 		lines = m.statsTab()
+	case "Copy":
+		lines = m.copyTab(max(10, width-4), max(4, m.height-11))
 	case "Export":
 		lines = m.exportTab(width)
 	case "Sandbox":
@@ -211,7 +205,7 @@ func (m *model) renderInfoSheet(width int) string {
 	}
 	hint := "←/→ to switch · esc to close"
 	if s.tabs[s.tab] == "Config" {
-		hint = "enter to change Editor mode · t for Thinking · o for Output style · " + hint
+		hint = s.config.hint()
 	}
 	if s.tabs[s.tab] == "Usage" && m.spending != nil { // here, as the list is longer than the window
 		hint = spendingHint + " · " + hint
@@ -223,6 +217,9 @@ func (m *model) renderInfoSheet(width int) string {
 		}
 		if s.sandbox != nil {
 			hint = "↑/↓ to select · enter to choose · esc to cancel"
+		}
+		if s.copy != nil {
+			hint = "enter to copy · w to write to a file · esc to close"
 		}
 		if s.export != nil {
 			hint = s.export.hint()
@@ -411,67 +408,6 @@ func mcpSummary(st []mcp.Status) string {
 		parts = append(parts, plural(len(st), "server", "servers"))
 	}
 	return strings.Join(parts, ", ") + " · /mcp"
-}
-
-func (m *model) configTab() []string {
-	s, err := config.LoadSettings()
-	if err != nil {
-		return m.infoError(m.errText(err, "/config"))
-	}
-	onOff := func(b *bool, def bool) string {
-		v := def
-		if b != nil {
-			v = *b
-		}
-		if v {
-			return "on"
-		}
-		return "off"
-	}
-	orDefault := func(v, def string) string {
-		if v == "" {
-			return def + " (default)"
-		}
-		return v
-	}
-	num := func(n int, def string) string {
-		if n == 0 {
-			return def + " (default)"
-		}
-		return fmt.Sprint(n)
-	}
-	perm := ""
-	if s.Permissions != nil {
-		perm = s.Permissions.DefaultMode
-	}
-	confined, network := sandbox.Describe(s.Executor, s.Sandbox.ModeName(), s.SandboxNetworkOn())
-	rows := [][2]string{
-		{"Editor mode", m.editorMode()},
-		{"Thinking", m.thinkingState()},
-		{"Reduce motion", onOff(&m.opts.ReduceMotion, false)},
-		m.styleShown,
-		m.asideState("s"),
-		m.asideState("r"),
-		{"Provider", orDefault(s.Provider, "auto")},
-		{"Model", orDefault(s.Model, "provider default")},
-		{"Default permission mode", orDefault(perm, "auto")},
-		{"Autonomy mode", orDefault(s.Mode, "autonomous")},
-		{"Auto-compact", onOff(s.AutoCompact, true)},
-		{"Auto-compact at tokens", num(s.AutoCompactTokens, "auto")},
-		{"Max output tokens", num(s.MaxOutputTokens, "128000")},
-		{"Prompt caching", onOff(s.PromptCaching, true)},
-		{"Prompt cache TTL", orDefault(s.PromptCacheTTL, "5m")},
-		{"Executor", orDefault(s.Executor, "local")},
-		{"Sandbox", confined},
-		{"Network", network},
-		{"Transport", orDefault(s.Transport, "memory")},
-		{"Daemon idle minutes", num(s.DaemonIdleMinutes, "30")},
-		{"Log level", orDefault(s.LogLevel, "info")},
-		{"MCP servers (user)", fmt.Sprint(len(s.MCPServers))},
-		{"Skill overrides", fmt.Sprint(len(s.SkillOverrides))},
-	}
-	out := m.kvRows(rows)
-	return append(out, "", m.styles.dim.Render("Change with: onlybash config set <key> <value>"))
 }
 
 func (m *model) usageTab(width int) []string {
