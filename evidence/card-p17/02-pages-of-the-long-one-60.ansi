@@ -1,0 +1,34 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/run-1…
+
+[38;5;205m[48;5;236m❯ [39mwhat is in @plan.pdf and @report.pdf ? [49m
+
+  [38;5;245m⎿ [39m [38;5;245mRead plan.pdf (pages 1-3 of 3)[39m
+     [38;5;245mNot read report.pdf (it has 23 pages)[39m
+
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mI got 3 pictures.
+
+[38;5;245m✻ Brewed for 1s · 920 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mopen: {"path":"report.pdf","pages":"4-7"} [49m
+
+[38;5;205m● [39mView Image[38;5;245m(report.pdf)[39m
+  [38;5;245m⎿ [39m [38;5;245mRead report.pdf (pages 4-7 of 23)[39m
+[38;5;245mThought for 0s, read 1 file[39m
+
+[38;5;205m● [39mI got 4 pictures.
+
+[38;5;245m✻ Pondered for 0s · 1.8k tokens[39m
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

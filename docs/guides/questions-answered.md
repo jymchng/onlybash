@@ -147,9 +147,13 @@ running shell to the background.
 
 ## Which tools does the agent have?
 
-Built in, always: `view_image` (shows the model a picture), `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question` and `exit_plan_mode` (an interactive main conversation), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
+Built in, always: `view_image` (shows the model a picture, a PDF file or a notebook), `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question` and `exit_plan_mode` (an interactive main conversation), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
 
 There is no `read`, `write` or `edit` tool: they were taken out of the model's toolset. `Read(path)` and `Edit(path)` rules in `deny` and `ask` apply to `view_image` and to the `bash` commands that name the file ([what they see](../configuration.md#what-path-rules-see-in-a-command)); in `allow`, write `Bash(…)` rules. Their code is kept (`runtime.Options.FileTools`).
+
+## Can the agent read PDF files and notebooks?
+
+Yes: name the file, or write `@paper.pdf` or `@analysis.ipynb`. A PDF file of up to 10 pages goes along whole; from a longer one the agent opens the pages it needs, at most 20 at a time. For the pages as pictures `pdftoppm` must be installed (`apt-get install poppler-utils`, `brew install poppler`); a short PDF file and the Anthropic API do without it. A model that sees no pictures can still get the text with `pdftotext`. See [Pictures, PDF files and notebooks](../tui.md#pictures-pdf-files-and-notebooks).
 
 ## How do I show the agent a picture?
 
