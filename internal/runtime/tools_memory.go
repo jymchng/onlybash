@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -102,10 +103,10 @@ func (r *PermissionRules) refusesRead(path, root string) string {
 // memoryInstructions fits the most specific files first so they survive the
 // size cap, each with its imports, then presents them in user-to-project
 // order. Large files take what the others leave, so that one of them does not
-// push out all the rest. A file without room, or with room for its start, is
+// push out all the rest; the administrator's go before all. A file without room, or with room for its start, is
 // marked in files.
 func memoryInstructions(files []memory.Loaded, limit int) string {
-	var order, large []int
+	var managed, order, large []int
 	for end := len(files); end > 0; {
 		start := end - 1
 		for start > 0 && files[start].From != "" {
@@ -114,6 +115,8 @@ func memoryInstructions(files []memory.Loaded, limit int) string {
 		for i := start; i < end; i++ {
 			switch f := &files[i]; {
 			case f.Why != "" || strings.TrimSpace(f.Text) == "":
+			case f.File.Scope == memory.ScopeManaged:
+				managed = append(managed, i)
 			case f.Large():
 				large = append(large, i)
 			default:
@@ -124,7 +127,7 @@ func memoryInstructions(files []memory.Loaded, limit int) string {
 	}
 	sections := make([]string, len(files))
 	full := false
-	for _, i := range append(order, large...) {
+	for _, i := range slices.Concat(managed, order, large) {
 		f := &files[i]
 		by := ""
 		if f.From != "" {

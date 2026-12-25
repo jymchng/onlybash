@@ -19,6 +19,11 @@ With `-p`, the prompt argument comes first and piped text follows on a new line.
 conversation with no tools; neither joins the conversation. `/branch`
 continues in a copy of the conversation and names the original to resume.
 `/statusline <command>` sets the status line: see [Status line](#status-line).
+The setting `fileSuggestion` lists the files after `@` with a command of yours: it gets
+`{"query": "src/ma"}` on stdin, in the project's folder, and prints one path a line; the
+first 15 are offered, in its order. It has five seconds, and one runs at a time.
+`"respectGitignore": false` keeps OnlyBash's own list and adds the files that
+`.gitignore` names.
 `/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
 and, when already on, shows the latest plan the agent proposed. `/color`
 colours the prompt bar for this session. `/tasks` lists background shells
