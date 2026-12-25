@@ -168,7 +168,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `-d`, `--debug[=FILTER]` | Log every API call (`api`) and streamed event (`events`) to `~/.onlybash/debug/<time>.log`; the path is printed on stderr. `--debug=api` keeps one category, `--debug='!events'` drops one |
 | `--debug-file PATH` | Write the debug log to PATH (turns `--debug` on) |
 | `--settings FILE\|JSON` | A settings layer for this conversation, over the settings files and under the managed ones: any key of `settings.json`. Other flags win. A key that all conversations share ends the start with a message ([which](configuration.md#settings-for-one-conversation)) |
-| `-w`, `--worktree [NAME]` | Work in a git worktree at `.onlybash/worktrees/NAME` on branch `worktree-NAME` (created from HEAD, or reused); NAME is generated when left out |
+| `-w`, `--worktree [NAME]` | Work in a git worktree at `.onlybash/worktrees/NAME` on branch `worktree-NAME` (created from HEAD, or reused); NAME is generated when left out. `"#123"` or the address of a pull request or GitLab merge request: its head is fetched from `origin`, whatever repository the address names, into the worktree `pr-123`; one that is there is opened as it is. Only in a repository you trust, and nothing asks for a password: load your ssh key first. What you trusted or approved for the project does not count in a `pr-…` worktree: you are asked again |
 | `--mcp-config JSON\|FILE` | MCP servers for this conversation, `{"mcpServers": {…}}` as a JSON string or file (repeatable); they win over same-named configured servers |
 | `--strict-mcp-config` | Use only the `--mcp-config` servers |
 | `--plugin-dir DIR` | Load a plugin from this folder for this conversation, without installing it (repeatable) |

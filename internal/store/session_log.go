@@ -71,8 +71,9 @@ type sessionLog struct {
 	size      int64
 	// cut, unless negative, is where the file ends: a write stopped behind
 	// it and the disk refused to take that back.
-	cut   int64
-	write func(*os.File, []byte, int64) (int, error)
+	cut    int64
+	places taskPlaces
+	write  func(*os.File, []byte, int64) (int, error)
 }
 
 // logLine is one event as it stands in the file.
@@ -244,6 +245,7 @@ func (f *sessionLog) flushLocked() error {
 	buf = append(buf, joined(outputs)...)
 
 	// What is longer than before goes first: it is what needs room.
+	f.places.moved(base)
 	n := min(len(buf), len(old))
 	if len(buf) > n {
 		_, err = f.write(file, buf[n:], end)
@@ -406,6 +408,7 @@ func (f *sessionLog) compactLocked(task string) error {
 	}
 	out = append(out, data[from:]...)
 	f.outputs = nil // the lines move
+	f.places.moved(0)
 	if err := writeFileAtomic(f.path, out); err != nil {
 		return err
 	}
