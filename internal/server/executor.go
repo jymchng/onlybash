@@ -690,6 +690,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if (depth == 0 || forked != nil) && s.ext != nil && !bare {
 		cfg.Workflows, _ = s.ext.workflows(s.ext.projectDir(task.Metadata[ProjectDirKey]))
 		cfg.WorkflowsIn = settingsDir(task)
+		cfg.SaveWorkflowsIn = s.ext.saveWorkflowsIn(s.ext.projectDir(task.Metadata[ProjectDirKey]))
 	}
 	cfg.NoWorkflows = !on.Workflows || bare || task.Metadata["disable_skills"] == "true"
 	cfg.InheritPermissionMode = true // adoptTurnMode did it

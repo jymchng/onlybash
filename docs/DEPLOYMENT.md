@@ -4,18 +4,25 @@
 
 ```sh
 go build -o onlybash ./cmd/onlybash
-ONLYBASH_API_ADDR=:8080 ONLYBASH_TRANSPORT=memory ./onlybash server
+ONLYBASH_API_TOKEN="$TOKEN" ONLYBASH_API_ADDR=:8080 ./onlybash server
 ```
 
 The server needs no external services in its default configuration: the
-in-memory store and in-process fabric are enough for one machine.
+in-memory store and in-process fabric are enough for one machine. That store is
+empty after a restart: set `ONLYBASH_DB_URL` to keep agents, sessions and tasks.
+
+Without `ONLYBASH_API_TOKEN` anybody who reaches the port can run commands. On your
+own machine listen on `127.0.0.1:8080`; anywhere else set a token.
+
+This is the shared server. `onlybash` on a person's own computer needs none of it: it
+starts a daemon for that person by itself.
 
 ## Container
 
 ```sh
 docker build -f deploy/Dockerfile -t onlybash:dev .
-docker run --rm -p 8080:8080 -v "$PWD/data:/data" \
-  -e ONLYBASH_API_KEY="$ANTHROPIC_API_KEY" onlybash:dev
+docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD/data:/data" \
+  -e ONLYBASH_API_TOKEN="$TOKEN" -e ONLYBASH_API_KEY="$ANTHROPIC_API_KEY" onlybash:dev
 ```
 
 The image is distroless and runs as an unprivileged user. Because the agent
@@ -31,7 +38,8 @@ cd deploy && docker compose up --build
 
 This starts NATS JetStream, PostgreSQL and OnlyBash wired together. Set
 `ONLYBASH_PROVIDER`, `ONLYBASH_MODEL` and `ONLYBASH_API_KEY` in the environment (or a `.env`
-file next to the compose file).
+file next to the compose file). It is an example for one machine: it publishes the
+ports of all three, with a fixed database password and without an API token.
 
 ## Scaling out
 
@@ -39,6 +47,8 @@ file next to the compose file).
 * Use `ONLYBASH_DB_URL` so the registry and tasks are durable across restarts.
 * Give each machine a stable `ONLYBASH_MACHINE_ID`.
 * Point every node at the same NATS cluster and the same PostgreSQL database.
+* Give all of them the same `ONLYBASH_FABRIC_KEYS`. Without keys a server on NATS does
+  not act on its inbox ([how](OPERATIONS.md#cluster-fabric-keys)).
 * Sessions heartbeat, so crashed machines drop out of the registry after one
   lease TTL.
 

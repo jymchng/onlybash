@@ -84,7 +84,11 @@ POST /v1/sessions/{session_id}/pause
 POST /v1/sessions/{session_id}/rewind
 POST /v1/sessions/{session_id}/subtasks
 POST /v1/sessions/{session_id}/workflows
+POST /v1/shells/{shell_id}/agents/{agent}/restart
 POST /v1/shells/{shell_id}/kill
+POST /v1/shells/{shell_id}/pause
+POST /v1/shells/{shell_id}/resume
+POST /v1/shells/{shell_id}/save
 POST /v1/tasks/{task_id}/background
 POST /v1/tasks/{task_id}/cancel
 POST /v1/tasks/{task_id}/resume

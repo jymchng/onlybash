@@ -13,19 +13,18 @@ that prescribe workflow will be rejected.
 1. Branch from `dev`: `feat/<slug>`, `fix/<slug>` or `chore/<slug>`.
 2. Keep commits focused and conventional (`feat:`, `fix:`, `docs:`, `test:`,
    `chore:`, `refactor:`). The release version is derived from them.
-3. Run the gate before pushing (`make lint test e2e gate`; the `gate` target is
-   the `/model` end-to-end gate, `scripts/model-gate.sh`):
+3. Run the gate before pushing (the `gate` target is the `/model` end-to-end
+   gate, `scripts/model-gate.sh`):
 
    ```sh
    make lint test e2e gate
    ```
 
 4. Open a pull request against `dev`, not `main`. Describe the behaviour change
-   and its trade-off.
-5. The maintainer runs `scripts/changelog-cut.sh` on `dev` (moving the
-   *Unreleased* entries under the next version's heading), commits it, and
-   merges `dev` → `main`. CI on `main` tags that version and publishes
-   binaries, with the version's `CHANGELOG.md` section as the release notes.
+   and its trade-off. One change for each pull request, so that it can go in alone.
+5. It is merged when `Verify` is green. `dev` goes to `main` as a release after
+   about four changes or two hours, fixes for safety at once: see
+   [BRANCHING.md](docs/BRANCHING.md).
 
 ## Performance
 
@@ -52,9 +51,12 @@ needs a reason, not a looser bound.
 
 ## Documentation changes
 
-Public API changes update `docs/api.md`; wire-format changes update
-`docs/protocol.md`; user-visible changes update `CHANGELOG.md` under
-*Unreleased*.
+The pull request that changes something also changes the documents that describe
+it. Search them for the old behaviour. The HTTP API is in `docs/api.md`, the wire
+format in `docs/protocol.md`, commands and flags in `docs/reference.md`, settings in
+`docs/configuration.md`. What a user sees gets an entry in `CHANGELOG.md` under
+*Unreleased*. `docs/env-vars.md` is generated: change `internal/envvar`, then run
+`UPDATE_DOCS=1 go test ./internal/envvar -run TestEnvDocs`.
 
 ## Security
 

@@ -9,10 +9,50 @@ says what to do with the version it names. For every setting see
 * [How do I manage configuration without editing JSON by hand?](#config-management)
 * [Can I resume an Anthropic conversation while signed in to ChatGPT?](#several-providers)
 * [Do my conversations survive `onlybash restart`?](#restarts)
-* [Why are my folder's settings not used?](#folder-trust)
-* [What did I spend this week, and on which project?](#spending)
-* [Why does OnlyBash ask whether I trust a repository I already use?](#repository-trust)
+* [OnlyBash says that its daemon crashed. What do I do?](#onlybash-says-that-its-daemon-crashed-what-do-i-do)
 * [Does a subagent's screen show the same transcript as the main agent?](#subagent-view)
+* [Which tools does the agent have?](#which-tools-does-the-agent-have)
+* [Can the agent read PDF files and notebooks?](#can-the-agent-read-pdf-files-and-notebooks)
+* [How do I show the agent a picture?](#how-do-i-show-the-agent-a-picture)
+* [What does ctrl+x ctrl+s do while a tool is running?](#what-does-ctrlx-ctrls-do-while-a-tool-is-running)
+* [How do slash commands complete inside a sentence or after `/goal`?](#how-do-slash-commands-complete-inside-a-sentence-or-after-goal)
+* [Can a skill or a custom command run shell commands before the model reads it?](#can-a-skill-or-a-custom-command-run-shell-commands-before-the-model-reads-it)
+* [Why did a turn end with "conflict: task is not finished (state RUNNING) (status 409)"?](#why-did-a-turn-end-with-conflict-task-is-not-finished-state-running-status-409)
+* [What happens when I paste into the prompt?](#what-happens-when-i-paste-into-the-prompt)
+* [What does Ctrl+C do with text in the prompt?](#what-does-ctrlc-do-with-text-in-the-prompt)
+* [How do I edit a prompt that has several lines?](#how-do-i-edit-a-prompt-that-has-several-lines)
+* [How do Codex, Claude Code or another session talk to an OnlyBash session?](#how-do-codex-claude-code-or-another-session-talk-to-an-onlybash-session)
+* [Can an OnlyBash agent start another session, like `onlybash --bg`?](#can-an-onlybash-agent-start-another-session-like-onlybash---bg)
+* [Can an agent start a session on another machine?](#can-an-agent-start-a-session-on-another-machine)
+* [Can the model start remote sessions by itself? What must I set up?](#can-the-model-start-remote-sessions-by-itself-what-must-i-set-up)
+* [Can I use a machine I can only reach by SSH?](#can-i-use-a-machine-i-can-only-reach-by-ssh)
+* [Where do I see my session's socket address?](#where-do-i-see-my-sessions-socket-address)
+* [Can servers in a cluster start sessions on each other without HTTP?](#can-servers-in-a-cluster-start-sessions-on-each-other-without-http)
+* [The first start fails: what do I do?](#the-first-start-fails-what-do-i-do)
+* [Why does a turn look stuck when the provider has failed?](#why-does-a-turn-look-stuck-when-the-provider-has-failed)
+* [How much RAM does OnlyBash use?](#how-much-ram-does-onlybash-use)
+* [How do I keep prompt caching on and make it last longer?](#how-do-i-keep-prompt-caching-on-and-make-it-last-longer)
+* [Why does `/model` or `/effort` ask before it changes something?](#why-does-model-or-effort-ask-before-it-changes-something)
+* [What limits does OnlyBash impose on a run or a goal-max phase?](#what-limits-does-onlybash-impose-on-a-run-or-a-goal-max-phase)
+* [How do I change permission mode while `/goal-max` is running?](#how-do-i-change-permission-mode-while-goal-max-is-running)
+* [How do I sign in with my ChatGPT subscription?](#how-do-i-sign-in-with-my-chatgpt-subscription)
+* [Why did some agents disappear from `onlybash agent list`?](#why-did-some-agents-disappear-from-onlybash-agent-list)
+* [Auto mode blocked a command I want. How do I allow it?](#auto-mode-blocked-a-command-i-want-how-do-i-allow-it)
+* [How do I tell auto mode in my own words what it may do?](#how-do-i-tell-auto-mode-in-my-own-words-what-it-may-do)
+* [Which of my environment variables does a command see?](#which-of-my-environment-variables-does-a-command-see)
+* [How do I undo the files a turn changed?](#how-do-i-undo-the-files-a-turn-changed)
+* [Why do my hooks not run?](#why-do-my-hooks-not-run)
+* [Why are my folder's settings not used?](#folder-trust)
+* [What happens when the provider is overloaded or limits the rate?](#what-happens-when-the-provider-is-overloaded-or-limits-the-rate)
+* [What did I spend this week, and on which project?](#spending)
+* [How do I limit what a conversation may cost?](#how-do-i-limit-what-a-conversation-may-cost)
+* [How do I delete everything OnlyBash keeps about one project?](#how-do-i-delete-everything-onlybash-keeps-about-one-project)
+* [How do I have old conversations deleted?](#how-do-i-have-old-conversations-deleted)
+* [Why does OnlyBash ask whether I trust a repository I already use?](#repository-trust)
+* [How do I use my local models (Ollama, LM Studio)?](#how-do-i-use-my-local-models-ollama-lm-studio)
+* [My skill comes from Claude Code. Does it work here?](#my-skill-comes-from-claude-code-does-it-work-here)
+* [Why does a web search say "No good result"?](#why-does-a-web-search-say-no-good-result)
+* [Can I use OnlyBash with a screen reader?](#can-i-use-onlybash-with-a-screen-reader)
 
 <a id="localhost-4000"></a>
 ## How do I run OnlyBash against a gateway on `localhost:4000`?
@@ -26,7 +66,6 @@ onlybash config add-provider gw --api anthropic --base-url http://localhost:4000
 #  added provider gw to ~/.onlybash/settings.json
 #  gw is now the active provider
 #  ✓ models: gpt-6-luna, openai/gpt-6-luna
-onlybash restart      # only if a daemon is already running
 onlybash -p "say hello in one word"
 #  Hello
 ```
@@ -68,7 +107,7 @@ placeholder key.
 | See a value and where it comes from | `onlybash config get KEY`: the value, its file, and what it overrides (keys hidden) |
 | Check everything | `onlybash config check` (every file, plus whether the provider is ready); `onlybash doctor` also calls the provider |
 | See all providers | `onlybash config providers` |
-| Apply changes | `onlybash restart` (`config set` reminds you when the daemon is running) |
+| Apply changes | Nothing to do: they count from the next turn. For the few settings the daemon reads only at its start, `config set` says so: `onlybash restart` |
 
 `config set` refuses a value it knows is wrong and writes nothing:
 
@@ -124,7 +163,6 @@ exit.
 Before v0.8.61 the daemon kept everything in memory, so a restart lost every
 conversation and `--resume` answered "not found".
 
-<a id="subagent-view"></a>
 ## OnlyBash says that its daemon crashed. What do I do?
 
 Send your next message: OnlyBash has started the daemon again and the
@@ -134,6 +172,7 @@ holds no prompt and no key, so you can attach it to a bug report. `onlybash
 doctor` shows the last crash and its log again. See
 [When the daemon crashes](../OPERATIONS.md#when-the-daemon-crashes).
 
+<a id="subagent-view"></a>
 ## Does a subagent's screen show the same transcript as the main agent?
 
 *Yes, as of v0.8.60.* The agent view doesn't have its own renderer. It feeds
@@ -147,7 +186,7 @@ running shell to the background.
 
 ## Which tools does the agent have?
 
-Built in, always: `view_image` (shows the model a picture, a PDF file or a notebook), `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question` and `exit_plan_mode` (an interactive main conversation), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
+Built in, always: `view_image` (shows the model a picture, a PDF file or a notebook), `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory), `todo_write` (its checklist). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question`, `enter_plan_mode` and `exit_plan_mode` (an interactive main conversation), `enter_worktree` and `exit_worktree` (in a git project), `spawn_session` and `session_status` (sessions of their own), `reminder` (`/loop` and reminders), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
 
 There is no `read`, `write` or `edit` tool: they were taken out of the model's toolset. `Read(path)` and `Edit(path)` rules in `deny` and `ask` apply to `view_image` and to the `bash` commands that name the file ([what they see](../configuration.md#what-path-rules-see-in-a-command)); in `allow`, write `Bash(…)` rules. Their code is kept (`runtime.Options.FileTools`).
 
@@ -205,7 +244,7 @@ As in Claude Code. `Ctrl+J` starts a new line. Backspace at the start of a line 
 
 ## How do Codex, Claude Code or another session talk to an OnlyBash session?
 
-Through the session's control socket. Each session has one at `$XDG_RUNTIME_DIR/onlybash/<session-id>.sock` (or `/tmp/onlybash-socks-<uid>/`); `onlybash sockets` lists them, and the session itself knows its address. From any shell, Codex's and Claude Code's included: `onlybash msg --from codex <session> "…"`. Add `--wait` to get the answer back, or use `--status` for its state. Programs can also write one JSON line, such as `{"op":"send","message":"…","wait":true}`, to the socket. Another OnlyBash session uses `send_message` with `to="uds:/path.sock"`. Only your own user can connect. See `docs/control-socket.md`.
+Through the session's control socket. Each session has one at `$XDG_RUNTIME_DIR/onlybash/<session-id>.sock` (or `/tmp/onlybash-socks-<uid>/`); `onlybash sockets` lists them, and the session itself knows its address. From any shell, Codex's and Claude Code's included: `onlybash msg --from codex <session> "…"`. Add `--wait` to get the answer back, or use `--status` for its state. Programs can also write one JSON line, such as `{"op":"send","message":"…","wait":true}`, to the socket. Another OnlyBash session uses `send_message` with `to="uds:/path.sock"`. Only your own user can connect. See [control-socket.md](../control-socket.md).
 
 ## Can an OnlyBash agent start another session, like `onlybash --bg`?
 
@@ -249,10 +288,6 @@ Yes, through the cluster fabric (PRD-014), when the servers share one Postgres a
 2. Set `fabric.acceptSpawn: true` in the user settings (or `ONLYBASH_FABRIC_ACCEPT_SPAWN=1`) on each machine that should accept sessions from the others.
 
 A run can then call `spawn_session {host: "<machine id>", project_dir: …}`. The other machine starts the session. It shows here as `<machine>:<id>`, and its finished turns come back as notices. `send_message` and `session_status` (status, stop, latest output) work on it. Every envelope is signed and verified, and envelopes that are unsigned, badly signed or from an unknown machine are dropped. A replayed envelope does nothing. On NATS, a server without keys does not act on its inbox at all. Setup and key rotation: `docs/configuration.md` ("Cluster fabric") and `docs/OPERATIONS.md` ("Cluster fabric keys").
-
-## How do I follow a goal-max wave's progress?
-
-The tracker in `docs/prds/README.md` ("Progress tracker — `/goal-max`") has one row per wave and per PRD, with its state, tests, evidence and release. Wave 3 (`/goal-max` in the API and TUI) is merged; its live run is in `evidence/goal-max-wave3/`. To use goal-max itself, see "Goal-max" in `docs/tui.md`.
 
 ## The first start fails: what do I do?
 
@@ -340,8 +375,8 @@ lists everything).
 
 Auto-created agents are cleaned up, which is why old ones may be gone:
 
-* Purging a session (`onlybash rm <id>`, `DELETE /v1/sessions/{id}`) also
-  deletes the auto agents that session owned when nothing else references
+* Deleting a session (`ctrl+x` twice in the agents hub, `DELETE /v1/sessions/{id}`)
+  also deletes the auto agents that session owned when nothing else references
   them.
 * A reaper on the server or daemon deletes unreferenced auto agents older than
   `agentRetentionDays` (default 7). Set it in `~/.onlybash/settings.json`:
@@ -450,7 +485,6 @@ are never touched, and nothing is deleted while one of its sessions runs or is o
 What stays, and why:
 [Deleting what is kept about a project](../configuration.md#deleting-what-is-kept-about-a-project).
 
-<a id="repository-trust"></a>
 ## How do I have old conversations deleted?
 
 They are kept until you delete them; Claude Code's 30 days do not apply here.
@@ -466,6 +500,7 @@ typed that long ago. To keep one, pin it in the agents hub (`ctrl+t`). To stop,
 `onlybash config unset cleanupPeriodDays`; it counts at once. What is never
 deleted: [Deleting old conversations](../configuration.md#deleting-old-conversations).
 
+<a id="repository-trust"></a>
 ## Why does OnlyBash ask whether I trust a repository I already use?
 
 Since this question came to git checkouts too, it is asked once for each
@@ -502,25 +537,3 @@ Yes: start it with `onlybash --ax-screen-reader`, or put
 plain text with a label at the start of the line, and questions are answered
 by number. Reduced motion, contrast and the rest are under
 [Accessibility](../tui.md#accessibility).
-
-## Are all PRDs completed?
-
-PRDs 044–053 (waiting less and typing less) are released: 044–045 in
-v0.8.138 and 046–053 in v0.8.139; 043 is the study behind them. Items cut
-back are listed under "Implementation notes" in each PRD (for example
-`/restart-daemon` from 052 and `install.sh` completion setup from 053).
-Two older PRDs are still open in `docs/prds/README.md`: 026 (goal flow in
-the CLI, background sessions and settings) is not started, and 027 (goal
-flow verification) is in progress.
-
-## What is next after v0.8.139?
-
-1. Live-check the v0.8.139 features in a real terminal (tmux captures in
-   `evidence/`): the live command tail, ctrl+r and ctrl+g, tail-first
-   resume, the daemon upgrade notice and shell completion.
-2. Fix the intermittent `TestDelegationRequestSpawnsSessionAndResponds`
-   failure in `internal/server`.
-3. PRD-026: goal flow from `-p`, `--bg` and settings, which also completes
-   PRD-027 (scenarios S12 and S15).
-4. Optional: the items 049, 052 and 053 cut back (see their
-   "Implementation notes").

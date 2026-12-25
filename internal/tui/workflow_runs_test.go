@@ -123,3 +123,62 @@ func TestWorkflowQuestionScrolls(t *testing.T) {
 		t.Fatal("pgup does nothing")
 	}
 }
+
+func TestWorkflowRunKeys(t *testing.T) {
+	run := demoRun("running")
+	run.Workflow.SaveTo = &client.SavePlaces{Project: "/p/.claude/workflows/triage.js", User: "/h/.claude/workflows/triage.js"}
+	run.Workflow.Agents[1].Tries = 3
+	went := demoRun("killed")
+	went.ID, went.Workflow = "sh_0", &client.WorkflowRun{Name: "before", ResumedAs: "sh_1"}
+	m := runsModel(t, went, run)
+	if n := len(m.allRuns()); n != 1 {
+		t.Fatalf("%d runs: the one that went on is still listed", n)
+	}
+	m.openRuns("sh_1")
+	m.runs.got(m, shellDetailMsg{id: "sh_1", shell: &run})
+	press := func(keys string) {
+		for _, k := range keys {
+			msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{k}}
+			switch k {
+			case '\n':
+				msg = tea.KeyMsg{Type: tea.KeyEnter}
+			case '\t':
+				msg = tea.KeyMsg{Type: tea.KeyTab}
+			}
+			m.handleRunsKey(msg)
+		}
+	}
+	see := func(yes bool, want ...string) {
+		t.Helper()
+		for _, w := range want {
+			if v := strings.Join(strings.Fields(ansi.Strip(m.renderRunsSheet(100))), " "); strings.Contains(v, w) != yes {
+				t.Fatalf("%q in it: %v\n%s", w, !yes, v)
+			}
+		}
+	}
+	see(true, "p to pause", "s to save its script")
+	press("s")
+	see(true, "Save as /triage", "❯ /p/.claude", "tab to switch")
+	press("\t")
+	see(true, "❯ /h/.claude")
+	m.ranOnRun(runNoteMsg{run: "sh_1", exists: true, note: "Saved"})
+	see(true, "Enter replaces it")
+	see(false, "Saved")
+	m.ranOnRun(runNoteMsg{run: "sh_1", note: "Saved as /h/x"})
+	see(true, "Saved as /h/x", "p to pause")
+	press("\n")
+	see(true, "(retry 2) · running", "issue 12", "f to filter", "r to start it again")
+	see(false, "Saved as")
+	press("f")
+	see(true, "Read · only running", "(retry 2)")
+	see(false, "issue 12", "issue 20")
+	press("ff")
+	see(true, "only completed", "issue 12")
+	press("f")
+	see(true, "issue 12", "issue 20")
+	run.State, run.Workflow.Paused, run.Workflow.Resumable, run.Workflow.Error = "killed", true, true, "it was paused"
+	m.runs.inside = false
+	see(true, "triage · paused", "p to go on", "Paused it was paused")
+	m.ranOnRun(runNoteMsg{run: "sh_1", err: fmt.Errorf("it cannot go on")})
+	see(true, "it cannot go on")
+}

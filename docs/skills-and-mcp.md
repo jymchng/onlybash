@@ -380,10 +380,6 @@ for `/code-review`.
 - As above, only you can start them, a skill of your own with the name replaces
   one, `skillOverrides` switches one off, and `disableBundledSkills` all of them.
 
-Note that the agent's shell runs in its sandboxed session workspace. A skill's
-scripts are readable through the `skill` tool, and the model may copy one into
-the workspace to run it.
-
 ## MCP servers
 
 Servers are configured in Claude Code's format:
@@ -630,7 +626,7 @@ instead of a static `Authorization` header:
 
 ```json
 {"mcpServers": {
-  "linear": {"type": "http", "url": "https://mcp.linear.app/sse", "auth": "oauth"}
+  "linear": {"type": "http", "url": "https://mcp.linear.app/mcp", "auth": "oauth"}
 }}
 ```
 

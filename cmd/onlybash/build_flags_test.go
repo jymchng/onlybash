@@ -40,7 +40,7 @@ func TestReleaseFlags(t *testing.T) {
 			t.Errorf("NOT_INLINED in the Makefile: %s has no Go files; was it moved?", p)
 		}
 	}
-	for _, p := range strings.Fields(find("Makefile", makefile, `(?m)^NOT_INLINED_MODULES := (.*)$`)) {
+	for _, p := range strings.Fields(strings.ReplaceAll(find("Makefile", makefile, `(?m)^NOT_INLINED_MODULES := ((?:.*\\\n)*.*)$`), "\\\n", " ")) {
 		want = append(want, "-gcflags="+p+"=-l")
 	}
 	find("Makefile", makefile, `(?m)^(GOFLAGS_BUILD := -trimpath \$\(foreach p,\$\(NOT_INLINED\),-gcflags=`+regexp.QuoteMeta(module)+`\$\(p\)=-l\) \$\(foreach p,\$\(NOT_INLINED_MODULES\),-gcflags=\$\(p\)=-l\))$`)
