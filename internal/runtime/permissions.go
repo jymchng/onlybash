@@ -312,6 +312,8 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return &r
 	case critical != "":
 		return e.permitCritical(ctx, cfg, detail, critical)
+	case class == permExec && (mode != core.PermPlan || readOnlyCommand(detail, cfg.Workspace)) && keysInCommand(detail, cfg.Workspace) != "":
+		return e.permitKeys(ctx, cfg, class, tool, detail)
 	case mode != core.PermPlan && cfg.asksAnyway(class, detail):
 		return e.permitCareful(ctx, cfg, class, tool, detail)
 	case mode == core.PermBypass && asked == "": // a hook's ask does not count here
@@ -764,6 +766,9 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, tool, path str
 			}
 			return r
 		}
+	}
+	if k := findOwnKeys(); k.is(path) {
+		return e.permitKeys(ctx, cfg, permExternal, tool, path)
 	}
 	return nil
 }
