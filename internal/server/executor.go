@@ -673,6 +673,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		EffortCap:         config.EffortCap(settingsDir(task), ruleSources(task), flag),
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
+		HookTools:         runTools,
+		HookModel:         e.hookModel(task, agent, depth),
 		MCP:               live,
 		MCPAgain:          again,
 		MCPCommands:       s.ext.typedHere(task),
