@@ -223,15 +223,21 @@ func TestHTTPHookFields(t *testing.T) {
 	for fields, state := range map[string]string{
 		`"type":"http","url":"https://a.example/x"`: "",
 		`"type":"http"`: StateInvalid,
-		`"type":"http","url":"file:///etc/passwd"`:               StateInvalid,
-		`"type":"http","url":"https://me:pw@a.example/"`:         StateInvalid,
-		`"type":"http","url":"https://a.example/","headers":[1]`: StateInvalid,
-		`"type":"http","url":"https://a.example/","async":true`:  StateUnsupported,
-		`"type":"command","command":"x","async":true`:            "",
-		`"type":"command","command":"x","asyncRewake":true`:      StateUnsupported,
-		`"type":"prompt","prompt":"x"`:                           StateUnsupported,
-		`"type":"agent","prompt":"x"`:                            StateUnsupported,
-		`"type":"mcp_tool","server":"x"`:                         StateUnsupported,
+		`"type":"http","url":"file:///etc/passwd"`:                    StateInvalid,
+		`"type":"http","url":"https://me:pw@a.example/"`:              StateInvalid,
+		`"type":"http","url":"https://a.example/","headers":[1]`:      StateInvalid,
+		`"type":"http","url":"https://a.example/","async":true`:       StateUnsupported,
+		`"type":"command","command":"x","async":true`:                 "",
+		`"type":"command","command":"x","asyncRewake":true`:           "",
+		`"type":"http","url":"https://a.example/","asyncRewake":true`: StateUnsupported,
+		`"type":"prompt","prompt":"x"`:                                "",
+		`"type":"prompt"`:                                             StateInvalid,
+		`"type":"prompt","prompt":"x","async":true`:                   StateUnsupported,
+		`"type":"agent","prompt":"x"`:                                 StateUnsupported,
+		`"type":"mcp_tool","server":"x"`:                              StateInvalid,
+		`"type":"mcp_tool","server":"x","tool":"y"`:                   "",
+		`"type":"mcp_tool","server":"x","tool":"y","input":[1]`:       StateInvalid,
+		`"type":"other","command":"x"`:                                StateUnsupported,
 	} {
 		if h := parseHandler(PreToolUse, "", nil, []byte("{"+fields+"}")); h.State != state || state != "" && h.Problem == "" {
 			t.Errorf("%s: %q %s", fields, h.State, h.Problem)
@@ -242,7 +248,8 @@ func TestHTTPHookFields(t *testing.T) {
 // An approval from before OnlyBash ran http and async hooks does not cover
 // them, and the file's other hooks go on.
 func TestOlderApprovalDoesNotCoverNewKinds(t *testing.T) {
-	for kind, fields := range map[string]string{"http": `"type":"http","url":"http://127.0.0.1:1/"`, "async": `"type":"command","command":"true","async":true`} {
+	for kind, fields := range map[string]string{"http": `"type":"http","url":"http://127.0.0.1:1/"`, "async": `"type":"command","command":"true","async":true`,
+		"mcp_tool": `"type":"mcp_tool","server":"s","tool":"t"`, "prompt": `"type":"prompt","prompt":"x"`, "asyncRewake": `"type":"command","command":"true","asyncRewake":true`} {
 		t.Run(kind, func(t *testing.T) {
 			w := newWorld(t)
 			hooks := `{"PreToolUse":[{"hooks":[{"type":"command","command":"true"},{` + fields + `}]}]}`

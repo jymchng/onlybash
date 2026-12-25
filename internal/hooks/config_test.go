@@ -59,8 +59,9 @@ func TestParseReportsEveryProblem(t *testing.T) {
 		{"if without a tool", `{"Stop":[{"hooks":[{"type":"command","command":"x","if":"Bash"}]}]}`, StateInvalid, "if"},
 		{"unknown event", `{"DirectoryAdded":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "DirectoryAdded"},
 		{"event that never happens", `{"CwdChanged":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "never happens"},
-		{"prompt handler", `{"Stop":[{"hooks":[{"type":"prompt","prompt":"x"}]}]}`, StateUnsupported, "http"},
-		{"asyncRewake", `{"Stop":[{"hooks":[{"type":"command","command":"x","asyncRewake":true}]}]}`, StateUnsupported, "asyncRewake"},
+		{"agent handler", `{"Stop":[{"hooks":[{"type":"agent","prompt":"x"}]}]}`, StateUnsupported, "prompt"},
+		{"prompt at a start", `{"SessionStart":[{"hooks":[{"type":"prompt","prompt":"x"}]}]}`, StateUnsupported, "SessionStart"},
+		{"server at an end", `{"SessionEnd":[{"hooks":[{"type":"mcp_tool","server":"s","tool":"t"}]}]}`, StateUnsupported, "SessionEnd"},
 	} {
 		hs := parse([]byte(c.doc))
 		if len(hs) != 1 || hs[0].State != c.state || !strings.Contains(hs[0].Problem, c.problem) {

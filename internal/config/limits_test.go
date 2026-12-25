@@ -32,14 +32,18 @@ func limitsHome(t *testing.T, user, project, managed string) (dir string) {
 // key about the look, and a value that restricts nothing, is not.
 func TestLimitsAreSaid(t *testing.T) {
 	for _, c := range []struct{ settings, want string }{
-		{`{"maxEffortLevel":"low"}`, "maxEffortLevel"},
-		{`{"modelSettings":{"m":{"maxEffortLevel":"low"}}}`, "modelSettings.m.maxEffortLevel"},
-		{`{"allowedMcpServers":[]}`, "allowedMcpServers"},
-		{`{"deniedMcpServers":[{"serverName":"x"}]}`, "deniedMcpServers"},
+		{`{"maxEffortLevel":"lowest"}`, "maxEffortLevel"},
+		{`{"modelSettings":{"m":{"maxEffortLevel":"none"}}}`, "modelSettings.m.maxEffortLevel"},
+		{`{"allowedMcpServers":[{"serverName":"x"},{"serverName":"x","serverUrl":"y"}]}`, "allowedMcpServers[1]"},
+		{`{"deniedMcpServers":["x"]}`, "deniedMcpServers[0]"},
+		{`{"allowManagedMcpServersOnly":true}`, "allowManagedMcpServersOnly"},
+		{`{"strictKnownMarketplaces":[]}`, "strictKnownMarketplaces"},
+		{`{"blockedMarketplaces":[{"source":"github","repo":"a/b"}]}`, "blockedMarketplaces"},
+		{`{"requiredMaximumVersion":"1.0.0"}`, "requiredMaximumVersion"},
 		{`{"allowManagedPermissionRulesOnly":true}`, "allowManagedPermissionRulesOnly"},
 		{`{"strictPluginOnlyCustomization":["hooks"]}`, "strictPluginOnlyCustomization"},
-		{`{"permissions":{"blockReadsOutsideWorkingDirectories":true}}`, "permissions.blockReadsOutsideWorkingDirectories"},
-		{`{"permissions":{"blockWritesOutsideWorkingDirectories":true}}`, "permissions.blockWritesOutsideWorkingDirectories"},
+		{`{"maxEffortLevel":"low","modelSettings":{"m":{"maxEffortLevel":"max"}},"allowedMcpServers":[],"deniedMcpServers":[{"serverName":"x"}],
+		   "permissions":{"blockReadsOutsideWorkingDirectories":true,"blockWritesOutsideWorkingDirectories":true}}`, ""},
 		{`{"sandbox":{"enabled":true,"network":{"allowedDomains":["x.org"],"deniedDomains":["y.x.org"]}}}`, ""},
 		{`{"sandbox":{"enabled":true,"network":{"allowedDomains":["x.*"]}}}`, "sandbox.network x.*"},
 		{`{"sandbox":{"enabled":true,"network":{"strictAllowlist":true}}}`, "sandbox.network.strictAllowlist"},
@@ -63,7 +67,7 @@ func TestLimitsAreSaid(t *testing.T) {
 			t.Errorf("%s does not load: %v", c.settings, err)
 		}
 	}
-	limitsHome(t, "", `{"maxEffortLevel":"low"}`, `{"deniedModels":["x"],"requiredMinimumVersion":"9.0.0"}`)
+	limitsHome(t, "", `{"allowManagedPermissionRulesOnly":true}`, `{"strictKnownMarketplaces":[],"deniedModels":["x"],"requiredMinimumVersion":"9.0.0"}`)
 	if got := Limits(true, nil); len(got) != 1 || !strings.Contains(got[0], LocalSettingsFile) {
 		t.Errorf("project and managed: %q", got)
 	}
@@ -176,7 +180,7 @@ func TestLimitsOfTheSettingsFlag(t *testing.T) {
 		t.Fatalf("%v %v", st.DeniedModels, err)
 	}
 	var flag Settings
-	if err := decodeSettings([]byte(`{"maxEffortLevel":"low","disableAutoMode":"disable","disableBundledSkills":true,"spinnerTipsEnabled":false,"sandbox":{"enabled":true}}`), &flag); err != nil {
+	if err := decodeSettings([]byte(`{"requiredMaximumVersion":"1.0.0","disableAutoMode":"disable","disableBundledSkills":true,"spinnerTipsEnabled":false,"sandbox":{"enabled":true}}`), &flag); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := flag.TaskFlag()
@@ -190,7 +194,7 @@ func TestLimitsOfTheSettingsFlag(t *testing.T) {
 	UseFlag(&flag)
 	defer UseFlag(nil)
 	for _, files := range []bool{true, false} {
-		if got := strings.Join(Limits(files, nil), "\n"); !strings.Contains(got, "maxEffortLevel in --settings has no effect") || strings.Contains(got, "spinner") ||
+		if got := strings.Join(Limits(files, nil), "\n"); !strings.Contains(got, "requiredMaximumVersion in --settings has no effect") || strings.Contains(got, "spinner") ||
 			strings.Contains(got, "deniedModels") != files {
 			t.Errorf("%t: %s", files, got)
 		}

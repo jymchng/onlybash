@@ -48,6 +48,7 @@ func (s *Settings) Check() []error {
 	oneOf("logLevel", s.LogLevel, false, "debug", "info", "warn", "error")
 	oneOf("logFormat", s.LogFormat, false, "json", "text")
 	oneOf("promptCacheTTL", s.PromptCacheTTL, false, "5m", "1h", "24h")
+	oneOf("workflowSizeGuideline", s.WorkflowSizeGuideline, false, "unrestricted", "small", "medium", "large")
 	oneOf("webSearch", s.WebSearch, false, "provider", "default")
 	oneOf("compactMethod", s.CompactMethod, false, "text", "warm")
 	oneOf("preferredNotifChannel", s.PreferredNotifChannel, false, NotifChannels...)

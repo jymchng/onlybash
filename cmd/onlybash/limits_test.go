@@ -18,13 +18,13 @@ func TestLimitsInCheckAndDoctor(t *testing.T) {
 	t.Setenv("ONLYBASH_MANAGED_SETTINGS", managed)
 	t.Chdir(t.TempDir())
 	path := filepath.Join(home, "settings.json")
-	if err := os.WriteFile(path, []byte(`{"provider":"fake","maxEffortLevel":"low"}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"provider":"fake","requiredMaximumVersion":"1.0.0"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"config", "check"}, {"doctor"}} {
 		var out bytes.Buffer
 		runCLI(args, &out, &out)
-		if !strings.Contains(out.String(), "maxEffortLevel in "+path+" has no effect in OnlyBash. ") {
+		if !strings.Contains(out.String(), "requiredMaximumVersion in "+path+" has no effect in OnlyBash. ") {
 			t.Errorf("%v: %s", args, out.String())
 		}
 	}

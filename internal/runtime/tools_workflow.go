@@ -37,6 +37,26 @@ const workflowDescription = "Run a workflow: a JavaScript script that starts man
 	"- phase(title) groups the agents that follow, log(text) tells the user something, args is the input.\n" +
 	"- There are no files, commands, network, imports, Date.now() or Math.random(): agents do that work. At most 1000 agents."
 
+// workflowSizes are the guidelines of workflowSizeGuideline, as Claude Code's.
+var workflowSizes = map[string]int{"small": 5, "medium": 10, "large": 50}
+
+const (
+	// WorkflowKeywordKey ("true") marks the task of a typed prompt with the word
+	// ultracode in it, and UltracodeKey those of a conversation in which the
+	// model plans workflows without being asked.
+	WorkflowKeywordKey = "workflow_keyword"
+	UltracodeKey       = "ultracode"
+
+	keywordNote = "\n\n<system-reminder>\nThe user wrote the keyword ultracode: they ask for a workflow. Write a script for this task and start it with the workflow tool, instead of working through the task turn by turn.\n</system-reminder>"
+
+	ultracodeOn  = "Ultracode is on: the user wants workflows without asking for each. For every larger task plan one and start it with the workflow tool; several in a row are fine, such as one to understand, one to change and one to verify. Answer questions and do small tasks yourself."
+	ultracodeOff = "Ultracode is off now: start a workflow only when the user asks for one."
+)
+
+func (e *EngineImpl) ultracode(cfg *Config) bool {
+	return e.startsWorkflows(cfg) && taskFlag(cfg, UltracodeKey)
+}
+
 type workflowArgs struct {
 	Name            string          `json:"name,omitempty"`
 	Script          string          `json:"script,omitempty"`
@@ -64,6 +84,9 @@ func (e *EngineImpl) workflowTool(cfg *Config, ws *Workspace) tool {
 	scalars := []any{map[string]any{"type": "string"}, map[string]any{"type": "number"}, map[string]any{"type": "boolean"}}
 	var b strings.Builder
 	b.WriteString(workflowDescription)
+	if n := workflowSizes[cfg.WorkflowSize]; n > 0 {
+		fmt.Fprintf(&b, "\n- The user wants workflows of fewer than %d agents, unless they ask for more.", n)
+	}
 	if len(cfg.Workflows) > 0 {
 		b.WriteString("\n\nSaved workflows:\n")
 	}
@@ -204,7 +227,7 @@ func (e *EngineImpl) launchWorkflow(ctx context.Context, cfg *Config, outputs st
 	}
 	for i, to := range []*string{&run.save.Project, &run.save.User} {
 		if dir := cfg.SaveWorkflowsIn[i]; dir != "" {
-			*to = filepath.Join(dir, w.Name+".js")
+			*to = filepath.Join(dir, w.FileName())
 		}
 	}
 	run.again = func() string {
@@ -285,7 +308,7 @@ func (e *EngineImpl) permitWorkflow(ctx context.Context, cfg *Config, w saved.Wo
 	case ruled:
 	case allowed && mode != core.PermAuto, w.Approved(cfg.WorkflowsIn) && mode != core.PermAuto:
 		return nil
-	case mode == core.PermAuto && (allowed || ask == nil || saved.AutoAllowed() || w.Approved(cfg.WorkflowsIn)):
+	case mode == core.PermAuto && (allowed || ask == nil || taskFlag(cfg, UltracodeKey) || saved.AutoAllowed() || w.Approved(cfg.WorkflowsIn)):
 		return e.autoJudge(ctx, cfg, permCall, workflowToolName, detail, false)
 	}
 	if mode == core.PermDontAsk {
@@ -314,7 +337,7 @@ func (e *EngineImpl) permitWorkflow(ctx context.Context, cfg *Config, w saved.Wo
 	q := core.Question{Kind: core.QuestionPermission, Header: "Run a workflow", Action: ActionWorkflow, Question: detail,
 		Options: []core.QuestionOption{{Label: "Yes, run it"}}}
 	again := ""
-	if w.File != "" && cfg.WorkflowsIn != "" && !ruled {
+	if w.Known() && cfg.WorkflowsIn != "" && !ruled {
 		again = "Yes, and don't ask again for " + w.Name + " in " + cfg.WorkflowsIn
 		o := core.QuestionOption{Label: again}
 		if w.Project != "" {
@@ -351,6 +374,10 @@ func workflowDetail(w saved.Workflow, args json.RawMessage, before int) string {
 	switch {
 	case w.Project != "":
 		fmt.Fprintf(&b, "From this repository: %s\n", w.File)
+	case w.Bundled:
+		b.WriteString("Comes with OnlyBash\n")
+	case w.Plugin != "":
+		fmt.Fprintf(&b, "From the plugin %s: %s\n", w.Plugin, w.File)
 	case w.File != "":
 		fmt.Fprintf(&b, "From %s\n", w.File)
 	default:

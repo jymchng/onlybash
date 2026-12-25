@@ -26,11 +26,13 @@ import (
 //	staging/                             fetched, not approved yet
 type Store struct {
 	Root string
+	// Policy says from where may be fetched; nil for everywhere.
+	Policy func() (*SourcePolicy, error)
 }
 
 // HookVersion counts the times OnlyBash learned to run more hooks
 // (internal/hooks, Handler.version).
-const HookVersion = 11
+const HookVersion = 12
 
 // Record is one approved plugin.
 type Record struct {
@@ -330,6 +332,11 @@ func (s Store) PrepareUpdate(ctx context.Context, id string) (*Staged, error) {
 // stage fetches src and reads it. An empty id is derived from the plugin's
 // own name.
 func (s Store) stage(ctx context.Context, st *State, id string, src Source, entry json.RawMessage) (_ *Staged, err error) {
+	if entry == nil { // else the marketplace was asked about
+		if err := s.allowed(src); err != nil {
+			return nil, err
+		}
+	}
 	dir, err := s.stagingDir()
 	if err != nil {
 		return nil, err

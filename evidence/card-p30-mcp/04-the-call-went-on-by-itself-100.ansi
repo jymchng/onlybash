@@ -1,0 +1,34 @@
+
+  [38;5;245m⎿ [39m [38;5;245mThe server got {"action": "accept"}[39m
+[38;5;245mThought for 3s, used 1 tool[39m
+
+[38;5;205m● [39mThe tool said: {"content":"The server got {\"action\": \"accept\"}","ok":true,"server":"calendar"}
+
+[38;5;245m✻ Brewed for 3s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mcall: mcp__calendar__needs_link [49m
+
+[38;5;205m● [39mcalendar - needs_link (MCP)
+
+[38;5;205m●[39m Answered the MCP server calendar:
+  [38;5;245m⎿ [39m [38;5;245m· Connect your calendar account.[39m
+     [38;5;245mhttps://accounts.example.com/connect?service=calendar&state=5f0c1d7e9a3b4c6d8e0f&return=https%3
+[39m     [38;5;245mA%2F%2Fmcp.example.com%2Fdone Host: accounts.example.com → Open the link[39m
+
+  [38;5;245mOpened in your browser. If nothing shows, open it yourself:[39m
+  https://accounts.example.com/connect?service=calendar&state=5f0c1d7e9a3b4c6d8e0f&return=https%3A%2
+  F%2Fmcp.example.com%2Fdone
+
+[38;5;245m  ⎿  calendar no longer waits for an answer[39m
+
+  [38;5;245m⎿ [39m [38;5;245mThree meetings today.[39m
+[38;5;245mThought for 12s, used 1 tool[39m
+
+[38;5;205m● [39mThe tool said: {"content":"Three meetings today.","ok":true,"server":"calendar"}
+
+[38;5;245m✻ Pondered for 12s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+
