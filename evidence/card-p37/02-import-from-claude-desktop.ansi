@@ -7,9 +7,9 @@ MCP servers in ../desktop.json:
 Which ones? [all, none, or numbers such as 1,3] 2
 Added stdio MCP server "tracker" (local scope)
 $ onlybash mcp list
-docs     local  ws://127.0.0.1:47311/mcp            ✔ connected · 1 tool
-tracker  local  tracker-mcp --token not-a-real-key  ✘ failed: start tracker-mcp: exec: "tracker-mcp"
-: executable file not found in $PATH
+docs     local  ws://127.0.0.1:47311/mcp  ✔ connected · 1 tool
+tracker  local  tracker-mcp --token ***   ✘ failed: start tracker-mcp: exec: "tracker-mcp": executab
+le file not found in $PATH
 $
 
 
