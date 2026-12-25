@@ -1,0 +1,20 @@
+$ onlybash purge my-app-2 --yes; echo status $?
+Purge plan for /data/workspace/wt/tmp-p24/r60/code/my-app-2:
+
+Conversations, with snapshots, logs and task lists: 1
+  2026-12-25  ses_my2ip72k3e2ac5a2daf7437d  What does main.g
+o in my-app-2 do?
+              cannot be deleted: /data/workspace/wt/tmp-p24/
+r60/home/.onlybash/sessions/ses_my2ip72k3e2ac5a2daf7437d is
+a link, which OnlyBash does not follow. Delete by hand what
+it leads to
+
+Stays:
+  The project's own files.
+  What was spent (onlybash usage).
+  OnlyBash's logs and pasted images, which are not kept by p
+roject.
+
+Nothing was deleted: see above what to delete by hand.
+status 1
+$

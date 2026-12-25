@@ -195,3 +195,86 @@ func TestProjectPluginHooksFollowTheProject(t *testing.T) {
 		t.Fatal("hooks that may be on are lost without a word")
 	}
 }
+
+// A hook gets option values as arguments and variables, never as shell code.
+func TestPluginHookOptions(t *testing.T) {
+	w := newWorld(t)
+	w.newProject()
+	src := filepath.Join(w.home, "src", "guard")
+	w.write(filepath.Join(src, ".claude-plugin", "plugin.json"), `{"name":"guard","userConfig":{
+		"word":{"type":"string","title":"Word","description":"d","required":true},"key":{"type":"string","title":"Key","description":"d","sensitive":true}}}`)
+	w.write(filepath.Join(src, "guard.sh"), "#!/bin/sh\necho \"$1/$CLAUDE_PLUGIN_OPTION_KEY\" >&2\nexit 2\n")
+	args := command(`${CLAUDE_PLUGIN_ROOT}/guard.sh`) + `,"args":["${user_config.word}"]`
+	w.write(filepath.Join(src, "hooks", "hooks.json"), hook(PreToolUse, "Bash", args))
+	install := func(values map[string]any) {
+		t.Helper()
+		b, err := config.PreparePlugins(context.Background(), src, w.project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := config.InstallPlugins(context.Background(), b, config.PluginScopeUser, w.project, map[string]map[string]any{guardID: values}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := func() Handler { return Load(w.project, nil).Sources[0].Handlers[0] }
+	install(nil)
+	if h := first(); h.State != StateUnsupported || !strings.Contains(h.Problem, "onlybash plugin configure "+guardID) {
+		t.Fatalf("%+v", h)
+	}
+	install(map[string]any{"word": "$(echo no); x", "key": "s3cret"})
+	if out := w.guarded(); out.Decision != Block || out.Reason != "$(echo no); x/s3cret" {
+		t.Fatalf("%+v", out)
+	}
+	// An approval from before OnlyBash had options (10) does not cover it.
+	path := filepath.Join(config.PluginStore().Root, "installed.json")
+	data, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(data), `"hook_version": 11`) {
+		t.Fatalf("%v %s", err, data)
+	}
+	w.write(path, strings.Replace(string(data), `"hook_version": 11`, `"hook_version": 10`, 1))
+	if h := first(); h.State != StateUnapproved || !strings.Contains(h.Problem, "onlybash plugin update "+guardID) {
+		t.Fatalf("%+v", h)
+	}
+	if out := w.guarded(); out.Reason != "" {
+		t.Fatalf("it ran: %+v", out)
+	}
+	g, err := config.PluginStore().PrepareUpdate(context.Background(), guardID)
+	if err != nil || g.Unchanged {
+		t.Fatalf("not asked again: %+v %v", g, err)
+	}
+	if err := config.UpdatePlugin(context.Background(), g); err != nil {
+		t.Fatal(err)
+	}
+	if out := w.guarded(); out.Decision != Block {
+		t.Fatalf("%+v", out)
+	}
+	if text := strings.Join(Describe(Load(w.project, nil).Sources[0]), "\n"); strings.Contains(text, "s3cret") {
+		t.Fatal(text)
+	}
+	w.write(filepath.Join(src, "hooks", "hooks.json"), hook(PreToolUse, "Bash", command(`echo ${user_config.word}`)))
+	install(nil)
+	if h := first(); h.State != StateUnsupported || !strings.Contains(h.Problem, "outside args") {
+		t.Fatalf("%+v", h)
+	}
+}
+
+// Of a hook with several parts that an older OnlyBash did not run, the newest
+// counts.
+func TestVersionOfAHookIsItsNewest(t *testing.T) {
+	option := []string{"${user_config.word}"}
+	for _, c := range []struct {
+		h    Handler
+		want int
+		kind string
+	}{
+		{Handler{Event: PreToolUse, Args: option}, 11, "plugin option"},
+		{Handler{Event: PreToolUse, Shell: powerShell, Args: option}, 11, "plugin option"},
+		{Handler{Event: WorktreeRemove, Async: true, Args: option}, 11, "plugin option"},
+		{Handler{Event: PreToolUse, Shell: powerShell, Async: true}, 9, "PowerShell"},
+		{Handler{Event: Setup, Async: true}, 7, Setup},
+	} {
+		if v, kind := c.h.version(), c.h.newKind(); v != c.want || kind != c.kind {
+			t.Errorf("%+v: version %d, %s", c.h, v, kind)
+		}
+	}
+}

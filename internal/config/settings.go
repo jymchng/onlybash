@@ -90,6 +90,8 @@ type Settings struct {
 	// SubagentWorktrees gives each subagent its own git worktree of the
 	// project (default on, when the project is a git repository).
 	SubagentWorktrees *bool `json:"subagentWorktrees,omitempty"`
+	// Worktree says how git worktrees are made, as in Claude Code.
+	Worktree *WorktreeSettings `json:"worktree,omitempty"`
 	// AgentDefinitions offers agents described in Markdown files as
 	// subagents (default on, PRD-066). User and managed scope only.
 	AgentDefinitions *bool `json:"agentDefinitions,omitempty"`
@@ -274,6 +276,9 @@ type Settings struct {
 	// ("name@marketplace"), as Claude Code's setting. It never installs or
 	// approves one: see plugins.go.
 	EnabledPlugins PluginStates `json:"enabledPlugins,omitempty"`
+	// PluginConfigs are the option values of plugins by id. Only the user's
+	// and the managed settings count (plugin_options.go).
+	PluginConfigs map[string]PluginConfig `json:"pluginConfigs,omitempty"`
 	// ExtraKnownMarketplaces suggests plugin marketplaces (Claude Code's
 	// shape). Nothing is added or fetched because of it.
 	ExtraKnownMarketplaces KnownMarketplaces `json:"extraKnownMarketplaces,omitempty"`
@@ -849,6 +854,9 @@ func (s *Settings) merge(o *Settings) {
 	if o.SubagentWorktrees != nil {
 		s.SubagentWorktrees = o.SubagentWorktrees
 	}
+	if o.Worktree != nil && o.Worktree.BaseRef != "" {
+		s.Worktree = &WorktreeSettings{BaseRef: o.Worktree.BaseRef}
+	}
 	if o.SandboxNetwork != nil {
 		s.SandboxNetwork = o.SandboxNetwork
 	}
@@ -962,6 +970,12 @@ func (s *Settings) merge(o *Settings) {
 			s.ModelPricing = map[string]PriceSettings{}
 		}
 		s.ModelPricing[k] = v
+	}
+	for k, v := range o.PluginConfigs {
+		if s.PluginConfigs == nil {
+			s.PluginConfigs = map[string]PluginConfig{}
+		}
+		s.PluginConfigs[k] = v
 	}
 	for k, v := range o.EnabledPlugins {
 		if s.EnabledPlugins == nil {
@@ -1388,6 +1402,37 @@ func FileSnapshotsEnabled(projectDir string, flag ...*Settings) bool {
 		}
 	}
 	return on
+}
+
+// WorktreeSettings is settings "worktree".
+type WorktreeSettings struct {
+	// BaseRef is where a new worktree starts: "fresh", the remote's default
+	// branch, or "head", the current commit. Without it --worktree and
+	// enter_worktree start fresh and subagents from the current commit.
+	BaseRef string `json:"baseRef,omitempty"`
+}
+
+// The values of worktree.baseRef.
+const (
+	WorktreeFresh = "fresh"
+	WorktreeHead  = "head"
+)
+
+// WorktreeBase is worktree.baseRef for a project, "" when no file says it.
+func WorktreeBase(projectDir string, flag ...*Settings) string {
+	paths := []string{SettingsPath()}
+	if projectDir != "" {
+		shared, local := projectSettingsPaths(projectDir)
+		paths = append(paths, shared, local)
+	}
+	base := ""
+	for _, p := range withFlag(append(paths, ManagedSettingsPath()), flag) {
+		s, err := readLayerOr(p, flag, readLayer)
+		if err == nil && s.Worktree != nil && (s.Worktree.BaseRef == WorktreeFresh || s.Worktree.BaseRef == WorktreeHead) {
+			base = s.Worktree.BaseRef
+		}
+	}
+	return base
 }
 
 // Comment is a "$comment" value: a string, or an array of strings for a

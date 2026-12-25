@@ -1,0 +1,30 @@
+⚠ The new worktree starts from your current commit: the
+repository has no remote named origin.
+Worktree removed: /data/workspace/wt/tmp-p20/r22-60/proj/.on
+lybash/worktrees/clean
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

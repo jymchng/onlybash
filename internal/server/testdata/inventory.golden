@@ -17,6 +17,7 @@ GET /v1/fabric/sessions
 GET /v1/hooks
 GET /v1/mcp
 GET /v1/models
+GET /v1/purge
 GET /v1/remote/hosts
 GET /v1/remote/hosts/{host}/*
 GET /v1/runtime/info
@@ -62,6 +63,7 @@ POST /v1/approvals/{approval_id}/hold
 POST /v1/artifacts
 POST /v1/fabric/messages
 POST /v1/mcp/{server}/reconnect
+POST /v1/purge
 POST /v1/remote/bundles
 POST /v1/remote/hosts/{host}/*
 POST /v1/remote/spawn

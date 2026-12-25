@@ -136,8 +136,8 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 	bound := make([][]BoundTool, len(entries))
 	var wg sync.WaitGroup
 	for i, e := range entries {
-		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Config), Source: e.Source, ApprovalHash: e.ApprovalHash,
-			HeadersHelper: e.Config.HeadersHelper, Cwd: e.Config.Cwd}
+		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Shown()), Source: e.Source, ApprovalHash: e.ApprovalHash,
+			HeadersHelper: e.Config.HeadersHelper, Cwd: e.hide(e.Config.Cwd)}
 		if e.Scope == ScopeProject {
 			st.Unpinned = e.Config.Unpinned()
 		}
@@ -165,7 +165,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 			defer wg.Done()
 			c, key, err := m.connect(ctx, e, dir)
 			if err != nil {
-				statuses[i].State, statuses[i].Error = StateFailed, err.Error()
+				statuses[i].State, statuses[i].Error = StateFailed, e.hide(err.Error())
 				return
 			}
 			c.mu.Lock()
@@ -198,6 +198,9 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 						}
 						res, err := client.CallTool(ctx, t.Name, args)
 						live.lost(ctx, err)
+						if err != nil && len(e.Secrets) > 0 { // it can name the address
+							err = shownError{err, e.hide(err.Error())}
+						}
 						return res, err
 					},
 				})
@@ -389,6 +392,15 @@ func (m *Manager) Close() error {
 	wg.Wait()
 	return nil
 }
+
+// shownError is an error with another text.
+type shownError struct {
+	error
+	text string
+}
+
+func (e shownError) Error() string { return e.text }
+func (e shownError) Unwrap() error { return e.error }
 
 // target is a one-line description of where a server runs.
 func target(c ServerConfig) string {

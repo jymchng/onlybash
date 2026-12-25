@@ -37,7 +37,7 @@ const (
 // TestEveryKeyOfTheSettingsFlag fails for a key that is missing here.
 var flagUses = map[string]flagUse{
 	"permissions": flagTask, "autoMode": flagTask, "sandbox": flagTask, "sandboxNetwork": flagTask,
-	"webTools": flagTask, "webSearch": flagTask, "projectWorkspace": flagTask, "subagentWorktrees": flagTask, "spawnSessions": flagTask,
+	"webTools": flagTask, "webSearch": flagTask, "projectWorkspace": flagTask, "subagentWorktrees": flagTask, "worktree": flagTask, "spawnSessions": flagTask,
 	"disableSkillShellExecution": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
 	"notifySpawner": flagTask, "backgroundWake": flagTask, "backgroundWakeLimit": flagTask, "fileSnapshots": flagTask,
 	"autoCompact": flagTask, "autoCompactTokens": flagTask, "compactMethod": flagTask, "compactKeepTokens": flagTask,
@@ -62,7 +62,7 @@ var flagUses = map[string]flagUse{
 	"acceptRemoteSpawn": flagDaemon, "fabric": flagDaemon, "transport": flagDaemon, "natsUrl": flagDaemon, "dbUrl": flagDaemon,
 	"logLevel": flagDaemon, "logFormat": flagDaemon, "daemonIdleMinutes": flagDaemon, "daemonAutoUpgrade": flagDaemon,
 	"agentRetentionDays": flagDaemon, "cleanupPeriodDays": flagDaemon, "goalFlow": flagDaemon, "modelPricing": flagDaemon,
-	"apiKeyHelper": flagDaemon, "enabledPlugins": flagDaemon, "extraKnownMarketplaces": flagDaemon,
+	"apiKeyHelper": flagDaemon, "enabledPlugins": flagDaemon, "pluginConfigs": flagDaemon, "extraKnownMarketplaces": flagDaemon,
 	"allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon,
 
 	"$comment": flagNote, "$schema": flagNote,

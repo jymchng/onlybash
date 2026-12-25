@@ -88,7 +88,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
   differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`,
-  `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`,
+  `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`, `pluginConfigs`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
   key ends the start with a message that names it, unless your settings files say
@@ -180,7 +180,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -312,6 +312,7 @@ onlybash trust --revoke             # forget the answer
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
+  "pluginConfigs": { "fmt@team": { "options": { "width": 100 } } }, // values plugins ask for; yours and the managed ones only (docs/plugins.md)
   "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
   "instructionIndex": true,           // list nested AGENTS.md files and rules with paths in the prompt (see Project memory)
   "localModelDetection": true,        // look for Ollama, LM Studio … on this computer when /model opens (see Local models)
@@ -322,6 +323,7 @@ onlybash trust --revoke             # forget the answer
   "agentDefinitions": true,           // offer agents described in files; user and managed settings only (see docs/agents.md)
   "agentModels": {"haiku": "openrouter/some-small-model"}, // model names in agent files; user and managed settings only
   "subagentWorktrees": true,          // each subagent gets its own git worktree
+  "worktree": { "baseRef": "fresh" }, // fresh | head: where new worktrees start (docs/reference.md, Worktrees)
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
   "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it
@@ -1108,6 +1110,58 @@ settings. In a project's files it is not used. A change counts without a
 restart. The daemon log says how many conversations went, and not which. With a
 shared PostgreSQL database each machine deletes only the conversations whose
 files it has.
+
+## Deleting what is kept about a project
+
+```sh
+onlybash purge ~/work/my-app --dry-run    # lists what goes, and deletes nothing
+onlybash purge ~/work/my-app              # lists it, then asks
+```
+
+As Claude Code's `claude purge`, this deletes, for the folder and those below it:
+
+* the conversations last continued there, pinned ones too, with their transcripts,
+  logs, file snapshots, workspaces and task lists, and those of their subagents;
+* the project's auto memory;
+* the prompts typed there, from the input history;
+* your answers about trust in the folder and your decisions about its hooks, so
+  that OnlyBash asks again.
+
+Only `y` deletes. This cannot be undone, and it is about this computer only: what
+a model provider or another OnlyBash host has stays there. `--interactive` (`-i`)
+asks about each item. `--yes` (`-y`) deletes without asking, for scripts; without
+it and without a terminal nothing is deleted. `--json` goes with `--dry-run` or
+`--yes`. The folder may be gone already.
+
+Nothing is deleted while a session of the project has a turn, a background command
+or agent or a goal-max run going, or is open in a terminal. Close it, or use
+`onlybash stop ID`.
+
+Only you can delete. In a command, hook or MCP server that OnlyBash runs, `purge` lists
+with `--dry-run` and refuses the rest in every permission mode, bypass included; on
+Linux the daemon also checks who sent the request. Before that, the command needs your
+approval, as `onlybash hooks approve` does, and auto mode refuses it.
+
+Your home folder counts without the folders below it: name those projects one by one.
+A folder above your home folder is refused.
+
+These stay:
+
+* the project's own files, `.onlybash/` with its settings and the worktrees in it included;
+* other projects, also one with a similar name. Conversations in a git worktree
+  outside the folder are named with the command that deletes them;
+* auto memory about the whole of a repository when you name a folder in it, and
+  memory that `autoMemoryDirectory` put outside `~/.onlybash`;
+* what approved MCP servers were, so that a changed one asks again, and the choice
+  of a sandbox: without these OnlyBash would allow more, not less;
+* in which projects plugins may run (`onlybash plugin uninstall`);
+* schedules (`onlybash schedule rm`), what was spent (`onlybash usage`, which holds
+  no text), and the daemon's logs and pasted images, which are not kept by project.
+
+OnlyBash follows no link inside its own folder. When, say, `~/.onlybash/sessions` or the
+history file is one, that item stays, the rest goes, and the command names what to
+delete by hand. After that, or when something else could not be deleted, it ends with
+status 1; so it does when nothing is kept about the folder or you say no.
 
 ## Project memory
 
@@ -1907,6 +1961,31 @@ Two environment variables turn questions off. They count only in the environment
 question in bypass mode, and only there (`--bg` sessions and schedules do not get
 it). `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1` leaves mounted drives out.
 
+### What only you can do
+
+A permission mode ends with the session; an approval stays for every later one, and
+a deleted conversation is gone. So these are yours in every mode, bypass included. In a
+command, hook or MCP server that OnlyBash runs they change nothing, and say what you
+can run yourself:
+
+* `onlybash hooks approve`, `deny` and `revoke` (a hook may be there to stop the agent);
+* `onlybash mcp approve`; `mcp deny` only takes away, and works;
+* `onlybash trust`, with `--hash` and `--revoke`, and the question about a folder when
+  a session starts;
+* `onlybash plugin configure`, except for listing the options, and the answer that
+  `plugin install` and `plugin update` ask for;
+* deleting a conversation: `onlybash rm --on-host`, and `DELETE /v1/sessions/ID`;
+* `onlybash purge`, except for `--dry-run`.
+
+The agent can still run `onlybash -p`, also with `--no-session-persistence`, which
+deletes its own conversation afterwards. `onlybash rm` works for it too: it takes a
+session off a list and keeps the conversation.
+
+The commands refuse on every system. The daemon looks at who sent a request to delete
+on Linux only; on macOS and Windows it does not know, and takes the request. In the
+modes that ask, such a command needs your approval each time, and auto mode refuses it.
+Your own scripts and CI jobs are not affected.
+
 ## Command sandbox
 
 On Linux (amd64, arm64) the kernel can limit what each command of the `local`
@@ -2064,6 +2143,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | the same ([Screen settings](tui.md#screen-settings)); `syntaxHighlightingDisabled` has nothing to turn off |
 | `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); the other fields of `modelSettings` are accepted and not used |
+| `pluginConfigs` | the same, from your settings and the managed ones; sensitive values are kept apart ([plugins.md](plugins.md#options)) |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
 | `$schema` | ignored, as in Claude Code |
@@ -2250,7 +2330,8 @@ link inside the repository are refused, and so is a folder in which git would wo
 your main checkout. When the agent leaves such a worktree and is to remove it
 ([`exit_worktree`](reference.md#worktrees)), you are asked first, and then the `WorktreeRemove` hook gets its
 `worktree_path`. Without such a hook git removes the folder, if it is a git worktree; its
-branch stays. Folders of `--worktree`, subagents and background sessions are not removed.
+branch stays. The same goes for a folder of `--worktree` when you quit. Those of subagents and background
+sessions are not removed.
 
 ```jsonc
 { "hooks": { "WorktreeCreate": [ { "hooks": [ { "type": "command",

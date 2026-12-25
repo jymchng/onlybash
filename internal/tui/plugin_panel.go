@@ -40,17 +40,20 @@ type pluginSheet struct {
 	busy   string
 	cancel context.CancelFunc
 
-	// staged is the plugin under review.
-	staged  *plugins.Staged
+	// staged is the plugin under review, with what it needs.
+	staged  *plugins.Bundle
 	scope   string
 	offset  int
 	seenEnd bool // the last line of the review was on screen
+
+	// form asks for option values (plugin_form.go).
+	form *pluginForm
 }
 
 // pluginStagedMsg carries a fetched plugin to review.
 type pluginStagedMsg struct {
 	sheet  *pluginSheet
-	staged *plugins.Staged
+	staged *plugins.Bundle
 	scope  string
 	err    error
 }
@@ -65,7 +68,7 @@ type pluginDoneMsg struct {
 	listErr error // why the list could not be read
 }
 
-const pluginHelp = "Usage: /plugin [install SOURCE | enable NAME | disable NAME | update NAME | uninstall NAME]. Marketplaces: onlybash plugin marketplace"
+const pluginHelp = "Usage: /plugin [install SOURCE | configure NAME | enable NAME | disable NAME | update NAME | uninstall NAME]. Marketplaces: onlybash plugin marketplace"
 
 // pluginCommand runs /plugin [action NAME].
 func (m *model) pluginCommand(args string) tea.Cmd {
@@ -86,6 +89,8 @@ func (m *model) pluginCommand(args string) tea.Cmd {
 		return m.pluginStage(s, name, config.PluginScopeUser, false)
 	case "update":
 		return m.pluginStage(s, name, "", true)
+	case "configure":
+		return m.pluginConfigure(s, name)
 	case "enable", "disable":
 		return m.pluginSwitch(s, name, f[0] == "enable")
 	case "uninstall":
@@ -143,7 +148,7 @@ func (m *model) pluginStage(s *pluginSheet, name, scope string, update bool) tea
 		defer cancel()
 		store := config.PluginStore()
 		if !update {
-			g, err := store.Prepare(ctx, name, dir)
+			g, err := config.PreparePlugins(ctx, name, dir)
 			return pluginStagedMsg{sheet: s, staged: g, scope: scope, err: err}
 		}
 		id, err := config.ResolvePluginID(name)
@@ -151,7 +156,10 @@ func (m *model) pluginStage(s *pluginSheet, name, scope string, update bool) tea
 			return pluginStagedMsg{sheet: s, err: err}
 		}
 		g, err := store.PrepareUpdate(ctx, id)
-		return pluginStagedMsg{sheet: s, staged: g, err: err}
+		if err != nil {
+			return pluginStagedMsg{sheet: s, err: err}
+		}
+		return pluginStagedMsg{sheet: s, staged: &plugins.Bundle{Plugins: []*plugins.Staged{g}}}
 	}
 }
 
@@ -159,7 +167,9 @@ func (m *model) pluginStage(s *pluginSheet, name, scope string, update bool) tea
 func (m *model) applyPluginStaged(msg pluginStagedMsg) tea.Cmd {
 	s := m.pluginPanel
 	if s != msg.sheet {
-		msg.staged.Discard()
+		if msg.staged != nil {
+			msg.staged.Discard()
+		}
 		return nil
 	}
 	s.busy, s.cancel = "", nil
@@ -167,8 +177,8 @@ func (m *model) applyPluginStaged(msg pluginStagedMsg) tea.Cmd {
 	case msg.err != nil:
 		s.busy = "Reading…"
 		return m.pluginAction(s, func(context.Context) (string, error) { return "", msg.err })
-	case msg.scope == "" && msg.staged.Unchanged:
-		note := msg.staged.ID + " is up to date"
+	case msg.scope == "" && msg.staged.Plugins[0].Unchanged:
+		note := msg.staged.Names() + " is up to date"
 		msg.staged.Discard()
 		s.busy = "Reading…"
 		return m.pluginAction(s, func(context.Context) (string, error) { return note, nil })
@@ -193,6 +203,7 @@ func (m *model) applyPluginDone(msg pluginDoneMsg) tea.Cmd {
 		}
 		s.cursor = min(s.cursor, max(0, len(s.list)-1))
 	}
+	m.pluginsSeen = nil        // read again by /reload-plugins
 	return m.loadSkills(false) // the slash menu follows the plugins
 }
 
@@ -207,6 +218,9 @@ func (m *model) handlePluginKey(msg tea.KeyMsg) tea.Cmd {
 			m.pluginPanel = nil
 		}
 		return nil
+	}
+	if s.form != nil {
+		return m.pluginFormKey(msg)
 	}
 	if s.staged != nil {
 		lines, rows := s.review(m.contentWidth()), m.pluginRows()
@@ -225,12 +239,19 @@ func (m *model) handlePluginKey(msg tea.KeyMsg) tea.Cmd {
 				return nil // what it runs has not all been on screen
 			}
 			g, scope, dir := s.staged, s.scope, projectDir(&m.opts)
-			s.staged, s.busy = nil, "Installing…"
-			return m.pluginAction(s, func(ctx context.Context) (string, error) {
-				if scope == "" {
-					return "Updated " + g.ID, config.UpdatePlugin(ctx, g)
-				}
-				return "Installed " + g.ID, config.InstallPlugin(ctx, g, scope, dir)
+			s.staged = nil
+			return m.askPluginOptions(s, g, func(values map[string]map[string]any) tea.Cmd {
+				s.busy = "Installing…"
+				return m.pluginAction(s, func(ctx context.Context) (string, error) {
+					if scope == "" {
+						one := g.Plugins[0]
+						if err := config.UpdatePlugin(ctx, one); err != nil {
+							return "", err
+						}
+						return "Updated " + one.ID, config.SetPluginOptions(ctx, one.ID, one.Plugin.Options, values[one.ID])
+					}
+					return "Installed " + g.Names(), config.InstallPlugins(ctx, g, scope, dir, values)
+				})
 			})
 		}
 		s.seenEnd = s.seenEnd || s.offset >= last
@@ -258,6 +279,8 @@ func (m *model) handlePluginKey(msg tea.KeyMsg) tea.Cmd {
 			return m.pluginStage(s, p.ID, config.PluginScopeProject, false)
 		}
 		return m.pluginSwitch(s, p.ID, !p.Enabled)
+	case key == "c" && len(s.list[s.cursor].Options) > 0:
+		return m.pluginConfigure(s, s.list[s.cursor].ID)
 	case key == "u" && s.list[s.cursor].Installed:
 		return m.pluginStage(s, s.list[s.cursor].ID, "", true)
 	}
@@ -304,6 +327,9 @@ func (m *model) renderPluginSheet(width int) string {
 	case s.busy != "":
 		b.WriteString("  " + st.bold.Render("Plugins") + "\n\n  " + st.dim.Render(s.busy) + "\n")
 		hint = "esc to cancel"
+	case s.form != nil:
+		s.form.render(&b, st, width)
+		hint = "enter to save and go on · esc to stop"
 	case s.staged != nil:
 		title := "Install this plugin?"
 		if s.scope == "" {
@@ -351,6 +377,15 @@ func (m *model) renderPluginSheet(width int) string {
 				meta = append(meta, plural(n, "MCP server", "MCP servers"))
 			}
 			b.WriteString(prefix + mark + " " + name + "   " + st.dim.Render(truncate(strings.Join(meta, " · "), max(10, width-len(p.ID)-14))) + "\n")
+			open := 0
+			for _, o := range p.Options {
+				if o.Missing {
+					open++
+				}
+			}
+			if open > 0 {
+				b.WriteString("      " + st.yellow.Render("⚠ "+plural(open, "option", "options")+" to fill in: c") + "\n")
+			}
 			for _, x := range p.Problems {
 				b.WriteString("      " + st.yellow.Render(truncate("⚠ "+x, max(10, width-8))) + "\n")
 			}
@@ -359,11 +394,14 @@ func (m *model) renderPluginSheet(width int) string {
 			b.WriteString("\n  " + st.dim.Render("This project suggests "+plural(n, "marketplace", "marketplaces")+": onlybash plugin list") + "\n")
 		}
 		hint = "↑/↓ to navigate · space to switch on or off · u to update · esc to close"
+		if s.cursor < len(s.list) && len(s.list[s.cursor].Options) > 0 {
+			hint = "space to switch on or off · c for its options · u to update · esc to close"
+		}
 	}
-	if s.partial && s.busy == "" && s.staged == nil {
+	if s.partial && s.busy == "" && s.staged == nil && s.form == nil {
 		hint = "↑/↓ to navigate · " + retryHint
 	}
-	if s.note != "" && s.busy == "" && s.staged == nil {
+	if s.note != "" && s.busy == "" && s.staged == nil && s.form == nil {
 		text := st.dim.Render
 		if s.failed {
 			text = st.red.Render

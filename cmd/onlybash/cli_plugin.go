@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -21,13 +23,15 @@ import (
 
 func init() {
 	subcommands["plugin"] = runPlugin
-	commandWords["plugin"] = []string{"list", "install", "uninstall", "enable", "disable", "update", "validate", "marketplace"}
+	commandWords["plugin"] = []string{"list", "install", "uninstall", "enable", "disable", "update", "configure", "validate", "marketplace"}
 }
 
 const pluginUsage = `Usage (as Claude Code's "claude plugin"):
   onlybash plugin list [--json]              Installed plugins, and those this project suggests
   onlybash plugin install PLUGIN [-s SCOPE]  Show what a plugin adds and runs, ask, then install it
   onlybash plugin update [PLUGIN...]         Fetch new versions, show what changed, and ask again
+  onlybash plugin configure PLUGIN [--values-stdin]
+                                             Give the values a plugin asks for (a JSON object on stdin)
   onlybash plugin enable PLUGIN [-s SCOPE]   Switch an installed plugin on
   onlybash plugin disable PLUGIN [-s SCOPE]  Switch it off
   onlybash plugin uninstall PLUGIN [-s SCOPE] [--keep-data]
@@ -44,6 +48,7 @@ GitHub's owner/repo; add #branch or #tag to pick a version.
 Scopes: user (default; every project), project (./.onlybash/settings.json,
 committed: others are asked to install it) and local (./.onlybash/settings.local.json).
 
+A plugin's dependencies are shown and installed with it, after one question.
 Install and update need a terminal: a person reads what the plugin would run
 and answers. A plugin runs with your rights. See docs/plugins.md.`
 
@@ -53,6 +58,8 @@ type pluginCLI struct {
 	in          io.Reader
 	interactive bool // a person can answer
 	out, err    io.Writer
+	// secret asks for a value without showing it; nil reads a line.
+	secret func(prompt string) (string, error)
 }
 
 func runPlugin(args []string, stdout, stderr io.Writer) int {
@@ -60,6 +67,7 @@ func runPlugin(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	c := pluginCLI{wd: wd, in: os.Stdin, interactive: isTerminal(os.Stdin) && isTerminal(os.Stdout), out: stdout, err: stderr}
+	c.secret = func(prompt string) (string, error) { return readSecret(prompt, stdout) }
 	return c.run(ctx, args)
 }
 
@@ -79,6 +87,7 @@ type pluginFlags struct {
 	scope    string
 	json     bool
 	keepData bool
+	values   bool
 }
 
 // parse reads flags before or after the names.
@@ -89,6 +98,7 @@ func (c pluginCLI) parse(cmd string, args []string) (names []string, f pluginFla
 	fs.StringVar(&f.scope, "scope", "", "")
 	fs.BoolVar(&f.json, "json", false, "")
 	fs.BoolVar(&f.keepData, "keep-data", false, "")
+	fs.BoolVar(&f.values, "values-stdin", false, "")
 	for {
 		if err := fs.Parse(args); err != nil {
 			if errors.Is(err, flag.ErrHelp) {
@@ -113,7 +123,8 @@ func (c pluginCLI) run(ctx context.Context, args []string) int {
 	if len(args) == 0 {
 		args = []string{"list"}
 	}
-	_ = loadedConfig() // the settings' "env" may name the proxy
+	c.in = bufio.NewReader(c.in) // one for all questions
+	_ = loadedConfig()           // the settings' "env" may name the proxy
 	cmd, rest := args[0], args[1:]
 	switch cmd {
 	case "help", "-h", "--help":
@@ -125,7 +136,7 @@ func (c pluginCLI) run(ctx context.Context, args []string) int {
 		cmd = "list"
 	case "rm", "remove":
 		cmd = "uninstall"
-	case "list", "install", "uninstall", "enable", "disable", "update", "validate":
+	case "list", "install", "uninstall", "enable", "disable", "update", "configure", "validate":
 	default:
 		return c.usage("unknown command %q%s", cmd, didYouMean("plugin", cmd))
 	}
@@ -156,6 +167,9 @@ func (c pluginCLI) run(ctx context.Context, args []string) int {
 	if cmd == "install" {
 		return c.install(ctx, names[0], f.scope)
 	}
+	if cmd == "configure" && (f.values || c.interactive) && notForAgent(c.err, "plugin", "configure", names[0]) {
+		return exitError
+	}
 	id, err := config.ResolvePluginID(names[0])
 	if err != nil {
 		return c.fail(err)
@@ -165,6 +179,8 @@ func (c pluginCLI) run(ctx context.Context, args []string) int {
 		scope = config.PluginScope(c.wd, id)
 	}
 	switch cmd {
+	case "configure":
+		return c.configure(ctx, id, f)
 	case "enable", "disable":
 		if err := config.SetPluginEnabled(ctx, c.wd, scope, id, cmd == "enable"); err != nil {
 			return c.fail(err)
@@ -193,18 +209,17 @@ func (c pluginCLI) run(ctx context.Context, args []string) int {
 
 // confirm shows a staged plugin and asks. Without a person to answer it
 // refuses: there is no flag to accept in advance.
-func (c pluginCLI) confirm(g *plugins.Staged, verb string) bool {
-	for _, l := range g.Text() {
+func (c pluginCLI) confirm(text []string, names, verb string) bool {
+	for _, l := range text {
 		fmt.Fprintln(c.out, l)
 	}
 	fmt.Fprintln(c.out)
-	if !c.interactive {
+	if !c.interactive || inAgentsCommand() {
 		fmt.Fprintf(c.err, "onlybash plugin: nothing was changed: a person has to read this and answer. Run it in a terminal.\n")
 		return false
 	}
-	fmt.Fprintf(c.out, "%s %s? It runs with your rights. [y/N] ", verb, g.ID)
-	line, _ := bufio.NewReader(c.in).ReadString('\n')
-	switch strings.ToLower(strings.TrimSpace(line)) {
+	line, _ := c.line(fmt.Sprintf("%s %s? It runs with your rights. [y/N] ", verb, names))
+	switch strings.ToLower(line) {
 	case "y", "yes":
 		return true
 	}
@@ -216,21 +231,117 @@ func (c pluginCLI) install(ctx context.Context, arg, scope string) int {
 	if scope == "" {
 		scope = config.PluginScopeUser
 	}
-	g, err := config.PluginStore().Prepare(ctx, arg, c.wd)
+	b, err := config.PreparePlugins(ctx, arg, c.wd)
 	if err != nil {
 		return c.fail(err)
 	}
-	if !c.confirm(g, "Install") {
-		g.Discard()
+	if !c.confirm(b.Text(), b.Names(), "Install") {
+		b.Discard()
 		return exitError
 	}
-	if err := config.InstallPlugin(ctx, g, scope, c.wd); err != nil {
+	values := map[string]map[string]any{}
+	for _, g := range b.Plugins {
+		values[g.ID] = c.ask(g.ID, config.OpenOptions(g))
+	}
+	if err := config.InstallPlugins(ctx, b, scope, c.wd, values); err != nil {
 		return c.fail(err)
 	}
-	fmt.Fprintf(c.out, "Installed %s (scope: %s)\n", g.ID, scope)
+	fmt.Fprintf(c.out, "Installed %s (scope: %s)\n", b.Names(), scope)
+	g := b.Plugins[0]
 	if g.DefaultOff {
 		fmt.Fprintf(c.out, "It starts switched off; turn it on with: onlybash plugin enable %s\n", g.ID)
 	}
+	return exitOK
+}
+
+// line asks one question.
+func (c pluginCLI) line(prompt string) (string, error) {
+	fmt.Fprint(c.out, prompt)
+	line, err := c.in.(*bufio.Reader).ReadString('\n')
+	return strings.TrimSpace(line), err
+}
+
+// ask goes through options. An empty answer leaves one as it is, and so does
+// the end of the input for the rest.
+func (c pluginCLI) ask(id string, options []plugins.Option) map[string]any {
+	values := map[string]any{}
+	if len(options) > 0 {
+		fmt.Fprintf(c.out, "\n%s asks for:\n", id)
+	}
+	for i := 0; i < len(options); {
+		o := &options[i]
+		fmt.Fprintf(c.out, "\n%s\n", o.Title)
+		if o.Description != "" {
+			fmt.Fprintf(c.out, "  %s\n", o.Description)
+		}
+		read := c.line
+		if o.Sensitive && c.secret != nil {
+			read = c.secret
+		}
+		text, err := read("  " + o.Hint() + ": ")
+		if text == "" {
+			if err != nil {
+				fmt.Fprintln(c.out)
+				break
+			}
+			if o.Missing() {
+				fmt.Fprintf(c.out, "  Left open; give it later with: onlybash plugin configure %s\n", id)
+			}
+			i++
+			continue
+		}
+		v, err := o.Parse(text)
+		if err != nil {
+			fmt.Fprintf(c.out, "  That does not work: %v\n", err)
+			continue
+		}
+		values[o.Key] = v
+		i++
+	}
+	return values
+}
+
+func (c pluginCLI) configure(ctx context.Context, id string, f pluginFlags) int {
+	options, err := config.PluginOptions(id)
+	if err != nil {
+		return c.fail(err)
+	}
+	if len(options) == 0 {
+		fmt.Fprintf(c.out, "%s asks for nothing\n", id)
+		return exitOK
+	}
+	values := map[string]any{}
+	switch {
+	case f.values:
+		var in map[string]any
+		if json.NewDecoder(io.LimitReader(c.in, 1<<20)).Decode(&in) != nil { // the error could quote a value
+			return c.fail(errors.New("want a JSON object of option names and values on stdin"))
+		}
+		for k, v := range in {
+			i := slices.IndexFunc(options, func(o plugins.Option) bool { return o.Key == k })
+			if i < 0 {
+				return c.fail(errs.Errorf("%s has no option %q", id, k))
+			}
+			if values[k] = nil; v != nil {
+				if values[k], err = options[i].Check(v); err != nil {
+					return c.fail(errs.Errorf("option %s: %w", k, err))
+				}
+			}
+		}
+	case c.interactive:
+		values = c.ask(id, options)
+	default:
+		tw := tabwriter.NewWriter(c.out, 0, 2, 2, ' ', 0)
+		for i := range options {
+			fmt.Fprintf(tw, "%s\t%s\t%s\n", options[i].Key, options[i].Shown(), options[i].Title)
+		}
+		_ = tw.Flush()
+		return exitOK
+	}
+	if err := config.SetPluginOptions(ctx, id, options, values); err != nil {
+		return c.fail(err)
+	}
+	fmt.Fprintf(c.out, "Saved %d of %d options of %s\n", len(values), len(options), id)
 	return exitOK
 }
 
@@ -269,7 +380,7 @@ func (c pluginCLI) update(ctx context.Context, names []string) int {
 			fmt.Fprintf(c.out, "%s is up to date\n", id)
 			continue
 		}
-		if !c.confirm(g, "Update") {
+		if !c.confirm(g.Text(), g.ID, "Update") {
 			g.Discard()
 			code = exitError
 			continue
@@ -279,6 +390,9 @@ func (c pluginCLI) update(ctx context.Context, names []string) int {
 			continue
 		}
 		fmt.Fprintf(c.out, "Updated %s\n", id)
+		if slices.ContainsFunc(config.OpenOptions(g), func(o plugins.Option) bool { return o.Required && o.Default == nil }) {
+			fmt.Fprintf(c.out, "It asks for values; give them with: onlybash plugin configure %s\n", id)
+		}
 	}
 	return code
 }
@@ -341,10 +455,13 @@ func (c pluginCLI) list(asJSON bool) int {
 		for _, x := range []struct {
 			label string
 			items []string
-		}{{"skills and commands", p.Skills}, {"MCP servers", p.Servers}, {"agents", p.Agents}} {
+		}{{"skills and commands", p.Skills}, {"MCP servers", p.Servers}, {"agents", p.Agents}, {"output styles", p.Styles}, {"themes", p.Themes}} {
 			if len(x.items) > 0 {
 				fmt.Fprintf(c.out, "  %s: %s\n", x.label, strings.Join(x.items, ", "))
 			}
+		}
+		for _, o := range p.Options {
+			fmt.Fprintf(c.out, "  option %s: %s\n", o.Name, o.Value)
 		}
 		if p.HooksOn {
 			fmt.Fprintln(c.out, "  hooks: on, see onlybash hooks list")

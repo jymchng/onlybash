@@ -1,0 +1,27 @@
+$ onlybash purge my-app > out.txt
+Purge plan for /data/workspace/wt/tmp-p24/r60/code/my-app:
+
+Conversations, with snapshots, logs and task lists: 3
+  2026-12-25  ses_my2ip5bg31602132f532a5e3  What does main.g
+o in my-app do?
+  2026-12-25  ses_my2ip6gs684256c67cfa2bb5  What does main.g
+o in my-app/web do?
+              in /data/workspace/wt/tmp-p24/r60/code/my-app/
+web
+  2026-12-25  ses_my2ipg98756e286b6acd216b  Which tests are
+missing?
+
+From OnlyBash's folder:
+  history.jsonl: 1 prompt typed in this project
+  folder-trust.json: 1 answer about trust in a folder
+
+Stays:
+  The project's own files.
+  What was spent (onlybash usage).
+  OnlyBash's logs and pasted images, which are not kept by p
+roject.
+
+Delete 5 items for /data/workspace/wt/tmp-p24/r60/code/my-ap
+p from this computer? This can't be undone. [y/N] n
+Nothing was deleted.
+$

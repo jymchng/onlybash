@@ -30,6 +30,8 @@ type Marketplace struct {
 		PluginRoot  string `json:"pluginRoot"`
 	} `json:"metadata"`
 	Plugins []json.RawMessage `json:"plugins"`
+	// AllowCross names other marketplaces its plugins may depend on.
+	AllowCross []string `json:"allowCrossMarketplaceDependenciesOn"`
 }
 
 // Entry is one plugin a marketplace offers.
@@ -302,6 +304,10 @@ func entrySource(e Entry, m *Marketplace, mr MarketplaceRecord) (Source, error) 
 		}
 		loc = o.Repo
 	case "url", "git-subdir":
+	case "npm", "archive":
+		return Source{}, errs.Errorf("source type %q is not supported: OnlyBash fetches plugins with git or from a folder only", o.Source)
+	case "command":
+		return Source{}, errors.New("source type \"command\" is not supported: it runs a command before you have seen the plugin")
 	default:
 		return Source{}, errs.Errorf("source type %q is not supported (github, url, git-subdir or a path)", Clean(o.Source))
 	}
@@ -374,7 +380,7 @@ func Validate(ctx context.Context, dir string) (summary []string, problems []str
 		}
 		summary = append(summary, fmt.Sprintf("Marketplace %s: %d plugins", Clean(m.Name), len(entries)))
 	}
-	p, err := LoadDir(t, "", "")
+	p, err := LoadDir(t, "", "", nil)
 	if err != nil {
 		return summary, append(problems, err.Error()), nil
 	}

@@ -93,6 +93,10 @@ func hooksCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "onlybash hooks %s: %v\n\n%s\n", verb, err, hooksUsage)
 		return exitUsage
 	}
+	// Refusing hooks is the person's too: one may be there to stop the agent.
+	if verb != "list" && notForAgent(stderr, append([]string{"hooks", verb}, withoutHash(args[1:])...)...) {
+		return exitError
+	}
 	wd, err := os.Getwd()
 	if err != nil {
 		return fail(stderr, err)

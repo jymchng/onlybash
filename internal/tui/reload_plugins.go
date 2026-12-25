@@ -1,0 +1,116 @@
+package tui
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/plugins"
+)
+
+// seenPlugin is what /reload-plugins compares.
+type seenPlugin struct {
+	on                     bool
+	version, hash, options string
+}
+
+func seePlugins(list []config.PluginStatus) map[string]seenPlugin {
+	out := map[string]seenPlugin{}
+	for _, p := range list {
+		if p.Installed {
+			out[p.ID] = seenPlugin{p.Enabled || p.HooksOn, p.Version, p.Hash, fmt.Sprint(p.Options)}
+		}
+	}
+	return out
+}
+
+// pluginsReloadedMsg carries what /reload-plugins read.
+type pluginsReloadedMsg struct {
+	list []config.PluginStatus
+	err  error
+}
+
+// reloadPluginsCommand runs /reload-plugins. The daemon reads the plugins for
+// every turn; this says what changed and refreshes what the terminal shows.
+func (m *model) reloadPluginsCommand() tea.Cmd {
+	dir := projectDir(&m.opts)
+	return func() tea.Msg {
+		list, _, err := config.PluginList(dir)
+		return pluginsReloadedMsg{list: list, err: err}
+	}
+}
+
+func (m *model) applyPluginsReloaded(msg pluginsReloadedMsg) tea.Cmd {
+	if msg.err != nil {
+		m.sessionReply("/reload-plugins", m.errText(msg.err, "/reload-plugins"), true)
+		return nil
+	}
+	now := seePlugins(msg.list)
+	m.sessionReply("/reload-plugins", pluginChanges(m.pluginsSeen, now, msg.list), false)
+	m.pluginsSeen = now
+	return tea.Batch(m.loadSkills(false), m.loadMCP(false, false))
+}
+
+// pluginChanges says what is different, and what is wrong; before is nil when
+// nothing was read yet.
+func pluginChanges(before, now map[string]seenPlugin, list []config.PluginStatus) string {
+	var lines []string
+	on := 0
+	for id, p := range now {
+		name, old := plugins.Clean(id), before[id]
+		_, had := before[id]
+		if p.on {
+			on++
+		}
+		state := " (off)"
+		if p.on {
+			state = " (on)"
+		}
+		switch {
+		case before == nil:
+		case !had:
+			lines = append(lines, "+ "+name+" installed"+state)
+		case old.on != p.on && p.on:
+			lines = append(lines, "  "+name+" switched on")
+		case old.on != p.on:
+			lines = append(lines, "  "+name+" switched off")
+		}
+		if !had {
+			continue
+		}
+		switch {
+		case old.version != p.version:
+			lines = append(lines, "  "+name+" updated: "+orNone(old.version)+" → "+orNone(p.version))
+		case old.hash != p.hash:
+			lines = append(lines, "  "+name+" updated")
+		}
+		if old.options != p.options {
+			lines = append(lines, "  "+name+" has other option values")
+		}
+	}
+	for id := range before {
+		if _, ok := now[id]; !ok {
+			lines = append(lines, "- "+plugins.Clean(id)+" uninstalled")
+		}
+	}
+	sort.Strings(lines)
+	if len(lines) == 0 && before != nil {
+		lines = append(lines, "Nothing changed.")
+	}
+	for _, p := range list {
+		for _, x := range p.Problems {
+			lines = append(lines, "⚠ "+plugins.Clean(p.ID)+": "+x)
+		}
+	}
+	return strings.TrimSpace(strings.Join(append([]string{fmt.Sprintf("Reloaded: %s, %d on. Changes count from the next prompt.", plural(len(now), "plugin", "plugins"), on)}, lines...), "\n"))
+}
+
+func orNone(v string) string {
+	if v == "" {
+		return "no version"
+	}
+	return plugins.Clean(v)
+}
