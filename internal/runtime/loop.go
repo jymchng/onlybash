@@ -395,17 +395,17 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if core.IsWakeInput(cfg.Prompt) {
 		shown.Text = "" // nobody typed it
 	}
-	if cfg.Shells != nil && cfg.Session != nil {
-		// Background shells that ended since the last turn, as Claude Code
-		// tells the model.
-		if n := cfg.Shells.takeNotices(cfg.Session.ID, true); len(n.texts) > 0 {
-			prompt = noticeMessage(n.texts) + "\n\n" + prompt
-			shown.Notices = n.rows
-		}
-	}
 	taskID := ""
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
+	}
+	if cfg.Shells != nil && cfg.Session != nil {
+		// Background shells that ended since the last turn, as Claude Code
+		// tells the model.
+		if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, true); len(n.texts) > 0 {
+			prompt = noticeMessage(n.texts) + "\n\n" + prompt
+			shown.Notices = n.rows
+		}
 	}
 	files, block, pictures := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
 	if berr := e.interruption(runCtx, st); berr != nil {
@@ -641,7 +641,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if len(resp.Message.ToolCalls) == 0 && cfg.Shells != nil && cfg.Session != nil {
 			// Something ended during this last call: tell the model and go
 			// on rather than finish without it.
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, false); len(n.texts) > 0 {
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 				continue
 			}
@@ -651,7 +651,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
 			// answer.
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, false); len(n.texts) > 0 {
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 				continue
 			}
@@ -802,7 +802,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
 		if stopErr == nil && !finished && cfg.Shells != nil && cfg.Session != nil {
-			if n := cfg.Shells.takeNotices(cfg.Session.ID, true); len(n.texts) > 0 {
+			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, true); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 			}
 			// Messages the user typed meanwhile: at the tool boundary, as

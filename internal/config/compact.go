@@ -70,6 +70,13 @@ func CompactWarm(flag ...*Settings) bool {
 	return method == "warm" && !disabled
 }
 
+// ProviderSearch reports whether web_search asks the model provider (setting
+// webSearch "provider").
+func ProviderSearch(flag ...*Settings) bool {
+	st, err := LoadSettings(flag...)
+	return err == nil && st.WebSearch == "provider"
+}
+
 // CompactKeepTokens is how much of the newest conversation a compaction keeps
 // word for word: ONLYBASH_COMPACT_KEEP_TOKENS, else the compactKeepTokens
 // setting, else 0.
