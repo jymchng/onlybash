@@ -108,6 +108,11 @@ func TestReviewStack(t *testing.T) {
 	r.write("c.go", "package c\n")
 	r.commit("fourth")
 	r.write("d.go", "package d\n")
+	r.git("checkout", "-q", "main")
+	if got := r.review("/code-review --stack"); got.scope["what"] != "the uncommitted changes of main (the default branch, so there is no stack)" {
+		t.Errorf("%v %v", got.scope, got.err)
+	}
+	r.git("checkout", "-q", "third")
 	third := []string{"stack of branches", "The branch topic, which stands on main: git diff main...topic", "+var committed",
 		"The branch second, which stands on topic: git diff topic...second", "-var committed", "+var repaired",
 		"The branch third, which stands on second", "+package c", "- d.go"}

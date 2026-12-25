@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -159,6 +160,40 @@ func TestSandboxedRead(t *testing.T) {
 	}
 	if !strings.Contains(results[3], "read-only") {
 		t.Errorf("write in read-only mode: %s", results[3])
+	}
+}
+
+// Of OnlyBash's folder a command sees what it needs, and neither logins nor a
+// file that nobody thought of.
+func TestSandboxedOwnFolder(t *testing.T) {
+	task, _, results := sandboxRun(t, sandboxOn, sandbox.HelperCommand(), func(_ *core.Agent, task *core.Task) {
+		home := config.Home()
+		for _, f := range []string{"auth.json", "auth.json.damaged", "mcp-auth.json", "history.jsonl", "new-login", "daemon/control.key", "plugins/options.json", "snapshots/p.git/x",
+			"AGENTS.md", "notify.sh", "skills/s/SKILL.md", "plugins/cache/m/p/h/run", "sessions/s/memory/out"} {
+			f = filepath.Join(home, f)
+			text := "hush\n"
+			if strings.Contains(f, "/skills/") || strings.Contains(f, "/cache/") || strings.Contains(f, "/sessions/") || strings.HasSuffix(f, ".md") || strings.HasSuffix(f, ".sh") {
+				text = "seen\n"
+			}
+			if err := errors.Join(os.MkdirAll(filepath.Dir(f), 0o755), os.WriteFile(f, []byte(text), 0o600)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(task.Metadata[ProjectDirKey], "where"), []byte(home), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}, bash(`cd "$(cat where)" && echo $(ls -A . plugins) count=$(find . -type f -exec cat {} + | grep -c seen) $(grep -rl hush .); echo x > new`))
+	needSandbox(t, task)
+	if len(results) != 1 {
+		t.Fatalf("%s: %v", task.Error, results)
+	}
+	if !strings.Contains(results[0], "count=5") || !strings.Contains(results[0], "settings.json") || !strings.Contains(results[0], "ead-only") {
+		t.Errorf("a command does not see what it needs: %s", results[0])
+	}
+	for _, name := range []string{"auth.json", "history.jsonl", "new-login", "control.key", "options.json", "snapshots"} {
+		if strings.Contains(results[0], name) {
+			t.Errorf("a command sees %s: %s", name, results[0])
+		}
 	}
 }
 

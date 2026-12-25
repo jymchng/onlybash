@@ -317,7 +317,7 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 		status = glyph + " connected"
 	}
 	target := "Command:"
-	if s.Transport == "http" || s.Transport == "sse" {
+	if s.Transport != "stdio" {
 		target = "URL:"
 	}
 	rows := [][2]string{
@@ -349,6 +349,9 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	}
 	if n := len(s.Prompts); n > 0 {
 		text += " · " + plural(n, "prompt", "prompts")
+	}
+	if n := len(s.Skills); n > 0 {
+		text += " · " + plural(n, "skill", "skills")
 	}
 	rows = append(rows, [2]string{"Capabilities", text})
 	if note := mcp.UnpinnedNote(s.Unpinned); note != "" {

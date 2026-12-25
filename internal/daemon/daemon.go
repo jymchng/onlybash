@@ -29,6 +29,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -334,6 +335,7 @@ func (m Manager) spawn(label string) (exited <-chan struct{}, from int64, err er
 	cmd.Env = append(os.Environ(),
 		"ONLYBASH_HOME="+m.Home,
 		"ONLYBASH_DAEMON_SPAWNER="+fmt.Sprintf("%s|%d|%s", label, os.Getpid(), cwd))
+	cmd.Env = append(cmd.Env, account.Env()...)
 	detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return nil, 0, errs.Errorf("start daemon: %w", err)

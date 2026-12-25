@@ -218,6 +218,8 @@ func connect(ctx context.Context, cfg ServerConfig, dir, clientVersion string, t
 			h.token = token
 		}
 		t = h
+	case TypeWS:
+		t, err = dialWS(ctx, cfg, c.inbound)
 	case TypeSSE:
 		var sse *sseTransport
 		sse, err = newSSE(cfg, c.inbound)
@@ -417,7 +419,7 @@ func (c *Client) Stderr() string { return c.t.stderr() }
 // ---- stdio ----
 
 type stdioTransport struct {
-	cmd     *exec.Cmd
+	cmd     *exec.Cmd // nil for a WebSocket (transport_ws.go)
 	stdin   io.WriteCloser
 	writeMu sync.Mutex
 
@@ -476,7 +478,11 @@ func (t *stdioTransport) readLoop(r io.Reader) {
 	if err == nil {
 		err = errors.New("server closed its output")
 	}
-	_ = t.cmd.Wait()
+	if t.cmd != nil {
+		_ = t.cmd.Wait()
+	} else {
+		_ = t.stdin.Close()
+	}
 	t.mu.Lock()
 	if s := strings.TrimSpace(t.errBuf.String()); s != "" {
 		err = errs.Errorf("%w (stderr: %s)", err, lastLine(s))
@@ -564,8 +570,10 @@ func (t *stdioTransport) close() error {
 		return nil
 	case <-time.After(2 * time.Second):
 	}
-	killProcessGroup(t.cmd)
-	<-t.done
+	if t.cmd != nil {
+		killProcessGroup(t.cmd)
+		<-t.done
+	}
 	return nil
 }
 

@@ -47,6 +47,28 @@ func TestMCPOffersInTheMenus(t *testing.T) {
 	}
 }
 
+// A server's skills are in the / menu and in /skills like the person's own.
+func TestMCPSkillsInTheMenus(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	m.applyMCP(mcpLoadedMsg{list: &client.MCPList{Servers: []mcp.Status{{Name: "docs", State: mcp.StateConnected, Skills: []skills.Skill{
+		{Name: "docs:pdf", Description: "Fill in a form", Scope: skills.ScopeMCP, Source: "docs", UserInvocable: true, ModelInvocable: true},
+		{Name: "docs:own", Description: "Theirs", Scope: skills.ScopeMCP, Source: "docs", UserInvocable: true, ModelInvocable: true},
+		{Name: "docs:off", Description: "Off", Scope: skills.ScopeMCP, Source: "docs", UserInvocable: true, Mode: skills.ModeOff}}}}}})
+	list := &client.SkillList{Skills: []skills.Skill{{Name: "docs:own", Description: "Mine", UserInvocable: true, Scope: skills.ScopePlugin, Plugin: "docs"}}}
+	m.applySkills(skillsLoadedMsg{list: list})
+	menu := slashMenu("/docs", 0, 100, m.styles, "", m.skillCmds...)
+	if !strings.Contains(menu, "/docs:pdf") || !strings.Contains(menu, "Fill in a form (mcp)") || !strings.Contains(menu, "Mine") || strings.Contains(menu, "Theirs") || strings.Contains(menu, "docs:off") {
+		t.Errorf("menu:\n%s", menu)
+	}
+	m.skillsPanel = &skillsSheet{}
+	m.applySkills(skillsLoadedMsg{list: list, show: true})
+	m.skillsPanel.cursor = 1
+	if got := m.renderSkillsSheet(100); !strings.Contains(got, "3 skills") || !strings.Contains(got, "docs:pdf") || !strings.Contains(got, "from MCP server docs") {
+		t.Errorf("panel:\n%s", got)
+	}
+}
+
 func TestMCPSwitch(t *testing.T) {
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
 	opts := plainOpts()

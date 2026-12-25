@@ -6,7 +6,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | Path | What |
 | --- | --- |
 | `settings.json` | User settings (`onlybash config init` writes a starter one; `onlybash config set` edits it). |
-| `auth.json` | Stored credentials: API keys and the ChatGPT session (mode 0600). |
+| `auth.json` | Stored credentials: API keys, the ChatGPT session and your [OnlyBash account](account.md) (mode 0600). |
 | `daemon.lock` | The running per-user daemon: pid, version, URL, start time, who started it. |
 | `daemon/control.key` | Bearer token for the daemon (0600). |
 | `daemon.log` | The daemon's log (`onlybash logs`). |
@@ -344,7 +344,7 @@ onlybash trust --revoke             # forget the answer
   },
   "mcpServers": {                     // MCP servers (see docs/skills-and-mcp.md)
     "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
-               "toolLoading": "on-demand" }   // eager | on-demand: send only tool names until one is used; default: by size (skills-and-mcp.md#on-demand-tools)
+               "toolLoading": "on-demand" }   // eager | on-demand: send only tool names until one is used (default) (skills-and-mcp.md#on-demand-tools)
   },
   "enabledMcpjsonServers": ["db"],    // approve project (.mcp.json) servers, as they are when first seen
   "enableAllProjectMcpServers": false,
@@ -838,6 +838,7 @@ client per provider.
 
 ```sh
 onlybash auth                              # what is configured, from where (keys masked)
+# Model providers. For your OnlyBash account: onlybash login (account.md)
 onlybash auth login codex                # ChatGPT subscription via OAuth
 onlybash auth login codex --device-auth  # always use a device code
 onlybash auth login openrouter             # store an API key (prompted without echo)
@@ -1971,6 +1972,7 @@ call, in every conversation and its subagents:
 | --- | --- |
 | `Skill(deploy)`, `Skill(deploy *)` | the skill `deploy`, with any arguments; also `plugin:deploy`. You can still type `/deploy` |
 | `Skill(plugin:*)` | every skill of that plugin |
+| `Skill(docs:pdf)`, `Skill(mcp__docs__*)` | a skill, or every skill, of the MCP server `docs` ([more](skills-and-mcp.md#skills-of-a-server)); a deny rule stops the typed command too |
 | `Agent(Explore)`, `Task(Explore)` | that subagent, by name in any case |
 | `Bash(run_in_background:true)`, `Agent(isolation:worktree)` | a call with that parameter; `*` in the value matches anything |
 
@@ -2123,7 +2125,7 @@ executor writes and reaches (PRD-060). It is off by default.
 | Workspace, `--add-dir`, `additionalDirectories`, `allowWrite` | read | write |
 | `/tmp`, `$TMPDIR` (not if your home folder is in it), `/dev/null` and similar | write | write |
 | `.git/hooks`, `.git/config`, `.onlybash` (not its `worktrees`), `denyWrite` | read | read |
-| [Logins](#hidden-logins), `denyRead`, OnlyBash's keys and tokens | hidden | hidden |
+| [Logins](#hidden-logins), `denyRead`, [most of `~/.onlybash`](#onlybashs-own-folder) | hidden | hidden |
 | Everything else | read | read |
 
 * The most specific path wins. `.onlybash`, `.git/hooks` and `.git/config` are
@@ -2206,6 +2208,14 @@ where programs usually keep keys and sign-ins. They are Claude Code's:
   "none"}` opens them all. Every sandboxed command can then read them.
 * `allowRead` also opens a path inside a folder that `denyRead` hides. For the same
   path `denyRead` wins. OnlyBash's own keys stay hidden whatever it says.
+* **Close the folder, not the file.** A hidden folder stays hidden whatever changes in
+  it. A single file is hidden together with its folder, in which commands then see
+  everything else that was there when they started. That is not possible for a file
+  directly in your home folder (`~/.netrc`, `~/.vault-token`, `~/.terraformrc`), in or
+  above a folder where commands write or work, or in one with more than 100 entries.
+  There only the file itself is covered: if another program replaces it while a command
+  runs, or makes it only then, that command can read the new one. The next command
+  cannot. Keep such a secret in a folder of its own and name that in `denyRead`.
 * **git over SSH** needs `sandboxNetwork` on and your key: put the key file, and
   `~/.ssh/config` if you have one, in `allowRead`, or let the agent ask to run that
   command outside. A sandboxed command cannot use an ssh agent: its socket is
@@ -2221,6 +2231,26 @@ where programs usually keep keys and sign-ins. They are Claude Code's:
   your own keep hidden.
 * With [`/sandbox`](tui.md) these keys count from your settings too, if the object
   there has a `mode` (`"off"` will do).
+
+### OnlyBash's own folder
+
+Sandboxed commands and the agent's file tools see only this of `~/.onlybash`, and
+cannot write it:
+
+* `settings.json`, `settings.local.json`, `settings.example.json`, `keybindings.json`, and
+  every `*.md` and `*.sh`;
+* the folders `agents`, `bin`, `ca`, `commands`, `crashes`, `debug`, `hooks`, `output-styles`,
+  `pasted`, `projects`, `rules`, `scripts`, `sessions`, `skills`, `tasks`, `themes`, `workflows`
+  and `worktrees`, and `plugins` without the saved secret options;
+* what `onlybash doctor` and `onlybash config` read: `hook-approvals.json`, `mcp-approvals.json`,
+  `folder-trust.json`, `last-version.json`, `daemon.lock` and `daemon.log`;
+* `sandbox`, an empty folder in which OnlyBash tests that the sandbox refuses a write.
+
+Everything else is hidden, also when it is replaced or first made while a command runs:
+the logins and keys (`auth.json`, `mcp-auth.json`, `daemon/`, `plugins/options.json`),
+the history of your prompts and the file snapshots. To show commands something more, name
+it in `filesystem.allowRead`; the logins and keys stay hidden. An `apiKey` in
+`settings.json` can be read: use `onlybash auth login` or `apiKeyEnv` instead.
 
 ### Allowed hosts
 
@@ -2395,6 +2425,7 @@ at a point in a turn or a session; it can refuse, allow or change what happens, 
 | `PreModelSwitch` | before `/model` changes the model of a conversation | keeps the model; you read the reason |
 | `PostModelSwitch` | after it | nothing; what the hook prints is context for the model, with your next prompt |
 | `TaskCreated`, `TaskCompleted` | when an agent adds a task to the list of an [agent team](agents.md#agent-teams), or sets one completed; `TaskCompleted` also when a teammate is about to stop with a task in progress | takes the task back, or leaves it open; the agent reads the reason, and a teammate goes on working |
+| `CwdChanged` | with the first prompt after `/cd` | nothing |
 | `FileChanged` | when one of the files it names changed | nothing |
 | `ConfigChange` | when a settings, skill or agent file changed | you are told; the change stays |
 | `WorktreeCreate` | in place of git, when a worktree is needed | nothing starts (any other exit code but 0, too) |
@@ -2545,11 +2576,12 @@ at these files once a second (at skills and agents every five seconds), whatever
 
 - `FileChanged`: the matcher is also the list of files, such as `.envrc|.env`: names in the
   working folder, no patterns. A hook can name more with `watchPaths` (full paths), here or in
-  `SessionStart`; each such answer replaces the last one. A group without a matcher runs for
+  `SessionStart` and `CwdChanged`; each such answer replaces the last one. A group without a matcher runs for
   all of them. The hook gets `file_path` and `event`: `change`, `add` or `unlink`.
   **A hook that writes the file it watches runs again after each write**, as in Claude
   Code. Have it write only when there is something to change, or it runs once a second
   until the session ends: `grep -q $'\r$' "$f" && sed -i 's/\r$//' "$f"`, not `sed` alone.
+- `CwdChanged` gets `old_cwd` and `new_cwd`, and runs with the hooks of the new folder. It has no matcher.
 - `ConfigChange`: the matcher is tested against `source`: `user_settings`,
   `project_settings`, `local_settings`, `policy_settings` or `skills` (skills, commands and
   agents). A hook that blocks does not keep the old settings here: you are told during a turn,
@@ -2668,6 +2700,27 @@ in another way (another exit code, a timeout) is a warning and the action
 goes ahead, unless it sets `"onFailure": "block"`. `"continue"` says what holds without
 it; a failed `WorktreeCreate` or `WorktreeRemove` hook always stops the action.
 
+**Variables for later commands.** Command hooks of `SessionStart`, `Setup`, `CwdChanged` and `FileChanged` get
+the path of a file as `CLAUDE_ENV_FILE`. The shell code they append to it runs before each later
+command of the conversation, its subagents' too, also after a restart and `--resume`:
+
+```bash
+echo 'export NODE_ENV=production' >> "$CLAUDE_ENV_FILE"
+direnv export bash >> "$CLAUDE_ENV_FILE"
+```
+
+`declare -x` and `$'…'`, as bash and direnv print them, work with any `/bin/sh`. What several hooks write runs in the order `Setup`, `SessionStart`, `CwdChanged`, `FileChanged`, and as they are configured. A hook that runs
+again replaces what it wrote before (for `FileChanged`: about the same file), and what a hook wrote
+counts only while it is approved. `/cd` ends what `CwdChanged` and `FileChanged` hooks wrote. The code cannot change `HOME`, the folder a command starts in, or
+where OnlyBash keeps its files; a line under the prompt names such a variable the first time. Over 64 KiB together, the rest is left out. PowerShell hooks get no such file.
+A command that names a file, such as `cat .envrc`, is approved with what the file holds, so it stops running when
+the file changes; `direnv export bash >> "$CLAUDE_ENV_FILE"` names none.
+
+**Starting a conversation.** A `SessionStart` hook that installs skills returns
+`"reloadSkills": true`: they are read again before the first prompt. In `-p`, `"initialUserMessage"` is the first user message. Your own prompt, if there is one,
+follows once it is answered, and the output is the last answer. With such a hook approved, `-p`
+needs no prompt.
+
 **PowerShell.** `"shell": "powershell"` has PowerShell read the command: `pwsh`, or
 `powershell.exe` where Windows has no other. It starts without your profile, and with the
 execution policy `Bypass` for this process. Name a script as
@@ -2682,10 +2735,8 @@ prompt hook without `model` asks the conversation's model, not a small one. Refe
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
 is another one in a worktree. Other events and hook types than those above are
 listed as unsupported, and so are not run: the type `agent` (Claude Code calls it
-experimental and prefers command hooks). `SessionStart` has no
-`CLAUDE_ENV_FILE`, `initialUserMessage` or `reloadSkills`, `FileChanged` no `CLAUDE_ENV_FILE`, and no
-hook has `terminalSequence`. `CwdChanged` never happens, because every command
-starts in the project's folder; it is listed as unsupported. `InstructionsLoaded` does
+experimental and prefers command hooks). No hook has `terminalSequence`. `CwdChanged` is about `/cd` only, because every command
+starts in the project's folder. `InstructionsLoaded` does
 not run after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors
 `oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and

@@ -55,6 +55,8 @@ func (m *model) openPanel() (panel, bool) {
 		return panel{(*model).handleInfoKey, (*model).renderInfoSheet}, true
 	case m.mcpPanel != nil:
 		return panel{(*model).handleMCPKey, (*model).renderMCPSheet}, true
+	case m.login != nil:
+		return panel{(*model).handleLoginKey, (*model).renderLogin}, true
 	case m.hooksPanel != nil:
 		return panel{(*model).handleHooksKey, (*model).renderHooksSheet}, true
 	case m.permPanel != nil:

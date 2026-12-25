@@ -41,8 +41,8 @@ var immediateCommands = map[string]bool{
 	"/hooks": true, "/mcp": true, "/memory": true, "/skills": true, "/plugin": true, "/tasks": true, "/workflows": true,
 	"/reload-plugins": true,
 	"/doctor":         true, "/keybindings": true, "/statusline": true,
-	"/changelog": true,
-	"/theme":     true, "/color": true, "/permissions": true,
+	"/changelog": true, "/login": true, "/logout": true,
+	"/theme": true, "/color": true, "/permissions": true,
 	"/output-style": true,
 	"/diff":         true, "/copy": true, "/btw": true,
 	"/autocompact": true, "/rename": true, "/export": true,
@@ -160,7 +160,7 @@ func (m *model) takeSteerable() []postedMsg {
 }
 
 func (m *model) canDrainQueue() bool {
-	return len(m.queued) > 0 && !m.running && !m.moving && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.pluginPanel == nil && m.info == nil && m.mcpPanel == nil && m.hooksPanel == nil && m.autocompact == nil && m.bg == nil && m.runs == nil && m.rewindPanel == nil && m.diff == nil && m.resumePanel == nil
+	return len(m.queued) > 0 && !m.running && !m.moving && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.pluginPanel == nil && m.info == nil && m.mcpPanel == nil && m.login == nil && m.hooksPanel == nil && m.autocompact == nil && m.bg == nil && m.runs == nil && m.rewindPanel == nil && m.diff == nil && m.resumePanel == nil
 }
 
 type advanceQueue struct{}

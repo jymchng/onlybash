@@ -146,7 +146,7 @@ func TestPlanWorkspaceIsHome(t *testing.T) {
 	r := tree(t, "u/.onlybash/daemon/control.key=k", "u/.onlybash/settings.json={}")
 	c := write(r + "/u")
 	c.Private = []string{r + "/u/.onlybash", r + "/u/data/onlybash"}
-	c.Secrets = []string{r + "/u/.onlybash/daemon/control.key"}
+	c.Secrets, c.Shown = []string{r + "/u/.onlybash/daemon/control.key"}, []string{"settings.json"}
 	p := mustPlan(t, c)
 	wantAccess(t, p, map[string]Access{
 		r + "/u/x":                            AccessWrite,
@@ -384,7 +384,7 @@ func TestReadOnlyRepository(t *testing.T) {
 // allowRead names or the folder a command works in.
 func TestPlanLogins(t *testing.T) {
 	r := tree(t, "ws/", "h/.ssh/id=k", "h/.ssh/id.pub=p", "h/.ssh/known_hosts=n", "h/.ssh/config=c", "h/.ssh/more/x.pub=p",
-		"h/.aws/config=c", "h/.aws/credentials=k", "h/.aws/work/", "h/.vault-token=k", "h/.npmrc=k", "h/.config/gcloud/db=k", "h/.config/other=o")
+		"h/.aws/config=c", "h/.aws/credentials=k", "h/.aws/work/", "h/.vault-token=k", "h/.npmrc=k", "h/.config/gcloud/db=k", "h/.config/other=o", "h/.config/x=o")
 	h := r + "/h"
 	symlink(t, h+"/.ssh/id", h+"/.ssh/link.pub")
 	c := write(r + "/ws")
@@ -420,6 +420,7 @@ func TestPlanLogins(t *testing.T) {
 	p = mustPlan(t, c)
 	hidden("denyRead", p, "/.ssh/id.pub", "/.ssh/known_hosts", "/.npmrc", "/.config/other", "/.config/gcloud/db", "/.aws/config")
 	shown("denyRead", p, "/.config/x")
+	hidden("made later next to a denied file", p, "/.config/other.new", "/.config/y")
 
 	c = write(h + "/.aws/work")
 	c.Logins = Logins(h)

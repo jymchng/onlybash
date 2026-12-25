@@ -161,6 +161,9 @@ func (m *model) closeSkillsSheet() tea.Cmd {
 		}
 		m.history = append(m.history, line+fmt.Sprintf("Updated %s %s\n\n", plural(len(changes), "skill", "skills"), where))
 	}
+	if slices.ContainsFunc(s.all, func(k skills.Skill) bool { return k.Scope == skills.ScopeMCP && k.Mode != s.start[k.Name] }) {
+		return tea.Batch(m.loadSkills(false), m.loadMCP(false, false))
+	}
 	return m.loadSkills(false) // the slash menu follows user-only/off
 }
 
@@ -178,6 +181,9 @@ func modeLabel(mode string) string {
 func skillOrigin(k *skills.Skill, project string) string {
 	if k.Plugin != "" {
 		return "plugin " + k.Plugin
+	}
+	if k.Scope == skills.ScopeMCP {
+		return "MCP server " + k.Source
 	}
 	file := k.File
 	if file == "" {

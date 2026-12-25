@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/demo
+
+❯ run the slow build
+
+● Bash(echo compiling; sleep 12; echo built)
+  ⎿  Running in the background (↓ to manage)
+Thought for 3s, ran 1 shell command
+
+● The build goes on in the background.
+
+✻ Brewed for 3s · 240 tokens · 1 shell still running
+
+● Background command "Build the project" completed (exit
+  code 0)
+Thought for 0s
+
+● The build is through.
+
+✻ Pondered for 0s · 120 tokens
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+

@@ -1,0 +1,16 @@
+-> initialize {"protocolVersion": "2025-06-18"}
+<- {"capabilities": {"tools": {}}, "protocolVersion": "2025-06-18", "serverInfo": {"name": "onlybash", "version": "dev"}}
+
+-> tools/list {}
+<- {"tools": [{"name": "bash", "description": "Run a shell command in the project's folder and return its exit code, output and duration.\n- Each call runs in a fresh /bin/sh -c in that folder: a cd or variable does not carry to the next call.\n- Commands get no input and cannot stay in the background.
+
+-> tools/call {"name": "bash", "arguments": {"command": "echo hello > note.txt && cat note.txt"}}
+<- {"duration_ms":1,"exit_code":0,"output_truncated":false,"stderr":"","stdout":"hello\n","timed_out":false}
+
+-> tools/call {"name": "bash", "arguments": {"command": "curl https://example.com"}}
+<- {"error":"Permission to use bash has been denied by the rule \"Bash(curl *)\" in /tmp/home/.onlybash/settings.json. Do not try to get the same effect another way; tell the user what you needed."}
+
+-> tools/call {"name": "bash", "arguments": {"command": "rm -rf ~"}}
+<- {"error":"Dangerous rm operation on critical path: /tmp/home. The command was not run: it always needs the user's approval, and nobody can be asked here. Do not try to get the same effect another way. Name the exact folders to remove, or tell the user the whole command, so that they can run it themselves."}
+
+exit code 0

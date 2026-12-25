@@ -103,7 +103,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_WEBFETCH_CACHE_TTL_MS` | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | how long a fetched page is reused, in ms (default 900000) |
 | `MCP_TIMEOUT` | same name | MCP server startup timeout in ms (default 30000) |
 | `MCP_TOOL_TIMEOUT` | same name | MCP tool call timeout in ms |
-| `ENABLE_TOOL_SEARCH` | same name | when only the names of MCP tools are sent until one is used: `true` always, `false` never, `auto` (default) or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
+| `ENABLE_TOOL_SEARCH` | same name | when only the names of MCP tools are sent until one is used: `true` (default) always, `false` never, `auto` or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `MCP_PROTOCOL_NEGOTIATION` | same name | legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer |
 | `MCP_SDK_GENERATION` | same name | v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay) |
 | `MAX_MCP_OUTPUT_TOKENS` | same name | MCP tool output cap in tokens (default 25000) |
@@ -129,6 +129,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_API_KEY` | (OnlyBash's own) | key for the active provider |
 | `ONLYBASH_BASE_URL` | (OnlyBash's own) | base URL for the active provider |
 | `ONLYBASH_SERVER` | (OnlyBash's own) | OnlyBash API URL to use instead of the per-user daemon |
+| `ONLYBASH_LOGIN_TOKEN` | (OnlyBash's own) | login of your OnlyBash account for scripts and CI, from `onlybash setup-token`; no command gets it |
 | `ONLYBASH_API_TOKEN` | (OnlyBash's own) | bearer token for the API |
 | `ONLYBASH_API_ADDR` | (OnlyBash's own) | listen address of `onlybash server` |
 | `ONLYBASH_DATA_DIR` | (OnlyBash's own) | where sessions and state are kept |
@@ -533,7 +534,7 @@ OnlyBash does with it.
 | `ENABLE_CLAUDEAI_MCP_SERVERS` | — claude.ai connectors are not used |
 | `ENABLE_PROMPT_CACHING_1H` | ✅ read as is: ask for a 1-hour cache lifetime |
 | `ENABLE_PROMPT_CACHING_1H_BEDROCK` | — deprecated in Claude Code |
-| `ENABLE_TOOL_SEARCH` | ✅ read as is: when only the names of MCP tools are sent until one is used: `true` always, `false` never, `auto` (default) or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
+| `ENABLE_TOOL_SEARCH` | ✅ read as is: when only the names of MCP tools are sent until one is used: `true` (default) always, `false` never, `auto` or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `FORCE_AUTOUPDATE_PLUGINS` | — plugins never update by themselves |
 | `FORCE_HYPERLINK` | ✅ read as is: `0` shows the pull request in the footer without a link |
 | `FORCE_PROMPT_CACHING_5M` | ✅ read as is: force the 5-minute cache lifetime (wins over the others) |

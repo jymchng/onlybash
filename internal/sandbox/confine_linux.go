@@ -252,6 +252,9 @@ func probePlan(ctx context.Context, helper []string, p *Plan) error {
 			case r.Access == AccessHidden:
 				spec.Read = append(spec.Read, r.Path)
 				spec.Shown = append(spec.Shown, p.shownIn(r.Path)...)
+				for _, l := range p.linksIn(r.Path) {
+					spec.Shown = append(spec.Shown, l.Path)
+				}
 			case r.Access == AccessRead && fi.IsDir():
 				spec.Create = append(spec.Create, r.Path)
 			case r.Access == AccessRead:

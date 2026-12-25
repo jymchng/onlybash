@@ -16,6 +16,8 @@ commands:
   goal-max
   hooks
   kill
+  login
+  logout
   logs
   mcp
   msg
@@ -30,6 +32,7 @@ commands:
   sandbox
   schedule
   session
+  setup-token
   skills
   sockets
   status
@@ -402,7 +405,9 @@ usage:
     agent      Manage agents (create, list, get, delete)
     task       Manage tasks (submit, get, list, watch, cancel, result)
     session    Manage sessions (create, list, get, close, transcript, export)
-    auth       Sign in (ChatGPT OAuth) and manage API keys
+    login      Sign in to your OnlyBash account, with Google or GitHub (logout: sign out)
+    setup-token  Make a login token for scripts and CI
+    auth       Sign in to model providers (ChatGPT OAuth) and manage API keys
     sandbox    Run one command as agents' commands run under a sandbox mode
     config     Show or change settings (~/.onlybash/settings.json) and list providers
     mcp        Add, list and approve MCP servers (as "claude mcp")
@@ -443,4 +448,5 @@ usage:
   Environment (overrides settings):
     ONLYBASH_HOME, ONLYBASH_PROVIDER, ONLYBASH_MODEL, ONLYBASH_API_KEY,
     ONLYBASH_BASE_URL, ONLYBASH_SERVER, ONLYBASH_API_ADDR, ONLYBASH_DATA_DIR,
-    ONLYBASH_TRANSPORT, ONLYBASH_DB_URL, ONLYBASH_EXECUTOR, ONLYBASH_API_TOKEN
+    ONLYBASH_TRANSPORT, ONLYBASH_DB_URL, ONLYBASH_EXECUTOR, ONLYBASH_API_TOKEN,
+    ONLYBASH_LOGIN_TOKEN
