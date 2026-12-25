@@ -307,7 +307,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	if cfg.Judge != nil {
 		cfg.Judge.calls = func() []model.ToolCall { return madeCalls(tr) }
-		if cfg.Judge.Typed {
+		if cfg.Judge.Typed && !cfg.NoPrompt {
 			cfg.Modes.hear(cfg.Judge, cfg.Judge.Prompt)
 		}
 	}
@@ -340,6 +340,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		if cfg.SetupOnly {
 			return e.answerAlone(st, "")
+		}
+		if cfg.NoPrompt {
+			e.failRun(st, errNoPrompt, "failed")
+			return &Result{Elapsed: now().Sub(startedAt)}, errNoPrompt
 		}
 		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
 		by := errPromptBlocked
@@ -693,6 +697,20 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// answer.
 			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
+				st.answered(text)
+				continue
+			}
+		}
+		if len(resp.Message.ToolCalls) == 0 && cfg.next != nil {
+			more, err := e.goOn(runCtx, &cfg, st)
+			if berr := e.interruption(runCtx, st); berr != nil {
+				return finalize(berr)
+			}
+			if err != nil {
+				e.failRun(st, err, "failed")
+				return finalize(err)
+			}
+			if more {
 				st.answered(text)
 				continue
 			}

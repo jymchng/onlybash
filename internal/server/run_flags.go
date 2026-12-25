@@ -20,6 +20,7 @@ const (
 	setupKey      = "setup"       // --init, --maintenance: the trigger of the Setup hooks
 	setupOnlyKey  = "setup_only"  // --init-only
 	hookEventsKey = "hook_events" // --include-hook-events
+	noPromptKey   = "no_prompt"   // -p without a prompt: a SessionStart hook supplies it
 )
 
 // setupHooks sets which Setup hooks a run begins with.
@@ -28,6 +29,7 @@ func setupHooks(cfg *runtime.Config, task *core.Task) {
 		cfg.Setup = s
 	}
 	cfg.SetupOnly = task.Metadata[setupOnlyKey] == "true"
+	cfg.NoPrompt = task.Metadata[noPromptKey] == "true"
 }
 
 // showHooks says of which hook events the client prints what a hook said.

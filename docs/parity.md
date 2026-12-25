@@ -236,7 +236,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `PostToolUse`, `PostToolUseFailure` | partly | no `classifierContext` (`internal/runtime/more_hooks_test.go`) |
 | `PermissionRequest` | on purpose | cannot allow what an ask rule sends to you; no `updatedInput` or `updatedPermissions` |
 | `UserPromptSubmit`, `Stop`, `SubagentStop`, `PreCompact` | same | `internal/hooks/run_test.go` |
-| `SessionStart` | partly | runs with the first prompt; `CLAUDE_ENV_FILE` works; no `initialUserMessage`, `reloadSkills` |
+| `SessionStart` | yes | runs with the first prompt; `CLAUDE_ENV_FILE`, `initialUserMessage` (`-p`) and `reloadSkills` work |
 | `SessionEnd`, `StopFailure` | same | four error names never come ([Hooks](configuration.md#hooks)) |
 | `Notification` | partly | four of the fourteen kinds; the others belong to things OnlyBash does not have |
 | `SubagentStart`, `PostCompact`, `PermissionDenied`, `UserPromptExpansion` | same | `internal/hooks/more_events_test.go`, `internal/runtime/more_hooks_test.go` |

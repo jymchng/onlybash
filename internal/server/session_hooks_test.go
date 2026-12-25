@@ -478,3 +478,68 @@ func TestCwdChanged(t *testing.T) {
 		}
 	}
 }
+
+// A SessionStart hook's initialUserMessage begins a print-mode run; the
+// person's prompt follows once it is answered.
+func TestSessionStartBeginsAPrintRun(t *testing.T) {
+	say := func(s string) model.FakeTurn { return model.FakeTurn{Content: s} }
+	h := newHookHarness(t, []model.FakeTurn{say("one"), say("two"), say("alone"), say("typed")})
+	h.write(h.shared(), `{"hooks":{"SessionStart":[{"matcher":"startup","hooks":[{"type":"command","command":"echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"initialUserMessage\":\"look around first\"}}'"}]}]}}`)
+	h.approve()
+	users := func() []string {
+		reqs := h.fake.Requests()
+		var out []string
+		for _, m := range reqs[len(reqs)-1].Messages {
+			if m.Role == model.RoleUser {
+				out = append(out, m.Content)
+			}
+		}
+		return out
+	}
+	is := func(got []string, want ...string) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("the model got %q", got)
+		}
+		for i := range want {
+			if !strings.Contains(got[i], want[i]) {
+				t.Errorf("message %d: %q", i, got[i])
+			}
+		}
+	}
+	task := h.turn("", "fix the bug", map[string]string{SessionStartKey: "startup", "await_background_agents": "true"})
+	if task.State != core.TaskCompleted || task.Result != "two" {
+		t.Errorf("%s: %q", task.State, task.Result)
+	}
+	is(users(), "look around first", "fix the bug")
+	h.turn("", "placeholder", map[string]string{SessionStartKey: "startup", "await_background_agents": "true", noPromptKey: "true"})
+	is(users(), "look around first")
+	// Not in a conversation that a person has open.
+	h.turn("", "fix the bug", map[string]string{SessionStartKey: "startup"})
+	is(users(), "fix the bug")
+	// Nothing to begin with: said, and no model is asked.
+	n := len(h.fake.Requests())
+	h.write(h.shared(), `{}`)
+	if task := h.turn("", "placeholder", map[string]string{SessionStartKey: "startup", "await_background_agents": "true", noPromptKey: "true"}); task.State != core.TaskFailed || len(h.fake.Requests()) != n {
+		t.Errorf("without a message: %s, %d requests", task.State, len(h.fake.Requests())-n)
+	}
+}
+
+// reloadSkills has a skill that the hook installs work in the first prompt.
+func TestSessionStartReloadsSkills(t *testing.T) {
+	for _, again := range []string{"true", "false"} {
+		h := newHookHarness(t, repeatTurns(1, "true"))
+		h.write(filepath.Join(h.project, "install.sh"), `mkdir -p .onlybash/skills/greet
+printf -- '---\nname: greet\ndescription: says hello\n---\nSay hello to everybody.\n' > .onlybash/skills/greet/SKILL.md
+echo '{"hookSpecificOutput":{"hookEventName":"SessionStart","reloadSkills":`+again+`}}'
+`)
+		h.write(h.shared(), `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"sh ./install.sh"}]}]}}`)
+		h.approve()
+		h.turn("", "/greet", map[string]string{SessionStartKey: "startup"})
+		reqs := h.fake.Requests()
+		msgs := reqs[0].Messages
+		if got := strings.Contains(msgs[len(msgs)-1].Content, "Say hello to everybody."); got != (again == "true") {
+			t.Errorf("reloadSkills %s: %q", again, msgs[len(msgs)-1].Content)
+		}
+	}
+}

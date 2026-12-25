@@ -162,6 +162,7 @@ type Options struct {
 	MentionIgnored       bool // respectGitignore: false
 	SafeMode             bool // --safe-mode: the person's own additions stay off
 	SetupOnly            bool // --init-only: run the hooks, then end
+	NoPrompt             bool // -p without a prompt: a SessionStart hook supplies it
 	HookEvents           bool // --include-hook-events
 	ForwardSubagents     bool // --forward-subagent-text
 	RefusePrompts        bool // --permission-prompts none

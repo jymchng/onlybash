@@ -2678,6 +2678,11 @@ again replaces what it wrote before (for `FileChanged`: about the same file), an
 counts only while it is approved. `/cd` ends what `CwdChanged` and `FileChanged` hooks wrote. The code cannot change `HOME`, the folder a command starts in, or
 where OnlyBash keeps its files. Over 64 KiB together, the rest is left out. PowerShell hooks get no such file.
 
+**Starting a conversation.** A `SessionStart` hook that installs skills returns
+`"reloadSkills": true`: they are read again before the first prompt. In `-p`, `"initialUserMessage"` is the first user message. Your own prompt, if there is one,
+follows once it is answered, and the output is the last answer. With such a hook approved, `-p`
+needs no prompt.
+
 **PowerShell.** `"shell": "powershell"` has PowerShell read the command: `pwsh`, or
 `powershell.exe` where Windows has no other. It starts without your profile, and with the
 execution policy `Bypass` for this process. Name a script as
@@ -2692,9 +2697,7 @@ prompt hook without `model` asks the conversation's model, not a small one. Refe
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
 is another one in a worktree. Other events and hook types than those above are
 listed as unsupported, and so are not run: the type `agent` (Claude Code calls it
-experimental and prefers command hooks). `SessionStart` has no
-`initialUserMessage` or `reloadSkills`, and no
-hook has `terminalSequence`. `CwdChanged` is about `/cd` only, because every command
+experimental and prefers command hooks). No hook has `terminalSequence`. `CwdChanged` is about `/cd` only, because every command
 starts in the project's folder. `InstructionsLoaded` does
 not run after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors
