@@ -1,0 +1,44 @@
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/work/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mlsp: {"operation":"references","path":"shape.ts","line":1,"symbol":"area"} [49m
+
+[38;5;205m● [39mLSP[38;5;245m(shape.ts)[39m
+  [38;5;245m⎿ [39m [38;5;245mshape.ts:1: export function area(w: number, h: number): number { (+2 lines)[39m
+[38;5;245mThought for 8s, used 1 tool[39m
+
+[38;5;205m● [39mThe tool said: {"ok":true,"result":"shape.ts:1: export function area(w: number, h: number): number
+  {\nroom.ts:1: import { area } from \"./shape\";\nroom.ts:4: return area(3, 4);"}
+
+[38;5;245m✻ Brewed for 8s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mlsp: {"operation":"hover","path":"room.ts","line":4,"symbol":"area"} [49m
+
+[38;5;205m● [39mLSP[38;5;245m(room.ts)[39m
+  [38;5;245m⎿ [39m [38;5;245m(alias) area(w: number, h: number): number (+1 line)[39m
+[38;5;245mThought for 0s, used 1 tool[39m
+
+[38;5;205m● [39mThe tool said: {"ok":true,"result":"(alias) area(w: number, h: number): number\nimport area"}
+
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mlsp: {"operation":"callers","path":"shape.ts","line":1,"symbol":"area"} [49m
+
+[38;5;205m● [39mLSP[38;5;245m(shape.ts)[39m
+  [38;5;245m⎿ [39m [38;5;245mroom.ts:3: function room[39m
+[38;5;245mThought for 0s, used 1 tool[39m
+
+[38;5;205m● [39mThe tool said: {"ok":true,"result":"room.ts:3: function room"}
+
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

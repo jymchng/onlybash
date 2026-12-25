@@ -71,6 +71,9 @@ type Config struct {
 	Workflows   []saved.Workflow
 	NoWorkflows bool
 	WorkflowsIn string
+	// SaveWorkflowsIn are the project's and the person's folder for a script
+	// that the person saves; "" for none.
+	SaveWorkflowsIn [2]string
 	// meter is this run's (set by Run).
 	meter *BudgetMeter
 	// RepeatNotice lists the counts of identical tool calls in a row at which
@@ -142,8 +145,12 @@ type Config struct {
 	MemoryImports memory.Imports
 	// MemoryIndex lists scoped instruction files that are not loaded.
 	MemoryIndex memory.Index
+	// MemoryExcluded names the instruction files that the settings leave out.
+	MemoryExcluded func(path string) bool
 	// AutoMemory is the project notes document. Nil disables learned memory.
 	AutoMemory *memory.Notes
+	// Languages are the language servers for the lsp tool; nil without one.
+	Languages *Languages
 	// ExternalTools are offered beside the built-in tools (MCP servers').
 	ExternalTools []ExternalTool
 	// MCP are the connected MCP servers, for their resources and prompts.

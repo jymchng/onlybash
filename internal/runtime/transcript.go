@@ -47,6 +47,9 @@ type TranscriptEntry struct {
 	// Shown is what a person sees of a user entry with more in its Content.
 	// Read it with skills.ShownOf.
 	Shown *core.Shown `json:"shown,omitempty"`
+	// Instructions are the instruction files that a tool result brought, by
+	// their real paths.
+	Instructions []string `json:"instructions,omitempty"`
 	// Style marks the entry that told the model of another output style.
 	Style string `json:"style,omitempty"`
 	// MentionBytes is how much at the end of Content was added for mentioned

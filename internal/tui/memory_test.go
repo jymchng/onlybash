@@ -83,14 +83,14 @@ func TestMemoryPanelIndexed(t *testing.T) {
 	loaded := len(p.files) - 200
 	p.selected = loaded + 1
 	view := m.View()
-	if !strings.Contains(view, "Indexed (read on demand)") || !strings.Contains(view, "svc000/AGENTS.md") || strings.Contains(view, "not shown to the model") {
+	if !strings.Contains(view, "For some files (load when one is used)") || !strings.Contains(view, "svc000/AGENTS.md") || strings.Contains(view, "not listed in the prompt") {
 		t.Fatalf("view: %s", view)
 	}
 	if cmd := m.handleMemoryKey(kEnter); cmd == nil || p.problem != "" {
 		t.Fatalf("Enter did not open the file: %q", p.problem)
 	}
 	p.selected = loaded + 200
-	if view = m.View(); !strings.Contains(view, "svc199/ · not shown to the model") {
+	if view = m.View(); !strings.Contains(view, "svc199/ · not listed in the prompt") {
 		t.Fatalf("view: %s", view)
 	}
 	if p.rows() != len(p.files)+1 { // the folder action stays last

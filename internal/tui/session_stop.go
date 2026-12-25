@@ -36,6 +36,9 @@ func StopSession(ctx context.Context, c *client.Client, s *core.Session, w io.Wr
 			return err
 		}
 	}
+	if err := endLoop(ctx, c, s.ID); err != nil {
+		return err
+	}
 	if s.Background {
 		if err := c.SetSessionBackground(ctx, s.ID, false, ""); err != nil {
 			return err
@@ -48,6 +51,23 @@ func StopSession(ctx context.Context, c *client.Client, s *core.Session, w io.Wr
 	}
 	if len(tasks) > 0 {
 		EndSession(ctx, c, s.ID, "", "other", 70*time.Second, w)
+	}
+	return nil
+}
+
+// endLoop takes back the next turn of a /loop that sets its own pace. Other
+// reminders wait for the conversation to be opened again.
+func endLoop(ctx context.Context, c *client.Client, id string) error {
+	list, err := c.ListSchedules(ctx)
+	if err != nil && !client.IsNotFound(err) { // a server without schedules
+		return err
+	}
+	for _, v := range list {
+		if v.SessionID == id && v.Reminder == core.ReminderWake {
+			if err := c.DeleteSchedule(ctx, v.ID); err != nil && !client.IsNotFound(err) {
+				return err
+			}
+		}
 	}
 	return nil
 }

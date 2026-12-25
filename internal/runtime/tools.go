@@ -96,6 +96,8 @@ type toolResult struct {
 	// refused marks a call that a rule, the person or a hook did not let
 	// run, so no hook hears that it failed.
 	refused bool
+	// instructions are the files added to the result (scoped.go).
+	instructions []string
 }
 
 func newResult() toolResult { return toolResult{Data: map[string]any{}} }
@@ -308,7 +310,7 @@ var builtinNames = map[string]bool{
 	"auto_memory": true, "task": true, "send_message": true, "spawn_session": true, "session_status": true,
 	"exit_plan_mode": true, "enter_plan_mode": true, "enter_worktree": true, "exit_worktree": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
-	mcpToolName: true, resourcesName: true,
+	mcpToolName: true, resourcesName: true, lspToolName: true,
 	"task_create": true, workflowToolName: true, "task_get": true, "task_list": true, "task_update": true, "reminder": true,
 }
 
@@ -322,6 +324,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(e.editTool(cfg, ws))
 	} else {
 		r.register(e.imageTool(cfg, ws))
+	}
+	if cfg.Languages != nil && len(cfg.Languages.Servers) > 0 {
+		r.register(e.lspTool(cfg, ws))
 	}
 	r.register(e.transcriptTool(cfg, tr))
 	r.register(e.todoTool(cfg, ws))
@@ -338,7 +343,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(e.taskTool(cfg))
 	}
 	if e.offersWorkflows(cfg) {
-		r.register(e.workflowTool(cfg))
+		r.register(e.workflowTool(cfg, ws))
 	}
 	if cfg.Messenger != nil {
 		r.register(sendMessageTool(cfg))

@@ -1,0 +1,32 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-1631-gc47786fb-dirty · standin-1
+/var/tmp/demo/proj
+
+❯ Please use a workflow for issues 12, 14 and 21
+
+● Workflow(triage)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 1s, used 1 tool
+
+● The workflow runs in the background; its answer comes here.
+
+✻ Brewed for 1s · 2.2k tokens · 1 workflow still running
+
+● Workflow "triage" is paused · p in /workflows goes on
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ● triage · running · 2/3 agents · 11s
+
+  Read
+  ❯ ✔ issue 12 · completed · kept from before
+    ✔ issue 14 · completed · kept from before
+    ● issue 21 · running · 11s
+
+  Saved as /var/tmp/demo/proj/.claude/workflows/triage.js. /triage starts it.
+
+  ↑/↓ to select · enter for its prompt and result · x to stop it · r to start it again · f to
+  filter · ← to go back · esc to close
+
