@@ -115,7 +115,7 @@ type movedFlags struct {
 
 // notMoved are the flags that say how the conversation began, those it has its
 // own value for, and those movedArgs adds with the value they have now.
-var notMoved = strings.Fields("c continue r resume fork-session session-id n name w worktree workspace cwd all server token model provider agent permission-mode dangerously-skip-permissions effort add-dir plugin-dir allowed-tools allowedTools disallowed-tools disallowedTools settings mcp-config agents system-prompt system-prompt-file append-system-prompt append-system-prompt-file debug-file")
+var notMoved = strings.Fields("c continue r resume from-pr fork-session session-id n name w worktree workspace cwd all server token model provider agent permission-mode dangerously-skip-permissions effort add-dir plugin-dir allowed-tools allowedTools disallowed-tools disallowedTools settings mcp-config agents system-prompt system-prompt-file append-system-prompt append-system-prompt-file debug-file")
 
 //go:noinline
 func addFlag(args []string, name, value string) []string {

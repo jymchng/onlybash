@@ -69,7 +69,7 @@ Cards and the names P11 to P24 are explained under
 | `/goal` | same | [Working with a goal](tui.md#working-with-a-goal); `/goal-max` is OnlyBash's own |
 | `/help` | same | |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
-| `/ide` | missing | P23 |
+| `/ide` | missing | it needs Claude Code's own extension in the editor |
 | `/import` | missing | files of Codex and `AGENTS.md` are read as they are; P24 |
 | `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form |
 | `/insights` | missing | `/usage` has the spending; P24 |
@@ -149,7 +149,7 @@ prints `usage: onlybash root`; card 401.
 | `--forward-subagent-text` | partly | no thinking blocks; without the flag nothing of a subagent is printed, in Claude Code its tool calls are (`internal/tui/print_forward_test.go`) |
 | `--include-hook-events` | partly | no `hook_progress`; `Notification`, `SessionEnd` and hooks of subagents are not in it (`internal/server/run_flags_test.go`) |
 | `--prompt-suggestions` | missing | |
-| `--from-pr` | missing | P23 |
+| `--from-pr` | same | [Pull requests](tui.md#pull-requests); a push is looked up once, not again after later commands (`cmd/onlybash/resume_scale_test.go`) |
 | `--ide` | missing | P23 |
 | `--init`, `--init-only`, `--maintenance` | same | `--init-only` needs a provider that is set up (`evidence/card-p18`) |
 | `--include-partial-messages`, `--input-format`, `--output-format`, `--replay-user-messages`, `--verbose` | same | `internal/tui/print_json_test.go`; the fields differ, see [Input and output of -p](#input-and-output-of--p) |
@@ -215,7 +215,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `WaitForMcpServers` | missing | a turn waits until its servers are connected |
 | `LSP` | missing | P23 |
 | `Monitor` | partly | `bash` with `notify_on` wakes the model at a line that matches |
-| `PowerShell` | missing | Windows uses Git Bash; P23 |
+| `PowerShell` | missing | Windows uses Git Bash; the rules and checks for commands do not read PowerShell, so a tool would run what they refuse |
 | `PushNotification` | missing | OnlyBash notifies by itself ([Notifications](tui.md#notifications)) |
 | `ReportFindings` | missing | findings of a review are text |
 | `Skill` | same | also reads one of the skill's files |
@@ -446,7 +446,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | status line | partly | no `rate_limits`, `agent`, GitLab merge requests or counts of cache misses; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
 | screen reader, reduced motion, colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
-| editor extensions | missing | P23 |
+| pull request in the footer | partly | [Pull requests](tui.md#pull-requests); no GitLab merge requests (`internal/tui/pull_request_test.go`) |
+| editor extensions | missing | they are Claude Code's own and speak to it alone |
 
 ## Input and output of -p
 
@@ -481,5 +482,5 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |
-| P23 | language servers, editors, PowerShell, pull requests |
+| P23 | language servers, `shell: powershell` in hooks and skills, `--worktree "#123"` |
 | P24 | the rest, for few people |
