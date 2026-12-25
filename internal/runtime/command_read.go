@@ -344,10 +344,6 @@ func (r *commandReader) bodies(i int, docs []hereDoc, depth int) int {
 // shellWords come before a command without being one.
 var shellWords = []string{"if", "then", "elif", "else", "while", "until", "do", "!", "{"}
 
-// wrappers run the command that follows them, as in Claude Code's list. The
-// value is the short options that take a value.
-var wrappers = map[string]string{"timeout": "ks", "time": "fo", "nice": "n", "nohup": "", "stdbuf": "ioe", "command": "", "builtin": "", "noglob": "", "xargs": ""}
-
 // unwrap drops what stands before the program: words of the shell's grammar,
 // assignments and wrappers.
 func unwrap(c *simpleCommand) {
@@ -363,24 +359,11 @@ func unwrap(c *simpleCommand) {
 			c.words = c.words[1:]
 			continue
 		}
-		values, ok := wrappers[w.text]
-		if !ok {
-			return
+		run, ok := wrappers[w.text]
+		if !ok || onlyLooks(w.text, c.words[1:]) || w.text == "xargs" && len(c.words) > 1 && strings.HasPrefix(c.words[1].text, "-") {
+			return // xargs with options is matched as itself
 		}
-		rest := c.words[1:]
-		for len(rest) > 0 && strings.HasPrefix(rest[0].text, "-") {
-			opt := rest[0].text
-			if w.text == "xargs" || w.text == "command" && strings.ContainsAny(opt, "vV") {
-				return // with options it is matched as itself
-			}
-			rest = rest[1:]
-			if len(opt) == 2 && strings.Contains(values, opt[1:]) && len(rest) > 0 {
-				rest = rest[1:]
-			}
-		}
-		if w.text == "timeout" && len(rest) > 0 {
-			rest = rest[1:] // the duration
-		}
+		rest := run.command(c.words[1:])
 		if len(rest) == 0 {
 			return
 		}

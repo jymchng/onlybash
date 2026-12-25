@@ -563,6 +563,9 @@ func HookRuleMatches(rule, tool string, input json.RawMessage, root string) bool
 	switch tool {
 	case "bash":
 		detail = str("command")
+		if (&commandLine{line: detail, root: root}).matches(rule, tool) {
+			return true
+		}
 		parts, ok := splitQuoted(detail)
 		for _, p := range parts {
 			ok = ok && !p.subst

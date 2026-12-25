@@ -53,6 +53,11 @@ The environment wins over every settings file. Settings' ` + "`env`" + ` block s
 variables too (for OnlyBash and every command its agents run), as in
 Claude Code. ` + "`onlybash config env`" + ` lists what OnlyBash reads and which are set.
 
+Not in the table: ` + "`BRAVE_API_KEY`" + ` ([web search](web-tools.md)), the key variables of
+the other providers (` + "`onlybash config providers`" + `), ` + "`ONLYBASH_QUIET`" + ` (any value: no
+notes about the daemon and the network on stderr), and for the installer
+` + "`ONLYBASH_VERSION` and `ONLYBASH_INSTALL_DIR`" + `.
+
 ## Variables OnlyBash reads
 
 | OnlyBash | Claude Code | Meaning |
