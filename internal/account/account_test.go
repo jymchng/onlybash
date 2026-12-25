@@ -258,6 +258,49 @@ func TestExpiryAndClocks(t *testing.T) {
 	}
 }
 
+// Another process replaced the login within one tick of the file system's
+// clock: the file has the same time and length, on Windows often.
+func TestLoginReplacedAtOnce(t *testing.T) {
+	site(t)
+	home := t.TempDir()
+	path := auth.NewStore(home).Path()
+	when := time.Now().Add(-time.Minute)
+	put := func(email string) {
+		t.Helper()
+		c := accounttest.New(Person, time.Now())
+		c.Email = email
+		if _, err := Save(home, accounttest.Sign(c)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, when, when); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("one@example.com")
+	first, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put("two@example.com")
+	if a, err := Current(home); err != nil || a.Email != "two@example.com" {
+		t.Fatal(a, err)
+	}
+	second, err := os.ReadFile(path)
+	if err != nil || len(first) != len(second) {
+		t.Fatal("not the same length:", len(first), len(second), err)
+	}
+	// Into the same file, so that not even its identity changes.
+	if err := os.WriteFile(path, first, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, when, when); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := Current(home); err != nil || a.Email != "one@example.com" {
+		t.Error("the login before is still remembered:", a, err)
+	}
+}
+
 func TestRenew(t *testing.T) {
 	s := site(t)
 	home, now := t.TempDir(), time.Now()
