@@ -82,6 +82,11 @@
   global.Date = WorkflowDate
   Math.random = () => never('Math.random()')
 
+  // No workflow needs raw memory, and goja's two critical holes were in it.
+  for (const name of Object.getOwnPropertyNames(global)) {
+    if (/Array$|^ArrayBuffer$|^SharedArrayBuffer$|^DataView$|^Atomics$/.test(name) && name !== 'Array') delete global[name]
+  }
+
   Object.assign(global, { agent, parallel, pipeline, phase, log })
   return {
     result: value => json(value, 'the result') ?? 'null',

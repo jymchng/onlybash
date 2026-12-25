@@ -15,7 +15,7 @@ require (
 )
 
 require (
-	github.com/dop251/goja v0.0.0-20261224144934-61795315d335
+	github.com/dop251/goja v0.0.0-20261212152308-d06156346660
 	github.com/lib/pq v1.12.3
 )
 

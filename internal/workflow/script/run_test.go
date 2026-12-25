@@ -69,7 +69,7 @@ func TestScripts(t *testing.T) {
 		{"a failure nobody waits for", "agent('bad'); return await agent('x')", "", `"did x"`},
 		{"dates with a time", "const d = new Date(0); return [d.toISOString(), d instanceof Date, d.constructor === Date]", "", `["1970-01-01T00:00:00.000Z",true,true]`},
 		{"changed built-ins", "JSON.parse = JSON.stringify = Promise.all = () => { throw 1 }; return parallel([() => agent('a')])", "", `["did a"]`},
-		{"nothing of the system", "return ['process','require','fetch','setTimeout','console','Deno','Bun','WebAssembly','importScripts'].filter(n => n in globalThis)", "", "[]"},
+		{"nothing of the system", "return ['process','require','fetch','setTimeout','console','Deno','Bun','WebAssembly','importScripts','ArrayBuffer','Uint8Array','Float64Array','BigInt64Array','DataView'].filter(n => n in globalThis)", "", "[]"},
 		{"no Go objects", "try { await agent('bad') } catch (e) { return [Object.getOwnPropertyNames(e).filter(n => n !== 'stack' && n !== 'message'), Object.getOwnPropertyNames(agent('x'))] }", "", "[[],[]]"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -170,6 +170,37 @@ func TestScriptOpensNoFile(t *testing.T) {
 	}
 	if got, err := run(t, script.Runner{}, "return new Function(args)()"+link, string(in)); err != nil || got != "1" {
 		t.Errorf("%s, %v", got, err)
+	}
+}
+
+// TestNoRawMemory walks through all a script can reach: goja's critical holes
+// were in typed arrays.
+func TestNoRawMemory(t *testing.T) {
+	got, err := run(t, script.Runner{}, `
+const raw = /Array$|Buffer$|^DataView$|^Atomics$/, seen = new Set(), found = []
+const F = (async () => {}).constructor, G = (function* () {}).constructor
+const walk = (v, path) => {
+  if (v === null || typeof v !== 'object' && typeof v !== 'function' || seen.has(v)) return
+  seen.add(v)
+  const name = typeof v === 'function' ? Object.getOwnPropertyDescriptor(v, 'name')?.value : v[Symbol.toStringTag]
+  if (typeof name === 'string' && raw.test(name) && v !== Array && !/^(is|from)/.test(name)) found.push(path)
+  walk(Object.getPrototypeOf(v), path + '.__proto__')
+  for (const k of Reflect.ownKeys(v)) {
+    const d = Object.getOwnPropertyDescriptor(v, k)
+    for (const part of ['value', 'get', 'set']) walk(d[part], path + '.' + String(k))
+  }
+}
+walk(globalThis, 'global')
+for (const v of [agent, agent('x'), 'x'.matchAll(/x/g), [].values(), new Map().entries(), G('yield 1')(), /x/.exec('x'), new Proxy({}, {})]) walk(v, 'made')
+for (const name of ['ArrayBuffer', 'SharedArrayBuffer', 'DataView', 'Atomics', 'Uint8Array', 'Uint8ClampedArray', 'Int8Array', 'Int16Array', 'Uint16Array',
+  'Int32Array', 'Uint32Array', 'Float16Array', 'Float32Array', 'Float64Array', 'BigInt64Array', 'BigUint64Array']) {
+  for (const make of [eval, Function, s => (0, eval)(s), s => Function('return ' + s)(), s => G('return ' + s)().next().value, s => F('return ' + s)()]) {
+    try { const v = await make('typeof ' + name); if (typeof v === 'string' && v !== 'undefined') found.push(name) } catch (e) { found.push(name + ': ' + e) }
+  }
+}
+return [found, seen.size > 300]`, "")
+	if err != nil || got != "[[],true]" {
+		t.Error(got, err)
 	}
 }
 
@@ -308,8 +339,15 @@ func liar(kind string) {
 				env = append(env, v)
 			}
 		}
-		open, _ := os.ReadDir("/proc/self/fd")
-		b, _ := json.Marshal([]any{env, len(files), filepath.Base(dir)[:18], len(open)})
+		open := []string{}
+		fds, _ := os.ReadDir("/proc/self/fd")
+		for _, fd := range fds { // Go's runtime reads the limits of its cgroup
+			to, _ := os.Readlink("/proc/self/fd/" + fd.Name())
+			if strings.HasPrefix(to, "/") && !strings.HasPrefix(to, "/sys/fs/cgroup/") && !strings.HasPrefix(to, "/proc/") {
+				open = append(open, to)
+			}
+		}
+		b, _ := json.Marshal([]any{env, len(files), filepath.Base(dir)[:18], open})
 		fmt.Printf("{\"kind\":\"done\",\"value\":%s}\n", b)
 	case "garbage":
 		fmt.Println("hello")
@@ -367,15 +405,7 @@ func TestTheEngineGetsNothing(t *testing.T) {
 	}
 	defer f.Close()
 	got, err := run(t, script.Runner{Command: []string{os.Args[0], "liar", "surroundings"}}, "", "")
-	want := `[null,0,"onlybash-workflow-",0]`
-	if runtime.GOOS == "linux" { // the three pipes, the folder that is read, and Go's poller
-		want = `[null,0,"onlybash-workflow-",`
-	}
-	if err != nil || !strings.HasPrefix(got, want) {
-		t.Fatal(got, err)
-	}
-	var all []any
-	if err := json.Unmarshal([]byte(got), &all); err != nil || runtime.GOOS == "linux" && all[3].(float64) > 6 {
+	if want := `[null,0,"onlybash-workflow-",[]]`; err != nil || got != want {
 		t.Error(got, err)
 	}
 }

@@ -40,6 +40,9 @@ sessions along.
 
 - **It gets nothing:** an empty environment, an empty folder, and no open file but the three pipes. The script finds no file, network,
   process or Go object. goja's parser would open the file that a `sourceMappingURL` names; that is off.
+- **Raw memory is taken away:** no `ArrayBuffer`, `DataView` or typed arrays (`Uint8Array`…). Both critical holes known in goja were there.
+- **It is not a sandbox against a hole in goja.** The process has the rights of the person who runs OnlyBash. That is why a script needs an
+  approval before it runs.
 - **It can say six things**, a line of JSON each: start an agent, phase, log, idle, done, error. The daemon checks the kind, order,
   number and length of each and ends an engine that breaks a rule.
 - **Time:** 30 seconds of computing without waiting for an agent. The engine says when it is idle, and the clock stops only if no
@@ -51,6 +54,13 @@ sessions along.
 - At most 4 scripts at once in a daemon.
 
 Another program could take the engine's place, as only the messages (`messages.go`) tie the two together.
+
+## Which goja
+
+goja has no releases. `d06156346660` is on its default branch, of 2026-12-12: the version that
+[GHSA-99v7-w4pm-qq65](https://github.com/dop251/goja/security/advisories/GHSA-99v7-w4pm-qq65) (32-bit programs only) names as fixed. It
+also has the fix of [GHSA-943p-h5rg-xv8p](https://github.com/dop251/goja/security/advisories/GHSA-943p-h5rg-xv8p), with which a script could
+write anywhere in memory. Older ones stay listed as vulnerable; nothing newer (looked at on 2026-12-25) is needed here.
 
 ## What it costs
 

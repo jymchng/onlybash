@@ -21,6 +21,7 @@ import (
 	"github.com/dop251/goja"
 	"github.com/dop251/goja/parser"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/workflow/script"
 )
 
@@ -302,5 +303,5 @@ func syntaxProblem(src string, err error) error {
 	if strings.Contains(shown, "import") {
 		text += "; a workflow cannot load modules"
 	}
-	return fmt.Errorf("%s\n  line %d: %s", text, line, cut(shown))
+	return errs.Errorf("%s\n  line %d: %s", text, line, cut(shown))
 }
