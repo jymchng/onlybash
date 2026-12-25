@@ -1,0 +1,17 @@
+onlybash: The running daemon does not have this terminal's NODE_EXTRA_CA_CERTS, and it is the daemon that makes the requests. To give it these: onlybash restart. To have them at every start, put them under "env" in /data/workspace/wt/tmp-real181/run/home/.onlybash/settings.json
+All conversations, the last 7 days
+  Total                                    unknown  267.1k tokens
+
+By day
+  2026-12-25                               unknown  267.1k tokens
+
+By project
+  /data/workspace/wt/tmp-real181/run/proj  unknown  267.1k tokens
+
+By model
+  gpt-6-luna                               unknown  267.1k tokens
+
+Estimated from token counts and the prices in effect at the time.
+Deleted conversations count.
+Runs with --no-session-persistence do not.
+Unknown: the model had no price; set modelPricing.

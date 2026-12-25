@@ -1,0 +1,34 @@
+[38;5;42m●[39m Workflow "colours" finished · 2 agents · 7s · /workflows shows it
+
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mred
+  blue was blocked by auto mode.
+
+[38;5;245m✻ Cogitating for 1s · 9.4k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/rewind [49m
+[38;5;245m  ⎿  Choose a prompt with /rewind <n>: go back to before it, with or without the files, or have the[39m
+     [38;5;245mmessages from it on, or before it, summarized:[39m
+     [38;5;245m 1. What is 17 times 23? Answer with the number only.[39m
+     [38;5;245m 2. test_calc.py fails. Fix calc.py and run the test. · 3 files +1 -1[39m
+     [38;5;245m 3. Do the three steps in SETUP.md. Read it, then call bash for…[39m
+     [38;5;245m 4. Start one subagent whose only task is to run 'wc -l test_ca…[39m
+     [38;5;245m 5. Agent "Count test file lines" finished[39m
+     [38;5;245m 6. ultracode: a workflow named colours, two agents one after t…[39m
+     [38;5;245m 7. Workflow "colours" finished[39m
+
+[38;5;205m[48;5;236m❯ [39m@shapes.png Which shapes and colours do you see? One line, no tools. [49m
+
+  [38;5;245m⎿ [39m [38;5;245mNot read shapes.png (the image is too large to be made smaller here (9000×6000, 750.3KB))[39m
+
+[38;5;245mThought for 2s[39m
+
+[38;5;205m● [39mI can’t see the shapes or colours without opening the image.
+
+[38;5;245m✻ Brewed for 2s · 9.6k tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

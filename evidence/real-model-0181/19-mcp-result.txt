@@ -1,0 +1,34 @@
+
+❯ Which three words or numbers have your agents and the earlier turns produced: the product of 17
+  and 23, the line count, and the colour? One line.
+
+Thought for 2s
+
+● 391, 8, red
+
+✻ Brewed for 2s · 8.9k tokens
+
+❯ Use the parks tool to count the birds in Green Park.
+
+● parks - count_birds (MCP)(park: "Green Park")
+  ⎿  Running in the background (↓ to manage)
+Thought for 9s, used 1 tool
+
+● The bird count is still running.
+
+✻ Pondered for 9s · 19.9k tokens · 1 MCP call still running
+
+● MCP call "parks - count_birds" completed
+
+■ Interrupted, what should the Agent do?
+
+Thought for 1s
+
+● There are 47 birds in Green Park.
+
+✻ Brewed for 1s · 9.2k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /tasks
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
