@@ -150,7 +150,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
 | `--bg`, `--background`; `-n`, `--name` | Start in the background; name the session |
 | `--goal-max`, `--goal-flow` INTENT; `--goal-max-goals FILE`; `--skip-clarify` | Start a goal-max run (above) |
-| `--provider`, `--model` | Choose the provider and model for this conversation |
+| `--provider`, `--model` | Choose the provider and model for this conversation; `opus`, `best`, `opusplan` and the like are [short names](configuration.md#short-names-opus-best-opusplan) |
 | `--permission-mode` | `auto`, `manual` (`default`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` |
 | `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle. It asks only about what an `ask` rule names and before [dangerous removals](configuration.md#dangerous-removals). The command sandbox, if on, stays on |
 | `--allow-dangerously-skip-permissions` | Accepted for Claude Code compatibility; bypass mode is in the cycle by default |

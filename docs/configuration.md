@@ -732,6 +732,25 @@ the current ones from your provider's pricing page.
 A request is priced by the time it was sent. `onlybash config check` reports
 an entry that is not valid; until it is fixed the model has no known price.
 
+### Short names: `opus`, `best`, `opusplan`
+
+In `--model`, `/model`, the `model` setting and `ANTHROPIC_MODEL` you can write
+what Claude Code calls an alias:
+
+| Name | Model |
+| --- | --- |
+| `opus`, `sonnet`, `haiku`, `fable` | the newest one of that family that the provider lists; with the `anthropic` provider `ANTHROPIC_DEFAULT_OPUS_MODEL` and the like go first |
+| `best` | the same as `opus` |
+| `default` | what a new conversation starts with |
+| `opusplan` | `opus` while the mode is plan, `sonnet` in every other mode, changed as soon as the mode changes; `sonnet` for both when `opus` is not allowed |
+
+The name is looked up for each turn, so a conversation set to `opus` moves to a newer Opus when
+the provider lists it. A model whose own name is one of these goes before the
+alias, and a provider that lists no such model is sent the name as you wrote it. OnlyBash
+builds in no model names; they come from the provider's list, among those that
+[`availableModels`](#limiting-the-models-availablemodels) allows. `/model opus`
+shows the alias below the models it may stand for.
+
 ### Limiting the models: `availableModels`
 
 As in Claude Code, `"availableModels": ["team-*", "model-x"]` limits what
@@ -1182,7 +1201,7 @@ instructions](#scoped-instructions)).
 200,000 bytes, about 50,000 tokens or a quarter of a 200,000 token window. A smaller
 [`autoCompactTokens`](#context-output-cap-prompt-caching-compaction) lowers that to a
 quarter of its window, but not below 48 KiB, and a run with `max_tokens` to its input
-budget. For a model with a small window, set `autoCompactTokens`. When there is not
+budget. For a model with a small window that the provider's list does not name, set `autoCompactTokens`. When there is not
 enough room, files up to 40,000 characters come before larger ones, and the most
 specific first; the one that no longer fits is cut, and the rest is left out. You are
 told so with the first message, on stderr with `-p`, and in `/memory` and `/status`,
@@ -1402,6 +1421,14 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
 
+When the provider's list of models says how large a model's context window is
+(Anthropic, OpenRouter and many gateways do), compaction starts at four fifths of
+it at the latest: at 160,000 tokens for a window of 200,000, whatever
+`autoCompactTokens` says. `/context` shows both numbers. A window below 32,000
+tokens, or one that is not known, changes nothing. `ONLYBASH_DISABLE_1M_CONTEXT=1`
+counts every window as 200,000 tokens at most. A model that the list calls
+retired is not offered.
+
 With `"compactMethod": "warm"` (or `ONLYBASH_COMPACT_METHOD=warm`; default
 `text`), automatic compaction sends the conversation exactly as the next turn
 would and asks for the summary at its end, so a provider with a prompt cache
@@ -1538,7 +1565,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Model request timeout | `5 minutes` (`API_TIMEOUT_MS`) |
 | Model request retries | `2` retries (`3` attempts) normally, `4` retries for failed response streams (`ONLYBASH_MAX_RETRIES`) |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
-| Auto-compaction threshold | `400000` tokens (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
+| Auto-compaction threshold | `400000` tokens, or four fifths of the model's window if that is less (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
 | Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; auto-memory notes `8 KiB` |
 | Emergency transcript input guard | `max_tokens / 4` bytes when `max_tokens` is set; disabled when unlimited |
 | `transcript` prune default | `32 KiB` |

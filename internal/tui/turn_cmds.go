@@ -165,9 +165,11 @@ func (m *model) contextCommand() {
 	side := []string{
 		firstNonEmptyStr(m.opts.Model, "model"),
 		fmt.Sprintf("%s/%s tokens (%d%%)", humanTokens(int64(m.ctxUsed)), windowLabel(limit), m.ctxUsed*100/limit),
-		"",
-		"Estimated tokens by category",
 	}
+	if size := int(m.status.last["context_window"]); size > 0 && m.ctxLimit > 0 {
+		side = append(side, "The model takes "+windowLabel(size)+"; summarized at "+windowLabel(limit))
+	}
+	side = append(side, "", "Estimated tokens by category")
 	known := 0
 	for _, p := range contextParts {
 		known += m.ctxParts[p.key]

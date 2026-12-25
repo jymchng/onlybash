@@ -54,6 +54,26 @@ func AutoCompactThreshold(flag ...*Settings) int {
 	return DefaultAutoCompactTokens
 }
 
+// CompactWithin is a threshold for a model whose context window has window
+// tokens, 0 when that is not known: a fifth is left for the answer and for what
+// tools return before the next look. A window too small for that is left to the
+// provider's refusal, as before.
+func CompactWithin(threshold, window int) int {
+	if threshold <= 0 || window < 32_000 {
+		return threshold
+	}
+	return min(threshold, window-window/5)
+}
+
+// KnownWindow is a model's context window as a run counts it:
+// ONLYBASH_DISABLE_1M_CONTEXT holds it at 200,000 tokens.
+func KnownWindow(window int) int {
+	if envvar.Truthy("ONLYBASH_DISABLE_1M_CONTEXT") {
+		return min(window, 200_000)
+	}
+	return window
+}
+
 // CompactWarm reports whether automatic compaction reuses the turn's request
 // (PRD-057): ONLYBASH_COMPACT_METHOD, else the compactMethod setting, is
 // "warm", and prompt caching is not turned off.

@@ -77,6 +77,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 				agent = *cfg.Agent
 			}
 			agent.Model = next
+			cfg.PlanModel = ""
 			cfg.Agent = &agent // the run's own; a compaction asks it too
 		}
 		*req = e.turnRequest(cfg, st, e.systemPrompt(cfg, st, e.now(cfg)))
