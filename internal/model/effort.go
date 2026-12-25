@@ -70,6 +70,26 @@ var (
 	nameSuffix = lazyregexp.New(`(?i)(-\d{8})?(\[1m\])?$`)
 )
 
+// AliasFamily is the Claude family that a model's alias stands for, "" for a
+// model's own name. plan is about opusplan, which is another model in plan mode.
+func AliasFamily(name string, plan bool) string {
+	switch name = strings.ToLower(name); name {
+	case "opus", "sonnet", "haiku", "fable":
+		return name
+	case "best":
+		return "opus"
+	case PlanAlias:
+		if plan {
+			return "opus"
+		}
+		return "sonnet"
+	}
+	return ""
+}
+
+// PlanAlias is the alias for opus in plan mode and sonnet in every other.
+const PlanAlias = "opusplan"
+
 // ClaudeVersion is the family of a Claude model and its version as major*100
 // + minor (opus, 406 for claude-opus-4-6), or "" for any other model.
 func ClaudeVersion(id string) (family string, version int) {

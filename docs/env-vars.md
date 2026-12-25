@@ -82,6 +82,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `DISABLE_COMPACT` | same name | no compaction at all, /compact included |
 | `ONLYBASH_AUTO_COMPACT_WINDOW` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | context window compaction works against, in tokens (400k, 1m …) |
 | `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE` | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | compact at this percentage of the window (1-100) |
+| `ONLYBASH_DISABLE_1M_CONTEXT` | `CLAUDE_CODE_DISABLE_1M_CONTEXT` | count a model's context window as 200,000 tokens at most, so that compaction starts before that |
 | `ONLYBASH_DISABLE_FILE_CHECKPOINTING` | `CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING` | take no file snapshots, so /rewind restores the conversation only (settings fileSnapshots) |
 | `ONLYBASH_DISABLE_AUTO_MEMORY` | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | disable loading and saving learned project notes |
 | `BASH_DEFAULT_TIMEOUT_MS` | same name | bash timeout when the model gives none (default 120000) |
@@ -259,7 +260,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS` | — headers are static (providers.NAME.headers) |
 | `CLAUDE_CODE_DEBUG_LOGS_DIR` | — see ONLYBASH_LOG_LEVEL and `onlybash logs` |
 | `CLAUDE_CODE_DEBUG_LOG_LEVEL` | — see ONLYBASH_LOG_LEVEL and `onlybash logs` |
-| `CLAUDE_CODE_DISABLE_1M_CONTEXT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_1M_CONTEXT` | ✅ `ONLYBASH_DISABLE_1M_CONTEXT`: count a model's context window as 200,000 tokens at most, so that compaction starts before that |
 | `CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_ADVISOR_TOOL` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -578,4 +579,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-77 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+78 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

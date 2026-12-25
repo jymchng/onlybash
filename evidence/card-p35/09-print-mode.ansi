@@ -1,7 +1,7 @@
 {"agents":[],"cwd":"/tmp/shop","mcp_servers":[],"model":"stand-in","permis
 {"message":{"content":[{"text":"The handler returns before it sets the session cookie, so the ne
-{"duration_api_ms":0,"duration_ms":386,"is_error":false,"modelUsage":{"stand-in":{"cacheCreation
-{"session_id":"ses_my2wi4us49c2a0a09561c959","suggestion":"run the tests again and fix what stil
+{"duration_api_ms":2,"duration_ms":590,"is_error":false,"modelUsage":{"stand-in":{"cacheCreation
+{"session_id":"ses_my2x78ko46e15a80a9dbf8bd","suggestion":"run the tests again and fix what stil
 $
 
 

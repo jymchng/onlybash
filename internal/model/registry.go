@@ -123,6 +123,9 @@ func parseModelList(raw []byte) (out []ModelInfo, isList bool, err error) {
 			ID            string `json:"id"`
 			ContextLength int    `json:"context_length"`
 			ContextWindow int    `json:"context_window"`
+			// Anthropic's; other lists may mean something else by the names.
+			MaxInput  any `json:"max_input_tokens"`
+			Lifecycle any `json:"lifecycle"`
 			// OpenRouter-style prices: USD per token, as strings.
 			Pricing      map[string]any  `json:"pricing"`
 			Architecture json.RawMessage `json:"architecture"`
@@ -144,7 +147,11 @@ func parseModelList(raw []byte) (out []ModelInfo, isList bool, err error) {
 		}
 	}
 	for _, d := range body.Data {
-		add(ModelInfo{ID: d.ID, ContextLength: max(d.ContextLength, d.ContextWindow), Pricing: perTokenPricing(d.Pricing), NoVision: noImageInput(d.Architecture, d.Capabilities)})
+		if d.Lifecycle == "retired" {
+			continue // a request for it fails
+		}
+		input, _ := d.MaxInput.(float64)
+		add(ModelInfo{ID: d.ID, ContextLength: max(d.ContextLength, d.ContextWindow, int(input)), Pricing: perTokenPricing(d.Pricing), NoVision: noImageInput(d.Architecture, d.Capabilities)})
 	}
 	for _, m := range body.Models {
 		add(ModelInfo{ID: strings.TrimPrefix(m.Name, "models/"), ContextLength: m.InputTokenLimit})

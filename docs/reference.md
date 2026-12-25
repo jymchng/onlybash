@@ -155,7 +155,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
 | `--bg`, `--background`; `-n`, `--name` | Start in the background; name the session |
 | `--goal-max`, `--goal-flow` INTENT; `--goal-max-goals FILE`; `--skip-clarify` | Start a goal-max run (above) |
-| `--provider`, `--model` | Choose the provider and model for this conversation |
+| `--provider`, `--model` | Choose the provider and model for this conversation; `opus`, `best`, `opusplan` and the like are [short names](configuration.md#short-names-opus-best-opusplan) |
 | `--permission-mode` | `auto`, `manual` (`default`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` |
 | `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle. It asks only about what an `ask` rule names and before [dangerous removals](configuration.md#dangerous-removals). The command sandbox, if on, stays on |
 | `--allow-dangerously-skip-permissions` | Accepted for Claude Code compatibility; bypass mode is in the cycle by default |
@@ -168,7 +168,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--append-subagent-system-prompt TEXT`, `--append-subagent-system-prompt-file FILE` | With `-p`: add text to the end of every subagent's system prompt, also of those that subagents start, but not of a copy of the conversation. One of the two |
 | `--betas LIST` | With `-p`: beta features for the `anthropic-beta` header, separated by commas, behind those of `ANTHROPIC_BETAS`. Only Anthropic-style APIs get them |
 | `--agents JSON` | Subagents for this conversation: `{"reviewer": {"description": "…", "prompt": "…", "tools": ["Read"]}}`, with the fields of [agent files](agents.md#from-the-command-line); with `-p` also the path of a JSON file |
-| `--autocompact auto\|TOKENS` | Compact this conversation at so many tokens: `200000`, `200k`, `1m`; a number from 100 to 1000 means thousands. `auto` is 400,000. Turns automatic compaction on and saves nothing. The managed settings and the [environment](configuration.md) go before it; `/autocompact` saves for later conversations and does not change this one |
+| `--autocompact auto\|TOKENS` | The window this conversation is compacted in, which starts 33,000 tokens earlier: `200000`, `200k`, `1m`; a number from 100 to 1000 means thousands. `auto` is 400,000. Turns automatic compaction on and saves nothing. The managed settings and the [environment](configuration.md) go before it; `/autocompact` saves for later conversations and does not change this one |
 | `--json-schema SCHEMA` | With `-p`: the result must match this JSON Schema object; the agent delivers it through a `structured_output` tool, JSON output adds `structured_output` |
 | `-d`, `--debug[=FILTER]` | Log every API call (`api`) and streamed event (`events`) to `~/.onlybash/debug/<time>.log`; the path is printed on stderr. `--debug=api` keeps one category, `--debug='!events'` drops one |
 | `--debug-file PATH` | Write the debug log to PATH (turns `--debug` on) |

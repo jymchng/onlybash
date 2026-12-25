@@ -171,8 +171,18 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 	}, true
 }
 
+type picturesKey struct{}
+
+// ShowPicture gives the model a picture with the result of the ExternalTool
+// whose Call has ctx.
+func ShowPicture(ctx context.Context, data []byte) {
+	if list, ok := ctx.Value(picturesKey{}).(*[][]byte); ok {
+		*list = append(*list, data)
+	}
+}
+
 // externalTool adapts an ExternalTool to the registry.
-func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
+func (e *EngineImpl) externalTool(cfg *Config, ws *Workspace, x ExternalTool) tool {
 	return tool{
 		schema: x.Schema,
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
@@ -180,7 +190,8 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 				return *r
 			}
 			asker := &serverAsker{server: x.Server, show: permissionPrompt(cfg)}
-			text, isError, err := asker.call(ctx, &x, raw)
+			var pictures [][]byte
+			text, isError, err := asker.call(context.WithValue(ctx, picturesKey{}, &pictures), &x, raw)
 			if err != nil {
 				return errorResult("%s: %v", x.Schema.Name, err)
 			}
@@ -192,6 +203,18 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 				res.Data["content"] = content
 			}
 			res.Data["server"] = x.Server
+			var shown []string
+			for _, data := range pictures[:min(len(pictures), maxSentImages)] {
+				ref, err := keepPicture(ws, data)
+				if err != nil {
+					shown = append(shown, "not shown: "+err.Error())
+					continue
+				}
+				res.images, shown = append(res.images, ref), append(shown, ref.String())
+			}
+			if shown != nil {
+				res.Data["images"] = shown
+			}
 			if asker.said != "" {
 				res.Data["question"] = asker.said
 			}

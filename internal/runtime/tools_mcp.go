@@ -52,7 +52,7 @@ func mcpOffered(cfg *Config, name string) bool {
 }
 
 // registerMCP offers cfg's on-demand tools through the mcp tool.
-func (e *EngineImpl) registerMCP(r *toolRegistry, cfg *Config) {
+func (e *EngineImpl) registerMCP(r *toolRegistry, cfg *Config, ws *Workspace) {
 	o := &onDemandTools{run: map[string]tool{}}
 	for _, x := range cfg.ExternalTools {
 		name := x.Schema.Name
@@ -60,7 +60,7 @@ func (e *EngineImpl) registerMCP(r *toolRegistry, cfg *Config) {
 			continue
 		}
 		o.list = append(o.list, x)
-		o.run[name] = checkedTool(e.externalTool(cfg, x))
+		o.run[name] = checkedTool(e.externalTool(cfg, ws, x))
 	}
 	if len(o.list) == 0 {
 		return

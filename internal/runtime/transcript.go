@@ -249,6 +249,11 @@ func (t *Transcript) markStopped() {
 		return
 	}
 	t.entries[i].Stopped = true
+	t.reencodeLocked(i)
+}
+
+// reencodeLocked notes that entry i is another than it was. Hold t.mu.
+func (t *Transcript) reencodeLocked(i int) {
 	enc := encodeEntry(t.entries[i])
 	t.entryBytes += len(enc) - len(t.entryJSON[i])
 	t.entryJSON[i] = enc

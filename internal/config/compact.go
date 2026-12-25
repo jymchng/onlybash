@@ -8,12 +8,12 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 )
 
-// DefaultAutoCompactTokens is the context size at which a conversation is
-// summarised when no setting names another.
+// DefaultAutoCompactTokens is the window that a conversation is summarised in
+// when no setting names another.
 const DefaultAutoCompactTokens = 400_000
 
-// AutoCompactThreshold is the context size, in tokens, at which a
-// conversation is compacted; 0 means auto-compaction is off.
+// AutoCompactThreshold is the window, in tokens, that a conversation is
+// compacted in; 0 means auto-compaction is off. CompactAt says when it starts.
 //
 // It reads the settings files on every call, so `/autocompact` and
 // `onlybash config set autoCompact…` reach a running daemon without a
@@ -52,6 +52,44 @@ func AutoCompactThreshold(flag ...*Settings) int {
 		return st.AutoCompactTokens
 	}
 	return DefaultAutoCompactTokens
+}
+
+// compactRoom is what is left of a window when compaction starts, as in Claude
+// Code, whose documentation names 367,000 of 400,000 tokens and 967,000 of 1,000,000.
+const compactRoom = 33_000
+
+// CompactAt is the context size at which a run compacts. window is what
+// AutoCompactThreshold says, 0 for never; model is the model's own context window, 0 when
+// that is not known, and the smaller of the two counts. A small window leaves a
+// fifth. ONLYBASH_AUTOCOMPACT_TOKENS and the percentage name the size itself,
+// which only the model's window lowers.
+func CompactAt(window, model int) int {
+	room := func(w int) int { return w - min(compactRoom, w/5) }
+	if model < 32_000 { // too small for that: the provider's refusal decides
+		model = 0
+	}
+	pct, share := envvar.Int("ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE")
+	exact := share && pct > 0 && pct <= 100 || strings.TrimSpace(os.Getenv("ONLYBASH_AUTOCOMPACT_TOKENS")) != ""
+	switch {
+	case window <= 0:
+		return 0
+	case exact && model == 0:
+		return window
+	case exact:
+		return min(window, room(model))
+	case model > 0:
+		window = min(window, model)
+	}
+	return room(window)
+}
+
+// KnownWindow is a model's context window as a run counts it:
+// ONLYBASH_DISABLE_1M_CONTEXT holds it at 200,000 tokens.
+func KnownWindow(window int) int {
+	if envvar.Truthy("ONLYBASH_DISABLE_1M_CONTEXT") {
+		return min(window, 200_000)
+	}
+	return window
 }
 
 // CompactWarm reports whether automatic compaction reuses the turn's request

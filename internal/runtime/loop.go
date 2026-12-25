@@ -432,6 +432,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if len(files) > 0 {
 		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
+	for i, ref := range cfg.Images {
+		if ref.From != "" {
+			prompt += fmt.Sprintf("\n[Pasted image %d is %s]", i+1, ref)
+		}
+	}
 	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: append(slices.Clip(cfg.Images), pictures...), Timestamp: now(), TaskID: taskID, Style: st.styleMark}
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
@@ -1609,6 +1614,9 @@ func agentProvider(cfg *Config) string {
 func agentModel(cfg *Config) string {
 	if cfg.Agent == nil {
 		return ""
+	}
+	if cfg.PlanModel != "" && effectiveMode(cfg) == core.PermPlan {
+		return cfg.PlanModel
 	}
 	return cfg.Agent.Model
 }

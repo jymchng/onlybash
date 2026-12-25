@@ -117,6 +117,7 @@ var Vars = []Var{
 	{"DISABLE_COMPACT", "DISABLE_COMPACT", "no compaction at all, /compact included"},
 	{"ONLYBASH_AUTO_COMPACT_WINDOW", "CLAUDE_CODE_AUTO_COMPACT_WINDOW", "context window compaction works against, in tokens (400k, 1m …)"},
 	{"ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE", "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "compact at this percentage of the window (1-100)"},
+	{"ONLYBASH_DISABLE_1M_CONTEXT", "CLAUDE_CODE_DISABLE_1M_CONTEXT", "count a model's context window as 200,000 tokens at most, so that compaction starts before that"},
 	{"ONLYBASH_DISABLE_FILE_CHECKPOINTING", "CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING", "take no file snapshots, so /rewind restores the conversation only (settings fileSnapshots)"},
 	{"ONLYBASH_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "disable loading and saving learned project notes"},
 

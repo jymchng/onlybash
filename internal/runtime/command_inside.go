@@ -1,11 +1,16 @@
 package runtime
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
+)
 
 // This file finds the commands that a line runs through other programs: sudo,
 // env, xargs, find -exec, sh -c and the like. Only what refuses or asks looks
 // here (deny and ask rules, a hook's if, the guard of a worktree). An allow
-// rule must not: Bash(rm *) is no yes to sudo rm.
+// rule must not: Bash(rm *) is no yes to sudo rm. It sees through the few
+// that withoutWrappers takes off.
 
 // runner is a program that runs the command in its arguments.
 type runner struct {
@@ -240,4 +245,42 @@ func splitString(env runner, args []shellWord) string {
 		}
 	}
 	return ""
+}
+
+// allowedWrapper is what an allow rule looks past, as Claude Code's
+// documentation lists it, written so that every shell reads it alike. time
+// takes no other option: with -o it writes a file.
+var allowedWrapper = lazyregexp.New(`^(?:timeout(?:[ \t]+(?:--foreground|--preserve-status|--verbose|-v|(?:-k|-s|--signal|--kill-after)[ \t]+\w+|-[ks]\w+|--(?:signal|kill-after)=\w+))*[ \t]+[0-9.]+[smhd]?|time(?:[ \t]+-p)?|nice(?:[ \t]+-n[ \t]*-?[0-9]+|[ \t]+-[0-9]+|[ \t]+--adjustment=-?[0-9]+)?|nohup|builtin|noglob|command(?:[ \t]+-p)?|stdbuf(?:[ \t]+-[ioe][ \t]*\w+|[ \t]+--(?:input|output|error)=\w+)+)[ \t]+`)
+
+var (
+	leadingAssignment = lazyregexp.New(`^([A-Za-z_][A-Za-z0-9_]*)=([^ \t]*)[ \t]+`)
+	xargsProgram      = lazyregexp.New(`^xargs[ \t]+([a-z0-9]+)(?:[ \t]|$)`)
+)
+
+// withoutWrappers is the command that an allow rule may be about when known
+// harmless variables, wrappers or xargs stand before it, or "". Behind xargs
+// there are only programs that read whatever words it adds.
+func withoutWrappers(cmd string) string {
+	rest := cmd
+	for {
+		m := leadingAssignment.FindStringSubmatch(rest)
+		if m == nil || !safeAssignment(m[1], m[2]) {
+			break
+		}
+		rest = rest[len(m[0]):]
+	}
+	for {
+		w := allowedWrapper.FindStringSubmatch(rest)
+		if w == nil {
+			break
+		}
+		rest = rest[len(w[0]):]
+	}
+	if m := xargsProgram.FindStringSubmatch(rest); m != nil && strings.Contains(harmlessPrograms, " "+m[1]+" ") {
+		rest = strings.TrimLeft(strings.TrimPrefix(rest, "xargs"), " \t")
+	}
+	if rest == cmd || strings.HasPrefix(rest, "-") {
+		return ""
+	}
+	return rest
 }

@@ -26,7 +26,7 @@ Thought for 0s
 ✻ Noodled for 0s · 1.0k tokens · <$0.01
 
 ※ recap: The login test failed on a missing cookie. The cookie is set now and the tests pass; the
-change is not committed yet.
+  change is not committed yet.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ run the tests again and fix what still fails
 ────────────────────────────────────────────────────────────────────────────────────────────────────

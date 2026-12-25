@@ -26,7 +26,7 @@
 [38;5;245m✻ Noodled for 0s · 1.0k tokens · <$0.01[39m
 
 [38;5;245m※ recap: The login test failed on a missing cookie. The cookie is set now and the tests pass; the[39m
-[38;5;245mchange is not committed yet.[39m
+  [38;5;245mchange is not committed yet.[39m
 [38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
 [39m❯ [7mr[0m[38;5;240mun the tests again and fix what still fails[39m
 [38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────

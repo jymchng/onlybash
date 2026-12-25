@@ -260,6 +260,9 @@ type Config struct {
 	NoBypass, NoAuto bool
 	// Judge reads calls before auto mode runs them (auto_judge.go).
 	Judge *Judge
+	// PlanModel is asked in place of Agent.Model while the mode is plan
+	// (opusplan), "" for the same model in every mode.
+	PlanModel string
 	// ContextWindow is the model's in tokens, 0 when the provider did not say.
 	ContextWindow int
 	// NoPrompts is permissions.denyInsteadOfPrompting: what would ask is

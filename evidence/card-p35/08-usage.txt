@@ -1,6 +1,6 @@
 
 ※ recap: The login test failed on a missing cookie. The cookie is set now and the tests pass; the
-change is not committed yet.
+  change is not committed yet.
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
   Settings   Status   Config   Usage   Stats
 
@@ -11,7 +11,7 @@ change is not committed yet.
   Session
   Estimated cost:         $0.0405
   Total duration (API):   1s
-  Total duration (wall):  3m 59s
+  Total duration (wall):  4m 0s
   Turns:                  3
   Usage:                  3.1k tokens
   Prompt cache:           91% read from cache · 33.0k read · 0 written

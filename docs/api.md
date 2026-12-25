@@ -996,7 +996,8 @@ names it in `output_path`; the `view_image` tool may open that folder, read-only
 
 The `view_image` tool shows the model a picture, a PDF file or a notebook. Its transcript entry, like that
 of a prompt with pasted pictures, has
-`images: [{"sha256","media_type","width","height","bytes"}]`, with `pages` for a whole PDF file (`application/pdf`); the bytes are in
+`images: [{"sha256","media_type","width","height","bytes"}]`, with `pages` for a whole PDF file (`application/pdf`), `from` for one that was made smaller (what it was, in words) and `refused` for one that
+the provider would not take for its size, which is not sent again; the bytes are in
 `images/<sha256>` in the session's state folder, never in the transcript or in
 events.
 
