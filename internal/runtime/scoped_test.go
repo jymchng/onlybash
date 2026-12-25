@@ -15,6 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // scopedRun prepares a run in a project with these files.
@@ -168,5 +169,57 @@ func TestScopedInstructionsLimit(t *testing.T) {
 	}
 	if strings.Contains(run.script.requests[0].System, "Scoped instructions") {
 		t.Error("instructionIndex: false lists them")
+	}
+}
+
+// A skill with paths is named when a file they match is used, once, and never
+// in the list of the tool.
+func TestSkillPaths(t *testing.T) {
+	run := scopedRun(t, map[string]string{"a.go": "", "a.ts": "", "docs/a.md": ""},
+		toolTurn(bashCall("1", "cat a.ts")),
+		toolTurn(bashCall("2", "cat docs/a.md a.go"), bashCall("3", "head a.go")),
+		toolTurn(model.ToolCall{ID: "4", Name: "skill", Arguments: `{"name":"gofix"}`}),
+		done())
+	dir := t.TempDir()
+	add := func(name, paths, text string) {
+		p := filepath.Join(dir, name, "SKILL.md")
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("---\ndescription: "+text+"\npaths: "+paths+"\n---\nTEXT"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sk, err := skills.Load(filepath.Dir(p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		run.cfg.Skills = append(run.cfg.Skills, *sk)
+	}
+	run.cfg.SkillsDir = run.cfg.MemoryIndex.Dir
+	add("gofix", `"*.{go,mod}, x"`, "Fixes Go.")
+	add("pages", `["docs/**"]`, strings.Repeat("p", 1000))
+	for i := range 9 {
+		add(fmt.Sprintf("big%d", i), "docs/*.md", strings.Repeat("b", 1000))
+	}
+	got := run.next(t)
+	if strings.Contains(got[0], "project_skills") {
+		t.Errorf("no path matches: %s", got[0])
+	}
+	both := got[1] + got[2]
+	if strings.Count(both, "- gofix: Fixes Go.") != 1 || strings.Count(both, "- pages:") != 1 || !strings.Contains(both, "No room in this result for") {
+		t.Errorf("%s", both)
+	}
+	if n := len(got[1]); n > 9000 {
+		t.Errorf("%d bytes", n)
+	}
+	if !strings.Contains(got[3], "TEXT") {
+		t.Errorf("not loaded: %s", got[3])
+	}
+	for _, r := range run.script.requests {
+		for _, tool := range r.Tools {
+			if tool.Name == "skill" && strings.Contains(tool.Description, "gofix") {
+				t.Error("it is in the list")
+			}
+		}
 	}
 }

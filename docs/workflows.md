@@ -49,8 +49,21 @@ Its agents work in the conversation's permission mode, with its rules; a script 
 
 ## Watching and stopping
 
-`/workflows` lists the runs. Enter opens a run (its phases with their agents), a phase, and an agent with its prompt and result. `x` stops
-the run or the selected agent. The footer counts what runs.
+`/workflows` lists the runs. Enter opens a run (its phases with their agents), a phase, and an agent with its prompt and result. The
+footer counts what runs.
+
+| Key | |
+|---|---|
+| `x` | stops the run, or the selected agent: the script gets `null` for it |
+| `p` | pauses the run: its working agents stop. `p` again goes on, also for a run that failed or was stopped |
+| `r` | has the selected running agent start again from its prompt, at most five times. Files that it changed stay changed |
+| `f` | shows only the agents of one state, then of the next |
+| `s` | saves the run's script as `/NAME`, for the project or for yourself; tab switches. It is not written through symbolic links |
+
+**Going on** repeats the script with the answers there are: an agent that finished is not asked again and costs nothing. From the first
+call that differs on, because you changed the script or an agent answered something else, all agents work again; so does one that failed
+or was stopped. You can also ask for it in the conversation, after a restart of OnlyBash too: each run keeps its script and its answers with
+the conversation (`script_path`, `run_id`), and the model may start an edited copy.
 
 A run also ends
 
@@ -67,5 +80,6 @@ A run also ends
 seconds of computing without waiting for an agent, 512 MB. `"disableWorkflows": true` in the settings, or `ONLYBASH_DISABLE_WORKFLOWS=1`,
 switches workflows off.
 
-Not there yet: saving a run as a file, pausing and resuming, workflows of plugins. [PRD-081](prds/081-workflow-scripts.md) has the reasons
+Not there yet: workflows of plugins, and restarting an agent by itself when it falls silent: the request to its model is repeated instead
+(so `stallMs` has no effect). [PRD-081](prds/081-workflow-scripts.md) has the reasons
 and what the engine may and may not do.

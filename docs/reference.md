@@ -345,7 +345,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `session_status` | `action` (`status`, `output`, `stop`, `list`, `hosts`), `session_id`, `limit` | Look at or stop a session it started; list the hosts |
 | `reminder` | `action*` (`create`, `list`, `delete`, `next`, `stop`), `prompt`, `in_seconds`, `every_seconds`, `at`, `daily`, `weekly`, `id`, `reason` | Come back to something later while the conversation is open; `/loop` uses it ([tui.md](tui.md#repeating-a-prompt)) |
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
-| `workflow` | `name` or `script`, `args` | Run a [workflow](workflows.md): a script that starts agents. Not offered to subagents |
+| `workflow` | `name`, `script` or `scriptPath`; `args`, `resumeFromRunId` | Run a [workflow](workflows.md): a script that starts agents. Not offered to subagents |
 | `ask_user_question` | `questions*` (1–4, each with `question`, `header`, `options`, `multiSelect`) | Ask the user multiple-choice questions (interactive sessions) |
 | `enter_plan_mode` | none | Turn plan mode on before a larger change; the main agent only |
 | `enter_worktree` | `name` or `path` | Go on in a [git worktree](#worktrees), a new one or one that exists; the main agent only |
@@ -364,7 +364,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 
 Which tools a run gets depends on the session: `ask_user_question`,
 `enter_plan_mode` and `exit_plan_mode` only when someone is watching, `skill` only when skills
-exist, `finish` only in guided mode, the shell tools only with a shell
+exist or [folders below](skills-and-mcp.md#skills-of-folders-below) may have some, `finish` only in guided mode, the shell tools only with a shell
 registry. The permission mode decides which calls need approval
 ([configuration.md](configuration.md)).
 

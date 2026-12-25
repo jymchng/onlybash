@@ -646,8 +646,8 @@ func (c *Client) CopyTranscript(ctx context.Context, from, to string, entries []
 	if err != nil {
 		return err
 	}
-	if len(src.SkillHooks) > 0 {
-		body["images_from"] = from // the hooks of its skills go on in the copy
+	if len(src.SkillHooks)+len(src.SkillFolders) > 0 {
+		body["images_from"] = from // its skills and their hooks go on in the copy
 	}
 	return c.PutTranscript(ctx, to, body)
 }
@@ -799,9 +799,9 @@ type MCPList struct {
 
 // ListSkills returns the skills runs get for projectDir ("" = none; the
 // server honours it only as the per-user daemon).
-func (c *Client) ListSkills(ctx context.Context, projectDir string) (*SkillList, error) {
+func (c *Client) ListSkills(ctx context.Context, projectDir, session string) (*SkillList, error) {
 	var out SkillList
-	if err := c.do(ctx, "GET", "/v1/skills?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
+	if err := c.do(ctx, "GET", "/v1/skills?project_dir="+url.QueryEscape(projectDir)+"&session_id="+url.QueryEscape(session), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

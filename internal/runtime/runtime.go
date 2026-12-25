@@ -71,6 +71,9 @@ type Config struct {
 	Workflows   []saved.Workflow
 	NoWorkflows bool
 	WorkflowsIn string
+	// SaveWorkflowsIn are the project's and the person's folder for a script
+	// that the person saves; "" for none.
+	SaveWorkflowsIn [2]string
 	// meter is this run's (set by Run).
 	meter *BudgetMeter
 	// RepeatNotice lists the counts of identical tool calls in a row at which
@@ -128,6 +131,11 @@ type Config struct {
 	SkillUsed func(name string)
 	// Skills are the agent skills this run may load (see internal/skills).
 	Skills []skills.Skill
+	// SkillsBelow are those of the folders between the start folder and the
+	// file at path, which the conversation has from then on; for "" all that it
+	// has. SkillsDir is the folder that a skill's paths are relative to.
+	SkillsBelow func(ctx context.Context, path string) []skills.Skill
+	SkillsDir   string
 	// ProjectTrusted says that the person trusts the folder the project's
 	// skills came with; without it no command in them runs. NoSkillCommands
 	// (settings "disableSkillShellExecution") runs none in any skill.

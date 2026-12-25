@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -52,13 +53,19 @@ const maxSkillListing = 16000
 
 // skillTool loads skills on demand.
 func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) (tool, bool) {
-	var listed []skills.Skill
+	// Skills for some files only are named when one is used: the list stays as
+	// it is for the whole conversation, and so does the provider's cache.
+	var listed, later []skills.Skill
 	for _, s := range cfg.Skills {
-		if s.ListedToModel() {
+		switch {
+		case !s.ListedToModel():
+		case s.Folder != "" || s.Paths != "":
+			later = append(later, s)
+		default:
 			listed = append(listed, s)
 		}
 	}
-	if len(listed) == 0 {
+	if len(listed)+len(later) == 0 && cfg.SkillsBelow == nil {
 		return tool{}, false
 	}
 	var b strings.Builder
@@ -71,6 +78,9 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 			break
 		}
 		b.WriteString(line)
+	}
+	if len(listed) == 0 {
+		b.WriteString("None yet: the result of a command names those for the files it uses.\n")
 	}
 	return tool{
 		schema: model.ToolSchema{
@@ -94,6 +104,14 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 			}
 			if err := decodeArgs(raw, &args); err != nil {
 				return errorResult("%v", err)
+			}
+			listed := slices.Concat(listed, later)
+			if cfg.SkillsBelow != nil {
+				for _, s := range cfg.SkillsBelow(ctx, "") {
+					if _, dup := skills.Find(listed, s.Name); !dup && s.ListedToModel() {
+						listed = append(listed, s)
+					}
+				}
 			}
 			sk, ok := skills.Find(listed, strings.TrimPrefix(strings.TrimSpace(args.Name), "/"))
 			if !ok {
@@ -197,7 +215,7 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		return cfg.Prompt, nil
 	}
 	if sk.Workflow {
-		text, err := e.typedWorkflow(ctx, cfg, sk.Name, args)
+		text, err := e.typedWorkflow(ctx, cfg, ws, sk.Name, args)
 		if err != nil {
 			return "", errs.Errorf("/%s: %w", sk.Name, err)
 		}

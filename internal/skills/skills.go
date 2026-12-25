@@ -13,7 +13,8 @@
 //	<folder>/.claude/skills/<name>/SKILL.md     project, shared with Claude Code
 //
 // where <folder> is the project directory and every folder above it up to
-// the top of its repository, the nearest first. A command is the older form,
+// the top of its repository, the nearest first; and later in the folders
+// below it whose files are used (see Below). A command is the older form,
 // one Markdown file: commands/<name>.md in the same places, or
 // commands/<folder>/<name>.md for /<folder>:<name>. A name found twice keeps
 // its first, higher-precedence definition; a skill goes before a command.
@@ -45,7 +46,9 @@ const (
 	MaxDescriptionLen = 1024
 	// MaxListed bounds description and when_to_use together, as in Claude Code.
 	MaxListed = 1536
-	maxPaths  = 512
+	maxPaths  = 4096
+	// shownPaths bounds them in a list.
+	shownPaths = 512
 	// MaxBodyBytes bounds a skill body loaded into context.
 	MaxBodyBytes = 256 << 10
 	// maxDocument bounds a SKILL.md or command file.
@@ -88,9 +91,12 @@ type Skill struct {
 	// Model and Effort count for the turn in which a person types /<name>.
 	Model  string `json:"model,omitempty"`
 	Effort string `json:"effort,omitempty"`
-	// Paths are the files the skill is for. The model reads them with the
-	// description; nothing matches them.
+	// Paths are the files the skill is for: the model hears of it when one of
+	// them is used.
 	Paths string `json:"paths,omitempty"`
+	// Folder is the folder below the start directory, a slash path, whose
+	// skill it is (see Below).
+	Folder string `json:"folder,omitempty"`
 	// Hooks is the frontmatter's hooks as JSON; HooksError says why it cannot
 	// be read. A plugin's skill has none.
 	Hooks      json.RawMessage `json:"-"`
@@ -180,11 +186,7 @@ func Discover(roots []Root) (found []Skill, problems []error) {
 		problems = append(problems, bad...)
 		for _, sk := range list {
 			for _, m := range sk.Misread {
-				file := sk.File
-				if file == "" {
-					file = filepath.Join(sk.Dir, FileName)
-				}
-				problems = append(problems, errs.Errorf("%s: %s", file, m))
+				problems = append(problems, errs.Errorf("%s: %s", sk.ID(), m))
 			}
 			if !seen[sk.Name] {
 				seen[sk.Name] = true
@@ -195,6 +197,33 @@ func Discover(roots []Root) (found []Skill, problems []error) {
 	}
 	sort.SliceStable(found, func(i, j int) bool { return found[i].Name < found[j].Name })
 	return found, problems
+}
+
+// Below are the skills of a folder below start, a slash path. One whose name
+// is known already gets the folder before it, "apps/web:deploy", and what
+// overrides say of either name counts.
+func Below(start, folder string, known []Skill, overrides map[string]string) ([]Skill, []error) {
+	dir := filepath.Join(start, filepath.FromSlash(folder))
+	found, problems := Discover([]Root{
+		{Dir: filepath.Join(dir, ".onlybash", "skills"), Scope: ScopeProject, Top: start},
+		{Dir: filepath.Join(dir, ".claude", "skills"), Scope: ScopeProject, Top: start},
+	})
+	found = ApplyOverrides(found, overrides)
+	for i := range found {
+		found[i].Folder = folder
+		if _, dup := Find(known, found[i].Name); dup {
+			found[i].Name = folder + ":" + found[i].Name
+		}
+	}
+	return ApplyOverrides(found, overrides), problems
+}
+
+// ID is the file that holds the skill.
+func (s *Skill) ID() string {
+	if s.File != "" {
+		return s.File
+	}
+	return filepath.Join(s.Dir, FileName)
 }
 
 func (r Root) skills() (found []Skill, problems []error) {

@@ -84,7 +84,7 @@ func promptRuleStyle(o *Options, st *styles) style {
 // reloadSkillsCommand runs /reload-skills: fetch the skills again and say
 // how many there are and what changed.
 func (m *model) reloadSkillsCommand() tea.Cmd {
-	c, dir := m.opts.Client, projectDir(&m.opts)
+	c, dir, session := m.opts.Client, projectDir(&m.opts), m.sessionID
 	if c == nil {
 		m.sessionReply("/reload-skills", "No server to ask.", true)
 		return nil
@@ -96,7 +96,7 @@ func (m *model) reloadSkillsCommand() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		list, err := c.ListSkills(ctx, dir)
+		list, err := c.ListSkills(ctx, dir, session)
 		return skillsReloadedMsg{list: list, err: err, before: before}
 	}
 }

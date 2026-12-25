@@ -63,8 +63,10 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
   without the provider's cache.
 - `effort` is `low`, `medium`, `high`, `xhigh` or `max`, for the rest of the turn.
   `ONLYBASH_EFFORT_LEVEL` goes before it.
-- `paths` stands behind the description, as `[for files: docs/**]`. OnlyBash does not
-  match it: the model is told from the start what the skill is for, and decides.
+- `paths` keeps the skill out of the list that the model has from the start. It hears of
+  the skill with the result of the first command that names a file they match. They are
+  patterns as in [rules](configuration.md#scoped-instructions), relative to the folder
+  you start in. You can type `/name` at any time.
 - A field that does nothing here (`shell`, `metadata`,
   `license`, a misspelt one) is named in `/skills` under the skill it belongs to.
 
@@ -150,7 +152,7 @@ first):
 
 `<folder>` is the folder you start in and, in a git repository, every folder
 above it up to the top of the repository; the nearest wins. Folders further
-down are not searched. Starting in a repository asks once whether you trust it
+down come [later](#skills-of-folders-below). Starting in a repository asks once whether you trust it
 ([PRD-070](prds/070-folder-trust.md)), and the answer covers its skills and
 commands in all these folders; there is no question about each of them, and
 `-p` does not ask. If your home folder is itself a git repository, a project in
@@ -161,6 +163,26 @@ it and say why. That is a header that does not end, an empty file, a name with
 other characters than letters, digits, `.`, `_` and `-` (skills: lowercase
 letters, digits and hyphens), or a link that leads out of the project to a file
 without a `description`.
+
+#### Skills of folders below
+
+Skills in `.claude/skills` and `.onlybash/skills` of a folder below the one you start in
+are not there at first. The first `bash` command that names a file in that folder, or
+`view_image`, brings them: the model reads their names and descriptions with the result,
+the `/` menu shows them, and they stay for the rest of the conversation. The list that the
+model has from the start does not change, so the provider's cache stays valid.
+
+- When the name is taken, the skill has its folder before it: `/apps/web:deploy` next to
+  the `/deploy` of the project. `deploy` in `skillOverrides` and `Skill(deploy)` in a deny
+  rule count for both.
+- Only in a repository that you trust, and not in folders that git ignores, in other
+  repositories, `node_modules`, `vendor`, `third_party` or dot folders.
+- Not while the [sandbox](configuration.md#command-sandbox) is on, as in Claude Code: start in the
+  folder itself then.
+- One result names at most 8,000 bytes of skills and says how many had no room.
+- `commands` folders below are not read. The `hooks` of such a skill run from your next
+  message on.
+- Files that a script opens by itself are not seen.
 
 **Names of built-in commands.** As in Claude Code, a skill or command of yours
 replaces the built-in one of the same name in the TUI: with
@@ -174,11 +196,7 @@ to get the built-in one back. When the command is the project's, the menu says
   `/rewind`, runs yours too. In Claude Code it still runs the built-in one.
 - With the same skill in two folders of a repository, only the nearest is
   offered. Claude Code also offers the others, as `/apps/web:deploy`.
-- Skills in folders below the one you start in are not picked up later, and a
-  worktree does not fall back to the main checkout's skills.
-- `paths` is shown to the model and hides nothing. Claude Code offers such a skill
-  only once a matching file is worked on; OnlyBash has no file tools that would tell,
-  and a list that changes in a conversation costs the provider's cache.
+- A worktree does not fall back to the main checkout's skills.
 - Text in an argument that looks like a variable stays text.
 - A header that does not end is an error. Claude Code loads the text without
   the fields, so a `disable-model-invocation` in it would be lost.
@@ -619,6 +637,7 @@ are checked, then the token is stored as above.
 onlybash mcp add files npx -y @modelcontextprotocol/server-filesystem .   # local scope
 onlybash mcp add -s user -t http github https://api.githubcopilot.com/mcp/ -H "Authorization: Bearer \${GITHUB_TOKEN}"
 onlybash mcp add -s project -e API_KEY='${API_KEY}' db uvx my-db-server   # writes .mcp.json
+onlybash mcp add db -s user -- uvx my-db-server --read-only   # flags also after the name; after -- comes the command
 onlybash mcp add-json docs '{"type":"http","url":"https://docs.example/mcp"}'
 onlybash mcp list        # scope and live health of every server
 onlybash mcp get github  # configuration and tool names

@@ -25,7 +25,7 @@ func init() {
 const mcpUsage = `Usage (as Claude Code's "claude mcp"):
   onlybash mcp list                          Servers, their scope and health (connects to each)
   onlybash mcp get NAME                      One server's configuration and tools
-  onlybash mcp add [flags] NAME COMMAND [ARGS...]   Add a stdio server
+  onlybash mcp add [flags] NAME [--] COMMAND [ARGS...]   Add a stdio server
   onlybash mcp add [flags] -t http NAME URL         Add a Streamable HTTP server
   onlybash mcp add-json [-s SCOPE] NAME JSON        Add a server from its JSON entry
   onlybash mcp remove [-s SCOPE] NAME        Remove a server
@@ -35,7 +35,7 @@ const mcpUsage = `Usage (as Claude Code's "claude mcp"):
   onlybash mcp logout NAME                   Forget a server's stored OAuth token
   onlybash mcp status [-t auth]              Show each server's health and auth state (no secrets)
 
-Flags for add (before NAME; everything after NAME belongs to the server):
+Flags for add (before or after NAME; everything after COMMAND or -- belongs to the server):
   -s, --scope local|project|user   local (default): ./.onlybash/settings.local.json, just you, this project
                                    project: ./.mcp.json, shared with the team (and with Claude Code)
                                    user: ~/.onlybash/settings.json, you, every project
@@ -185,6 +185,9 @@ func describeState(s mcp.Status) string {
 		}
 		return label
 	case mcp.StateNeedsApproval:
+		if err := mcp.NoCommand(s.Target); err != nil {
+			return "✘ " + err.Error()
+		}
 		if s.Error != "" {
 			return "needs approval: " + s.Error + " (onlybash mcp get " + s.Name + ", then mcp approve " + s.Name + ")"
 		}
@@ -228,7 +231,7 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 	return exitError
 }
 
-// mcpFlags parses the flags before NAME.
+// mcpFlags are the flags of mcp add and the like.
 type mcpFlags struct {
 	scope     mcp.Scope
 	transport string
@@ -238,7 +241,12 @@ type mcpFlags struct {
 }
 
 func parseMCPFlags(args []string) (mcpFlags, []string, error) {
-	f := mcpFlags{scope: mcp.ScopeLocal}
+	return mcpFlags{scope: mcp.ScopeLocal}.parse(args)
+}
+
+// parse adds the flags args start with to f and returns what follows them. A
+// "--" ends the flags; everything after it stays as it is.
+func (f mcpFlags) parse(args []string) (mcpFlags, []string, error) {
 	i := 0
 	next := func(flag string) (string, error) {
 		if i+1 >= len(args) {
@@ -306,53 +314,44 @@ func parseMCPFlags(args []string) (mcpFlags, []string, error) {
 
 func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) int {
 	f, rest, err := parseMCPFlags(args)
-	if err != nil || len(rest) < 2 {
+	name := ""
+	if err == nil && len(rest) > 0 {
+		// As in Claude Code's "claude mcp add NAME -s user -- COMMAND ARGS".
+		name = rest[0]
+		f, rest, err = f.parse(rest[1:])
+	}
+	if err != nil || len(rest) == 0 {
 		if err != nil {
 			fmt.Fprintln(stderr, "onlybash mcp:", err)
 		}
 		fmt.Fprintln(stderr, "\n"+mcpUsage)
 		return exitUsage
 	}
-	name := rest[0]
 	var cfg mcp.ServerConfig
 	switch {
 	case fromJSON:
-		if err := json.Unmarshal([]byte(strings.Join(rest[1:], " ")), &cfg); err != nil {
+		if err := json.Unmarshal([]byte(strings.Join(rest, " ")), &cfg); err != nil {
 			fmt.Fprintln(stderr, "onlybash mcp: invalid JSON:", err)
 			return exitUsage
 		}
-	case f.transport == "http" || f.transport == "sse" || (f.transport == "" && (strings.HasPrefix(rest[1], "http://") || strings.HasPrefix(rest[1], "https://"))):
+	case f.transport == "http" || f.transport == "sse" || (f.transport == "" && (strings.HasPrefix(rest[0], "http://") || strings.HasPrefix(rest[0], "https://"))):
 		t := f.transport
 		if t == "" {
 			t = mcp.TypeHTTP
 		}
 		// Flags may follow the URL too, as in Claude Code's
 		// "claude mcp add --transport http NAME URL --header …".
-		if len(rest) > 2 {
-			after, left, err := parseMCPFlags(rest[2:])
-			if err != nil || len(left) > 0 {
-				if err == nil {
-					err = errs.Errorf("unexpected argument %q after the URL", left[0])
-				}
-				fmt.Fprintln(stderr, "onlybash mcp:", err)
-				return exitUsage
+		var left []string
+		if f, left, err = f.parse(rest[1:]); err != nil || len(left) > 0 {
+			if err == nil {
+				err = errs.Errorf("unexpected argument %q after the URL", left[0])
 			}
-			for k, v := range after.headers {
-				if f.headers == nil {
-					f.headers = map[string]string{}
-				}
-				f.headers[k] = v
-			}
-			if after.loading != "" {
-				f.loading = after.loading
-			}
-			if flagGiven(rest[2:], "-s", "--scope") {
-				f.scope = after.scope
-			}
+			fmt.Fprintln(stderr, "onlybash mcp:", err)
+			return exitUsage
 		}
-		cfg = mcp.ServerConfig{Type: t, URL: rest[1], Headers: f.headers}
+		cfg = mcp.ServerConfig{Type: t, URL: rest[0], Headers: f.headers}
 	default:
-		cfg = mcp.ServerConfig{Command: rest[1], Args: rest[2:], Env: f.env}
+		cfg = mcp.ServerConfig{Command: rest[0], Args: rest[1:], Env: f.env}
 		if f.transport != "" && f.transport != mcp.TypeStdio {
 			fmt.Fprintf(stderr, "onlybash mcp: unknown transport %q\n", f.transport)
 			return exitUsage

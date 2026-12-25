@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/workflow/saved"
 )
 
 // ShellList is the GET /v1/sessions/{session_id}/shells response.
@@ -118,6 +120,30 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		info, _ = s.shells.Kill(info.ID) // an ended shell is left as it is
 		writeJSON(w, http.StatusOK, info)
 	})
+	// A workflow's run (PRD-081): p, r and s in /workflows.
+	r.Post("/shells/{shell_id}/pause", s.onRun(func(id string, _ *http.Request) (any, error) { return s.shells.PauseScript(id) }))
+	r.Post("/shells/{shell_id}/resume", s.onRun(func(id string, _ *http.Request) (any, error) { return s.shells.ResumeScript(id) }))
+	r.Post("/shells/{shell_id}/agents/{agent}/restart", s.onRun(func(id string, r *http.Request) (any, error) {
+		n, err := strconv.Atoi(chi.URLParam(r, "agent"))
+		if err != nil {
+			return nil, errBadRequest("the agent is a number")
+		}
+		return map[string]int{"restarted": n}, s.shells.RestartScriptAgent(id, n)
+	}))
+	r.Post("/shells/{shell_id}/save", func(w http.ResponseWriter, r *http.Request) {
+		var body WorkflowSave
+		if err := decodeJSON(w, r, &body); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		s.onRun(func(id string, _ *http.Request) (any, error) {
+			path, err := s.shells.SaveScript(id, body.Project, body.Overwrite)
+			if errors.Is(err, saved.ErrExists) {
+				return map[string]any{"path": path, "exists": true}, nil
+			}
+			return map[string]any{"path": path}, err
+		})(w, r)
+	})
 	// ctrl+b: move the shells the task's turn is waiting on to the background.
 	r.Post("/tasks/{task_id}/background", func(w http.ResponseWriter, r *http.Request) {
 		n := 0
@@ -126,4 +152,34 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		}
 		writeJSON(w, http.StatusOK, map[string]int{"backgrounded": n})
 	})
+}
+
+// WorkflowSave is the POST /v1/shells/{shell_id}/save body: keep the script of
+// a workflow's run in the project, or else in the person's own folder.
+type WorkflowSave struct {
+	Project bool `json:"project"`
+	// Overwrite replaces another script in the file.
+	Overwrite bool `json:"overwrite"`
+}
+
+func (s *Server) onRun(do func(id string, r *http.Request) (any, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.shells == nil {
+			respondError(w, r, errNotFound("shell"))
+			return
+		}
+		out, err := do(chi.URLParam(r, "shell_id"), r)
+		var known *apiError
+		switch {
+		case errors.Is(err, runtime.ErrNoRun):
+			err = errNotFound("workflow run")
+		case err != nil && !errors.As(err, &known):
+			err = errConflict(err.Error())
+		}
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, out)
+	}
 }
