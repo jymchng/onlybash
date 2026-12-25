@@ -484,5 +484,5 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |
-| P23 | language servers |
+| P23 | `/ide` and `--ide` |
 | P24 | the rest, for few people |
