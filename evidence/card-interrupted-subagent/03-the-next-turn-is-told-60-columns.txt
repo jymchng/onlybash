@@ -1,6 +1,6 @@
 ┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
 │ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
-└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p25c/t/pr…
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   ~/proj
 
 ❯ Send a scout.
 
