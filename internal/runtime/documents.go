@@ -221,24 +221,23 @@ func pageObjects(data []byte) (n int) {
 // countPages counts the pages in a PDF file, also those listed in its
 // compressed object streams. 0 is unknown, as in a file with a password. A
 // file that was changed may have old pages in it, which count too.
-func countPages(data []byte) int {
-	n := pageObjects(data)
-	room := int64(64 << 20)
-	for room > 0 {
-		_, rest, ok := bytes.Cut(data, []byte("/ObjStm"))
-		if !ok {
+func countPages(data []byte) (n int) {
+	for room := int64(64 << 20); room > 0; {
+		head, rest, ok := bytes.Cut(data, []byte("/ObjStm"))
+		n += pageObjects(head)
+		_, body, packed := bytes.Cut(rest, []byte("stream"))
+		if data = rest; !ok {
 			break
 		}
-		data = rest
-		_, body, ok := bytes.Cut(rest, []byte("stream"))
-		body = bytes.TrimLeft(body, "\r\n")
-		if !ok || len(body) < 2 {
-			break
+		if body = bytes.TrimLeft(body, "\r\n"); !packed || len(body) < 2 {
+			continue
 		}
 		// Behind the two bytes of zlib's header. An error leaves what came before it.
-		plain, _ := io.ReadAll(io.LimitReader(flate.NewReader(bytes.NewReader(body[2:])), room))
+		r := bytes.NewReader(body[2:])
+		plain, _ := io.ReadAll(io.LimitReader(flate.NewReader(r), room))
 		room -= int64(len(plain))
 		n += pageObjects(plain)
+		data = body[len(body)-r.Len():]
 	}
 	return n
 }

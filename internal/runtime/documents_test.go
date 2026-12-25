@@ -54,7 +54,7 @@ func pdf(n int, packed bool) string {
 	list := "<</Type/Pages/Count 1>>" + strings.Repeat("<</Type /Page/Parent 2 0 R>>\n", n)
 	if packed {
 		var z bytes.Buffer
-		w := zlib.NewWriter(&z)
+		w, _ := zlib.NewWriterLevel(&z, zlib.NoCompression) // the names stand there in plain, too
 		_, _ = w.Write([]byte(list))
 		_ = w.Close()
 		list = "<</Type/ObjStm/Filter/FlateDecode>>\nstream\r\n" + z.String() + "\nendstream"
