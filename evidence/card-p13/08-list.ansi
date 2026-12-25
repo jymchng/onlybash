@@ -2,12 +2,12 @@
 [38;5;205m[48;5;236m❯ [39m/loop 1m look at the deploy [49m
 
 [38;5;205m● [39mReminder[38;5;245m(create)[39m
-  [38;5;245m⎿ [39m [38;5;245mnext Fri 2026-12-25 01:59[39m
+  [38;5;245m⎿ [39m [38;5;245mnext Fri 2026-12-25 02:05[39m
 [38;5;245mThought for 0s, used 1 tool[39m
 
-[38;5;205m● [39mIt runs every minute (id sch_my2cdmyp9ee46baa5389d216). The first look: all is well.
+[38;5;205m● [39mIt runs every minute (id sch_my2ckpid077e86c3a096c3d7). The first look: all is well.
 
-[38;5;245m✻ Pondered for 0s · 26 tokens[39m
+[38;5;245m✻ Noodled for 0s · 26 tokens[39m
 
 [38;5;205m[48;5;236m❯ [39mlook at the deploy [49m
 
@@ -15,7 +15,7 @@
 
 [38;5;205m● [39mThe deploy is fine.
 
-[38;5;245m✻ Noodled for 0s · 13 tokens[39m
+[38;5;245m✻ Brewed for 0s · 13 tokens[39m
 
 [38;5;205m[48;5;236m❯ [39mwhich reminders are there [49m
 
@@ -23,12 +23,12 @@
   [38;5;245m⎿ [39m [38;5;245mDone[39m
 [38;5;245mThought for 0s, used 1 tool[39m
 
-[38;5;205m● [39mThe tool says: {"ok":true,"reminders":[{"id":"sch_my2cdmyp9ee46baa5389d216","next":"Fri 2026-12-25
-  02:00","prompt":"look at the deploy","when":"every 1m"}]}
+[38;5;205m● [39mThe tool says: {"ok":true,"reminders":[{"id":"sch_my2ckpid077e86c3a096c3d7","next":"Fri 2026-12-25
+  02:06","prompt":"look at the deploy","when":"every 1m"}]}
 
-[38;5;245m✻ Brewed for 0s · 26 tokens[39m
+[38;5;245m✻ Marinating for 0s · 26 tokens[39m
 [38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
 [39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
 [38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
-[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · reminder 02:00 · ← for agents[39m
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · reminder 02:06 · ← for agents[39m
 
