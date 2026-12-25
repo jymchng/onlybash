@@ -52,6 +52,9 @@ func (cfg *Config) skillVars() []string {
 // it printed. All are checked before the first one runs. Nothing is asked:
 // a command that may not run, or that fails, stops the skill.
 func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry, sk skills.Skill, args string) (string, error) {
+	if sk.Remote != nil { // an agent file names it
+		return "", errs.Errorf("it is a skill of the MCP server %s: load it with the skill tool", sk.Source)
+	}
 	parts, err := sk.Parts(args, cfg.skillVars()...)
 	if err != nil {
 		return "", err

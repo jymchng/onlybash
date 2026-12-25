@@ -268,9 +268,23 @@ func skillCommands(list []skills.Skill) []slashCommand {
 	return out
 }
 
+// allSkills are the skills with those of MCP servers. A plugin's skill goes
+// before a server's of the same name.
+func (m *model) allSkills() []skills.Skill {
+	list := slices.Clone(m.skillList)
+	for i := range m.mcpStatus {
+		for _, k := range m.mcpStatus[i].Skills {
+			if _, taken := skills.Find(list, k.Name); !taken {
+				list = append(list, k)
+			}
+		}
+	}
+	return list
+}
+
 // setCommands puts the skills and the prompts of MCP servers in the / menu.
 func (m *model) setCommands() {
-	m.skillCmds = skillCommands(m.skillList)
+	m.skillCmds = skillCommands(m.allSkills())
 	for i := range m.mcpStatus {
 		s := &m.mcpStatus[i]
 		for j := range s.Prompts {
@@ -298,7 +312,7 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 	m.skillList = msg.list.Skills
 	m.setCommands()
 	if msg.show && m.skillsPanel != nil { // not closed meanwhile
-		m.openSkillsSheet(msg.list.Skills, msg.list.Problems)
+		m.openSkillsSheet(m.allSkills(), msg.list.Problems)
 	}
 }
 

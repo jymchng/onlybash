@@ -1972,6 +1972,7 @@ call, in every conversation and its subagents:
 | --- | --- |
 | `Skill(deploy)`, `Skill(deploy *)` | the skill `deploy`, with any arguments; also `plugin:deploy`. You can still type `/deploy` |
 | `Skill(plugin:*)` | every skill of that plugin |
+| `Skill(docs:pdf)`, `Skill(mcp__docs__*)` | a skill, or every skill, of the MCP server `docs` ([more](skills-and-mcp.md#skills-of-a-server)); a deny rule stops the typed command too |
 | `Agent(Explore)`, `Task(Explore)` | that subagent, by name in any case |
 | `Bash(run_in_background:true)`, `Agent(isolation:worktree)` | a call with that parameter; `*` in the value matches anything |
 

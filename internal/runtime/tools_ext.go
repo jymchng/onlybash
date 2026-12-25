@@ -124,6 +124,9 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 				sort.Strings(names)
 				return errorResult("no skill %q (available: %s)", args.Name, strings.Join(names, ", "))
 			}
+			if sk.Remote != nil {
+				return e.serverSkill(ctx, cfg, &sk, args.File, args.Args)
+			}
 			res := newResult()
 			res.Data["name"] = sk.Name
 			res.Data["dir"] = sk.Dir
@@ -240,6 +243,9 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		}
 		return cfg.Prompt, nil
 	}
+	if sk.Remote != nil {
+		return e.typedServerSkill(ctx, cfg, &sk, args)
+	}
 	if sk.Workflow {
 		text, err := e.typedWorkflow(ctx, cfg, ws, sk.Name, args)
 		if err != nil {
@@ -262,7 +268,10 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 // skillPrompt is a skill's text as a prompt, after intro, which takes its name
 // and directory.
 func skillPrompt(sk skills.Skill, intro, text string) string {
-	text = fmt.Sprintf(intro, sk.Name, sk.Dir) + text
+	return skillFiles(&sk, fmt.Sprintf(intro, sk.Name, sk.Dir)+text)
+}
+
+func skillFiles(sk *skills.Skill, text string) string {
 	if files := sk.Files(); len(files) > 0 {
 		text += "\n\nFiles in the skill's directory (read them with the skill tool's \"file\" argument): " + strings.Join(files, ", ")
 	}

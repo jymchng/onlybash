@@ -122,7 +122,7 @@ func matchURL(pattern, address string, every bool) bool {
 	if i := strings.LastIndexByte(rest, ':'); i > strings.LastIndexByte(rest, ']') {
 		host, port = rest[:i], rest[i+1:]
 	}
-	usual := map[string]string{"https": "443", "http": "80"}[strings.ToLower(u.Scheme)]
+	usual := map[string]string{"https": "443", "http": "80", "wss": "443", "ws": "80"}[strings.ToLower(u.Scheme)]
 	has := u.Port()
 	if has == "" {
 		has = usual

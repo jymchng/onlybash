@@ -189,7 +189,8 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `import` | missing | P24 |
 | `install` | missing | `update`, or the install script |
 | `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` |
-| importing servers from Claude Desktop, `mcp serve` | missing | P37 |
+| `mcp add-from-claude-desktop` | same | numbers instead of a dialog; also on Windows, or with a file you name ([Importing](skills-and-mcp.md#importing-servers-from-claude-desktop), `cmd/onlybash/cli_mcp_import_test.go`) |
+| `mcp serve` | on purpose | one tool, `bash`, as the model has no other for files; no commands in the background ([OnlyBash as a server](skills-and-mcp.md#onlybash-as-an-mcp-server), `internal/server/mcp_skills_test.go`) |
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
 | `purge` | partly | `onlybash purge PATH`, with `--dry-run`, `--yes` and `--interactive`; no `--all` and no list to pick a project from; see [Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project) |
 | `respawn` | same | sessions run in the daemon: a new binary needs `onlybash restart` first (`cmd/onlybash/cli_respawn.go`) |
@@ -365,9 +366,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
-| stdio, HTTP, SSE | same | [MCP servers](skills-and-mcp.md#mcp-servers) |
+| stdio, HTTP, SSE, WebSocket | same | [MCP servers](skills-and-mcp.md#mcp-servers), `internal/mcp/transport_ws_test.go` |
 | calls that take long go to the background | same | but for `CLAUDE_AUTO_BACKGROUND_TASKS` with `-p` ([MCP servers](skills-and-mcp.md#mcp-servers)) |
-| WebSocket | missing | P37 |
 | scopes, `.mcp.json`, `${VAR:-default}` | partly | an unset variable is an error, not empty |
 | approval of a project's servers | same | also bound to the content |
 | packages without a version | on purpose | a warning (**npx**) |
@@ -419,7 +419,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
 | `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | same | a variable inside an argument stays text |
 | `` !`command` `` | on purpose | arguments are quoted; a project's skill needs a trusted repository ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)) |
-| skills from MCP servers | missing | P37 |
+| skills from MCP servers | partly | "don't ask again" for a version ends with the conversation; no `disableDirectMcpSkills`; also with `-p` ([Skills of a server](skills-and-mcp.md#skills-of-a-server), `internal/server/mcp_skills_test.go`) |
 
 ## Plugins
 
@@ -500,6 +500,5 @@ What each card asks for is with the maintainers; this is the order.
 | P28 | skills of folders below load by themselves |
 | P29 | pictures that are too large are made smaller |
 | P31 | long MCP calls go to the background |
-| P37 | MCP: skills, WebSocket, importing servers, `mcp serve` |
 | P19 | bundled skills: `/batch`, `/ship`, `/steward` |
 | P24 | the rest, for few people |

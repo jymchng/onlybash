@@ -94,10 +94,14 @@ type Live struct {
 	Resources []Resource
 	Prompts   []Prompt
 	// Reads reports that it hands out resources.
-	Reads   bool
-	client  *Client
-	timeout time.Duration
-	lost    func(context.Context, error)
+	Reads bool
+	// skills are the server's entries that can be used, problems says of the
+	// others why not.
+	skills   []serverSkill
+	problems []string
+	client   *Client
+	timeout  time.Duration
+	lost     func(context.Context, error)
 }
 
 // RuleName is the name of what, ResourceRead or PromptGet, on this server.
