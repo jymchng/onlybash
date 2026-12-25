@@ -1,0 +1,60 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-p36/w100/proj
+
+❯ /statusline show the branch and the cost
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Status line
+
+  Write statusline.sh and set it as statusLine in your settings.json?
+
+  ❯ 1. Yes
+       It shows the branch and the cost
+    2. No
+       Change nothing
+    3. Type something else
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

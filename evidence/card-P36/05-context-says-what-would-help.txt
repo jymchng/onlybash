@@ -1,0 +1,60 @@
+
+✻ Brewed for 11s · 73.8k tokens
+
+❯ Give me long output.
+
+● Bash(seq 1 60000 | tail -c 29000)
+  ⎿  7
+     55168
+     55169
+     55170
+     55171
+     55172
+     55173
+     55174
+     55175
+     55176
+     55177
+     55178
+     55179
+     … +4821 lines
+Thought for 4s, ran 1 shell command
+
+● Done.
+
+✻ Pondered for 4s · 55.8k tokens
+
+❯ /context all
+  ⎿  Context usage
+     ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁   standin-1
+     ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁   27.0k/80k tokens (33%)
+     ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁
+     ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛁ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System prompt: 12.6k (15.8%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ System tools: 5.8k (7.2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁ Messages: 8.6k (10.8%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Free space: 53.0k (66.2%)
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 80k tokens · /autocompact to change
+
+     Instruction files
+     /data/workspace/wt/tmp-p36/w100/proj/AGENTS.md · 11.2k tokens
+
+     Largest tool results
+     bash(seq 1 60000 | tail -c 29000) · 8.5k tokens
+     ask_user_question · 70 tokens
+     bash(python3 - <<'X' import json p='/data/wor…) · 28 tokens
+     bash(cat > /data/workspace/wt/tmp-p36/w100/ho…) · 27 tokens
+
+     What would help
+     • The result of bash(seq 1 60000 | tail -c 29000) takes 8.5k tokens: /compact drops it. Next
+     time ask for less, as with grep or tail, or have a subagent look
+     • /data/workspace/wt/tmp-p36/w100/proj/AGENTS.md takes 11.2k tokens of every request: keep it
+     below 200 lines, and move what only some files need into a rule with paths
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+  branch main · cost $0
+

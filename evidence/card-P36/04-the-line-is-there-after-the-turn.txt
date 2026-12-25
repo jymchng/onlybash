@@ -1,0 +1,60 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-p36/w100/proj
+
+❯ /statusline show the branch and the cost
+
+● Answered OnlyBash's questions:
+  ⎿  · Write statusline.sh and set it as statusLine in your settings.json? → Yes
+
+● Bash(cat > /data/workspace/wt/tmp-p36/w100/home/.onlybash/statusline.sh <<'X')
+  ⎿  (No output)
+
+● Bash(python3 - <<'X')
+  ⎿  (No output)
+Thought for 11s, ran 2 shell commands
+
+● The status line shows the branch and the cost now.
+
+✻ Brewed for 11s · 73.8k tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+  branch main · cost $0
+

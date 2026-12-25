@@ -1,0 +1,45 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-p36/wn100/proj
+
+⚠ The notes of auto memory are too long: 14.9 KB, and only the first 8 KB are read. Shorten them
+  in /memory, or ask the agent to.
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       (starts with the first message)
+  Session kind:     interactive
+  cwd:              /data/workspace/wt/tmp-p36/wn100/proj
+  Server:           http://127.0.0.1:41785
+  Control socket:   (opens with the session)
+  Agent:            agt_my2z4pcc177291166bb49fcb
+  Model:            standin-1
+  Effort:           auto (the provider's default)
+  Mode:             autonomous
+  Output style:     default
+  MCP servers:      none · /mcp
+  Skills:           0 · /skills
+  Setting sources:  User settings
+  Auto memory:      The notes of auto memory are too long: 14.9 KB, and only the first 8 KB are
+                    read. Shorten them in /memory, or ask the agent to.
+  Instructions:     /data/workspace/wt/tmp-p36/wn100/proj/AGENTS.md: large: 45000 characters, sent
+                    with every request
+
+  ←/→ to switch · esc to close
+
