@@ -821,6 +821,15 @@ type AgentDefinitionList struct {
 	Problems    []string               `json:"problems,omitempty"`
 }
 
+// MainAgent looks up the agent of a file that a conversation is to run as.
+func (c *Client) MainAgent(ctx context.Context, in *agentdefs.MainRequest) (*agentdefs.Main, error) {
+	var out agentdefs.Main
+	if err := c.do(ctx, "POST", "/v1/agent-definitions/main", in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // ListAgentDefinitions returns the agents defined in files for projectDir.
 func (c *Client) ListAgentDefinitions(ctx context.Context, projectDir string, pluginDirs ...string) (*AgentDefinitionList, error) {
 	var out AgentDefinitionList

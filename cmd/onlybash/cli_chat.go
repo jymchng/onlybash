@@ -150,7 +150,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	fs.BoolVar(&axFlag, "ax-screen-reader", false, "plain, labelled lines of text for a screen reader instead of the full-screen view")
 	var cf commonFlags
 	addCommon(fs, &cf)
-	agent := fs.String("agent", "", "agent id (an ephemeral agent is created when empty)")
+	agent := fs.String("agent", "", "run the conversation as an agent file (or as a server's agent, by id or name); wins over the setting agent")
 	model := fs.String("model", "", "model identifier")
 	provider := fs.String("provider", "", "model provider")
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
@@ -776,6 +776,45 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			return fail(stderr, errs.Errorf("session %s has an active task", sessionID))
 		}
 	}
+	mainAgent := ""
+	switch {
+	case sessionID != "" && flagVisited(fs, "agent"):
+		say(stderr, "⚠ --agent is not used: a conversation keeps the agent it began with.\n")
+	case sessionID == "" && command != "agents":
+		run := startAs{c: c, dir: ws, flag: flagSettings, remote: cf.server != "", server: *agent, set: flagVisited(fs, "agent"), mode: perm, model: *model, provider: *provider, sources: sources}
+		if bare || given.safe { // only the managed settings and --settings
+			run.sources = []string{"none"}
+		}
+		run.metadata = tui.TaskMetadata(&tui.Options{Workspace: ws, Agents: agents, SettingSources: settingSources, Settings: flagTask, Bare: bare, SafeMode: given.safe, PluginDirs: pluginDirs})
+		def, notes, err := run.resolve(ctx)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		if def != nil {
+			mainAgent, *agent = def.Name, ""
+			if *model == "" && def.Model != "" {
+				*model, *provider = def.Model, firstNonEmptyStr(def.Provider, *provider)
+			}
+			if effort == "" {
+				effort = def.Effort
+			}
+			if def.PermissionMode != "" && !flagVisited(fs, "permission-mode") && !*skipPerms {
+				perm = def.PermissionMode
+			}
+			if p := def.InitialPrompt; p != "" && inputFormat != "stream-json" {
+				prompt = strings.TrimSpace(p + "\n\n" + prompt)
+				argument = strings.TrimSpace(p + "\n\n" + argument)
+			}
+			notes = append(notes, def.Warnings...)
+		}
+		for _, n := range notes {
+			if n = termtext.Printable(n); printResult || background {
+				say(stderr, "⚠ %s\n", n)
+			} else {
+				warning = strings.TrimPrefix(warning+"\n\n⚠ "+n, "\n\n⚠ ")
+			}
+		}
+	}
 	agentID := ""
 	if attached != nil {
 		agentID = attached.agent.ID
@@ -819,6 +858,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			if !forkSession {
 				entered = sess.Worktree
 			}
+			mainAgent = sess.MainAgent
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
 			if !flagVisited(fs, "permission-mode") && !*skipPerms && mv.from == nil {
@@ -977,6 +1017,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			run.DisableSlashCommands, run.MCPConfig, run.StrictMCPConfig = noSlash, mcpConfig, strictMCP
 			run.AddDirs, run.PluginDirs, run.FallbackModel = addDirs, pluginDirs, fallbackModel
 			run.SystemPrompt, run.AppendSystemPrompt, run.Agents = systemPrompt, appendSystemPrompt, agents
+			run.MainAgent = mainAgent
 			run.SafeMode = given.safe
 			md := tui.TaskMetadata(run)
 			delete(md, "no_approval_queue") // a person may answer later
@@ -1078,6 +1119,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		SystemPrompt:         systemPrompt,
 		AppendSystemPrompt:   appendSystemPrompt,
 		Agents:               agents,
+		MainAgent:            mainAgent,
 		MaxTurns:             maxTurns,
 		AllowedTools:         allowedTools,
 		FallbackModel:        fallbackModel,

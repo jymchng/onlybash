@@ -13,7 +13,7 @@ import (
 const APIVersion = 1
 
 // Capabilities are what GET /v1/runtime/info says this server offers.
-var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "notices", "bundles", "messages.back", CapabilitySettings, CapabilityAgents}
+var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "notices", "bundles", "messages.back", CapabilitySettings, CapabilityAgents, CapabilityMainAgent}
 
 // CapabilitySettings says the server reads --settings from a task (metadata
 // "settings"); an older one would run without it.
@@ -21,6 +21,9 @@ const CapabilitySettings = "settings"
 
 // CapabilityAgents says the same of --agents (metadata "agents").
 const CapabilityAgents = "agents"
+
+// CapabilityMainAgent says that a conversation can run as an agent of a file.
+const CapabilityMainAgent = "main_agent"
 
 // maxBundleBytes caps POST /v1/remote/bundles (PRD-012).
 const maxBundleBytes = 200 << 20
