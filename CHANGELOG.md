@@ -11,6 +11,28 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.184] - 2026-12-25
+
+### Security
+- **A permission question shows exactly what you allow.** Commands, tool arguments and the rule that would be saved stand there as they are, also for screen readers. What does not fit the window can be read with `PgDn`.
+
+### Added
+- **The subagents Explore and Plan.** Explore searches code and Plan designs a change; both only read and leave the main conversation free of what they looked at. `@Explore` names one; your own agent file of that name replaces it, `ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS=1` removes both (card #P27).
+- **`/code-review` follows `REVIEW.md`.** Write down what counts as important in your repository, what to leave out and what to check always. It is read from `origin`'s default branch, never from the change under review; one in a folder adds to it (card #P39).
+- **`/code-review --stack`** reviews the branches that stand on one another, each against the one below, with the findings by branch (card #P39).
+- A suggested next prompt after an answer, in grey in the empty prompt: Tab or → takes it, typing removes it. Off until you turn it on (`s` in `/config`, or `promptSuggestionEnabled`), as each is one more request to the model; `-p` has `--prompt-suggestions` for it with stream-json (card #P35)
+- A short recap of the conversation waits for you when you come back to the terminal after three minutes or more. `r` in `/config` or `"awaySummaryEnabled": false` turns it off; `-p` never writes one (card #P35)
+- **`/statusline` takes words.** `/statusline show the branch and the cost` has the agent write the script and set it, and it asks before each change. Without anything it starts from your shell's prompt; `/statusline delete` takes the line away.
+- **`/context` says what would help**: which instruction file, MCP server or tool result takes most, and what to do about it. `/context all` lists every part.
+- **`/doctor fix`** has the agent repair what it can, with one question for each change.
+- A line at the start and in `/status` when the notes of auto memory are longer than what is read of them.
+- Hooks take `"onFailure": "continue"`, as in Claude Code. A hook with it that you approved before has to be approved again.
+- MCP servers that speak only the new revision 2026-07-28, which has no handshake and no session, now work over stdio and HTTP: tools, questions to you, prompts, resources and changed lists. OnlyBash asks each server first and uses the handshake with the older ones, so nothing has to be set. A server's page in `/mcp` shows the revision as `Protocol`. `MCP_PROTOCOL_NEGOTIATION=legacy` turns the question off. (card #P40)
+
+### Changed
+- **A subagent runs at the conversation's reasoning effort** when it uses the same model; before, always at the provider's default. After `/effort high` or higher that costs more. `ONLYBASH_SUBAGENT_EFFORT` sets another level for all of them, and you can ask for one per agent ("at low effort") (card #P27).
+- **`/code-review` leaves out nits and bugs that were there before.** `--include-nits` and `--include-pre-existing` ask for them, the level `max` for both. Each finding says how severe it is. The level and `--max-findings` you typed last now stay until you type others or `default` (card #P39).
+
 ## [0.8.183] - 2026-12-25
 
 ### Added

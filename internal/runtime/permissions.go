@@ -415,6 +415,8 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 				keys, scope = nil, "" // the same text may write another file
 			}
 		}
+	} else if class == permExternal && asked != "" && cfg.Rules.asksParam(tool, detail) {
+		keys, scope = nil, "" // an answer about the tool is none about this value
 	} else if len(keys) == 1 && cfg.Modes.allowed(sessionID, keys[0]) {
 		return nil
 	}
@@ -517,7 +519,7 @@ func permissionQuestion(class permClass, tool, detail, scope, why string, cfg *C
 		again.Description = "asks again if an option may run a program or write a file"
 	}
 	options := []core.QuestionOption{{Label: "Yes"}, again, {Label: "No, and tell OnlyBash what to do differently (esc)"}}
-	if class == permExec && scope == "" {
+	if (class == permExec || class == permExternal) && scope == "" {
 		options, always = append(options[:1], options[2]), ""
 	}
 	return core.Question{

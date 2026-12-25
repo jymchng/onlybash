@@ -111,9 +111,13 @@ type ServerConfig struct {
 	OAuth *OAuthConfig `json:"oauth,omitempty"`
 	// Disabled keeps an entry without starting it.
 	Disabled bool `json:"disabled,omitempty"`
-	// ToolLoading is eager (the default when empty: every tool's schema is
-	// sent with each request) or on-demand (only the tools' names are).
+	// ToolLoading is eager (every tool's schema is sent with each request) or
+	// on-demand (only the tools' names are). Empty leaves it to AlwaysLoad, the
+	// tools and ENABLE_TOOL_SEARCH.
 	ToolLoading string `json:"toolLoading,omitempty"`
+	// AlwaysLoad is Claude Code's setting for it: true sends every schema,
+	// false does not follow a tool's own wish to be sent.
+	AlwaysLoad *bool `json:"alwaysLoad,omitempty"`
 	// BareElicitationCapability says to the server only that it may ask
 	// questions, not of which kinds: Java servers of before 2026 refuse those.
 	BareElicitationCapability bool `json:"bareElicitationCapability,omitempty"`
@@ -125,7 +129,25 @@ const (
 	LoadOnDemand = "on-demand"
 )
 
-// OnDemand reports whether the server's tools are loaded on demand.
+// loading says how t is loaded, "" when ENABLE_TOOL_SEARCH decides.
+func (e *Entry) loading(t *Tool) string {
+	c := &e.Config
+	if c.ToolLoading != "" {
+		return c.ToolLoading
+	}
+	var meta map[string]json.RawMessage
+	_ = json.Unmarshal(t.Meta, &meta)
+	wish := string(meta["anthropic/alwaysLoad"])
+	switch {
+	case c.AlwaysLoad == nil && wish == "true",
+		// As documented, a tool's false counts for these servers only.
+		c.AlwaysLoad != nil && *c.AlwaysLoad && (wish != "false" || e.Scope != ScopeDynamic && e.Scope != ScopePlugin):
+		return LoadEager
+	}
+	return ""
+}
+
+// OnDemand reports whether the server's tools are always loaded on demand.
 func (c ServerConfig) OnDemand() bool { return c.ToolLoading == LoadOnDemand }
 
 // OAuthEnabled reports whether the server uses OAuth.

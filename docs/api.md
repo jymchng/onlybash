@@ -170,7 +170,7 @@ compactions and `web_fetch` answers included.
 | --- | --- | --- |
 | `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. `&plugin_dir=FOLDER` (repeatable) adds the plugins of `--plugin-dir`, for the per-user daemon only. |
 | `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`, `&plugin_dir=` as above): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
-| `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`); connects each startable server. |
+| `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`, `&plugin_dir=` as above); connects each startable server. |
 | `POST` | `/v1/mcp/{server}/reconnect` | The same after connecting again to that server; `all`: to those not connected. |
 | `GET` | `/v1/hooks` | Command hooks configured for a folder and what was decided about them (`?project_dir=`). Read-only: approving is done on the daemon's machine with `onlybash hooks approve` or `/hooks`. |
 
@@ -202,7 +202,8 @@ GET /v1/mcp?project_dir=/home/me/app
     "state":"failed","error":"HTTP 401 unauthorized: …"}]}
 ```
 
-`tool_loading` is `on-demand` for a server so configured and absent otherwise.
+`tool_loading` is `on-demand` for a server so configured and absent otherwise, also when
+a conversation loads its tools when needed because all are large.
 A connected server has `resources` (`uri`, `name`, `description`, `mimeType`), those a
 person can mention as `@name:uri`, and `prompts` (`name`, `description`, `arguments` with
 `name` and `required`), which run as `/name:prompt`; at most 1,000 of each.
@@ -886,7 +887,7 @@ tokens as the provider billed them (uncached, read from the prompt cache,
 written to it), `output_tokens` its answer and `context_window` the model's window,
 absent when the provider does not say; the TUI's `/usage` sums them into the share read from cache.
 `provider` (the agent's, may be empty), `model` (the one that answered) and
-`effort` (the level asked for, may be empty) say whose cache that is;
+`effort` (the level asked for, may be empty) say whose cache that is; `mcp_on_demand` is `true` when MCP tools were sent by name;
 `effort_refused` is `true` when the provider takes no level for the model.
 
 `context.compacting` (`trigger`, `context_tokens`) says that a summary is being made;
@@ -1269,7 +1270,8 @@ Several `task` calls in one model message run in parallel. A run that nobody
 wakes later does not end while its background agents work: a delegated child
 (`parent_task_id` set), or a task submitted with
 `metadata.await_background_agents = "true"` (`onlybash -p` sets it), waits
-for the next agent to finish, gets its answer as a notice and goes on, so
+for the next agent, or command that went to the background at its timeout, to
+finish, gets its answer as a notice and goes on, so
 its result includes the agents' answers. A background child's answer is delivered to the parent as
 a `<task-notification>` (before its next model call, or in a new turn the
 TUI starts when the parent is idle). A
