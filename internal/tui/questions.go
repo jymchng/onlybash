@@ -528,7 +528,7 @@ func (m *model) renderQuestionSheet(width int) string {
 			text = append(text, "")
 			continue
 		}
-		for _, line := range wrapText(shownText(para), max(10, width-4)) {
+		for _, line := range wrapExact(shownText(para), max(10, width-4)) {
 			text = append(text, "  "+line)
 		}
 	}
@@ -537,8 +537,17 @@ func (m *model) renderQuestionSheet(width int) string {
 	if waits {
 		room = max(12, room-4) // the prompt line is drawn too
 	}
+	if q.Kind == core.QuestionPermission && q.Action == "" { // rows that take more than a line
+		for _, o := range q.Options {
+			room -= len(wrapExact(shownText(o.Label), max(10, width-7))) - 1
+			if o.Description != "" {
+				room -= len(wrapExact(shownText(o.Description), max(10, width-9)))
+			}
+		}
+		room = max(5, room)
+	}
 	s.page = 0
-	if q.Action == actionWorkflow && m.height > 0 && len(text) > room {
+	if (q.Action == actionWorkflow || q.Kind == core.QuestionPermission && q.Action == "") && m.height > 0 && len(text) > room {
 		text = s.scriptWindow(st, text, room)
 	} else if (q.Action != "" || q.URL != "") && m.height > 0 && len(text) > room {
 		// What does not fit would scroll away unseen: say so (PRD-061).
@@ -568,7 +577,7 @@ func (m *model) renderQuestionSheet(width int) string {
 			label += " ✔"
 		}
 		head := cursor(on) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + box(i)
-		for _, line := range wrapText(label, max(10, width-lipgloss.Width(head))) {
+		for _, line := range wrapExact(label, max(10, width-lipgloss.Width(head))) {
 			b.WriteString(head + selected(on, line) + "\n")
 			head = strings.Repeat(" ", lipgloss.Width(head))
 		}
@@ -576,7 +585,7 @@ func (m *model) renderQuestionSheet(width int) string {
 			desc := shownText(o.Description)
 			lines := []string{truncate(desc, max(10, width-len(descIndent)-2))}
 			if q.Kind == core.QuestionPermission { // the rule it saves: all of it
-				lines = wrapText(desc, max(10, width-len(descIndent)-2))
+				lines = wrapExact(desc, max(10, width-len(descIndent)-2))
 			}
 			for _, l := range lines {
 				b.WriteString(descIndent + st.dim.Render(l) + "\n")
@@ -748,6 +757,15 @@ func wrapText(s string, width int) []string {
 		}
 	}
 	return append(lines, line)
+}
+
+// wrapExact is wrapText for what a person decides about: where wrapping at
+// spaces would drop some, the lines are cut at the width instead.
+func wrapExact(s string, width int) []string {
+	if oneLine(s) == s {
+		return wrapText(s, width)
+	}
+	return commandLines(s, width)
 }
 
 // oneLine collapses a multi-line question for the transcript summary.

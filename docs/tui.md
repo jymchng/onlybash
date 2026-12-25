@@ -452,7 +452,9 @@ it, and a change made in another terminal shows here too.
 **Permission prompt.** In the prompt box's place, as Claude Code's:
 `Bash command` / the command / `Do you want to proceed?` / `1. Yes`,
 ``2. Yes, and don't ask again for `touch` commands this session``,
-`3. No, and tell OnlyBash what to do differently (esc)`. `Tab` on `Yes` or
+`3. No, and tell OnlyBash what to do differently (esc)`. The command stands there
+with all its spaces. Of a long one you see a part and `Lines 1 to 20 of 84`:
+`PgDn` and `PgUp` show the rest. `Tab` on `Yes` or
 `No` opens a comment field on that row: Enter sends the answer with the
 comment, Tab or Shift+Tab closes the field (your text stays for the next Tab,
 but a closed field sends nothing), and Esc still declines. No other key answers
