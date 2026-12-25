@@ -12,6 +12,7 @@ Answers to specific questions are in
 * [Several providers, and resuming a conversation on another one](#several-providers)
 * [Per-project settings](#per-project-settings)
 * [Permissions](#permissions)
+* [Goal-max settings](#goal-max-settings)
 * [Checking and applying changes](#checking-and-applying-changes)
 * [When something is wrong](#when-something-is-wrong)
 
@@ -55,7 +56,6 @@ onlybash config add-provider gw --api anthropic --base-url http://localhost:4000
 #  gw is now the active provider
 #  ✓ models: gpt-6-luna, openai/gpt-6-luna
 onlybash config set model gpt-6-luna   # optional: otherwise the first model listed
-onlybash restart                       # only if the daemon is already running
 onlybash -p "say hello"
 ```
 
@@ -90,7 +90,8 @@ The same entry, by hand:
 Environment variables also work, for one shell, as they do with Claude Code:
 `ANTHROPIC_BASE_URL=http://localhost:4000 ANTHROPIC_AUTH_TOKEN=x
 ANTHROPIC_MODEL=gpt-6-luna onlybash`. They configure the daemon that
-starts with them, so a conversation started this way can only be resumed
+starts with them: if one runs already, `onlybash restart` in this shell takes them
+over. So a conversation started this way can only be resumed
 while a daemon runs with the same variables. Save a provider (above) when
 you want it to stay.
 

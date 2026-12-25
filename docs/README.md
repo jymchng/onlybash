@@ -3,13 +3,18 @@
 | Document | Read it when |
 | --- | --- |
 | [Quick start](../README.md#quick-start) | You want to start a conversation or pipe input to a model. |
-| [configuration.md](configuration.md) | You are signing in, selecting a model or connecting a gateway. |
+| [config-guide.md](config-guide.md) | You are signing in, selecting a model or connecting a gateway: short recipes. |
+| [configuration.md](configuration.md) | You want every setting: providers, permissions, sandbox, hooks, memory, budgets. |
+| [env-vars.md](env-vars.md) | You want to know which environment variables count. |
+| [guides/questions-answered.md](guides/questions-answered.md) | You have a question somebody may have asked before. |
 | [network.md](network.md) | You are behind a company proxy, or your company has its own certificates. |
 | [reference.md](reference.md) | You want the list of every command, slash command and tool. |
 | [tui.md](tui.md) | You want to resume a session, follow a goal or navigate the agents hub. |
+| [tui-reference.md](tui-reference.md) | You want to see how Claude Code's terminal looked when OnlyBash's was made. |
 | [plugins.md](plugins.md) | You want to install a plugin or a marketplace, or write one. |
 | [agents.md](agents.md) | You want to describe a subagent in a file. |
 | [skills-and-mcp.md](skills-and-mcp.md) | You want to load a skill or connect an MCP server. |
+| [web-tools.md](web-tools.md) | You want to know how the agent searches and reads the web. |
 | [parity.md](parity.md) | You come from Claude Code and want to know what is the same, different or missing. |
 | [output-styles.md](output-styles.md) | You want shorter answers, explanations, or a role and tone of your own. |
 | [github-action.md](github-action.md) | You want reviews of pull requests, or notes on failed CI runs, from GitHub Actions. |
@@ -18,6 +23,7 @@
 | [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) | You want one task traced end to end through the code. |
 | [api.md](api.md) | You are calling or changing the HTTP Agent API. |
 | [protocol.md](protocol.md) | You are touching the AMP envelope, routing or delivery semantics. |
+| [control-socket.md](control-socket.md) | You want another program to write to a running session. |
 | [OPERATIONS.md](OPERATIONS.md) | You are running OnlyBash and something is wrong. |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | You are packaging or scaling OnlyBash. |
 | [EXTENDING.md](EXTENDING.md) | You are adding a tool, provider, transport or executor. |
@@ -29,7 +35,7 @@
 ## The idea in one paragraph
 
 OnlyBash standardises how agents communicate — identity, sessions, tasks, events,
-delegation, artifacts, approval — and refuses to standardise how they think. A
+delegation, artifacts, approval — and refuses to standardise how they think.
 The runtime gives each session a model, a short system prompt, one
 general-purpose Bash tool, an editable transcript and a resource meter. The
 model picks the strategy; the infrastructure enforces the boundaries with
