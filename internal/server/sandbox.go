@@ -7,14 +7,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
-	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
-	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
@@ -55,16 +52,8 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 		ExtraDirs: extraDirs,
 		TempDirs:  []string{"/tmp"},
 		Private:   []string{home, dataDir},
-		Secrets: []string{
-			daemon.Manager{Home: home}.KeyPath(),
-			filepath.Join(home, auth.FileName),
-			filepath.Join(home, mcp.MCPAuthFileName),
-			filepath.Join(home, "plugins", "options.json"),
-		},
-		Shown: shownToCommands,
-	}
-	if aside, err := filepath.Glob(filepath.Join(home, auth.FileName+auth.Damaged+"*")); err == nil {
-		c.Secrets = append(c.Secrets, aside...)
+		Secrets:   config.KeyFiles(home),
+		Shown:     shownToCommands,
 	}
 	if policy.Inherit || slices.ContainsFunc(policy.AllowedEnv, func(n string) bool { return strings.TrimSpace(n) == "TMPDIR" }) {
 		if d := os.Getenv("TMPDIR"); filepath.IsAbs(d) && !holdsHome(d) {

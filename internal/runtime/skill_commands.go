@@ -124,6 +124,9 @@ func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspac
 	}
 	decision, rule := cfg.Rules.decide("bash", cmd, cfg.Workspace)
 	critical := criticalRemoval(cfg, cmd)
+	if critical == "" {
+		critical = keysInCommand(cmd, cfg.Workspace)
+	}
 	if r := cfg.outside(permExec, cmd); r != nil {
 		return refuse("%v", r.Data["error"])
 	}
