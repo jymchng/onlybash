@@ -1,0 +1,34 @@
+  > Please pull.
+
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /copy
+  ⎿  Wrote 32 characters to
+     /tmp/onlybash-copy-3037200247.txt
+
+❯ sleep for me
+
+● Ran 2 shell commands (ctrl+o to expand)
+  ⎿  Bash(echo no such target; exit 2)
+Thought for 0s, ran 2 shell commands
+
+● Both run in the background.
+
+✻ Pondered for 0s · 240 tokens · 2 shells still running
+
+● Background command "Build the shop" failed (exit code 2)
+Thought for 0s
+
+● Hello.
+
+✻ Noodled for 0s · 120 tokens · 1 shell still running
+────────────────────────────────────────────────────────────
+  Background
+  1 shell
+
+  ❯ ● Run the long check            shell · running · 16s
+      Earlier in this session (1)
+
+  ↑/↓ to navigate · x to stop · enter to view · esc to close
+

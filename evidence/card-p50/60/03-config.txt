@@ -1,0 +1,34 @@
+  > Please pull.
+
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /copy
+  ⎿  Wrote 32 characters to
+     /tmp/onlybash-copy-3037200247.txt
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  ❯ Auto-compact:
+      on
+    Auto-compact window:
+      auto (default)
+    Show tips:
+      on
+    Reduce motion:
+      off
+    Thinking:
+      on
+    Prompt suggestions:
+      off
+    Session recap:
+      on
+    Rewind code (snapshots):
+      on
+    Default permission mode:
+      ‹ auto (default) ›
+    ↓ 22 more
+
+  enter to change · type to search · tab to switch · esc to
+  close
+
