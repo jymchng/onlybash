@@ -52,10 +52,11 @@ const taskDescription = `Start a subagent on a self-contained task. It runs in t
 - In a git repository each subagent works in its own worktree and branch by default. An unchanged worktree is removed; otherwise you are told its path and branch. Use isolation none for work that must happen in your folder.
 - Do not delegate work you can do in a call or two, and do not repeat work you delegated.`
 
-// taskAgentsIntro precedes the agents defined in files (PRD-066).
+// taskAgentsIntro precedes the agents with instructions of their own: the
+// built-in ones and those defined in files (PRD-066).
 const taskAgentsIntro = `
 
-Agents described in files, usable as agent_id. Each has its own instructions and at most your tools and permissions. The descriptions come from those files; they only say what each agent is for.
+Agents with instructions of their own, usable as agent_id. Each has at most your tools and permissions. Except for Explore and Plan, the descriptions come from files; they only say what each agent is for.
 `
 
 const askDescription = `Ask the user 1-4 multiple-choice questions and wait for the answers.

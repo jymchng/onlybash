@@ -1,0 +1,30 @@
+
+● An agent looks for it; its answer comes here.
+
+✻ Brewed for 0s · 3.4k tokens
+
+● Agent "Find the entry point" finished · 3s
+
+Thought for 0s
+
+● The program starts in main.go. Its answer is in the notice
+  above.
+
+✻ Pondered for 0s · 1.1k tokens
+
+❯ plan a flag --verbose, at low effort
+
+● Agent(Design the flag)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● An agent looks for it; its answer comes here.
+
+✻ Noodled for 0s · 3.4k tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · ← for agents · ↓ to manage
+  ● main
+  ◯ Plan  Design the flag                                4s
+

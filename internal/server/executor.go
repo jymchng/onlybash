@@ -745,7 +745,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 	}
 	e.applyAgentFields(&cfg, task)
-	defs := e.agentDefs(task).Definitions
+	defs := e.agents(task).Definitions
 	cfg.TaskAgents = agentdefs.List(defs)
 	if about != nil {
 		about["slash_commands"], about["agents"], about["skills"] = typedNames(task, runSkills, live), definitionNames(defs), skillNames(task, runSkills)

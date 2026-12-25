@@ -393,7 +393,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `background` | missing | accepted without an effect: agents are always in the background |
 | `hooks` | partly | after an approval; not from `--agents` ([Hooks](configuration.md#hooks)) |
 | `initialPrompt`, `autoCompactWindow`, `experimental` | missing | named in a warning |
-| built-in `Explore` and `Plan` | missing | a new subagent gets any name |
+| built-in `Explore` and `Plan` | partly | `bash` runs only commands that read, not every command the conversation may run; they can be written to again; the other built-in agents (`claude`, `statusline-setup`, `claude-code-guide`) are missing ([Built in](agents.md#built-in), `internal/server/explore_plan_test.go`) |
+| effort of a call, a file, `CLAUDE_CODE_SUBAGENT_EFFORT` | same | [Effort](agents.md#effort) |
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
 | with the conversation (`/subtask`) | partly | the model does not start one by itself ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
@@ -408,7 +409,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `disallowed-tools` | same | [Skills](skills-and-mcp.md), `internal/skills/fields_test.go` |
 | `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` |
 | `paths` | same | named with the first command that uses a matching file (`internal/runtime/scoped_test.go`) |
-| `context: fork`, `agent`, `background` | partly | no built-in `Explore`; a second use of a skill that still works does not wait ([A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent)) |
+| `context: fork`, `agent`, `background` | partly | a second use of a skill that still works does not wait ([A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent)) |
 | `hooks` | partly | after an approval; not of a plugin's skill ([Hooks](configuration.md#hooks)) |
 | `shell` | partly | bash runs the commands, as in Claude Code without its PowerShell tool |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
@@ -492,7 +493,6 @@ What each card asks for is with the maintainers; this is the order.
 | --- | --- |
 | P22 | monitors, mods |
 | P23 | `/ide` and `--ide` |
-| P27 | the subagents Explore and Plan, effort for each |
 | P28 | skills of folders below load by themselves |
 | P29 | pictures that are too large are made smaller |
 | P30 | MCP: questions with a link, roots, newer servers |
