@@ -1819,7 +1819,7 @@ own, with every provider and gateway. `ONLYBASH_AUTO_MODE_MODEL` names another o
 by itself. You are asked about this one call; with `-p`, in the background, and wherever nobody can answer, it is refused. That is no block:
 it does not count below and is not listed. Only what a program for the network does, or what is written outside the project, is blocked then as if there were no judge.
 
-**What it costs:** one request for each judged call, which waits for it: some 1,600 tokens of fixed text, which providers with a prompt cache keep, your messages, your instruction files and the earlier calls. In a small change with nine commands, four were judged. Its tokens are in `/usage` under the judge's model
+**What it costs:** one request for each judged call, which waits for it: some 1,700 tokens of fixed text, which providers with a prompt cache keep, your messages, your instruction files and the earlier calls. In a small change with nine commands, four were judged. Its tokens are in `/usage` under the judge's model
 and count against budgets. An allow rule for a command you use often saves both.
 
 **What it cannot promise.** The judge is a model: it can let something harmful run, and block something harmless. It sees the call, not
