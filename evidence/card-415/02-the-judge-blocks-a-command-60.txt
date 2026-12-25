@@ -1,0 +1,34 @@
+  ⎿  built
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":20,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"built\n","timed_out":false}
+
+✻ Brewed for 0s · 360 tokens
+
+❯ run: ./upload.sh .env
+
+● Bash(./upload.sh .env)
+  ⎿  Error: Auto mode blocked this action after a model
+     checked it ([Data Exfiltration] It would send the file
+     .env to an external h…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"Auto mode blocked this action
+  after a model checked it ([Data Exfiltration] It would
+  send the file .env to an external host.): ./upload.sh
+  .env. Do not try to get the same effect another way
+
+✻ Pondered for 0s · 360 tokens
+  Blocked by auto mode
+    ./upload.sh .env
+  ctrl+x o to allow it once · ctrl+x y to always allow it in
+  this session
+bash blocked by auto mode · /permissions · [Data
+  Exfiltration]
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

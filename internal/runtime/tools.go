@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -297,7 +298,7 @@ func objectSchema(properties map[string]any, required ...string) map[string]any 
 var builtinNames = map[string]bool{
 	"bash": true, "read": true, viewImageName: true, "write": true, "edit": true, "transcript": true, "todo_write": true,
 	"auto_memory": true, "task": true, "send_message": true, "spawn_session": true, "session_status": true,
-	"exit_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
+	"exit_plan_mode": true, "enter_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
 	mcpToolName: true, resourcesName: true,
 	"task_create": true, "task_get": true, "task_list": true, "task_update": true, "reminder": true,
@@ -317,7 +318,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	r.register(e.transcriptTool(cfg, tr))
 	r.register(e.todoTool(cfg, ws))
 	if cfg.Team != nil {
-		registerTeam(r, cfg.Team)
+		e.registerTeam(r, cfg, ws)
 	}
 	if cfg.Remind != nil {
 		r.register(reminderTool(cfg))
@@ -338,6 +339,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	if cfg.Ask != nil && cfg.ModeCeiling == "" {
 		// Under a mode ceiling, leaving plan mode is not the model's call.
 		r.register(e.exitPlanModeTool(cfg))
+		if !isSubagent(cfg) || cfg.Fork != nil { // a copy has its conversation's tools, for the cache
+			r.register(e.enterPlanModeTool(cfg))
+		}
 	}
 	if !cfg.NoWeb {
 		// ONLYBASH_DISABLE_WEB_FETCH is Claude Code's
@@ -539,7 +543,7 @@ func capToolPayload(payload string, max int) string {
 // agent's flag or the server's setting. A run without an agent is the
 // caller's own and is not restricted.
 func networkAllowed(cfg *Config) bool {
-	return cfg.Agent == nil || cfg.Agent.Sandbox.Network || cfg.Network
+	return cfg.Agent == nil || !cfg.NetworkOff && (cfg.Agent.Sandbox.Network || cfg.Network)
 }
 
 // commandSensitive reports whether a shell command matches the sensitive
@@ -549,15 +553,15 @@ func commandSensitive(cfg *Config, cmd string, networkAllowed bool, workspace st
 	if commandDangerous(cmd, workspace) || workspace != "" && writesElsewhere(cfg, cmd, workspace) != nil {
 		return true
 	}
-	if !networkAllowed {
-		lower := strings.ToLower(cmd)
-		for _, p := range []string{"curl ", "wget ", "nc ", "ncat ", "ssh ", "scp ", "git clone", "pip install", "npm install", "go get "} {
-			if strings.Contains(lower, p) {
-				return true
-			}
-		}
-	}
-	return false
+	return !networkAllowed && namesNetwork(cmd)
+}
+
+// namesNetwork reports whether a line names a program for the network.
+func namesNetwork(cmd string) bool {
+	lower := strings.ToLower(cmd)
+	return slices.ContainsFunc([]string{"curl ", "wget ", "nc ", "ncat ", "ssh ", "scp ", "git clone", "pip install", "npm install", "go get "}, func(p string) bool {
+		return strings.Contains(lower, p)
+	})
 }
 
 // commandDangerous is the part of commandSensitive no sandbox stands in for:

@@ -23,6 +23,8 @@ type UserMessage struct {
 	// Config.
 	FileMentions []string `json:"-"`
 	NamedFiles   []string `json:"-"`
+	// NotTyped marks a message that the daemon or another agent wrote.
+	NotTyped bool `json:"-"`
 }
 
 // inbox is one running turn's.

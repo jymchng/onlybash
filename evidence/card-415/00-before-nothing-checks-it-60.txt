@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-415/run0/…
+
+❯ run: ./upload.sh .env
+
+● Bash(./upload.sh .env)
+  ⎿  built
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"built\n","timed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

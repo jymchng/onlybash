@@ -11,6 +11,8 @@ package runtime
 //	                            relative to the project, /x too (Claude Code
 //	                            reads /x from the project root), //x is
 //	                            absolute, ~/x is in the home directory
+//	Read(!x)                    leaves x out of the rules before it, in deny
+//	                            and ask (config.CarveOut)
 //	Write(…)                    as Edit, for new files only
 //	BashUnsandboxed(git push *) a command outside the sandbox (PRD-061); an
 //	                            allow rule covers one simple command only
@@ -36,6 +38,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/jymchng/onlybash/internal/calls"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -168,7 +172,7 @@ func (r *PermissionRules) decide(tool, detail, root string) (ruleDecision, strin
 					return list.d, rule
 				}
 			} else if slices.ContainsFunc(details, matched) || line != nil && line.matches(rule, tool) {
-				return list.d, rule
+				return list.d, config.RuleText(rule)
 			}
 		}
 	}
@@ -239,7 +243,10 @@ func (c *commandLine) matches(rule, tool string) bool {
 		c.filesRead, c.files = true, filesOf(c.commands(), c.root)
 	}
 	// A rule for what is in a folder is also about the folder: grep -r x dir.
-	folder := strings.TrimSuffix(spec, "/**")
+	folder := spec
+	if _, not := config.CarvedOut(spec); len(not) == 0 {
+		folder = strings.TrimSuffix(spec, "/**")
+	}
 	for _, f := range c.files {
 		if (reads && f.read || writes && f.write) && slices.ContainsFunc(f.paths, func(p string) bool {
 			return pathMatches(spec, p, c.root, ruleDeny) || folder != spec && pathMatches(folder, p, c.root, ruleDeny)
@@ -439,12 +446,66 @@ func globMatch(pattern, s string) bool {
 // absolute path: a link further down may be the agent's. Deny and ask rules
 // follow all of them.
 func pathMatches(spec, p, root string, d ruleDecision) bool {
+	if strings.HasPrefix(spec, "!") {
+		return false
+	}
+	if spec, not := config.CarvedOut(spec); len(not) > 0 {
+		return pathMatches(spec, p, root, d) && !carvedOut(spec, not, p, root)
+	}
 	abs := p
 	if !filepath.IsAbs(abs) {
 		abs = filepath.Join(root, p)
 	}
 	abs = filepath.Clean(abs)
-	base, anchored := root, true
+	base, spec, anchored := ruleBase(spec, abs, root)
+	if base == "" {
+		return false
+	}
+	if !anchored && !strings.HasPrefix(spec, "**/") {
+		spec = "**/" + spec // at any depth, as in .gitignore
+	}
+	// linkTarget spells a real path in the project as decide does.
+	if pathUnder(base, spec, abs) || base != root && pathUnder(linkTarget(root, base), spec, abs) {
+		return true
+	}
+	if d == ruleAllow || !anchored {
+		return false
+	}
+	real, rest := ruleRealBase(base, spec, root)
+	return pathUnder(real, rest, abs)
+}
+
+// carvedOut reports whether one of the patterns not leaves the path p out of a
+// rule for spec. Nothing is left out in a folder that the rule covers itself.
+func carvedOut(spec string, not []string, p, root string) bool {
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(root, p)
+	}
+	for dir := filepath.Dir(filepath.Clean(p)); ; dir = filepath.Dir(dir) {
+		if rel, err := filepath.Rel(root, dir); err != nil || rel == "." || !filepath.IsLocal(rel) {
+			break
+		}
+		if pathMatches(spec, dir, root, ruleDeny) {
+			return false
+		}
+	}
+	return slices.ContainsFunc(not, func(n string) bool {
+		_, n, anchored := ruleBase(n, p, root)
+		if !anchored && !strings.HasPrefix(n, "**/") {
+			n = "**/" + n
+		}
+		return slices.ContainsFunc([]string{root, linkTarget(root, root)}, func(base string) bool {
+			rel, err := filepath.Rel(base, p)
+			return err == nil && filepath.IsLocal(rel) && globAll(n, "", filepath.ToSlash(rel)) // the file, not its folder
+		})
+	})
+}
+
+// ruleBase splits a path specifier into the folder its anchor means and the
+// pattern below that; "" when there is no home folder. abs, a path it is
+// compared with, tells the drive on Windows.
+func ruleBase(spec, abs, root string) (base, pattern string, anchored bool) {
+	base, anchored = root, true
 	switch {
 	case strings.HasPrefix(spec, "//"):
 		base, spec = "/", spec[2:]
@@ -460,7 +521,7 @@ func pathMatches(spec, p, root string, d ruleDecision) bool {
 	case strings.HasPrefix(spec, "~/"):
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return false
+			return "", "", false
 		}
 		base, spec = home, spec[2:]
 	case strings.HasPrefix(spec, "./"):
@@ -468,30 +529,24 @@ func pathMatches(spec, p, root string, d ruleDecision) bool {
 	case strings.HasPrefix(spec, "/"):
 		spec = spec[1:]
 	default:
-		// No anchor: matches at any depth, as in .gitignore.
 		anchored = false
-		if !strings.HasPrefix(spec, "**/") {
-			spec = "**/" + spec
-		}
 	}
-	// linkTarget spells a real path in the project as decide does.
-	if pathUnder(base, spec, abs) || base != root && pathUnder(linkTarget(root, base), spec, abs) {
-		return true
-	}
-	if d == ruleAllow || !anchored {
-		return false
-	}
-	// The part before the first wildcard, by its real path.
-	fixed, rest := spec, ""
+	return base, spec, anchored
+}
+
+// ruleRealBase is a specifier's folder and pattern with the part before the
+// first wildcard by its real path.
+func ruleRealBase(base, spec, root string) (real, rest string) {
+	fixed := spec
 	if glob := strings.IndexAny(spec, "*?"); glob >= 0 {
 		cut := strings.LastIndexByte(spec[:glob], '/') + 1
 		fixed, rest = spec[:cut], spec[cut:]
 	}
-	real := linkTarget(root, filepath.Join(base, filepath.FromSlash(fixed)))
+	real = linkTarget(root, filepath.Join(base, filepath.FromSlash(fixed)))
 	if rest == "" {
 		real, rest = filepath.Dir(real), filepath.Base(real)
 	}
-	return pathUnder(real, rest, abs)
+	return real, rest
 }
 
 func pathUnder(base, spec, abs string) bool {
@@ -502,8 +557,12 @@ func pathUnder(base, spec, abs string) bool {
 // pathGlob: * within a segment, ** across segments, a trailing / or /**
 // for a directory's contents.
 func pathGlob(pattern, rel string) bool {
-	pattern = strings.TrimSuffix(pattern, "/")
-	var b strings.Builder
+	return globAll(strings.TrimSuffix(pattern, "/"), "(?:/.*)?", rel) // a directory covers what is inside it
+}
+
+// globAll reports whether pattern and then the expression more are all of rel.
+func globAll(pattern, more, rel string) bool {
+	var b calls.Builder
 	if goruntime.GOOS == "windows" || goruntime.GOOS == "darwin" {
 		b.WriteString("(?i)") // .ENV opens .env there
 	}
@@ -526,7 +585,7 @@ func pathGlob(pattern, rel string) bool {
 			b.WriteString(regexp.QuoteMeta(string(c)))
 		}
 	}
-	b.WriteString("(?:/.*)?$") // a directory covers what is inside it
+	b.WriteString(more + "$")
 	ok, _ := regexp.MatchString(b.String(), rel)
 	return ok
 }

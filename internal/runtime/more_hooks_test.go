@@ -3,6 +3,7 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,8 +11,10 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/teamtask"
 )
 
 func oneHook(event string, out hooks.Outcome) *fakeHooks {
@@ -111,5 +114,92 @@ func TestUserPromptExpansionHook(t *testing.T) {
 	tr.cfg.Hooks, tr.cfg.Prompt = h, "hello"
 	if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil || len(h.reqs) != 0 {
 		t.Errorf("%v: it ran without a command", err)
+	}
+}
+
+// PostToolBatch runs once for all calls of an answer, with what the model
+// reads, and can end the turn before the next request.
+func TestPostToolBatch(t *testing.T) {
+	for name, c := range map[string]struct {
+		out      hooks.Outcome
+		requests int
+	}{
+		"context": {hooks.Outcome{Context: []string{"run the tests"}}, 2},
+		"block":   {hooks.Outcome{Decision: hooks.Block, Reason: "enough for today"}, 1},
+	} {
+		h := oneHook(hooks.PostToolBatch, c.out)
+		tr := newTestRun(t, toolTurn(
+			call("c1", "bash", map[string]any{"command": "touch a"}),
+			call("c2", "bash", map[string]any{"command": "touch b"})), done())
+		tr.cfg.Hooks, tr.cfg.Modes = h, runtime.NewModes()
+		res, err := tr.engine.Run(context.Background(), tr.cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(tr.script.requests) != c.requests || len(h.reqs) != 1 {
+			t.Fatalf("%s: %d requests, hooks ran %d times", name, len(tr.script.requests), len(h.reqs))
+		}
+		calls, _ := h.reqs[0].More["tool_calls"].([]map[string]any)
+		if len(calls) != 2 || calls[1]["tool_name"] != "Bash" || calls[1]["tool_use_id"] != "c2" || !strings.Contains(fmt.Sprint(calls[1]["tool_response"]), "ok") ||
+			!strings.Contains(fmt.Sprint(calls[1]["tool_input"]), "touch b") {
+			t.Errorf("%s: %+v", name, calls)
+		}
+		if name == "block" {
+			if !strings.Contains(res.Output, "enough for today") {
+				t.Errorf("%q", res.Output)
+			}
+			continue
+		}
+		msgs := tr.script.requests[1].Messages
+		if last := msgs[len(msgs)-1]; last.Role != model.RoleUser || !strings.Contains(last.Content, "run the tests") {
+			t.Errorf("the last message: %+v", last)
+		}
+	}
+}
+
+// A person who says no to a permission prompt ends the turn: that is an
+// interrupt, too.
+func TestInterruptHookAfterARefusal(t *testing.T) {
+	h := oneHook(hooks.Interrupt, hooks.Outcome{Decision: hooks.Block})
+	_, _ = bashRun(t, "touch a", h, func(cfg *runtime.Config) {
+		cfg.Execution.PermissionMode = core.PermManual
+		cfg.Ask = func(context.Context, []core.Question) (map[string]string, error) { return nil, runtime.ErrDeclined }
+	})
+	if len(h.reqs) != 1 || h.reqs[0].Kind != "user" || h.reqs[0].Reason != "permission_denied" {
+		t.Errorf("%+v", h.reqs)
+	}
+}
+
+// TaskCreated and TaskCompleted hooks decide about the tasks of a team.
+func TestTaskHooks(t *testing.T) {
+	h := &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{
+		hooks.TaskCreated: func(r hooks.Request) hooks.Outcome {
+			if strings.HasPrefix(fmt.Sprint(r.More["task_subject"]), "[T-") {
+				return hooks.Outcome{}
+			}
+			return hooks.Outcome{Decision: hooks.Block, Reason: "no ticket"}
+		},
+		hooks.TaskCompleted: says(hooks.Outcome{Decision: hooks.Block, Reason: "tests fail"}),
+	}}
+	list := teamtask.New(t.TempDir()).Of("ses_1")
+	tr := newTestRun(t, toolTurn(
+		call("c1", "task_create", map[string]any{"subject": "Build"}),
+		call("c2", "task_create", map[string]any{"subject": "[T-1] Test", "description": "all"}),
+		call("c3", "task_update", map[string]any{"task_id": "2", "status": "in_progress"}),
+		call("c4", "task_update", map[string]any{"task_id": "2", "status": "completed"})), done())
+	tr.cfg.Hooks, tr.cfg.Modes, tr.cfg.Team = h, runtime.NewModes(), &runtime.Team{Tasks: list, Me: "ann"}
+	if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+		t.Fatal(err)
+	}
+	res := toolResults(tr.script.requests[1])
+	if !strings.Contains(res[0], "no ticket") || !strings.Contains(res[3], "tests fail") {
+		t.Errorf("%q", res)
+	}
+	tasks, err := list.All()
+	if err != nil || len(tasks) != 1 || tasks[0].Subject != "[T-1] Test" || tasks[0].Status != teamtask.InProgress {
+		t.Errorf("%+v %v", tasks, err)
+	}
+	if last := h.reqs[len(h.reqs)-1]; last.More["teammate_name"] != "ann" || last.More["task_id"] != "2" || last.More["task_description"] != "all" {
+		t.Errorf("%+v", last.More)
 	}
 }

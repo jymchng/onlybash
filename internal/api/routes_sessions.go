@@ -705,6 +705,9 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		Model          *string              `json:"model"`
 		Provider       *string              `json:"provider"`
 		Pinned         *bool                `json:"pinned"`
+		// Source and Confirmed go with Model, for the hooks around a switch.
+		Source    string `json:"source"`
+		Confirmed bool   `json:"confirmed"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		respondError(w, r, err)
@@ -739,6 +742,26 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		if len(*in.Title) > 120 {
 			respondError(w, r, errBadRequest("title must be at most 120 characters"))
 			return
+		}
+	}
+	from, sw, err := s.switchOf(r.Context(), id, in.Model, in.Provider, in.Source, in.Confirmed)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	reply := func(sess *core.Session) { writeJSON(w, http.StatusOK, sess) }
+	if sw != nil {
+		answer := s.modelSwitch.BeforeModelSwitch(r.Context(), from, *sw)
+		if answer.Refused {
+			respondError(w, r, refusedSwitch(answer))
+			return
+		}
+		reply = func(sess *core.Session) {
+			s.modelSwitch.AfterModelSwitch(r.Context(), sess, *sw)
+			writeJSON(w, http.StatusOK, struct {
+				*core.Session
+				Messages []string `json:"hook_messages,omitempty"`
+			}{sess, answer.Messages})
 		}
 	}
 	// Retry on a concurrent heartbeat bumping the version.
@@ -788,7 +811,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			}
-			writeJSON(w, http.StatusOK, sess)
+			reply(sess)
 			return
 		}
 		if !errors.Is(err, store.ErrConflict) || attempt >= 3 {

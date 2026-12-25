@@ -129,8 +129,8 @@ func (m *model) takeSteerable() []postedMsg {
 	var posts []postedMsg
 	keep := make([]string, 0, len(m.queued))
 	for i, text := range m.queued {
-		if m.isClear(text) {
-			keep = append(keep, m.queued[i:]...) // the rest is for the new conversation
+		if m.changesPlace(text) {
+			keep = append(keep, m.queued[i:]...) // the rest is for the new conversation or folder
 			break
 		}
 		if strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
@@ -159,7 +159,7 @@ func (m *model) takeSteerable() []postedMsg {
 }
 
 func (m *model) canDrainQueue() bool {
-	return len(m.queued) > 0 && !m.running && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.pluginPanel == nil && m.info == nil && m.mcpPanel == nil && m.hooksPanel == nil && m.autocompact == nil && m.bg == nil && m.rewindPanel == nil && m.resumePanel == nil
+	return len(m.queued) > 0 && !m.running && !m.moving && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.pluginPanel == nil && m.info == nil && m.mcpPanel == nil && m.hooksPanel == nil && m.autocompact == nil && m.bg == nil && m.rewindPanel == nil && m.resumePanel == nil
 }
 
 type advanceQueue struct{}
@@ -223,7 +223,7 @@ func (m *model) postToTurn(text string) tea.Cmd {
 	if c == nil || sid == "" || taskID == "" || !m.running || m.compacting || strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
 		return nil
 	}
-	if _, _, ok := m.slashLine(text); ok || slices.ContainsFunc(m.queued, m.isClear) {
+	if _, _, ok := m.slashLine(text); ok || slices.ContainsFunc(m.queued, m.changesPlace) {
 		return nil
 	}
 	n := len(m.queued)

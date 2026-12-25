@@ -22,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -286,6 +287,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	cfg.complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
 		return e.meteredComplete(ctx, &cfg, st, req)
 	}
+	if cfg.Judge != nil {
+		cfg.Judge.calls = func() []model.ToolCall { return madeCalls(tr) }
+		if cfg.Judge.Typed {
+			cfg.Modes.hear(cfg.Judge, cfg.Judge.Prompt)
+		}
+	}
 	e.transitionTask(&cfg, core.TaskRunning, "", "")
 	started := map[string]any{"mode": string(exec.Mode)}
 	if cfg.About != nil {
@@ -305,6 +312,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
 		start := e.sessionStart(runCtx, &cfg, st)
+		if cfg.SwitchTexts != nil {
+			start += hookBlock(hookNotes(st.ws, hooks.PostModelSwitch, cfg.SwitchTexts(runCtx)))
+		}
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
@@ -595,6 +605,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// This request's prompt accounting, so clients can show how much
 			// of the prompt was read from the provider's cache (PRD-044).
 			"input_tokens":       resp.Usage.InputTokens,
+			"output_tokens":      resp.Usage.OutputTokens,
 			"cache_read_tokens":  resp.Usage.CacheRead,
 			"cache_write_tokens": resp.Usage.CacheWrite,
 			// Whose cache that is: another model, or for some another
@@ -605,6 +616,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		if resp.EffortRefused != nil {
 			usage["effort_refused"] = true
+		}
+		if cfg.ContextWindow > 0 {
+			usage["context_window"] = cfg.ContextWindow
 		}
 		e.emit(&cfg, "context.usage", usage)
 
@@ -698,6 +712,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if parallel == nil {
 			parallel = map[string]*pendingCall{}
 		}
+		var batch []map[string]any // for the PostToolBatch hooks
+		batched := cfg.Hooks != nil && len(resp.Message.ToolCalls) > 0 && cfg.Hooks.Matches(hooks.PostToolBatch, "", nil)
 		endedAt, doneAt := -1, -1 // the call that ended the turn, or gave the result
 		for i, call := range resp.Message.ToolCalls {
 			var out toolResult
@@ -737,6 +753,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Images:     out.images,
 				Timestamp:  now(),
 			})
+			if batched {
+				batch = append(batch, hooks.BatchCall(call.Name, call.ID, callInput(call), payload))
+			}
 			if call.Name == structuredToolName && !out.IsError {
 				finished, doneAt = true, i
 				st.structured, _ = out.Data["structured"].(string)
@@ -776,6 +795,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now()})
 			}
 		}
+		if batched && stopErr == nil && !finished && !stopTurn {
+			result.Output = e.batchHook(runCtx, &cfg, st, batch)
+			finished = result.Output != ""
+			stopErr = e.interruption(runCtx, st)
+		}
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
 		if stopErr == nil && !finished && cfg.Shells != nil && cfg.Session != nil {
@@ -799,6 +823,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// The user said no to a permission prompt: stop and let them
 			// say what to do instead, as Claude Code does.
 			finished = true
+			e.interruptHook(runCtx, &cfg)
 			result.Output = "Stopped: you declined a permission prompt. What should OnlyBash do instead?"
 		}
 		if doneAt != 0 {
@@ -1820,7 +1845,7 @@ func parallelTool(name string) bool {
 func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runState, calls []model.ToolCall) map[string]*pendingCall {
 	n := 0
 	for _, c := range calls {
-		if parallelTool(c.Name) && !hookConcerns(cfg, c) && !asksAboutCall(cfg, c) {
+		if parallelTool(c.Name) && !hookConcerns(cfg, c) && !asksAboutCall(cfg, c) && !judgesAgents(cfg) {
 			n++
 		}
 	}
@@ -1897,15 +1922,19 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 		}
 	}
 	files, block := e.mentionFiles(ctx, cfg, st, mentions, named)
-	ids := make([]string, 0, len(kept))
+	ids, typed := make([]string, 0, len(kept)), make([]string, 0, len(kept))
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {
+		if !m.NotTyped {
+			cfg.Modes.hear(cfg.Judge, m.Text)
+			typed = append(typed, m.ID)
+		}
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}
 	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg),
 		Shown: &core.Shown{Text: strings.Join(texts, "\n\n"), Files: files}})
-	data := map[string]any{"ids": ids, "texts": texts}
+	data := map[string]any{"ids": ids, "texts": texts, "typed_ids": typed}
 	if len(files) > 0 {
 		data["files"] = files
 	}

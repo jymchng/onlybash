@@ -288,6 +288,15 @@ func (c *Client) CancelTask(ctx context.Context, id string) error {
 	return c.do(ctx, "POST", "/v1/tasks/"+id+"/cancel", nil, nil)
 }
 
+// Interrupt is CancelTask from the conversation's own terminal, for the
+// Interrupt hooks. reason is stop, permission_denied or, when the program
+// ends and none run, exit.
+//
+//go:noinline
+func (c *Client) Interrupt(ctx context.Context, id, reason string) error {
+	return c.do(ctx, "POST", "/v1/tasks/"+id+"/cancel?via=terminal&reason="+reason, nil, nil)
+}
+
 // ResumeTask resumes a task from its latest checkpoint.
 func (c *Client) ResumeTask(ctx context.Context, id string) error {
 	return c.do(ctx, "POST", "/v1/tasks/"+id+"/resume", nil, nil)
@@ -470,6 +479,14 @@ func (c *Client) PostMessage(ctx context.Context, sessionID, taskID, id, text st
 	return c.PostTyped(ctx, sessionID, taskID, id, text, nil, nil)
 }
 
+// PostFromAgent is PostMessage for a text that another agent or a script
+// wrote: it authorizes nothing.
+//
+//go:noinline
+func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, text string) (bool, error) {
+	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&task_id="+url.QueryEscape(taskID), map[string]any{"id": "", "text": text})
+}
+
 // PostTyped is PostMessage for a text that a person typed, with the "@file"
 // mentions and the absolute paths in it. A server that does not know them
 // refuses the message, which then goes as the next turn.
@@ -482,6 +499,10 @@ func (c *Client) PostTyped(ctx context.Context, sessionID, taskID, id, text stri
 	if len(mentions) > 0 {
 		body["file_mentions"], body["named_files"] = mentions, named
 	}
+	return c.post(ctx, path, body)
+}
+
+func (c *Client) post(ctx context.Context, path string, body map[string]any) (bool, error) {
 	err := c.do(ctx, "POST", path, body, nil)
 	if IsConflict(err) {
 		return false, nil
@@ -872,5 +893,25 @@ func (c *Client) SetPermissionMode(ctx context.Context, id, mode string) error {
 //
 //go:noinline
 func (c *Client) SetSessionModel(ctx context.Context, id, model, provider string) error {
-	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"model": model, "provider": provider}, nil)
+	_, err := c.SwitchModel(ctx, id, map[string]any{"model": model, "provider": provider})
+	return err
+}
+
+// SwitchModel is SetSessionModel with what the hooks around a switch need:
+// source (command or picker) and confirmed. It returns what they have to say.
+func (c *Client) SwitchModel(ctx context.Context, id string, fields map[string]any) ([]string, error) {
+	var out struct {
+		Messages []string `json:"hook_messages"`
+	}
+	err := c.do(ctx, "PATCH", "/v1/sessions/"+id, fields, &out)
+	return out.Messages, err
+}
+
+// AsksToSwitch is the question of a PreModelSwitch hook in err, or "".
+func AsksToSwitch(err error) string {
+	var refused *APIError
+	if errors.As(err, &refused) && refused.Code == "model_switch_ask" {
+		return refused.Message
+	}
+	return ""
 }

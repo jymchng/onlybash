@@ -180,7 +180,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `outputStyle` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -286,13 +286,21 @@ onlybash trust --revoke             # forget the answer
   "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
   "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
-  "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
+  "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // its output under the footer (tui.md#status-line)
   "axScreenReader": false,             // true: the TUI as plain lines for a screen reader; user settings only (docs/tui.md, Accessibility)
   "prefersReducedMotion": false,       // true: nothing in the TUI moves
   "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
   "vimInsertModeRemaps": {"jj": "<Esc>"}, // two keys that leave vim's INSERT mode; user settings only
   "outputStyle": "default",           // how the model answers: default, Proactive, Concise, Explanatory, Learning or your own (docs/output-styles.md)
-  "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
+  "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
+  "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // these eight: tui.md#screen-settings
+  "spinnerTipsEnabled": true,
+  "showTurnDuration": true,
+  "timeFormat": "24-hour",
+  "timeZone": "Europe/Dublin",
+  "terminalProgressBarEnabled": true,
+  "emojiCompletionEnabled": true,
+  "syntaxHighlightingDisabled": false,
   "preferredNotifChannel": "auto",    // how the terminal tells you that OnlyBash finished or asks (docs/tui.md, Notifications)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
@@ -1598,9 +1606,100 @@ The `permissions` block is Claude Code's:
   `Read(//srv/scans/**)`, `Read(~/Pictures/**)`; a rule without such a start is
   about the project.
 
+### Auto mode
+
+In auto mode nothing asks you before each step. Two checks decide instead: OnlyBash's fixed rules, and then a model,
+the judge, that reads the call before it runs. It works as Claude Code's classifier does. The order, first match wins:
+
+1. Deny rules refuse, ask rules ask, dangerous removals ask. An allow rule lets the call run, except a broad one (below).
+2. What only reads, and commands that only write files of the project (`cat > x.go`, `mkdir`, `sed -i`), run at once.
+   Files in `.git`, `.onlybash`, `.vscode` and the like, or `.bashrc` and `.npmrc`, are not among them, and neither is `rm`.
+3. The fixed rules refuse what must not run by itself: `rm -rf`, `sudo`, `dd` and the like, writing protected files, OnlyBash's own
+   settings and approvals, or redirecting to a file whose name is not known beforehand (`> "$F"`).
+   So are programs for the network (`curl`, `ssh`, `npm install` and the like) when you, `--settings`, `ONLYBASH_SANDBOX_NETWORK` or the
+   managed settings turned `sandboxNetwork` off. Left alone it is off too, but then the judge decides about them.
+   `sandbox.network: false` in an agent's definition counts as left alone: it cannot be told from a definition that does not name it.
+4. Everything else goes to the judge: other commands, also those that write a known file outside the project, web fetches and searches, MCP tools, the task of a subagent before it
+   starts, and each call of a subagent. The judge lets it run or blocks it.
+
+To keep something from the judge, so that it is always refused, set `"sandboxNetwork": false` for programs for the network, or use deny rules: `Bash(curl *)`, `Bash(wget *)`, `Bash(npm install *)`
+for programs, `Edit(//srv/**)` or `Edit(~/Documents/**)` for files that a command writes there. No rule says "everything outside the project".
+
+The judge comes last. **It cannot let through what a rule, the sandbox or the fixed rules stop**, whatever `autoMode.allow` says. With a
+[command sandbox](#command-sandbox) a command that it allows still runs inside, and only you or a rule can let one run outside.
+
+**What the judge reads:** what you wrote in this conversation, your answers to the agent's questions, your own instruction files, the
+project's instruction files, the folder and its Git remotes, and the calls the agent made. Not what tools returned: text in a file or
+on a web page never reaches it from there. A project's instruction files can forbid, but not permit. So say it in the
+conversation ("don't push until I have looked") and the judge holds the agent to it; for a limit that must hold, use a deny or ask rule.
+What you write to a subagent, in `/subtask` or in its view while it works, counts for that subagent and the ones it starts;
+what you write in the conversation counts for all of them. Messages from other agents and sessions, and a skill's text, are never your word.
+
+**Your own rules**, in plain words, in your settings (`~/.onlybash/settings.json`), the managed settings or `--settings`:
+
+```json
+{
+  "autoMode": {
+    "environment": ["$defaults", "Source control: github.example.com/acme and every repository there"],
+    "allow": ["$defaults", "Deploying to the staging namespace: it is reset every night"],
+    "soft_deny": ["$defaults", "Database migrations without the migrations tool"],
+    "hard_deny": ["$defaults", "Sending code of this repository to a review service"]
+  }
+}
+```
+
+| List | Meaning |
+| --- | --- |
+| `hard_deny` | always blocked, also when you ask for it |
+| `soft_deny` | blocked, unless `allow` describes it or you asked for exactly this action |
+| `allow` | exceptions to `soft_deny` |
+| `environment` | what is yours and trusted, and what is sensitive |
+
+`"$defaults"` stands for the built-in entries. A list without it replaces them, a list you do not set (or leave empty) is the built-in
+one. Lists from several files are added together. `/permissions`, Auto mode, shows and edits the entries of your own settings; it adds `"$defaults"` for you. **A project's files do not count**, neither `settings.json` nor
+`settings.local.json`: a repository could loosen the check with them. OnlyBash says so when it finds one.
+
+**Broad allow rules** do not keep a command from the judge: `Bash`, `Bash(*)`, `Bash(python *)`, `Bash(npm run *)`,
+`Bash(sudo *)` and others that cover any code. `Bash(npm test)` does. With `"classifyAllShell": true` no allow rule does, and
+every command is judged.
+
+**The model** is Claude Sonnet 5 when the conversation uses a Claude model and the provider has it, and otherwise the conversation's
+own, with every provider and gateway. `ONLYBASH_AUTO_MODE_MODEL` (or `CLAUDE_CODE_AUTO_MODE_MODEL`) names another one.
+
+**Without a clear answer** (the model fails, is limited, takes more than 45 seconds or answers something else) the call does not run
+by itself. You are asked about this one call; with `-p`, in the background, and wherever nobody can answer, it is refused. That is no block:
+it does not count below and is not listed. Only what a program for the network does, or what is written outside the project, is blocked then as if there were no judge.
+
+**What it costs:** one request for each judged call, which waits for it: some 1,600 tokens of fixed text, which providers with a prompt cache keep, your messages, your instruction files and the earlier calls. In a small change with nine commands, four were judged. Its tokens are in `/usage` under the judge's model
+and count against budgets. An allow rule for a command you use often saves both.
+
+**What it cannot promise.** The judge is a model: it can let something harmful run, and block something harmless. It sees the call, not
+what a script it did not see written will do. A command can be made to look harmless. Text in a file can still mislead the agent, which then writes
+calls that the judge reads. The oldest messages of a very long conversation are left out, and long earlier calls are cut, which the judge is told. So it is no replacement
+for deny rules, the [sandbox](#command-sandbox) and a backup. `disableAutoMode: "disable"` turns auto mode off, judge included.
+
+### Where `/cd` may go
+
+`Cd(path)` rules say to which folders your own `/cd` may move the conversation.
+They are not about a `cd` in a command.
+
+| Rule | Effect |
+| --- | --- |
+| `Cd` in `deny` | `/cd` is refused |
+| `Cd(~/secret/**)` in `deny` | not to that folder or below it, nor through a link that leads there |
+| `Cd(~/code/*)` in `allow` | **only** to the folders directly in `~/code`; one allow rule for `Cd` makes the allow rules the list of all that is allowed |
+
+The pattern is compared with the whole path of the folder: `*` stays within a
+segment, `**` crosses them, and a `/**` at the end is also the folder itself.
+Paths start as in `Read` rules (`//` the root, `~/` your home, else the folder
+you are in). A deny rule sees each link on the way; for an allow rule the folder
+it really is counts. Deny wins. An allow rule in a repository's committed settings
+does not count, and an `ask` rule does nothing. The rules of the folder you leave
+decide; after that, those of the new one.
+
 ### What auto mode blocks
 
-Auto mode refuses a command that its fixed rules find risky, and tells you
+Auto mode refuses a command that its fixed rules or the judge find risky, and tells you
 (`bash blocked by auto mode · /permissions`). As in Claude Code, you can allow it:
 
 * **`/permissions`, Recently blocked**: select the command and read it, then
@@ -1619,7 +1718,7 @@ the refusal stays, unless a `PermissionRequest` hook or
 `--permission-prompt-tool` allows the command past those counts. What a deny
 rule refuses is never offered, nor is a dangerous removal (below): it always
 has its own question. With `denyInsteadOfPrompting` it is refused in every mode. Restarting the daemon forgets the list and the
-approvals. To let a command through from now on, add an allow rule.
+approvals. To let a command through from now on, add an allow rule: `a` in Recently blocked does it for that command.
 
 ### Allowed commands that write a file
 
@@ -1654,10 +1753,10 @@ sandbox limits the files, work as before. Files a program writes by itself
 | The command writes | `acceptEdits` | `auto` |
 | --- | --- | --- |
 | a file of the project or an additional folder | runs, for the commands below | runs |
-| a file elsewhere (`> ~/x`, `2>/tmp/x`, `cp a ../b`) | asks | [blocked](#what-auto-mode-blocks) |
+| a file elsewhere (`> ~/x`, `2>/tmp/x`, `cp a ../b`) | asks | [the judge decides](#auto-mode); blocked without its answer |
 | a protected file (`.git/config`, `.envrc`, as above) | asks | blocked |
 | a redirection to a name not known beforehand (`> "$LOG"`) | asks | blocked |
-| the same as an argument (`cp a "$DIR"`) | asks | runs |
+| the same as an argument (`cp a "$DIR"`) | asks | the judge decides |
 
 As in Claude Code, `acceptEdits` runs without a question: commands that only read, also with
 a redirection or a here-document (`echo x > notes.txt`, `cat > a.go <<'EOF'`), and
@@ -1682,6 +1781,15 @@ command when one of these names the file:
 | --- | --- |
 | read | `< file`; `cat` `head` `tail` `less` `more` `nl` `tac` `wc` `sort` `uniq` `cut` `paste` `column` `fold` `rev` `od` `xxd` `hexdump` `strings` `base64` `diff` `cmp` `comm` `md5sum` `sha1sum` `sha256sum` `source` `.`; `grep` `egrep` `fgrep` `rg` `sed` `awk` `jq` after the pattern or script; the sources of `cp`, `mv`, `install`, `ln`; `dd if=` |
 | changed | `>` `>>` `2>` `&>` and the like; `tee`, `sed -i`, `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `truncate`, `shred`, `mv`, `chmod`, `chown`; the target of `cp`, `install`, `ln`; `dd of=` |
+
+**`!` leaves files out.** In one `deny` or `ask` list, `Read(*.env)` and then `Read(!sample.env)` is about every
+`.env` file except `sample.env`; `Edit(!…)` does the same for `Edit` rules. As in Claude Code:
+
+* it counts for the rules before it in the same file only. A project cannot open what your own or managed settings close;
+* it changes rules written as `path` or `./path`, not those that start with `/`, `~/` or `//`, and its own path is always in the project;
+* what a rule closes as a folder stays closed: after `Read(secrets/**)`, `Read(!secrets/public/**)` does nothing.
+
+In an agent file or a skill, `!` leaves nothing out.
 
 Quotes, `~`, `$HOME`, a `cd` earlier in the line and links are followed: a rule applies to
 the path as written and to the file it leads to. A bare `Read` or `Edit` is about
@@ -1829,6 +1937,14 @@ executor writes and reaches (PRD-060). It is off by default.
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
   Code: commands run without one, and the start says so. With `mode` and without the
   key, commands are refused.
+* **`/sandbox`** turns it on for one project, from the next turn on: with
+  auto-allow, or with the usual questions. The choice is kept in
+  `~/.onlybash/folder-trust.json`, not in the project, where a command could change
+  it; a repository's worktrees and subfolders share it. It only adds to the settings:
+  what they turn on or refuse stays, and "No sandbox" removes the choice, nothing
+  else. It counts for every run in the project (`-p`, the background, subagents), for
+  the sessions the agent starts from there in other folders, and it stays with a
+  conversation that goes on elsewhere with `/cd`.
 * Changes apply to the next turn; run `onlybash restart` after changing
   `sandboxNetwork`.
 * `"backend": "landlock"` is for systems without unprivileged user namespaces.
@@ -1898,6 +2014,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | --- | --- |
 | `model`, `fallbackModel`, `env`, `apiKeyHelper`, `availableModels` | the same |
 | `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above); `disableAutoMode` also at the top |
+| `autoMode` (`environment`, `allow`, `soft_deny`, `hard_deny`, `classifyAllShell`) | the same: [Auto mode](#auto-mode) |
 | `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
 | `disableBundledSkills` | the same: no `/code-review`, `/review` and `/security-review` |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
@@ -1907,6 +2024,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `skillOverrides` | the same |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
+| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | the same ([Screen settings](tui.md#screen-settings)); `syntaxHighlightingDisabled` has nothing to turn off |
 | `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); the other fields of `modelSettings` are accepted and not used |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
@@ -1966,6 +2084,11 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `InstructionsLoaded` | for each instruction file, when a conversation starts | nothing; nobody waits for it |
 | `SessionEnd` | when you leave a conversation | nothing |
 | `Notification` | when OnlyBash waits for you | nothing |
+| `PostToolBatch` | after all tool calls of one answer, before the next request | ends the turn; you and the model read the reason |
+| `Interrupt` | when you stop a turn of the main agent, also by saying no to a permission prompt | nothing; nobody waits for it |
+| `PreModelSwitch` | before `/model` changes the model of a conversation | keeps the model; you read the reason |
+| `PostModelSwitch` | after it | nothing; what the hook prints is context for the model, with your next prompt |
+| `TaskCreated`, `TaskCompleted` | when an agent adds a task to the list of an [agent team](agents.md#agent-teams), or sets one completed | takes the task back, or leaves it open; the agent reads the reason |
 
 **Nothing runs before you approve it**, wherever it is written: your own
 `~/.onlybash/settings.json`, a project's shared or local file. This holds in
@@ -2046,6 +2169,19 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 - `"retry": true` (`PermissionDenied`) tells the model that it may try the call
   again. It is checked again, and nothing is allowed by it.
 
+- `PostToolBatch` gets `tool_calls`: `tool_name`, `tool_input`, `tool_use_id` and, as
+  text, the `tool_response` that the model reads. `"continue": false` ends the turn, too.
+- `PreModelSwitch` answers as `PreToolUse` does, with `permissionDecision` `deny`, `ask`
+  (you confirm it in the terminal; any other client is refused) or `allow`. It has 30
+  seconds; without an answer by then the model stays. Both events get `from_model`,
+  `to_model`, `requested_model`, `source`, `context_tokens`, `prompt_cache_warm`,
+  `cache_ttl`, `estimated_cache_write_usd` (an estimate) and `pricing`. They run for a conversation
+  that had a turn. A fallback model for one turn is no switch. `allow` does not skip
+  OnlyBash's own question about the cache, which comes first.
+- `TaskCreated` and `TaskCompleted` get `task_id`, `task_subject`, `task_description` and
+  `teammate_name`. They do not run for the to-do list of a single agent, and not when a
+  teammate ends its turn with open tasks.
+
 **Session and agent events.** The matcher is tested against:
 
 | Event | Matcher values |
@@ -2056,6 +2192,8 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 | `SubagentStart`, `SubagentStop` (`agent_type`) | the subagent's name |
 | `InstructionsLoaded` (`load_reason`) | `session_start`; `include` (a file that another one imports) |
 | `UserPromptExpansion` (`command_name`) | the command's name without `/` |
+| `Interrupt` (`source`) | `user`. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
+| `PreModelSwitch`, `PostModelSwitch` | the new model's usual name, such as `claude-opus-5` for every spelling of it. For a model that is not a Claude model every hook runs: check `to_model` |
 | `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open |
 | `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
 
@@ -2083,7 +2221,7 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
   stop the turn or a budget ends it.
 - `Notification` hooks do not depend on `preferredNotifChannel`.
 - A session hook that fails, prints to stderr with an error, or takes too long
-  is reported with its reason (not `Notification`, `StopFailure`, `PostCompact` and `InstructionsLoaded`), and the session goes on.
+  is reported with its reason (not `Notification`, `StopFailure`, `PostCompact`, `InstructionsLoaded` and `Interrupt`), and the session goes on.
 - A file approved before OnlyBash ran these events, HTTP or async hooks keeps its
   other hooks; the new ones wait until you approve it again.
 

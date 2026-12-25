@@ -31,6 +31,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ANTHROPIC_MODEL` | same name | model for the anthropic provider (the default model when it is active) |
 | `ANTHROPIC_DEFAULT_MODEL` | same name | same as ANTHROPIC_MODEL, which wins |
 | `ONLYBASH_EFFORT_LEVEL` | `CLAUDE_CODE_EFFORT_LEVEL` | reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
+| `ONLYBASH_AUTO_MODE_MODEL` | `CLAUDE_CODE_AUTO_MODE_MODEL` | full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
 | `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
 | `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `ONLYBASH_DISABLE_CRON` | `CLAUDE_CODE_DISABLE_CRON` | set to 1 to turn off /loop and the tool reminder; reminders that are set do not come |
@@ -223,7 +224,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ATTRIBUTION_PROJECT` | — OnlyBash adds no attribution headers |
 | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | ✅ `ONLYBASH_AUTO_COMPACT_WINDOW`: context window compaction works against, in tokens (400k, 1m …) |
 | `CLAUDE_CODE_AUTO_CONNECT_IDE` | — no IDE integration |
-| `CLAUDE_CODE_AUTO_MODE_MODEL` | — auto mode uses OnlyBash's own risk checks |
+| `CLAUDE_CODE_AUTO_MODE_MODEL` | ✅ `ONLYBASH_AUTO_MODE_MODEL`: full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
 | `CLAUDE_CODE_AUTO_MODE_SERVER` | — auto mode uses OnlyBash's own risk checks |
 | `CLAUDE_CODE_AUTOMOUNT_ROOTS` | — Claude Code internals |
 | `CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS` | — Amazon Bedrock hosting is not offered |
@@ -560,4 +561,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-64 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+65 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

@@ -1,0 +1,30 @@
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-p16/run100/proj
+
+❯ /theme custom:dracula
+  ⎿  Theme set to custom:dracula.
+
+❯ /theme
+  ⎿  Themes (choose one with /theme <name>):
+       auto              Follows your terminal's background
+       dark              Dark mode
+       light             Light mode
+       dark-daltonized   Dark mode (colorblind-friendly)
+       light-daltonized  Light mode (colorblind-friendly)
+       dark-ansi         Dark mode (ANSI colors only)
+       light-ansi        Light mode (ANSI colors only)
+     ✔ custom:dracula    Dracula
+
+❯ run: sleep 3
+
+● Bash(sleep 3)
+     (ctrl+b to run in background)
+
+* Kneading…
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← for agents
+

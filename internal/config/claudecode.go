@@ -32,7 +32,7 @@ func init() {
 	allowedMcpServers allowedProviders allowManagedMcpServersOnly
 	allowManagedPermissionRulesOnly alwaysThinkingEnabled askUserQuestionTimeout appendPlugins attribution
 	attributionProject attributionProjectPolicy autoConnectIde autoContinueAtUsageLimit autoInstallIdeExtension
-	autoMode autoScrollEnabled autoUpdatesChannel availableModelsMatch
+	autoScrollEnabled autoUpdatesChannel availableModelsMatch
 	awaySummaryEnabled awsAuthRefresh awsCredentialExport bashEditDiffEnabled bashOutputMaxChars
 	blockedMarketplaces browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled claudeMd
 	claudeMdExcludes companyAnnouncements copyFullResponse copyOnSelect crossSessionInbound
@@ -42,7 +42,7 @@ func init() {
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
 	disableWindowsBashCommandSplit disableWorkflows
-	emojiCompletionEnabled enableArtifact enableWorkflows enforceAnthropicSignIn
+	enableArtifact enableWorkflows enforceAnthropicSignIn
 	enforceAvailableModels externalEditorContext fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileSuggestion
 	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
@@ -54,12 +54,12 @@ func init() {
 	policyHelper precomputeCompactionEnabled prependPlugins
 	processWrapper promptSuggestionEnabled prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
 	requiredMaximumVersion respectGitignore respondToBashCommands
-	showClearContextOnPlanAccept showThinkingSummaries showTurnDuration skillListingBudgetFraction
+	showClearContextOnPlanAccept showThinkingSummaries skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
-	spellcheck spinnerTipsEnabled spinnerTipsOverride spinnerVerbs sshConfigs sshHostAllowlist sshHostCommands
+	spellcheck spinnerTipsOverride sshConfigs sshHostAllowlist sshHostCommands
 	strictKnownMarketplaces strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
-	syncClaudeAiPlugins syncClaudeAiSkills syntaxHighlightingDisabled taskOutputMaxChars teammateDefaultModel
-	teammateMode terminalProgressBarEnabled terminalTitleFromRename timeFormat timeZone tui ultracode
+	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
+	teammateMode terminalTitleFromRename tui ultracode
 	useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
 	workflowKeywordTriggerEnabled workflowSizeGuideline worktree wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
@@ -162,6 +162,12 @@ func decodeKnown(data []byte, s *Settings) error {
 			s.Permissions = &PermissionSettings{}
 		}
 		s.Permissions.DisableAutoMode = "disable"
+	}
+	if s.AutoMode != nil {
+		if s.Permissions == nil {
+			s.Permissions = &PermissionSettings{}
+		}
+		s.Permissions.AutoMode = *s.AutoMode // taskPermissions reads it there
 	}
 	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
 	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks

@@ -252,7 +252,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
 | `POST` | `/v1/sessions/search` | Find what was said: body `{"query": "…", "session_ids": ["…"]}`. Reads the named sessions' transcripts in that order and streams one JSON object per line (`application/x-ndjson`): `{"session_id","role","text"}` for the first `user` or `assistant` line that has the phrase (case ignored, at most 240 characters around it), `{"session_id","problem"}` (`unreadable`: damaged; `missing`: no transcript on this server), `{"searched":N}` as progress, and at the end `{"done":true,"searched":N,"bytes":B}`. An answer without `done` was cut off. Close the request to stop the reading (PRD-077). |
-| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`, with the arrays `file_mentions` and `named_files` for what a person typed in it (as the task metadata; used only by a server with local projects); `?task_id=` names the turn, for a session in which two run (without it the newest gets it). The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
+| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`, with the arrays `file_mentions` and `named_files` for what a person typed in it (as the task metadata; used only by a server with local projects); `?task_id=` names the turn, for a session in which two run (without it the newest gets it); `?from_agent=true` says that no person wrote it: it authorizes nothing in auto mode. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
 The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
@@ -290,7 +290,7 @@ replaced by `[API key]`.
 | `GET` | `/v1/tasks/{task_id}/events` | Event log (`?after_seq=&limit=`). |
 | `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream (`?after_seq=<n>`, or the `Last-Event-ID` header). |
 | `GET` | `/v1/tasks/{task_id}/result` | Final result, or `409` while running. |
-| `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. The task moves to `CANCELLED` and the run stops; every client watching it sees `task.cancelled`. The TUI's Esc and ctrl+c call it, so stopping a turn is recorded on the server rather than only in the terminal that stopped it. |
+| `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. The task moves to `CANCELLED` and the run stops; every client watching it sees `task.cancelled`. The TUI's Esc and ctrl+c call it, so stopping a turn is recorded on the server rather than only in the terminal that stopped it. For the `Interrupt` [hooks](configuration.md#hooks) `?via=terminal` names the conversation's own terminal, and `reason` is `stop` (the default), `permission_denied`, `rewind` or `other`; with `exit` none run. |
 | `POST` | `/v1/tasks/{task_id}/resume` | Resume from latest checkpoint: `202`, or `409` when the task has finished or is running, in this server or in another one on the same database. A run that ends, or a server that stops cleanly, lets go of its tasks at once. Only after a crash, on Postgres, does a task answer `409` until the dead server's lease on it lapses (`ONLYBASH_LEASE_TTL`, default 30s); then it resumes. |
 | `GET` | `/v1/tasks/{task_id}/artifacts` | Artifacts produced by the task. |
 | `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task (`?limit=&after=&order=`), or `404` if unknown. Answered from the store's parent index where available. |
@@ -414,7 +414,12 @@ session (the hub's ctrl+r); `""` clears it. Sessions carry `title` when set.
 session's future turns run on (the TUI's `/model` choice); an empty string
 falls back to the session's agent. The session's stored model wins over its
 agent's for its turns, compaction and goal checks, so it survives reattach and
-a daemon restart. Any of these fields may be sent; none is `400`, an unknown
+a daemon restart. A change of model runs the approved `PreModelSwitch` and
+`PostModelSwitch` [hooks](configuration.md#hooks); `"source"` (`command`, `picker`, else
+`sdk`) is for them. A hook that refuses it gives `409` with the code
+`model_switch_blocked`; one that wants a yes `model_switch_ask`, and then the same request
+with `"confirmed": true` goes through. `hook_messages` in the answer is what they have to say.
+Any of these fields may be sent; none is `400`, an unknown
 mode or unknown provider is `400`.
 
 ## Goals (`/goal`)
@@ -605,8 +610,12 @@ Two task metadata keys decide who answers a permission request:
   goes `WAITING_FOR_APPROVAL`, and `/v1/approvals/{id}/answer` (or a
   denial) resumes it. The TUI finds these through its subagent poll and
   shows them titled with the agent (`Bash command · @writer`).
-* `unattended = "true"` is set by `--bg`, by `spawn_session` and on background
-  subagents: auto mode then never asks about repeated blocks.
+* `unattended = "true"` is set by `--bg`, by `spawn_session`, on background
+  subagents and on turns that a message started: auto mode then never asks about
+  repeated blocks.
+* A turn that a message started (`message_from`) takes `interactive`,
+  `prompt_user` and `no_approval_queue` from the session's newest turn that a
+  client submitted, so it asks where that one would have.
 * `no_approval_queue = "true"` is set by the onlybash client (TUI and
   print mode) and copied to every child. Such a task gets no approval gate:
   an action that needs permission is asked of the person when someone can
@@ -714,7 +723,8 @@ options that may run a program or write a file, or exactly the line when it
 has one ([more](configuration.md#permissions)); for web fetches the host. Where nobody can answer (no interactive client, a
 subagent) the approval gate decides, or the action is refused. In `plan`
 the agent gets `exit_plan_mode`; approving the plan switches the session to
-`acceptEdits` or `manual` and emits `permission.mode {"mode":"…"}`.
+`acceptEdits` or `manual`, or back to `auto` or `bypassPermissions` when the agent came from
+there with `enter_plan_mode`, and emits `permission.mode {"mode":"…"}`.
 Subagents inherit the parent session's mode.
 
 With the command sandbox on, a `bash` call with `unsandboxed` asks to run outside
@@ -754,7 +764,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -793,7 +803,8 @@ names the current item. Each call replaces the list whole; clients draw it
 in place.
 
 `user.message` says the turn read messages posted to
-`/v1/sessions/{id}/messages`: `ids` and `texts`, in order. With `blocked:
+`/v1/sessions/{id}/messages`: `ids` and `texts`, in order; `typed_ids` are
+those that a person wrote. With `blocked:
 true` a `UserPromptSubmit` hook refused the message (`reason`): it was
 dropped and the model did not see it.
 
@@ -831,7 +842,8 @@ count of the context), `autocompact_tokens` (the threshold) and
 `mcp_tools`, `messages`) computed from sizes. `input_tokens`,
 `cache_read_tokens` and `cache_write_tokens` are that request's prompt
 tokens as the provider billed them (uncached, read from the prompt cache,
-written to it); the TUI's `/usage` sums them into the share read from cache.
+written to it), `output_tokens` its answer and `context_window` the model's window,
+absent when the provider does not say; the TUI's `/usage` sums them into the share read from cache.
 `provider` (the agent's, may be empty), `model` (the one that answered) and
 `effort` (the level asked for, may be empty) say whose cache that is;
 `effort_refused` is `true` when the provider takes no level for the model.
@@ -887,6 +899,8 @@ in a skill ran while the skill was loaded
 `model` has no known price, so its spend is not counted and the budget cannot
 end the run. It is sent once per run and model; the run goes on.
 
+`auto_mode.check` is one request of [auto mode's judge](configuration.md#auto-mode): `tool`, `model`, `duration_ms`,
+`tokens`, `decision` (`allow`, `block`, or `none` with an `error`) and the `rule` that blocked.
 `budget.warning` (`used_cost`, `max_cost`, `session`) says that 80% of the dollar
 budget is spent. `session` is true when it is the conversation's
 (`defaultSessionBudgetUsd`), false when it is the run's own. It is sent once for

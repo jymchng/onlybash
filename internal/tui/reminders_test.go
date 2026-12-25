@@ -14,7 +14,8 @@ import (
 func TestEscEndsTheLoop(t *testing.T) {
 	m := newModel(Options{Client: client.New("http://127.0.0.1:1")})
 	m.sessionID = "ses_1"
-	m.reminders = reminderState{session: "ses_1", next: time.Date(2026, 1, 2, 10, 21, 0, 0, time.Local), wake: "sch_1"}
+	now := time.Now()
+	m.setReminders(&reminderState{session: "ses_1", next: time.Date(now.Year(), now.Month(), now.Day(), 10, 21, 0, 0, time.Local), wake: "sch_1"})
 	if got := m.nextReminder(); got != "loop 10:21" {
 		t.Errorf("%q", got)
 	}
@@ -23,14 +24,15 @@ func TestEscEndsTheLoop(t *testing.T) {
 	}
 	m.input.SetValue("draft")
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if m = next.(model); m.reminders.wake == "" {
+	if m = next.(model); m.reminders == nil {
 		t.Fatal("ended with a draft in the prompt")
 	}
 	m.input.SetValue("")
 	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if m = next.(model); m.reminders.wake != "" || cmd == nil {
+	if m = next.(model); m.reminders != nil || cmd == nil {
 		t.Error("Esc did not end the loop")
 	}
+	m.reminders = &reminderState{session: "ses_1", next: time.Now()}
 	m.sessionID = "ses_2"
 	if got := m.nextReminder(); got != "" {
 		t.Errorf("another conversation's: %q", got)

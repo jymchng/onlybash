@@ -194,7 +194,7 @@ func TestPermissionsWorkspaceAndBlocked(t *testing.T) {
 	if v := stripANSI(m.View()); !strings.Contains(v, "No recent blocks") {
 		t.Fatalf("blocked tab:\n%s", v)
 	}
-	m = update(t, m, keyMsg("left")) // wraps to Workspace
+	m = update(t, m, keyMsg("left"), keyMsg("left")) // wraps to Auto mode, then Workspace
 	v := stripANSI(m.View())
 	// A long folder, as on a Mac, goes on the next line.
 	if !strings.Contains(strings.Join(strings.Fields(v), " "), "Started in: "+proj) || !strings.Contains(v, "Add directory…") {

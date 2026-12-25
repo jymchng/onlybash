@@ -53,7 +53,7 @@ func (m *model) toggleEditorMode() tea.Cmd {
 	if err := saveEditorMode(mode); err != nil {
 		m.toast, m.toastUntil = "Editor mode not saved: "+err.Error(), time.Now().Add(5*time.Second)
 	}
-	return m.refreshStatusLine()
+	return m.statusLineSoon()
 }
 
 // vimCells splits a text into the editor's cells.
@@ -142,7 +142,7 @@ func (m *model) vimKey(msg tea.KeyMsg) (tea.KeyMsg, tea.Cmd, bool) {
 		m.vimStore()
 		v.seen = v.text()
 		m.mentionOpen = false
-		return msg, m.refreshStatusLine(), true
+		return msg, m.statusLineSoon(), true
 	}
 
 	if key == "esc" {
@@ -153,7 +153,7 @@ func (m *model) vimKey(msg tea.KeyMsg) (tea.KeyMsg, tea.Cmd, bool) {
 		if v.visual() {
 			v.mode = vimNormal
 		}
-		return msg, m.refreshStatusLine(), true
+		return msg, m.statusLineSoon(), true
 	}
 	k, typed := "", true
 	switch {
@@ -209,7 +209,7 @@ func (m *model) vimKey(msg tea.KeyMsg) (tea.KeyMsg, tea.Cmd, bool) {
 	m.vimStore()
 	v.seen = v.text()
 	if v.mode != was {
-		return msg, m.refreshStatusLine(), true
+		return msg, m.statusLineSoon(), true
 	}
 	return msg, nil, true
 }
@@ -249,7 +249,7 @@ func (m *model) vimTakesText(runes []rune) bool {
 
 // vimIndicator is the mode in the footer. As in Vim, NORMAL shows none.
 func (m *model) vimIndicator() string {
-	if m.vim == nil || m.vim.mode == vimNormal || m.opts.HideVimIndicator {
+	if m.vim == nil || m.vim.mode == vimNormal || m.opts.StatusLine.HideVimModeIndicator {
 		return ""
 	}
 	return "-- " + m.vim.mode.String() + " --"

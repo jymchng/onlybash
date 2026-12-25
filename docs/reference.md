@@ -294,6 +294,8 @@ note that nothing was run for it.
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
 | `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh. `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level, or with `status`, it says the level and where it comes from |
 | `/add-dir <path>` | Let the file tools use another folder from the next turn |
+| `/cd <path>` | Go on with the conversation in another folder, with its settings and rules ([Cd rules](configuration.md#where-cd-may-go)) |
+| `/sandbox [auto-allow\|regular\|off]` | Run this project's commands in the [command sandbox](configuration.md#command-sandbox), or not |
 | `/copy [n]` | Copy the latest answer (or the nth latest) to the clipboard |
 | `/clear [name]`, `/reset`, `/new` | Start a new conversation with an empty context; the earlier one stays in `/resume` |
 | `/exit`, `/quit` | Exit OnlyBash |
@@ -319,6 +321,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation`; `name` with [agent teams](agents.md#agent-teams) on | Start a subagent and get its answer; with `name`, a teammate that stays |
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
 | `ask_user_question` | `questions*` (1–4, each with `question`, `header`, `options`, `multiSelect`) | Ask the user multiple-choice questions (interactive sessions) |
+| `enter_plan_mode` | none | Turn plan mode on before a larger change; the main agent only |
 | `exit_plan_mode` | `plan*` | Present a plan for approval (plan mode) |
 | `skill` | `name*`, `file`, `args` | Load a skill's instructions or one of its files |
 | `web_search` | `query*`, `allowed_domains`, `blocked_domains` | Search the web ([web-tools.md](web-tools.md)) |
@@ -331,8 +334,8 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 
 `view_image` (`path*`) shows the model a PNG, JPEG, GIF or WebP file of the project, or one elsewhere whose full path you typed or dropped in this turn's prompt (at most 3,750,000 bytes and 8,000 pixels a side). The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)
 
-Which tools a run gets depends on the session: `ask_user_question` and
-`exit_plan_mode` only when someone is watching, `skill` only when skills
+Which tools a run gets depends on the session: `ask_user_question`,
+`enter_plan_mode` and `exit_plan_mode` only when someone is watching, `skill` only when skills
 exist, `finish` only in guided mode, the shell tools only with a shell
 registry. The permission mode decides which calls need approval
 ([configuration.md](configuration.md)).

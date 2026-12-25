@@ -64,6 +64,10 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return m.fetchControlSocket()
 	case "/stop":
 		return m.stopCommand()
+	case "/cd":
+		return m.cdCommand(args)
+	case "/sandbox":
+		return m.sandboxCommand(args)
 	case "/debug":
 		return m.debugCommand(args)
 	case "/list-agents":
@@ -142,8 +146,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/statusline":
 		return m.statusLineCommand(args)
 	case "/theme":
-		m.themeCommand(args)
-		return nil
+		return m.themeCommand(args)
 	case "/output-style":
 		m.outputStyleCommand(args)
 		return nil

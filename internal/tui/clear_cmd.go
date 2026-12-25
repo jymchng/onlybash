@@ -113,7 +113,7 @@ func (m *model) clearCommand(args string) tea.Cmd {
 	m.sessCost, m.sessTokens, m.sessAPI, m.sessTurns, m.sessTools = 0, 0, 0, 0, nil
 	m.promptIn, m.promptCacheRead, m.promptCacheWrite = 0, 0, 0
 	m.sessionReply(command, text, false)
-	return tea.Batch(append(cmds, m.schedulesIn(old), m.refreshStatusLine())...)
+	return tea.Batch(append(cmds, m.schedulesIn(old), m.statusLineSoon())...)
 }
 
 // leaveConversation forgets what is shown and followed of the current

@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p16/run60…
+
+❯ run: echo hi
+
+● Bash(echo hi)
+  ⎿  hi
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":83,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"hi\n","timed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+   [standin-1] proj · no name · 0% context
+   $0 · +0 -0 · cache 2 requests · width 60
+

@@ -200,6 +200,8 @@ type Config struct {
 	// SessionStart is how the conversation starts with this run (StartStartup
 	// …), for its hooks; empty when it just goes on.
 	SessionStart string
+	// SwitchTexts takes what PostModelSwitch hooks said since the last turn.
+	SwitchTexts func(context.Context) []string
 	// SetTitle names the session, as a SessionStart hook may.
 	SetTitle func(title string)
 	// DefaultPermission is the mode when neither the session nor the task
@@ -208,6 +210,8 @@ type Config struct {
 	// NoBypass and NoAuto are permissions.disableBypassPermissionsMode and
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
+	// Judge reads calls before auto mode runs them (auto_judge.go).
+	Judge *Judge
 	// ContextWindow is the model's in tokens, 0 when the provider did not say.
 	ContextWindow int
 	// NoPrompts is permissions.denyInsteadOfPrompting: what would ask is
@@ -235,6 +239,9 @@ type Config struct {
 	// Network is whether the settings (sandboxNetwork) allow the run's
 	// commands to use the network, whatever the agent's own flag says.
 	Network bool
+	// NetworkOff is set when somebody turned the network off, and did not
+	// only leave it off: auto mode's judge may not lift that.
+	NetworkOff bool
 	// Sandbox is what confines the run's commands (PRD-061); nil: nothing.
 	Sandbox *SandboxInfo
 

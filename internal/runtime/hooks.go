@@ -23,6 +23,7 @@ import (
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/teamtask"
 )
 
 // HookRunner runs the hooks a person approved for this run.
@@ -215,6 +216,60 @@ func (e *EngineImpl) postToolUse(ctx context.Context, cfg *Config, st *runState,
 	return hookNotes(st.ws, event, texts), res.Output
 }
 
+// batchHook runs the PostToolBatch hooks after the calls of one answer, before
+// the next request. What they add goes into the conversation. A hook that
+// blocks ends the turn: then it returns what the person reads.
+func (e *EngineImpl) batchHook(ctx context.Context, cfg *Config, st *runState, calls []map[string]any) string {
+	req := e.hookRequest(cfg, hooks.PostToolBatch)
+	req.More = map[string]any{"tool_calls": calls}
+	out := e.runHooks(ctx, cfg, req)
+	if ctx.Err() != nil {
+		return ""
+	}
+	texts := out.Context
+	if out.Decision == hooks.Block {
+		texts = append([]string{out.Reason}, texts...)
+	}
+	if add := strings.TrimSpace(hookBlock(hookNotes(st.ws, hooks.PostToolBatch, texts))); add != "" {
+		st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: add, Timestamp: e.now(cfg)})
+	}
+	if out.Decision != hooks.Block {
+		return ""
+	}
+	return "Stopped by a PostToolBatch hook: " + truncateRunes(out.Reason, hookTextMax)
+}
+
+// taskHook runs the TaskCreated or TaskCompleted hooks for a task of the
+// shared list and returns why they refuse it, or "".
+func (e *EngineImpl) taskHook(ctx context.Context, cfg *Config, ws *Workspace, event string, t *teamtask.Task) string {
+	if cfg.Hooks == nil || !cfg.Hooks.Matches(event, "", nil) {
+		return ""
+	}
+	req := e.hookRequest(cfg, event)
+	req.More = map[string]any{"task_id": t.ID, "task_subject": t.Subject}
+	if t.Description != "" {
+		req.More["task_description"] = t.Description
+	}
+	if cfg.Team.Me != teamtask.Lead {
+		req.More["teammate_name"] = cfg.Team.Me
+	}
+	if out := e.runHooks(ctx, cfg, req); out.Decision == hooks.Block {
+		return fmt.Sprintf("A %s hook the user configured refused this: %s", event, hookText(ws, out.Reason))
+	}
+	return ""
+}
+
+// interruptHook runs the Interrupt hooks when a refusal ends the turn. Nothing
+// waits for them.
+func (e *EngineImpl) interruptHook(ctx context.Context, cfg *Config) {
+	if isSubagent(cfg) || cfg.Hooks == nil || !cfg.Hooks.Matches(hooks.Interrupt, "user", nil) {
+		return
+	}
+	req := e.hookRequest(cfg, hooks.Interrupt)
+	req.Kind, req.Reason = "user", "permission_denied"
+	e.inBackground(ctx, cfg, req)
+}
+
 // replacedOutput is a hook's updatedToolOutput as a tool result: one JSON
 // object, with ok if it has none.
 func replacedOutput(output json.RawMessage) string {
@@ -353,6 +408,11 @@ func (e *EngineImpl) instructionsHook(ctx context.Context, cfg *Config, files []
 			reqs = append(reqs, req)
 		}
 	}
+	e.inBackground(ctx, cfg, reqs...)
+}
+
+// inBackground runs the hooks of events that nobody waits for.
+func (e *EngineImpl) inBackground(ctx context.Context, cfg *Config, reqs ...hooks.Request) {
 	run, emit := cfg.Hooks, func(kind string, data map[string]any) { e.emit(cfg, kind, data) }
 	if len(reqs) == 0 {
 		return
