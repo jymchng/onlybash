@@ -54,6 +54,7 @@ PATCH /v1/remote/hosts/{host}/*
 PATCH /v1/sessions/{session_id}
 PATCH /v1/sessions/{session_id}/goal
 PATCH /v1/workflow-runs/{run_id}/goals/{goal_id}
+POST /v1/agent-definitions/main
 POST /v1/agents
 POST /v1/agents/{agent_id}/sessions
 POST /v1/agents/{agent_id}/tasks

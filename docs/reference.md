@@ -204,7 +204,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--fallback-model MODELS` | Models to go on with, in order (comma separated), when the model is overloaded or not available, not after a rate limit; goes before the setting `fallbackModel` |
 | `--allowed-tools` / `--allowedTools RULES` | Permission rules allowed without asking for this conversation, e.g. `"Bash(git *) Edit"` (comma or space separated, repeatable) |
 | `--disallowed-tools` / `--disallowedTools RULES` | Rules refused; a bare tool name (`WebSearch`) or a glob (`Web*`, `mcp__*`, `*`) removes the tool from the model's list |
-| `--agent` | Use an existing agent instead of an ephemeral one |
+| `--agent NAME` | Run the conversation as an [agent file](agents.md#a-whole-conversation-as-an-agent) or as an agent of the server (id or name); goes before the setting `agent`, and `""` turns that off |
 | `--json` | Machine-readable output |
 
 ### What a script reads from `-p`

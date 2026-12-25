@@ -58,6 +58,10 @@ func (s *startAs) resolve(ctx context.Context) (def *agentdefs.Main, notes []str
 		return nil, nil, errors.New("starting as an agent file needs a newer OnlyBash server than the one that is running: upgrade it, or restart it with: onlybash restart")
 	}
 	def, fileErr := s.c.MainAgent(ctx, &agentdefs.MainRequest{Name: name, Metadata: s.metadata, Model: s.model, Provider: s.provider, PermissionMode: s.mode})
+	var said *client.APIError
+	if errors.As(fileErr, &said) {
+		fileErr = errors.New(said.Message)
+	}
 	switch {
 	case fileErr == nil && id != "":
 		notes = append(notes, "Both an agent file and an agent of the server are called "+name+". The file is used; for the other, name its id: --agent "+id)
@@ -66,7 +70,10 @@ func (s *startAs) resolve(ctx context.Context) (def *agentdefs.Main, notes []str
 	case fileErr != nil && from != "":
 		return nil, nil, errs.Errorf("the setting agent in %s: %w. To start without it: --agent \"\"", from, fileErr)
 	case fileErr != nil:
-		return nil, nil, errs.Errorf("%w (on the server: %v)", fileErr, serverErr)
+		if serverErr != nil && !strings.HasSuffix(serverErr.Error(), "not found") { // several have the name
+			fileErr = serverErr
+		}
+		return nil, nil, fileErr
 	}
 	return def, notes, nil
 }
