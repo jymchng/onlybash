@@ -1947,6 +1947,31 @@ Two environment variables turn questions off. They count only in the environment
 question in bypass mode, and only there (`--bg` sessions and schedules do not get
 it). `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1` leaves mounted drives out.
 
+### What only you can do
+
+A permission mode ends with the session; an approval stays for every later one, and
+a deleted conversation is gone. So these are yours in every mode, bypass included. In a
+command, hook or MCP server that OnlyBash runs they change nothing, and say what you
+can run yourself:
+
+* `onlybash hooks approve`, `deny` and `revoke` (a hook may be there to stop the agent);
+* `onlybash mcp approve`; `mcp deny` only takes away, and works;
+* `onlybash trust`, with `--hash` and `--revoke`, and the question about a folder when
+  a session starts;
+* `onlybash plugin configure`, except for listing the options, and the answer that
+  `plugin install` and `plugin update` ask for;
+* deleting a conversation: `onlybash rm --on-host`, and `DELETE /v1/sessions/ID`;
+* `onlybash purge`, except for `--dry-run`.
+
+The agent can still run `onlybash -p`, also with `--no-session-persistence`, which
+deletes its own conversation afterwards. `onlybash rm` works for it too: it takes a
+session off a list and keeps the conversation.
+
+The commands refuse on every system. The daemon looks at who sent a request to delete
+on Linux only; on macOS and Windows it does not know, and takes the request. In the
+modes that ask, such a command needs your approval each time, and auto mode refuses it.
+Your own scripts and CI jobs are not affected.
+
 ## Command sandbox
 
 On Linux (amd64, arm64) the kernel can limit what each command of the `local`

@@ -3,6 +3,8 @@ package server
 import (
 	"net/http"
 	"os"
+
+	"github.com/jymchng/onlybash/internal/api"
 )
 
 // What starts programs from --settings (hooks, env) is taken from a person
@@ -11,7 +13,7 @@ import (
 // a hook or an MCP server started that process.
 
 const (
-	fromCommand = "this one was started by a command, a hook or an MCP server that OnlyBash runs"
+	fromCommand = api.FromCommand
 	fromUnknown = "the program that sent this cannot be identified; is it on another computer?"
 )
 

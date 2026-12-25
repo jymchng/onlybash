@@ -31,6 +31,9 @@ func runRm(args []string, stdout, stderr io.Writer) int {
 	if len(rest) != 1 {
 		return usageError(stderr, "expected one session ID or name")
 	}
+	if *onHost && notForAgent(stderr, "rm", "--on-host", rest[0]) {
+		return exitError
+	}
 	ctx, cancel := signalContext()
 	defer cancel()
 	c := newAPIClient(cf)
