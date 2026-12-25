@@ -303,6 +303,7 @@ note that nothing was run for it.
 | `/update-config [request]` | Change a settings file in your own words; asks before it writes ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/init` | Ask the agent to write or improve the project's AGENTS.md |
 | `/context` | A grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages, and the files that instruction files imported |
+| `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open, a bundled [skill](skills-and-mcp.md#skills): [Repeating a prompt](tui.md#repeating-a-prompt) |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
 | `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh. `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level, or with `status`, it says the level and where it comes from |
 | `/add-dir <path>` | Let the file tools use another folder from the next turn |

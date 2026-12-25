@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -64,7 +65,8 @@ type Request struct {
 	// the type of Notification, the type of a StopFailure's error (Error has
 	// its details), the subagent's type, why instructions were loaded, the
 	// command of UserPromptExpansion, the source of an Interrupt, the trigger of Setup, the model a
-	// conversation changes to ("" when its usual name is not known: then every
+	// conversation changes to, a changed file's name, which settings changed
+	// ("" for a model when its usual name is not known: then every
 	// hook runs).
 	Kind string
 	// SessionTitle, SinceResponse (seconds) and ContextTokens tell a
@@ -105,6 +107,11 @@ type Outcome struct {
 	Context []string
 	// Title is the name a SessionStart hook gives the session.
 	Title string
+	// Watch are the further files whose changes FileChanged hooks hear of, nil
+	// when no hook said.
+	Watch *[]string
+	// Worktree is where a WorktreeCreate hook made one.
+	Worktree string
 }
 
 // Emit records an event of the run (hook.started, hook.finished,
@@ -218,6 +225,8 @@ type result struct {
 	stopWhy  string
 	context  string
 	title    string
+	watch    *[]string
+	worktree string
 }
 
 // Run runs the event's hooks, at most eight at once, and combines them:
@@ -267,6 +276,15 @@ func combine(results []result) Outcome {
 		}
 		if res.title != "" {
 			out.Title = res.title
+		}
+		if res.watch != nil {
+			if out.Watch == nil {
+				out.Watch = &[]string{}
+			}
+			*out.Watch = append(*out.Watch, *res.watch...)
+		}
+		if res.worktree != "" {
+			out.Worktree = res.worktree
 		}
 	}
 	if rewriter >= 0 {
@@ -334,6 +352,8 @@ func (r *Runner) document(req Request) json.RawMessage {
 		doc["trigger"], doc["compact_summary"] = req.Kind, req.Summary
 	case InstructionsLoaded:
 		doc["load_reason"] = req.Kind
+	case ConfigChange:
+		doc["source"] = req.Kind
 	case Interrupt:
 		doc["source"], doc["reason"] = req.Kind, req.Reason
 	case Stop, SubagentStop:
@@ -396,6 +416,9 @@ func (r *Runner) stillPinned(j job) bool {
 func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit Emit) result {
 	h := j.h
 	fail := func(what string) result {
+		if h.Event == WorktreeCreate {
+			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q %s", h.Event, h.name(), what)}
+		}
 		if h.failsClosed() {
 			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q %s, and it is set to block on failure", h.Event, h.name(), what)}
 		}
@@ -403,7 +426,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	}
 	// What went wrong with a session event's hook is said to the person: no
 	// tool call or prompt shows it.
-	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch
+	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch || h.Event == FileChanged || h.Event == ConfigChange
 	broke := "could not be started"
 	if h.Type == typeHTTP { // the person cannot see that a server is away
 		told, broke = !silent(h.Event), "got no usable answer"
@@ -527,6 +550,9 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	default:
 		tell(fmt.Sprintf("failed (exit code %d)", res.ExitCode), res)
 		finish("error")
+		if h.Event == WorktreeCreate {
+			return fail(fmt.Sprintf("exited with code %d: %s", res.ExitCode, strings.TrimSpace(res.Stderr)))
+		}
 		return fail(fmt.Sprintf("exited with code %d", res.ExitCode))
 	}
 	if h.Event == SessionEnd || h.Event == Setup || silent(h.Event) { // output is not read
@@ -704,6 +730,8 @@ func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecRe
 	return res, err
 }
 
+var ansi = lazyregexp.New(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
+
 type answer struct {
 	result
 	message string
@@ -719,6 +747,9 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	if !strings.HasPrefix(text, "{") {
 		if event == UserPromptSubmit || event == UserPromptExpansion || event == SessionStart || event == PreCompact || event == PostModelSwitch {
 			a.context = text
+		}
+		if lines := strings.Split(text, "\n"); event == WorktreeCreate {
+			a.worktree = strings.TrimSpace(ansi.ReplaceAllString(lines[len(lines)-1], ""))
 		}
 		return a, nil
 	}
@@ -775,6 +806,11 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	case SessionStart:
 		take(specific, "additionalContext", &extra)
 		take(specific, "sessionTitle", &a.title)
+		take(specific, "watchPaths", &a.watch)
+	case FileChanged:
+		take(specific, "watchPaths", &a.watch)
+	case WorktreeCreate:
+		take(specific, "worktreePath", &a.worktree)
 	}
 	if firstErr != nil {
 		return a, firstErr
@@ -792,7 +828,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	switch decision {
 	case "":
 	case "block":
-		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch { // nothing to block
+		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch && event != FileChanged && event != WorktreeCreate { // nothing to block
 			set(Block, reason)
 		}
 	case "approve": // Claude Code's older name for allow

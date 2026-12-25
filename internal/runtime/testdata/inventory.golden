@@ -17,6 +17,7 @@ built-in names:
   mcp
   mcp_resources
   read
+  reminder
   send_message
   session_status
   shell_output

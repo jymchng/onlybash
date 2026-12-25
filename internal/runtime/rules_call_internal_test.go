@@ -75,7 +75,7 @@ func TestToolSchemasAreComplete(t *testing.T) {
 	all.Execution.Mode = "guided"
 	check(all, false)
 	check(all, true)
-	all.Team = &Team{}
+	all.Team, all.Remind = &Team{}, func(context.Context, *Reminder) (map[string]any, error) { return nil, nil }
 	check(all, false)
 	for name := range builtinNames {
 		if !seen[name] && !slices.Contains([]string{structuredToolName, mcpToolName}, name) { // the caller's schema; a fixed object
