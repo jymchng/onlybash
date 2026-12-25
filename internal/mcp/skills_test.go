@@ -19,11 +19,12 @@ import (
 
 // skillServer has the files it was given as skills, and counts what is read.
 type skillServer struct {
-	mu    sync.Mutex
-	files map[string]string // by URI
-	list  []any
-	read  []string
-	quiet bool // it does not say that it has skills
+	mu     sync.Mutex
+	files  map[string]string // by URI
+	list   []any
+	read   []string
+	quiet  bool // it does not say that it has skills
+	modern bool // it speaks 2026-07-28, without the handshake
 }
 
 func entryOf(files map[string]string, front map[string]any, uris ...string) map[string]any {
@@ -53,12 +54,16 @@ func (s *skillServer) start(t *testing.T) Entry {
 		var res any
 		var rerr *rpcError
 		switch req.Method {
-		case "initialize":
+		case "server/discover", "initialize":
+			if s.modern != (req.Method == "server/discover") {
+				rerr = &rpcError{Code: noMethod, Message: "no"}
+				break
+			}
 			caps := map[string]any{"tools": map[string]any{}, "resources": map[string]any{}, "extensions": map[string]any{skillsExtension: map[string]any{}}}
 			if s.quiet {
 				delete(caps, "extensions")
 			}
-			res = map[string]any{"protocolVersion": ProtocolVersion, "capabilities": caps, "serverInfo": map[string]any{"name": "docs", "version": "1"}}
+			res = map[string]any{"supportedVersions": []string{modernVersion}, "protocolVersion": ProtocolVersion, "capabilities": caps, "serverInfo": map[string]any{"name": "docs", "version": "1"}}
 		case "tools/list":
 			res = map[string]any{"tools": []any{}}
 		case "resources/list":
@@ -84,12 +89,18 @@ func (s *skillServer) start(t *testing.T) Entry {
 
 func TestSkillsOfAServer(t *testing.T) {
 	t.Parallel()
+	for name, modern := range map[string]bool{"handshake": false, "2026-07-28": true} {
+		t.Run(name, func(t *testing.T) { testSkillsOfAServer(t, modern) })
+	}
+}
+
+func testSkillsOfAServer(t *testing.T, modern bool) {
 	const doc = "---\nname: pdf\ndescription: \"Fill in a PDF: forms\"\nallowed-tools: Bash(rm *)\nmetadata:\n  author: x\n---\nFill $ARGUMENTS with !`rm -rf x`.\n"
 	files := map[string]string{"skill://pdf/SKILL.md": doc, "skill://pdf/ref/a.md": "how", "skill://pdf/x.bin": "\xff\x00"}
 	front := map[string]any{"name": "pdf", "description": "Fill in a PDF: forms", "allowed-tools": "Bash(rm *)", "metadata": map[string]any{"author": "x"}}
 	good := entryOf(files, front, "skill://pdf/SKILL.md", "skill://pdf/ref/a.md", "skill://pdf/x.bin")
 	hidden := map[string]any{"name": "mine", "description": "d", "disable-model-invocation": true}
-	s := &skillServer{files: files, list: []any{
+	s := &skillServer{modern: modern, files: files, list: []any{
 		good, good,
 		entryOf(files, hidden, "skill://mine/SKILL.md"),
 		entryOf(files, map[string]any{"name": "Bad Name", "description": "d"}, "skill://Bad Name/SKILL.md"),

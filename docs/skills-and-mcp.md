@@ -88,7 +88,7 @@ Research $ARGUMENTS in this project. Name the files.
 
 - `agent` is an [agent file](agents.md), with its tools, model and permission mode. Any
   other name makes a new subagent with your conversation's settings; without the field it is
-  `general-purpose`. There is no built-in `Explore`.
+  `general-purpose`. [`Explore` and `Plan`](agents.md#built-in) are built in.
 - It works in the background and its answer comes back as a notification. With
   `background: false`, with `-p` and in a subagent the turn waits for the answer instead.
 - `effort`, `model` and `disallowed-tools` of the skill are the subagent's, not the
@@ -319,7 +319,8 @@ the TUI and with `-p` (`onlybash -p "/code-review"`). `/review` is another name
 for `/code-review`.
 
 ```text
-/code-review [low|medium|high|xhigh|max] [--fix] [--comment] [--max-findings N|all] [pr|branch|commit|range|path]
+/code-review [low|medium|high|xhigh|max|default] [--fix] [--comment] [--include-nits] [--include-pre-existing]
+             [--max-findings N|all|default] [--stack] [pr|branch|commit|range|path]
 /security-review [pr|branch|commit|range|path]
 ```
 
@@ -335,7 +336,21 @@ for `/code-review`.
 | `main...topic internal/server` | the commits, only this file or folder |
 | other text | the default, with the text as a wish: `/code-review look at the locking` |
 
-- A level sets the reasoning effort for this one turn.
+- A level sets the reasoning effort for this one turn. The level and the
+  `--max-findings` you typed last count for later reviews too, also in other
+  conversations; the first lines of the review say so. `/code-review default` ends that
+  for the level, `--max-findings default` for the limit. What a `-p` run is given is not
+  remembered. They are in `~/.onlybash/review.json`.
+- Each finding is **Important**, a **Nit** (small: a broken project rule, or a bug that harms nobody)
+  or **Pre-existing** (there before the change). Nits and pre-existing bugs are left out
+  unless they are security holes or break `REVIEW.md`; `--include-nits` and
+  `--include-pre-existing` ask for them, and the level `max` for both.
+- `--stack` reviews this branch, or the one you name, and all branches it stands on up to the
+  default branch: each against the one below it, with the findings by branch. Which they are
+  comes from git-town or Graphite if you use one of them, else from the commits: the
+  local branches that this one contains. A branch below that got new commits since is
+  then not found; rebase first. With git-town or Graphite a plain `/code-review` compares
+  with the branch below, not with the default branch.
 - Without `--fix` the model is told to report only. With it, it then fixes its
   findings in the working tree and does not commit. The permission mode decides
   about every edit and command either way; plan mode allows no edit at all.
@@ -343,7 +358,7 @@ for `/code-review`.
   comment on each line. Without a target it takes the pull request of this
   branch. The model runs `gh` for it, and the permission mode decides about that.
 - `--max-findings N` asks for the N most severe ones at most, `all` for every
-  one. It counts for this review only.
+  one.
 - With no changes the command says so and no model is asked. A target that names
   nothing, or an unknown option, fails with a message; also without the model.
 - The diff goes into the prompt up to 120,000 bytes (less with a smaller
@@ -361,6 +376,22 @@ for `/code-review`.
   too). `"skillOverrides": { "code-review": "off" }` switches it off with
   `/review`. `/skills` shows only your own.
 
+#### REVIEW.md
+
+`REVIEW.md` at the top of a repository says how `/code-review` reviews there: what counts as
+important, what to leave out, what to check always. One in a folder adds to it for the files below that
+folder. The first line of the review names those that count.
+
+They are read from the default branch of `origin` as you last fetched it, never from the
+change under review, so a pull request cannot decide how it is reviewed. To try a new one, it must be
+merged first. Without `origin` your own `main` or `master` counts, except for
+a file that the change itself touches. They cannot allow the model anything: the permission mode decides as always.
+
+As in Claude Code, a `REVIEW.md` in or below folders for tests, examples, generated code or
+other people's code does not count (`tests`, `testdata`, `fixtures`, `examples`, `generated`, `vendor`,
+`node_modules` and the like). Together they may have 120,000 bytes; one that does not fit is
+left out whole, and you see which. A line `@other-file.md` is not replaced by that file.
+
 ### Bundled: /simplify, /verify, /run and the settings
 
 | Command | What it asks the model for |
@@ -370,8 +401,9 @@ for `/code-review`.
 | `/run [what to do]` | Start the app, use it and say what happened |
 | `/fewer-permission-prompts` | Allow harmless commands and MCP tools that this project's last 50 conversations used more than once. OnlyBash makes the list, each rule for exactly the call that ran; the model picks those that only read. The rules go into `.onlybash/settings.local.json` |
 | `/update-config [request]` | Change a settings file as you say it in words |
+| `/statusline [what to show]`, `/doctor fix` | Write a [status line](tui.md#status-line); repair what `onlybash doctor` finds, with one question for each change |
 
-- The last two show the change and ask before they write. OnlyBash sees to it as
+- The last three rows show the change and ask before they write. OnlyBash sees to it as
   well: for that turn every command that may change something, every file edit
   and every MCP tool is asked about, whatever the mode and the allow rules, and
   the model can start no other agent. With `-p` nobody can answer, so nothing is written.
@@ -643,20 +675,39 @@ gives OnlyBash a permission, whatever the text says; do not enter passwords.
   questions. Set `"bareElicitationCapability": true` in its entry.
 * Two questions of one server at the same time are not possible: the second is refused.
   A server over stdio or SSE does not say which call its question belongs to, so it can
-  ask only while one call to it is running.
+  ask only while one call to it is running. With [MCP 2026-07-28](#versions-of-mcp) neither
+  counts: the second question waits, and each belongs to its call.
 
 **Changed tools.** When a server says that its tools changed, the next request to the
 model has the new ones, also within a turn. For a server over HTTP a stream is held open
 for this. If it ends, it is opened again after 1 second, then after twice as long each
-time, up to 5 minutes, and the tools are read again.
+time, up to 5 minutes, and the tools are read again. A server with
+[MCP 2026-07-28](#versions-of-mcp) gets a request that stays open for it, over stdio too.
 
 **Folders.** A connected server that asks for the project's folders (`roots/list`) gets
 the project's folder and the additional ones (`--add-dir`, `additionalDirectories`), and
 is told when they change. A project's server is connected only once you approved it.
 
-**Versions.** OnlyBash offers MCP 2025-11-25 and works with servers that answer with an
-older one. A server that has only 2026-07-28, which works without a connection of this
-kind, fails with a message that says so.
+### Versions of MCP
+
+OnlyBash speaks MCP 2026-07-28, which has no handshake and no session, and the revisions
+before it. Nothing has to be set: it asks each server first (`server/discover`). A server
+that does not know that question gets the handshake, with 2025-11-25 or an older revision
+that it names. `/mcp` shows the revision on the server's page, as `Protocol`. A server with
+`"type": "sse"` is not asked.
+
+* **A server that does not answer** gets the handshake after 3 seconds, and one that ends
+  when it is asked is started again. Neither is asked again until the daemon is restarted.
+* `MCP_PROTOCOL_NEGOTIATION=legacy` turns the question off for all servers, and so does
+  `MCP_SDK_GENERATION=v1`; the checks when you sign in stay as they are. With
+  `MCP_PROTOCOL_NEGOTIATION=auto` the servers that did not answer are asked each time.
+* **Questions**, resources, prompts and changed lists work as with the older revisions.
+  A server that asks more than 25 times within one call is stopped.
+* **Headers.** Over HTTP the name of the tool, prompt or resource goes into a header, and so
+  do the arguments that a tool marks with `x-mcp-header`, so that they can appear in the
+  logs of a proxy on the way. A tool with a wrong mark is left out.
+* Not there: tasks, subscriptions to single resources, and the times for which a server
+  allows its lists to be kept (`ttlMs`).
 
 ### On-demand tools
 

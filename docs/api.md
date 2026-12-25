@@ -195,7 +195,7 @@ GET /v1/skills?project_dir=/home/me/app
 GET /v1/mcp?project_dir=/home/me/app
 → 200 {"servers":[
    {"name":"files","scope":"local","transport":"stdio","target":"npx -y @modelcontextprotocol/server-filesystem .",
-    "state":"connected","tools":["read_file","write_file"],"server_info":"secure-filesystem-server 0.2.0"},
+    "state":"connected","tools":["read_file","write_file"],"server_info":"secure-filesystem-server 0.2.0","protocol":"2025-11-25"},
    {"name":"db","scope":"project","transport":"stdio","target":"uvx my-db-server","state":"needs-approval",
     "source":"/home/me/app/.mcp.json"},
    {"name":"github","scope":"user","transport":"http","target":"https://api.githubcopilot.com/mcp/",
@@ -425,6 +425,24 @@ with `"confirmed": true` goes through. `"question"` is a question of the client'
 comes back the same way, unless a hook allows the switch or has its own. `hook_messages` in the answer is what they have to say.
 Any of these fields may be sent; none is `400`, an unknown
 mode or unknown provider is `400`.
+
+## Questions beside a conversation
+
+`POST /v1/sessions/{session_id}/aside` with `{"kind":"suggestion"}` asks the
+conversation's model for the prompt the person is likely to send next, and with
+`{"kind":"recap"}` for a recap of at most 400 characters:
+`200 {"text":"run the tests","cost_usd":0.0012}` (`cost_usd` is absent when the
+model has no known price). The question goes at the end of the last request, which
+the provider has in its prompt cache; nothing is added to the conversation.
+`text` may be empty: the model had nothing to suggest.
+
+The daemon keeps that request only for a turn whose metadata has
+`"aside": "true"`, until the next turn starts or the cache's time is over, and for the
+16 newest conversations. When it does not ask the model, `skipped` says why:
+`cold` (no such request, or, for a suggestion, nothing of it is cached), `plan` (plan
+mode, suggestion), `short` (fewer than two answered prompts, or three for a recap),
+`changed` (the conversation was rewound or compacted since) or `again` (this turn was
+recapped already). Another `kind` is `400`.
 
 ## Goals (`/goal`)
 
@@ -920,7 +938,8 @@ setting). It is sent once per run. Reasoning itself is never in an event.
 `review.scope` says what a `/code-review`, `/security-review` or `/simplify` looks at, before
 the model is asked: `command`, `what` (words for a person), `files` (in the
 diff), `untracked` (new files outside it), `diff_bytes`, `limit_bytes`, and
-`left_out` with up to five `left_out_names` for the files that did not fit. A
+`left_out` with up to five `left_out_names` for the files that did not fit. `rules` are the `REVIEW.md` files that count, read from the branch `rules_from`,
+and `rules_left_out` those that did not fit; `reused` is what counts from an earlier `/code-review`. A
 review without changes sends no such event: the task completes with a sentence
 as its output and no model call.
 

@@ -198,8 +198,16 @@ func (m *model) tasksCommand() {
 }
 
 // doctorCommand runs /doctor: onlybash doctor's checks, shown under the
-// command.
-func (m *model) doctorCommand() tea.Cmd {
+// command. /doctor fix has the agent repair what they find.
+func (m *model) doctorCommand(args string) tea.Cmd {
+	remote := m.opts.RemoteServer
+	if strings.TrimSpace(args) != "" {
+		if remote {
+			m.sessionReply("/doctor", "The agent works on another computer and cannot repair this one.", true)
+			return nil
+		}
+		return m.runSkill("/doctor", args)
+	}
 	m.sessionReply("/doctor", "checking…", false)
 	at := len(m.history) - 2
 	return func() tea.Msg {
@@ -213,6 +221,9 @@ func (m *model) doctorCommand() tea.Cmd {
 		text := strings.TrimRight(stripANSI(string(out)), "\n")
 		if text == "" && err != nil {
 			return sideAnswerMsg{at: at, command: "/doctor", err: err}
+		}
+		if err != nil && !remote {
+			text += "\n\n/doctor fix has the agent repair what it can. It asks before each change."
 		}
 		return sideAnswerMsg{at: at, command: "/doctor", text: text}
 	}

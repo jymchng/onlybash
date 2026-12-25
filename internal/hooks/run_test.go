@@ -26,6 +26,8 @@ func TestOutcomes(t *testing.T) {
 		{"exit 2", PreToolUse, "echo no >&2; exit 2", "", Block, "no", "block"},
 		{"exit 1", PreToolUse, "exit 1", "", None, "", "error"},
 		{"exit 1 closed", PreToolUse, "exit 1", `,"onFailure":"block"`, Block, "code 1", "error"},
+		{"exit 1 goes on", PreToolUse, "exit 1", `,"onFailure":"continue"`, None, "", "error"},
+		{"exit 2 still blocks", PreToolUse, "echo no >&2; exit 2", `,"onFailure":"continue"`, Block, "no", "block"},
 		{"missing program closed", PreToolUse, "/no/such/thing", `,"onFailure":"block"`, Block, "127", "error"},
 		{"timeout", PreToolUse, "sleep 5", `,"timeout":0.2`, None, "", "timeout"},
 		{"timeout closed", PreToolUse, "sleep 5", `,"timeout":0.2,"onFailure":"block"`, Block, "longer", "timeout"},

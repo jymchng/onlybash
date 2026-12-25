@@ -47,6 +47,7 @@ const (
 	ScopeProject Scope = "project"
 	ScopePlugin  Scope = "plugin"
 	ScopeFlag    Scope = "flag" // --agents: the person's, like ScopeUser
+	ScopeBuiltin Scope = "built-in"
 )
 
 // Root is one folder searched for definitions.

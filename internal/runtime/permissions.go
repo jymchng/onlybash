@@ -542,9 +542,12 @@ func toolTitle(tool string) string {
 	return tool
 }
 
+// previewDetail is what a person decides about: all of it, unless it is more
+// than anybody reads.
 func previewDetail(s string) string {
-	if r := []rune(s); len(r) > 300 {
-		return string(r[:300]) + "…"
+	const most = 20000
+	if r := []rune(s); len(r) > most {
+		return fmt.Sprintf("%s…\n\n%d more characters are NOT SHOWN.", string(r[:most]), len(r)-most)
 	}
 	return s
 }

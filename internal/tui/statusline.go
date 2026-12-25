@@ -14,6 +14,7 @@ import (
 	goruntime "runtime"
 	"strings"
 	"time"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/config"
@@ -343,20 +344,19 @@ func repoOf(remote string) map[string]any {
 	return map[string]any{"host": host, "owner": name[:i], "name": name[i+1:]}
 }
 
-// statusLineCommand runs /statusline [command|off]: it shows the status
-// line command, or sets it (saved as statusLine in the user settings).
+// statusLineCommand runs /statusline: a shell command is saved as statusLine in
+// the user settings, other words are for the agent, who writes one.
 func (m *model) statusLineCommand(args string) tea.Cmd {
 	arg := strings.TrimSpace(args)
 	command := strings.TrimSpace("/statusline " + args)
-	switch arg {
+	switch strings.TrimSuffix(strings.ToLower(arg), " it") {
 	case "":
 		if m.opts.StatusLine.Command == "" {
-			m.sessionReply(command, `No status line. Set one with /statusline <shell command>; it gets the session as JSON on stdin (model, cwd, cost, context_window …) and its output shows under the footer. E.g. /statusline echo "$(basename "$PWD") · $(git branch --show-current 2>/dev/null)"`, false)
-		} else {
-			m.sessionReply(command, "Status line command: "+m.opts.StatusLine.Command+" · /statusline off to remove", false)
+			return m.askStatusLine("") // from the shell's prompt, as Claude Code
 		}
+		m.sessionReply(command, "Status line command: "+m.opts.StatusLine.Command+" · /statusline WHAT TO SHOW changes it, /statusline delete removes it", false)
 		return nil
-	case "off", "none", "remove":
+	case "off", "none", "remove", "delete", "clear":
 		m.opts.StatusLine.Command, m.statusText = "", ""
 		if err := saveStatusLine(""); err != nil {
 			m.sessionReply(command, "Status line off for now, but not saved. "+m.errText(err, command), true)
@@ -364,6 +364,9 @@ func (m *model) statusLineCommand(args string) tea.Cmd {
 			m.sessionReply(command, "Status line removed.", false)
 		}
 		return nil
+	}
+	if !shellLine(arg) {
+		return m.askStatusLine(arg)
 	}
 	m.opts.StatusLine.Command = arg
 	text := "Status line set. It runs after each answer."
@@ -376,6 +379,57 @@ func (m *model) statusLineCommand(args string) tea.Cmd {
 		return tea.Batch(m.refreshStatusLine(), timer)
 	}
 	return m.refreshStatusLine()
+}
+
+// askStatusLine has the agent write a status line; applyAskedStatus takes it.
+func (m *model) askStatusLine(what string) tea.Cmd {
+	if m.opts.RemoteServer {
+		m.sessionReply(strings.TrimSpace("/statusline "+what), "The agent works on another computer and cannot write a status line for this one. Give a command: /statusline COMMAND", true)
+		return nil
+	}
+	if !m.running {
+		m.statusAsked = true
+	}
+	return m.runSkill("/statusline", what)
+}
+
+// applyAskedStatus reads the status line from the settings after a turn that
+// was to write one.
+func (m *model) applyAskedStatus() tea.Cmd {
+	if !m.statusAsked {
+		return nil
+	}
+	st, err := config.LoadSettings()
+	if err != nil || st.StatusLine == nil || st.StatusLine.Type != "" && st.StatusLine.Type != "command" || *st.StatusLine == m.opts.StatusLine {
+		return nil // perhaps the next turn writes it
+	}
+	m.statusAsked, m.opts.StatusLine = false, *st.StatusLine
+	m.status.timer++
+	return tea.Batch(m.refreshStatusLine(), m.statusTimer())
+}
+
+// shellLine reports whether text is a command rather than words: it starts
+// with a program, a path or something else that no sentence starts with.
+func shellLine(text string) bool {
+	first, rest, _ := strings.Cut(text, " ")
+	if first == "make" {
+		next, _, _ := strings.Cut(strings.TrimSpace(rest), " ")
+		switch next {
+		case "it", "me", "a", "an", "the", "my", "one":
+			return false
+		}
+	}
+	for _, r := range first {
+		if !unicode.IsLetter(r) && r != ',' && r != ':' {
+			return true
+		}
+	}
+	switch first {
+	case "echo", "printf", "cd", "if", "for", "while", "test", "read", "eval", "exec", "export", "set":
+		return true
+	}
+	_, err := exec.LookPath(first)
+	return err == nil
 }
 
 // saveStatusLine writes the statusLine setting (empty removes it).

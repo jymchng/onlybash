@@ -20,6 +20,10 @@ const MetaMentionsOff = "file_mentions_off"
 // its last event what each model used.
 const MetaDescribe = "describe"
 
+// MetaAside ("true") keeps the turn's last request for a question beside the
+// conversation (POST /v1/sessions/{id}/aside).
+const MetaAside = "aside"
+
 // MaxFileMentions is how many mentions of one prompt count, as in Claude Code.
 const MaxFileMentions = 100
 

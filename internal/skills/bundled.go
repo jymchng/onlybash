@@ -18,11 +18,13 @@ const (
 	FewerPrompts   = "fewer-permission-prompts"
 	UpdateConfig   = "update-config"
 	Loop           = "loop"
+	StatusLine     = "statusline"
+	Doctor         = "doctor"
 )
 
 const (
 	reviewTarget = "[pr|branch|commit|range|path]"
-	reviewHint   = "[low|medium|high|xhigh|max] [--fix] [--comment] [--max-findings n|all] " + reviewTarget
+	reviewHint   = "[low|medium|high|xhigh|max] [--fix] [--comment] [--include-nits] [--include-pre-existing] [--max-findings n|all|default] [--stack] " + reviewTarget
 )
 
 var bundled = []Skill{
@@ -35,6 +37,8 @@ var bundled = []Skill{
 	{Name: FewerPrompts, Description: "Allow the Harmless Commands You Are Asked About Most"},
 	{Name: UpdateConfig, Description: "Change the Settings in Your Own Words", ArgumentHint: "[request]"},
 	{Name: Loop, Description: "Repeat a Prompt While This Conversation Is Open", ArgumentHint: "[interval] [prompt]"},
+	{Name: StatusLine, Description: "Write a Status Line in Your Own Words", ArgumentHint: "[what to show]"},
+	{Name: Doctor, Description: "Check the Installation and Offer to Repair It", ArgumentHint: "[fix]"},
 }
 
 // WithBundled adds the bundled skills to found. A skill of the person's own

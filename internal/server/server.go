@@ -64,6 +64,9 @@ type Server struct {
 	schedules      *scheduler        // scheduled prompts (PRD-063); nil on a shared server
 	snapshots      *snapshot.Manager // file snapshots per turn (PRD-059)
 
+	// ended keeps the last request of the newest conversations.
+	ended endedTurns
+
 	// ledger gathers what is spent (PRD-078).
 	ledger *ledger
 
@@ -263,6 +266,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.Subtask = exec.Subtask
 	apiSrv.SetSessionHooks(exec.SessionHook)
 	apiSrv.SetGoalChecker(exec.CheckGoal)
+	apiSrv.Aside = exec.Aside
 	apiSrv.SetRewinder(&rewinder{srv: s})
 	apiSrv.SetCleanup(s.CleanupPlan, s.noteUse)
 	if opts.LocalProjects {

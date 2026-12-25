@@ -50,18 +50,18 @@ func TestEffortAddDirCopyCommands(t *testing.T) {
 func TestContextCommand(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width = 100
-	m.contextCommand()
+	m.contextCommand("")
 	if !strings.Contains(stripANSI(strings.Join(m.history, "")), "nothing yet") {
 		t.Fatal("empty context")
 	}
 	m.ctxUsed, m.ctxLimit = 50_000, 200_000
-	m.contextCommand()
+	m.contextCommand("")
 	out := stripANSI(strings.Join(m.history, ""))
 	if strings.Count(out, "⛁") != 50+1 || !strings.Contains(out, "50.0k/200k tokens (25%)") && !strings.Contains(out, "50k/200k tokens (25%)") {
 		t.Fatalf("grid:\n%s", out)
 	}
 	m.status.last, m.ctxLimit = map[string]float64{"context_window": 200_000}, 160_000
-	m.contextCommand()
+	m.contextCommand("")
 	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "The model takes 200k tokens") {
 		t.Fatalf("no window:\n%s", out)
 	}
@@ -193,7 +193,7 @@ func TestContextCommandCategories(t *testing.T) {
 	m.width = 120
 	m.ctxUsed, m.ctxLimit = 20_000, 200_000
 	m.ctxParts = map[string]int{"system_prompt": 2000, "tools": 6000, "messages": 2000}
-	m.contextCommand()
+	m.contextCommand("")
 	out := stripANSI(strings.Join(m.history, ""))
 	for _, want := range []string{"System prompt: 4.0k (2.0%)", "System tools: 12.0k (6.0%)", "Messages: 4.0k (2.0%)", "Free space: 180.0k (90.0%)"} {
 		if !strings.Contains(out, want) {

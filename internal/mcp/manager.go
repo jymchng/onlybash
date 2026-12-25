@@ -42,6 +42,7 @@ type Status struct {
 	Error     string   `json:"error,omitempty"`
 	Tools     []string `json:"tools,omitempty"`
 	Server    string   `json:"server_info,omitempty"`
+	Protocol  string   `json:"protocol,omitempty"` // the MCP revision spoken with it
 	Source    string   `json:"source,omitempty"`
 	// HeadersHelper and Cwd are as configured.
 	HeadersHelper string `json:"headers_helper,omitempty"`
@@ -181,7 +182,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				return
 			}
 			c.mu.Lock()
-			if c.client != nil && c.client.setRoots(ctx) {
+			if c.client != nil && c.client.setRoots(ctx) && !c.client.modern.Load() {
 				_ = c.client.t.notify(ctx, "notifications/roots/list_changed", nil)
 			}
 			m.reread(ctx, e.Name, c)
@@ -200,6 +201,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				}
 			}
 			statuses[i].State = StateConnected
+			statuses[i].Protocol = oneLine(client.Protocol)
 			if client.ServerName != "" {
 				statuses[i].Server = client.ServerName + " " + client.ServerVersion
 			}
@@ -335,7 +337,8 @@ func (m *Manager) reread(ctx context.Context, name string, c *conn) {
 // lost forgets a connection that failed, so that the next use makes another.
 func (m *Manager) lost(ctx context.Context, key string, c *conn, err error) {
 	var rpc *rpcError
-	if err != nil && !errors.As(err, &rpc) && ctx.Err() == nil {
+	var fault faultError
+	if err != nil && !errors.As(err, &fault) && (!errors.As(err, &rpc) || rpc.Code == codeVersion) && ctx.Err() == nil {
 		m.drop(key, c)
 	}
 }

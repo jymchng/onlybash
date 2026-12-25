@@ -1,0 +1,34 @@
+● The handler returns before it sets the session cookie, so the next request has no session.
+
+✻ Brewed for 0s · 1.0k tokens · <$0.01
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Editor mode:              normal
+  Thinking:                 on
+  Reduce motion:            off
+  Output style:             default
+  Prompt suggestions:       on · s to change
+  Session recap:            on · r to change
+  Provider:                 stand
+  Model:                    stand-in
+  Default permission mode:  auto (default)
+  Autonomy mode:            autonomous (default)
+  Auto-compact:             on
+  Auto-compact at tokens:   auto (default)
+  Max output tokens:        128000 (default)
+  Prompt caching:           on
+  Prompt cache TTL:         5m (default)
+  Executor:                 local (default)
+  Sandbox:                  off
+  Network:                  not restricted (local executor)
+  Transport:                memory (default)
+  Daemon idle minutes:      30 (default)
+  Log level:                info (default)
+  MCP servers (user):       0
+  Skill overrides:          0
+
+  ↓ 1 more
+
+  enter to change Editor mode · t for Thinking · o for Output style · ←/→ to switch · esc to close
+

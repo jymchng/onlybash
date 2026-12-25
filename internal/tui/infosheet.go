@@ -39,6 +39,7 @@ type infoSheet struct {
 	export  *exportView    // the Export tab
 	sandbox *sandboxView   // the Sandbox tab
 	cut     []string       // instruction files the model gets in part, or large ones
+	notes   string         // that auto memory is over its limit
 }
 
 // openInfo opens the sheet on a tab: one of settingsTabs, or "Goal".
@@ -62,6 +63,9 @@ func (m *model) openInfo(tab string) {
 				s.cut = append(s.cut, termtext.Printable(l.File.Path()+": "+text))
 			}
 		}
+	}
+	if !m.opts.RemoteServer {
+		s.notes = NotesOverLimit(projectDir(&m.opts))
 	}
 	m.info = s
 	m.menuOpen, m.mentionOpen = false, false
@@ -100,6 +104,10 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 			m.info = nil
 			m.outputStyleCommand("")
 			m.input.SetValue("/output-style ")
+		}
+	case "s", "r":
+		if s.tabs[s.tab] == "Config" {
+			return m.toggleAside(msg.String())
 		}
 	case "t":
 		if s.tabs[s.tab] == "Config" {
@@ -346,6 +354,9 @@ func (m *model) statusTab() []string {
 		rows = append(rows, [2]string{"Goal", remote.Condition})
 	}
 	if m.info != nil {
+		if m.info.notes != "" {
+			rows = append(rows, [2]string{"Auto memory", m.info.notes})
+		}
 		for _, text := range m.info.cut {
 			rows = append(rows, [2]string{"Instructions", text})
 		}
@@ -438,6 +449,8 @@ func (m *model) configTab() []string {
 		{"Thinking", m.thinkingState()},
 		{"Reduce motion", onOff(&m.opts.ReduceMotion, false)},
 		m.styleShown,
+		m.asideState("s"),
+		m.asideState("r"),
 		{"Provider", orDefault(s.Provider, "auto")},
 		{"Model", orDefault(s.Model, "provider default")},
 		{"Default permission mode", orDefault(perm, "auto")},

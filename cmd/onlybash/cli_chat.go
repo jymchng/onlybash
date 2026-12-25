@@ -81,7 +81,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	var allowedTools, disallowedTools toolRuleList
 	var addDirs, pluginDirs dirList
 	var toolsFlag optionalString
-	var partialMessages, replayUser, noPersistence, forkSession, noSlash, strictMCP, bare, requireHooks bool
+	var partialMessages, replayUser, suggestions, noPersistence, forkSession, noSlash, strictMCP, bare, requireHooks bool
 	var mcpConfigs stringList
 	var worktree optionalValue
 	var settingsArg, debugFile, promptTool, settingSources string
@@ -112,6 +112,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.StringVar(&newSessionID, "session-id", "", "use this UUID as the new conversation's session id")
 		fs.BoolVar(&partialMessages, "include-partial-messages", false, "with --print --output-format=stream-json: also print text as it arrives")
 		fs.BoolVar(&replayUser, "replay-user-messages", false, "with stream-json input and output: echo each user message back")
+		fs.BoolVar(&suggestions, "prompt-suggestions", false, "with --print --output-format=stream-json: after a turn, also print the prompt you are likely to send next (one more request to the model)")
 		fs.BoolVar(&noPersistence, "no-session-persistence", false, "with --print: keep nothing to resume")
 		fs.BoolVar(&forkSession, "fork-session", false, "with --resume or --continue: continue in a new session, leaving the original as it was")
 		fs.StringVar(&fromPR, "from-pr", "", "choose among the conversations that opened or worked on this pull request: a number or an address")
@@ -155,6 +156,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
 	var defMode, defPerm, notifChannel, editorMode string
 	var noBypass, noAuto, axSetting, reduceMotion, noLocal bool
+	var suggestPrompts, recap bool
 	var vimRemaps map[string]string
 	var announcements []string
 	var ignoredFiles bool
@@ -178,6 +180,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		notifChannel = st.PreferredNotifChannel
 		noLocal = st.LocalModelDetection != nil && !*st.LocalModelDetection
 		axSetting = st.AxScreenReader != nil && *st.AxScreenReader
+		suggestPrompts, recap = config.PromptSuggestions(st), config.SessionRecap(st)
 		reduceMotion = st.PrefersReducedMotion != nil && *st.PrefersReducedMotion
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
 			statusLine = *st.StatusLine
@@ -321,6 +324,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	if partialMessages && (!printResult || outputFormat != "stream-json") {
 		return fail(stderr, errs.Errorf("--include-partial-messages requires --print and --output-format=stream-json"))
+	}
+	if suggestions && (!printResult || outputFormat != "stream-json") {
+		return fail(stderr, errs.Errorf("--prompt-suggestions requires --print and --output-format=stream-json"))
 	}
 	if replayUser && (inputFormat != "stream-json" || outputFormat != "stream-json") {
 		return fail(stderr, errs.Errorf("--replay-user-messages requires both --input-format=stream-json and --output-format=stream-json"))
@@ -526,7 +532,13 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	c := newAPIClient(cf)
 	if !printResult && cf.server == "" {
-		for _, m := range networkWarnings() {
+		more := networkWarnings()
+		if dir, err := os.Getwd(); err == nil && !given.safe && !bare {
+			if text := tui.NotesOverLimit(dir); text != "" {
+				more = append(more, text)
+			}
+		}
+		for _, m := range more {
 			warning = strings.TrimPrefix(warning+"\n\n⚠ "+m, "\n\n⚠ ")
 		}
 	}
@@ -1081,6 +1093,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		ScreenReader:         screenReader(axFlag, axSetting),
 		ReduceMotion:         reduceMotion,
 		VimRemaps:            vimRemaps,
+		Suggestions:          !printResult && suggestPrompts || suggestions,
+		Recap:                !printResult && recap,
 		StrictMCPConfig:      strictMCP,
 		NoPersistence:        noPersistence && printResult,
 		PartialMessages:      partialMessages,

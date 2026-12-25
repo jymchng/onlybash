@@ -73,6 +73,7 @@ POST /v1/schedules/{schedule_id}/pause
 POST /v1/schedules/{schedule_id}/resume
 POST /v1/schedules/{schedule_id}/run
 POST /v1/sessions/search
+POST /v1/sessions/{session_id}/aside
 POST /v1/sessions/{session_id}/blocks/{block_id}/approve
 POST /v1/sessions/{session_id}/close
 POST /v1/sessions/{session_id}/compact

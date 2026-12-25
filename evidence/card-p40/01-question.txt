@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-mcp26/w/proj
+
+❯ tool: mcp__deploys__deploy {"app":"shop"}
+
+● deploys - deploy (MCP)(app: "shop")
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  MCP server deploys asks
+  Answers go to this server. Do not enter passwords.
+
+  Where to deploy shop?
+
+  Target
+
+  ❯ 1. staging
+    2. production
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+
