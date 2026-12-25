@@ -84,9 +84,9 @@ Cards and the names P11 to P24 are explained under
 | `/output-style` | same | [output-styles.md](output-styles.md) |
 | `/permissions`, `/allowed-tools` | partly | shows, adds and removes rules; no list of recent denials of auto mode, no folders |
 | `/plan` | partly | mode, description and view; no sidebar |
-| `/plugin` | partly | list, install, enable, disable, uninstall; what is not supported is under [Plugins](#plugins) |
+| `/plugin` | partly | list, install, configure, enable, disable, uninstall; what is not supported is under [Plugins](#plugins) |
 | `/recap` | partly | on demand; not by itself after an absence |
-| `/reload-plugins` | missing | changes count from the next run; P11 |
+| `/reload-plugins` | same | changes count from the next prompt, so there is no `--force` (`internal/tui/plugin_panel_test.go`) |
 | `/reload-skills` | same | |
 | `/rename` | same | |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
@@ -160,7 +160,7 @@ prints `usage: onlybash root`; card 401.
 | `--permission-prompt-tool` | same | |
 | `--permission-prompts` | same | `internal/server/run_flags_test.go` |
 | `--plugin-dir` | partly | a folder; no `.zip` |
-| `--plugin-url` | missing | P11 |
+| `--plugin-url` | missing | |
 | `--restricted` | missing | |
 | `--safe-mode` | same | `internal/server/run_flags_test.go`, `evidence/card-p18` |
 | `--setting-sources` | same | an unknown word is refused (run) |
@@ -289,7 +289,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | restrictions that are only listed as ignored: `deniedModels`, `maxEffortLevel`, `enforceAvailableModels`, `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `strictKnownMarketplaces`, `blockedMarketplaces`, `strictPluginOnlyCustomization`, `disableBundledSkills`, `requiredMinimumVersion`, `requiredMaximumVersion` | missing | most of them run; card 393 |
 | `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | on purpose | a project's lists can only limit (`internal/hooks/http_test.go`) |
 | `attribution`, `includeCoAuthoredBy`, `includeGitInstructions` | missing | P18 |
-| `language`, `claudeMd`, `claudeMdExcludes`, `pluginConfigs` | missing | P11, P18 |
+| `language`, `claudeMd`, `claudeMdExcludes` | missing | P18 |
+| `pluginConfigs` | same | yours and the managed ones ([Options](plugins.md#options), `internal/config/plugin_options_test.go`) |
 | `agent`, `plansDirectory`, `defaultShell`, `respectGitignore`, `fileSuggestion`, `askUserQuestionTimeout`, `companyAnnouncements`, `minimumVersion`, `autoUpdatesChannel` | missing | P18 |
 | `bashOutputMaxChars`, `taskOutputMaxChars` | missing | the first as `BASH_MAX_OUTPUT_LENGTH`; P18 |
 | `autoMode`, `useAutoModeDuringPlan` | missing | auto mode has fixed rules; card 415 |
@@ -393,9 +394,11 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | skills, commands, agents, hooks, MCP servers | same | [plugins.md](plugins.md) |
 | marketplaces from git or a folder | same | |
-| marketplace entries of the types `npm`, `archive`, `command` | missing | P11 |
+| marketplace entries of the types `npm`, `archive`, `command` | on purpose | refused with the reason; only git and folders, and nothing runs before the review |
 | automatic installation and updates | on purpose | only when you ask |
-| `userConfig`, dependencies, `bin/`, output styles, themes, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet); P11 |
+| `userConfig`, output styles, themes | same | [Options](plugins.md#options), `internal/config/plugin_options_test.go` |
+| dependencies | partly | installed after one question; no search for an older version that fits (`internal/plugins/options_test.go`) |
+| `bin/`, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
 | language servers, monitors, workflows, mods | missing | P22, P23 |
 
 ## Memory
@@ -465,7 +468,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 409 | the fields of agent files |
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
-| P11 | options and parts of plugins |
 | P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
 | P17 | PDF files and notebooks |

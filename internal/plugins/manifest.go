@@ -75,8 +75,8 @@ func (s Server) FullName(plugin string) string { return "plugin:" + plugin + ":"
 type AgentFile struct {
 	Plugin string // namespace: the agent is "<Plugin>:<name>"
 	Path   string // relative to the plugin, with slashes
-	// Vars are the values of ${CLAUDE_PLUGIN_ROOT} and the like.
-	Vars map[string]string
+	// Vars are pairs of a variable and its value, as strings.NewReplacer.
+	Vars []string
 }
 
 // HookSource is one hooks object: event name → matchers, as in settings.
@@ -529,7 +529,7 @@ func (l *loader) agents(raw json.RawMessage, onlyExtra bool) {
 	for _, a := range list {
 		for _, f := range l.t.paths() {
 			if (f == a || within(f, a)) && strings.HasSuffix(f, ".md") {
-				l.p.Agents = append(l.p.Agents, AgentFile{Plugin: l.p.Name, Path: f, Vars: l.vars})
+				l.p.Agents = append(l.p.Agents, AgentFile{Plugin: l.p.Name, Path: f, Vars: l.varPairs()})
 			}
 		}
 	}

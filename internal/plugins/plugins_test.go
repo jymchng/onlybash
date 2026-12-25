@@ -106,7 +106,7 @@ func loaded(t *testing.T, s Store, id string) (*Plugin, error) {
 	if !ok {
 		t.Fatalf("%s not installed: %v", id, st.Plugins)
 	}
-	return s.Load(id, r, "/proj")
+	return s.Load(id, r, "/proj", nil)
 }
 
 func TestClaudeCodePluginLoadsUnchanged(t *testing.T) {

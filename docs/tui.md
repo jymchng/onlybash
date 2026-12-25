@@ -333,7 +333,9 @@ child's last three tool calls (`+N more tool uses`), then
 `❯ ✔ fmt@team 1.2.0   user · 2 skills · 1 MCP server`; `space` switches one on or
 off, `u` fetches an update, `esc` closes. `/plugin install SOURCE` shows
 `Fetching …`, then the review (`Install this plugin?`), which scrolls; `y` works
-once its last line has been on screen, `n` or `esc` refuses. See `docs/plugins.md`.
+once its last line has been on screen, `n` or `esc` refuses. Then, and with `c` later,
+it asks for the plugin's options one by one; sensitive ones show as dots, `esc` leaves
+the rest as it is. `/reload-plugins` says what changed since the plugins were last read. See `docs/plugins.md`.
 
 **Skills and MCP.** `/skills` opens Claude Code's skills panel in the prompt
 box's place (`Skills` / `N skills` / `⌕ Search skills…`, then rows such as

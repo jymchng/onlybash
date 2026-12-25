@@ -74,11 +74,7 @@ func PluginRoots(list []*plugins.Plugin) []Root {
 		var vars []string
 		for _, a := range p.Agents {
 			r.Files = append(r.Files, filepath.FromSlash(a.Path))
-			if vars == nil {
-				for k, v := range a.Vars {
-					vars = append(vars, "${"+k+"}", v)
-				}
-			}
+			vars = a.Vars
 		}
 		if len(r.Files) > 0 {
 			r.Expand = strings.NewReplacer(vars...)

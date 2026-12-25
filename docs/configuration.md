@@ -88,7 +88,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
   differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`,
-  `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`,
+  `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`, `pluginConfigs`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
   key ends the start with a message that names it, unless your settings files say
@@ -305,6 +305,7 @@ onlybash trust --revoke             # forget the answer
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
+  "pluginConfigs": { "fmt@team": { "options": { "width": 100 } } }, // values plugins ask for; yours and the managed ones only (docs/plugins.md)
   "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
   "instructionIndex": true,           // list nested AGENTS.md files and rules with paths in the prompt (see Project memory)
   "localModelDetection": true,        // look for Ollama, LM Studio … on this computer when /model opens (see Local models)
@@ -2026,6 +2027,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | the same ([Screen settings](tui.md#screen-settings)); `syntaxHighlightingDisabled` has nothing to turn off |
 | `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); the other fields of `modelSettings` are accepted and not used |
+| `pluginConfigs` | the same, from your settings and the managed ones; sensitive values are kept apart ([plugins.md](plugins.md#options)) |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
 | `$schema` | ignored, as in Claude Code |

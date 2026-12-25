@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -171,7 +172,7 @@ func (o *Option) Parse(s string) (any, error) {
 	switch o.Type {
 	case "number":
 		n, err := strconv.ParseFloat(s, 64)
-		if err != nil {
+		if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
 			return nil, errors.New("want a number")
 		}
 		return o.Check(n)
@@ -240,6 +241,37 @@ func (o *Option) Shown() string {
 		return "the plugin's default"
 	}
 	return Clean(o.Text())
+}
+
+// Hint says what to enter, for the prompt.
+func (o *Option) Hint() string {
+	what := o.Type
+	switch {
+	case len(o.Choices) > 0:
+		what = strings.Join(o.Choices, " | ")
+	case o.Multiple:
+		what = "texts, separated by commas"
+	case o.Type == "string":
+		what = "text"
+	case o.Type == "boolean":
+		what = "yes or no"
+	}
+	if o.Sensitive {
+		what += ", not shown as you type"
+	}
+	switch v := o.Value; {
+	case v == nil && o.Default != nil:
+		what += ", empty for " + Clean(valueText(o.Default))
+	case v != nil && o.Sensitive:
+		what += ", empty to keep it"
+	case v != nil:
+		what += ", empty for " + o.Shown()
+	case o.Required:
+		what += ", required"
+	default:
+		what += ", empty for none"
+	}
+	return what
 }
 
 // Missing reports a required option without a value.

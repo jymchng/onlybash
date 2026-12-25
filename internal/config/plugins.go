@@ -699,3 +699,16 @@ func ResolvePluginID(name string) (string, error) {
 	}
 	return "", errs.Errorf("%q could be any of: %s", name, strings.Join(hits, ", "))
 }
+
+// PluginThemes are the theme files of the plugins that are on, by
+// "plugin:name".
+func PluginThemes(projectDir string) map[string]string {
+	on, _ := Plugins(projectDir)
+	out := map[string]string{}
+	for _, p := range on {
+		for _, f := range p.Themes {
+			out[p.Name+":"+strings.TrimSuffix(path.Base(f), ".json")] = filepath.Join(p.Root, filepath.FromSlash(f))
+		}
+	}
+	return out
+}

@@ -64,7 +64,7 @@ func (set *Set) addPlugin(base Source, list []plugins.HookSource) {
 			if x := &src.Handlers[i]; x.State == "" {
 				if why := x.optionProblem(h.Options, src.Plugin); why != "" {
 					x.State, x.Problem = StateUnsupported, why
-				} else if base.version > 0 && x.usesOption() && base.version < 7 {
+				} else if base.version > 0 && x.usesOption() && base.version < 9 {
 					x.State, x.Problem = StateUnapproved, "the plugin was approved before OnlyBash had plugin options; to read and approve it again: onlybash plugin update "+src.Plugin
 				} else if base.version > 0 && x.version() > base.version {
 					x.State, x.Problem = StateUnapproved, "the plugin was approved before OnlyBash ran "+x.newKind()+" hooks; to read and approve it again: onlybash plugin update "+src.Plugin
