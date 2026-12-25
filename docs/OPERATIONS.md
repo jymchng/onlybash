@@ -305,7 +305,8 @@ the start and every 24 h, one at a time. `onlybash cleanup --dry-run` or
 [Deleting old conversations](configuration.md#deleting-old-conversations). The
 log line is `cleanup conversations=N prompts=N kept=N`. The file
 `$ONLYBASH_DATA_DIR/cleanup.json` holds what was seen of the clock; without it,
-nothing is deleted for a day.
+nothing is deleted for a day. `onlybash purge PATH` deletes what is kept about one
+project, whatever its age; its log line is `purge deleted=N left=N`.
 
 **Agent records.** `onlybash run`, `chat`, `task submit`, the subagent
 delegator and `spawn_session` label the agents they create (`auto=true`,

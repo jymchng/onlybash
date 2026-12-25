@@ -1,0 +1,399 @@
+package server
+
+// `onlybash purge PATH`: a person deletes what OnlyBash keeps about one
+// project on this computer. As Claude Code's `claude purge`, it shows what goes
+// first, leaves what other projects share, and follows no link out of the
+// OnlyBash folder: what is behind one is named and stays.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/memory"
+	"github.com/jymchng/onlybash/internal/pin"
+	"github.com/jymchng/onlybash/internal/store"
+)
+
+// realPath is path with links resolved, also where its last folders do not
+// exist any more.
+func realPath(path string) string {
+	path = filepath.Clean(path)
+	rest := ""
+	for p := path; ; p = filepath.Dir(p) {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(r, rest)
+		}
+		if p == filepath.Dir(p) {
+			return path
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+	}
+}
+
+// below reports whether path is root or in it. Both are clean.
+func below(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// linked is the first link on the way from root to the file named by rel, or
+// "". root itself may be reached through one: it is the person's choice where
+// the OnlyBash folder is. A junction of Windows counts as a link.
+func linked(root string, rel ...string) string {
+	for _, name := range rel {
+		root = filepath.Join(root, name)
+		fi, err := os.Lstat(root)
+		if err != nil {
+			return ""
+		}
+		if fi.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
+			return root
+		}
+	}
+	return ""
+}
+
+func linkProblem(link string) string {
+	if link == "" {
+		return ""
+	}
+	return link + " is a link, which OnlyBash does not follow. Delete by hand what it leads to"
+}
+
+// purge is one look at a project.
+type purge struct {
+	s    *Server
+	root string            // the project's folder, links resolved
+	home string            // the OnlyBash folder, absolute
+	data string            // DataDir, which is most often the same
+	own  []string          // both, links resolved: they are no project
+	dirs map[string]string // each folder seen: itself resolved, "" for one that is not the project's
+}
+
+// in reports whether dir is the project's folder or below it.
+func (p *purge) in(dir string) bool {
+	if !filepath.IsAbs(dir) {
+		return false
+	}
+	real, seen := p.dirs[dir]
+	if !seen {
+		real = realPath(dir)
+		if !below(p.root, real) || p.ours(real) {
+			real = ""
+		}
+		p.dirs[dir] = real
+	}
+	return real != ""
+}
+
+func (p *purge) ours(real string) bool {
+	return slices.ContainsFunc(p.own, func(dir string) bool { return below(dir, real) })
+}
+
+// Purge lists what is kept about the project in the folder path. With items,
+// ids of that list, it deletes these, unless a session of the project runs, and
+// returns them with a Problem for each that stays. The project's own files are
+// never touched.
+func (s *Server) Purge(ctx context.Context, path string, items []string) (*core.PurgePlan, error) {
+	data, err := s.DataDir()
+	if err != nil {
+		return nil, err
+	}
+	home, err := filepath.Abs(config.Home())
+	if err != nil {
+		return nil, err
+	}
+	p := &purge{s: s, root: realPath(path), home: home, data: data, own: []string{realPath(home), realPath(data)}, dirs: map[string]string{}}
+	switch {
+	case p.root == filepath.Dir(p.root):
+		return nil, errs.Errorf("%s holds every project; name one: %w", p.root, store.ErrConflict)
+	case p.ours(p.root):
+		return nil, errs.Errorf("%s is OnlyBash's own folder, not a project: %w", p.root, store.ErrConflict)
+	}
+	plan, err := p.plan(ctx)
+	if err != nil || items == nil {
+		return plan, err
+	}
+	if len(plan.Running) > 0 {
+		x := plan.Running[0]
+		return nil, errs.Errorf("nothing is deleted: %s: %s: %w", x.ID, x.Problem, store.ErrConflict)
+	}
+	plan.Items = slices.DeleteFunc(plan.Items, func(x core.PurgeItem) bool { return !slices.Contains(items, x.ID) })
+	ctx = context.WithoutCancel(ctx) // whole, once it was asked for
+	gone := 0
+	for i := range plan.Items {
+		x := &plan.Items[i]
+		if x.Problem == "" {
+			if err := p.remove(ctx, x); err != nil {
+				x.Problem = err.Error()
+			} else {
+				gone++
+			}
+		}
+	}
+	if st, ok := s.Store.(interface{ Save() error }); ok {
+		if err := st.Save(); err != nil {
+			return nil, errs.Errorf("save what is left: %w", err)
+		}
+	}
+	s.Logger.Info("purge", "deleted", gone, "left", len(plan.Items)-gone)
+	plan.Stays = nil
+	for dir, root := range s.snapshots.Stores() {
+		if p.in(root) {
+			plan.Stays = append(plan.Stays, "File snapshots in "+dir+": a conversation that is left uses them, or git could not remove them.")
+		}
+	}
+	return plan, nil
+}
+
+// plan finds everything. It changes nothing.
+func (p *purge) plan(ctx context.Context) (*core.PurgePlan, error) {
+	out := &core.PurgePlan{Path: p.root, Running: []core.PurgeItem{}, Items: []core.PurgeItem{}, Stays: []string{}}
+	p.in(p.root)
+	worktrees, err := p.conversations(ctx, out)
+	if err != nil {
+		return nil, err
+	}
+	// file adds what one file of the OnlyBash folder says about the project.
+	file := func(kind, name, one, more string, n int, err error) {
+		x := core.PurgeItem{ID: name, Kind: kind, What: fmt.Sprintf("%d %s", n, more)}
+		if n == 1 {
+			x.What = "1 " + one
+		}
+		if x.Problem = linkProblem(linked(p.home, name)); x.Problem == "" && err != nil {
+			x.What, x.Problem = name, err.Error()
+		}
+		if n > 0 || err != nil {
+			out.Items = append(out.Items, x)
+		}
+	}
+	n, err := config.ProjectPrompts(p.in, false)
+	file("prompts", filepath.Base(config.HistoryPath()), "prompt typed in this project", "prompts typed in this project", n, err)
+	n, sandboxes, err := config.ProjectTrust(p.in, false)
+	file("trust", config.FolderTrustFile, "answer about trust in a folder", "answers about trust in a folder", n, err)
+	n, err = hooks.ProjectDecisions(p.in, false)
+	file("hooks", hooks.StoreFile, "decision about its hooks", "decisions about its hooks", n, err)
+	servers, plugins := config.ProjectApprovals(p.in)
+	p.memories(out)
+
+	stays := func(n int, what string) {
+		if n > 0 {
+			out.Stays = append(out.Stays, fmt.Sprintf(what, n))
+		}
+	}
+	for _, dir := range worktrees {
+		out.Stays = append(out.Stays, "Conversations in a git worktree outside the folder: onlybash purge "+dir)
+	}
+	schedules, err := p.s.Store.ListSchedules(ctx)
+	if err != nil {
+		return nil, err
+	}
+	n = 0
+	for _, x := range schedules {
+		if x.Status != core.ScheduleEnded && p.in(x.ProjectDir) {
+			n++
+		}
+	}
+	stays(n, "Schedules: %d go on. See onlybash schedule list and rm.")
+	stays(sandboxes, "The choice of a sandbox for %d of its folders: without it, commands could do more than you allowed.")
+	stays(servers, "What %d approved MCP servers of the project were, so that a changed one asks again.")
+	stays(plugins, "Where %d plugins may run: onlybash plugin uninstall.")
+	out.Stays = append(out.Stays, "What was spent (onlybash usage).", "OnlyBash's logs and pasted images, which are not kept by project.")
+	return out, nil
+}
+
+// conversations lists those of the project and what runs in it, and returns the
+// folders of its git worktrees elsewhere that have conversations too.
+func (p *purge) conversations(ctx context.Context, out *core.PurgePlan) (worktrees []string, err error) {
+	s := p.s
+	list, err := s.Store.ListSessions(ctx, store.SessionFilter{})
+	if err != nil {
+		return nil, err
+	}
+	// A conversation is where it was last continued, as --resume finds it.
+	newest, err := s.Store.ListTasks(ctx, store.TaskFilter{Resumable: true, LatestPerSession: true, Descending: true})
+	if err != nil {
+		return nil, err
+	}
+	last := map[string]string{}
+	for _, k := range newest {
+		last[k.SessionID] = k.Metadata[ProjectDirKey]
+	}
+	_, own := s.Store.(interface{ Save() error })
+	for _, x := range list {
+		dir := last[x.ID]
+		if dir == "" {
+			if dir, err = p.lastDir(ctx, x); err != nil {
+				return nil, err
+			}
+		}
+		if x.Remote != nil || dir == "" || s.sessionFolder(x.ID) == "" ||
+			!own && (x.MachineID != s.Config.MachineID || !exists(s.sessionFolder(x.ID))) {
+			continue
+		}
+		if !p.in(dir) {
+			if filepath.IsAbs(dir) && exists(dir) && p.in(pin.MainCheckout(realPath(dir))) && !slices.Contains(worktrees, dir) {
+				worktrees = append(worktrees, dir)
+			}
+			continue
+		}
+		v := &verdict{CleanupSession: core.CleanupSession{ID: x.ID, Name: x.Title}}
+		err := s.examine(ctx, v)
+		it := core.PurgeItem{ID: x.ID, Kind: "conversation", What: shortName(v.Name), LastUsed: v.LastUsed}
+		if real := p.dirs[dir]; real != p.root {
+			it.Dir = real
+		}
+		if v.running != "" {
+			run := it
+			run.Problem = v.running
+			out.Running = append(out.Running, run)
+		}
+		if errors.Is(err, errSubagent) {
+			continue
+		}
+		if err != nil {
+			it.Problem = err.Error()
+		} else {
+			it.Problem = linkProblem(p.links(v.ids))
+		}
+		out.Items = append(out.Items, it)
+	}
+	slices.Sort(worktrees)
+	return worktrees, nil
+}
+
+// lastDir is the folder of a session whose newest turn names none, or that has
+// no turn to resume.
+func (p *purge) lastDir(ctx context.Context, x *core.Session) (string, error) {
+	tasks, err := p.s.Store.ListTasks(ctx, store.TaskFilter{SessionID: x.ID, Descending: true})
+	for _, k := range tasks {
+		if dir := k.Metadata[ProjectDirKey]; dir != "" {
+			return dir, err
+		}
+	}
+	return x.Workspace, err
+}
+
+// links finds a link where the files of the sessions are.
+func (p *purge) links(ids []string) string {
+	for _, id := range ids {
+		link := linked(p.data, "sessions", id)
+		if link == "" {
+			link = linked(p.home, "tasks", id)
+		}
+		if link == "" {
+			link = linked(p.data, "snapshots")
+		}
+		if link == "" {
+			recs, _, _ := p.s.snapshots.Records(id)
+			for _, r := range recs {
+				if link == "" && r.Store != "" {
+					link = linked(p.data, "snapshots", r.Store+".git")
+				}
+			}
+		}
+		if link != "" {
+			return link
+		}
+	}
+	return ""
+}
+
+// memories lists the auto memory of the project's folder and of those below it
+// that OnlyBash saw.
+func (p *purge) memories(out *core.PurgePlan) {
+	var keys []string
+	for _, dir := range p.dirs {
+		for dir != "" {
+			if k := memory.Version(dir); !slices.Contains(keys, k) {
+				keys = append(keys, k)
+			}
+			if dir == p.root {
+				break
+			}
+			dir = filepath.Dir(dir)
+		}
+	}
+	slices.Sort(keys)
+	above, _ := memory.Project(p.root)
+	for _, base := range config.MemoryBases() {
+		if above != "" && above != p.root {
+			if dir := filepath.Join(base, memory.Version(above)); exists(dir) {
+				out.Stays = append(out.Stays, "Auto memory in "+dir+": it is about the whole of "+above+".")
+			}
+		}
+		for _, k := range keys {
+			dir := filepath.Join(base, k)
+			if !exists(dir) {
+				continue
+			}
+			rel, err := filepath.Rel(p.home, dir)
+			if err != nil || !below(p.home, dir) {
+				out.Stays = append(out.Stays, "Auto memory in "+dir+", which autoMemoryDirectory put outside OnlyBash's folder. Delete it by hand.")
+				continue
+			}
+			out.Items = append(out.Items, core.PurgeItem{ID: dir, Kind: "memory", What: dir,
+				Problem: linkProblem(linked(p.home, strings.Split(rel, string(filepath.Separator))...))})
+		}
+	}
+}
+
+// remove deletes one item of the plan, which had no Problem.
+func (p *purge) remove(ctx context.Context, x *core.PurgeItem) (err error) {
+	switch x.Kind {
+	case "conversation":
+		return p.conversation(ctx, x.ID)
+	case "memory":
+		return os.RemoveAll(x.ID)
+	case "prompts":
+		_, err = config.ProjectPrompts(p.in, true)
+	case "trust":
+		_, _, err = config.ProjectTrust(p.in, true)
+	case "hooks":
+		_, err = hooks.ProjectDecisions(p.in, true)
+	}
+	return err
+}
+
+// conversation looks again while no turn can start in it, and deletes it with
+// its subagents' sessions.
+func (p *purge) conversation(ctx context.Context, id string) error {
+	s := p.s
+	v := &verdict{CleanupSession: core.CleanupSession{ID: id}}
+	if err := s.examine(ctx, v); err != nil {
+		return err
+	}
+	ids := slices.Sorted(slices.Values(v.ids))
+	for _, i := range ids {
+		defer s.turns.lock(i)()
+	}
+	v = &verdict{CleanupSession: core.CleanupSession{ID: id}}
+	if err := s.examine(ctx, v); err != nil {
+		return err
+	}
+	if v.running != "" || !slices.Equal(slices.Sorted(slices.Values(v.ids)), ids) {
+		return errors.New("something runs in it now")
+	}
+	if link := p.links(ids); link != "" {
+		return errors.New(linkProblem(link))
+	}
+	if err := s.API.PurgeSession(ctx, id); err != nil {
+		return err
+	}
+	for _, i := range ids { // the task list it shared with its agents
+		if err := os.RemoveAll(filepath.Join(p.home, "tasks", i)); err != nil {
+			return err
+		}
+	}
+	return nil
+}

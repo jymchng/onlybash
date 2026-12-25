@@ -872,6 +872,22 @@ func (c *Client) CleanupPlan(ctx context.Context) (*core.CleanupPlan, error) {
 	return &out, c.do(ctx, "GET", "/v1/cleanup", nil, &out)
 }
 
+// PurgePlan lists what is kept about the project in the folder path.
+func (c *Client) PurgePlan(ctx context.Context, path string) (*core.PurgePlan, error) {
+	var out core.PurgePlan
+	return &out, c.do(ctx, "GET", "/v1/purge?path="+url.QueryEscape(path), nil, &out)
+}
+
+// Purge deletes items, by the ids of a PurgePlan, however long it takes.
+func (c *Client) Purge(ctx context.Context, path string, items []string) (*core.PurgePlan, error) {
+	hc := *c.http
+	hc.Timeout = 0
+	slow := *c
+	slow.http = &hc
+	var out core.PurgePlan
+	return &out, slow.do(ctx, "POST", "/v1/purge", map[string]any{"path": path, "items": items}, &out)
+}
+
 // SetSessionBackground keeps a session listed between tasks and optionally sets its title.
 func (c *Client) SetSessionBackground(ctx context.Context, id string, background bool, title string) error {
 	body := map[string]any{"background": background}

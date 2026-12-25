@@ -262,6 +262,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetGoalChecker(exec.CheckGoal)
 	apiSrv.SetRewinder(&rewinder{srv: s})
 	apiSrv.SetCleanup(s.CleanupPlan, s.noteUse)
+	if opts.LocalProjects {
+		apiSrv.SetPurge(s.Purge)
+	}
 	s.providers = newProviderSet(s)
 	config.SweepPastedImages()
 	apiSrv.SetProviderSettings(s.settings)

@@ -603,6 +603,20 @@ func (m *Manager) storeKeys() []string {
 	return keys
 }
 
+// Stores returns the folders of the stores on disk, each with the project
+// folder it is about.
+func (m *Manager) Stores() map[string]string {
+	out := map[string]string{}
+	for _, k := range m.storeKeys() {
+		path := m.store(k).path
+		var meta storeMeta
+		if b, err := os.ReadFile(filepath.Join(path, "onlybash.json")); err == nil && json.Unmarshal(b, &meta) == nil {
+			out[path] = meta.Root
+		}
+	}
+	return out
+}
+
 // Records returns a session's records, oldest first, and the id of the
 // restore that can be undone.
 func (m *Manager) Records(session string) ([]*Record, string, error) {
