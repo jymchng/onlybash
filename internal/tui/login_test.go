@@ -16,17 +16,46 @@ import (
 
 func loginModel(t *testing.T) (model, *account.Login) {
 	t.Helper()
-	_, stop := accounttest.Start()
+	site, stop := accounttest.Start()
+	loginSite = site
 	t.Cleanup(stop)
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
-	was := startLogin
+	was, wasPage := startLogin, loginPage
 	flow := account.Start(account.Person)
-	startLogin = func() (*account.Login, bool) { return flow, true }
-	t.Cleanup(func() { startLogin = was; flow.Close() })
+	startLogin, loginPage = func() *account.Login { return flow }, func(*account.Login) bool { return true }
+	t.Cleanup(func() { startLogin, loginPage = was, wasPage; flow.Close() })
 	m := newModel(plainOpts())
 	m.width, m.height, m.running = 60, 40, true
 	return m, flow
 }
+
+// openedLogin is m after /login, with the page open.
+func openedLogin(t *testing.T, m model) (model, tea.Cmd) {
+	t.Helper()
+	next, wait := m.Update(m.runCommand("/login", "")())
+	return next.(model), wait
+}
+
+// A website that cannot sign anybody in: no browser opens, and why is shown.
+func TestLoginPanelNotSetUp(t *testing.T) {
+	m, _ := loginModel(t)
+	loginSite.Set(func(s *accounttest.Site) { s.Refuse = 503 })
+	loginPage = func(*account.Login) bool { t.Error("a browser opened"); return true }
+	m, _ = openedLogin(t, m)
+	if view := strings.Join(strings.Fields(m.renderLogin(60)), " "); !strings.Contains(view, "Google and GitHub are not set up there") || !strings.Contains(view, "Enter to try again") {
+		t.Error(view)
+	}
+	loginSite.Set(func(s *accounttest.Site) { s.Refuse = 0 })
+	loginPage = func(*account.Login) bool { return true }
+	next, cmd := m.Update(kEnter)
+	m = next.(model)
+	next, _ = m.Update(m.loginResult(cmd))
+	if m = next.(model); !strings.Contains(m.renderLogin(60), "Paste code here") {
+		t.Errorf("enter did not try again:\n%s", m.renderLogin(60))
+	}
+}
+
+var loginSite *accounttest.Site
 
 func page(t *testing.T, address string) string {
 	t.Helper()
@@ -42,7 +71,7 @@ func page(t *testing.T, address string) string {
 // /login while a turn runs: the browser brings the sign-in, the turn goes on.
 func TestLoginPanel(t *testing.T) {
 	m, flow := loginModel(t)
-	wait := m.runCommand("/login", "")
+	m, wait := openedLogin(t, m)
 	view := m.renderLogin(60)
 	if !strings.Contains(strings.ReplaceAll(view, "\n", ""), flow.PasteURL) || !strings.Contains(view, "Paste code here if prompted") {
 		t.Errorf("the whole address is not there:\n%s", view)
@@ -71,7 +100,7 @@ func TestLoginPanel(t *testing.T) {
 
 func TestLoginPanelPaste(t *testing.T) {
 	m, flow := loginModel(t)
-	m.runCommand("/login", "")
+	m, _ = openedLogin(t, m)
 	paste := func(text string) {
 		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(text), Paste: true})
 		m = next.(model)
@@ -89,6 +118,15 @@ func TestLoginPanelPaste(t *testing.T) {
 			m = next.(model)
 		}
 	}
+	copied := ""
+	was := osc52
+	osc52 = func(s string) { copied = s }
+	defer func() { osc52 = was }()
+	t.Setenv("PATH", "")
+	m = pressKeys(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("c")})
+	if copied != flow.PasteURL || !strings.Contains(m.renderLogin(60), "(copied)") {
+		t.Errorf("c copied %q", copied)
+	}
 	paste("wrong-code")
 	if view := m.renderLogin(60); !strings.Contains(view, "invalid_code") || !strings.Contains(view, "Paste code here") {
 		t.Errorf("%s", view)
@@ -101,7 +139,7 @@ func TestLoginPanelPaste(t *testing.T) {
 
 func TestLoginPanelEsc(t *testing.T) {
 	m, _ := loginModel(t)
-	wait := m.runCommand("/login", "")
+	m, wait := openedLogin(t, m)
 	m = pressKeys(t, m, kEsc)
 	if h := strings.Join(m.history, ""); m.login != nil || !m.running || !strings.Contains(h, "Login interrupted") {
 		t.Errorf("%s", h)

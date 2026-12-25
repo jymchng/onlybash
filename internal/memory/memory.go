@@ -227,7 +227,7 @@ func (n Notes) Save(ctx context.Context, version, text string) (bool, error) {
 	if err := os.MkdirAll(n.Dir, 0o700); err != nil {
 		return false, err
 	}
-	unlock, err := lockNotes(ctx, filepath.Join(n.Dir, ".lock"))
+	unlock, err := LockFile(ctx, filepath.Join(n.Dir, ".lock"))
 	if err != nil {
 		return false, err
 	}

@@ -7,6 +7,7 @@
 package auth
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -19,10 +20,14 @@ import (
 
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/memory"
 )
 
 // FileName is the credential store inside the OnlyBash home.
 const FileName = "auth.json"
+
+// Damaged follows FileName in the name of a file that SetAside moved.
+const Damaged = ".damaged-"
 
 // Credential is one stored credential.
 type Credential struct {
@@ -47,17 +52,43 @@ type Credential struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// Store is the on-disk credential file. Methods are safe for concurrent use
-// within one process; writes are atomic (temp file + rename).
+// Store is the on-disk credential file. Methods are safe for concurrent use,
+// also by other Stores and processes; writes are atomic (temp file + rename).
 type Store struct {
 	path string
-	mu   sync.Mutex
+	mu   *sync.Mutex // one for each path
 }
+
+var locks sync.Map // path → *sync.Mutex
 
 // NewStore opens the store in dir (the OnlyBash home).
 //
 //go:noinline
-func NewStore(dir string) *Store { return &Store{path: filepath.Join(dir, FileName)} }
+func NewStore(dir string) *Store {
+	path := filepath.Join(dir, FileName)
+	mu, _ := locks.LoadOrStore(path, new(sync.Mutex))
+	return &Store{path: path, mu: mu.(*sync.Mutex)}
+}
+
+// lock is for a change: from reading to writing no other process comes
+// between. One that hangs with the lock does not stop us for long.
+func (s *Store) lock() (unlock func()) {
+	s.mu.Lock()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	release, err := func() (func(), error) {
+		if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+			return nil, err
+		}
+		return memory.LockFile(ctx, s.path+".lock")
+	}()
+	return func() {
+		if err == nil {
+			release()
+		}
+		s.mu.Unlock()
+	}
+}
 
 // Path is the file the store reads and writes.
 func (s *Store) Path() string { return s.path }
@@ -113,8 +144,7 @@ func (s *Store) Get(provider string) (Credential, bool, error) {
 
 // Put saves the credential for provider.
 func (s *Store) Put(provider string, c Credential) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer s.lock()()
 	f, err := s.read()
 	if err != nil {
 		return err
@@ -127,8 +157,7 @@ func (s *Store) Put(provider string, c Credential) error {
 // Change lets change edit the credential of provider, and saves it when that
 // reports true. There is nothing to do without one.
 func (s *Store) Change(provider string, change func(*Credential) bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer s.lock()()
 	f, err := s.read()
 	if err != nil {
 		return err
@@ -142,10 +171,23 @@ func (s *Store) Change(provider string, change func(*Credential) bool) error {
 	return s.write(f)
 }
 
+// SetAside moves a file that is no longer JSON out of the way, so that a new
+// one can be written, and says where it is. "" means that it can be read.
+func (s *Store) SetAside() (string, error) {
+	defer s.lock()()
+	_, err := s.read()
+	var syntax *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	if !errors.As(err, &syntax) && !errors.As(err, &typ) {
+		return "", nil
+	}
+	to := s.path + time.Now().UTC().Format(Damaged+"20060102-150405.000")
+	return to, os.Rename(s.path, to)
+}
+
 // Delete removes provider's credential; it reports whether one existed.
 func (s *Store) Delete(provider string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer s.lock()()
 	f, err := s.read()
 	if err != nil {
 		return false, err

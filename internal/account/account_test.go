@@ -238,7 +238,7 @@ func TestExpiryAndClocks(t *testing.T) {
 	for _, c := range []struct {
 		at      time.Duration
 		expired bool
-	}{{-400 * day, false}, {29 * day, false}, {31 * day, true}, {day, true}} { // the last: set back
+	}{{-400 * day, false}, {29 * day, false}, {31 * day, true}, {day, false}} { // the last: wrong for a moment
 		if _, err := current(home, now.Add(c.at)); errors.Is(err, ErrExpired) != c.expired || err != nil && !c.expired {
 			t.Errorf("after %v: %v", c.at, err)
 		}
@@ -261,19 +261,19 @@ func TestRenew(t *testing.T) {
 	a := signIn(t, home)
 	s.Posts = nil
 	day := 24 * time.Hour
-	if err := renew(t.Context(), home, now.Add(6*day)); err != nil || len(s.Posts) != 0 {
+	if err := renew(t.Context(), home, now.Add(6*day), true); err != nil || len(s.Posts) != 0 {
 		t.Error("renewed too early:", s.Posts, err)
 	}
 	later := now.Add(8 * day)
 	s.Set(func(s *accounttest.Site) { s.Now = func() time.Time { return later }; s.Refuse = 503 })
-	if err := renew(t.Context(), home, later); err == nil {
+	if err := renew(t.Context(), home, later, true); err == nil {
 		t.Error("no error")
 	}
 	if b, err := current(home, later); err != nil || !b.ExpiresAt.Equal(a.ExpiresAt) {
 		t.Error("a website that is down took the login away:", err)
 	}
 	s.Set(func(s *accounttest.Site) { s.Refuse = 0 })
-	if err := renew(t.Context(), home, later); err != nil {
+	if err := renew(t.Context(), home, later, true); err != nil {
 		t.Error(err)
 	}
 	if b, err := current(home, now.Add(35*day)); err != nil || !b.ExpiresAt.After(a.ExpiresAt) {
@@ -309,7 +309,7 @@ func TestTokenStaysHere(t *testing.T) {
 		t.Error(reached, err)
 	}
 	s.Close()
-	if err = renew(t.Context(), home, time.Now().Add(8*24*time.Hour)); err == nil || strings.Contains(err.Error(), c.AccessToken) {
+	if err = renew(t.Context(), home, time.Now().Add(8*24*time.Hour), true); err == nil || strings.Contains(err.Error(), c.AccessToken) {
 		t.Error(err)
 	}
 }
@@ -370,5 +370,96 @@ func TestWaitEnds(t *testing.T) {
 	defer cancel()
 	if _, _, err := l.Wait(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Error(err)
+	}
+}
+
+// A clock that is wrong for a moment, with the website there and without.
+func TestClockJump(t *testing.T) {
+	s := site(t)
+	home, now, day := t.TempDir(), time.Now(), 24*time.Hour
+	signIn(t, home)
+	s.Set(func(s *accounttest.Site) { s.Refuse = 503 })
+	if err := renew(t.Context(), home, now.Add(60*day), false); err == nil {
+		t.Error("no error")
+	}
+	if _, err := current(home, now.Add(time.Minute)); err != nil {
+		t.Error("signed out by a clock that was wrong for a moment:", err)
+	}
+	// It stayed: that is the time, and setting it back does not help.
+	_ = renew(t.Context(), home, now.Add(31*day), true)
+	if _, err := current(home, now.Add(day)); !errors.Is(err, ErrExpired) {
+		t.Error("the clock was set back:", err)
+	}
+	s.Set(func(s *accounttest.Site) { s.Refuse = 0; s.Now = func() time.Time { return now.Add(2 * day) } })
+	if err := renew(t.Context(), home, now.Add(2*day), true); err != nil {
+		t.Error(err)
+	}
+	if _, err := current(home, now.Add(2*day)); err != nil {
+		t.Error("the website's word does not count:", err)
+	}
+	if !steady(now, now.Add(time.Hour), time.Hour) || steady(now, now.Add(60*day), time.Hour) || steady(now, now.Add(-day), time.Hour) || steady(time.Time{}, now, 0) {
+		t.Error("steady")
+	}
+}
+
+func TestWebsiteWithAWrongClock(t *testing.T) {
+	s := site(t)
+	home, now := t.TempDir(), time.Now()
+	signIn(t, home)
+	s.Set(func(s *accounttest.Site) { s.Now = func() time.Time { return now.AddDate(0, 0, -60) } })
+	later := now.AddDate(0, 0, 8)
+	if err := renew(t.Context(), home, later, true); err == nil {
+		t.Error("no error")
+	}
+	if _, err := current(home, later); err != nil {
+		t.Error("the website signed the person out:", err)
+	}
+}
+
+func TestEndedTokenOfTheEnvironment(t *testing.T) {
+	site(t)
+	home := t.TempDir()
+	t.Setenv(TokenVar, accounttest.Sign(accounttest.New(Automation, time.Now().AddDate(-2, 0, 0))))
+	TakeEnv()
+	defer func() { env.token = "" }()
+	if _, err := Current(home); err == nil || !strings.Contains(err.Error(), TokenVar+" has expired") {
+		t.Error(err)
+	}
+	signIn(t, home)
+	if a, err := Current(home); err != nil || a.FromEnv {
+		t.Error("it hides the stored login:", a, err)
+	}
+	if EnvProblem() == nil {
+		t.Error("nobody is told")
+	}
+}
+
+func TestDamagedFile(t *testing.T) {
+	site(t)
+	for _, was := range []string{"", `{"credentials":{"codex":{"key":"keep-me"`, `{"credentials":3}`} {
+		home := t.TempDir()
+		path := auth.NewStore(home).Path()
+		if err := os.WriteFile(path, []byte(was), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a := signIn(t, home)
+		aside, _ := filepath.Glob(path + ".damaged-*")
+		if len(aside) != 1 || !strings.Contains(a.Note, aside[0]) {
+			t.Fatalf("%q: %q %q", was, aside, a.Note)
+		}
+		if b, _ := os.ReadFile(aside[0]); string(b) != was {
+			t.Errorf("%q became %q", was, b)
+		}
+		if _, err := Current(home); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestClockAheadAtSignIn(t *testing.T) {
+	site(t)
+	a, err := Save(t.TempDir(), accounttest.Sign(accounttest.New(Person, time.Now().AddDate(0, 0, -40))))
+	if err != nil || !strings.Contains(a.Note, "Set the clock right") {
+		t.Error(a, err)
 	}
 }

@@ -70,6 +70,9 @@ func runLogin(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "Login successful. Signed in as %s with your %s.\n", a, a.Method())
+	if a.Note != "" {
+		fmt.Fprintln(stdout, a.Note)
+	}
 	if len(account.Env()) > 0 {
 		fmt.Fprintf(stdout, "! %s is set and comes first. Unset it to use this login.\n", account.TokenVar)
 	}
@@ -120,6 +123,9 @@ func signIn(kind string, noBrowser bool, in io.Reader, canPaste bool, w io.Write
 	defer stop()
 	l := account.Start(kind)
 	defer l.Close()
+	if err := l.Ready(ctx); err != nil {
+		return "", nil, err
+	}
 	if !noBrowser && account.CanOpenBrowser() && openBrowser(l.BrowserURL) == nil {
 		fmt.Fprintf(w, "Opening browser to sign in…\n\nIf it did not open, visit:\n\n%s\n\n", l.PasteURL)
 	} else {

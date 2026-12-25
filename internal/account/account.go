@@ -29,7 +29,9 @@ import (
 var (
 	origin = "https://onlybash.uvwx.ai"
 	// publicKeys are the keys that sign, "kid=base64url" with commas between:
-	// more than one, so that a key can be changed.
+	// more than one, so that a key can be changed. The new one goes out in a
+	// release before the website signs with it, and the old one stays for 365
+	// days after its last token: one for automation lasts so long.
 	publicKeys = "0Nid8SVD=6XH5O1PWYr2-KR0yFT3ursu2VYVRoffFOsLeMxH7gFY"
 )
 
@@ -67,7 +69,8 @@ type Account struct {
 	Kind      string
 	IssuedAt  time.Time
 	ExpiresAt time.Time
-	FromEnv   bool // of TokenVar
+	FromEnv   bool   // of TokenVar
+	Note      string // what the person should know after Save
 }
 
 // Method is how they signed in.
@@ -183,25 +186,49 @@ var last struct {
 	info os.FileInfo
 	acc  *Account
 	err  error
-	seen time.Time // the latest time that was seen
+	seen time.Time // Credential.Seen
 }
 
 // Current is who is signed in, on this computer or through TokenVar. The error
 // is ErrSignedOut, ErrExpired, or says what is wrong.
 func Current(home string) (*Account, error) { return current(home, time.Now()) }
 
+// A token of TokenVar that is no longer good does not hide a login that is.
 func current(home string, now time.Time) (*Account, error) {
-	if t := envToken(); t != "" {
-		a, err := read(t)
-		if err != nil {
-			return nil, errs.Errorf("%s is not a valid token: make a new one with `onlybash setup-token`", TokenVar)
-		}
-		a.FromEnv = true
-		if !a.at(now, time.Time{}).Before(a.ExpiresAt) {
-			return nil, errs.Errorf("%s has expired: make a new one with `onlybash setup-token`", TokenVar)
-		}
+	a, envErr := ofEnv(now)
+	if a != nil {
 		return a, nil
 	}
+	a, err := ofFile(home, now)
+	if err != nil && envErr != nil {
+		return nil, envErr
+	}
+	return a, err
+}
+
+// EnvProblem is what is wrong with the token of TokenVar, if there is one.
+func EnvProblem() error {
+	_, err := ofEnv(time.Now())
+	return err
+}
+
+func ofEnv(now time.Time) (*Account, error) {
+	t := envToken()
+	if t == "" {
+		return nil, nil
+	}
+	a, err := read(t)
+	if err != nil {
+		return nil, errs.Errorf("%s is not a valid token: make a new one with `onlybash setup-token`", TokenVar)
+	}
+	a.FromEnv = true
+	if !a.at(now, time.Time{}).Before(a.ExpiresAt) {
+		return nil, errs.Errorf("%s has expired: make a new one with `onlybash setup-token`", TokenVar)
+	}
+	return a, nil
+}
+
+func ofFile(home string, now time.Time) (*Account, error) {
 	store := auth.NewStore(home)
 	info, statErr := os.Stat(store.Path())
 	last.Lock()
@@ -216,8 +243,9 @@ func current(home string, now time.Time) (*Account, error) {
 	if last.err != nil {
 		return nil, last.err
 	}
-	last.seen = last.acc.at(now, last.seen)
-	if !last.seen.Before(last.acc.ExpiresAt) {
+	// Not the latest time that this process saw: a clock can be wrong for a
+	// moment, as after a virtual machine slept. renew writes down what stayed.
+	if !last.acc.at(now, last.seen).Before(last.acc.ExpiresAt) {
 		return last.acc, ErrExpired
 	}
 	return last.acc, nil
@@ -238,9 +266,18 @@ func stored(store *auth.Store) (auth.Credential, *Account, error) {
 	return c, a, err
 }
 
-// save keeps token for home.
+// save keeps token for home. A file that is damaged would hold up every
+// sign-in: it is moved away, not lost, as other keys may be in it.
 func save(home, token string, a *Account) error {
-	return auth.NewStore(home).Put(storeKey, auth.Credential{Type: storeType, AccessToken: token, Email: a.Email,
+	store := auth.NewStore(home)
+	aside, err := store.SetAside()
+	if err != nil {
+		return err
+	}
+	if aside != "" {
+		a.Note = fmt.Sprintf("%s was damaged and is now %s. Keys of model providers that were in it have to be set again.", store.Path(), aside)
+	}
+	return store.Put(storeKey, auth.Credential{Type: storeType, AccessToken: token, Email: a.Email,
 		ExpiresAt: a.ExpiresAt.UTC(), Seen: a.IssuedAt.UTC()})
 }
 

@@ -78,6 +78,37 @@ func Start(kind string) *Login {
 	return l
 }
 
+// Ready is why the website cannot take a sign-in now, before a browser opens a
+// page that leads nowhere.
+func (l *Login) Ready(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, l.PasteURL, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return noAnswer(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < 500 {
+		return nil
+	}
+	if page, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10)); bytes.Contains(page, []byte("not set up yet")) {
+		return errs.Errorf("%s has no sign-in yet: Google and GitHub are not set up there. Nothing was changed; try again later", origin)
+	}
+	return errs.Errorf("%s cannot sign you in now (HTTP %d); try again later", origin, resp.StatusCode)
+}
+
+func noAnswer(err error) error {
+	var u *url.Error
+	if errors.As(err, &u) {
+		err = u.Err
+	}
+	return errs.Errorf("%s does not answer: %w", origin, err)
+}
+
 // Close ends it. It can be called more than once.
 func (l *Login) Close() {
 	l.once.Do(func() {
@@ -176,7 +207,13 @@ func Save(home, token string) (*Account, error) {
 	if a.Kind != Person {
 		return nil, errInvalid
 	}
-	return a, save(home, token, a)
+	if err := save(home, token, a); err != nil {
+		return nil, errs.Errorf("the login could not be saved: %w", err)
+	}
+	if now := time.Now(); !now.Before(a.ExpiresAt) {
+		a.Note = strings.TrimSpace(a.Note + " This computer's clock says " + now.Format("2 January 2006") + ", when this login has ended already. Set the clock right.")
+	}
+	return a, nil
 }
 
 // fetch asks the website for a token and checks it. Errors have what the
@@ -192,11 +229,7 @@ func fetch(ctx context.Context, path, bearer string, body []byte) (string, *Acco
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		var u *url.Error
-		if errors.As(err, &u) {
-			err = u.Err
-		}
-		return "", nil, errs.Errorf("%s does not answer: %w", origin, err)
+		return "", nil, noAnswer(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var out struct{ Token, Error, Message string }

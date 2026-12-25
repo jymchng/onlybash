@@ -94,3 +94,14 @@ func TestLoginOfAProviderIsElsewhere(t *testing.T) {
 		t.Errorf("%d %s", code, errb.String())
 	}
 }
+
+func TestLoginNotSetUp(t *testing.T) {
+	site, stop := accounttest.Start()
+	defer stop()
+	site.Set(func(s *accounttest.Site) { s.Refuse = 503 })
+	var out bytes.Buffer
+	_, _, err := signIn(account.Person, false, nil, false, &out)
+	if err == nil || !strings.Contains(err.Error(), "Google and GitHub are not set up there") || out.Len() != 0 {
+		t.Errorf("%v\n%s", err, out.String())
+	}
+}

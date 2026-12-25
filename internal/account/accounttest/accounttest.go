@@ -129,6 +129,11 @@ func (s *Site) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/auth/cli":
+		if s.Refuse != 0 { // as the website's page
+			w.WriteHeader(s.Refuse)
+			fmt.Fprint(w, "<p>Sign-in is not set up yet.</p>")
+			return
+		}
 		kind := q.Get("kind")
 		if kind == "" {
 			kind = "person"

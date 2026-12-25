@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -142,5 +144,27 @@ func TestSignInGuidanceUsesCodexCommand(t *testing.T) {
 		if got == nil || !strings.Contains(got.Error(), "onlybash auth login codex") || strings.Contains(got.Error(), "auth login chatgpt") {
 			t.Fatalf("guidance: %v", got)
 		}
+	}
+}
+
+// Two stores of one file, as the daemon and a command have, undo nothing of
+// each other.
+func TestStoresOfOneFile(t *testing.T) {
+	dir := t.TempDir()
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range 10 {
+				if err := NewStore(dir).Put(fmt.Sprintf("p%d-%d", i, j), Credential{Type: "api_key", Key: "k"}); err != nil {
+					t.Error(err)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if _, names, err := NewStore(dir).List(); err != nil || len(names) != 80 {
+		t.Errorf("%d of 80 are left: %v", len(names), err)
 	}
 }

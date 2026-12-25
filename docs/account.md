@@ -30,6 +30,12 @@ A login lasts 30 days and is renewed in the background while OnlyBash runs,
 once it is a week old. It is checked on your computer, so OnlyBash works
 offline until the login ends, and a website that is slow or down delays nothing.
 
+A clock that is set back does not bring an ended login back, and one that is wrong
+for a moment ends none.
+
+If `auth.json` is damaged, signing in moves it to `auth.json.damaged-…` beside it and
+starts a new one; the keys of model providers have to be set again then.
+
 `onlybash logout` removes the login from this computer. It does not take back a
 copy of the token that somebody made before: that ends by itself.
 
@@ -37,7 +43,7 @@ copy of the token that somebody made before: that ends by itself.
 
 `onlybash setup-token` signs you in in the browser and prints a token that is
 valid for a year. It is not stored: put it into your CI's secrets and set it as
-`ONLYBASH_LOGIN_TOKEN`. The variable comes before a stored login. A daemon that
+`ONLYBASH_LOGIN_TOKEN`. The variable comes before a stored login, unless it has ended. A daemon that
 runs already does not see it: `onlybash restart` from the shell that has it.
 
 The token goes to standard output and everything else to standard error, so
@@ -52,6 +58,7 @@ The token goes to standard output and everything else to standard error, so
   prompt, code, file name or path goes there.
 * OnlyBash does not write it to its logs or a conversation. It takes
   `ONLYBASH_LOGIN_TOKEN` out of the environment when it starts, so that commands,
-  hooks, MCP servers and the status line do not get it.
+  hooks, MCP servers and the status line do not inherit it. That is no wall: on Linux
+  a program of the same user can still read the environment a process began with.
 * The agent cannot sign in, sign out or make a token: `onlybash login`, `logout`
   and `setup-token` refuse in a command that OnlyBash runs.

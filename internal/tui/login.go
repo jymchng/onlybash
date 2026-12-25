@@ -21,6 +21,7 @@ type loginSheet struct {
 	flow   *account.Login
 	ctx    context.Context
 	cancel context.CancelFunc
+	asking bool // the website, whether it can sign anybody in
 	opened bool
 	code   string
 	busy   bool // the pasted code is being checked
@@ -30,28 +31,35 @@ type loginSheet struct {
 	who    *account.Account
 }
 
-// loginMsg is the end of a sign-in, or of a pasted code.
+// loginMsg is the end of a sign-in or of a pasted code, or with page set, that
+// the website is ready and the browser may be open.
 type loginMsg struct {
 	flow   *account.Login
 	token  string
 	err    error
 	pasted bool
+	page   bool
+	opened bool
 }
 
-// startLogin begins a sign-in; tests replace it.
-var startLogin = func() (*account.Login, bool) {
-	l := account.Start(account.Person)
-	return l, account.CanOpenBrowser() && openInBrowser(l.BrowserURL) == nil
-}
+// startLogin begins a sign-in, loginPage opens its page; tests replace them.
+var (
+	startLogin = func() *account.Login { return account.Start(account.Person) }
+	loginPage  = func(l *account.Login) bool {
+		return account.CanOpenBrowser() && openInBrowser(l.BrowserURL) == nil
+	}
+)
 
 func (m *model) openLogin() tea.Cmd {
-	flow, opened := startLogin()
+	flow := startLogin()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-	m.login = &loginSheet{flow: flow, ctx: ctx, cancel: cancel, opened: opened}
+	m.login = &loginSheet{flow: flow, ctx: ctx, cancel: cancel, asking: true}
 	m.menuOpen, m.mentionOpen = false, false
 	return func() tea.Msg {
-		token, _, err := flow.Wait(ctx)
-		return loginMsg{flow: flow, token: token, err: err}
+		if err := flow.Ready(ctx); err != nil {
+			return loginMsg{flow: flow, err: err}
+		}
+		return loginMsg{flow: flow, page: true, opened: loginPage(flow)}
 	}
 }
 
@@ -61,16 +69,24 @@ func (m *model) closeLogin() {
 	s.cancel()
 	s.flow.Close()
 	if s.who != nil {
-		m.sessionReply("/login", "Login successful. Signed in as "+s.who.String()+".", false)
+		m.sessionReply("/login", strings.TrimSpace("Login successful. Signed in as "+s.who.String()+". "+s.who.Note), false)
 	} else {
 		m.sessionReply("/login", "Login interrupted", false)
 	}
 }
 
-func (m *model) applyLogin(msg loginMsg) {
+func (m *model) applyLogin(msg loginMsg) tea.Cmd {
 	s := m.login
 	if s == nil || s.flow != msg.flow || s.who != nil {
-		return // esc was first
+		return nil // esc was first
+	}
+	s.asking = false
+	if msg.page {
+		s.opened = msg.opened
+		return func() tea.Msg {
+			token, _, err := s.flow.Wait(s.ctx)
+			return loginMsg{flow: s.flow, token: token, err: err}
+		}
 	}
 	if msg.pasted {
 		s.busy = false
@@ -80,7 +96,7 @@ func (m *model) applyLogin(msg loginMsg) {
 		if s.who, err = account.Save(config.Home(), msg.token); err == nil {
 			s.err = ""
 			s.flow.Close()
-			return
+			return nil
 		}
 	}
 	s.code = ""
@@ -89,6 +105,7 @@ func (m *model) applyLogin(msg loginMsg) {
 	if errors.Is(err, context.DeadlineExceeded) {
 		s.err = "Nobody finished the sign-in within 15 minutes."
 	}
+	return nil
 }
 
 func capital(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
@@ -99,7 +116,7 @@ func (m *model) handleLoginKey(msg tea.KeyMsg) tea.Cmd {
 	switch {
 	case key == "esc", key == "ctrl+c", key == "enter" && s.who != nil:
 		m.closeLogin()
-	case s.who != nil, s.busy:
+	case s.who != nil, s.busy, s.asking:
 	case key == "enter" && s.over:
 		s.cancel()
 		s.flow.Close()
@@ -148,12 +165,20 @@ func (m *model) renderLogin(width int) string {
 	switch {
 	case s.who != nil:
 		para("Logged in as "+s.who.String(), plain)
+		if s.who.Note != "" {
+			para(s.who.Note, plain)
+		}
 		para("Login successful. Press Enter to continue…", st.green.Render)
 		return b.String()
 	case s.over:
 		para(s.err, st.red.Render)
 		line("")
 		line(st.dim.Render("Enter to try again · Esc to cancel"))
+		return b.String()
+	case s.asking:
+		line("Asking the website…")
+		line("")
+		line(st.dim.Render("Esc to cancel"))
 		return b.String()
 	case s.opened:
 		line("Opening browser to sign in…")

@@ -1882,8 +1882,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 
 	case loginMsg:
-		m.applyLogin(msg)
-		return m, nil
+		cmd := m.applyLogin(msg)
+		return m, cmd
 
 	case mcpAuthMsg:
 		if m.mcpPanel != nil {
