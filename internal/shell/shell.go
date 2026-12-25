@@ -16,7 +16,33 @@ func Command(ctx context.Context, path, line string) *exec.Cmd {
 	if IsCmd(path) {
 		return cmdExe(ctx, path, line)
 	}
+	if isPowerShell(path) {
+		return exec.CommandContext(ctx, path, "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", psBefore+line+psAfter)
+	}
 	return exec.CommandContext(ctx, path, "-c", line)
+}
+
+// Without these, Windows' PowerShell 5.1 reads and writes the console's old
+// code page, and every failure of a script or a program exits with 1.
+const (
+	psBefore = "try{[Console]::OutputEncoding=[Console]::InputEncoding=New-Object Text.UTF8Encoding $false}catch{}\n"
+	psAfter  = "\nif(!$?){if($LASTEXITCODE){exit $LASTEXITCODE};exit 1}"
+)
+
+// PowerShell is the path of PowerShell 7, else of the one that comes with
+// Windows; "" when there is none.
+func PowerShell() string {
+	for _, name := range []string{"pwsh", "powershell.exe"} {
+		if path, err := exec.LookPath(name); err == nil {
+			return path
+		}
+	}
+	return ""
+}
+
+func isPowerShell(path string) bool {
+	base := strings.TrimSuffix(strings.ToLower(filepath.Base(path)), ".exe")
+	return base == "pwsh" || base == "powershell"
 }
 
 // IsCmd reports whether path is Windows' cmd.exe, which knows no POSIX syntax.

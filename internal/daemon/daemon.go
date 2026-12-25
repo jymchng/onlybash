@@ -201,7 +201,7 @@ func (m Manager) WriteLock(l Lock) error {
 // RemoveLock deletes the lock if it still names pid.
 func (m Manager) RemoveLock(pid int) {
 	if l, err := m.ReadLock(); err == nil && l.PID == pid {
-		_ = os.Remove(m.LockPath())
+		_ = disk.Remove(m.LockPath())
 	}
 }
 
@@ -284,7 +284,7 @@ func (m Manager) tryStartLock() (func(), bool) {
 	}
 	_, _ = fmt.Fprintf(f, "%d\n", os.Getpid())
 	_ = f.Close()
-	return func() { _ = os.Remove(p) }, true
+	return func() { _ = disk.Remove(p) }, true
 }
 
 func holderDied(path string) bool {
@@ -378,7 +378,7 @@ func (m Manager) Stop(ctx context.Context) (bool, error) {
 	m.noteEnding() // the lock is what tells of a crash
 	l, err := m.ReadLock()
 	if err != nil || l.PID == 0 || !alive(l.PID) {
-		_ = os.Remove(m.LockPath())
+		_ = disk.Remove(m.LockPath())
 		return false, nil
 	}
 	if err := terminate(l.PID); err != nil {

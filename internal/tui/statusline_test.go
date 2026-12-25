@@ -185,3 +185,18 @@ func TestStatusLineRepository(t *testing.T) {
 		}
 	}
 }
+
+// The status line follows the conversation into a worktree and out of it.
+func TestStatusLineInAWorktree(t *testing.T) {
+	m := statusModel(t, "cat")
+	in := &core.SessionWorktree{Path: "/p/.onlybash/worktrees/try", Dir: "/p/.onlybash/worktrees/try/sub", Branch: "worktree-try", From: "/p/sub"}
+	m.applyWorktree(&core.Event{Data: map[string]any{"folder": in.Dir, "worktree": in}})
+	tree, _ := m.statusInput("")["worktree"].(*StatusWorktree)
+	if tree == nil || tree.Name != "try" || tree.Branch != in.Branch || tree.OriginalCwd != in.From {
+		t.Fatalf("%+v", tree)
+	}
+	m.applyWorktree(&core.Event{Data: map[string]any{"folder": in.From, "message": "It is gone."}})
+	if _, there := m.statusInput("")["worktree"]; there || !strings.Contains(strings.Join(m.history, ""), "It is gone.") {
+		t.Errorf("still there: %v, %q", there, m.history)
+	}
+}

@@ -280,6 +280,9 @@ const rejectedText = "The user doesn't want to proceed with this tool use. The t
 // permit decides whether a tool call may run. It returns nil to go ahead,
 // or the result to hand the model instead.
 func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, tool, detail string, sensitive bool) *toolResult {
+	if r := cfg.apart(class, detail); r != nil {
+		return r
+	}
 	if class == permEdit && touchesApprovals(detail) {
 		sensitive = true
 	}

@@ -82,11 +82,11 @@ Cards and the names P11 to P24 are explained under
 | `/model` | partly | saves for new sessions, Tab for this one; no effort slider in it |
 | `/notifications` | missing | P24 |
 | `/output-style` | same | [output-styles.md](output-styles.md) |
-| `/permissions`, `/allowed-tools` | partly | shows, adds and removes rules; no list of recent denials of auto mode, no folders |
+| `/permissions`, `/allowed-tools` | same | the tabs Recently blocked, Allow, Ask, Deny, Workspace and Auto mode; a blocked command can be allowed once or get a rule (`internal/tui/auto_rules_tab_test.go`, [PRD-076](prds/076-allow-what-auto-mode-blocked.md)) |
 | `/plan` | partly | mode, description and view; no sidebar |
-| `/plugin` | partly | list, install, enable, disable, uninstall; what is not supported is under [Plugins](#plugins) |
+| `/plugin` | partly | list, install, configure, enable, disable, uninstall; what is not supported is under [Plugins](#plugins) |
 | `/recap` | partly | on demand; not by itself after an absence |
-| `/reload-plugins` | missing | changes count from the next run; P11 |
+| `/reload-plugins` | same | changes count from the next prompt, so there is no `--force` (`internal/tui/plugin_panel_test.go`) |
 | `/reload-skills` | same | |
 | `/rename` | same | |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
@@ -161,7 +161,7 @@ prints `usage: onlybash root`; card 401.
 | `--permission-prompt-tool` | same | |
 | `--permission-prompts` | same | `internal/server/run_flags_test.go` |
 | `--plugin-dir` | partly | a folder; no `.zip` |
-| `--plugin-url` | missing | P11 |
+| `--plugin-url` | missing | |
 | `--restricted` | missing | |
 | `--safe-mode` | same | `internal/server/run_flags_test.go`, `evidence/card-p18` |
 | `--setting-sources` | same | an unknown word is refused (run) |
@@ -169,7 +169,7 @@ prints `usage: onlybash root`; card 401.
 | `--teammate-mode`, `--tmux` | missing | `--tmux` run; card 416 |
 | `--tools` | partly | `Read` stands for looking at pictures (**P58**); a name that is no tool is said on stderr |
 | `--version` | same | run |
-| `--worktree` | partly | from `HEAD`, in `.onlybash/worktrees`; no `#123` for a pull request |
+| `--worktree` | partly | from `HEAD`, in `.onlybash/worktrees`; the worktree of a pull request (`"#123"`) has a trust of its own (`cmd/onlybash/cli_worktree_pr_test.go`) |
 | `--advisor`, `--allow-account-switch`, `--channels`, `--chrome`, `--cloud`, `--correlation-id`, `--desktop`, `--environment`, `--metadata`, `--no-chrome`, `--ref`, `--remote…`, `--teleport` | not for OnlyBash | Anthropic's account, cloud and apps |
 
 ## Subcommands
@@ -208,7 +208,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | partly | one tool, `reminder`, which takes intervals, times and days instead of cron lines; rules and agent files take the names of Claude Code |
 | `EnterPlanMode` | same | tool `enter_plan_mode`; the main agent only (`internal/runtime/permissions_test.go`) |
 | `ExitPlanMode` | partly | tool `exit_plan_mode`; "use auto mode" is offered when the model came from auto mode, else accepting edits |
-| `EnterWorktree`, `ExitWorktree` | missing | `--worktree` and subagents have them; P21 |
+| `EnterWorktree`, `ExitWorktree` | partly | tools `enter_worktree`, `exit_worktree`; from the current commit, no question about the worktree when you quit yet; P21 ([Worktrees](reference.md#worktrees), `internal/server/session_worktree_test.go`) |
 | `ListAgents`, `SendMessage` | partly | `send_message` and `session_status` |
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) |
 | `McpEvents` | missing | P24 |
@@ -244,19 +244,19 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `CwdChanged` | on purpose | never happens: every command starts in the project's folder; listed as unsupported with that reason |
 | `Setup` | partly | no `CLAUDE_ENV_FILE` (`internal/server/run_flags_test.go`) |
 | `PostToolBatch` | same | `internal/runtime/more_hooks_test.go` |
-| `Interrupt` | partly | the source is always `user`, not another session or the system; no `rewind` (`internal/server/model_switch_test.go`) |
-| `PreModelSwitch`, `PostModelSwitch` | partly | for `/model` and the API, once the conversation had a turn; `allow` does not skip the question about the cache; no `auto` or `resume` (`internal/server/model_switch_test.go`) |
-| `TaskCreated`, `TaskCompleted` | partly | not when a teammate ends its turn with open tasks (`internal/runtime/more_hooks_test.go`) |
+| `Interrupt` | partly | sources `user` and `system` (`interrupt` of a `PermissionRequest` hook); not `session`, since no session can stop another's turn, and no `rewind` (`internal/server/model_switch_test.go`, `internal/runtime/more_hooks_test.go`) |
+| `PreModelSwitch`, `PostModelSwitch` | partly | for `/model` and the API, once the conversation had a turn; no `auto` or `resume`: a fallback holds for one turn, and a conversation keeps its model (`internal/server/model_switch_test.go`) |
+| `TaskCreated`, `TaskCompleted` | same | also when a teammate is about to stop with a task in progress (`internal/runtime/more_hooks_test.go`) |
 | `FileChanged` | partly | from the first prompt, looked at once a second; no `CLAUDE_ENV_FILE` (`internal/server/hook_watch_test.go`) |
 | `ConfigChange` | partly | a block is told, but cannot keep the old settings (`internal/server/hook_watch_test.go`) |
 | `WorktreeCreate` | same | `--worktree`, subagents, background sessions (`internal/server/hook_watch_test.go`, `internal/hooks/more_events_test.go`) |
-| `WorktreeRemove` | on purpose | never happens: OnlyBash removes only worktrees that it made with git; listed as unsupported with that reason |
+| `WorktreeRemove` | partly | with `exit_worktree`; worktrees of `--worktree` and subagents that a hook made are never removed (`internal/server/session_worktree_test.go`) |
 | `PreSkillShellCommand`, `MessageDisplay`, `TeammateIdle`, `DirectoryAdded`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported |
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | before the first run | on purpose | every hook of yours or a project waits for your approval, with `-p` too (**approval**) |
-| `type: command`, `if`, `timeout`, `shell: bash`, `args` | partly | `args` not on Windows; matchers are RE2 |
+| `type: command`, `if`, `timeout`, `shell`, `args` | partly | `args` not on Windows, where a hook without `shell` never runs in PowerShell; matchers are RE2 |
 | `type: http`, `onFailure` | on purpose | the approval names the URL, the headers and their variables; no redirects ([Hooks](configuration.md#hooks), `internal/hooks/http_test.go`, `evidence/card-404`) |
 | `async` | partly | nothing it prints reaches the model (`internal/hooks/http_test.go`) |
 | `type: mcp_tool`, `prompt`, `agent`; `asyncRewake` | missing | listed as unsupported (run) |
@@ -296,7 +296,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `attribution`, `includeCoAuthoredBy` | partly | OnlyBash adds no line by default; what is set is an instruction to the model (`internal/config/claude_settings_test.go`) |
 | `includeGitInstructions` | not for OnlyBash | there are no such instructions and no git snapshot in the prompt to turn off |
 | `language`, `claudeMd`, `claudeMdExcludes` | same | a committed file's excludes do not count (**repository**) |
-| `pluginConfigs` | missing | P11 |
+| `pluginConfigs` | same | yours and the managed ones ([Options](plugins.md#options), `internal/config/plugin_options_test.go`) |
 | `respectGitignore`, `fileSuggestion`, `companyAnnouncements` | same | `evidence/card-p18-settings`; not from a committed file, except the first; `/config` does not show `respectGitignore` |
 | `agent` | missing | `--agent` takes an agent of the server here, not an agent file |
 | `plansDirectory` | not for OnlyBash | a plan is an answer, not a file |
@@ -393,7 +393,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `paths` | partly | shown to the model with the description, not matched ([Skills](skills-and-mcp.md#skills)) |
 | `context: fork`, `agent`, `background` | partly | no built-in `Explore`; a second use of a skill that still works does not wait ([A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent)) |
 | `hooks` | partly | after an approval; not of a plugin's skill ([Hooks](configuration.md#hooks)) |
-| `shell` | missing | P23 |
+| `shell` | partly | bash runs the commands, as in Claude Code without its PowerShell tool |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
 | `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | same | a variable inside an argument stays text |
 | `` !`command` `` | on purpose | arguments are quoted; a project's skill needs a trusted repository ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)) |
@@ -405,9 +405,11 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | skills, commands, agents, hooks, MCP servers | same | [plugins.md](plugins.md) |
 | marketplaces from git or a folder | same | |
-| marketplace entries of the types `npm`, `archive`, `command` | missing | P11 |
+| marketplace entries of the types `npm`, `archive`, `command` | on purpose | refused with the reason; only git and folders, and nothing runs before the review |
 | automatic installation and updates | on purpose | only when you ask |
-| `userConfig`, dependencies, `bin/`, output styles, themes, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet); P11 |
+| `userConfig`, output styles, themes | same | [Options](plugins.md#options), `internal/config/plugin_options_test.go` |
+| dependencies | partly | installed after one question; no search for an older version that fits (`internal/plugins/options_test.go`) |
+| `bin/`, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
 | language servers, monitors, workflows, mods | missing | P22, P23 |
 
 ## Memory
@@ -478,9 +480,8 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 409 | the fields of agent files |
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
-| P11 | options and parts of plugins |
 | P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |
-| P23 | language servers, `shell: powershell` in hooks and skills, `--worktree "#123"` |
+| P23 | language servers |
 | P24 | the rest, for few people |

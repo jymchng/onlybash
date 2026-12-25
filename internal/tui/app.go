@@ -315,14 +315,15 @@ type model struct {
 	keymap         map[string]string // keybindings.json (keyFile.keys)
 	chordKey       string            // the first key of a chord bound there
 	chordKeyAt     time.Time
-	backgrounded   *BackgroundedError // set by /background; Run returns it
-	moved          *MovedError        // set by /cd; Run returns it
-	skillList      []skills.Skill     // this project's skills (extensions.go)
-	toldReplaced   map[string]bool    // builtins whose replacement by the project was said (runSkill)
-	skillCmds      []slashCommand     // their slash-menu rows
-	mcpStatus      []mcp.Status       // MCP servers, as last fetched
-	shellCancel    context.CancelFunc // stops it
-	ctxPercent     int                // context used, as a share of the auto-compact threshold
+	backgrounded   *BackgroundedError    // set by /background; Run returns it
+	moved          *MovedError           // set by /cd; Run returns it
+	pluginsSeen    map[string]seenPlugin // for /reload-plugins; nil: not read
+	skillList      []skills.Skill        // this project's skills (extensions.go)
+	toldReplaced   map[string]bool       // builtins whose replacement by the project was said (runSkill)
+	skillCmds      []slashCommand        // their slash-menu rows
+	mcpStatus      []mcp.Status          // MCP servers, as last fetched
+	shellCancel    context.CancelFunc    // stops it
+	ctxPercent     int                   // context used, as a share of the auto-compact threshold
 	// promptIn, promptCacheRead and promptCacheWrite sum the prompt tokens
 	// of this session's requests by how the provider billed them (PRD-044).
 	promptIn, promptCacheRead, promptCacheWrite int64
@@ -1669,8 +1670,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if ask := client.AsksToSwitch(msg.err); ask != "" && m.picker != nil {
 			m.askSwitch(&switchAsk{title: "Change the model to " + msg.model + "?", text: ask,
 				keep: firstNonEmptyStr(m.picker.currentModel, m.opts.Model, "the model"),
-				yes:  func(m *model) tea.Cmd { return m.setModel(msg.provider, msg.model, msg.scope, true) },
-				no:   func(*model) tea.Cmd { return nil }})
+				yes:  func(m *model) tea.Cmd { return m.setModel(msg.provider, msg.model, msg.scope, "", true) },
+				no:   func(*model) tea.Cmd { return nil }}) // back to the list
 			return m, nil
 		}
 		for _, said := range msg.said {
@@ -1842,6 +1843,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 
+	case pluginsReloadedMsg:
+		return m, m.applyPluginsReloaded(msg)
 	case skillsReloadedMsg:
 		m.applySkillsReloaded(msg)
 		return m, nil
@@ -1980,7 +1983,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.startSource = "resume"
 		m.leaveConversation()
 		m.previous, m.modelFrom, m.pendingTitle = "", "", ""
-		m.sessionID, m.opts.SessionTitle, m.titleAuto = msg.id, msg.title, msg.auto
+		m.sessionID, m.opts.SessionTitle, m.titleAuto, m.opts.InWorktree = msg.id, msg.title, msg.auto, msg.tree
 		back := m.enterConversation()
 		if msg.earlier > 0 && len(msg.entries) > 0 {
 			m.earlierAt = len(m.history)
@@ -2008,7 +2011,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.sessionReply("/branch", "Could not branch. "+m.errText(msg.err, "/branch"), true)
 			return m, nil
 		}
-		m.sessionID, m.opts.SessionTitle, m.titleAuto = msg.to, msg.title, false
+		m.sessionID, m.opts.SessionTitle, m.titleAuto, m.opts.InWorktree = msg.to, msg.title, false, nil
 		m.startSource, m.used = "fork", false
 		m.sessionReply("/branch", fmt.Sprintf("Branched conversation. You're now in the new one (%s). Back to the original: onlybash --resume %s in a new terminal.", msg.to, msg.from), false)
 		return m, nil
@@ -2580,6 +2583,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.applyUserMessage(ev)
 	case "settings.switches_off":
 		m.applySwitchesOff(ev)
+	case "session.worktree":
+		m.applyWorktree(ev)
 	case "session.titled": // a SessionStart hook named it
 		if t, _ := ev.Data["title"].(string); t != "" {
 			m.opts.SessionTitle, m.titleAuto, m.pendingTitle = termtext.Printable(t), false, ""

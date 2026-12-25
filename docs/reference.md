@@ -29,7 +29,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash config`, `config init\|providers\|env\|path\|set\|unset` | Settings, the starter file, providers and environment variables | [configuration.md](configuration.md) |
 | `onlybash sandbox [--mode M] -- CMD…` | Run one command as an agent's command runs in the command sandbox; returns its exit code | [configuration.md](configuration.md#command-sandbox) |
 | `onlybash mcp list\|get\|add\|add-json\|remove\|approve\|deny` | MCP servers, as `claude mcp` | [skills-and-mcp.md](skills-and-mcp.md) |
-| `onlybash plugin list\|install\|uninstall\|enable\|disable\|update\|validate`, `plugin marketplace list\|add\|update\|remove` | Plugins and marketplaces, as `claude plugin` | [plugins.md](plugins.md) |
+| `onlybash plugin list\|install\|uninstall\|configure\|enable\|disable\|update\|validate`, `plugin marketplace list\|add\|update\|remove` | Plugins and marketplaces, as `claude plugin` | [plugins.md](plugins.md) |
 | `onlybash trust [--hash HASH\|--revoke] [FOLDER]` | Say whether you trust a git repository, or outside git a folder's own `settings.local.json`, and whether its instruction files may import files from outside | [configuration.md](configuration.md#trusting-a-folder) |
 | `onlybash hooks list\|approve\|deny\|revoke` | Command hooks of this folder and your decision about them | [configuration.md](configuration.md#hooks) |
 | `onlybash skills`, `skills path` | Skills and where they are found | [skills-and-mcp.md](skills-and-mcp.md) |
@@ -167,7 +167,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `-d`, `--debug[=FILTER]` | Log every API call (`api`) and streamed event (`events`) to `~/.onlybash/debug/<time>.log`; the path is printed on stderr. `--debug=api` keeps one category, `--debug='!events'` drops one |
 | `--debug-file PATH` | Write the debug log to PATH (turns `--debug` on) |
 | `--settings FILE\|JSON` | A settings layer for this conversation, over the settings files and under the managed ones: any key of `settings.json`. Other flags win. A key that all conversations share ends the start with a message ([which](configuration.md#settings-for-one-conversation)) |
-| `-w`, `--worktree [NAME]` | Work in a git worktree at `.onlybash/worktrees/NAME` on branch `worktree-NAME` (created from HEAD, or reused); NAME is generated when left out |
+| `-w`, `--worktree [NAME]` | Work in a git worktree at `.onlybash/worktrees/NAME` on branch `worktree-NAME` (created from HEAD, or reused); NAME is generated when left out. `"#123"` or the address of a pull request or GitLab merge request: its head is fetched from `origin`, whatever repository the address names, into the worktree `pr-123`; one that is there is opened as it is. Only in a repository you trust, and nothing asks for a password: load your ssh key first. What you trusted or approved for the project does not count in a `pr-…` worktree: you are asked again |
 | `--mcp-config JSON\|FILE` | MCP servers for this conversation, `{"mcpServers": {…}}` as a JSON string or file (repeatable); they win over same-named configured servers |
 | `--strict-mcp-config` | Use only the `--mcp-config` servers |
 | `--plugin-dir DIR` | Load a plugin from this folder for this conversation, without installing it (repeatable) |
@@ -263,7 +263,7 @@ note that nothing was run for it.
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools; `approve`, `deny`, `reconnect`, `enable`, `disable` |
 | `/memory` | View and edit project and user memory; toggle auto memory |
-| `/plugin [install SOURCE\|enable\|disable\|update\|uninstall NAME]` (`/plugins`) | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
+| `/plugin [install SOURCE\|configure\|enable\|disable\|update\|uninstall NAME]` (`/plugins`) | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
 | `/skills` | The skills available here |
 | `/rename [name]` | Rename the conversation; without a name, one from the first prompt |
 | `/export [--all] [file]` | Save the conversation to a file (Markdown for `.md`, else plain text); without a name, choose the clipboard or a file |
@@ -273,6 +273,7 @@ note that nothing was run for it.
 | `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it) |
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |
 | `/tasks` (`/bashes`) | This session's background shells and subagents, running and earlier |
+| `/reload-plugins` | Say which plugins were added, removed, updated or switched since they were last read, and load them |
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/stop` | Stop this session's work and leave; the conversation is kept |
 | `/list-agents` (`/peers`) | This session, its subagents and your other sessions, which the agent can write to |
@@ -336,6 +337,8 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
 | `ask_user_question` | `questions*` (1–4, each with `question`, `header`, `options`, `multiSelect`) | Ask the user multiple-choice questions (interactive sessions) |
 | `enter_plan_mode` | none | Turn plan mode on before a larger change; the main agent only |
+| `enter_worktree` | `name` or `path` | Go on in a [git worktree](#worktrees), a new one or one that exists; the main agent only |
+| `exit_worktree` | `action*` (`keep`, `remove`) | Leave it, and keep or remove it |
 | `exit_plan_mode` | `plan*` | Present a plan for approval (plan mode) |
 | `skill` | `name*`, `file`, `args` | Load a skill's instructions or one of its files |
 | `web_search` | `query*`, `allowed_domains`, `blocked_domains` | Search the web ([web-tools.md](web-tools.md)) |
@@ -353,3 +356,27 @@ Which tools a run gets depends on the session: `ask_user_question`,
 exist, `finish` only in guided mode, the shell tools only with a shell
 registry. The permission mode decides which calls need approval
 ([configuration.md](configuration.md)).
+
+### Worktrees
+
+Ask the agent to work in a worktree and it calls `enter_worktree`. That makes
+`.onlybash/worktrees/NAME` on the branch `worktree-NAME`, from the current commit, as
+`--worktree` does. The conversation then works there, in later turns and when you
+resume it, with the settings, permission rules and hook approvals of the project. It
+comes back with `exit_worktree`. `/clear` and `/branch` start a conversation of their
+own, in the project's folder.
+
+- In `manual` mode you are asked before the agent enters or leaves; in plan mode it cannot.
+- With `path` it enters a worktree that exists. For one outside `.onlybash/worktrees` you are
+  always asked, whatever the rules say, except in `bypassPermissions` mode.
+- `remove` deletes the folder and its branch. If there are changed or untracked files or new
+  commits, or that cannot be told, you are asked first, in every mode; where nobody can
+  answer, it stays. Files that git ignores do not count, but worktrees inside it do. A worktree that the agent did not
+  make, or in which another session works, stays too.
+- `/rewind` cannot undo what the agent did in the worktree in the turn in which it entered.
+- **The main checkout is left alone.** In a worktree, also one of `--worktree` or of a
+  subagent, a command is refused that goes into the main checkout (`cd`) or points git there
+  (`git -C`, `--git-dir`, `--work-tree`, `GIT_DIR`, `GIT_WORK_TREE`). This is read from the
+  text of the command: it stops mistakes, and is no sandbox.
+- In a repository that you do not [trust](configuration.md#trusting-a-folder), OnlyBash makes
+  worktrees without the repository's git hooks and filters (Git LFS, for example).

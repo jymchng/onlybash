@@ -185,7 +185,11 @@ func (e *EngineImpl) permissionHook(ctx context.Context, cfg *Config, ruled bool
 	req.Tool, req.ToolCallID, req.Input = hc.tool, hc.id, hc.input
 	switch out := e.runHooks(ctx, cfg, req); {
 	case out.Decision == hooks.Block:
-		r := errorResult("A PermissionRequest hook refused this action. Its reason: %s", truncateRunes(out.Reason, hookTextMax))
+		reason := truncateRunes(out.Reason, hookTextMax)
+		r := errorResult("A PermissionRequest hook refused this action. Its reason: %s", reason)
+		if out.Stop {
+			r.stop, r.hookStop = true, "Stopped by a PermissionRequest hook: "+reason
+		}
 		return &r, true
 	case out.Decision == hooks.Allow && !ruled:
 		return nil, true
@@ -242,8 +246,16 @@ func (e *EngineImpl) batchHook(ctx context.Context, cfg *Config, st *runState, c
 // taskHook runs the TaskCreated or TaskCompleted hooks for a task of the
 // shared list and returns why they refuse it, or "".
 func (e *EngineImpl) taskHook(ctx context.Context, cfg *Config, ws *Workspace, event string, t *teamtask.Task) string {
-	if cfg.Hooks == nil || !cfg.Hooks.Matches(event, "", nil) {
+	out := e.taskHooks(ctx, cfg, event, t)
+	if out.Decision != hooks.Block {
 		return ""
+	}
+	return fmt.Sprintf("A %s hook the user configured refused this: %s", event, hookText(ws, out.Reason))
+}
+
+func (e *EngineImpl) taskHooks(ctx context.Context, cfg *Config, event string, t *teamtask.Task) hooks.Outcome {
+	if cfg.Hooks == nil || !cfg.Hooks.Matches(event, "", nil) {
+		return hooks.Outcome{}
 	}
 	req := e.hookRequest(cfg, event)
 	req.More = map[string]any{"task_id": t.ID, "task_subject": t.Subject}
@@ -253,20 +265,48 @@ func (e *EngineImpl) taskHook(ctx context.Context, cfg *Config, ws *Workspace, e
 	if cfg.Team.Me != teamtask.Lead {
 		req.More["teammate_name"] = cfg.Team.Me
 	}
-	if out := e.runHooks(ctx, cfg, req); out.Decision == hooks.Block {
-		return fmt.Sprintf("A %s hook the user configured refused this: %s", event, hookText(ws, out.Reason))
-	}
-	return ""
+	return e.runHooks(ctx, cfg, req)
 }
 
-// interruptHook runs the Interrupt hooks when a refusal ends the turn. Nothing
-// waits for them.
-func (e *EngineImpl) interruptHook(ctx context.Context, cfg *Config) {
-	if isSubagent(cfg) || cfg.Hooks == nil || !cfg.Hooks.Matches(hooks.Interrupt, "user", nil) {
+// openTasksHook runs the TaskCompleted hooks for the tasks that a teammate
+// still has in progress when its turn is about to end. It returns what they
+// miss, or idle when one of them lets the teammate stop all the same.
+func (e *EngineImpl) openTasksHook(ctx context.Context, cfg *Config, st *runState) (missing string, idle bool) {
+	if cfg.Team == nil || !cfg.Team.Mate || !cfg.Hooks.Matches(hooks.TaskCompleted, "", nil) {
+		return "", false
+	}
+	tasks, err := cfg.Team.Tasks.All()
+	if err != nil {
+		return "", false
+	}
+	var texts []string
+	for _, t := range tasks {
+		if t.Owner != cfg.Team.Me || t.Status != teamtask.InProgress {
+			continue
+		}
+		out := e.taskHooks(ctx, cfg, hooks.TaskCompleted, t)
+		if out.Stop {
+			if out.StopReason != "" {
+				st.tr.Append(TranscriptEntry{Role: model.RoleUser, Timestamp: e.now(cfg),
+					Content: strings.TrimSpace(hookBlock(hookNotes(st.ws, hooks.TaskCompleted, []string{out.StopReason})))})
+			}
+			return "", true
+		}
+		if out.Decision == hooks.Block {
+			texts = append(texts, fmt.Sprintf("Task %s, %s: %s", t.ID, t.Subject, out.Reason))
+		}
+	}
+	return strings.Join(texts, "\n"), false
+}
+
+// interruptHook runs the Interrupt hooks when a refusal ends the turn: the
+// person's, or a hook's (source system). Nothing waits for them.
+func (e *EngineImpl) interruptHook(ctx context.Context, cfg *Config, source string) {
+	if isSubagent(cfg) || cfg.Hooks == nil || !cfg.Hooks.Matches(hooks.Interrupt, source, nil) {
 		return
 	}
 	req := e.hookRequest(cfg, hooks.Interrupt)
-	req.Kind, req.Reason = "user", "permission_denied"
+	req.Kind, req.Reason = source, "permission_denied"
 	e.inBackground(ctx, cfg, req)
 }
 
@@ -463,15 +503,27 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 	if event == hooks.SubagentStop {
 		kind = agentType(cfg)
 	}
-	if cfg.Hooks == nil || !cfg.Hooks.Matches(event, kind, nil) {
+	if cfg.Hooks == nil {
 		return ""
 	}
-	req := e.hookRequest(cfg, event)
-	req.Kind = kind
-	req.StopActive, req.LastMessage = st.stopTotal > 0, last
-	out := e.runHooks(ctx, cfg, req)
-	if out.Decision != hooks.Block || ctx.Err() != nil {
+	why, idle := e.openTasksHook(ctx, cfg, st)
+	if idle || ctx.Err() != nil {
 		return ""
+	}
+	if why != "" {
+		event = hooks.TaskCompleted
+	} else {
+		if !cfg.Hooks.Matches(event, kind, nil) {
+			return ""
+		}
+		req := e.hookRequest(cfg, event)
+		req.Kind = kind
+		req.StopActive, req.LastMessage = st.stopTotal > 0, last
+		out := e.runHooks(ctx, cfg, req)
+		if out.Decision != hooks.Block || ctx.Err() != nil {
+			return ""
+		}
+		why = out.Reason
 	}
 	if st.stopRow >= stopHookRow() || st.stopTotal >= stopHookMax {
 		e.emit(cfg, "hook.finished", map[string]any{"event": event, "outcome": "cap_reached"})
@@ -479,7 +531,7 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 	}
 	st.stopRow++
 	st.stopTotal++
-	return fmt.Sprintf("A %s hook the user configured says the work is not finished:\n%s", event, hookText(st.ws, out.Reason))
+	return fmt.Sprintf("A %s hook the user configured says the work is not finished:\n%s", event, hookText(st.ws, why))
 }
 
 // stopFailureHook runs the StopFailure hooks, in place of Stop's, when a turn

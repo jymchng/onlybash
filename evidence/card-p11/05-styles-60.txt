@@ -1,0 +1,34 @@
+     prompt.
+       base@acme switched off
+       tools@acme has other option values
+     ⚠ tools@acme: it needs base@acme ^1.2, which is not on
+
+❯ /theme
+  ⎿  Themes (choose one with /theme <name>):
+       auto              Follows your terminal's background
+     ✔ dark              Dark mode
+       light             Light mode
+       dark-daltonized   Dark mode (colorblind-friendly)
+       light-daltonized  Light mode (colorblind-friendly)
+       dark-ansi         Dark mode (ANSI colors only)
+       light-ansi        Light mode (ANSI colors only)
+       custom:tools:night tools:night
+
+❯ /output-style
+  ⎿  Output styles (choose one with /output-style <name>):
+     ✔ default · Short, direct answers for software
+     engineering
+       Proactive · Starts at once and decides routine
+       questions itself
+       Concise · Leads with the result, without preamble or
+       recap
+       Explanatory · Adds short insights on why the code is
+       as it is
+       Learning · Explains, and leaves small pieces of code
+       for you to write
+       tools:table · Answers as a table
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

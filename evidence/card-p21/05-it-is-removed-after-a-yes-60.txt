@@ -1,0 +1,30 @@
+❯ exit_worktree: {"action":"remove"}
+
+● ExitWorktree
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 4s, used 1 tool · 1 failed
+
+● Stopped: you declined a permission prompt. What should
+  OnlyBash do instead?
+
+✻ Brewed for 4s · 120 tokens
+
+❯ exit_worktree: {"action":"remove"}
+
+● ExitWorktree
+  ⎿  Completed
+Thought for 3s, used 1 tool
+
+● The command said:
+  {"folder":"/data/workspace/wt/tmp-p20/r21-60/proj","messag
+  e":"The conversation works in
+  /data/workspace/wt/tmp-p20/r21-60/proj again. The worktree
+  and its branch were removed.","ok":true}
+
+✻ Marinating for 3s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+  in the project
+

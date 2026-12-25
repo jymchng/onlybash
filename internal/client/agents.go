@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -237,6 +238,19 @@ func (c *Client) Conversations(ctx context.Context, dir string) ([]*core.Task, m
 	tasks, err := c.ListTasks(ctx, f)
 	if err != nil {
 		return nil, nil, err
+	}
+	// Those that went into a worktree of dir are still its own.
+	f["project_dir"] = filepath.Join(dir, ".onlybash", "worktrees")
+	delete(f, "exact_dir")
+	inTrees, err := c.ListTasks(ctx, f)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, t := range inTrees {
+		if t.Metadata["worktree_from"] == dir {
+			t.Metadata["project_dir"] = dir
+			tasks = append(tasks, t)
+		}
 	}
 	// By name, not by folder: most session records have no workspace.
 	sessions, err := c.ListSessions(ctx, map[string]string{"named": "true", "slim": "true"})
