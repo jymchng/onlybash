@@ -1949,7 +1949,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.startSource = "resume"
 		m.leaveConversation()
 		m.previous, m.modelFrom, m.pendingTitle = "", "", ""
-		m.sessionID, m.opts.SessionTitle, m.titleAuto = msg.id, msg.title, msg.auto
+		m.sessionID, m.opts.SessionTitle, m.titleAuto, m.opts.InWorktree = msg.id, msg.title, msg.auto, msg.tree
 		back := m.enterConversation()
 		if msg.earlier > 0 && len(msg.entries) > 0 {
 			m.earlierAt = len(m.history)
@@ -1977,7 +1977,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.sessionReply("/branch", "Could not branch. "+m.errText(msg.err, "/branch"), true)
 			return m, nil
 		}
-		m.sessionID, m.opts.SessionTitle, m.titleAuto = msg.to, msg.title, false
+		m.sessionID, m.opts.SessionTitle, m.titleAuto, m.opts.InWorktree = msg.to, msg.title, false, nil
 		m.startSource, m.used = "fork", false
 		m.sessionReply("/branch", fmt.Sprintf("Branched conversation. You're now in the new one (%s). Back to the original: onlybash --resume %s in a new terminal.", msg.to, msg.from), false)
 		return m, nil
@@ -2547,6 +2547,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.applyUserMessage(ev)
 	case "settings.switches_off":
 		m.applySwitchesOff(ev)
+	case "session.worktree":
+		m.applyWorktree(ev)
 	case "session.titled": // a SessionStart hook named it
 		if t, _ := ev.Data["title"].(string); t != "" {
 			m.opts.SessionTitle, m.titleAuto, m.pendingTitle = termtext.Printable(t), false, ""

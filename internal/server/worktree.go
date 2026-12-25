@@ -120,20 +120,20 @@ type worktree struct {
 
 // makeWorktree makes a worktree for work in dir: a WorktreeCreate hook that
 // the person approved for the task's folder does it, else git.
-func (e *Executor) makeWorktree(ctx context.Context, task *core.Task, session *core.Session, dir, name string, emit hooks.Emit) (*worktree, error) {
+func (e *Executor) makeWorktree(ctx context.Context, task *core.Task, session *core.Session, dir, name string, o trees.Options, emit hooks.Emit) (*worktree, error) {
 	run, request, err := e.sessionHooks(ctx, session, task)
 	if err != nil {
 		return nil, err
 	}
 	r, _ := run.(*hooks.Runner)
 	if r == nil {
-		return addWorktree(ctx, dir, name)
+		return addWorktree(ctx, dir, name, o)
 	}
 	top, _ := git(ctx, dir, "rev-parse", "--show-toplevel")
 	path, ok, err := r.MakeWorktree(ctx, request(hooks.WorktreeCreate), name, top, emit)
 	switch {
 	case !ok:
-		return addWorktree(ctx, dir, name)
+		return addWorktree(ctx, dir, name, o)
 	case err != nil:
 		return nil, errs.Errorf("%w%w", errHookedWorktree, err)
 	}
@@ -151,11 +151,12 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 	return trees.Git(ctx, dir, args...)
 }
 
-// addWorktree checks out HEAD of dir's repository into a new worktree on
-// branch onlybash/<name>. It fails when dir is not in a git repository
-// with at least one commit.
-func addWorktree(ctx context.Context, dir, name string) (*worktree, error) {
-	t, err := trees.Add(ctx, dir, name, trees.Options{Branch: "onlybash/" + name})
+// ownBranch is for a worktree of a subagent or a background session.
+func ownBranch(name string) trees.Options { return trees.Options{Branch: "onlybash/" + name} }
+
+// addWorktree has git make a worktree.
+func addWorktree(ctx context.Context, dir, name string, o trees.Options) (*worktree, error) {
+	t, err := trees.Add(ctx, dir, name, o)
 	if err != nil {
 		return nil, err
 	}

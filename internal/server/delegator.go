@@ -130,7 +130,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		if serr != nil {
 			return "", serr
 		}
-		w, werr := d.exec.makeWorktree(ctx, d.parent, session, dir, "agent-"+id[len(id)-8:], func(kind string, data map[string]any) {
+		w, werr := d.exec.makeWorktree(ctx, d.parent, session, dir, "agent-"+id[len(id)-8:], ownBranch("agent-"+id[len(id)-8:]), func(kind string, data map[string]any) {
 			d.exec.recordEvent(ctx, d.parent, session, core.Event{Type: kind, Data: data})
 		})
 		switch {
