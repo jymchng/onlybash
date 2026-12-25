@@ -489,6 +489,8 @@ type PluginStatus struct {
 	// can where Enabled is false.
 	Styles []string `json:"output_styles,omitempty"`
 	Themes []string `json:"themes,omitempty"`
+	// Workflows are its workflow scripts, by file.
+	Workflows []string `json:"workflows,omitempty"`
 	// Options are what the plugin asks for, a sensitive value not shown.
 	Options  []PluginOption `json:"options,omitempty"`
 	Hooks    int            `json:"hooks,omitempty"`
@@ -539,6 +541,9 @@ func PluginList(projectDir string) (list []PluginStatus, suggested map[string]st
 			}
 			for _, f := range p.Themes {
 				s.Themes = append(s.Themes, plugins.Clean(p.Name+":"+strings.TrimSuffix(path.Base(f), ".json")))
+			}
+			for _, f := range p.Workflows {
+				s.Workflows = append(s.Workflows, plugins.Clean(f))
 			}
 			for _, o := range p.Options {
 				s.Options = append(s.Options, PluginOption{Name: o.Key, Value: o.Shown(), Set: o.Saved, Missing: o.Missing()})

@@ -87,6 +87,7 @@ category (estimated from sizes, scaled to the provider's total).
 `/effort LEVEL` sets the reasoning effort of the next turns and saves it for the
 model in use, so new sessions start with it. `/effort LEVEL --session` and
 `/effort max` are for this session only, `/effort auto` removes the saved level,
+`/effort ultracode` has the model plan [workflows](workflows.md#ultracode) in this session,
 and `/effort` says the level and where it comes from
 ([the order](configuration.md#reasoning-effort)); it may
 [ask first](#a-change-that-costs).

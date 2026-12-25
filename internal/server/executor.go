@@ -689,8 +689,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		TypedHere:         s.ext != nil && s.ext.localProjects && task.ParentTaskID == "",
 	}
 	if (depth == 0 || forked != nil) && s.ext != nil && !bare {
-		cfg.Workflows, _ = s.ext.workflows(s.ext.projectDir(task.Metadata[ProjectDirKey]))
+		cfg.Workflows = s.ext.runWorkflows(ctx, task.Metadata[ProjectDirKey], task.Metadata, on)
 		cfg.WorkflowsIn = settingsDir(task)
+		cfg.WorkflowSize = config.WorkflowSize(s.ext.projectDir(task.Metadata[ProjectDirKey]), flag)
 		cfg.SaveWorkflowsIn = s.ext.saveWorkflowsIn(s.ext.projectDir(task.Metadata[ProjectDirKey]))
 	}
 	cfg.NoWorkflows = !on.Workflows || bare || task.Metadata["disable_skills"] == "true"

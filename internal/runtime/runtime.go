@@ -70,7 +70,10 @@ type Config struct {
 	// and WorkflowsIn is the folder an answer about one is kept for.
 	Workflows   []saved.Workflow
 	NoWorkflows bool
-	WorkflowsIn string
+	// WorkflowSize is how many agents the model should aim for: small, medium,
+	// large, or "".
+	WorkflowSize string
+	WorkflowsIn  string
 	// SaveWorkflowsIn are the project's and the person's folder for a script
 	// that the person saves; "" for none.
 	SaveWorkflowsIn [2]string

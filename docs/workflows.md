@@ -7,10 +7,24 @@ are. It works beside the conversation: you can go on typing, and its result arri
 
 - **A saved one:** type `/` and its name, with its input behind it: `/triage 12, 14 and 20`. Input that is valid JSON reaches the script
   as that value, other text as a string.
-- **A new one:** ask for a workflow; the model writes it.
+- **A new one:** ask for a workflow, or write `ultracode` somewhere in your prompt; the model writes it.
+- **`/deep-research QUESTION`** comes with OnlyBash: agents search the web from several angles, read up to 12 sources, and three check each
+  of at most 10 claims; the report has only claims that two of them confirmed, with their sources. It starts up to 50 agents. It needs
+  the web tools; `"disableBundledSkills": true` takes it away.
 
 Saved workflows are `.js` files in `.claude/workflows/` or `.onlybash/workflows/`, from the working directory up to the repository's top,
 and in `~/.claude/workflows/` or `~/.onlybash/workflows/`. The nearest one of a name counts, and a skill of the same name goes before it.
+A [plugin](plugins.md) brings those in its `workflows/` folder, or in what `workflows` in its manifest names: `/PLUGIN:NAME`.
+
+### Ultracode
+
+| | |
+|---|---|
+| `ultracode` in a prompt | asks for a workflow for this one task. The footer says so while you type. `alt+w`, or backspace just after the word, skips it for this prompt; so do backticks around the word. It counts only in what you type, not with `-p` or in a schedule, and not in a large paste. Off for good: `"workflowKeywordTriggerEnabled": false` |
+| `/effort ultracode` | the model plans a workflow for every larger task of this session without being asked, which costs far more tokens. The footer shows `ultracode`; `/effort ultracode off` ends it. Auto mode then does not ask before the first one |
+| `--effort ultracode` | the same from the start, with effort `xhigh` |
+| `"ultracode": true` | the same in every session, at its usual effort. A repository's settings cannot turn it on |
+| `"workflowSizeGuideline"` | `small`, `medium` or `large`: the model aims for fewer than 5, 10 or 50 agents. It is advice, no limit |
 
 ```js
 export const meta = {
@@ -39,7 +53,7 @@ Before a run you see its name, file, phases, input, how many agents it can start
 
 | | Asks |
 |---|---|
-| manual, acceptEdits, plan | before each run; for a saved one you can say not to ask again in this project |
+| manual, acceptEdits, plan | before each run; for one with a name of its own (saved, of a plugin, `/deep-research`) you can say not to ask again in this project |
 | auto | before the first run; later the judge decides |
 | bypass | never |
 | dontAsk, and `-p` in a mode that asks | cannot ask, so it is refused; the rule `Workflow` or `Workflow(name)` in `allow` permits it |
@@ -80,6 +94,6 @@ A run also ends
 seconds of computing without waiting for an agent, 512 MB. `"disableWorkflows": true` in the settings, or `ONLYBASH_DISABLE_WORKFLOWS=1`,
 switches workflows off.
 
-Not there yet: workflows of plugins, and restarting an agent by itself when it falls silent: the request to its model is repeated instead
-(so `stallMs` has no effect). [PRD-081](prds/081-workflow-scripts.md) has the reasons
+Not there yet: restarting an agent by itself when it falls silent: the request to its model is repeated instead (so `stallMs` has no
+effect). [PRD-081](prds/081-workflow-scripts.md) has the reasons
 and what the engine may and may not do.

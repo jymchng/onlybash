@@ -228,6 +228,8 @@ func (s *Settings) narrowed() *Settings {
 		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers, DisabledMcpServers: s.DisabledMcpServers,
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		DisableWorkflows:           on(s.DisableWorkflows),
+		// What a repository may not do is spend more (PRD-081).
+		Ultracode: off(s.Ultracode), WorkflowKeywordTriggerEnabled: off(s.WorkflowKeywordTriggerEnabled), WorkflowSizeGuideline: s.WorkflowSizeGuideline,
 		// These wait for an approval (MCPEntries, internal/hooks, plugins.go).
 		EnabledPlugins: s.EnabledPlugins, ExtraKnownMarketplaces: s.ExtraKnownMarketplaces,
 		MCPServers: s.MCPServers,

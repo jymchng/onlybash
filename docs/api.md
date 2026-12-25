@@ -1088,6 +1088,9 @@ Task metadata `piped_input: "true"` says that the input has text from standard
 input in it: a skill's commands that take arguments are then left to the model,
 unless the arguments are one plain word.
 
+Task metadata `ultracode` = `"true"` has the model plan [workflows](workflows.md#ultracode) without being asked;
+`workflow_keyword` = `"true"` says that the person asked for one in this prompt, and holds for this task only.
+
 Task metadata `thinking` = `off` asks for replies without thinking, where the model
 and the provider's `reasoning.off` allow it.
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every

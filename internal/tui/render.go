@@ -73,6 +73,7 @@ type Options struct {
 	// EffortPicked: Effort is /effort's choice, not the flag's. SavedEffort
 	// are the levels in the settings files.
 	EffortPicked bool
+	Ultracode    *bool // --effort or /effort ultracode; nil: as the settings say
 	SavedEffort  *config.EffortSettings
 	// PipedInput says that InitialPrompt has text from standard input.
 	PipedInput bool
@@ -816,6 +817,8 @@ type footerState struct {
 	// StatusPad its padding.
 	Status    []string
 	StatusPad int
+	// Ultracode: the model plans workflows without being asked.
+	Ultracode bool
 	// BgFocus: ↓ focused that count ("enter to view tasks").
 	BgFocus bool
 	// Vim is vim mode's "-- INSERT --", before the rest.
@@ -922,6 +925,9 @@ func footerStatusText(fs footerState) string {
 		if fs.BgFocus {
 			return "  " + strings.Join(append(parts, "enter to view tasks"), " · ")
 		}
+	}
+	if fs.Ultracode {
+		parts = append(parts, ultracode)
 	}
 	switch {
 	case fs.EscToStop:

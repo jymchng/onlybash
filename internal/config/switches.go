@@ -103,6 +103,22 @@ func (w *Switches) narrow(st *Settings) {
 	w.SessionBudgetUSD = lowerBudget(w.SessionBudgetUSD, st.DefaultSessionBudgetUSD)
 }
 
+// WorkflowSize is workflowSizeGuideline for a run in projectDir, "" for none.
+func WorkflowSize(projectDir string, flag ...*Settings) string {
+	paths := []string{SettingsPath()}
+	if projectDir != "" {
+		shared, local := projectSettingsPaths(projectDir)
+		paths = append(paths, shared, local)
+	}
+	size := ""
+	for _, p := range append(withFlag(paths, flag), ManagedSettingsPath()) {
+		if s, err := readLayerOr(p, flag, readKnown); err == nil && s.WorkflowSizeGuideline != "" {
+			size = s.WorkflowSizeGuideline
+		}
+	}
+	return size
+}
+
 // lowerBudget is the lower of two budgets; one that is not positive is none.
 func lowerBudget(a, b float64) float64 {
 	if b > 0 && (a <= 0 || b < a) {

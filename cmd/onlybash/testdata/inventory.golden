@@ -367,10 +367,13 @@ settings:
   timeFormat
   timeZone
   transport
+  ultracode
   vimInsertModeRemaps{}
   vimInsertModeRemaps{}.
   webSearch
   webTools
+  workflowKeywordTriggerEnabled
+  workflowSizeGuideline
   worktree.baseRef
 usage:
   onlybash — autonomous agent infrastructure

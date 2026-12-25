@@ -47,6 +47,8 @@ type PromptContext struct {
 	SpendUnknown bool
 	// PermissionMode is the mode in force for this turn ("" omits it).
 	PermissionMode core.PermissionMode
+	// Ultracode says whether the model plans workflows ("" omits it).
+	Ultracode string
 	// Model names the model answering this turn ("" omits it).
 	Model string
 	// GitRepo reports that the workspace is a git repository.
@@ -399,6 +401,9 @@ func BuildTurnContext(p PromptContext) string {
 	b.WriteString("<system-reminder>\n")
 	if line := permissionLine(p.PermissionMode); line != "" {
 		b.WriteString(line + "\n")
+	}
+	if p.Ultracode != "" {
+		b.WriteString(p.Ultracode + "\n")
 	}
 	writeTodos(&b, p.Todos)
 	b.WriteString("\n## Budget\n")

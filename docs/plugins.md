@@ -94,6 +94,7 @@ Everything is named after the plugin:
 | `commands/db/migrate.md` | `/tools:db:migrate` |
 | `agents/reviewer.md` | the agent `tools:reviewer` ([agents.md](agents.md)); it can only do less than its parent |
 | `output-styles/short.md` | the [output style](output-styles.md) `tools:short` |
+| `workflows/audit.js` | the [workflow](workflows.md) `/tools:audit`, by the `name` in its `meta` |
 | `themes/night.json` | the [theme](tui.md#themes) `tools:night`, as `custom:tools:night` in the settings |
 | `hooks/hooks.json` | hooks, in `/hooks` and `onlybash hooks list` as `plugin tools@…` |
 | server `db` in `.mcp.json` | `plugin:tools:db` in `/mcp`; its tools match the rule `mcp__plugin_tools_db__*` |
@@ -248,7 +249,7 @@ it calls, what a file declares, and names in the whole project.
 ## Not supported yet
 
 - `.mcpb` bundles; options in a `headersHelper`.
-- Monitors, workflows, `bin/`, `--plugin-url` and `.zip` files.
+- Monitors, `bin/`, `--plugin-url` and `.zip` files.
 - Marketplace entries of type `npm` and `archive`: OnlyBash fetches with git or from
   a folder only. Type `command` runs a command before you have seen the plugin.
 - Looking for an older version of a dependency that would fit: only the version the

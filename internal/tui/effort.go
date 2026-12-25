@@ -67,6 +67,9 @@ func (o *Options) PutEffort(md map[string]string) {
 	if e.level != "" {
 		md["effort"] = e.level
 	}
+	if o.ultracodeOn() {
+		md[runtime.UltracodeKey] = "true"
+	}
 	if e.from == envvar.EffortLevel {
 		md[runtime.EffortFixedKey] = "true"
 	}
@@ -118,6 +121,10 @@ func parseEffort(args string) (level string, session bool) {
 // provider read a long conversation again.
 func (m *model) effortCommand(args string) {
 	level, session := parseEffort(args)
+	if word, rest, _ := strings.Cut(level, " "); word == ultracode {
+		m.setUltracode(rest)
+		return
+	}
 	text := m.effortSwitchCost(level, session)
 	if text == "" {
 		m.setEffort(args)
@@ -142,13 +149,16 @@ func (m *model) setEffort(args string) {
 		provider = e.Provider
 	}
 	level, session := parseEffort(args)
-	usage := "/effort LEVEL [--session]. LEVEL is " + strings.Join(config.EffortLevels, ", ") + " or auto."
+	usage := "/effort LEVEL [--session]. LEVEL is " + strings.Join(config.EffortLevels, ", ") + " auto, or ultracode [on|off]."
 	var said []string
 	say := sayTo(&said)
 	failed := false
 	switch {
 	case (level == "" || level == "status") && !session:
 		say("Effort level: %s.", m.effortFor(provider, id))
+		if m.opts.ultracodeOn() {
+			say("Ultracode is on: the model plans workflows without being asked.")
+		}
 		if low := m.opts.SavedEffort.Passed(id); low != "" && m.opts.effortFor(id).from == "" {
 			say("effortLevel (%s) in user settings is not used for %s: choose a level here to save one for it.", low, id)
 		}

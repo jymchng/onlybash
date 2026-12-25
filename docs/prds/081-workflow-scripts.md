@@ -17,7 +17,7 @@ answers of all agents fill the conversation. Claude Code's saved workflows (`.cl
 1. **The engine**: `internal/workflow/script`.
 2. **Running one**: the tool, `/NAME`, approval, budget, the progress view, stopping. For its use see [workflows.md](../workflows.md).
 3. **Going on**: pausing, resuming, saving, restarting an agent.
-4. Not there yet: plugins, `/deep-research`, the rest of W.
+4. **More sources**: plugins, `/deep-research`, ultracode.
 
 ## The language
 
@@ -92,6 +92,17 @@ what the agent may read, and a file outside that folder counts as the repository
 
 W restarts an agent that is silent for 10 minutes. OnlyBash does not: the model's stream has a watchdog of its own, which repeats the one
 request and not the whole work.
+
+## Plugins, /deep-research, ultracode
+
+A plugin's scripts count as the person's own, as its skills do: installing it approves its content, and its review names the files. They
+still ask as every workflow does. The one that comes with OnlyBash is ours, written from what W says that Claude Code's does.
+
+Ultracode is a line in the block about the state of the conversation (PRD-044), so switching it does not change the cached start of the
+request; when it goes off the model is told, because the earlier line is still there. The keyword is a note behind that one prompt, set by
+the terminal: only it knows what was typed. A prompt with the keyword waits for the running turn to end. Two differences: W ties
+ultracode to models with effort `xhigh` and lifts the limit of subagents at once; here it works with every model, and the limit stays.
+A repository can switch both off, not on: that would spend the person's money.
 
 ## Leaving
 
