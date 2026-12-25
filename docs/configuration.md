@@ -1973,9 +1973,14 @@ call, in every conversation and its subagents:
 
 `Skill` and `Agent` alone are about every such call. A parameter the call leaves out
 does not match. As in Claude Code, what a tool's own pattern is about is not a
-parameter: write `Bash(rm *)`, not `Bash(command:rm *)`. On an MCP tool, a deny
-rule with a parameter refuses every call. A rule that can match nothing is named at
+parameter: write `Bash(rm *)`, not `Bash(command:rm *)`. A rule that can match nothing is named at
 the start and by `onlybash config check`.
+
+`mcp__github__create_pull_request(repo:acme-*)` is about one parameter of an MCP tool.
+Letter case does not count, one element of a list is enough, and an object always
+matches. An `ask` rule of this form asks about each such call. For a whole server
+or a `*` in the tool's name the parameter is not read, and the rule is about every call. An `allow` rule with a
+parameter allows nothing.
 
 **Different from Claude Code.** Not supported: `Agent(model:opus)`, since a call
 names no model here. `/path` is always from
