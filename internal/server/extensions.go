@@ -313,9 +313,10 @@ func (x *extensions) withPluginDirs(ctx context.Context, dir string, md map[stri
 }
 
 // Skills implements api.Extensions.
-func (x *extensions) Skills(ctx context.Context, rawDir, session string) api.SkillList {
+func (x *extensions) Skills(ctx context.Context, rawDir, session string, pluginDirs []string) api.SkillList {
 	dir := x.projectDir(rawDir)
 	found, problems := x.skills(dir, nil)
+	found, _ = x.withPluginDirs(ctx, dir, map[string]string{"plugin_dirs": strings.Join(pluginDirs, "\n")}, found, nil)
 	if session != "" && x.session != nil {
 		if s, err := x.session(ctx, session); err == nil && len(s.SkillFolders) > 0 {
 			if b := x.skillsBelow(dir, found, nil, s.SkillFolders); b != nil {

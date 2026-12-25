@@ -73,7 +73,7 @@ func TestPluginAgents(t *testing.T) {
 		"docs/other.md":      "---\nname: other\ndescription: not an agent\n---\nx",
 	})
 	installPlugin(t, src)
-	list := h.srv.ext.AgentDefinitions(context.Background(), h.project)
+	list := h.srv.ext.AgentDefinitions(context.Background(), h.project, nil)
 	if len(list.Definitions) != 1 || list.Definitions[0].Name != "demo:reviewer" || list.Definitions[0].Scope != "plugin" || len(list.Problems) != 0 {
 		t.Fatalf("%+v", list)
 	}
