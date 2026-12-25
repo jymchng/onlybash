@@ -195,7 +195,7 @@ GET /v1/skills?project_dir=/home/me/app
 GET /v1/mcp?project_dir=/home/me/app
 → 200 {"servers":[
    {"name":"files","scope":"local","transport":"stdio","target":"npx -y @modelcontextprotocol/server-filesystem .",
-    "state":"connected","tools":["read_file","write_file"],"server_info":"secure-filesystem-server 0.2.0"},
+    "state":"connected","tools":["read_file","write_file"],"server_info":"secure-filesystem-server 0.2.0","protocol":"2025-11-25"},
    {"name":"db","scope":"project","transport":"stdio","target":"uvx my-db-server","state":"needs-approval",
     "source":"/home/me/app/.mcp.json"},
    {"name":"github","scope":"user","transport":"http","target":"https://api.githubcopilot.com/mcp/",

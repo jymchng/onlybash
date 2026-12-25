@@ -100,6 +100,8 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_WEBFETCH_CACHE_TTL_MS` | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | how long a fetched page is reused, in ms (default 900000) |
 | `MCP_TIMEOUT` | same name | MCP server startup timeout in ms (default 30000) |
 | `MCP_TOOL_TIMEOUT` | same name | MCP tool call timeout in ms |
+| `MCP_PROTOCOL_NEGOTIATION` | same name | legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer |
+| `MCP_SDK_GENERATION` | same name | v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay) |
 | `MAX_MCP_OUTPUT_TOKENS` | same name | MCP tool output cap in tokens (default 25000) |
 | `ONLYBASH_MAX_TURNS` | `CLAUDE_CODE_MAX_TURNS` | cap on model turns per task |
 | `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | subagent nesting allowed (default 4) |
@@ -542,9 +544,9 @@ OnlyBash does with it.
 | `MCP_DISCOVERY_CACHE_STRIKES` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE_TTL_S` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_OAUTH_CALLBACK_PORT` | — MCP connection batching, caching and OAuth of Claude Code's client |
-| `MCP_PROTOCOL_NEGOTIATION` | — MCP connection batching, caching and OAuth of Claude Code's client |
+| `MCP_PROTOCOL_NEGOTIATION` | ✅ read as is: legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer |
 | `MCP_REMOTE_SERVER_CONNECTION_BATCH_SIZE` | — MCP connection batching, caching and OAuth of Claude Code's client |
-| `MCP_SDK_GENERATION` | — MCP connection batching, caching and OAuth of Claude Code's client |
+| `MCP_SDK_GENERATION` | ✅ read as is: v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay) |
 | `MCP_SERVER_CONNECTION_BATCH_SIZE` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_TIMEOUT` | ✅ read as is: MCP server startup timeout in ms (default 30000) |
 | `MCP_TOOL_TIMEOUT` | ✅ read as is: MCP tool call timeout in ms |
@@ -578,4 +580,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-77 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+79 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

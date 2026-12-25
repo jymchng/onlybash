@@ -130,6 +130,8 @@ var Vars = []Var{
 	{"ONLYBASH_WEBFETCH_CACHE_TTL_MS", "CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS", "how long a fetched page is reused, in ms (default 900000)"},
 	{"MCP_TIMEOUT", "MCP_TIMEOUT", "MCP server startup timeout in ms (default 30000)"},
 	{"MCP_TOOL_TIMEOUT", "MCP_TOOL_TIMEOUT", "MCP tool call timeout in ms"},
+	{"MCP_PROTOCOL_NEGOTIATION", "MCP_PROTOCOL_NEGOTIATION", "legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer"},
+	{"MCP_SDK_GENERATION", "MCP_SDK_GENERATION", "v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay)"},
 	{"MAX_MCP_OUTPUT_TOKENS", "MAX_MCP_OUTPUT_TOKENS", "MCP tool output cap in tokens (default 25000)"},
 
 	// Agents.

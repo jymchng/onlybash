@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-mcp26/w/proj
+
+❯ tool: mcp__deploys__deploy {"app":"shop"}
+
+● deploys - deploy (MCP)(app: "shop")
+
+● Answered the MCP server deploys:
+  ⎿  · Where to deploy shop? Target → production
+
+  ⎿  server got {"action": "accept", "content": {"target": "production"}} state s1
+Thought for 2s, used 1 tool
+
+● The command said: {"content":"server got {\"action\": \"accept\", \"content\": {\"target\":
+  \"production\"}} state s1","ok":true,"server":"deploys"}
+
+✻ Brewed for 2s · 240 tokens
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
