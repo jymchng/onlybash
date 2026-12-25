@@ -879,9 +879,40 @@ Commands manage the active session, client settings or local project files:
 | `/tasks` (`/bashes`) | This session's background shells and subagents, running ones first. |
 | `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
+| `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open. See [Repeating a prompt](#repeating-a-prompt). |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | Exit OnlyBash. |
+
+### Repeating a prompt
+
+`/loop 5m check whether CI is done` gives the prompt now and then every five
+minutes, as Claude Code does. The interval is a number with `s`, `m`, `h` or `d`,
+rounded up to whole minutes, or words at the end, as in `every 2 hours`.
+
+- **Without an interval** the model says after each turn when it goes on, a minute to
+  an hour later, and why, or ends the loop when nothing is left to do.
+- **Without a prompt** it goes on with unfinished work, looks after the branch's pull
+  request, and then tidies up. Your own text for that goes into `.claude/loop.md` of
+  the project, which counts once you trust the repository, or into
+  `~/.claude/loop.md`; 25,000 bytes of it are read, again at each turn.
+
+The model can also set reminders for itself: ask for `remind me at 15:00 to push`, or
+ask which ones there are and to delete one. The tool is `reminder`; the rule names
+`CronCreate`, `CronDelete`, `CronList` and `ScheduleWakeup` mean it too.
+
+- The footer shows the time of the next one: `loop 10:21`, or `reminder 10:21`.
+- `Esc` on an empty prompt ends a loop that waits and sets its own pace. One with an
+  interval ends when you ask the model to delete it, or with `onlybash schedule rm ID`.
+- They run only while the conversation is open in a terminal or works in the
+  background, and between turns. What was due meanwhile is not made up for. They go on
+  when you resume the conversation.
+- A turn that one starts has the permissions of the conversation. It starts only
+  skills that the model may start itself.
+- A conversation has at most 50, and a repeating one ends after 30 days.
+- `ONLYBASH_DISABLE_CRON=1` turns them off, as does a deny rule for `CronCreate`.
+
+For work that should run without an open conversation, use `/schedule`.
 
 ### Starting a new conversation
 

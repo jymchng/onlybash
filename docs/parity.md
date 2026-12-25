@@ -76,7 +76,7 @@ Cards and the names P11 to P24 are explained under
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) |
 | `/list-agents`, `/peers` | same | `internal/tui/list_agents.go` |
 | `/login`, `/logout` | missing | `onlybash auth login` and `logout` in a shell |
-| `/loop` | missing | `/schedule add` starts a new session each time instead; P13 |
+| `/loop` | same | with an interval, at the model's own pace, or without a prompt (`loop.md` or the built-in one). `/schedule add` is for prompts that run in a new session |
 | `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does |
 | `/memory` | same | also shows imports, sizes and what was left out |
 | `/model` | partly | saves for new sessions, Tab for this one; no effort slider in it |
@@ -200,7 +200,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `Read`, `Edit`, `Write`, `Glob`, `Grep`, `NotebookEdit` | on purpose | the model uses `bash` (**P58**). `view_image` opens pictures. PDF files and notebooks have no reader of their own; P17 |
 | `Agent` | partly | tool `task`; always in the background, the answer comes as a notification |
 | `AskUserQuestion` | same | tool `ask_user_question` |
-| `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | missing | the person has `/schedule`; P13 |
+| `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | partly | one tool, `reminder`, which takes intervals, times and days instead of cron lines; rules and agent files take the names of Claude Code |
 | `EnterPlanMode` | missing | the person turns it on; P20 |
 | `ExitPlanMode` | same | tool `exit_plan_mode` |
 | `EnterWorktree`, `ExitWorktree` | missing | `--worktree` and subagents have them; P21 |
@@ -455,7 +455,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 416 | agent teams |
 | P11 | options and parts of plugins |
 | P12 | better web search |
-| P13 | `/loop` and the model's own reminders |
 | P15 | small commands: `/cd`, `/sandbox` |
 | P16 | status line fields, themes, screen settings |
 | P17 | PDF files and notebooks |

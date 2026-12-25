@@ -12,6 +12,7 @@ const (
 	CodeReview     = "code-review"
 	Review         = "review" // Claude Code's alias of CodeReview
 	SecurityReview = "security-review"
+	Loop           = "loop"
 )
 
 const reviewTarget = "[branch|commit|range|path]"
@@ -20,6 +21,7 @@ var bundled = []Skill{
 	{Name: CodeReview, Description: "Review the Pending Changes for Bugs", ArgumentHint: "[low|medium|high|xhigh|max] [--fix] " + reviewTarget},
 	{Name: Review, Description: "Same as /code-review", ArgumentHint: "[low|medium|high|xhigh|max] [--fix] " + reviewTarget},
 	{Name: SecurityReview, Description: "Review the Pending Changes for Security Holes", ArgumentHint: reviewTarget},
+	{Name: Loop, Description: "Repeat a Prompt While This Conversation Is Open", ArgumentHint: "[interval] [prompt]"},
 }
 
 // WithBundled adds the bundled skills to found. A skill of the person's own

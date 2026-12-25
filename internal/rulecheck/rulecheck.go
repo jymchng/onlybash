@@ -24,6 +24,7 @@ var ruleNames = map[string]string{
 	"exit_plan_mode": "exit_plan_mode", "shell_output": "shell_output", "kill_shell": "kill_shell",
 	"ask_user_question": "ask_user_question", "finish": "finish", "structured_output": "structured_output",
 	"task_create": "task_create", "task_get": "task_get", "task_list": "task_list", "task_update": "task_update",
+	"reminder": "reminder", "croncreate": "reminder", "crondelete": "reminder", "cronlist": "reminder", "schedulewakeup": "reminder",
 	"mcp": "mcp", "mcp_resources": "mcp_resources", "bash_unsandboxed": "BashUnsandboxed",
 	// Claude Code's names.
 	"webfetch": "WebFetch", "websearch": "WebSearch", "todowrite": "TodoWrite", "bashunsandboxed": "BashUnsandboxed",
@@ -48,9 +49,9 @@ var claudeNames = map[string]string{
 var claudeOnly = []string{
 	"grep", "glob", "ls", "notebookedit", "notebookread", "slashcommand", "toolsearch", "lsp", "monitor",
 	"enterplanmode", "enterworktree", "exitworktree",
-	"croncreate", "crondelete", "cronlist", "teamcreate", "teamdelete", "powershell",
+	"teamcreate", "teamdelete", "powershell",
 	"listmcpresources", "readmcpresource", "listmcpresourcestool", "readmcpresourcetool", "mcpsearch",
-	"structuredoutput", "schedulewakeup", "pushnotification", "remotetrigger", "sendusermessage", "sendfile",
+	"structuredoutput", "pushnotification", "remotetrigger", "sendusermessage", "sendfile",
 	"computer", "workflow", "artifact", "todoread", "brief", "config", "repl", "sleep",
 }
 
