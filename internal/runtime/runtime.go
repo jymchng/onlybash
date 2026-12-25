@@ -144,6 +144,8 @@ type Config struct {
 	MemoryIndex memory.Index
 	// AutoMemory is the project notes document. Nil disables learned memory.
 	AutoMemory *memory.Notes
+	// Languages are the language servers for the lsp tool; nil without one.
+	Languages *Languages
 	// ExternalTools are offered beside the built-in tools (MCP servers').
 	ExternalTools []ExternalTool
 	// MCP are the connected MCP servers, for their resources and prompts.

@@ -213,7 +213,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) |
 | `McpEvents` | missing | P24 |
 | `WaitForMcpServers` | missing | a turn waits until its servers are connected |
-| `LSP` | missing | P23 |
+| `LSP` | partly | the lookups, with a plugin's server; no errors after a change ([Language servers](plugins.md#language-servers); `internal/lsp`) |
 | `Monitor` | partly | `bash` with `notify_on` wakes the model at a line that matches |
 | `PowerShell` | missing | Windows uses Git Bash; the rules and checks for commands do not read PowerShell, so a tool would run what they refuse |
 | `PushNotification` | missing | OnlyBash notifies by itself ([Notifications](tui.md#notifications)) |
@@ -413,7 +413,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `userConfig`, output styles, themes | same | [Options](plugins.md#options), `internal/config/plugin_options_test.go` |
 | dependencies | partly | installed after one question; no search for an older version that fits (`internal/plugins/options_test.go`) |
 | `bin/`, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
-| language servers, monitors, workflows, mods | missing | P22, P23 |
+| language servers | partly | only in a git repository you trust ([Language servers](plugins.md#language-servers)) |
+| monitors, workflows, mods | missing | P22 |
 
 ## Memory
 
@@ -486,5 +487,5 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |
-| P23 | language servers |
+| P23 | `/ide` and `--ide` |
 | P24 | the rest, for few people |

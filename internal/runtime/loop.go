@@ -1359,6 +1359,12 @@ func resultSummary(tool string, out toolResult) string {
 		return fmt.Sprintf("Did 1 search · %d %s", n, pluralWord(n, "result", "results"))
 	case "task_create", "task_get", "task_list", "task_update":
 		return teamSummary(out.Data)
+	case lspToolName:
+		text, _ := out.Data["result"].(string)
+		if n := strings.Count(text, "\n"); n > 0 {
+			return fmt.Sprintf("%s (+%d %s)", firstLine(text, 120), n, pluralWord(n, "line", "lines"))
+		}
+		return firstLine(text, 200)
 	case "reminder":
 		if next, _ := out.Data["next"].(string); next != "" {
 			return "next " + next
