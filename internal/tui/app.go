@@ -3092,6 +3092,7 @@ func (m *model) layout() (string, []footerSpan) {
 			FlowPauses: m.flow.active() && m.flow.run.State == core.WorkflowRunning && m.flowPhaseTask(),
 			Shells:     len(m.backgroundShells()),
 			Workflows:  m.runningRuns(),
+			LargeRun:   m.largeRun(),
 			Calls:      m.runningCalls(),
 			Ultracode:  m.opts.ultracodeOn(),
 			BgFocus:    m.bgFocus,

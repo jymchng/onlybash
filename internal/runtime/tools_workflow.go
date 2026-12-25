@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -227,6 +228,9 @@ func (e *EngineImpl) launchWorkflow(ctx context.Context, cfg *Config, outputs st
 		workflow: w, args: args, from: ctx, callID: toolCallIDFrom(ctx), before: before,
 		delegate: e.delegator.Delegate, over: cfg.scriptBudget,
 		info: ScriptInfo{RunID: core.NewID(runPrefix), Name: w.Name, File: w.File, Phases: w.Phases},
+	}
+	if !taskFlag(cfg, UltracodeKey) {
+		run.many = cmp.Or(workflowSizes[cfg.WorkflowSize], manyAgents)
 	}
 	if outputs != "" {
 		run.info.Script = run.kept.keepIn(filepath.Join(outputs, run.info.RunID), w.Source)

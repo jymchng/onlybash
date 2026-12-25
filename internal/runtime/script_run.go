@@ -37,6 +37,9 @@ type ScriptInfo struct {
 	// Tokens and CostUSD are what its agents used so far.
 	Tokens  int64   `json:"tokens,omitempty"`
 	CostUSD float64 `json:"cost_usd,omitempty"`
+	// Large: it has unusually many agents or will take many tokens. The client
+	// says so, as Claude Code does; nothing is stopped.
+	Large bool `json:"large,omitempty"`
 	// Result is what the script returned, Error why it failed; for one run
 	// only, as an agent's Prompt and Result.
 	Result string `json:"result,omitempty"`
@@ -88,6 +91,7 @@ type scriptRun struct {
 	sandbox.Executor // none: only Exec is called
 
 	workflow saved.Workflow
+	many     int // agents that make it large; 0 with ultracode, which wants large runs
 	args     json.RawMessage
 	delegate func(ctx context.Context, ref, prompt string) (string, error)
 	over     func(usd float64, tokens int64) error // the budget is used up
@@ -115,6 +119,7 @@ func (s *scriptRun) snapshot(whole bool) *ScriptInfo {
 	out.Agents = slices.Clone(s.info.Agents)
 	out.Phases = slices.Clone(s.info.Phases)
 	out.Resumable = s.again != nil && out.ResumedAs == "" && out.Error != ""
+	out.Large = s.large()
 	if whole {
 		out.SaveTo = &s.save
 	} else {
@@ -124,6 +129,24 @@ func (s *scriptRun) snapshot(whole bool) *ScriptInfo {
 		}
 	}
 	return &out
+}
+
+const (
+	manyAgents = 25
+	manyTokens = 1_500_000
+)
+
+// large: more agents than s.many are planned, or the tokens of those that
+// ended let expect more than manyTokens for all.
+func (s *scriptRun) large() bool {
+	ended := 0
+	for _, a := range s.info.Agents {
+		if a.EndedAt != nil {
+			ended++
+		}
+	}
+	all := len(s.info.Agents)
+	return s.many > 0 && (all > s.many || s.info.Tokens > manyTokens || ended > 0 && s.info.Tokens/int64(ended)*int64(all) > manyTokens)
 }
 
 // end stops the run because of why.
