@@ -166,7 +166,12 @@ type runState struct {
 	// stopReason is why the model's last reply ended.
 	stopReason string
 	// sent is the last request that was answered (aside.go).
-	sent      sentRequest
+	sent sentRequest
+	// firstReply is how long the first reply took, 0 before it.
+	firstReply time.Duration
+	// earlier are the answers after which background work that ended had the
+	// run go on.
+	earlier   []string
 	startedAt time.Time            // when the run began
 	watch     func() time.Duration // since then, for the completion's elapsed_ms
 	clock     func() time.Time
@@ -602,6 +607,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if cfg.Ended != nil {
 			st.sent = sentRequest{req: req, entries: tr.Len(), at: now(), cached: int64(resp.Usage.CacheRead) + int64(resp.Usage.CacheWrite)}
 		}
+		if st.firstReply == 0 && st.watch != nil {
+			st.firstReply = max(st.watch(), time.Millisecond)
+		}
 		replied := req.Model
 		if resp.ReasoningOff > 0 && !st.reasoningOff {
 			st.reasoningOff = true
@@ -673,16 +681,18 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// on rather than finish without it.
 			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
+				st.answered(text)
 				continue
 			}
 		}
-		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && cfg.Shells.WaitAgents(runCtx, cfg.Session.ID) {
+		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.waitAgents(runCtx, &cfg) {
 			// A run nobody wakes later (print mode, a subagent answering
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
 			// answer.
 			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, false); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
+				st.answered(text)
 				continue
 			}
 		}
@@ -1538,6 +1548,12 @@ func completionPayload(st *runState, output string) map[string]any {
 		// Clients time the turn from this, not from when they saw it.
 		data["elapsed_ms"] = st.watch().Milliseconds()
 	}
+	if st.firstReply > 0 {
+		data["ttft_ms"] = st.firstReply.Milliseconds()
+	}
+	if len(st.earlier) > 0 {
+		data["earlier_results"] = st.earlier
+	}
 	if st.endedByTool != "" {
 		data["ended_by_tool"] = st.endedByTool
 	}
@@ -1999,6 +2015,30 @@ func awaitsAgents(cfg *Config) bool {
 		return false
 	}
 	return cfg.Task.ParentTaskID != "" || cfg.Task.Metadata["await_background_agents"] == "true"
+}
+
+// waitingAfter is how long a run waits for background work before it says so.
+const waitingAfter = 5 * time.Second
+
+// waitAgents is Shells.WaitAgents, and tells a print-mode client of a wait
+// that takes long.
+func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config) bool {
+	if cfg.Task.ParentTaskID == "" {
+		told := time.AfterFunc(waitingAfter, func() {
+			if n := cfg.Shells.RunningAgents(cfg.Session.ID); n > 0 {
+				e.emit(cfg, "run.waiting", map[string]any{"count": n})
+			}
+		})
+		defer told.Stop()
+	}
+	return cfg.Shells.WaitAgents(ctx, cfg.Session.ID)
+}
+
+// answered keeps an answer that is not the run's last.
+func (st *runState) answered(text string) {
+	if strings.TrimSpace(text) != "" {
+		st.earlier = append(st.earlier, text)
+	}
 }
 
 // deliverUserMessages adds messages typed mid-turn to the transcript and

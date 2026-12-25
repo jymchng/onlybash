@@ -71,12 +71,13 @@ func TestTurnIsDescribedToAScript(t *testing.T) {
 		return slices.ContainsFunc(events, func(ev *core.Event) bool { return ev.Type == "task.completed" })
 	})
 	var about struct {
-		Tools, Agents []string
-		Commands      []string            `json:"slash_commands"`
-		Servers       []map[string]string `json:"mcp_servers"`
-		Skipped       []map[string]string `json:"mcp_server_errors"`
-		Plugins       []map[string]string
-		PluginErrors  []map[string]string `json:"plugin_errors"`
+		Tools, Agents, Skills []string
+		Style                 string              `json:"output_style"`
+		Commands              []string            `json:"slash_commands"`
+		Servers               []map[string]string `json:"mcp_servers"`
+		Skipped               []map[string]string `json:"mcp_server_errors"`
+		Plugins               []map[string]string
+		PluginErrors          []map[string]string `json:"plugin_errors"`
 	}
 	var end struct {
 		Models []core.SpendingGroup `json:"model_usage"`
@@ -84,6 +85,7 @@ func TestTurnIsDescribedToAScript(t *testing.T) {
 		Read   int64                `json:"cache_read_tokens"`
 		Write  int64                `json:"cache_write_tokens"`
 		Stop   string               `json:"stop_reason"`
+		First  int64                `json:"ttft_ms"`
 	}
 	refused := ""
 	for _, ev := range events {
@@ -107,6 +109,9 @@ func TestTurnIsDescribedToAScript(t *testing.T) {
 	if !slices.Contains(about.Tools, "bash") || !slices.Contains(about.Commands, "code-review") || !slices.Contains(about.Agents, "looker") {
 		t.Errorf("tools %v, commands %v, agents %v", about.Tools, about.Commands, about.Agents)
 	}
+	if !slices.Contains(about.Skills, "code-review") || about.Style != "default" { // card #P38
+		t.Errorf("skills %v, style %q", about.Skills, about.Style)
+	}
 	if len(about.Servers) != 1 || about.Servers[0]["name"] != "off" || about.Servers[0]["status"] != "disabled" ||
 		len(about.Skipped) != 1 || about.Skipped[0]["name"] != "bad" || about.Skipped[0]["type"] != "invalid_config" || about.Skipped[0]["message"] == "" {
 		t.Errorf("servers %v, skipped %v", about.Servers, about.Skipped)
@@ -119,12 +124,12 @@ func TestTurnIsDescribedToAScript(t *testing.T) {
 	}
 	// One request is the subagent's, the others are the turn's own.
 	own := int64(len(fake.Requests()) - 1)
-	if own < 3 || end.Input != own*1000 || end.Read != own*10 || end.Write != own*20 || end.Stop != "end_turn" {
+	if own < 3 || end.Input != own*1000 || end.Read != own*10 || end.Write != own*20 || end.Stop != "end_turn" || end.First < 1 {
 		t.Fatalf("end %+v", end)
 	}
 	var in int64
 	for _, g := range end.Models {
-		if g.Name != "fake-1" || g.CostUSD == nil {
+		if g.Name != "fake-1" || g.CostUSD == nil || g.ContextWindow != 0 { // nobody knows this one
 			t.Errorf("model %+v", g)
 		}
 		in += g.InputTokens

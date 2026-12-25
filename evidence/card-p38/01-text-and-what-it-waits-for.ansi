@@ -1,0 +1,34 @@
+$ onlybash -p 'look at the log' --permission-mode bypassPermissions
+Waiting for background work to finish: Count the log's lines
+It has 214 lines.
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

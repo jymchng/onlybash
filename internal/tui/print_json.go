@@ -97,9 +97,10 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		}
 		initSent = true
 		line := map[string]any{"type": "system", "subtype": "init", "session_id": sessionID,
-			"cwd": opts.Workspace, "model": opts.Model, "permissionMode": string(opts.Permission)}
+			"cwd": opts.Workspace, "model": opts.Model, "permissionMode": string(opts.Permission),
+			"output_style": "default", "onlybash_version": opts.Version}
 		maps.Copy(line, about)
-		for _, k := range []string{"tools", "mcp_servers", "slash_commands", "agents", "plugins"} {
+		for _, k := range []string{"tools", "mcp_servers", "slash_commands", "agents", "skills", "plugins"} {
 			if line[k] == nil { // none, or the turn failed before it had any
 				line[k] = []any{}
 			}
@@ -160,6 +161,15 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		case about != nil:
 			obj["terminal_reason"] = nil // it began, and nobody said why it ended
 		}
+		if isError {
+			obj["errors"] = []string{res}
+		} else {
+			for _, k := range []string{"ttft_ms", "earlier_results"} {
+				if v := data[k]; v != nil {
+					obj[k] = v
+				}
+			}
+		}
 		if so, ok := data["structured_output"]; ok {
 			obj["structured_output"] = so
 		}
@@ -176,6 +186,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 	}
 
 	var withheld withheldNote
+	var waiting waitingNote
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
@@ -195,6 +206,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			sessionID = ev.SessionID
 		}
 		withheld.see(opts, ev)
+		waiting.see(opts, ev)
 		if ev.Type == "subagent.started" {
 			flush()
 		}

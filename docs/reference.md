@@ -213,11 +213,11 @@ last of them. The names are those of Claude Code's Agent SDK. Each line has a
 
 | Line | Fields |
 | --- | --- |
-| `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`, also when the settings block it); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (skills and commands a prompt can start with); `agents`; `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
+| `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`, also when the settings block it); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (skills and commands a prompt can start with); `skills`; `agents`; `output_style`; `onlybash_version`; `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
 | `system`/`api_retry` | A model request waits to be sent again: `attempt`, `max_retries`, `retry_delay_ms`, `error_status` (`null` without an answer), `error` (`rate_limit`, `overloaded`, `server_error`, `authentication_failed`, `unknown`) |
 | `system`/`permission_denied` | A call was refused: `tool_name`, `tool_use_id`, `message` (what the model was told). Not for a refusal by a `PreToolUse` hook, and never with `--permission-prompt-tool` |
 | `system`/`hook_started`, `system`/`hook_response` | A hook began or ended: `hook_id`, `hook_name` (`Setup:init`, `PreToolUse:Bash`), `hook_event`; the second also `stdout`, `stderr`, `output` (both), `exit_code` and `outcome` (`success`, `error`, `cancelled`) |
-| `result`, the last one | `subtype`, `is_error`, `result`, `num_turns`, `duration_ms`, `duration_api_ms`, `stop_reason` (why the model's last reply ended), `terminal_reason` (why the run ended), `usage`, `modelUsage`, `total_cost_usd`, `permission_denials` (`tool_name`, `tool_use_id`, `tool_input`; every refused call, by a hook too) |
+| `result`, the last one | `subtype`, `is_error`, `result`, `num_turns`, `duration_ms`, `duration_api_ms`, `stop_reason` (why the model's last reply ended), `terminal_reason` (why the run ended), `usage`, `modelUsage`, `total_cost_usd`, `permission_denials` (`tool_name`, `tool_use_id`, `tool_input`; every refused call, by a hook too); after a success also `ttft_ms` (how long the first reply took) and [`earlier_results`](#answers-before-the-last-one); after a failure `errors`, a list with the text that is in `result` too |
 
 `usage` counts the conversation's own requests, with
 `cache_read_input_tokens` and `cache_creation_input_tokens`. `modelUsage` and
@@ -234,9 +234,16 @@ price.
 `null` when it is not known. `subtype` is `success`, `error_max_turns`,
 `error_max_budget_usd` or `error_during_execution`.
 
-Unlike Claude Code: `modelUsage` has no `contextWindow` and `maxOutputTokens`,
-which providers do not all tell; `slash_commands` leaves out built-in commands;
-and what a subagent was refused is in its own task, not in these lines.
+`contextWindow` in `modelUsage` is there when the provider's list of models, or
+Claude's own, says how large it is.
+
+The exit code is `0` when the run succeeded and not `0` when it failed, also when a
+skill or command could not build its prompt because a command in it failed.
+
+Unlike Claude Code: `modelUsage` has no `maxOutputTokens`, which providers do not
+all tell; `init` has `onlybash_version` where Claude Code has `claude_code_version`;
+a failed `result` line still has `result`; `slash_commands` leaves out built-in
+commands; and what a subagent was refused is in its own task, not in these lines.
 
 ```bash
 # Fail when a server did not load, or when anything was refused.
@@ -244,6 +251,21 @@ onlybash -p "…" --output-format stream-json --verbose > run.jsonl
 jq -e 'select(.subtype=="init") | all(.mcp_servers[]; .status=="connected")' run.jsonl
 jq -e 'select(.type=="result") | .permission_denials == []' run.jsonl
 ```
+
+#### Answers before the last one
+
+A run with `-p` waits for the subagents and workflows that it started in the
+background, and goes on when one ends. `result` is then only the last answer, often a
+short one; `earlier_results` lists those before it, oldest first, and is absent when
+there is none.
+
+```bash
+onlybash -p "…" --output-format json | jq -r '.earlier_results[]?, .result'
+```
+
+After five seconds of such a wait, a line on stderr names the work: `Waiting for
+background work to finish: Read the logs`. It is there only when stderr is a
+terminal, and with `json` and `stream-json` only when stdout is none.
 
 ## Slash commands
 
