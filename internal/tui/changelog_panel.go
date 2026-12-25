@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/changelog"
+	"github.com/jymchng/onlybash/internal/termtext"
 	updater "github.com/jymchng/onlybash/internal/update"
 )
 
@@ -184,6 +185,11 @@ func (v *changelogView) hint() string {
 		return "↑/↓ to select · enter to read · esc to clear"
 	}
 	return "↑/↓ to select · enter to read · esc to close"
+}
+
+// announcement is one of the setting companyAnnouncements.
+func announcement(st *styles, text string) string {
+	return "  " + st.yellow.Render("Announcement: ") + termtext.Printable(strings.ReplaceAll(strings.TrimSpace(text), "\n", " ")) + "\n\n"
 }
 
 // updateNotice is what the first start after an update says.

@@ -91,12 +91,12 @@ func TestLongFileIsLoadedWhole(t *testing.T) {
 	home, root := homeDir(t), realDir(t)
 	text := strings.Repeat("é line of rules\n", LargeFileChars/16)
 	writeFiles(t, root, map[string]string{"CLAUDE.md": text})
-	files := Load(t.Context(), []File{{root, "CLAUDE.md", "Project"}}, Imports{Dir: root})
+	files := Load(t.Context(), []File{{Root: root, Name: "CLAUDE.md", Scope: "Project"}}, Imports{Dir: root})
 	if len(files) != 1 || files[0].Text != text || files[0].Problem() != "" {
 		t.Fatalf("%d characters came as %d bytes: %s", LargeFileChars, len(files[0].Text), files[0].Problem())
 	}
 	writeFiles(t, root, map[string]string{"CLAUDE.md": text + "more", "AGENTS.md": strings.Repeat("x", MaxPromptBytes+1)})
-	files = Load(t.Context(), []File{{root, "CLAUDE.md", "Project"}, {root, "AGENTS.md", "Project"}}, Imports{Dir: root})
+	files = Load(t.Context(), []File{{Root: root, Name: "CLAUDE.md", Scope: "Project"}, {Root: root, Name: "AGENTS.md", Scope: "Project"}}, Imports{Dir: root})
 	if got := files[0].Problem(); !strings.HasPrefix(got, "large: 40004 characters") {
 		t.Errorf("large file: %q", got)
 	}

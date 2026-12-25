@@ -1,0 +1,7 @@
+$ onlybash -p "what are you told"
+In the prompt:
+
+nothing about language or attribution
+
+Company rule: yes. Rule of vendor: yes.
+
