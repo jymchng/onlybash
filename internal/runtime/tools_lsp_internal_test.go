@@ -30,9 +30,12 @@ func TestLanguageServerNeedsTrust(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// It is no language server, but it leaves a mark when it is started.
+	marker := filepath.Join(home, "started")
+	started := func() bool { _, err := os.Stat(marker); return err == nil }
 	cfg := &Config{
 		Workspace: dir, Rules: &PermissionRules{Deny: []string{"Read(no.x)"}},
-		Languages: &Languages{Manager: &lsp.Manager{}, Servers: []*lsp.Server{{Name: "x", Command: "no-such-language-server", Languages: map[string]string{".x": "x"}}}},
+		Languages: &Languages{Manager: &lsp.Manager{}, Servers: []*lsp.Server{{Name: "x", Command: "git", Args: []string{"init", "-q", marker}, Languages: map[string]string{".x": "x"}}}},
 	}
 	tool := NewEngine(Options{}).lspTool(cfg, &Workspace{Workspace: dir})
 	if !strings.HasSuffix(tool.schema.Description, ": .x") {
@@ -45,12 +48,22 @@ func TestLanguageServerNeedsTrust(t *testing.T) {
 			t.Errorf("%s: %s, want %q", path, got, want)
 		}
 	}
+	defer cfg.Languages.Manager.Close()
 	try("a.x", "onlybash trust")
+	if started() {
+		t.Error("a server started in a repository that nobody trusts")
+	}
 	q, err := config.AskAboutFolder(dir)
 	if err != nil || q == nil || q.Answer(true) != nil {
 		t.Fatal(q, err)
 	}
-	try("a.x", "Executable not found")
 	try("no.x", "denied by the rule")
+	if started() {
+		t.Error("a server started for a file that the agent may not read")
+	}
+	try("a.x", "stopped")
+	if !started() {
+		t.Error("the server does not start in a trusted repository, so this test shows nothing")
+	}
 	try("b.y", "no language server is installed")
 }
