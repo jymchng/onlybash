@@ -205,6 +205,8 @@ type Config struct {
 	// SetupMaintenance), SetupOnly ends the run after both.
 	Setup     string
 	SetupOnly bool
+	// SwitchTexts takes what PostModelSwitch hooks said since the last turn.
+	SwitchTexts func(context.Context) []string
 	// SetTitle names the session, as a SessionStart hook may.
 	SetTitle func(title string)
 	// DefaultPermission is the mode when neither the session nor the task

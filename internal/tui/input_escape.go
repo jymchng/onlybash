@@ -31,6 +31,9 @@ var (
 type escapeReader struct {
 	f       *os.File
 	pending []byte
+	// background takes the terminal's answers about its background, which are
+	// no keys. nil: they are dropped.
+	background chan bool
 }
 
 func newEscapeReader(f *os.File) *escapeReader { return &escapeReader{f: f} }
@@ -49,14 +52,48 @@ func (r *escapeReader) Read(p []byte) (int, error) {
 		n, err := r.f.Read(buf)
 		if n > 0 {
 			r.pending = append(r.pending, buf[:n]...)
-			break
-		}
-		if err != nil {
+			r.finishTail()
+			r.takeBackground()
+		} else if err != nil {
 			return 0, err
 		}
 	}
-	// Hold an incomplete sequence at the tail until the rest arrives, for a
-	// bounded time so a lone ESC (the Esc key) is never delayed for long.
+	cut := safeCut(r.pending, len(p))
+	if cut <= 0 {
+		// A single sequence is longer than p holds (a very long OSC/string
+		// report): deliver what fits rather than stall the caller forever.
+		cut = min(len(r.pending), len(p))
+	}
+	n := copy(p, r.pending[:cut])
+	r.pending = r.pending[n:]
+	return n, nil
+}
+
+// takeBackground takes the answers about the background out of what was read.
+func (r *escapeReader) takeBackground() {
+	for from := 0; ; {
+		i := bytes.Index(r.pending[from:], []byte("\x1b]11;"))
+		if i < 0 {
+			return
+		}
+		from += i
+		l, whole := escapeLen(r.pending[from:])
+		if !whole {
+			return
+		}
+		if light, ok := backgroundReply(r.pending[from : from+l]); ok {
+			select {
+			case r.background <- light:
+			default: // the last one was not read yet
+			}
+		}
+		r.pending = append(r.pending[:from:from], r.pending[from+l:]...)
+	}
+}
+
+// finishTail holds an incomplete sequence at the tail until the rest arrives, for a
+// bounded time so a lone ESC (the Esc key) is never delayed for long.
+func (r *escapeReader) finishTail() {
 	for {
 		wait, incomplete := incompleteEscapeTail(r.pending)
 		if !incomplete || !waitReadable(r.f.Fd(), wait) {
@@ -71,15 +108,6 @@ func (r *escapeReader) Read(p []byte) (int, error) {
 			break
 		}
 	}
-	cut := safeCut(r.pending, len(p))
-	if cut <= 0 {
-		// A single sequence is longer than p holds (a very long OSC/string
-		// report): deliver what fits rather than stall the caller forever.
-		cut = min(len(r.pending), len(p))
-	}
-	n := copy(p, r.pending[:cut])
-	r.pending = r.pending[n:]
-	return n, nil
 }
 
 // incompleteEscapeTail reports whether b ends with an ESC-started escape

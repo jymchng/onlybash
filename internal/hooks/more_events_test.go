@@ -120,3 +120,70 @@ func TestOlderApprovalDoesNotCoverLaterEvents(t *testing.T) {
 		}
 	}
 }
+
+// Card P20: the events around a turn, a task list and a change of model.
+func TestTurnEvents(t *testing.T) {
+	out := func(event, fields string) string {
+		return `echo '{"hookSpecificOutput":{"hookEventName":"` + event + `",` + fields + `}}'`
+	}
+	is := func(d Decision, reason string) func(Outcome) bool {
+		return func(o Outcome) bool { return o.Decision == d && o.Reason == reason }
+	}
+	text := func(want string) func(Outcome) bool {
+		return func(o Outcome) bool { return o.Decision == None && len(o.Context) == 1 && o.Context[0] == want }
+	}
+	for name, c := range map[string]struct {
+		event, matcher, kind, cmd string
+		runs                      bool
+		want                      func(Outcome) bool
+	}{
+		"batch context":    {PostToolBatch, "", "", out(PostToolBatch, `"additionalContext":"run the tests"`), true, text("run the tests")},
+		"batch exit 2":     {PostToolBatch, "", "", `echo enough >&2; exit 2`, true, is(Block, "enough")},
+		"batch continue":   {PostToolBatch, "", "", `echo '{"continue":false,"stopReason":"halt"}'`, true, is(Block, "halt")},
+		"task exit 2":      {TaskCreated, "", "", `echo no ticket >&2; exit 2`, true, is(Block, "no ticket")},
+		"task continue":    {TaskCompleted, "", "", `echo '{"continue":false}'`, true, is(None, "")},
+		"task decision":    {TaskCompleted, "", "", `echo '{"decision":"block","reason":"tests fail"}'`, true, is(Block, "tests fail")},
+		"interrupt":        {Interrupt, "user", "user", `echo x; exit 2`, true, is(None, "")},
+		"interrupt other":  {Interrupt, "system", "user", `true`, false, is(None, "")},
+		"switch deny":      {PreModelSwitch, "claude-opus-5", "claude-opus-5", out(PreModelSwitch, `"permissionDecision":"deny","permissionDecisionReason":"retired"`), true, is(Block, "retired")},
+		"switch ask":       {PreModelSwitch, ".*opus.*", "claude-opus-5", out(PreModelSwitch, `"permissionDecision":"ask","permissionDecisionReason":"sure?"`), true, is(Ask, "sure?")},
+		"switch exit 2":    {PreModelSwitch, "", "claude-opus-5", `echo no >&2; exit 2`, true, is(Block, "no")},
+		"switch exit 1":    {PreModelSwitch, "", "claude-opus-5", `exit 1`, true, is(None, "")},
+		"another model":    {PreModelSwitch, "claude-opus-5", "claude-sonnet-5", `exit 2`, false, is(None, "")},
+		"an unknown model": {PreModelSwitch, "claude-opus-5", "", `echo no >&2; exit 2`, true, is(Block, "no")},
+		"after, text":      {PostModelSwitch, "", "claude-opus-5", `echo delegate`, true, text("delegate")},
+		"after, exit 2":    {PostModelSwitch, "", "claude-opus-5", `echo no >&2; exit 2`, true, is(None, "")},
+		"after, decision":  {PostModelSwitch, "", "claude-opus-5", `echo '{"decision":"block","reason":"no"}'`, true, is(None, "")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			r := w.ready(hook(c.event, c.matcher, command(c.cmd)))
+			if got := r.Matches(c.event, c.kind, nil); got != c.runs {
+				t.Fatalf("runs: %v", got)
+			}
+			var l log
+			if o := r.Run(context.Background(), Request{Event: c.event, Kind: c.kind, Reason: "stop"}, l.emit); !c.want(o) {
+				t.Errorf("%+v %v", o, l.events)
+			}
+		})
+	}
+}
+
+// A PreModelSwitch hook that does not answer in time is a no.
+func TestModelSwitchTimeout(t *testing.T) {
+	w := newWorld(t)
+	var l log
+	r := w.ready(hook(PreModelSwitch, "", `"command":"sleep 20","timeout":0.2`))
+	if o := r.Run(context.Background(), Request{Event: PreModelSwitch}, l.emit); o.Decision != Block {
+		t.Errorf("%+v %v", o, l.events)
+	}
+}
+
+// An approval from before the events of card P20 does not cover them.
+func TestApprovalBeforeTurnEvents(t *testing.T) {
+	for _, event := range []string{PostToolBatch, Interrupt, PreModelSwitch, PostModelSwitch, TaskCreated, TaskCompleted} {
+		if v := eventVersion(event); v != 6 {
+			t.Errorf("%s: %d", event, v)
+		}
+	}
+}

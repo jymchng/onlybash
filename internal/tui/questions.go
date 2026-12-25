@@ -389,7 +389,7 @@ func (m *model) declineQuestions() tea.Cmd {
 		defer cancel()
 		err := c.DecideApproval(ctx, id, core.ApprovalDenied, "user")
 		if taskID != "" {
-			_ = c.CancelTask(ctx, taskID)
+			_ = c.Interrupt(ctx, taskID, "permission_denied")
 		}
 		return questionAnsweredMsg{declined: true, err: err}
 	}

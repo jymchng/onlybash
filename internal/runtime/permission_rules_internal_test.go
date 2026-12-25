@@ -1,10 +1,13 @@
 package runtime
 
 import (
+	"os"
 	"path/filepath"
 	goruntime "runtime"
 	"strings"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/config"
 )
 
 // Claude Code's rule forms match as documented.
@@ -53,6 +56,80 @@ func TestPermissionRuleMatching(t *testing.T) {
 	for p, want := range map[string]ruleDecision{"/proj/a/b.key": ruleDeny, "/etc/passwd": ruleDeny, "/proj/a.txt": ruleNone} {
 		if got, _ := r.decide("read", native(p), root); got != want {
 			t.Errorf("read %s = %v, want %v", p, got, want)
+		}
+	}
+}
+
+// A "!" path rule carves files out of the rules before it, as documented for
+// Claude Code, and never more than that.
+func TestCarvedOutPaths(t *testing.T) {
+	root := t.TempDir()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, c := range []struct {
+		name  string
+		rules []string
+		file  string
+		want  ruleDecision
+	}{
+		{"left out", []string{"Read(*.env)", "Read(!sample.env)"}, "sample.env", ruleNone},
+		{"at any depth", []string{"Read(*.env)", "Read(!sample.env)"}, "a/b/sample.env", ruleNone},
+		{"with ./", []string{"Read(./*.env)", "Read(!./sample.env)"}, "sample.env", ruleNone},
+		{"another file", []string{"Read(*.env)", "Read(!sample.env)"}, "prod.env", ruleDeny},
+		{"two of them", []string{"Read(*.env)", "Read(!a.env)", "Read(!b.env)"}, "b.env", ruleNone},
+		{"listed first", []string{"Read(!sample.env)", "Read(*.env)"}, "sample.env", ruleDeny},
+		{"a later rule", []string{"Read(*.env)", "Read(!sample.env)", "Read(sample.*)"}, "sample.env", ruleDeny},
+		{"another tool", []string{"Read(*.env)", "Edit(!sample.env)"}, "sample.env", ruleDeny},
+		{"a rule from the project's root", []string{"Read(/*.env)", "Read(!sample.env)"}, "sample.env", ruleDeny},
+		{"a rule for home", []string{"Read(~/notes/*)", "Read(!~/notes/a)"}, filepath.Join(home, "notes", "a"), ruleDeny},
+		{"a whole folder", []string{"Read(secrets/**)", "Read(!secrets/public/**)"}, "secrets/public/a", ruleDeny},
+		{"a folder by name", []string{"Read(secrets)", "Read(!secrets/a)"}, "secrets/a", ruleDeny},
+		{"a folder by pattern", []string{"Read(*.d)", "Read(!conf.d/a.d)"}, "conf.d/a.d", ruleDeny},
+		{"only its folder", []string{"Read(*.env)", "Read(!public)"}, "public/a.env", ruleDeny},
+		{"what is in a folder", []string{"Read(*.env)", "Read(!public/**)"}, "public/a.env", ruleNone},
+		{"every file", []string{"Read(*)", "Read(!a)"}, "a", ruleDeny},
+		{"nothing before it", []string{"Read(!a)"}, "a", ruleNone},
+	} {
+		file := c.file
+		if !filepath.IsAbs(file) {
+			file = filepath.Join(root, filepath.FromSlash(file))
+		}
+		for _, list := range []ruleDecision{ruleDeny, ruleAsk} {
+			r, want := &PermissionRules{Deny: config.CarveOut(c.rules)}, c.want
+			if list == ruleAsk {
+				if r = (&PermissionRules{Ask: r.Deny}); want == ruleDeny {
+					want = ruleAsk
+				}
+			}
+			for tool, detail := range map[string]string{"read": file, "bash": "cat '" + filepath.ToSlash(file) + "'"} {
+				if c.name == "every file" && tool == "bash" {
+					continue // Read(*) is about the tool only
+				}
+				if got, rule := r.decide(tool, detail, root); got != want || strings.Contains(rule, "\x00") {
+					t.Errorf("%s, %s: %v by %q, want %v", c.name, tool, got, rule, want)
+				}
+			}
+		}
+	}
+	if got, _ := (&PermissionRules{Allow: []string{"Edit(!a)"}}).decide("edit", "a", root); got != ruleNone {
+		t.Errorf("an allow rule with ! allows: %v", got)
+	}
+}
+
+// A link that is carved out does not open the file it leads to.
+func TestCarvedOutLink(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "prod.env"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("prod.env", filepath.Join(root, "sample.env")); err != nil {
+		t.Skip(err)
+	}
+	r := &PermissionRules{Deny: config.CarveOut([]string{"Read(*.env)", "Read(!sample.env)"})}
+	for tool, detail := range map[string]string{"read": filepath.Join(root, "sample.env"), "bash": "cat sample.env"} {
+		if got, _ := r.decide(tool, detail, root); got != ruleDeny {
+			t.Errorf("%s: %v", tool, got)
 		}
 	}
 }

@@ -251,6 +251,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	exec.onChange = func(n api.Notification) { apiSrv.PublishNotification(n) }
 	apiSrv.SetTaskExecutor(exec.Run)
 	apiSrv.SetTaskCanceller(exec.Cancel)
+	apiSrv.Interrupted = exec.Interrupted
+	apiSrv.SetModelSwitchHooks(exec)
 	apiSrv.TaskActive = exec.active
 	apiSrv.FlushSpending = s.ledger.flush
 	apiSrv.ActiveTasks = exec.Active

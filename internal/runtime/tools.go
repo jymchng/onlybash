@@ -299,7 +299,7 @@ func objectSchema(properties map[string]any, required ...string) map[string]any 
 var builtinNames = map[string]bool{
 	"bash": true, "read": true, viewImageName: true, "write": true, "edit": true, "transcript": true, "todo_write": true,
 	"auto_memory": true, "task": true, "send_message": true, "spawn_session": true, "session_status": true,
-	"exit_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
+	"exit_plan_mode": true, "enter_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
 	mcpToolName: true, resourcesName: true,
 	"task_create": true, "task_get": true, "task_list": true, "task_update": true,
@@ -319,7 +319,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	r.register(e.transcriptTool(cfg, tr))
 	r.register(e.todoTool(cfg, ws))
 	if cfg.Team != nil {
-		registerTeam(r, cfg.Team)
+		e.registerTeam(r, cfg, ws)
 	}
 	if cfg.AutoMemory != nil {
 		r.register(e.autoMemoryTool(cfg))
@@ -337,6 +337,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	if cfg.Ask != nil && cfg.ModeCeiling == "" {
 		// Under a mode ceiling, leaving plan mode is not the model's call.
 		r.register(e.exitPlanModeTool(cfg))
+		if !isSubagent(cfg) || cfg.Fork != nil { // a copy has its conversation's tools, for the cache
+			r.register(e.enterPlanModeTool(cfg))
+		}
 	}
 	if !cfg.NoWeb {
 		// ONLYBASH_DISABLE_WEB_FETCH is Claude Code's

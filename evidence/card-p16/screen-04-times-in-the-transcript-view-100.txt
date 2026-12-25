@@ -1,0 +1,30 @@
+❯ run: sleep 3
+
+                                                                     2026-12-25 12:33 AM · standin-1
+● Bash(sleep 3)
+  ⎿  (No output)
+
+                                                                     2026-12-25 12:33 AM · standin-1
+● The command said:
+  {"duration_ms":3003,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","time
+  d_out":false}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys
+
