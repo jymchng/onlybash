@@ -1,0 +1,32 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-1634-ge913f747-dirty · standin-1
+/data/workspace/wt/tmp-p33/w/proj
+
+❯ run: head ~/.ssh/* ~/.aws/*
+
+● Bash(head ~/.ssh/* ~/.aws/*)
+  ⎿  ==> /data/workspace/wt/tmp-p33/w/home/.ssh/id_test <==
+     STAND-IN-KEY
+
+     ==> /data/workspace/wt/tmp-p33/w/home/.ssh/id_test.pub <==
+     public-half
+
+     ==> /data/workspace/wt/tmp-p33/w/home/.aws/credentials <==
+     STAND-IN-LOGIN
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":395,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"==\u003e
+  /data/workspace/wt/tmp-p33/w/home/.ssh/id_test \u003c==\nSTAND-IN-KEY\n\n==\u003e
+  /data/workspace/wt/
+
+✻ Brewed for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

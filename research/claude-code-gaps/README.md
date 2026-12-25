@@ -49,6 +49,7 @@ In order of worth. The first twelve are written as cards.
 | 25 | "Idle compaction": a conversation over 200,000 tokens is summarized before its one-hour cache expires (settings-reference) | **Missing, costs money**, but only with a one-hour cache, which is not the default with an API key (C) | seldom | M |
 | 26 | An AGENTS.md is read only when there is no CLAUDE.md (memory) | **Different.** Both are read (C) | seldom | S |
 | 27 | Output styles, `/output-style` (output-styles) | **Missing**, rejected in the [earlier study](../claude-code-features/README.md), issue #39 (T) | seldom | M |
+| 28 | The sandbox hides `~/.ssh`, `~/.aws` and other logins by default (sandbox-reference) | **Built** (card P33), see [sandbox-logins.md](sandbox-logins.md) | where the sandbox is on, safety | S |
 
 ## The same
 

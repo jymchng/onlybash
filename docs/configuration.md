@@ -2011,8 +2011,10 @@ executor writes and reaches (PRD-060). It is off by default.
   "filesystem": {                     // absolute paths or ~/…, no patterns
     "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod"],
     "denyWrite": [],
-    "denyRead": ["~/.ssh"]
-  }
+    "denyRead": ["~/.netrc"],
+    "allowRead": ["~/.aws"]           // opens a login that is hidden by default
+  },
+  "credentials": {"preset": "standard"} // standard: hide the usual logins | none
 }
 ```
 
@@ -2021,7 +2023,7 @@ executor writes and reaches (PRD-060). It is off by default.
 | Workspace, `--add-dir`, `additionalDirectories`, `allowWrite` | read | write |
 | `/tmp`, `$TMPDIR` (not if your home folder is in it), `/dev/null` and similar | write | write |
 | `.git/hooks`, `.git/config`, `.onlybash` (not its `worktrees`), `denyWrite` | read | read |
-| `denyRead`, OnlyBash's keys and tokens | hidden | hidden |
+| [Logins](#hidden-logins), `denyRead`, OnlyBash's keys and tokens | hidden | hidden |
 | Everything else | read | read |
 
 * The most specific path wins. `.onlybash`, `.git/hooks` and `.git/config` are
@@ -2045,14 +2047,15 @@ executor writes and reaches (PRD-060). It is off by default.
 * **Who can set it.** User and managed settings only. A project's `sandbox` is
   not used (`onlybash config` says so), and a project
   cannot turn the network on. A user can make a managed sandbox stricter, not
-  looser; a managed `allowWrite` replaces the user's.
+  looser; a managed `allowWrite` replaces the user's. Logins hidden by default are
+  the exception: see [below](#hidden-logins).
 * **Where it applies.** Local runs and their subagents, in every permission
   mode, bypass included. Docker, MCP servers and commands you type yourself are not affected.
 * Claude Code's `sandbox` object, which has no `mode`, counts when it says
-  `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`
-  and `denyRead` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
+  `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`,
+  `denyRead` and `allowRead` and `credentials.preset` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
   and `autoAllowBashIfSandboxed` are `allowUnsandboxed` and `autoAllow` (off unless
-  set). What it has besides, such as `network.allowedDomains`, is named at the start:
+  set). What it has besides, such as `network.allowedDomains` and `credentials.files`, is named at the start:
   sandboxed commands have no network unless `sandboxNetwork` is on.
 * `failIfUnavailable` says what happens where there is no sandbox. `true`: OnlyBash
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
@@ -2070,7 +2073,8 @@ executor writes and reaches (PRD-060). It is off by default.
   `sandboxNetwork`.
 * `"backend": "landlock"` is for systems without unprivileged user namespaces.
   It does **not** protect `.git` and `.onlybash`, and refuses `protectGit:
-  "all"`, `denyWrite`, `denyRead` and network on. It is never chosen for you.
+  "all"`, `denyWrite`, `denyRead` and network on, and commands can read the
+  logins below. It is never chosen for you.
 
 Expect some friction: build caches need `allowWrite`; `git config` and `git push
 -u` fail because they write `.git/config`; with `protectGit: "all"` so do `git
@@ -2083,6 +2087,40 @@ onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, ret
 onlybash sandbox --mode read-only -- make
 onlybash doctor                             # backend, Landlock ABI and whether it works
 ```
+
+### Hidden logins
+
+While the sandbox is on, commands and the agent's file tools cannot read the places
+where programs usually keep keys and sign-ins. They are Claude Code's:
+
+| Login | Hidden |
+| --- | --- |
+| SSH | `~/.ssh`, except `known_hosts`, `allowed_signers` and up to 100 `*.pub` files |
+| AWS, Azure, Okta, GnuPG | `~/.aws`, `~/.azure`, `~/.okta`, `~/.gnupg` |
+| Google Cloud | `~/.config/gcloud` |
+| Vault, Terraform | `~/.vault-token`, `~/.terraform.d/credentials.tfrc.json`, `~/.terraformrc` |
+| Claude Code | `~/.claude/.credentials.json` |
+
+* **To open one**, name it in `filesystem.allowRead`: `"~/.aws"`, or only
+  `"~/.aws/config"`. A folder above (`"~/"`) opens none. `"credentials": {"preset":
+  "none"}` opens them all. Every sandboxed command can then read them.
+* `allowRead` also opens a path inside a folder that `denyRead` hides. For the same
+  path `denyRead` wins. OnlyBash's own keys stay hidden whatever it says.
+* **git over SSH** needs the network on and your key: put the key file, and
+  `~/.ssh/config` if you have one, in `allowRead`, or let the agent ask to run that
+  command outside. A sandboxed command cannot use an ssh agent: its socket is
+  hidden, as every other.
+* **Not hidden**, because everyday commands use them: the logins of npm, the GitHub
+  CLI, git over HTTPS, Docker and Kubernetes, and whatever is kept elsewhere. Add
+  those to `denyRead`.
+* A login is readable where you start OnlyBash in its folder or let commands write
+  to it. Inside your workspace it may not be a symbolic link: a command could move it.
+* **Managed settings.** You can open what is hidden by default, except that a managed
+  `preset: "standard"` is final, and with a managed `denyRead` only the managed
+  `allowRead` counts. A project's settings and `--settings` cannot open anything that
+  your own keep hidden.
+* With [`/sandbox`](tui.md) these keys count from your settings too, if the object
+  there has a `mode` (`"off"` will do).
 
 ### Leaving the sandbox
 
@@ -2139,6 +2177,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
 | `disableBundledSkills` | the same: none of the [skills that come with OnlyBash](skills-and-mcp.md#bundled-code-review-and-security-review) |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
+| `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | the same, from your settings and the managed ones ([Hidden logins](#hidden-logins)) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `disabledMcpServers` | other servers that are off, by name: `/mcp disable` writes it |

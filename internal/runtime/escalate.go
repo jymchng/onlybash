@@ -26,6 +26,8 @@ type SandboxInfo struct {
 	// ReadOnlyRepo is the repository the workspace is a subfolder of, when
 	// commands cannot commit to it; empty otherwise.
 	ReadOnlyRepo string
+	// LoginsHidden: ~/.ssh and its like cannot be read.
+	LoginsHidden bool
 	// AllowUnsandboxed offers the model the unsandboxed argument.
 	AllowUnsandboxed bool
 	// AutoAllow lets commands that stay inside run without a prompt.
@@ -61,6 +63,9 @@ func addUnsandboxedSchema(props map[string]any, s *SandboxInfo) {
 	network := "have no network access"
 	if s.Network {
 		network = "may use the network"
+	}
+	if s.LoginsHidden {
+		network += ", and do not see logins such as ~/.ssh and ~/.aws"
 	}
 	props["unsandboxed"] = map[string]any{
 		"type":        "boolean",

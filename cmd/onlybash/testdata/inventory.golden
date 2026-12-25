@@ -302,7 +302,10 @@ settings:
   sandbox.allowUnsandboxed
   sandbox.autoAllow
   sandbox.backend
+  sandbox.credentials.preset
   sandbox.failIfUnavailable
+  sandbox.filesystem.allowRead[]
+  sandbox.filesystem.allowRead[].
   sandbox.filesystem.allowWrite[]
   sandbox.filesystem.allowWrite[].
   sandbox.filesystem.denyRead[]

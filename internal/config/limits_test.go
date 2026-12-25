@@ -97,10 +97,10 @@ func TestBundledSkillsOff(t *testing.T) {
 // settings; without failIfUnavailable commands run where there is none.
 func TestSandboxEnabled(t *testing.T) {
 	abs := filepath.ToSlash(t.TempDir())
-	limitsHome(t, `{"sandbox":{"enabled":true,"allowUnsandboxedCommands":false,"filesystem":{"denyRead":["~/.ssh/**","//`+strings.TrimPrefix(abs, "/")+`"],"allowWrite":["/","./x"]}}}`, "", "")
+	limitsHome(t, `{"sandbox":{"enabled":true,"allowUnsandboxedCommands":false,"filesystem":{"denyRead":["~/.ssh/**","//`+strings.TrimPrefix(abs, "/")+`"],"allowWrite":["/","./x"],"allowRead":[".","~/.aws"]},"credentials":{"preset":"none","files":[]}}}`, "", "")
 	s, err := SandboxSetting()
 	if err != nil || s.ModeName() != "workspace-write" || !s.MayBeMissing() || s.UnsandboxedAllowed() || s.AutoAllowed() ||
-		s.Filesystem.DenyRead[0] != "~/.ssh" || len(s.Filesystem.AllowWrite) != 0 {
+		s.Filesystem.DenyRead[0] != "~/.ssh" || len(s.Filesystem.AllowWrite) != 0 || len(s.Filesystem.AllowRead) != 1 || s.HidesLogins() {
 		t.Fatalf("%+v %v", s, err)
 	}
 	for settings, want := range map[string][3]string{ // mode, may be missing, user and managed

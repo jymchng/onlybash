@@ -275,6 +275,8 @@ func (s *SandboxSettings) looserThan(want *SandboxSettings) bool {
 		s.ProtectGit == "all" && want.ProtectGit == "hooks" ||
 		off(s.AllowUnsandboxed) && want.AllowUnsandboxed != nil && *want.AllowUnsandboxed ||
 		!s.AutoAllowed() && want.AutoAllow != nil && *want.AutoAllow ||
+		s.HidesLogins() && !want.HidesLogins() ||
+		slices.ContainsFunc(want.Filesystem.AllowRead, func(p string) bool { return !slices.Contains(s.Filesystem.AllowRead, p) }) ||
 		slices.ContainsFunc(want.Filesystem.AllowWrite, func(p string) bool { return !slices.Contains(s.Filesystem.AllowWrite, p) })
 }
 
@@ -304,6 +306,7 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 		}
 		out.Filesystem.DenyWrite = appendNew(slices.Clone(f.Filesystem.DenyWrite), s.Filesystem.DenyWrite...)
 		out.Filesystem.DenyRead = appendNew(slices.Clone(f.Filesystem.DenyRead), s.Filesystem.DenyRead...)
+		out.opens(f, s)
 		return &out
 	}
 	out := *s
@@ -323,6 +326,9 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 	}
 	out.Filesystem.DenyWrite = appendNew(slices.Clone(s.Filesystem.DenyWrite), f.Filesystem.DenyWrite...)
 	out.Filesystem.DenyRead = appendNew(slices.Clone(s.Filesystem.DenyRead), f.Filesystem.DenyRead...)
+	if f.Credentials.Preset == presetStandard {
+		out.Credentials.Preset = presetStandard
+	}
 	return &out
 }
 

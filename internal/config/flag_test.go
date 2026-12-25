@@ -332,13 +332,15 @@ func TestSettingsFlagSandbox(t *testing.T) {
 		`{"mode":"off"}`: false,
 		`{"mode":"workspace-write","allowUnsandboxed":true}`:                   false,
 		`{"mode":"workspace-write","filesystem":{"allowWrite":["/srv/data"]}}`: false,
+		`{"mode":"workspace-write","filesystem":{"allowRead":["/srv/data"]}}`:  false,
+		`{"mode":"workspace-write","credentials":{"preset":"none"}}`:           false,
 	} {
 		flag := parseFlag(t, `{"sandbox":`+text+`}`)
 		if err := FlagProblem(flag); (err == nil) != ok {
 			t.Errorf("%s: %v", text, err)
 		}
 		s, err := SandboxSetting(flag)
-		if err != nil || !s.On() || s.UnsandboxedAllowed() || len(s.Filesystem.AllowWrite) > 0 {
+		if err != nil || !s.On() || s.UnsandboxedAllowed() || len(s.Filesystem.AllowWrite)+len(s.Filesystem.AllowRead) > 0 || !s.HidesLogins() {
 			t.Errorf("%s: %+v %v", text, s, err)
 		}
 	}

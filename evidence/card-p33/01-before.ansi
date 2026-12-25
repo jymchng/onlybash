@@ -1,0 +1,32 @@
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.107-1634-ge913f747-dirty[0m[38;5;245m · standin-1
+/data/workspace/wt/tmp-p33/w/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: head ~/.ssh/* ~/.aws/* [49m
+
+[38;5;205m● [39mBash[38;5;245m(head ~/.ssh/* ~/.aws/*)[39m
+  [38;5;245m⎿ [39m [38;5;245m==> /data/workspace/wt/tmp-p33/w/home/.ssh/id_test <==[39m
+     [38;5;245mSTAND-IN-KEY[39m
+
+     [38;5;245m==> /data/workspace/wt/tmp-p33/w/home/.ssh/id_test.pub <==[39m
+     [38;5;245mpublic-half[39m
+
+     [38;5;245m==> /data/workspace/wt/tmp-p33/w/home/.aws/credentials <==[39m
+     [38;5;245mSTAND-IN-LOGIN[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":395,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"==\u003e
+  /data/workspace/wt/tmp-p33/w/home/.ssh/id_test \u003c==\nSTAND-IN-KEY\n\n==\u003e
+  /data/workspace/wt/
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+
