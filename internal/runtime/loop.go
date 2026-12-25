@@ -311,12 +311,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 	}
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
+		e.setup(runCtx, &cfg)
 		start := e.sessionStart(runCtx, &cfg, st)
 		if cfg.SwitchTexts != nil {
 			start += hookBlock(hookNotes(st.ws, hooks.PostModelSwitch, cfg.SwitchTexts(runCtx)))
 		}
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		if cfg.SetupOnly {
+			return e.answerAlone(st, "")
 		}
 		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
 		by := errPromptBlocked
@@ -340,7 +344,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
 	}
-	if cfg.Reply != "" {
+	if cfg.Reply != "" || cfg.SetupOnly {
 		return e.answerAlone(st, cfg.Reply)
 	}
 	var prompt string
@@ -939,6 +943,11 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 			prompt += "\nThe user wants the result in a set format: when the task is done, call " + structuredToolName + " with the result as its parameters. That call ends the run.\n"
 		}
 		if ap := strings.TrimSpace(cfg.Task.Metadata["append_system_prompt"]); ap != "" {
+			prompt += "\n" + ap + "\n"
+		}
+		// --append-subagent-system-prompt; a copy of the conversation keeps
+		// the conversation's own prompt.
+		if ap := strings.TrimSpace(cfg.Task.Metadata[SubagentPromptKey]); ap != "" && cfg.Fork == nil && cfg.Task.Metadata["delegated"] == "true" {
 			prompt += "\n" + ap + "\n"
 		}
 	}

@@ -39,6 +39,8 @@ type (
 )
 
 // statusState is what the status line keeps between the runs of its command.
+// The copies of the model share it (TestModelCopySize): only the update loop
+// touches it, and what statusChanged compares is in the model itself.
 type statusState struct {
 	run, change, timer int
 	cancel             context.CancelFunc // ends the run that is under way
@@ -47,7 +49,6 @@ type statusState struct {
 	pr                 map[string]any
 	prAt               time.Time
 	last               map[string]float64 // the last answer's tokens
-	requests           int
 }
 
 // statusGit is what git says about the folder. It is asked once.
@@ -125,7 +126,7 @@ func (m *model) statusInput(cwd string) map[string]any {
 	if style, _, here := m.activeStyle(); here {
 		session["output_style"] = map[string]any{"name": style}
 	}
-	if m.status.requests > 0 {
+	if m.statusRequests > 0 {
 		session["prompt_cache"] = m.statusCache()
 	}
 	return session
@@ -133,7 +134,7 @@ func (m *model) statusInput(cwd string) map[string]any {
 
 func (m *model) statusCache() map[string]any {
 	total, cached := m.promptIn+m.promptCacheRead+m.promptCacheWrite, m.promptCacheRead+m.promptCacheWrite
-	c := map[string]any{"caching_observed": cached > 0, "requests": m.status.requests, "cache_write_tokens": m.promptCacheWrite,
+	c := map[string]any{"caching_observed": cached > 0, "requests": m.statusRequests, "cache_write_tokens": m.promptCacheWrite,
 		"hit_ratio": nil, "warm": false, "expires_at": nil}
 	if total > 0 {
 		c["hit_ratio"] = float64(m.promptCacheRead) / float64(total)
@@ -150,12 +151,13 @@ func (m *model) statusCache() map[string]any {
 }
 
 // noteUsage keeps a context.usage event for the status line.
-func (s *statusState) noteUsage(data map[string]any) {
-	s.last = map[string]float64{}
-	s.requests++
+func (m *model) noteUsage(data map[string]any) {
+	last := map[string]float64{}
+	m.statusRequests++
 	for _, k := range []string{"input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "context_window"} {
-		s.last[k], _ = data[k].(float64)
+		last[k], _ = data[k].(float64)
 	}
+	m.status.last = last
 }
 
 // refreshStatusLine runs the statusLine command now, as Claude Code does: the
@@ -230,7 +232,8 @@ func (m *model) statusAtStart() tea.Cmd {
 	if m.opts.StatusLine.Command == "" {
 		return nil
 	}
-	return func() tea.Msg { return statusDueMsg{m.status.change} }
+	due := statusDueMsg{m.status.change}
+	return func() tea.Msg { return due }
 }
 
 // statusTimer waits for the next run of refreshInterval, if one is set.
@@ -251,7 +254,7 @@ func statusInterval(seconds float64) time.Duration {
 
 // statusChanged looks after each update whether the status line is due.
 func (m *model) statusChanged(was *model) tea.Cmd {
-	if m.opts.StatusLine.Command == "" || m.opts.Permission == was.opts.Permission && m.ctxUsed == was.ctxUsed && m.status.requests == was.status.requests &&
+	if m.opts.StatusLine.Command == "" || m.opts.Permission == was.opts.Permission && m.ctxUsed == was.ctxUsed && m.statusRequests == was.statusRequests &&
 		m.sessTurns == was.sessTurns && m.sessionID == was.sessionID && m.opts.SessionTitle == was.opts.SessionTitle && m.opts.Model == was.opts.Model &&
 		m.opts.Effort == was.opts.Effort && m.opts.NoThinking == was.opts.NoThinking && m.width == was.width {
 		return nil

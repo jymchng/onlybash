@@ -93,7 +93,6 @@ type model struct {
 	styles  *styles
 	width   int
 	height  int
-	plain   bool
 
 	input   promptInput
 	history []string // committed transcript blocks
@@ -116,7 +115,6 @@ type model struct {
 	// openAgentQuestion).
 	answeredApprovals map[string]bool
 
-	running    bool
 	taskID     string
 	started    time.Time
 	tools      int
@@ -136,7 +134,6 @@ type model struct {
 	// are through; hooksOf is the event whose hooks the turn waits for.
 	startSource string
 	startedAs   string // the last one sent, to say again when Esc stops its hooks
-	used        bool
 	ending      chan struct{}
 	hooksOf     string
 	exitArmed   time.Time // first ctrl+c on an idle prompt; see exitWindow
@@ -149,12 +146,11 @@ type model struct {
 	// permOut are the mode changes the server has not confirmed (the first is
 	// on its way); permGen counts the changes seen here, so that an answer
 	// from before one is not shown after it (view_permission.go).
-	permOut     []permissionPush
-	permWas     core.PermissionMode // before the first of permOut
-	permGen     int
-	viewPermSet bool
-	stream      *client.EventStream
-	cancel      context.CancelFunc
+	permOut []permissionPush
+	permWas core.PermissionMode // before the first of permOut
+	permGen int
+	stream  *client.EventStream
+	cancel  context.CancelFunc
 	// streamSeq is the last stored event sequence rendered in this turn;
 	// a reconnect resumes after it.
 	streamSeq int64
@@ -165,21 +161,13 @@ type model struct {
 	reconnectRow int
 	// notes is the long-lived /v1/events/stream subscription (PRD-002); nil
 	// until opened, and pushOff when the server does not support it.
-	notes             *client.NotificationStream
-	notesOff          bool
-	noteStart         time.Time
-	notePending       bool
-	notePerm          bool // the mode of the session on screen may have changed
-	noteDirtyTasks    bool
-	noteDirtySessions bool
-	noteDebounceArmed bool
-	err               error
-	showHelp          bool
+	notes     *client.NotificationStream
+	noteStart time.Time
+	err       error
 
 	// Slash command menu state.
 	menuOpen       bool
 	menuSel        int
-	mentionOpen    bool
 	mentionSel     int
 	knownAgents    []agentSummary
 	agentDefs      []agentdefs.Definition // agents defined in files
@@ -190,7 +178,6 @@ type model struct {
 	// Agent UX state (see subagentview.go).
 	rootTasks   []string          // main-conversation task ids, oldest first
 	agentNames  map[string]string // agent id → name cache
-	panelFocus  bool              // the agent panel owns ↑/↓/enter/x/esc
 	panelSel    int               // selected panel row (0 = main)
 	panelSelKey string            // task id of the selected row ("" = main)
 	viewKey     string            // task id (or session:<id>) on screen; "" = main
@@ -207,15 +194,10 @@ type model struct {
 	shells         []client.Shell  // the session's shells, last poll
 	shellSeen      map[string]bool // ended shells already announced
 	sessionNotices map[string]bool // notices of other sessions already drawn
-	shellPollArmed bool
-	bg             *bgSheet // the Background dialog, when open
-	bgFocus        bool     // ↓ focused the footer's shell count
-	fgShell        string   // tool call id of the foreground bash the turn waits on
-	toast          string   // a passing notice above the prompt
+	bg             *bgSheet        // the Background dialog, when open
+	fgShell        string          // tool call id of the foreground bash the turn waits on
+	toast          string          // a passing notice above the prompt
 	toastUntil     time.Time
-	autoTurn       bool       // the running turn was started by a shell's end
-	serverWakes    bool       // the server starts those turns itself (PRD-065)
-	agentWake      bool       // a background agent finished: tell the main agent
 	goal           *goalState // /goal, while set
 	flow           *flowState // /goal-max: the session's run, while followed
 	// Shared goals (goal_shared.go): clientID names this terminal as a
@@ -260,9 +242,6 @@ type model struct {
 	lastPlan    string          // the agent's latest plan (exit_plan_mode), for /plan
 	askCalls    map[string]bool // ask_user_question and exit_plan_mode call ids (no tool row: the dialog and its answer show instead)
 	provider    string          // the agent's provider, as /model shows it
-	polling     bool            // an agentPollMsg tick is scheduled
-	loading     bool            // a tree fetch is in flight
-	hubLoading  bool            // a hub fetch is in flight (one at a time)
 	queued      []string
 	// Consecutive tool calls fold into groups (tool_groups.go); ctrl+o
 	// expands them when a group is newer than any agent row.
@@ -270,7 +249,6 @@ type model struct {
 	toolGroupSeq   int
 	toolActsByCall map[string]*toolGroupAct
 	toolRun        toolRun
-	expandTools    bool
 	// inputHistory is what was typed before in this project (↑/↓);
 	// histPos is the entry shown (-1: none), histDraft the input it
 	// replaced. See input_history.go.
@@ -281,22 +259,12 @@ type model struct {
 	// that it has not read yet; they show with the queue.
 	posted        []postedMsg
 	postSeq       int
-	steerPending  bool // ctrl+x ctrl+s pressed before the turn's ids were known
-	compacting    bool
-	chordX        bool // ctrl+x pressed, awaiting the second key
 	chordAt       time.Time
-	escAt         time.Time // esc with nothing to stop: a second one clears or rewinds
-	todosHidden   bool      // ctrl+t
-	todosPinned   bool
+	escAt         time.Time    // esc with nothing to stop: a second one clears or rewinds
 	undo          []draftState // ctrl+_
-	undone        bool
-	undoTyping    bool
-	kills         []string // deleted text, for ctrl+y and alt+y
+	kills         []string     // deleted text, for ctrl+y and alt+y
 	yankAt        int
-	yanked        bool            // the last key was one of them
-	turnBlocked   bool            // auto mode blocked something this turn
 	stopped       *core.AutoBlock // offered above the input after such a turn
-	counting      bool            // a countdownMsg is on its way
 	stopRequested map[string]bool
 	files         []string
 	repos         []string       // git repositories @ can mention (workspace, children, add-dirs)
@@ -306,14 +274,11 @@ type model struct {
 	errTimes      map[int]time.Time
 	transcript    *transcriptView // ctrl+o
 	todos         []todoItem      // the agent's todo list (todo.updated), drawn above the composer
-	teamList      bool            // todos is the list shared with the agents (team_tasks.go)
-	idleOpen      bool            // the panel shows every idle teammate
 	commandStart  time.Time
 	agents        int       // live session count for the footer badge
 	remoteAgents  int       // of those, sessions on other hosts
 	remoteHost    string    // their host, when they share one
 	styleShown    [2]string // the row "Output style" of the open sheet
-	stashedShell  bool
 	stashedDraft  []string
 	stashCursor   int
 	pasteHead     []string       // prompt rows above the row being edited
@@ -322,46 +287,41 @@ type model struct {
 	pasteSeq      int            // last N given to a paste token this session
 	sessionID     string         // conversation session, reused across turns
 	pendingTitle  string         // /rename before the session existed
-	titleAuto     bool           // the title is not one the person gave
 	// /clear (clear_cmd.go): conv counts the conversations of this terminal,
 	// so late answers for one it left are dropped; convSince is when this one
 	// was opened; previous is the one /clear left; modelFrom is the one whose
 	// /model choice the next one takes over; parked is what is shown of the
 	// agents of conversations left.
-	conv         int
-	convSince    time.Time
-	previous     string
-	modelFrom    string
-	parked       map[string]parkedAgents
-	answers      []string       // each turn's final answer, for /copy
-	ctxUsed      int            // context tokens of the last model call, for /context
-	answered     *lastAnswer    // what /model and /effort would cost (switch_cost.go)
-	switchAsk    *switchAsk     // the question about it
-	ctxLimit     int            // the autocompact threshold it is measured against
-	ctxParts     map[string]int // estimated tokens by category, for /context
-	saidCut      string         // the last warning about cut instructions
-	imports      []importRow    // what the last run's instruction files imported, for /context
-	statusText   string         // the statusLine command's last output
-	status       statusState
-	progressBar  bool // the terminal shows progress; progressOn is what it shows
-	progressOn   bool
-	background   chan bool         // the terminal's answers: a light background
-	notify       *notifier         // terminal notifications (PRD-072)
-	outChars     int               // model output this turn, for the working line's ↓ tokens
-	keymap       map[string]string // keybindings.json (keyFile.keys)
-	chordKey     string            // the first key of a chord bound there
-	chordKeyAt   time.Time
-	backgrounded *BackgroundedError // set by /background; Run returns it
-	moved        *MovedError        // set by /cd; Run returns it
-	moving       bool               // /cd asks, or is about to leave: nothing is sent
-	skillList    []skills.Skill     // this project's skills (extensions.go)
-	toldReplaced map[string]bool    // builtins whose replacement by the project was said (runSkill)
-	skillCmds    []slashCommand     // their slash-menu rows
-	mcpStatus    []mcp.Status       // MCP servers, as last fetched
-	shellMode    bool               // "!" typed on an empty prompt; see shell.go
-	shellRunning bool               // a shell-mode command is running
-	shellCancel  context.CancelFunc // stops it
-	ctxPercent   int                // context used, as a share of the auto-compact threshold
+	conv           int
+	convSince      time.Time
+	previous       string
+	modelFrom      string
+	parked         map[string]parkedAgents
+	answers        []string       // each turn's final answer, for /copy
+	ctxUsed        int            // context tokens of the last model call, for /context
+	answered       *lastAnswer    // what /model and /effort would cost (switch_cost.go)
+	switchAsk      *switchAsk     // the question about it
+	ctxLimit       int            // the autocompact threshold it is measured against
+	ctxParts       map[string]int // estimated tokens by category, for /context
+	saidCut        string         // the last warning about cut instructions
+	imports        []importRow    // what the last run's instruction files imported, for /context
+	statusText     string         // the statusLine command's last output
+	status         *statusState
+	statusRequests int               // answers of the model, for the status line
+	background     chan bool         // the terminal's answers: a light background
+	notify         *notifier         // terminal notifications (PRD-072)
+	outChars       int               // model output this turn, for the working line's ↓ tokens
+	keymap         map[string]string // keybindings.json (keyFile.keys)
+	chordKey       string            // the first key of a chord bound there
+	chordKeyAt     time.Time
+	backgrounded   *BackgroundedError // set by /background; Run returns it
+	moved          *MovedError        // set by /cd; Run returns it
+	skillList      []skills.Skill     // this project's skills (extensions.go)
+	toldReplaced   map[string]bool    // builtins whose replacement by the project was said (runSkill)
+	skillCmds      []slashCommand     // their slash-menu rows
+	mcpStatus      []mcp.Status       // MCP servers, as last fetched
+	shellCancel    context.CancelFunc // stops it
+	ctxPercent     int                // context used, as a share of the auto-compact threshold
 	// promptIn, promptCacheRead and promptCacheWrite sum the prompt tokens
 	// of this session's requests by how the provider billed them (PRD-044).
 	promptIn, promptCacheRead, promptCacheWrite int64
@@ -390,13 +350,56 @@ type model struct {
 
 	// Animation state: the glyph advances on a timer while the display verb
 	// persists for a few seconds, matching the captured reference.
-	animFrame     int
-	verb          string
-	animScheduled bool
-	tip           string
-	tipStart      time.Time
+	animFrame int
+	verb      string
+	tip       string
+	tipStart  time.Time
 
 	*provenance // what in the prompt was not typed
+
+	// Side by side, so that eight take the room of one (TestModelCopySize).
+	plain             bool
+	running           bool
+	used              bool
+	viewPermSet       bool
+	notesOff          bool
+	notePending       bool
+	notePerm          bool // the mode of the session on screen may have changed
+	noteDirtyTasks    bool
+	noteDirtySessions bool
+	noteDebounceArmed bool
+	showHelp          bool
+	mentionOpen       bool
+	panelFocus        bool // the agent panel owns ↑/↓/enter/x/esc
+	shellPollArmed    bool
+	bgFocus           bool // ↓ focused the footer's shell count
+	autoTurn          bool // the running turn was started by a shell's end
+	serverWakes       bool // the server starts those turns itself (PRD-065)
+	agentWake         bool // a background agent finished: tell the main agent
+	polling           bool // an agentPollMsg tick is scheduled
+	loading           bool // a tree fetch is in flight
+	hubLoading        bool // a hub fetch is in flight (one at a time)
+	expandTools       bool
+	steerPending      bool // ctrl+x ctrl+s pressed before the turn's ids were known
+	compacting        bool
+	chordX            bool // ctrl+x pressed, awaiting the second key
+	todosHidden       bool // ctrl+t
+	todosPinned       bool
+	undone            bool
+	undoTyping        bool
+	yanked            bool // the last key was one of them
+	turnBlocked       bool // auto mode blocked something this turn
+	counting          bool // a countdownMsg is on its way
+	teamList          bool // todos is the list shared with the agents (team_tasks.go)
+	idleOpen          bool // the panel shows every idle teammate
+	stashedShell      bool
+	titleAuto         bool // the title is not one the person gave
+	progressBar       bool // the terminal shows progress; progressOn is what it shows
+	progressOn        bool
+	moving            bool // /cd asks, or is about to leave: nothing is sent
+	shellMode         bool // "!" typed on an empty prompt; see shell.go
+	shellRunning      bool // a shell-mode command is running
+	animScheduled     bool
 }
 
 // newModel builds the initial model.
@@ -423,6 +426,7 @@ func (m *model) setUp(o *Options) {
 	m.provenance = &provenance{}
 	m.mentionCache = &mentionFileCache{n: -1}
 	m.notify = &notifier{}
+	m.status = &statusState{}
 	m.metrics = &viewMetrics{}
 	m.rc = &renderCache{}
 	m.launched = time.Now()
@@ -460,7 +464,7 @@ func (m *model) setUp(o *Options) {
 	m.tip = WorkingTips[0]
 	m.tipStart = now
 
-	if f, err := readKeybindings(); err == nil {
+	if f, err := readKeybindings(); err == nil && !o.SafeMode {
 		m.keymap = f.keys
 	}
 	m.histPos = -1
@@ -2683,7 +2687,7 @@ func (m *model) readContext(ev *core.Event) {
 		m.answered = nil // the summary is a new, short prompt
 	case "context.usage":
 		m.noteAnswer(ev)
-		m.status.noteUsage(ev.Data)
+		m.noteUsage(ev.Data)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).
 		in, _ := ev.Data["input_tokens"].(float64)
 		read, _ := ev.Data["cache_read_tokens"].(float64)
