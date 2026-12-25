@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -118,6 +119,36 @@ func (r *Runner) SessionEnv() string {
 		return ""
 	}
 	return aroundEnv(code.String())
+}
+
+var (
+	assigned  = lazyregexp.New(`(?m)(?:^|[;&{(])[ \t]*(?:export[ \t]+|declare -x[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)=("[^"\n]*"|'[^'\n]*'|[^\s;&]*)|(?:^|[;&{(])[ \t]*unset[ \t]+([A-Za-z_][A-Za-z0-9_]*)`)
+	toldOfEnv sync.Map // what leftOut has said, by file
+)
+
+// leftOut names the variables in a hook's file that it cannot change, the
+// first time it writes them. A full list of the environment, which has them as
+// they are, is no reason to say so.
+func (r *Runner) leftOut(file string) string {
+	if file == "" {
+		return ""
+	}
+	var names []string
+	for _, m := range assigned.FindAllStringSubmatch(string(readSome(file, envMost)), -1) {
+		name := m[1] + m[3]
+		if m[1] != "" && strings.Trim(m[2], `"'`) == os.Getenv(name) || !slices.Contains(envKept, name) || slices.Contains(names, name) {
+			continue
+		}
+		names = append(names, name)
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	said := strings.Join(names, ", ")
+	if before, ok := toldOfEnv.Swap(file, said); ok && before == said {
+		return ""
+	}
+	return said + " in CLAUDE_ENV_FILE is left out: a hook cannot change it"
 }
 
 // readSome is a file of at most n bytes, else nil.

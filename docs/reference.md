@@ -328,7 +328,7 @@ note that nothing was run for it.
 | `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one |
 | `/subtask <task>` | Give a task to a [subagent that has this conversation](tui.md#fork-and-subtask); its answer comes back here |
 | `/output-style [style]` | List the [output styles](output-styles.md), or switch to one from the next message on; saved as `outputStyle` in the project's `settings.local.json`. Also with `-p` |
-| `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |
+| `/diff` | The changed files with their counts; `enter` opens one, `ctrl+x b` changes what they are compared with. See [The changes](tui.md#the-changes-diff) |
 | `/search [text]` | Search the conversation |
 | `/code-review [level] [--fix] [--comment] [--include-nits] [--include-pre-existing] [--max-findings N] [--stack] [target]` (`/review`) | Review the branch's changes, a pull request, branch, commit, range or path for bugs ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/security-review [target]` | The same for security holes ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |

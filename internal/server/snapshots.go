@@ -7,6 +7,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -238,6 +239,30 @@ func (r *rewinder) RewindInfo(ctx context.Context, sessionID string) (*api.Rewin
 		out.Prompts = append(out.Prompts, p)
 	}
 	return out, nil
+}
+
+// Diff implements api.Rewinder.
+func (r *rewinder) Diff(ctx context.Context, sessionID, taskID string) (*api.SessionDiff, error) {
+	session, err := r.srv.Store.GetSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	turns, err := r.srv.snapshots.Turns(sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if off := r.filesOff(ctx, session, turns); off != "" {
+		return &api.SessionDiff{Reason: off}, nil
+	}
+	patch, cut, err := r.srv.snapshots.Patch(ctx, sessionID, taskID)
+	var no *snapshot.UnavailableError
+	if errors.As(err, &no) {
+		return &api.SessionDiff{Reason: no.Reason}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &api.SessionDiff{Patch: strings.ToValidUTF8(patch, "\uFFFD"), Cut: cut}, nil
 }
 
 func clipRunes(s string, n int) string {

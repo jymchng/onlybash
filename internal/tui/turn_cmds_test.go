@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -98,37 +97,6 @@ func TestSideAnswerReplacesPending(t *testing.T) {
 	out := stripANSI(strings.Join(next.(model).history, ""))
 	if strings.Contains(out, "asking aside") || strings.Index(out, "⎿  4") > strings.Index(out, "later line") {
 		t.Fatalf("answer not in place:\n%s", out)
-	}
-}
-
-func TestDiffCommand(t *testing.T) {
-	dir := t.TempDir()
-	t.Chdir(dir)
-	m := newModel(plainOpts())
-	m.width = 100
-	m.diffCommand()
-	if !strings.Contains(stripANSI(strings.Join(m.history, "")), "Not a git repository") {
-		t.Fatal("outside git")
-	}
-	run := func(args ...string) {
-		cmd := exec.Command("git", args...)
-		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v %s", args, err, out)
-		}
-	}
-	run("init", "-q")
-	os.WriteFile("a.txt", []byte("one\n"), 0o644)
-	run("add", "a.txt")
-	run("commit", "-qm", "init")
-	os.WriteFile("a.txt", []byte("two\n"), 0o644)
-	os.WriteFile("new.txt", []byte("x\n"), 0o644)
-	m.diffCommand()
-	out := stripANSI(strings.Join(m.history, ""))
-	for _, want := range []string{"a.txt | 2", "Untracked: new.txt", "+two"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("missing %q:\n%s", want, out)
-		}
 	}
 }
 

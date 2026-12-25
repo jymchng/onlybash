@@ -2726,7 +2726,7 @@ direnv export bash >> "$CLAUDE_ENV_FILE"
 `declare -x` and `$'…'`, as bash and direnv print them, work with any `/bin/sh`. What several hooks write runs in the order `Setup`, `SessionStart`, `CwdChanged`, `FileChanged`, and as they are configured. A hook that runs
 again replaces what it wrote before (for `FileChanged`: about the same file), and what a hook wrote
 counts only while it is approved. `/cd` ends what `CwdChanged` and `FileChanged` hooks wrote. The code cannot change `HOME`, the folder a command starts in, or
-where OnlyBash keeps its files. Over 64 KiB together, the rest is left out. PowerShell hooks get no such file.
+where OnlyBash keeps its files; a line under the prompt names such a variable the first time. Over 64 KiB together, the rest is left out. PowerShell hooks get no such file.
 A command that names a file, such as `cat .envrc`, is approved with what the file holds, so it stops running when
 the file changes; `direnv export bash >> "$CLAUDE_ENV_FILE"` names none.
 
