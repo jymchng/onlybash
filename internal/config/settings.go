@@ -90,6 +90,8 @@ type Settings struct {
 	// SubagentWorktrees gives each subagent its own git worktree of the
 	// project (default on, when the project is a git repository).
 	SubagentWorktrees *bool `json:"subagentWorktrees,omitempty"`
+	// Worktree says how git worktrees are made, as in Claude Code.
+	Worktree *WorktreeSettings `json:"worktree,omitempty"`
 	// AgentDefinitions offers agents described in Markdown files as
 	// subagents (default on, PRD-066). User and managed scope only.
 	AgentDefinitions *bool `json:"agentDefinitions,omitempty"`
@@ -857,6 +859,9 @@ func (s *Settings) merge(o *Settings) {
 	if o.SubagentWorktrees != nil {
 		s.SubagentWorktrees = o.SubagentWorktrees
 	}
+	if o.Worktree != nil && o.Worktree.BaseRef != "" {
+		s.Worktree = &WorktreeSettings{BaseRef: o.Worktree.BaseRef}
+	}
 	if o.SandboxNetwork != nil {
 		s.SandboxNetwork = o.SandboxNetwork
 	}
@@ -1402,6 +1407,37 @@ func FileSnapshotsEnabled(projectDir string, flag ...*Settings) bool {
 		}
 	}
 	return on
+}
+
+// WorktreeSettings is settings "worktree".
+type WorktreeSettings struct {
+	// BaseRef is where a new worktree starts: "fresh", the remote's default
+	// branch, or "head", the current commit. Without it --worktree and
+	// enter_worktree start fresh and subagents from the current commit.
+	BaseRef string `json:"baseRef,omitempty"`
+}
+
+// The values of worktree.baseRef.
+const (
+	WorktreeFresh = "fresh"
+	WorktreeHead  = "head"
+)
+
+// WorktreeBase is worktree.baseRef for a project, "" when no file says it.
+func WorktreeBase(projectDir string, flag ...*Settings) string {
+	paths := []string{SettingsPath()}
+	if projectDir != "" {
+		shared, local := projectSettingsPaths(projectDir)
+		paths = append(paths, shared, local)
+	}
+	base := ""
+	for _, p := range withFlag(append(paths, ManagedSettingsPath()), flag) {
+		s, err := readLayerOr(p, flag, readLayer)
+		if err == nil && s.Worktree != nil && (s.Worktree.BaseRef == WorktreeFresh || s.Worktree.BaseRef == WorktreeHead) {
+			base = s.Worktree.BaseRef
+		}
+	}
+	return base
 }
 
 // Comment is a "$comment" value: a string, or an array of strings for a
