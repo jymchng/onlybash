@@ -101,6 +101,17 @@ func typedNames(task *core.Task, list []skills.Skill, servers []*mcp.Live) []str
 	return names
 }
 
+// skillNames are the skills that the person or the model can use.
+func skillNames(task *core.Task, list []skills.Skill) []string {
+	names := []string{}
+	for i := range list {
+		if task.Metadata["disable_skills"] != "true" && list[i].Enabled() {
+			names = append(names, list[i].Name)
+		}
+	}
+	return names
+}
+
 func definitionNames(defs []agentdefs.Definition) []string {
 	names := make([]string, len(defs))
 	for i := range defs {

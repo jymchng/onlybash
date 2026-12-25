@@ -656,7 +656,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		PromptCache:       promptCachePolicy(flag),
 		Prompt:            task.Input,
 		Execution:         task.Execution,
-		Events:            s.withModelUsage(task, tally, e.eventSink(ctx, task, session, hold)),
+		Events:            s.withModelUsage(task, tally, func(m string) int { return s.providers.contextWindow(context.WithoutCancel(ctx), agent.Provider, m) }, e.eventSink(ctx, task, session, hold)),
 		Skills:            runSkills,
 		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),
@@ -744,7 +744,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	defs := e.agentDefs(task).Definitions
 	cfg.TaskAgents = agentdefs.List(defs)
 	if about != nil {
-		about["slash_commands"], about["agents"] = typedNames(task, runSkills, live), definitionNames(defs)
+		about["slash_commands"], about["agents"], about["skills"] = typedNames(task, runSkills, live), definitionNames(defs), skillNames(task, runSkills)
 		cfg.About = about
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
@@ -763,6 +763,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	cfg.AutoCompactTokens = config.CompactAt(cfg.AutoCompactTokens, cfg.ContextWindow)
 	e.outputStyle(ctx, task, session, &cfg)
+	if about != nil && cfg.OutputStyle != nil {
+		about["output_style"] = cfg.OutputStyle.Name
+	}
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
 	}
