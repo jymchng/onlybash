@@ -40,6 +40,9 @@ func TestSheetsNeedNoMouse(t *testing.T) {
 		"permPanel":   func(m *model) { m.openPermissions() },
 		"transcript":  func(m *model) { m.openTranscript() },
 		"rewindPanel": func(m *model) { m.rewindPanel = &rewindSheet{plan: &snapshot.Result{}} },
+		"diff": func(m *model) {
+			m.diff = &diffPanel{turn: -1, repos: []string{"/shop", "/api"}, base: diffUncommitted, turns: []diffTurn{{task: "tsk_1", text: "one"}}, files: []diffFile{{path: "a.go", add: 1}, {path: "b.go", del: 1}}}
+		},
 		"login": func(m *model) {
 			// The site is not asked here: login_test.go has the rest of its keys.
 			ctx, cancel := context.WithCancel(context.Background())

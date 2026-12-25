@@ -27,6 +27,7 @@ GET /v1/sessions
 GET /v1/sessions/{session_id}
 GET /v1/sessions/{session_id}/blocks
 GET /v1/sessions/{session_id}/checkpoints
+GET /v1/sessions/{session_id}/diff
 GET /v1/sessions/{session_id}/rewind
 GET /v1/sessions/{session_id}/shells
 GET /v1/sessions/{session_id}/team-tasks
