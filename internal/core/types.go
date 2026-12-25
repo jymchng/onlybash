@@ -641,6 +641,14 @@ type Question struct {
 // AnswerOpenLink is the answer that opens Question.URL.
 const AnswerOpenLink = "Open the link"
 
+// ActionMCPSignIn is the Question.Action that asks whether to sign in to the
+// MCP server From. The client that gets AnswerSignIn signs in, in the person's
+// browser, and sends the answer when that has worked.
+const (
+	ActionMCPSignIn = "mcp_sign_in"
+	AnswerSignIn    = "Sign in (opens your browser)"
+)
+
 // Question kinds.
 const (
 	QuestionPermission = "permission"

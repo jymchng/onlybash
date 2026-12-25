@@ -795,6 +795,12 @@ registration), `"scopes": ["read", "write"]`, and `"authorizeUrl"`,
 `"tokenUrl"`, `"registrationUrl"` to override discovery for a server whose
 metadata is missing.
 
+**During a call.** When a server refuses a call because the sign-in has ended, the
+conversation in your terminal asks you: it names the server and its address. Only after
+your yes does your browser open, and once you are done there the call goes out once more.
+A server can bring this question once an hour, whatever you answer; until then the call
+fails and names the command. So it does with `-p`, in subagents and in the background.
+
 **Headless.** On a machine without a browser (`onlybash mcp login --paste
 NAME`), OnlyBash prints the authorization URL; open it on any device, sign in,
 and paste back the address the browser was redirected to. The code and state

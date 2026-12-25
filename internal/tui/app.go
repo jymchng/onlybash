@@ -1900,12 +1900,16 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		cmd := m.applyLogin(msg)
 		return m, cmd
 
+	case callSignInMsg:
+		m.applyCallSignIn(msg)
+		return m, nil
+
 	case mcpAuthMsg:
 		if m.mcpPanel != nil {
 			m.mcpPanel.loading, m.mcpPanel.busy = false, ""
 			if msg.err != nil {
 				// Loading again would wipe the reason before it is read.
-				m.mcpPanel.err = mcpAuthErrText(msg)
+				m.mcpPanel.err = mcpAuthErrText(msg, " Choose Sign in to try again.")
 				return m, nil
 			} else {
 				verb := "Signed out of"

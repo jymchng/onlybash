@@ -365,6 +365,9 @@ func (m *model) submitAnswers() tea.Cmd {
 	if c == nil {
 		return nil
 	}
+	if q := &s.questions[0]; asksSignIn(q) && s.answer(0) == core.AnswerSignIn {
+		return m.signInForCall(q, id, answers)
+	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -442,7 +445,11 @@ func (m *model) renderQuestionSheet(width int) string {
 	// Tab bar.
 	ask, ofServer := st.bold.Render("Ask"), s.questions[0].Kind == core.QuestionServer
 	if ofServer {
-		ask = st.yellow.Render("MCP server " + shownText(s.questions[0].From) + " asks")
+		ask = "MCP server " + shownText(s.questions[0].From) + " asks"
+		if asksSignIn(&s.questions[0]) {
+			ask = "MCP server " + shownText(s.questions[0].From) + " needs you to sign in"
+		}
+		ask = st.yellow.Render(ask)
 		if s.agent != "" {
 			ask += st.dim.Render(" · ") + st.cyan.Render("@"+shownText(s.agent))
 		}
@@ -694,6 +701,9 @@ func renderAnswered(st *styles, qs []core.Question, answers map[string]string, w
 	}
 	if len(qs) == 1 && qs[0].Kind == core.QuestionPlan && strings.HasPrefix(answers[qs[0].Question], "Yes") {
 		return st.accent.Render("●") + " User approved OnlyBash's plan " + st.dim.Render("("+answers[qs[0].Question]+")") + "\n\n"
+	}
+	if asksSignIn(&qs[0]) {
+		return "" // what follows says it
 	}
 	b.WriteString(st.accent.Render("●") + " Answered " + whoAsked(qs) + ":\n")
 	for i, q := range qs {
