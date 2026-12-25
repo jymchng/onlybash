@@ -120,6 +120,9 @@ func Limits(files bool, sources []string) (out []string) {
 			if s.RequiredMinimumVersion != "" {
 				s.limits = append(s.limits, "requiredMinimumVersion")
 			}
+			if s.ClaudeMd != "" {
+				s.limits = append(s.limits, "claudeMd")
+			}
 		}
 		sort.Strings(s.limits)
 		for _, k := range s.limits {

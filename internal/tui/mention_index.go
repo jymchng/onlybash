@@ -31,14 +31,16 @@ func mentionFileLimit() int {
 // workspaceFiles lists the files and directories an operator can mention, as
 // workspace-relative slash paths (directories end in "/"), at most limit of
 // them, shallower paths kept first when the tree is larger.
-func workspaceFiles(root string, limit int) []string {
+func workspaceFiles(root string, limit int, ignored bool) []string {
 	if root == "" || limit <= 0 {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	files, ok := filelist.Git(ctx, root)
-	if !ok {
+	if ignored { // respectGitignore: false
+		files = filelist.All(ctx, root, limit*2)
+	} else if !ok {
 		files = filelist.Walk(context.Background(), root, limit*2, 0)
 	}
 	if len(files) > limit {

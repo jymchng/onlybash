@@ -62,6 +62,8 @@ type Options struct {
 	Effort                        string   // --effort, or /effort: reasoning effort for each turn
 	MCPConfig                     string   // --mcp-config: JSON object of extra MCP servers
 	PluginDirs                    []string // --plugin-dir: absolute plugin folders for this conversation
+	FileSuggestion                string   // the command of fileSuggestion
+	Announcements                 []string // companyAnnouncements
 	Betas                         string   // --betas: beta features for the model requests
 	AppendSubagentPrompt          string   // --append-subagent-system-prompt
 	Setup                         string   // --init, --maintenance: the trigger of the Setup hooks
@@ -151,6 +153,7 @@ type Options struct {
 	StrictMCPConfig      bool // --strict-mcp-config: only the MCPConfig servers
 	Bare                 bool // --bare: minimal mode
 	RequireHooks         bool // --require-hooks: fail unless every configured hook can run
+	MentionIgnored       bool // respectGitignore: false
 	SafeMode             bool // --safe-mode: the person's own additions stay off
 	SetupOnly            bool // --init-only: run the hooks, then end
 	HookEvents           bool // --include-hook-events

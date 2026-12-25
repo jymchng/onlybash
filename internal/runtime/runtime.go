@@ -124,6 +124,10 @@ type Config struct {
 	// skills came with; without it no command in them runs. NoSkillCommands
 	// (settings "disableSkillShellExecution") runs none in any skill.
 	ProjectTrusted, NoSkillCommands bool
+	// Writing is what the settings language and attribution tell the model.
+	Writing string
+	// BashOutput is the setting bashOutputMaxChars; 0: the budget of any tool.
+	BashOutput int
 	// MemoryFiles supply durable user and project instructions.
 	MemoryFiles []memory.File
 	// MemoryImports says what those may import with @path.

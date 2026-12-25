@@ -19,6 +19,11 @@ With `-p`, the prompt argument comes first and piped text follows on a new line.
 conversation with no tools; neither joins the conversation. `/branch`
 continues in a copy of the conversation and names the original to resume.
 `/statusline <command>` sets the status line: see [Status line](#status-line).
+The setting `fileSuggestion` lists the files after `@` with a command of yours: it gets
+`{"query": "src/ma"}` on stdin, in the project's folder, and prints one path a line; the
+first 15 are offered, in its order. It has five seconds, and one runs at a time.
+`"respectGitignore": false` keeps OnlyBash's own list and adds the files that
+`.gitignore` names.
 `/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
 and, when already on, shows the latest plan the agent proposed. `/color`
 colours the prompt bar for this session. `/tasks` lists background shells
@@ -994,9 +999,12 @@ ask which ones there are and to delete one. The tool is `reminder`; the rule nam
 - The footer shows the time of the next one: `loop 10:21`, or `reminder 10:21`.
 - `Esc` on an empty prompt ends a loop that waits and sets its own pace. One with an
   interval ends when you ask the model to delete it, or with `onlybash schedule rm ID`.
-- They run only while the conversation is open in a terminal or works in the
-  background, and between turns. What was due meanwhile is not made up for. They go on
-  when you resume the conversation.
+- They run only while the conversation is open in a terminal, or listed in the agents
+  hub as one in the background, and between turns. Once you close the terminal or use
+  `/stop`, nothing more runs. What was due meanwhile is not made up for.
+- When you resume the conversation, those with an interval go on, and a reminder whose
+  time has not come yet still comes. A loop that sets its own pace is over if its next
+  turn was due while the conversation was closed.
 - A turn that one starts has the permissions of the conversation. It starts only
   skills that the model may start itself.
 - A conversation has at most 50, and a repeating one ends after 30 days.
