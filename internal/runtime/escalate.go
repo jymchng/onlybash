@@ -163,6 +163,9 @@ func (e *EngineImpl) permitUnsandboxed(ctx context.Context, cfg *Config, command
 	own, ownRule := cfg.Rules.decide(unsandboxedAction, command, cfg.Workspace)
 	mode := effectiveMode(cfg)
 	critical := criticalRemoval(cfg, command) // no rule approves one (PRD-075)
+	if critical == "" {
+		critical = keysInCommand(command, cfg.Workspace)
+	}
 	ruled := bash == ruleAsk || own == ruleAsk || hookedRule(ctx, ruleNone) == ruleAsk
 	switch {
 	case bash == ruleDeny:
@@ -210,7 +213,7 @@ func (e *EngineImpl) permitCommand(ctx context.Context, cfg *Config, command str
 		return false, r
 	}
 	sensitive := commandSensitive(cfg, command, network, ws.Workspace)
-	if cfg.Sandbox != nil && cfg.Sandbox.AutoAllow && !cfg.careful && criticalRemoval(cfg, command) == "" {
+	if cfg.Sandbox != nil && cfg.Sandbox.AutoAllow && !cfg.careful && criticalRemoval(cfg, command) == "" && keysInCommand(command, cfg.Workspace) == "" {
 		mode := effectiveMode(cfg)
 		readOnly = mode == core.PermPlan
 		decision, _ := cfg.Rules.decide("bash", command, cfg.Workspace)
