@@ -176,10 +176,17 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		meta[k] = v
 	}
 	workspace := dir
+	sessID := firstNonEmpty(how.sessionID, core.NewID(core.PrefixSession))
 	var wtPath string
 	if isolation == "worktree" {
 		id := strings.ToLower(taskID)
-		w, werr := addWorktree(ctx, dir, "session-"+id[len(id)-8:])
+		of := &core.Task{ID: taskID, SessionID: sessID, Metadata: meta}
+		in := &core.Session{ID: sessID, Title: strings.TrimSpace(req.Name), Model: req.Model}
+		w, werr := sp.exec.makeWorktree(ctx, of, in, dir, "session-"+id[len(id)-8:], ownBranch("session-"+id[len(id)-8:]), func(_ string, data map[string]any) {
+			if msg, _ := data["message"].(string); msg != "" { // no turn to tell it in yet
+				slog.Warn(msg, "event", data["event"], "session_id", sessID)
+			}
+		})
 		if werr != nil {
 			return nil, errs.Errorf("isolation worktree: %w", werr)
 		}
@@ -192,7 +199,6 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		workspace, wtPath = w.Dir, w.Path
 	}
 
-	sessID := firstNonEmpty(how.sessionID, core.NewID(core.PrefixSession))
 	name := strings.TrimSpace(req.Name)
 	var origin *core.SpawnOrigin
 	if how.origin != (core.SpawnOrigin{}) {

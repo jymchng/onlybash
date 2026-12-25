@@ -10,6 +10,7 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/pin"
+	"github.com/jymchng/onlybash/internal/pullrequest"
 	"io"
 	"maps"
 	"math"
@@ -69,6 +70,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.StringVar(&cwd, "cwd", "", "list sessions under this path")
 	}
 	var latest, resume, background bool
+	var fromPR string
 	var name string
 	var printResult, allowBypass, verbose bool
 	outputFormat, inputFormat := "text", "text"
@@ -112,6 +114,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.BoolVar(&replayUser, "replay-user-messages", false, "with stream-json input and output: echo each user message back")
 		fs.BoolVar(&noPersistence, "no-session-persistence", false, "with --print: keep nothing to resume")
 		fs.BoolVar(&forkSession, "fork-session", false, "with --resume or --continue: continue in a new session, leaving the original as it was")
+		fs.StringVar(&fromPR, "from-pr", "", "choose among the conversations that opened or worked on this pull request: a number or an address")
 		fs.Var(&debugFlag, "debug", "write API calls and events to ~/.onlybash/debug/; --debug=api,events or --debug='!events' filters")
 		fs.Var(&debugFlag, "d", "short for --debug")
 		fs.StringVar(&debugFile, "debug-file", "", "write the debug log to this file (turns --debug on)")
@@ -212,6 +215,19 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		resumeID = rest[0]
 	} else if (latest && resume) || len(rest) > 0 {
 		return usageError(stderr, "chat: unexpected arguments: %v", rest)
+	}
+	var pr *pullrequest.Ref
+	if fromPR != "" {
+		ref, ok := pullrequest.Parse(fromPR)
+		switch {
+		case !ok:
+			return usageError(stderr, "--from-pr takes the number or the address of a pull request, not %q", fromPR)
+		case latest || resume:
+			return usageError(stderr, "--from-pr chooses the conversation: use it without --resume and --continue")
+		case printResult:
+			return usageError(stderr, "--from-pr opens a list to choose from: it cannot be used with --print")
+		}
+		pr, resume = &ref, true
 	}
 	if background && printResult {
 		return fail(stderr, errs.Errorf("--bg and --print conflict: pass the task as a positional prompt"))
@@ -534,20 +550,46 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		ws, _ = os.Getwd()
 	}
 	var inWorktree *tui.StatusWorktree
+	var entered *core.SessionWorktree // by the conversation that is resumed
+	hooked := false                   // a hook made the worktree, so it can be any folder
 	if worktree.set {
-		path, err := createWorktree(ctx, ws, worktree.name)
-		if err != nil {
+		var path, note string
+		var env map[string]string
+		if flagSettings != nil {
+			env = flagSettings.Env
+		}
+		var sources []string // the names were checked above; "," is none of them
+		for _, s := range strings.Split(settingSources, ",") {
+			if s = strings.TrimSpace(s); s != "" {
+				sources = append(sources, s)
+			}
+		}
+		if len(sources) == 0 && settingSources != "" {
+			sources = []string{"none"}
+		}
+		if path, hooked, note, err = hookedWorktree(ctx, ws, worktree.name, hooks.Load(ws, sources, flagSettings), env); err != nil {
 			return fail(stderr, err)
+		}
+		if note != "" {
+			say(stderr, "⚠ %s\n", note)
+		}
+		if !hooked {
+			if path, err = createWorktree(ctx, ws, worktree.name, ""); err != nil {
+				return fail(stderr, err)
+			}
 		}
 		name := filepath.Base(path)
 		inWorktree = &tui.StatusWorktree{Name: name, Path: path, Branch: "worktree-" + name, OriginalCwd: ws}
-		inWorktree.OriginalBranch, _ = gitOut(ctx, ws, "branch", "--show-current")
+		if hooked {
+			inWorktree.Branch = branchOf(ctx, path)
+		}
+		inWorktree.OriginalBranch = branchOf(ctx, ws)
 		if err := os.Chdir(path); err != nil {
 			return fail(stderr, err)
 		}
 		ws = path
 	}
-	if wd, err := os.Getwd(); err == nil && pin.Resolved(wd) != pin.Resolved(ws) {
+	if wd, err := os.Getwd(); err == nil && (hooked || pin.Resolved(wd) != pin.Resolved(ws)) {
 		// The permissions and MCP servers are this folder's.
 		if background || !printResult && !cf.json && onTerminal(stdout) {
 			ok, done := askAbout(ws, background, stdout, stderr)
@@ -633,7 +675,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				selected, entries, earlier = session, attached.entries, attached.earlier
 			}
 		} else {
-			selected, entries, earlier, err = selectConversation(ctx, c, ws, latest, printResult, selector, stdout)
+			selected, entries, earlier, err = pickConversation(ctx, c, ws, latest, printResult, selector, pr, stdout)
 		}
 		if err != nil {
 			return fail(stderr, err)
@@ -720,6 +762,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			return c.GetSession(ctx, sessionID)
 		}
 		if sess, err := getSession(); err == nil {
+			if !forkSession {
+				entered = sess.Worktree
+			}
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
 			if !flagVisited(fs, "permission-mode") && !*skipPerms && mv.from == nil {
@@ -1002,6 +1047,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		StatusLine:           statusLine,
 		Screen:               screen,
 		Worktree:             inWorktree,
+		InWorktree:           entered,
 		DataDir:              dataDir,
 		NotifChannel:         notifChannel,
 		NoLocalModels:        noLocal,

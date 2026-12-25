@@ -38,7 +38,7 @@ In order of worth. The first twelve are written as cards.
 | 16 | Ctrl+_ undoes an edit, Ctrl+Y brings deleted text back (interactive-mode) | **Missing** (T) | weekly | S |
 | 17 | `/fork` copies the conversation into a background session "and keep working here" (commands) | **Different.** Documented as `/branch`, which switches to the copy (C) | seldom | M |
 | 18 | `/subtask`: a subagent that knows the whole conversation (commands) | **Missing** (C, T) | seldom | M |
-| 19 | `/loop 5m prompt` (scheduled-tasks) | **Different.** `/schedule add` does it; the name is unknown (T) | weekly | S |
+| 19 | `/loop 5m prompt` (scheduled-tasks) | Since card P13: [repeating-prompts.md](repeating-prompts.md) | weekly | S |
 | 20 | `/cd` moves the session to another folder (permissions) | **Missing** (T) | weekly | M |
 | 21 | `respondToBashCommands: false` keeps a `!` command from starting an answer (settings-reference) | **Missing, costs money.** Ignored (T) | seldom | S |
 | 22 | `language`, `claudeMdExcludes` (settings-reference) | **Missing.** Ignored (`language` T, the other C). `fallbackModel` works since card 356: [notes](fallback-model.md) | seldom | S |

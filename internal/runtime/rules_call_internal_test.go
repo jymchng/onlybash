@@ -69,13 +69,13 @@ func TestToolSchemasAreComplete(t *testing.T) {
 			completeSchema(t, s.Name, s.Parameters)
 		}
 	}
-	all := &Config{Shells: NewShells(), AutoMemory: &memory.Notes{}, Messenger: struct{ Messenger }{}, Spawner: noSpawner{}, Ask: noAsk,
+	all := &Config{Shells: NewShells(), AutoMemory: &memory.Notes{}, Messenger: struct{ Messenger }{}, Spawner: noSpawner{}, Ask: noAsk, Worktrees: struct{ Worktrees }{},
 		MCP:    []*mcp.Live{{Name: "docs", Resources: []mcp.Resource{{URI: "doc://a"}}}},
 		Skills: []skills.Skill{{Name: "s", Description: "d", ModelInvocable: true}}}
 	all.Execution.Mode = "guided"
 	check(all, false)
 	check(all, true)
-	all.Team = &Team{}
+	all.Team, all.Remind = &Team{}, func(context.Context, *Reminder) (map[string]any, error) { return nil, nil }
 	check(all, false)
 	for name := range builtinNames {
 		if !seen[name] && !slices.Contains([]string{structuredToolName, mcpToolName}, name) { // the caller's schema; a fixed object

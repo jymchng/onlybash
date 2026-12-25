@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -102,7 +103,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := shell.Command(runCtx, shell.Path(), req.Command)
+	cmd := shell.Command(runCtx, cmp.Or(req.Shell, shell.Path()), req.Command)
 	cmd.Dir = dir
 	cmd.Env = l.buildEnv(req.Env)
 	cmd.Stdin = strings.NewReader(req.Stdin)

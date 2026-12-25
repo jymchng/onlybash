@@ -1,0 +1,30 @@
+✻ Pondered for 0s · 240 tokens
+
+❯ run: cd ../../.. && rm main.go
+
+● Bash(cd ../../.. && rm main.go)
+  ⎿  Error: This conversation works in the worktree
+     /data/workspace/wt/tmp-p20/r21-100/proj/.onlybash/worktrees/try, so nothing was …
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"This conversation works in the worktree
+  /data/workspace/wt/tmp-p20/r21-100/proj/.onlybash/worktrees/try, so nothing was done in the main
+  checkout (/data/workspace/wt/tmp-p20/r21-100/proj). W
+
+✻ Noodled for 0s · 240 tokens
+
+❯ exit_worktree: {"action":"remove"}
+
+● ExitWorktree
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 4s, used 1 tool · 1 failed
+
+● Stopped: you declined a permission prompt. What should OnlyBash do instead?
+
+✻ Brewed for 4s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+  in try
+

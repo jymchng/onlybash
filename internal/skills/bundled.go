@@ -17,6 +17,7 @@ const (
 	Run            = "run"
 	FewerPrompts   = "fewer-permission-prompts"
 	UpdateConfig   = "update-config"
+	Loop           = "loop"
 )
 
 const (
@@ -33,6 +34,7 @@ var bundled = []Skill{
 	{Name: Run, Description: "Start This Project's App and Use It", ArgumentHint: "[what to do]"},
 	{Name: FewerPrompts, Description: "Allow the Harmless Commands You Are Asked About Most"},
 	{Name: UpdateConfig, Description: "Change the Settings in Your Own Words", ArgumentHint: "[request]"},
+	{Name: Loop, Description: "Repeat a Prompt While This Conversation Is Open", ArgumentHint: "[interval] [prompt]"},
 }
 
 // WithBundled adds the bundled skills to found. A skill of the person's own

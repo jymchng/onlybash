@@ -1581,10 +1581,14 @@ func cloneSession(s *core.Session) *core.Session {
 		return nil
 	}
 	c := *s
-	c.Capabilities, c.SkillHooks = cloneStrings(s.Capabilities), cloneStrings(s.SkillHooks)
+	c.Capabilities, c.SkillHooks, c.PullRequests = cloneStrings(s.Capabilities), cloneStrings(s.SkillHooks), cloneStrings(s.PullRequests)
 	if s.Goal != nil {
 		g := *s.Goal
 		c.Goal = &g
+	}
+	if s.Worktree != nil {
+		w := *s.Worktree
+		c.Worktree = &w
 	}
 	if s.SpawnedBy != nil {
 		o := *s.SpawnedBy

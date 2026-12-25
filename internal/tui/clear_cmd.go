@@ -126,7 +126,7 @@ func (m *model) leaveConversation() {
 		m.parked[m.sessionID] = parkedAgents{roots: m.rootTasks, agents: m.subagents}
 	}
 	m.conv++
-	m.convSince = time.Now()
+	m.convSince, m.opts.InWorktree = time.Now(), nil
 	m.history, m.scroll = []string{headerMarker}, 0
 	m.resetErrors()
 	m.earlierAt, m.earlier = 0, nil
@@ -165,7 +165,7 @@ func (m *model) schedulesIn(id string) tea.Cmd {
 		}
 		n := 0
 		for _, s := range list {
-			if s.SessionID == id && s.Status == core.ScheduleActive {
+			if s.SessionID == id && s.Reminder == "" && s.Status == core.ScheduleActive {
 				n++
 			}
 		}

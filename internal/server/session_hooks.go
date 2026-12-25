@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/api"
@@ -60,6 +61,14 @@ func (e *Executor) setTitle(ctx context.Context, task *core.Task, session *core.
 	if e.changeSession(ctx, session.ID, func(s *core.Session) { s.Title = title }) {
 		e.recordEvent(ctx, task, session, core.Event{Type: "session.titled", Data: map[string]any{"title": title}})
 	}
+}
+
+// linkPR notes a pull request as the latest the session worked on.
+func (e *Executor) linkPR(sessionID, link string) {
+	e.changeSession(context.Background(), sessionID, func(s *core.Session) {
+		kept := slices.DeleteFunc(slices.Clone(s.PullRequests), func(l string) bool { return l == link })
+		s.PullRequests = append(kept[max(0, len(kept)-19):], link)
+	})
 }
 
 // changeSession changes a stored session, again when another change came between.
@@ -268,6 +277,7 @@ func (e *Executor) runSessionEnd(ctx context.Context, sessionID string) *session
 	e.mu.Unlock()
 	e.endTeam(ctx, sessionID)
 	e.asyncHooks.End(sessionID)
+	e.unwatch(sessionID)
 	res, err := e.sessionEndHooks(ctx, sessionID, last, end)
 	e.usedSkills.End(sessionID)
 	end.finish(res, err)

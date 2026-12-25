@@ -187,6 +187,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--init`, `--maintenance` | With `-p`: run the [`Setup` hooks](configuration.md#hooks) with this matcher first |
 | `--init-only` | Run the `Setup` hooks (matcher `init`) and the `SessionStart` hooks, then exit: no prompt, no model request, no output, and no session is kept |
 | `--replay-user-messages` | With stream-json input and output: echo each user line back with `isReplay: true` |
+| `--from-pr PR` | Pick among this folder's conversations that opened or worked on a pull request: a number or its address ([Pull requests](tui.md#pull-requests)) |
 | `--fork-session` | With `--resume`/`--continue`: continue in a new session with a copy of the conversation; the original is left as it was |
 | `--no-session-persistence` | With `-p`: leaves nothing of the run behind. Before the command returns, also after a failure or ctrl+c, the session is deleted with its folder (transcript, workspace, memory), tasks, events, artifacts, file snapshots, subagents and background shells; what still runs is stopped. With `--input-format stream-json` this happens after the last message. With `--resume`/`--continue` the run works on a copy of the conversation and only the copy is deleted; the original is left as it was (`session_id` in the output is the copy's). Not removed: files the run changed in the project, and sessions it started with `spawn_session`, which are conversations of their own. If the client is killed (SIGKILL), a plain `-p` run still loses its session and folder when it ends, but its task record and events (the prompt and the answer) and its subagents' sessions stay; after `--input-format stream-json` or `--goal-max` everything stays |
 | `--session-id UUID` | Start the conversation under this session id (a UUID not in use) |
@@ -303,6 +304,7 @@ note that nothing was run for it.
 | `/update-config [request]` | Change a settings file in your own words; asks before it writes ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/init` | Ask the agent to write or improve the project's AGENTS.md |
 | `/context` | A grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages, and the files that instruction files imported |
+| `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open, a bundled [skill](skills-and-mcp.md#skills): [Repeating a prompt](tui.md#repeating-a-prompt) |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
 | `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh. `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level, or with `status`, it says the level and where it comes from |
 | `/add-dir <path>` | Let the file tools use another folder from the next turn |
@@ -334,6 +336,8 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
 | `ask_user_question` | `questions*` (1–4, each with `question`, `header`, `options`, `multiSelect`) | Ask the user multiple-choice questions (interactive sessions) |
 | `enter_plan_mode` | none | Turn plan mode on before a larger change; the main agent only |
+| `enter_worktree` | `name` or `path` | Go on in a [git worktree](#worktrees), a new one or one that exists; the main agent only |
+| `exit_worktree` | `action*` (`keep`, `remove`) | Leave it, and keep or remove it |
 | `exit_plan_mode` | `plan*` | Present a plan for approval (plan mode) |
 | `skill` | `name*`, `file`, `args` | Load a skill's instructions or one of its files |
 | `web_search` | `query*`, `allowed_domains`, `blocked_domains` | Search the web ([web-tools.md](web-tools.md)) |
@@ -351,3 +355,27 @@ Which tools a run gets depends on the session: `ask_user_question`,
 exist, `finish` only in guided mode, the shell tools only with a shell
 registry. The permission mode decides which calls need approval
 ([configuration.md](configuration.md)).
+
+### Worktrees
+
+Ask the agent to work in a worktree and it calls `enter_worktree`. That makes
+`.onlybash/worktrees/NAME` on the branch `worktree-NAME`, from the current commit, as
+`--worktree` does. The conversation then works there, in later turns and when you
+resume it, with the settings, permission rules and hook approvals of the project. It
+comes back with `exit_worktree`. `/clear` and `/branch` start a conversation of their
+own, in the project's folder.
+
+- In `manual` mode you are asked before the agent enters or leaves; in plan mode it cannot.
+- With `path` it enters a worktree that exists. For one outside `.onlybash/worktrees` you are
+  always asked, whatever the rules say, except in `bypassPermissions` mode.
+- `remove` deletes the folder and its branch. If there are changed or untracked files or new
+  commits, or that cannot be told, you are asked first, in every mode; where nobody can
+  answer, it stays. Files that git ignores do not count, but worktrees inside it do. A worktree that the agent did not
+  make, or in which another session works, stays too.
+- `/rewind` cannot undo what the agent did in the worktree in the turn in which it entered.
+- **The main checkout is left alone.** In a worktree, also one of `--worktree` or of a
+  subagent, a command is refused that goes into the main checkout (`cd`) or points git there
+  (`git -C`, `--git-dir`, `--work-tree`, `GIT_DIR`, `GIT_WORK_TREE`). This is read from the
+  text of the command: it stops mistakes, and is no sandbox.
+- In a repository that you do not [trust](configuration.md#trusting-a-folder), OnlyBash makes
+  worktrees without the repository's git hooks and filters (Git LFS, for example).

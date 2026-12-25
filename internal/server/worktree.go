@@ -9,23 +9,23 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/store"
+	trees "github.com/jymchng/onlybash/internal/worktree"
 )
 
 // worktreeDir is where subagent worktrees live, inside the repository.
-const worktreeDir = ".onlybash/worktrees"
+const worktreeDir = trees.Dir
 
 // projectWorkdir is the folder a task works in: the client's project
 // folder when it sent one that exists (settings "projectWorkspace": false
@@ -86,11 +86,15 @@ func settingsDir(task *core.Task) string {
 // client only knows the folder. Other folders are left alone.
 func (e *Executor) inheritSettingsDir(ctx context.Context, task *core.Task) {
 	dir := task.Metadata[ProjectDirKey]
-	if task.SessionID == "" || task.Metadata[SettingsDirKey] != "" ||
-		!strings.Contains(filepath.ToSlash(dir), "/"+worktreeDir+"/") {
+	if task.SessionID == "" || dir == "" || task.Metadata[SettingsDirKey] != "" {
 		return
 	}
-	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: task.SessionID})
+	which := store.TaskFilter{SessionID: task.SessionID}
+	if !strings.Contains(filepath.ToSlash(dir), "/"+worktreeDir+"/") {
+		// A WorktreeCreate hook makes one anywhere: then the first turn says.
+		which.ProjectDir, which.ExactDir, which.Limit = dir, true, 1
+	}
+	tasks, err := e.srv.Store.ListTasks(ctx, which)
 	if err != nil {
 		slog.Warn("look up the settings folder", "task_id", task.ID, "err", err)
 		return
@@ -111,81 +115,60 @@ type worktree struct {
 	Branch string
 	Base   string // the commit it started from
 	repo   string // the main repository's root
+	hooked bool   // a WorktreeCreate hook made it, so OnlyBash never removes it
 }
+
+// makeWorktree makes a worktree for work in dir: a WorktreeCreate hook that
+// the person approved for the task's folder does it, else git.
+func (e *Executor) makeWorktree(ctx context.Context, task *core.Task, session *core.Session, dir, name string, o trees.Options, emit hooks.Emit) (*worktree, error) {
+	run, request, err := e.sessionHooks(ctx, session, task)
+	if err != nil {
+		return nil, err
+	}
+	r, _ := run.(*hooks.Runner)
+	if r == nil {
+		return addWorktree(ctx, dir, name, o)
+	}
+	top, _ := git(ctx, dir, "rev-parse", "--show-toplevel")
+	path, ok, err := r.MakeWorktree(ctx, request(hooks.WorktreeCreate), name, top, emit)
+	switch {
+	case !ok:
+		return addWorktree(ctx, dir, name, o)
+	case err != nil:
+		return nil, errs.Errorf("%w%w", errHookedWorktree, err)
+	}
+	if err := trees.Check(ctx, path, firstNonEmpty(top, dir)); err != nil {
+		return nil, errs.Errorf("%w%w", errHookedWorktree, err)
+	}
+	return &worktree{Path: path, Dir: path, hooked: true}, nil
+}
+
+// errHookedWorktree marks a WorktreeCreate hook that failed: the work does
+// not go on in the shared folder then.
+var errHookedWorktree = errors.New("")
 
 func git(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return "", errs.Errorf("git %s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
-	}
-	return strings.TrimSpace(string(out)), nil
+	return trees.Git(ctx, dir, args...)
 }
 
-// worktreeMu serialises worktree creation: git locks the repository while
-// adding one, so agents spawned together would otherwise race and fail.
-var worktreeMu sync.Mutex
+// ownBranch is for a worktree of a subagent or a background session.
+func ownBranch(name string) trees.Options { return trees.Options{Branch: "onlybash/" + name} }
 
-// addWorktree checks out HEAD of dir's repository into a new worktree on
-// branch onlybash/<name>. It fails when dir is not in a git repository
-// with at least one commit.
-func addWorktree(ctx context.Context, dir, name string) (*worktree, error) {
-	worktreeMu.Lock()
-	defer worktreeMu.Unlock()
-	top, err := git(ctx, dir, "rev-parse", "--show-toplevel")
+// addWorktree has git make a worktree.
+func addWorktree(ctx context.Context, dir, name string, o trees.Options) (*worktree, error) {
+	t, err := trees.Add(ctx, dir, name, o)
 	if err != nil {
 		return nil, err
 	}
-	base, err := git(ctx, top, "rev-parse", "HEAD")
-	if err != nil {
-		return nil, err
-	}
-	root := filepath.Join(top, filepath.FromSlash(worktreeDir))
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		return nil, err
-	}
-	// Ignore everything here, this file included, so the worktrees never
-	// show in the project's git status.
-	ignore := filepath.Join(root, ".gitignore")
-	if _, err := os.Stat(ignore); os.IsNotExist(err) {
-		_ = os.WriteFile(ignore, []byte("*\n"), 0o644)
-	}
-	wt := &worktree{Path: filepath.Join(root, name), Branch: "onlybash/" + name, Base: base, repo: top}
-	if _, err := git(ctx, top, "rev-parse", "--verify", "--quiet", "refs/heads/"+wt.Branch); err == nil {
-		return nil, errs.Errorf("branch %s already exists", wt.Branch)
-	}
-	var firstErr error
-	for attempt := 0; attempt < 3; attempt++ { // another git process may hold the lock
-		_, addErr := git(ctx, top, "worktree", "add", "-b", wt.Branch, wt.Path, base)
-		if addErr == nil {
-			firstErr = nil
-			break
-		}
-		if firstErr == nil {
-			firstErr = addErr
-		}
-		// A failed add can leave the new branch behind (for example when
-		// the folder cannot be created): remove it, or every retry fails
-		// with "branch already exists" and hides the real error.
-		_, _ = git(ctx, top, "worktree", "prune")
-		_, _ = git(ctx, top, "branch", "-D", wt.Branch)
-		time.Sleep(time.Duration(attempt+1) * 200 * time.Millisecond)
-	}
-	if firstErr != nil {
-		return nil, firstErr
-	}
-	wt.Dir = wt.Path
-	// Git's own answer: dir may reach the repository through a link.
-	if rel, err := git(ctx, dir, "rev-parse", "--show-prefix"); err == nil && rel != "" {
-		wt.Dir = filepath.Join(wt.Path, filepath.FromSlash(rel))
-	}
-	return wt, nil
+	return &worktree{Path: t.Path, Dir: t.Dir, Branch: t.Branch, Base: t.Base, repo: t.Repo}, nil
 }
 
 // finish removes the worktree and its branch when the subagent changed
 // nothing; otherwise it keeps both and says where the changes are.
 func (w *worktree) finish(ctx context.Context) (note string) {
+	if w.hooked {
+		return "The subagent worked in " + w.Path + ", which a WorktreeCreate hook made. It is kept: review what changed there."
+	}
 	ctx = context.WithoutCancel(ctx)
 	status, serr := git(ctx, w.Path, "status", "--porcelain")
 	ahead, aerr := git(ctx, w.Path, "rev-list", "--count", w.Base+"..HEAD")

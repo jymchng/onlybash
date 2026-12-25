@@ -110,6 +110,9 @@ var forkDropped = []string{core.MetaWake, core.MetaSchedule, SessionStartKey, In
 func forkMetadata(from *core.Task) map[string]string {
 	meta := NextTurnMetadata(from)
 	meta[forkKey] = from.SessionID
+	if from.Metadata[InteractiveKey] == "true" {
+		meta[forkRemindKey] = "true"
+	}
 	return meta
 }
 
