@@ -600,6 +600,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// This request's prompt accounting, so clients can show how much
 			// of the prompt was read from the provider's cache (PRD-044).
 			"input_tokens":       resp.Usage.InputTokens,
+			"output_tokens":      resp.Usage.OutputTokens,
 			"cache_read_tokens":  resp.Usage.CacheRead,
 			"cache_write_tokens": resp.Usage.CacheWrite,
 			// Whose cache that is: another model, or for some another
@@ -610,6 +611,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		if resp.EffortRefused != nil {
 			usage["effort_refused"] = true
+		}
+		if cfg.ContextWindow > 0 {
+			usage["context_window"] = cfg.ContextWindow
 		}
 		e.emit(&cfg, "context.usage", usage)
 

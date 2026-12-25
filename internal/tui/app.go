@@ -333,15 +333,16 @@ type model struct {
 	previous     string
 	modelFrom    string
 	parked       map[string]parkedAgents
-	answers      []string          // each turn's final answer, for /copy
-	ctxUsed      int               // context tokens of the last model call, for /context
-	answered     *lastAnswer       // what /model and /effort would cost (switch_cost.go)
-	switchAsk    *switchAsk        // the question about it
-	ctxLimit     int               // the autocompact threshold it is measured against
-	ctxParts     map[string]int    // estimated tokens by category, for /context
-	saidCut      string            // the last warning about cut instructions
-	imports      []importRow       // what the last run's instruction files imported, for /context
-	statusText   string            // the statusLine command's last output
+	answers      []string       // each turn's final answer, for /copy
+	ctxUsed      int            // context tokens of the last model call, for /context
+	answered     *lastAnswer    // what /model and /effort would cost (switch_cost.go)
+	switchAsk    *switchAsk     // the question about it
+	ctxLimit     int            // the autocompact threshold it is measured against
+	ctxParts     map[string]int // estimated tokens by category, for /context
+	saidCut      string         // the last warning about cut instructions
+	imports      []importRow    // what the last run's instruction files imported, for /context
+	statusText   string         // the statusLine command's last output
+	status       statusState
 	notify       *notifier         // terminal notifications (PRD-072)
 	outChars     int               // model output this turn, for the working line's ↓ tokens
 	keymap       map[string]string // keybindings.json (keyFile.keys)
@@ -533,7 +534,7 @@ func (m *model) begin() tea.Cmd {
 		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.statusAtStart(), m.statusTimer(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -729,6 +730,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if follow := m.followTranscript(was.running); follow != nil {
 		cmd = tea.Batch(cmd, follow)
+	}
+	if due := m.statusChanged(was); due != nil {
+		cmd = tea.Batch(cmd, due)
 	}
 	if due := m.noticeDue(was); due != nil {
 		cmd = tea.Batch(cmd, due)
@@ -1769,7 +1773,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if m.turnBlocked && msg.err == nil {
 			offer = m.loadAutoBlocks(true)
 		}
-		return m, tea.Batch(offer, m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.refreshStatusLine(), m.flowTurnEnded(ended))
+		return m, tea.Batch(offer, m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.flowTurnEnded(ended))
 
 	case postResultsMsg:
 		// Put refused posts back in queue order (each prepends itself).
@@ -1854,11 +1858,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.history = append(append(m.history[:msg.at:msg.at], m.history[n:]...), m.history[msg.at+2:n]...)
 		}
 		return m, nil
-	case statusLineMsg:
-		if m.opts.StatusLineCommand != "" {
-			m.statusText = msg.text
-		}
-		return m, nil
+	case statusLineMsg, statusDueMsg, statusTimerMsg, statusPRMsg:
+		return m, m.statusMessage(msg)
 	case rewindPreviewMsg:
 		if m.running {
 			m.toast = ""
@@ -2671,6 +2672,7 @@ func (m *model) readContext(ev *core.Event) {
 		m.answered = nil // the summary is a new, short prompt
 	case "context.usage":
 		m.noteAnswer(ev)
+		m.status.noteUsage(ev.Data)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).
 		in, _ := ev.Data["input_tokens"].(float64)
 		read, _ := ev.Data["cache_read_tokens"].(float64)
@@ -2916,9 +2918,7 @@ func (m *model) layout() (string, []footerSpan) {
 				// menus and notes above the prompt, the live spinner/tip, the
 				// agent panel, and at least one transcript line.
 				overhead := 2 + 1 + 1 + rowsOf(bottom.String(), width) // rules + footer + body + menus
-				if m.statusText != "" {
-					overhead++
-				}
+				overhead += len(m.statusRows())
 				if panel != "" {
 					overhead += strings.Count(panel, "\n")
 				}
@@ -2957,7 +2957,8 @@ func (m *model) layout() (string, []footerSpan) {
 			FlowPauses: m.flow.active() && m.flow.run.State == core.WorkflowRunning && m.flowPhaseTask(),
 			Shells:     len(m.backgroundShells()),
 			BgFocus:    m.bgFocus,
-			Status:     m.statusText,
+			Status:     m.statusRows(),
+			StatusPad:  max(0, min(m.opts.StatusLine.Padding, width/2)), // any number may be in the settings
 			Vim:        m.vimIndicator(),
 		}
 		bottom.WriteString(m.stoppedLines(width) + m.notesLine(width))

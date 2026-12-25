@@ -18,10 +18,7 @@ With `-p`, the prompt argument comes first and piped text follows on a new line.
 `/btw <question>` and `/recap` are answered from a throwaway copy of the
 conversation with no tools; neither joins the conversation. `/branch`
 continues in a copy of the conversation and names the original to resume.
-`/statusline <command>` sets the status line: the command gets the session
-as JSON on stdin (`session_id`, `cwd`, `model`, `workspace`, `version`,
-`cost`, `context_window`, `permission_mode`) and the first line it prints
-shows under the footer, refreshed at start and after each turn.
+`/statusline <command>` sets the status line: see [Status line](#status-line).
 `/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
 and, when already on, shows the latest plan the agent proposed. `/color`
 colours the prompt bar for this session. `/tasks` lists background shells
@@ -755,6 +752,34 @@ Keys with Ctrl and `keybindings.json` work as before; vim keys cannot be rebound
 keys, set `"vimInsertModeRemaps": {"jj": "<Esc>"}` in your user settings. In the free-text row of a question the first
 `Esc` goes to NORMAL mode and the next one cancels. The status line command gets `vim.mode`;
 `statusLine.hideVimModeIndicator` hides the footer's text.
+
+## Status line
+
+`/statusline <command>` or the setting `statusLine` shows your command's output under the footer, with its lines (up to a
+third of the screen), colours and links. The command gets the session as JSON on stdin, with the names and types that Claude Code's
+status line scripts read:
+
+| Field | Value |
+| --- | --- |
+| `session_id`, `session_name`, `prompt_id`, `transcript_path`, `version` | `prompt_id` is the id of the prompt's task; the transcript is OnlyBash's own `transcript.json` |
+| `cwd`, `workspace` | `current_dir`, `project_dir`, `added_dirs`, `git_worktree`, `repo` with `host`, `owner`, `name` |
+| `model`, `effort.level`, `thinking.enabled`, `output_style.name`, `fast_mode` | `fast_mode` is always false |
+| `cost` | `total_cost_usd`, `total_duration_ms` (since you opened or cleared the conversation here), `total_api_duration_ms`, `total_lines_added` and `total_lines_removed` (from the file snapshots, absent without them) |
+| `context_window` | `total_input_tokens`, `total_output_tokens`, `context_window_size` (absent when the provider does not say), `used_percentage` of the auto-compact threshold, `remaining_percentage`, `current_usage`; OnlyBash's own `used_tokens` and `autocompact_tokens` |
+| `exceeds_200k_tokens`, `permission_mode`, `vim.mode` | |
+| `prompt_cache` | `warm`, `ttl`, `expires_at`, `caching_observed`, `requests`, `hit_ratio`, `cache_write_tokens`; OnlyBash does not count misses |
+| `pr` | `number`, `url`, `review_state` of the branch's open pull request, asked with `gh` at most once a minute |
+| `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree` |
+
+`rate_limits` and `agent` are never there. `COLUMNS` and `LINES` are the terminal's size.
+
+The command runs at the start, 0.3 seconds after an answer, a compaction or a change of mode, model or effort, and every
+`refreshInterval` seconds (1 to 86,400) if you set that. A new run ends the one before, and ten seconds end any. `padding` (up to half the window) indents the
+text on both sides.
+
+```json
+{"statusLine": {"type": "command", "command": "~/.claude/statusline.sh", "padding": 2, "refreshInterval": 10}}
+```
 
 ## Searching the transcript
 
