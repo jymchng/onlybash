@@ -1,16 +1,19 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/pullrequest"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -60,12 +63,13 @@ func (s *Server) searchSessions(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	search := runtime.NewTranscriptSearch(in.Query)
+	pr, _ := pullrequest.Parse(in.Query)
 	told := time.Now()
 	for i, id := range in.SessionIDs {
 		line := core.SearchLine{SessionID: id}
 		dir, err := s.transcriptDir(id)
-		var m *runtime.TranscriptMatch
-		if err == nil {
+		m := s.linkedTo(ctx, pr, id)
+		if err == nil && m == nil {
 			m, err = search.File(ctx, filepath.Join(dir, "transcript.json"))
 		}
 		switch {
@@ -89,4 +93,16 @@ func (s *Server) searchSessions(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	send(core.SearchLine{Done: true, Searched: len(in.SessionIDs), Bytes: search.Bytes})
+}
+
+// linkedTo finds a conversation by the address of a pull request it worked on.
+func (s *Server) linkedTo(ctx context.Context, pr pullrequest.Ref, id string) *runtime.TranscriptMatch {
+	if pr.URL == "" || s.deps.Store == nil {
+		return nil
+	}
+	sess, err := s.deps.Store.GetSession(ctx, id)
+	if err != nil || !slices.ContainsFunc(sess.PullRequests, pr.Names) {
+		return nil
+	}
+	return &runtime.TranscriptMatch{Role: "assistant", Text: pr.URL}
 }

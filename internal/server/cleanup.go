@@ -17,6 +17,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -92,7 +93,7 @@ func (s *Server) cleanupTime(now time.Time, note bool) (days int, at time.Time, 
 		tmp := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())
 		err := os.WriteFile(tmp, b, 0o600)
 		if err == nil {
-			err = os.Rename(tmp, path)
+			err = disk.Rename(tmp, path)
 		}
 		if err != nil {
 			_ = os.Remove(tmp)

@@ -316,6 +316,23 @@ func (r Resources) Remaining(now time.Time) (tokens int64, cost float64, runtime
 	return tokens, cost, runtime
 }
 
+// SessionWorktree is a worktree that a conversation works in.
+type SessionWorktree struct {
+	Path string `json:"path"` // its top
+	Dir  string `json:"dir"`  // the folder in it
+	// From is the folder the conversation came from, and goes back to, and
+	// SettingsDir the one whose settings it had there, "" for the same.
+	From        string `json:"from"`
+	SettingsDir string `json:"settings_dir,omitempty"`
+	Repo        string `json:"repo,omitempty"` // the main checkout, "" outside git
+	Branch      string `json:"branch,omitempty"`
+	Base        string `json:"base,omitempty"` // the commit it started from, when that is known
+	// Made is set when it was made for the conversation, which may then
+	// remove it, and Hooked when a WorktreeCreate hook did that.
+	Made   bool `json:"made,omitempty"`
+	Hooked bool `json:"hooked,omitempty"`
+}
+
 // Session is one running or resumable execution instance of an agent.
 type Session struct {
 	ID         string `json:"session_id"`
@@ -355,6 +372,11 @@ type Session struct {
 	// that ran, so that a restart does not end them. A copy of the
 	// conversation takes them over.
 	SkillHooks []string `json:"skill_hooks,omitempty"`
+	// Worktree is the worktree the conversation went into and has not left.
+	Worktree *SessionWorktree `json:"worktree,omitempty"`
+	// PullRequests are the addresses of those the conversation opened or
+	// worked on with gh or glab, the latest last. --from-pr finds it by them.
+	PullRequests []string `json:"pull_requests,omitempty"`
 	// SpawnedBy records the run that started this session with
 	// spawn_session. It is lineage only: the session takes nothing else
 	// from its spawner (no permissions, settings, budget or lifecycle).

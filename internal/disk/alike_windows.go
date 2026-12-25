@@ -26,8 +26,10 @@ func rename(_ Dir, _, _ string, tmp, old *os.File) error {
 		return err
 	}
 	// Without a backup name both files keep their names when it fails.
-	if ok, _, err := replaceFile.Call(uintptr(unsafe.Pointer(to)), uintptr(unsafe.Pointer(from)), 0, 0, 0, 0); ok == 0 {
-		return err
-	}
-	return nil
+	return patiently(func() error {
+		if ok, _, err := replaceFile.Call(uintptr(unsafe.Pointer(to)), uintptr(unsafe.Pointer(from)), 0, 0, 0, 0); ok == 0 {
+			return err
+		}
+		return nil
+	})
 }

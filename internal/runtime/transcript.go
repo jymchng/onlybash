@@ -149,7 +149,7 @@ func (t *Transcript) Load() error {
 	if err != nil {
 		// Keep the damaged file for inspection and start clean.
 		if disk.Replace(t.path+".bak", data, 0o600) != nil {
-			_ = os.Rename(t.path, t.path+".bak") // needs no room
+			_ = disk.Rename(t.path, t.path+".bak") // needs no room
 		}
 		t.resetCacheLocked(nil)
 		return nil
@@ -594,7 +594,7 @@ func writeTranscriptFile(path string, payload []byte) error {
 		_ = os.Remove(tmpName)
 		return errs.Errorf("chmod transcript: %w", err)
 	}
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := disk.Rename(tmpName, path); err != nil {
 		_ = os.Remove(tmpName)
 		return errs.Errorf("rename transcript: %w", err)
 	}

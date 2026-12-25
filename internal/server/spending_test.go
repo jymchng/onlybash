@@ -86,11 +86,7 @@ func TestSpendingIsRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	sid := waitTask(t, srv, task.ID).SessionID
-	tasks, err := srv.Store.ListTasks(ctx, store.TaskFilter{ParentTaskID: task.ID})
-	if err != nil || len(tasks) != 1 {
-		t.Fatalf("subagents: %v %v", tasks, err)
-	}
-	waitTask(t, srv, tasks[0].ID)
+	waitTask(t, srv, onlyChild(t, srv.Store, task.ID))
 	n := counted(3) // the run's two and the subagent's
 	if _, err := exec.CheckGoal(ctx, sid, "it works"); err != nil {
 		t.Fatal(err)
@@ -142,11 +138,7 @@ func testUnsavedRunIsNotCounted(t *testing.T, st store.Store) {
 		t.Fatal(err)
 	}
 	sid := waitTask(t, srv, task.ID).SessionID
-	subs, err := st.ListTasks(ctx, store.TaskFilter{ParentTaskID: task.ID})
-	if err != nil || len(subs) != 1 {
-		t.Fatalf("subagents: %v %v", subs, err)
-	}
-	waitTask(t, srv, subs[0].ID)
+	waitTask(t, srv, onlyChild(t, st, task.ID))
 	if _, err := exec.CheckGoal(ctx, sid, "it works"); err != nil {
 		t.Fatal(err)
 	}
@@ -528,4 +520,21 @@ func BenchmarkRecordSpending(b *testing.B) {
 	}
 	b.Run("file", func(b *testing.B) { run(b, nil) })
 	b.Run("postgres", func(b *testing.B) { run(b, openPostgres(b)) })
+}
+
+// onlyChild is the task of the one subagent of a run. It starts in the
+// background, so the run may end before it is there.
+func onlyChild(t *testing.T, st store.Store, parent string) (id string) {
+	t.Helper()
+	eventually(t, "the subagent", func() bool {
+		tasks, err := st.ListTasks(context.Background(), store.TaskFilter{ParentTaskID: parent})
+		if err != nil || len(tasks) > 1 {
+			t.Fatalf("subagents: %v %v", tasks, err)
+		}
+		if len(tasks) == 1 {
+			id = tasks[0].ID
+		}
+		return id != ""
+	})
+	return id
 }

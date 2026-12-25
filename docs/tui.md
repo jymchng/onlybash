@@ -832,8 +832,8 @@ status line scripts read:
 | `context_window` | `total_input_tokens`, `total_output_tokens`, `context_window_size` (absent when the provider does not say), `used_percentage` of the auto-compact threshold, `remaining_percentage`, `current_usage`; OnlyBash's own `used_tokens` and `autocompact_tokens` |
 | `exceeds_200k_tokens`, `permission_mode`, `vim.mode` | |
 | `prompt_cache` | `warm`, `ttl`, `expires_at`, `caching_observed`, `requests`, `hit_ratio`, `cache_write_tokens`; OnlyBash does not count misses |
-| `pr` | `number`, `url`, `review_state` of the branch's open pull request, asked with `gh` at most once a minute |
-| `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree` |
+| `pr` | `number`, `url`, `review_state` of the branch's open pull request, as in the [footer](#pull-requests) |
+| `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree`, and when the agent went into one |
 
 `rate_limits` and `agent` are never there. `COLUMNS` and `LINES` are the terminal's size.
 
@@ -844,6 +844,23 @@ text on both sides.
 ```json
 {"statusLine": {"type": "command", "command": "~/.claude/statusline.sh", "padding": 2, "refreshInterval": 10}}
 ```
+
+## Pull requests
+
+On a branch with an open pull request the footer ends with a link such as `PR #446`: green when it is approved, yellow
+while it waits for a review, red when changes are requested, grey for a draft. A narrow window has no room for it.
+
+- `gh` is asked at the start, after a `git push` or `gh pr …` in the conversation, and after an answer, once a minute at
+  most. Only in repositories you trust: `gh` reads their git configuration.
+- Without `gh`, or without a login, the footer says `install gh for PR status` or `gh auth login for PR status` in a
+  repository on github.com.
+- `FORCE_HYPERLINK=0` leaves the text without the link. `ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC=1` asks for nothing.
+- GitLab merge requests are not shown.
+
+A conversation is linked to the pull requests it opens or works on: those that the output of `gh pr create`, `edit`,
+`comment`, `close`, `ready`, `merge` or `glab mr create` names, and after a `git push` or `gh pr checkout` the open one
+of the branch. `onlybash --from-pr 446`, or with the address, lists this folder's conversations for one, to pick from; its
+address works as a search in the `/resume` list as well.
 
 ## Searching the transcript
 

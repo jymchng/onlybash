@@ -23,6 +23,7 @@ var ErrUnavailable = errors.New("executor unavailable")
 // ExecRequest describes one command to execute.
 type ExecRequest struct {
 	Command    string // shell command line (passed to /bin/sh -c)
+	Shell      string // the shell that reads Command; "" for shell.Path
 	Dir        string // working directory inside the workspace
 	Env        map[string]string
 	Stdin      string

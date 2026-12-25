@@ -79,14 +79,15 @@ type Options struct {
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
 	// (PRD-075); they come from the environment onlybash was started in.
 	SkipCriticalRm, SkipMountedRm bool
-	PromptArgument                string            // the part of InitialPrompt that was not piped in
-	StatusLine                    config.StatusLine // its command's output shows under the footer
-	Worktree                      *StatusWorktree   // --worktree
-	Screen                        *config.Settings  // the settings of the screen (screen_settings.go)
-	DataDir                       string            // the local server's, "" for another computer's
-	NotifChannel                  string            // preferredNotifChannel setting (PRD-072)
-	ScreenReader                  string            // screen reader mode, by what it was turned on: flag, env or settings
-	EditorMode                    string            // editorMode setting: "vim" for vim keys in the prompt
+	PromptArgument                string                // the part of InitialPrompt that was not piped in
+	StatusLine                    config.StatusLine     // its command's output shows under the footer
+	Worktree                      *StatusWorktree       // --worktree
+	InWorktree                    *core.SessionWorktree // the one the conversation went into
+	Screen                        *config.Settings      // the settings of the screen (screen_settings.go)
+	DataDir                       string                // the local server's, "" for another computer's
+	NotifChannel                  string                // preferredNotifChannel setting (PRD-072)
+	ScreenReader                  string                // screen reader mode, by what it was turned on: flag, env or settings
+	EditorMode                    string                // editorMode setting: "vim" for vim keys in the prompt
 	VimRemaps                     map[string]string
 	PromptColor                   string // /color: the prompt bar's ANSI colour ("" dim)
 	replay                        map[string]any
@@ -628,6 +629,10 @@ func toolDisplayName(name string) string {
 		return "TodoWrite"
 	case "enter_plan_mode":
 		return "EnterPlanMode"
+	case "enter_worktree":
+		return "EnterWorktree"
+	case "exit_worktree":
+		return "ExitWorktree"
 	case "task_create":
 		return "TaskCreate"
 	case "task_get":
@@ -803,6 +808,8 @@ type footerState struct {
 	BgFocus bool
 	// Vim is vim mode's "-- INSERT --", before the rest.
 	Vim string
+	// PR is the branch's pull request ("PR #446"), PRState its review.
+	PR, PRState string
 }
 
 // agentsLabel renders the peer count with the right plural.
@@ -879,6 +886,9 @@ func footerLine(fs footerState, width int) string {
 	if lipgloss.Width(line) > width-1 && fs.Hint == "" {
 		line = strings.Replace(line, cycleHint, "", 1)
 	}
+	if fs.PR != "" && lipgloss.Width(line) > width-1 {
+		line = strings.TrimSuffix(line, " · "+fs.PR)
+	}
 	return fitWidth(line, width-1)
 }
 
@@ -922,6 +932,9 @@ func footerStatusText(fs footerState) string {
 	if fs.Manage || fs.Shells > 0 {
 		parts = append(parts, "↓ to manage")
 	}
+	if fs.PR != "" {
+		parts = append(parts, fs.PR)
+	}
 	return "  " + strings.Join(parts, " · ")
 }
 
@@ -962,6 +975,11 @@ var footerShellFocus = lipgloss.NewStyle().Reverse(true).Bold(true)
 // footerRest renders the status line after the mode label: dim, with the
 // shell count highlighted while ↓ has focused it.
 func footerRest(st *styles, fs footerState, rest string) string {
+	if before, ok := strings.CutSuffix(rest, " · "+fs.PR); ok && fs.PR != "" {
+		pr := fs.PR
+		fs.PR = ""
+		return footerRest(st, fs, before+" · ") + renderPR(st, pr, fs.PRState)
+	}
 	if fs.BgFocus && fs.Shells > 0 {
 		seg := shellsLabel(fs.Shells, 0)
 		if i := strings.Index(rest, seg); i >= 0 {

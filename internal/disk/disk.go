@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
 )
@@ -52,5 +53,26 @@ func Replace(path string, data []byte, perm fs.FileMode) error {
 	if err := errors.Join(err, tmp.Close()); err != nil {
 		return Explain(err)
 	}
-	return Explain(os.Rename(tmp.Name(), path))
+	return Explain(Rename(tmp.Name(), path))
+}
+
+// Rename is os.Rename onto a file that another program may be reading.
+func Rename(from, to string) error {
+	return patiently(func() error { return os.Rename(from, to) })
+}
+
+// Remove is os.Remove for a file that another program may be reading.
+func Remove(path string) error {
+	return patiently(func() error { return os.Remove(path) })
+}
+
+// patiently does it again for a moment while it fails with inUse: Windows
+// neither replaces nor removes a file that any program has open.
+func patiently(do func() error) error {
+	err := do()
+	for wait, until := time.Millisecond, time.Now().Add(time.Second); inUse(err) && time.Now().Before(until); wait = min(2*wait, 50*time.Millisecond) {
+		time.Sleep(wait)
+		err = do()
+	}
+	return err
 }

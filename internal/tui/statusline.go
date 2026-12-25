@@ -17,8 +17,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/shell"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // statusDebounce joins the changes of a moment into one run of the command.
@@ -35,7 +37,10 @@ type (
 	}
 	statusDueMsg   struct{ change int }
 	statusTimerMsg struct{ timer int }
-	statusPRMsg    struct{ pr map[string]any }
+	statusPRMsg    struct {
+		pr   map[string]any
+		hint string
+	}
 )
 
 // statusState is what the status line keeps between the runs of its command.
@@ -48,6 +53,7 @@ type statusState struct {
 	diff               *statusDiff
 	pr                 map[string]any
 	prAt               time.Time
+	prHint             string             // what is missing to know the pull request
 	last               map[string]float64 // the last answer's tokens
 }
 
@@ -118,7 +124,11 @@ func (m *model) statusInput(cwd string) map[string]any {
 	set("transcript_path", filepath.Join(m.opts.DataDir, "sessions", m.sessionID, "memory", "transcript.json"), m.opts.DataDir != "" && m.sessionID != "")
 	level := m.effortFor(m.provider, m.opts.Model).taken
 	set("effort", map[string]any{"level": level}, level != "")
-	set("worktree", m.opts.Worktree, m.opts.Worktree != nil)
+	tree := m.opts.Worktree
+	if in := m.opts.InWorktree; in != nil {
+		tree = &StatusWorktree{Name: filepath.Base(in.Path), Path: in.Path, Branch: in.Branch, OriginalCwd: in.From}
+	}
+	set("worktree", tree, tree != nil)
 	set("pr", m.status.pr, m.status.pr != nil)
 	if m.vim != nil {
 		session["vim"] = map[string]any{"mode": m.vim.mode.String()}
@@ -175,6 +185,9 @@ func (m *model) refreshStatusLine() tea.Cmd {
 	m.status.run++
 	m.status.cancel = cancel
 	cwd, _ := os.Getwd()
+	if in := m.opts.InWorktree; in != nil {
+		cwd = in.Dir
+	}
 	session, msg := m.statusInput(cwd), statusLineMsg{run: m.status.run, git: m.status.git, diff: m.status.diff}
 	project, dirs := projectDir(&m.opts), append([]string{}, m.opts.AddDirs...)
 	want, c := statusDiff{session: m.sessionID, turns: m.sessTurns}, m.opts.Client
@@ -275,7 +288,7 @@ func (m *model) statusMessage(msg tea.Msg) tea.Cmd {
 		}
 	case statusPRMsg:
 		same := reflect.DeepEqual(m.status.pr, msg.pr)
-		if m.status.pr = msg.pr; !same {
+		if m.status.pr, m.status.prHint = msg.pr, msg.hint; !same {
 			return m.statusLineSoon()
 		}
 	case statusLineMsg:
@@ -283,10 +296,6 @@ func (m *model) statusMessage(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		m.statusText, m.status.git, m.status.diff = msg.text, msg.git, msg.diff
-		if msg.git != nil && msg.git.repo != nil && time.Since(m.status.prAt) > time.Minute {
-			m.status.prAt = time.Now()
-			return askPR
-		}
 	}
 	return nil
 }
@@ -332,38 +341,6 @@ func repoOf(remote string) map[string]any {
 		return nil
 	}
 	return map[string]any{"host": host, "owner": name[:i], "name": name[i+1:]}
-}
-
-// askPR asks gh, where there is one, for the branch's open pull request.
-func askPR() tea.Msg {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "gh", "pr", "view", "--json", "number,url,state,isDraft,reviewDecision")
-	cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1")
-	out, err := cmd.Output()
-	if err != nil {
-		return statusPRMsg{}
-	}
-	return statusPRMsg{openPR(out)}
-}
-
-func openPR(out []byte) map[string]any {
-	var pr struct {
-		Number                     int
-		URL, State, ReviewDecision string
-		IsDraft                    bool
-	}
-	if json.Unmarshal(out, &pr) != nil || pr.State != "OPEN" {
-		return nil
-	}
-	state := "pending"
-	switch {
-	case pr.IsDraft:
-		state = "draft"
-	case pr.ReviewDecision == "APPROVED" || pr.ReviewDecision == "CHANGES_REQUESTED":
-		state = strings.ToLower(pr.ReviewDecision)
-	}
-	return map[string]any{"number": pr.Number, "url": pr.URL, "review_state": state}
 }
 
 // statusLineCommand runs /statusline [command|off]: it shows the status
@@ -421,4 +398,21 @@ func statusShell() string {
 		return shell.Path()
 	}
 	return "sh"
+}
+
+// applyWorktree follows the conversation into a worktree, and out of it.
+func (m *model) applyWorktree(ev *core.Event) {
+	var data struct {
+		Worktree *core.SessionWorktree `json:"worktree"`
+		Message  string                `json:"message"`
+	}
+	raw, err := json.Marshal(ev.Data)
+	if err != nil || json.Unmarshal(raw, &data) != nil {
+		return
+	}
+	m.opts.InWorktree, m.status.git = data.Worktree, nil
+	if data.Message != "" {
+		m.flushAnswer()
+		m.history = append(m.history, m.styles.yellow.Render(termtext.Printable(data.Message))+"\n\n")
+	}
 }

@@ -403,3 +403,4 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 078 spending per day and project | — | 🔍 | card #166 | named in the PRD | ✅ | — |
 | [079](079-vim-keys-in-the-prompt.md) vim keys in the prompt | — | 🔍 | card #213 | named in the PRD | ✅ | — |
 | [080](080-auto-mode-judge.md) auto mode's judge | — | 🔍 | card #415 | named in the PRD | ✅ | — |
+| [081](081-workflow-scripts.md) workflow scripts | — | ⏳ | card P22 | named in the PRD | — | — |

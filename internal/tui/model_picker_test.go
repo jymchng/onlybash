@@ -100,7 +100,7 @@ func TestRejectedModelSelectionPreservesDefault(t *testing.T) {
 	defer srv.Close()
 	m := pickerModel(t)
 	m.opts.Client = client.New(srv.URL)
-	result := m.setModel("different", "rejected", modelScopeDefault, false)().(modelSetMsg)
+	result := m.setModel("different", "rejected", modelScopeDefault, "", false)().(modelSetMsg)
 	after, err := os.ReadFile(config.SettingsPath())
 	if err != nil || result.err == nil || string(after) != string(before) {
 		t.Fatalf("rejected selection changed settings: %v, %v", result.err, err)
@@ -126,7 +126,7 @@ func TestModelSwitchHookAsks(t *testing.T) {
 	defer srv.Close()
 	m := pickerModel(t)
 	m.opts.Client, m.sessionID, m.picker.targetSession = client.New(srv.URL), "ses_1", "ses_1"
-	m = update(t, m, m.setModel("p", "big", modelScopeDefault, false)())
+	m = update(t, m, m.setModel("p", "big", modelScopeDefault, "", false)())
 	if m.switchAsk == nil || !strings.Contains(m.switchAsk.text, "180k tokens") || len(bodies) != 1 {
 		t.Fatalf("%+v %q", m.switchAsk, bodies)
 	}
