@@ -325,6 +325,13 @@ and stay as they are, because requests go through them; so do `internal/mcp`,
 `internal/sandbox`, `internal/snapshot` and `internal/memory`, which work during a
 turn. Measure before adding a package.
 
+On 2026-12-25 more packages of this kind joined them: 20 of ours and 15 patterns
+of the standard library (certificates, MIME, archives, templates, the compiler of
+regular expressions). 225,280 B less, 30,650,530 to 30,425,250 B on dev a1e9c00e.
+Counted by the processor: drawing and reading a streamed answer take as many
+instructions as before (0.1 % more at most), a start 6.84 million instead of 6.78.
+The table on top is older; the Makefile has the list.
+
 ### What a build is made of (card #396)
 
 The branch of card #396 on card #393 (e6532e13), 19,382,434 B, linux/amd64,
