@@ -10,8 +10,10 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -39,6 +41,7 @@ const (
 type lostCall struct {
 	_        [0]func()
 	taskID   string
+	id       string
 	tool     string
 	command  string
 	summary  string
@@ -63,7 +66,7 @@ func (e *Executor) noteInterrupted(ctx context.Context, s *core.Session, current
 	if done {
 		return
 	}
-	calls, err := e.interruptedCalls(ctx, s, current)
+	calls, agents, err := e.interruptedCalls(ctx, s, current)
 	if err != nil {
 		e.srv.Logger.Warn("look for interrupted tool calls", "session_id", s.ID, "err", err)
 		return
@@ -76,19 +79,24 @@ func (e *Executor) noteInterrupted(ctx context.Context, s *core.Session, current
 		e.srv.shells.Notify(s.ID, lostNotice(calls[:n]))
 		calls = calls[n:]
 	}
+	for _, a := range agents {
+		e.srv.shells.AgentLost(s.ID, a.Description, a.AgentID)
+	}
 }
 
 // interruptedCalls lists the tool calls of this session's crashed runs that
-// its transcript does not know about, oldest first. current is the task about
-// to run: a resumed task may itself have crashed earlier.
-func (e *Executor) interruptedCalls(ctx context.Context, s *core.Session, current string) ([]lostCall, error) {
+// its transcript does not know about, and the subagents of those runs and of the
+// last one before them that never began, each oldest first. current is the task
+// about to run: a resumed task may itself have crashed earlier.
+func (e *Executor) interruptedCalls(ctx context.Context, s *core.Session, current string) (out []lostCall, agents []lostAgent, err error) {
 	var (
 		runs   [][]lostCall // newest first
 		tr     *runtime.Transcript
 		walked error
 	)
 	visit := func(taskID string, events []*core.Event) bool {
-		if runEnded(events) {
+		ended, waiting := runEnded(events), unstartedAgents(events)
+		if ended && len(waiting) == 0 {
 			return false
 		}
 		if tr == nil {
@@ -105,7 +113,18 @@ func (e *Executor) interruptedCalls(ctx context.Context, s *core.Session, curren
 			tr = t
 		}
 		entries := tr.Entries()
+		if len(waiting) > 0 {
+			agents = append(lostAgents(waiting, entries), agents...)
+		}
+		if ended {
+			return false // a subagent can outlive its run, a call cannot
+		}
 		calls, compacted := lostCalls(taskID, events, entries)
+		for i, c := range calls { // the crash came before the transcript was saved
+			if _, ok := waiting[c.id]; ok && strings.HasPrefix(c.summary, "Backgrounded agent") {
+				calls[i].summary = "The subagent never started, because the daemon stopped first. None of its work was done."
+			}
+		}
 		if len(calls) > 0 && !lostNoticeGiven(entries, taskID) {
 			runs = append(runs, calls)
 		}
@@ -114,16 +133,75 @@ func (e *Executor) interruptedCalls(ctx context.Context, s *core.Session, curren
 		return !compacted
 	}
 	if err := e.walkRuns(ctx, s.ID, current, visit); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if walked != nil {
-		return nil, walked
+		return nil, nil, walked
 	}
-	var out []lostCall
 	for i := len(runs) - 1; i >= 0; i-- {
 		out = append(out, runs[i]...)
 	}
-	return out, nil
+	return out, agents, nil
+}
+
+// lostAgent is a subagent that the model was told is at work, and that the daemon
+// did not live to start: the task tool answers before the subagent is stored.
+type lostAgent struct {
+	AgentID     string `json:"agent_id"`
+	Description string `json:"description"`
+	Name        string `json:"name"`
+}
+
+// unstartedAgents are the task calls of a run, with the time of each, that no
+// subagent.started followed. That event is written once the subagent is stored.
+func unstartedAgents(events []*core.Event) map[string]time.Time {
+	var calls map[string]time.Time
+	for _, ev := range events {
+		id, _ := ev.Data["tool_call_id"].(string)
+		switch ev.Type {
+		case "tool.start":
+			if tool, _ := ev.Data["tool"].(string); tool == "task" {
+				if calls == nil {
+					calls = map[string]time.Time{}
+				}
+				calls[id] = ev.At
+			}
+		case "subagent.started":
+			delete(calls, id)
+		}
+	}
+	return calls
+}
+
+// lostAgents are those of the calls that the transcript has as dispatched, without
+// the notice of a failed start or of this. What a rewind, /clear or a summary
+// took away is not told again. A teammate's end has another form: it is left out.
+func lostAgents(calls map[string]time.Time, entries []runtime.TranscriptEntry) (lost []lostAgent) {
+	for i, en := range entries {
+		at, ok := calls[en.ToolCallID]
+		if en.Role != "tool" || !ok || en.Timestamp.Before(at) || !strings.Contains(en.Content, `"status":"dispatched"`) {
+			continue
+		}
+		args := ""
+		for j := i - 1; j >= 0 && args == ""; j-- {
+			for _, c := range entries[j].ToolCalls {
+				if c.ID == en.ToolCallID {
+					args = c.Arguments
+				}
+			}
+		}
+		var a lostAgent
+		if json.Unmarshal([]byte(args), &a) != nil || a.AgentID == "" || a.Name != "" {
+			continue
+		}
+		head := runtime.AgentFailedHead(a.Description, a.AgentID)
+		if !slices.ContainsFunc(entries[i:], func(e runtime.TranscriptEntry) bool {
+			return e.Role == "user" && strings.Contains(e.Content, head)
+		}) {
+			lost = append(lost, a)
+		}
+	}
+	return lost
 }
 
 // walkRuns calls visit with the events of the session's tasks, newest first,
@@ -271,7 +349,7 @@ func lostCalls(taskID string, events []*core.Event, entries []runtime.Transcript
 				lost, open = nil, map[string]int{}
 				continue
 			}
-			c := lostCall{taskID: taskID, at: ev.At}
+			c := lostCall{taskID: taskID, id: id, at: ev.At}
 			c.tool, _ = ev.Data["tool"].(string)
 			c.command, _ = ev.Data["command"].(string)
 			open[id] = len(lost)

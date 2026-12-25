@@ -10,6 +10,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -562,6 +563,21 @@ func isContextOverflow(s string) bool {
 		}
 	}
 	return false
+}
+
+// ImageTooLarge reports whether a provider refused a request because of the
+// size of a picture in it.
+func ImageTooLarge(err error) bool {
+	if !errors.Is(err, ErrInvalidRequest) && !errors.Is(err, ErrContextOverflow) {
+		return false
+	}
+	s := err.Error()
+	if p := (*Problem)(nil); errors.As(err, &p) {
+		s = p.Says
+	}
+	s = strings.ToLower(s)
+	return strings.Contains(s, "image") && slices.ContainsFunc([]string{"exceed", "too large", "too big", "larger than", "maximum size", "max allowed", "dimensions"},
+		func(words string) bool { return strings.Contains(s, words) })
 }
 
 // withGaveUp adds why retrying stopped early to a provider error.

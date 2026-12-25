@@ -92,7 +92,7 @@ func TestViewImageRefused(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(run.workdir, "notes.png"), []byte("only text"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(run.workdir, "huge.png"), make([]byte, 3_750_001), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(run.workdir, "huge.png"), make([]byte, runtime.MaxPictureBytes+1), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct{ path, want string }{
@@ -100,7 +100,7 @@ func TestViewImageRefused(t *testing.T) {
 		{"../" + filepath.Base(out) + "/out.png", "escapes the workspace"},
 		{"secret.png", "denied by the rule"},
 		{"notes.png", "not a PNG, JPEG, GIF or WebP image"},
-		{"huge.png", "3750001 bytes and the limit is 3750000"},
+		{"huge.png", "33554433 bytes and the limit is 33554432"},
 		{".", "is a directory"},
 		{"none.png", "does not exist"},
 	}

@@ -60,6 +60,11 @@ func TestContextCommand(t *testing.T) {
 	if strings.Count(out, "⛁") != 50+1 || !strings.Contains(out, "50.0k/200k tokens (25%)") && !strings.Contains(out, "50k/200k tokens (25%)") {
 		t.Fatalf("grid:\n%s", out)
 	}
+	m.status.last, m.ctxLimit = map[string]float64{"context_window": 200_000}, 160_000
+	m.contextCommand()
+	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "The model takes 200k tokens") {
+		t.Fatalf("no window:\n%s", out)
+	}
 }
 
 func TestPermissionsCommand(t *testing.T) {

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"maps"
 	"os"
@@ -165,6 +166,14 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 				res, err := b.Call(ctx, args)
 				if err != nil {
 					return "", false, err
+				}
+				for _, c := range res.Content {
+					if c.Type != "image" {
+						continue
+					}
+					if data, err := base64.StdEncoding.DecodeString(c.Data); err == nil {
+						runtime.ShowPicture(ctx, data)
+					}
 				}
 				return res.Text(), res.IsError, nil
 			},
