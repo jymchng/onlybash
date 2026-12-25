@@ -94,6 +94,7 @@ Everything is named after the plugin:
 | `commands/db/migrate.md` | `/tools:db:migrate` |
 | `agents/reviewer.md` | the agent `tools:reviewer` ([agents.md](agents.md)); it can only do less than its parent |
 | `output-styles/short.md` | the [output style](output-styles.md) `tools:short` |
+| `workflows/audit.js` | the [workflow](workflows.md) `/tools:audit`, by the `name` in its `meta` |
 | `themes/night.json` | the [theme](tui.md#themes) `tools:night`, as `custom:tools:night` in the settings |
 | `hooks/hooks.json` | hooks, in `/hooks` and `onlybash hooks list` as `plugin tools@…` |
 | server `db` in `.mcp.json` | `plugin:tools:db` in `/mcp`; its tools match the rule `mcp__plugin_tools_db__*` |
@@ -143,7 +144,7 @@ file, and nothing in it says who wrote it, so the command also records your answ
 in `~/.onlybash/plugins/installed.json`. A plugin allowed for one project only
 follows that project's settings, hooks included.
 
-A plugin approved by an OnlyBash that did not run HTTP or async hooks yet keeps its
+A plugin approved by an OnlyBash that did not run a type of hook yet keeps its
 other hooks. For those, `onlybash plugin update NAME` shows the plugin again and asks.
 
 Hooks of a `--plugin-dir` folder do not run, because nothing pins their content.
@@ -154,6 +155,34 @@ A run reports them as withheld, and `--require-hooks` fails.
 `onlybash plugin update [NAME]` fetches the newest version, shows which commands,
 programs and instructions changed, and asks again. Plugins never update by
 themselves.
+
+## What an administrator allows
+
+In the [managed settings](configuration.md#settings-files):
+
+```json
+{"strictKnownMarketplaces": [{"source": "github", "repo": "acme/plugins"}, {"source": "hostPattern", "hostPattern": "^git\\.acme\\.example$"}],
+ "blockedMarketplaces": [{"source": "github", "repo": "acme/old-plugins"}]}
+```
+
+With `strictKnownMarketplaces` (or `allowedMarketplaces`), plugins and marketplaces are
+fetched from these places only; `[]` allows none. `blockedMarketplaces` goes before it.
+Both are checked before anything is fetched, when you add or update a marketplace and
+when you install or update a plugin, also for a marketplace you added earlier.
+What is installed goes on working.
+
+| `source` | Is about |
+| --- | --- |
+| `github` | `repo`, or every repository of an owner with `owner/*` |
+| `git`, `url` | the address in `url`, as it is written |
+| `directory` | the folder in `path` |
+| `hostPattern`, `pathPattern` | a regular expression for the host of an address, or for a folder |
+
+`ref` pins a branch, tag or commit: an entry that allows is about exactly that one (without
+`ref`, the default branch), one that blocks without `ref` about all. An entry that blocks
+also covers other spellings of the same address. `settings`, `file` and `skills-dir`
+entries match nothing here. A plugin that you install straight from an address or a
+folder is held to the lists too; `--plugin-dir` is not.
 
 ## Where things are
 
@@ -220,7 +249,7 @@ it calls, what a file declares, and names in the whole project.
 ## Not supported yet
 
 - `.mcpb` bundles; options in a `headersHelper`.
-- Monitors, workflows, `bin/`, `--plugin-url` and `.zip` files.
+- Monitors, `bin/`, `--plugin-url` and `.zip` files.
 - Marketplace entries of type `npm` and `archive`: OnlyBash fetches with git or from
   a folder only. Type `command` runs a command before you have seen the plugin.
 - Looking for an older version of a dependency that would fit: only the version the

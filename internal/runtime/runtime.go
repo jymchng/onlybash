@@ -73,7 +73,10 @@ type Config struct {
 	// and WorkflowsIn is the folder an answer about one is kept for.
 	Workflows   []saved.Workflow
 	NoWorkflows bool
-	WorkflowsIn string
+	// WorkflowSize is how many agents the model should aim for: small, medium,
+	// large, or "".
+	WorkflowSize string
+	WorkflowsIn  string
 	// SaveWorkflowsIn are the project's and the person's folder for a script
 	// that the person saves; "" for none.
 	SaveWorkflowsIn [2]string
@@ -161,6 +164,11 @@ type Config struct {
 	Languages *Languages
 	// ExternalTools are offered beside the built-in tools (MCP servers').
 	ExternalTools []ExternalTool
+	// HookTools are the ones an mcp_tool hook may call, also where AgentTools
+	// keeps them from the agent. HookModel is the model that a prompt hook's
+	// name means, or why it cannot be asked.
+	HookTools []ExternalTool
+	HookModel func(ctx context.Context, name string) (id, problem string)
 	// MCP are the connected MCP servers, for their resources and prompts.
 	// MCPCommands lets the prompt be a server's command: a person typed it.
 	MCP         []*mcp.Live
@@ -258,6 +266,12 @@ type Config struct {
 	// NoBypass and NoAuto are permissions.disableBypassPermissionsMode and
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
+	// BlockReads and BlockWrites are permissions.block…OutsideWorkingDirectories
+	// (outside.go), ManagedRulesOnly allowManagedPermissionRulesOnly.
+	BlockReads, BlockWrites, ManagedRulesOnly bool
+	// EffortCap is the highest effort a model may run at (maxEffortLevel), ""
+	// for no limit; may be nil.
+	EffortCap func(model string) string
 	// Judge reads calls before auto mode runs them (auto_judge.go).
 	Judge *Judge
 	// PlanModel is asked in place of Agent.Model while the mode is plan

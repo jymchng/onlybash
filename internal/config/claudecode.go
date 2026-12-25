@@ -29,14 +29,14 @@ var claudeCodeOnlyKeys = map[string]bool{}
 func init() {
 	for _, k := range strings.Fields(`advisorModel agent agentPushNotifEnabled allowAllClaudeAiMcps
 	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins
-	allowedMcpServers allowedProviders allowManagedMcpServersOnly
-	allowManagedPermissionRulesOnly alwaysThinkingEnabled askUserQuestionTimeout appendPlugins
+	allowedProviders 
+	alwaysThinkingEnabled askUserQuestionTimeout appendPlugins
 	attributionProject attributionProjectPolicy autoConnectIde autoContinueAtUsageLimit autoInstallIdeExtension
 	autoScrollEnabled autoUpdatesChannel availableModelsMatch
 	awsAuthRefresh awsCredentialExport bashEditDiffEnabled
-	blockedMarketplaces browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
+	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	copyFullResponse copyOnSelect crossSessionInbound
-	customHeadersHelper defaultShell defaultToAgentsView deniedMcpServers desktopMcpServersListScope
+	customHeadersHelper defaultShell defaultToAgentsView desktopMcpServersListScope
 	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableArtifact
 	disableBrowserExternalNavigation disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
@@ -48,7 +48,7 @@ func init() {
 	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
 	gatewayInternalNetworks gcpAuthRefresh idleCompaction
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
-	leftArrowOpensAgents managedMcpServers managedSourcesBehavior maxEffortLevel maxProseWidth minimumVersion
+	leftArrowOpensAgents managedMcpServers managedSourcesBehavior maxProseWidth minimumVersion
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior
 	permissionExplainerEnabled plansDirectory pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled prependPlugins
@@ -57,11 +57,11 @@ func init() {
 	showClearContextOnPlanAccept showThinkingSummaries skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
 	spellcheck spinnerTipsOverride sshConfigs sshHostAllowlist sshHostCommands
-	strictKnownMarketplaces strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
+	strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
-	teammateMode terminalTitleFromRename tui ultracode
+	teammateMode terminalTitleFromRename tui
 	useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
-	workflowKeywordTriggerEnabled workflowSizeGuideline wslInheritsWindowsSettings`) {
+	wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}
 }
@@ -74,6 +74,7 @@ var claudeCodeAliases = map[string]string{
 	"promptCacheTtl":     "promptCacheTTL",
 
 	"fileCheckpointingEnabled": "fileSnapshots",
+	"allowedMarketplaces":      "strictKnownMarketplaces",
 }
 
 // decodeSettings reads one settings file: Claude Code aliases become their
@@ -121,7 +122,7 @@ func decodeKnown(data []byte, s *Settings) error {
 		}
 		if claudeCodeOnlyKeys[k] || (k == "sandbox" && !hasSandboxMode(v)) {
 			ignored = append(ignored, k)
-			if limitAdvice[k] != "" && restricts(k, v) {
+			if limitAdvice[k] != "" && restricts(v) {
 				limits = append(limits, k)
 			}
 			delete(raw, k)
@@ -149,14 +150,7 @@ func decodeKnown(data []byte, s *Settings) error {
 			return not
 		})
 	}
-	if p := s.Permissions; p != nil {
-		if p.BlockReads {
-			limits = append(limits, blockReads)
-		}
-		if p.BlockWrites {
-			limits = append(limits, blockWrites)
-		}
-	}
+	limits = append(limits, s.misread()...)
 	if noAuto {
 		if s.Permissions == nil {
 			s.Permissions = &PermissionSettings{}
@@ -173,13 +167,6 @@ func decodeKnown(data []byte, s *Settings) error {
 	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks
 	s.AllowedHTTPHookURLs, s.HTTPHookAllowedEnvVars = hooks.AllowedHTTPHookURLs, hooks.HTTPHookAllowedEnvVars
 	for name, m := range s.ModelSettings {
-		if m.MaxEffortLevel != "" {
-			key := "modelSettings." + name + ".maxEffortLevel"
-			ignored = append(ignored, key)
-			if m.MaxEffortLevel != "max" {
-				limits = append(limits, key)
-			}
-		}
 		if m.AutoCompactWindow != nil {
 			ignored = append(ignored, "modelSettings."+name+".autoCompactWindow")
 		}

@@ -1,0 +1,40 @@
+     tate=5f0c1d7e9a3b4c6d8e0f&return=https%3A%2F%2Fmcp.exam
+     ple.com%2Fdone Host: accounts.example.com → Open the
+     link
+
+  Opened in your browser. If nothing shows, open it
+  yourself:
+  https://accounts.example.com/connect?service=calendar&stat
+  e=5f0c1d7e9a3b4c6d8e0f&return=https%3A%2F%2Fmcp.example.co
+  m%2Fdone
+
+  ⎿  calendar no longer waits for an answer
+
+  ⎿  Three meetings today.
+Thought for 12s, used 1 tool
+
+● The tool said: {"content":"Three meetings
+  today.","ok":true,"server":"calendar"}
+
+✻ Pondered for 12s · 240 tokens
+
+❯ call: mcp__calendar__choices
+
+● calendar - choices (MCP)
+────────────────────────────────────────────────────────────
+  MCP server calendar asks
+  Answers go to this server. Do not enter passwords.
+    Tell   Parts ✔   Submit
+
+  What should the release have?
+
+  Tell
+
+  ❯ 1. [ ] Mailing list
+    2. [ ] Chat
+    3. [ ] Leave empty
+       Next
+
+  ↑/↓ to navigate · ←/→ to switch · space to toggle · esc to
+  cancel
+

@@ -404,9 +404,11 @@ type model struct {
 	titleAuto         bool // the title is not one the person gave
 	progressBar       bool // the terminal shows progress; progressOn is what it shows
 	progressOn        bool
-	moving            bool // /cd asks, or is about to leave: nothing is sent
-	shellMode         bool // "!" typed on an empty prompt; see shell.go
-	shellRunning      bool // a shell-mode command is running
+	moving            bool            // /cd asks, or is about to leave: nothing is sent
+	keywordOff        bool            // the word ultracode in the prompt asks for nothing
+	asksWorkflow      map[string]bool // sent prompts that ask for a workflow, until their task starts
+	shellMode         bool            // "!" typed on an empty prompt; see shell.go
+	shellRunning      bool            // a shell-mode command is running
 	animScheduled     bool
 }
 
@@ -929,7 +931,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if msg.Paste && m.handlePaste(string(msg.Runes)) {
 			return m, nil
 		}
-		if !m.menuOpen && !m.mentionOpen && (m.pasteTokenKey(key) || m.rowKey(key)) {
+		if !m.menuOpen && !m.mentionOpen && (m.skipKeyword(key) || m.pasteTokenKey(key) || m.rowKey(key)) {
 			return m, nil
 		}
 		if cmd, ok := m.handleShellKey(key); ok {
@@ -1209,6 +1211,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			// is sent has them swapped for the pasted text.
 			raw := m.composedInput()
 			text := m.expandPastes(raw)
+			m.keepKeyword(text)
 			if m.shellMode {
 				m.recordInput("!" + raw)
 			} else {
@@ -2156,6 +2159,9 @@ func (m *model) burstIsText(runes []rune) bool {
 // syncMenus opens or closes the @ and slash menus for the current input,
 // after the input changed.
 func (m *model) syncMenus() {
+	if m.keywordOff && !hasKeyword(m.composedInput()) {
+		m.keywordOff = false
+	}
 	// The @ menu tracks an in-progress mention token — alone, in a sentence,
 	// or after a command (/goal @repo): the mention opens the picker and the
 	// rows are agents, repositories, MCP servers and workspace files.
@@ -2328,6 +2334,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	}
 	// Someone is watching: the agent may ask questions (ask_user_question).
 	metadata["interactive"] = "true"
+	m.keywordMetadata(text, metadata)
 	if named != "" {
 		metadata[core.MetaNamedFiles] = named
 	}
@@ -2842,7 +2849,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	m.history = append(m.history,
 		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+
 			RenderAssistant(&m.opts, output, flowWidth)+
-			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells()), m.runningRuns()))
+			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells()), m.runningRuns(), m.runningCalls()))
 }
 
 func (m *model) closeStream() {
@@ -3045,6 +3052,8 @@ func (m *model) layout() (string, []footerSpan) {
 			FlowPauses: m.flow.active() && m.flow.run.State == core.WorkflowRunning && m.flowPhaseTask(),
 			Shells:     len(m.backgroundShells()),
 			Workflows:  m.runningRuns(),
+			Calls:      m.runningCalls(),
+			Ultracode:  m.opts.ultracodeOn(),
 			BgFocus:    m.bgFocus,
 			Status:     m.statusRows(),
 			StatusPad:  max(0, min(m.opts.StatusLine.Padding, width/2)), // any number may be in the settings
@@ -3058,6 +3067,9 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		if fs.Hint == "" && m.hasPasteToken() {
 			fs.Hint = m.styles.dim.Render("paste again to expand")
+		}
+		if fs.Hint == "" && m.keywordOn() {
+			fs.Hint = m.styles.accent.Render(ultracode) + m.styles.dim.Render(" asks for a workflow · alt+w to skip")
 		}
 		if m.shellMode {
 			fs.Hint = m.styles.accent.Render("! for shell mode")

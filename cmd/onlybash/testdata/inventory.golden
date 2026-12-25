@@ -70,7 +70,14 @@ settings:
   agentModels{}.
   agentRetentionDays
   allowManagedHooksOnly
+  allowManagedMcpServersOnly
+  allowManagedPermissionRulesOnly
   allowedHttpHookUrls
+  allowedMcpServers[]
+  allowedMcpServers[]..serverCommand[]
+  allowedMcpServers[]..serverCommand[].
+  allowedMcpServers[]..serverName
+  allowedMcpServers[]..serverUrl
   apiAddr
   apiKeyHelper
   apiToken
@@ -96,6 +103,14 @@ settings:
   backgroundWake
   backgroundWakeLimit
   bashOutputMaxChars
+  blockedMarketplaces[]
+  blockedMarketplaces[]..hostPattern
+  blockedMarketplaces[]..path
+  blockedMarketplaces[]..pathPattern
+  blockedMarketplaces[]..ref
+  blockedMarketplaces[]..repo
+  blockedMarketplaces[]..source
+  blockedMarketplaces[]..url
   budgetExceededCommand
   claudeMd
   claudeMdExcludes[]
@@ -110,6 +125,11 @@ settings:
   dataDir
   dbUrl
   defaultSessionBudgetUsd
+  deniedMcpServers[]
+  deniedMcpServers[]..serverCommand[]
+  deniedMcpServers[]..serverCommand[].
+  deniedMcpServers[]..serverName
+  deniedMcpServers[]..serverUrl
   deniedModels[]
   deniedModels[].
   disableAllHooks
@@ -159,11 +179,13 @@ settings:
   localModelDetection
   logFormat
   logLevel
+  maxEffortLevel
   maxOutputTokens
   mcpServers{}
   mcpServers{}..args[]
   mcpServers{}..args[].
   mcpServers{}..auth
+  mcpServers{}..bareElicitationCapability
   mcpServers{}..command
   mcpServers{}..cwd
   mcpServers{}..disabled
@@ -304,7 +326,10 @@ settings:
   sandbox.allowUnsandboxed
   sandbox.autoAllow
   sandbox.backend
+  sandbox.credentials.preset
   sandbox.failIfUnavailable
+  sandbox.filesystem.allowRead[]
+  sandbox.filesystem.allowRead[].
   sandbox.filesystem.allowWrite[]
   sandbox.filesystem.allowWrite[].
   sandbox.filesystem.denyRead[]
@@ -329,6 +354,14 @@ settings:
   statusLine.padding
   statusLine.refreshInterval
   statusLine.type
+  strictKnownMarketplaces[]
+  strictKnownMarketplaces[]..hostPattern
+  strictKnownMarketplaces[]..path
+  strictKnownMarketplaces[]..pathPattern
+  strictKnownMarketplaces[]..ref
+  strictKnownMarketplaces[]..repo
+  strictKnownMarketplaces[]..source
+  strictKnownMarketplaces[]..url
   subagentWorktrees
   syntaxHighlightingDisabled
   terminalProgressBarEnabled
@@ -336,10 +369,13 @@ settings:
   timeFormat
   timeZone
   transport
+  ultracode
   vimInsertModeRemaps{}
   vimInsertModeRemaps{}.
   webSearch
   webTools
+  workflowKeywordTriggerEnabled
+  workflowSizeGuideline
   worktree.baseRef
 usage:
   onlybash — autonomous agent infrastructure

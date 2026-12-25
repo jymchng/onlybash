@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p33/w/proj
+
+❯ run: head ~/.ssh/* ~/.aws/*
+
+● Bash(head ~/.ssh/* ~/.aws/*)
+  ⎿  Error: Exit code 1
+     ==> /data/workspace/wt/tmp-p33/w/home/.ssh/id_test.pub
+     <==
+     public-half
+     head: cannot open
+     '/data/workspace/wt/tmp-p33/w/home/.aws/*' for reading:
+     No such file or directory
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said:
+  {"duration_ms":309,"exit_code":1,"ok":true,"output_truncat
+  ed":false,"sandbox":{"likely_denied":false,"mode":"workspa
+  ce-write","network":false},"stderr":"head: cannot open
+  '/data/workspace/wt/tmp-p33/w
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

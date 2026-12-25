@@ -1,0 +1,34 @@
+● calendar - folders (MCP)
+  ⎿  The server got {"roots": [{"name": "proj", "uri": "file:///work/proj"},
+     {"name": "libs", "uri": "file:///work/libs"}]}
+Thought for 0s, used 1 tool
+
+● The tool said: {"content":"The server got {\"roots\": [{\"name\": \"proj\", \"uri\":
+  \"file:///work/proj\"}, {\"name\": \"libs\", \"uri\":
+  \"file:///work/libs\"}]}","ok":true,"server":"calendar"}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ call: mcp__calendar__more
+
+● calendar - more (MCP)
+  ⎿  A new tool comes in a moment.
+Thought for 0s, used 1 tool
+
+● The tool said: {"content":"A new tool comes in a moment.","ok":true,"server":"calendar"}
+
+✻ Marinating for 0s · 240 tokens
+
+❯ tools?
+
+Thought for 0s
+
+● Tools of the server: mcp__calendar__choices, mcp__calendar__folders, mcp__calendar__link,
+  mcp__calendar__more, mcp__calendar__needs_link, mcp__calendar__new_tool
+
+✻ Simmering for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

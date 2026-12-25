@@ -182,7 +182,8 @@ words: "Start two teammates, ann for the parser and bob for its tests."
 - **The end.** Leaving the conversation, `/clear` or deleting it stops every
   teammate with what it started. If a turn of the lead goes on without its
   terminal, the team ends after that turn. `--continue` does not bring the
-  teammates back.
+  teammates back. If the daemon stopped while one worked, the lead is told, with
+  the session to write to so that it goes on as a plain subagent.
 
 A teammate can start plain subagents, but no teammates. With `-p`, or with
 `isolation`, an agent with a name is a plain subagent.

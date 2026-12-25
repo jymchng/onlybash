@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   ~/proj
+
+❯ Send a scout.
+
+● Agent(Look at the parser)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● The tool said:
+  {"agent_id":"scout","ok":true,"status":"dispatched","waite
+  d":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ How is it going?
+
+● Agent "Look at the parser" failed · 5s · The OnlyBash
+  daemon ended without warning: it was killed, or…
+
+Thought for 0s
+
+● The scout was cut short when the daemon stopped. I can
+  have it go on.
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents · ↓ to manage
+  ● main
+  ◯ scout  Failed: The OnlyBash daemon ended without w…  5s
+
