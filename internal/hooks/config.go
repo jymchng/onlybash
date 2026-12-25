@@ -72,7 +72,7 @@ const powerShell = "powershell" // Handler.Shell
 func (h Handler) version() int {
 	v := eventVersion(h.Event)
 	if h.Shell != "" {
-		return 9
+		v = max(v, 9)
 	}
 	if h.Type == typeHTTP || h.Async {
 		v = max(v, 4)
@@ -83,7 +83,7 @@ func (h Handler) version() int {
 // newKind names what version is about.
 func (h Handler) newKind() string {
 	switch {
-	case h.Shell != "":
+	case h.Shell != "" && eventVersion(h.Event) < 9:
 		return "PowerShell"
 	case eventVersion(h.Event) > 4:
 		return h.Event

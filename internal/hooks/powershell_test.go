@@ -95,3 +95,15 @@ func TestPowerShellHookApproval(t *testing.T) {
 		t.Errorf("without PowerShell: %+v", h)
 	}
 }
+
+// An approval from before OnlyBash ran an event does not cover its PowerShell
+// hooks either.
+func TestPowerShellHookOfANewerEvent(t *testing.T) {
+	h := Handler{Event: WorktreeRemove, Shell: powerShell}
+	if h.version() != eventVersion(WorktreeRemove) || h.newKind() != WorktreeRemove {
+		t.Errorf("version %d, %s", h.version(), h.newKind())
+	}
+	if h.Event = PreToolUse; h.version() != 9 || h.newKind() != "PowerShell" {
+		t.Errorf("version %d, %s", h.version(), h.newKind())
+	}
+}
