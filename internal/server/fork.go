@@ -103,7 +103,7 @@ func (d *delegator) forkAgent(ctx context.Context) (*core.Agent, error) {
 // forkDropped are the keys of the person's turn that its copy does not take
 // over, beside wakeDropped: how a conversation starts and ends, and what only
 // a main conversation is.
-var forkDropped = []string{core.MetaWake, core.MetaSchedule, SessionStartKey, InteractiveKey, runtime.PipedInputKey, "no_session_persistence", "description"}
+var forkDropped = []string{core.MetaWake, core.MetaSchedule, SessionStartKey, InteractiveKey, runtime.PipedInputKey, "no_session_persistence", "description", teammateKey}
 
 // forkMetadata is what the conversation's turns are sent with: its flags,
 // rules, folders and effort hold in the copy.

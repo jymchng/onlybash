@@ -749,8 +749,8 @@ func (m *model) askingAgent(taskID string) string {
 	}
 	for _, e := range m.subagents {
 		if e.TaskID == taskID || e.activeTask() == taskID {
-			if e.Name != "" {
-				return e.Name
+			if e.Teammate != "" || e.Name != "" {
+				return e.displayName()
 			}
 			return "agent"
 		}

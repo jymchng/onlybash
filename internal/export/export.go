@@ -104,6 +104,8 @@ func (w *Writer) Add(e Entry) error {
 	case text == "":
 	case e.Role != "user":
 		w.block("Assistant", "● ", text)
+	case runtime.IsPartSummary(e.Content):
+		w.block("Summarized conversation", "※ Summarized conversation\n", text)
 	case runtime.IsSummary(e.Content):
 		w.block("Summary of earlier messages", "※ Summary of earlier messages (they were compacted)\n", text)
 	case !typed && (e.Shown != nil && len(e.Shown.Files) == 0 || strings.HasPrefix(text, "<task-notification>") || strings.HasPrefix(text, "<system-reminder>")):

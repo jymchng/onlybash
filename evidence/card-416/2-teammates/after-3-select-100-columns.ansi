@@ -1,0 +1,30 @@
+
+[38;5;205m● [39mAnn and bob have started.
+
+[38;5;245m✻ Brewed for 0s · 1.6k tokens[39m
+
+[38;5;42m●[39m Teammate "bob" is idle[38;5;245m · 0s[39m
+
+[38;5;245mThought for 0s, 0/2 todos[39m
+
+[38;5;205m● [39mHello. You said: (A background agent finished; see the task notification above.)
+
+[38;5;245m✻ Pondered for 0s · 1.0k tokens[39m
+
+[38;5;42m●[39m Teammate "ann" is idle[38;5;245m · 9s[39m
+
+[38;5;245mThought for 0s, 1/2 todos[39m
+
+[38;5;205m● [39mHello. You said: (A background agent finished; see the task notification above.)
+
+[38;5;245m✻ Noodled for 0s · 1.2k tokens[39m
+[38;5;245m■ 1. Write the parser (ann)[39m
+[38;5;205m▸ 2. Test the parser (bob)[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [38;5;240mTry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+  enter to view · x to dismiss[39m
+  [1m● main[0m
+  [38;5;245m◯ bob  Bash(sleep 25)                                                                          7s[39m
+[38;5;205m❯ [1m◯ ann  Idle · Write the parser                                                                 9s[0m
+

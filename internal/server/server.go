@@ -26,6 +26,7 @@ import (
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/snapshot"
 	"github.com/jymchng/onlybash/internal/store"
+	"github.com/jymchng/onlybash/internal/teamtask"
 	"github.com/jymchng/onlybash/internal/workflow"
 )
 
@@ -51,6 +52,8 @@ type Server struct {
 	executor       *Executor
 	ext            *extensions
 	shells         *runtime.Shells
+	teamTasks      *teamtask.Lists
+	teams          *teams
 	ctl            *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes          *runtime.Modes
 	remote         *remoteHub        // remote hosts and mirrors (PRDs 011, 012)
@@ -225,6 +228,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.shells = runtime.NewShells()
 	s.closers = append([]func() error{func() error { s.shells.Close(); return nil }}, s.closers...)
 	apiSrv.SetShells(s.shells)
+	s.teamTasks, s.teams = newTeamTasks(), newTeams()
+	apiSrv.SetTeamTasks(s)
 	s.modes = s.newModes()
 	apiSrv.SetModes(s.modes)
 	s.turns = newTurnGates(s, opts.clock)

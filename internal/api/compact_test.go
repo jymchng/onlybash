@@ -24,8 +24,8 @@ func TestCompactSession(t *testing.T) {
 	}
 
 	var gotID, gotInstr string
-	srv.SetSessionCompactor(func(_ context.Context, id, instr string) (*runtime.CompactResult, error) {
-		gotID, gotInstr = id, instr
+	srv.SetSessionCompactor(func(_ context.Context, id string, in *CompactRequest) (*runtime.CompactResult, error) {
+		gotID, gotInstr = id, in.Instructions
 		return &runtime.CompactResult{Trigger: runtime.CompactManual, TokensBefore: 900, TokensAfter: 100}, nil
 	})
 	rec = doReq(t, h, "POST", path, map[string]any{"instructions": "focus on the API"}, nil)

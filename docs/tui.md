@@ -38,14 +38,22 @@ with what each brought, as Claude Code; see "Updating" in
 reads it again and lists the [bindings](#keybindings).
 `/theme` lists the colour themes and `/theme <name>` switches and saves it.
 `/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
-and `/rewind <n>` cuts the conversation back to before prompt n, putting it
-back in the input; files are left as they are. `/rewind <n> files` puts back
+and `/rewind <n>` opens a menu for prompt n: restore files and conversation,
+the conversation or the files, or summarize the conversation from there or up
+to there. A summary takes the place of those messages and leaves the rest word
+for word, like a `/compact` of one part; on its row you can type what it should
+mind before you press Enter, a number chooses a row at once, and Esc ends a
+summary that is being made. From there, the prompt is back in the input. What it
+costs is in `/usage`. `/rewind <n> conversation` cuts the conversation back to
+before prompt n without the menu, putting it back in the input; files are left
+as they are. `/rewind <n> files` puts back
 the files the turns since prompt n changed, and `/rewind <n> both` does both.
 Either opens a sheet in place of the prompt box that lists the files it would
 restore and delete; Enter applies, Esc leaves. Files that changed since (your
 own edits, or another conversation's) are listed with the reason, and the
 sheet asks whether to leave them (the default) or replace them too. `/rewind
-undo` brings back what the last restore replaced. When a restore stops half way
+undo` brings back what the last restore replaced, or the messages of the last
+summary, whichever came later; what you said since stays. When a restore stops half way
 (a full disk), the answer names the files that are back and those that are not;
 the same command again restores the rest. See "File snapshots" in
 [configuration.md](configuration.md#file-snapshots) for what is covered.
@@ -297,7 +305,7 @@ halfway.
 | `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
 | `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
 | `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists; warns of deny and ask rules that can never match |
-| `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…` | the error under the command |
+| `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…`, `Summarizing… esc to cancel` | the error under the command |
 | `/goal-max` (workflows) | `No goals yet · they are decided after clarify` | `Loading the goal list…` | `Could not read the goal list. …`; when the session's run cannot be looked up, that error and not `No goal-max on this session` |
 | `/schedule` | `No schedules. Add one with …` | none, the answer follows the command | the error; `Not saved. …` after a `y` |
 
@@ -313,7 +321,13 @@ the item's `activeForm`), `□` pending — with `… +N more` past six rows
 (keeping the in-progress item in view). The turn summary line gains
 `· 3/7 todos` when a list exists. The list is working memory, carried into
 the next turn's system prompt and the session's `todo.json`, never part of
-the transcript.
+the transcript. With [agent teams](agents.md#agent-teams) on, the list shared
+with the subagents stands here instead: `▸ 2. Test the parser (explorer-3f9a)`,
+`□ 3. Release · waits for 1, 2`. It stays between turns until all is completed.
+
+**Teammates.** With [agent teams](agents.md#agent-teams) on, an agent with a name
+keeps its row when it is idle: `◯ ann  Idle · Test the parser`. More than three
+idle ones share the row `◯ 2 idle agents`.
 
 **Agent rows.** `● Agent(<description>)` is drawn from the session's
 `subagent.*` events, so it changes in place: `⎿  Initializing…`, then the
@@ -519,7 +533,7 @@ fallback, no box drawing).
 | `Ctrl+F` | Search the conversation: type to filter case-insensitively, `enter` jumps to the first match from the top of the screen, `n`/`N` (or `ctrl+n`/`ctrl+p`) walk the matches, `esc` closes and restores the view. See [Searching the transcript](#searching-the-transcript). |
 | `Ctrl+O` | Open and close the [transcript view](#transcript-view). |
 | `Ctrl+X A` | View the most recently spawned subagent. |
-| `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs. |
+| `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs, and a list shared with subagents also between turns while something in it is left. |
 | `Alt+P` | Open the model picker (`/model`); your draft stays. |
 | `Alt+T` | Turn the model's thinking off or on for this session. `t` on the Config tab of `/config` does the same. A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
 | `Shift+↑` / `Shift+↓`, or `Ctrl+X` then `=` / `-` | The next higher or lower effort level that the model takes, for this session. `/effort` keeps one for later sessions too. |

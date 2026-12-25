@@ -154,6 +154,9 @@ func (t *turnGates) began(sessionID string, task *core.Task) *turnLink {
 	defer t.mu.Unlock()
 	g := t.gate(sessionID)
 	g.running[task.ID] = true
+	if m := t.srv.teams.began(sessionID, task.ID); m != nil {
+		t.srv.shells.AgentStarted(m.lead) // a turn the person started
+	}
 	if g.tail == nil && !daemonTurn(task) {
 		return nil
 	}
@@ -242,13 +245,24 @@ func (t *turnGates) ended(sessionID, taskID string) {
 		g.wakeTask, g.lastWake = "", t.clock.Now()
 	}
 	t.mu.Unlock()
+	if t.srv.teams.of(sessionID) != nil {
+		t.srv.executor.teammateOver(sessionID, taskID, true)
+		return
+	}
 	t.poke(sessionID)
 }
 
 // poke schedules a wake try if something worth a turn is pending. It is the
 // shells' OnNotice hook, so it must not block.
 func (t *turnGates) poke(sessionID string) {
-	if t != nil && t.srv.shells.PendingWake(sessionID) != "" {
+	if t == nil {
+		return
+	}
+	if m := t.srv.teams.of(sessionID); m != nil {
+		go t.srv.executor.wakeTeammate(m)
+		return
+	}
+	if t.srv.shells.PendingWake(sessionID) != "" {
 		t.schedule(sessionID, wakeGather)
 	}
 }
@@ -488,6 +502,7 @@ func (t *turnGates) Submit(ctx context.Context, task *core.Task, create func() (
 			t.mu.Lock()
 			t.gate(task.SessionID).wakes = 0 // a person is there again
 			t.mu.Unlock()
+			t.srv.teams.personWrote(task.SessionID)
 		}
 		return existing, err
 	}

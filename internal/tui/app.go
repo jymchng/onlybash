@@ -307,6 +307,8 @@ type model struct {
 	errTimes      map[int]time.Time
 	transcript    *transcriptView // ctrl+o
 	todos         []todoItem      // the agent's todo list (todo.updated), drawn above the composer
+	teamList      bool            // todos is the list shared with the agents (team_tasks.go)
+	idleOpen      bool            // the panel shows every idle teammate
 	commandStart  time.Time
 	agents        int       // live session count for the footer badge
 	remoteAgents  int       // of those, sessions on other hosts
@@ -533,7 +535,7 @@ func (m *model) begin() tea.Cmd {
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
-		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
+		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
 
@@ -1276,6 +1278,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case shellsMsg:
 		return m, m.applyShells(msg)
+	case teamTasksMsg:
+		m.applyTeamTasks(msg)
+		return m, nil
 
 	case goalCheckedMsg:
 		return m, m.applyGoalCheck(msg)
@@ -1872,6 +1877,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case rewoundMsg:
 		m.rewindPanel, m.toast = nil, ""
+		m.countSummary(&msg)
 		switch {
 		case msg.err != nil:
 			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
@@ -1899,10 +1905,13 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.restoredIn = msg.target.session
 			}
 			note := firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored.")
-			if msg.prompt == "" { // a summary or a notice, which nobody typed
+			if msg.prompt == "" && msg.summary == nil { // a summary or a notice, which nobody typed
 				note = strings.Replace(note, "this prompt; it is back in the input", "that message", 1)
 			}
 			m.sessionReply(msg.command, note, false)
+			if msg.keepInput {
+				return m, nil
+			}
 			m.input.SetValue(msg.prompt)
 			m.notePaste("restored: " + withoutRead(msg.prompt, msg.files)) // it may be a message from elsewhere
 			m.input.CursorEnd()
@@ -2124,7 +2133,9 @@ func (m *model) startTurn() {
 	m.toolNames = nil
 	m.toolActs = nil
 	m.actIndex = map[string]int{}
-	m.todos = nil // the agent re-records its list each turn
+	if !m.teamList {
+		m.todos = nil // the agent re-records its list each turn
+	}
 	if m.taskID != "" {
 		m.lastTaskID = m.taskID
 	}
@@ -2911,10 +2922,11 @@ func (m *model) layout() (string, []footerSpan) {
 				live := ""
 				if m.viewKey == "" && m.animationVisible() {
 					live = m.liveView()
-					// The live block also carries the todo checklist when set.
-					live += m.todoBlock()
 				} else if s := m.agentLiveStatus(); s != "" {
 					live = s
+				}
+				if m.viewKey == "" {
+					live += m.todoBlock()
 				}
 				if live != "" {
 					overhead += rowsOf(live, width)

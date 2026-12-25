@@ -31,6 +31,11 @@ func (m *model) handleNote(n client.Notification) tea.Cmd {
 		return m.handleHandoverNote(n)
 	case "session.notice":
 		return m.fetchNotice(n)
+	case "team.tasks":
+		if n.SessionID == m.sessionID {
+			return m.loadTeamTasks()
+		}
+		return nil
 	case "session.viewers":
 		return m.applyViewers(n)
 	case "task.changed", "session.changed":

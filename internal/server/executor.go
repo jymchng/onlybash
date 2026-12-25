@@ -80,6 +80,7 @@ func (s *Server) NewExecutor() *Executor {
 		endDue:       map[string]*sessionEnd{},
 		ended:        map[string]*sessionEnd{},
 	}
+	e.usedSkills.Load, e.usedSkills.Save = e.loadSkillHooks, e.saveSkillHooks
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
 }
@@ -408,6 +409,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		s.turns.began(session.ID, task) // a first turn had no session yet
 		if task.Metadata[SessionStartKey] != "" {
 			e.sessionContinues(session.ID)
+			e.resumesWithoutSkills(task, session.ID)
 		}
 	}
 	if depth == 0 && task.Metadata["no_session_persistence"] == "true" && e.onlyTask(ctx, session.ID, task.ID) {
@@ -571,10 +573,17 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// also when its turn was sent from the agents hub.
 	conversation, of := conversationID(ctx, s.Store, session.ID, task), ""
 	var budget *runtime.SessionBudget
+	team := false // it spends from the budget of the lead's conversation
 	if depth > 0 {
 		of = conversation // a subagent's cost counts there
+		team = task.Metadata[teammateKey] != ""
+	} else if s.teams.of(session.ID) != nil { // the person wrote to a teammate
+		of, team = conversation, true
 	}
-	if depth == 0 || forked != nil { // other subagents have none (childExecution)
+	switch {
+	case team:
+		budget = s.teamBudget(ctx, conversation, tally, on.SessionBudgetUSD)
+	case depth == 0 || forked != nil: // other subagents have none (childExecution)
 		budget, err = s.sessionBudget(ctx, task, agent, firstNonEmpty(of, session.ID), on.SessionBudgetUSD)
 	}
 	if err != nil {
@@ -614,6 +623,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
+		Team:              e.teamFor(conversation, session, agent),
 		Messenger:         &messenger{exec: e, task: task, session: session},
 		Spawner:           e.spawnerFor(task, session, on),
 		ControlSocket:     s.ctl.ensure(session.ID),
@@ -1023,7 +1033,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 	}
 	now := core.Now()
 	id := core.NewID(core.PrefixSession)
-	if task.SessionID != "" && task.Metadata["new_session_id"] == "true" && validSessionID(task.SessionID) {
+	if task.SessionID != "" && task.Metadata["new_session_id"] == "true" && (validSessionID(task.SessionID) || task.Metadata[teammateKey] != "") {
 		id = task.SessionID // Claude Code's --session-id: the caller's UUID
 	}
 	sess := &core.Session{
@@ -1287,7 +1297,7 @@ func (e *Executor) Active() int {
 // CompactSession summarises a session's transcript with the session agent's
 // provider and model, so the next turn starts from the summary. The caller
 // ensures no task is running in the session.
-func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions string) (*runtime.CompactResult, error) {
+func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api.CompactRequest) (*runtime.CompactResult, error) {
 	s := e.srv
 	session, err := s.Store.GetSession(ctx, sessionID)
 	if err != nil {
@@ -1315,6 +1325,12 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	if err != nil {
 		return nil, err
 	}
+	at := 0
+	if in.Part != "" {
+		if at = promptAt(tr.Entries(), in.Prompt, in.TaskID); at < 0 {
+			return nil, api.ErrNoSuchPrompt
+		}
+	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
 	last := newestTopLevelTask(ctx, s.Store, session.ID)
 	flag := taskFlag(last)
@@ -1325,7 +1341,9 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	var said []string
 	res, err := runtime.CompactWith(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactOptions{
 		Trigger:           runtime.CompactManual,
-		Instructions:      instructions,
+		Instructions:      in.Instructions,
+		Part:              in.Part,
+		At:                at,
 		KeepTokens:        config.CompactKeepTokens(flag),
 		AutoCompactTokens: config.AutoCompactThreshold(flag),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},

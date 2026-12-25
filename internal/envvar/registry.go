@@ -122,6 +122,7 @@ var Vars = []Var{
 	// Agents.
 	{"ONLYBASH_MAX_TURNS", "CLAUDE_CODE_MAX_TURNS", "cap on model turns per task"},
 	{"ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH", "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "subagent nesting allowed (default 4)"},
+	{"ONLYBASH_EXPERIMENTAL_AGENT_TEAMS", "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS", "agent teams: a conversation and its agents share one task list (default off)"},
 	{"ONLYBASH_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "model for new subagents (default: the parent's)"},
 
 	// Files, updates, logs.
