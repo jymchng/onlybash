@@ -102,10 +102,19 @@ func TestRemindersWaitForTheConversation(t *testing.T) {
 	if n, _ := w.srv.schedules.Active(t.Context()); n != 0 {
 		t.Errorf("%d reminders of a closed conversation keep the daemon up", n)
 	}
+	list, _ := w.srv.schedules.List(t.Context())
+	if len(list) != 2 || !strings.Contains(list[0].StatusReason, "conversation is closed") {
+		t.Errorf("listed as if it ran: %+v", list)
+	}
+	w.background(sid, true)
+	if list, _ = w.srv.schedules.List(t.Context()); list[0].StatusReason != "" {
+		t.Errorf("open again: %q", list[0].StatusReason)
+	}
+	w.background(sid, false)
 	for range 12 {
 		w.clock.Advance(time.Minute)
 	}
-	list, _ := w.srv.schedules.List(t.Context())
+	list, _ = w.srv.schedules.List(t.Context())
 	if len(w.tasks(sid)) != 1 || len(list) != 1 || list[0].Prompt != "again" || !list[0].NextAt.After(w.clock.Now()) {
 		t.Fatalf("%d turns, %+v", len(w.tasks(sid)), list)
 	}

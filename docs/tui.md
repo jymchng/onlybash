@@ -1020,8 +1020,9 @@ ask which ones there are and to delete one. The tool is `reminder`; the rule nam
   hub as one in the background, and between turns. Once you close the terminal or use
   `/stop`, nothing more runs. What was due meanwhile is not made up for.
 - When you resume the conversation, those with an interval go on, and a reminder whose
-  time has not come yet still comes. A loop that sets its own pace is over if its next
-  turn was due while the conversation was closed.
+  time has not come yet still comes. A loop that sets its own pace is over after
+  `/stop`, or if its next turn was due while the conversation was closed.
+  `onlybash schedule list` says which ones only wait.
 - A turn that one starts has the permissions of the conversation. It starts only
   skills that the model may start itself.
 - A conversation has at most 50, and a repeating one ends after 30 days.

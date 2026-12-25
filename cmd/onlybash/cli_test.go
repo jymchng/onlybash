@@ -455,7 +455,7 @@ func TestRootPrintUsesPositionalPrompt(t *testing.T) {
 }
 
 func TestStopSessionTargetsOnlyItsActiveTask(t *testing.T) {
-	var cancelled, paused, ended int
+	var cancelled, paused, ended, looped int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /v1/sessions":
@@ -469,6 +469,11 @@ func TestStopSessionTargetsOnlyItsActiveTask(t *testing.T) {
 			cancelled++
 		case "POST /v1/sessions/ses_target/pause":
 			paused++
+		case "GET /v1/schedules": // of the four only the first is this session's next turn of a loop
+			_, _ = io.WriteString(w, `{"schedules":[{"id":"sch_loop","session_id":"ses_target","reminder":"wake"},{"id":"sch_set","session_id":"ses_target","reminder":"set"},{"id":"sch_other","session_id":"ses_other","reminder":"wake"},{"id":"sch_own","session_id":"ses_target"}]}`)
+		case "DELETE /v1/schedules/sch_loop":
+			looped++
+			w.WriteHeader(http.StatusNoContent)
 		case "POST /v1/sessions/ses_target/hooks": // its SessionEnd hooks
 			ended++
 			_, _ = io.WriteString(w, `{}`)
@@ -478,8 +483,8 @@ func TestStopSessionTargetsOnlyItsActiveTask(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	if code, _, errOut := run("--server", srv.URL, "stop", "ses_target"); code != 0 || cancelled != 1 || paused != 1 || ended != 1 {
-		t.Fatalf("exit %d, cancellations %d, pauses %d, ends %d: %s", code, cancelled, paused, ended, errOut)
+	if code, _, errOut := run("--server", srv.URL, "stop", "ses_target"); code != 0 || cancelled != 1 || paused != 1 || ended != 1 || looped != 1 {
+		t.Fatalf("exit %d, cancellations %d, pauses %d, ends %d, loops %d: %s", code, cancelled, paused, ended, looped, errOut)
 	}
 	if code, _, errOut := run("kill", "missing", "--server", srv.URL); code != exitError || !strings.Contains(errOut, "no session matching") || cancelled != 1 || paused != 1 {
 		t.Fatalf("missing session: %d %s", code, errOut)
