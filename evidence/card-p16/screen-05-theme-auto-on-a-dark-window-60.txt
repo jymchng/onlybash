@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p16/run60…
+
+❯ /theme auto
+  ⎿  Theme set to auto.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
