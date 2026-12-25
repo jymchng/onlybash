@@ -107,6 +107,15 @@ func TestModelHearsOfAMissingServerOnce(t *testing.T) {
 			t.Fatalf("turn %d: %s", i, got)
 		}
 	}
+	// With --system-prompt the line is all that comes.
+	own := newTestRun(t, textTurn("one", model.Usage{InputTokens: 1}))
+	own.cfg.MCPServers, own.cfg.Task.Metadata = gone, map[string]string{"system_prompt": "You are a pirate."}
+	if _, err := own.engine.Run(context.Background(), own.cfg); err != nil {
+		t.Fatal(err)
+	}
+	if got := own.script.requests[0].Messages[0].Reminder; !strings.Contains(got, line) || strings.Contains(got, "Budget") {
+		t.Fatalf("with --system-prompt: %q", got)
+	}
 	// A call to it through mcp says why too.
 	s := &mcpServer{}
 	_, res := mcpRun(t, []runtime.ExternalTool{s.tool("docs", "a", "A", true, "")}, func(tr *testRun) { tr.cfg.MCPServers = gone }, raw("c", `{"server":"github"}`))

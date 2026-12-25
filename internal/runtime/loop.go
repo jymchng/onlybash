@@ -1051,15 +1051,19 @@ func memoryPromptLimit(cfg *Config, exec core.ExecutionConfig, prompt string) in
 // requestMessages is the transcript as model messages with the turn
 // context (PRD-044) added after the cache breakpoints. A task whose system
 // prompt replaces the built one (--system-prompt) gets no turn context, as
-// it got no environment before.
+// it got no environment before, but hears of a missing MCP server.
 func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) []model.Message {
 	msgs := st.tr.ModelMessages()
 	st.attachImages(msgs)
-	if cfg.Task != nil && strings.TrimSpace(cfg.Task.Metadata["system_prompt"]) != "" {
-		return msgs
-	}
 	if st.notes == nil {
 		st.notes = loadTurnNotes(turnNotesPath(st.tr))
+	}
+	servers := st.notes.servers(st.tr, len(msgs)-1, cfg.MCPServers)
+	if cfg.Task != nil && strings.TrimSpace(cfg.Task.Metadata["system_prompt"]) != "" {
+		if servers != "" {
+			servers = "<system-reminder>\n" + servers + "</system-reminder>"
+		}
+		return st.notes.apply(st.tr, msgs, servers)
 	}
 	ultra := ""
 	if e.ultracode(cfg) {
@@ -1069,7 +1073,7 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 	}
 	text := BuildTurnContext(PromptContext{
 		Ultracode:      ultra,
-		Servers:        st.notes.servers(st.tr, len(msgs)-1, cfg.MCPServers),
+		Servers:        servers,
 		Todos:          st.ws.Todos(),
 		Budget:         st.meter.Snapshot(now),
 		SpendUnknown:   st.spendUnmeasured(cfg),
