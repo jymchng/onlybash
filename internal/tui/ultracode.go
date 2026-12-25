@@ -4,18 +4,18 @@ package tui
 // workflow, and /effort ultracode has the model plan one for each larger task.
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 const ultracode = "ultracode"
 
 var (
-	inBackticks = regexp.MustCompile("(?s)```.*?```|`[^`\n]*`")
-	theKeyword  = regexp.MustCompile(`(?i)\b` + ultracode + `\b`)
+	inBackticks = lazyregexp.New("(?s)```.*?```|`[^`\n]*`")
+	theKeyword  = lazyregexp.New(`(?i)\bultracode\b`)
 )
 
 // hasKeyword reports whether text has the word outside of backticks.
