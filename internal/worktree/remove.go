@@ -15,7 +15,7 @@ import (
 // nothing that git knows of. base is the commit it started from.
 func Work(ctx context.Context, path, branch, base string) string {
 	var what []string
-	status, err := Git(ctx, path, "status", "--porcelain", "--untracked-files=normal")
+	status, err := Git(ctx, path, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none")
 	switch {
 	case err != nil:
 		return "changes that cannot be counted"

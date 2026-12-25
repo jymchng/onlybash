@@ -153,6 +153,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	var defMode, defPerm, notifChannel, editorMode string
 	var noBypass, noAuto, axSetting, reduceMotion, noLocal bool
 	var vimRemaps map[string]string
+	var announcements []string
+	var ignoredFiles bool
+	var suggestFiles *config.StatusLine
 	var statusLine config.StatusLine
 	var screen *config.Settings
 	// The settings files say these; --settings says them again, on top.
@@ -176,6 +179,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
 			statusLine = *st.StatusLine
 		}
+		suggestFiles = st.FileSuggestion
+		announcements, ignoredFiles = st.CompanyAnnouncements, st.RespectGitignore != nil && !*st.RespectGitignore
 		editorMode, vimRemaps = st.EditorMode, st.VimInsertModeRemaps
 		if st.Permissions != nil {
 			// permissions.defaultMode and disableBypassPermissionsMode, as Claude Code.
@@ -235,6 +240,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	if given.safe = given.safe || !background && envvar.Truthy(envvar.SafeMode); given.safe {
 		statusLine = managedStatusLine()
+		suggestFiles = config.ManagedOnly().FileSuggestion
 	}
 	if problem = given.check(printResult, outputFormat); problem != nil {
 		return fail(stderr, problem)
@@ -1027,6 +1033,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		PipedInput:           piped,
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
+		Announcements:        announcements,
+		MentionIgnored:       ignoredFiles,
+		FileSuggestion:       suggestFiles.Run(),
 		StatusLine:           statusLine,
 		Screen:               screen,
 		Worktree:             inWorktree,

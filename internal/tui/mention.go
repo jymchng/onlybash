@@ -125,6 +125,9 @@ func (m *model) mentionTargets(filter string) []mention {
 		score int
 	}
 	query := strings.TrimPrefix(filter, "@")
+	if m.opts.FileSuggestion != "" {
+		return append(out, m.suggestedMentions(seenToken)...)
+	}
 	if c := m.mentionCache; c != nil && c.query == query && c.n == len(m.files) && (len(m.files) == 0 || &m.files[0] == c.first) {
 		return append(out, c.rows...)
 	}
@@ -152,15 +155,7 @@ func (m *model) mentionTargets(filter string) []mention {
 		hits = hits[:mentionFileRows]
 	}
 	for _, h := range hits {
-		kind, desc := "file", "file"
-		if strings.HasSuffix(h.path, "/") {
-			desc = "folder"
-		}
-		token := "@" + h.path
-		if strings.ContainsAny(h.path, " \t") {
-			token = `@"` + h.path + `"` // one word (fileMentions)
-		}
-		out = append(out, mention{Token: token, Description: desc, Kind: kind})
+		out = append(out, fileMention(h.path))
 	}
 	if m.mentionCache != nil {
 		c := m.mentionCache
@@ -170,6 +165,19 @@ func (m *model) mentionTargets(filter string) []mention {
 		}
 	}
 	return out
+}
+
+// fileMention is the row of a file, or of a folder with its slash.
+func fileMention(path string) mention {
+	desc := "file"
+	if strings.HasSuffix(path, "/") {
+		desc = "folder"
+	}
+	token := "@" + path
+	if strings.ContainsAny(path, " \t") {
+		token = `@"` + path + `"` // one word (fileMentions)
+	}
+	return mention{Token: token, Description: desc, Kind: "file"}
 }
 
 // resourceMentions are the resources of MCP servers that fit query, best
@@ -296,11 +304,11 @@ type agentSummary struct {
 // goroutine, never in Update.
 func (m *model) loadMentionSources() tea.Cmd {
 	c := m.opts.Client
-	workspace := m.opts.Workspace
+	workspace, ignored := m.opts.Workspace, m.opts.MentionIgnored
 	addDirs := slices.Clone(m.opts.AddDirs)
 	return func() tea.Msg {
 		out := agentsLoadedMsg{
-			files:   workspaceFiles(workspace, mentionFileLimit()),
+			files:   workspaceFiles(workspace, mentionFileLimit(), ignored),
 			repos:   workspaceRepos(workspace, addDirs, 20),
 			addDirs: len(addDirs),
 		}

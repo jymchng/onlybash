@@ -62,6 +62,8 @@ type Options struct {
 	Effort                        string   // --effort, or /effort: reasoning effort for each turn
 	MCPConfig                     string   // --mcp-config: JSON object of extra MCP servers
 	PluginDirs                    []string // --plugin-dir: absolute plugin folders for this conversation
+	FileSuggestion                string   // the command of fileSuggestion
+	Announcements                 []string // companyAnnouncements
 	Betas                         string   // --betas: beta features for the model requests
 	AppendSubagentPrompt          string   // --append-subagent-system-prompt
 	Setup                         string   // --init, --maintenance: the trigger of the Setup hooks
@@ -152,6 +154,7 @@ type Options struct {
 	StrictMCPConfig      bool // --strict-mcp-config: only the MCPConfig servers
 	Bare                 bool // --bare: minimal mode
 	RequireHooks         bool // --require-hooks: fail unless every configured hook can run
+	MentionIgnored       bool // respectGitignore: false
 	SafeMode             bool // --safe-mode: the person's own additions stay off
 	SetupOnly            bool // --init-only: run the hooks, then end
 	HookEvents           bool // --include-hook-events
@@ -558,6 +561,7 @@ var previewKeys = map[string][]string{
 	"task_create":    {"subject"},
 	"task_get":       {"task_id"},
 	"task_update":    {"task_id"},
+	"reminder":       {"action", "command"},
 }
 
 // previewOneLine collapses a multi-line value to its first line.
@@ -637,6 +641,8 @@ func toolDisplayName(name string) string {
 		return "TaskList"
 	case "task_update":
 		return "TaskUpdate"
+	case "reminder":
+		return "Reminder"
 	case "web_search":
 		return "Web Search"
 	case "kill_shell":
@@ -792,6 +798,8 @@ type footerState struct {
 	Hint string
 	// Shells counts running background shells: "· 1 shell · ↓ to manage".
 	Shells int
+	// Next says when the next reminder comes.
+	Next string
 	// Status is the statusLine command's output, shown under the footer, and
 	// StatusPad its padding.
 	Status    []string
@@ -910,6 +918,9 @@ func footerStatusText(fs footerState) string {
 	// when the context is nearly full (/usage shows both).
 	if fs.CtxPercent >= 80 {
 		parts = append(parts, fmt.Sprintf("Context left until auto-compact: %d%%", max(0, 100-fs.CtxPercent)))
+	}
+	if fs.Next != "" {
+		parts = append(parts, fs.Next)
 	}
 	// The peer count is the affordance that opens the agent hub.
 	parts = append(parts, footerAgents(fs))
