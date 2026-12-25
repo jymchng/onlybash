@@ -2301,7 +2301,8 @@ that names the setting.
 ### Leaving the sandbox
 
 While the sandbox is on, the agent can ask to run one command outside it, with
-a one-sentence reason (PRD-061). You see the command and the agent's words, and
+a one-sentence reason (PRD-061). You see the command (`PgDn` shows the rest of a
+long one) and the agent's words, and
 answer `Yes, this once` or `No`. The answer covers that one call: the same
 command asks again, and subagents and goal checks do not inherit it.
 

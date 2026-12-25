@@ -133,5 +133,11 @@ Measured on 2026-12-25, linux/amd64, Go 1.26.12, on e5e896df (19,509,410 B):
 goja asks reflect for methods by number, and then the linker keeps every exported method of the whole program. Only a changed copy of
 goja could avoid that; the owner of the code would have to decide on one.
 
+**In reserve, not used** (decided on 2026-12-25): one file of goja, `object_goreflect.go`, changed at build time with Go's `-overlay`,
+so that `buildMethodsInfo` finds no methods and `_getMethod` returns nothing. 2,297,856 B less in the table above. A copy with `replace`
+in `go.mod` would break `go install …@version`. Scripts get no Go object from us, so none would miss a method. It is not used because the
+engine runs what a model wrote and should be exactly the published one, and because `go install` and the release should give the same
+program. First come the savings in PRD-036, "What takes the room".
+
 Each start of `onlybash` takes 5.6 million instructions (about 1 ms) and 3.8 MB more, because goja's packages prepare tables. Only the
 engine as a program of its own would avoid that.

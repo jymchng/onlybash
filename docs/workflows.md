@@ -42,7 +42,7 @@ return await agent('Sort these by urgency:\n' + notes.filter(Boolean).join('\n')
 |---|---|
 | `agent(prompt, options)` | Starts a subagent, which sees only the prompt. It gives its answer, or `null` when it was stopped or its model failed. Options: `label`, `model`, `schema` (a JSON Schema of type `object`; the answer is then an object), `agentType`, `isolation: 'worktree'` |
 | `pipeline(list, fn)`, `parallel([fn, …])` | Many at the same time; what fails becomes `null` |
-| `phase(title)`, `log(text)` | Group the agents that follow; tell you something |
+| `phase(title)`, `log(text)` | Group the agents that follow (those before any `phase` count to the first one in `meta`); tell you something |
 | `args` | The input |
 
 There are no files, commands, network or imports in a script, and no clock or random numbers: its agents do that work.
