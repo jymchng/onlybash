@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -25,7 +26,8 @@ import (
 const (
 	maxParallel = 8
 	maxOutput   = 1 << 20
-	maxTold     = 500 // characters of a failure said to the person
+	maxShown    = 10_000 // characters of its output in hook.finished
+	maxTold     = 500    // characters of a failure said to the person
 )
 
 // Request is one event of a run.
@@ -62,7 +64,7 @@ type Request struct {
 	// of SessionStart, the reason of SessionEnd, the trigger of PreCompact,
 	// the type of Notification, the type of a StopFailure's error (Error has
 	// its details), the subagent's type, why instructions were loaded, the
-	// command of UserPromptExpansion, the source of an Interrupt, the model a
+	// command of UserPromptExpansion, the source of an Interrupt, the trigger of Setup, the model a
 	// conversation changes to, a changed file's name, which settings changed
 	// ("" for a model when its usual name is not known: then every
 	// hook runs).
@@ -127,6 +129,9 @@ type Runner struct {
 	Async   *Async
 	Session string
 	InUse   *InUse // the skills whose hooks run
+	// Show says of which events the output goes into hook.finished, for a
+	// client that prints it (-p --output-format stream-json).
+	Show func(event string) bool
 
 	mu       sync.Mutex
 	reported map[string]bool // sources already reported as changed
@@ -344,6 +349,8 @@ func (r *Runner) document(req Request) json.RawMessage {
 		doc["source"], doc["reason"] = req.Kind, req.Reason
 	case Stop, SubagentStop:
 		doc["stop_hook_active"], doc["last_assistant_message"] = req.StopActive, req.LastMessage
+	case Setup:
+		doc["trigger"] = req.Kind
 	case SessionStart:
 		doc["source"] = req.Kind
 		if req.SessionTitle != "" {
@@ -415,8 +422,17 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	if h.Type == typeHTTP { // the person cannot see that a server is away
 		told, broke = !silent(h.Event), "got no usable answer"
 	}
+	id := ""
+	if r.Show != nil && r.Show(h.Event) {
+		id = core.NewID("hook_")
+	}
 	base := func() map[string]any {
 		d := map[string]any{"event": h.Event, "source": j.src.Label(), "command": termtext.Printable(h.Line())}
+		if id != "" {
+			if d["hook_id"], d["hook_name"] = id, h.Event; req.Kind+req.Tool != "" {
+				d["hook_name"] = h.Event + ":" + req.Kind + ToolName(req.Tool)
+			}
+		}
 		if req.ToolCallID != "" {
 			d["tool_call_id"] = req.ToolCallID
 		}
@@ -505,6 +521,9 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return fail(fmt.Sprintf("took longer than %s", j.limit))
 	}
 	d["exit_code"] = res.ExitCode
+	if id != "" {
+		d["stdout"], d["stderr"] = shown(res.Stdout), shown(res.Stderr)
+	}
 	switch res.ExitCode {
 	case 0:
 	case 2:
@@ -527,7 +546,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		}
 		return fail(fmt.Sprintf("exited with code %d", res.ExitCode))
 	}
-	if h.Event == SessionEnd || silent(h.Event) { // output is not read
+	if h.Event == SessionEnd || h.Event == Setup || silent(h.Event) { // output is not read
 		r.ranWell(j)
 		finish("ok")
 		return result{}
@@ -552,6 +571,14 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		finish("ok")
 	}
 	return ans.result
+}
+
+// shown is a hook's output for hook.finished.
+func shown(s string) string {
+	if r := []rune(s); len(r) > maxShown {
+		return string(r[:maxShown]) + "…"
+	}
+	return s
 }
 
 // silent reports whether nobody hears what the event's hooks say.

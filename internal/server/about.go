@@ -39,7 +39,7 @@ func (x *extensions) about(ctx context.Context, md map[string]string, servers []
 	}
 
 	loaded := []map[string]any{}
-	if x.localProjects && md["bare"] != "true" {
+	if x.localProjects && md["bare"] != "true" && md[safeModeKey] != "true" {
 		dir := x.projectDir(md[ProjectDirKey])
 		on, problems := config.Plugins(dir)
 		var given []*plugins.Plugin

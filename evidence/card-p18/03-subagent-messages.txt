@@ -1,0 +1,11 @@
+$ onlybash -p --forward-subagent-text --output-format stream-json --verbose "ask a helper" | grep parent_tool_use_id | jq -c "{type, parent_tool_use_id, content: .message.content[0]}"
+{"type":"assistant","parent_tool_use_id":null,"content":{"id":"call_1","input":{"agent_id":"helper","description":"count the files","input":"count the files"},"name":"task","type":"tool_use"}}
+{"type":"user","parent_tool_use_id":null,"content":{"content":"Backgrounded agent (↓ to manage · ctrl+o to view)","is_error":false,"tool_use_id":"call_1","type":"tool_result"}}
+{"type":"assistant","parent_tool_use_id":null,"content":{"text":"The helper says 2 files.","type":"text"}}
+{"type":"user","parent_tool_use_id":"call_1","content":{"text":"count the files","type":"text"}}
+{"type":"assistant","parent_tool_use_id":"call_1","content":{"text":"I count.","type":"text"}}
+{"type":"assistant","parent_tool_use_id":"call_1","content":{"id":"call_3","input":{"command":"ls | wc -l"},"name":"bash","type":"tool_use"}}
+{"type":"user","parent_tool_use_id":"call_1","content":{"content":"1","is_error":false,"tool_use_id":"call_3","type":"tool_result"}}
+{"type":"assistant","parent_tool_use_id":"call_1","content":{"text":"There are 2 files.","type":"text"}}
+{"type":"assistant","parent_tool_use_id":null,"content":{"text":"The helper counted 2 files.","type":"text"}}
+

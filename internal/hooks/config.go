@@ -38,6 +38,7 @@ const (
 	PermissionDenied    = "PermissionDenied"
 	InstructionsLoaded  = "InstructionsLoaded"
 	UserPromptExpansion = "UserPromptExpansion"
+	Setup               = "Setup"
 
 	PostToolBatch   = "PostToolBatch"
 	Interrupt       = "Interrupt"
@@ -60,6 +61,7 @@ var supportedEvents = map[string]bool{
 	SubagentStart: true, PostCompact: true, PermissionDenied: true, InstructionsLoaded: true, UserPromptExpansion: true,
 	PostToolBatch: true, Interrupt: true, PreModelSwitch: true, PostModelSwitch: true, TaskCreated: true, TaskCompleted: true,
 	FileChanged: true, ConfigChange: true, WorktreeCreate: true,
+	Setup: true,
 }
 
 // version tells the hooks an older OnlyBash did not run from those it did: an
@@ -90,7 +92,9 @@ func (h Handler) newKind() string {
 func eventVersion(event string) int {
 	switch {
 	case event == FileChanged || event == ConfigChange || event == WorktreeCreate:
-		return 8 // 7 is Setup's
+		return 8
+	case event == Setup:
+		return 7
 	case event == PostToolBatch || event == Interrupt || event == PreModelSwitch || event == PostModelSwitch || event == TaskCreated || event == TaskCompleted:
 		return 6
 	case event == SubagentStart || event == PostCompact || event == PermissionDenied || event == InstructionsLoaded || event == UserPromptExpansion:
@@ -108,7 +112,7 @@ func eventVersion(event string) int {
 // PreCompact can stop anything.
 func sessionEvent(event string) bool {
 	switch event {
-	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure, SubagentStart, PostCompact, InstructionsLoaded, Interrupt, PostModelSwitch, FileChanged:
+	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure, SubagentStart, PostCompact, InstructionsLoaded, Interrupt, PostModelSwitch, Setup, FileChanged:
 		return true
 	}
 	return false
@@ -339,6 +343,8 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		set(StateUnsupported, "OnlyBash has no %s event", event)
 	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP:
 		set(StateUnsupported, "only \"command\" and \"http\" hooks run, not %q", h.Type)
+	case event == Setup && h.Type == typeHTTP:
+		set(StateUnsupported, "Setup runs only \"command\" hooks")
 	case asyncRewake:
 		set(StateUnsupported, "asyncRewake hooks do not run")
 	case h.Async && h.Type == typeHTTP:

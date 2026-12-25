@@ -66,7 +66,11 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 	}
 	dir := x.projectDir(settingsDir(task))
 	set := hooks.Load(dir, settingSources(task), taskFlag(task))
-	if raw := task.Metadata["plugin_dirs"]; raw != "" {
+	safe := task.Metadata[safeModeKey] == "true"
+	if safe {
+		set = hooks.Load(dir, []string{"none"}, nil) // the managed ones
+	}
+	if raw := task.Metadata["plugin_dirs"]; raw != "" && !safe {
 		list, _ := config.DirPlugins(ctx, strings.Split(raw, "\n"), dir)
 		set.AddPluginDirs(list)
 	}
@@ -125,6 +129,7 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 		run.Env = flag.Env
 	}
 	run.Async, run.InUse, run.Session = &e.asyncHooks, &e.usedSkills, owner
+	run.Show = showHooks(task)
 	return run, use, nil
 }
 

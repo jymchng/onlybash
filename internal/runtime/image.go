@@ -6,6 +6,7 @@ package runtime
 // request is built.
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -51,15 +52,26 @@ type ImageRef struct {
 	Width     int    `json:"width"`
 	Height    int    `json:"height"`
 	Bytes     int    `json:"bytes"`
+	Pages     int    `json:"pages,omitempty"` // of a PDF file, which has no sides
+
+	// behind is set on the copies that requests are built from: another
+	// image of the same entry comes before this one.
+	behind bool
 }
 
 func (r ImageRef) String() string {
+	if r.MediaType == model.PDFType {
+		return fmt.Sprintf("%d %s, %s", r.Pages, pluralWord(r.Pages, "page", "pages"), humanBytes(r.Bytes))
+	}
 	return fmt.Sprintf("%s, %d×%d, %s", r.MediaType, r.Width, r.Height, humanBytes(r.Bytes))
 }
 
 // tokens is Anthropic's formula and its highest value. The entry may come
 // from the model, so its numbers are not trusted.
 func (r ImageRef) tokens() int {
+	if r.MediaType == model.PDFType {
+		return min(max(r.Pages, 1), maxWholePages) * pdfPageTokens
+	}
 	side := func(n int) int { return (min(max(n, 1), maxImageSide) + 27) / 28 }
 	return min(side(r.Width)*side(r.Height), 4784)
 }
@@ -223,7 +235,12 @@ func loadImage(dir string, ref ImageRef) (data []byte, kind string, ok bool) {
 	if data, err = os.ReadFile(path); err != nil {
 		return nil, "", false
 	}
-	got, err := describeImage(data)
+	var got ImageRef
+	if bytes.HasPrefix(data, []byte("%PDF-")) {
+		got = describePDF(data)
+	} else {
+		got, err = describeImage(data)
+	}
 	if err != nil || got.SHA256 != ref.SHA256 {
 		return nil, "", false
 	}
@@ -269,20 +286,28 @@ func entryImages(e TranscriptEntry) []ImageRef {
 	if e.Role != model.RoleTool && e.Role != model.RoleUser {
 		return nil
 	}
-	return e.Images
+	refs := slices.Clone(e.Images)
+	for i := range refs {
+		refs[i].behind = i > 0
+	}
+	return refs
 }
 
 // firstSentImage is how many of the oldest images are left out of a request.
 // It replays the conversation, so a request drops what the one before it did
-// until the limit is met again.
+// until the limit is met again. The newest entry's stay: the model has not
+// seen those.
 func firstSentImage(refs []ImageRef) int {
-	first, sum := 0, 0
+	first, sum, entry := 0, 0, 0
 	for i, r := range refs {
+		if !r.behind {
+			entry = i
+		}
 		sum += r.Bytes
 		if i+1-first <= maxSentImages && sum <= maxSentBytes {
 			continue
 		}
-		for first < i && (i+1-first > keptImages || sum > maxSentBytes/2) {
+		for first < entry && (i+1-first > keptImages || sum > maxSentBytes/2) {
 			sum -= refs[first].Bytes
 			first++
 		}
@@ -390,34 +415,36 @@ func namedImage(cfg *Config, path string) (abs string, named bool, err error) {
 	return abs, true, nil
 }
 
-const viewImageDescription = `Look at an image file (PNG, JPEG, GIF or WebP) in the workspace: you see the picture itself. Use it for screenshots, designs and charts. It shows images only; read text files with bash. An image outside the workspace opens only when the user's prompt of this turn gives its full path; copy any other into the workspace first.`
+const viewImageDescription = `Look at an image file (PNG, JPEG, GIF or WebP), a PDF file or a Jupyter notebook in the workspace: you see the picture, the pages, or the cells with their outputs. Use it for screenshots, designs, charts and documents; read text files with bash. A PDF file of more than 10 pages opens in parts, with pages. A file outside the workspace opens only when the user's prompt of this turn gives its full path; copy any other into the workspace first.`
 
 // viewImageName is Codex's name for the tool.
 const viewImageName = "view_image"
 
-// imageTool shows pictures and nothing else. The agent works on files with
-// bash, which cannot show one. For permission rules, hooks and agent files it
+// imageTool shows pictures, PDF files and notebooks. The agent works on files with
+// bash, which cannot show them. For permission rules, hooks and agent files it
 // is Claude Code's Read (ruleCovers, hooks.ToolName).
 func (e *EngineImpl) imageTool(cfg *Config, ws *Workspace) tool {
 	return tool{
 		schema: model.ToolSchema{
 			Name:        viewImageName,
 			Description: viewImageDescription,
-			Parameters:  objectSchema(map[string]any{"path": stringSchema("The image, relative to the workspace root, or the full path the user gave.")}, "path"),
+			Parameters: objectSchema(map[string]any{
+				"path":   stringSchema("The file, relative to the workspace root, or the full path the user gave."),
+				"pages":  stringSchema("Of a PDF file: one page or a range, such as \"3\" or \"1-5\", at most 20 pages."),
+				"offset": typeSchema("integer", "Of a notebook too large to open whole: the cell to start at, counting from 1."),
+				"limit":  typeSchema("integer", "Of a notebook too large to open whole: how many cells."),
+			}, "path"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
-			var args readArgs
+			var args viewArgs
 			if err := decodeArgs(raw, &args); err != nil {
 				return errorResult("%v", err)
 			}
-			data, refused := e.openForRead(ctx, cfg, ws, viewImageName, args.Path, MaxImageBytes)
+			data, refused := e.openForRead(ctx, cfg, ws, viewImageName, args.Path, documentLimit(args.Path))
 			if refused != nil {
 				return *refused
 			}
-			if imageKind(data) == "" {
-				return errorResult("%q is not a PNG, JPEG, GIF or WebP image; read other files with bash", args.Path)
-			}
-			return imageResult(ws, args.Path, data)
+			return e.showDocument(ctx, cfg, ws, &args, data)
 		},
 	}
 }
