@@ -52,6 +52,26 @@ func TestAutoCompactAtThreshold(t *testing.T) {
 	}
 }
 
+// A request that fills the cache is as large as one that reads it.
+func TestCacheWritesCountAsContext(t *testing.T) {
+	t.Parallel()
+	first := toolTurn(call("c1", "transcript", map[string]any{"action": "append", "content": "note"}))
+	first.Usage = model.Usage{InputTokens: 4, OutputTokens: 6, CacheRead: 90, CacheWrite: 900}
+	run := newTestRun(t, first,
+		textTurn("<summary>Current Work: halfway</summary>", model.Usage{InputTokens: 1, OutputTokens: 5, CacheWrite: 950}),
+		textTurn("done", model.Usage{InputTokens: 10, OutputTokens: 1}))
+	run.cfg.AutoCompactTokens = 500
+	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+		t.Fatal(err)
+	}
+	if u := run.eventOfType("context.usage"); u == nil || u.Data["context_tokens"] != 1000 {
+		t.Errorf("context.usage = %+v, want 1000 tokens", u)
+	}
+	if ev := run.eventOfType("context.compacted"); ev == nil || ev.Data["tokens_before"] != 951 {
+		t.Errorf("not compacted, or from another size: %+v", ev)
+	}
+}
+
 func TestAutoCompactOffBelowThreshold(t *testing.T) {
 	t.Parallel()
 	run := newTestRun(t,
