@@ -317,11 +317,13 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 			from = "uds-peer:" + req.From
 		}
 	}
+	var msg *runtime.SessionMessage // when it is queued
 	if busy != nil {
 		if cs.srv.shells == nil {
 			return ctlsock.Response{SessionID: sessionID, Error: "the session is busy and messages cannot be queued"}
 		}
-		cs.srv.shells.Notify(sessionID, text, core.SessionNotice("message", cmp.Or(strings.TrimSpace(req.From), "another agent"), "", req.Message))
+		msg = cs.srv.executor.queueMessage(sessionID, &runtime.SessionMessage{Text: text, From: from,
+			Row: core.SessionNotice("message", cmp.Or(strings.TrimSpace(req.From), "another agent"), "", req.Message)})
 		resp.Status, resp.TaskID = "queued", busy.ID
 	} else {
 		id, err := cs.srv.executor.startMessageTurn(ctx, r, text, from)
@@ -333,11 +335,12 @@ func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsoc
 	if !req.Wait {
 		return resp
 	}
-	return cs.wait(ctx, resp, req.TimeoutSec)
+	return cs.wait(ctx, resp, msg, req.TimeoutSec)
 }
 
-// wait blocks until resp's task has finished and fills in its answer.
-func (cs *controlSockets) wait(ctx context.Context, resp ctlsock.Response, timeoutSec int) ctlsock.Response {
+// wait blocks until the turn that handles the message has finished and fills in
+// its answer: resp's task, or the one that read msg, the queued message.
+func (cs *controlSockets) wait(ctx context.Context, resp ctlsock.Response, msg *runtime.SessionMessage, timeoutSec int) ctlsock.Response {
 	limit := controlWaitDefault
 	if timeoutSec > 0 {
 		limit = min(time.Duration(timeoutSec)*time.Second, controlWaitMax)
@@ -347,8 +350,16 @@ func (cs *controlSockets) wait(ctx context.Context, resp ctlsock.Response, timeo
 	t := time.NewTicker(250 * time.Millisecond)
 	defer t.Stop()
 	for {
+		// Asked before the task's state: a turn that ends reads nothing more.
+		read := true
+		if msg != nil {
+			var turn string
+			if turn, read = cs.srv.shells.MessageTurn(msg); turn != "" {
+				resp.TaskID = turn
+			}
+		}
 		task, err := cs.srv.Store.GetTask(ctx, resp.TaskID)
-		if err == nil && task.State.Terminal() {
+		if err == nil && task.State.Terminal() && (read || task.State == core.TaskCancelled) {
 			resp.State = string(task.State)
 			resp.Output = task.Result
 			if task.State != core.TaskCompleted {
