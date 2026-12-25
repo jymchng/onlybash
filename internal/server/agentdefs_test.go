@@ -316,7 +316,7 @@ func TestCarveOutOfTheFlag(t *testing.T) {
 	}
 	for _, want := range []string{"Edit *.lock - my.lock", "Edit *.env - my.env,my.lock,my.key", "Edit *.key - "} {
 		if !got[want] {
-			t.Errorf("no %q in %q", want, got)
+			t.Errorf("no %q in %v", want, got)
 		}
 	}
 }

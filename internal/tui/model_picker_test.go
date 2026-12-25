@@ -116,7 +116,7 @@ func TestModelSwitchHookAsks(t *testing.T) {
 		data, _ := io.ReadAll(r.Body)
 		bodies = append(bodies, r.Method+" "+r.URL.Path+" "+string(data))
 		w.Header().Set("Content-Type", "application/json")
-		if !strings.Contains(string(data), `"confirmed":true`) {
+		if strings.Contains(r.URL.Path, "/sessions/") && !strings.Contains(string(data), `"confirmed":true`) {
 			w.WriteHeader(http.StatusConflict)
 			_, _ = w.Write([]byte(`{"error":{"code":"model_switch_ask","message":"Reads 180k tokens again. Continue?"}}`))
 			return

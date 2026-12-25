@@ -243,7 +243,10 @@ func (c *commandLine) matches(rule, tool string) bool {
 		c.filesRead, c.files = true, filesOf(c.commands(), c.root)
 	}
 	// A rule for what is in a folder is also about the folder: grep -r x dir.
-	folder := strings.TrimSuffix(spec, "/**")
+	folder := spec
+	if _, not := config.CarvedOut(spec); len(not) == 0 {
+		folder = strings.TrimSuffix(spec, "/**")
+	}
 	for _, f := range c.files {
 		if (reads && f.read || writes && f.write) && slices.ContainsFunc(f.paths, func(p string) bool {
 			return pathMatches(spec, p, c.root, ruleDeny) || folder != spec && pathMatches(folder, p, c.root, ruleDeny)

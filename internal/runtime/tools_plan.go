@@ -39,10 +39,10 @@ func (e *EngineImpl) enterPlanModeTool(cfg *Config) tool {
 			if was == core.PermPlan {
 				return errorResult("plan mode is already on")
 			}
-			e.setPermissionMode(cfg, core.PermPlan)
-			if cfg.Session != nil {
+			if cfg.Session != nil { // first: a person may change the mode at once
 				cfg.Modes.planned(cfg.Session.ID, was)
 			}
+			e.setPermissionMode(cfg, core.PermPlan)
 			return toolResult{Data: map[string]any{"mode": string(core.PermPlan), "message": "Plan mode is on: nothing that changes files or state will run. Read and research, ask the user what is unclear, then present the plan with exit_plan_mode."}}
 		},
 	}
