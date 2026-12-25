@@ -238,7 +238,12 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// once, without polling for it.
 	ran := make(chan struct{})
 	defer func() { // last: the run and what is told about it have ended
-		go func() { <-ran; untrack(); d.exec.teammateOver(mate, childID, false) }()
+		go func() {
+			<-ran
+			untrack()
+			d.exec.teammateOver(mate, childID, false)
+			d.exec.srv.turns.deliver(childTask.SessionID)
+		}()
 	}()
 	started := time.Now()
 	startData := map[string]any{"depth": d.depth + 1, "model": child.Model}

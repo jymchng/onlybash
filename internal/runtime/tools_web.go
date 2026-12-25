@@ -17,9 +17,12 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -268,6 +271,7 @@ type SearchResult struct {
 	Title   string `json:"title"`
 	URL     string `json:"url"`
 	Snippet string `json:"snippet,omitempty"`
+	Age     string `json:"age,omitempty"`
 }
 
 func (e *EngineImpl) webSearchTool(cfg *Config) tool {
@@ -297,22 +301,184 @@ func (e *EngineImpl) webSearchTool(cfg *Config) tool {
 			if r := e.permit(ctx, cfg, permWeb, "web_search", q, false); r != nil {
 				return *r
 			}
-			results, engine, err := search(ctx, cfg.Web, q)
-			if err != nil {
-				return errorResult("search failed: %v", err)
+			allowed, blocked := bareDomains(args.AllowedDomains), bareDomains(args.BlockedDomains)
+			if cfg.ProviderSearch && cfg.Provider != nil && cfg.Provider.Name() == "anthropic" {
+				return providerSearch(ctx, cfg, q, allowed, blocked)
 			}
-			results = filterDomains(results, args.AllowedDomains, args.BlockedDomains)
+			results, engine, leftOut, err := search(ctx, cfg.Web, q)
+			if err != nil {
+				return errorResult("search failed: %v%s", err, searchAdvice)
+			}
+			if len(results) == 0 {
+				return toolResult{Data: map[string]any{"query": q, "engine": engine, "results": []SearchResult{}, "count": 0,
+					"note": fmt.Sprintf("No good result (%d left out)%s", leftOut, searchAdvice)}}
+			}
+			results = filterDomains(results, allowed, blocked)
 			if len(results) > 10 {
 				results = results[:10]
 			}
-			return toolResult{Data: map[string]any{"query": q, "engine": engine, "results": results, "count": len(results)}}
+			data := map[string]any{"query": q, "engine": engine, "results": results, "count": len(results)}
+			if leftOut > 0 {
+				data["left_out"] = leftOut // did not fit the query
+			}
+			return toolResult{Data: data}
 		},
 	}
 }
 
+// searchAdvice follows what a search without a good result says.
+const searchAdvice = `: the public search pages often answer programs with pages that have nothing to do with the question, and those are left out. Search again with other words, or read a page whose address you know with web_fetch; do not answer as if you had found something. If it goes on, tell the user that a search with a key works better: BRAVE_API_KEY, or "webSearch": "provider" in the settings with the Anthropic API.`
+
+// providerSearch has the provider's API search. The results are its own;
+// what the model there wrote about them comes along.
+func providerSearch(ctx context.Context, cfg *Config, q string, allowed, blocked []string) toolResult {
+	complete := cfg.complete
+	if complete == nil { // the tool used outside a run
+		complete = cfg.Provider.Complete
+	}
+	only := blocked
+	if len(allowed) > 0 {
+		only = nil // the API takes one list; filterDomains does the other
+	}
+	resp, err := complete(ctx, model.Request{
+		Model:      agentModel(cfg),
+		System:     "You are a search tool. Search the web for the query, then say in a few sentences what the results answer. Search again with other words only if the results do not fit.",
+		Messages:   []model.Message{{Role: model.RoleUser, Content: "Search the web for: " + q}},
+		MaxTokens:  2048,
+		NoThinking: true,
+		Search:     &model.Search{MaxUses: 8, Allowed: allowed, Blocked: only},
+	})
+	if err != nil {
+		return errorResult("the provider's search failed: %v", err)
+	}
+	if len(resp.Found) == 0 && resp.SearchError != "" {
+		return errorResult("the provider's search failed: %s", resp.SearchError)
+	}
+	results := make([]SearchResult, 0, len(resp.Found))
+	for _, p := range resp.Found {
+		if !slices.ContainsFunc(results, func(r SearchResult) bool { return r.URL == p.URL }) {
+			results = append(results, SearchResult{Title: p.Title, URL: p.URL, Age: p.Age})
+		}
+	}
+	results = filterDomains(results, allowed, blocked)
+	results = results[:min(len(results), 20)]
+	return toolResult{Data: map[string]any{"query": q, "engine": "anthropic", "results": results, "count": len(results), "summary": strings.TrimSpace(resp.Message.Content)}}
+}
+
+// bareDomains are the domains in list, each once: models also write them as
+// addresses or as "*.example.com".
+func bareDomains(list []string) (out []string) {
+	for _, d := range list {
+		d = strings.ToLower(strings.TrimSpace(d))
+		if _, rest, ok := strings.Cut(d, "://"); ok {
+			d = rest
+		}
+		d, _, _ = strings.Cut(strings.TrimPrefix(strings.TrimPrefix(d, "*."), "www."), "/")
+		if d != "" && !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// commonWords say nothing about what a question is about.
+const commonWords = " a an and are as at be by can do does for from how i in is it its my not of on or the to was what when where which who why will with you your www com "
+
+// plainLetters takes the accents and the scheme of an address away.
+var plainLetters = strings.NewReplacer("https://", " ", "http://", " ",
+	"á", "a", "à", "a", "â", "a", "ä", "a", "ã", "a", "å", "a", "ç", "c", "é", "e", "è", "e", "ê", "e", "ë", "e", "í", "i", "î", "i", "ï", "i",
+	"ñ", "n", "ó", "o", "ô", "o", "ö", "o", "õ", "o", "ø", "o", "ú", "u", "û", "u", "ü", "u", "ß", "ss")
+
+// wordsOf are the different words of s, a lower-case text. In a script that
+// does not part words with spaces, or adds endings to them, each character
+// is one.
+func wordsOf(s string) (out []string) {
+	add := func(w string) {
+		if w != "" && !slices.Contains(out, w) {
+			out = append(out, w)
+		}
+	}
+	for _, w := range strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r) }) {
+		start := 0
+		for i, r := range w {
+			if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar) {
+				add(w[start:i])
+				start = i + utf8.RuneLen(r)
+				add(w[i:start])
+			}
+		}
+		add(w[start:])
+	}
+	return out
+}
+
+// askedWords are the words that say what q is about: not the common ones,
+// and numbers and single letters only when there is nothing else.
+func askedWords(q string) []string {
+	all := slices.DeleteFunc(wordsOf(q), func(w string) bool { return strings.Contains(commonWords, " "+w+" ") })
+	if out := slices.DeleteFunc(slices.Clone(all), func(w string) bool {
+		return len(w) == 1 || strings.Trim(w, "0123456789") == ""
+	}); len(out) > 0 {
+		return out
+	}
+	return all
+}
+
+// isCode reports a word such as "e0502" or "ts2345", which says enough alone.
+func isCode(w string) bool {
+	return len(w) >= 4 && strings.ContainsAny(w, "0123456789") && strings.Trim(w, "0123456789") != ""
+}
+
+// sameWord also takes other forms of a word: "pods", "terminate" for
+// "terminating".
+func sameWord(a, b string) bool {
+	if a == b || isCode(a) {
+		return a == b
+	}
+	x, y := []rune(a), []rune(b)
+	n := min(len(x), len(y), 5)
+	return n >= 4 && string(x[:n]) == string(y[:n]) || n >= 2 && (a+"s" == b || b+"s" == a)
+}
+
+// fitting are the results that share words with the question q: two, or one
+// when it has at most two. Bing answers many a program with other pages than
+// q asks for, often for the first word alone
+// (research/web-search-results.md). A long word that is not the first is
+// enough alone in a title or address: the page can be in another language.
+func fitting(q string, in []SearchResult) []SearchResult {
+	asked := askedWords(plainLetters.Replace(strings.ToLower(q)))
+	need := min(1, len(asked))
+	if len(asked) > 2 {
+		need = 2
+	}
+	out := in[:0:0]
+	for _, r := range in {
+		text := plainLetters.Replace(strings.ToLower(r.Title + " " + r.Snippet + " " + r.URL))
+		head := plainLetters.Replace(strings.ToLower(r.Title + " " + r.URL))
+		has, n := wordsOf(text), 0
+		for i, w := range asked {
+			if i > 0 && utf8.RuneCountInString(w) >= 6 && strings.Contains(head, w) {
+				n = need
+				break
+			}
+			if len(w) >= 5 && strings.Contains(text, w) || slices.ContainsFunc(has, func(h string) bool { return sameWord(w, h) }) {
+				n++
+				if isCode(w) {
+					n++
+				}
+			}
+		}
+		if n >= need {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // search asks Brave Search when a key is configured, else Bing, then
-// DuckDuckGo when Bing fails or finds nothing.
-func search(ctx context.Context, w *WebConfig, q string) ([]SearchResult, string, error) {
+// DuckDuckGo when Bing fails or finds nothing that fits. leftOut counts the
+// results that do not fit.
+func search(ctx context.Context, w *WebConfig, q string) (results []SearchResult, engine string, leftOut int, err error) {
 	key := os.Getenv("BRAVE_API_KEY")
 	braveURL, ddgURL := "https://api.search.brave.com/res/v1/web/search", "https://html.duckduckgo.com/html/"
 	bingURL := "https://www.bing.com/search"
@@ -332,15 +498,24 @@ func search(ctx context.Context, w *WebConfig, q string) ([]SearchResult, string
 	}
 	if key != "" {
 		r, err := braveSearch(ctx, w, braveURL, key, q)
-		return r, "brave", err
+		return r, "brave", 0, err
 	}
 	if w == nil || w.SearchURL == "" || w.BingURL != "" {
 		if r, err := bingSearch(ctx, w, bingURL, q); err == nil && len(r) > 0 {
-			return r, "bing", nil
+			fit := fitting(q, r)
+			leftOut = len(r) - len(fit)
+			if len(fit) > 0 {
+				return fit, "bing", leftOut, nil
+			}
+			// Bing answered, so DuckDuckGo refusing is not a failed search.
+			r, _ = ddgSearch(ctx, w, ddgURL, q)
+			fit = fitting(q, r)
+			return fit, "bing, duckduckgo", leftOut + len(r) - len(fit), ctx.Err()
 		}
 	}
 	r, err := ddgSearch(ctx, w, ddgURL, q)
-	return r, "duckduckgo", err
+	fit := fitting(q, r)
+	return fit, "duckduckgo", len(r) - len(fit), err
 }
 
 var (

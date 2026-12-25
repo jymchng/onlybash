@@ -334,32 +334,3 @@ func (e *Executor) listener(ctx context.Context, id string) string {
 	}
 	return conversationID(ctx, e.srv.Store, id, nil)
 }
-
-// --- a message that joins a running turn, on the fabric ----------------------
-
-// join remembers that the answer of the running turn also goes to m's sender.
-// It reports false when the turn has just ended.
-func (in *inbox) join(ctx context.Context, taskID string, m *core.Message) bool {
-	meta := replyMeta(m)
-	in.mu.Lock()
-	in.joined[taskID] = append(in.joined[taskID], meta)
-	in.mu.Unlock()
-	if t, err := in.srv.Store.GetTask(ctx, taskID); err == nil && !t.State.Terminal() {
-		return true // replyFabric comes after the state, so it sees this one
-	}
-	in.mu.Lock()
-	defer in.mu.Unlock()
-	in.joined[taskID] = slices.DeleteFunc(in.joined[taskID], func(o map[string]string) bool { return o[metaAMPCorrelation] == meta[metaAMPCorrelation] })
-	if len(in.joined[taskID]) == 0 {
-		delete(in.joined, taskID)
-	}
-	return false
-}
-
-func (in *inbox) takeJoined(taskID string) []map[string]string {
-	in.mu.Lock()
-	defer in.mu.Unlock()
-	out := in.joined[taskID]
-	delete(in.joined, taskID)
-	return out
-}
