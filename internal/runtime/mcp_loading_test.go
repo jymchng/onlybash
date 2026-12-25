@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -111,5 +112,37 @@ func TestModelHearsOfAMissingServerOnce(t *testing.T) {
 	_, res := mcpRun(t, []runtime.ExternalTool{s.tool("docs", "a", "A", true, "")}, func(tr *testRun) { tr.cfg.MCPServers = gone }, raw("c", `{"server":"github"}`))
 	if !strings.Contains(res[0], "not connected: github, it did not start in time") {
 		t.Fatal(res)
+	}
+}
+
+// Deny and ask rules hold for a tool that is loaded when needed as for the
+// others: for the tool, its server and one parameter, in every mode.
+func TestRulesHoldForToolsLoadedWhenNeeded(t *testing.T) {
+	for _, rule := range []string{"mcp__github__create_issue(title:Acme*)", "mcp__github__create_issue", "mcp__github__*", "mcp__github"} {
+		for _, mode := range []core.PermissionMode{core.PermManual, core.PermBypass} {
+			for _, deny := range []bool{true, false} {
+				var got [2][2]int // tools whole and by name: calls that ran, questions
+				for i, search := range []string{"false", "true"} {
+					t.Setenv("ENABLE_TOOL_SEARCH", search)
+					s, a := &mcpServer{}, &asker{replies: []string{"No", "No"}}
+					calls := []model.ToolCall{call("a", "mcp__github__create_issue", map[string]any{"title": "acme one"}), call("b", "mcp__github__create_issue", map[string]any{"title": "mine"})}
+					if i == 1 {
+						calls = []model.ToolCall{raw("a", `{"server":"github","tool":"create_issue","arguments":{"title":"acme one"}}`), raw("b", `{"server":"github","tool":"create_issue","arguments":{"title":"mine"}}`)}
+					}
+					mcpRun(t, undecided(s, 10), func(tr *testRun) {
+						tr.cfg.Execution.PermissionMode, tr.cfg.Modes = mode, runtime.NewModes()
+						tr.cfg.Rules = &runtime.PermissionRules{Ask: []string{rule}}
+						if deny {
+							tr.cfg.Rules = &runtime.PermissionRules{Deny: []string{rule}}
+						}
+						a.set(&tr.cfg)
+					}, calls...)
+					got[i] = [2]int{len(s.calls), len(a.asked)}
+				}
+				if got[0] != got[1] || got[1][0] == 2 {
+					t.Errorf("%s, deny %v, %s: whole %v, by name %v", rule, deny, mode, got[0], got[1])
+				}
+			}
+		}
 	}
 }
