@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p42b/w/pr…
+
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_my366i5z1d440ab56d342ac9
+
+❯ /code-review --stack
+
+✻ Reviewing the uncommitted changes of main (the default
+  branch, so there is no stack) · 1 file
+Thought for 0s
+
+● Hello from the stand-in. You said: /main.go
+  @@ -1 +1,2 @@
+  package main
+  +func main() {}
+  </diff>
+
+✻ Pondered for 0s · 120 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

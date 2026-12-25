@@ -344,7 +344,7 @@ onlybash trust --revoke             # forget the answer
   },
   "mcpServers": {                     // MCP servers (see docs/skills-and-mcp.md)
     "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
-               "toolLoading": "on-demand" }   // eager | on-demand: send only tool names until one is used; default: by size (skills-and-mcp.md#on-demand-tools)
+               "toolLoading": "on-demand" }   // eager | on-demand: send only tool names until one is used (default) (skills-and-mcp.md#on-demand-tools)
   },
   "enabledMcpjsonServers": ["db"],    // approve project (.mcp.json) servers, as they are when first seen
   "enableAllProjectMcpServers": false,

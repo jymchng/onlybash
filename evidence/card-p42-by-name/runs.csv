@@ -1,0 +1,73 @@
+task,kind,round,right,valid,solved,requests,input_tokens,output_tokens,errors,mcp_lookups,seconds,calls
+F1,whole,1,1,1,1,5,69814,104,1,0,12.3,directory_tree list_allowed_directories directory_tree read_text_file
+F1,by name,1,1,1,1,6,36468,144,0,2,12.2,mcp:list mcp:list_allowed_directories list_allowed_directories directory_tree read_text_file
+F2,by name,1,1,1,1,3,16240,61,0,1,6.7,mcp:get_file_info get_file_info
+F2,whole,1,1,1,1,2,27474,31,0,0,4.5,get_file_info
+F3,whole,1,1,1,1,3,41346,96,0,0,7.0,read_text_file edit_file
+F3,by name,1,1,1,1,5,28275,160,0,2,8.1,mcp:read_text_file read_text_file mcp:edit_file edit_file
+F4,by name,1,1,1,1,3,16312,106,0,1,5.5,mcp:move_file move_file
+F4,whole,1,1,1,1,2,27458,51,0,0,4.2,move_file
+G1,whole,1,1,1,1,2,27516,52,0,0,4.1,get_issue
+G1,by name,1,1,1,1,3,16295,81,0,1,6.0,mcp:get_issue get_issue
+G2,by name,1,1,1,1,4,22796,115,0,2,7.3,mcp:list mcp:add_issue_comment add_issue_comment
+G2,whole,1,1,1,1,2,27490,67,0,0,4.0,add_issue_comment
+G3,whole,1,1,1,1,2,27502,66,0,0,5.1,create_issue
+G3,by name,1,1,1,1,3,16388,95,0,1,5.6,mcp:create_issue create_issue
+G4,by name,1,1,1,1,3,16369,95,0,1,5.4,mcp:get_pull_request_files get_pull_request_files
+G4,whole,1,1,1,1,2,27496,63,0,0,4.4,get_pull_request_files
+B1,whole,1,1,1,1,2,27503,42,0,0,5.8,browser_navigate
+B1,by name,1,1,1,1,4,23260,89,0,2,7.0,mcp:list mcp:browser_navigate browser_navigate
+B2,by name,1,1,0,1,9,56665,298,2,3,15.8,mcp:list mcp:browser_navigate browser_navigate browser_fill_form browser_fill_form browser_click mcp:browser_click browser_click
+B2,whole,1,1,1,1,4,55629,132,0,0,6.7,browser_navigate browser_fill_form browser_click
+B3,whole,1,1,1,1,3,41500,73,0,0,5.5,browser_navigate browser_select_option
+B3,by name,1,1,0,1,5,29614,135,1,1,7.4,mcp:list browser_navigate browser_select_option browser_select_option
+B4,by name,1,1,0,1,6,36068,152,1,2,8.5,mcp:list mcp:browser_navigate browser_navigate browser_network_requests browser_network_requests
+B4,whole,1,1,1,1,3,41446,69,0,0,5.9,browser_navigate browser_network_requests
+F1,by name,2,1,1,1,3,16735,91,0,0,5.9,directory_tree read_text_file
+F1,whole,2,1,1,1,4,55786,81,0,0,7.7,list_allowed_directories directory_tree read_text_file
+F2,whole,2,1,1,1,2,27474,31,0,0,4.1,get_file_info
+F2,by name,2,1,1,1,3,16315,61,0,1,4.2,mcp:get_file_info get_file_info
+F3,by name,2,1,1,1,5,28225,160,0,2,9.1,mcp:read_text_file read_text_file mcp:edit_file edit_file
+F3,whole,2,1,1,1,3,41346,96,0,0,6.3,read_text_file edit_file
+F4,whole,2,1,1,1,2,27458,51,0,0,4.3,move_file
+F4,by name,2,1,1,1,3,16312,97,0,1,5.7,mcp:move_file move_file
+G1,by name,2,1,1,1,3,16325,81,0,1,5.4,mcp:get_issue get_issue
+G1,whole,2,1,1,1,2,27506,52,0,0,3.9,get_issue
+G2,whole,2,1,1,1,2,27480,67,0,0,5.3,add_issue_comment
+G2,by name,2,1,1,1,3,16300,97,0,1,6.2,mcp:add_issue_comment add_issue_comment
+G3,by name,2,1,1,1,3,16403,95,0,1,5.7,mcp:create_issue create_issue
+G3,whole,2,1,1,1,2,27502,71,0,0,5.5,create_issue
+G4,whole,2,1,1,1,2,27496,75,0,0,4.5,get_pull_request_files
+G4,by name,2,1,1,1,3,16369,93,0,1,5.6,mcp:get_pull_request_files get_pull_request_files
+B1,by name,2,1,1,1,3,17140,66,0,1,5.8,mcp:list browser_navigate
+B1,whole,2,1,1,1,2,27533,42,0,0,3.8,browser_navigate
+B2,whole,2,1,1,1,4,55629,131,0,0,8.0,browser_navigate browser_fill_form browser_click
+B2,by name,2,1,0,1,7,42962,259,1,2,12.7,mcp:list mcp:browser_navigate browser_navigate browser_fill_form browser_fill_form browser_click
+B3,by name,2,1,0,1,5,29687,134,1,1,7.9,mcp:list browser_navigate browser_select_option browser_select_option
+B3,whole,2,1,1,1,3,41500,72,0,0,5.2,browser_navigate browser_select_option
+B4,whole,2,1,1,1,3,41446,69,0,0,6.3,browser_navigate browser_network_requests
+B4,by name,2,1,0,1,5,29695,128,1,1,7.2,mcp:list browser_navigate browser_network_requests browser_network_requests
+F1,whole,3,1,1,1,4,55832,95,1,0,7.2,directory_tree directory_tree read_text_file
+F1,by name,3,1,1,1,4,22468,92,0,1,6.2,mcp:list_allowed_directories directory_tree read_text_file
+F2,by name,3,1,1,1,3,16255,61,0,1,4.6,mcp:get_file_info get_file_info
+F2,whole,3,1,1,1,2,27464,31,0,0,4.9,get_file_info
+F3,whole,3,1,1,1,3,41316,96,0,0,5.5,read_text_file edit_file
+F3,by name,3,1,1,1,5,28275,163,0,2,8.9,mcp:read_text_file read_text_file mcp:edit_file edit_file
+F4,by name,3,1,1,1,5,28822,132,0,2,8.2,mcp:directory_tree directory_tree mcp:move_file move_file
+F4,whole,3,1,1,1,2,27438,51,0,0,4.4,move_file
+G1,whole,3,1,1,1,2,27506,52,0,0,4.8,get_issue
+G1,by name,3,1,1,1,3,16280,81,0,1,5.2,mcp:get_issue get_issue
+G2,by name,3,1,1,1,3,16300,97,0,1,5.5,mcp:add_issue_comment add_issue_comment
+G2,whole,3,1,1,1,2,27490,67,0,0,4.4,add_issue_comment
+G3,whole,3,1,1,1,2,27472,66,0,0,4.1,create_issue
+G3,by name,3,1,1,1,3,16358,95,0,1,5.7,mcp:create_issue create_issue
+G4,by name,3,1,1,1,3,16384,93,0,1,5.8,mcp:get_pull_request_files get_pull_request_files
+G4,whole,3,1,1,1,2,27496,63,0,0,4.5,get_pull_request_files
+B1,whole,3,1,1,1,2,27513,41,0,0,4.8,browser_navigate
+B1,by name,3,1,1,1,3,17155,66,0,1,4.5,mcp:list browser_navigate
+B2,by name,3,1,0,1,6,36550,215,1,1,11.4,mcp:list browser_navigate browser_fill_form browser_fill_form browser_click
+B2,whole,3,1,1,1,4,55669,132,0,0,8.3,browser_navigate browser_fill_form browser_click
+B3,whole,3,1,1,1,3,41470,72,0,0,5.7,browser_navigate browser_select_option
+B3,by name,3,1,0,1,5,29639,137,1,1,8.1,mcp:list browser_navigate browser_select_option browser_select_option
+B4,by name,3,1,0,1,6,36038,152,1,2,10.3,mcp:list mcp:browser_navigate browser_navigate browser_network_requests browser_network_requests
+B4,whole,3,1,1,1,3,41446,69,0,0,5.8,browser_navigate browser_network_requests
