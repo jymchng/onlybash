@@ -58,6 +58,8 @@ type questionSheet struct {
 	waited    bool      // something else had the keys when it came
 	ready     bool      // it takes keys (question_wait.go)
 	pauseEnds time.Time // until then only esc counts
+	scroll    int       // the first line shown of a workflow's script
+	page      int       // how far pgdown goes there; 0: all of it is shown
 }
 
 // questionAnsweredMsg reports the server's reply to an answer or decline.
@@ -476,8 +478,13 @@ func (m *model) renderQuestionSheet(width int) string {
 	q := s.questions[s.tab]
 	cur := s.cursor[s.tab]
 	var text []string
+	inScript := false // of a workflow: from the first empty line on
 	for _, para := range strings.Split(q.Question, "\n") {
-		if q.Action == actionAutoBlock {
+		if q.Action == actionWorkflow {
+			para = shownText(para)
+			inScript = inScript || para == ""
+		}
+		if q.Action == actionAutoBlock || inScript {
 			// Every space of a command counts.
 			for _, line := range commandLines(para, width-4) {
 				text = append(text, "  "+line)
@@ -497,7 +504,10 @@ func (m *model) renderQuestionSheet(width int) string {
 	if waits {
 		room = max(12, room-4) // the prompt line is drawn too
 	}
-	if q.Action != "" && m.height > 0 && len(text) > room {
+	s.page = 0
+	if q.Action == actionWorkflow && m.height > 0 && len(text) > room {
+		text = s.scriptWindow(st, text, room)
+	} else if q.Action != "" && m.height > 0 && len(text) > room {
 		// What does not fit would scroll away unseen: say so (PRD-061).
 		cut := len(text) - room + 1
 		note := "  " + st.red.Render(fmt.Sprintf("… %d lines NOT SHOWN: enlarge the window to read all of it …", cut))

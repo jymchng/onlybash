@@ -77,7 +77,7 @@ func (m *model) spinnerGlyph() string {
 }
 
 func (m *model) animationVisible() bool {
-	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.hooksPanel != nil || m.bg != nil || m.rewindPanel != nil || m.resumePanel != nil {
+	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.hooksPanel != nil || m.bg != nil || m.runs != nil || m.rewindPanel != nil || m.resumePanel != nil {
 		return false
 	}
 	if e := m.viewedEntry(); e != nil {

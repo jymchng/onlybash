@@ -58,6 +58,7 @@ var slashCommands = []slashCommand{
 	{Name: "/btw", Description: "Ask a Side Question Without Adding It to the Conversation", Hint: "[question]"},
 	{Name: "/recap", Description: "Recap Where This Conversation Stands"},
 	{Name: "/plan", Description: "Turn On Plan Mode or View the Plan", Hint: "[description]"},
+	{Name: "/workflows", Description: "Watch and Stop the Workflows of This Session"},
 	{Name: "/tasks", Description: "List This Session's Background Shells and Subagents (also /bashes)", Aliases: []string{"/bashes"}},
 	{Name: "/list-agents", Description: "List the Agents and Sessions That Can Be Messaged (also /peers)", Aliases: []string{"/peers"}},
 	{Name: "/reload-plugins", Description: "Say What Changed in Plugins and Load It"},

@@ -114,7 +114,7 @@ Cards and the names P11 to P24 are explained under
 | `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
 | `/usage`, `/cost` | same | with spending per day, project and model |
 | `/voice` | missing | P24 |
-| `/workflows` | missing | P22 |
+| `/workflows` | partly | watching and stopping ([workflows.md](workflows.md)); no save, pause, resume; P22 |
 | `/access`, `/advisor`, `/artifact…`, `/artifacts`, `/auto-mode-setup`, `/autofix-pr`, `/big-bets`, `/buddy`, `/chrome`, `/claude-api`, `/claude-approvals`, `/claude-in-chrome`, `/design…`, `/desktop`, `/eval-builder`, `/install-github-app`, `/install-slack-app`, `/mobile`, `/motion`, `/passes`, `/plugin-authoring`, `/powerup`, `/privacy-settings`, `/project`, `/radio`, `/rate-limit-options`, `/remote-control`, `/remote-env`, `/setup-bedrock`, `/setup-vertex`, `/slides`, `/stickers`, `/tags`, `/teleport`, `/ultrareview`, `/upgrade`, `/usage-credits` | not for OnlyBash | Anthropic's account, cloud, apps and guides |
 | `/heapdump`, `/pr-comments`, `/ultraplan`, `/vim` | not for OnlyBash | no JavaScript heap; removed. Vim keys: `/config` |
 
@@ -169,7 +169,7 @@ prints `usage: onlybash root`; card 401.
 | `--teammate-mode`, `--tmux` | missing | `--tmux` run; card 416 |
 | `--tools` | partly | `Read` stands for looking at pictures (**P58**); a name that is no tool is said on stderr |
 | `--version` | same | run |
-| `--worktree` | partly | from `HEAD`, in `.onlybash/worktrees`; the worktree of a pull request (`"#123"`) has a trust of its own (`cmd/onlybash/cli_worktree_pr_test.go`) |
+| `--worktree` | partly | in `.onlybash/worktrees`; one that is there is opened as it is, never reset; the worktree of a pull request (`"#123"`) has a trust of its own and gets no copies of `.worktreeinclude` (`cmd/onlybash/cli_worktree_pr_test.go`) |
 | `--advisor`, `--allow-account-switch`, `--channels`, `--chrome`, `--cloud`, `--correlation-id`, `--desktop`, `--environment`, `--metadata`, `--no-chrome`, `--ref`, `--remote…`, `--teleport` | not for OnlyBash | Anthropic's account, cloud and apps |
 
 ## Subcommands
@@ -191,7 +191,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` |
 | importing servers from Claude Desktop, `mcp serve` | missing | card 406 |
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
-| `purge` | missing | `onlybash cleanup` deletes by age; P24 |
+| `purge` | partly | `onlybash purge PATH`, with `--dry-run`, `--yes` and `--interactive`; no `--all` and no list to pick a project from; see [Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project) |
 | `respawn` | same | sessions run in the daemon: a new binary needs `onlybash restart` first (`cmd/onlybash/cli_respawn.go`) |
 | `setup-token` | not for OnlyBash | a token of Anthropic's subscription |
 | `stop` | partly | without an id it stops the daemon |
@@ -208,7 +208,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | partly | one tool, `reminder`, which takes intervals, times and days instead of cron lines; rules and agent files take the names of Claude Code |
 | `EnterPlanMode` | same | tool `enter_plan_mode`; the main agent only (`internal/runtime/permissions_test.go`) |
 | `ExitPlanMode` | partly | tool `exit_plan_mode`; "use auto mode" is offered when the model came from auto mode, else accepting edits |
-| `EnterWorktree`, `ExitWorktree` | partly | tools `enter_worktree`, `exit_worktree`; from the current commit, no question about the worktree when you quit yet; P21 ([Worktrees](reference.md#worktrees), `internal/server/session_worktree_test.go`) |
+| `EnterWorktree`, `ExitWorktree` | partly | tools `enter_worktree`, `exit_worktree`; a question before work is lost, also when you quit; `/clear` and `/branch` leave the worktree ([Worktrees](reference.md#worktrees), `internal/server/session_worktree_test.go`) |
 | `ListAgents`, `SendMessage` | partly | `send_message` and `session_status` |
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) |
 | `McpEvents` | missing | P24 |
@@ -225,7 +225,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
 | `WebSearch` | partly | Anthropic's own search with `"webSearch": "provider"` (test); without it Bing, whose unrelated results are left out and reported as "no good result" (test, [measured](../research/web-search-results.md)); no limit of searches per session |
-| `Workflow` | missing | P22 |
+| `Workflow` | partly | tool `workflow`; no `scriptPath`, no `resumeFromRunId`; P22 |
 | `Artifact`, `CodeHost`, `EndConversation`, `ListConnectors`, `ListPlugins`, `ListSkills`, `RemoteTrigger`, `REPL`, `SendUserFile`, `ShareOnboardingGuide`, the claude.ai searches and suggestions | not for OnlyBash | Anthropic's services |
 
 ## Hooks
@@ -250,7 +250,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `FileChanged` | partly | from the first prompt, looked at once a second; no `CLAUDE_ENV_FILE` (`internal/server/hook_watch_test.go`) |
 | `ConfigChange` | partly | a block is told, but cannot keep the old settings (`internal/server/hook_watch_test.go`) |
 | `WorktreeCreate` | same | `--worktree`, subagents, background sessions (`internal/server/hook_watch_test.go`, `internal/hooks/more_events_test.go`) |
-| `WorktreeRemove` | partly | with `exit_worktree`; worktrees of `--worktree` and subagents that a hook made are never removed (`internal/server/session_worktree_test.go`) |
+| `WorktreeRemove` | partly | with `exit_worktree` and when you quit; worktrees of subagents and background sessions that a hook made are never removed (`internal/server/session_worktree_test.go`) |
 | `PreSkillShellCommand`, `MessageDisplay`, `TeammateIdle`, `DirectoryAdded`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported |
 
 | Part | Status | Difference, and proof |
@@ -309,7 +309,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `timeFormat`, `timeZone` | partly | the times in the transcript view; without a format, 24 hours |
 | `syntaxHighlightingDisabled`, `copyOnSelect` | on purpose | nothing to turn off: code is not coloured by language, and text is selected with the terminal |
 | `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
-| `enableWorkflows` and other workflow keys, `worktree`, `teammateMode` | missing | card 416, P21, P22 |
+| `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. No `bgIsolation`, `sparsePaths`, `symlinkDirectories` (`internal/worktree/base_test.go`) |
+| `.worktreeinclude` | same | `internal/worktree/base_test.go` |
+| `enableWorkflows` and other workflow keys, `teammateMode` | missing | card 416, P22 |
 | account, claude.ai, desktop, Chrome, artifacts, AWS, Google and OpenTelemetry keys | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |
 
 ## Environment variables
@@ -342,6 +344,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Cd(…)` | same | `internal/runtime/cd_rules.go`; [permissions](configuration.md#where-cd-may-go) |
 | dangerous removals | same | [Dangerous removals](configuration.md#dangerous-removals) |
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
+| approving, trusting, configuring a plugin and deleting conversations from a command of the agent | on purpose | refused in every mode ([What only you can do](configuration.md#what-only-you-can-do)). In Claude Code bypass mode runs commands without asking, with the few exceptions it lists, and `claude …` commands are not among them |
 | trusting a folder | partly | asked only in a git repository ([Trusting a folder](configuration.md#trusting-a-folder)) |
 
 ## MCP

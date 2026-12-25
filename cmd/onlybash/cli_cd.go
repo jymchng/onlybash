@@ -188,6 +188,7 @@ func askToMove(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err
 		return false, nil, err
 	}
 	due := q != nil && !q.Trusted && !q.Refused
+	in = personsInput(in)
 	if in == nil {
 		if due {
 			return false, nil, nil

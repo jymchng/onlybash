@@ -216,7 +216,9 @@ func (m *Manager) connect(srv *Server, root string) (*conn, error) {
 			defer cancel()
 			if err := c.initialize(ctx); err != nil {
 				c.mu.Lock()
-				c.err = err
+				if !c.ended() { // after that err is read without the lock
+					c.err = err
+				}
 				c.mu.Unlock()
 				c.stop()
 			}

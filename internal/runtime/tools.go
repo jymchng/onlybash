@@ -49,6 +49,11 @@ type DelegationOptions struct {
 	// Skill is the skill with context: fork that the child runs: its
 	// disallowed-tools, effort and model are the child's.
 	Skill *skills.Skill
+	// Model and Schema are what a workflow's script asks for: the model the
+	// child runs on, and the JSON Schema of its answer.
+	Model, Schema string
+	// Script names the workflow the child works for: clients show it there.
+	Script string
 	// Started is called once the child is in the store.
 	Started func(child *core.Task)
 }
@@ -306,7 +311,7 @@ var builtinNames = map[string]bool{
 	"exit_plan_mode": true, "enter_plan_mode": true, "enter_worktree": true, "exit_worktree": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
 	mcpToolName: true, resourcesName: true, lspToolName: true,
-	"task_create": true, "task_get": true, "task_list": true, "task_update": true, "reminder": true,
+	"task_create": true, workflowToolName: true, "task_get": true, "task_list": true, "task_update": true, "reminder": true,
 }
 
 // buildTools registers the standard tool set for a run.
@@ -336,6 +341,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	}
 	if e.delegator != nil {
 		r.register(e.taskTool(cfg))
+	}
+	if e.offersWorkflows(cfg) {
+		r.register(e.workflowTool(cfg))
 	}
 	if cfg.Messenger != nil {
 		r.register(sendMessageTool(cfg))

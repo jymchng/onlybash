@@ -1,0 +1,30 @@
+❯ Please use a workflow for issues 12, 14 and 21
+
+● Workflow(triage)
+────────────────────────────────────────────────────────────
+  Run a workflow
+
+  const notes = await pipeline(args, async (id) => {
+    const answer = await agent('Read issue ' + id + ' of t
+  his repository and say in one sentence what it needs.',
+  {
+      label: 'issue ' + id,
+    })
+    return answer && id + ': ' + answer
+  })
+
+  // An agent that was stopped gave null.
+  const found = notes.filter(Boolean)
+  if (found.length === 0) {
+    return 'No issue could be read.'
+  }
+
+  phase('Sort')
+  return await agent('Sort these issues by urgency, the mo
+  Lines 17 to 33 of 36 · pgdown to read on
+
+  ❯ 1. Yes, run it
+    2. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+

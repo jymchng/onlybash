@@ -1,0 +1,15 @@
+onlybash hooks approve; echo status $?$ onlybash hooks approve; echo status $?
+/data/workspace/wt/tmp-po/h100/home/app/.onlybash/settings.json
+Status: needs approval
+
+1. Stop
+   runs: echo done
+
+Hooks run outside the sandbox with your rights. Files these scripts load
+in turn are not checked.
+Hash: sha256:4e8367ded88002d4f4354e08ed8d9f83b9e3733891eaa76745790b59348e7931
+
+Let these hooks run? [y/N] y
+Approved. They run from the next turn on.
+status 0
+$

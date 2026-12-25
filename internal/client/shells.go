@@ -38,6 +38,42 @@ type Shell struct {
 	NotifyOn      string `json:"notify_on,omitempty"`
 	Matches       int    `json:"matches,omitempty"`
 	PendingNotice bool   `json:"pending_notice,omitempty"`
+	// Workflow is set for the run of a workflow script (PRD-081).
+	Workflow *WorkflowRun `json:"workflow,omitempty"`
+}
+
+// WorkflowRun is what a workflow script's run did so far. GetShell alone has
+// the prompts and results.
+type WorkflowRun struct {
+	_       [0]func()
+	Name    string          `json:"name"`
+	File    string          `json:"file,omitempty"`
+	Phases  []WorkflowPhase `json:"phases,omitempty"`
+	Agents  []WorkflowAgent `json:"agents,omitempty"`
+	Tokens  int64           `json:"tokens,omitempty"`
+	CostUSD float64         `json:"cost_usd,omitempty"`
+	Result  string          `json:"result,omitempty"`
+	Error   string          `json:"error,omitempty"`
+}
+
+type WorkflowPhase struct {
+	Title  string `json:"title"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// WorkflowAgent is one agent of a WorkflowRun; it has a task once it began.
+type WorkflowAgent struct {
+	_         [0]func()
+	ID        int        `json:"id"`
+	Label     string     `json:"label"`
+	Phase     string     `json:"phase,omitempty"`
+	State     string     `json:"state"` // queued, or a shell's state
+	TaskID    string     `json:"task_id,omitempty"`
+	Tokens    int64      `json:"tokens,omitempty"`
+	StartedAt *time.Time `json:"started_at,omitempty"`
+	EndedAt   *time.Time `json:"ended_at,omitempty"`
+	Prompt    string     `json:"prompt,omitempty"`
+	Result    string     `json:"result,omitempty"`
 }
 
 // Title is the description, else the command.

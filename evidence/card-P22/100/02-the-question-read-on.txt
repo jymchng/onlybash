@@ -1,0 +1,32 @@
+❯ Please use a workflow for issues 12, 14 and 21
+
+● Workflow(triage)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Run a workflow
+
+  const notes = await pipeline(args, async (id) => {
+    const answer = await agent('Read issue ' + id + ' of this repository and say in one sentence w
+  hat it needs.', {
+      label: 'issue ' + id,
+    })
+    return answer && id + ': ' + answer
+  })
+
+  // An agent that was stopped gave null.
+  const found = notes.filter(Boolean)
+  if (found.length === 0) {
+    return 'No issue could be read.'
+  }
+
+  phase('Sort')
+  return await agent('Sort these issues by urgency, the most urgent first:\n' + found.join('\n'),
+  {
+    label: 'sort',
+  })
+  Lines 16 to 34 of 34 · the end · pgup to go back
+
+  ❯ 1. Yes, run it
+    2. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel
+

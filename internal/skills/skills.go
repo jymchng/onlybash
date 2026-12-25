@@ -123,6 +123,9 @@ type Skill struct {
 	// understood. They restrict all the same.
 	Misread []string `json:"-"`
 
+	// Workflow says that /<name> starts a saved workflow script (PRD-081).
+	Workflow bool `json:"workflow,omitempty"`
+
 	source pluginSource
 }
 
