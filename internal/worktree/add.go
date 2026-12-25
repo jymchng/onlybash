@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -31,6 +32,9 @@ type Options struct {
 	Base   string // the commit or ref to start from; "" is HEAD
 	Fresh  bool   // start from the remote's default branch, when Base is ""
 	Reuse  bool   // go on in the worktree, or on the branch, when it is there
+	// Link are folders of the checkout that the worktree gets as links, and
+	// Sparse the only ones it has; both relative to the repository's top.
+	Link, Sparse []string
 }
 
 // addMu has worktrees made one after another: git locks the repository, so
@@ -95,6 +99,9 @@ func Add(ctx context.Context, dir, name string, o Options) (*Tree, error) {
 	case there:
 		args = []string{"worktree", "add", t.Path, t.Branch}
 	}
+	if len(o.Sparse) > 0 {
+		args = slices.Insert(args, 2, "--no-checkout")
+	}
 	var failed error
 	for attempt := 0; attempt < 3; attempt++ { // another git may hold the lock
 		if _, err = Git(ctx, top, args...); err == nil {
@@ -118,14 +125,31 @@ func Add(ctx context.Context, dir, name string, o Options) (*Tree, error) {
 	if there {
 		t.Base = ""
 	}
+	if len(o.Sparse) > 0 {
+		notes, err := checkOut(ctx, t.Path, o.Sparse)
+		if err != nil {
+			_ = Remove(ctx, top, t.Path, "")
+			if !there {
+				_, _ = Git(ctx, top, "branch", "-D", t.Branch)
+			}
+			return nil, err
+		}
+		t.Notes = append(t.Notes, notes...)
+	}
 	t.place(ctx, dir)
 	if pin.OfPullRequest(t.Path) {
+		if len(o.Link) > 0 {
+			t.Notes = append(t.Notes, "The folders of worktree.symlinkDirectories were not linked, because this is somebody's pull request, whose code could change them.")
+		}
 		// They may hold secrets, and its code may be a stranger's.
 		if _, err := os.Lstat(filepath.Join(top, includeFile)); err == nil {
 			t.Notes = append(t.Notes, "The files that "+includeFile+" names were not copied, because this is somebody's pull request. Copy what you need yourself.")
 		}
 	} else if note := includeNote(copyIncluded(ctx, top, t.Path)); note != "" {
 		t.Notes = append(t.Notes, note)
+	}
+	if !pin.OfPullRequest(t.Path) {
+		t.Notes = append(t.Notes, link(ctx, top, t.Path, o.Link)...)
 	}
 	if note := filterNote(ctx, top); note != "" {
 		t.Notes = append(t.Notes, note)

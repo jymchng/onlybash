@@ -137,6 +137,58 @@ func TestDeviceLoginAndRefresh(t *testing.T) {
 	}
 }
 
+// The answers of auth.openai.com as measured on 2026-12-25: its errors are
+// objects, and a token it no longer takes gets a 401.
+func TestChatGPTErrorObjects(t *testing.T) {
+	var status int
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	old := chatgptOrigin
+	chatgptOrigin = srv.URL
+	defer func() { chatgptOrigin = old }()
+	object := func(code string) string {
+		return `{"error": {"message": "secret-1", "type": "invalid_request_error", "param": null, "code": "` + code + `"}}`
+	}
+	ctx := context.Background()
+	for _, c := range []struct {
+		status    int
+		body      string
+		signAgain bool
+		says      string
+	}{
+		{401, object("token_expired"), true, ""},
+		{401, object("refresh_token_reused"), true, ""},
+		{400, object("refresh_token_expired"), true, ""},
+		{400, object("invalid_grant"), true, ""},
+		{401, `{"error": "invalid_grant"}`, true, ""},
+		{400, `{"error_code": "refresh_token_invalidated"}`, true, ""},
+		{401, ``, true, ""},
+		{429, object("rate_limited"), false, "HTTP 429 rate_limited"},
+		{403, `<html>secret-1</html>`, false, "HTTP 403"},
+		{503, `{"error": {"message": "secret-1", "code": null}}`, false, "HTTP 503"},
+	} {
+		status, body = c.status, c.body
+		_, err := RefreshChatGPT(ctx, Credential{RefreshToken: "rt"})
+		if (err == ErrSignInAgain) != c.signAgain || err == nil || !strings.Contains(err.Error(), c.says) || strings.Contains(err.Error(), "secret") {
+			t.Errorf("renewal, %d %s: %v", c.status, c.body, err)
+		}
+	}
+	// A sign-in that fails is no session that expired.
+	status, body = 401, object("token_expired")
+	if _, err := exchangeCode(ctx, "c", "v", "r"); err == nil || !strings.Contains(err.Error(), "HTTP 401 token_expired") {
+		t.Errorf("sign-in: %v", err)
+	}
+	status, body = 404, object("deviceauth_not_found")
+	dc := &DeviceCode{ExpiresAt: time.Now().Add(time.Minute), Interval: time.Millisecond}
+	if _, err := PollDeviceLogin(ctx, dc); err == nil || !strings.Contains(err.Error(), "HTTP 404 deviceauth_not_found") {
+		t.Errorf("device code: %v", err)
+	}
+}
+
 func TestSignInGuidanceUsesCodexCommand(t *testing.T) {
 	t.Parallel()
 	_, _, err := NewStore(t.TempDir()).TokenSource()(context.Background())

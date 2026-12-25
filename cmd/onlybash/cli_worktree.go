@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -98,7 +99,9 @@ func createWorktree(ctx context.Context, dir, name, base string, fresh bool) (*w
 	if !worktreeNameRE.MatchString(name) || strings.Trim(name, ".") == "" {
 		return nil, errs.Errorf("invalid worktree name %q: use letters, digits, '.', '_' and '-'", name)
 	}
-	t, err := worktree.Add(ctx, dir, name, worktree.Options{Branch: "worktree-" + name, Base: base, Fresh: fresh, Reuse: true})
+	set := config.Worktrees(dir, config.FlagSettings())
+	t, err := worktree.Add(ctx, dir, name, worktree.Options{Branch: "worktree-" + name, Base: base, Fresh: fresh, Reuse: true,
+		Link: set.SymlinkDirectories, Sparse: set.SparsePaths})
 	if err != nil {
 		return nil, errs.Errorf("create worktree %s: %w", name, err)
 	}

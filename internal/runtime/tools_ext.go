@@ -199,7 +199,11 @@ func (e *EngineImpl) externalTool(cfg *Config, ws *Workspace, x ExternalTool) to
 				return *moved
 			}
 			if c.err != nil {
-				return errorResult("%s: %v", x.Schema.Name, c.err)
+				r := errorResult("%s: %v", x.Schema.Name, c.err)
+				if c.asker.said != "" {
+					r.Data["question"] = c.asker.said
+				}
+				return r
 			}
 			content, dropped := truncateOutput(c.text, e.toolOutputBudget(cfg), "content")
 			res := newResult()

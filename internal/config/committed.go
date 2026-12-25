@@ -156,6 +156,9 @@ func readKnownLayer(path string) (*Settings, error) {
 	if s.OutputStyle+s.Agent != "" && TrustedRepository(folderOf(path)) {
 		out.OutputStyle, out.Agent = s.OutputStyle, s.Agent
 	}
+	if s.Worktree != nil && TrustedRepository(folderOf(path)) {
+		out.Worktree = s.Worktree
+	}
 	if (s.Language != "" || s.Attribution != nil || s.IncludeCoAuthoredBy != nil) && TrustedRepository(folderOf(path)) {
 		out.Language, out.Attribution, out.IncludeCoAuthoredBy = s.Language, s.Attribution, s.IncludeCoAuthoredBy
 	}
@@ -209,7 +212,7 @@ func (s *Settings) narrowed() *Settings {
 		// Which provider and model, by name. narrowTo drops unknown ones.
 		Provider: s.Provider, Model: s.Model, GoalFlow: s.GoalFlow, AvailableModels: s.AvailableModels, DisableBundledSkills: s.DisableBundledSkills, FallbackModel: s.FallbackModel,
 		// Harmless either way.
-		Theme: s.Theme, EditorMode: s.EditorMode, LogLevel: s.LogLevel, LogFormat: s.LogFormat, SubagentWorktrees: s.SubagentWorktrees, Worktree: s.Worktree,
+		Theme: s.Theme, EditorMode: s.EditorMode, LogLevel: s.LogLevel, LogFormat: s.LogFormat, SubagentWorktrees: s.SubagentWorktrees, Worktree: s.Worktree.startOnly(),
 		FileSnapshots: s.FileSnapshots, AutoCompact: s.AutoCompact, AutoCompactTokens: s.AutoCompactTokens,
 		InstructionIndex: s.InstructionIndex, MaxOutputTokens: s.MaxOutputTokens, PromptCaching: s.PromptCaching,
 		PromptCacheTTL: s.PromptCacheTTL, RepeatCallNotice: s.RepeatCallNotice,

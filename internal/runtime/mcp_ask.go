@@ -22,6 +22,7 @@ const (
 type serverAsker struct {
 	server string
 	show   AskFunc // nil: nobody can answer
+	signIn bool    // the person is at a terminal and can sign in to the server
 
 	mu   sync.Mutex // held while a question is open
 	over bool
@@ -33,6 +34,9 @@ type serverAsker struct {
 // ends is withdrawn before call returns.
 func (a *serverAsker) call(ctx context.Context, x *ExternalTool, raw json.RawMessage) (text string, isError bool, err error) {
 	ctx, cancel := context.WithCancel(ctx)
+	if a.signIn {
+		ctx = mcp.WithSignIn(ctx)
+	}
 	text, isError, err = x.Call(mcp.WithAsker(ctx, a.ask), raw)
 	cancel()
 	a.mu.Lock()
@@ -57,6 +61,9 @@ func (a *serverAsker) ask(ctx context.Context, f *mcp.Form) (map[string]any, boo
 	defer a.mu.Unlock()
 	if a.over {
 		return nil, false
+	}
+	if f.SignIn != "" {
+		return nil, a.askSignIn(ctx, f)
 	}
 	if a.away {
 		a.said = "The server asked the user something. Nobody is asked for a call in the background, so it was declined."
@@ -107,6 +114,26 @@ func (a *serverAsker) ask(ctx context.Context, f *mcp.Form) (map[string]any, boo
 	}
 	a.said = "The server asked the user something, and the user declined to answer."
 	return nil, false
+}
+
+// askSignIn asks the person to sign in to the server. Where nobody can, the
+// call fails as it would without the question.
+func (a *serverAsker) askSignIn(ctx context.Context, f *mcp.Form) bool {
+	if a.away || a.show == nil {
+		return false
+	}
+	f.Asked = true
+	q := core.Question{Kind: core.QuestionServer, From: a.server, Header: "Sign in", Closed: true, Action: core.ActionMCPSignIn, URL: f.SignIn,
+		Question: "Your sign-in to this server has ended, and it refused a call. Sign in again? The call then goes out once more.\n\n" + f.SignIn,
+		Options:  []core.QuestionOption{{Label: core.AnswerSignIn}, {Label: "Not now"}}}
+	answers, err := a.show(ctx, []core.Question{q})
+	if err == nil && answers[q.Question] == core.AnswerSignIn {
+		return true
+	}
+	if ctx.Err() == nil {
+		a.said = "The user was asked to sign in to the server, and did not."
+	}
+	return false
 }
 
 // formYes is the answer that agrees to a question without fields.

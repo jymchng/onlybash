@@ -1,0 +1,40 @@
+⚠ Not linked into the new worktree: packages
+(worktree.symlinkDirectories): it has files that git tracks
+Worktree removed: /data/workspace/wt/tmp-p47/w/proj/.onlybas
+h/worktrees/one
+EXIT 0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
