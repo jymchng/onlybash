@@ -698,7 +698,7 @@ along: `@shot.png`, `@paper.pdf`, `@analysis.ipynb`.
 
 | File | What the model gets |
 |---|---|
-| PNG, JPEG, GIF, WebP | the picture |
+| PNG, JPEG, GIF, WebP | the picture, made [smaller](guides/questions-answered.md#how-do-i-show-the-agent-a-picture) when it is too large |
 | PDF, up to 10 pages | the whole file with the Anthropic API (up to 3,750,000 bytes), else a picture of each page |
 | PDF, more pages | a picture of each page the agent asks for: `pages` is `"3"` or `"1-5"`, at most 20 in a call. `@` only says how many pages there are |
 | `.ipynb` | the cells with their outputs and pictures. If that is too much for one call, the agent asks for some of them: `offset` and `limit` count cells |
