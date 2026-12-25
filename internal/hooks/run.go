@@ -63,7 +63,9 @@ type Request struct {
 	// of SessionStart, the reason of SessionEnd, the trigger of PreCompact,
 	// the type of Notification, the type of a StopFailure's error (Error has
 	// its details), the subagent's type, why instructions were loaded, the
-	// command of UserPromptExpansion, the trigger of Setup.
+	// command of UserPromptExpansion, the source of an Interrupt, the trigger of Setup, the model a
+	// conversation changes to ("" when its usual name is not known: then every
+	// hook runs).
 	Kind string
 	// SessionTitle, SinceResponse (seconds) and ContextTokens tell a
 	// SessionStart hook about the conversation; the last two on resume only.
@@ -158,7 +160,8 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 				h.If != "" && h.State == "" && r.match != nil && !r.match(h.If, tool, input)) {
 				continue
 			}
-			if kindEvent(event) && h.match != nil && !h.match(tool) {
+			unnamed := tool == "" && (event == PreModelSwitch || event == PostModelSwitch)
+			if kindEvent(event) && h.match != nil && !unnamed && !h.match(tool) {
 				continue
 			}
 			// Identical hooks run once.
@@ -322,6 +325,8 @@ func (r *Runner) document(req Request) json.RawMessage {
 		doc["trigger"], doc["compact_summary"] = req.Kind, req.Summary
 	case InstructionsLoaded:
 		doc["load_reason"] = req.Kind
+	case Interrupt:
+		doc["source"], doc["reason"] = req.Kind, req.Reason
 	case Stop, SubagentStop:
 		doc["stop_hook_active"], doc["last_assistant_message"] = req.StopActive, req.LastMessage
 	case Setup:
@@ -389,7 +394,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	}
 	// What went wrong with a session event's hook is said to the person: no
 	// tool call or prompt shows it.
-	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart
+	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch
 	broke := "could not be started"
 	if h.Type == typeHTTP { // the person cannot see that a server is away
 		told, broke = !silent(h.Event), "got no usable answer"
@@ -487,6 +492,9 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	case res.TimedOut:
 		tell(fmt.Sprintf("was stopped after %s, its time limit", j.limit), nil)
 		finish("timeout")
+		if h.Event == PreModelSwitch { // as documented: no answer is a no
+			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q took longer than %s", h.Event, h.name(), j.limit)}
+		}
 		return fail(fmt.Sprintf("took longer than %s", j.limit))
 	}
 	d["exit_code"] = res.ExitCode
@@ -549,7 +557,7 @@ func shown(s string) string {
 
 // silent reports whether nobody hears what the event's hooks say.
 func silent(event string) bool {
-	return event == Notification || event == StopFailure || event == PostCompact || event == InstructionsLoaded
+	return event == Notification || event == StopFailure || event == PostCompact || event == InstructionsLoaded || event == Interrupt
 }
 
 // name is how a hook is called in a message.
@@ -694,13 +702,13 @@ type answer struct {
 }
 
 // readAnswer reads the stdout of a hook that exited 0: one JSON object, or
-// plain text, which is context for UserPromptSubmit and SessionStart,
+// plain text, which is context for prompts, SessionStart and PostModelSwitch,
 // instructions for PreCompact, and dropped otherwise.
 func readAnswer(event, tool, stdout string) (answer, error) {
 	var a answer
 	text := strings.TrimSpace(stdout)
 	if !strings.HasPrefix(text, "{") {
-		if event == UserPromptSubmit || event == UserPromptExpansion || event == SessionStart || event == PreCompact {
+		if event == UserPromptSubmit || event == UserPromptExpansion || event == SessionStart || event == PreCompact || event == PostModelSwitch {
 			a.context = text
 		}
 		return a, nil
@@ -727,7 +735,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	take(top, "systemMessage", &a.message)
 	take(top, "hookSpecificOutput", &specific)
 	goOn := true
-	if event == PreToolUse {
+	if event == PreToolUse || event == PostToolBatch {
 		take(top, "continue", &goOn)
 		take(top, "stopReason", &stopReason)
 	}
@@ -738,12 +746,15 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		take(specific, "permissionDecisionReason", &permissionReason)
 		take(specific, "updatedInput", &updated)
 		take(specific, "additionalContext", &extra)
+	case PreModelSwitch:
+		take(specific, "permissionDecision", &permission)
+		take(specific, "permissionDecisionReason", &permissionReason)
 	case PermissionRequest:
 		take(specific, "decision", &verdict)
 	case PostToolUse:
 		take(specific, "additionalContext", &extra)
 		take(specific, "updatedToolOutput", &a.output)
-	case PostToolUseFailure, UserPromptSubmit, UserPromptExpansion, SubagentStart:
+	case PostToolUseFailure, UserPromptSubmit, UserPromptExpansion, SubagentStart, PostToolBatch, PostModelSwitch:
 		take(specific, "additionalContext", &extra)
 	case PermissionDenied:
 		take(specific, "retry", &a.retry)
@@ -767,7 +778,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	switch decision {
 	case "":
 	case "block":
-		if event != SessionStart && event != SubagentStart && event != PermissionDenied { // nothing to block
+		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch { // nothing to block
 			set(Block, reason)
 		}
 	case "approve": // Claude Code's older name for allow
@@ -835,4 +846,10 @@ func firstOf(a, b string) string {
 		return a
 	}
 	return b
+}
+
+// BatchCall is one call in PostToolBatch's tool_calls. response is what the
+// model reads.
+func BatchCall(tool, id string, input json.RawMessage, response string) map[string]any {
+	return map[string]any{"tool_name": ToolName(tool), "tool_use_id": id, "tool_input": claudeInput(tool, NormalizeInput(tool, input)), "tool_response": response}
 }

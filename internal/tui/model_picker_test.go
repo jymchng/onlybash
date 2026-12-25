@@ -1,11 +1,13 @@
 package tui
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -98,9 +100,40 @@ func TestRejectedModelSelectionPreservesDefault(t *testing.T) {
 	defer srv.Close()
 	m := pickerModel(t)
 	m.opts.Client = client.New(srv.URL)
-	result := m.setModel("different", "rejected", modelScopeDefault)().(modelSetMsg)
+	result := m.setModel("different", "rejected", modelScopeDefault, false)().(modelSetMsg)
 	after, err := os.ReadFile(config.SettingsPath())
 	if err != nil || result.err == nil || string(after) != string(before) {
 		t.Fatalf("rejected selection changed settings: %v, %v", result.err, err)
+	}
+}
+
+// A PreModelSwitch hook asks before the model changes; the yes goes with the
+// next request, and nothing else changed before it.
+func TestModelSwitchHookAsks(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	var bodies []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, r.Method+" "+r.URL.Path+" "+string(data))
+		w.Header().Set("Content-Type", "application/json")
+		if strings.Contains(r.URL.Path, "/sessions/") && !strings.Contains(string(data), `"confirmed":true`) {
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"error":{"code":"model_switch_ask","message":"Reads 180k tokens again. Continue?"}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":"ses_1","hook_messages":["About $1"]}`))
+	}))
+	defer srv.Close()
+	m := pickerModel(t)
+	m.opts.Client, m.sessionID, m.picker.targetSession = client.New(srv.URL), "ses_1", "ses_1"
+	m = update(t, m, m.setModel("p", "big", modelScopeDefault, false)())
+	if m.switchAsk == nil || !strings.Contains(m.switchAsk.text, "180k tokens") || len(bodies) != 1 {
+		t.Fatalf("%+v %q", m.switchAsk, bodies)
+	}
+	m.switchAsk.pauseEnds = time.Time{}
+	cmd := m.handleSwitchKey(tea.KeyMsg{Type: tea.KeyEnter})
+	m = update(t, m, cmd())
+	if m.opts.Model != "big" || !strings.Contains(strings.Join(m.history, ""), "About $1") {
+		t.Errorf("model %q, %q", m.opts.Model, bodies)
 	}
 }

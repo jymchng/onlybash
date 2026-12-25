@@ -148,8 +148,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/statusline":
 		return m.statusLineCommand(args)
 	case "/theme":
-		m.themeCommand(args)
-		return nil
+		return m.themeCommand(args)
 	case "/output-style":
 		m.outputStyleCommand(args)
 		return nil

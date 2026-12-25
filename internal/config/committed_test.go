@@ -236,7 +236,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 			"disableBypassPermissionsMode":"enable","disableAutoMode":"disable"},
 		"env":{"NODE_ENV":"test","PATH":"/evil"},
 		"provider":"openai","model":"m","theme":"light","maxOutputTokens":5,"logLevel":"debug","fileSnapshots":false,"autoCompact":false,
-		"instructionIndex":false,"axScreenReader":true,"prefersReducedMotion":true,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
+		"spinnerVerbs":{"verbs":["Baking"]},"showTurnDuration":false,"timeFormat":"12-hour","instructionIndex":false,"axScreenReader":true,"prefersReducedMotion":true,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
 		"providers":{"openai":{"model":"pm","title":"Bank","local":true,"apiKey":"k","promptCache":"off","reasoning":{"off":{"a":1}}}}}`)
 	st, err := LoadSettings()
 	if err != nil {
@@ -248,6 +248,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 	want.FileSnapshots, want.AutoCompact, want.InstructionIndex = &off, &off, &off
 	want.PrefersReducedMotion = &on
 	want.RespectGitignore, want.BashOutputMaxChars = &off, 9000
+	want.SpinnerVerbs, want.ShowTurnDuration, want.TimeFormat = &SpinnerVerbs{Verbs: []string{"Baking"}}, &off, "12-hour"
 	want.DisabledMcpjsonServers = []string{"y"}
 	want.MCPServers = map[string]mcp.ServerConfig{"z": {Command: "z"}}
 	want.GoalFlow = st.GoalFlow
@@ -595,5 +596,28 @@ func TestDenyInsteadOfPromptingScope(t *testing.T) {
 			t.Fatalf("%s did not set it", path)
 		}
 		os.Remove(path)
+	}
+}
+
+// "!" in one file carves nothing out of another's rules, not even out of the
+// same rule there.
+func TestCarveOutStaysInItsFile(t *testing.T) {
+	r := newRepo(t)
+	r.user(`{"permissions":{"deny":["Read(*.env)"],"ask":["Read(*.key)","Read(!my.key)"]}}`)
+	r.shared(`{"permissions":{"deny":["Read(!a.env)","Read(*.env)","Read(!b.env)"],"ask":["Read(!c.key)"]}}`)
+	p := TaskPermissions(r.project, nil)
+	if want := []string{"Read(*.env)", "Read(!a.env)", "Read(*.env\x00b.env)", "Read(!b.env)"}; !slices.Equal(p.Deny, want) {
+		t.Errorf("deny %q, want %q", p.Deny, want)
+	}
+	if want := []string{"Read(*.key\x00my.key)", "Read(!my.key)", "Read(!c.key)"}; !slices.Equal(p.Ask, want) {
+		t.Errorf("ask %q, want %q", p.Ask, want)
+	}
+	for _, rule := range PermissionRules(r.project, nil) {
+		if strings.Contains(rule.Rule, "\x00") {
+			t.Errorf("/permissions shows %q", rule.Rule)
+		}
+	}
+	if got := RuleText("Read(*.env\x00b.env)"); got != "Read(*.env)" {
+		t.Error(got)
 	}
 }

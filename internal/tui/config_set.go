@@ -99,7 +99,7 @@ func (m *model) configSet(args string) tea.Cmd {
 		out = append(out, text)
 	}
 	m.sessionReply("/config "+args, strings.Join(out, "\n"), failed)
-	return m.refreshStatusLine()
+	return tea.Batch(m.refreshStatusLine(), m.askBackground(), m.followTheme())
 }
 
 // configSecret reports whether a typed line is a /config with a secret in it.

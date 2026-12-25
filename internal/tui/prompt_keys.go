@@ -147,6 +147,7 @@ func (d *draftState) text() string {
 // noteDraft follows what a key did to the prompt: old is what it was. A word
 // typed is one step for ctrl+_.
 func (m *model) noteDraft(old draftState, msg tea.KeyMsg) {
+	m.typedEmoji(msg)
 	key, now := msg.String(), m.draftState()
 	if key != "ctrl+y" && key != "alt+y" {
 		m.yanked = false

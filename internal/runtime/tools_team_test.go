@@ -17,7 +17,7 @@ func TestTeamTools(t *testing.T) {
 	agent := func(me string) func(name, args string) toolResult {
 		r := newToolRegistry()
 		r.register((&EngineImpl{}).todoTool(&Config{}, nil))
-		registerTeam(r, &Team{Tasks: list, Me: me, Changed: func() { told++ }})
+		(&EngineImpl{}).registerTeam(r, &Config{Team: &Team{Tasks: list, Me: me, Changed: func() { told++ }}}, nil)
 		if r.has("todo_write") {
 			t.Error("todo_write is there too")
 		}

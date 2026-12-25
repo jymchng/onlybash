@@ -71,6 +71,11 @@ func TestExplain(t *testing.T) {
 			t.Errorf("%s: %q", rule, got)
 		}
 	}
+	for rule, dead := range map[string]bool{"Read(!~/a)": true, "Read(!//a)": true, "Read(!a)": false} {
+		if got := Explain("deny", rule); strings.Contains(got, "leaves nothing out") != dead {
+			t.Errorf("%s: %q", rule, got)
+		}
+	}
 	if got := Explain("ask", "TodoWrite"); !strings.Contains(got, "it never asks") {
 		t.Errorf("ask TodoWrite: %q", got)
 	}

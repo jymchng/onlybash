@@ -76,7 +76,9 @@ type modelSetMsg struct {
 	// scope is modelScopeDefault or modelScopeSession.
 	scope string
 	// target is the session that was changed ("" before its first turn).
-	target  string
+	target string
+	// said is what PreModelSwitch hooks have to say.
+	said    []string
 	saveErr error
 	err     error
 }
@@ -346,7 +348,7 @@ func (m *model) applyPickerRow(rows []pickerRow, scope string) tea.Cmd {
 	if p.targetSession == "" || p.targetSession == m.sessionID { // another's last answer is not known here
 		text = m.modelSwitchCost(provider, id)
 	}
-	set := func(m *model) tea.Cmd { return m.setModel(provider, id, scope) }
+	set := func(m *model) tea.Cmd { return m.setModel(provider, id, scope, false) }
 	if text == "" {
 		return set(m)
 	}
@@ -378,7 +380,7 @@ func (m *model) providerHint(p *client.ProviderModels) string {
 // sessions (user settings) and updates this launch's agent so sessions started
 // from this terminal inherit it. A network switch never writes settings: a
 // rejected choice leaves the previous default untouched.
-func (m *model) setModel(provider, modelID, scope string) tea.Cmd {
+func (m *model) setModel(provider, modelID, scope string, confirmed bool) tea.Cmd {
 	c := m.opts.Client
 	targetSession, targetAgent := "", m.opts.AgentID
 	if m.picker != nil {
@@ -394,8 +396,12 @@ func (m *model) setModel(provider, modelID, scope string) tea.Cmd {
 			result.err = errs.Errorf("no API client configured")
 			return result
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second) // hooks may take 30
 		defer cancel()
+		patchSession := func() (err error) {
+			result.said, err = c.SwitchModel(ctx, targetSession, map[string]any{"model": modelID, "provider": provider, "source": "picker", "confirmed": confirmed})
+			return err
+		}
 		patchAgent := func(agentID string) error {
 			if agentID == "" {
 				return nil
@@ -407,25 +413,26 @@ func (m *model) setModel(provider, modelID, scope string) tea.Cmd {
 			// This conversation only: the session row when it exists, else
 			// the launch agent (the pending conversation's first turn).
 			if targetSession != "" {
-				result.err = c.SetSessionModel(ctx, targetSession, modelID, provider)
+				result.err = patchSession()
 			} else {
 				result.err = patchAgent(targetAgent)
 			}
 			return result
 		}
-		// Default for new sessions: this launch's agent first (so a failure
-		// leaves nothing half-saved), then the conversation on screen, then
-		// the settings file.
+		// Default for new sessions: the conversation on screen first (a hook
+		// may refuse, and then nothing changes), then this launch's agent,
+		// then the settings file.
+		if targetSession != "" {
+			if err := patchSession(); err != nil {
+				result.err = err
+				return result
+			}
+		}
 		if err := patchAgent(launchAgent); err != nil {
 			result.err = err
 			return result
 		}
-		if targetSession != "" {
-			if err := c.SetSessionModel(ctx, targetSession, modelID, provider); err != nil {
-				result.err = err
-				return result
-			}
-		} else if targetAgent != launchAgent {
+		if targetSession == "" && targetAgent != launchAgent {
 			if err := patchAgent(targetAgent); err != nil {
 				result.err = err
 				return result
