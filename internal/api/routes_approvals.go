@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -47,7 +48,8 @@ func (s *Server) mountApprovalRoutes(r chi.Router) {
 
 // blockApproval is the body for POST /v1/sessions/{id}/blocks/{id}/approve.
 type blockApproval struct {
-	// Always approves the action for the rest of the session, not once.
+	// Always approves the action for the rest of the session, not once. For
+	// a host: in the person's settings, not for this session.
 	Always bool `json:"always"`
 }
 
@@ -57,6 +59,12 @@ func (s *Server) approveBlock(w http.ResponseWriter, r *http.Request) {
 	if err := decodeJSON(w, r, &in); err != nil {
 		respondError(w, r, err)
 		return
+	}
+	if host := s.modes.BlockedHost(pathID(r, "session_id"), pathID(r, "block_id")); host != "" && in.Always {
+		if err := config.AllowSandboxHost(host); err != nil {
+			respondError(w, r, err)
+			return
+		}
 	}
 	switch found, ok := s.modes.ApproveAutoBlock(pathID(r, "session_id"), pathID(r, "block_id"), in.Always); {
 	case !found:

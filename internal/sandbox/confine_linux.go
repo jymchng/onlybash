@@ -28,6 +28,7 @@ const supported = true
 const (
 	policyFD = 3 // the helper reads its orders here
 	statusFD = 4 // and reports here; closed when the command starts
+	proxyFD  = 5 // and hands over the proxy's listening socket here (Plan.Proxy)
 )
 
 // orders are what the helper is told to do.
@@ -53,11 +54,13 @@ type guard struct {
 	plan   *Plan
 	status *os.File   // our end of the status pipe
 	child  []*os.File // the helper's ends
+	socket *os.File   // our end of proxyFD
+	proxy  *proxy     // nil unless plan.Proxy
 }
 
 // attach turns cmd into the helper, which confines itself to plan and then
 // becomes the command cmd was.
-func attach(cmd *exec.Cmd, helper []string, plan *Plan) (*guard, error) {
+func attach(cmd *exec.Cmd, helper []string, plan *Plan, hosts Hosts) (*guard, error) {
 	if cmd.Err != nil {
 		return nil, cmd.Err
 	}
@@ -74,8 +77,19 @@ func attach(cmd *exec.Cmd, helper []string, plan *Plan) (*guard, error) {
 		_, _ = policyR.Close(), policyW.Close()
 		return nil, errs.Errorf("sandbox: %w", err)
 	}
+	g := &guard{plan: plan, status: statusR, child: []*os.File{policyR, statusW}}
+	if plan.Proxy {
+		pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
+		if err != nil {
+			g.close()
+			_ = policyW.Close()
+			return nil, errs.Errorf("sandbox: %w", err)
+		}
+		g.socket, g.proxy = os.NewFile(uintptr(pair[0]), "proxy"), newProxy(hosts)
+		g.child = append(g.child, os.NewFile(uintptr(pair[1]), "proxy"))
+	}
 	cmd.Path, cmd.Args = helper[0], append([]string{}, helper...)
-	cmd.ExtraFiles = []*os.File{policyR, statusW}
+	cmd.ExtraFiles = g.child
 	if plan.Backend != BackendLandlock {
 		attr := cmd.SysProcAttr
 		if attr == nil {
@@ -91,12 +105,15 @@ func attach(cmd *exec.Cmd, helper []string, plan *Plan) (*guard, error) {
 		// Ambient, or the exec of the helper would lose them. It gives them
 		// up before the command starts.
 		attr.AmbientCaps = []uintptr{unix.CAP_SYS_ADMIN, unix.CAP_SETPCAP}
+		if plan.Proxy {
+			attr.AmbientCaps = append(attr.AmbientCaps, unix.CAP_NET_ADMIN) // in its own network
+		}
 	}
 	go func() { // a long command can exceed the pipe's buffer
 		_, _ = policyW.Write(data)
 		_ = policyW.Close()
 	}()
-	return &guard{plan: plan, status: statusR, child: []*os.File{policyR, statusW}}, nil
+	return g, nil
 }
 
 func (g *guard) closeChild() {
@@ -109,6 +126,37 @@ func (g *guard) closeChild() {
 func (g *guard) close() {
 	g.closeChild()
 	_ = g.status.Close()
+	if g.socket != nil {
+		_ = g.socket.Close()
+	}
+	if g.proxy != nil {
+		g.proxy.close()
+	}
+}
+
+// startProxy takes the socket that the helper listens on and serves it.
+func (g *guard) startProxy() error {
+	buf, oob := make([]byte, 1), make([]byte, unix.CmsgSpace(4))
+	_, n, _, _, err := unix.Recvmsg(int(g.socket.Fd()), buf, oob, unix.MSG_CMSG_CLOEXEC)
+	if err != nil {
+		return err
+	}
+	msgs, err := unix.ParseSocketControlMessage(oob[:n])
+	if err != nil || len(msgs) != 1 {
+		return errs.Errorf("no socket for the proxy (%v)", err)
+	}
+	fds, err := unix.ParseUnixRights(&msgs[0])
+	if err != nil || len(fds) != 1 {
+		return errs.Errorf("no socket for the proxy (%v)", err)
+	}
+	f := os.NewFile(uintptr(fds[0]), "proxy")
+	defer func() { _ = f.Close() }()
+	ln, err := net.FileListener(f)
+	if err != nil {
+		return err
+	}
+	go g.proxy.serve(ln)
+	return nil
 }
 
 // startFailed explains why the helper could not even start.
@@ -129,6 +177,11 @@ func (g *guard) started() error {
 	}
 	rest, ready := strings.CutPrefix(string(data), statusReady)
 	if ready && rest == "" {
+		if g.proxy != nil {
+			if err := g.startProxy(); err != nil {
+				return unavailable(g.plan, errs.Errorf("the proxy: %w", err))
+			}
+		}
 		return nil
 	}
 	var f failure
@@ -153,6 +206,7 @@ type probeSpec struct {
 	Shown  []string `json:"shown,omitempty"` // what may be seen in them
 	NoNet  bool     `json:"no_net"`
 	Socket string   `json:"socket,omitempty"` // a listening Unix socket
+	Server string   `json:"server,omitempty"` // a server on this computer
 }
 
 // probeDone ends the probe's output; without it the probe did not finish.
@@ -162,7 +216,15 @@ const probeDone = "probe finished"
 func probePlan(ctx context.Context, helper []string, p *Plan) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	spec := probeSpec{NoNet: !p.Network}
+	spec := probeSpec{NoNet: !p.Network && !p.Proxy}
+	if p.Proxy {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return errs.Errorf("listen for the probe: %w", err)
+		}
+		defer func() { _ = ln.Close() }()
+		spec.Server = ln.Addr().String()
+	}
 
 	if p.probeDir == "" {
 		return errors.New("no folder to try a forbidden write in")
@@ -228,7 +290,7 @@ func probePlan(ctx context.Context, helper []string, p *Plan) error {
 	setProcessGroup(cmd)
 	cmd.Cancel = func() error { return killProcessGroup(cmd.Process.Pid) }
 	cmd.WaitDelay = 2 * time.Second
-	g, err := attach(cmd, helper, p)
+	g, err := attach(cmd, helper, p, func(string, uint16) (bool, error) { return false, errors.New("only a probe") })
 	if err != nil {
 		return err
 	}

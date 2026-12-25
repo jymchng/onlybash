@@ -338,6 +338,10 @@ settings:
   sandbox.filesystem.denyWrite[]
   sandbox.filesystem.denyWrite[].
   sandbox.mode
+  sandbox.network.allowedDomains[]
+  sandbox.network.allowedDomains[].
+  sandbox.network.deniedDomains[]
+  sandbox.network.deniedDomains[].
   sandbox.protectGit
   sandboxImage
   sandboxNetwork

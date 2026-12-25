@@ -286,3 +286,76 @@ func TestLoginsHiddenFromRuns(t *testing.T) {
 		}
 	}
 }
+
+// A host that is not allowed is refused at once, told to the model with the
+// setting, and listed for the person, whose answer counts for the session.
+func TestSandboxedHosts(t *testing.T) {
+	connect := func(host string) model.ToolCall {
+		return bash(`bash -c 'exec 3<>/dev/tcp/127.0.0.1/3128; printf "CONNECT ` + host + `:443 HTTP/1.1\r\n\r\n" >&3; cat <&3'`)
+	}
+	srv, task, _ := sandboxTask(t, `{"sandbox":{"mode":"workspace-write","network":{"deniedDomains":["*.bad.test"]}}}`, sandbox.HelperCommand(), nil, connect("new.test"), connect("x.bad.test"))
+	done := waitTask(t, srv, task.ID)
+	needSandbox(t, done)
+	srv.executor.flushEvents(task.ID)
+	if evs := taskEvents(t, srv, task.ID, core.EventHostRefused); len(evs) != 1 || evs[0].Data["host"] != "new.test" {
+		t.Fatalf("%s: events %v %s", done.State, evs, done.Error)
+	}
+	session := done.SessionID
+	blocks := srv.modes.AutoBlocks(session)
+	if len(blocks) != 1 || blocks[0].Detail != "new.test" || !blocks[0].Approvable {
+		t.Fatalf("listed %+v", blocks)
+	}
+	if srv.modes.BlockedHost(session, blocks[0].ID) != "new.test" {
+		t.Error("the block has no host")
+	}
+	if found, ok := srv.modes.ApproveAutoBlock(session, blocks[0].ID, false); !found || !ok {
+		t.Error("cannot be approved")
+	}
+	for range 2 { // for the session, not once
+		if srv.modes.RefuseHost(session, "new.test") {
+			t.Error("refused after the approval")
+		}
+	}
+	if !srv.modes.RefuseHost("another", "new.test") {
+		t.Error("allowed in another conversation")
+	}
+}
+
+func TestSandboxHostsWhen(t *testing.T) {
+	yes, no := true, false
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	t.Setenv("ONLYBASH_SANDBOX_NETWORK", "")
+	t.Chdir(t.TempDir())
+	lists := config.SandboxNetwork{AllowedDomains: []string{"a.test", "d.test"}, DeniedDomains: []string{"d.test"}}
+	for name, c := range map[string]struct {
+		st      config.SandboxSettings
+		network bool
+		flag    *config.Settings
+		asks    bool
+		open    string
+	}{
+		"left alone":     {config.SandboxSettings{Network: lists}, false, nil, true, "a.test"},
+		"no lists":       {config.SandboxSettings{}, false, nil, true, ""},
+		"turned off":     {config.SandboxSettings{Network: lists}, false, &config.Settings{SandboxNetwork: &no}, false, ""},
+		"on":             {config.SandboxSettings{}, true, &config.Settings{SandboxNetwork: &yes}, false, ""},
+		"on, one denied": {config.SandboxSettings{Network: lists}, true, nil, true, "a.test b.test"},
+		"landlock":       {config.SandboxSettings{Backend: "landlock", Network: lists}, false, nil, false, ""},
+	} {
+		h := sandboxHosts(&c.st, c.network, c.flag, func(string) bool { return true })
+		if (h != nil) != c.asks {
+			t.Errorf("%s: one by one is %t", name, h != nil)
+		}
+		if h == nil {
+			continue
+		}
+		var open []string
+		for _, host := range []string{"a.test", "b.test", "D.test."} {
+			if _, err := h(host, 443); err == nil {
+				open = append(open, host)
+			}
+		}
+		if strings.Join(open, " ") != c.open {
+			t.Errorf("%s: open %v", name, open)
+		}
+	}
+}

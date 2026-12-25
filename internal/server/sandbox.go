@@ -36,6 +36,7 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 	c := sandbox.Confinement{
 		Mode: st.Mode, Backend: st.Backend, ProtectGit: st.ProtectGit,
 		Network:   policy.Network,
+		Hosts:     policy.Hosts,
 		Workspace: policy.Workspace,
 		ExtraDirs: extraDirs,
 		TempDirs:  []string{"/tmp"},
@@ -114,7 +115,7 @@ func SandboxInfo(ex sandbox.Executor, dirs []string, flag ...*config.Settings) *
 		return nil
 	}
 	want := c.Confinement()
-	info := &runtime.SandboxInfo{Mode: want.Mode, Network: want.Network,
+	info := &runtime.SandboxInfo{Mode: want.Mode, Network: want.Network, Hosts: want.Hosts != nil,
 		Writable:     append(append([]string{}, want.ExtraDirs...), want.AllowWrite...),
 		ReadOnlyRepo: want.ReadOnlyRepository(), LoginsHidden: len(want.Logins) > 0 && want.Backend != sandbox.BackendLandlock}
 	if st, err := config.SandboxSettingIn(dirs, flag...); err == nil && st.On() {

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -49,6 +51,9 @@ func RunHelper(args []string) int {
 		return 2
 	}
 	_ = policy.Close()
+	if o.Plan.Proxy {
+		unix.CloseOnExec(proxyFD)
+	}
 	fail := func(stage string, err error) int {
 		f := failure{Stage: stage, Err: err.Error()}
 		var no unix.Errno
@@ -58,6 +63,11 @@ func RunHelper(args []string) int {
 		data, _ := json.Marshal(f)
 		_, _ = status.Write(data)
 		return 125
+	}
+	if o.Plan.Proxy {
+		if err := listenForProxy(); err != nil {
+			return fail("proxy", err)
+		}
 	}
 	if o.Plan.Backend != BackendLandlock {
 		if err := setMounts(o.Plan); err != nil {
@@ -77,13 +87,39 @@ func RunHelper(args []string) int {
 	if err := restrictLandlock(o.Plan); err != nil {
 		return fail("landlock", err)
 	}
-	if err := installFilter(o.Plan.Network); err != nil {
+	if err := installFilter(o.Plan.Network, o.Plan.Proxy); err != nil {
 		return fail("seccomp", err)
 	}
 	if _, err := io.WriteString(status, statusReady); err != nil {
 		return 125
 	}
 	return fail("exec", errs.Errorf("%s: %w", o.Path, syscall.Exec(o.Path, o.Argv, os.Environ())))
+}
+
+// listenForProxy turns on the loopback device of this process's own network,
+// listens on the proxy's address there and hands the socket to the server.
+func listenForProxy() error {
+	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(fd) }()
+	lo, err := unix.NewIfreq("lo")
+	if err != nil {
+		return err
+	}
+	lo.SetUint16(unix.IFF_UP)
+	if err := unix.IoctlIfreq(fd, unix.SIOCSIFFLAGS, lo); err != nil {
+		return errs.Errorf("turn the loopback device on: %w", err)
+	}
+	at := netip.MustParseAddrPort(proxyAddr)
+	if err := unix.Bind(fd, &unix.SockaddrInet4{Port: int(at.Port()), Addr: at.Addr().As4()}); err != nil {
+		return err
+	}
+	if err := unix.Listen(fd, 128); err != nil {
+		return err
+	}
+	return unix.Sendmsg(proxyFD, []byte{1}, unix.UnixRights(fd), nil, 0)
 }
 
 // setMounts gives this mount namespace the plan's view of the file system.
@@ -439,12 +475,12 @@ func restrictLandlock(p *Plan) error {
 }
 
 // installFilter puts the system call filter on this thread.
-func installFilter(network bool) error {
+func installFilter(network, proxy bool) error {
 	arch := syscallsAMD64
 	if runtime.GOARCH == "arm64" {
 		arch = syscallsARM64
 	}
-	insns := arch.filter(network)
+	insns := arch.filter(network, proxy)
 	prog := make([]unix.SockFilter, len(insns))
 	for i, in := range insns {
 		prog[i] = unix.SockFilter{Code: in.Code, Jt: in.Jt, Jf: in.Jf, K: in.K}
@@ -500,6 +536,12 @@ func runProbe(arg string) int {
 		if fd, err := unix.Socket(unix.AF_INET, unix.SOCK_STREAM, 0); err == nil {
 			_ = unix.Close(fd)
 			fmt.Println("a network socket could be made")
+		}
+	}
+	if s.Server != "" {
+		if c, err := net.DialTimeout("tcp", s.Server, 2*time.Second); err == nil {
+			_ = c.Close()
+			fmt.Println("a server on this computer could be reached")
 		}
 	}
 	if s.Socket != "" {

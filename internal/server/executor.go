@@ -573,7 +573,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task))
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.hostRefused(ctx, task, session))
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -1287,8 +1287,9 @@ func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, sessio
 // network value in force. With the settings' sandbox on, local commands are
 // confined or the run does not start; chosenIn are the folders whose /sandbox
 // counts; the permission mode, --bare and
-// --setting-sources do not change that.
-func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings) (sandbox.Executor, bool, error) {
+// --setting-sources do not change that. asked answers for hosts that the
+// settings do not name.
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings, asked askHost) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
@@ -1317,7 +1318,11 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 		return sandbox.NewLocal(policy), policy.Network, nil
 	}
 	unconfined := policy
-	policy.Network = e.sandboxNetwork(agent, flag, st)
+	network := e.sandboxNetwork(agent, flag, st)
+	policy.Network, policy.Hosts = network, sandboxHosts(st, network, flag, asked)
+	if policy.Hosts != nil {
+		policy.Network = false // not as a whole
+	}
 	dataDir, err := e.srv.DataDir()
 	if err != nil {
 		return nil, false, err
@@ -1330,7 +1335,7 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	if err != nil {
 		return nil, false, err
 	}
-	return ex, policy.Network, nil
+	return ex, network, nil
 }
 
 // checkpointAdapter saves runtime checkpoints into the store.

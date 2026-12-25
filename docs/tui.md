@@ -70,7 +70,8 @@ offers to delete it (`No, cancel` first; rules from managed settings or
 shows where the session started and adds or removes working directories for
 this session. Recently blocked lists the commands auto mode blocked, which can be approved
 there for one retry (`r`, or Enter for later; see
-[What auto mode blocks](configuration.md#what-auto-mode-blocks)), and, not
+[What auto mode blocks](configuration.md#what-auto-mode-blocks)), the hosts that the
+sandbox did not let commands connect to ([Allowed hosts](configuration.md#allowed-hosts)), and, not
 approvable, the tool calls a rule or the sandbox
 refused in this conversation. Esc clears the search, then closes; what
 changed goes to the transcript (`⎿ Added allow rule …`), nothing when

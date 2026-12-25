@@ -14,3 +14,5 @@ func setProcessGroup(cmd *exec.Cmd) {}
 func killProcessGroup(pid int) error {
 	return exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid)).Run()
 }
+
+func processGroupAlive(int) bool { return false } // no sandbox here, so no proxy
