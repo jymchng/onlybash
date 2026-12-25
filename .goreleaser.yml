@@ -10,11 +10,22 @@ builds:
     binary: onlybash
     env: [CGO_ENABLED=0]
     flags:
+      # The same as in the Makefile, which says why (TestReleaseFlags).
       - -trimpath
+      - -gcflags=github.com/jymchng/onlybash/cmd/onlybash=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/agentdefs=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/config=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/export=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/hooks=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/plugins=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/remote=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/skills=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/update=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/workflow/goalflow=-l
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     ldflags:
-      - -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
+      - -s -w -funcalign=16 -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.Date}}
 
 archives:
   - id: default

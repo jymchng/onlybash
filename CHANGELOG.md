@@ -11,9 +11,33 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+
+### Fixed
+- `/rewind` could not restore files with git 2.53: "no snapshot was taken before this prompt". It failed for a project without uncommitted changes, among others. With that git, onlybash also compared all files of the project again on every turn.
+
+## [0.8.174] - 2026-12-25
+
+### Added
+- Skills, command files and agent files can have `hooks` in their header, as in Claude Code. A skill's hooks run from its first use to the end of the conversation, an agent's while it runs. Nothing runs before you approved that file in `/hooks` or with `onlybash hooks approve --file`; a project's file also needs a repository you trust. (card #410)
+- `keybindings.json` takes Claude Code's form: contexts, actions, `null` to unbind, chords of two keys and `command:NAME`. `/keybindings` and `onlybash doctor` name what has no effect. The earlier form keeps working. (card #407)
+- `/stop` ends the work of a session and leaves it; the conversation is kept. `/config key=value` changes a setting without opening a file. `/debug` turns on the debug log and lets the model look for the cause of a problem, with keys and headers hidden. `/list-agents`, `/stats` and `/background PROMPT` are new, and `onlybash respawn ID` restarts a background session on its saved conversation. (card #422)
+- Agent teams, first part, off by default (`ONLYBASH_EXPERIMENTAL_AGENT_TEAMS=1`): a conversation and its subagents share one task list with owners and dependencies. Ctrl+T hides and shows the task list. (card #416)
+- Agent teams, off by default (`ONLYBASH_EXPERIMENTAL_AGENT_TEAMS=1`): a subagent with a name becomes a teammate that keeps its context, takes messages by name, has its own row, and ends with the conversation. (card #416)
+- `/rewind n` opens a menu: go back to before prompt n with or without the files, or have the messages from it on, or those before it, summarized; the others stay word for word. `/rewind undo` brings the summarized messages back. (#465)
+- `/cd PATH` goes on in another folder, with the same conversation. A folder you have not trusted brings the trust question first, and `Cd(…)` rules say where it may go. `/sandbox` shows whether commands run in the sandbox and switches it for this project; it never makes a stricter setting looser. (card #422)
+- In auto mode a model reads each command, subagent task and MCP call before it runs without a question, and stops what is destructive, sends private data away or goes against what you wrote. It judges by what you typed; text in files, web pages and the agent's own claims authorizes nothing. Without a clear answer from it you are asked, and where nobody can be asked the call does not run. Reading and changing files of the project need no check. The `autoMode` setting (`environment`, `allow`, `soft_deny`, `hard_deny`, `classifyAllShell`) adjusts its rules in plain words, and `ONLYBASH_AUTO_MODE_MODEL` chooses the model. Each check is a short extra request to your provider. (card #415)
+- Two things that auto mode always refused can now run, if that model agrees: writing a file outside the project, and programs that use the network (`curl`, `wget`, `nc`, `ncat`, `ssh`, `scp`, `git clone`, `pip install`, `npm install`, `go get`) while the sandbox network is off by default. If you turned it off yourself, with `"sandboxNetwork": false`, they stay refused. Without an answer from the model both stay refused. To keep files closed in any case, add deny rules for the folders that matter to you, such as `"permissions": {"deny": ["Edit(~/Documents/**)"]}`; no rule covers everything outside the project. (card #415)
+- `/permissions` has an Auto mode tab for the entries of `autoMode`, and in Recently blocked `a` makes an allow rule for exactly the blocked command. What you type to a subagent, in `/subtask` or while it works, counts as your words for it. (card #415)
+
+### Changed
+- The interface and the commands take 290 KB less of the program, which makes room for new features. (card #421)
+- `/rewind n` no longer cuts the conversation at once; `/rewind n conversation` does. (#465)
+- The limit for the size of the program is 21 MB, up from 19.7 MB (card #421)
+- The program is about 300 KB smaller, by two settings of the build (card #421)
+
 ### Fixed
 - A turn that a message from another agent started now shows its permission prompts in the session's terminal, also when you attach later. They went to a queue that no terminal shows, and the turn waited there until its time limit. In a session started with `-p` such an action is refused with the reason.
-- `/rewind` could not restore files with git 2.53: "no snapshot was taken before this prompt". It failed for a project without uncommitted changes, among others. With that git, onlybash also compared all files of the project again on every turn.
+- The hooks of a skill in use go on after a restart of the daemon, a guard on tool calls included, and a copy of the conversation keeps them. Quitting, `/clear` and `/resume` end them, as before. (card #410)
 
 ## [0.8.173] - 2026-12-24
 

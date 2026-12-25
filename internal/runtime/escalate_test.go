@@ -109,6 +109,10 @@ func TestEscalationDecisions(t *testing.T) {
 		{name: "plan refuses", mode: core.PermPlan, answer: yes, want: "refused by policy"},
 		{name: "nobody: manual", mode: core.PermManual, want: "refused by policy"},
 		{name: "nobody: auto", mode: core.PermAuto, want: "refused by policy"},
+		{name: "auto mode's judge does not decide", mode: core.PermAuto, answer: yes, want: "approved by person", asked: 1,
+			set: func(c *runtime.Config) { c.Judge = &runtime.Judge{Conversation: "ses_x"} }},
+		{name: "nor where nobody answers", mode: core.PermAuto, want: "refused by policy",
+			set: func(c *runtime.Config) { c.Judge = &runtime.Judge{Conversation: "ses_x"} }},
 		{name: "nobody: bypass", mode: core.PermBypass, want: "refused by policy"},
 
 		{name: "a Bash allow rule does not count", mode: core.PermManual, rules: rules("Bash", "", ""), want: "refused by policy"},

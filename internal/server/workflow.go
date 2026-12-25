@@ -55,7 +55,7 @@ type workflowHost struct{ s *Server }
 
 // carriedKeys are the session's per-task settings a phase task inherits
 // from the session's newest task, as a typed prompt would send them.
-var carriedKeys = []string{ProjectDirKey, SettingsDirKey, "add_dirs", "setting_sources", "worktree", "worktree_branch",
+var carriedKeys = []string{ProjectDirKey, SettingsDirKey, sandboxDirsKey, "add_dirs", "setting_sources", "worktree", "worktree_branch",
 	"mcp_config", "strict_mcp_config", "plugin_dirs", "settings", agentsKey, "tools", "disable_skills", "bare",
 	"allowed_tools", "disallowed_tools", disallowedFromKey, RequireHooksKey, runtime.UnattendedKey, runtime.SkipMountedRmKey}
 

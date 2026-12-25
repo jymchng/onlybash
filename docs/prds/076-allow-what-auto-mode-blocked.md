@@ -36,7 +36,7 @@ person's own approvals.
 | "**Always allow** for a shell command, Claude Code can also add a permission rule for that exact command"; "commands with pipes or `&&` can now be allowed for the session" | A, C | Always allow is for exactly that command, for the rest of the session. A lasting rule is added on the Allow tab, where its text can be seen: a `*` in a saved command would be a wildcard |
 | `permissions.denyInsteadOfPrompting`: "denies a tool call that would otherwise wait on a prompt, and the turn continues"; "Scope: User or managed" | S | The same name, meaning and scope. Also "the turn ends after 20 consecutive blocked or refused calls" (P), and `ask_user_question` and `exit_plan_mode` are left out |
 | Approvals stated in conversation | P | Not possible: no model reads the conversation to decide |
-| The Auto mode tab, `autoMode.*` settings | A | Not applicable: they configure the classifier |
+| The Auto mode tab, `autoMode.*` settings | A | The settings: PRD-080 (card #415), which adds the classifier and the tab |
 
 ## Rules
 

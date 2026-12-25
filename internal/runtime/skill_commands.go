@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,6 +59,7 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 	none := func(format string, a ...any) error {
 		return errs.Errorf("no shell command in /"+sk.Name+" was run: "+format, a...)
 	}
+	judged := map[string]bool{} // what auto mode's judge let run
 	off := cfg.NoSkillCommands && sk.Scope != skills.ScopeBundled
 	for _, p := range parts {
 		if p.Command == "" || off {
@@ -78,7 +80,7 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 		case hidden:
 			return "", none("the bash tool does not accept one of them: it contains control characters. They are shown as � here; remove them from the skill, or from its arguments: %s", shown)
 		}
-		if _, _, err := e.skillCommand(cfg, ws, sk, p); err != nil {
+		if _, _, err := e.skillCommand(ctx, cfg, ws, sk, p, judged); err != nil {
 			return "", err
 		}
 	}
@@ -89,7 +91,7 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 			out = skillCommandsOff
 		} else if p.Command != "" {
 			// Again, as a command before this one may have changed a file.
-			run, readOnly, err := e.skillCommand(cfg, ws, sk, p)
+			run, readOnly, err := e.skillCommand(ctx, cfg, ws, sk, p, judged)
 			if err == nil && run && !(piped && p.HasArgs) {
 				out, err = e.runSkillCommand(ctx, cfg, ws, sk.Name, p, readOnly)
 			} else {
@@ -106,8 +108,9 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 
 // skillCommand decides about one command as judge does about the bash tool's,
 // where judge would ask it answers without asking: run is false for a command
-// that the model has to run itself (auto mode), and err refuses.
-func (e *EngineImpl) skillCommand(cfg *Config, ws *Workspace, sk skills.Skill, p skills.Part) (run, readOnly bool, err error) {
+// that the model has to run itself (auto mode), and err refuses. judged keeps
+// the judge's verdicts for the second time it is called.
+func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspace, sk skills.Skill, p skills.Part, judged map[string]bool) (run, readOnly bool, err error) {
 	cmd, mode := p.Command, effectiveMode(cfg)
 	refuse := func(format string, a ...any) (bool, bool, error) {
 		return false, false, errs.Errorf("shell command permission check failed for pattern %q: %s", patternOf(p), fmt.Sprintf(format, a...))
@@ -153,10 +156,20 @@ func (e *EngineImpl) skillCommand(cfg *Config, ws *Workspace, sk skills.Skill, p
 		session = cfg.Session.ID
 	}
 	always := mode == core.PermAuto && e.approvalPolicy(cfg) == core.ApprovalAlways
+	theirs := &PermissionRules{Allow: sk.Rules(cfg.skillVars()...)}
+	// What the person approved is theirs to change, not a skill's.
+	ruled := allows(cfg.Rules) || allows(theirs) && !touchesApprovals(cmd)
+	if ruled && mode == core.PermAuto && cfg.Judge != nil && needsJudge(cfg, permExec, cmd) && !allows(cfg.autoRules()) &&
+		(cfg.Judge.Rules.ClassifyAllShell || !allows(&PermissionRules{Allow: slices.DeleteFunc(slices.Clone(theirs.Allow), broadRule)}) || touchesApprovals(cmd)) {
+		if _, done := judged[cmd]; !done {
+			v, err := e.askJudge(ctx, cfg, "bash", cmd)
+			judged[cmd] = err == nil && v.allow
+		}
+		// Otherwise its own call says why, or asks.
+		return judged[cmd] && effectiveMode(cfg) == core.PermAuto, false, nil
+	}
 	switch {
-	case allows(cfg.Rules),
-		// What the person approved is theirs to change, not a skill's.
-		allows(&PermissionRules{Allow: sk.Rules(cfg.skillVars()...)}) && !touchesApprovals(cmd),
+	case ruled,
 		cfg.Modes.allowed(session, exactLine+cmd),
 		commandAllowedBySession(cfg.Modes, session, cmd, cfg.Workspace) && blockedWrites(cfg, cmd) == nil,
 		readsOnly && (mode != core.PermAuto || !sensitive && !always),
