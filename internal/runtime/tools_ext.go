@@ -171,22 +171,23 @@ func (e *EngineImpl) externalTool(cfg *Config, ws *Workspace, x ExternalTool) to
 			if r := e.permit(ctx, cfg, permExternal, x.Schema.Name, string(raw), false); r != nil {
 				return *r
 			}
-			asker := &serverAsker{server: x.Server, show: permissionPrompt(cfg)}
-			var pictures [][]byte
-			text, isError, err := asker.call(context.WithValue(ctx, picturesKey{}, &pictures), &x, raw)
-			if err != nil {
-				return errorResult("%s: %v", x.Schema.Name, err)
+			c, moved := e.callExternal(ctx, cfg, ws, &x, raw)
+			if moved != nil {
+				return *moved
 			}
-			content, dropped := truncateOutput(text, e.toolOutputBudget(cfg), "content")
+			if c.err != nil {
+				return errorResult("%s: %v", x.Schema.Name, c.err)
+			}
+			content, dropped := truncateOutput(c.text, e.toolOutputBudget(cfg), "content")
 			res := newResult()
-			if isError {
+			if c.isError {
 				res = errorResult("%s", content)
 			} else {
 				res.Data["content"] = content
 			}
 			res.Data["server"] = x.Server
 			var shown []string
-			for _, data := range pictures[:min(len(pictures), maxSentImages)] {
+			for _, data := range c.pictures[:min(len(c.pictures), maxSentImages)] {
 				ref, err := keepPicture(ws, data)
 				if err != nil {
 					shown = append(shown, "not shown: "+err.Error())
@@ -197,8 +198,8 @@ func (e *EngineImpl) externalTool(cfg *Config, ws *Workspace, x ExternalTool) to
 			if shown != nil {
 				res.Data["images"] = shown
 			}
-			if asker.said != "" {
-				res.Data["question"] = asker.said
+			if c.asker.said != "" {
+				res.Data["question"] = c.asker.said
 			}
 			if dropped > 0 {
 				res.Data["truncated_bytes"] = dropped

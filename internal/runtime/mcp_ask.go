@@ -24,6 +24,7 @@ type serverAsker struct {
 
 	mu   sync.Mutex // held while a question is open
 	over bool
+	away bool   // the call goes on in the background
 	said string // what the model is told
 }
 
@@ -39,10 +40,25 @@ func (a *serverAsker) call(ctx context.Context, x *ExternalTool, raw json.RawMes
 	return text, isError, err
 }
 
+// leave says that the call goes to the background; false while a question is
+// open.
+func (a *serverAsker) leave() bool {
+	if !a.mu.TryLock() {
+		return false
+	}
+	defer a.mu.Unlock()
+	a.away = true
+	return true
+}
+
 func (a *serverAsker) ask(ctx context.Context, f *mcp.Form) (map[string]any, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.over {
+		return nil, false
+	}
+	if a.away {
+		a.said = "The server asked the user something. Nobody is asked for a call in the background, so it was declined."
 		return nil, false
 	}
 	if a.show == nil {

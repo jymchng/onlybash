@@ -1,0 +1,30 @@
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-1634-ge913f747-dirty · stand-in
+/tmp/proj
+
+❯ build the report for 2025
+
+● reports - build_report (MCP)(year: 2025)
+  ⎿  Running in the background (↓ to manage)
+Thought for 8s, used 1 tool
+
+● The report is being built. I can do something else meanwhile.
+
+✻ Brewed for 8s · 26 tokens · 1 MCP call still running
+
+❯ /tasks
+  ⎿  Running (1)
+       MCP call sh_89597_1 · reports - build_report · running 8s
+     Earlier in this session (0)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on · 1 MCP call · ← for agents · ↓ to manage
+

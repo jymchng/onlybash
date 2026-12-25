@@ -2816,7 +2816,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	m.history = append(m.history,
 		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+
 			RenderAssistant(&m.opts, output, flowWidth)+
-			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells()), m.runningRuns()))
+			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells()), m.runningRuns(), m.runningCalls()))
 }
 
 func (m *model) closeStream() {
@@ -3014,6 +3014,7 @@ func (m *model) layout() (string, []footerSpan) {
 			FlowPauses: m.flow.active() && m.flow.run.State == core.WorkflowRunning && m.flowPhaseTask(),
 			Shells:     len(m.backgroundShells()),
 			Workflows:  m.runningRuns(),
+			Calls:      m.runningCalls(),
 			BgFocus:    m.bgFocus,
 			Status:     m.statusRows(),
 			StatusPad:  max(0, min(m.opts.StatusLine.Padding, width/2)), // any number may be in the settings

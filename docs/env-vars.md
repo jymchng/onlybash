@@ -86,7 +86,8 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | in bypass mode, remove the home folder, the disk or the working folder without asking (only from the environment onlybash is started in, never a settings file) |
 | `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | do not ask before removing a mounted drive or a folder at its top (only from the environment onlybash is started in, never a settings file) |
 | `ONLYBASH_IN_COMMAND` | (OnlyBash's own) | set by OnlyBash for the agent's commands: an onlybash started there takes no hooks and env from --settings |
-| `ONLYBASH_DISABLE_BACKGROUND_TASKS` | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | bash never runs in the background |
+| `ONLYBASH_DISABLE_BACKGROUND_TASKS` | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | bash never runs in the background, nor does an MCP call |
+| `ONLYBASH_MCP_AUTO_BACKGROUND_MS` | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
 | `ONLYBASH_DISABLE_WEB_FETCH` | `CLAUDE_CODE_DISABLE_WEB_FETCH` | no web_fetch tool |
 | `ONLYBASH_DISABLE_WORKFLOWS` | `CLAUDE_CODE_DISABLE_WORKFLOWS` | no workflow scripts (settings disableWorkflows) |
 | `ONLYBASH_WORKFLOW_MAX_CONCURRENT_AGENTS` | `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` | how many agents of a workflow work at once, 1 to 256 (default 16, fewer on a small machine) |
@@ -262,7 +263,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_ATTACHMENTS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_AUTH_REFRESH_LOCK` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | ✅ `ONLYBASH_DISABLE_AUTO_MEMORY`: disable loading and saving learned project notes |
-| `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | ✅ `ONLYBASH_DISABLE_BACKGROUND_TASKS`: bash never runs in the background |
+| `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | ✅ `ONLYBASH_DISABLE_BACKGROUND_TASKS`: bash never runs in the background, nor does an MCP call |
 | `CLAUDE_CODE_DISABLE_BEDROCK_CONTENT_TYPE_DEFAULT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_BEDROCK_CONTENT_TYPE_GUARD` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -369,7 +370,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_MAX_TURNS` | ✅ `ONLYBASH_MAX_TURNS`: cap on model turns per task |
 | `CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION` | — web searches are not capped per session |
 | `CLAUDE_CODE_MCP_ALLOWLIST_ENV` | — MCP connection details of Claude Code's client |
-| `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | — MCP connection details of Claude Code's client |
+| `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | ✅ `ONLYBASH_MCP_AUTO_BACKGROUND_MS`: a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
 | `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` | — MCP connection details of Claude Code's client |
 | `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` | — MCP connection details of Claude Code's client |
 | `CLAUDE_CODE_MESSAGING_SOCKET` | — set by Claude Code for its own commands |
@@ -571,4 +572,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-75 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+76 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

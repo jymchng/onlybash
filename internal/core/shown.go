@@ -49,6 +49,19 @@ func ShellNotice(title string, killed bool, exit *int) Notice {
 	return Notice{Text: fmt.Sprintf("Background command %q failed (exit code %d)", title, *exit), State: "failed"}
 }
 
+// CallNotice is the row for the end of a call to an MCP server that went to
+// the background; exit is 0 unless it failed.
+func CallNotice(title string, killed bool, exit *int) Notice {
+	name := fmt.Sprintf("MCP call %q", title)
+	switch {
+	case killed:
+		return Notice{Text: name + " was stopped by the user", State: "stopped"}
+	case exit == nil || *exit != 0:
+		return Notice{Text: name + " failed", State: "failed"}
+	}
+	return Notice{Text: name + " completed", State: "completed"}
+}
+
 // SessionNotice is the row for news from another session: a message (kind is
 // "message"), else the end of its turn.
 func SessionNotice(kind, name, outcome, detail string) Notice {

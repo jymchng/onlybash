@@ -57,6 +57,16 @@ func (m *model) runningRuns() (n int) {
 	return n
 }
 
+// runningCalls counts the calls to MCP servers in the background.
+func (m *model) runningCalls() (n int) {
+	for _, s := range m.backgroundShells() {
+		if s.MCP {
+			n++
+		}
+	}
+	return n
+}
+
 // openRuns opens a run, the only one, or the list.
 func (m *model) openRuns(id string) tea.Cmd {
 	m.runs = &runSheet{}

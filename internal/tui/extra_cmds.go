@@ -156,7 +156,11 @@ func (m *model) tasksCommand() {
 			continue
 		}
 		label := firstNonEmptyStr(s.Description, s.Command)
-		line := "shell " + s.ID + " · " + oneLine(label)
+		kind := "shell "
+		if s.MCP {
+			kind = "MCP call "
+		}
+		line := kind + s.ID + " · " + oneLine(label)
 		if s.State == "running" {
 			if !s.StartedAt.IsZero() {
 				line += " · running " + shortDuration(time.Since(s.StartedAt))
