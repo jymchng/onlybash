@@ -153,9 +153,7 @@ func (c *wsConn) message() ([]byte, error) {
 			}
 			switch op {
 			case wsPing:
-				if err := c.frame(wsPong, body); err != nil {
-					return nil, err
-				}
+				_ = c.frame(wsPong, body) // a server that is gone can have sent more before
 			case wsClose:
 				if len(body) > 2 {
 					return nil, errs.Errorf("the server closed the connection: %s", oneLine(string(body[2:])))
