@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -360,6 +362,14 @@ func (s *Server) listTaskEvents(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		respondError(w, r, err)
 		return
+	}
+	if logged, ok := s.deps.Store.(store.LoggedEventStore); ok {
+		if lines, ok, err := logged.LoggedEvents(r.Context(), id, afterSeq, limit); err == nil && ok {
+			body := append([]byte(`{"events":[`), bytes.Join(lines, []byte{','})...)
+			calls.SetHeader(w.Header(), "Content-Type", "application/json; charset=utf-8")
+			_, _ = w.Write(append(body, "]}\n"...))
+			return
+		}
 	}
 	events, err := s.deps.Store.ListEvents(r.Context(), id, afterSeq, limit)
 	if err != nil {
