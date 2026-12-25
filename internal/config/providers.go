@@ -58,8 +58,8 @@ func (c *Config) LookupProvider(name string) (string, ProviderSettings, bool) {
 func (c *Config) resolveProvider() error {
 	key, ps, ok := c.LookupProvider(c.Provider)
 	if !ok {
-		return errs.Errorf("provider %q is not defined; see `onlybash config providers`, or add it under \"providers\" in %s",
-			c.Provider, SettingsPath())
+		return errs.Errorf("provider %s is not defined; see `onlybash config providers`, or add it under \"providers\" in %s",
+			auth.Shown(c.Provider), SettingsPath())
 	}
 	c.Provider = key
 	c.Wire = ps.API
@@ -162,7 +162,7 @@ func (c *Config) ProviderConfigFor(name, modelID string) (model.ProviderConfig, 
 		return pc, nil
 	}
 	if !ok {
-		return model.ProviderConfig{}, errs.Errorf("provider %q is not defined", name)
+		return model.ProviderConfig{}, errs.Errorf("provider %s is not defined", auth.Shown(name))
 	}
 	apiKey, source := c.resolveKey(key, ps)
 	pc := model.ProviderConfig{
