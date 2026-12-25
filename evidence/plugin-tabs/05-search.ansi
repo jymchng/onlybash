@@ -1,0 +1,40 @@
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · gpt-6-luna[39m
+[38;5;245m/work[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [38;5;205mPlugins[39m  [1;7m Discover [0m  Installed   Marketplaces   Errors
+
+  [38;5;245m╭──────────────────────────────────────────────────────────────────────────────────────────────╮[39m
+  [38;5;245m│[39m ⌕ commit▏                                                                                    [38;5;245m│[39m
+  [38;5;245m╰──────────────────────────────────────────────────────────────────────────────────────────────╯[39m
+
+  [38;5;37m❯ commit-commands[38;5;245m · claude-plugins-official[39m
+      [38;5;245mCommands for git commit workflows including commit, push, and PR creation[39m
+
+    chronograph-lp[38;5;245m · claude-plugins-official[39m
+      [38;5;245mPortfolio monitoring and analytics for private-capital LP teams using the Chronograph connec…[39m
+
+    coderabbit[38;5;245m · claude-plugins-official[39m
+      [38;5;245mYour code review partner. CodeRabbit provides external validation using a specialized AI arc…[39m
+
+    gitkraken[38;5;245m · claude-plugins-official[39m
+      [38;5;245mGives Claude access to your real Git and project context: commits, branches, pull requests, …[39m
+
+    pagerduty[38;5;245m · claude-plugins-official[39m
+      [38;5;245mEnhance code quality and security through PagerDuty risk scoring and incident correlation. S…[39m
+
+    security-guidance[38;5;245m · claude-plugins-official[39m
+      [38;5;245mSecurity review for Claude-generated code. Pattern-based warnings on edits, LLM-powered diff…[39m
+
+    sourcegraph[38;5;245m · claude-plugins-official[39m
+      [38;5;245mCode search and understanding across codebases. Search, read, and trace references across re…[39m
+
+  [38;5;245mtype to search · Enter for details · Tab for the next tab · Esc to close[39m
+

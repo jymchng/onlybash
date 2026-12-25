@@ -315,7 +315,7 @@ halfway.
 | Agent view | the origin line alone | `Loading transcript…` | `Could not read this conversation. …`; it is read again by itself, `esc` leaves. A message or stop that failed is said in the view, and in the hub at its top |
 | `/mcp` | `No MCP servers. Add one: …` | `Checking servers…`, `Connecting again…`, `Waiting for you to sign in in the browser…` | the error; a server's row reads `✘ name   failed · enter shows why`, its page the whole reason and the next step. A failed sign-in stays on the page |
 | `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
-| `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
+| `/plugin` | `No marketplaces yet. …`, `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
 | `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists; warns of deny and ask rules that can never match |
 | `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…`, `Summarizing… esc to cancel` | the error under the command |
 | `/diff` | `No changes.` | `Reading the changes…` | the error in the panel; why a comparison is not possible, such as no default branch |
@@ -347,13 +347,15 @@ idle ones share the row `◯ 2 idle agents`.
 child's last three tool calls (`+N more tool uses`), then
 `⎿  Done (4 tool uses · 34.5k tokens · 1m 2s)`, `Error: …` or `Stopped`.
 
-**Plugins.** `/plugin` opens a panel in the prompt box's place: rows such as
-`❯ ✔ fmt@team 1.2.0   user · 2 skills · 1 MCP server`; `space` switches one on or
-off, `u` fetches an update, `esc` closes. `/plugin install SOURCE` shows
-`Fetching …`, then the review (`Install this plugin?`), which scrolls; `y` works
-once its last line has been on screen, `n` or `esc` refuses. Then, and with `c` later,
-it asks for the plugin's options one by one; sensitive ones show as dots, `esc` leaves
-the rest as it is. `/reload-plugins` says what changed since the plugins were last read. See `docs/plugins.md`.
+**Plugins.** `/plugin` opens a panel with four tabs, as in Claude Code; `Tab` or `←`/`→` switch between them.
+
+- **Discover** lists what your marketplaces offer. Type to search, `Enter` fetches a plugin and shows what it would run on your machine. Once you have seen all of it you choose where to install it: for you, for everybody on this repository, or for you in this repository only.
+- **Installed**: `Space` switches a plugin on or off, `Enter` opens its details, where you can also update, configure or uninstall it. Plugins that are off are folded at the bottom.
+- **Marketplaces**: add one (`owner/repo`, a git URL or a folder); `u` updates and `r` removes the selected one.
+- **Errors** says what could not be loaded, and why.
+
+`/plugin install NAME` goes straight to the review; a bare name is looked up in your marketplaces. `/plugin marketplace add|update|remove` do the same as the tab. A plugin with options asks for them one by one; sensitive ones show as dots, `esc` leaves the rest as it is.
+`/reload-plugins` says what changed since the plugins were last read. See `docs/plugins.md`.
 
 **Skills and MCP.** `/skills` opens Claude Code's skills panel in the prompt
 box's place (`Skills` / `N skills` / `⌕ Search skills…`, then rows such as

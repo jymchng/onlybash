@@ -1,0 +1,40 @@
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/work
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Discover   Installed   Marketplaces   Errors
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Search…                                                                                    │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  ❯ 42crunch-api-security-testing · claude-plugins-official
+      Automate API security directly in Claude Code with 42Crunch - automatically audit OpenAPI sp…
+
+    activecampaign · claude-plugins-official
+      Marketing automation, CRM, and email marketing powered by ActiveCampaign. Manage contacts, c…
+
+    adobe-for-creativity · claude-plugins-official
+      Harness Adobe's creative AI-powered tools to edit images, automate design workflows, and bri…
+
+    agent-sdk-dev · claude-plugins-official
+      Development kit for working with the Claude Agent SDK
+
+    agentforce-adlc · claude-plugins-official
+      Agentforce Agent Development Life Cycle — author, discover, scaffold, deploy, test, and opti…
+
+    ai-plugins · claude-plugins-official
+      Set up endorctl and use Endor Labs to scan, prioritize, and fix security risks across your s…
+
+    aikido · claude-plugins-official
+      Aikido Security scanning for Claude Code — SAST, secrets, and IaC vulnerability detection po…
+
+    airtable · claude-plugins-official
+      Airtable is the database and operations layer for your agents — whether running product, mar…
+
+    airwallex-agentos · claude-plugins-official
+      Bring Airwallex's global financial infrastructure to Claude. Orchestrate actions across your…
+  ↓ 307 more below
+
+  type to search · Enter for details · Tab for the next tab · Esc to close
+

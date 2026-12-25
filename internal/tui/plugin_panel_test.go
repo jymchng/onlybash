@@ -62,7 +62,7 @@ func TestPluginPanel(t *testing.T) {
 		m = pressKeys(t, m, kSpace)
 		all += m.View()
 	}
-	if !strings.Contains(all, "TAIL") || !strings.Contains(all, "y to approve") {
+	if !strings.Contains(all, "TAIL") || !strings.Contains(all, "❯ Install for you (user scope)") {
 		t.Fatalf("the end of the command was not shown:\n%s", all)
 	}
 	next, cmd := m.Update(keyRunes("y"))
@@ -70,13 +70,17 @@ func TestPluginPanel(t *testing.T) {
 	if count() != 1 {
 		t.Fatalf("not installed:\n%s", m.View())
 	}
-	if v := m.View(); !strings.Contains(v, "✔ demo@local   user · 1 skill · 1 MCP server") || !strings.Contains(v, "Installed demo@local") {
+	if v := m.View(); !strings.Contains(v, "[Installed]") || !strings.Contains(v, "❯ demo · local · ✔ enabled") || !strings.Contains(v, "Installed demo@local. It is active") {
 		t.Fatalf("list:\n%s", v)
 	}
 	next, cmd = m.Update(kSpace)
 	m = finish(t, next.(model), cmd)
-	if v := m.View(); !strings.Contains(v, "◯ demo@local   disabled") {
+	if v := m.View(); !strings.Contains(v, "▸ Disabled (1)") {
 		t.Fatalf("switch off:\n%s", v)
+	}
+	m = pressKeys(t, m, kEnter, kDown)
+	if v := m.View(); !strings.Contains(v, "❯ demo · local · ◯ disabled") {
+		t.Fatalf("the disabled ones do not unfold:\n%s", v)
 	}
 	m = pressKeys(t, m, kEsc)
 	if m.pluginPanel != nil {
@@ -138,8 +142,12 @@ func TestPluginOptionsAndReload(t *testing.T) {
 		t.Fatalf("%v %+v", err, got)
 	}
 
-	// c changes one; what is left empty stays.
-	m = pressKeys(t, m, keyRunes("c"), keyRunes("9090"), enter)
+	// The details page changes one; what is left empty stays.
+	m = pressKeys(t, m, enter)
+	if v := m.View(); !strings.Contains(v, "demo @ local") || !strings.Contains(v, "Themes: night") || !strings.Contains(v, "❯ Disable plugin") {
+		t.Fatalf("details:\n%s", v)
+	}
+	m = pressKeys(t, m, kDown, kDown, enter, keyRunes("9090"), enter)
 	next, cmd = m.Update(enter)
 	m = finish(t, next.(model), cmd)
 	if got, _ = config.PluginOptions("demo@local"); got[0].Text() != "9090" || got[1].Text() != "s3cret" {
@@ -165,5 +173,84 @@ func TestPluginOptionsAndReload(t *testing.T) {
 	}
 	if _, err := loadTheme("demo:night"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The four tabs, from a new marketplace to an installed plugin and away again.
+func TestPluginTabs(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "none.json"))
+	dir := t.TempDir()
+	put := func(p, b string) {
+		full := filepath.Join(dir, p)
+		_ = os.MkdirAll(filepath.Dir(full), 0o755)
+		if err := os.WriteFile(full, []byte(b), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("shop/.claude-plugin/marketplace.json", `{"name":"acme","owner":{"name":"A"},"plugins":[
+		{"name":"fmt","source":"./fmt","description":"Formats what changed"},
+		{"name":"notes","source":"./notes","description":"Keeps release notes"},{"name":"bad name!","source":"./x"}]}`)
+	put("shop/fmt/commands/go.md", "Go")
+	put("shop/notes/commands/write.md", "Write")
+	o := plainOpts()
+	o.Workspace = dir
+	m := newModel(o)
+	m.width, m.height = 90, 40
+	do := func(k tea.KeyMsg) {
+		t.Helper()
+		next, cmd := m.Update(k)
+		m = finish(t, next.(model), cmd)
+	}
+	see := func(wants ...string) {
+		t.Helper()
+		v := m.View()
+		for _, w := range wants {
+			if !strings.Contains(v, w) {
+				t.Fatalf("no %q in\n%s", w, v)
+			}
+		}
+	}
+	m = finish(t, m, m.execCommandArgs("/plugin", ""))
+	see("Plugins", "[Discover]", "Marketplaces", "⌕ Search…", "No marketplaces yet")
+	m = pressKeys(t, m, kTab, kTab, kEnter, keyRunes("./shop"))
+	see("Enter marketplace source:", "owner/repo", "❯ ./shop")
+	do(kEnter)
+	see("[Marketplaces]", "● acme", "2 available · 0 installed", "Added the marketplace acme", "Errors (1)")
+	m = pressKeys(t, m, kTab)
+	see("[Errors (1)]", "acme (marketplace)", "bad name!")
+	m = pressKeys(t, m, kTab)
+	see("[Discover]", "❯ fmt · acme", "Formats what changed", "notes · acme")
+	m = pressKeys(t, m, keyRunes("release"))
+	see("⌕ release", "❯ notes · acme")
+	if strings.Contains(m.View(), "Formats what changed") {
+		t.Fatal("the search did not narrow the list")
+	}
+	do(kEnter)
+	see("Install this plugin?", "❯ Install for you (user scope)", "Install for you, in this repo only (local scope)", "Back to plugin list")
+	do(kEnter)
+	see("[Installed]", "❯ notes · acme · ✔ enabled", "Installed notes@acme")
+	m = pressKeys(t, m, kEnter, kDown, kDown)
+	see("notes @ acme", "Skills: write", "❯ Uninstall")
+	do(kEnter)
+	see("Uninstalled notes@acme", "No plugins.")
+
+	m = finish(t, m, m.execCommandArgs("/plugin", "install fmt")) // a bare name
+	see("Install this plugin?", "fmt@acme")
+	m = pressKeys(t, m, kDown)
+	do(kEnter)
+	see("❯ fmt · acme · ✔ enabled")
+	m = pressKeys(t, m, kEnter, kDown, kDown, kEnter)
+	see("enable it for everyone", "❯ Disable for me", "Uninstall for everyone")
+	do(kEnter)
+	see("Disabled fmt@acme for you in this project", "▸ Disabled (1)")
+
+	m = finish(t, m, m.execCommandArgs("/plugin", "marketplace remove acme"))
+	see("uninstall its plugins first")
+	m = pressKeys(t, m, kDown, keyRunes("r"))
+	see("Remove this marketplace?", "❯ Remove acme", "Keep it")
+	m = pressKeys(t, m, kEsc, kEsc, kEsc)
+	if m.pluginPanel != nil {
+		t.Fatal("still open")
 	}
 }

@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  gpt-6-luna
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Install this plugin?
+
+  commit-commands@claude-plugins-official 1.0.1
+  From https://github.com/anthropics/claude-plugins-offici
+  al.git (folder plugins/commit-commands)
+  Commit c9308d8f85c0dd11919e9c9620743e5246980241
+  Content sha256:f30b281148e2ebaba06affe45a136712baad8cecf
+  6ed73a83e6cbe11d4da5ea7
+
+  Streamline your git workflow with simple commands for co
+  mmitting, pushing, and creating pull requests
+
+  It starts nothing by itself: no MCP servers and no hooks
+  .
+
+  Commands: /commit-commands:clean_gone, /commit-commands:
+
+  ⚠ Make sure you trust a plugin before you install it: it…
+
+  ❯ Install for you (user scope)
+    Install for all collaborators on this repository (proj…
+    Install for you, in this repo only (local scope)
+    Back to plugin list
+
+  ↑/↓ to navigate · Enter to select · Esc to go back
+
