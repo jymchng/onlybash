@@ -126,6 +126,7 @@ Exactly these, plus any MCP servers you add:
 | `ask_user_question` | Ask a human instead of guessing |
 | `web_fetch`, `web_search` | Read a URL, search the web |
 | `skill` | Load a project `SKILL.md` |
+| `lsp` | Find definitions, references, types and callers, with a plugin's language server |
 
 ## Configuration
 
