@@ -7,8 +7,9 @@ onlybash server --addr :8080          # API + runtime host
 onlybash server --addr :8080 &        # background
 ```
 
-Configuration is environment-only (see [.env.example](../.env.example)). The
-server logs structured JSON to stderr by default; set `ONLYBASH_LOG_FORMAT=text` for
+Configuration comes from the settings files and the environment, which wins: see
+[configuration.md](configuration.md), [env-vars.md](env-vars.md) and
+[.env.example](../.env.example). The server logs structured JSON to stderr by default; set `ONLYBASH_LOG_FORMAT=text` for
 human-readable logs and `ONLYBASH_LOG_LEVEL=debug` when diagnosing.
 
 ## Health
@@ -36,11 +37,12 @@ runtime and transport actually in use.
 ## Common failure modes
 
 **Task stuck in `RUNNING`.** The runtime process died (server restart, OOM).
-Resume it: `POST /v1/tasks/{id}/resume`. On Postgres the server that runs a task
+Resume it: `POST /v1/tasks/{id}/resume`. The per-user daemon does not leave a task
+like this: it marks it `FAILED` at its next start. On Postgres the server that runs a task
 holds a lease on it, so this answers `409` while the task runs in any server.
 The lease ends with the run, and with a clean stop. Only a crash leaves it: then
-the answer is `409` for up to `ONLYBASH_LEASE_TTL` (30s); try again after that. The transcript and workspace are under
-`$ONLYBASH_DATA_DIR/sessions/<session_id>/`.
+the answer is `409` for up to `ONLYBASH_LEASE_TTL` (30s); try again after that. The
+transcript and workspace are under `$ONLYBASH_DATA_DIR/sessions/<session_id>/`.
 
 **The daemon was killed while a tool ran** (`kill -9`, the OOM killer, a panic).
 The transcript is written after each batch of tool calls, so the calls of the
@@ -193,7 +195,8 @@ the `workflow_runs` table on Postgres. Each run is claimed by one daemon
 Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:
 
 * `agents`, `tasks`, `sessions`, `artifacts`, `checkpoints`, `approvals` —
-  PostgreSQL when `ONLYBASH_DB_URL` is set, in-memory otherwise (lost on restart).
+  PostgreSQL when `ONLYBASH_DB_URL` is set. Else the per-user daemon keeps them in
+  `~/.onlybash/daemon/state.json`, and `onlybash server` only in memory (lost on restart).
 * `events` — PostgreSQL with `ONLYBASH_DB_URL`; in the per-user daemon each
   session's events are its own append-only file,
   `$ONLYBASH_DATA_DIR/sessions/<id>/events.jsonl` (PRD-029), so a session and
@@ -311,10 +314,10 @@ project, whatever its age; its log line is `purge deleted=N left=N`.
 **Agent records.** `onlybash run`, `chat`, `task submit`, the subagent
 delegator and `spawn_session` label the agents they create (`auto=true`,
 `auto_kind=cli|subagent|spawn`, and `created_by` for the session-scoped
-ones). These records used to accumulate forever. Now:
+ones). They are deleted again:
 
-* Purging a session (`DELETE /v1/sessions/{id}`, `onlybash rm`) also deletes the
-  auto-created agents that session owned when no remaining session, task or
+* Deleting a session (`DELETE /v1/sessions/{id}`, the second `ctrl+x` in the agents hub)
+  also deletes the auto-created agents that session owned when no remaining session, task or
   approval references them.
 * A reaper runs when a server or the per-user daemon starts and every 24 h. It
   deletes unreferenced auto agents older than `agentRetentionDays` (settings,
