@@ -17,6 +17,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/changelog"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/update"
 )
 
@@ -63,7 +64,7 @@ func noteVersion(current string) (from string, first bool) {
 	if err == nil {
 		tmp := fmt.Sprintf("%s.%d.tmp", lastVersionPath(), os.Getpid())
 		if err = os.WriteFile(tmp, append(data, '\n'), 0o600); err == nil {
-			err = os.Rename(tmp, lastVersionPath())
+			err = disk.Rename(tmp, lastVersionPath())
 		}
 		if err != nil {
 			_ = os.Remove(tmp)

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
@@ -120,7 +121,7 @@ func saveTodos(path string, todos []TodoItem) error {
 		_ = os.Remove(tmpName)
 		return errs.Errorf("chmod todo: %w", err)
 	}
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := disk.Rename(tmpName, path); err != nil {
 		_ = os.Remove(tmpName)
 		return errs.Errorf("rename todo: %w", err)
 	}

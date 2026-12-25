@@ -348,14 +348,7 @@ func (m *model) applyPickerRow(rows []pickerRow, scope string) tea.Cmd {
 	if p.targetSession == "" || p.targetSession == m.sessionID { // another's last answer is not known here
 		text = m.modelSwitchCost(provider, id)
 	}
-	set := func(m *model) tea.Cmd { return m.setModel(provider, id, scope, false) }
-	if text == "" {
-		return set(m)
-	}
-	m.askSwitch(&switchAsk{title: "Change the model to " + id + "?", text: text, yes: set,
-		keep: firstNonEmptyStr(p.currentModel, m.opts.Model, "the model"),
-		no:   func(*model) tea.Cmd { return nil }}) // back to the list
-	return nil
+	return m.setModel(provider, id, scope, text, false)
 }
 
 // providerHint says what an unconfigured provider needs.
@@ -379,8 +372,10 @@ func (m *model) providerHint(p *client.ProviderModels) string {
 // nothing else changes). scope "default" also saves it as the default for new
 // sessions (user settings) and updates this launch's agent so sessions started
 // from this terminal inherit it. A network switch never writes settings: a
-// rejected choice leaves the previous default untouched.
-func (m *model) setModel(provider, modelID, scope string, confirmed bool) tea.Cmd {
+// rejected choice leaves the previous default untouched. The server has the
+// person asked question, if there is one, unless a PreModelSwitch hook allows
+// the switch.
+func (m *model) setModel(provider, modelID, scope, question string, confirmed bool) tea.Cmd {
 	c := m.opts.Client
 	targetSession, targetAgent := "", m.opts.AgentID
 	if m.picker != nil {
@@ -399,7 +394,7 @@ func (m *model) setModel(provider, modelID, scope string, confirmed bool) tea.Cm
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second) // hooks may take 30
 		defer cancel()
 		patchSession := func() (err error) {
-			result.said, err = c.SwitchModel(ctx, targetSession, map[string]any{"model": modelID, "provider": provider, "source": "picker", "confirmed": confirmed})
+			result.said, err = c.SwitchModel(ctx, targetSession, map[string]any{"model": modelID, "provider": provider, "source": "picker", "confirmed": confirmed, "question": question})
 			return err
 		}
 		patchAgent := func(agentID string) error {

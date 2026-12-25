@@ -1,0 +1,34 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstand-in[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m~/proj
+
+[38;5;205m[48;5;236m❯ [39mwrite the file [49m
+
+[38;5;205m● [39mBash[38;5;245m(touch report.txt)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: A PermissionRequest hook refused this action.[39m
+     [38;5;203mIts reason: no files on release day[39m
+[38;5;245mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mStopped by a PermissionRequest hook: no files on release
+  day
+
+[38;5;245m✻ Brewed for 0s · 13 tokens[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;245m⏸ manual mode on · ? for shortcuts · ← for agents[39m
+
