@@ -218,13 +218,17 @@ func UsageCost(u Usage, p Pricing) float64 {
 
 // NormalizeUsage makes provider usage comparable: when a provider reports the
 // cached count inside the prompt total (OpenAI style), the uncached input is
-// reduced so cached tokens are billed once, at the cache rate.
+// reduced so cached tokens are billed once, at the cache rate. Gateways to
+// Anthropic count the tokens written to the cache in that total as well.
 func NormalizeUsage(u Usage, promptTotalIncludesCache bool) Usage {
 	if !promptTotalIncludesCache {
 		return u
 	}
 	if u.CacheRead > 0 && u.CacheRead <= u.InputTokens {
 		u.InputTokens -= u.CacheRead
+	}
+	if u.CacheWrite > 0 && u.CacheWrite <= u.InputTokens {
+		u.InputTokens -= u.CacheWrite
 	}
 	return u
 }
