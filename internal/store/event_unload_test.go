@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -132,5 +133,104 @@ func TestFinishedTasksEventsLeaveMemory(t *testing.T) {
 	}
 	if slices.Contains([]int{len(r.unloaded), len(r.unlogged)}, tasks) {
 		t.Error("the purge left the tasks' places")
+	}
+}
+
+// Whoever opens a long conversation asks for the events of each task: that
+// reads the log about twice, not once for each task.
+func TestTaskEventsReadTheLogOnce(t *testing.T) {
+	l := NewSessionLogs(t.TempDir(), 0)
+	const tasks = 200
+	name := func(i int) string { return fmt.Sprintf("tsk_%d", i) }
+	seq := int64(0)
+	add := func(task, typ string, size int) {
+		t.Helper()
+		seq++
+		if err := l.Append("s", logEvent(task, seq, typ, size)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range tasks {
+		add(name(i), "tool.start", 300)
+		add(name(i), "tool.end", 90_000/tasks) // longer than nothing, shorter than the buffer
+		if i > 0 {
+			add(name(i-1), "task.completed", 10) // between those of the next
+		}
+	}
+	add("tsk_long", "tool.end", 200_000) // longer than the buffer
+	path, _ := l.Path("s")
+	check := func() {
+		t.Helper()
+		all, err := readEventFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string][]*core.Event{}
+		for _, e := range all {
+			want[e.TaskID] = append(want[e.TaskID], e)
+		}
+		want["tsk_none"] = nil
+		for id, evs := range want {
+			got, err := l.taskEvents("s", id)
+			if err != nil || eventsJSON(t, got) != eventsJSON(t, evs) {
+				t.Fatalf("%s: %d events, want %d (%v)", id, len(got), len(evs), err)
+			}
+		}
+	}
+	check()
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := l.log("s")
+	if read := f.places.bytes; read < fi.Size() || read > 3*fi.Size() {
+		t.Errorf("read %d bytes of a log of %d for its %d tasks", read, fi.Size(), tasks)
+	}
+
+	add(name(0), "tool.end", 50) // far from its others
+	add("tsk_new", "tool.output", 50)
+	check()
+	add("tsk_new", "tool.end", 50) // written over the output
+	check()
+	for range 40 { // more frames than the log keeps
+		add("tsk_new", "model.delta", 4_000)
+	}
+	check()
+	if err := l.dropTasks("s", map[string]bool{name(3): true}); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	// Cut by a crash, and gone on.
+	data, _ := os.ReadFile(path)
+	if err := os.WriteFile(path, data[:len(data)-20], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	add(name(5), "tool.start", 10)
+	check()
+}
+
+// BenchmarkTaskEvents is a conversation of 200 turns that somebody opens.
+func BenchmarkTaskEvents(b *testing.B) {
+	l := NewSessionLogs(b.TempDir(), 0)
+	const tasks = 200
+	seq := int64(0)
+	for i := range tasks {
+		var evs []*core.Event
+		for range 20 {
+			seq++
+			evs = append(evs, logEvent(fmt.Sprintf("tsk_%d", i), seq, "tool.end", 1000))
+		}
+		if err := l.AppendAll("s", evs); err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		for i := range tasks {
+			if evs, err := l.taskEvents("s", fmt.Sprintf("tsk_%d", i)); err != nil || len(evs) != 20 {
+				b.Fatal(len(evs), err)
+			}
+		}
 	}
 }
