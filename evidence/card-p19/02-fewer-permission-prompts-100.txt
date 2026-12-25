@@ -6,25 +6,25 @@ OnlyBash v0.1.0-dev · standin-1
 
 ● Bash(npm outdated)
   ⎿  (No output)
-Thought for 2s, ran 1 shell command
+Thought for 5s, ran 1 shell command
 
 ● The command said:
-  {"duration_ms":1983,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","time
+  {"duration_ms":2875,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","time
   d_out":false}
 
-✻ Brewed for 2s · 240 tokens
+✻ Brewed for 5s · 360 tokens
 
 ❯ run: npm outdated
 
 ● Bash(npm outdated)
   ⎿  (No output)
-Thought for 2s, ran 1 shell command
+Thought for 5s, ran 1 shell command
 
 ● The command said:
-  {"duration_ms":2179,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","time
+  {"duration_ms":2482,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","time
   d_out":false}
 
-✻ Pondered for 2s · 240 tokens
+✻ Pondered for 5s · 360 tokens
 
 ❯ /fewer-permission-prompts
 

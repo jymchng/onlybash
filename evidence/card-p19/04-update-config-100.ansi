@@ -1,9 +1,9 @@
 
 [38;5;205m● [39mThe command said:
-  {"duration_ms":2179,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","time
+  {"duration_ms":2482,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","time
   d_out":false}
 
-[38;5;245m✻ Pondered for 2s · 240 tokens[39m
+[38;5;245m✻ Pondered for 5s · 360 tokens[39m
 
 [38;5;205m[48;5;236m❯ [39m/fewer-permission-prompts [49m
 

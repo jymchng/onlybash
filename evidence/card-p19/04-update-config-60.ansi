@@ -1,7 +1,7 @@
-  {"duration_ms":1699,"exit_code":0,"ok":true,"output_trunca
+  {"duration_ms":1103,"exit_code":0,"ok":true,"output_trunca
   ted":false,"stderr":"","stdout":"","timed_out":false}
 
-[38;5;245m✻ Pondered for 1s · 240 tokens
+[38;5;245m✻ Pondered for 4s · 360 tokens
 
 [38;5;205m[48;5;236m❯ [39m/fewer-permission-prompts [49m
 

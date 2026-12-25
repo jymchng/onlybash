@@ -1,16 +1,16 @@
-✻ Brewed for 1s · 240 tokens
+✻ Brewed for 4s · 360 tokens
 
 ❯ run: npm outdated
 
 ● Bash(npm outdated)
   ⎿  (No output)
-Thought for 1s, ran 1 shell command
+Thought for 4s, ran 1 shell command
 
 ● The command said:
-  {"duration_ms":1699,"exit_code":0,"ok":true,"output_trunca
+  {"duration_ms":1103,"exit_code":0,"ok":true,"output_trunca
   ted":false,"stderr":"","stdout":"","timed_out":false}
 
-✻ Pondered for 1s · 240 tokens
+✻ Pondered for 4s · 360 tokens
 
 ❯ /fewer-permission-prompts
 
