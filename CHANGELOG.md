@@ -11,6 +11,19 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.180] - 2026-12-25
+
+### Added
+- **Pause, resume and save workflow runs.** In `/workflows`, `p` pauses a run and goes on with it: agents that finished are not asked again and cost nothing. `r` starts one agent again, `f` filters by state, and `s` saves the script as a command for the project or for yourself. The model can also resume a run with an edited script; agents work again only from the first change on (card #P22c).
+- In a monorepo, the skills of a folder below come with the first command that uses a file there, as `/apps/web:deploy` when the name is taken, and stay for the conversation. (card #P28b)
+
+### Changed
+- A skill with `paths` is no longer in the model's list from the start: the model hears of it when a command uses a file that matches. You can type its `/name` at any time. (card #P28b)
+
+### Fixed
+- `onlybash mcp add NAME -- COMMAND ARGS`, the form that most servers' instructions give, stored `--` as the command, so the server never started. `--` now ends the flags, which may also stand between the name and `--`, and what follows it is the command, unchanged. `onlybash mcp list` names servers that were stored wrongly and says how to repair them. (card #Pmcpadd)
+- Two tests of the rules for subagents no longer fail by chance. (card #Psubtest)
+
 ## [0.8.179] - 2026-12-25
 
 ### Added
