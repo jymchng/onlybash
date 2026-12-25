@@ -158,6 +158,14 @@ func names(list []skills.Skill) string {
 	return strings.Join(out, ", ")
 }
 
+func fileNames(plugin string, files []string) string {
+	out := make([]string, len(files))
+	for i, f := range files {
+		out[i] = Clean(plugin + ":" + strings.TrimSuffix(path.Base(f), path.Ext(f)))
+	}
+	return strings.Join(out, ", ")
+}
+
 const maxListed = 40
 
 func listed(items []string) string {
@@ -200,6 +208,22 @@ func Review(p *Plugin, t *Tree) []string {
 	if len(agents) > 0 {
 		add("Agents", strings.Join(agents, ", "))
 	}
+	add("Output styles", fileNames(p.Name, p.Styles))
+	add("Themes", fileNames(p.Name, p.Themes))
+	var asks []string
+	for _, o := range p.Options {
+		ask := o.Title
+		if o.Sensitive {
+			ask += " (kept secret)"
+		}
+		asks = append(asks, ask)
+	}
+	add("Asks you for", strings.Join(asks, ", "))
+	var needs []string
+	for _, d := range p.Needs {
+		needs = append(needs, strings.TrimSpace(Clean(strings.TrimSuffix(d.ID(""), "@")+" "+d.Version)))
+	}
+	add("Needs the plugins", strings.Join(needs, ", "))
 	add("Programs in the package", listed(programs(t)))
 	add("Not supported by OnlyBash", strings.Join(p.Unsupported, "; "))
 	var skipped []string

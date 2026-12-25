@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/shell"
 )
 
 // Events a hook can be attached to.
@@ -49,9 +50,9 @@ const (
 	FileChanged     = "FileChanged"
 	ConfigChange    = "ConfigChange"
 	WorktreeCreate  = "WorktreeCreate"
-	// These are known and never happen: see parseHandler.
-	CwdChanged     = "CwdChanged"
-	WorktreeRemove = "WorktreeRemove"
+	WorktreeRemove  = "WorktreeRemove"
+	// CwdChanged is known and never happens: see parseHandler.
+	CwdChanged = "CwdChanged"
 )
 
 var supportedEvents = map[string]bool{
@@ -60,14 +61,19 @@ var supportedEvents = map[string]bool{
 	SessionStart: true, SessionEnd: true, PreCompact: true, Notification: true, StopFailure: true,
 	SubagentStart: true, PostCompact: true, PermissionDenied: true, InstructionsLoaded: true, UserPromptExpansion: true,
 	PostToolBatch: true, Interrupt: true, PreModelSwitch: true, PostModelSwitch: true, TaskCreated: true, TaskCompleted: true,
-	FileChanged: true, ConfigChange: true, WorktreeCreate: true,
+	FileChanged: true, ConfigChange: true, WorktreeCreate: true, WorktreeRemove: true,
 	Setup: true,
 }
+
+const powerShell = "powershell" // Handler.Shell
 
 // version tells the hooks an older OnlyBash did not run from those it did: an
 // approval from then does not cover them. plugins.HookVersion is the newest.
 func (h Handler) version() int {
 	v := eventVersion(h.Event)
+	if h.Shell != "" {
+		v = max(v, 9)
+	}
 	if h.Type == typeHTTP || h.Async {
 		v = max(v, 4)
 	}
@@ -77,6 +83,8 @@ func (h Handler) version() int {
 // newKind names what version is about.
 func (h Handler) newKind() string {
 	switch {
+	case h.Shell != "" && eventVersion(h.Event) < 9:
+		return "PowerShell"
 	case eventVersion(h.Event) > 4:
 		return h.Event
 	case h.Type == typeHTTP:
@@ -91,6 +99,8 @@ func (h Handler) newKind() string {
 // (contentHash): an older approval does not cover them.
 func eventVersion(event string) int {
 	switch {
+	case event == WorktreeRemove:
+		return 10
 	case event == FileChanged || event == ConfigChange || event == WorktreeCreate:
 		return 8
 	case event == Setup:
@@ -157,6 +167,8 @@ type Handler struct {
 	Command string   `json:"command,omitempty"`
 	Args    []string `json:"args,omitempty"`
 	If      string   `json:"if,omitempty"`
+	// Shell is "powershell" for a command that PowerShell reads.
+	Shell string `json:"shell,omitempty"`
 	// TimeoutSec is the time limit in seconds (0: the event's default).
 	TimeoutSec float64 `json:"timeout,omitempty"`
 	OnFailure  string  `json:"on_failure,omitempty"`
@@ -221,7 +233,7 @@ func (h Handler) timeout() time.Duration {
 
 // failsClosed reports whether a failure of this handler refuses the action.
 func (h Handler) failsClosed() bool {
-	return h.Event == WorktreeCreate || h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async
+	return h.Event == WorktreeCreate || h.Event == WorktreeRemove || h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async
 }
 
 // canonical re-encodes JSON compactly with sorted keys, the form that is
@@ -312,7 +324,7 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		}
 	}
 	var asyncRewake bool
-	var shell string
+	var sh string
 	field("type", &h.Type, "text")
 	field("command", &h.Command, "text")
 	field("args", &h.Args, "a list of text")
@@ -322,7 +334,7 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	field("async", &h.Async, "true or false")
 	field("once", &h.Once, "true or false")
 	field("asyncRewake", &asyncRewake, "true or false")
-	field("shell", &shell, "text")
+	field("shell", &sh, "text")
 	if h.Type == typeHTTP {
 		h.Command, h.Args = "", nil
 		field("url", &h.URL, "text")
@@ -331,14 +343,15 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		h.HeaderNames = slices.Sorted(maps.Keys(h.headers))
 	}
 	h.hasArgs = h.Args != nil
+	if sh == powerShell && h.Type == "command" && !h.hasArgs { // with args, no shell reads them
+		h.Shell = sh
+	}
 
 	switch {
 	case event == CwdChanged:
 		set(StateUnsupported, "it never happens: OnlyBash starts every command in the project's folder")
-	case event == WorktreeRemove:
-		set(StateUnsupported, "it never happens: OnlyBash removes only worktrees that it made itself with git")
-	case event == WorktreeCreate && h.Async:
-		set(StateInvalid, "a WorktreeCreate hook must say where the worktree is, so it cannot be async")
+	case (event == WorktreeCreate || event == WorktreeRemove) && h.Async:
+		set(StateInvalid, "OnlyBash waits for a %s hook, so it cannot be async", event)
 	case !supportedEvents[event]:
 		set(StateUnsupported, "OnlyBash has no %s event", event)
 	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP:
@@ -349,8 +362,10 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		set(StateUnsupported, "asyncRewake hooks do not run")
 	case h.Async && h.Type == typeHTTP:
 		set(StateUnsupported, "async is for \"command\" hooks")
-	case shell != "" && shell != "bash":
-		set(StateUnsupported, "shell %q is not available", shell)
+	case h.Shell != "" && shell.PowerShell() == "":
+		set(StateUnsupported, "PowerShell is not installed: it needs pwsh on the PATH")
+	case sh != "" && sh != "bash" && sh != powerShell:
+		set(StateUnsupported, "shell %q is not available", sh)
 	case h.hasArgs && runtime.GOOS == "windows":
 		set(StateUnsupported, "args does not work on Windows")
 	}
@@ -435,6 +450,7 @@ var claudeNames = map[string][]string{
 	"web_search":        {"WebSearch"},
 	"todo_write":        {"TodoWrite"},
 	"task_create":       {"TaskCreate"},
+	"reminder":          {"CronCreate"},
 	"task_get":          {"TaskGet"},
 	"task_list":         {"TaskList"},
 	"task_update":       {"TaskUpdate"},
@@ -442,6 +458,8 @@ var claudeNames = map[string][]string{
 	"skill":             {"Skill"},
 	"exit_plan_mode":    {"ExitPlanMode"},
 	"enter_plan_mode":   {"EnterPlanMode"},
+	"enter_worktree":    {"EnterWorktree"},
+	"exit_worktree":     {"ExitWorktree"},
 	"ask_user_question": {"AskUserQuestion"},
 	"shell_output":      {"BashOutput"},
 	"kill_shell":        {"KillShell"},

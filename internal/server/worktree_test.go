@@ -43,7 +43,7 @@ func gitRepo(t *testing.T) string {
 func TestWorktreeRemovedWhenUnchanged(t *testing.T) {
 	ctx := context.Background()
 	repo := gitRepo(t)
-	wt, err := addWorktree(ctx, filepath.Join(repo, "sub"), "agent-one")
+	wt, err := addWorktree(ctx, filepath.Join(repo, "sub"), "agent-one", ownBranch("agent-one"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestWorktreeRemovedWhenUnchanged(t *testing.T) {
 func TestWorktreeKeptWithChanges(t *testing.T) {
 	ctx := context.Background()
 	repo := gitRepo(t)
-	wt, err := addWorktree(ctx, repo, "agent-two")
+	wt, err := addWorktree(ctx, repo, "agent-two", ownBranch("agent-two"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestWorktreeNeedsGitRepo(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}
-	if _, err := addWorktree(context.Background(), t.TempDir(), "agent-x"); err == nil {
+	if _, err := addWorktree(context.Background(), t.TempDir(), "agent-x", ownBranch("agent-x")); err == nil {
 		t.Fatal("worktree outside a repository")
 	}
 }
@@ -101,7 +101,7 @@ func TestWorktreesAddedTogether(t *testing.T) {
 	errs := make(chan error, 4)
 	for i := 0; i < 4; i++ {
 		go func(i int) {
-			_, err := addWorktree(context.Background(), repo, "agent-par"+string(rune('a'+i)))
+			_, err := addWorktree(context.Background(), repo, "agent-par"+string(rune('a'+i)), ownBranch("agent-par"+string(rune('a'+i))))
 			errs <- err
 		}(i)
 	}
@@ -129,7 +129,7 @@ func TestWorktreeFailureLeavesNoBranch(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
-	_, err := addWorktree(ctx, repo, "agent-blocked")
+	_, err := addWorktree(ctx, repo, "agent-blocked", ownBranch("agent-blocked"))
 	if err == nil {
 		t.Fatal("expected an error")
 	}

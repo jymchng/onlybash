@@ -46,6 +46,13 @@ type Plugin struct {
 	Hooks    []HookSource
 	// Languages are its language servers, ready to start.
 	Languages []*lsp.Server
+	// Styles and Themes are its output style and theme files, with slashes.
+	Styles []string
+	Themes []string
+	// Options are the values it asks for (options.go).
+	Options []Option
+	// Needs are the plugins it depends on.
+	Needs []Dependency
 
 	// Unsupported names parts OnlyBash does not use; Problems are parts it
 	// could not read.
@@ -55,6 +62,7 @@ type Plugin struct {
 	defaultOff bool
 	helpers    bool     // a server has a cwd or headersHelper
 	languages  []string // the language servers as declared, for review
+	secrets    []string // the sensitive values in Servers and Hooks
 }
 
 // Server is one MCP server.
@@ -73,8 +81,8 @@ func (s Server) FullName(plugin string) string { return "plugin:" + plugin + ":"
 type AgentFile struct {
 	Plugin string // namespace: the agent is "<Plugin>:<name>"
 	Path   string // relative to the plugin, with slashes
-	// Vars are the values of ${CLAUDE_PLUGIN_ROOT} and the like.
-	Vars map[string]string
+	// Vars are pairs of a variable and its value, as strings.NewReplacer.
+	Vars []string
 }
 
 // HookSource is one hooks object: event name → matchers, as in settings.
@@ -87,6 +95,8 @@ type HookSource struct {
 	// like not yet replaced; Env holds their values.
 	Hooks json.RawMessage
 	Env   map[string]string
+	// Options are the values of ${user_config.KEY}, by KEY.
+	Options map[string]string
 }
 
 type manifest struct {
@@ -101,9 +111,12 @@ type manifest struct {
 	Hooks          json.RawMessage `json:"hooks"`
 	MCPServers     json.RawMessage `json:"mcpServers"`
 	LSPServers     json.RawMessage `json:"lspServers"`
-	UserConfig     map[string]struct {
-		Default any `json:"default"`
-	} `json:"userConfig"`
+	OutputStyles   json.RawMessage `json:"outputStyles"`
+	Themes         json.RawMessage `json:"themes"`
+	Experimental   struct {
+		Themes json.RawMessage `json:"themes"`
+	} `json:"experimental"`
+	UserConfig   json.RawMessage   `json:"userConfig"`
 	Dependencies []json.RawMessage `json:"dependencies"`
 	Extensions   map[string]struct {
 		Hooks json.RawMessage `json:"hooks"`
@@ -125,13 +138,17 @@ type loadOptions struct {
 	unseen bool
 	// noLanguages: see Record.Languages.
 	noLanguages bool
+	// values reads the saved option values of the plugin with this id. Without
+	// it the plugin is read for a review: nobody has answered yet, and a
+	// server that needs an answer is listed all the same.
+	values Values
 }
 
 // load reads a plugin's components from its listed files. A part that is
 // wrong is reported in Problems; only an unusable plugin is an error.
 func load(t *Tree, o loadOptions) (*Plugin, error) {
 	p := &Plugin{ID: o.id, Root: t.Root, Data: o.data}
-	l := &loader{t: t, p: p, project: o.projectDir, unseen: o.unseen}
+	l := &loader{t: t, p: p, project: o.projectDir, unseen: o.unseen, options: map[string]string{}, hidden: map[string]bool{}}
 
 	var m, entry manifest
 	where := ""
@@ -192,15 +209,23 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 	p.Name, p.Version, p.Description = m.Name, m.Version, m.Description
 	p.defaultOff = m.DefaultEnabled != nil && !*m.DefaultEnabled
 	l.vars = p.vars(o.projectDir)
-	l.options = map[string]string{}
-	for k, v := range m.UserConfig {
-		switch d := v.Default.(type) {
-		case string:
-			l.options[k] = d
-		case bool, float64:
-			l.options[k] = fmt.Sprint(d)
+	p.Options = readOptions(m.UserConfig, l.problem)
+	var values map[string]any
+	if l.review = o.values == nil; !l.review && len(p.Options) > 0 {
+		id := o.id
+		if id == "" {
+			id = ID(p.Name, InlineMarketplace)
+		}
+		var err error
+		if values, err = o.values(id); err != nil {
+			l.problem("options: %v", err)
 		}
 	}
+	l.use(values)
+	if where != "marketplace entry" {
+		m.Dependencies = append(m.Dependencies, entry.Dependencies...)
+	}
+	l.needs(m.Dependencies)
 
 	l.skills(m.Skills, false)
 	l.commands(m.Commands, false)
@@ -209,6 +234,15 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 		l.skills(extra[0], true)
 		l.commands(extra[1], true)
 		l.agents(extra[2], true)
+	}
+	if !set(m.Experimental.Themes) {
+		m.Experimental.Themes = m.Themes
+	}
+	p.Styles = l.files("outputStyles", m.OutputStyles, "output-styles", ".md")
+	p.Themes = l.files("themes", m.Experimental.Themes, "themes", ".json")
+	if where != "marketplace entry" {
+		p.Styles = append(p.Styles, l.files("outputStyles", entry.OutputStyles, "", ".md")...)
+		p.Themes = append(p.Themes, l.files("themes", entry.Themes, "", ".json")...)
 	}
 	if t.has("hooks/hooks.json") {
 		l.hooks(where, json.RawMessage(`"./hooks/hooks.json"`))
@@ -236,22 +270,12 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 	}
 
 	for _, x := range []struct{ path, what string }{
-		{"monitors/monitors.json", "monitors"}, {"output-styles", "output styles"},
-		{"themes", "themes"}, {"workflows", "workflows"}, {"bin", "commands on PATH (bin/)"}, {".app.json", "apps"},
+		{"monitors/monitors.json", "monitors"},
+		{"workflows", "workflows"}, {"bin", "commands on PATH (bin/)"}, {".app.json", "apps"},
 	} {
 		if t.has(x.path) || t.hasDir(x.path) {
 			p.Unsupported = append(p.Unsupported, x.what)
 		}
-	}
-	if len(m.UserConfig) > 0 {
-		p.Unsupported = append(p.Unsupported, "options (userConfig): "+strings.Join(sortedKeys(m.UserConfig), ", ")+"; only their defaults are used")
-	}
-	if len(m.Dependencies) > 0 {
-		var deps []string
-		for _, d := range m.Dependencies {
-			deps = append(deps, string(d))
-		}
-		p.Unsupported = append(p.Unsupported, "dependencies, which you install yourself: "+strings.Join(deps, ", "))
 	}
 	for i := range p.Problems {
 		p.Problems[i] = Clean(p.Problems[i])
@@ -273,7 +297,7 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // empty reports a folder with nothing a plugin could contribute.
 func (p *Plugin) empty() bool {
-	return len(p.Skills)+len(p.Commands)+len(p.Servers)+len(p.Agents)+len(p.Hooks)+len(p.Languages)+len(p.Problems)+len(p.Unsupported) == 0
+	return len(p.Skills)+len(p.Commands)+len(p.Servers)+len(p.Agents)+len(p.Hooks)+len(p.Styles)+len(p.Themes)+len(p.Languages)+len(p.Options)+len(p.Needs)+len(p.Problems)+len(p.Unsupported) == 0
 }
 
 // vars are the path variables a plugin may use.
@@ -291,7 +315,9 @@ type loader struct {
 	project string
 	vars    map[string]string
 	options map[string]string
+	hidden  map[string]bool // options with a sensitive value
 	unseen  bool
+	review  bool // see loadOptions.values
 }
 
 //go:noinline
@@ -299,7 +325,38 @@ func (l *loader) problem(format string, a ...any) {
 	l.p.Problems = append(l.p.Problems, fmt.Sprintf(format, a...))
 }
 
+// files are the files with an ending that a manifest value names, else those
+// of the plugin's own folder.
+func (l *loader) files(key string, raw json.RawMessage, folder, ending string) (out []string) {
+	list := []string{folder}
+	if set(raw) {
+		list = l.paths(key, raw)
+	} else if folder == "" {
+		return nil
+	}
+	for _, a := range list {
+		for _, f := range l.t.paths() {
+			if (f == a || a == "." || within(f, a)) && strings.HasSuffix(f, ending) {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}
+
+// varPairs are the variables for a text the model reads: a sensitive value
+// does not go there.
 func (l *loader) varPairs() []string {
+	out := l.allPairs()
+	for i := 0; i < len(out); i += 2 {
+		if k := strings.TrimSuffix(strings.TrimPrefix(out[i], "${user_config."), "}"); k != out[i] && l.hidden[k] {
+			out[i+1] = "[the option " + k + ", which is not shown]"
+		}
+	}
+	return out
+}
+
+func (l *loader) allPairs() []string {
 	var out []string
 	for _, k := range sortedKeys(l.vars) {
 		out = append(out, "${"+k+"}", l.vars[k])
@@ -490,7 +547,7 @@ func (l *loader) agents(raw json.RawMessage, onlyExtra bool) {
 	for _, a := range list {
 		for _, f := range l.t.paths() {
 			if (f == a || within(f, a)) && strings.HasSuffix(f, ".md") {
-				l.p.Agents = append(l.p.Agents, AgentFile{Plugin: l.p.Name, Path: f, Vars: l.vars})
+				l.p.Agents = append(l.p.Agents, AgentFile{Plugin: l.p.Name, Path: f, Vars: l.varPairs()})
 			}
 		}
 	}
@@ -559,7 +616,7 @@ func (l *loader) hooks(where string, raw json.RawMessage) {
 				return // hooks/hooks.json named again in the manifest
 			}
 		}
-		l.p.Hooks = append(l.p.Hooks, HookSource{PluginID: l.p.ID, Plugin: l.p.Name, File: file, Hooks: obj, Env: l.vars})
+		l.p.Hooks = append(l.p.Hooks, HookSource{PluginID: l.p.ID, Plugin: l.p.Name, File: file, Hooks: obj, Env: l.vars, Options: l.options})
 	})
 }
 
@@ -622,7 +679,8 @@ func (l *loader) languages(raw json.RawMessage) {
 					line += " with " + Clean(string(x))
 				}
 			}
-			rep := strings.NewReplacer(l.varPairs()...).Replace
+			pairs, missing := l.allPairs(), ""
+			rep := l.expand(pairs, &missing)
 			s.Command, s.Folder = rep(s.Command), rep(s.Folder)
 			for i := range s.Args {
 				s.Args[i] = rep(s.Args[i])
@@ -632,6 +690,21 @@ func (l *loader) languages(raw json.RawMessage) {
 				env[k] = rep(v)
 			}
 			s.Env = env
+			for i := 1; i < len(pairs); i += 2 { // now inside JSON texts
+				b, _ := json.Marshal(pairs[i])
+				pairs[i] = string(b[1 : len(b)-1])
+			}
+			rep = l.expand(pairs, &missing)
+			for _, x := range []*json.RawMessage{&s.Options, &s.Settings} {
+				if set(*x) {
+					*x = json.RawMessage(rep(string(*x)))
+				}
+			}
+			s.Secrets = l.p.secrets
+			if err := l.unmet(missing); err != nil {
+				l.problem("language server %q is not started: %v", name, err)
+				continue
+			}
 			at := slices.IndexFunc(l.p.Languages, func(o *lsp.Server) bool { return o.Name == name })
 			if at < 0 {
 				l.p.Languages, l.p.languages = append(l.p.Languages, s), append(l.p.languages, line)
@@ -663,15 +736,8 @@ func (l *loader) server(name string, raw json.RawMessage) (Server, error) {
 		return Server{}, errs.Errorf("its headersHelper names the option %q; a command cannot use options", m[1])
 	}
 	s := Server{Name: name, Declared: c}
-	rep := strings.NewReplacer(l.varPairs()...)
 	missing := ""
-	exp := func(v string) string {
-		v = rep.Replace(v)
-		if m := leftoverRE.FindStringSubmatch(v); m != nil {
-			missing = m[1]
-		}
-		return v
-	}
+	exp := l.expand(l.allPairs(), &missing)
 	c.Command, c.URL, c.Cwd = exp(c.Command), exp(c.URL), exp(c.Cwd)
 	c.Args = append([]string(nil), c.Args...)
 	for i := range c.Args {
@@ -694,17 +760,46 @@ func (l *loader) server(name string, raw json.RawMessage) (Server, error) {
 	if len(headers) > 0 {
 		c.Headers = headers
 	}
-	if missing != "" {
-		return Server{}, errs.Errorf("it needs the option %q, and plugin options are not supported yet", missing)
+	if err := l.unmet(missing); err != nil {
+		return Server{}, err
 	}
-	s.Config = c
+	if missing == "" {
+		s.Config = c
+	}
 	return s, nil
+}
+
+// expand replaces variables and options; missing gets the name of an option
+// without a value.
+func (l *loader) expand(pairs []string, missing *string) func(string) string {
+	rep := strings.NewReplacer(pairs...)
+	return func(v string) string {
+		v = rep.Replace(v)
+		if m := leftoverRE.FindStringSubmatch(v); m != nil {
+			*missing = m[1]
+		}
+		return v
+	}
+}
+
+// unmet is why a server that needs the option does not run. In a review
+// nobody has answered yet, so a missing answer is no reason there.
+func (l *loader) unmet(missing string) error {
+	switch {
+	case missing == "":
+		return nil
+	case !slices.ContainsFunc(l.p.Options, func(o Option) bool { return o.Key == missing }):
+		return errs.Errorf("it names the option %q, which the plugin does not ask for", missing)
+	case l.review:
+		return nil
+	}
+	return errs.Errorf("it needs the option %q; set it with: onlybash plugin configure %s", missing, l.p.ID)
 }
 
 // LoadDir reads a plugin straight from a folder, for --plugin-dir and
 // validate. The person named the folder, so nothing is recorded or asked.
-func LoadDir(t *Tree, data, projectDir string) (*Plugin, error) {
-	p, err := load(t, loadOptions{id: "", data: data, projectDir: projectDir})
+func LoadDir(t *Tree, data, projectDir string, values Values) (*Plugin, error) {
+	p, err := load(t, loadOptions{id: "", data: data, projectDir: projectDir, values: values})
 	if err != nil {
 		return nil, err
 	}

@@ -22,8 +22,9 @@ type Languages struct {
 	Manager *lsp.Manager
 	Servers []*lsp.Server
 
-	once  sync.Once
-	watch *lsp.Watch
+	mu    sync.Mutex
+	root  string     // where watch is for; a conversation can go into a worktree
+	watch *lsp.Watch // nil in a repository that nobody trusts
 }
 
 // watchFiles notes the files before a command that may change them; nil when
@@ -33,12 +34,16 @@ func (cfg *Config) watchFiles(command string) *lsp.Watch {
 	if l == nil || len(l.Servers) == 0 || readOnlyCommand(command, cfg.Workspace) {
 		return nil
 	}
-	l.once.Do(func() {
+	root := pin.Resolved(cfg.Workspace)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.root != root {
+		l.root, l.watch = root, nil
 		if config.TrustedRepository(cfg.Workspace) {
-			l.watch = &lsp.Watch{Manager: l.Manager, Servers: l.Servers, Root: pin.Resolved(cfg.Workspace), Hidden: cfg.hidden, Limit: 5 * time.Second}
+			l.watch = &lsp.Watch{Manager: l.Manager, Servers: l.Servers, Root: root, Hidden: cfg.hidden, Limit: 5 * time.Second}
 			l.watch.Begin()
 		}
-	})
+	}
 	return l.watch
 }
 
@@ -115,9 +120,9 @@ func (e *EngineImpl) lspTool(cfg *Config, ws *Workspace) tool {
 				Hidden: cfg.hidden,
 			})
 			if err != nil {
-				return errorResult("%v", err)
+				return errorResult("%s", srv.Hide(err.Error()))
 			}
-			return toolResult{Data: map[string]any{"result": text}}
+			return toolResult{Data: map[string]any{"result": srv.Hide(text)}}
 		},
 	}
 }

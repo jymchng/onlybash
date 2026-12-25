@@ -38,12 +38,13 @@ func (e *Executor) teamFor(lead string, session *core.Session, agent *core.Agent
 		return nil
 	}
 	me := teamtask.Lead
-	if mate := e.srv.teams.of(session.ID); mate != nil {
+	mate := e.srv.teams.of(session.ID)
+	if mate != nil {
 		me = mate.name
 	} else if session.ID != lead {
 		me = agentHandle(agent, session.ID)
 	}
-	return &runtime.Team{Tasks: e.srv.teamTasks.Of(lead), Me: me, Changed: func() { e.teamChanged(lead) }}
+	return &runtime.Team{Tasks: e.srv.teamTasks.Of(lead), Me: me, Mate: mate != nil, Changed: func() { e.teamChanged(lead) }}
 }
 
 // agentHandle names an agent in the list. Two may be called "explorer", and a

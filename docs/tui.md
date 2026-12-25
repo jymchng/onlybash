@@ -338,7 +338,9 @@ child's last three tool calls (`+N more tool uses`), then
 `❯ ✔ fmt@team 1.2.0   user · 2 skills · 1 MCP server`; `space` switches one on or
 off, `u` fetches an update, `esc` closes. `/plugin install SOURCE` shows
 `Fetching …`, then the review (`Install this plugin?`), which scrolls; `y` works
-once its last line has been on screen, `n` or `esc` refuses. See `docs/plugins.md`.
+once its last line has been on screen, `n` or `esc` refuses. Then, and with `c` later,
+it asks for the plugin's options one by one; sensitive ones show as dots, `esc` leaves
+the rest as it is. `/reload-plugins` says what changed since the plugins were last read. See `docs/plugins.md`.
 
 **Skills and MCP.** `/skills` opens Claude Code's skills panel in the prompt
 box's place (`Skills` / `N skills` / `⌕ Search skills…`, then rows such as
@@ -538,7 +540,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `spinnerVerbs` | `{"mode": "append", "verbs": ["Pondering"]}`: words for the working line, beside the built-in ones or, with `replace`, instead of them |
 | `spinnerTipsEnabled` | `false`: no tips under the working line; notices such as a wait for a rate limit stay |
 | `showTurnDuration` | `false`: no line with the time, tokens and cost after an answer |
-| `timeFormat` | times in the [transcript view](#transcript-view): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
+| `timeFormat` | times in the [transcript view](#transcript-view) and of the next [reminder](#repeating-a-prompt): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
 | `timeZone` | the zone of those times, such as `Europe/Dublin` |
 | `terminalProgressBarEnabled` | `false`: does not tell ConEmu, Ghostty 1.2 or iTerm2 3.6.6 (and later) that a turn is running; not told in tmux |
 | `emojiCompletionEnabled` | `false`: `:heart:` in the prompt stays as it is, see [Emoji](#emoji) |
@@ -832,8 +834,8 @@ status line scripts read:
 | `context_window` | `total_input_tokens`, `total_output_tokens`, `context_window_size` (absent when the provider does not say), `used_percentage` of the auto-compact threshold, `remaining_percentage`, `current_usage`; OnlyBash's own `used_tokens` and `autocompact_tokens` |
 | `exceeds_200k_tokens`, `permission_mode`, `vim.mode` | |
 | `prompt_cache` | `warm`, `ttl`, `expires_at`, `caching_observed`, `requests`, `hit_ratio`, `cache_write_tokens`; OnlyBash does not count misses |
-| `pr` | `number`, `url`, `review_state` of the branch's open pull request, asked with `gh` at most once a minute |
-| `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree` |
+| `pr` | `number`, `url`, `review_state` of the branch's open pull request, as in the [footer](#pull-requests) |
+| `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree`, and when the agent went into one |
 
 `rate_limits` and `agent` are never there. `COLUMNS` and `LINES` are the terminal's size.
 
@@ -844,6 +846,23 @@ text on both sides.
 ```json
 {"statusLine": {"type": "command", "command": "~/.claude/statusline.sh", "padding": 2, "refreshInterval": 10}}
 ```
+
+## Pull requests
+
+On a branch with an open pull request the footer ends with a link such as `PR #446`: green when it is approved, yellow
+while it waits for a review, red when changes are requested, grey for a draft. A narrow window has no room for it.
+
+- `gh` is asked at the start, after a `git push` or `gh pr …` in the conversation, and after an answer, once a minute at
+  most. Only in repositories you trust: `gh` reads their git configuration.
+- Without `gh`, or without a login, the footer says `install gh for PR status` or `gh auth login for PR status` in a
+  repository on github.com.
+- `FORCE_HYPERLINK=0` leaves the text without the link. `ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC=1` asks for nothing.
+- GitLab merge requests are not shown.
+
+A conversation is linked to the pull requests it opens or works on: those that the output of `gh pr create`, `edit`,
+`comment`, `close`, `ready`, `merge` or `glab mr create` names, and after a `git push` or `gh pr checkout` the open one
+of the branch. `onlybash --from-pr 446`, or with the address, lists this folder's conversations for one, to pick from; its
+address works as a search in the `/resume` list as well.
 
 ## Searching the transcript
 
@@ -974,9 +993,43 @@ Commands manage the active session, client settings or local project files:
 | `/cd <path>` | Go on with this conversation in another folder. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
 | `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
+| `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open. See [Repeating a prompt](#repeating-a-prompt). |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | Exit OnlyBash. |
+
+### Repeating a prompt
+
+`/loop 5m check whether CI is done` gives the prompt now and then every five
+minutes, as Claude Code does. The interval is a number with `s`, `m`, `h` or `d`,
+rounded up to whole minutes, or words at the end, as in `every 2 hours`.
+
+- **Without an interval** the model says after each turn when it goes on, a minute to
+  an hour later, and why, or ends the loop when nothing is left to do.
+- **Without a prompt** it goes on with unfinished work, looks after the branch's pull
+  request, and then tidies up. Your own text for that goes into `.claude/loop.md` of
+  the project, which counts once you trust the repository, or into
+  `~/.claude/loop.md`; 25,000 bytes of it are read, again at each turn.
+
+The model can also set reminders for itself: ask for `remind me at 15:00 to push`, or
+ask which ones there are and to delete one. The tool is `reminder`; the rule names
+`CronCreate`, `CronDelete`, `CronList` and `ScheduleWakeup` mean it too.
+
+- The footer shows the time of the next one: `loop 10:21`, or `reminder 10:21`.
+- `Esc` on an empty prompt ends a loop that waits and sets its own pace. One with an
+  interval ends when you ask the model to delete it, or with `onlybash schedule rm ID`.
+- They run only while the conversation is open in a terminal, or listed in the agents
+  hub as one in the background, and between turns. Once you close the terminal or use
+  `/stop`, nothing more runs. What was due meanwhile is not made up for.
+- When you resume the conversation, those with an interval go on, and a reminder whose
+  time has not come yet still comes. A loop that sets its own pace is over if its next
+  turn was due while the conversation was closed.
+- A turn that one starts has the permissions of the conversation. It starts only
+  skills that the model may start itself.
+- A conversation has at most 50, and a repeating one ends after 30 days.
+- `ONLYBASH_DISABLE_CRON=1` turns them off, as does a deny rule for `CronCreate`.
+
+For work that should run without an open conversation, use `/schedule`.
 
 ### Starting a new conversation
 

@@ -84,6 +84,8 @@ type toolResult struct {
 	// stop ends the turn after this tool round: the user said no to a
 	// permission prompt and should say what to do instead.
 	stop bool
+	// hookStop is the text when a hook stopped it, not the person.
+	hookStop string
 	// images are shown to the model with the result (PRD-073).
 	images []ImageRef
 	// refused marks a call that a rule, the person or a hook did not let
@@ -301,10 +303,10 @@ func objectSchema(properties map[string]any, required ...string) map[string]any 
 var builtinNames = map[string]bool{
 	"bash": true, "read": true, viewImageName: true, "write": true, "edit": true, "transcript": true, "todo_write": true,
 	"auto_memory": true, "task": true, "send_message": true, "spawn_session": true, "session_status": true,
-	"exit_plan_mode": true, "enter_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
+	"exit_plan_mode": true, "enter_plan_mode": true, "enter_worktree": true, "exit_worktree": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
 	mcpToolName: true, resourcesName: true, lspToolName: true,
-	"task_create": true, "task_get": true, "task_list": true, "task_update": true,
+	"task_create": true, "task_get": true, "task_list": true, "task_update": true, "reminder": true,
 }
 
 // buildTools registers the standard tool set for a run.
@@ -326,6 +328,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	if cfg.Team != nil {
 		e.registerTeam(r, cfg, ws)
 	}
+	if cfg.Remind != nil {
+		r.register(reminderTool(cfg))
+	}
 	if cfg.AutoMemory != nil {
 		r.register(e.autoMemoryTool(cfg))
 	}
@@ -345,6 +350,11 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		if !isSubagent(cfg) || cfg.Fork != nil { // a copy has its conversation's tools, for the cache
 			r.register(e.enterPlanModeTool(cfg))
 		}
+	}
+	if cfg.Worktrees != nil && (!isSubagent(cfg) || cfg.Fork != nil) {
+		enter, exit := e.worktreeTools(cfg, ws)
+		r.register(enter)
+		r.register(exit)
 	}
 	if !cfg.NoWeb {
 		// ONLYBASH_DISABLE_WEB_FETCH is Claude Code's

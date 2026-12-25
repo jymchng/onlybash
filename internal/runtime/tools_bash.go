@@ -95,6 +95,7 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			req.ReadOnly = readOnly
 			watch := cfg.watchFiles(args.Command)
 			r := e.runCommand(ctx, cfg, ws, req, args.Description, notify)
+			linkPR(ctx, cfg, ws, args.Command, &r)
 			if watch != nil && !req.Background && ctx.Err() == nil {
 				noteDiagnostics(ctx, watch, &r)
 			}

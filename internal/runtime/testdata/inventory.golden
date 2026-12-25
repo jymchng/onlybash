@@ -11,13 +11,16 @@ built-in names:
   bash
   edit
   enter_plan_mode
+  enter_worktree
   exit_plan_mode
+  exit_worktree
   finish
   kill_shell
   lsp
   mcp
   mcp_resources
   read
+  reminder
   send_message
   session_status
   shell_output

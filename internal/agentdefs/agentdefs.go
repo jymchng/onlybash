@@ -74,11 +74,7 @@ func PluginRoots(list []*plugins.Plugin) []Root {
 		var vars []string
 		for _, a := range p.Agents {
 			r.Files = append(r.Files, filepath.FromSlash(a.Path))
-			if vars == nil {
-				for k, v := range a.Vars {
-					vars = append(vars, "${"+k+"}", v)
-				}
-			}
+			vars = a.Vars
 		}
 		if len(r.Files) > 0 {
 			r.Expand = strings.NewReplacer(vars...)
@@ -562,12 +558,18 @@ var aliases = map[string][]string{
 	"todowrite":       {"todo_write"},
 	"agent":           {"task"},
 	"taskcreate":      {"task_create"},
+	"croncreate":      {"reminder"},
+	"crondelete":      {"reminder"},
+	"cronlist":        {"reminder"},
+	"schedulewakeup":  {"reminder"},
 	"taskget":         {"task_get"},
 	"tasklist":        {"task_list"},
 	"taskupdate":      {"task_update"},
 	"askuserquestion": {"ask_user_question"},
 	"exitplanmode":    {"exit_plan_mode"},
 	"enterplanmode":   {"enter_plan_mode"},
+	"enterworktree":   {"enter_worktree"},
+	"exitworktree":    {"exit_worktree"},
 	"bashoutput":      {"shell_output"},
 	"taskoutput":      {"shell_output"},
 	"killshell":       {"kill_shell"},

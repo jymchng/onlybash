@@ -41,6 +41,16 @@ type Server struct {
 	NoDiagnostics bool
 	NoRestart     bool
 	MaxRestarts   *int
+
+	Secrets []string // values in it that nobody is to see
+}
+
+// Hide takes the secrets out of a text for the model.
+func (s *Server) Hide(text string) string {
+	for _, x := range s.Secrets {
+		text = strings.ReplaceAll(text, x, "***")
+	}
+	return text
 }
 
 // Parse reads one entry of .lsp.json. A key that is not known is an error,

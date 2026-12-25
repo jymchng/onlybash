@@ -1,0 +1,34 @@
+[38;5;205m[48;5;236m❯ [39m/reload-plugins [49m
+[38;5;245m  ⎿  Reloaded: 2 plugins, 2 on. Changes count from the next prompt.[39m
+     [38;5;245mNothing changed.[39m
+
+[38;5;205m[48;5;236m❯ [39m/reload-plugins [49m
+[38;5;245m  ⎿  Reloaded: 2 plugins, 1 on. Changes count from the next prompt.[39m
+     [38;5;245m  base@acme switched off[39m
+     [38;5;245m  tools@acme has other option values[39m
+     [38;5;245m⚠ tools@acme: it needs base@acme ^1.2, which is not on[39m
+
+[38;5;205m[48;5;236m❯ [39m/theme [49m
+[38;5;245m  ⎿  Themes (choose one with /theme <name>):[39m
+     [38;5;245m  auto              Follows your terminal's background[39m
+     [38;5;245m✔ dark              Dark mode[39m
+     [38;5;245m  light             Light mode[39m
+     [38;5;245m  dark-daltonized   Dark mode (colorblind-friendly)[39m
+     [38;5;245m  light-daltonized  Light mode (colorblind-friendly)[39m
+     [38;5;245m  dark-ansi         Dark mode (ANSI colors only)[39m
+     [38;5;245m  light-ansi        Light mode (ANSI colors only)[39m
+     [38;5;245m  custom:tools:night tools:night[39m
+
+[38;5;205m[48;5;236m❯ [39m/output-style [49m
+[38;5;245m  ⎿  Output styles (choose one with /output-style <name>):[39m
+     [38;5;245m✔ default · Short, direct answers for software engineering[39m
+     [38;5;245m  Proactive · Starts at once and decides routine questions itself[39m
+     [38;5;245m  Concise · Leads with the result, without preamble or recap[39m
+     [38;5;245m  Explanatory · Adds short insights on why the code is as it is[39m
+     [38;5;245m  Learning · Explains, and leaves small pieces of code for you to write[39m
+     [38;5;245m  tools:table · Answers as a table[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

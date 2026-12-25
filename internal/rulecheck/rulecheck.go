@@ -24,12 +24,14 @@ var ruleNames = map[string]string{
 	"exit_plan_mode": "exit_plan_mode", "enter_plan_mode": "enter_plan_mode", "shell_output": "shell_output", "kill_shell": "kill_shell",
 	"ask_user_question": "ask_user_question", "finish": "finish", "structured_output": "structured_output",
 	"task_create": "task_create", "task_get": "task_get", "task_list": "task_list", "task_update": "task_update",
+	"reminder": "reminder", "croncreate": "reminder", "crondelete": "reminder", "cronlist": "reminder", "schedulewakeup": "reminder",
 	"mcp": "mcp", "cd": "Cd", "mcp_resources": "mcp_resources", "bash_unsandboxed": "BashUnsandboxed",
 	// Claude Code's names.
 	"webfetch": "WebFetch", "websearch": "WebSearch", "todowrite": "TodoWrite", "bashunsandboxed": "BashUnsandboxed",
 	"taskcreate": "task_create", "taskget": "task_get", "tasklist": "task_list", "taskupdate": "task_update",
 	"agent": "Task", "bashoutput": "shell_output", "killshell": "kill_shell",
 	"askuserquestion": "ask_user_question", "exitplanmode": "exit_plan_mode", "enterplanmode": "enter_plan_mode",
+	"enter_worktree": "enter_worktree", "exit_worktree": "exit_worktree", "enterworktree": "enter_worktree", "exitworktree": "exit_worktree",
 }
 
 // checked are the tools whose calls are compared with the rules. A deny rule
@@ -47,10 +49,9 @@ var claudeNames = map[string]string{
 // rule for one is right there and harmless here.
 var claudeOnly = []string{
 	"grep", "glob", "ls", "notebookedit", "notebookread", "slashcommand", "toolsearch", "lsp", "monitor",
-	"enterworktree", "exitworktree",
-	"croncreate", "crondelete", "cronlist", "teamcreate", "teamdelete", "powershell",
+	"teamcreate", "teamdelete", "powershell",
 	"listmcpresources", "readmcpresource", "listmcpresourcestool", "readmcpresourcetool", "mcpsearch",
-	"structuredoutput", "schedulewakeup", "pushnotification", "remotetrigger", "sendusermessage", "sendfile",
+	"structuredoutput", "pushnotification", "remotetrigger", "sendusermessage", "sendfile",
 	"computer", "workflow", "artifact", "todoread", "brief", "config", "repl", "sleep",
 }
 

@@ -141,7 +141,7 @@ func (w *Watch) Check(ctx context.Context) (r Report) {
 				}
 				continue
 			}
-			w.report(&r, &out, path, c.said(path).list)
+			w.report(&r, &out, srv, path, c.said(path).list)
 		}
 	}
 	if more := r.Issues - perCheck; more > 0 {
@@ -214,7 +214,7 @@ func (w *Watch) ask(ctx context.Context, srv *Server, paths []string) (*conn, ma
 }
 
 // report adds what was not wrong in the file before, errors first.
-func (w *Watch) report(r *Report, out *strings.Builder, path string, list []diagnostic) {
+func (w *Watch) report(r *Report, out *strings.Builder, srv *Server, path string, list []diagnostic) {
 	list = slices.DeleteFunc(slices.Clone(list), func(d diagnostic) bool { return d.Severity > 2 })
 	slices.SortStableFunc(list, func(a, b diagnostic) int { return cmp.Compare(a.Severity, b.Severity) })
 	name := path
@@ -223,7 +223,7 @@ func (w *Watch) report(r *Report, out *strings.Builder, path string, list []diag
 	}
 	known, fresh := map[string]bool{}, 0
 	for _, d := range list {
-		message := short(strings.ReplaceAll(d.Message, "\n", " "))
+		message := srv.Hide(short(strings.ReplaceAll(d.Message, "\n", " ")))
 		known[message] = true
 		if w.told[path][message] {
 			continue

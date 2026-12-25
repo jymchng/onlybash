@@ -1,0 +1,30 @@
+     /data/workspace/wt/tmp-p20/r21-60/proj/.onlybash/worktr
+     ees/try, so nothing was d…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"This conversation works in the
+  worktree
+  /data/workspace/wt/tmp-p20/r21-60/proj/.onlybash/worktrees
+  /try, so nothing was done in the main checkout
+  (/data/workspace/wt/tmp-p20/r21-60/proj). Wor
+
+✻ Noodled for 0s · 240 tokens
+
+❯ exit_worktree: {"action":"remove"}
+
+● ExitWorktree
+────────────────────────────────────────────────────────────
+  Worktree
+
+  Remove the worktree
+  /data/workspace/wt/tmp-p20/r21-60/proj/.onlybash/worktre
+  es/try?
+
+  It has 1 changed file(s) not committed. They are lost,
+  with everything else in the folder.
+
+  ❯ 1. Yes
+    2. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+
