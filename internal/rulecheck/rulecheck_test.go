@@ -64,7 +64,7 @@ func TestExplain(t *testing.T) {
 	t.Parallel()
 	for rule, want := range map[string]string{
 		"Grep": "does not have", "Edit": "use Edit(**)", "Write(*)": "use Edit(**)", "Read": "use Read(**)",
-		"Bash(command:rm *)": "Use a rule like Bash(rm *)", "Agent(model:opus)": "a parameter that rules do not match",
+		"Bash(command:rm *)": "Use a rule like Bash(rm *)", "Agent(run_in_background:true)": "a parameter that rules do not match",
 		"WebFetch(url:x)": "WebFetch(domain:host)", "TodoWrite(x)": "does not compare", "Bahs": "matches no tool",
 	} {
 		if got := Explain("deny", rule); !strings.Contains(got, want) || !strings.Contains(got, "it refuses nothing") {
@@ -80,7 +80,7 @@ func TestExplain(t *testing.T) {
 		t.Errorf("ask TodoWrite: %q", got)
 	}
 	for _, rule := range []string{"Bash", "Bash(rm *)", "Bash(npm:*)", "Bash(run_in_background:true)", "Edit(**)", "Read(./.env)", "Skill", "Skill(deploy)",
-		"Skill(plug:deploy)", "Agent", "Agent(Explore)", "Agent(isolation:worktree)", "WebFetch(domain:x.org)", "mcp__gh__get(repo:x)", "*", "TodoWrite"} {
+		"Skill(plug:deploy)", "Agent", "Agent(Explore)", "Agent(isolation:worktree)", "Agent(model:opus)", "WebFetch(domain:x.org)", "mcp__gh__get(repo:x)", "*", "TodoWrite"} {
 		if got := Explain("deny", rule); got != "" {
 			t.Errorf("deny %s: %q", rule, got)
 		}

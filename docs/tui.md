@@ -27,7 +27,7 @@ first 15 are offered, in its order. It has five seconds, and one runs at a time.
 `/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
 and, when already on, shows the latest plan the agent proposed. `/color`
 colours the prompt bar for this session. `/tasks` lists background shells
-and subagents. `/reload-skills` refetches skills. `/doctor` runs
+and subagents with their model. `/reload-skills` refetches skills. `/doctor` runs
 `onlybash doctor` and prints its report under the command, without a model. `/doctor fix`
 has the agent go through what it found: it shows each change and asks about it, one question
 for one change. Sign-ins, keys and restarts it leaves to you.

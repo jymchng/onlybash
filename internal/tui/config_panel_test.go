@@ -149,11 +149,11 @@ func TestTasksPanel(t *testing.T) {
 	}
 	m.subagents = []subagentEntry{
 		{TaskID: "t1", SessionID: "s1", Name: "scout", Brief: "look around", State: core.TaskCompleted},
-		{TaskID: "t2", SessionID: "s2", Name: "fixer", Brief: "repair it", State: core.TaskRunning},
+		{TaskID: "t2", SessionID: "s2", Name: "fixer", Brief: "repair it", Model: "small-1", State: core.TaskRunning},
 		{TaskID: "t3", Script: true, Name: "of a workflow", State: core.TaskRunning},
 	}
 	v := view()
-	for _, want := range []string{"2 background tasks", "❯ ● sleep 100", "shell · running", "fixer: repair it", "agent · running", "Earlier in this session (2)", "x to stop"} {
+	for _, want := range []string{"2 background tasks", "❯ ● sleep 100", "shell · running", "fixer: repair it", "agent · running · small-1", "Earlier in this session (2)", "x to stop"} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("no %q in\n%s", want, v)
 		}

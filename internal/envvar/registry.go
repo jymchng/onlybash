@@ -49,6 +49,16 @@ const EffortLevel = "ONLYBASH_EFFORT_LEVEL"
 // names one.
 const SubagentEffort = "ONLYBASH_SUBAGENT_EFFORT"
 
+// SubagentModel is the model of subagents for which nothing else names one;
+// SubagentModelForce puts it, or the conversation's, before what does.
+const (
+	SubagentModel      = "ONLYBASH_SUBAGENT_MODEL"
+	SubagentModelForce = "ONLYBASH_SUBAGENT_MODEL_FORCE"
+)
+
+// MaxSubagents is how many subagents of a conversation may run at once.
+const MaxSubagents = "ONLYBASH_MAX_CONCURRENT_SUBAGENTS"
+
 // NoExplorePlan turns off the subagents Explore and Plan.
 const NoExplorePlan = "ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS"
 
@@ -155,8 +165,10 @@ var Vars = []Var{
 	// Agents.
 	{"ONLYBASH_MAX_TURNS", "CLAUDE_CODE_MAX_TURNS", "cap on model turns per task"},
 	{"ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH", "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "subagent nesting allowed (default 4)"},
+	{MaxSubagents, "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS", "how many [subagents](agents.md#how-many-at-once) of one conversation may run at once (default 64, with 4 GB of memory or less 32); workflows and teammates do not count"},
 	{"ONLYBASH_EXPERIMENTAL_AGENT_TEAMS", "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS", "agent teams: a conversation and its agents share one task list (default off)"},
-	{"ONLYBASH_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "model for new subagents (default: the parent's), except the built-in Explore and Plan"},
+	{SubagentModel, "CLAUDE_CODE_SUBAGENT_MODEL", "model for subagents when neither the call nor the agent file [names one](agents.md#model) (default: the parent's), except the built-in Explore and Plan"},
+	{SubagentModelForce, "CLAUDE_CODE_SUBAGENT_MODEL_FORCE", "`1` runs every subagent, teammate and workflow agent on `ONLYBASH_SUBAGENT_MODEL`, or without it on the conversation's model, whatever the call or the file names"},
 	{SubagentEffort, "CLAUDE_CODE_SUBAGENT_EFFORT", "reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh` or `max` (default: the conversation's, on the same model)"},
 	{NoExplorePlan, "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS", "set to 1 to remove the built-in [subagents](agents.md#built-in) Explore and Plan"},
 
@@ -304,7 +316,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_WEB_SEARCH":             "web searches are not capped per session",
 	"CLAUDE_CODE_WEBFETCH_DEADLINE_MS":   "web_fetch has a fixed 30 s timeout",
 	"CLAUDE_CODE_WEBFETCH_SILENCE_MS":    "web_fetch has a fixed 30 s timeout",
-	"CLAUDE_CODE_MAX_CONCURRENT":         "subagents are not capped",
 	"CLAUDE_CODE_MAX_SUBAGENTS":          "removed in Claude Code",
 	"CLAUDE_CODE_MAX_MCP_DESCRIPTION":    "MCP descriptions are sent whole",
 	"CLAUDE_CODE_FILE_READ_MAX":          "the read tool is capped by the run's max_tool_output",
@@ -319,7 +330,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_SKIP_PROMPT_HISTORY":    "use --no-session-persistence with -p, or the setting cleanupPeriodDays",
 	"CLAUDE_CODE_GOAL_CHECKIN":           "/goal checks after every turn",
 	"CLAUDE_CODE_AUTO_MODE":              "the judge of auto mode is a model of your provider",
-	"CLAUDE_CODE_SUBAGENT_MODEL_FORCE":   "see ONLYBASH_SUBAGENT_MODEL",
 	"CLAUDE_CODE_SUBAGENT_PROMPT_CACHE":  "one cache lifetime for all requests",
 	"CLAUDE_CODE_EMIT_SESSION_STATE":     "Agent SDK behaviour",
 	"CLAUDE_CODE_STARTUP_FAILURE":        "Agent SDK behaviour",

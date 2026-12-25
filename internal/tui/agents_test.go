@@ -1061,7 +1061,9 @@ func TestChatHubSessionOpensAsOwnConversation(t *testing.T) {
 // `› From main` with the `main` row, so the fix does not over-broaden.
 func TestPanelSubagentStillFromMain(t *testing.T) {
 	t.Parallel()
-	m := agentModel(running("t1", "alpha", "a"))
+	e := running("t1", "alpha", "a")
+	e.Model = "small-1"
+	m := agentModel(e)
 	m.width, m.height = 100, 40
 	m = update(t, m, keyMsg("down"), keyMsg("down"), keyMsg("enter"))
 	if m.viewKey != "t1" {
@@ -1070,8 +1072,8 @@ func TestPanelSubagentStillFromMain(t *testing.T) {
 	if e := m.viewedEntry(); e == nil || e.HubSession {
 		t.Fatalf("subagent wrongly marked HubSession: %+v", e)
 	}
-	if got := strings.SplitN(m.agentViewBody(m.width), "\n", 2)[0]; !strings.HasPrefix(got, "› From main") {
-		t.Fatalf("origin = %q, want › From main", got)
+	if got := strings.SplitN(m.agentViewBody(m.width), "\n", 2)[0]; stripANSI(got) != "› From main · small-1" {
+		t.Fatalf("origin = %q, want › From main and the model", got)
 	}
 	rows := m.panelRows()
 	if len(rows) != 2 || rows[0].entry != -1 {
@@ -1269,5 +1271,19 @@ func TestPanelAgentColour(t *testing.T) {
 	name := coloured(agentColour("purple"), "").Render("◯ alpha")
 	if !strings.HasPrefix(lines[1], "  "+name) || !strings.Contains(name, "141") || strings.Contains(lines[2], "141") {
 		t.Errorf("%q\n%q", lines[1], lines[2])
+	}
+}
+
+// The model of a subagent comes with the event of its start, and with its task
+// for who opens the conversation later (card #425).
+func TestSubagentNamesItsModel(t *testing.T) {
+	t.Parallel()
+	m := agentModel()
+	m.applySubagentEvent(&core.Event{Type: "subagent.started", TaskID: "root", Data: map[string]any{"child_task_id": "c1", "model": "small-1"}})
+	if got := m.subagents[0].Model; got != "small-1" {
+		t.Errorf("from the event: %q", got)
+	}
+	if e := entryFromTask(&core.Task{ID: "c1", Metadata: map[string]string{"model": "small-1"}}, 0); e.Model != "small-1" {
+		t.Errorf("from the task: %q", e.Model)
 	}
 }

@@ -1616,6 +1616,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Emergency transcript input guard | `max_tokens / 4` bytes when `max_tokens` is set; disabled when unlimited |
 | `transcript` prune default | `32 KiB` |
 | Delegation depth | Default `4` (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`) |
+| Subagents at once | `64` for each conversation, `32` with 4 GB of memory or less (`ONLYBASH_MAX_CONCURRENT_SUBAGENTS`); without those of workflows and teammates |
 | Delegated child answer | `64 KiB` |
 | `ask_user_question` | At most 4 questions, 2–4 options each, 12-character headers |
 | `todo_write` list | At most 100 items |
@@ -1989,6 +1990,7 @@ call, in every conversation and its subagents:
 | `Skill(docs:pdf)`, `Skill(mcp__docs__*)` | a skill, or every skill, of the MCP server `docs` ([more](skills-and-mcp.md#skills-of-a-server)); a deny rule stops the typed command too |
 | `Agent(Explore)`, `Task(Explore)` | that subagent, by name in any case |
 | `Bash(run_in_background:true)`, `Agent(isolation:worktree)` | a call with that parameter; `*` in the value matches anything |
+| `Agent(model:opus)` | a subagent for which the call names the [model](agents.md#model) `opus`, in any case. As in Claude Code it does not match a full name such as `claude-opus-5-5` (write `Agent(model:*opus*)` for both), nor a model from an agent file or a variable |
 
 `Skill` and `Agent` alone are about every such call. A parameter the call leaves out
 does not match. As in Claude Code, what a tool's own pattern is about is not a
@@ -2001,8 +2003,7 @@ matches. An `ask` rule of this form asks about each such call. For a whole serve
 or a `*` in the tool's name the parameter is not read, and the rule is about every call. An `allow` rule with a
 parameter allows nothing.
 
-**Different from Claude Code.** Not supported: `Agent(model:opus)`, since a call
-names no model here. `/path` is always from
+**Different from Claude Code.** `/path` is always from
 the project, also in user settings. An `ask` rule for another tool that never needs
 approval (`TodoWrite`) does not ask, and is named as above. `WebFetch(domain:*.x.org)` covers `x.org` too. Other rules
 match as described in Claude Code's documentation of 2026-12-23; the full

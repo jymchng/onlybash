@@ -168,6 +168,8 @@ func (x *extensions) MainAgent(ctx context.Context, in *agentdefs.MainRequest) (
 	if want := strings.ToLower(file.Model); want != "" && want != "inherit" {
 		if m, p, problem := d.definitionModel(ctx, file, in.Model, in.Provider); problem == "" {
 			out.Model, out.Provider = m, p
+		} else {
+			out.Warnings = append(out.Warnings, problem)
 		}
 	}
 	want := file.PermissionMode

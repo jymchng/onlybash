@@ -127,7 +127,7 @@ var noTool = map[string]string{
 // works.
 var noParam = map[string]string{
 	"Bash command": "Bash(rm *)", "BashUnsandboxed command": "BashUnsandboxed(rm *)", "Read file_path": "Read(./path)", "Edit file_path": "Edit(./path)",
-	"Write file_path": "Edit(./path)", "WebFetch url": "WebFetch(domain:host)", "Task model": "", "Task run_in_background": "",
+	"Write file_path": "Edit(./path)", "WebFetch url": "WebFetch(domain:host)", "Task run_in_background": "",
 }
 
 // Explain is Check, and says also what a rule that is right in Claude Code

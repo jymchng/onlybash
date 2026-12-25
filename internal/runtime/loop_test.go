@@ -1100,7 +1100,7 @@ func TestDelegationOptionsReachDelegator(t *testing.T) {
 	t.Parallel()
 	run := newTestRun(t,
 		toolTurn(call("c1", "task", map[string]any{
-			"agent_id": "helper", "input": "subtask", "description": "Survey code", "wait": false,
+			"agent_id": "helper", "input": "subtask", "description": "Survey code", "wait": false, "model": "haiku",
 		})),
 		textTurn("done", model.Usage{}),
 	)
@@ -1126,7 +1126,7 @@ func TestDelegationOptionsReachDelegator(t *testing.T) {
 	}
 	select {
 	case opts := <-got:
-		if opts.Description != "Survey code" || !opts.Background {
+		if opts.Description != "Survey code" || !opts.Background || opts.Model != "haiku" || opts.Placed {
 			t.Fatalf("options = %+v", opts)
 		}
 	case <-time.After(5 * time.Second):
@@ -1159,6 +1159,58 @@ type delegatorFunc func(ctx context.Context, agentID, input string) (string, err
 
 func (f delegatorFunc) Delegate(ctx context.Context, agentID, input string) (string, error) {
 	return f(ctx, agentID, input)
+}
+
+// placing is a delegator with one place for a subagent.
+type placing struct {
+	delegatorFunc
+	free chan struct{}
+}
+
+func (p placing) Place(context.Context) (func(), error) {
+	select {
+	case <-p.free:
+		return func() { p.free <- struct{}{} }, nil
+	default:
+		return nil, errors.New("Concurrent subagent limit reached")
+	}
+}
+
+// A call for which there is no place is refused at once and starts nothing;
+// the place is free again when the agent has ended (card #425).
+func TestSubagentsOverTheLimit(t *testing.T) {
+	t.Parallel()
+	run := newTestRun(t,
+		toolTurn(
+			call("c1", "task", map[string]any{"agent_id": "a", "input": "one"}),
+			call("c2", "task", map[string]any{"agent_id": "b", "input": "two"}),
+		),
+		textTurn("done", model.Usage{}),
+	)
+	end := make(chan struct{})
+	p := placing{free: make(chan struct{}, 1)}
+	p.free <- struct{}{}
+	p.delegatorFunc = func(ctx context.Context, _, _ string) (string, error) {
+		if !runtime.DelegationOptionsFrom(ctx).Placed {
+			t.Error("the delegator is not told of the place")
+		}
+		<-end
+		return "answer", nil
+	}
+	run.engine.SetDelegator(p)
+	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+		t.Fatal(err)
+	}
+	res := strings.Join(toolResults(run.script.requests[1]), "\n")
+	if strings.Count(res, `"status":"dispatched"`) != 1 || strings.Count(res, "Concurrent subagent limit reached") != 1 {
+		t.Errorf("results: %s", res)
+	}
+	close(end)
+	select {
+	case <-p.free:
+	case <-time.After(10 * time.Second):
+		t.Error("the place was not given back")
+	}
 }
 
 // Two Agent (task) calls in one turn run at the same time: each child

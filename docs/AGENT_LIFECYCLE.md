@@ -129,6 +129,9 @@ it, and agents described in files, is in [agents.md](agents.md).
    carried on the per-run `delegator` and is immutable, so the cap survives the
    goroutine boundary each child run crosses; a delegator already at the cap
    refuses with `delegation depth limit (4) exceeded` before it starts anything.
+   **At once.** The `task` tool takes a place for each subagent of a conversation, nested ones
+   included, and refuses the call when all are taken: 64, or 32 with 4 GB of memory or less
+   (`ONLYBASH_MAX_CONCURRENT_SUBAGENTS`). Agents of workflows and teammates take none.
 6. **Cancellation.** A cancelled parent cancels its children. The exception is a
    person at the prompt who stops a turn: the subagents then go on.
 7. **What a child gets.** A session and a `transcript.json` of its own, the task's
