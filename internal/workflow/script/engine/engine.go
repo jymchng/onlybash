@@ -33,6 +33,7 @@ const maxCalls = 5000
 
 // Main runs the script that in brings first and returns the exit code.
 func Main(in io.Reader, out io.Writer) (code int) {
+	closeInherited()
 	debug.SetMaxStack(256 << 20)
 	e := &engine{out: bufio.NewWriter(out), orders: make(chan script.Order, script.MaxAgents+1), waiting: map[int]settle{}}
 	defer func() {

@@ -69,7 +69,7 @@ Measured on 2026-12-25, linux/amd64, Go 1.26.12, on e5e896df (19,509,410 B):
 | | Added |
 | --- | ---: |
 | goja as it is, with regexp2, sourcemap, pprof and x/text | 9,990,144 B |
-| the same with nothing inlined in them (used; now 28,790,946 B in all) | 9,125,888 B |
+| the same with nothing inlined in them (used; now 28,962,978 B in all) | 9,125,888 B |
 | a trial copy without reflect's `Method` | 6,828,032 B |
 | and without x/text's tables for sorting by language | 5,480,448 B |
 | a program of its own, packed with gzip | 3.5 MB |
