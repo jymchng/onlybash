@@ -11,6 +11,23 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.181] - 2026-12-25
+
+### Added
+- After a command that changed files, the agent is told the errors and warnings of a plugin's language server that are new. `"diagnostics": false` in the server's entry turns it off. (card #P23diag)
+- `opus`, `sonnet`, `haiku`, `fable`, `best`, `default` and `opusplan` work in `--model`, `/model`, the `model` setting and `ANTHROPIC_MODEL`. They stand for the newest such model that the provider lists; `opusplan` asks Opus in plan mode and Sonnet otherwise. (card #P25)
+- `ONLYBASH_DISABLE_1M_CONTEXT=1` counts every context window as 200,000 tokens at most. (card #P25)
+- A PNG or JPEG picture that is too large, such as a phone photo or a screenshot of a large display, is made smaller instead of refused, and a phone photo is turned upright. The agent is told how large it was. A GIF or WebP picture that is too large is still refused, with its size and the limit. (card #P29)
+- Pictures in the answer of an MCP tool, such as a screenshot, are shown to the model. (card #P29)
+
+### Changed
+- An allow rule now also covers its command behind `timeout`, `time`, `nice`, `nohup`, `stdbuf`, `command`, `builtin`, `noglob` or a harmless variable, as in Claude Code: `Bash(npm test *)` covers `timeout 30 npm test`. Behind `xargs` without options it does so only for programs that read. `Bash(npm run *)` is also `npm run` alone. `sudo`, `env` and `sh -c` are never looked past. (card #P26)
+- Automatic compaction starts 33,000 tokens before the window is full, as in Claude Code: at 367,000 tokens by default (until now 400,000) and at 967,000 with `/autocompact 1m`. A model's own window counts when it is smaller and its provider names it, Anthropic now included: at 167,000 for a model with 200,000. `/context` shows that window. Models that Anthropic lists as retired are not offered. (card #P25)
+
+### Fixed
+- A daemon that is killed just after the `task` tool said that a subagent was sent, and before it was stored, no longer loses it in silence: the next turn of the conversation is told that the subagent never started.
+- When the provider refuses a picture for its size, the picture is taken out and the turn goes on. (card #P29)
+
 ## [0.8.180] - 2026-12-25
 
 ### Added
