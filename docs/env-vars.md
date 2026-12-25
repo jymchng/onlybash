@@ -19,6 +19,11 @@ The environment wins over every settings file. Settings' `env` block sets
 variables too (for OnlyBash and every command its agents run), as in
 Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 
+Not in the table: `BRAVE_API_KEY` ([web search](web-tools.md)), the key variables of
+the other providers (`onlybash config providers`), `ONLYBASH_QUIET` (any value: no
+notes about the daemon and the network on stderr), and for the installer
+`ONLYBASH_VERSION` and `ONLYBASH_INSTALL_DIR`.
+
 ## Variables OnlyBash reads
 
 | OnlyBash | Claude Code | Meaning |
@@ -235,7 +240,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | ✅ `ONLYBASH_AUTO_COMPACT_WINDOW`: context window compaction works against, in tokens (400k, 1m …) |
 | `CLAUDE_CODE_AUTO_CONNECT_IDE` | — no IDE integration |
 | `CLAUDE_CODE_AUTO_MODE_MODEL` | ✅ `ONLYBASH_AUTO_MODE_MODEL`: full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
-| `CLAUDE_CODE_AUTO_MODE_SERVER` | — auto mode uses OnlyBash's own risk checks |
+| `CLAUDE_CODE_AUTO_MODE_SERVER` | — the judge of auto mode is a model of your provider |
 | `CLAUDE_CODE_AUTOMOUNT_ROOTS` | — Claude Code internals |
 | `CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS` | — Amazon Bedrock hosting is not offered |
 | `CLAUDE_CODE_BASH_EDIT_DIFF` | — terminal behaviour of Claude Code's own UI |
@@ -268,9 +273,9 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_BG_STABLE_PATH` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
-| `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS` | — use the setting disableBundledSkills |
 | `CLAUDE_CODE_DISABLE_CFC_PROMPT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
-| `CLAUDE_CODE_DISABLE_CLAUDE_MDS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_CLAUDE_MDS` | — use the setting claudeMdExcludes, or --safe-mode |
 | `CLAUDE_CODE_DISABLE_CRON` | ✅ `ONLYBASH_DISABLE_CRON`: set to 1 to turn off /loop and the tool reminder; reminders that are set do not come |
 | `CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_DEFERRED_TOOL_RESUME` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -342,7 +347,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_FORCE_STRIKETHROUGH` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_FORCE_SYNC_OUTPUT` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` | — terminal behaviour of Claude Code's own UI |
-| `CLAUDE_CODE_FORK_SUBAGENT` | — subagents start fresh |
+| `CLAUDE_CODE_FORK_SUBAGENT` | — subagents start fresh; /subtask gives one the conversation |
 | `CLAUDE_CODE_FORWARD_SUBAGENT_TEXT` | ✅ `ONLYBASH_FORWARD_SUBAGENT_TEXT`: `1` prints the messages of subagents with `-p --output-format stream-json`, as `--forward-subagent-text` |
 | `CLAUDE_CODE_FULL_SIGN_IN_LINK` | — claude.ai sign-in is not used |
 | `CLAUDE_CODE_GATEWAY_HINT_HEADERS` | — OnlyBash sends no gateway hint headers |
@@ -358,7 +363,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL` | — no IDE integration |
 | `CLAUDE_CODE_IDE_SKIP_VALID_CHECK` | — no IDE integration |
 | `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | — no idle compaction |
-| `CLAUDE_CODE_LOOP_KEEPALIVE` | — no /loop |
+| `CLAUDE_CODE_LOOP_KEEPALIVE` | — /loop runs while the conversation is open |
 | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | — subagents are not capped |
 | `CLAUDE_CODE_MAX_CONTEXT_TOKENS` | — the context bar measures against the auto-compact window (ONLYBASH_AUTO_COMPACT_WINDOW) |
 | `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` | — MCP descriptions are sent whole |
@@ -399,7 +404,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE` | — plugins live under ONLYBASH_HOME/plugins and update only when you ask (docs/plugins.md) |
 | `CLAUDE_CODE_PLUGIN_PREFER_HTTPS` | — plugins live under ONLYBASH_HOME/plugins and update only when you ask (docs/plugins.md) |
 | `CLAUDE_CODE_PLUGIN_SEED_DIR` | — plugins live under ONLYBASH_HOME/plugins and update only when you ask (docs/plugins.md) |
-| `CLAUDE_CODE_POWERSHELL_RESPECT_EXECUTION_POLICY` | — no PowerShell tool |
+| `CLAUDE_CODE_POWERSHELL_RESPECT_EXECUTION_POLICY` | — no PowerShell tool; a PowerShell hook runs with Bypass |
 | `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` | — Agent SDK behaviour |
 | `CLAUDE_CODE_PROCESS_WRAPPER` | — see ONLYBASH_SHELL_PREFIX |
 | `CLAUDE_CODE_PROJECT_DIR_NAME` | — sessions are kept under ONLYBASH_DATA_DIR |
@@ -436,11 +441,11 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SKIP_FOUNDRY_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_MANTLE_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_MODEL_ACCESS_MEMORY` | — cloud-provider and Claude-account checks OnlyBash does not make |
-| `CLAUDE_CODE_SKIP_PROMPT_HISTORY` | — transcripts are always kept |
+| `CLAUDE_CODE_SKIP_PROMPT_HISTORY` | — use --no-session-persistence with -p, or the setting cleanupPeriodDays |
 | `CLAUDE_CODE_SKIP_VERTEX_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_STARTUP_FAILURE_RESULTS` | — Agent SDK behaviour |
 | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | ✅ `ONLYBASH_STOP_HOOK_BLOCK_CAP`: how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50) |
-| `CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT` | — auto mode uses OnlyBash's own risk checks |
+| `CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT` | — dangerous removals always ask (docs/configuration.md) |
 | `CLAUDE_CODE_SUBAGENT_EFFORT` | — subagent settings OnlyBash does not have (see ONLYBASH_SUBAGENT_MODEL) |
 | `CLAUDE_CODE_SUBAGENT_HISTORY` | — subagent settings OnlyBash does not have (see ONLYBASH_SUBAGENT_MODEL) |
 | `CLAUDE_CODE_SUBAGENT_MODEL` | ✅ `ONLYBASH_SUBAGENT_MODEL`: model for new subagents (default: the parent's) |
@@ -453,7 +458,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SYNC_SKILLS_INSTALL_TIMEOUT_MS` | — claude.ai skills are not synced |
 | `CLAUDE_CODE_SYNC_SKILLS_WAIT_TIMEOUT_MS` | — claude.ai skills are not synced |
 | `CLAUDE_CODE_SYNTAX_HIGHLIGHT` | — terminal behaviour of Claude Code's own UI |
-| `CLAUDE_CODE_TASK_LIST_ID` | — no shared task lists |
+| `CLAUDE_CODE_TASK_LIST_ID` | — the list of an agent team belongs to its conversation |
 | `CLAUDE_CODE_TMPDIR` | — Go uses TMPDIR |
 | `CLAUDE_CODE_TMUX_TRUECOLOR` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_TOOL_MEMORY_CGROUP_EXCLUDE` | — use the docker executor's ONLYBASH_SANDBOX_MEMORY |
@@ -494,16 +499,16 @@ OnlyBash does with it.
 | `DISABLE_AUTO_COMPACT` | ✅ read as is: no automatic compaction (/compact still works) |
 | `DISABLE_COMPACT` | ✅ read as is: no compaction at all, /compact included |
 | `DISABLE_COST_WARNINGS` | ✅ read as is: no cost warnings (OnlyBash shows none; accepted) |
-| `DISABLE_DOCTOR_COMMAND` | — hides a Claude Code command OnlyBash does not have |
+| `DISABLE_DOCTOR_COMMAND` | — /doctor is always there |
 | `DISABLE_ERROR_REPORTING` | ✅ read as is: no error reporting (OnlyBash sends none; accepted) |
-| `DISABLE_EXTRA_USAGE_COMMAND` | — hides a Claude Code command OnlyBash does not have |
-| `DISABLE_FEEDBACK_COMMAND` | — hides a Claude Code command OnlyBash does not have |
-| `DISABLE_GROWTHBOOK` | — hides a Claude Code command OnlyBash does not have |
-| `DISABLE_INSTALLATION_CHECKS` | — hides a Claude Code command OnlyBash does not have |
-| `DISABLE_INSTALL_GITHUB_APP_COMMAND` | — hides a Claude Code command OnlyBash does not have |
-| `DISABLE_INTERLEAVED_THINKING` | — hides a Claude Code command OnlyBash does not have |
-| `DISABLE_LOGIN_COMMAND` | — hides a Claude Code command OnlyBash does not have |
-| `DISABLE_LOGOUT_COMMAND` | — hides a Claude Code command OnlyBash does not have |
+| `DISABLE_EXTRA_USAGE_COMMAND` | — switches off something OnlyBash does not have |
+| `DISABLE_FEEDBACK_COMMAND` | — switches off something OnlyBash does not have |
+| `DISABLE_GROWTHBOOK` | — switches off something OnlyBash does not have |
+| `DISABLE_INSTALLATION_CHECKS` | — switches off something OnlyBash does not have |
+| `DISABLE_INSTALL_GITHUB_APP_COMMAND` | — switches off something OnlyBash does not have |
+| `DISABLE_INTERLEAVED_THINKING` | — switches off something OnlyBash does not have |
+| `DISABLE_LOGIN_COMMAND` | — switches off something OnlyBash does not have |
+| `DISABLE_LOGOUT_COMMAND` | — switches off something OnlyBash does not have |
 | `DISABLE_PROMPT_CACHING` | ✅ read as is: send no prompt-caching hints |
 | `DISABLE_PROMPT_CACHING_FABLE` | — per Claude model family; use DISABLE_PROMPT_CACHING |
 | `DISABLE_PROMPT_CACHING_HAIKU` | — per Claude model family; use DISABLE_PROMPT_CACHING |
@@ -511,7 +516,7 @@ OnlyBash does with it.
 | `DISABLE_PROMPT_CACHING_SONNET` | — per Claude model family; use DISABLE_PROMPT_CACHING |
 | `DISABLE_TELEMETRY` | ✅ read as is: no telemetry (OnlyBash sends none; accepted) |
 | `DISABLE_UPDATES` | ✅ read as is: onlybash update refuses to install (--check still works) |
-| `DISABLE_UPGRADE_COMMAND` | — hides a Claude Code command OnlyBash does not have |
+| `DISABLE_UPGRADE_COMMAND` | — switches off something OnlyBash does not have |
 | `DO_NOT_TRACK` | ✅ read as is: same as DISABLE_TELEMETRY |
 | `ENABLE_BETA_TRACING_DETAILED` | — OnlyBash has no OpenTelemetry export |
 | `ENABLE_CLAUDEAI_MCP_SERVERS` | — claude.ai connectors are not used |
@@ -566,7 +571,7 @@ OnlyBash does with it.
 | `OTEL_RESOURCE_ATTRIBUTES` | — OnlyBash has no OpenTelemetry export |
 | `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — OnlyBash has no OpenTelemetry export |
 | `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — OnlyBash has no OpenTelemetry export |
-| `SLASH_COMMAND_TOOL_CHAR_BUDGET` | — skills are listed whole |
+| `SLASH_COMMAND_TOOL_CHAR_BUDGET` | — the list of skills has a fixed limit of 16,000 characters |
 | `TASK_MAX_OUTPUT_LENGTH` | — removed in Claude Code |
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |

@@ -240,7 +240,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `SessionEnd`, `StopFailure` | same | four error names never come ([Hooks](configuration.md#hooks)) |
 | `Notification` | partly | four of the fourteen kinds; the others belong to things OnlyBash does not have |
 | `SubagentStart`, `PostCompact`, `PermissionDenied`, `UserPromptExpansion` | same | `internal/hooks/more_events_test.go`, `internal/runtime/more_hooks_test.go` |
-| `InstructionsLoaded` | partly | at the start only, not for rules for some paths (`internal/server/more_hooks_test.go`) |
+| `InstructionsLoaded` | partly | at the start and when a file loads later; not with `compact` (`internal/runtime/scoped_test.go`) |
 | `CwdChanged` | on purpose | never happens: every command starts in the project's folder; listed as unsupported with that reason |
 | `Setup` | partly | no `CLAUDE_ENV_FILE` (`internal/server/run_flags_test.go`) |
 | `PostToolBatch` | same | `internal/runtime/more_hooks_test.go` |
@@ -389,11 +389,11 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
-| folders, `SKILL.md`, `commands/*.md`, files beside it | partly | not in folders below the start folder ([Skills](skills-and-mcp.md#skills)) |
+| folders, `SKILL.md`, `commands/*.md`, files beside it | partly | folders below the start folder count from the first command that names a file there, without their `commands` ([Skills of folders below](skills-and-mcp.md#skills-of-folders-below), `internal/server/skills_below_test.go`) |
 | `name`, `description`, `argument-hint`, `allowed-tools`, `disable-model-invocation`, `user-invocable` | same | `internal/skills` |
 | `disallowed-tools` | missing | ignored in silence (run); card 393 |
 | `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` |
-| `paths` | partly | shown to the model with the description, not matched ([Skills](skills-and-mcp.md#skills)) |
+| `paths` | same | named with the first command that uses a matching file (`internal/runtime/scoped_test.go`) |
 | `context: fork`, `agent`, `background` | partly | no built-in `Explore`; a second use of a skill that still works does not wait ([A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent)) |
 | `hooks` | partly | after an approval; not of a plugin's skill ([Hooks](configuration.md#hooks)) |
 | `shell` | partly | bash runs the commands, as in Claude Code without its PowerShell tool |
@@ -424,7 +424,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `AGENTS.md` | partly | loaded besides `CLAUDE.md` (run); Claude Code reads it only when there is no `CLAUDE.md`, unless you choose both |
 | `@path` imports | same | [Importing files](configuration.md#importing-files) |
 | `.claude/rules` | same | run |
-| rules with `paths`, `CLAUDE.md` in folders below | partly | named in the prompt, and the model reads them when it needs them; opening a file does not load them ([Scoped instructions](configuration.md#scoped-instructions)) |
+| rules with `paths`, `CLAUDE.md` in folders below | same | they load with the first command that names a file they are for ([Scoped instructions](configuration.md#scoped-instructions), `internal/runtime/scoped_test.go`) |
 | an organisation's `CLAUDE.md` | same | beside the managed settings ([Project memory](configuration.md#project-memory)) |
 | auto memory | partly | one `MEMORY.md` for a project, no files by topic ([Learned notes](configuration.md#learned-notes)) |
 

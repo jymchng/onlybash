@@ -59,7 +59,7 @@ func (m *model) runCommandLine(text string) tea.Cmd {
 // lookUpCommand fetches the skills again before a name is called unknown:
 // they may not have arrived yet, or the skill is new on the disk.
 func (m *model) lookUpCommand(text string) tea.Cmd {
-	c, dir := m.opts.Client, projectDir(&m.opts)
+	c, dir, session := m.opts.Client, projectDir(&m.opts), m.sessionID
 	if c == nil {
 		m.reportUnknownCommand(text)
 		return nil
@@ -67,7 +67,7 @@ func (m *model) lookUpCommand(text string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		list, err := c.ListSkills(ctx, dir)
+		list, err := c.ListSkills(ctx, dir, session)
 		return commandLookedUpMsg{text: text, list: list, err: err}
 	}
 }

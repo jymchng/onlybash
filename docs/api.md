@@ -168,7 +168,7 @@ compactions and `web_fetch` answers included.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). |
+| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. |
 | `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`); connects each startable server. |
 | `POST` | `/v1/mcp/{server}/reconnect` | The same after connecting again to that server; `all`: to those not connected. |
@@ -238,7 +238,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
 | `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title. |
-| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). `skill_hooks` are the skills in use whose hooks run, and their `once` hooks that ran. `pull_requests` are the addresses of the last 20 pull requests its commands opened or worked on, the latest last. |
+| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). `skill_hooks` are the skills in use whose hooks run, and their `once` hooks that ran. `skill_folders` are the folders below the start folder whose skills it has. `pull_requests` are the addresses of the last 20 pull requests its commands opened or worked on, the latest last. |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; `model` names the model that wrote it; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too, and the hooks of the skills in use there go on in the copy. |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. With `"part": "from"` or `"up_to"` and `"prompt": n`, `"task_id"` (both as [`GET …/rewind`](#rewind) gives them) only the messages from that prompt on, or those before it; the others stay, and a rewind with `undo` and scope `summary` brings the summarised ones back. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
@@ -599,7 +599,7 @@ A run's task has the metadata `schedule_id`.
 
 A schedule with `reminder` was made by the model of the session `session_id`:
 `set`, or `wake` for the next turn of a `/loop` that sets its own pace. It runs only
-while the session is open, does not count among the 50, and is removed after its last
+while the session is open (`status_reason` says when it is not), does not count among the 50, and is removed after its last
 run. Its tasks also have the metadata `reminder`. No request can set the field.
 
 ## Approvals
@@ -985,6 +985,13 @@ to their width). For shell tools `tool.end` carries `summary` (the first
 stdout line, `(No output)`, or `Error: Exit code N`), `output` (up to 12
 further stdout lines), `stderr` (stderr lines, at least the first two) and
 `more` (lines left out).
+
+When a call names files that rules or instruction files of folders below are
+for, `output` ends with a line `Loaded <path>` for each file that loaded with
+it. Their text is in `project_instructions` of the tool result; the transcript
+entry records their paths in `instructions`. Skills that such a call makes known are in
+`project_skills` of the result; `output` then ends with `Skills: <names>` and `tool.end`
+has `"skills": true`: a client reads `GET /v1/skills` again.
 
 When a rule, a mode, a hook or the person did not let a call run, its
 `tool.end` has `refused`: what the model was told. `refused_by_hook` is `true`

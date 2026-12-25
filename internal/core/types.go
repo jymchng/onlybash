@@ -372,6 +372,9 @@ type Session struct {
 	// that ran, so that a restart does not end them. A copy of the
 	// conversation takes them over.
 	SkillHooks []string `json:"skill_hooks,omitempty"`
+	// SkillFolders are the folders below the start folder whose skills the
+	// conversation has, since it used a file there. A copy takes them over.
+	SkillFolders []string `json:"skill_folders,omitempty"`
 	// Worktree is the worktree the conversation went into and has not left.
 	Worktree *SessionWorktree `json:"worktree,omitempty"`
 	// PullRequests are the addresses of those the conversation opened or

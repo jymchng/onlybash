@@ -39,6 +39,8 @@ type extensions struct {
 	localProjects bool
 	// indexer finds projects' scoped instruction files (PRD-067).
 	indexer *memory.Indexer
+	// session finds a conversation.
+	session func(ctx context.Context, id string) (*core.Session, error)
 }
 
 func newExtensions(version string, localProjects bool) *extensions {
@@ -242,8 +244,16 @@ func (x *extensions) withPluginDirs(ctx context.Context, dir string, md map[stri
 }
 
 // Skills implements api.Extensions.
-func (x *extensions) Skills(_ context.Context, rawDir string) api.SkillList {
-	found, problems := x.skills(x.projectDir(rawDir), nil)
+func (x *extensions) Skills(ctx context.Context, rawDir, session string) api.SkillList {
+	dir := x.projectDir(rawDir)
+	found, problems := x.skills(dir, nil)
+	if session != "" && x.session != nil {
+		if s, err := x.session(ctx, session); err == nil && len(s.SkillFolders) > 0 {
+			if b := x.skillsBelow(dir, found, nil, s.SkillFolders); b != nil {
+				found, problems = append(found, b.all...), append(problems, b.problems...)
+			}
+		}
+	}
 	out := api.SkillList{Skills: found}
 	if out.Skills == nil {
 		out.Skills = []skills.Skill{}

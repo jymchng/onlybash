@@ -3,6 +3,8 @@ package store
 import (
 	"bufio"
 	"bytes"
+	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -76,6 +78,57 @@ func (m *Memory) loggedEvents(taskID string, logs []string, afterSeq int64) (eve
 	return events[i:], first, nil
 }
 
+// LoggedEvents implements LoggedEventStore. Nothing of an event is decoded
+// but what says whether it belongs in the answer.
+func (m *Memory) LoggedEvents(ctx context.Context, taskID string, afterSeq int64, limit int) (_ [][]byte, ok bool, err error) {
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
+	m.mu.RLock()
+	logs := slices.Clone(m.unloaded[taskID])
+	m.mu.RUnlock()
+	type event struct {
+		TaskID string `json:"task_id"`
+		Seq    int64  `json:"seq"`
+		Type   string `json:"type"`
+		line   []byte
+	}
+	var events []event
+	for _, log := range logs {
+		f, err := m.logs.log(log)
+		if err != nil {
+			return nil, false, err
+		}
+		f.mu.Lock()
+		if len(f.pending) > 0 {
+			f.mu.Unlock()
+			return nil, false, nil
+		}
+		lines, err := f.places.read(f.path, taskID)
+		f.mu.Unlock()
+		if err != nil {
+			return nil, false, err
+		}
+		for _, line := range lines {
+			ev := event{line: bytes.TrimSpace(line)}
+			if json.Unmarshal(line, &ev) == nil && ev.TaskID == taskID {
+				events = append(events, ev)
+			}
+		}
+	}
+	slices.SortStableFunc(events, func(a, b event) int { return cmp.Compare(a.Seq, b.Seq) })
+	if len(events) == 0 || events[0].Seq > 1 && afterSeq < events[0].Seq {
+		return nil, false, nil // ListEvents says that older ones are gone
+	}
+	out := make([][]byte, 0, len(events))
+	for _, ev := range events {
+		if ev.Type != "tool.output" && ev.Seq > afterSeq && (limit <= 0 || len(out) < limit) {
+			out = append(out, ev.line)
+		}
+	}
+	return out, true, nil
+}
+
 // taskEvents is Load for one task: with what a full disk has not taken yet.
 func (l *SessionLogs) taskEvents(sessionID, taskID string) ([]*core.Event, error) {
 	f, err := l.log(sessionID)
@@ -85,7 +138,15 @@ func (l *SessionLogs) taskEvents(sessionID, taskID string) ([]*core.Event, error
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.pending) == 0 {
-		return f.places.read(f.path, taskID)
+		lines, err := f.places.read(f.path, taskID)
+		var out []*core.Event
+		for _, line := range lines {
+			var ev core.Event
+			if json.Unmarshal(line, &ev) == nil && ev.TaskID == taskID {
+				out = append(out, &ev)
+			}
+		}
+		return out, err
 	}
 	events, err := f.eventsLocked()
 	return slices.DeleteFunc(events, func(e *core.Event) bool { return e.TaskID != taskID }), err
@@ -111,8 +172,8 @@ func (p *taskPlaces) moved(from int64) {
 
 var taskIDField = []byte(`"task_id":"`)
 
-// read is readEventFile for one task: the other lines are not decoded.
-func (p *taskPlaces) read(path, taskID string) ([]*core.Event, error) {
+// read returns the lines of a log that name the task; one may be another's.
+func (p *taskPlaces) read(path, taskID string) ([][]byte, error) {
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -148,14 +209,10 @@ func (p *taskPlaces) read(path, taskID string) ([]*core.Event, error) {
 		return nil, err
 	}
 	p.bytes += int64(n)
-	var out []*core.Event
+	var out [][]byte
 	for line := range bytes.Lines(data[:n]) {
-		if !bytes.Contains(line, id) {
-			continue
-		}
-		var ev core.Event
-		if json.Unmarshal(line, &ev) == nil && ev.TaskID == taskID {
-			out = append(out, &ev)
+		if bytes.Contains(line, id) {
+			out = append(out, line)
 		}
 	}
 	return out, nil

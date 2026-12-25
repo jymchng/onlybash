@@ -1,0 +1,30 @@
+
+[38;5;205m[48;5;236m❯ [39mrun: cat main.go [49m
+
+[38;5;205m● [39mBash[38;5;245m(cat main.go)[39m
+  [38;5;245m⎿ [39m [38;5;245mpackage main[39m
+     [38;5;245mSkills: go-style[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe tool said:
+  {"duration_ms":24,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"package
+  main\n","timed_out":false,"project_skills":"Skills for files that this call names. The skill tool
+  loads them from now on, like those in its list. Of two for the same work, take the one whose
+  folder has the files:\n- go-style: How Go code is written here. [for files: **/*.go]\n"}
+
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/apps/web:deploy [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: lls/deploy). Its instructions:
+
+  Run make -C apps/web deploy.
+
+[38;5;245m✻ Noodled for 0s · 120 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

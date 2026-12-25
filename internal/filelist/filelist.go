@@ -33,6 +33,13 @@ func Git(ctx context.Context, root string, pathspecs ...string) (files []string,
 	return files, true
 }
 
+// Ignored reports whether git leaves path, below root, out of the project.
+func Ignored(ctx context.Context, root, path string) bool {
+	cmd := exec.CommandContext(ctx, "git", "-C", root, "-c", "core.fsmonitor=false", "check-ignore", "-q", "--", path)
+	cmd.WaitDelay = time.Second
+	return cmd.Run() == nil
+}
+
 // Walk lists files under root outside git, skipping dot directories,
 // node_modules, vendor and what .gitignore files exclude. It stops after
 // maxFiles files, after maxEntries files and directories (0: no limit), or

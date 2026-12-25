@@ -128,6 +128,11 @@ type Config struct {
 	SkillUsed func(name string)
 	// Skills are the agent skills this run may load (see internal/skills).
 	Skills []skills.Skill
+	// SkillsBelow are those of the folders between the start folder and the
+	// file at path, which the conversation has from then on; for "" all that it
+	// has. SkillsDir is the folder that a skill's paths are relative to.
+	SkillsBelow func(ctx context.Context, path string) []skills.Skill
+	SkillsDir   string
 	// ProjectTrusted says that the person trusts the folder the project's
 	// skills came with; without it no command in them runs. NoSkillCommands
 	// (settings "disableSkillShellExecution") runs none in any skill.
@@ -142,6 +147,8 @@ type Config struct {
 	MemoryImports memory.Imports
 	// MemoryIndex lists scoped instruction files that are not loaded.
 	MemoryIndex memory.Index
+	// MemoryExcluded names the instruction files that the settings leave out.
+	MemoryExcluded func(path string) bool
 	// AutoMemory is the project notes document. Nil disables learned memory.
 	AutoMemory *memory.Notes
 	// Languages are the language servers for the lsp tool; nil without one.

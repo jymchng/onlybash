@@ -98,6 +98,8 @@ type toolResult struct {
 	refused bool
 	// found says for the person how much a language server found wrong.
 	found string
+	// instructions are the files added to the result (scoped.go).
+	instructions []string
 }
 
 func newResult() toolResult { return toolResult{Data: map[string]any{}} }

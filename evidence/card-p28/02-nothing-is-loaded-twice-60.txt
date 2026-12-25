@@ -1,0 +1,30 @@
+  structions for files that this call names. They count from
+  now on, like those in the system prompt:\n\n### Project
+  instructions
+  (\"/work/proj/.claude/rules/typesc
+  ript.md\")\n\nUse strict types in TypeScript.\n\n\n###
+  Project instructions
+  (\"/work/proj/web/CLAUDE.md\")\n\n
+  Write every page title in sentence case.\n\n"}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: cat web/page.ts web/admin/users.ts
+
+● Bash(cat web/page.ts web/admin/users.ts)
+  ⎿  export const title = "Rooms";
+     export const user = "none";
+Thought for 0s, ran 1 shell command
+
+● The tool said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"export const title =
+  \"Rooms\";\nexport const user =
+  \"none\";\n","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
