@@ -1,0 +1,30 @@
+[38;5;141m[48;5;236m❯ [39mrun: sleep 3 [49m
+
+[38;5;245m                                                                     2026-12-25 12:33 AM · standin-1
+[38;5;141m● [39mBash[38;5;245m(sleep 3)[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output)[39m
+
+[38;5;245m                                                                     2026-12-25 12:33 AM · standin-1
+[38;5;141m● [39mThe command said:
+  {"duration_ms":3003,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","time
+  d_out":false}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys[39m
+

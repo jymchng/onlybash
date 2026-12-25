@@ -192,7 +192,8 @@ func (m *model) presence(msg tea.Msg) (cmd tea.Cmd, done bool) {
 	case tea.FocusMsg:
 		m.notify.here()
 		m.notify.focus = focusHere
-		return nil, true
+		m.reloadTheme()
+		return m.askBackground(), true
 	case tea.BlurMsg:
 		m.notify.focus = focusAway
 		return nil, true

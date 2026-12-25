@@ -21,6 +21,8 @@ var flagSamples = map[string]string{
 	"theme": `"light"`, "statusLine": `{"type":"command","command":"echo x"}`, "preferredNotifChannel": `"terminal_bell"`,
 	"editorMode": `"vim"`, "vimInsertModeRemaps": `{"jj":"<Esc>"}`, "mcpServers": `{"s":{"command":"srv"}}`,
 	"axScreenReader": `true`, "prefersReducedMotion": `true`, "localModelDetection": `false`,
+	"spinnerVerbs": `{"mode":"replace","verbs":["Thinking"]}`, "spinnerTipsEnabled": `false`, "showTurnDuration": `false`, "timeFormat": `"24-hour"`,
+	"timeZone": `"UTC"`, "terminalProgressBarEnabled": `false`, "emojiCompletionEnabled": `false`, "syntaxHighlightingDisabled": `true`,
 
 	"permissions": `{"ask":["Bash(ls)"]}`, "sandbox": `{"mode":"read-only"}`, "sandboxNetwork": `false`,
 	"autoMode": `{"allow":["$defaults","Deploys to staging."]}`,
