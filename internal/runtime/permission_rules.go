@@ -218,7 +218,7 @@ type commandLine struct {
 
 func (c *commandLine) commands() []simpleCommand {
 	if !c.read {
-		c.read, c.cmds = true, readCommands(c.line)
+		c.read, c.cmds = true, commandsInside(c.line)
 	}
 	return c.cmds
 }
@@ -236,7 +236,11 @@ func (c *commandLine) matches(rule, tool string) bool {
 		}
 		return slices.ContainsFunc(c.commands(), func(cmd simpleCommand) bool {
 			prefix, bare := strings.CutSuffix(spec, " *") // "rm *" is also rm alone
-			return cmd.text != "" && (commandMatches(spec, cmd.text) || bare && cmd.text == prefix)
+			names := func(text string) bool {
+				return text != "" && (commandMatches(spec, text) || bare && text == prefix)
+			}
+			// \rm and "rm" are rm.
+			return names(cmd.text) || len(cmd.words) > 0 && cmd.words[0].quoted && names(joinWordTexts(cmd.words))
 		})
 	}
 	if !c.filesRead {

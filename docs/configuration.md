@@ -1589,7 +1589,17 @@ The `permissions` block is Claude Code's:
   commands in `$(…)`, backquotes, `(…)`, loops and conditions, and behind
   assignments, `timeout`, `time`, `nice`, `nohup`, `stdbuf`, `command`,
   `builtin`, `noglob` and `xargs` without options. `Bash(rm *)` is also `rm`
-  alone. Allow rules do not look that far, so such a command asks.
+  alone. They see what other programs run too: `sudo`, `doas`, `su -c`, `env`,
+  `exec`, `watch`, `setsid`, `ionice`, `flock`, `chrt`, `taskset`, `strace`,
+  `caffeinate`, `busybox`, `parallel`, `xargs` with options, `find` with `-exec`, `-execdir`, `-ok` or
+  `-okdir`, and a script written in the line for `sh -c` (`bash`, `zsh` …) or
+  `eval`, also one inside the other: `sudo env A=1 sh -c 'rm x'`. A hook's `if`
+  sees the same. Allow rules do not look that far, so such a command asks.
+  They do not see what is only known when it runs (`sh -c "$cmd"`,
+  `echo … | sh`, a script file), what a program does by itself (`find -delete`), a program
+  named by its path (`/bin/rm`), or what `npx`, `docker exec`, `ssh`, Python and the like start. Rules
+  stop what a model usually writes; they are no
+  [sandbox](#command-sandbox).
   **Files in commands.** The agent works on files with `bash`, so `Read(path)`
   and `Edit(path)` rules in `deny` and `ask` (and `Write(path)`, the same as
   `Edit` here) also apply to a command that names the file: see
@@ -1822,9 +1832,10 @@ not see:
 * a command that reaches the file without naming it: `grep -r KEY .`, `cat *`,
   `tar c .`, `git show HEAD:.env`, `git add -A`;
 * files named in an option (`--file=…`), or by a program not in the table: `python3
-  read.py`, `node`, `vim`, `curl -d @.env`, `make`, `find … -exec`, `env cat .env`,
+  read.py`, `node`, `vim`, `curl -d @.env`, `make`,
   `patch`;
-* scripts and strings that are run: `sh -c 'cat .env'`, `eval`, `./script.sh`.
+* files that another program hands on: `find .env -exec cat {} +`, `echo .env | xargs cat`;
+* scripts: `./script.sh`, `sh -c "$cmd"`.
 
 What a command must never reach belongs in the [command
 sandbox](#command-sandbox): `sandbox.denyRead` hides a file from every program and

@@ -80,7 +80,7 @@ var ruleTable = []ruleCase{
 	{"deny", "Bash(rm *)", "bash", "ls | xargs rm x", true, true},
 	{"deny", "Bash(rm *)", "bash", "command -v rm x", false, false},
 	{"deny", "Bash(rm *)", "bash", "/bin/rm x", false, false},
-	{"deny", "Bash(rm *)", "bash", "bash -c 'rm x'", false, false},
+	{"deny", "Bash(rm *)", "bash", "bash -c 'rm x'", false, true}, // Claude Code does not look into scripts
 	{"ask", "Bash(git clean *)", "bash", `echo "$(git clean -f)"`, true, true},
 	{"allow", "Bash(rm *)", "bash", "rm", true, false},
 	{"allow", "Bash(rm *)", "bash", "timeout 30 rm x", true, false},
@@ -123,7 +123,7 @@ var ruleTable = []ruleCase{
 	{"deny", "Read(./.env)", "bash", "grep -r KEY .", false, false},
 	{"deny", "Read(./.env)", "bash", "python3 -c 'open(\".env\")'", false, false},
 	{"deny", "Read(./.env)", "bash", "f=.env; cat $f", false, false},
-	{"deny", "Read(./.env)", "bash", "sh -c 'cat .env'", false, false},
+	{"deny", "Read(./.env)", "bash", "sh -c 'cat .env'", false, true},
 	{"deny", "Edit(./.env)", "bash", "echo x > .env", true, true},
 	{"deny", "Edit(./.env)", "bash", "echo x >> .env", true, true},
 	{"deny", "Edit(./.env)", "bash", "echo x >.env", true, true},
