@@ -276,7 +276,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `enabledMcpjsonServers`, `disabledMcpjsonServers`, `enableAllProjectMcpServers` | same | an approval ends when the server changes |
 | `enabledPlugins`, `extraKnownMarketplaces` | on purpose | a project only suggests (**repository**) |
 | `autoMemoryEnabled`, `autoMemoryDirectory`, `disableSkillShellExecution`, `preferredNotifChannel` | same | |
-| `statusLine` | partly | fewer fields, see [Keys and screen](#keys-and-screen) |
+| `statusLine` | same | [Status line](tui.md#status-line) |
 | restrictions that are only listed as ignored: `deniedModels`, `maxEffortLevel`, `enforceAvailableModels`, `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `strictKnownMarketplaces`, `blockedMarketplaces`, `strictPluginOnlyCustomization`, `disableBundledSkills`, `requiredMinimumVersion`, `requiredMaximumVersion` | missing | most of them run; card 393 |
 | `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | on purpose | a project's lists can only limit (`internal/hooks/http_test.go`) |
 | `attribution`, `includeCoAuthoredBy`, `includeGitInstructions` | missing | P18 |
@@ -419,7 +419,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
 | `keybindings.json` | partly | the contexts Global, Chat, Autocomplete and HistorySearch, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
-| status line: session, folder, model, version, cost, vim mode | partly | `internal/tui/statusline.go`; missing are `session_name`, `transcript_path`, `prompt_id`, `output_style`, `effort`, `agent`, `pr`, `worktree`, `prompt_cache`, `rate_limits`, and most documented names in `context_window` and `cost`; P16 |
+| status line | partly | no `rate_limits`, `agent`, GitLab merge requests or counts of cache misses; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
 | screen reader, reduced motion, colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
 | editor extensions | missing | P23 |
@@ -456,7 +456,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P11 | options and parts of plugins |
 | P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
-| P16 | status line fields, themes, screen settings |
+| P16 | themes, screen settings |
 | P17 | PDF files and notebooks |
 | P18 | small flags, settings and memory files |
 | P19 | bundled skills: `/simplify`, `/verify`, `/batch` and others |

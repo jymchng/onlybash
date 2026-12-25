@@ -1522,6 +1522,8 @@ type StatusLine struct {
 	Type    string `json:"type,omitempty"`
 	Command string `json:"command"`
 	Padding int    `json:"padding,omitempty"`
+	// RefreshInterval runs the command again every so many seconds, 1 or more.
+	RefreshInterval float64 `json:"refreshInterval,omitempty"`
 	// HideVimModeIndicator leaves "-- INSERT --" out of the footer, for a
 	// command that shows vim.mode itself.
 	HideVimModeIndicator bool `json:"hideVimModeIndicator,omitempty"`
