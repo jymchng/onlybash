@@ -208,6 +208,9 @@ type Config struct {
 	// sandbox's network switch does not govern them.
 	Web   *WebConfig
 	NoWeb bool
+	// ReviewChoices is the file with the level and limit typed for
+	// /code-review last; "" remembers nothing.
+	ReviewChoices string
 	// StateDir holds the run's artifact/ and memory/ folders when the
 	// workspace is the user's project (empty: inside the workspace).
 	StateDir string

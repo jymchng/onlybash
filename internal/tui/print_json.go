@@ -253,6 +253,9 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		case "budget.unpriced", "budget.warning", "storage.failed", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "review.scope":
+			if reused := ReviewReused(ev.Data); reused != "" {
+				fmt.Fprintln(termtext.Terminal(os.Stderr), reused)
+			}
 			if cut := ReviewCut(ev.Data); cut != "" {
 				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)
 			}

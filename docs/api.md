@@ -918,7 +918,8 @@ setting). It is sent once per run. Reasoning itself is never in an event.
 `review.scope` says what a `/code-review`, `/security-review` or `/simplify` looks at, before
 the model is asked: `command`, `what` (words for a person), `files` (in the
 diff), `untracked` (new files outside it), `diff_bytes`, `limit_bytes`, and
-`left_out` with up to five `left_out_names` for the files that did not fit. A
+`left_out` with up to five `left_out_names` for the files that did not fit. `rules` are the `REVIEW.md` files that count, read from the branch `rules_from`,
+and `rules_left_out` those that did not fit; `reused` is what counts from an earlier `/code-review`. A
 review without changes sends no such event: the task completes with a sentence
 as its output and no model call.
 

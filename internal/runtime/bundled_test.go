@@ -92,7 +92,7 @@ func (r reviewRepo) ask(cfg func(*runtime.Config), prompt string, off map[string
 }
 
 func TestBundledRequests(t *testing.T) {
-	r := reviewRepo{t, t.TempDir()}
+	r := reviewRepo{t: t, dir: t.TempDir()}
 	for cmd, has := range map[string][]string{
 		"/run":                              {"Start this project's app", "stop at the end what you started"},
 		"/run open the start page":          {"What to do in it: open the start page"},
@@ -114,7 +114,7 @@ func TestBundledRequests(t *testing.T) {
 	// The person's own skill with the name takes its place.
 	for _, name := range []string{"verify", "run", "simplify", "update-config", "fewer-permission-prompts"} {
 		dir := filepath.Join(t.TempDir(), name)
-		reviewRepo{t, dir}.write("SKILL.md", "---\nname: "+name+"\ndescription: Mine\n---\nMy own way.\n")
+		reviewRepo{t: t, dir: dir}.write("SKILL.md", "---\nname: "+name+"\ndescription: Mine\n---\nMy own way.\n")
 		own, err := skills.Load(dir)
 		if err != nil {
 			t.Fatal(err)
@@ -134,7 +134,7 @@ func (ruleFile) Save(string) error { return nil }
 // A rule covers exactly what ran, and nothing is offered that a rule may not
 // allow or that needs none.
 func TestFewerPermissionPrompts(t *testing.T) {
-	r := reviewRepo{t, t.TempDir()}
+	r := reviewRepo{t: t, dir: t.TempDir()}
 	calls := func(name string, bash ...string) string {
 		t.Helper()
 		var list []map[string]any

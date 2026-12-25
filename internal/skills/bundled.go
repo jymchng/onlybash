@@ -22,7 +22,7 @@ const (
 
 const (
 	reviewTarget = "[pr|branch|commit|range|path]"
-	reviewHint   = "[low|medium|high|xhigh|max] [--fix] [--comment] [--max-findings n|all] " + reviewTarget
+	reviewHint   = "[low|medium|high|xhigh|max] [--fix] [--comment] [--include-nits] [--include-pre-existing] [--max-findings n|all|default] [--stack] " + reviewTarget
 )
 
 var bundled = []Skill{
