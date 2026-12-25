@@ -619,6 +619,7 @@ are checked, then the token is stored as above.
 onlybash mcp add files npx -y @modelcontextprotocol/server-filesystem .   # local scope
 onlybash mcp add -s user -t http github https://api.githubcopilot.com/mcp/ -H "Authorization: Bearer \${GITHUB_TOKEN}"
 onlybash mcp add -s project -e API_KEY='${API_KEY}' db uvx my-db-server   # writes .mcp.json
+onlybash mcp add db -s user -- uvx my-db-server --read-only   # flags also after the name; after -- comes the command
 onlybash mcp add-json docs '{"type":"http","url":"https://docs.example/mcp"}'
 onlybash mcp list        # scope and live health of every server
 onlybash mcp get github  # configuration and tool names
