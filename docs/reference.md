@@ -314,6 +314,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `kill_shell` | `shell_id*` | Stop a background shell |
 | `transcript` | `action*` (`view`, `append`, `replace`, `prune`), `content`, `role`, `entries`, `max_bytes` | Read or change the run's working memory |
 | `todo_write` | `todos*` (1–100, each with `content*`, `status*`, `activeForm`) | Record or update the task list (the plan of record); the TUI shows it in place |
+| `task_create`, `task_get`, `task_list`, `task_update` | `subject*`, `description`, `blocked_by`; `task_id*`; none; `task_id*`, `status`, `owner`, `subject`, `description`, `blocked_by`, `unblock` | With [agent teams](agents.md#agent-teams) on, in place of `todo_write`: the task list shared with the subagents |
 | `auto_memory` | `content`, `version` | Read or save learned notes for this project |
 | `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation` | Start a subagent and get its answer |
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |

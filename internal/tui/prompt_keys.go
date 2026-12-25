@@ -208,7 +208,13 @@ func (m *model) escAgain(both bool) tea.Cmd {
 
 // todosShown reports whether the task list stands above the prompt.
 func (m *model) todosShown() bool {
-	return m.todosPinned || !m.todosHidden && m.viewKey == "" && m.animationVisible()
+	if m.todosPinned || m.todosHidden || m.viewKey != "" {
+		return m.todosPinned
+	}
+	// The list shared with the agents also stands between turns, while
+	// something in it is left to do.
+	done, total := m.todoCounts()
+	return m.animationVisible() || m.teamList && done < total
 }
 
 func (m *model) todoBlock() string {

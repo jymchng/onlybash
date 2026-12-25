@@ -80,6 +80,7 @@ func (s *Server) NewExecutor() *Executor {
 		endDue:       map[string]*sessionEnd{},
 		ended:        map[string]*sessionEnd{},
 	}
+	e.usedSkills.Load, e.usedSkills.Save = e.loadSkillHooks, e.saveSkillHooks
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
 }
@@ -409,6 +410,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		s.modes.In(session.ID, settingsDir(task))
 		if task.Metadata[SessionStartKey] != "" {
 			e.sessionContinues(session.ID)
+			e.resumesWithoutSkills(task, session.ID)
 		}
 	}
 	if depth == 0 && task.Metadata["no_session_persistence"] == "true" && e.onlyTask(ctx, session.ID, task.ID) {
@@ -615,6 +617,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
+		Team:              e.teamFor(conversation, session, agent),
 		Messenger:         &messenger{exec: e, task: task, session: session},
 		Spawner:           e.spawnerFor(task, session, on),
 		ControlSocket:     s.ctl.ensure(session.ID),

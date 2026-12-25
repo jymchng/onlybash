@@ -1,0 +1,29 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo
+
+❯ Split the parser work and start an agent on the first task.
+
+● Used 3 tools (ctrl+o to expand)
+  ⎿  TaskCreate
+
+● Agent(Design it)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent, used 3 tools · 0/3 todos
+
+● Started.
+
+✻ Brewed for 0s · 1.7k tokens
+▸ 1. Design the parser (explorer-a868)
+□ 2. Test the parser · waits for 1
+□ 3. Release · waits for 1, 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

@@ -308,7 +308,9 @@ the item's `activeForm`), `□` pending — with `… +N more` past six rows
 (keeping the in-progress item in view). The turn summary line gains
 `· 3/7 todos` when a list exists. The list is working memory, carried into
 the next turn's system prompt and the session's `todo.json`, never part of
-the transcript.
+the transcript. With [agent teams](agents.md#agent-teams) on, the list shared
+with the subagents stands here instead: `▸ 2. Test the parser (explorer-3f9a)`,
+`□ 3. Release · waits for 1, 2`. It stays between turns until all is completed.
 
 **Agent rows.** `● Agent(<description>)` is drawn from the session's
 `subagent.*` events, so it changes in place: `⎿  Initializing…`, then the
@@ -514,7 +516,7 @@ fallback, no box drawing).
 | `Ctrl+F` | Search the conversation: type to filter case-insensitively, `enter` jumps to the first match from the top of the screen, `n`/`N` (or `ctrl+n`/`ctrl+p`) walk the matches, `esc` closes and restores the view. See [Searching the transcript](#searching-the-transcript). |
 | `Ctrl+O` | Open and close the [transcript view](#transcript-view). |
 | `Ctrl+X A` | View the most recently spawned subagent. |
-| `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs. |
+| `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs, and a list shared with subagents also between turns while something in it is left. |
 | `Alt+P` | Open the model picker (`/model`); your draft stays. |
 | `Alt+T` | Turn the model's thinking off or on for this session. `t` on the Config tab of `/config` does the same. A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
 | `Shift+↑` / `Shift+↓`, or `Ctrl+X` then `=` / `-` | The next higher or lower effort level that the model takes, for this session. `/effort` keeps one for later sessions too. |
