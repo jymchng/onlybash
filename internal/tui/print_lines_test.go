@@ -38,6 +38,7 @@ func TestPrintLinesGolden(t *testing.T) {
 	call := func(id, args string) core.Event {
 		return core.Event{Type: "tool.start", Data: map[string]any{"tool_call_id": id, "tool": "bash", "arguments": args}}
 	}
+	window := func(r map[string]any) map[string]any { r["context_window"] = 200000; return r }
 	used := func(extra map[string]any) map[string]any {
 		data := map[string]any{"turn": 2, "elapsed_ms": 900, "api_ms": 700, "input_tokens": 100, "output_tokens": 20, "cache_read_tokens": 40, "cache_write_tokens": 5, "cost_usd": 0.5}
 		for k, v := range extra {
@@ -59,7 +60,8 @@ func TestPrintLinesGolden(t *testing.T) {
 			core.Event{Type: "tool.end", Data: map[string]any{"tool_call_id": "c2", "is_error": true, "summary": "refused", "refused": "A PreToolUse hook refused this call.", "refused_by_hook": true}},
 			core.Event{Type: "model.delta", Data: map[string]any{"text": "Not done.", "turn": 2}},
 			core.Event{Type: "task.completed", Data: used(map[string]any{"output": "Not done.", "stop_reason": "end_turn",
-				"model_usage": []any{row("big-1", 100, 20, 0, 0.5), row("small-1", 7, 3, 0, 0.01), row("big-1", 1, 1, 0, 0.25)}})})},
+				"ttft_ms": 300, "earlier_results": []string{"A subagent looks."},
+				"model_usage": []any{row("big-1", 100, 20, 0, 0.5), window(row("big-1", 1, 1, 0, 0.25)), row("small-1", 7, 3, 0, 0.01)}})})},
 		{"no price known", Options{}, append(begin,
 			core.Event{Type: "task.completed", Data: used(map[string]any{"output": "Hi", "stop_reason": "max_tokens", "model_usage": []any{row("free-1", 100, 20, 165, nil), row("big-1", 1, 1, 0, 0.5)}})})},
 		{"prompts go to an MCP tool: no permission_denied line", Options{PermissionPromptTool: "mcp__p__ask"}, append(begin,

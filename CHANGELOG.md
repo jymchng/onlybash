@@ -11,6 +11,21 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.183] - 2026-12-25
+
+### Added
+- With the command sandbox on, commands can connect to the hosts in `sandbox.network.allowedDomains`, such as `github.com` or `*.npmjs.org`. Any other host is refused at once and offered after the turn: `ctrl+x o` allows it for this session, `ctrl+x y` always. `deniedDomains` keeps hosts out. HTTP and HTTPS only, on Linux; `sandboxNetwork` still turns the whole network on or off. (card #P33)
+- `-p` with JSON output: `earlier_results` lists the answers before the last one when a subagent or workflow in the background had the run go on; `modelUsage` has `contextWindow` when it is known, and the result `ttft_ms` and, after a failure, `errors` (card #P38)
+- The first line of `-p --output-format stream-json` also names the `skills`, the `output_style` and `onlybash_version` (card #P38)
+- When `-p` stays open for work in the background, a line on stderr says after five seconds what it waits for, if stderr is a terminal (card #P38)
+
+### Changed
+- With the command sandbox on, commands and the agent's file tools can no longer read the usual places of keys and sign-ins in your home folder (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config/gcloud` and others). `sandbox.filesystem.allowRead` opens one of them; `sandbox.credentials.preset: "none"` opens all. Linux only; the sandbox stays off by default. (in the program since 0.8.182, card #P33)
+
+### Fixed
+- **A picture no longer breaks the conversation at a gateway that takes only text.** When a gateway refused a picture by listing the content blocks it supports, the message failed, and so did every message after it until `/compact`. OnlyBash now sends the message again without the picture and tells the model that it cannot see it.
+- **A stopped workflow says so.** `/workflows` showed "context canceled" for a run that you stopped. It now says that it was stopped and that `p` resumes it.
+
 ## [0.8.182] - 2026-12-25
 
 ### Added

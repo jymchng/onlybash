@@ -145,6 +145,7 @@ func TestImageRefusal(t *testing.T) {
 		{"openrouter", "openai", 404, `{"error":{"message":"No endpoints found that support image input"}}`, 3, noVisionText},
 		{"deepseek", "openai", 400, `{"error":{"message":"Failed to deserialize the JSON body: unknown variant image_url, expected text"}}`, 3, noVisionText},
 		{"text only server", "openai", 400, `{"error":{"message":"messages[4].content must be a string"}}`, 3, noVisionText},
+		{"gateway with a list", "anthropic", 400, `{"error":{"message":"Supported content blocks are text, assistant tool_use, and user tool_result."}}`, 3, noVisionText},
 		{"llama.cpp", "openai", 500, `{"error":{"message":"image input is not supported - hint: if this is unexpected, you may need to provide the mmproj"}}`, 3, noVisionText},
 		{"chatgpt", "codex", 400, `{"detail":"image input is not supported by this model"}`, 3, noVisionText},
 		{"other refusal", "openai", 400, `{"error":{"message":"bad tool name"}}`, 2, ""},
@@ -153,7 +154,7 @@ func TestImageRefusal(t *testing.T) {
 			v := &visionServer{refusal: refuse(c.status, c.body)}
 			srv := httptest.NewServer(v)
 			defer srv.Close()
-			cfg := ProviderConfig{Name: c.name, Model: "m", BaseURL: srv.URL, APIKey: "k", HTTPClient: srv.Client()}
+			cfg := ProviderConfig{Name: c.name, Model: "m", BaseURL: srv.URL, APIKey: "secret-key", HTTPClient: srv.Client()}
 			var p Provider
 			switch c.provider {
 			case "anthropic":

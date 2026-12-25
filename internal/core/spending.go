@@ -76,4 +76,6 @@ type SpendingGroup struct {
 	// it is only a part of what was spent.
 	CostUSD        *float64 `json:"cost_usd"`
 	UnpricedTokens int64    `json:"unpriced_tokens"`
+	// ContextWindow is the model's, in the last event of a turn, when known.
+	ContextWindow int `json:"context_window,omitempty"`
 }

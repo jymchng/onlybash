@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-real181/r…
+
+❯ @wide.png What do you see?
+
+  ⎿  Read wide.png (image/png, 2576×572, 51.0KB, made
+     smaller; it was 9000×2000, 259.1KB)
+
+Thought for 2s
+
+● Done.
+
+✻ Brewed for 2s · 120 tokens
+
+❯ And what is 2 + 2?
+
+Thought for 0s
+
+● Done.
+
+✻ Pondered for 0s · 120 tokens
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

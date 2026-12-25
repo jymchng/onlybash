@@ -112,6 +112,9 @@ func imageRefusal(err error) (refused, blind bool) {
 	case strings.Contains(msg, "must be a string"), strings.Contains(msg, "expected a string"):
 		// A server that knows text only, refusing the list an image is in.
 		return true, true
+	case strings.Contains(msg, "supported content blocks are"):
+		// A gateway that lists what it takes, and no image is among it.
+		return true, true
 	default:
 		return false, false
 	}

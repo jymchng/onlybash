@@ -215,7 +215,8 @@ Card #142 ships sections 1 and 3 to 6: `internal/runtime/image.go` and
   designed. After either, only the kept entries still have images.
 - **A picture the provider refuses** (too large, damaged) is not taken for a
   model that cannot see: it is replaced for that request only. Refusals are also
-  recognised for servers that say "content must be a string" and for llama.cpp,
+  recognised for servers that say "content must be a string", for gateways that
+  list the "supported content blocks" without images, and for llama.cpp,
   which answers with status 500, a status that is otherwise retried.
 - **Links.** `view_image` also checks deny rules against the file a link leads to.
 - Provider errors lose any run of 200 or more base64 characters, because some
