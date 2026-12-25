@@ -427,3 +427,26 @@ func TestResumedTaskKeepsItsFirstSnapshot(t *testing.T) {
 	e.restore(Request{Session: "ses_a", TaskID: "tsk_1"})
 	e.want("a", "0")
 }
+
+// An index whose trees the store lacks, as an earlier version seeded it with
+// git 2.53, costs one snapshot and not all that follow.
+func TestIndexWithoutItsTrees(t *testing.T) {
+	e := newEnv(t)
+	e.repo(map[string]string{"a": "a", "d/b": "b"})
+	e.turn("ses_a", "tsk_1", nil)
+	// Any tree that is not there, with the index that names it.
+	st := e.m.store(e.m.storeKeys()[0])
+	err := st.updateRefs(context.Background(), "update refs/onlybash/ses_a/tsk_x/before "+strings.Repeat("12", 20)+"\n")
+	if err == nil {
+		t.Fatal("a ref to nothing was written")
+	}
+	if _, err := os.Stat(e.index()); !os.IsNotExist(err) {
+		t.Fatalf("the index is still there: %v", err)
+	}
+	was := tree(t, e.dir)
+	e.turn("ses_a", "tsk_2", func() { e.write("a", "changed"); e.write("d/new", "n") })
+	e.restore(Request{Session: "ses_a", TaskID: "tsk_2"})
+	if got := tree(t, e.dir); got != was {
+		t.Fatalf("got\n%s\nwant\n%s", got, was)
+	}
+}
