@@ -70,6 +70,9 @@ func resultLine(subtype, text, sessionID string, data map[string]any) map[string
 			"cacheReadInputTokens": "cache_read_tokens", "cacheCreationInputTokens": "cache_write_tokens"} {
 			u[to] = u[to].(int64) + num(r, from)
 		}
+		if n := num(r, "context_window"); n > 0 {
+			u["contextWindow"] = n
+		}
 		if usd, known := r["cost_usd"].(float64); known {
 			had, _ := u["costUSD"].(float64)
 			u["costUSD"] = had + usd

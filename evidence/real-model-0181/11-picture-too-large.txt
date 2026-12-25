@@ -1,0 +1,34 @@
+● Workflow "colours" finished · 2 agents · 7s · /workflows shows it
+
+Thought for 1s
+
+● red
+  blue was blocked by auto mode.
+
+✻ Cogitating for 1s · 9.4k tokens
+
+❯ /rewind
+  ⎿  Choose a prompt with /rewind <n>: go back to before it, with or without the files, or have the
+     messages from it on, or before it, summarized:
+      1. What is 17 times 23? Answer with the number only.
+      2. test_calc.py fails. Fix calc.py and run the test. · 3 files +1 -1
+      3. Do the three steps in SETUP.md. Read it, then call bash for…
+      4. Start one subagent whose only task is to run 'wc -l test_ca…
+      5. Agent "Count test file lines" finished
+      6. ultracode: a workflow named colours, two agents one after t…
+      7. Workflow "colours" finished
+
+❯ @shapes.png Which shapes and colours do you see? One line, no tools.
+
+  ⎿  Not read shapes.png (the image is too large to be made smaller here (9000×6000, 750.3KB))
+
+Thought for 2s
+
+● I can’t see the shapes or colours without opening the image.
+
+✻ Brewed for 2s · 9.6k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

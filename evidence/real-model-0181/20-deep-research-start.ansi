@@ -1,0 +1,34 @@
+
+[38;5;205m● [39m391, 8, red
+
+[38;5;245m✻ Brewed for 2s · 8.9k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mUse the parks tool to count the birds in Green Park. [49m
+
+[38;5;205m● [39mparks - count_birds (MCP)[38;5;245m(park: "Green Park")[39m
+  [38;5;245m⎿ [39m [38;5;245mRunning in the background (↓ to manage)[39m
+[38;5;245mThought for 9s, used 1 tool[39m
+
+[38;5;205m● [39mThe bird count is still running.
+
+[38;5;245m✻ Pondered for 9s · 19.9k tokens · 1 MCP call still running[39m
+
+[38;5;42m●[39m MCP call "parks - count_birds" completed
+
+[38;5;214m■ Interrupted, what should the Agent do?[39m
+
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mThere are 47 birds in Green Park.
+
+[38;5;245m✻ Brewed for 1s · 9.2k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/deep-research In which year was the Go programming language first announced? [49m
+
+[38;5;205m·[38;5;245m Vibing…[39m
+[38;5;245m  ⎿  Tip: Press shift+tab to cycle autonomy modes[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · esc to interrupt · ← for agents[39m
+

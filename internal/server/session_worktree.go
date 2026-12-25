@@ -234,7 +234,7 @@ func (s *sessionTrees) moveTo(ctx context.Context, dir string, wt *core.SessionW
 		return nil, err
 	}
 	flag := taskFlag(&next)
-	ex, network, err := e.executorFor(ctx, s.agent, dir, permissionModeWith(e, &next, s.session, perms), s.cfg.ExtraDirs, sandboxDirs(&next), flag)
+	ex, network, err := e.executorFor(ctx, s.agent, dir, permissionModeWith(e, &next, s.session, perms), s.cfg.ExtraDirs, sandboxDirs(&next), flag, e.hostRefused(ctx, s.task, s.session))
 	if err != nil {
 		return nil, err
 	}

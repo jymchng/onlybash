@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1347,9 +1348,19 @@ func TestRunAwaitsBackgroundAgents(t *testing.T) {
 			// The agent outlives the interactive run (released after it).
 			defer close(release)
 		}
+		var end map[string]any
+		run.cfg.Events = func(ev core.Event) {
+			if ev.Type == "task.completed" {
+				end = ev.Data
+			}
+		}
 		res, err := run.engine.Run(context.Background(), run.cfg)
 		if err != nil {
 			t.Fatal(err)
+		}
+		// Card #P38: the answer before the wait is not lost.
+		if earlier, _ := end["earlier_results"].([]string); await != slices.Equal(earlier, []string{"asked a subagent"}) || !await && earlier != nil {
+			t.Fatalf("await %v: earlier %q", await, earlier)
 		}
 		if await {
 			if res.Output != "main.go has 2 lines" || len(run.script.requests) != 3 {

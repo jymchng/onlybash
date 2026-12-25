@@ -1,0 +1,34 @@
+
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39m8 lines
+
+[38;5;245m✻ Marinating for 1s · 8.9k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39multracode: a workflow named colours, two agents one after the other. Agent one answers only the [49m
+[48;5;236m  word red, with no tools. Agent two runs the command 'sleep 25; echo blue' in the foreground and [49m
+[48;5;236m  answers with its output. Return both words.                                                     [49m
+
+[38;5;205m● [39mWorkflow[38;5;245m(colours)[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [1mRun a workflow[0m
+
+  colours: Get two requested colour words from sequential agents
+  Written by the model for this task
+  Phases: 1. First agent 2. Second agent
+  It can start up to 1000 agents, 16 at a time. Each works in this conversation's permission mode,
+  or a stricter one.
+
+  export const meta = { name: 'colours', description: 'Get two requested colour words from sequent
+  ial agents', phases: [{title:'First agent'}, {title:'Second agent'}] };
+  const first = await agent('Answer only the word red, with no tools.', {label:'red only'});
+  phase('Second agent');
+  const second = await agent("Run exactly `sleep 25; echo blue` in the foreground using bash, then
+   answer with the command output only.", {label:'run blue command'});
+  return {first, second};
+
+  [38;5;37m❯[39m [38;5;245m1. [38;5;37mYes, run it[39m
+    [38;5;245m2. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;245m↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel[39m
+

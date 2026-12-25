@@ -134,10 +134,13 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 		if err != nil {
 			return nil, err
 		}
-		if g, err = attach(cmd, l.box.prober.helper, plan); err != nil {
+		if g, err = attach(cmd, l.box.prober.helper, plan, l.box.want.Hosts); err != nil {
 			return nil, err
 		}
 		defer g.close()
+		if plan.Proxy {
+			cmd.Env = append(slices.DeleteFunc(cmd.Env, isProxyVar), proxyEnv()...)
+		}
 	}
 
 	started := time.Now()
@@ -157,6 +160,15 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 		}
 		pid := cmd.Process.Pid
 		l.track(pid)
+		if g != nil && g.proxy != nil {
+			go func(p *proxy) {
+				for processGroupAlive(pid) {
+					time.Sleep(5 * time.Second)
+				}
+				p.close()
+			}(g.proxy)
+			g.proxy = nil // it serves on after this call
+		}
 		_ = cmd.Process.Release()
 		return &ExecResult{PID: pid, Duration: max(0, time.Since(started))}, nil
 	}
@@ -180,6 +192,9 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 		Stderr:    stderr.String(),
 		Duration:  duration,
 		Truncated: stdout.truncated || stderr.truncated,
+	}
+	if g != nil && g.proxy != nil {
+		result.RefusedHosts = g.proxy.refusedHosts()
 	}
 	if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
 		result.TimedOut = true

@@ -81,7 +81,7 @@ func NewConfined(ctx context.Context, p Policy, c Confinement, prober *Prober) (
 // readOnly is c for a command that may only read. The project's folders are
 // named, or one inside /tmp would stay writable.
 func (c Confinement) readOnly() Confinement {
-	c.Mode, c.Network = ModeReadOnly, false
+	c.Mode, c.Network, c.Hosts = ModeReadOnly, false, nil
 	deny := append([]string{}, c.DenyWrite...)
 	for _, d := range append(append([]string{c.Workspace}, c.ExtraDirs...), c.AllowWrite...) {
 		if _, err := os.Stat(d); err == nil && !slices.Contains(c.TempDirs, filepath.Clean(d)) {

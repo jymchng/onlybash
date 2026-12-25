@@ -286,6 +286,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `disableAutoMode` at the top level | same | as inside `permissions` (`internal/config/claudecode.go`) |
 | `sandbox` | on purpose | a form of its own with `mode`, off by default (**defaults**); Claude Code's `{"enabled": true}` turns it on too, from your own or the managed settings, and its keys are translated (`internal/config/limits.go`) |
 | `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | same | the same list of logins is hidden, on Linux; the agent's file tools do not read them either; not from a project (`internal/sandbox/logins.go`) |
+| `sandbox.network.allowedDomains`, `deniedDomains` | partly | the same entries, on Linux, from your own and the managed settings; through a proxy for HTTP and HTTPS, not for SSH; a host that is not listed is refused and offered after the turn, not asked about while the command waits, in every mode, `bypassPermissions` too; `WebFetch(domain:…)` rules do not count for commands (`internal/sandbox/hosts.go`) |
+| `sandbox.network.strictAllowlist`, `allowManagedDomainsOnly` and the others of `network` | missing | named at the start |
 | `sandbox.credentials.files`, `envVars` | missing | named at the start; `denyRead` hides a file, and variables that hold a secret are taken out of every command's environment (`internal/sandbox/env.go`) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl`, `fileCheckpointingEnabled` | same | read under OnlyBash's names (`internal/config/claudecode.go`) |
 | `modelSettings`, `maxEffortLevel` | partly | no `autoCompactWindow`; the limit is `internal/server/restrict_test.go` |
@@ -473,14 +475,14 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | `text` | same | |
-| `system/init` | partly | `tools`, `mcp_servers`, `plugins` and the others for a script (run); `slash_commands` without the built-in commands; no `skills`, `output_style`, `apiKeySource` and version; [What a script reads](reference.md#what-a-script-reads-from--p) |
+| `system/init` | partly | `tools`, `mcp_servers`, `plugins` and the others for a script (run); `slash_commands` without the built-in commands; `onlybash_version` in place of `claude_code_version`; no `apiKeySource`; [What a script reads](reference.md#what-a-script-reads-from--p) |
 | `assistant` and `user` lines | partly | a subagent's only with `--forward-subagent-text`, without its thinking |
-| `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); no `contextWindow` in `modelUsage`, no `ttft_ms`; the message of an error is in `result`, not in `errors` |
+| `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); `contextWindow` when it is known, no `maxOutputTokens`; the message of an error is in `errors`, and in `result` too (`internal/tui/print_lines_test.go`) |
 | `total_cost_usd` | on purpose | `null` when the price is not known, as a number would be wrong (run) |
 | `system/api_retry`, `system/permission_denied` | partly | (run); what a subagent was refused is not reported |
 | a rate limit | same | the model stays; `api_retry`, or a line on stderr |
 | `stream-json` input | same | `internal/tui/stream_input.go` |
-| background work at the end | partly | shells that still run are named in `background_shells`; no `earlier_results` |
+| background work at the end | partly | shells that still run are named in `background_shells`; `earlier_results` and the line on stderr are the same (`internal/runtime/loop_test.go`, `internal/tui/print_waiting_test.go`) |
 
 ## Gaps in order of use
 
@@ -500,7 +502,6 @@ What each card asks for is with the maintainers; this is the order.
 | P35 | a suggested next prompt, a recap on return |
 | P36 | `/statusline` in words, `/context`, `/doctor` |
 | P37 | MCP: skills, WebSocket, importing servers, `mcp serve` |
-| P38 | the rest of the result of `-p` |
 | P39 | `/code-review` with `REVIEW.md`, nits, a stack |
 | P19 | bundled skills: `/batch`, `/ship`, `/steward` |
 | P24 | the rest, for few people |

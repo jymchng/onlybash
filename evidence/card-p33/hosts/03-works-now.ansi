@@ -1,0 +1,36 @@
+  another
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;245m  ⎿  Commands may connect to 127.0.0.1 in this session[39m
+
+[38;5;205m[48;5;236m❯ [39mCommands in the sandbox may connect to 127.0.0.1 now. Run again what needs it. [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: ndbox may connect to 127.0.0.1 now. Run again what needs it.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: curl -sS --noproxy '' http://127.0.0.1:29673/ http://example.test/ [49m
+
+[38;5;205m● [39mBash[38;5;245m(curl -sS --noproxy '' http://127.0.0.1:29673/ http://example.test/)[39m
+  [38;5;245m⎿ [39m [38;5;245ma page of the server
+[39m     [38;5;245mOnlyBash's sandbox: example.test is not among the hosts that commands may connect to[39m
+     [38;5;245m(sandbox.network.allowedDomains in /data/workspace/wt/tmp-p33/w/home/.onlybash/settings.json)[39m
+[38;5;245mThought for 1s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":891,"exit_code":0,"hosts_refused":{"hosts":["example.test"],"note":"The sandbox
+  does not let commands connect to these hosts, because the user has not allowed them. Do not look
+  for anot
+
+[38;5;245m✻ Noodled for 1s · 240 tokens[39m
+  [38;5;214mThe sandbox refused a connection to[39m
+    example.test
+  [38;5;245mctrl+x o to allow it in this session · ctrl+x y to always allow it[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

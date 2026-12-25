@@ -18,7 +18,7 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   in bypass permissions mode (which lifts that confinement too).
 * With settings `sandbox.mode` the local executor's commands are confined by the
   Linux kernel (namespaces, Landlock, seccomp; PRD-060): writes only to the
-  workspace, added folders and `/tmp`, no network unless allowed, and no access
+  workspace, added folders and `/tmp`, connections only to hosts you allow, and no access
   to OnlyBash's keys or to `~/.ssh`, `~/.aws` and other usual places of logins. If the sandbox cannot be enforced the run fails and no
   command starts. It is off by default. See "Command sandbox" in
   [docs/configuration.md](docs/configuration.md).
@@ -37,7 +37,9 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   that cannot be read" in [docs/configuration.md](docs/configuration.md).
 * The `docker` executor adds container isolation, resource limits and network
   control. Use it for untrusted tasks.
-* Network access is off by default in Docker and in the command sandbox. The
+* Network access is off by default in Docker. In the command sandbox commands reach
+  only the hosts you allowed, through a proxy that checks the name a program asks for
+  and not the encrypted traffic. The
   local executor without the sandbox does not restrict it.
 * Children created through delegation receive their own scoped agent
   configuration; they do not inherit the parent's credentials.
