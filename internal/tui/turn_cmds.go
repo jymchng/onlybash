@@ -91,8 +91,9 @@ func (m *model) copyCommand(args string) tea.Cmd {
 		return nil
 	}
 	text := m.answers[len(m.answers)-n]
-	via := copyToClipboard(text)
-	m.sessionReply(command, fmt.Sprintf("Copied %d characters to the clipboard%s.", len([]rune(text)), via), false)
+	if !m.openCopy(text) {
+		m.copyText(command, text)
+	}
 	return nil
 }
 

@@ -1722,10 +1722,14 @@ func permissionRules(task *core.Task, p *config.PermissionSettings) *runtime.Per
 	}
 	rules := &runtime.PermissionRules{Allow: p.Allow, Ask: p.Ask, Deny: p.Deny}
 	if len(p.Deny) > 0 {
-		rules.Source = map[string]string{}
+		rules.Source, rules.Project = map[string]string{}, map[string]bool{}
 		for _, r := range config.PermissionRules(settingsDir(task), settingSources(task), taskFlag(task)) {
-			if r.List == "deny" && rules.Source[r.Rule] == "" {
-				rules.Source[r.Rule] = r.Path
+			if r.List != "deny" {
+				continue
+			}
+			ofProject := r.Scope == config.ScopeProject || r.Scope == config.ScopeLocal
+			if from := rules.Source[r.Rule]; from == "" || rules.Project[r.Rule] && !ofProject {
+				rules.Source[r.Rule], rules.Project[r.Rule] = r.Path, ofProject
 			}
 		}
 	}
@@ -1851,6 +1855,7 @@ func taskPermissionRules(task *core.Task, p *config.PermissionSettings) *runtime
 	merged.Source = map[string]string{}
 	if rules != nil {
 		maps.Copy(merged.Source, rules.Source)
+		merged.Project = rules.Project
 	}
 	source := func(rule, where string) {
 		if merged.Source[rule] == "" {

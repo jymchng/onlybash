@@ -1,0 +1,60 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/work/rproj
+
+❯ /deep-research small: In which year was the Go programming language first announced publicly, and
+  in which year was Go 1.0 released?
+
+Thought for 6s
+
+● The deep-research workflow is running; I’ll share its result when it finishes.The deep-research
+  workflow is running; I’ll share its result when it finishes.
+
+✻ Brewed for 6s · 7.3k tokens
+
+● Workflow "deep-research" finished · 9 agents · 51s · /workflows shows it
+
+Thought for 1s
+
+● The report says Go 1 was announced on March 28, 2012, but it does not answer what year Go was
+  first publicly announced. [1]
+
+  [1] Go 1 — The Go Programming Language Blog: https://go.dev/blog/go1
+
+✻ Pondered for 1s · 7.5k tokens
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ✔ deep-research · completed · 9/9 agents · 51s · 179.2k tokens
+
+  ❯ ✔ Plan  1/1 agent
+    ✔ Search  2/2 agents
+    ✔ Read  2/2 agents
+    ✔ Check  2/2 agents
+    ✔ Report  2/2 agents
+
+  Result
+  Go 1 was announced on March 28, 2012. [1]
+
+  Not answered by the sources:
+  - The year Go was first publicly announced.
+
+  Sources:
+  [1] Go 1 — The Go Programming Language Blog: https://go.dev/blog/go1
+
+  ↑/↓ to select · enter for its agents · s to save its script · ← for all runs · esc to close
+

@@ -76,6 +76,11 @@ func (m *model) runningRuns() (n int) {
 	return n
 }
 
+// largeRun: the server calls one of the running workflows large.
+func (m *model) largeRun() bool {
+	return slices.ContainsFunc(m.backgroundShells(), func(s client.Shell) bool { return s.Workflow != nil && s.Workflow.Large })
+}
+
 // runningCalls counts the calls to MCP servers in the background.
 func (m *model) runningCalls() (n int) {
 	for _, s := range m.backgroundShells() {

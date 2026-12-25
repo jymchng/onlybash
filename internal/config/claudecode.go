@@ -35,7 +35,7 @@ func init() {
 	autoScrollEnabled autoUpdatesChannel availableModelsMatch
 	awsAuthRefresh awsCredentialExport bashEditDiffEnabled
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
-	copyFullResponse copyOnSelect crossSessionInbound
+	copyOnSelect crossSessionInbound
 	customHeadersHelper defaultShell defaultToAgentsView desktopMcpServersListScope
 	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableArtifact
 	disableBrowserExternalNavigation disableClaudeAiConnectors

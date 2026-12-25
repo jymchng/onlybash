@@ -522,6 +522,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.emit(&cfg, "task.completed", data)
 			return finalize(nil)
 		}
+		if cfg.AgentTurns > 1 && st.meter.Turns() == cfg.AgentTurns-1 && taskSchema(&cfg) != nil {
+			tr.Append(TranscriptEntry{Role: model.RoleUser, Timestamp: now(), Content: "This is your last step. Call " + structuredToolName +
+				" now with what you have; any other call is lost."})
+		}
 		if err := st.meter.ReserveTurn(); err != nil {
 			e.failRun(st, err, "max_turns")
 			return finalize(err)
@@ -1092,13 +1096,18 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 	} else if st.notes.has(ultracodeOn) {
 		ultra = ultracodeOff // the blocks before still say it is on
 	}
+	mode, rules := effectiveMode(cfg), ""
+	if mode == core.PermAuto {
+		rules = st.notes.rulesToSay(ownRules(cfg), len(msgs)-1)
+	}
 	text := BuildTurnContext(PromptContext{
+		OwnRules:       rules,
 		Ultracode:      ultra,
 		Servers:        servers,
 		Todos:          st.ws.Todos(),
 		Budget:         st.meter.Snapshot(now),
 		SpendUnknown:   st.spendUnmeasured(cfg),
-		PermissionMode: effectiveMode(cfg),
+		PermissionMode: mode,
 	})
 	return st.notes.apply(st.tr, msgs, text)
 }

@@ -54,6 +54,7 @@ type WorkflowRun struct {
 	Agents  []WorkflowAgent `json:"agents,omitempty"`
 	Tokens  int64           `json:"tokens,omitempty"`
 	CostUSD float64         `json:"cost_usd,omitempty"`
+	Large   bool            `json:"large,omitempty"`
 	Result  string          `json:"result,omitempty"`
 	Error   string          `json:"error,omitempty"`
 	// Paused, Resumable and ResumedAs, the shell of the run that went on from

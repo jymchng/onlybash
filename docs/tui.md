@@ -99,7 +99,10 @@ and `/effort` says the level and where it comes from
 [ask first](#a-change-that-costs).
 `/add-dir <path>` adds a working directory (`--add-dir`), and `/copy [n]`
 copies the latest (or nth latest) answer to the clipboard through the system
-clipboard tool and OSC 52.
+clipboard tool and OSC 52. An answer with code blocks or quotes opens a list
+first: all of it, or one block without its marks. Enter copies, `w` writes it
+to a new file in the temporary folder. The last row, or `"copyFullResponse":
+true`, copies everything from then on without the list.
 
 `onlybash --disable-slash-commands` turns the command menu, slash commands
 and skills off: text starting with `/` is sent to the model as typed.
@@ -585,7 +588,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `Ctrl+X A` | View the most recently spawned subagent. |
 | `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs, and a list shared with subagents also between turns while something in it is left. |
 | `Alt+P` | Open the model picker (`/model`); your draft stays. |
-| `Alt+T` | Turn the model's thinking off or on for this session. `t` on the Config tab of `/config` does the same. A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
+| `Alt+T` | Turn the model's thinking off or on for this session. **Thinking** in `/config` does the same. A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
 | `Shift+↑` / `Shift+↓`, or `Ctrl+X` then `=` / `-` | The next higher or lower effort level that the model takes, for this session. `/effort` keeps one for later sessions too. |
 | `Ctrl+G`, `Ctrl+X Ctrl+E` | Edit the prompt in `$VISUAL` or `$EDITOR`. |
 | `Ctrl+_` | Take back the last edit of the prompt, a typed word at a time. |
@@ -732,7 +735,7 @@ along: `@shot.png`, `@paper.pdf`, `@analysis.ipynb`.
 ### Suggested next prompt
 
 Off unless you turn it on, because each suggestion is one more request to the
-model: `s` in `/config`, or the setting `"promptSuggestionEnabled": true`. After an
+model: **Prompt suggestions** in `/config`, or the setting `"promptSuggestionEnabled": true`. After an
 answer the empty prompt then shows, in grey, what you are likely to ask next. Tab
 or → puts it into the prompt, where you can change it, and Enter sends it. Typing
 removes it.
@@ -768,7 +771,7 @@ and only while the provider still has the conversation in its prompt cache (five
 minutes, or an hour with `"promptCacheTTL": "1h"`), so that it costs little.
 The terminal has to report its focus; in tmux that needs `set -g focus-events on`.
 
-It is on; `r` in `/config`, `"awaySummaryEnabled": false` or
+It is on; **Session recap** in `/config`, `"awaySummaryEnabled": false` or
 `ONLYBASH_ENABLE_AWAY_SUMMARY=0` turns it off, and the variable wins. `-p` never
 writes one. `/recap` gives you one at any time.
 
@@ -860,7 +863,7 @@ the cursor for screen magnifiers (`CLAUDE_CODE_ACCESSIBILITY`).
 
 ## Vim keys
 
-`/config`, then Enter, switches **Editor mode** between `normal` and `vim` (setting `editorMode`, `normal` by default; `o` there chooses an [output style](output-styles.md)),
+**Editor mode** in `/config` switches between `normal` and `vim` (setting `editorMode`, `normal` by default),
 as in Claude Code. Your draft stays. The prompt starts in INSERT mode, shown as `-- INSERT --` in the footer, and
 works as always; `Esc` goes to NORMAL mode, and `Esc` there interrupts a running turn. Enter sends in every mode.
 
@@ -1043,7 +1046,7 @@ others are described [at the top](#starting-a-conversation).
 | `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. `auto` removes the saved window (default 400k). Compaction starts 33,000 tokens before it is full ([Compaction](configuration.md#context-output-cap-prompt-caching-compaction)). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |
 | `/goal [condition\|clear]` | Set, inspect or clear a goal. See [Working with a goal](#working-with-a-goal) for status and retry behavior. |
 | `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, effort and where it comes from, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, goal, and instruction files that are large, cut or left out. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
-| `/config` | The Settings sheet on Config: the effective settings (provider, model, mode, auto-compact, max output tokens, prompt caching, executor…); change them with `/config key=value`. |
+| `/config` | The Settings sheet on Config: a row for each setting that people change, saved in `~/.onlybash/settings.json`. Type to search; Enter changes a row, opens the command that chooses (`/model`, `/output-style`), or puts `/config key=` into the prompt; `←/→` steps through a row with `‹ ›`. A row says when another file or a variable counts more. What your organization set cannot be changed. |
 | `/config key=value …` | Save one or more settings in `~/.onlybash/settings.json`, as `onlybash config set` does: `/config theme=dark compactKeepTokens=5`, `/config permissions.defaultMode=plan`; `key=` removes one. The answer says from when it counts, and names a file that counts more. An unknown key or value is not saved, nor is a secret (`apiKey`, a token): use `onlybash auth`. `/config --help` lists the keys. Also `/settings`. |
 | `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens, then what all conversations spent per day, project and model (`d` today, `w` 7 days, `m` 30 days, `a` all by month, `r` reload; [details](configuration.md#what-was-spent)). Stats lists the session's tool calls by tool. |
 | `/hooks` | The **Hooks** panel: settings files with hooks and their state (`✔` approved, `⚠` needs approval, `✘` cannot be checked, `◯` denied or off). Enter shows one file in full: event, matcher, whole command, pinned scripts, what changed since the last decision, with Approve, Deny and Back (selected first). Approve works once every line was on screen, and approves what is shown. Against another machine the panel only reads. |
@@ -1057,7 +1060,7 @@ others are described [at the top](#starting-a-conversation).
 | `/stop` | Stop this session's work, take it off the background list and leave; its conversation is kept (`onlybash --resume <id>`). In a session opened from the agents hub it returns to the hub. `/exit` leaves without stopping. |
 | `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
 | `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |
-| `/tasks` (`/bashes`) | This session's background shells and subagents, running ones first. |
+| `/tasks` (`/bashes`) | The Background dialog's list: this session's background shells, MCP calls, workflows and subagents. Enter opens the output, the run or the agent's conversation, `x` stops one, and Enter on `Earlier in this session` lists what ended. |
 | `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
 | `/cd <path>` | Go on with this conversation in another folder. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
 | `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |

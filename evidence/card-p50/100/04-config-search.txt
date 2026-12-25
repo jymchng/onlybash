@@ -1,0 +1,34 @@
+
+❯ show me the script
+
+Thought for 0s
+
+● Run this in the project:
+
+  ```sh
+  go test ./...
+  go build -o shop .
+  ```
+
+  And send this to the team:
+
+  > The build works again.
+  > Please pull.
+
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /copy
+  ⎿  Wrote 32 characters to /tmp/onlybash-copy-1895400341.txt
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Search: not▏
+
+  ❯ Local notifications:                ‹ terminal_bell ›
+
+  Set preferredNotifChannel to terminal_bell in ~/.onlybash/settings.json. Turns take it over from
+    the next one, this window when it opens again.
+
+  enter or ←/→ to change · esc to end the search
+

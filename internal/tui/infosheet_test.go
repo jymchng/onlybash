@@ -37,7 +37,9 @@ func assertSheetRows(t *testing.T, settings string, want [2]string) {
 	t.Helper()
 	got := [2]string{}
 	m := newModel(plainOpts())
-	for _, l := range m.configTab() {
+	m.height = 80
+	m.openInfo("Config")
+	for _, l := range m.configTab(100) {
 		l = strings.TrimSpace(stripANSI(l))
 		if v, ok := strings.CutPrefix(l, "Sandbox:"); ok {
 			got[0] = strings.TrimSpace(v)

@@ -67,6 +67,9 @@ func wsServer(t *testing.T, dials *atomic.Int32, pongs *atomic.Int32) string {
 			sendFrame(conn, 0x80, b[10:])
 			if strings.Contains(string(req.Params), `"fail"`) {
 				sendFrame(conn, 0x80|8, append([]byte{3, 233}, "going away"...))
+				// Closed with the client's pong unread, the connection is reset,
+				// which can throw away what was just sent.
+				_, _ = io.Copy(io.Discard, buf.Reader)
 				return
 			}
 		}

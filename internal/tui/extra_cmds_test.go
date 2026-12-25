@@ -45,17 +45,6 @@ func TestPlanColorTasksReloadSkills(t *testing.T) {
 		t.Fatal("not reset")
 	}
 
-	m.tasksCommand()
-	if !strings.Contains(last(), "No tasks currently running") || !strings.Contains(last(), "Earlier in this session (0)") {
-		t.Fatal(last())
-	}
-	m.shells = []client.Shell{{ID: "sh1", Command: "sleep 100", State: "running", Background: true}}
-	m.subagents = []subagentEntry{{Name: "scout", Brief: "look around", State: core.TaskCompleted}}
-	m.tasksCommand()
-	if !strings.Contains(last(), "Running (1)") || !strings.Contains(last(), "shell sh1 · sleep 100") || !strings.Contains(last(), "agent scout · look around · completed") {
-		t.Fatal(last())
-	}
-
 	m.skillList = []skills.Skill{{Name: "old"}}
 	m.applySkillsReloaded(skillsReloadedMsg{list: &client.SkillList{Skills: []skills.Skill{{Name: "new"}}}, before: map[string]bool{"old": true}})
 	if !strings.Contains(last(), "Reloaded skills: 1 skill available (added new; removed old).") {

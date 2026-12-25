@@ -13,8 +13,6 @@ import (
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
-
-	"github.com/jymchng/onlybash/internal/config"
 )
 
 // vimPrompt is vim mode switched on.
@@ -33,27 +31,11 @@ func (m *model) setEditorMode(mode string) {
 	}
 }
 
-// saveEditorMode writes the setting; a variable for tests.
-var saveEditorMode = func(mode string) error { return config.SetSetting("editorMode", mode) }
-
 func (m *model) editorMode() string {
 	if m.vim != nil {
 		return "vim"
 	}
 	return "normal"
-}
-
-// toggleEditorMode is /config's Editor mode.
-func (m *model) toggleEditorMode() tea.Cmd {
-	mode := "vim"
-	if m.vim != nil {
-		mode = "normal"
-	}
-	m.setEditorMode(mode)
-	if err := saveEditorMode(mode); err != nil {
-		m.toast, m.toastUntil = "Editor mode not saved: "+err.Error(), time.Now().Add(5*time.Second)
-	}
-	return m.statusLineSoon()
 }
 
 // vimCells splits a text into the editor's cells.

@@ -287,3 +287,59 @@ func TestOfferHost(t *testing.T) {
 		}
 	}
 }
+
+// When a subagent ended, the note offers what was blocked in it, also after
+// the turn that its answer starts.
+func TestOfferABlockOfASubagent(t *testing.T) {
+	old := block("blk_1", "rm -rf build", true)
+	old.Agent, old.Dir, old.At = "scout", "/w/tree", time.Now().Add(-time.Hour)
+	m, b := blockModel(t, old)
+	ended := eventMsg{ev: &core.Event{Type: "subagent.finished", Data: map[string]any{"child_task_id": "tsk_c", "blocked": 1.0}}}
+	m = update(t, m, ended)
+	if !m.agentBlocked {
+		t.Fatal("not noticed")
+	}
+	load := func() { t.Helper(); m = update(t, m, m.loadAutoBlocks(true)()) }
+	load()
+	for _, width := range []int{100, 60} {
+		m.width = width
+		if v := stripANSI(m.View()); !strings.Contains(v, "Blocked by auto mode in the subagent scout") || !strings.Contains(v, "rm -rf build") || !strings.Contains(v, "it runs in /w/tree") || !strings.Contains(v, "ctrl+x o") {
+			t.Fatalf("no note:\n%s", v)
+		}
+	}
+	m.startTurn() // with the subagent's answer
+	if v := stripANSI(m.View()); strings.Contains(v, "in the subagent") {
+		t.Fatalf("a note during a turn:\n%s", v)
+	}
+	m = update(t, m, resultMsg{res: &client.TaskResult{Output: "ok"}})
+	load()
+	if m.stopped == nil || m.agentBlocked {
+		t.Fatal("not offered after the turn")
+	}
+	m.startTurn()
+	m = update(t, m, resultMsg{res: &client.TaskResult{Output: "ok"}})
+	if load(); m.stopped != nil || m.agentBlocked {
+		t.Fatal("offered a third time")
+	}
+	// Another one ends while nothing runs: only its row says so. Its block is
+	// offered, the old one is not.
+	row := subagentEntry{TaskID: "tsk_d", Background: true, State: core.TaskRunning}
+	done := row
+	done.State = core.TaskCompleted
+	m.noteTransition(row, done, time.Now())
+	if load(); m.stopped != nil || m.agentBlocked {
+		t.Fatal("an old one is offered again")
+	}
+	m.offered, m.offeredTwice = "", ""
+	m.noteTransition(row, done, time.Now())
+	load()
+	m = update(t, m, tea.KeyMsg{Type: tea.KeyCtrlX})
+	m, msg := pressCmd(t, m, keyMsg("o"))
+	m = update(t, m, msg)
+	if got := b.sent("/approve"); len(got) != 1 || !strings.Contains(got[0], "blk_1") || !m.running {
+		t.Fatalf("approved %q", got)
+	}
+	if got := strings.Join(strings.Fields(stripANSI(strings.Join(m.history, " "))), " "); !strings.Contains(got, "scout, a subagent, in the folder /w/tree") {
+		t.Fatalf("the agent was told %q", got)
+	}
+}

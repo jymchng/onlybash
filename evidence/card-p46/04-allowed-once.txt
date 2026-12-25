@@ -1,0 +1,36 @@
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● A helper is on it.
+
+✻ Brewed for 0s · 360 tokens
+
+● Agent "Delete the old build" finished · 0s
+
+Thought for 0s
+
+● The helper could not run ./clean.sh all.
+
+✻ Pondered for 0s · 120 tokens
+
+  ⎿  Approved 1 blocked command for one retry
+
+❯ I allowed what auto mode had blocked, once and exactly as written. Retry it if it is still needed:
+
+  ./clean.sh all
+
+  This was blocked for cleaner, a subagent, in the folder /tmp/project. The
+  approval holds for you and your subagents, in that folder only.
+
+● Bash(./clean.sh all)
+  ⎿  cleaned
+Thought for 0s, ran 1 shell command
+
+● The old build is deleted.
+
+✻ Noodled for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

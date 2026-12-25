@@ -37,6 +37,9 @@ type Options struct {
 	Isolation string          `json:"isolation"`
 	Schema    json.RawMessage `json:"schema"`
 	StallMs   int64           `json:"stallMs"`
+	// MaxTurns ends the agent after so many model turns; the last one is for
+	// its answer. 0 is no limit.
+	MaxTurns int `json:"maxTurns"`
 }
 
 // Runner runs scripts. The zero value uses this program as the engine.

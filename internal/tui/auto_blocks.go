@@ -48,6 +48,7 @@ type blocksApprovedMsg struct {
 	approved int
 	hosts    []string // of approved, those about a host
 	retry    []string
+	agents   []string // the subagents that some of retry are of
 	always   bool
 	err      error
 }
@@ -84,9 +85,17 @@ func (m *model) applyAutoBlocks(msg autoBlocksMsg) {
 		return
 	}
 	// Only a command this turn was refused, and only if all of it fits.
+	// What a subagent was refused can be older than the turn.
 	if msg.offer && msg.err == nil && !m.running && len(msg.blocks) > 0 {
-		b := msg.blocks[0]
-		if b.Approvable && b.At.After(m.started) && len(commandLines(b.Detail, m.contentWidth()-6)) <= 8 {
+		b, agent := msg.blocks[0], m.agentBlocked
+		if i := slices.IndexFunc(msg.blocks, func(b core.AutoBlock) bool { return b.Agent != "" || b.ID == m.offeredTwice }); agent && !(b.Agent == "" && b.At.After(m.started)) {
+			m.agentBlocked = false
+			if i < 0 || msg.blocks[i].ID == m.offeredTwice {
+				return
+			}
+			b = msg.blocks[i]
+		}
+		if b.Approvable && (b.At.After(m.started) || agent && b.Agent != "") && len(commandLines(b.Detail, m.contentWidth()-6)) <= 8 {
 			m.stopped = &b
 			if b.Tool == toolNetwork {
 				m.toast = "" // it says the same
@@ -115,6 +124,9 @@ func (m *model) approveBlocks(blocks, retry []core.AutoBlock, always bool) tea.C
 			}
 			if slices.ContainsFunc(retry, func(r core.AutoBlock) bool { return r.ID == b.ID }) {
 				out.retry = append(out.retry, b.Detail)
+				if b.Agent != "" {
+					out.agents = append(out.agents, fmt.Sprintf("%s, a subagent, in the folder %s", b.Agent, b.Dir))
+				}
 			}
 		}
 		return out
@@ -160,6 +172,10 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 	}
 	commands := slices.DeleteFunc(slices.Clone(msg.retry), func(d string) bool { return slices.Contains(msg.hosts, d) })
 	text := fmt.Sprintf("I allowed what auto mode had blocked, %s and exactly as written. Retry it if it is still needed:\n\n%s", many, strings.Join(commands, "\n\n"))
+	if len(msg.agents) > 0 {
+		slices.Sort(msg.agents)
+		text += "\n\nThis was blocked for " + strings.Join(slices.Compact(msg.agents), "; ") + ". The approval holds for you and your subagents, in that folder only."
+	}
 	if len(commands) == 0 {
 		text = ""
 	}
@@ -198,9 +214,15 @@ func (m *model) stoppedNote(width int) []string {
 	if m.stopped.Tool == toolNetwork {
 		title, keys = "The sandbox refused a connection to", "ctrl+x o to allow it in this session · ctrl+x y to always allow it"
 	}
-	out := []string{"  " + m.styles.yellow.Render(title)}
+	if m.stopped.Agent != "" {
+		title += " in the subagent " + shownText(m.stopped.Agent)
+	}
+	out := []string{"  " + m.styles.yellow.Render(fitWidth(title, max(10, width-2)))}
 	for _, l := range commandLines(m.stopped.Detail, width-6) {
 		out = append(out, "    "+l)
+	}
+	if m.stopped.Dir != "" {
+		out = append(out, "  "+m.styles.dim.Render(fitWidth("Allowed, it runs in "+shownText(m.stopped.Dir), max(10, width-2))))
 	}
 	return append(out, "  "+m.styles.dim.Render(keys))
 }

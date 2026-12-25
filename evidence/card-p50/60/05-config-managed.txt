@@ -1,0 +1,34 @@
+
+Thought for 0s
+
+● Run this in the project:
+
+  ```sh
+  go test ./...
+  go build -o shop .
+  ```
+
+  And send this to the team:
+
+  > The build works again.
+  > Please pull.
+
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /copy
+  ⎿  Wrote 32 characters to
+     /tmp/onlybash-copy-3037200247.txt
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Search: caching▏
+
+  ❯ Prompt caching:
+      off · set by your organization
+
+  Prompt caching is set by your organization (Managed
+    settings).
+
+  enter to change · esc to end the search
+
