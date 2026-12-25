@@ -19,7 +19,7 @@ import (
 var ruleNames = map[string]string{
 	"bash": "Bash", "read": "Read", "view_image": "view_image", "edit": "Edit", "write": "Write",
 	"web_fetch": "WebFetch", "web_search": "WebSearch", "todo_write": "TodoWrite",
-	"task": "Task", "skill": "Skill", "transcript": "transcript", "auto_memory": "auto_memory",
+	"task": "Task", "skill": "Skill", "workflow": "Workflow", "transcript": "transcript", "auto_memory": "auto_memory",
 	"send_message": "send_message", "spawn_session": "spawn_session", "session_status": "session_status",
 	"exit_plan_mode": "exit_plan_mode", "enter_plan_mode": "enter_plan_mode", "shell_output": "shell_output", "kill_shell": "kill_shell",
 	"ask_user_question": "ask_user_question", "finish": "finish", "structured_output": "structured_output",
@@ -52,7 +52,7 @@ var claudeOnly = []string{
 	"teamcreate", "teamdelete", "powershell",
 	"listmcpresources", "readmcpresource", "listmcpresourcestool", "readmcpresourcetool", "mcpsearch",
 	"structuredoutput", "pushnotification", "remotetrigger", "sendusermessage", "sendfile",
-	"computer", "workflow", "artifact", "todoread", "brief", "config", "repl", "sleep",
+	"computer", "artifact", "todoread", "brief", "config", "repl", "sleep",
 }
 
 // Check says why rule, from the deny or the ask list, can never match, and

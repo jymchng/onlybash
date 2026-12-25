@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo
+
+❯ Please use a workflow for issues 12, 14 and 21
+
+● Workflow(triage)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 6s, used 1 tool
+
+● The workflow runs in the background; its answer comes
+  here.
+
+✻ Brewed for 6s · 2.2k tokens · 1 workflow still running
+
+
+
+
+
+────────────────────────────────────────────────────────────
+  ● triage · running · 3/4 agents · 10s · 2.2k tokens
+
+  Read
+    ✔ issue 12 · completed · 2s · 1.1k tokens
+    ✔ issue 14 · completed · 9s · 1.1k tokens
+  ❯ ■ issue 21 · stopped · 9s
+
+  ↑/↓ to select · enter for its prompt and result · x to
+  stop it · ← to go back · esc to close
+

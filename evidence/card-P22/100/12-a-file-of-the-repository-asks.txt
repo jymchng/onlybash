@@ -1,0 +1,32 @@
+❯ /triage [12, 21]
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Run a workflow
+
+  triage: Reads issues and sorts them by urgency
+  From this repository: /tmp/demo/.claude/workflows/triage.js
+  Phases: 1. Read 2. Sort
+  Input: [12, 21]
+  It can start up to 1000 agents, 16 at a time. Each works in this conversation's permission mode,
+  or a stricter one.
+
+  export const meta = {
+    name: 'triage',
+    description: 'Reads issues and sorts them by urgency',
+    phases: [{ title: 'Read' }, { title: 'Sort' }],
+  }
+
+  phase('Read')
+  log('Reading ' + args.length + ' issues')
+  const notes = await pipeline(args, async (id) => {
+    const answer = await agent('Read issue ' + id + ' of this repository and say in one sentence w
+  hat it needs.', {
+      label: 'issue ' + id,
+  Lines 1 to 19 of 34 · pgdown to read on
+
+  ❯ 1. Yes, run it
+    2. Yes, and don't ask again for triage in /tmp/demo
+       asks again when the file changes
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel
+

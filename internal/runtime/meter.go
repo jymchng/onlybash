@@ -21,8 +21,11 @@ type BudgetMeter struct {
 	used      model.Usage
 	cost      float64
 	turns     int
-	session   *SessionBudget
-	warned    bool // nearBudget has said it
+	// What the workflow scripts that this run started used (addScript).
+	scriptCost   float64
+	scriptTokens int64
+	session      *SessionBudget
+	warned       bool // nearBudget has said it
 }
 
 // SessionBudget is what a conversation may cost. Earlier is what it cost
@@ -30,14 +33,19 @@ type BudgetMeter struct {
 type SessionBudget struct {
 	LimitUSD float64
 	Earlier  func() float64
+	// Total is all that the conversation cost by now, whatever turns ran
+	// since; nil when nobody can tell.
+	Total func() float64
 }
 
 // budget is the dollar budget in force and what counts against it. A limit of
 // 0 is none.
 func (m *BudgetMeter) budget() (used, limit float64) {
-	used, limit = m.Cost(), m.exec.MaxBudgetUSD
+	m.mu.Lock()
+	used, limit = m.cost+m.scriptCost, m.exec.MaxBudgetUSD
+	m.mu.Unlock()
 	if m.session != nil {
-		used, limit = used+m.session.Earlier(), m.session.LimitUSD
+		used, limit = m.Cost()+m.session.Earlier(), m.session.LimitUSD
 	}
 	return used, limit
 }

@@ -134,6 +134,8 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return nil
 	case "/reload-skills":
 		return m.reloadSkillsCommand()
+	case "/workflows":
+		return m.openRuns("")
 	case "/tasks":
 		m.tasksCommand()
 		return nil

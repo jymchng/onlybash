@@ -1,0 +1,30 @@
+● The workflow runs in the background; its answer comes
+  here.
+
+✻ Brewed for 6s · 2.2k tokens · 1 workflow still running
+
+● Workflow "triage" finished · 4 agents · 11s · /workflows
+  shows it
+
+Thought for 0s
+
+● The workflow is over. Its answer is in the notice above.
+
+✻ Pondered for 0s · 1.1k tokens
+
+❯ /triage [12, 21]
+
+Thought for 4s
+
+● The workflow triage runs now.
+
+✻ Noodled for 4s · 1.1k tokens
+
+❯ /triage [12]
+
+✗ /triage: you said no, so it did not start
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · 1 workflow · ← for agents · ↓ to manage
+

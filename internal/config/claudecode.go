@@ -41,7 +41,7 @@ func init() {
 	disableBrowserExternalNavigation disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
-	disableWindowsBashCommandSplit disableWorkflows
+	disableWindowsBashCommandSplit
 	enableArtifact enableWorkflows enforceAnthropicSignIn
 	enforceAvailableModels externalEditorContext fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate

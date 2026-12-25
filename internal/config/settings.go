@@ -103,6 +103,8 @@ type Settings struct {
 	// (Claude Code's key; default off). Any file can turn it on; a project's
 	// cannot turn it off again.
 	DisableSkillShellExecution *bool `json:"disableSkillShellExecution,omitempty"`
+	// DisableWorkflows switches workflow scripts off (PRD-081).
+	DisableWorkflows *bool `json:"disableWorkflows,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
 	// session that spawned it, when that one is idle: "wake" (default: the
 	// daemon starts a turn, as BackgroundWake says), "queue" (it waits for
@@ -831,6 +833,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.SpawnSessions != nil {
 		s.SpawnSessions = o.SpawnSessions
+	}
+	if o.DisableWorkflows != nil {
+		s.DisableWorkflows = o.DisableWorkflows
 	}
 	if o.DisableSkillShellExecution != nil {
 		s.DisableSkillShellExecution = o.DisableSkillShellExecution

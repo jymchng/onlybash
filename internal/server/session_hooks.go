@@ -153,6 +153,7 @@ func hookMessages(into *[]string) hooks.Emit {
 func (e *Executor) SessionHook(ctx context.Context, sessionID string, in api.SessionHookRequest) (*api.SessionHookResult, error) {
 	ctx = context.WithoutCancel(ctx)
 	if in.Event == hooks.SessionEnd {
+		e.srv.leaving.left(sessionID)
 		return e.endSession(ctx, sessionID, in.Kind)
 	}
 	session, err := e.srv.Store.GetSession(ctx, sessionID)

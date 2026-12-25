@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -61,6 +62,10 @@ func (d *delegator) stopped(ctx context.Context) bool {
 	t, err := d.exec.srv.Store.GetTask(ctx, d.parent.ID)
 	return err == nil && t.State == core.TaskCancelled
 }
+
+// scriptKey names, on a subagent's task and in the event of its start, the
+// workflow script (PRD-081) that it works for.
+const scriptKey = "workflow_script"
 
 // Delegate implements runtime.Delegator.
 func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (string, error) {
@@ -180,6 +185,25 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if opts.Skill != nil {
 		d.forkedSkill(meta, opts.Skill)
 	}
+	warning := ""
+	if opts.Model != "" {
+		// A script is not trusted with another provider than the conversation's.
+		var m string
+		if m, _, warning = d.definitionModel(ctx, &agentdefs.Definition{Model: opts.Model}, child.Model, child.Provider); warning == "" {
+			meta[metaPhaseModel] = m
+		} else {
+			slog.Warn("workflow agent", "warning", warning)
+		}
+	}
+	if opts.Script == "" {
+		opts.Script = d.parent.Metadata[scriptKey]
+	}
+	if opts.Script != "" {
+		meta[scriptKey] = opts.Script
+	}
+	if opts.Schema != "" {
+		meta["json_schema"] = opts.Schema
+	}
 	childTask := &core.Task{
 		ID:           childID,
 		AgentID:      child.ID,
@@ -256,6 +280,12 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 			startData["warnings"] = def.warnings
 		}
 	}
+	if m := meta[metaPhaseModel]; m != "" {
+		startData["model"] = m
+	}
+	if warning != "" {
+		startData["warnings"] = []string{warning}
+	}
 	if wt != nil {
 		startData["worktree"] = wt.Path
 		startData["worktree_branch"] = wt.Branch
@@ -325,7 +355,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 			return "", errs.Errorf("child task %s failed", childTask.ID)
 		}
 		if wt != nil {
-			if note := wt.finish(ctx); note != "" {
+			if note := wt.finish(ctx); note != "" && opts.Schema == "" {
 				return out.output + "\n\n" + note, nil
 			}
 		}
@@ -345,6 +375,9 @@ func (d *delegator) announce(ctx context.Context, typ string, childTask *core.Ta
 	}
 	if opts.Teammate != "" {
 		data["teammate"] = opts.Teammate
+	}
+	if opts.Script != "" {
+		data[scriptKey] = opts.Script
 	}
 	if opts.ToolCallID != "" {
 		data["tool_call_id"] = opts.ToolCallID

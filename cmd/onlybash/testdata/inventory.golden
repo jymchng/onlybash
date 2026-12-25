@@ -113,6 +113,7 @@ settings:
   disableAllHooks
   disableBundledSkills
   disableSkillShellExecution
+  disableWorkflows
   disabledMcpServers[]
   disabledMcpServers[].
   disabledMcpjsonServers[]

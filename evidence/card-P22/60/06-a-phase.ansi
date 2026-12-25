@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash dev
+[0m[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/demo
+
+[38;5;205m[48;5;236m❯ [39mPlease use a workflow for issues 12, 14 and 21 [49m
+
+[38;5;205m● [39mWorkflow[38;5;245m(triage)[39m
+  [38;5;245m⎿ [39m [38;5;245mRunning in the background (/workflows to watch)[39m
+[38;5;245mThought for 6s, used 1 tool[39m
+
+[38;5;205m● [39mThe workflow runs in the background; its answer comes
+  here.
+
+[38;5;245m✻ Brewed for 6s · 2.2k tokens · 1 workflow still running[39m
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;37m●[39m triage · running · 1/3 agents · 5s · 1.1k tokens
+
+  [1mRead[0m
+  [38;5;37m❯[39m [38;5;42m✔[39m [38;5;37missue 12 · completed · 2s · 1.1k tokens[39m
+    [38;5;37m●[39m issue 14 · running · 5s
+    [38;5;37m●[39m issue 21 · running · 5s
+
+  [38;5;245m↑/↓ to select · enter for its prompt and result · x to[39m
+  [38;5;245mstop it · ← to go back · esc to close[39m
+
