@@ -137,6 +137,13 @@ type Config struct {
 	SkillUsed func(name string)
 	// Skills are the agent skills this run may load (see internal/skills).
 	Skills []skills.Skill
+	// SkillsAgain reads them again, for a SessionStart hook that installed some.
+	SkillsAgain func(context.Context) []skills.Skill
+	// NoPrompt says that Prompt is only a placeholder: a SessionStart hook
+	// must supply the first message.
+	NoPrompt bool
+	// next is the prompt that waits behind a SessionStart hook's message.
+	next *nextPrompt
 	// SkillsBelow are those of the folders between the start folder and the
 	// file at path, which the conversation has from then on; for "" all that it
 	// has. SkillsDir is the folder that a skill's paths are relative to.

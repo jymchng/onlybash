@@ -10,9 +10,11 @@ package runtime
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
@@ -90,7 +92,58 @@ func (e *EngineImpl) sessionStart(ctx context.Context, cfg *Config, st *runState
 	if out.Watch != nil && cfg.WatchPaths != nil {
 		cfg.WatchPaths(*out.Watch)
 	}
+	if out.ReloadSkills && cfg.SkillsAgain != nil {
+		cfg.Skills = cfg.SkillsAgain(ctx)
+		st.tools = e.buildTools(cfg, st.ws, st.tr)
+	}
+	if first := strings.TrimSpace(out.FirstMessage); first != "" && cfg.Reply == "" && !cfg.SetupOnly && taskFlag(cfg, "await_background_agents") {
+		if !cfg.NoPrompt {
+			cfg.next = &nextPrompt{text: cfg.Prompt, mentions: cfg.FileMentions, named: cfg.NamedFiles, images: cfg.Images}
+		}
+		cfg.Prompt, cfg.NoPrompt = first, false
+		cfg.FileMentions, cfg.NamedFiles, cfg.Images = nil, nil, nil
+	}
 	return hookBlock(hookNotes(st.ws, hooks.SessionStart, out.Context))
+}
+
+// nextPrompt is the person's prompt while a print-mode run answers the message
+// a SessionStart hook began it with.
+type nextPrompt struct {
+	text            string
+	mentions, named []string
+	images          []ImageRef
+}
+
+// goOn adds the prompt that waits, if any, once the message before it is
+// answered. A UserPromptSubmit hook can stop it: then the run ends there.
+func (e *EngineImpl) goOn(ctx context.Context, cfg *Config, st *runState) (bool, error) {
+	p := cfg.next
+	if p == nil {
+		return false, nil
+	}
+	cfg.next, cfg.Prompt = nil, p.text
+	add, blocked := e.promptHook(ctx, cfg, st, p.text)
+	if err := ctx.Err(); err != nil {
+		return false, errs.Errorf("runtime: %w", err)
+	}
+	if blocked != "" {
+		return false, errs.Errorf("%w: %s", errPromptBlocked, blocked)
+	}
+	text, err := "", error(nil)
+	if name, args, ok := invokedBundled(cfg); ok {
+		if text, _, err = e.bundledPrompt(ctx, cfg, st.ws.Workspace, name, args); text == "" {
+			text = p.text
+		}
+	} else {
+		text, err = e.userPrompt(ctx, cfg, st.ws, st.tools)
+	}
+	if err != nil {
+		return false, err
+	}
+	files, block, pictures := e.mentionFiles(ctx, cfg, st, p.mentions, p.named)
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: text + add + block + unknownCommandNote(cfg), Images: append(slices.Clip(p.images), pictures...),
+		Timestamp: e.now(cfg), Shown: &core.Shown{Text: p.text, Files: files}})
+	return true, nil
 }
 
 // hookBlock sets hook text apart from the prompt it is added to.

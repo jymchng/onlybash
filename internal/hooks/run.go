@@ -113,6 +113,10 @@ type Outcome struct {
 	Context []string
 	// Title is the name a SessionStart hook gives the session.
 	Title string
+	// FirstMessage is the user message with which a SessionStart hook has a
+	// print-mode conversation begin; ReloadSkills has the skills read again.
+	FirstMessage string
+	ReloadSkills bool
 	// Watch are the further files whose changes FileChanged hooks hear of, nil
 	// when no hook said.
 	Watch *[]string
@@ -236,6 +240,8 @@ type result struct {
 	stopWhy  string
 	context  string
 	title    string
+	first    string
+	reload   bool
 	watch    *[]string
 	worktree string
 }
@@ -288,6 +294,10 @@ func combine(results []result) Outcome {
 		if res.title != "" {
 			out.Title = res.title
 		}
+		if res.first != "" {
+			out.FirstMessage = res.first
+		}
+		out.ReloadSkills = out.ReloadSkills || res.reload
 		if res.watch != nil {
 			if out.Watch == nil {
 				out.Watch = &[]string{}
@@ -861,6 +871,8 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	case SessionStart:
 		take(specific, "additionalContext", &extra)
 		take(specific, "sessionTitle", &a.title)
+		take(specific, "initialUserMessage", &a.first)
+		take(specific, "reloadSkills", &a.reload)
 		take(specific, "watchPaths", &a.watch)
 	case FileChanged, CwdChanged:
 		take(specific, "watchPaths", &a.watch)

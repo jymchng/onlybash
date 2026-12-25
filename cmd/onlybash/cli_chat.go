@@ -345,7 +345,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			return usageError(stderr, "--max-budget-usd requires print mode and a positive finite amount")
 		}
 	}
-	piped := false
+	piped, noPrompt := false, false
 	argument := prompt // what follows is data, whose @ mentions nothing
 	if (printResult || background) && inputFormat != "stream-json" && !given.initOnly {
 		if !terminalFile(os.Stdin) {
@@ -364,9 +364,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				piped = true
 			}
 		}
-		if printResult && strings.TrimSpace(prompt) == "" && !goalFlags.set() { // a goal carries its own
-			return fail(stderr, errs.Errorf("input must be provided either through stdin or as a prompt argument when using --print"))
-		}
+		noPrompt = printResult && strings.TrimSpace(prompt) == "" && !goalFlags.set() // a goal carries its own
 	}
 	debugLog := ""
 	if debugFlag.set || debugFile != "" {
@@ -452,7 +450,14 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				}
 			}
 		}
+	}	if noPrompt {
+		dir, _ := os.Getwd()
+		if bare || given.safe || cf.server != "" || !hookMayBegin(dir, settingSources, pluginDirs, flagSettings) {
+			return fail(stderr, errs.Errorf("input must be provided either through stdin or as a prompt argument when using --print"))
+		}
+		prompt = "Do what the SessionStart hook says." // the hook's message replaces it
 	}
+
 	autonomy, err := core.ParseAutonomyMode(*mode)
 	if err != nil {
 		return usageError(stderr, "chat: %v", err)
@@ -1140,6 +1145,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		return path, err
 	}
 	given.options(&opts)
+	opts.NoPrompt = noPrompt
 	opts.TrySandbox = func(ctx context.Context) error {
 		st, err := config.LoadSettings()
 		if err != nil {
