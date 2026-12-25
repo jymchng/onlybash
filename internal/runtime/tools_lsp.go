@@ -3,8 +3,11 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/lsp"
@@ -18,6 +21,47 @@ const lspToolName = "lsp"
 type Languages struct {
 	Manager *lsp.Manager
 	Servers []*lsp.Server
+
+	mu    sync.Mutex
+	root  string     // where watch is for; a conversation can go into a worktree
+	watch *lsp.Watch // nil in a repository that nobody trusts
+}
+
+// watchFiles notes the files before a command that may change them; nil when
+// no language server looks at them afterwards.
+func (cfg *Config) watchFiles(command string) *lsp.Watch {
+	l := cfg.Languages
+	if l == nil || len(l.Servers) == 0 || readOnlyCommand(command, cfg.Workspace) {
+		return nil
+	}
+	root := pin.Resolved(cfg.Workspace)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.root != root {
+		l.root, l.watch = root, nil
+		if config.TrustedRepository(cfg.Workspace) {
+			l.watch = &lsp.Watch{Manager: l.Manager, Servers: l.Servers, Root: root, Hidden: cfg.hidden, Limit: 5 * time.Second}
+			l.watch.Begin()
+		}
+	}
+	return l.watch
+}
+
+// noteDiagnostics tells the model what is newly wrong in the files that its
+// command changed, and the person how much.
+func noteDiagnostics(ctx context.Context, watch *lsp.Watch, r *toolResult) {
+	found := watch.Check(ctx)
+	if found.Text == "" || r.Data == nil {
+		return
+	}
+	r.Data["diagnostics"] = "New errors and warnings of the language server in files that changed:\n" + found.Text
+	r.found = fmt.Sprintf("Found %d new diagnostic %s in %d %s", found.Issues, pluralWord(found.Issues, "issue", "issues"), found.Files, pluralWord(found.Files, "file", "files"))
+}
+
+// hidden says that a rule keeps the agent from reading the file.
+func (cfg *Config) hidden(path string) bool {
+	d, _ := cfg.Rules.decide("read", path, cfg.Workspace)
+	return d == ruleDeny
 }
 
 const lspDescription = `Ask the project's language server about a symbol. It knows the code, where grep knows only its text. It reads, and changes nothing.
@@ -73,10 +117,7 @@ func (e *EngineImpl) lspTool(cfg *Config, ws *Workspace) tool {
 			}
 			text, err := cfg.Languages.Manager.Ask(ctx, srv, lsp.Query{
 				Operation: args.Operation, Root: pin.Resolved(cfg.Workspace), Path: path, Text: string(data), Line: args.Line, Symbol: args.Symbol,
-				Hidden: func(path string) bool {
-					d, _ := cfg.Rules.decide("read", path, cfg.Workspace)
-					return d == ruleDeny
-				},
+				Hidden: cfg.hidden,
 			})
 			if err != nil {
 				return errorResult("%s", srv.Hide(err.Error()))

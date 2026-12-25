@@ -211,8 +211,12 @@ it calls, what a file declares, and names in the whole project.
   tool away.
 - `command` is a name on your `PATH` or a full path, never one in the project. The first
   server for an extension gets its files. `transport` is always stdio.
-- OnlyBash does not tell the model about errors after a change (`diagnostics`), and does
-  not suggest plugins.
+- After a command that changed files, the model gets the errors and warnings that are
+  new, and you see `Found 2 new diagnostic issues in 1 file`. OnlyBash waits 5 seconds
+  for the server at most; what comes later is told after the next command. What was wrong
+  in a file before its first change is told once too. A command that changes more than 20
+  files is not looked at. `"diagnostics": false` turns it off for a server.
+- OnlyBash does not suggest plugins.
 
 ## Not supported yet
 

@@ -59,6 +59,10 @@ records the calls itself. Limits:
   crashed one is reported once it is cancelled (`POST /v1/tasks/{id}/cancel`)
   or resumed.
 - A subagent's own calls are not listed; its parent's `task` call is.
+- The `task` tool answers before its subagent is stored. If the daemon was
+  killed in that moment, the next turn is told that the subagent never started.
+  This looks at the crashed runs and the last one before them, and not at
+  teammates.
 - If the log cannot be read, the daemon logs a warning and the turn runs
   without a notice.
 

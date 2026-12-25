@@ -353,15 +353,23 @@ func agentRow(desc, agentID string, err error) core.Notice {
 	return core.Notice{Text: name + " finished", State: "completed"}
 }
 
+// AgentFailedHead begins the notice of a background agent that failed.
+func AgentFailedHead(desc, agentID string) string {
+	return fmt.Sprintf("Background agent %q (%s) failed: ", cmp.Or(desc, agentID), agentID)
+}
+
+// AgentLost tells a session of an agent that a daemon was to start when it died.
+func (r *Shells) AgentLost(sessionID, desc, agentID string) {
+	err := errors.New("it never started, because the daemon stopped first. None of its work was done. Start it again if it is still needed")
+	r.Notify(sessionID, agentNotice(desc, agentID, "", err), agentRow(desc, agentID, err))
+}
+
 // agentNotice tells the parent that a background agent finished, with its
 // answer, as Claude Code's task notification does.
 func agentNotice(desc, agentID, answer string, err error) string {
-	name := desc
-	if name == "" {
-		name = agentID
-	}
+	name := cmp.Or(desc, agentID)
 	if err != nil {
-		return fmt.Sprintf("Background agent %q (%s) failed: %v", name, agentID, err)
+		return AgentFailedHead(desc, agentID) + err.Error()
 	}
 	capped, _ := truncateOutput(answer, maxDelegationBytes, "answer")
 	return fmt.Sprintf("Background agent %q (%s) finished. Its answer:\n%s", name, agentID, capped)

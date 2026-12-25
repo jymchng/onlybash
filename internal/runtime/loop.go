@@ -1856,6 +1856,10 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	if out.Data["unsandboxed"] == true {
 		endData["unsandboxed"] = true
 	}
+	if out.found != "" {
+		lines, _ := endData["output"].([]string)
+		endData["output"] = append(lines, out.found)
+	}
 	if comment != "" {
 		endData["comment"] = comment
 	}
