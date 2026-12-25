@@ -170,6 +170,10 @@ func TestPluginConfigureCLI(t *testing.T) {
 	if code, out = do(false, `{"port":"s3cret"}`, "configure", "app", "--values-stdin"); code != exitError || !strings.Contains(out, "want a number") {
 		t.Fatal(code, out)
 	}
+	_, _ = do(false, "", "disable", "lib")
+	if _, out = do(false, "", "list"); !strings.Contains(out, "it needs lib@team, which is not on") {
+		t.Fatal(out)
+	}
 	if strings.Contains(all, "s3cret") {
 		t.Fatalf("a secret was printed:\n%s", all)
 	}

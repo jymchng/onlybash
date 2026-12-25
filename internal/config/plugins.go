@@ -308,18 +308,26 @@ func Plugins(projectDir string) (list []*plugins.Plugin, problems []error) {
 		list = append(list, p)
 	}
 	for _, p := range list {
-		_, market, _ := plugins.SplitID(p.ID)
-		for _, d := range p.Needs {
-			id := d.ID(market)
-			i := slices.IndexFunc(list, func(x *plugins.Plugin) bool {
-				return x.ID == id || market == plugins.DirectMarketplace && x.Name == d.Name
-			})
-			if i < 0 || !d.Fits(list[i].Version) {
-				problems = append(problems, PluginProblem{Plugin: p.ID, error: errs.Errorf("plugin %s: it needs %s, which is not on", p.ID, plugins.Clean(strings.TrimSpace(id+" "+d.Version)))})
-			}
+		for _, why := range unmetNeeds(p, list) {
+			problems = append(problems, PluginProblem{Plugin: p.ID, error: errs.Errorf("plugin %s: %s", p.ID, why)})
 		}
 	}
 	return list, problems
+}
+
+// unmetNeeds says which plugins that p needs are not among those that are on.
+func unmetNeeds(p *plugins.Plugin, on []*plugins.Plugin) (out []string) {
+	_, market, _ := plugins.SplitID(p.ID)
+	for _, d := range p.Needs {
+		id := d.ID(market)
+		i := slices.IndexFunc(on, func(x *plugins.Plugin) bool {
+			return x.ID == id || market == plugins.DirectMarketplace && x.Name == d.Name
+		})
+		if i < 0 || !d.Fits(on[i].Version) {
+			out = append(out, "it needs "+plugins.Clean(strings.TrimSpace(id+" "+d.Version))+", which is not on")
+		}
+	}
+	return out
 }
 
 // DirPlugins loads folders given with --plugin-dir for one conversation.
@@ -483,6 +491,7 @@ func PluginList(projectDir string) (list []PluginStatus, suggested map[string]st
 	if err != nil {
 		return nil, nil, err
 	}
+	var on []*plugins.Plugin
 	for id, r := range st.Plugins {
 		s := PluginStatus{ID: id, Version: plugins.Clean(r.Version), Installed: true, Source: r.Source.String(), Commit: r.Commit, Hash: r.Hash,
 			Path: filepath.Join(store.Root, filepath.FromSlash(r.Dir))}
@@ -491,6 +500,9 @@ func PluginList(projectDir string) (list []PluginStatus, suggested map[string]st
 		if err != nil {
 			s.Enabled, s.Reason, s.Problems = false, "withheld", []string{err.Error()}
 		} else {
+			if s.Enabled {
+				on = append(on, p)
+			}
 			s.Description, s.Problems = plugins.Clean(p.Description), p.Problems
 			for _, k := range PluginSkills([]*plugins.Plugin{p}) {
 				s.Skills = append(s.Skills, k.Name)
@@ -516,6 +528,10 @@ func PluginList(projectDir string) (list []PluginStatus, suggested map[string]st
 			}
 		}
 		list = append(list, s)
+	}
+	for _, p := range on {
+		i := slices.IndexFunc(list, func(s PluginStatus) bool { return s.ID == p.ID })
+		list[i].Problems = append(list[i].Problems, unmetNeeds(p, on)...)
 	}
 	seen := map[string]bool{}
 	for _, m := range set.project {
