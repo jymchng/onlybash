@@ -207,7 +207,8 @@ func (s *Server) awaiting(ctx context.Context) (map[string]bool, error) {
 // and nothing keeps it.
 type verdict struct {
 	core.CleanupSession
-	ids []string
+	ids     []string
+	running string // what runs in it, of the reasons to keep it
 }
 
 //go:noinline
@@ -215,6 +216,14 @@ func (v *verdict) keep(yes bool, why string) {
 	if yes && v.Kept == "" {
 		v.Kept = why
 	}
+}
+
+//go:noinline
+func (v *verdict) runs(yes bool, what string) {
+	if yes && v.running == "" {
+		v.running = what
+	}
+	v.keep(yes, what)
 }
 
 //go:noinline
@@ -288,10 +297,10 @@ func (s *Server) examine(ctx context.Context, v *verdict) error {
 		} else if !errors.Is(err, store.ErrNotFound) {
 			return err
 		}
-		v.keep(slices.Contains(s.API.Viewed(), id), "it is open in a terminal")
-		v.keep(s.shells.Running(id)+s.shells.RunningAgents(id) > 0 || s.shells.PendingWake(id) != "", "a background command or agent runs")
-		v.keep(s.shells.NextMessage(id) != nil, "a message to it is not read")
-		v.keep(s.turns.inTurn(id), "a turn is not finished")
+		v.runs(slices.Contains(s.API.Viewed(), id), "it is open in a terminal")
+		v.runs(s.shells.Running(id)+s.shells.RunningAgents(id) > 0 || s.shells.PendingWake(id) != "", "a background command or agent runs")
+		v.runs(s.shells.NextMessage(id) != nil, "a message to it is not read")
+		v.runs(s.turns.inTurn(id), "a turn is not finished")
 		for _, p := range schedules {
 			r := p.LastRun()
 			v.keep(p.SessionID == id && p.Status != core.ScheduleEnded || r != nil && r.SessionID == id && !r.Finished(), "it has a schedule")
@@ -302,6 +311,7 @@ func (s *Server) examine(ctx context.Context, v *verdict) error {
 		}
 		for _, r := range runs {
 			v.keep(!r.State.Terminal(), "a goal-max run is not finished")
+			v.runs(r.State == core.WorkflowRunning, "a goal-max run goes on")
 		}
 		dir := s.sessionFolder(id)
 		if dir == "" {
@@ -338,7 +348,7 @@ func (s *Server) examine(ctx context.Context, v *verdict) error {
 				v.used(&k.CreatedAt)
 				v.used(k.StartedAt)
 				v.used(k.FinishedAt)
-				v.keep(!k.State.Terminal() || s.executor.active(k.ID), "a turn is not finished")
+				v.runs(!k.State.Terminal() || s.executor.active(k.ID), "a turn is not finished")
 				if k.SessionID != "" && !slices.Contains(v.ids, k.SessionID) {
 					v.ids = append(v.ids, k.SessionID)
 				}
@@ -413,11 +423,7 @@ func (s *Server) sweep(ctx context.Context, now time.Time, remove bool) *core.Cl
 			}
 			s.cleanupPause(ctx)
 		}
-		if r := []rune(strings.Join(strings.Fields(v.Name), " ")); len(r) > 50 {
-			v.Name = string(r[:49]) + "…"
-		} else {
-			v.Name = string(r)
-		}
+		v.Name = shortName(v.Name)
 		out.Sessions = append(out.Sessions, v.CleanupSession)
 	}
 	if err == nil {
@@ -430,6 +436,15 @@ func (s *Server) sweep(ctx context.Context, now time.Time, remove bool) *core.Cl
 		out.Waiting = err.Error()
 	}
 	return out
+}
+
+// shortName is a conversation's name in a list.
+func shortName(name string) string {
+	r := []rune(strings.Join(strings.Fields(name), " "))
+	if len(r) > 50 {
+		r = append(r[:49], '…')
+	}
+	return string(r)
 }
 
 // cleanOne looks again while no turn can start in the sessions, and deletes.

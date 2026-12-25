@@ -7,7 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/pin"
 )
 
 // Dir is where worktrees are, in the repository they are of.
@@ -18,14 +20,16 @@ type Tree struct {
 	Path   string // its top
 	Dir    string // the folder in it that dir is in the main checkout
 	Branch string
-	Base   string // the commit it started from; "" for one that was there before
-	Repo   string // the top of the checkout it was made from
+	Base   string   // the commit it started from; "" for one that was there before
+	Repo   string   // the top of the checkout it was made from
+	Notes  []string // for the person: what is not as they may expect
 }
 
 // Options say how Add makes a worktree.
 type Options struct {
 	Branch string // the new branch
 	Base   string // the commit or ref to start from; "" is HEAD
+	Fresh  bool   // start from the remote's default branch, when Base is ""
 	Reuse  bool   // go on in the worktree, or on the branch, when it is there
 }
 
@@ -60,7 +64,15 @@ func Add(ctx context.Context, dir, name string, o Options) (*Tree, error) {
 			return t, nil
 		}
 	}
+	_, err = Git(ctx, top, "rev-parse", "--verify", "--quiet", "refs/heads/"+t.Branch)
+	there := err == nil
 	base := o.Base
+	if base == "" && o.Fresh && !there {
+		var note string
+		if base, note = freshBase(ctx, top); note != "" {
+			t.Notes = append(t.Notes, note)
+		}
+	}
 	if base == "" {
 		base = "HEAD"
 	}
@@ -77,8 +89,6 @@ func Add(ctx context.Context, dir, name string, o Options) (*Tree, error) {
 		_ = os.WriteFile(ignore, []byte("*\n"), 0o644)
 	}
 	args := []string{"worktree", "add", "-b", t.Branch, t.Path, t.Base}
-	_, err = Git(ctx, top, "rev-parse", "--verify", "--quiet", "refs/heads/"+t.Branch)
-	there := err == nil
 	switch {
 	case there && !o.Reuse:
 		return nil, errs.Errorf("branch %s already exists", t.Branch)
@@ -109,7 +119,34 @@ func Add(ctx context.Context, dir, name string, o Options) (*Tree, error) {
 		t.Base = ""
 	}
 	t.place(ctx, dir)
+	if pin.OfPullRequest(t.Path) {
+		// They may hold secrets, and its code may be a stranger's.
+		if _, err := os.Lstat(filepath.Join(top, includeFile)); err == nil {
+			t.Notes = append(t.Notes, "The files that "+includeFile+" names were not copied, because this is somebody's pull request. Copy what you need yourself.")
+		}
+	} else if note := includeNote(copyIncluded(ctx, top, t.Path)); note != "" {
+		t.Notes = append(t.Notes, note)
+	}
+	if note := filterNote(ctx, top); note != "" {
+		t.Notes = append(t.Notes, note)
+	}
 	return t, nil
+}
+
+var toldFilters sync.Map // the repositories filterNote was about
+
+// filterNote says once for a repository that its own filters did not run.
+func filterNote(ctx context.Context, top string) string {
+	if config.TrustedRepository(top) {
+		return ""
+	}
+	if own, _ := run(ctx, top, cleanEnv(), "config", "--local", "--name-only", "--get-regexp", `^filter\.`); own == "" {
+		return ""
+	}
+	if _, told := toldFilters.LoadOrStore(top, true); told {
+		return ""
+	}
+	return "You have not trusted this repository, so its git filters did not run: Git LFS files, for example, stay pointers in its worktrees. If you trust it, run: " + config.TrustCommand(top)
 }
 
 // place sets Dir. Git says where in the repository dir is, because dir may

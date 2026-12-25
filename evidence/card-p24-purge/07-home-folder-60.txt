@@ -1,0 +1,19 @@
+$ onlybash purge ~ --dry-run; onlybash purge ~/..; echo stat
+us $?
+Purge plan for /data/workspace/wt/tmp-p24/h60/home:
+
+Conversations, with snapshots, logs and task lists: 1
+  2026-12-25  ses_my2mbf24549fd9fccc819b00  What is in .?
+
+Stays:
+  The project's own files.
+  Projects below it are not included; name them one by one.
+  What was spent (onlybash usage).
+  OnlyBash's logs and pasted images, which are not kept by p
+roject.
+
+Dry run: 1 item would be deleted.
+onlybash: conflict: /data/workspace/wt/tmp-p24/h60 holds
+more than one project; name one (status 409)
+status 1
+$

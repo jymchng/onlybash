@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
@@ -113,9 +114,10 @@ type worktree struct {
 	Path   string // the worktree's root
 	Dir    string // the folder the child works in (same subfolder as the parent)
 	Branch string
-	Base   string // the commit it started from
-	repo   string // the main repository's root
-	hooked bool   // a WorktreeCreate hook made it, so OnlyBash never removes it
+	Base   string   // the commit it started from
+	repo   string   // the main repository's root
+	notes  []string // for the person
+	hooked bool     // a WorktreeCreate hook made it, so OnlyBash never removes it
 }
 
 // makeWorktree makes a worktree for work in dir: a WorktreeCreate hook that
@@ -125,15 +127,27 @@ func (e *Executor) makeWorktree(ctx context.Context, task *core.Task, session *c
 	if err != nil {
 		return nil, err
 	}
+	if base := config.WorktreeBase(settingsDir(task), taskFlag(task)); base != "" {
+		o.Fresh = base == config.WorktreeFresh
+	}
+	byGit := func() (*worktree, error) {
+		w, err := addWorktree(ctx, dir, name, o)
+		if err == nil {
+			for _, note := range w.notes {
+				emit("settings.switches_off", map[string]any{"message": note})
+			}
+		}
+		return w, err
+	}
 	r, _ := run.(*hooks.Runner)
 	if r == nil {
-		return addWorktree(ctx, dir, name, o)
+		return byGit()
 	}
 	top, _ := git(ctx, dir, "rev-parse", "--show-toplevel")
 	path, ok, err := r.MakeWorktree(ctx, request(hooks.WorktreeCreate), name, top, emit)
 	switch {
 	case !ok:
-		return addWorktree(ctx, dir, name, o)
+		return byGit()
 	case err != nil:
 		return nil, errs.Errorf("%w%w", errHookedWorktree, err)
 	}
@@ -151,7 +165,8 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 	return trees.Git(ctx, dir, args...)
 }
 
-// ownBranch is for a worktree of a subagent or a background session.
+// ownBranch is for a worktree of a subagent or a background session. They get
+// one unasked, so they start from the current commit, with what is not pushed.
 func ownBranch(name string) trees.Options { return trees.Options{Branch: "onlybash/" + name} }
 
 // addWorktree has git make a worktree.
@@ -160,7 +175,7 @@ func addWorktree(ctx context.Context, dir, name string, o trees.Options) (*workt
 	if err != nil {
 		return nil, err
 	}
-	return &worktree{Path: t.Path, Dir: t.Dir, Branch: t.Branch, Base: t.Base, repo: t.Repo}, nil
+	return &worktree{Path: t.Path, Dir: t.Dir, Branch: t.Branch, Base: t.Base, repo: t.Repo, notes: t.Notes}, nil
 }
 
 // finish removes the worktree and its branch when the subagent changed

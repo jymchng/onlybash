@@ -1,0 +1,24 @@
+$ onlybash purge my-app; echo status $?
+Purge plan for /data/workspace/wt/tmp-p24/r100/code/my-app:
+
+Conversations, with snapshots, logs and task lists: 3
+  2026-12-25  ses_my2ioi38cb756ab1d6f14b89  What does main.go in my-app do?
+  2026-12-25  ses_my2ioj2gd77173e783587c38  What does main.go in my-app/web do?
+              in /data/workspace/wt/tmp-p24/r100/code/my-app/web
+  2026-12-25  ses_my2iossge1b74429e801ea31  Which tests are missing?
+
+From OnlyBash's folder:
+  history.jsonl: 1 prompt typed in this project
+  folder-trust.json: 1 answer about trust in a folder
+
+Stays:
+  The project's own files.
+  What was spent (onlybash usage).
+  OnlyBash's logs and pasted images, which are not kept by project.
+
+Nothing is deleted while a session of it runs or is open:
+  ses_my2iossge1b74429e801ea31  Which tests are missing?
+              it is open in a terminal
+Close its terminal, or stop it: onlybash stop ID
+status 1
+$
