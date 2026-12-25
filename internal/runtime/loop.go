@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -702,7 +703,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		st.reply = st.readReply(resp)
 		toolErrored := false
 		finished := false
-		stopTurn := false
+		stopTurn, hookStop := false, ""
 		var stopErr error
 		// Several subagent calls in one turn run at once, as Claude Code
 		// runs parallel Agent calls; everything else runs in order. Results
@@ -740,7 +741,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				toolErrored = true
 			}
 			if out.stop {
-				stopTurn = true
+				stopTurn, hookStop = true, cmp.Or(hookStop, out.hookStop)
 			}
 			// The result is recorded even when the run is stopping, so the
 			// transcript keeps one tool result per tool call.
@@ -822,8 +823,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// The user said no to a permission prompt: stop and let them
 			// say what to do instead, as Claude Code does.
 			finished = true
-			e.interruptHook(runCtx, &cfg)
 			result.Output = "Stopped: you declined a permission prompt. What should OnlyBash do instead?"
+			source := "user"
+			if hookStop != "" {
+				source, result.Output = "system", hookStop
+			}
+			e.interruptHook(runCtx, &cfg, source)
 		}
 		if doneAt != 0 {
 			st.stopRow = 0 // it worked before it said it was done

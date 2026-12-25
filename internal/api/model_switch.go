@@ -15,6 +15,7 @@ type ModelSwitch struct {
 	Provider  string // of To
 	Source    string // command, picker or sdk
 	Confirmed bool   // the person said yes to the hooks' question
+	Question  string // what the client asks the person unless a hook allows the switch
 }
 
 // ModelSwitchAnswer is what the PreModelSwitch hooks said.
@@ -63,7 +64,7 @@ func interruptedBy(r *http.Request) (by InterruptedBy, ok bool) {
 }
 
 // switchOf is the change of model that a request makes, or nil.
-func (s *Server) switchOf(ctx context.Context, id string, model, provider *string, source string, confirmed bool) (*core.Session, *ModelSwitch, error) {
+func (s *Server) switchOf(ctx context.Context, id string, model, provider *string, source string, confirmed bool, question string) (*core.Session, *ModelSwitch, error) {
 	if model == nil || s.modelSwitch == nil {
 		return nil, nil, nil
 	}
@@ -71,7 +72,7 @@ func (s *Server) switchOf(ctx context.Context, id string, model, provider *strin
 	if err != nil {
 		return nil, nil, err
 	}
-	sw := &ModelSwitch{From: sess.Model, To: *model, Requested: *model, Provider: sess.Provider, Source: "sdk", Confirmed: confirmed}
+	sw := &ModelSwitch{From: sess.Model, To: *model, Requested: *model, Provider: sess.Provider, Source: "sdk", Confirmed: confirmed, Question: question}
 	if source == "command" || source == "picker" {
 		sw.Source = source
 	}

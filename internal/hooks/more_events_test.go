@@ -137,11 +137,13 @@ func TestTurnEvents(t *testing.T) {
 		runs                      bool
 		want                      func(Outcome) bool
 	}{
-		"batch context":    {PostToolBatch, "", "", out(PostToolBatch, `"additionalContext":"run the tests"`), true, text("run the tests")},
-		"batch exit 2":     {PostToolBatch, "", "", `echo enough >&2; exit 2`, true, is(Block, "enough")},
-		"batch continue":   {PostToolBatch, "", "", `echo '{"continue":false,"stopReason":"halt"}'`, true, is(Block, "halt")},
-		"task exit 2":      {TaskCreated, "", "", `echo no ticket >&2; exit 2`, true, is(Block, "no ticket")},
-		"task continue":    {TaskCompleted, "", "", `echo '{"continue":false}'`, true, is(None, "")},
+		"batch context":  {PostToolBatch, "", "", out(PostToolBatch, `"additionalContext":"run the tests"`), true, text("run the tests")},
+		"batch exit 2":   {PostToolBatch, "", "", `echo enough >&2; exit 2`, true, is(Block, "enough")},
+		"batch continue": {PostToolBatch, "", "", `echo '{"continue":false,"stopReason":"halt"}'`, true, is(Block, "halt")},
+		"task exit 2":    {TaskCreated, "", "", `echo no ticket >&2; exit 2`, true, is(Block, "no ticket")},
+		"task continue": {TaskCompleted, "", "", `echo '{"continue":false,"stopReason":"later"}'`, true,
+			func(o Outcome) bool { return o.Decision == None && o.Stop && o.StopReason == "later" }},
+		"created continue": {TaskCreated, "", "", `echo '{"continue":false}'`, true, func(o Outcome) bool { return o.Decision == None && !o.Stop }},
 		"task decision":    {TaskCompleted, "", "", `echo '{"decision":"block","reason":"tests fail"}'`, true, is(Block, "tests fail")},
 		"interrupt":        {Interrupt, "user", "user", `echo x; exit 2`, true, is(None, "")},
 		"interrupt other":  {Interrupt, "system", "user", `true`, false, is(None, "")},

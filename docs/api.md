@@ -418,7 +418,8 @@ a daemon restart. A change of model runs the approved `PreModelSwitch` and
 `PostModelSwitch` [hooks](configuration.md#hooks); `"source"` (`command`, `picker`, else
 `sdk`) is for them. A hook that refuses it gives `409` with the code
 `model_switch_blocked`; one that wants a yes `model_switch_ask`, and then the same request
-with `"confirmed": true` goes through. `hook_messages` in the answer is what they have to say.
+with `"confirmed": true` goes through. `"question"` is a question of the client's own: it
+comes back the same way, unless a hook allows the switch or has its own. `hook_messages` in the answer is what they have to say.
 Any of these fields may be sent; none is `400`, an unknown
 mode or unknown provider is `400`.
 

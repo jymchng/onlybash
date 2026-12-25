@@ -97,6 +97,10 @@ type Outcome struct {
 	Output json.RawMessage
 	// Retry tells the model that it may try a call again that auto mode denied.
 	Retry bool
+	// Stop ends the turn: a PermissionRequest hook's "interrupt": true, or
+	// "continue": false when a teammate is about to stop with an open task.
+	Stop       bool
+	StopReason string
 	// Context is text for the model.
 	Context []string
 	// Title is the name a SessionStart hook gives the session.
@@ -210,6 +214,8 @@ type result struct {
 	input    json.RawMessage
 	output   json.RawMessage
 	retry    bool
+	stop     bool
+	stopWhy  string
 	context  string
 	title    string
 }
@@ -253,6 +259,9 @@ func combine(results []result) Outcome {
 			out.Output = res.output
 		}
 		out.Retry = out.Retry || res.retry
+		if res.stop {
+			out.Stop, out.StopReason = true, firstOf(out.StopReason, res.stopWhy)
+		}
 		if res.context != "" {
 			out.Context = append(out.Context, res.context)
 		}
@@ -739,6 +748,11 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		take(top, "continue", &goOn)
 		take(top, "stopReason", &stopReason)
 	}
+	if event == TaskCompleted {
+		take(top, "continue", &goOn)
+		take(top, "stopReason", &a.stopWhy)
+		a.stop, goOn = !goOn, true // no decision about the task
+	}
 	take(specific, "hookEventName", &hookEvent)
 	switch event {
 	case PreToolUse:
@@ -813,12 +827,14 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		var behavior, message string
 		take(verdict, "behavior", &behavior)
 		take(verdict, "message", &message)
+		take(verdict, "interrupt", &a.stop)
 		if firstErr != nil {
 			return a, firstErr
 		}
 		switch behavior {
 		case "allow":
 			set(Allow, message)
+			a.stop = false // it is for deny
 		case "deny":
 			set(Block, message)
 		default:
