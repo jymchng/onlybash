@@ -63,7 +63,7 @@ run does not start and says why. Without the setting, runs behave as today, and 
 | Workspace, added folders (`--add-dir`, `additionalDirectories`), `allowWrite` | read | write |
 | `/tmp`, `$TMPDIR` if passed to the command, `/dev` | write | write |
 | Protected paths, `denyWrite` | read | read |
-| `denyRead`, OnlyBash's `control.key` and credentials file | hidden | hidden |
+| `denyRead`, OnlyBash's folder but for what commands need | hidden | hidden |
 | Everything else | read | read |
 
 The most specific path wins. Symlinks are resolved first.

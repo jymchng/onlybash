@@ -1,0 +1,44 @@
+[38;5;205m[48;5;236m❯ [39mPlease wait for the file, then read the logins. [49m
+
+[38;5;245m                                                                                   15:49 · standin-1
+[38;5;205m● [39mBash[38;5;245m(touch ready; while [ ! -e go ]; do sleep 0.1; done; cat ~/.onlybash/auth.json; cat[39m
+  [38;5;245m~/.claude/.credentials.json; ls -A ~/.onlybash ~/.claude)[39m
+  [38;5;245m⎿ [39m [38;5;245mRENEWED-LOGIN-SECRET[39m
+     [38;5;245mRENEWED-LOGIN-SECRET
+[39m     [38;5;245m/data/workspace/wt/tmp-keys/w-before/home/.claude:[39m
+     [38;5;245m.credentials.json[39m
+     [38;5;245mskills[39m
+
+     [38;5;245m/data/workspace/wt/tmp-keys/w-before/home/.onlybash:[39m
+     [38;5;245mauth.json[39m
+     [38;5;245mdaemon[39m
+     [38;5;245mdaemon.lock[39m
+     [38;5;245mdaemon.log[39m
+     [38;5;245mfolder-trust.json[39m
+     [38;5;245mfolder-trust.json.lock[39m
+     [38;5;245mhistory.jsonl[39m
+     [38;5;245mlast-version.json[39m
+     [38;5;245msessions[39m
+     [38;5;245msettings.json[39m
+     [38;5;245mskills[39m
+     [38;5;245msnapshots[39m
+
+[38;5;245m                                                                                   15:49 · standin-1
+[38;5;205m● [39mDone.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys[39m
+

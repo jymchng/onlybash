@@ -2123,7 +2123,7 @@ executor writes and reaches (PRD-060). It is off by default.
 | Workspace, `--add-dir`, `additionalDirectories`, `allowWrite` | read | write |
 | `/tmp`, `$TMPDIR` (not if your home folder is in it), `/dev/null` and similar | write | write |
 | `.git/hooks`, `.git/config`, `.onlybash` (not its `worktrees`), `denyWrite` | read | read |
-| [Logins](#hidden-logins), `denyRead`, OnlyBash's keys and tokens | hidden | hidden |
+| [Logins](#hidden-logins), `denyRead`, [most of `~/.onlybash`](#onlybashs-own-folder) | hidden | hidden |
 | Everything else | read | read |
 
 * The most specific path wins. `.onlybash`, `.git/hooks` and `.git/config` are
@@ -2206,6 +2206,14 @@ where programs usually keep keys and sign-ins. They are Claude Code's:
   "none"}` opens them all. Every sandboxed command can then read them.
 * `allowRead` also opens a path inside a folder that `denyRead` hides. For the same
   path `denyRead` wins. OnlyBash's own keys stay hidden whatever it says.
+* **Close the folder, not the file.** A hidden folder stays hidden whatever changes in
+  it. A single file is hidden together with its folder, in which commands then see
+  everything else that was there when they started. That is not possible for a file
+  directly in your home folder (`~/.netrc`, `~/.vault-token`, `~/.terraformrc`), in or
+  above a folder where commands write or work, or in one with more than 100 entries.
+  There only the file itself is covered: if another program replaces it while a command
+  runs, or makes it only then, that command can read the new one. The next command
+  cannot. Keep such a secret in a folder of its own and name that in `denyRead`.
 * **git over SSH** needs `sandboxNetwork` on and your key: put the key file, and
   `~/.ssh/config` if you have one, in `allowRead`, or let the agent ask to run that
   command outside. A sandboxed command cannot use an ssh agent: its socket is
@@ -2221,6 +2229,26 @@ where programs usually keep keys and sign-ins. They are Claude Code's:
   your own keep hidden.
 * With [`/sandbox`](tui.md) these keys count from your settings too, if the object
   there has a `mode` (`"off"` will do).
+
+### OnlyBash's own folder
+
+Sandboxed commands and the agent's file tools see only this of `~/.onlybash`, and
+cannot write it:
+
+* `settings.json`, `settings.local.json`, `settings.example.json`, `keybindings.json`, and
+  every `*.md` and `*.sh`;
+* the folders `agents`, `bin`, `ca`, `commands`, `crashes`, `debug`, `hooks`, `output-styles`,
+  `pasted`, `projects`, `rules`, `scripts`, `sessions`, `skills`, `tasks`, `themes`, `workflows`
+  and `worktrees`, and `plugins` without the saved secret options;
+* what `onlybash doctor` and `onlybash config` read: `hook-approvals.json`, `mcp-approvals.json`,
+  `folder-trust.json`, `last-version.json`, `daemon.lock` and `daemon.log`;
+* `sandbox`, an empty folder in which OnlyBash tests that the sandbox refuses a write.
+
+Everything else is hidden, also when it is replaced or first made while a command runs:
+the logins and keys (`auth.json`, `mcp-auth.json`, `daemon/`, `plugins/options.json`),
+the history of your prompts and the file snapshots. To show commands something more, name
+it in `filesystem.allowRead`; the logins and keys stay hidden. An `apiKey` in
+`settings.json` can be read: use `onlybash auth login` or `apiKeyEnv` instead.
 
 ### Allowed hosts
 

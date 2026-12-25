@@ -57,12 +57,7 @@ func (b *planner) hideLogins() error {
 			allowed[real] = true
 		}
 	}
-	var work []string
-	for _, d := range append(append([]string{b.c.Workspace}, b.c.ExtraDirs...), b.c.AllowWrite...) {
-		if real, _, exists, err := realPath(d); err == nil && exists {
-			work = append(work, real)
-		}
-	}
+	work := b.work
 	for _, l := range b.c.Logins {
 		real, links, exists, err := realPath(l)
 		if err != nil || !exists || allowed[real] || slices.Contains(work, real) || b.rules[real] == AccessHidden || b.inherited(real) == AccessHidden {
