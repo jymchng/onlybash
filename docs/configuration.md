@@ -177,6 +177,7 @@ your user settings instead.
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution`, `disableWorkflows` | Only `true`. |
+| `ultracode`, `workflowKeywordTriggerEnabled` | Only `false`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
@@ -310,6 +311,9 @@ onlybash trust --revoke             # forget the answer
   "syntaxHighlightingDisabled": false,
   "preferredNotifChannel": "auto",    // how the terminal tells you that OnlyBash finished or asks (docs/tui.md, Notifications)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
+  "ultracode": false, // true: the model plans workflows without being asked (docs/workflows.md)
+  "workflowKeywordTriggerEnabled": true, // false: the word ultracode in a prompt is only a word
+  "workflowSizeGuideline": "small", // aim for fewer than 5 agents a workflow; medium: 10, large: 50, unrestricted
   "disableWorkflows": false, // true: no workflow scripts (docs/workflows.md); a project may only set true
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
@@ -616,6 +620,20 @@ the hidden instructions). Other vendors' models are not asked about.
 ```json
 {"effortLevel": "medium", "modelSettings": {"claude-opus-4-8": {"effortLevel": "xhigh"}}}
 ```
+
+#### A limit for the effort
+
+```json
+{"maxEffortLevel": "medium", "modelSettings": {"claude-sonnet-4-6": {"maxEffortLevel": "max"}}}
+```
+
+`maxEffortLevel` is the highest level that is sent, whoever asks for more: `/effort`,
+`--effort`, the variable, a skill or a subagent. In one file a model's own entry
+stands in its place (`max`: no limit). Of several files the lowest counts, a
+repository's too, so in the managed settings it holds for everyone. `/effort` and
+`/status` say what a level runs as. When nobody asks for a level, the limit itself is
+sent if the model's default may be above it: for a Claude model from `high` down, for
+others from `medium` down.
 
 The settings take `low`, `medium`, `high` and `xhigh`. `max` lasts for one
 session: choose it with `/effort max`, `--effort max` or the variable. All
@@ -1966,6 +1984,41 @@ approval (`TodoWrite`) does not ask, and is named as above. `WebFetch(domain:*.x
 match as described in Claude Code's documentation of 2026-12-23; the full
 comparison is the table in `internal/runtime/rules_table_internal_test.go`.
 
+### Keep the agent in the project
+
+```jsonc
+"permissions": {
+  "blockReadsOutsideWorkingDirectories": true,
+  "blockWritesOutsideWorkingDirectories": true
+}
+```
+
+Nothing outside the project and the folders you added (`--add-dir`, `/add-dir`,
+`additionalDirectories` in your own or managed settings) is then read or changed, in
+any permission mode, whatever an allow rule says. `true` in any file counts, a
+repository's too; a folder that only a repository adds does not. This holds for the
+file tools, `@file` and bash commands. In a command OnlyBash sees what path rules see
+(the table above), files that `*` and `?` stand for, and the folder a `cd` goes to.
+The rest of the list above is **not seen**, nor is `ls /etc` or an MCP server: to
+limit every program, turn on the [command sandbox](#command-sandbox).
+
+* What OnlyBash needs stays readable: skills, plugins, agents, commands, rules and
+  instruction files of your home folder, and the saved output of long commands.
+* The write block also refuses settings files (`settings.json`, `settings.local.json`
+  in `.onlybash` and `.claude`), since one of them could lift it. `/tmp` is outside:
+  add it with `--add-dir /tmp` if commands need it.
+* Claude Code asks about commands that read outside, and its write block leaves
+  commands alone. OnlyBash changes files with commands, so both refuse here.
+
+### Only the administrator's rules
+
+`"allowManagedPermissionRulesOnly": true` in the managed settings leaves out the
+`allow`, `ask` and `deny` rules of every other settings file and of `--settings`,
+`--allowedTools`, and the `allowed-tools` of skills and commands other than those that
+come with OnlyBash (here also of a `--plugin-dir`). Prompts then offer no rule to save.
+`--disallowedTools`, a skill's `disallowed-tools` and the folder blocks above still
+count: they only take away.
+
 ### Dangerous removals
 
 `rm` or `rmdir` on your home folder, the disk or the folder you work in is never
@@ -2046,8 +2099,10 @@ executor writes and reaches (PRD-060). It is off by default.
   "filesystem": {                     // absolute paths or ~/…, no patterns
     "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod"],
     "denyWrite": [],
-    "denyRead": ["~/.ssh"]
-  }
+    "denyRead": ["~/.netrc"],
+    "allowRead": ["~/.aws"]           // opens a login that is hidden by default
+  },
+  "credentials": {"preset": "standard"} // standard: hide the usual logins | none
 }
 ```
 
@@ -2056,7 +2111,7 @@ executor writes and reaches (PRD-060). It is off by default.
 | Workspace, `--add-dir`, `additionalDirectories`, `allowWrite` | read | write |
 | `/tmp`, `$TMPDIR` (not if your home folder is in it), `/dev/null` and similar | write | write |
 | `.git/hooks`, `.git/config`, `.onlybash` (not its `worktrees`), `denyWrite` | read | read |
-| `denyRead`, OnlyBash's keys and tokens | hidden | hidden |
+| [Logins](#hidden-logins), `denyRead`, OnlyBash's keys and tokens | hidden | hidden |
 | Everything else | read | read |
 
 * The most specific path wins. `.onlybash`, `.git/hooks` and `.git/config` are
@@ -2080,14 +2135,15 @@ executor writes and reaches (PRD-060). It is off by default.
 * **Who can set it.** User and managed settings only. A project's `sandbox` is
   not used (`onlybash config` says so), and a project
   cannot turn the network on. A user can make a managed sandbox stricter, not
-  looser; a managed `allowWrite` replaces the user's.
+  looser; a managed `allowWrite` replaces the user's. Logins hidden by default are
+  the exception: see [below](#hidden-logins).
 * **Where it applies.** Local runs and their subagents, in every permission
   mode, bypass included. Docker, MCP servers and commands you type yourself are not affected.
 * Claude Code's `sandbox` object, which has no `mode`, counts when it says
-  `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`
-  and `denyRead` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
+  `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`,
+  `denyRead` and `allowRead` and `credentials.preset` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
   and `autoAllowBashIfSandboxed` are `allowUnsandboxed` and `autoAllow` (off unless
-  set). What it has besides, such as `network.allowedDomains`, is named at the start:
+  set). What it has besides, such as `network.allowedDomains` and `credentials.files`, is named at the start:
   sandboxed commands have no network unless `sandboxNetwork` is on.
 * `failIfUnavailable` says what happens where there is no sandbox. `true`: OnlyBash
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
@@ -2105,7 +2161,8 @@ executor writes and reaches (PRD-060). It is off by default.
   `sandboxNetwork`.
 * `"backend": "landlock"` is for systems without unprivileged user namespaces.
   It does **not** protect `.git` and `.onlybash`, and refuses `protectGit:
-  "all"`, `denyWrite`, `denyRead` and network on. It is never chosen for you.
+  "all"`, `denyWrite`, `denyRead` and network on, and commands can read the
+  logins below. It is never chosen for you.
 
 Expect some friction: build caches need `allowWrite`; `git config` and `git push
 -u` fail because they write `.git/config`; with `protectGit: "all"` so do `git
@@ -2118,6 +2175,40 @@ onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, ret
 onlybash sandbox --mode read-only -- make
 onlybash doctor                             # backend, Landlock ABI and whether it works
 ```
+
+### Hidden logins
+
+While the sandbox is on, commands and the agent's file tools cannot read the places
+where programs usually keep keys and sign-ins. They are Claude Code's:
+
+| Login | Hidden |
+| --- | --- |
+| SSH | `~/.ssh`, except `known_hosts`, `allowed_signers` and up to 100 `*.pub` files |
+| AWS, Azure, Okta, GnuPG | `~/.aws`, `~/.azure`, `~/.okta`, `~/.gnupg` |
+| Google Cloud | `~/.config/gcloud` |
+| Vault, Terraform | `~/.vault-token`, `~/.terraform.d/credentials.tfrc.json`, `~/.terraformrc` |
+| Claude Code | `~/.claude/.credentials.json` |
+
+* **To open one**, name it in `filesystem.allowRead`: `"~/.aws"`, or only
+  `"~/.aws/config"`. A folder above (`"~/"`) opens none. `"credentials": {"preset":
+  "none"}` opens them all. Every sandboxed command can then read them.
+* `allowRead` also opens a path inside a folder that `denyRead` hides. For the same
+  path `denyRead` wins. OnlyBash's own keys stay hidden whatever it says.
+* **git over SSH** needs the network on and your key: put the key file, and
+  `~/.ssh/config` if you have one, in `allowRead`, or let the agent ask to run that
+  command outside. A sandboxed command cannot use an ssh agent: its socket is
+  hidden, as every other.
+* **Not hidden**, because everyday commands use them: the logins of npm, the GitHub
+  CLI, git over HTTPS, Docker and Kubernetes, and whatever is kept elsewhere. Add
+  those to `denyRead`.
+* A login is readable where you start OnlyBash in its folder or let commands write
+  to it. Inside your workspace it may not be a symbolic link: a command could move it.
+* **Managed settings.** You can open what is hidden by default, except that a managed
+  `preset: "standard"` is final, and with a managed `denyRead` only the managed
+  `allowRead` counts. A project's settings and `--settings` cannot open anything that
+  your own keep hidden.
+* With [`/sandbox`](tui.md) these keys count from your settings too, if the object
+  there has a `mode` (`"off"` will do).
 
 ### Leaving the sandbox
 
@@ -2171,9 +2262,14 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `model`, `fallbackModel`, `env`, `apiKeyHelper`, `availableModels` | the same |
 | `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above); `disableAutoMode` also at the top |
 | `autoMode` (`environment`, `allow`, `soft_deny`, `hard_deny`, `classifyAllShell`) | the same: [Auto mode](#auto-mode) |
+| `permissions.blockReadsOutsideWorkingDirectories`, `permissions.blockWritesOutsideWorkingDirectories` | the same, for commands too: [Keep the agent in the project](#keep-the-agent-in-the-project) |
+| `allowManagedPermissionRulesOnly` | the same, in the managed settings only: [Only the administrator's rules](#only-the-administrators-rules) |
+| `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly` | the same, except for a list of allowed servers in a repository: [Which servers may start](skills-and-mcp.md#which-servers-may-start) |
+| `strictKnownMarketplaces` (or `allowedMarketplaces`), `blockedMarketplaces` | the same, in the managed settings only; they hold for a plugin installed from an address or folder too: [plugins.md](plugins.md#what-an-administrator-allows) |
 | `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
 | `disableBundledSkills` | the same: none of the [skills that come with OnlyBash](skills-and-mcp.md#bundled-code-review-and-security-review) |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
+| `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | the same, from your settings and the managed ones ([Hidden logins](#hidden-logins)) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `disabledMcpServers` | other servers that are off, by name: `/mcp disable` writes it |
@@ -2186,7 +2282,8 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | the same ([Screen settings](tui.md#screen-settings)); `syntaxHighlightingDisabled` has nothing to turn off |
-| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); the other fields of `modelSettings` are accepted and not used |
+| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); `modelSettings.MODEL.autoCompactWindow` is accepted and not used |
+| `maxEffortLevel`, `modelSettings.MODEL.maxEffortLevel` | the same ([A limit for the effort](#a-limit-for-the-effort)) |
 | `pluginConfigs` | the same, from your settings and the managed ones; sensitive values are kept apart ([plugins.md](plugins.md#options)) |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
@@ -2203,19 +2300,18 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 
 | Not supported | Use instead |
 | --- | --- |
-| `maxEffortLevel`, also in `modelSettings` | `effortLevel`; it can still be raised |
-| `allowedMcpServers`, `deniedMcpServers` | `permissions.deny`: `mcp__NAME` |
-| `allowManagedPermissionRulesOnly` | deny rules in the managed settings: they go before every allow rule |
+| `requiredMaximumVersion` | install the version that you allow |
 | `strictPluginOnlyCustomization` | `allowManagedHooksOnly`, `agentDefinitions: false` |
-| `permissions.blockReadsOutsideWorkingDirectories` | `permissions.deny`: `Read(~/FOLDER/**)`, or the sandbox's `denyRead` |
-| `permissions.blockWritesOutsideWorkingDirectories` | `"sandbox": {"mode": "workspace-write"}` |
+| a key for the managed settings in another file | the managed file |
+| an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
+| a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
 | a tool hook on `Edit` or `Write` | the matcher `Bash`: OnlyBash changes files with bash |
 
 
 ## Hooks
 
-A hook is a shell command OnlyBash runs, or a URL it calls, at a point in a turn or a session; it
-can refuse, allow or change what happens, or give the model context. The `hooks` block is Claude Code's:
+A hook is a shell command OnlyBash runs, a URL or an MCP tool it calls, or a question to a model,
+at a point in a turn or a session; it can refuse, allow or change what happens, or give the model context. The `hooks` block is Claude Code's:
 
 ```jsonc
 {
@@ -2320,6 +2416,52 @@ conversation (with `-p`, when the answer is there) and with the daemon. An async
 `SessionEnd` hook runs on after the conversation. At most 16 run at once; more of
 them wait.
 
+With `"asyncRewake": true` (which implies `async`) the agent is told when the command ends
+with exit code 2: it reads stderr, or stdout when stderr is empty, and a session that is
+idle starts a turn for it. After `SessionEnd` there is no one to tell.
+
+**MCP tool hooks** call a tool of an MCP server that the conversation is connected to:
+
+```jsonc
+{ "type": "mcp_tool", "server": "security", "tool": "scan_file",
+  "input": { "path": "${tool_input.file_path}" }, "onFailure": "block" }
+```
+
+- `${...}` in the texts of `input` is a value of the hook's JSON input. A path that is not
+  there leaves nothing.
+- `server` is the name in `/mcp`, `plugin:PLUGIN:SERVER` for a plugin's. A hook connects
+  and approves no server: one that you did not approve is not there for it.
+- The tool is called without a permission prompt; the hook's approval names server, tool and input.
+- An answer that is one JSON object counts as a command's output does. Other text counts for
+  nothing. A tool that fails, a server that is not connected and the timeout (600 seconds, 30
+  for `UserPromptSubmit`) are a warning, and the action goes ahead unless the hook has
+  `"onFailure": "block"`. With that, an answer that is not empty and holds no decision fails, too.
+- They run on the events of a turn, `SessionStart`, `StopFailure`, `SubagentStart` and
+  `InstructionsLoaded`. Elsewhere no server is at hand, and they are listed as unsupported.
+
+**Prompt hooks** ask a model for a yes or a no:
+
+```jsonc
+{ "type": "prompt", "prompt": "Are all the tasks of the user done? $ARGUMENTS", "timeout": 30 }
+```
+
+- `$ARGUMENTS` is the hook's JSON input; without it the input follows the prompt. `\$` is a
+  dollar sign.
+- `model` is one you could name in an [agent file](agents.md), of the conversation's provider;
+  without it the conversation's model answers. **Each question costs tokens**; they count in
+  the session's cost and in a budget.
+- They run on `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`,
+  `PermissionRequest`, `PermissionDenied`, `UserPromptSubmit`, `UserPromptExpansion`, `Stop`,
+  `SubagentStop`, `TaskCreated` and `TaskCompleted`.
+- A no does what `"decision": "block"` does, with the model's reason. On `PreToolUse`,
+  `PostToolUse` and `TaskCompleted` (when a teammate is about to stop) it also ends the turn;
+  with `"continueOnBlock": true` the agent goes on with the reason. On `PermissionRequest` and
+  `PermissionDenied` it does nothing. For `Stop`, a model that finds the condition can never be
+  met lets the run end.
+- No answer within `timeout` (30 seconds), an error, or an answer that is no verdict is a
+  warning, and the action goes ahead: `onFailure` has no effect here. A model can be talked
+  into a yes by what it reads. For a rule that must hold, use a command.
+
 **What the input says.** Next to the event's own fields, every hook gets these when
 they are known: `agent_id` (in a subagent), `agent_type` (the subagent's name, or
 that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
@@ -2393,7 +2535,7 @@ sessions are not removed.
 | `SubagentStart`, `SubagentStop` (`agent_type`) | the subagent's name |
 | `InstructionsLoaded` (`load_reason`) | `session_start`; `include` (a file that another one imports); `nested_traversal` (of a folder below); `path_glob_match` (a rule with `paths`, given as `globs`). The last two have `trigger_file_path` |
 | `UserPromptExpansion` (`command_name`) | the command's name without `/` |
-| `Interrupt` (`source`) | `user`; `system`, when a `PermissionRequest` hook ended the turn. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
+| `Interrupt` (`source`) | `user`; `system`, when a hook ended the turn. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
 | `PreModelSwitch`, `PostModelSwitch` | the new model's usual name, such as `claude-opus-5` for every spelling of it. For a model that is not a Claude model every hook runs: check `to_model` |
 | `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open |
 | `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
@@ -2426,7 +2568,7 @@ sessions are not removed.
 - `Notification` hooks do not depend on `preferredNotifChannel`.
 - A session hook that fails, prints to stderr with an error, or takes too long
   is reported with its reason (not `Notification`, `StopFailure`, `PostCompact`, `InstructionsLoaded` and `Interrupt`), and the session goes on.
-- A file approved before OnlyBash ran these events, HTTP or async hooks keeps its
+- A file approved before OnlyBash ran these events or a type of hook keeps its
   other hooks; the new ones wait until you approve it again.
 
 **In skills and agent files.** The header of a `SKILL.md`, a command file or an
@@ -2476,7 +2618,8 @@ keys are not passed. Input is Claude Code's JSON on stdin, with its tool names:
 a picture opened with `view_image` is `Read` with `file_path`, so a `Read`
 matcher guards it (the matcher `view_image` works too). A hook that fails
 in another way (another exit code, a timeout) is a warning and the action
-goes ahead, unless it sets `"onFailure": "block"`.
+goes ahead, unless it sets `"onFailure": "block"`. `"continue"` says what holds without
+it; a failed `WorktreeCreate` or `WorktreeRemove` hook always stops the action.
 
 **PowerShell.** `"shell": "powershell"` has PowerShell read the command: `pwsh`, or
 `powershell.exe` where Windows has no other. It starts without your profile, and with the
@@ -2487,11 +2630,12 @@ execution policy `Bypass` for this process. Name a script as
 **Different from Claude Code:** the approval, in `-p` too; `PermissionRequest`
 cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
 the environment above; `enableHooks`; redirects of an HTTP hook, and a project's
-`allowedHttpHookUrls`; an async hook tells the model nothing. Refer to scripts with
+`allowedHttpHookUrls`; an async hook tells the model nothing, unless it has `asyncRewake`; a
+prompt hook without `model` asks the conversation's model, not a small one. Refer to scripts with
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
 is another one in a worktree. Other events and hook types than those above are
-listed as unsupported, and so are not run: the types `prompt`, `agent` and
-`mcp_tool`, and `asyncRewake`. `SessionStart` has no
+listed as unsupported, and so are not run: the type `agent` (Claude Code calls it
+experimental and prefers command hooks). `SessionStart` has no
 `CLAUDE_ENV_FILE`, `initialUserMessage` or `reloadSkills`, `FileChanged` no `CLAUDE_ENV_FILE`, and no
 hook has `terminalSequence`. `CwdChanged` never happens, because every command
 starts in the project's folder; it is listed as unsupported. `InstructionsLoaded` does

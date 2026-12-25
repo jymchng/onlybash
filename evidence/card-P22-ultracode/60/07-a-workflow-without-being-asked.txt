@@ -1,0 +1,30 @@
+● Workflow(triage)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 3s, used 1 tool · 1 failed
+
+● Stopped: you declined a permission prompt. What should
+  OnlyBash do instead?
+
+✻ Pondered for 3s · 1.1k tokens
+
+❯ /effort ultracode
+  ⎿  Ultracode is on for this session: the model plans a
+     workflow of many agents for each larger task, without
+     being asked. That uses far more tokens. /effort
+     ultracode off ends it.
+
+❯ audit issues 12 and 13
+
+● Workflow(triage)
+  ⎿  Running in the background (/workflows to watch)
+Thought for 0s, used 1 tool
+
+● The workflow runs in the background; its answer comes
+  here.
+
+✻ Noodled for 0s · 3.4k tokens · 1 workflow still running
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · 1 workflow · ultracode · ← for agents …
+

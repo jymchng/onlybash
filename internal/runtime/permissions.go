@@ -741,6 +741,9 @@ func redirectsToFile(seg string) bool {
 // permitRead applies deny and ask rules to file reads (Read(…) rules);
 // reads are otherwise free in every mode.
 func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, tool, path string) *toolResult {
+	if cfg.BlockReads && !cfg.mayReach(path, false) {
+		return outsideResult(path, false)
+	}
 	d, rule := cfg.Rules.decide(tool, path, cfg.Workspace)
 	switch hookedRule(ctx, d) {
 	case ruleDeny:

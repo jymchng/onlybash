@@ -38,24 +38,25 @@ const (
 var flagUses = map[string]flagUse{
 	"permissions": flagTask, "autoMode": flagTask, "sandbox": flagTask, "sandboxNetwork": flagTask,
 	"webTools": flagTask, "webSearch": flagTask, "projectWorkspace": flagTask, "subagentWorktrees": flagTask, "worktree": flagTask, "spawnSessions": flagTask,
-	"disableSkillShellExecution": flagTask, "disableWorkflows": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
+	"disableSkillShellExecution": flagTask, "disableWorkflows": flagTask, "workflowSizeGuideline": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
 	"notifySpawner": flagTask, "backgroundWake": flagTask, "backgroundWakeLimit": flagTask, "fileSnapshots": flagTask,
 	"autoCompact": flagTask, "autoCompactTokens": flagTask, "compactMethod": flagTask, "compactKeepTokens": flagTask,
 	"autoMemoryEnabled": flagTask, "autoMemoryDirectory": flagTask, "instructionIndex": flagTask,
 	"maxOutputTokens": flagTask, "promptCaching": flagTask, "promptCacheTTL": flagTask, "repeatCallNotice": flagTask,
 	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask, "disabledMcpServers": flagTask,
+	"allowedMcpServers": flagTask, "deniedMcpServers": flagTask, "maxEffortLevel": flagTask, "modelSettings": flagTask,
 	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
 	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask, "disableBundledSkills": flagTask,
 	"language": flagTask, "attribution": flagTask, "includeCoAuthoredBy": flagTask, "claudeMdExcludes": flagTask, "bashOutputMaxChars": flagTask,
 	"env": flagTask, "hooks": flagTask, // see PersonalKeys
 
-	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient, "modelSettings": flagClient,
+	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient,
 	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient,
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
 	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "fileSuggestion": flagClient,
 	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "showTurnDuration": flagClient,
 	"timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "emojiCompletionEnabled": flagClient,
-	"syntaxHighlightingDisabled": flagClient,
+	"syntaxHighlightingDisabled": flagClient, "ultracode": flagClient, "workflowKeywordTriggerEnabled": flagClient,
 
 	"server": flagDaemon, "apiToken": flagDaemon, "providers": flagDaemon, "apiAddr": flagDaemon,
 	"dataDir": flagDaemon, "executor": flagDaemon, "sandboxImage": flagDaemon, "remoteHosts": flagDaemon,
@@ -66,7 +67,8 @@ var flagUses = map[string]flagUse{
 	"allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon,
 
 	"$comment": flagNote, "$schema": flagNote,
-	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, "claudeMd": flagNote, // managed settings only
+	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, "claudeMd": flagNote, "allowManagedMcpServersOnly": flagNote,
+	"allowManagedPermissionRulesOnly": flagNote, "strictKnownMarketplaces": flagNote, "blockedMarketplaces": flagNote, // managed settings only
 }
 
 var ownFlag atomic.Pointer[Settings]
@@ -275,6 +277,8 @@ func (s *SandboxSettings) looserThan(want *SandboxSettings) bool {
 		s.ProtectGit == "all" && want.ProtectGit == "hooks" ||
 		off(s.AllowUnsandboxed) && want.AllowUnsandboxed != nil && *want.AllowUnsandboxed ||
 		!s.AutoAllowed() && want.AutoAllow != nil && *want.AutoAllow ||
+		s.HidesLogins() && !want.HidesLogins() ||
+		slices.ContainsFunc(want.Filesystem.AllowRead, func(p string) bool { return !slices.Contains(s.Filesystem.AllowRead, p) }) ||
 		slices.ContainsFunc(want.Filesystem.AllowWrite, func(p string) bool { return !slices.Contains(s.Filesystem.AllowWrite, p) })
 }
 
@@ -304,6 +308,7 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 		}
 		out.Filesystem.DenyWrite = appendNew(slices.Clone(f.Filesystem.DenyWrite), s.Filesystem.DenyWrite...)
 		out.Filesystem.DenyRead = appendNew(slices.Clone(f.Filesystem.DenyRead), s.Filesystem.DenyRead...)
+		out.opens(f, s)
 		return &out
 	}
 	out := *s
@@ -323,6 +328,9 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 	}
 	out.Filesystem.DenyWrite = appendNew(slices.Clone(s.Filesystem.DenyWrite), f.Filesystem.DenyWrite...)
 	out.Filesystem.DenyRead = appendNew(slices.Clone(s.Filesystem.DenyRead), f.Filesystem.DenyRead...)
+	if f.Credentials.Preset == presetStandard {
+		out.Credentials.Preset = presetStandard
+	}
 	return &out
 }
 

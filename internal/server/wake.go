@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -456,7 +457,7 @@ func (t *turnGates) countWake(sessionID string, task *core.Task) {
 }
 
 // wakeDropped are the keys of a client's task that belong to that one turn.
-var wakeDropped = []string{"message_from", "new_session_id", core.MetaDescribe, core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages, setupKey, setupOnlyKey,
+var wakeDropped = []string{"message_from", runtime.WorkflowKeywordKey, "new_session_id", core.MetaDescribe, core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages, setupKey, setupOnlyKey,
 	core.MetaWorkflowRunID, core.MetaWorkflowPhase, core.MetaWorkflowAttempt, metaPhaseModel, metaModeCeiling,
 	metaAMPReplyMachine, metaAMPReplySession, metaAMPReplyAgent, metaAMPCorrelation, metaAMPDelivery}
 

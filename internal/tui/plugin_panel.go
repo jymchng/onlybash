@@ -24,7 +24,6 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/plugins"
-	"github.com/jymchng/onlybash/internal/skills"
 )
 
 type pluginSheet struct {
@@ -415,14 +414,4 @@ func (m *model) renderPluginSheet(width int) string {
 	}
 	b.WriteString("\n  " + st.dim.Render(hint) + "\n")
 	return b.String()
-}
-
-// pluginDirSkills are the skills of --plugin-dir folders, for the slash menu;
-// the daemon loads the same folders for the run.
-func (m *model) pluginDirSkills() []skills.Skill {
-	if len(m.opts.PluginDirs) == 0 {
-		return nil
-	}
-	list, _ := config.DirPlugins(context.Background(), m.opts.PluginDirs, projectDir(&m.opts))
-	return config.PluginSkills(list)
 }

@@ -428,6 +428,59 @@ func TestServerQuestions(t *testing.T) {
 	}
 }
 
+// A server's link is shown whole, and opened only after a yes.
+func TestServerLink(t *testing.T) {
+	link := "https://example.com/connect?state=" + strings.Repeat("0123456789", 12)
+	for _, c := range []struct{ kind, url, answer, opened string }{
+		{"mcp_server", link, core.AnswerOpenLink, link},
+		{"mcp_server", link, "Decline", ""},
+		{"mcp_server", "http://example.com/", core.AnswerOpenLink, ""},
+		{"", link, core.AnswerOpenLink, ""}, // not a server's
+	} {
+		opened := ""
+		openLinkWith = func(u string) error { opened = u; return nil }
+		m := newModel(plainOpts())
+		m.width, m.height, m.running = 60, 40, true
+		ask := q("Sign in.\n\n"+c.url+"\n\nHost: example.com", "Confirm", false, core.AnswerOpenLink, "Decline")
+		ask["kind"], ask["from"], ask["closed"], ask["url"] = c.kind, "git", true, c.url
+		mm, _ := m.handleEvent(questionEvent(ask))
+		m = *mm
+		view := m.renderQuestionSheet(60)
+		if joined := strings.NewReplacer("\n", "", " ", "").Replace(view); !strings.Contains(joined, c.url) || !strings.Contains(joined, "Host:example.com") || opened != "" {
+			t.Errorf("opened %q before an answer:\n%s", opened, view)
+		}
+		m.question.pauseEnds = time.Time{}
+		if c.answer == "Decline" {
+			m = pressKeys(t, m, kDown)
+		}
+		m = pressKeys(t, m, kEnter)
+		if m.question != nil || opened != c.opened {
+			t.Errorf("%+v: opened %q", c, opened)
+		}
+	}
+	openLinkWith = openInBrowser
+}
+
+// A server's field with several choices starts with its defaults and has no row
+// for free text; space marks, and Next goes on.
+func TestServerChoices(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height, m.running = 60, 40, true
+	ask := q("Parts", "Parts", true, "a", "b", "c")
+	ask["kind"], ask["from"], ask["closed"] = "mcp_server", "git", true
+	ask["options"].([]any)[0].(map[string]any)["selected"] = true
+	mm, _ := m.handleEvent(questionEvent(ask))
+	m = *mm
+	m.question.pauseEnds = time.Time{}
+	m = pressKeys(t, m, kDown, kSpace, kDown, kDown)
+	if view := m.renderQuestionSheet(60); m.question.answer(0) != "a, b" || !strings.Contains(view, "❯    Next") {
+		t.Errorf("%q\n%s", m.question.answer(0), view)
+	}
+	if m = pressKeys(t, m, kEnter); m.question != nil {
+		t.Error("Next did not send the answer")
+	}
+}
+
 // The server's call ended while the person was reading: the question goes.
 func TestServerQuestionWithdrawn(t *testing.T) {
 	t.Parallel()

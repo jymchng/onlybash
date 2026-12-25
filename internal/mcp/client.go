@@ -24,7 +24,11 @@ import (
 
 // ProtocolVersion is the MCP revision the client requests; the server may
 // answer with an earlier one it supports.
-const ProtocolVersion = "2025-06-18"
+const ProtocolVersion = "2025-11-25"
+
+// statelessVersion is the first revision without a handshake. A server that
+// has no earlier one refuses initialize and names it.
+const statelessVersion = "2026-07-28"
 
 // maxMessage bounds one JSON-RPC message read from a server.
 const maxMessage = 32 << 20
@@ -102,8 +106,9 @@ func capOutput(s string) string {
 
 // rpcError is a JSON-RPC error object.
 type rpcError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
+	Code    int             `json:"code"`
+	Message string          `json:"message"`
+	Data    json.RawMessage `json:"data,omitempty"`
 }
 
 func (e *rpcError) Error() string { return fmt.Sprintf("MCP error %d: %s", e.Code, e.Message) }
@@ -146,6 +151,8 @@ type Client struct {
 	busy    atomic.Bool // with a question
 	mu      sync.Mutex
 	asking  map[*context.Context]bool // calls whose person can be asked
+	links   map[string]chan struct{}  // being opened, closed when finished
+	roots   []string
 }
 
 // Connect starts or dials a server and performs the initialize handshake.
@@ -165,6 +172,7 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 		return nil, err
 	}
 	c := &Client{asking: map[*context.Context]bool{}}
+	c.setRoots(ctx)
 	var t transport
 	var err error
 	switch cfg.Transport() {
@@ -172,7 +180,7 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 		t, err = startStdio(cfg, dir, c.inbound)
 	case TypeHTTP:
 		h := newHTTP(cfg)
-		h.inbound = c.inbound
+		h.inbound, h.missed, h.wait = c.inbound, func() { c.changed.Store(true) }, streamWait
 		if token != nil {
 			h.token = token
 		}
@@ -198,9 +206,13 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 		Instructions string                     `json:"instructions"`
 		Capabilities map[string]json.RawMessage `json:"capabilities"`
 	}
+	asks := map[string]any{"form": map[string]any{}, "url": map[string]any{}}
+	if cfg.BareElicitationCapability {
+		clear(asks)
+	}
 	params := map[string]any{
 		"protocolVersion": ProtocolVersion,
-		"capabilities":    map[string]any{"elicitation": map[string]any{}},
+		"capabilities":    map[string]any{"elicitation": asks, "roots": map[string]any{"listChanged": true}},
 		"clientInfo":      map[string]any{"name": "onlybash", "version": clientVersion},
 	}
 	if err := c.call(ctx, "initialize", params, &init); err != nil {
@@ -208,9 +220,14 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 		if s := t.stderr(); s != "" {
 			err = errs.Errorf("%w (stderr: %s)", err, s)
 		}
+		var refusal *rpcError
+		if errors.As(err, &refusal) && strings.Contains(string(refusal.Data), statelessVersion) || strings.Contains(err.Error(), statelessVersion) {
+			err = errs.Errorf("this server speaks only MCP %s, which OnlyBash does not know yet: %w", statelessVersion, err)
+		}
 		return nil, errs.Errorf("initialize: %w", err)
 	}
-	if h, ok := t.(*httpTransport); ok {
+	h, _ := t.(*httpTransport)
+	if h != nil {
 		h.setProtocol(init.ProtocolVersion)
 	}
 	c.ServerName, c.ServerVersion, c.Instructions = init.ServerInfo.Name, init.ServerInfo.Version, init.Instructions
@@ -218,6 +235,11 @@ func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion 
 	if err := t.notify(ctx, "notifications/initialized", nil); err != nil {
 		_ = t.close()
 		return nil, err
+	}
+	if h != nil {
+		ctx, cancel := context.WithCancel(context.Background())
+		h.stop = cancel
+		go h.listen(ctx)
 	}
 	return c, nil
 }
@@ -267,7 +289,19 @@ func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage
 		}()
 	}
 	var res CallResult
-	if err := c.call(ctx, "tools/call", map[string]any{"name": name, "arguments": args}, &res); err != nil {
+	params := map[string]any{"name": name, "arguments": args}
+	err := c.call(ctx, "tools/call", params, &res)
+	var refusal *rpcError
+	if errors.As(err, &refusal) && refusal.Code == linkNeeded {
+		again, problem := c.openLinks(ctx, refusal)
+		if problem != nil {
+			return nil, problem
+		}
+		if again {
+			err = c.call(ctx, "tools/call", params, &res)
+		}
+	}
+	if err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -470,6 +504,9 @@ type httpTransport struct {
 	token func(ctx context.Context) (string, error)
 
 	inbound receiver
+	missed  func() // the server may have said that a list changed
+	stop    context.CancelFunc
+	wait    time.Duration // before a stream is opened again
 
 	mu       sync.Mutex
 	session  string
@@ -529,6 +566,10 @@ func (t *httpTransport) post(ctx context.Context, m message) (*http.Response, er
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
+	return t.send(ctx, req)
+}
+
+func (t *httpTransport) send(ctx context.Context, req *http.Request) (*http.Response, error) {
 	if err := t.applyHeaders(ctx, req); err != nil {
 		return nil, err
 	}
@@ -577,15 +618,12 @@ func (t *httpTransport) roundTrip(ctx context.Context, id int64, method string, 
 	var m message
 	switch ct {
 	case "text/event-stream":
-		m, err = readSSEResponse(resp.Body, key, func(m *message) bool {
-			return t.inbound(ctx, m, func(reply *message) {
-				ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-				defer cancel() // a cancelled question is answered too
-				if resp, err := t.post(ctx, *reply); err == nil {
-					resp.Body.Close()
-				}
-			})
-		})
+		var at cursor
+		take := func(m *message) bool { return t.take(ctx, m) }
+		if m, err = readSSEResponse(resp.Body, key, &at, take); err != nil && ctx.Err() == nil {
+			resp.Body.Close()
+			m, err = t.resume(ctx, key, &at, take, err)
+		}
 	default:
 		err = json.NewDecoder(io.LimitReader(resp.Body, maxMessage)).Decode(&m)
 	}
@@ -598,16 +636,40 @@ func (t *httpTransport) roundTrip(ctx context.Context, id int64, method string, 
 	return m.Result, nil
 }
 
-// readSSEResponse reads server-sent events until the response with id key.
-func readSSEResponse(r io.Reader, key string, inbound func(*message) bool) (message, error) {
+// take handles what the server sends of its own accord; ctx is that of the call
+// it came with.
+func (t *httpTransport) take(ctx context.Context, m *message) bool {
+	return t.inbound(ctx, m, func(reply *message) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel() // a cancelled question is answered too
+		if resp, err := t.post(ctx, *reply); err == nil {
+			resp.Body.Close()
+		}
+	})
+}
+
+// readSSEResponse reads server-sent events until the response with id key. at
+// is moved to the last event that was read whole.
+func readSSEResponse(r io.Reader, key string, at *cursor, inbound func(*message) bool) (message, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64<<10), maxMessage)
 	var data strings.Builder
+	id := at.id
 	for sc.Scan() {
 		line := sc.Text()
+		if v, ok := strings.CutPrefix(line, "id:"); ok {
+			id = strings.TrimPrefix(v, " ")
+		} else if v, ok := strings.CutPrefix(line, "retry:"); ok {
+			if ms, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && ms >= 0 {
+				at.retry = min(time.Duration(ms)*time.Millisecond, maxStreamWait)
+			}
+		}
 		if v, ok := strings.CutPrefix(line, "data:"); ok {
 			data.WriteString(strings.TrimPrefix(v, " "))
 			continue
+		}
+		if line == "" {
+			at.id = id
 		}
 		if line != "" || data.Len() == 0 {
 			continue
@@ -635,6 +697,9 @@ func (t *httpTransport) notify(ctx context.Context, method string, params any) e
 }
 
 func (t *httpTransport) close() error {
+	if t.stop != nil {
+		t.stop()
+	}
 	t.mu.Lock()
 	session := t.session
 	t.mu.Unlock()

@@ -47,12 +47,41 @@ func TestForm(t *testing.T) {
 	}
 	for _, bad := range []string{
 		`{"mode":"url","message":"x"}`,
+		`{"mode":"url","message":"x","url":"http://example.com"}`,
+		`{"mode":"later","message":"x"}`,
+		`{"message":"x","requestedSchema":{"properties":{"l":{"type":"array","items":{"type":"string"}}}}}`,
 		`{"message":"` + strings.Repeat("x", 3000) + `"}`,
 		`{"message":"x","requestedSchema":{"properties":{"o":{"type":"object"}}}}`,
 		`{"message":"x","requestedSchema":{"properties":[]}}`,
 	} {
 		if _, err := parseForm(json.RawMessage(bad)); err == nil {
 			t.Errorf("taken: %.60s", bad)
+		}
+	}
+}
+
+// Fields with several choices, with and without titles.
+func TestFormWithSeveralChoices(t *testing.T) {
+	f, err := parseForm(json.RawMessage(`{"message":"m","requestedSchema":{"required":["a"],"properties":{
+		"a":{"type":"array","minItems":1,"maxItems":2,"items":{"type":"string","enum":["x","y","z"]},"default":["z","x"]},
+		"b":{"type":"array","items":{"anyOf":[{"const":"1","title":"Smith, John"},{"const":"2","title":"Two"}]}}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := &f.Fields[0], &f.Fields[1]
+	if !reflect.DeepEqual(a.Defaults, []string{"x", "z"}) || a.Empty() || !b.Empty() || b.Choices[0].Label != "Smith; John" {
+		t.Errorf("%+v %+v", a, b)
+	}
+	for _, c := range []struct {
+		f    *Field
+		in   string
+		want any
+	}{
+		{a, "x, z", []string{"x", "z"}}, {a, "x, y, z", nil}, {a, "x, w", nil}, {a, NoChoice, nil},
+		{b, "Smith; John, Two", []string{"1", "2"}}, {b, NoChoice, []string{}},
+	} {
+		if v, err := c.f.Value(c.in); (err != nil) != (c.want == nil) || err == nil && !reflect.DeepEqual(v, c.want) {
+			t.Errorf("%q: %v %v", c.in, v, err)
 		}
 	}
 }

@@ -94,6 +94,12 @@ func readTaskPermissions(projectDir string, sources []string, tries int, flag []
 			errs = append(errs, err)
 			return nil
 		}
+		if path == ManagedSettingsPath() && s.AllowManagedPermissionRulesOnly {
+			if s.Permissions == nil {
+				s.Permissions = &PermissionSettings{}
+			}
+			s.Permissions.ManagedRulesOnly = true
+		}
 		return s.Permissions
 	}, flagLayer(flag))
 	return p, errors.Join(errs...)

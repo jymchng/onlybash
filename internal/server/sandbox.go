@@ -58,6 +58,7 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 		{st.Filesystem.AllowWrite, &c.AllowWrite},
 		{st.Filesystem.DenyWrite, &c.DenyWrite},
 		{st.Filesystem.DenyRead, &c.DenyRead},
+		{st.Filesystem.AllowRead, &c.AllowRead},
 	} {
 		for _, p := range l.from {
 			abs, err := config.ExpandHome(p)
@@ -65,6 +66,11 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 				return nil, errs.Errorf("sandbox: %s: %w", p, err)
 			}
 			*l.to = append(*l.to, abs)
+		}
+	}
+	if st.HidesLogins() {
+		if h, err := os.UserHomeDir(); err == nil {
+			c.Logins = sandbox.Logins(h)
 		}
 	}
 	if policy.Network {
@@ -107,7 +113,7 @@ func SandboxInfo(ex sandbox.Executor, dirs []string, flag ...*config.Settings) *
 	want := c.Confinement()
 	info := &runtime.SandboxInfo{Mode: want.Mode, Network: want.Network,
 		Writable:     append(append([]string{}, want.ExtraDirs...), want.AllowWrite...),
-		ReadOnlyRepo: want.ReadOnlyRepository()}
+		ReadOnlyRepo: want.ReadOnlyRepository(), LoginsHidden: len(want.Logins) > 0 && want.Backend != sandbox.BackendLandlock}
 	if st, err := config.SandboxSettingIn(dirs, flag...); err == nil && st.On() {
 		info.AllowUnsandboxed = st.UnsandboxedAllowed()
 		info.AutoAllow = st.AutoAllowed() && want.Backend != sandbox.BackendLandlock

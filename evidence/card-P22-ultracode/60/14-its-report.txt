@@ -1,0 +1,30 @@
+✻ Simmering for 2s · 1.1k tokens
+
+● Workflow "deep-research" finished · 18 agents · 12s ·
+  /workflows shows it
+
+Thought for 0s
+
+● The workflow is over. Its answer is in the notice above.
+
+✻ Cogitating for 0s · 1.1k tokens
+────────────────────────────────────────────────────────────
+  ✔ deep-research · completed · 18/18 agents · 12s · 20.2k …
+
+  ❯ ✔ Plan  1/1 agent
+    ✔ Search  3/3 agents
+    ✔ Read  7/7 agents
+    ✔ Check  6/6 agents
+    ✔ Report  1/1 agent
+
+  Result
+  It is stable since version 22 [1].
+
+  1. Page P1, https://p.example/1
+
+  (1 of 2 claims did not survive the check and were left
+  out.)
+
+  ↑/↓ to select · enter for its agents · s to save its
+  script · ← for all runs · esc to close
+

@@ -112,10 +112,13 @@ func (d *delegator) agentServers(x *extensions, want []string) (names, warnings 
 		md = map[string]string{"mcp_config": md["mcp_config"], "strict_mcp_config": "true"}
 	}
 	entries := runEntries(x.projectDir(settingsDir(d.parent)), md)
+	config.BlockMCP(x.projectDir(settingsDir(d.parent)), entries, taskFlag(d.parent))
 	for _, name := range want {
 		why := "is not configured"
 		if i := slices.IndexFunc(entries, func(e mcp.Entry) bool { return e.Name == name }); i >= 0 {
 			switch {
+			case entries[i].Blocked != "":
+				why = "is " + entries[i].Blocked
 			case entries[i].Config.Disabled:
 				why = "is off"
 			case entries[i].NeedsApproval:

@@ -27,6 +27,8 @@ type Workflow struct {
 	// Project is the top of the repository that the file came with, "" for
 	// the person's own.
 	Project string
+	Plugin  string // the plugin it is from
+	Bundled bool   // it comes with OnlyBash
 }
 
 // Discover finds the workflows of the person's folders (each may have a
@@ -170,6 +172,9 @@ func Find(all []Workflow, name string) (Workflow, bool) {
 // file, for the file.
 func (w Workflow) record(folder string) hooks.Source {
 	s := hooks.Source{Project: folder, File: "workflow:" + w.File, Hash: "any"}
+	if w.Bundled {
+		s.File = "bundled workflow:" + w.Name
+	}
 	if w.Project != "" {
 		sum := sha256.Sum256([]byte(w.Source))
 		s.Project, s.Hash = w.Project, "sha256:"+hex.EncodeToString(sum[:])
@@ -180,7 +185,7 @@ func (w Workflow) record(folder string) hooks.Source {
 // Approved reports whether the person said not to ask again about w in
 // folder.
 func (w Workflow) Approved(folder string) bool {
-	return w.File != "" && folder != "" && hooks.WasApproved(w.record(folder))
+	return w.Known() && folder != "" && hooks.WasApproved(w.record(folder))
 }
 
 // Changed reports whether an earlier content of w's file was approved.
@@ -190,7 +195,7 @@ func (w Workflow) Changed(folder string) bool {
 
 // Approve keeps that the person need not be asked about w in folder again.
 func (w Workflow) Approve(folder string) error {
-	if w.File == "" || folder == "" {
+	if !w.Known() || folder == "" {
 		return errs.Errorf("only a saved workflow can be approved for good")
 	}
 	return hooks.Decide(w.record(folder), hooks.Approved)

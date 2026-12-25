@@ -260,7 +260,9 @@ func (m *model) permissionsCommand(args string) tea.Cmd {
 	sources := m.ruleSources()
 	p, unread := config.ReadTaskPermissions(dir, sources)
 	allow, ask, deny := p.Allow, p.Ask, p.Deny
-	allow = append(append([]string{}, allow...), m.opts.AllowedTools...)
+	if !p.ManagedRulesOnly {
+		allow = append(append([]string{}, allow...), m.opts.AllowedTools...)
+	}
 	deny = append(append([]string{}, deny...), m.opts.DisallowedTools...)
 	list := func(rules []string) string {
 		if len(rules) == 0 {

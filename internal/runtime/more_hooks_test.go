@@ -288,3 +288,76 @@ func TestTeammateStopsWithOpenTask(t *testing.T) {
 		})
 	}
 }
+
+// A prompt hook's question goes to the run's model, or to the one it names,
+// and the run pays for the answer.
+func TestHookAsksAModel(t *testing.T) {
+	var said string
+	var problem error
+	h := &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{hooks.Stop: func(r hooks.Request) hooks.Outcome {
+		said, _ = r.Ask(context.Background(), "", "All done?")
+		_, _ = r.Ask(context.Background(), "small", "Sure?")
+		_, problem = r.Ask(context.Background(), "nope", "Sure?")
+		return hooks.Outcome{}
+	}}}
+	tr := newTestRun(t, done(), textTurn(`{"ok":true}`, model.Usage{InputTokens: 100, OutputTokens: 7}), textTurn(`{"ok":true}`, model.Usage{InputTokens: 100, OutputTokens: 7}))
+	tr.cfg.Hooks = h
+	tr.cfg.HookModel = func(_ context.Context, name string) (string, string) {
+		if name == "nope" {
+			return "", "is not in the /model list"
+		}
+		return name + "-1", ""
+	}
+	res, err := tr.engine.Run(context.Background(), tr.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked := tr.script.requests[1:]
+	if len(asked) != 2 || asked[0].Model != tr.script.requests[0].Model || asked[1].Model != "small-1" || len(asked[0].Tools) != 0 || asked[0].Messages[0].Content != "All done?" {
+		t.Fatalf("asked %+v", asked)
+	}
+	if said != `{"ok":true}` || problem == nil || !strings.Contains(problem.Error(), "/model list") {
+		t.Errorf("%q, %v", said, problem)
+	}
+	if res.Usage.InputTokens != 201 || res.Usage.OutputTokens != 15 {
+		t.Errorf("the run's use: %+v", res.Usage)
+	}
+}
+
+// An mcp_tool hook reaches only the tools of servers the run is connected to.
+func TestHookCallsAnMCPTool(t *testing.T) {
+	srv := &mcpServer{}
+	var got []string
+	h := &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{hooks.Stop: func(r hooks.Request) hooks.Outcome {
+		for _, c := range [][2]string{{"db", "scan"}, {"db", "drop"}, {"other", "scan"}} {
+			text, _, err := r.CallTool(context.Background(), c[0], c[1], json.RawMessage(`{"a":1}`))
+			got = append(got, fmt.Sprint(text, err))
+		}
+		return hooks.Outcome{}
+	}}}
+	tr := newTestRun(t, done())
+	tr.cfg.Hooks, tr.cfg.HookTools = h, []runtime.ExternalTool{srv.tool("db", "scan", "Scan", true, "")}
+	if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+		t.Fatal(err)
+	}
+	if len(srv.calls) != 1 || srv.calls[0] != `scan {"a":1}` || len(got) != 3 || !strings.HasPrefix(got[0], "ran scan") ||
+		!strings.Contains(got[1], "has no tool drop") || !strings.Contains(got[2], "other is not connected") {
+		t.Errorf("%q, %q", srv.calls, got)
+	}
+}
+
+// The no of a prompt hook ends the turn before the call, or after it.
+func TestToolHookEndsTheTurn(t *testing.T) {
+	for event, ranIt := range map[string]bool{hooks.PreToolUse: false, hooks.PostToolUse: true} {
+		h := oneHook(event, hooks.Outcome{Decision: hooks.Block, Reason: "not today", Stop: true, StopReason: "not today"})
+		tr := newTestRun(t, toolTurn(call("c1", "bash", map[string]any{"command": "echo a"})), done())
+		tr.cfg.Hooks, tr.cfg.Modes = h, runtime.NewModes()
+		res, err := tr.engine.Run(context.Background(), tr.cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(tr.script.requests) != 1 || !strings.Contains(res.Output, event+" hook: not today") || (ran(tr) == 1) != ranIt {
+			t.Errorf("%s: %d requests, %q, %d commands", event, len(tr.script.requests), res.Output, ran(tr))
+		}
+	}
+}

@@ -1,0 +1,30 @@
+
+❯ ultracode: audit issues 12 and 13
+
+Thought for 0s
+
+● Hello from the stand-in.
+
+✻ Brewed for 0s · 1.1k tokens
+
+❯ ultracode: audit issues 12 and 13
+
+● Workflow(triage)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 3s, used 1 tool · 1 failed
+
+● Stopped: you declined a permission prompt. What should
+  OnlyBash do instead?
+
+✻ Pondered for 3s · 1.1k tokens
+
+❯ /effort ultracode
+  ⎿  Ultracode is on for this session: the model plans a
+     workflow of many agents for each larger task, without
+     being asked. That uses far more tokens. /effort
+     ultracode off ends it.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · ultracode · ← for agents
+

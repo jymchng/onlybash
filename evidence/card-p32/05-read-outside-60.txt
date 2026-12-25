@@ -1,0 +1,39 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p32/h60/h…
+
+⚠ requiredMaximumVersion in
+  /data/workspace/wt/tmp-p32/h60/home/managed.json has no
+  effect in OnlyBash. Install the version that you allow
+
+❯ /effort high --session
+  ⎿  Set effort level to high for this session only: careful
+     work on harder problems. In force now: high (chosen in
+     this session), which runs as low on this model.
+
+❯ run: cat ~/other/private.txt
+
+● Bash(cat ~/other/private.txt)
+  ⎿  Error: Reading
+     /data/workspace/wt/tmp-p32/h60/home/other/private.txt
+     is refused: the setting
+     permissions.blockReadsOutsideWorki…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"Reading
+  /data/workspace/wt/tmp-p32/h60/home/other/private.txt is
+  refused: the setting
+  permissions.blockReadsOutsideWorkingDirectories keeps you
+  in the working folders. Do not try to get the
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents

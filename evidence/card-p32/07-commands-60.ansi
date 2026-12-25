@@ -1,0 +1,20 @@
+onlybash mcp list; onlybash mcp add db other-server; onlybas
+h plugin marketplace add else/plugins; echo done $?$ onlybas
+h mcp list; onlybash mcp add db other-server; onlybash plugi
+n marketplace add else/plugins; echo done $?
+db       user     db-server
+            ✘ blocked by deniedMcpServers in /data/workspace
+/wt/tmp-p32/h60/home/.onlybash/settings.json
+notes    user     python3 /data/workspace/wt/tmp-p32/h60/hom
+e/notes.py  ✔ connected · 1 tool
+tracker  project  https://tracker.old.example/mcp
+            ✘ blocked by deniedMcpServers in /data/workspace
+/wt/tmp-p32/h60/home/managed.json
+onlybash mcp: nothing was added: MCP server "db" is blocked
+by deniedMcpServers in /data/workspace/wt/tmp-p32/h60/home/.
+onlybash/settings.json
+onlybash plugin: https://github.com/else/plugins.git is not
+in strictKnownMarketplaces in /data/workspace/wt/tmp-p32/h60
+/home/managed.json
+done 1
+$

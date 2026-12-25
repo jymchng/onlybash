@@ -5,7 +5,10 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/mcp"
 )
 
 // Restrictions of a settings file written for Claude Code (card #393). One
@@ -15,30 +18,57 @@ import (
 // limitAdvice are Claude Code's restrictions that do nothing here, and what
 // does.
 var limitAdvice = map[string]string{
-	"maxEffortLevel":                  "Set effortLevel, or modelSettings for one model; it can still be raised with /effort",
-	"allowedMcpServers":               "Use permissions.deny: mcp__NAME",
-	"deniedMcpServers":                "Use permissions.deny: mcp__NAME",
-	"allowManagedPermissionRulesOnly": "Put deny rules in the managed settings: they go before every allow rule",
-	"strictPluginOnlyCustomization":   "Use allowManagedHooksOnly for hooks and agentDefinitions: false for agent files",
-	blockReads:                        "Use permissions.deny: Read(~/FOLDER/**), or the sandbox with sandbox.filesystem.denyRead",
-	blockWrites:                       `Use "sandbox": {"mode": "workspace-write"}`,
+	"strictPluginOnlyCustomization": "Use allowManagedHooksOnly for hooks and agentDefinitions: false for agent files",
+	"requiredMaximumVersion":        "Install the version that you allow",
 }
 
-const (
-	blockReads  = "permissions.blockReadsOutsideWorkingDirectories"
-	blockWrites = "permissions.blockWritesOutsideWorkingDirectories"
-)
-
-// restricts reports whether a value asks for something. An empty list of
-// allowed servers allows none.
-func restricts(key string, v json.RawMessage) bool {
-	switch string(v) {
-	case "false", "null", `""`, `"max"`:
-		return false
-	case "[]":
-		return key == "allowedMcpServers"
+// misread are the restrictions that do nothing because of how they are
+// written.
+func (s *Settings) misread() (keys []string) {
+	servers := func(key string, rules []mcp.Rule) {
+		for i := range rules {
+			if rules[i].Bad() {
+				keys = append(keys, key+"["+strconv.Itoa(i)+"]")
+			}
+		}
 	}
-	return true
+	servers("deniedMcpServers", s.DeniedMcpServers)
+	if s.AllowedMcpServers != nil {
+		servers("allowedMcpServers", *s.AllowedMcpServers)
+	}
+	level := func(key, v string) {
+		if v != "" && !slices.Contains(EffortLevels, v) {
+			keys = append(keys, key)
+		}
+	}
+	level("maxEffortLevel", s.MaxEffortLevel)
+	for name, m := range s.ModelSettings {
+		level("modelSettings."+name+".maxEffortLevel", m.MaxEffortLevel)
+	}
+	return keys
+}
+
+// managedOnly are the restrictions in s that count in the managed settings
+// alone.
+func (s *Settings) managedOnly() (keys []string) {
+	for _, k := range []struct {
+		key string
+		set bool
+	}{
+		{"deniedModels", len(s.DeniedModels) > 0}, {"requiredMinimumVersion", s.RequiredMinimumVersion != ""}, {"claudeMd", s.ClaudeMd != ""},
+		{"allowManagedMcpServersOnly", s.AllowManagedMcpServersOnly}, {"allowManagedPermissionRulesOnly", s.AllowManagedPermissionRulesOnly},
+		{"strictKnownMarketplaces", s.StrictKnownMarketplaces != nil}, {"blockedMarketplaces", len(s.BlockedMarketplaces) > 0},
+	} {
+		if k.set {
+			keys = append(keys, k.key)
+		}
+	}
+	return keys
+}
+
+// restricts reports whether a value asks for something.
+func restricts(v json.RawMessage) bool {
+	return !slices.Contains([]string{"false", "null", `""`, "[]"}, string(v))
 }
 
 // ownSandbox turns Claude Code's sandbox object, when it is enabled, into
@@ -68,7 +98,7 @@ func ownSandbox(v json.RawMessage) json.RawMessage {
 // that it cannot.
 func (s *SandboxSettings) fit() (not []string) {
 	f := &s.Filesystem
-	for i, list := range []*[]string{&f.AllowWrite, &f.DenyWrite, &f.DenyRead} {
+	for i, list := range []*[]string{&f.AllowWrite, &f.DenyWrite, &f.DenyRead, &f.AllowRead} {
 		var keep []string
 		for _, p := range *list {
 			p = strings.TrimSuffix(p, "/**")
@@ -114,24 +144,20 @@ func Limits(files bool, sources []string) (out []string) {
 			continue
 		}
 		if source != "" {
-			if len(s.DeniedModels) > 0 {
-				s.limits = append(s.limits, "deniedModels")
-			}
-			if s.RequiredMinimumVersion != "" {
-				s.limits = append(s.limits, "requiredMinimumVersion")
-			}
-			if s.ClaudeMd != "" {
-				s.limits = append(s.limits, "claudeMd")
-			}
+			s.limits = append(s.limits, s.managedOnly()...)
 		}
 		sort.Strings(s.limits)
 		for _, k := range s.limits {
 			advice := limitAdvice[k]
 			switch {
+			case strings.HasPrefix(k, "sandbox.credentials."):
+				advice = "Name files in sandbox.filesystem.denyRead; variables that hold a secret are taken out by themselves"
 			case strings.HasPrefix(k, "sandbox."):
 				advice = "Sandboxed commands have no network unless sandboxNetwork is true; paths are absolute or start with ~/"
-			case strings.HasPrefix(k, "modelSettings."):
-				advice = limitAdvice["maxEffortLevel"]
+			case strings.HasSuffix(k, "axEffortLevel"):
+				advice = "It is one of " + strings.Join(EffortLevels, ", ")
+			case strings.HasSuffix(k, "]"):
+				advice = "An entry has one of serverName, serverCommand (a list) and serverUrl, and nothing else"
 			case advice == "":
 				advice = "It counts in the managed settings only: " + ManagedSettingsPath()
 			}
