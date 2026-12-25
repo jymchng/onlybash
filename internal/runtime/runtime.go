@@ -217,6 +217,8 @@ type Config struct {
 	SetupOnly bool
 	// SwitchTexts takes what PostModelSwitch hooks said since the last turn.
 	SwitchTexts func(context.Context) []string
+	// WatchPaths takes the files a SessionStart hook wants FileChanged for.
+	WatchPaths func([]string)
 	// SetTitle names the session, as a SessionStart hook may.
 	SetTitle func(title string)
 	// DefaultPermission is the mode when neither the session nor the task

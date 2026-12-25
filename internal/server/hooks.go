@@ -158,7 +158,9 @@ func (x *extensions) Hooks(_ context.Context, rawDir string) api.HookList {
 func (e *Executor) loadSkillHooks(sessionID string) ([]string, bool) {
 	sess, err := e.srv.Store.GetSession(context.Background(), sessionID)
 	if err != nil {
-		slog.Warn("the skills in use", "session_id", sessionID, "err", err)
+		if !errors.Is(err, store.ErrNotFound) { // one that is being made has none
+			slog.Warn("the skills in use", "session_id", sessionID, "err", err)
+		}
 		return nil, false
 	}
 	return sess.SkillHooks, true
