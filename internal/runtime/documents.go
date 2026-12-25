@@ -196,13 +196,25 @@ func keepPicture(ws *Workspace, data []byte) (ImageRef, error) {
 	return ref, storeImage(imageDir(ws), ref, data)
 }
 
-var pdfPage = lazyregexp.New(`/Type\s*/Page[^s\w]`)
+// pageObjects counts "/Type /Page" in a part of a PDF file.
+func pageObjects(data []byte) (n int) {
+	for {
+		_, rest, ok := bytes.Cut(data, []byte("/Type"))
+		if !ok {
+			return n
+		}
+		data = bytes.TrimLeft(rest, " \t\r\n")
+		if after, ok := bytes.CutPrefix(data, []byte("/Page")); ok && (len(after) == 0 || bytes.IndexByte([]byte(" \t\r\n/<>[("), after[0]) >= 0) {
+			n++
+		}
+	}
+}
 
 // countPages counts the pages in a PDF file, also those listed in its
 // compressed object streams. 0 is unknown, as in a file with a password. A
 // file that was changed may have old pages in it, which count too.
 func countPages(data []byte) int {
-	n := len(pdfPage.FindAllIndex(data, -1))
+	n := pageObjects(data)
 	room := int64(64 << 20)
 	for room > 0 {
 		_, rest, ok := bytes.Cut(data, []byte("/ObjStm"))
@@ -218,7 +230,7 @@ func countPages(data []byte) int {
 		// Behind the two bytes of zlib's header. An error leaves what came before it.
 		plain, _ := io.ReadAll(io.LimitReader(flate.NewReader(bytes.NewReader(body[2:])), room))
 		room -= int64(len(plain))
-		n += len(pdfPage.FindAllIndex(plain, -1))
+		n += pageObjects(plain)
 	}
 	return n
 }
