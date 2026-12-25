@@ -158,7 +158,8 @@ type openAIUsage struct {
 	CacheReadTokens  int64 `json:"cache_read_input_tokens"`
 	// OpenAI-compatible servers report cached prompt tokens here.
 	PromptTokensDetails struct {
-		CachedTokens int64 `json:"cached_tokens"`
+		CachedTokens     int64 `json:"cached_tokens"`
+		CacheWriteTokens int64 `json:"cache_write_tokens"` // OpenRouter's
 	} `json:"prompt_tokens_details"`
 	// Responses-style details, also seen on some chat-completions proxies.
 	InputTokensDetails struct {
@@ -194,6 +195,7 @@ func (u openAIUsage) usage() Usage {
 		CacheWrite: cachedTokens(
 			u.CacheCreationInputTokens,
 			u.CacheWriteInputTokens,
+			u.PromptTokensDetails.CacheWriteTokens,
 		),
 	}, true)
 }

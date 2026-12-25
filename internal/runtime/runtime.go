@@ -223,6 +223,8 @@ type Config struct {
 	WatchPaths func([]string)
 	// SetTitle names the session, as a SessionStart hook may.
 	SetTitle func(title string)
+	// LinkPR notes a pull request the conversation worked on, by its address.
+	LinkPR func(link string)
 	// DefaultPermission is the mode when neither the session nor the task
 	// names one (settings permissions.defaultMode; empty: auto).
 	DefaultPermission core.PermissionMode

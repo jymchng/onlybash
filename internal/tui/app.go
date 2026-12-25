@@ -548,7 +548,7 @@ func (m *model) begin() tea.Cmd {
 		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(), m.askPR(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -750,6 +750,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if show := m.showProgress(); show != nil {
 		cmd = tea.Batch(cmd, show)
+	}
+	if due := m.prDue(was); due != nil {
+		cmd = tea.Batch(cmd, due)
 	}
 	if due := m.statusChanged(was); due != nil {
 		cmd = tea.Batch(cmd, due)
@@ -2522,7 +2525,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 		isErr, _ := ev.Data["is_error"].(bool)
 		failed := isErr || strings.HasPrefix(summary, "Error")
-		if i, ok := m.actIndex[callID]; ok && failed {
+		if i, ok := m.actIndex[callID]; ok && !failed {
+			cmds = append(cmds, m.prAfter(m.toolActs[i].Command))
+		} else if ok {
 			m.toolActs[i].Failed = true
 			if strings.Contains(summary, "Auto mode blocked this action") {
 				m.turnBlocked = true
@@ -2840,7 +2845,7 @@ func (m model) View() string {
 		return m.renderTranscriptBar(m.contentWidth())
 	}
 	out, _ := m.layout()
-	return termtext.NoWrap(termtext.Filter(out))
+	return m.linkPR(termtext.NoWrap(termtext.Filter(out)))
 }
 
 // layout renders the screen and reports the clickable spans in absolute
@@ -3005,6 +3010,7 @@ func (m *model) layout() (string, []footerSpan) {
 			Vim:        m.vimIndicator(),
 			Next:       m.nextReminder(),
 		}
+		fs.PR, fs.PRState = m.prBadge()
 		bottom.WriteString(m.stoppedLines(width) + m.notesLine(width))
 		if m.panelFocus {
 			fs.Hint = m.panelHint()
