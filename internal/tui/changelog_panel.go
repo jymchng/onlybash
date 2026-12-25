@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/changelog"
+	"github.com/jymchng/onlybash/internal/termtext"
 	updater "github.com/jymchng/onlybash/internal/update"
 )
 

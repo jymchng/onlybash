@@ -124,7 +124,7 @@ type childDefinition struct {
 
 // define applies a definition to a new child's record and works out its
 // restrictions.
-func (d *delegator) define(child *core.Agent, file *agentdefs.Definition, parentModel string) (*childDefinition, error) {
+func (d *delegator) define(ctx context.Context, child *core.Agent, file *agentdefs.Definition, parentModel string) (*childDefinition, error) {
 	def := &childDefinition{
 		name: file.Name, path: file.Path, disallowed: file.DisallowedTools, effort: file.Effort,
 		isolation: file.Isolation, warnings: slices.Clone(file.Warnings),

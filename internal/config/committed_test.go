@@ -273,7 +273,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		sandbox agentDefinitions agentModels permissions.allow permissions.defaultMode permissions.additionalDirectories
 		permissions.disableBypassPermissionsMode env.PATH providers.openai.title providers.openai.local providers.openai.apiKey
 		providers.openai.promptCache providers.openai.reasoning axScreenReader
-		language attribution includeCoAuthoredBy claudeMdExcludes claudeMd companyAnnouncements fileSuggestion`)
+		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion`)
 	for _, k := range unused {
 		if !slices.Contains(d, k) {
 			t.Errorf("%s was dropped without saying so", k)

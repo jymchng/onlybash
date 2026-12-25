@@ -57,7 +57,7 @@ func (m *model) suggestFiles() tea.Cmd {
 		out, _ := cmd.Output()
 		msg := suggestedFilesMsg{query: query}
 		for line := range strings.Lines(string(out)) {
-			if line = strings.TrimSpace(termtext.Printable(line)); line != "" && len(msg.files) < maxSuggested {
+			if line = termtext.Printable(strings.TrimSpace(line)); line != "" && len(msg.files) < maxSuggested {
 				msg.files = append(msg.files, line)
 			}
 		}

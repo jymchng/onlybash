@@ -350,9 +350,18 @@ func TestDefinitionModel(t *testing.T) {
 // environment says.
 func TestDefinitionModelFamily(t *testing.T) {
 	h := newDefsHarness(t)
-	h.srv.Config.APIKey = ""
-	h.settings(`{"providers":{"anthropic":{"apiKey":"k","discoverModels":false,"models":["claude-haiku-4-5","claude-haiku-5","claude-opus-5-5"]}}}`)
-	d := &delegator{exec: h.srv.executor, parent: h.parent}
+	providers := `"provider":"anthropic","providers":{"anthropic":{"apiKey":"k","discoverModels":false,"models":["claude-haiku-4-5","claude-haiku-5","claude-opus-5-5"]}}`
+	h.settings("{" + providers + "}")
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := New(context.Background(), cfg, Options{Version: "test", LocalProjects: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	d := &delegator{exec: srv.executor, parent: h.parent}
 	is := func(name, provider, want string, warns bool) {
 		t.Helper()
 		m, p, warning := d.definitionModel(context.Background(), &agentdefs.Definition{Scope: "project", Model: name}, "parent", provider)
@@ -368,7 +377,7 @@ func TestDefinitionModelFamily(t *testing.T) {
 	is("haiku", "anthropic", "gateway/small", false)
 	is("sonnet", "anthropic", "gateway/middle", false)
 	is("haiku", "fake", "parent", true)
-	h.settings(`{"agentModels":{"haiku":"mine"}}`)
+	h.settings(`{"agentModels":{"haiku":"mine"},` + providers + "}")
 	is("haiku", "anthropic", "mine", false)
 }
 

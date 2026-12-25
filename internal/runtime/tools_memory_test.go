@@ -11,6 +11,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 func TestAutoMemoryInPlanMode(t *testing.T) {
@@ -87,12 +88,15 @@ func TestBashOutputMaxChars(t *testing.T) {
 	p := model.NewFake([]model.FakeTurn{{ToolCalls: []model.ToolCall{{ID: "1", Name: "bash", Arguments: `{"command":"head -c 60000 /dev/zero | tr '\\0' x"}`}}}, {Text: "done"}})
 	exec := core.DefaultExecutionConfig()
 	exec.PermissionMode = core.PermBypass
-	if _, err := NewEngine(Options{}).Run(t.Context(), Config{Provider: p, Workspace: t.TempDir(), Prompt: "task", Execution: exec, BashOutput: 50_000}); err != nil {
+	dir := t.TempDir()
+	ex := sandbox.NewLocal(sandbox.Policy{Workspace: dir})
+	defer ex.Close()
+	if _, err := NewEngine(Options{}).Run(t.Context(), Config{Provider: p, Executor: ex, Workspace: dir, TranscriptPath: filepath.Join(dir, "memory", "transcript.json"), Prompt: "task", Execution: exec, BashOutput: 50_000}); err != nil {
 		t.Fatal(err)
 	}
 	msgs := p.Requests()[1].Messages
-	if n := strings.Count(msgs[len(msgs)-1].Content, "x"); n < 45_000 || n > 50_100 {
-		t.Errorf("%d characters", n)
+	if n := strings.Count(msgs[len(msgs)-1].Content, "x"); n < 45_000 || n > 50_010 /* the notes have some */ {
+		t.Errorf("%d characters: %.500s", n, msgs[len(msgs)-1].Content)
 	}
 }
 

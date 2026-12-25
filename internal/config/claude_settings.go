@@ -115,13 +115,13 @@ func WritingInstructions(dir string, subagent bool, flag ...*Settings) string {
 		switch {
 		case text == nil:
 		case strings.TrimSpace(*text) == "":
-			lines = append(lines, "Add no line to "+what+" that says who or what wrote it, such as Co-Authored-By.")
+			lines = append(lines, "Add no line to any "+what+" you write that says who or what wrote it, such as Co-Authored-By.")
 		default:
-			lines = append(lines, "End "+what+" with exactly this text:\n"+fmt.Sprintf("%.*s", maxAttribution, strings.TrimSpace(*text)))
+			lines = append(lines, "End each "+what+" you write with exactly this text:\n"+fmt.Sprintf("%.*s", maxAttribution, strings.TrimSpace(*text)))
 		}
 	}
-	add(w.texts.Commit, "each git commit message you write")
-	add(w.texts.PR, "each description of a pull request you write")
+	add(w.texts.Commit, "git commit message")
+	add(w.texts.PR, "description of a pull request")
 	if w.texts != (Attribution{}) && !w.byAdmin {
 		lines = append(lines, "What the user or their instruction files say about these lines goes first.")
 	}

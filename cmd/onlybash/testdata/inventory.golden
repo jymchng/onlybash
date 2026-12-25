@@ -73,6 +73,8 @@ settings:
   apiAddr
   apiKeyHelper
   apiToken
+  attribution.commit
+  attribution.pr
   autoCompact
   autoCompactTokens
   autoMemoryDirectory
@@ -82,10 +84,16 @@ settings:
   axScreenReader
   backgroundWake
   backgroundWakeLimit
+  bashOutputMaxChars
   budgetExceededCommand
+  claudeMd
+  claudeMdExcludes[]
+  claudeMdExcludes[].
   cleanupPeriodDays
   compactKeepTokens
   compactMethod
+  companyAnnouncements[]
+  companyAnnouncements[].
   daemonAutoUpgrade
   daemonIdleMinutes
   dataDir
@@ -117,6 +125,10 @@ settings:
   fallbackModel[]
   fallbackModel[].
   fileSnapshots
+  fileSuggestion.command
+  fileSuggestion.hideVimModeIndicator
+  fileSuggestion.padding
+  fileSuggestion.type
   goalFlow.limits.maxGoalTextChars
   goalFlow.limits.maxGoals
   goalFlow.limits.maxReasonChars
@@ -127,7 +139,9 @@ settings:
   goalFlow.skipClarify
   hooks
   httpHookAllowedEnvVars
+  includeCoAuthoredBy
   instructionIndex
+  language
   localModelDetection
   logFormat
   logLevel
@@ -266,6 +280,7 @@ settings:
   repeatCallNotice[]
   repeatCallNotice[].
   requiredMinimumVersion
+  respectGitignore
   sandbox.$comment[]
   sandbox.$comment[].
   sandbox.allowUnsandboxed

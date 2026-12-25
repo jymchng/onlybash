@@ -1730,8 +1730,8 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	took := watch().Milliseconds()
 	most := e.toolOutputBudget(cfg)
-	if call.Name == "bash" {
-		most = e.bashOutputBudget(cfg)
+	if call.Name == "bash" && cfg.BashOutput > 0 {
+		most = 2*cfg.BashOutput + 4096 // its output is cut already; here it is JSON
 	}
 	payload := capToolPayload(out.encode(), most)
 	own := payload // what follows it is not the tool's
