@@ -2659,7 +2659,8 @@ keys are not passed. Input is Claude Code's JSON on stdin, with its tool names:
 a picture opened with `view_image` is `Read` with `file_path`, so a `Read`
 matcher guards it (the matcher `view_image` works too). A hook that fails
 in another way (another exit code, a timeout) is a warning and the action
-goes ahead, unless it sets `"onFailure": "block"`.
+goes ahead, unless it sets `"onFailure": "block"`. `"continue"` says what holds without
+it; a failed `WorktreeCreate` or `WorktreeRemove` hook always stops the action.
 
 **PowerShell.** `"shell": "powershell"` has PowerShell read the command: `pwsh`, or
 `powershell.exe` where Windows has no other. It starts without your profile, and with the

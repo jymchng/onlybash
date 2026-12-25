@@ -309,6 +309,7 @@ type model struct {
 	saidCut        string         // the last warning about cut instructions
 	imports        []importRow    // what the last run's instruction files imported, for /context
 	statusText     string         // the statusLine command's last output
+	statusAsked    bool           // the agent is to write a status line
 	status         *statusState
 	statusRequests int               // answers of the model, for the status line
 	background     chan bool         // the terminal's answers: a light background
@@ -1837,7 +1838,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if m.turnBlocked && msg.err == nil {
 			offer = m.loadAutoBlocks(true)
 		}
-		return m, tea.Batch(offer, m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.flowTurnEnded(ended))
+		return m, tea.Batch(offer, m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.flowTurnEnded(ended), m.applyAskedStatus())
 
 	case postResultsMsg:
 		// Put refused posts back in queue order (each prepends itself).

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -99,6 +100,10 @@ func TestBundledRequests(t *testing.T) {
 		"/verify":                           {"Start this project's app", "what this branch and the uncommitted files change", "not verified"},
 		"/verify the login keeps 100% of x": {"Then check the change: the login keeps 100% of x."},
 		"/update-config":                    {"ask them", "write only after a yes", "permissions, "},
+		"/statusline":                       {"PS1 or PROMPT", "statusline.sh", "write only after a yes"},
+		"/statusline show 100% of the cost": {"What it should show: show 100% of the cost", "cost.total_cost_usd", config.SettingsPath()},
+		"/doctor fix":                       {"' doctor", "Never ask about several changes at once"},
+		"/doctor the key bindings":          {"What the person asks: the key bindings"},
 		"/update-config allow go test":      {"What they ask: allow go test", filepath.Join(r.dir, ".onlybash", "settings.local.json")},
 	} {
 		got := r.ask(nil, cmd, nil)
@@ -112,7 +117,7 @@ func TestBundledRequests(t *testing.T) {
 		t.Error("switched off, and it runs")
 	}
 	// The person's own skill with the name takes its place.
-	for _, name := range []string{"verify", "run", "simplify", "update-config", "fewer-permission-prompts"} {
+	for _, name := range []string{"verify", "run", "simplify", "update-config", "fewer-permission-prompts", "statusline", "doctor"} {
 		dir := filepath.Join(t.TempDir(), name)
 		reviewRepo{t: t, dir: dir}.write("SKILL.md", "---\nname: "+name+"\ndescription: Mine\n---\nMy own way.\n")
 		own, err := skills.Load(dir)

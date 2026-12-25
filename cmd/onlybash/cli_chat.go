@@ -532,7 +532,13 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	c := newAPIClient(cf)
 	if !printResult && cf.server == "" {
-		for _, m := range networkWarnings() {
+		more := networkWarnings()
+		if dir, err := os.Getwd(); err == nil && !given.safe && !bare {
+			if text := tui.NotesOverLimit(dir); text != "" {
+				more = append(more, text)
+			}
+		}
+		for _, m := range more {
 			warning = strings.TrimPrefix(warning+"\n\n⚠ "+m, "\n\n⚠ ")
 		}
 	}

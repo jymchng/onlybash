@@ -113,8 +113,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/copy":
 		return m.copyCommand(args)
 	case "/context":
-		m.contextCommand()
-		return nil
+		return m.contextCommand(args)
 	case "/btw":
 		if strings.TrimSpace(args) == "" {
 			m.sessionReply("/btw", "Usage: /btw <question> — asked aside; it does not join the conversation", true)
@@ -142,7 +141,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		m.tasksCommand()
 		return nil
 	case "/doctor":
-		return m.doctorCommand()
+		return m.doctorCommand(args)
 	case "/changelog":
 		m.openChangelog()
 		return nil
