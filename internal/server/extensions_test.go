@@ -50,7 +50,7 @@ func TestExtensionsEndpoints(t *testing.T) {
 	}
 
 	var sk api.SkillList
-	bundled := len(skills.WithBundled(nil, nil))
+	bundled := len(skills.WithBundled(nil, nil)) + 1 // and the workflow /deep-research
 	get(t, true, "/v1/skills", &sk)
 	// The project's own "review" takes the bundled one's place.
 	if len(sk.Skills) != bundled || sk.Skills[0].Name != "review" || sk.Skills[0].Scope != "project" || sk.Skills[1].Scope != "bundled" {
