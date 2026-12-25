@@ -116,7 +116,8 @@ func allowRuleCovers(spec, cmd, root string) bool {
 			return false
 		}
 		matches := func(cmd string) bool {
-			return commandMatches(spec, cmd) && (!strings.Contains(spec, "*") || !needsOwnRule(cmd))
+			prefix, bare := strings.CutSuffix(spec, " *") // "npm run *" is also npm run alone
+			return (commandMatches(spec, cmd) || bare && cmd == prefix) && (!strings.Contains(spec, "*") || !needsOwnRule(cmd))
 		}
 		if matches(p.text) {
 			return true

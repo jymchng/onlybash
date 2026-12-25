@@ -82,7 +82,7 @@ var ruleTable = []ruleCase{
 	{"deny", "Bash(rm *)", "bash", "/bin/rm x", false, false},
 	{"deny", "Bash(rm *)", "bash", "bash -c 'rm x'", false, true}, // Claude Code does not look into scripts
 	{"ask", "Bash(git clean *)", "bash", `echo "$(git clean -f)"`, true, true},
-	{"allow", "Bash(rm *)", "bash", "rm", true, false},
+	{"allow", "Bash(rm *)", "bash", "rm", true, true},
 	{"allow", "Bash(rm *)", "bash", "timeout 30 rm x", true, true},
 	{"allow", "Bash(rm *)", "bash", "(rm x)", true, false},
 
