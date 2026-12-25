@@ -1,0 +1,34 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/var/tmp/demo-b[39m
+
+[38;5;205m[48;5;236m❯ [39mwhich environment is it? [49m
+
+[38;5;205m● [39mBash[38;5;245m(echo NODE_ENV=$NODE_ENV FOLDER=$FOLDER)[39m
+  [38;5;245m⎿ [39m [38;5;245mNODE_ENV=development FOLDER=[39m
+
+[38;5;205m● [39mIt is there.
+
+[38;5;205m[48;5;236m❯ [39m/cd /var/tmp/demo-b [49m
+[38;5;245m  ⎿  Now in /var/tmp/demo-b. The settings, rules, hooks, MCP
+[39m     [38;5;245mservers, instructions and skills of this folder apply.[39m
+
+[38;5;205m[48;5;236m❯ [39mwhich environment is it now? [49m
+
+[38;5;205m● [39mBash[38;5;245m(echo NODE_ENV=$NODE_ENV FOLDER=$FOLDER)[39m
+  [38;5;245m⎿ [39m [38;5;245mNODE_ENV=development FOLDER=demo-b[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mIt is there.
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m · ← for agents[39m
+
