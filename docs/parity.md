@@ -335,7 +335,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `default` (`manual`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` | same | `internal/runtime/permissions.go`; edits are recognised in the command (**P58**) |
 | `auto` | on purpose | fixed rules, no second model, and it is the default ([What auto mode blocks](configuration.md#what-auto-mode-blocks)) |
 | deny over ask over allow | same | an ask rule asks in every mode, bypass mode included, also for commands that only read; where nobody can answer the call is refused |
-| `Bash(…)` with `*`, compound commands, wrappers, redirections | same | `internal/runtime/rules_table_internal_test.go` |
+| `Bash(…)` with `*`, compound commands, wrappers, redirections | same; `deny` and `ask` also read the script of `sh -c` and `eval` | `internal/runtime/rules_table_internal_test.go` |
 | `Read(…)`, `Edit(…)`, `Write(…)` | on purpose | judged by what a command names; a program that opens a file by itself is not seen ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) |
 | `Edit`, `Write`, `Read`, `Grep` without a pattern, in deny | on purpose | there is no such tool, so nothing is taken away; it is said at the start and by `config check` (run) |
 | `!` in a path rule | same | per file, as documented; not in agent files and skills ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) |
