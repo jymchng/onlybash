@@ -539,6 +539,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			about = s.ext.about(ctx, task.Metadata, servers)
 		}
 	}
+	var nested *skillsBelow
+	if s.ext != nil && custom && task.Metadata[core.MetaReminder] == "" && session != nil {
+		nested = s.ext.skillsBelow(s.ext.projectDir(task.Metadata[ProjectDirKey]), runSkills, taskFlag(task), session.SkillFolders)
+		if nested != nil {
+			runSkills = append(runSkills, nested.all...)
+		}
+	}
 	judgeAs := agent // a skill does not choose who judges it
 	if (depth == 0 || task.Metadata[forkedSkillKey] != "") && task.Metadata[metaPhaseModel] == "" {
 		agent = e.skillModel(ctx, task, session, agent, runSkills)
@@ -674,8 +681,21 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	cfg.InheritPermissionMode = true // adoptTurnMode did it
 	cfg.Apart = apartOf(workdir, session.Worktree)
+	if nested != nil && cfg.Sandbox == nil {
+		nested.save = func(dir string) { e.addSkillFolder(session.ID, dir) }
+		cfg.SkillsBelow = nested.find
+	} else if nested != nil { // as Claude Code: not while a sandbox is on
+		runSkills = slices.DeleteFunc(slices.Clone(runSkills), func(sk skills.Skill) bool { return sk.Folder != "" })
+		cfg.Skills = runSkills
+	}
 	if s.ext != nil {
-		cfg.ProjectTrusted = config.TrustedRepository(s.ext.projectDir(task.Metadata[ProjectDirKey]))
+		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
+		cfg.ProjectTrusted = config.TrustedRepository(dir)
+		if cfg.SkillsDir = dir; dir != "" {
+			if real, err := filepath.EvalSymlinks(dir); err == nil {
+				cfg.SkillsDir = real
+			}
+		}
 	}
 	images, lost := s.ext.pastedImages(task, ws)
 	cfg.Images = images

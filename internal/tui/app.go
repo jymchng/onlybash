@@ -2526,6 +2526,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		if strings.HasPrefix(summary, "Running in the background") {
 			cmds = append(cmds, m.pollShells())
 		}
+		if more, _ := ev.Data["skills"].(bool); more {
+			cmds = append(cmds, m.loadSkills(false))
+		}
 		isErr, _ := ev.Data["is_error"].(bool)
 		failed := isErr || strings.HasPrefix(summary, "Error")
 		if i, ok := m.actIndex[callID]; ok && !failed {

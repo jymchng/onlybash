@@ -14,12 +14,15 @@ import (
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 const (
 	scopedField = "project_instructions" // of a tool result
-	scopedBytes = 40_000                 // added to one tool result
-	scopedFiles = 50                     // named by one command that are looked at
+	skillsField = "project_skills"
+	skillsBytes = 8_000  // added to one tool result
+	scopedBytes = 40_000 // added to one tool result
+	scopedFiles = 50     // named by one command that are looked at
 	scopedWait  = 2 * time.Second
 )
 
@@ -28,9 +31,10 @@ const scopedIntro = "Instructions for files that this call names. They count fro
 // scoped is what a tool call adds to a conversation: the instructions for the
 // files that it names.
 type scoped struct {
-	text  string
-	files []string // recorded with the entry, so that none is there twice
-	notes []string // for the person
+	text   string
+	skills string
+	files  []string // recorded with the entry, so that none is there twice
+	notes  []string // for the person
 }
 
 // namedFiles are the files that a call names, with links resolved, each with
@@ -94,15 +98,101 @@ func realPath(p string) string {
 	return p
 }
 
-// scopedInstructions loads the rules and instruction files for the files that
-// a call names and that the conversation does not have. What it has is what
-// its entries record: after a compaction they load again.
-func (e *EngineImpl) scopedInstructions(ctx context.Context, cfg *Config, st *runState, call model.ToolCall, out toolResult) (add scoped) {
-	if len(cfg.MemoryFiles) == 0 || cfg.MemoryIndex.Dir == "" || out.refused || ctx.Err() != nil {
+// scopedFor is what a call adds: the instructions and the skills for the files
+// it names that the conversation does not have. What it has is what its
+// entries record: after a compaction they come again.
+func (e *EngineImpl) scopedFor(ctx context.Context, cfg *Config, st *runState, call model.ToolCall, out toolResult) (add scoped) {
+	if out.refused || ctx.Err() != nil {
+		return add
+	}
+	list := namedFiles(st.ws, call)
+	if len(list) == 0 {
 		return add
 	}
 	ctx, cancel := context.WithTimeout(ctx, scopedWait)
 	defer cancel()
+	st.scopedMu.Lock()
+	defer st.scopedMu.Unlock()
+	add = e.scopedInstructions(ctx, cfg, st, list)
+	cfg.scopedSkills(ctx, st, list, &add)
+	return add
+}
+
+// bring notes files as there, before their entry is recorded.
+func (st *runState) bring(add *scoped, p string) {
+	add.files = append(add.files, p)
+	if st.reply.brought == nil {
+		st.reply.brought = map[string]bool{}
+	}
+	st.reply.brought[p] = true
+}
+
+// scopedSkills names the skills for the files: those of their folders below
+// the start folder, and those with paths that match.
+func (cfg *Config) scopedSkills(ctx context.Context, st *runState, list [][2]string, add *scoped) {
+	if cfg.Task != nil && cfg.Task.Metadata["disable_skills"] == "true" {
+		return
+	}
+	var has map[string]bool
+	var b strings.Builder
+	var names []string
+	left := 0
+	name := func(all []skills.Skill, p, other string) {
+		for i := range all {
+			s := &all[i]
+			if !s.ListedToModel() || s.Folder == "" && s.Paths == "" ||
+				s.Paths != "" && !memory.PathMatches(cfg.SkillsDir, s.Paths, p) && (other == "" || !memory.PathMatches(cfg.SkillsDir, s.Paths, other)) {
+				continue
+			}
+			if has == nil {
+				has = st.instructionFiles()
+			}
+			if has[s.ID()] {
+				continue
+			}
+			has[s.ID()] = true
+			line := s.ListingLine()
+			if b.Len()+len(line) > skillsBytes {
+				left++
+				continue
+			}
+			b.WriteString(line)
+			names = append(names, s.Name)
+			st.bring(add, s.ID())
+		}
+	}
+	var own []skills.Skill
+	for i := range cfg.Skills {
+		if cfg.Skills[i].Folder == "" {
+			own = append(own, cfg.Skills[i])
+		}
+	}
+	for _, f := range list {
+		p, other := cfg.inMain(f[0]), cfg.inMain(f[1])
+		name(own, p, other)
+		if cfg.SkillsBelow != nil {
+			name(cfg.SkillsBelow(ctx, p), p, other)
+		}
+	}
+	if len(names) == 0 {
+		return
+	}
+	add.skills = "Skills for files that this call names. The skill tool loads them from now on, like those in its list. Of two for the same work, take the one whose folder has the files:\n" + b.String()
+	note := "Skills: " + strings.Join(names[:min(5, len(names))], ", ")
+	if n := len(names) - 5; n > 0 {
+		note += fmt.Sprintf(" and %d more", n)
+	}
+	if left > 0 {
+		add.skills += fmt.Sprintf("[No room in this result for %d more: at most %d bytes are added to one. The skill tool names them all when it is called with a name that does not exist.]\n", left, skillsBytes)
+	}
+	add.notes = append(add.notes, note)
+}
+
+// scopedInstructions loads the rules and instruction files for these files.
+func (e *EngineImpl) scopedInstructions(ctx context.Context, cfg *Config, st *runState, list [][2]string) (add scoped) {
+	if len(cfg.MemoryFiles) == 0 || cfg.MemoryIndex.Dir == "" {
+		return add
+	}
 	im := instructionImports(cfg)
 	type cause struct {
 		memory.Scoped
@@ -112,12 +202,6 @@ func (e *EngineImpl) scopedInstructions(ctx context.Context, cfg *Config, st *ru
 	causes := map[string]cause{}
 	var has map[string]bool
 	ignored := map[string]bool{}
-	list := namedFiles(st.ws, call)
-	if len(list) == 0 {
-		return add
-	}
-	st.scopedMu.Lock()
-	defer st.scopedMu.Unlock()
 	for _, named := range list {
 		for _, s := range cfg.MemoryIndex.For(ctx, cfg.inMain(named[0]), cfg.inMain(named[1])) {
 			p := s.File.Path()
@@ -176,11 +260,7 @@ func (e *EngineImpl) scopedInstructions(ctx context.Context, cfg *Config, st *ru
 		}
 		room -= len(section)
 		b.WriteString(section)
-		add.files = append(add.files, realPath(p))
-		if st.reply.brought == nil {
-			st.reply.brought = map[string]bool{}
-		}
-		st.reply.brought[realPath(p)] = true
+		st.bring(&add, realPath(p))
 		name := p
 		if rel, err := filepath.Rel(cfg.MemoryIndex.Dir, p); err == nil && why.Reason != "" && f.File.Scope != "User" {
 			name = filepath.ToSlash(rel)
@@ -220,7 +300,7 @@ func memoryType(f memory.File) string {
 	return f.Scope
 }
 
-// instructionFiles are the instruction files that the conversation has, by
+// instructionFiles are the instruction files, and skills named late, that the conversation has, by
 // their real paths. Text in it cannot say so: only what was recorded counts.
 func (st *runState) instructionFiles() map[string]bool {
 	has := map[string]bool{}

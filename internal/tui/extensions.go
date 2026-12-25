@@ -193,7 +193,7 @@ type mcpLoadedMsg struct {
 
 // loadSkills fetches the skills for this project.
 func (m *model) loadSkills(show bool) tea.Cmd {
-	c, dir, own := m.opts.Client, projectDir(&m.opts), m.opts.Agents
+	c, dir, own, session := m.opts.Client, projectDir(&m.opts), m.opts.Agents, m.sessionID
 	if c == nil || m.opts.SafeMode && !show {
 		return nil
 	}
@@ -201,7 +201,7 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		list, err := c.ListSkills(ctx, dir)
+		list, err := c.ListSkills(ctx, dir, session)
 		msg := skillsLoadedMsg{list: list, err: err, show: show}
 		if unseen {
 			if on, _, perr := config.PluginList(dir); perr == nil {

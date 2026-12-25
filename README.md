@@ -125,7 +125,7 @@ Exactly these, plus any MCP servers you add:
 | `send_message` | Message another session |
 | `ask_user_question` | Ask a human instead of guessing |
 | `web_fetch`, `web_search` | Read a URL, search the web |
-| `skill` | Load a project `SKILL.md` |
+| `skill` | Load a `SKILL.md`: yours, the project's or a plugin's |
 
 ## Configuration
 
@@ -155,7 +155,8 @@ Azure, Ollama, LM Studio, vLLM and more.
 
 ## Skills and MCP
 
-Claude Code's skill and MCP files work unchanged.
+Claude Code's skill and MCP files work unchanged. In a monorepo, the skills and
+instruction files of a folder count from the first command that uses a file there.
 
 ```sh
 onlybash mcp add files npx -y @modelcontextprotocol/server-filesystem .

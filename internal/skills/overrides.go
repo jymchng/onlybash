@@ -77,8 +77,11 @@ func (s *Skill) fullLine() string {
 	if s.WhenToUse != "" {
 		line += " " + s.WhenToUse
 	}
+	if s.Folder != "" {
+		line += " [for files in " + s.Folder + "/]"
+	}
 	if s.Paths != "" {
-		line += " [for files: " + s.Paths + "]"
+		line += " [for files: " + oneLine(s.Paths, shownPaths) + "]"
 	}
 	return line + "\n"
 }

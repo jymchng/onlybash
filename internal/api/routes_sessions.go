@@ -709,9 +709,9 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 			respondError(w, r, err)
 			return
 		}
-		if len(src.SkillHooks) > 0 && src.ID != id {
+		if len(src.SkillHooks)+len(src.SkillFolders) > 0 && src.ID != id {
 			// Before the entries: no copy without the skills' guards.
-			sess.SkillHooks = src.SkillHooks
+			sess.SkillHooks, sess.SkillFolders = src.SkillHooks, src.SkillFolders
 			if err := s.deps.Store.UpdateSession(r.Context(), sess, sess.Version); err != nil {
 				respondError(w, r, err)
 				return
