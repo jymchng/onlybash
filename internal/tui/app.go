@@ -195,6 +195,7 @@ type model struct {
 	shells         []client.Shell  // the session's shells, last poll
 	shellSeen      map[string]bool // ended shells already announced
 	sessionNotices map[string]bool // notices of other sessions already drawn
+	runs           *runSheet       // /workflows, when open
 	bg             *bgSheet        // the Background dialog, when open
 	fgShell        string          // tool call id of the foreground bash the turn waits on
 	toast          string          // a passing notice above the prompt
@@ -1351,6 +1352,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 
 	case shellDetailMsg:
+		if m.runs != nil && msg.id == m.runs.run {
+			m.runs.got(m, msg)
+		}
 		if msg.err != nil && m.bg != nil && msg.id == m.bg.detail {
 			m.bg.err = m.errText(msg.err, "")
 		}
@@ -2812,7 +2816,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	m.history = append(m.history,
 		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+
 			RenderAssistant(&m.opts, output, flowWidth)+
-			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells())))
+			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells()), m.runningRuns()))
 }
 
 func (m *model) closeStream() {
@@ -3009,6 +3013,7 @@ func (m *model) layout() (string, []footerSpan) {
 			EscToStop:  viewed != nil && viewed.live() && viewed.TaskID != "",
 			FlowPauses: m.flow.active() && m.flow.run.State == core.WorkflowRunning && m.flowPhaseTask(),
 			Shells:     len(m.backgroundShells()),
+			Workflows:  m.runningRuns(),
 			BgFocus:    m.bgFocus,
 			Status:     m.statusRows(),
 			StatusPad:  max(0, min(m.opts.StatusLine.Padding, width/2)), // any number may be in the settings

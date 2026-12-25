@@ -90,6 +90,7 @@ type subagentEntry struct {
 	ResumedAt  time.Time
 	resumeDone bool
 	Dismissed  bool
+	Script     bool // works for a workflow script: /workflows shows it
 }
 
 //go:noinline
@@ -180,7 +181,7 @@ func entryFromTask(t *core.Task, depth int) subagentEntry {
 		e.Brief = d
 	}
 	e.Background, e.Teammate = t.Metadata["background"] == "true", t.Metadata["teammate"]
-	e.Color = t.Metadata["color"]
+	e.Color, e.Script = t.Metadata["color"], t.Metadata["workflow_script"] != ""
 	if t.StartedAt != nil {
 		e.Started = *t.StartedAt
 	}
@@ -504,7 +505,7 @@ func (m *model) mergeSubagents(fresh []subagentEntry) {
 // resumed, or that finishes while main is idle) get a line in the main
 // transcript; a foreground child is already reported by its ⎿ result line.
 func (m *model) noteTransition(old, cur subagentEntry, now time.Time) {
-	if !old.live() || cur.live() {
+	if !old.live() || cur.live() || cur.Script {
 		return
 	}
 	stopped := m.stopRequested[cur.TaskID]
@@ -569,6 +570,7 @@ func (m *model) applySubagentEvent(ev *core.Event) {
 		e.Brief, _ = ev.Data["description"].(string)
 		e.Background, _ = ev.Data["background"].(bool)
 		e.Color, _ = ev.Data["color"].(string)
+		e.Script = ev.Data["workflow_script"] != nil
 		if d, ok := ev.Data["depth"].(float64); ok && d > 1 {
 			e.Depth = int(d) - 1
 		}

@@ -38,7 +38,7 @@ const (
 var flagUses = map[string]flagUse{
 	"permissions": flagTask, "autoMode": flagTask, "sandbox": flagTask, "sandboxNetwork": flagTask,
 	"webTools": flagTask, "webSearch": flagTask, "projectWorkspace": flagTask, "subagentWorktrees": flagTask, "worktree": flagTask, "spawnSessions": flagTask,
-	"disableSkillShellExecution": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
+	"disableSkillShellExecution": flagTask, "disableWorkflows": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
 	"notifySpawner": flagTask, "backgroundWake": flagTask, "backgroundWakeLimit": flagTask, "fileSnapshots": flagTask,
 	"autoCompact": flagTask, "autoCompactTokens": flagTask, "compactMethod": flagTask, "compactKeepTokens": flagTask,
 	"autoMemoryEnabled": flagTask, "autoMemoryDirectory": flagTask, "instructionIndex": flagTask,

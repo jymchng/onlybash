@@ -49,6 +49,11 @@ type DelegationOptions struct {
 	// Skill is the skill with context: fork that the child runs: its
 	// disallowed-tools, effort and model are the child's.
 	Skill *skills.Skill
+	// Model and Schema are what a workflow's script asks for: the model the
+	// child runs on, and the JSON Schema of its answer.
+	Model, Schema string
+	// Script names the workflow the child works for: clients show it there.
+	Script string
 	// Started is called once the child is in the store.
 	Started func(child *core.Task)
 }
@@ -91,6 +96,8 @@ type toolResult struct {
 	// refused marks a call that a rule, the person or a hook did not let
 	// run, so no hook hears that it failed.
 	refused bool
+	// instructions are the files added to the result (scoped.go).
+	instructions []string
 }
 
 func newResult() toolResult { return toolResult{Data: map[string]any{}} }
@@ -303,8 +310,8 @@ var builtinNames = map[string]bool{
 	"auto_memory": true, "task": true, "send_message": true, "spawn_session": true, "session_status": true,
 	"exit_plan_mode": true, "enter_plan_mode": true, "enter_worktree": true, "exit_worktree": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
-	mcpToolName: true, resourcesName: true,
-	"task_create": true, "task_get": true, "task_list": true, "task_update": true, "reminder": true,
+	mcpToolName: true, resourcesName: true, lspToolName: true,
+	"task_create": true, workflowToolName: true, "task_get": true, "task_list": true, "task_update": true, "reminder": true,
 }
 
 // buildTools registers the standard tool set for a run.
@@ -317,6 +324,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(e.editTool(cfg, ws))
 	} else {
 		r.register(e.imageTool(cfg, ws))
+	}
+	if cfg.Languages != nil && len(cfg.Languages.Servers) > 0 {
+		r.register(e.lspTool(cfg, ws))
 	}
 	r.register(e.transcriptTool(cfg, tr))
 	r.register(e.todoTool(cfg, ws))
@@ -331,6 +341,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	}
 	if e.delegator != nil {
 		r.register(e.taskTool(cfg))
+	}
+	if e.offersWorkflows(cfg) {
+		r.register(e.workflowTool(cfg))
 	}
 	if cfg.Messenger != nil {
 		r.register(sendMessageTool(cfg))

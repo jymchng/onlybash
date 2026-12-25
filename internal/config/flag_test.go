@@ -27,7 +27,7 @@ var flagSamples = map[string]string{
 	"permissions": `{"ask":["Bash(ls)"]}`, "sandbox": `{"mode":"read-only"}`, "sandboxNetwork": `false`,
 	"autoMode": `{"allow":["$defaults","Deploys to staging."]}`,
 	"webTools": `false`, "projectWorkspace": `false`, "subagentWorktrees": `false`, "worktree": `{"baseRef":"head"}`, "spawnSessions": `false`,
-	"disableSkillShellExecution": `true`, "agentDefinitions": `false`, "agentModels": `{"haiku":"small-1"}`,
+	"disableSkillShellExecution": `true`, "disableWorkflows": `true`, "agentDefinitions": `false`, "agentModels": `{"haiku":"small-1"}`,
 	"notifySpawner": `"queue"`, "backgroundWake": `false`, "backgroundWakeLimit": `3`, "fileSnapshots": `false`,
 	"autoCompact": `false`, "autoCompactTokens": `50000`, "compactMethod": `"warm"`, "webSearch": `"provider"`, "compactKeepTokens": `9000`,
 	"autoMemoryEnabled": `false`, "autoMemoryDirectory": `"/tmp/mem"`, "instructionIndex": `false`,
@@ -74,6 +74,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"worktree":                   func(dir string, f *Settings) any { return WorktreeBase(dir, f) },
 	"spawnSessions":              flagSwitch(func(w Switches) bool { return w.SpawnSessions }),
 	"disableSkillShellExecution": flagSwitch(func(w Switches) bool { return w.SkillCommands }),
+	"disableWorkflows":           flagSwitch(func(w Switches) bool { return w.Workflows }),
 	"agentDefinitions":           func(_ string, f *Settings) any { return loaded(f).AgentDefinitions },
 	"agentModels":                func(_ string, f *Settings) any { return loaded(f).AgentModels },
 	"availableModels":            func(_ string, f *Settings) any { return loaded(f).AvailableModels },
@@ -91,7 +92,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"autoMemoryDirectory":        func(dir string, f *Settings) any { _, m, _ := ProjectMemory(dir, f); return m },
 	"instructionIndex": func(dir string, f *Settings) any {
 		ix, _ := InstructionIndex(context.Background(), dir, memory.NewIndexer(), f)
-		return ix.Dir == ""
+		return ix.Unlisted
 	},
 	"defaultSessionBudgetUsd":    flagBudget,
 	"outputStyle":                func(dir string, f *Settings) any { s, _ := ActiveOutputStyle(dir, nil, f); return s.Name },

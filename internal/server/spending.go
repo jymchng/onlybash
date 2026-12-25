@@ -194,17 +194,29 @@ func (s *Server) sessionBudget(ctx context.Context, task *core.Task, agent *core
 	if err != nil {
 		return nil, err
 	}
-	earlier := 0.0
+	return &runtime.SessionBudget{LimitUSD: limit,
+		Earlier: func() float64 { return spentIn(tasks, task.ID) + s.ledger.other(sessionID, false) },
+		Total: func() float64 {
+			now, err := s.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: sessionID, Roots: true})
+			if err != nil {
+				return 0
+			}
+			return spentIn(now, "") + s.ledger.other(sessionID, false)
+		}}, nil
+}
+
+// spentIn is what the turns cost, without the one named.
+func spentIn(tasks []*core.Task, without string) (usd float64) {
 	for _, t := range tasks {
-		if t.ID == task.ID || t.Spent == nil {
+		if t.ID == without || t.Spent == nil {
 			continue
 		}
-		earlier += t.Spent.OthersUSD
+		usd += t.Spent.OthersUSD
 		if t.Spent.CostUSD != nil {
-			earlier += *t.Spent.CostUSD
+			usd += *t.Spent.CostUSD
 		}
 	}
-	return &runtime.SessionBudget{LimitUSD: limit, Earlier: func() float64 { return earlier + s.ledger.other(sessionID, false) }}, nil
+	return usd
 }
 
 // budgetExceeded runs the person's budgetExceededCommand for a turn that a

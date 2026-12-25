@@ -11,6 +11,24 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.178] - 2026-12-25
+
+### Security
+- What only you may decide, OnlyBash's commands refuse when the agent runs them, in every permission mode, bypass mode too: approve or deny hooks, approve MCP servers, trust a folder, set the values of a plugin, or delete a conversation. Before, an approval that the agent gave itself in bypass mode stayed for every later session. Bypass mode is still no sandbox: a command in it can change any file that you can. On macOS and Windows the daemon cannot see who sends it a request to delete. (card #Pperson)
+
+### Added
+- `--worktree "#123"`, or the address of a pull request or GitLab merge request, works on it in a worktree of its own. Somebody else may have written what is in it, so OnlyBash asks about trust there anew, and hooks and MCP servers need their own approval. (card #P23w)
+- Plugins can ask for values, such as an address or a token: when you install them, with `c` in `/plugin`, or with `onlybash plugin configure NAME`. Sensitive values are kept in a file only you can read, and OnlyBash does not show them. The plugins a plugin needs come with the same review and one answer; output styles and themes of plugins are in the lists as `plugin:name`, and `/reload-plugins` says what changed. A plugin whose hooks use such values asks to be looked at again. (card #P11)
+- Delete everything OnlyBash keeps about one project: `onlybash purge PATH` lists its conversations with their file snapshots, logs and task lists, its memory, the prompts you typed there, and your answers about trust and hooks, then asks before it deletes them. `--dry-run` only lists, `--interactive` asks about each item, `--yes` is for scripts. The project's own files are never touched, and nothing is deleted while one of its sessions runs or is open. Your home folder counts without the projects below it. The agent cannot use it to delete anything. (card #P24)
+- When you quit in a git worktree that OnlyBash made for the conversation, a clean one goes by itself, and one with work in it is removed only if you say so. `worktree.baseRef` chooses where new worktrees start, and ignored files that `.worktreeinclude` names, such as `.env`, are copied into them, but never into the worktree of a pull request. In a repository that you do not trust, OnlyBash says once that Git LFS files stay pointers. (card #P21b)
+
+### Changed
+- `--worktree` starts from the default branch of the remote `origin`, no longer from your current commit. For the old way set `"worktree": {"baseRef": "head"}`. (card #P21b)
+
+### Fixed
+- Opening a long conversation costs the daemon much less work, also when many clients do it at once. (card #Pevents)
+- Safety: `deny` and `ask` rules see through programs that run other commands. `Bash(rm *)` did not stop `sudo rm`, `env rm`, `watch rm`, `xargs -n1 rm`, `find -exec rm` or `sh -c 'rm …'`; now it does, also with several in a row and with options. `Read` and `Edit` rules for files that a command names, and a hook's `if`, see the same. Commands that ran before may now be refused or asked about; allow rules do not change. (card #P26)
+
 ## [0.8.177] - 2026-12-25
 
 ### Added

@@ -612,6 +612,14 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
+	spent := s.spentBy(task, tally, of)
+	if add := runtime.SpentInScript(ctx); add != nil { // an agent of a workflow, or one of its agents
+		count := spent
+		spent = func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
+			count(modelID, sentAt, u, usd, priced)
+			add(usd, u.Total())
+		}
+	}
 	cfg := runtime.Config{
 		Session:        session,
 		Agent:          agent,
@@ -621,7 +629,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Shells:         s.shells,
 		Crashes:        s.crashes,
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
-		Spent:          s.spentBy(task, tally, of),
+		Spent:          spent,
 		SessionBudget:  budget,
 		RepeatNotice:   config.RepeatCallNotice(flag),
 		DefaultTimeout: 120 * time.Second,
@@ -672,9 +680,15 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		MentionsOff:       task.Metadata[core.MetaMentionsOff] == "true",
 		TypedHere:         s.ext != nil && s.ext.localProjects && task.ParentTaskID == "",
 	}
+	if (depth == 0 || forked != nil) && s.ext != nil && !bare {
+		cfg.Workflows, _ = s.ext.workflows(s.ext.projectDir(task.Metadata[ProjectDirKey]))
+		cfg.WorkflowsIn = settingsDir(task)
+	}
+	cfg.NoWorkflows = !on.Workflows || bare || task.Metadata["disable_skills"] == "true"
 	cfg.InheritPermissionMode = true // adoptTurnMode did it
 	cfg.Apart = apartOf(workdir, session.Worktree)
 	if s.ext != nil {
+		cfg.Languages = s.ext.languages(ctx, task.Metadata[ProjectDirKey], task.Metadata)
 		cfg.ProjectTrusted = config.TrustedRepository(s.ext.projectDir(task.Metadata[ProjectDirKey]))
 	}
 	images, lost := s.ext.pastedImages(task, ws)
@@ -699,6 +713,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			slog.Warn("load project memory settings", "task_id", task.ID, "err", err)
 		}
 		cfg.MemoryImports = config.InstructionImports(dir)
+		cfg.MemoryExcluded = config.ExcludedInstructions(dir, flag)
 		cfg.MemoryIndex, err = config.InstructionIndex(ctx, dir, s.ext.indexer, flag)
 		if err != nil {
 			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)

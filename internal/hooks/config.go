@@ -461,6 +461,7 @@ var claudeNames = map[string][]string{
 	"task_update":       {"TaskUpdate"},
 	"task":              {"Task", "Agent"},
 	"skill":             {"Skill"},
+	"workflow":          {"Workflow"},
 	"exit_plan_mode":    {"ExitPlanMode"},
 	"enter_plan_mode":   {"EnterPlanMode"},
 	"enter_worktree":    {"EnterWorktree"},
@@ -468,6 +469,7 @@ var claudeNames = map[string][]string{
 	"ask_user_question": {"AskUserQuestion"},
 	"shell_output":      {"BashOutput"},
 	"kill_shell":        {"KillShell"},
+	"lsp":               {"LSP"},
 	"mcp_resources":     {"ListMcpResourcesTool"},
 }
 

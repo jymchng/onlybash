@@ -176,7 +176,7 @@ your user settings instead.
 | `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
-| `disableSkillShellExecution` | Only `true`. |
+| `disableSkillShellExecution`, `disableWorkflows` | Only `true`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
@@ -310,11 +310,12 @@ onlybash trust --revoke             # forget the answer
   "syntaxHighlightingDisabled": false,
   "preferredNotifChannel": "auto",    // how the terminal tells you that OnlyBash finished or asks (docs/tui.md, Notifications)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
+  "disableWorkflows": false, // true: no workflow scripts (docs/workflows.md); a project may only set true
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "pluginConfigs": { "fmt@team": { "options": { "width": 100 } } }, // values plugins ask for; yours and the managed ones only (docs/plugins.md)
   "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
-  "instructionIndex": true,           // list nested AGENTS.md files and rules with paths in the prompt (see Project memory)
+  "instructionIndex": true,           // name nested AGENTS.md files and rules with paths in the prompt (see Project memory)
   "localModelDetection": true,        // look for Ollama, LM Studio … on this computer when /model opens (see Local models)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "webSearch": "provider",            // web_search asks the model provider's API (Anthropic's); left out or "default": the search pages, or Brave with BRAVE_API_KEY
@@ -390,8 +391,9 @@ project's) with mode 0600. A value that parses as a JSON literal (`true`,
 string. A value OnlyBash knows to be invalid (an unknown `api`, `auth`,
 `mode`, `permissions.defaultMode`, `executor`, `logLevel`,
 `promptCacheTTL`, a `baseUrl` without `http://`/`https://`) is refused and
-nothing is written. When the daemon is running, `set` and `unset` remind you
-that `onlybash restart` applies the change.
+nothing is written. A running daemon uses the change from the next turn on. For a
+setting that it reads only when it starts, `set` and `unset` say so: `onlybash
+restart` ([which](#the-per-user-daemon)).
 
 `config add-provider NAME` flags: `--api openai|anthropic|codex`,
 `--base-url URL`, `--auth apiKey|optional|none`, `--key-env VAR`,
@@ -411,7 +413,8 @@ override or extend them the same way you define a new one.
 provider's models come from the provider itself: with
 `"discoverModels": true` OnlyBash asks `<baseUrl>/models` and `/model`
 lists the answer. With no `"model"` set, an agent uses the first model the
-provider lists. Every built-in provider discovers its models.
+provider lists. Every built-in provider but Azure discovers its models; for
+Azure set `model` to your deployment.
 
 ### Add a provider
 
@@ -1249,36 +1252,45 @@ but `.md` and `.txt`.
 
 ### Scoped instructions
 
-Instruction files that concern only part of a project are not loaded. The
-system prompt lists them, one line each, and the model reads the ones it
-needs with `bash`:
+Instruction files that concern only part of a project load by themselves when a
+`bash` command reads or changes a file that they are for, or `view_image` opens one:
 
-| Files | Paths shown |
+| Files | Load with |
 | --- | --- |
-| `AGENTS.md`, `CLAUDE.md`, `ONLYBASH.md` in folders below the starting directory | that folder |
-| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md` with `paths` in their frontmatter, from the checkout root through the starting directory, and those of `~/.claude/rules` | these `paths` |
+| `CLAUDE.md`, `AGENTS.md`, `ONLYBASH.md`, their `.local` forms, those in `.claude` and `.onlybash`, and rules, in folders below the starting directory | another file in that folder or below it |
+| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md` with `paths` in their frontmatter, from the checkout root down, and those of `~/.claude/rules` | a file that these `paths` match |
 
 ```markdown
 ---
-description: Writing SQL migrations
-paths: ["db/migrations/**"]   # a string or a list; `globs` is read too
+paths:
+  - "db/migrations/**"
+  - "src/**/*.{ts,tsx}"
 ---
 ```
 
-Without a `description` the first heading is shown, else the first line.
-A rule without `paths` is loaded at the start, as in Claude Code. OnlyBash
-shows `paths` and does not match them: **unlike Claude Code**, it does not load
-a rule because a command touches its paths. A rules folder counts four folders
+The text stands behind the result of that command, and you see `Loaded web/CLAUDE.md`
+under it. Each file loads once in a conversation, and again after a compaction. One
+result gets at most 40,000 bytes of instructions; it names those that had no room, which
+load with the next command there. Which files a command uses is read from the command:
+[the table](#what-path-rules-see-in-a-command) says what is seen. **Unlike Claude Code**, a file that
+a shell command changes counts too, because OnlyBash changes files in no other way. A
+script that opens files by itself is not seen: for that the system prompt lists the files.
+
+`paths` (a list or a string with commas; `globs` is read too) are relative to the folder that has the
+`.claude` or `.onlybash` folder, and those of your own rules to the starting directory.
+`*.md` is for files at any depth, `/*.md` for that folder only, `**` stands for any number of
+folders. Braces of one rule may make 1,000 patterns; what goes beyond is taken as it is written.
+A rule without `paths` is loaded at the start, or with the other files of its folder. A rules folder counts four folders
 deep, with at most 200 files. Links to folders, and links with a full path or out
 of the project (for `~/.claude/rules`: out of your home folder), are not followed;
 `/memory` names them.
 
-Files ignored by Git, and those in `vendor`, `node_modules`, `third_party`
-and folders whose name starts with a dot, are left out. The list takes at
+Folders ignored by Git, those named `vendor`, `node_modules`, `third_party` or with
+a dot in front, and other repositories in the project are left out, and so is what
+`claudeMdExcludes` or a `Read` rule in `deny` or `ask` names. The list in the prompt takes at
 most 4 KiB, and at most an eighth of the memory limit; its last line then
-says how many files are missing and how to find them. A new file shows from
-the next task. Set `instructionIndex: false` in any settings file to turn the
-list off; rules without `paths` are loaded all the same. A project without such files has the same prompt as before.
+says how many files are missing and how to find them. Set `instructionIndex: false` in any settings file to turn the
+list off; the files load all the same. A project without such files has the same prompt as before.
 
 ### Learned notes
 
@@ -1290,7 +1302,7 @@ version returned by a read. The model decides when a durable preference,
 project fact, or recurring pitfall is worth saving.
 
 In `onlybash chat`, `/memory` lists the active files, then the scoped ones
-under **Indexed (read on demand)**, and opens the selected
+under **For some files (load when one is used)**, and opens the selected
 file in `$VISUAL`, `$EDITOR`, or the system fallback (`vi` or Notepad).
 Press Tab to focus **Auto-memory** and Space to toggle it. This writes `autoMemoryEnabled` in the current folder's
 `.onlybash/settings.local.json`. Set `autoMemoryEnabled: false` in settings
@@ -1491,7 +1503,7 @@ User-facing ways to set them:
 | `onlybash -p` / `onlybash chat --print --max-turns N` | Explicit turn cap; a run that hits it ends `error_max_turns`; omitted = unlimited |
 | `onlybash -p` / `onlybash chat --print --max-budget-usd` | Explicit cost cap for print mode; omitted = unlimited |
 | `settings.json` `defaultSessionBudgetUsd` | Cost cap of each conversation without another budget; omitted = unlimited |
-| `ONLYBASH_MAX_TURNS` (`CLAUDE_CODE_MAX_TURNS`) | Caps turns when no tighter/unlimited setting applies |
+| `ONLYBASH_MAX_TURNS` | Caps turns when no tighter/unlimited setting applies |
 | `settings.json` `maxOutputTokens` | Per-reply output cap, default `128000` (`ONLYBASH_MAX_OUTPUT_TOKENS`) |
 | `settings.json` `autoCompactTokens` | Compaction threshold, default `400000` (`ONLYBASH_AUTOCOMPACT_TOKENS` / `autoCompactWindow`) |
 
@@ -1507,20 +1519,21 @@ driver does have deliberate behaviour limits for progress, not run caps:
 
 | Limit | Value | Meaning |
 | --- | --- | --- |
-| Goal-list size | 1000 goals | Maximum live goals in a run |
-| Goal text | 4096 characters | `finalize_goals`, add/edit, append/insert |
+| Goal-list size | 1000 goals (`limits.maxGoals`) | Maximum live goals in a run |
+| Goal text | 4096 characters (`limits.maxGoalTextChars`) | `finalize_goals`, add/edit, append/insert |
 | Summary / notes / evidence | 16384 characters | Per goal/run record |
 | Goal files | 256 paths × 1024 characters | Per implementation/verification record |
-| Control reason | 2048 characters | Skip/postpone/bring-forward reason |
-| Stored receipts | 128 | Older receipts are trimmed |
-| Idle attempts | 5 per phase visit | Tasks that end without a transition and ran no tool |
+| Control reason | 2048 characters (`limits.maxReasonChars`) | Skip/postpone/bring-forward reason |
+| Stored receipts | 128 (`limits.maxReceipts`) | Older receipts are trimmed |
+| Idle attempts | 5 per phase visit (`maxPhaseAttempts`) | Tasks that end without a transition and ran no tool |
 | Working attempts | 15 (3 × idle limit) | Tasks that ended after tools ran |
 | Continues | 3 | Times "Keep trying" may refill a phase's attempt budget |
 | Give-up question | 15 minutes | Unanswered question fails the run in a resumable state |
 
-These are the current implemented workflow behaviour (PRD-023); proposed
-`goalFlow` settings in PRD-026 (including per-phase `maxTurns`) are not
-implemented in settings or environment variables. See `docs/tui.md` and
+The names in brackets are keys of `goalFlow` in the [settings](#settings-files),
+which change the value; the example there has the highest each may be.
+`onlybash config check` names one that is out of range. A phase cannot have a turn
+limit of its own. See `docs/tui.md` and
 `docs/api.md` for the give-up flow.
 
 ### Safety and resource bounds
@@ -1533,16 +1546,16 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Per-tool result payload | Default `64 KiB` (`execution.max_tool_output`) |
 | Local sandbox command timeout | Default `30 s` when none is given (`defaultTimeout`) |
 | Runtime bash default timeout | `120 s`; `BASH_DEFAULT_TIMEOUT_MS` overrides; `BASH_MAX_TIMEOUT_MS` caps a requested timeout |
-| Bash output kept | Per-tool cap (`BASH_MAX_OUTPUT_LENGTH` characters overrides) |
+| Bash output kept | Per-tool cap; `bashOutputMaxChars` in the settings goes before `BASH_MAX_OUTPUT_LENGTH`, and that before the cap |
 | Background shell lifetime / live log | `24 h` / `1 MiB` |
 | Model request timeout | `5 minutes` (`API_TIMEOUT_MS`) |
-| Model request retries | `2` retries (`3` attempts) normally, `4` retries for failed response streams (`ONLYBASH_MAX_RETRIES`) |
+| Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`); at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`) |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
 | Auto-compaction threshold | `400000` tokens (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
 | Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; auto-memory notes `8 KiB` |
 | Emergency transcript input guard | `max_tokens / 4` bytes when `max_tokens` is set; disabled when unlimited |
 | `transcript` prune default | `32 KiB` |
-| Delegation depth | Default `4` (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`) |
+| Delegation depth | Default `4` (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`) |
 | Delegated child answer | `64 KiB` |
 | `ask_user_question` | At most 4 questions, 2–4 options each, 12-character headers |
 | `todo_write` list | At most 100 items |
@@ -1750,7 +1763,7 @@ one. Lists from several files are added together. `/permissions`, Auto mode, sho
 every command is judged.
 
 **The model** is Claude Sonnet 5 when the conversation uses a Claude model and the provider has it, and otherwise the conversation's
-own, with every provider and gateway. `ONLYBASH_AUTO_MODE_MODEL` (or `CLAUDE_CODE_AUTO_MODE_MODEL`) names another one.
+own, with every provider and gateway. `ONLYBASH_AUTO_MODE_MODEL` names another one.
 
 **Without a clear answer** (the model fails, is limited, takes more than 45 seconds or answers something else) the call does not run
 by itself. You are asked about this one call; with `-p`, in the background, and wherever nobody can answer, it is refused. That is no block:
@@ -1915,7 +1928,7 @@ rule with a parameter refuses every call. A rule that can match nothing is named
 the start and by `onlybash config check`.
 
 **Different from Claude Code.** Not supported: `Agent(model:opus)`, since a call
-names no model here, and `!` to take paths out of a rule. `/path` is always from
+names no model here. `/path` is always from
 the project, also in user settings. An `ask` rule for another tool that never needs
 approval (`TodoWrite`) does not ask, and is named as above. `WebFetch(domain:*.x.org)` covers `x.org` too. Other rules
 match as described in Claude Code's documentation of 2026-12-23; the full
@@ -2037,8 +2050,7 @@ executor writes and reaches (PRD-060). It is off by default.
   cannot turn the network on. A user can make a managed sandbox stricter, not
   looser; a managed `allowWrite` replaces the user's.
 * **Where it applies.** Local runs and their subagents, in every permission
-  mode, bypass included. The `read`, `write` and `edit` tools follow the same
-  rules. Docker, MCP servers and commands you type yourself are not affected.
+  mode, bypass included. Docker, MCP servers and commands you type yourself are not affected.
 * Claude Code's `sandbox` object, which has no `mode`, counts when it says
   `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`
   and `denyRead` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
@@ -2200,7 +2212,7 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `SessionStart` | with the first prompt of a conversation, and after a compaction | nothing; what the hook prints is context for the model |
 | `PreCompact` | before `/compact` or automatic compaction | stops it; what the hook prints is an instruction for the summary |
 | `PostCompact` | after a compaction | nothing |
-| `InstructionsLoaded` | for each instruction file, when a conversation starts | nothing; nobody waits for it |
+| `InstructionsLoaded` | for each instruction file, when a conversation starts or a file loads later | nothing; nobody waits for it |
 | `SessionEnd` | when you leave a conversation | nothing |
 | `Notification` | when OnlyBash waits for you | nothing |
 | `PostToolBatch` | after all tool calls of one answer, before the next request | ends the turn; you and the model read the reason |
@@ -2347,7 +2359,7 @@ sessions are not removed.
 | `SessionEnd` (`reason`) | `clear`; `resume` (you went to another conversation with `/resume`); `prompt_input_exit`; `other` (`-p`, a closed terminal, a signal, `onlybash stop`) |
 | `PreCompact`, `PostCompact` (`trigger`) | `manual`, `auto` |
 | `SubagentStart`, `SubagentStop` (`agent_type`) | the subagent's name |
-| `InstructionsLoaded` (`load_reason`) | `session_start`; `include` (a file that another one imports) |
+| `InstructionsLoaded` (`load_reason`) | `session_start`; `include` (a file that another one imports); `nested_traversal` (of a folder below); `path_glob_match` (a rule with `paths`, given as `globs`). The last two have `trigger_file_path` |
 | `UserPromptExpansion` (`command_name`) | the command's name without `/` |
 | `Interrupt` (`source`) | `user`; `system`, when a `PermissionRequest` hook ended the turn. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
 | `PreModelSwitch`, `PostModelSwitch` | the new model's usual name, such as `claude-opus-5` for every spelling of it. For a model that is not a Claude model every hook runs: check `to_model` |
@@ -2451,7 +2463,7 @@ listed as unsupported, and so are not run: the types `prompt`, `agent` and
 `CLAUDE_ENV_FILE`, `initialUserMessage` or `reloadSkills`, `FileChanged` no `CLAUDE_ENV_FILE`, and no
 hook has `terminalSequence`. `CwdChanged` never happens, because every command
 starts in the project's folder; it is listed as unsupported. `InstructionsLoaded` does
-not run for rules that are for some paths only, or after a compaction. `context_window`
+not run after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors
 `oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and
 `max_output_tokens`: OnlyBash does not tell them apart, or ends no turn for them.
