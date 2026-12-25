@@ -167,6 +167,9 @@ type Config struct {
 	// background (run_in_background, or ctrl+b through the API) and offers
 	// shell_output and kill_shell. Nil: bash runs and waits.
 	Shells *Shells
+	// ProviderSearch has web_search ask the model provider, where its API can
+	// search (setting webSearch).
+	ProviderSearch bool
 	// Web points web_fetch and web_search at their services (nil: the
 	// public ones). NoWeb withholds both (settings "webTools": false).
 	// They run in the server, not the sandbox, as Claude Code's do, so the
@@ -210,6 +213,10 @@ type Config struct {
 	SetupOnly bool
 	// SwitchTexts takes what PostModelSwitch hooks said since the last turn.
 	SwitchTexts func(context.Context) []string
+	// Worktrees, when set, lets the main agent go on in a worktree.
+	Worktrees Worktrees
+	// Apart is set for a run in a worktree.
+	Apart *Apart
 	// WatchPaths takes the files a SessionStart hook wants FileChanged for.
 	WatchPaths func([]string)
 	// SetTitle names the session, as a SessionStart hook may.

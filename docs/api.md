@@ -763,7 +763,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
-`hook.started`, `hook.finished`, `hooks.withheld`, `session.titled` (`title`, given by a hook), `settings.switches_off`.
+`hook.started`, `hook.finished`, `hooks.withheld`, `session.titled` (`title`, given by a hook), `session.worktree` (`folder` it works in now, `worktree` when that is one, `message`), `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
 before any command runs when the sandbox cannot be enforced, or when its agent
@@ -1025,6 +1025,8 @@ The daemon reads project settings from the task's `settings_dir`, else its
 `settings_dir` when it makes a worktree: the run works in the worktree under
 the permission rules of the project it came from, whose untracked
 `settings.local.json` is not in the worktree. Later turns there keep it.
+A session whose agent went into a worktree has `worktree` (`path`, `dir`, `from`, `branch`, …):
+a task that names the folder it came from works in the worktree, and has `worktree_from`.
 
 Task metadata `session_start` (`resume`, `clear` or `fork`) says how the
 conversation starts with this prompt, for `SessionStart` hooks; a session's first
@@ -1327,7 +1329,9 @@ The `task` tool refuses a session, task, approval or message id as
 
 Delivery: a **busy** recipient (a non-terminal task in its session) gets the
 message queued as a notice, read as a `<task-notification>` before its next
-model call; the result's `status` is `queued`. An **idle** recipient gets a
+model call; the result's `status` is `queued`. If that turn makes no more
+model calls, the message starts a turn as soon as it ends; after a cancelled
+turn it waits for the next one. An **idle** recipient gets a
 new task in its session whose input is the framed message and whose
 metadata carries `message_from` (the sender's session id) plus the
 recipient's last `project_dir` / worktree; `status` is `started` and

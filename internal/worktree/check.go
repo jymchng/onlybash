@@ -61,3 +61,18 @@ func within(dir, path string) bool {
 	rel, err := filepath.Rel(dir, path)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
+
+// isListed looks for path in what `git worktree list --porcelain` prints; the
+// first entry is the main checkout.
+func isListed(list, path string) bool {
+	first := true
+	for _, line := range strings.Split(list, "\n") {
+		if at, ok := strings.CutPrefix(line, "worktree "); ok {
+			if !first && pin.Resolved(filepath.FromSlash(strings.TrimSpace(at))) == pin.Resolved(path) {
+				return true
+			}
+			first = false
+		}
+	}
+	return false
+}

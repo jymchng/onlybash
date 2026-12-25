@@ -208,7 +208,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | missing | the person has `/schedule`; P13 |
 | `EnterPlanMode` | same | tool `enter_plan_mode`; the main agent only (`internal/runtime/permissions_test.go`) |
 | `ExitPlanMode` | partly | tool `exit_plan_mode`; "use auto mode" is offered when the model came from auto mode, else accepting edits |
-| `EnterWorktree`, `ExitWorktree` | missing | `--worktree` and subagents have them; P21 |
+| `EnterWorktree`, `ExitWorktree` | partly | tools `enter_worktree`, `exit_worktree`; from the current commit, no question about the worktree when you quit yet; P21 ([Worktrees](reference.md#worktrees), `internal/server/session_worktree_test.go`) |
 | `ListAgents`, `SendMessage` | partly | `send_message` and `session_status` |
 | `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) |
 | `McpEvents` | missing | P24 |
@@ -224,7 +224,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `TaskStop` | partly | tool `kill_shell`, for shells only |
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
-| `WebSearch` | partly | searches Bing itself; two of three searches in a test had unrelated results (run); P12 |
+| `WebSearch` | partly | Anthropic's own search with `"webSearch": "provider"` (test); without it Bing, whose unrelated results are left out and reported as "no good result" (test, [measured](../research/web-search-results.md)); no limit of searches per session |
 | `Workflow` | missing | P22 |
 | `Artifact`, `CodeHost`, `EndConversation`, `ListConnectors`, `ListPlugins`, `ListSkills`, `RemoteTrigger`, `REPL`, `SendUserFile`, `ShareOnboardingGuide`, the claude.ai searches and suggestions | not for OnlyBash | Anthropic's services |
 
@@ -250,7 +250,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `FileChanged` | partly | from the first prompt, looked at once a second; no `CLAUDE_ENV_FILE` (`internal/server/hook_watch_test.go`) |
 | `ConfigChange` | partly | a block is told, but cannot keep the old settings (`internal/server/hook_watch_test.go`) |
 | `WorktreeCreate` | same | `--worktree`, subagents, background sessions (`internal/server/hook_watch_test.go`, `internal/hooks/more_events_test.go`) |
-| `WorktreeRemove` | on purpose | never happens: OnlyBash removes only worktrees that it made with git; listed as unsupported with that reason |
+| `WorktreeRemove` | partly | with `exit_worktree`; worktrees of `--worktree` and subagents that a hook made are never removed (`internal/server/session_worktree_test.go`) |
 | `PreSkillShellCommand`, `MessageDisplay`, `TeammateIdle`, `DirectoryAdded`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported |
 
 | Part | Status | Difference, and proof |
@@ -471,7 +471,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
 | P11 | options and parts of plugins |
-| P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
 | P18 | small flags, settings and memory files |
 | P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |

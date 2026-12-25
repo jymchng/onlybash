@@ -528,8 +528,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		ws, _ = os.Getwd()
 	}
 	var inWorktree *tui.StatusWorktree
-	hooked := false // a hook made the worktree, so it can be any folder
-	ofPR := false   // it has a pull request, which has its own trust
+	var entered *core.SessionWorktree // by the conversation that is resumed
+	hooked := false                   // a hook made the worktree, so it can be any folder
+	ofPR := false                     // it has a pull request, which has its own trust
 	if worktree.set {
 		var path, note string
 		var env map[string]string
@@ -747,6 +748,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			return c.GetSession(ctx, sessionID)
 		}
 		if sess, err := getSession(); err == nil {
+			if !forkSession {
+				entered = sess.Worktree
+			}
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
 			if !flagVisited(fs, "permission-mode") && !*skipPerms && mv.from == nil {
@@ -1026,6 +1030,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		StatusLine:           statusLine,
 		Screen:               screen,
 		Worktree:             inWorktree,
+		InWorktree:           entered,
 		DataDir:              dataDir,
 		NotifChannel:         notifChannel,
 		NoLocalModels:        noLocal,

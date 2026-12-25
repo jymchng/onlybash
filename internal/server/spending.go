@@ -166,7 +166,7 @@ func (s *Server) spentBy(task *core.Task, tally *runTally, of string) func(model
 		if !priced {
 			sp.UnpricedTokens = sp.Tokens()
 		}
-		if sp.Tokens() == 0 {
+		if sp.Tokens() == 0 && usd == 0 {
 			return
 		}
 		if tally != nil {

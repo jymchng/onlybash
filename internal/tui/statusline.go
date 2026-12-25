@@ -17,8 +17,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/shell"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // statusDebounce joins the changes of a moment into one run of the command.
@@ -118,7 +120,11 @@ func (m *model) statusInput(cwd string) map[string]any {
 	set("transcript_path", filepath.Join(m.opts.DataDir, "sessions", m.sessionID, "memory", "transcript.json"), m.opts.DataDir != "" && m.sessionID != "")
 	level := m.effortFor(m.provider, m.opts.Model).taken
 	set("effort", map[string]any{"level": level}, level != "")
-	set("worktree", m.opts.Worktree, m.opts.Worktree != nil)
+	tree := m.opts.Worktree
+	if in := m.opts.InWorktree; in != nil {
+		tree = &StatusWorktree{Name: filepath.Base(in.Path), Path: in.Path, Branch: in.Branch, OriginalCwd: in.From}
+	}
+	set("worktree", tree, tree != nil)
 	set("pr", m.status.pr, m.status.pr != nil)
 	if m.vim != nil {
 		session["vim"] = map[string]any{"mode": m.vim.mode.String()}
@@ -175,6 +181,9 @@ func (m *model) refreshStatusLine() tea.Cmd {
 	m.status.run++
 	m.status.cancel = cancel
 	cwd, _ := os.Getwd()
+	if in := m.opts.InWorktree; in != nil {
+		cwd = in.Dir
+	}
 	session, msg := m.statusInput(cwd), statusLineMsg{run: m.status.run, git: m.status.git, diff: m.status.diff}
 	project, dirs := projectDir(&m.opts), append([]string{}, m.opts.AddDirs...)
 	want, c := statusDiff{session: m.sessionID, turns: m.sessTurns}, m.opts.Client
@@ -421,4 +430,21 @@ func statusShell() string {
 		return shell.Path()
 	}
 	return "sh"
+}
+
+// applyWorktree follows the conversation into a worktree, and out of it.
+func (m *model) applyWorktree(ev *core.Event) {
+	var data struct {
+		Worktree *core.SessionWorktree `json:"worktree"`
+		Message  string                `json:"message"`
+	}
+	raw, err := json.Marshal(ev.Data)
+	if err != nil || json.Unmarshal(raw, &data) != nil {
+		return
+	}
+	m.opts.InWorktree, m.status.git = data.Worktree, nil
+	if data.Message != "" {
+		m.flushAnswer()
+		m.history = append(m.history, m.styles.yellow.Render(termtext.Printable(data.Message))+"\n\n")
+	}
 }
