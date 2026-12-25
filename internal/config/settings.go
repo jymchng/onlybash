@@ -78,6 +78,9 @@ type Settings struct {
 	Sandbox *SandboxSettings `json:"sandbox,omitempty"`
 	// WebTools offers web_fetch and web_search (default on).
 	WebTools *bool `json:"webTools,omitempty"`
+	// WebSearch is who answers web_search: "provider" is the model provider's
+	// own search, where its API has one.
+	WebSearch string `json:"webSearch,omitempty"`
 	// LocalModelDetection looks for the model servers on this computer when
 	// /model opens (default on). A project may only turn it off.
 	LocalModelDetection *bool `json:"localModelDetection,omitempty"`
@@ -872,6 +875,7 @@ func (s *Settings) merge(o *Settings) {
 		s.AutoCompactTokens = o.AutoCompactTokens
 	}
 	str(&s.CompactMethod, o.CompactMethod)
+	str(&s.WebSearch, o.WebSearch)
 	str(&s.EffortLevel, o.EffortLevel)
 	for k, v := range o.ModelSettings {
 		if s.ModelSettings == nil {

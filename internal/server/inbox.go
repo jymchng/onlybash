@@ -55,10 +55,9 @@ type inbox struct {
 	closed  bool
 	subs    map[string]fabric.Subscription // hosted session id → its inbox
 	machine fabric.Subscription
-	waiters map[string]chan *core.Message  // correlation id → spawn waiting for its answer
-	asked   map[string]time.Time           // machines this server sent a request to
-	alive   map[string]time.Time           // machines that answered a ping, and when
-	joined  map[string][]map[string]string // running task → who else gets its answer
+	waiters map[string]chan *core.Message // correlation id → spawn waiting for its answer
+	asked   map[string]time.Time          // machines this server sent a request to
+	alive   map[string]time.Time          // machines that answered a ping, and when
 }
 
 // startInbox starts the consumers. On NATS they need keys: a cluster
@@ -68,7 +67,7 @@ func (s *Server) startInbox(ctx context.Context) {
 		return
 	}
 	in := &inbox{srv: s, fab: s.Fabric, keys: s.Fabric.Keys(), subs: map[string]fabric.Subscription{}, waiters: map[string]chan *core.Message{},
-		asked: map[string]time.Time{}, alive: map[string]time.Time{}, joined: map[string][]map[string]string{}}
+		asked: map[string]time.Time{}, alive: map[string]time.Time{}}
 	if !inboxAllowed(s.Fabric.Transport(), in.keys) {
 		s.Logger.Warn("fabric inbox consumers are off: set ONLYBASH_FABRIC_KEYS on every server of the cluster", "transport", s.Fabric.Transport())
 		return
@@ -418,12 +417,14 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 			running = t.ID
 		}
 	}
-	if running != "" && in.join(ctx, running, m) {
+	fromRef := "fabric:" + m.Source.MachineID + ":" + firstNonEmpty(m.Source.SessionID, m.Source.AgentID)
+	if running != "" {
 		if in.srv.shells == nil {
 			fail("busy", errors.New("the session is busy and messages cannot be queued"))
 			return
 		}
-		in.srv.shells.Notify(sess.ID, text)
+		// The turn that reads it answers m too.
+		e.queueMessage(sess.ID, &runtime.SessionMessage{Text: text, Row: core.NoticeFrom(text), From: fromRef, Reply: replyMeta(m)})
 		in.reply(ctx, m, from, core.MsgTaskAccepted, map[string]any{"status": "queued", "session_id": sess.ID})
 		return
 	}
@@ -432,7 +433,6 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 		r.last = turns[len(turns)-1]
 		r.agentID = r.last.AgentID
 	}
-	fromRef := "fabric:" + m.Source.MachineID + ":" + firstNonEmpty(m.Source.SessionID, m.Source.AgentID)
 	id, err := e.startMessageTurnMeta(ctx, r, text, fromRef, replyMeta(m))
 	if err != nil {
 		fail("start_failed", err)
@@ -584,7 +584,7 @@ func (e *Executor) replyFabric(ctx context.Context, task *core.Task, session *co
 		return
 	}
 	told := map[[2]string]bool{}
-	for _, to := range append([]map[string]string{task.Metadata}, in.takeJoined(task.ID)...) {
+	for _, to := range append([]map[string]string{task.Metadata}, e.srv.shells.TakeReplies(task.SessionID, task.ID, outcome == "cancelled")...) {
 		who := [2]string{to[metaAMPReplyMachine], to[metaAMPReplySession]}
 		if who[0] != "" && !told[who] {
 			told[who] = true

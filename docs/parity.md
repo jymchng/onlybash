@@ -49,7 +49,7 @@ Cards and the names P11 to P24 are explained under
 | `/cd` | partly | the client starts again in the folder, on the same conversation (`cmd/onlybash/cli_cd.go`); Tab does not complete folders; `CwdChanged` hooks do not run |
 | `/changelog`, `/release-notes` | same | `internal/tui/changelog_panel.go` |
 | `/clear`, `/reset`, `/new` | same | with a name for the one before ([Starting a new conversation](tui.md#starting-a-new-conversation)) |
-| `/code-review`, `/review` | partly | levels, `--fix`, branch, commits and paths; no `ultra`, `--comment`, `--max-findings` or pull request number; the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
+| `/code-review`, `/review` | partly | levels, `--fix`, `--comment`, `--max-findings`, pull requests, branches, commits and paths; no `ultra`, `--include-nits`, `--include-pre-existing` or GitLab; a level or limit is not remembered; it runs in the conversation, and the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/color` | same | `slash.go` |
 | `/compact` | same | with instructions |
 | `/config`, `/settings` | partly | `key=value` for every setting, in the user's file (`internal/tui/config_set.go`); the sheet shows the settings and changes editor mode and output style; not with `-p` |
@@ -63,7 +63,7 @@ Cards and the names P11 to P24 are explained under
 | `/exit`, `/quit` | same | |
 | `/export` | same | also Markdown and `--all`; keeps a file that exists ([Exporting](tui.md#exporting-a-conversation)) |
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
-| `/fewer-permission-prompts` | missing | P19 |
+| `/fewer-permission-prompts` | partly | rules for exactly what ran, in `settings.local.json`, because a repository's own rules allow nothing here ([Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/focus` | missing | P24 |
 | `/fork` | partly | the copy works in this folder, not in a worktree of its own; the name in the confirmation cannot be clicked ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
 | `/goal` | same | [Working with a goal](tui.md#working-with-a-goal); `/goal-max` is OnlyBash's own |
@@ -92,11 +92,12 @@ Cards and the names P11 to P24 are explained under
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
 | `/resume`, `/continue` | partly | with the picker; no archive |
 | `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; the prompts are a numbered list (`/rewind n`), not one to walk with the arrows |
-| `/run`, `/verify`, `/run-skill-generator` | missing | P19 |
+| `/run`, `/verify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings); the model cannot start them |
+| `/run-skill-generator` | missing | `/verify` writes down the steps that worked |
 | `/sandbox` | partly | the three modes, kept for the project but in your own folder, and only stricter than the settings (`internal/config/sandbox_choice.go`); a missing sandbox is named in the panel, not on a Dependencies tab; no Overrides and Config tabs |
 | `/schedule` | on purpose | prompts on this machine, not in Anthropic's cloud (PRD-063) |
 | `/security-review` | same | |
-| `/simplify` | missing | P19 |
+| `/simplify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
 | `/skill-doctor` | missing | P24 |
 | `/skills` | same | search, sort, switch |
 | `/stats` | same | the Stats page of `/usage` |
@@ -109,8 +110,8 @@ Cards and the names P11 to P24 are explained under
 | `/team-onboarding` | missing | P24 |
 | `/terminal-setup` | missing | Shift+Enter needs a terminal that sends it; `Ctrl+J` always works; P24 |
 | `/theme` | partly | [Themes](tui.md#themes): `auto`, files, nine of the tokens; no editor; a changed file counts on the next focus (`internal/tui/theme_file_test.go`) |
-| `/tui`, `/scroll-speed` | missing | OnlyBash always uses the whole screen; P16 |
-| `/update-config` | missing | P19 |
+| `/tui`, `/scroll-speed` | missing | OnlyBash always uses the whole screen |
+| `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
 | `/usage`, `/cost` | same | with spending per day, project and model |
 | `/voice` | missing | P24 |
 | `/workflows` | missing | P22 |
@@ -223,7 +224,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `TaskStop` | partly | tool `kill_shell`, for shells only |
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
-| `WebSearch` | partly | searches Bing itself; two of three searches in a test had unrelated results (run); P12 |
+| `WebSearch` | partly | Anthropic's own search with `"webSearch": "provider"` (test); without it Bing, whose unrelated results are left out and reported as "no good result" (test, [measured](../research/web-search-results.md)); no limit of searches per session |
 | `Workflow` | missing | P22 |
 | `Artifact`, `CodeHost`, `EndConversation`, `ListConnectors`, `ListPlugins`, `ListSkills`, `RemoteTrigger`, `REPL`, `SendUserFile`, `ShareOnboardingGuide`, the claude.ai searches and suggestions | not for OnlyBash | Anthropic's services |
 
@@ -473,9 +474,8 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
 | P11 | options and parts of plugins |
-| P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
-| P19 | bundled skills: `/simplify`, `/verify`, `/batch` and others |
+| P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P20 | the hooks `FileChanged`, `ConfigChange`, `WorktreeCreate`, `WorktreeRemove` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |

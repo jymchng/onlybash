@@ -12,6 +12,7 @@ the GitHub release notes.
 ## [Unreleased]
 
 ### Fixed
+- A message from another agent that came just as a turn ended stayed unread until the next message or prompt. It now starts a turn. `onlybash msg --wait` and sessions on other machines get the answer of the turn that read their message; before, it could be the answer of a turn that never saw it. After a turn that you stopped, a message still waits for the next one.
 - `/rewind` could not restore files with git 2.53: "no snapshot was taken before this prompt". It failed for a project without uncommitted changes, among others. With that git, onlybash also compared all files of the project again on every turn.
 
 ## [0.8.174] - 2026-12-25

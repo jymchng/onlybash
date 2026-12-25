@@ -295,14 +295,14 @@ choices are read too (OnlyBash's own files win).
 
 ### Bundled: /code-review and /security-review
 
-Two skills come with OnlyBash. They review a change and report what they find:
+These two skills come with OnlyBash, and [some more](#bundled-simplify-verify-run-and-the-settings). They review a change and report what they find:
 file and line, what goes wrong and when, the most severe first. They work in
 the TUI and with `-p` (`onlybash -p "/code-review"`). `/review` is another name
 for `/code-review`.
 
 ```text
-/code-review [low|medium|high|xhigh|max] [--fix] [branch|commit|range|path]
-/security-review [branch|commit|range|path]
+/code-review [low|medium|high|xhigh|max] [--fix] [--comment] [--max-findings N|all] [pr|branch|commit|range|path]
+/security-review [pr|branch|commit|range|path]
 ```
 
 | Target | What is reviewed |
@@ -312,6 +312,7 @@ for `/code-review`.
 | `main...topic`, `HEAD~3..HEAD` | these commits |
 | `topic` | what that branch has and the default branch does not |
 | `abc1234`, `v1.2`, `HEAD~1` | this one commit |
+| `1234`, `#1234` | this pull request on GitHub, read with `gh`; text behind it is a wish |
 | `internal/server` | the default, only this file or folder; `-- PATH` for one that is deleted |
 | `main...topic internal/server` | the commits, only this file or folder |
 | other text | the default, with the text as a wish: `/code-review look at the locking` |
@@ -320,14 +321,19 @@ for `/code-review`.
 - Without `--fix` the model is told to report only. With it, it then fixes its
   findings in the working tree and does not commit. The permission mode decides
   about every edit and command either way; plan mode allows no edit at all.
+- `--comment` also posts the findings on the pull request, as one review with a
+  comment on each line. Without a target it takes the pull request of this
+  branch. The model runs `gh` for it, and the permission mode decides about that.
+- `--max-findings N` asks for the N most severe ones at most, `all` for every
+  one. It counts for this review only.
 - With no changes the command says so and no model is asked. A target that names
   nothing, or an unknown option, fails with a message; also without the model.
 - The diff goes into the prompt up to 120,000 bytes (less with a smaller
   auto-compact threshold). Beyond that whole files are left out. You see which,
   and the model gets their names, their size and the command that shows them, and
   is asked to name those it did not read.
-- Git runs where the agent's commands run, in the same sandbox. Nothing is
-  fetched, so a pull request number is no target: check its branch out.
+- Git and `gh` run where the agent's commands run, in the same sandbox. Nothing
+  is checked out: for a pull request the model gets the command that fetches its files.
 - The findings are only as good as the model: a review can miss a bug, or call a
   wrong change correct. Some models and gateways decline security reviews; the
   answer then says so, and it does not mean that no hole was found.
@@ -336,6 +342,25 @@ for `/code-review`.
   bundled one (`/review` still runs the bundled one, unless you have a `review`
   too). `"skillOverrides": { "code-review": "off" }` switches it off with
   `/review`. `/skills` shows only your own.
+
+### Bundled: /simplify, /verify, /run and the settings
+
+| Command | What it asks the model for |
+| --- | --- |
+| `/simplify [pr\|branch\|commit\|range\|path]` | Clean up the change, with the targets of `/code-review`: four subagents look for things that exist already, needless parts, wasted work and code in the wrong place, then it makes the changes in the working tree. It looks for no bugs and does not commit |
+| `/verify [what to check]` | Build and start the app, do what the change is for and compare. Tests and type checks are no proof. The steps that worked go into `.claude/skills/verify/SKILL.md`; from then on that skill is your `/verify` |
+| `/run [what to do]` | Start the app, use it and say what happened |
+| `/fewer-permission-prompts` | Allow harmless commands and MCP tools that this project's last 50 conversations used more than once. OnlyBash makes the list, each rule for exactly the call that ran; the model picks those that only read. The rules go into `.onlybash/settings.local.json` |
+| `/update-config [request]` | Change a settings file as you say it in words |
+
+- The last two show the change and ask before they write. OnlyBash sees to it as
+  well: for that turn every command that may change something, every file edit
+  and every MCP tool is asked about, whatever the mode and the allow rules, and
+  the model can start no other agent. With `-p` nobody can answer, so nothing is written.
+- `/verify` and `/run` first look for a recipe: a skill named `run-…` or
+  `verify`, then `AGENTS.md`, the README and the project's build files.
+- As above, only you can start them, a skill of your own with the name replaces
+  one, `skillOverrides` switches one off, and `disableBundledSkills` all of them.
 
 Note that the agent's shell runs in its sandboxed session workspace. A skill's
 scripts are readable through the `skill` tool, and the model may copy one into
