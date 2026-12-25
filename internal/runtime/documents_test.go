@@ -11,6 +11,7 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 
@@ -30,7 +31,8 @@ type pages struct {
 func (p *pages) Exec(_ context.Context, req sandbox.ExecRequest) (*sandbox.ExecResult, error) {
 	p.asked = append(p.asked, req)
 	var first, last int
-	if _, err := fmt.Sscanf(req.Command, "pdftoppm -f %d -l %d -scale-to 1568 -jpeg -", &first, &last); err != nil {
+	_, args, _ := strings.Cut(req.Command, `exec "$d/pdftoppm" `)
+	if _, err := fmt.Sscanf(args, "-f %d -l %d -scale-to 1568 -jpeg -", &first, &last); err != nil {
 		return nil, fmt.Errorf("%s: %w", req.Command, err)
 	}
 	var b bytes.Buffer
@@ -141,6 +143,43 @@ func TestViewPDF(t *testing.T) {
 	}
 }
 
+// The program comes from PATH, but never out of the project.
+func TestDrawnByWhatIsInstalled(t *testing.T) {
+	if goruntime.GOOS == "windows" {
+		t.Skip("the stand-in is a shell script")
+	}
+	tr, _ := viewRun(t)
+	put(t, filepath.Join(tr.workdir, "a.pdf"), pdf(1, false))
+	put(t, filepath.Join(tr.workdir, ".git", "HEAD"), "")
+	page := filepath.Join(t.TempDir(), "page.jpg")
+	var b bytes.Buffer
+	_ = jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, 9, 9)), nil)
+	put(t, page, b.String())
+	outside, inside := t.TempDir(), filepath.Join(tr.workdir, "bin")
+	for _, dir := range []string{outside, inside} {
+		put(t, filepath.Join(dir, "pdftoppm"), "#!/bin/sh\ncat >/dev/null\ncat '"+page+"'\n")
+		if err := os.Chmod(filepath.Join(dir, "pdftoppm"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sub := filepath.Join(tr.workdir, "sub")
+	put(t, filepath.Join(sub, "a.pdf"), pdf(1, false))
+	path := os.Getenv("PATH")
+	for _, c := range []struct{ first, dir, want string }{
+		{outside, tr.workdir, "page 1 of 1"},
+		{inside, tr.workdir, "a file of the project"},
+		{"bin", tr.workdir, "a file of the project"},
+		{inside, sub, "a file of the project"},
+	} {
+		t.Setenv("PATH", c.first+":"+path)
+		tr.cfg.Workspace = c.dir
+		tr.cfg.Executor = sandbox.NewLocal(sandbox.Policy{Workspace: c.dir, Inherit: true})
+		if out, _ := view(t, tr, map[string]any{"path": "a.pdf"}); !strings.Contains(fmt.Sprint(out["shown"], out["error"]), c.want) {
+			t.Errorf("%s in %s: %v", c.first, c.dir, out)
+		}
+	}
+}
+
 // A notebook: cells, outputs, pictures, a part of it, and one with a byte
 // order mark, null outputs and an error without a traceback.
 func TestViewNotebook(t *testing.T) {
@@ -195,6 +234,11 @@ func TestMentionedDocuments(t *testing.T) {
 	}
 	if !strings.Contains(prompt, "answer = 42") || len(ex.asked) != 1 {
 		t.Errorf("%d drawn, %s", len(ex.asked), prompt)
+	}
+	out := filepath.Join(t.TempDir(), "out.pdf")
+	put(t, out, pdf(2, false))
+	if _, lines = mentionRun(t, tr, out); len(lines) != 1 || !strings.Contains(lines[0], "outside the working folders") || len(ex.asked) != 1 {
+		t.Errorf("outside the project: %q", lines)
 	}
 	n := 0
 	for _, m := range tr.script.requests[0].Messages {

@@ -139,15 +139,23 @@ func describePDF(data []byte) ImageRef {
 	return ImageRef{SHA256: hex.EncodeToString(sum[:]), MediaType: model.PDFType, Bytes: len(data)}
 }
 
+// drawPrefix finds pdftoppm in PATH and refuses one that lies in the project:
+// the working folder, or the repository around it.
+const drawPrefix = `w=$(pwd -P); p=$(command -v pdftoppm) || exit 127; d=$(cd "${p%/*}" && pwd -P) || exit 127
+r=$w; while [ -n "$r" ] && [ ! -e "$r/.git" ]; do r=${r%/*}; done
+case "$d/" in "$w"/*|"${r:-$w}"/*) echo "the one in PATH is a file of the project, which is not used" >&2; exit 3;; esac
+exec "$d/pdftoppm"`
+
 // drawPages has pdftoppm draw the pages. It runs as a command of the agent
 // does, in the sandbox if there is one, and gets the file that was checked
-// rather than its path.
+// rather than its path. The pictures come back the same way, so there are no
+// temporary files.
 func drawPages(ctx context.Context, cfg *Config, ws *Workspace, first, last int, data []byte) ([]ImageRef, error) {
 	if cfg.Executor == nil {
 		return nil, errors.New("no command can run here")
 	}
 	req := sandbox.ExecRequest{
-		Command: "pdftoppm -f " + strconv.Itoa(first) + " -l " + strconv.Itoa(last) + " -scale-to 1568 -jpeg -",
+		Command: drawPrefix + " -f " + strconv.Itoa(first) + " -l " + strconv.Itoa(last) + " -scale-to 1568 -jpeg -",
 		Dir:     ws.Workspace, Stdin: string(data), Timeout: time.Minute, MaxOutput: maxSentBytes,
 	}
 	res, err := cfg.Executor.Exec(ctx, req)

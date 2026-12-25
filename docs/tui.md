@@ -654,7 +654,8 @@ along: `@shot.png`, `@paper.pdf`, `@analysis.ipynb`.
 * `pdftoppm` draws the pages. It is part of poppler: `apt-get install
   poppler-utils`, `brew install poppler`, or on Windows a build whose folder is in
   `PATH`. It runs as the agent's commands do, in the [sandbox](configuration.md#command-sandbox)
-  if that is on. Without it the call says what to install.
+  if that is on, for at most a minute. One that lies in the project is not used.
+  Without it the call says what to install.
 * A PDF file or notebook has at most 100 MB. `Read(…)` rules hold as for any file.
 * To a model that sees no pictures the call says so; the agent can take the
   text of a PDF file with `pdftotext`. After `/model` to another provider, a PDF
