@@ -1,9 +1,6 @@
 ┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
 │ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
-└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/…
-
-
-
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work…
 
 
 
@@ -25,6 +22,9 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
   Login
 
-  Logged in as Test Person (person@example.com)
-  Login successful. Press Enter to continue…
+  http://localhost:8787 has no sign-in yet: Google and
+  GitHub are not set up there. Nothing was changed; try
+  again later.
+
+  Enter to try again · Esc to cancel
 

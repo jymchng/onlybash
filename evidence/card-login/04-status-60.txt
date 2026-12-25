@@ -1,6 +1,6 @@
 ┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
 │ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
-└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/…
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work…
 
 ❯ /login
   ⎿  Login successful. Signed in as Test Person
@@ -13,11 +13,11 @@
   Session ID:       (starts with the first message)
   Session kind:     interactive
   cwd:              /work/proj
-  Server:           http://127.0.0.1:43771
+  Server:           http://127.0.0.1:39107
   Control socket:   (opens with the session)
   Login:            Test Person (person@example.com) ·
                     GitHub account
-  Agent:            agt_my2wrfigcbcfd1852a63a14e
+  Agent:            agt_my30qmlkddafd88c8e28d399
   Model:            standin-1
   Effort:           auto (the provider's default)
   Mode:             autonomous

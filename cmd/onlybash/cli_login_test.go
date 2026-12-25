@@ -100,7 +100,7 @@ func TestLoginOfAProviderIsElsewhere(t *testing.T) {
 func TestLoginNotSetUp(t *testing.T) {
 	site, stop := standin.Start()
 	defer stop()
-	site.Set(func(s *accounttest.Site) { s.Refuse = 503 })
+	site.Set(func(s *accounttest.Site) { s.NotSetUp = true })
 	var out bytes.Buffer
 	_, _, err := signIn(account.Person, false, nil, false, &out)
 	if err == nil || !strings.Contains(err.Error(), "Google and GitHub are not set up there") || out.Len() != 0 {

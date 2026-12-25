@@ -14,17 +14,17 @@
 
 
 
+
+
+
+
+
+
+
+
 [38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
 [39m  [1mLogin[0m
 
-  Opening browser to sign in…
-
-  [38;5;245mBrowser didn't open? Use the address below to sign in (c to copy)[39m
-
-http://127.0.0.1:8791/auth/cli?challenge=20LkqdkBjEap5hstVhRyFS7NAiyw28NQllAg_D1lun4&state=B9gnnX-zb
-NgsOijgL2h3kG4r_6Mj6z639qz0PJ15SX0
-
-  Paste code here if prompted > █
-
-  [38;5;245mEsc to cancel[39m
+  Logged in as Test Person (person@example.com)
+  [38;5;42mLogin successful. Press Enter to continue…[39m
 

@@ -80,8 +80,10 @@ type Site struct {
 	// Now is the site's clock; Refuse makes its answers to POST an error.
 	Now    func() time.Time
 	Refuse int
-	Posts  []string // paths, in order
-	codes  map[string][2]string
+	// NotSetUp is a website without Google and GitHub.
+	NotSetUp bool
+	Posts    []string // paths, in order
+	codes    map[string][2]string
 }
 
 // Handler is the website for a server of one's own.
@@ -127,8 +129,8 @@ func (s *Site) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/auth/cli":
-		if s.Refuse != 0 { // as the website's page
-			w.WriteHeader(s.Refuse)
+		if s.NotSetUp { // as the website's page
+			w.WriteHeader(http.StatusServiceUnavailable)
 			fmt.Fprint(w, "<p>Sign-in is not set up yet.</p>")
 			return
 		}

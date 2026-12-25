@@ -14,10 +14,10 @@
   [1mSession ID:[0m       (starts with the first message)
   [1mSession kind:[0m     interactive
   [1mcwd:[0m              /work/proj
-  [1mServer:[0m           http://127.0.0.1:42315
+  [1mServer:[0m           http://127.0.0.1:33557
   [1mControl socket:[0m   (opens with the session)
-  [1mLogin:[0m            Test Person (person@example.com) · GitHub account
-  [1mAgent:[0m            agt_my2wqw8g5e9636f525142c95
+  [1mLogin:[0m            Test Person (person@example.com) · Google account
+  [1mAgent:[0m            agt_my30pddcdabc6fabbb839920
   [1mModel:[0m            standin-1
   [1mEffort:[0m           auto (the provider's default)
   [1mMode:[0m             autonomous

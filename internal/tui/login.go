@@ -108,7 +108,13 @@ func (m *model) applyLogin(msg loginMsg) tea.Cmd {
 	return nil
 }
 
-func capital(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
+// capital starts a sentence; an address stays as it is.
+func capital(s string) string {
+	if strings.HasPrefix(s, "http") {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
 
 func (m *model) handleLoginKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.login

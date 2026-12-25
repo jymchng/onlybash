@@ -40,13 +40,13 @@ func openedLogin(t *testing.T, m model) (model, tea.Cmd) {
 // A website that cannot sign anybody in: no browser opens, and why is shown.
 func TestLoginPanelNotSetUp(t *testing.T) {
 	m, _ := loginModel(t)
-	loginSite.Set(func(s *accounttest.Site) { s.Refuse = 503 })
+	loginSite.Set(func(s *accounttest.Site) { s.NotSetUp = true })
 	loginPage = func(*account.Login) bool { t.Error("a browser opened"); return true }
 	m, _ = openedLogin(t, m)
 	if view := strings.Join(strings.Fields(m.renderLogin(60)), " "); !strings.Contains(view, "Google and GitHub are not set up there") || !strings.Contains(view, "Enter to try again") {
 		t.Error(view)
 	}
-	loginSite.Set(func(s *accounttest.Site) { s.Refuse = 0 })
+	loginSite.Set(func(s *accounttest.Site) { s.NotSetUp = false })
 	loginPage = func(*account.Login) bool { return true }
 	next, cmd := m.Update(kEnter)
 	m = next.(model)

@@ -1,6 +1,6 @@
 [38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
 [38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
-[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/work/…
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/work…
 
 [38;5;205m[48;5;236m❯ [39m/login [49m
 [38;5;245m  ⎿  Login successful. Signed in as Test Person[39m
@@ -13,11 +13,11 @@
   [1mSession ID:[0m       (starts with the first message)
   [1mSession kind:[0m     interactive
   [1mcwd:[0m              /work/proj
-  [1mServer:[0m           http://127.0.0.1:43771
+  [1mServer:[0m           http://127.0.0.1:35965
   [1mControl socket:[0m   (opens with the session)
   [1mLogin:[0m            Test Person (person@example.com) ·
-                    GitHub account
-  [1mAgent:[0m            agt_my2wrfigcbcfd1852a63a14e
+                    Google account
+  [1mAgent:[0m            agt_my30qmlkddafd88c8e28d399
   [1mModel:[0m            standin-1
   [1mEffort:[0m           auto (the provider's default)
   [1mMode:[0m             autonomous

@@ -1,13 +1,13 @@
 ┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
 │ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
-└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/…
-
-❯ /login
-  ⎿  Login successful. Signed in as Test Person
-     (person@example.com).
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work…
 
 ❯ /logout
   ⎿  Successfully logged out from your OnlyBash account.
+
+
+
+
 
 
 

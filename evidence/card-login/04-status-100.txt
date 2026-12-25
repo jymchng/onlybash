@@ -14,10 +14,10 @@ OnlyBash v0.1.0-dev · standin-1
   Session ID:       (starts with the first message)
   Session kind:     interactive
   cwd:              /work/proj
-  Server:           http://127.0.0.1:42315
+  Server:           http://127.0.0.1:40727
   Control socket:   (opens with the session)
   Login:            Test Person (person@example.com) · GitHub account
-  Agent:            agt_my2wqw8g5e9636f525142c95
+  Agent:            agt_my30pddcdabc6fabbb839920
   Model:            standin-1
   Effort:           auto (the provider's default)
   Mode:             autonomous

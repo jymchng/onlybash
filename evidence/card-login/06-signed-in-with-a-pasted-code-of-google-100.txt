@@ -14,17 +14,17 @@ OnlyBash v0.1.0-dev · standin-1
 
 
 
+
+
+
+
+
+
+
+
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
   Login
 
-  Opening browser to sign in…
-
-  Browser didn't open? Use the address below to sign in (c to copy)
-
-http://127.0.0.1:8791/auth/cli?challenge=20LkqdkBjEap5hstVhRyFS7NAiyw28NQllAg_D1lun4&state=B9gnnX-zb
-NgsOijgL2h3kG4r_6Mj6z639qz0PJ15SX0
-
-  Paste code here if prompted > █
-
-  Esc to cancel
+  Logged in as Test Person (person@example.com)
+  Login successful. Press Enter to continue…
 
