@@ -1,6 +1,6 @@
 # PRD-067: Scoped instruction index
 
-Status: implemented · Wave: 4 · Depends on: 044 (cache-stable prompt), 050 (file listing) · Enables: —
+Status: implemented; since card P28 the files also load when one that they are for is used, and the list has only their names · Wave: 4 · Depends on: 044 (cache-stable prompt), 050 (file listing) · Enables: —
 
 Rests on the [Qoder study](../../research/qoder/README.md) (rules the model
 picks by description), compared with the path-triggered rules in the

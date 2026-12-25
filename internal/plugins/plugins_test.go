@@ -3,6 +3,7 @@ package plugins
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -595,4 +596,106 @@ func TestHelperApprovedUnseen(t *testing.T) {
 		t.Fatal(err)
 	}
 	servers(3)
+}
+
+func noValues(string) (map[string]any, error) { return nil, nil }
+
+// A language server gets the options of its plugin and waits for one that is
+// required.
+func TestLanguageServerOptions(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	src := write(t, t.TempDir(), map[string]string{
+		".claude-plugin/plugin.json": `{"name":"p","userConfig":{"key":{"type":"string","title":"K","description":"d","required":true,"sensitive":true}},
+			"lspServers":{"a":{"command":"a-server","args":["${user_config.key}"],"extensionToLanguage":{".a":"a"},"settings":{"k":"${user_config.key}"}}}}`,
+	})
+	s := newStore(t)
+	g, err := s.Prepare(ctx, src, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := strings.Join(g.Text(), "\n"); !strings.Contains(text, "runs a-server ${user_config.key}") {
+		t.Errorf("the review:\n%s", text)
+	}
+	if err := g.Commit(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	st, err := s.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := "p@" + DirectMarketplace
+	p, err := s.Load(id, st.Plugins[id], "", noValues)
+	if err != nil || len(p.Languages) != 0 || !strings.Contains(fmt.Sprint(p.Problems), `needs the option "key"`) {
+		t.Fatalf("without a value: %+v %v", p, err)
+	}
+	p, err = s.Load(id, st.Plugins[id], "", func(string) (map[string]any, error) { return map[string]any{"key": `se"cret`}, nil })
+	if err != nil || len(p.Languages) != 1 {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if l := p.Languages[0]; l.Args[0] != `se"cret` || string(l.Settings) != `{"k":"se\"cret"}` || l.Hide(`bad key se"cret`) != "bad key ***" {
+		t.Errorf("%+v", l)
+	}
+}
+
+// Language servers are shown before the approval, and one from before
+// OnlyBash ran them does not cover them.
+func TestLanguageServers(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	src := write(t, t.TempDir(), map[string]string{
+		".claude-plugin/plugin.json": `{"name":"p","lspServers":{"b":{"command":"new","args":["${CLAUDE_PLUGIN_ROOT}/x"],"extensionToLanguage":{".b":"b"}}}}`,
+		".lsp.json":                  `{"a":{"command":"a-server","extensionToLanguage":{".a":"a"},"settings":{"run":"tool"}},"b":{"command":"old","extensionToLanguage":{".b":"b"}},"c":{"command":"c"}}`,
+	})
+	s := newStore(t)
+	id := "p@" + DirectMarketplace
+	g, err := s.Prepare(ctx, src, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(g.Text(), "\n")
+	for _, want := range []string{`language server a for .a: runs a-server with {"run":"tool"}`, "language server b for .b: runs new ${CLAUDE_PLUGIN_ROOT}/x", `language server "c" in .lsp.json is not used`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %s in\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "runs old") {
+		t.Errorf("a server that is replaced:\n%s", text)
+	}
+	if err := g.Commit(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	load := func() *Plugin {
+		t.Helper()
+		st, err := s.State()
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := s.Load(id, st.Plugins[id], "", noValues)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	p := load()
+	if len(p.Languages) != 2 || p.Languages[1].Command != "new" || p.Languages[1].Args[0] != p.Root+"/x" || p.Languages[1].Env["CLAUDE_PLUGIN_ROOT"] != p.Root {
+		t.Errorf("%+v", p.Languages)
+	}
+	if err := s.update(ctx, func(st *State) error {
+		r := st.Plugins[id]
+		r.Languages = false // as an older OnlyBash left it
+		st.Plugins[id] = r
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if p := load(); len(p.Languages) != 0 || !strings.Contains(strings.Join(p.Problems, "\n"), "plugin update "+id) {
+		t.Errorf("an approval from before covers them: %+v %q", p.Languages, p.Problems)
+	}
+	if g, err = s.PrepareUpdate(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if text := strings.Join(g.Text(), "\n"); g.Unchanged || !strings.Contains(text, "+ language server a") {
+		t.Errorf("the update shows nothing: %v\n%s", g.Unchanged, text)
+	}
 }

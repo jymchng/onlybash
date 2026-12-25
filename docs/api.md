@@ -599,7 +599,7 @@ A run's task has the metadata `schedule_id`.
 
 A schedule with `reminder` was made by the model of the session `session_id`:
 `set`, or `wake` for the next turn of a `/loop` that sets its own pace. It runs only
-while the session is open, does not count among the 50, and is removed after its last
+while the session is open (`status_reason` says when it is not), does not count among the 50, and is removed after its last
 run. Its tasks also have the metadata `reminder`. No request can set the field.
 
 ## Approvals
@@ -985,6 +985,11 @@ to their width). For shell tools `tool.end` carries `summary` (the first
 stdout line, `(No output)`, or `Error: Exit code N`), `output` (up to 12
 further stdout lines), `stderr` (stderr lines, at least the first two) and
 `more` (lines left out).
+
+When a call names files that rules or instruction files of folders below are
+for, `output` ends with a line `Loaded <path>` for each file that loaded with
+it. Their text is in `project_instructions` of the tool result; the transcript
+entry records their paths in `instructions`.
 
 When a rule, a mode, a hook or the person did not let a call run, its
 `tool.end` has `refused`: what the model was told. `refused_by_hook` is `true`

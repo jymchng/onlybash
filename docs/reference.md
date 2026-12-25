@@ -26,16 +26,21 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash session create\|list\|get\|close\|transcript` | Manage sessions | [api.md](api.md) |
 | `onlybash session export [--all] [--force] ID\|NAME [FILE]` | Save a stored conversation: Markdown in a `.md` file, else plain text; on stdout without a file. Long tool inputs and results are shortened unless `--all`; a file that is there is kept unless `--force` | [tui.md](tui.md#exporting-a-conversation) |
 | `onlybash auth`, `auth login PROVIDER`, `auth logout PROVIDER` | Credentials; `login codex` signs in with OAuth | [configuration.md](configuration.md) |
-| `onlybash config`, `config init\|providers\|env\|path\|set\|unset` | Settings, the starter file, providers and environment variables | [configuration.md](configuration.md) |
+| `onlybash config`, `config init\|providers\|add-provider\|get\|set\|unset\|check\|env\|path` | Settings, the starter file, providers and environment variables; `check` validates every file | [configuration.md](configuration.md#editing-from-the-command-line) |
 | `onlybash sandbox [--mode M] -- CMD…` | Run one command as an agent's command runs in the command sandbox; returns its exit code | [configuration.md](configuration.md#command-sandbox) |
-| `onlybash mcp list\|get\|add\|add-json\|remove\|approve\|deny` | MCP servers, as `claude mcp` | [skills-and-mcp.md](skills-and-mcp.md) |
+| `onlybash mcp list\|get\|status\|add\|add-json\|remove\|approve\|deny\|login\|logout` | MCP servers, as `claude mcp` | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash plugin list\|install\|uninstall\|configure\|enable\|disable\|update\|validate`, `plugin marketplace list\|add\|update\|remove` | Plugins and marketplaces, as `claude plugin` | [plugins.md](plugins.md) |
 | `onlybash trust [--hash HASH\|--revoke] [FOLDER]` | Say whether you trust a git repository, or outside git a folder's own `settings.local.json`, and whether its instruction files may import files from outside | [configuration.md](configuration.md#trusting-a-folder) |
 | `onlybash hooks list\|approve\|deny\|revoke` | Command hooks of this folder and your decision about them | [configuration.md](configuration.md#hooks) |
 | `onlybash skills`, `skills path` | Skills and where they are found | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash schedule add\|list\|show\|pause\|resume\|run\|rm` | Prompts that start at a time (`--at`) or repeatedly (`--every 2h`, `--daily 09:00`, `--weekly "mon,wed 09:00"`), in a new session of a folder or in `--session ID`. `add` shows the schedule and asks to confirm, so it needs a terminal. Nobody is there to answer: what needs approval is refused, and `bypassPermissions` applies only when `--permission-mode` names it. Missed slots become one run, three failures in a row pause it, and repeating schedules expire after 30 days unless `--expires DATE\|never`. **After a reboot or `onlybash stop`, nothing runs until OnlyBash is next used** | [OPERATIONS.md](OPERATIONS.md) |
+| `onlybash cleanup --dry-run [--json]` | List the old conversations that `cleanupPeriodDays` will delete; it deletes nothing itself | [configuration.md](configuration.md#deleting-old-conversations) |
 | `onlybash purge PATH [--dry-run] [-y\|--yes] [-i\|--interactive] [--json]` | Delete what OnlyBash keeps about one project on this computer; lists it and asks first | [configuration.md](configuration.md#deleting-what-is-kept-about-a-project) |
 | `onlybash usage [--days N \| --all] [--json]` | What was spent in the last N days (7), or since the first: tokens and estimated cost per day, project and model | [configuration.md](configuration.md#what-was-spent) |
+| `onlybash msg [--wait] [--from NAME] SESSION [message]`, `msg --status SESSION` | Write to a session by id, name, `host:name` or `uds:` address (message from stdin when left out); `--wait` prints the answer | [control-socket.md](control-socket.md) |
+| `onlybash sockets` | Sessions with their control sockets | [control-socket.md](control-socket.md) |
+| `onlybash remote list\|test\|login\|add` | Other OnlyBash servers: name, check and sign in. `attach`, `logs`, `stop`, `rm` and `msg` take `HOST:NAME` for a session there | [configuration.md](configuration.md#remote-hosts) |
+| `onlybash daemon new-state` | Put a damaged list of conversations aside, so that the daemon starts again (`daemon ensure` and `daemon key` are for SSH hosts) | [configuration.md](configuration.md#the-per-user-daemon) |
 | `onlybash status` / `restart` | The per-user daemon: state, or restart with a new binary or settings | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash stop [ID]` | Stop a session's work, or the daemon with no id | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash respawn ID\|--all` | Restart a session, running or stopped, from its saved conversation; `--all`: every one that is working | [tui.md](tui.md#standalone-agent-hub) |
@@ -43,7 +48,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash doctor` | Check the installation: version, settings files (each parsed), daemon, the provider in use (asks it for its models with your key, so a wrong key, address, proxy or certificate shows; credit and limits do not); exits 1 when it finds issues | — |
 | `onlybash rm ID\|NAME` | Take a finished background session off the `agents` list; the conversation is kept for `--resume`. A session still working is refused | — |
 | `onlybash logs [ID\|NAME]` | A session's recent conversation (by id or part of its name), or the daemon log with no session | [OPERATIONS.md](OPERATIONS.md) |
-| `onlybash update [--check]` | Install the latest release | [README](../README.md) |
+| `onlybash update [--check] [--force]` | Install the latest release; `--force` also when you have it | [README](../README.md) |
 | `onlybash changelog [--since VERSION\|--all] [--brief] [VERSION]`, also `release-notes` | What changed since the version you updated from, newest first; part of the program, so it needs no network | [configuration.md](configuration.md#updating) |
 | `onlybash version`, `help` | Build information, usage | |
 | `onlybash completion bash\|zsh\|fish\|powershell` | Print a shell completion script: `source <(onlybash completion bash)` in `~/.bashrc`, `source <(onlybash completion zsh)` in `~/.zshrc`, `onlybash completion fish > ~/.config/fish/completions/onlybash.fish`, or `onlybash completion powershell \| Out-String \| Invoke-Expression` in `$PROFILE`. It completes commands, subcommands, flags, permission modes, providers and models from the settings, configured MCP server names, and the ids of sessions and goal-max runs in a daemon that is already running (never starting one). `install.sh` prints the line for your shell | — |
@@ -287,12 +292,12 @@ note that nothing was run for it.
 | `/changelog`, `/release-notes` | Releases with what each brought, and where your last update started; Enter reads one, typing searches |
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
 | `/statusline [command\|off]` | Show, set or remove the status line command (setting `statusLine`) |
-| `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi); saved as `theme` in user settings |
+| `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto, custom:NAME); saved as `theme` in user settings |
 | `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts with the files their turns changed, or open the menu for prompt n: restore files, conversation or both, summarize from it or up to it |
 | `/rewind n conversation` | Drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
 | `/rewind undo` | Bring back the files the last restore replaced, or the messages of the last summary |
-| `/resume [n\|id\|title]` (`/continue`) | List this project's other conversations, or switch to one and show its transcript |
+| `/resume [n\|id\|title]` (`/continue`) | Pick another conversation of this project, or switch to one; other text searches in what was said |
 | `/branch [name]` | Copy the conversation to a new session and continue there; the original stays |
 | `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one |
 | `/subtask <task>` | Give a task to a [subagent that has this conversation](tui.md#fork-and-subtask); its answer comes back here |
@@ -336,6 +341,9 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `task_create`, `task_get`, `task_list`, `task_update` | `subject*`, `description`, `blocked_by`; `task_id*`; none; `task_id*`, `status`, `owner`, `subject`, `description`, `blocked_by`, `unblock` | With [agent teams](agents.md#agent-teams) on, in place of `todo_write`: the task list shared with the subagents |
 | `auto_memory` | `content`, `version` | Read or save learned notes for this project |
 | `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation`; `name` with [agent teams](agents.md#agent-teams) on | Start a subagent and get its answer; with `name`, a teammate that stays |
+| `spawn_session` | `prompt*`, `name`, `project_dir`, `model`, `effort`, `permission_mode`, `isolation`, `notify`, `host`, `workspace` | Start another session, here or on a [remote host](configuration.md#remote-hosts); it goes on by itself (off with `spawnSessions: false`) |
+| `session_status` | `action` (`status`, `output`, `stop`, `list`, `hosts`), `session_id`, `limit` | Look at or stop a session it started; list the hosts |
+| `reminder` | `action*` (`create`, `list`, `delete`, `next`, `stop`), `prompt`, `in_seconds`, `every_seconds`, `at`, `daily`, `weekly`, `id`, `reason` | Come back to something later while the conversation is open; `/loop` uses it ([tui.md](tui.md#repeating-a-prompt)) |
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
 | `workflow` | `name` or `script`, `args` | Run a [workflow](workflows.md): a script that starts agents. Not offered to subagents |
 | `ask_user_question` | `questions*` (1–4, each with `question`, `header`, `options`, `multiSelect`) | Ask the user multiple-choice questions (interactive sessions) |

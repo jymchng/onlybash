@@ -364,9 +364,10 @@ usage:
     config     Show or change settings (~/.onlybash/settings.json) and list providers
     mcp        Add, list and approve MCP servers (as "claude mcp")
     plugin     Install and manage plugins and marketplaces (as "claude plugin")
-    trust      Say whether a folder's own settings may be used (outside git)
+    trust      Say whether you trust a repository, or a folder's own settings
     hooks      List, approve and deny command hooks (settings "hooks")
     skills     List the skills agents can use (SKILL.md, shared with Claude Code)
+    completion bash|zsh|fish|powershell  Print a shell completion script
     status     Show the per-user daemon (pid, version, uptime)
     doctor     Check the installation: settings, daemon, provider and its API
     rm ID|NAME  Take a finished background session off the list (its conversation is kept)

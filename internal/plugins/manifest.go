@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/lsp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -42,6 +44,8 @@ type Plugin struct {
 	Servers  []Server
 	Agents   []AgentFile
 	Hooks    []HookSource
+	// Languages are its language servers, ready to start.
+	Languages []*lsp.Server
 	// Styles and Themes are its output style and theme files, with slashes.
 	Styles []string
 	Themes []string
@@ -57,6 +61,7 @@ type Plugin struct {
 
 	defaultOff bool
 	helpers    bool     // a server has a cwd or headersHelper
+	languages  []string // the language servers as declared, for review
 	secrets    []string // the sensitive values in Servers and Hooks
 }
 
@@ -105,6 +110,7 @@ type manifest struct {
 	Agents         json.RawMessage `json:"agents"`
 	Hooks          json.RawMessage `json:"hooks"`
 	MCPServers     json.RawMessage `json:"mcpServers"`
+	LSPServers     json.RawMessage `json:"lspServers"`
 	OutputStyles   json.RawMessage `json:"outputStyles"`
 	Themes         json.RawMessage `json:"themes"`
 	Experimental   struct {
@@ -130,6 +136,8 @@ type loadOptions struct {
 	entry json.RawMessage
 	// unseen: see Record.Helpers.
 	unseen bool
+	// noLanguages: see Record.Languages.
+	noLanguages bool
 	// values reads the saved option values of the plugin with this id. Without
 	// it the plugin is read for a review: nobody has answered yet, and a
 	// server that needs an answer is listed all the same.
@@ -175,8 +183,8 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 			return nil, errors.New("conflicting manifests: both plugin.json and the marketplace entry list components")
 		}
 		extra = []json.RawMessage{entry.Skills, entry.Commands, entry.Agents}
-		if set(entry.Hooks) || set(entry.MCPServers) {
-			p.Problems = append(p.Problems, "hooks and MCP servers in the marketplace entry are ignored: the plugin has its own manifest")
+		if set(entry.Hooks) || set(entry.MCPServers) || set(entry.LSPServers) {
+			p.Problems = append(p.Problems, "hooks, MCP servers and language servers in the marketplace entry are ignored: the plugin has its own manifest")
 		}
 		if m.Version == "" {
 			m.Version = entry.Version
@@ -252,8 +260,17 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 		p.Servers = append(p.Servers, servers[n])
 	}
 
+	if t.has(".lsp.json") {
+		l.languages(json.RawMessage(`"./.lsp.json"`))
+	}
+	l.languages(m.LSPServers)
+	if o.noLanguages && len(p.Languages) > 0 {
+		p.Languages, p.languages = nil, nil
+		l.problem("its language servers do not run: you approved it before OnlyBash had them; look at it with: onlybash plugin update %s", p.ID)
+	}
+
 	for _, x := range []struct{ path, what string }{
-		{".lsp.json", "language servers"}, {"monitors/monitors.json", "monitors"},
+		{"monitors/monitors.json", "monitors"},
 		{"workflows", "workflows"}, {"bin", "commands on PATH (bin/)"}, {".app.json", "apps"},
 	} {
 		if t.has(x.path) || t.hasDir(x.path) {
@@ -280,7 +297,7 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // empty reports a folder with nothing a plugin could contribute.
 func (p *Plugin) empty() bool {
-	return len(p.Skills)+len(p.Commands)+len(p.Servers)+len(p.Agents)+len(p.Hooks)+len(p.Styles)+len(p.Themes)+len(p.Options)+len(p.Needs)+len(p.Problems)+len(p.Unsupported) == 0
+	return len(p.Skills)+len(p.Commands)+len(p.Servers)+len(p.Agents)+len(p.Hooks)+len(p.Styles)+len(p.Themes)+len(p.Languages)+len(p.Options)+len(p.Needs)+len(p.Problems)+len(p.Unsupported) == 0
 }
 
 // vars are the path variables a plugin may use.
@@ -634,6 +651,70 @@ func (l *loader) servers(out map[string]Server, raw json.RawMessage) {
 	})
 }
 
+// languages reads language servers. One with the name of an earlier one takes
+// its place.
+func (l *loader) languages(raw json.RawMessage) {
+	l.each("lspServers", "manifest", raw, func(file string, obj json.RawMessage) {
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(obj, &m); err != nil {
+			l.problem("%s: %v", file, err)
+			return
+		}
+		for _, name := range sortedKeys(m) {
+			s, err := lsp.Parse(name, m[name])
+			if err != nil {
+				l.problem("language server %q in %s is not used: %v", name, file, err)
+				continue
+			}
+			s.Plugin = l.p.ID
+			line := "language server " + Clean(name) + " for " + quoted(sortedKeys(s.Languages)...) + ": runs " + quoted(append([]string{s.Command}, s.Args...)...)
+			for _, k := range sortedKeys(s.Env) {
+				line += " " + quoted(k+"="+s.Env[k])
+			}
+			if s.Folder != "" {
+				line += " in " + quoted(s.Folder)
+			}
+			for _, x := range []json.RawMessage{s.Options, s.Settings} { // they can name programs
+				if set(x) {
+					line += " with " + Clean(string(x))
+				}
+			}
+			pairs, missing := l.allPairs(), ""
+			rep := l.expand(pairs, &missing)
+			s.Command, s.Folder = rep(s.Command), rep(s.Folder)
+			for i := range s.Args {
+				s.Args[i] = rep(s.Args[i])
+			}
+			env := maps.Clone(l.vars)
+			for k, v := range s.Env {
+				env[k] = rep(v)
+			}
+			s.Env = env
+			for i := 1; i < len(pairs); i += 2 { // now inside JSON texts
+				b, _ := json.Marshal(pairs[i])
+				pairs[i] = string(b[1 : len(b)-1])
+			}
+			rep = l.expand(pairs, &missing)
+			for _, x := range []*json.RawMessage{&s.Options, &s.Settings} {
+				if set(*x) {
+					*x = json.RawMessage(rep(string(*x)))
+				}
+			}
+			s.Secrets = l.p.secrets
+			if err := l.unmet(missing); err != nil {
+				l.problem("language server %q is not started: %v", name, err)
+				continue
+			}
+			at := slices.IndexFunc(l.p.Languages, func(o *lsp.Server) bool { return o.Name == name })
+			if at < 0 {
+				l.p.Languages, l.p.languages = append(l.p.Languages, s), append(l.p.languages, line)
+			} else {
+				l.p.Languages[at], l.p.languages[at] = s, line
+			}
+		}
+	})
+}
+
 func (l *loader) server(name string, raw json.RawMessage) (Server, error) {
 	if !mcp.ValidName(name) {
 		return Server{}, errors.New("invalid name")
@@ -655,15 +736,8 @@ func (l *loader) server(name string, raw json.RawMessage) (Server, error) {
 		return Server{}, errs.Errorf("its headersHelper names the option %q; a command cannot use options", m[1])
 	}
 	s := Server{Name: name, Declared: c}
-	rep := strings.NewReplacer(l.allPairs()...)
 	missing := ""
-	exp := func(v string) string {
-		v = rep.Replace(v)
-		if m := leftoverRE.FindStringSubmatch(v); m != nil {
-			missing = m[1]
-		}
-		return v
-	}
+	exp := l.expand(l.allPairs(), &missing)
 	c.Command, c.URL, c.Cwd = exp(c.Command), exp(c.URL), exp(c.Cwd)
 	c.Args = append([]string(nil), c.Args...)
 	for i := range c.Args {
@@ -686,17 +760,40 @@ func (l *loader) server(name string, raw json.RawMessage) (Server, error) {
 	if len(headers) > 0 {
 		c.Headers = headers
 	}
-	if missing != "" && !slices.ContainsFunc(l.p.Options, func(o Option) bool { return o.Key == missing }) {
-		return Server{}, errs.Errorf("it names the option %q, which the plugin does not ask for", missing)
+	if err := l.unmet(missing); err != nil {
+		return Server{}, err
 	}
-	if missing != "" && l.review {
-		return s, nil
+	if missing == "" {
+		s.Config = c
 	}
-	if missing != "" {
-		return Server{}, errs.Errorf("it needs the option %q; set it with: onlybash plugin configure %s", missing, l.p.ID)
-	}
-	s.Config = c
 	return s, nil
+}
+
+// expand replaces variables and options; missing gets the name of an option
+// without a value.
+func (l *loader) expand(pairs []string, missing *string) func(string) string {
+	rep := strings.NewReplacer(pairs...)
+	return func(v string) string {
+		v = rep.Replace(v)
+		if m := leftoverRE.FindStringSubmatch(v); m != nil {
+			*missing = m[1]
+		}
+		return v
+	}
+}
+
+// unmet is why a server that needs the option does not run. In a review
+// nobody has answered yet, so a missing answer is no reason there.
+func (l *loader) unmet(missing string) error {
+	switch {
+	case missing == "":
+		return nil
+	case !slices.ContainsFunc(l.p.Options, func(o Option) bool { return o.Key == missing }):
+		return errs.Errorf("it names the option %q, which the plugin does not ask for", missing)
+	case l.review:
+		return nil
+	}
+	return errs.Errorf("it needs the option %q; set it with: onlybash plugin configure %s", missing, l.p.ID)
 }
 
 // LoadDir reads a plugin straight from a folder, for --plugin-dir and

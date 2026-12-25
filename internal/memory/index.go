@@ -59,6 +59,8 @@ type Entry struct {
 	Description string
 
 	folder string // the rules folder it is in, as Path; "" for a nested file
+	base   string // the folder that the patterns of a rule are relative to
+	globs  []string
 }
 
 // Index is a project's scoped instruction files, in the order shown.
@@ -66,9 +68,11 @@ type Index struct {
 	Dir     string // the start directory
 	Entries []Entry
 	git     bool // listed by git
+	// Unlisted keeps the entries out of the prompt; they load all the same.
+	Unlisted bool
 }
 
-const indexHeader = "\n## Scoped instructions\n\nThese project instruction files are not loaded. Each applies to the paths\nshown; read it with bash when working there."
+const indexHeader = "\n## Scoped instructions\n\nThese load by themselves when a command names a file that they are for. Read\none when you change such files in another way, as with a script."
 
 // Prompt renders the index in at most limit bytes, or "" when it is empty or
 // nothing fits. A workspace that does not hold the files (a run in a folder
@@ -98,16 +102,16 @@ func (x Index) header(workspace string) string {
 }
 
 func (x Index) render(limit int, header string) (string, int) {
-	if len(x.Entries) == 0 {
+	if len(x.Entries) == 0 || x.Unlisted {
 		return "", 0
 	}
 	ends := []int{len(header)} // the text's length with n entries
 	var b calls.Builder
 	b.WriteString(header)
 	for _, e := range x.Entries {
-		b.WriteString("- " + strconv.Quote(e.Path) + " (" + e.Scope + ")")
-		if e.Description != "" {
-			b.WriteString(": " + e.Description)
+		b.WriteString("- " + strconv.Quote(e.Path))
+		if e.folder != "" { // a rule; the others are for their folder
+			b.WriteString(" (" + e.Scope + ")")
 		}
 		b.WriteString("\n")
 		if b.Len() > limit {
@@ -247,6 +251,7 @@ func scanIndex(ctx context.Context, dirs []string) (Index, error) {
 		for i := range own {
 			own[i].Path = path.Join(filepath.ToSlash(home), own[i].Path)
 			own[i].folder = path.Join(filepath.ToSlash(home), own[i].folder)
+			own[i].base = start
 		}
 		sortEntries(own)
 		index.Entries = append(own, index.Entries...)
@@ -322,7 +327,7 @@ func nestedPath(p string) bool {
 	}
 	parts := strings.Split(p, "/")
 	for _, dir := range parts[:len(parts)-1] {
-		if strings.HasPrefix(dir, ".") || dir == "vendor" || dir == "node_modules" || dir == "third_party" {
+		if othersFolder(dir) {
 			return false
 		}
 	}
@@ -372,7 +377,7 @@ func ruleIndex(ctx context.Context, start, dir string, folders []string) []Entry
 			}
 			out = append(out, Entry{
 				File: File{Root: dir, Name: name, Scope: "Indexed"}, Path: rel, Scope: scope,
-				Description: description, folder: path.Join(up, folder),
+				Description: description, folder: path.Join(up, folder), base: dir, globs: paths,
 			})
 		}
 	}
@@ -419,10 +424,16 @@ func rulesIn(ctx context.Context, root *os.Root, folder string) []string {
 // rulePaths are the paths a rule is for; none means that it is always for
 // the task.
 func rulePaths(meta map[string]string) []string {
-	if paths := frontmatter.List(meta["paths"]); len(paths) > 0 {
-		return paths
+	for _, key := range []string{"paths", "globs"} {
+		v := strings.TrimSpace(meta[key])
+		if v != "" && !strings.HasPrefix(v, "[") {
+			v = "[" + v + "]" // a string can name several, too
+		}
+		if paths := frontmatter.List(v); len(paths) > 0 {
+			return paths
+		}
 	}
-	return frontmatter.List(meta["globs"])
+	return nil
 }
 
 // wholeRules lists the rules of a folder of dir that are for every task, and

@@ -1,0 +1,30 @@
+
+● The tool said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"export const title =
+  \"Rooms\";\nexport const user =
+  \"none\";\n","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+  ❯ User · ONLYBASH.md
+    /work/home/.onlybash/ONLYBASH.md
+    Project · ONLYBASH.md
+    /work/proj/ONLYBASH.md
+    Auto memory · MEMORY.md
+    /work/home/.onlybash/projects/
+    9007d74d549648cda71a2fe7f9856cbd4f2eb15ecad3b1ae05e24da3
+    1be0928c/memory/MEMORY.md
+  For some files (load when one is used)
+    .claude/rules/typescript.md
+    **/*.{ts,tsx}
+    web/CLAUDE.md
+    web/
+    Open learned notes folder
+
+  ↑/↓ choose file · enter open · tab auto-memory · esc close
+

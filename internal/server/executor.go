@@ -688,6 +688,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	cfg.InheritPermissionMode = true // adoptTurnMode did it
 	cfg.Apart = apartOf(workdir, session.Worktree)
 	if s.ext != nil {
+		cfg.Languages = s.ext.languages(ctx, task.Metadata[ProjectDirKey], task.Metadata)
 		cfg.ProjectTrusted = config.TrustedRepository(s.ext.projectDir(task.Metadata[ProjectDirKey]))
 	}
 	images, lost := s.ext.pastedImages(task, ws)
@@ -712,6 +713,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			slog.Warn("load project memory settings", "task_id", task.ID, "err", err)
 		}
 		cfg.MemoryImports = config.InstructionImports(dir)
+		cfg.MemoryExcluded = config.ExcludedInstructions(dir, flag)
 		cfg.MemoryIndex, err = config.InstructionIndex(ctx, dir, s.ext.indexer, flag)
 		if err != nil {
 			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)
