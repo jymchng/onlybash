@@ -86,7 +86,11 @@ func TestManagedInstructionsAndExcludes(t *testing.T) {
 	if got := texts(); !slices.Equal(got, []string{"Managed: FROM THE FILE", "Managed: FROM THE SETTING", "Project: AGENTS"}) {
 		t.Errorf("%q", got)
 	}
-	r.local(`{"claudeMdExcludes":["` + filepath.ToSlash(filepath.Join(r.project, "AGENTS.md")) + `"]}`)
+	project, err := filepath.EvalSymlinks(r.project) // Windows may give a short name
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.local(`{"claudeMdExcludes":["` + filepath.ToSlash(filepath.Join(project, "AGENTS.md")) + `"]}`)
 	if got := texts(); !slices.Equal(got, []string{"Managed: FROM THE FILE", "Managed: FROM THE SETTING"}) {
 		t.Errorf("both: %q", got)
 	}
