@@ -52,6 +52,9 @@ type DelegationOptions struct {
 	// Model and Schema are what a workflow's script asks for: the model the
 	// child runs on, and the JSON Schema of its answer.
 	Model, Schema string
+	// Effort is the level the call asks for; TurnEffort the one that a skill
+	// gave the parent's turn.
+	Effort, TurnEffort string
 	// Script names the workflow the child works for: clients show it there.
 	Script string
 	// Started is called once the child is in the store.

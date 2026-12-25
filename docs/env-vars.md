@@ -104,7 +104,9 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_MAX_TURNS` | `CLAUDE_CODE_MAX_TURNS` | cap on model turns per task |
 | `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | subagent nesting allowed (default 4) |
 | `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS` | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | agent teams: a conversation and its agents share one task list (default off) |
-| `ONLYBASH_SUBAGENT_MODEL` | `CLAUDE_CODE_SUBAGENT_MODEL` | model for new subagents (default: the parent's) |
+| `ONLYBASH_SUBAGENT_MODEL` | `CLAUDE_CODE_SUBAGENT_MODEL` | model for new subagents (default: the parent's), except the built-in Explore and Plan |
+| `ONLYBASH_SUBAGENT_EFFORT` | `CLAUDE_CODE_SUBAGENT_EFFORT` | reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh` or `max` (default: the conversation's, on the same model) |
+| `ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS` | `CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS` | set to 1 to remove the built-in [subagents](agents.md#built-in) Explore and Plan |
 | `ONLYBASH_CONFIG_DIR` | `CLAUDE_CONFIG_DIR` | per-user directory (default ~/.onlybash); ONLYBASH_HOME wins |
 | `DEBUG` | same name | debug logging (when ONLYBASH_LOG_LEVEL is unset) |
 | `DISABLE_AUTOUPDATER` | same name | no automatic updates (OnlyBash never updates by itself; accepted) |
@@ -282,7 +284,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_DEFERRED_TOOL_RESUME` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
-| `CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS` | ✅ `ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS`: set to 1 to remove the built-in [subagents](agents.md#built-in) Explore and Plan |
 | `CLAUDE_CODE_DISABLE_FAST_MODE` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -448,9 +450,9 @@ OnlyBash does with it.
 | `CLAUDE_CODE_STARTUP_FAILURE_RESULTS` | — Agent SDK behaviour |
 | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | ✅ `ONLYBASH_STOP_HOOK_BLOCK_CAP`: how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50) |
 | `CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT` | — dangerous removals always ask (docs/configuration.md) |
-| `CLAUDE_CODE_SUBAGENT_EFFORT` | — subagent settings OnlyBash does not have (see ONLYBASH_SUBAGENT_MODEL) |
+| `CLAUDE_CODE_SUBAGENT_EFFORT` | ✅ `ONLYBASH_SUBAGENT_EFFORT`: reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh` or `max` (default: the conversation's, on the same model) |
 | `CLAUDE_CODE_SUBAGENT_HISTORY` | — subagent settings OnlyBash does not have (see ONLYBASH_SUBAGENT_MODEL) |
-| `CLAUDE_CODE_SUBAGENT_MODEL` | ✅ `ONLYBASH_SUBAGENT_MODEL`: model for new subagents (default: the parent's) |
+| `CLAUDE_CODE_SUBAGENT_MODEL` | ✅ `ONLYBASH_SUBAGENT_MODEL`: model for new subagents (default: the parent's), except the built-in Explore and Plan |
 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | — see ONLYBASH_SUBAGENT_MODEL |
 | `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL` | — one cache lifetime for all requests |
 | `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` | — always on for the agent's commands (docs/configuration.md, What commands see of your environment) |

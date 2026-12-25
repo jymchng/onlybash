@@ -45,6 +45,13 @@ const AutoModeModel = "ONLYBASH_AUTO_MODE_MODEL"
 // EffortLevel is the reasoning effort that wins over every other choice.
 const EffortLevel = "ONLYBASH_EFFORT_LEVEL"
 
+// SubagentEffort is the reasoning effort of subagents for which nothing else
+// names one.
+const SubagentEffort = "ONLYBASH_SUBAGENT_EFFORT"
+
+// NoExplorePlan turns off the subagents Explore and Plan.
+const NoExplorePlan = "ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS"
+
 // SafeMode starts without the person's own additions, as --safe-mode.
 const SafeMode = "ONLYBASH_SAFE_MODE"
 
@@ -136,7 +143,9 @@ var Vars = []Var{
 	{"ONLYBASH_MAX_TURNS", "CLAUDE_CODE_MAX_TURNS", "cap on model turns per task"},
 	{"ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH", "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "subagent nesting allowed (default 4)"},
 	{"ONLYBASH_EXPERIMENTAL_AGENT_TEAMS", "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS", "agent teams: a conversation and its agents share one task list (default off)"},
-	{"ONLYBASH_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "model for new subagents (default: the parent's)"},
+	{"ONLYBASH_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "model for new subagents (default: the parent's), except the built-in Explore and Plan"},
+	{SubagentEffort, "CLAUDE_CODE_SUBAGENT_EFFORT", "reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh` or `max` (default: the conversation's, on the same model)"},
+	{NoExplorePlan, "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS", "set to 1 to remove the built-in [subagents](agents.md#built-in) Explore and Plan"},
 
 	// Files, updates, logs.
 	{"ONLYBASH_CONFIG_DIR", "CLAUDE_CONFIG_DIR", "per-user directory (default ~/.onlybash); ONLYBASH_HOME wins"},

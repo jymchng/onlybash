@@ -99,7 +99,7 @@ type Config struct {
 	// DefaultTimeout applies when the model does not request one.
 	DefaultTimeout time.Duration
 
-	// TaskAgents lists the agents defined in files for the task tool's
+	// TaskAgents lists the built-in agents and those of files for the task tool's
 	// description, one per line; empty without any (PRD-066).
 	TaskAgents string
 

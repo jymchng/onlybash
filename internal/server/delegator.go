@@ -204,6 +204,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if opts.Schema != "" {
 		meta["json_schema"] = opts.Schema
 	}
+	if !d.fork {
+		d.setEffort(ctx, meta, &opts, child)
+	}
 	childTask := &core.Task{
 		ID:           childID,
 		AgentID:      child.ID,
@@ -424,7 +427,7 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 	if len(made) == 1 {
 		return made[0], nil, nil
 	}
-	file, err := d.exec.agentDefs(d.parent).Find(agentRef)
+	file, err := d.exec.agents(d.parent).Find(agentRef)
 	if err != nil {
 		return nil, nil, err
 	}
