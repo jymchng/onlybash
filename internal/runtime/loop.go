@@ -1440,6 +1440,9 @@ func resultSummary(tool string, out toolResult) string {
 	}
 	if strings.HasPrefix(tool, "mcp__") {
 		// As Claude Code: the tool's own output, first line.
+		if id, _ := out.Data["shell_id"].(string); id != "" {
+			return "Running in the background (↓ to manage)"
+		}
 		content, _ := out.Data["content"].(string)
 		if lines := outputLines(content); len(lines) > 0 {
 			return firstLine(lines[0], 200)

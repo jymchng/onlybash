@@ -90,12 +90,16 @@ func (m *model) earlierShells() []client.Shell {
 }
 
 // shellsLabel is the footer's count: "1 shell", "2 shells", "1 workflow",
-// or, with different ones, "3 background tasks". shells counts workflows too.
-func shellsLabel(shells, agents, workflows int) string {
+// "1 MCP call", or, with different ones, "3 background tasks". shells counts
+// workflows and calls too.
+func shellsLabel(shells, agents, workflows, calls int) string {
+	if calls > 0 && calls == shells && agents == 0 {
+		return plural(shells, "MCP call", "MCP calls")
+	}
 	if workflows > 0 && workflows == shells && agents == 0 {
 		return plural(shells, "workflow", "workflows")
 	}
-	if agents > 0 || workflows > 0 {
+	if agents > 0 || workflows > 0 || calls > 0 {
 		return plural(shells+agents, "background task", "background tasks")
 	}
 	return plural(shells, "shell", "shells")
@@ -198,7 +202,11 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 			m.addNotice(noticeRow(&m.opts, runNotice(&s)) + "\n")
 			continue
 		}
-		row := noticeRow(&m.opts, core.ShellNotice(s.Title(), s.State == "killed", s.ExitCode))
+		notice := core.ShellNotice
+		if s.MCP {
+			notice = core.CallNotice
+		}
+		row := noticeRow(&m.opts, notice(s.Title(), s.State == "killed", s.ExitCode))
 		if s.WakeHeld {
 			row = strings.TrimSuffix(row, "\n") + m.styles.dim.Render(" · the agent will hear of it with your next message") + "\n"
 		}
@@ -428,13 +436,17 @@ func (m *model) renderBackgroundSheet(width int) string {
 			return out.String()
 		}
 		out.WriteString("  " + st.bold.Render(s.Title()) + "\n")
-		out.WriteString("  " + st.dim.Render("shell"+outsideNote(s.Unsandboxed, " · ")) + "\n\n")
+		kind := "shell"
+		if s.MCP {
+			kind = "MCP call"
+		}
+		out.WriteString("  " + st.dim.Render(kind+outsideNote(s.Unsandboxed, " · ")) + "\n\n")
 		end := time.Now()
 		if s.EndedAt != nil {
 			end = *s.EndedAt
 		}
 		status := s.State
-		if s.ExitCode != nil && s.State != "running" {
+		if s.ExitCode != nil && s.State != "running" && !s.MCP {
 			status += fmt.Sprintf(" (exit code %d)", *s.ExitCode)
 		}
 		out.WriteString("  " + st.bold.Render("Status:") + "   " + status + "\n")
@@ -477,7 +489,7 @@ func (m *model) renderBackgroundSheet(width int) string {
 	}
 	rows := m.bgRows()
 	out.WriteString("  " + st.bold.Render("Background") + "\n")
-	out.WriteString("  " + st.dim.Render(shellsLabel(len(rows), 0, m.runningRuns())) + "\n\n")
+	out.WriteString("  " + st.dim.Render(shellsLabel(len(rows), 0, m.runningRuns(), m.runningCalls())) + "\n\n")
 	if b.err != "" {
 		out.WriteString(errorRows(st, b.err, width) + "\n")
 	} else if len(rows) == 0 {

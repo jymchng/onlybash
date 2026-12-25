@@ -359,6 +359,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | stdio, HTTP, SSE | same | [MCP servers](skills-and-mcp.md#mcp-servers) |
+| calls that take long go to the background | same | but for `CLAUDE_AUTO_BACKGROUND_TASKS` with `-p` ([MCP servers](skills-and-mcp.md#mcp-servers)) |
 | WebSocket | missing | P37 |
 | scopes, `.mcp.json`, `${VAR:-default}` | partly | an unset variable is an error, not empty |
 | approval of a project's servers | same | also bound to the content |

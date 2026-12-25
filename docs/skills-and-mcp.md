@@ -464,6 +464,19 @@ server is the consent.
 Pictures in a tool's answer, such as a screenshot, are shown to the model, at most 20
 of one call. One that is too large is [made smaller first](guides/questions-answered.md#how-do-i-show-the-agent-a-picture).
 
+**Calls that take long.** A call that takes longer than two minutes goes on in the
+background: the agent works on and gets the result as a notification.
+
+* `/tasks` lists it; `x` there stops it, and then the agent gets no result. The
+  server may still finish the work. The call ends with the conversation, as
+  [background commands](tui.md) do.
+* `ONLYBASH_MCP_AUTO_BACKGROUND_MS` sets another time in milliseconds, `0` turns it off;
+  so does `ONLYBASH_DISABLE_BACKGROUND_TASKS=1`, for commands too.
+* Subagents and `onlybash -p` wait for the result as before.
+* While a [question of the server](#questions-of-a-server) is open, the call stays. A question that
+  comes later, from the background, is declined, and the agent is told.
+* Pictures of such a result are kept as files, and the agent opens those it needs.
+
 ### Resources and prompts
 
 **Resources.** Type `@` and part of a name to find what your servers hand out. A

@@ -693,7 +693,8 @@ func RenderToolResult(o *Options, line string, detail []string) string {
 }
 
 // RenderCost renders the dim per-turn summary line.
-// running is how many shells still run, and how many of them are workflows.
+// running is how many shells still run, and how many of them are workflows
+// and calls to MCP servers.
 func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, cost float64, running ...int) string {
 	if turnedOff(o.screen().ShowTurnDuration) {
 		return ""
@@ -704,8 +705,8 @@ func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, co
 		// Unpriced models (no modelPricing, no price in /models) show none.
 		line += " · " + Dollars(cost)
 	}
-	if len(running) == 2 && running[0] > 0 {
-		line += " · " + shellsLabel(running[0], 0, running[1]) + " still running"
+	if len(running) == 3 && running[0] > 0 {
+		line += " · " + shellsLabel(running[0], 0, running[1], running[2]) + " still running"
 	}
 	if o.Plain {
 		return "\n" + line + "\n\n"
@@ -807,6 +808,8 @@ type footerState struct {
 	Shells int
 	// Workflows is how many of them are runs of a workflow script.
 	Workflows int
+	// Calls is how many are calls to MCP servers.
+	Calls int
 	// Next says when the next reminder comes.
 	Next string
 	// Status is the statusLine command's output, shown under the footer, and
@@ -915,7 +918,7 @@ func footerStatusText(fs footerState) string {
 	}
 	if fs.Shells > 0 {
 		// As the reference: the count takes the cycling hint's room.
-		parts = []string{label, shellsLabel(fs.Shells, 0, fs.Workflows)}
+		parts = []string{label, shellsLabel(fs.Shells, 0, fs.Workflows, fs.Calls)}
 		if fs.BgFocus {
 			return "  " + strings.Join(append(parts, "enter to view tasks"), " · ")
 		}
@@ -990,7 +993,7 @@ func footerRest(st *styles, fs footerState, rest string) string {
 		return footerRest(st, fs, before+" · ") + renderPR(st, pr, fs.PRState)
 	}
 	if fs.BgFocus && fs.Shells > 0 {
-		seg := shellsLabel(fs.Shells, 0, fs.Workflows)
+		seg := shellsLabel(fs.Shells, 0, fs.Workflows, fs.Calls)
 		if i := strings.Index(rest, seg); i >= 0 {
 			return st.dim.Render(rest[:i]) + footerShellFocus.Render(seg) + st.dim.Render(rest[i+len(seg):])
 		}
