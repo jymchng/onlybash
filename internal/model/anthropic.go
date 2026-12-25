@@ -116,7 +116,11 @@ func toolResultContent(m Message) any {
 
 func imageParts(m Message) (parts []anthropicPart) {
 	for _, img := range m.Images {
-		parts = append(parts, anthropicPart{Type: "image", Source: &anthropicImage{Type: "base64", MediaType: img.MediaType, Data: img.Data}})
+		kind := "image"
+		if img.MediaType == PDFType {
+			kind = "document"
+		}
+		parts = append(parts, anthropicPart{Type: kind, Source: &anthropicImage{Type: "base64", MediaType: img.MediaType, Data: img.Data}})
 	}
 	return parts
 }
