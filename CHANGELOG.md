@@ -11,6 +11,18 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.187] - 2026-12-25
+
+### Security
+- The agent reads the files with your stored keys and sign-ins (`auth.json` and the like in `~/.onlybash`) in no mode without asking you, also not with commands that only read, such as `cat`, `cp` or `grep -r` through your home folder; where nobody can be asked it is refused ([OnlyBash's own keys](docs/configuration.md#onlybashs-own-keys)) (card #own-keys)
+
+### Changed
+- The program is about 0.5 MB smaller. It now talks to a NATS server through one client library instead of two. Settings, existing streams and stored messages stay as they are; nothing changes if you do not use NATS.
+- **The questions about leaving the sandbox, dangerous removals and settings can be paged.** `PgDn` shows the rest of a long command; the reason and the warning stay in view.
+
+### Fixed
+- **Agents of a workflow's first phase are counted there.** They were listed under an extra "Agents" when the script did not begin its first phase.
+
 ## [0.8.186] - 2026-12-25
 
 ### Security
