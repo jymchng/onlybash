@@ -338,7 +338,7 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	case event == CwdChanged:
 		set(StateUnsupported, "it never happens: OnlyBash starts every command in the project's folder")
 	case (event == WorktreeCreate || event == WorktreeRemove) && h.Async:
-		set(StateInvalid, "OnlyBash waits for a "+event+" hook, so it cannot be async")
+		set(StateInvalid, "OnlyBash waits for a %s hook, so it cannot be async", event)
 	case !supportedEvents[event]:
 		set(StateUnsupported, "OnlyBash has no %s event", event)
 	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP:
