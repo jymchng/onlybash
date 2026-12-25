@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p33/w/proj
+
+❯ run: curl -sS --noproxy '' http://127.0.0.1:25245/
+
+● Bash(curl -sS --noproxy '' http://127.0.0.1:25245/)
+  ⎿  OnlyBash's sandbox: 127.0.0.1 is not among the hosts
+     that commands may connect to
+     (sandbox.network.allowedDomains in
+     /data/workspace/wt/tmp-p33/w/home/.onlybash/settings.js
+     on)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":112,"exit_code":0,"hosts_refused":{"hosts":
+  ["127.0.0.1"],"note":"The sandbox does not let commands
+  connect to these hosts, because the user has not allowed
+  them. Do not look for another
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+  The sandbox refused a connection to
+    127.0.0.1
+  ctrl+x o to allow it in this session · ctrl+x y to always
+  allow it
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

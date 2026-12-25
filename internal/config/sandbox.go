@@ -35,6 +35,7 @@ type SandboxSettings struct {
 	Filesystem SandboxFilesystem `json:"filesystem,omitzero"`
 	// Credentials is Claude Code's key of that name.
 	Credentials SandboxCredentials `json:"credentials,omitzero"`
+	Network     SandboxNetwork     `json:"network,omitzero"`
 }
 
 // SandboxFilesystem is settings "sandbox.filesystem".
@@ -120,6 +121,13 @@ func (s *SandboxSettings) check() []error {
 	if s.Credentials.Preset != "" {
 		oneOf("credentials.preset", s.Credentials.Preset, presetStandard, presetNone)
 	}
+	for key, list := range map[string][]string{"allowedDomains": s.Network.AllowedDomains, "deniedDomains": s.Network.DeniedDomains} {
+		for _, e := range list {
+			if _, _, _, ok := hostEntry(e); !ok {
+				found = append(found, errs.Errorf("sandbox.network.%s: %q is not valid (want a host such as example.com, *.example.com or an address, with :PORT for one port)", key, e))
+			}
+		}
+	}
 	for key, paths := range map[string][]string{"allowWrite": s.Filesystem.AllowWrite, "denyWrite": s.Filesystem.DenyWrite, "denyRead": s.Filesystem.DenyRead, "allowRead": s.Filesystem.AllowRead} {
 		for _, p := range paths {
 			switch {
@@ -165,6 +173,8 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 	out.Filesystem.DenyWrite = appendNew(append([]string{}, s.Filesystem.DenyWrite...), m.Filesystem.DenyWrite...)
 	out.Filesystem.DenyRead = appendNew(append([]string{}, s.Filesystem.DenyRead...), m.Filesystem.DenyRead...)
 	out.opens(s, m)
+	out.Network.AllowedDomains = appendNew(slices.Clone(s.Network.AllowedDomains), m.Network.AllowedDomains...)
+	out.Network.DeniedDomains = appendNew(slices.Clone(s.Network.DeniedDomains), m.Network.DeniedDomains...)
 	return &out
 }
 

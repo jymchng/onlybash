@@ -51,6 +51,7 @@ In order of worth. The first twelve are written as cards.
 | 26 | An AGENTS.md is read only when there is no CLAUDE.md (memory) | **Different.** Both are read (C) | seldom | S |
 | 27 | Output styles, `/output-style` (output-styles) | **Missing**, rejected in the [earlier study](../claude-code-features/README.md), issue #39 (T) | seldom | M |
 | 28 | The sandbox hides `~/.ssh`, `~/.aws` and other logins by default (sandbox-reference) | **Built** (card P33), see [sandbox-logins.md](sandbox-logins.md) | where the sandbox is on, safety | S |
+| 29 | Hosts allowed one by one for sandboxed commands (sandbox-reference) | **Built, partly** (card P33), see [sandbox-hosts.md](sandbox-hosts.md) | where the sandbox is on | M |
 
 ## The same
 

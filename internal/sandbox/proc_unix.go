@@ -13,6 +13,9 @@ func setProcessGroup(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 
+// processGroupAlive reports whether a process of pid's group is left.
+func processGroupAlive(pid int) bool { return syscall.Kill(-pid, 0) == nil }
+
 // killProcessGroup kills the whole process group led by pid.
 //
 //go:noinline
