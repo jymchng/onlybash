@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -682,7 +683,7 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	if err := s.deps.Unsaved.Replace(path, func() error { return os.Rename(tmp, path) }); err != nil {
+	if err := s.deps.Unsaved.Replace(path, func() error { return disk.Rename(tmp, path) }); err != nil {
 		respondError(w, r, err)
 		return
 	}

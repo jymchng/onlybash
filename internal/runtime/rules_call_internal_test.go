@@ -70,7 +70,7 @@ func TestToolSchemasAreComplete(t *testing.T) {
 			completeSchema(t, s.Name, s.Parameters)
 		}
 	}
-	all := &Config{Languages: &Languages{Servers: []*lsp.Server{{Languages: map[string]string{".go": "go"}}}}, Shells: NewShells(), AutoMemory: &memory.Notes{}, Messenger: struct{ Messenger }{}, Spawner: noSpawner{}, Ask: noAsk,
+	all := &Config{Languages: &Languages{Servers: []*lsp.Server{{Languages: map[string]string{".go": "go"}}}}, Shells: NewShells(), AutoMemory: &memory.Notes{}, Messenger: struct{ Messenger }{}, Spawner: noSpawner{}, Ask: noAsk, Worktrees: struct{ Worktrees }{},
 		MCP:    []*mcp.Live{{Name: "docs", Resources: []mcp.Resource{{URI: "doc://a"}}}},
 		Skills: []skills.Skill{{Name: "s", Description: "d", ModelInvocable: true}}}
 	all.Execution.Mode = "guided"

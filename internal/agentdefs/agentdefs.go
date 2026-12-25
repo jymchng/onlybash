@@ -568,6 +568,8 @@ var aliases = map[string][]string{
 	"askuserquestion": {"ask_user_question"},
 	"exitplanmode":    {"exit_plan_mode"},
 	"enterplanmode":   {"enter_plan_mode"},
+	"enterworktree":   {"enter_worktree"},
+	"exitworktree":    {"exit_worktree"},
 	"bashoutput":      {"shell_output"},
 	"taskoutput":      {"shell_output"},
 	"killshell":       {"kill_shell"},

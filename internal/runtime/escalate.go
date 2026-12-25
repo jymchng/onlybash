@@ -146,6 +146,9 @@ func (e *EngineImpl) permitUnsandboxed(ctx context.Context, cfg *Config, command
 		return refuse(by, errorResult("%s", "Running this command outside the sandbox was refused: "+fmt.Sprintf(format, args...)+instead))
 	}
 
+	if r := cfg.apart(permExec, command); r != nil {
+		return refuse("worktree", *r)
+	}
 	bash, bashRule := cfg.Rules.decide("bash", command, cfg.Workspace)
 	own, ownRule := cfg.Rules.decide(unsandboxedAction, command, cfg.Workspace)
 	mode := effectiveMode(cfg)
@@ -193,6 +196,9 @@ func (e *EngineImpl) permitUnsandboxed(ctx context.Context, cfg *Config, command
 // says that the command must run in a read-only sandbox without network,
 // which is what makes any command fit for plan mode.
 func (e *EngineImpl) permitCommand(ctx context.Context, cfg *Config, command string, network bool, ws *Workspace) (readOnly bool, refused *toolResult) {
+	if r := cfg.apart(permExec, command); r != nil {
+		return false, r
+	}
 	sensitive := commandSensitive(cfg, command, network, ws.Workspace)
 	if cfg.Sandbox != nil && cfg.Sandbox.AutoAllow && !cfg.careful && criticalRemoval(cfg, command) == "" {
 		mode := effectiveMode(cfg)

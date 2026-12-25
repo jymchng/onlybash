@@ -11,7 +11,9 @@ built-in names:
   bash
   edit
   enter_plan_mode
+  enter_worktree
   exit_plan_mode
+  exit_worktree
   finish
   kill_shell
   lsp

@@ -550,7 +550,8 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		ws, _ = os.Getwd()
 	}
 	var inWorktree *tui.StatusWorktree
-	hooked := false // a hook made the worktree, so it can be any folder
+	var entered *core.SessionWorktree // by the conversation that is resumed
+	hooked := false                   // a hook made the worktree, so it can be any folder
 	if worktree.set {
 		var path, note string
 		var env map[string]string
@@ -573,16 +574,16 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			say(stderr, "⚠ %s\n", note)
 		}
 		if !hooked {
-			if path, err = createWorktree(ctx, ws, worktree.name); err != nil {
+			if path, err = createWorktree(ctx, ws, worktree.name, ""); err != nil {
 				return fail(stderr, err)
 			}
 		}
 		name := filepath.Base(path)
 		inWorktree = &tui.StatusWorktree{Name: name, Path: path, Branch: "worktree-" + name, OriginalCwd: ws}
 		if hooked {
-			inWorktree.Branch, _ = gitOut(ctx, path, "branch", "--show-current")
+			inWorktree.Branch = branchOf(ctx, path)
 		}
-		inWorktree.OriginalBranch, _ = gitOut(ctx, ws, "branch", "--show-current")
+		inWorktree.OriginalBranch = branchOf(ctx, ws)
 		if err := os.Chdir(path); err != nil {
 			return fail(stderr, err)
 		}
@@ -761,6 +762,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			return c.GetSession(ctx, sessionID)
 		}
 		if sess, err := getSession(); err == nil {
+			if !forkSession {
+				entered = sess.Worktree
+			}
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
 			if !flagVisited(fs, "permission-mode") && !*skipPerms && mv.from == nil {
@@ -1043,6 +1047,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		StatusLine:           statusLine,
 		Screen:               screen,
 		Worktree:             inWorktree,
+		InWorktree:           entered,
 		DataDir:              dataDir,
 		NotifChannel:         notifChannel,
 		NoLocalModels:        noLocal,

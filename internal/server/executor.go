@@ -414,6 +414,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 
 	if depth == 0 {
+		e.enterStored(ctx, task, session)
 		s.turns.began(session.ID, task) // a first turn had no session yet
 		s.modes.In(session.ID, settingsDir(task))
 		if task.Metadata[SessionStartKey] != "" {
@@ -672,6 +673,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		TypedHere:         s.ext != nil && s.ext.localProjects && task.ParentTaskID == "",
 	}
 	cfg.InheritPermissionMode = true // adoptTurnMode did it
+	cfg.Apart = apartOf(workdir, session.Worktree)
 	if s.ext != nil {
 		cfg.Languages = s.ext.languages(ctx, task.Metadata[ProjectDirKey], task.Metadata)
 		cfg.ProjectTrusted = config.TrustedRepository(s.ext.projectDir(task.Metadata[ProjectDirKey]))
@@ -748,6 +750,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// Give this run the ability to create subagents. Depth bounds recursion;
 	// the delegator spawns scoped child agents and runs them in child sessions.
 	engine.SetDelegator(e.delegatorFor(task, depth))
+	if s.ext != nil && s.ext.localProjects && (depth == 0 || forked != nil) && projectWorkdir(task) != "" && !bare {
+		in := &sessionTrees{e: e, task: task, session: session, agent: agent, cfg: &cfg, engine: engine}
+		defer in.close()
+		cfg.Worktrees = in
+	}
 
 	// The runtime owns strategy but not persistence: it annotates the task
 	// cursor, and the executor alone decides the terminal transition. Reset to
@@ -775,10 +782,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			e.recordEvent(ctx, &as, session, core.Event{Type: "storage.failed", Data: map[string]any{"reason": reason, "remedy": remedy}})
 		})()
 	}
-	snap := e.beginSnapshot(ctx, task, session, depth)
+	snap, began := e.beginSnapshot(ctx, task, session, depth), projectWorkdir(task)
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
-	e.endSnapshot(ctx, task, session, snap)
+	e.endSnapshot(ctx, task, session, snap, began)
 	settle()
 	e.interruptHooks(ctx, task, session, err != nil && ctx.Err() != nil)
 	switch {

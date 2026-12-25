@@ -73,7 +73,7 @@ sentence that stands alone, because the prompt lists it.
 | `mcp` | the three forms (list, schema, run), read a schema before first use; then the on-demand servers and their tool names, at most 4 KiB |
 | `skill` | load a matching skill, `/name` means that skill, `file` for reference files |
 | `structured_output` | only with `--json-schema`: deliver the result in the required format; the system prompt says so too |
-| `enter_plan_mode`, `exit_plan_mode`, `send_message`, `web_fetch`, `web_search`, `shell_output`, `kill_shell`, `auto_memory`, `finish` | in their own files under `internal/runtime/` |
+| `enter_plan_mode`, `exit_plan_mode`, `enter_worktree`, `exit_worktree`, `send_message`, `web_fetch`, `web_search`, `shell_output`, `kill_shell`, `auto_memory`, `finish` | in their own files under `internal/runtime/` |
 
 Every parameter has a description that says what it is, its default and its
 limits.
