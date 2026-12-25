@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -83,16 +84,18 @@ type Options struct {
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
 	// (PRD-075); they come from the environment onlybash was started in.
 	SkipCriticalRm, SkipMountedRm bool
-	MentionsOff                   bool   // @file names a file and does not bring it along
-	PromptArgument                string // the part of InitialPrompt that was not piped in
-	StatusLineCommand             string // statusLine setting: its output shows under the footer
-	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
-	NoLocalModels                 bool   // localModelDetection: false
-	ScreenReader                  string // screen reader mode, by what it was turned on: flag, env or settings
-	ReduceMotion                  bool   // prefersReducedMotion setting
-	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt
+	MentionsOff                   bool              // @file names a file and does not bring it along
+	PromptArgument                string            // the part of InitialPrompt that was not piped in
+	StatusLine                    config.StatusLine // its command's output shows under the footer
+	Worktree                      *StatusWorktree   // --worktree
+	Screen                        *config.Settings  // the settings of the screen (screen_settings.go)
+	DataDir                       string            // the local server's, "" for another computer's
+	NotifChannel                  string            // preferredNotifChannel setting (PRD-072)
+	NoLocalModels                 bool              // localModelDetection: false
+	ScreenReader                  string            // screen reader mode, by what it was turned on: flag, env or settings
+	ReduceMotion                  bool              // prefersReducedMotion setting
+	EditorMode                    string            // editorMode setting: "vim" for vim keys in the prompt
 	VimRemaps                     map[string]string
-	HideVimIndicator              bool   // statusLine.hideVimModeIndicator
 	PromptColor                   string // /color: the prompt bar's ANSI colour ("" dim)
 	ReplayUserMessages            bool   // stream-json input: echo each user line (--replay-user-messages)
 	replay                        map[string]any
@@ -609,6 +612,8 @@ func toolDisplayName(name string) string {
 		return "SessionStatus"
 	case "todo_write":
 		return "TodoWrite"
+	case "enter_plan_mode":
+		return "EnterPlanMode"
 	case "task_create":
 		return "TaskCreate"
 	case "task_get":
@@ -662,6 +667,9 @@ func RenderToolResult(o *Options, line string, detail []string) string {
 
 // RenderCost renders the dim per-turn summary line.
 func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, cost float64, shells ...int) string {
+	if turnedOff(o.screen().ShowTurnDuration) {
+		return ""
+	}
 	st := stylesFor(o)
 	line := fmt.Sprintf("✻ %s for %s · %s tokens", verb, shortDuration(elapsed), humanTokens(tokens))
 	if cost > 0 {
@@ -736,8 +744,11 @@ func renderInputFrame(o *Options, lines []string, width int, fs footerState, tit
 	} else {
 		b.WriteString(renderFooter(o, fs, width))
 	}
-	if fs.Status != "" {
-		b.WriteString("  " + fitWidth(fs.Status, max(1, width-3)) + "\n")
+	for _, row := range fs.Status {
+		if row = ansi.Truncate(row, max(1, width-3-2*fs.StatusPad), "…"); strings.Contains(row, "\x1b") {
+			row += ansi.ResetStyle
+		}
+		b.WriteString("  " + strings.Repeat(" ", fs.StatusPad) + row + "\n")
 	}
 	return b.String()
 }
@@ -766,8 +777,10 @@ type footerState struct {
 	Hint string
 	// Shells counts running background shells: "· 1 shell · ↓ to manage".
 	Shells int
-	// Status is the statusLine command's output, shown under the footer.
-	Status string
+	// Status is the statusLine command's output, shown under the footer, and
+	// StatusPad its padding.
+	Status    []string
+	StatusPad int
 	// BgFocus: ↓ focused that count ("enter to view tasks").
 	BgFocus bool
 	// Vim is vim mode's "-- INSERT --", before the rest.

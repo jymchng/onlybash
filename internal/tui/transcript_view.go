@@ -208,7 +208,7 @@ func (t *transcriptView) lay(m *model) {
 			if n := str(en["notice"]); n != "" {
 				add(st.yellow.Render(wrapPrompt(noticeMark+stripANSI(n), flowWidth))+"\n", false)
 			}
-			if s := answerStamp(at, str(en["model"]), t.width); s != "" {
+			if s := answerStamp(o, at, str(en["model"]), t.width); s != "" {
 				if !blank {
 					add("\n", false)
 					blank = true
@@ -243,15 +243,10 @@ func (t *transcriptView) lay(m *model) {
 }
 
 // answerStamp is when an answer came and from which model, flush right.
-func answerStamp(at time.Time, model string, width int) string {
+func answerStamp(o *Options, at time.Time, model string, width int) string {
 	var parts []string
 	if at.Year() > 1 {
-		at = at.Local()
-		layout := "15:04"
-		if at.Format(time.DateOnly) != time.Now().Format(time.DateOnly) {
-			layout = "2 Jan 15:04"
-		}
-		parts = append(parts, at.Format(layout))
+		parts = append(parts, o.clock(at))
 	}
 	if model != "" {
 		parts = append(parts, termtext.Printable(model))

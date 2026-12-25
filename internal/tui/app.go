@@ -333,15 +333,19 @@ type model struct {
 	previous     string
 	modelFrom    string
 	parked       map[string]parkedAgents
-	answers      []string          // each turn's final answer, for /copy
-	ctxUsed      int               // context tokens of the last model call, for /context
-	answered     *lastAnswer       // what /model and /effort would cost (switch_cost.go)
-	switchAsk    *switchAsk        // the question about it
-	ctxLimit     int               // the autocompact threshold it is measured against
-	ctxParts     map[string]int    // estimated tokens by category, for /context
-	saidCut      string            // the last warning about cut instructions
-	imports      []importRow       // what the last run's instruction files imported, for /context
-	statusText   string            // the statusLine command's last output
+	answers      []string       // each turn's final answer, for /copy
+	ctxUsed      int            // context tokens of the last model call, for /context
+	answered     *lastAnswer    // what /model and /effort would cost (switch_cost.go)
+	switchAsk    *switchAsk     // the question about it
+	ctxLimit     int            // the autocompact threshold it is measured against
+	ctxParts     map[string]int // estimated tokens by category, for /context
+	saidCut      string         // the last warning about cut instructions
+	imports      []importRow    // what the last run's instruction files imported, for /context
+	statusText   string         // the statusLine command's last output
+	status       statusState
+	progressBar  bool // the terminal shows progress; progressOn is what it shows
+	progressOn   bool
+	background   chan bool         // the terminal's answers: a light background
 	notify       *notifier         // terminal notifications (PRD-072)
 	outChars     int               // model output this turn, for the working line's ↓ tokens
 	keymap       map[string]string // keybindings.json (keyFile.keys)
@@ -452,7 +456,7 @@ func (m *model) setUp(o *Options) {
 	// Animation state: seed the verb and tip so the working view is complete
 	// from the first frame.
 	now := time.Now()
-	m.verb = randomVerb()
+	m.verb = m.opts.randomVerb()
 	m.tip = WorkingTips[0]
 	m.tipStart = now
 
@@ -533,7 +537,7 @@ func (m *model) begin() tea.Cmd {
 		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -729,6 +733,12 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if follow := m.followTranscript(was.running); follow != nil {
 		cmd = tea.Batch(cmd, follow)
+	}
+	if show := m.showProgress(); show != nil {
+		cmd = tea.Batch(cmd, show)
+	}
+	if due := m.statusChanged(was); due != nil {
+		cmd = tea.Batch(cmd, due)
 	}
 	if due := m.noticeDue(was); due != nil {
 		cmd = tea.Batch(cmd, due)
@@ -1629,6 +1639,16 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, m.showCatalog(msg)
 
 	case modelSetMsg:
+		if ask := client.AsksToSwitch(msg.err); ask != "" && m.picker != nil {
+			m.askSwitch(&switchAsk{title: "Change the model to " + msg.model + "?", text: ask,
+				keep: firstNonEmptyStr(m.picker.currentModel, m.opts.Model, "the model"),
+				yes:  func(m *model) tea.Cmd { return m.setModel(msg.provider, msg.model, msg.scope, true) },
+				no:   func(*model) tea.Cmd { return nil }})
+			return m, nil
+		}
+		for _, said := range msg.said {
+			m.history = append(m.history, m.styles.dim.Render("  "+termtext.Printable(said))+"\n")
+		}
 		if msg.err != nil {
 			if m.picker != nil {
 				m.picker.failed = "Could not switch. " + m.errText(msg.err, "press enter.")
@@ -1759,7 +1779,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if m.turnBlocked && msg.err == nil {
 			offer = m.loadAutoBlocks(true)
 		}
-		return m, tea.Batch(offer, m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.refreshStatusLine(), m.flowTurnEnded(ended))
+		return m, tea.Batch(offer, m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.flowTurnEnded(ended))
 
 	case postResultsMsg:
 		// Put refused posts back in queue order (each prepends itself).
@@ -1844,11 +1864,13 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.history = append(append(m.history[:msg.at:msg.at], m.history[n:]...), m.history[msg.at+2:n]...)
 		}
 		return m, nil
-	case statusLineMsg:
-		if m.opts.StatusLineCommand != "" {
-			m.statusText = msg.text
+	case backgroundMsg:
+		if lightTerminal.Swap(msg.light) != msg.light {
+			m.reloadTheme()
 		}
-		return m, nil
+		return m, m.nextBackground()
+	case statusLineMsg, statusDueMsg, statusTimerMsg, statusPRMsg:
+		return m, m.statusMessage(msg)
 	case rewindPreviewMsg:
 		if m.running {
 			m.toast = ""
@@ -2120,7 +2142,7 @@ func (m *model) startTurn() {
 	m.steerPending = false
 	m.started = time.Now()
 	m.animFrame = 0
-	m.verb = randomVerb()
+	m.verb = m.opts.randomVerb()
 	m.tipStart = m.started
 	m.tools = 0
 	m.toolNames = nil
@@ -2182,7 +2204,7 @@ func (m *model) interrupt() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
-		if err := c.CancelTask(ctx, taskID); err != nil && !client.IsConflict(err) {
+		if err := c.Interrupt(ctx, taskID, "stop"); err != nil && !client.IsConflict(err) {
 			return interruptFailMsg{err: err}
 		}
 		return nil
@@ -2661,6 +2683,7 @@ func (m *model) readContext(ev *core.Event) {
 		m.answered = nil // the summary is a new, short prompt
 	case "context.usage":
 		m.noteAnswer(ev)
+		m.status.noteUsage(ev.Data)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).
 		in, _ := ev.Data["input_tokens"].(float64)
 		read, _ := ev.Data["cache_read_tokens"].(float64)
@@ -2906,9 +2929,7 @@ func (m *model) layout() (string, []footerSpan) {
 				// menus and notes above the prompt, the live spinner/tip, the
 				// agent panel, and at least one transcript line.
 				overhead := 2 + 1 + 1 + rowsOf(bottom.String(), width) // rules + footer + body + menus
-				if m.statusText != "" {
-					overhead++
-				}
+				overhead += len(m.statusRows())
 				if panel != "" {
 					overhead += strings.Count(panel, "\n")
 				}
@@ -2947,7 +2968,8 @@ func (m *model) layout() (string, []footerSpan) {
 			FlowPauses: m.flow.active() && m.flow.run.State == core.WorkflowRunning && m.flowPhaseTask(),
 			Shells:     len(m.backgroundShells()),
 			BgFocus:    m.bgFocus,
-			Status:     m.statusText,
+			Status:     m.statusRows(),
+			StatusPad:  max(0, min(m.opts.StatusLine.Padding, width/2)), // any number may be in the settings
 			Vim:        m.vimIndicator(),
 		}
 		bottom.WriteString(m.stoppedLines(width) + m.notesLine(width))
@@ -3129,12 +3151,19 @@ func (m *model) liveView() string {
 	} else if m.hooksOf != "" {
 		tip = "Running the " + m.hooksOf + " hooks…"
 	}
+	if tip == m.tip && turnedOff(m.opts.screen().SpinnerTipsEnabled) {
+		tip = ""
+	}
 	if m.plain {
 		b.WriteString("\n" + glyph + " " + status + "\n")
-		b.WriteString("  ⎿  " + tip + "\n" + m.limitHint(style{}))
+		if tip != "" {
+			b.WriteString("  ⎿  " + tip + "\n" + m.limitHint(style{}))
+		}
 	} else {
 		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(" "+status) + "\n")
-		if tip != m.tip {
+		if tip == "" {
+			return b.String()
+		} else if tip != m.tip {
 			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.limitHint(st.dim))
 		} else {
 			b.WriteString(st.dim.Render("  ⎿  "+tip) + "\n")
@@ -3167,15 +3196,25 @@ func Run(ctx context.Context, opts Options) error {
 	// operator's scrollback on exit, as the reference does.
 	var programOpts []tea.ProgramOption
 	opts.Plain = opts.Plain || opts.ScreenReader != ""
+	if themeName() == "auto" { // asked before the program had the terminal
+		lightTerminal.Store(!lipgloss.HasDarkBackground())
+		SetTheme("auto")
+	}
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
+	background := make(chan bool, 1)
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
+		if r, ok := in.(*escapeReader); ok {
+			r.background = background
+		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
 	}
 	m := new(model)
 	m.setUp(&opts)
-	if m.notify.channel != "" {
+	m.background = background
+	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
+	if m.notify.channel != "" || movingTheme() {
 		programOpts = append(programOpts, tea.WithReportFocus())
 	}
 	run, signalled, hungUp, stop := watchSignals(ctx)
@@ -3192,6 +3231,9 @@ func Run(ctx context.Context, opts Options) error {
 		var final tea.Model
 		final, err = tea.NewProgram(asProgram(m), append(programOpts, tea.WithAltScreen(), tea.WithMouseCellMotion())...).Run()
 		fm = fromProgram(final)
+		if fm != nil && fm.progressOn {
+			_, _ = io.WriteString(opts.Out, progressOff)
+		}
 	}
 	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
 	if ended {

@@ -436,6 +436,9 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if by, ok := interruptedBy(r); ok && s.Interrupted != nil {
+		s.Interrupted(id, by)
+	}
 	if s.CancelTask != nil {
 		s.CancelTask(id)
 	}
