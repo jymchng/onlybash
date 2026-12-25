@@ -200,7 +200,7 @@ func TestViewNotebook(t *testing.T) {
 	if len(images) != 1 || images[0].MediaType != "image/png" || out["shown"] != "cells 1-4 of 4" {
 		t.Errorf("%v %v", images, out["shown"])
 	}
-	if out, images = view(t, tr, map[string]any{"path": "a.ipynb", "offset": 3, "limit": 1}); len(images) != 0 || out["shown"] != "cells 3-3 of 4" || strings.Contains(fmt.Sprint(out["content"]), "plot()") {
+	if out, images = view(t, tr, map[string]any{"path": "a.ipynb", "offset": 3, "limit": 1}); len(images) != 0 || out["shown"] != "cell 3 of 4" || strings.Contains(fmt.Sprint(out["content"]), "plot()") {
 		t.Errorf("%v", out)
 	}
 	put(t, filepath.Join(tr.workdir, "big.ipynb"), `{"cells":[{"cell_type":"code","source":"`+strings.Repeat("x", 90_000)+`"},{"cell_type":"code","source":"small"}]}`)
@@ -226,7 +226,7 @@ func TestMentionedDocuments(t *testing.T) {
 	writePNG(t, filepath.Join(tr.workdir, "shot.png"), 40, 30)
 	tr.cfg.Rules = &runtime.PermissionRules{Deny: []string{"Read(secret.pdf)"}}
 	prompt, lines := mentionRun(t, tr, "short.pdf", "a.ipynb", "shot.png", "long.pdf", "secret.pdf")
-	want := []string{"Read short.pdf (pages 1-2 of 2)", "Read a.ipynb (cells 1-1 of 1)", "Read shot.png (image/png, 40×30, ", "Not read long.pdf (it has 23 pages; open a part with view_image", `Not read secret.pdf (denied by the rule "Read(secret.pdf)")`}
+	want := []string{"Read short.pdf (pages 1-2 of 2)", "Read a.ipynb (cell 1 of 1)", "Read shot.png (image/png, 40×30, ", "Not read long.pdf (it has 23 pages)", `Not read secret.pdf (denied by the rule "Read(secret.pdf)")`}
 	for i, w := range want {
 		if i >= len(lines) || !strings.HasPrefix(lines[i], w) {
 			t.Errorf("%q, want %q", lines, w)

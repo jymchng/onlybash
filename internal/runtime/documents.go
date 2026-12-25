@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -102,9 +103,9 @@ func pageRange(s string) (first, last int, err error) {
 
 func openPDF(ctx context.Context, cfg *Config, ws *Workspace, pages string, data []byte) (*document, error) {
 	count := countPages(data)
-	total := " of " + strconv.Itoa(count)
+	total, long := fmt.Sprintf(" of %d", count), fmt.Sprintf("it has %d pages", count)
 	if count == 0 {
-		total = ", page count unknown"
+		total, long = ", page count unknown", "its page count is unknown"
 	}
 	first, last := 1, count
 	if pages != "" {
@@ -113,10 +114,6 @@ func openPDF(ctx context.Context, cfg *Config, ws *Workspace, pages string, data
 			return nil, err
 		}
 	} else if count == 0 || count > maxWholePages {
-		long := "it has " + strconv.Itoa(count) + " pages"
-		if count == 0 {
-			long = "its page count is unknown"
-		}
 		return nil, errs.Errorf("%s; open a part with view_image and pages, such as \"1-5\", at most %d at a time", long, maxCallPages)
 	} else if len(data) <= MaxImageBytes && cfg.Provider != nil && cfg.Provider.Name() == "anthropic" {
 		ref := describePDF(data)
@@ -127,11 +124,15 @@ func openPDF(ctx context.Context, cfg *Config, ws *Workspace, pages string, data
 	if err != nil {
 		return nil, err
 	}
-	about := "page " + strconv.Itoa(first)
-	if n := len(images); n > 1 {
-		about = "pages " + strconv.Itoa(first) + "-" + strconv.Itoa(first+n-1)
+	return &document{about: spanOf("page", first, first+len(images)-1) + total, images: images}, nil
+}
+
+// spanOf is "page 3" or "pages 1-5".
+func spanOf(what string, first, last int) string {
+	if first == last {
+		return fmt.Sprintf("%s %d", what, first)
 	}
-	return &document{about: about + total, images: images}, nil
+	return fmt.Sprintf("%ss %d-%d", what, first, last)
 }
 
 func describePDF(data []byte) ImageRef {
@@ -155,7 +156,7 @@ func drawPages(ctx context.Context, cfg *Config, ws *Workspace, first, last int,
 		return nil, errors.New("no command can run here")
 	}
 	req := sandbox.ExecRequest{
-		Command: drawPrefix + " -f " + strconv.Itoa(first) + " -l " + strconv.Itoa(last) + " -scale-to 1568 -jpeg -",
+		Command: fmt.Sprintf("%s -f %d -l %d -scale-to 1568 -jpeg -", drawPrefix, first, last),
 		Dir:     ws.Workspace, Stdin: string(data), Timeout: time.Minute, MaxOutput: maxSentBytes,
 	}
 	res, err := cfg.Executor.Exec(ctx, req)
@@ -292,12 +293,12 @@ func openNotebook(ws *Workspace, args *viewArgs, data []byte, room int) (*docume
 	if args.Limit > 0 {
 		to = min(total, from-1+min(args.Limit, total))
 	}
-	doc := &document{about: "cells " + strconv.Itoa(from) + "-" + strconv.Itoa(to) + " of " + strconv.Itoa(total)}
+	doc := &document{about: fmt.Sprintf("%s of %d", spanOf("cell", from, to), total)}
 	var b calls.Builder
 	sum := 0
 	for i := from; i <= to; i++ {
 		c := &nb.Cells[i-1]
-		b.WriteString("## Cell " + strconv.Itoa(i) + " (" + c.Type + ")\n" + string(c.Source) + "\n")
+		fmt.Fprintf(&b, "## Cell %d (%s)\n%s\n", i, c.Type, c.Source)
 		for j := range c.Outputs {
 			o := &c.Outputs[j]
 			b.WriteString("### Output\n")
@@ -328,25 +329,25 @@ func openNotebook(ws *Workspace, args *viewArgs, data []byte, room int) (*docume
 					ref, err = keepPicture(ws, raw)
 				}
 				if err != nil {
-					b.WriteString("[picture not shown: " + err.Error() + "]\n")
+					fmt.Fprintf(&b, "[picture not shown: %v]\n", err)
 					continue
 				}
 				sum += len(raw)
 				doc.images = append(doc.images, ref)
-				b.WriteString("[picture " + strconv.Itoa(len(doc.images)) + ": " + ref.String() + "]\n")
+				fmt.Fprintf(&b, "[picture %d: %s]\n", len(doc.images), ref)
 			}
 			if text == "" && !shown {
 				text = "[" + o.Type + " without text]"
 			}
 			if text != "" {
-				b.WriteString(strings.TrimSuffix(text, "\n") + "\n")
+				fmt.Fprintln(&b, strings.TrimSuffix(text, "\n"))
 			}
 		}
 	}
 	doc.text = colourCodes.ReplaceAllString(b.String(), "")
 	if len(doc.text) > room {
 		if to > from {
-			return nil, errs.Errorf("%s have %s of text and the limit is %s; open a part with view_image, offset and limit, which count cells", doc.about, humanBytes(len(doc.text)), humanBytes(room))
+			return nil, errs.Errorf("%s: %s of text and the limit is %s; open a part with view_image, offset and limit, which count cells", doc.about, humanBytes(len(doc.text)), humanBytes(room))
 		}
 		doc.text, _ = truncateOutput(doc.text, room, "cell")
 	}
@@ -385,7 +386,8 @@ func (e *EngineImpl) mentionDocument(ctx context.Context, cfg *Config, ws *Works
 		return nil, "", "it cannot be read"
 	}
 	if doc, err = e.openDocument(ctx, cfg, ws, &viewArgs{Path: abs}, data, 4*mentionTokens); err != nil {
-		return nil, "", err.Error()
+		why, _, _ = strings.Cut(err.Error(), "; ") // the rest is advice for the model
+		return nil, "", why
 	}
-	return doc, "<file path=" + strconv.Quote(word) + " shown=" + strconv.Quote(doc.about) + ">\n" + doc.text + "</file>", ""
+	return doc, fmt.Sprintf("<file path=%q shown=%q>\n%s</file>", word, doc.about, doc.text), ""
 }
