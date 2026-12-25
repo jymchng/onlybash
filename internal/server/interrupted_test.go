@@ -290,7 +290,7 @@ func TestInterruptedNoticeAppearsOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, srv.Store, "tsk_f", runStarted)
-	calls, err := srv.executor.interruptedCalls(context.Background(), s, "")
+	calls, _, err := srv.executor.interruptedCalls(context.Background(), s, "")
 	if err != nil || len(calls) != 0 {
 		t.Fatalf("told again: %+v %v", calls, err)
 	}
@@ -386,16 +386,16 @@ func TestInterruptedCallsFromTaskList(t *testing.T) {
 		put(t, st, id, runStarted, started("c1", "one "+id), ended("c1", "fine"), started("c2", "two "+id))
 	}
 	s, _ := st.GetSession(ctx, crashSession)
-	fromLog, err := srv.executor.interruptedCalls(ctx, s, "")
+	fromLog, _, err := srv.executor.interruptedCalls(ctx, s, "")
 	if err != nil || len(fromLog) != 4 {
 		t.Fatalf("%+v %v", fromLog, err)
 	}
 	srv.Store = plainStore{st}
 	defer func() { srv.Store = st }()
-	if got, err := srv.executor.interruptedCalls(ctx, s, ""); err != nil || len(got) != 0 {
+	if got, _, err := srv.executor.interruptedCalls(ctx, s, ""); err != nil || len(got) != 0 {
 		t.Fatalf("unfinished tasks reported: %+v %v", got, err)
 	}
-	if got, err := srv.executor.interruptedCalls(ctx, s, "tsk_b"); err != nil || len(got) != 2 {
+	if got, _, err := srv.executor.interruptedCalls(ctx, s, "tsk_b"); err != nil || len(got) != 2 {
 		t.Fatalf("resumed task: %+v %v", got, err)
 	}
 	for _, id := range []string{"tsk_a", "tsk_b"} {
@@ -411,7 +411,7 @@ func TestInterruptedCallsFromTaskList(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := srv.executor.interruptedCalls(ctx, s, "")
+	got, _, err := srv.executor.interruptedCalls(ctx, s, "")
 	if err != nil || fmt.Sprint(got) != fmt.Sprint(fromLog) {
 		t.Fatalf("task list: %+v %v\nsession log: %+v", got, err, fromLog)
 	}
@@ -474,6 +474,163 @@ func TestLostCalls(t *testing.T) {
 		}
 		if strings.Join(got, ",") != tc.want {
 			t.Errorf("%s: %v, want %s", tc.name, got, tc.want)
+		}
+	}
+}
+
+// slowStore holds the store of a subagent's task until the daemon is killed.
+type slowStore struct {
+	*store.Memory
+	reached chan struct{}
+}
+
+func (s slowStore) CreateTask(ctx context.Context, t *core.Task) error {
+	if t.ParentTaskID == "" {
+		return s.Memory.CreateTask(ctx, t)
+	}
+	close(s.reached)
+	select {}
+}
+
+// TestLostSubagentHelper is the daemon that TestLostSubagentIsReported kills.
+func TestLostSubagentHelper(t *testing.T) {
+	dir := os.Getenv("OB_TEST_LOST_DIR")
+	if dir == "" {
+		t.Skip("helper process of TestLostSubagentIsReported")
+	}
+	turns := []model.FakeTurn{
+		{ToolCalls: []model.ToolCall{{ID: "c1", Name: "task", Arguments: `{"agent_id":"scout","input":"look","description":"Look around"}`}}},
+		{Text: "it works on it"},
+	}
+	crashed := os.Getenv("OB_TEST_LOST_RUN") == "crashed"
+	if crashed { // the turn is still at work when the kill comes
+		turns[1] = model.FakeTurn{ToolCalls: []model.ToolCall{{ID: "c2", Name: "bash", Arguments: `{"command":"touch '` + filepath.Join(dir, "second") + `'; exec sleep 20"}`}}}
+	}
+	srv := crashServer(t, dir, model.NewFake(turns), nil)
+	crashSeed(t, srv)
+	crashTask(t, srv, "tsk_lost", "send a scout")
+	mem, reached := srv.Store.(*store.Memory), make(chan struct{})
+	srv.Store = slowStore{mem, reached}
+	if err := srv.executor.Run(context.Background(), "tsk_lost"); err != nil {
+		t.Fatal(err)
+	}
+	<-reached
+	if crashed {
+		eventually(t, "the second call", func() bool { _, err := os.Stat(filepath.Join(dir, "second")); return err == nil })
+		eventually(t, "the saved transcript", func() bool {
+			b, _ := os.ReadFile(filepath.Join(dir, "sessions", crashSession, "memory", "transcript.json"))
+			return bytes.Contains(b, []byte("dispatched"))
+		})
+	} else if k := waitTask(t, srv, "tsk_lost"); k.State != core.TaskCompleted {
+		t.Fatal(k.State, k.Error)
+	}
+	if err := mem.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ready"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(30 * time.Second) // the parent kills this process long before
+}
+
+// A daemon killed after the task tool said "dispatched" and before the subagent
+// was stored: the conversation hears that it never started, once.
+func TestLostSubagentIsReported(t *testing.T) {
+	const told = `Background agent "Look around" (scout) failed: it never started`
+	for _, run := range []string{"ended", "crashed"} {
+		t.Run(run, func(t *testing.T) {
+			dir := t.TempDir()
+			exe, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(exe, "-test.run=^TestLostSubagentHelper$")
+			cmd.Env = append(os.Environ(), "OB_TEST_LOST_DIR="+dir, "OB_TEST_LOST_RUN="+run)
+			var out bytes.Buffer
+			cmd.Stdout, cmd.Stderr = &out, &out
+			cmd.WaitDelay = time.Second
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			exited := make(chan struct{})
+			go func() { _ = cmd.Wait(); close(exited) }()
+			t.Cleanup(func() { _ = cmd.Process.Kill(); <-exited })
+			eventually(t, "the moment before the subagent is stored", func() bool {
+				select {
+				case <-exited:
+					t.Fatalf("helper ended early:\n%s", out.String())
+				default:
+				}
+				_, err := os.Stat(filepath.Join(dir, "ready"))
+				return err == nil
+			})
+			if err := cmd.Process.Kill(); err != nil {
+				t.Fatal(err)
+			}
+			<-exited
+
+			p := answers(1)
+			srv := crashServer(t, dir, p, nil)
+			got := crashTurn(t, srv, p, "tsk_next")
+			wantIn(t, got, "<task-notification>\n", told, "\n\ncontinue")
+			if err := srv.Close(); err != nil {
+				t.Fatal(err)
+			}
+			p = answers(1)
+			if got := crashTurn(t, crashServer(t, dir, p, nil), p, "tsk_later"); strings.Contains(got, "never started") {
+				t.Fatalf("told again:\n%s", got)
+			}
+		})
+	}
+}
+
+// The same when the transcript was not saved in time: the notice about the lost
+// calls says it. One that began is told as before.
+func TestLostSubagentOfUnsavedTranscript(t *testing.T) {
+	for _, began := range []bool{false, true} {
+		p := answers(1)
+		srv := crashServer(t, t.TempDir(), p, nil)
+		crashSeed(t, srv)
+		events := []core.Event{runStarted,
+			{Type: "tool.start", Data: map[string]any{"tool_call_id": "c1", "tool": "task", "command": "scout"}},
+			{Type: "tool.end", Data: map[string]any{"tool_call_id": "c1", "tool": "task", "summary": "Backgrounded agent (↓ to manage · ctrl+o to view)"}}}
+		if began {
+			events = append(events, core.Event{Type: "subagent.started", Data: map[string]any{"tool_call_id": "c1"}})
+		}
+		put(t, srv.Store, "tsk_a", events...)
+		got := crashTurn(t, srv, p, "tsk_b")
+		wantIn(t, got, "- task `scout`: finished, result lost.")
+		if strings.Contains(got, "never started") == began {
+			t.Fatalf("began %v:\n%s", began, got)
+		}
+	}
+}
+
+// A subagent that began, or whose failed start the model has heard of, is not
+// called lost, and neither is a call that the transcript no longer has.
+func TestLostAgents(t *testing.T) {
+	at := time.Unix(1000, 0)
+	start := &core.Event{Type: "tool.start", At: at, Data: map[string]any{"tool_call_id": "c1", "tool": "task"}}
+	begun := &core.Event{Type: "subagent.started", At: at, Data: map[string]any{"tool_call_id": "c1"}}
+	call := runtime.TranscriptEntry{Role: "assistant", Timestamp: at, ToolCalls: []model.ToolCall{{ID: "c1", Name: "task", Arguments: `{"agent_id":"scout","input":"look"}`}}}
+	sent := runtime.TranscriptEntry{Role: "tool", ToolCallID: "c1", Timestamp: at, Content: `{"agent_id":"scout","status":"dispatched","waited":false}`}
+	refused := sent
+	refused.Content = `{"error":"no"}`
+	failed := runtime.TranscriptEntry{Role: "user", Timestamp: at, Content: "<task-notification>\n" + runtime.AgentFailedHead("", "scout") + "no such model\n</task-notification>"}
+	for name, c := range map[string]struct {
+		events  []*core.Event
+		entries []runtime.TranscriptEntry
+		want    int
+	}{
+		"lost":    {[]*core.Event{start}, []runtime.TranscriptEntry{call, sent}, 1},
+		"began":   {[]*core.Event{start, begun}, []runtime.TranscriptEntry{call, sent}, 0},
+		"again":   {[]*core.Event{start, begun, start}, []runtime.TranscriptEntry{call, sent}, 1},
+		"refused": {[]*core.Event{start}, []runtime.TranscriptEntry{call, refused}, 0},
+		"failed":  {[]*core.Event{start}, []runtime.TranscriptEntry{call, sent, failed}, 0},
+		"rewound": {[]*core.Event{start}, nil, 0},
+	} {
+		if got := lostAgents(unstartedAgents(c.events), c.entries); len(got) != c.want {
+			t.Errorf("%s: %+v, want %d", name, got, c.want)
 		}
 	}
 }
