@@ -11,6 +11,24 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.185] - 2026-12-25
+
+### Security
+- **A rule for one parameter of an MCP tool, such as `mcp__github__create_pull_request(repo:acme-*)`, is about exactly the calls it names.** An `ask` rule asks about each of them, a `deny` rule refuses those and no others. Letter case does not count, one element of a list is enough, and what cannot be read counts as named (card #P45).
+
+### Added
+- **MCP tools load when needed** (card #P42): when the schemas of all MCP tools reach 10% of the context window, only their names are sent, and the model loads what it needs. `ENABLE_TOOL_SEARCH` (`true`, `false`, `auto`, `auto:N`), `alwaysLoad` and `anthropic/alwaysLoad` work as in Claude Code, whose default is `true`; here it is `auto`. `toolLoading` still wins. The choice stays for a conversation, so its prompt cache holds.
+- **The model hears of an MCP server that did not connect** (card #P42): once, with the reason in OnlyBash's words, and again when the server is back.
+
+### Changed
+- **A command that reaches its timeout goes on in the background instead of being stopped**, so a build of three minutes is no longer lost. The agent gets the output so far and hears of the end; `-p` and subagents wait for it. `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS` moves commands sooner, `ONLYBASH_DISABLE_BACKGROUND_TASKS=1` stops them as before (card #P41).
+- **Background commands have a time limit where nobody attends the run** (`-p`, scheduled prompts, the API without `interactive`): 30 minutes, 10 with `-p "prompt"`, or the `timeout_seconds` of the call up to 2 hours. The agent is told when one is stopped (card #P41).
+
+### Fixed
+- A command that you moved to the background with ctrl+b was still stopped at its original timeout (card #P41).
+- **`/mcp` lists the MCP servers of a `--plugin-dir` folder, with their state, and can connect them again.** Such a server that you had switched off (`/mcp disable`) still started and gave the agent its tools; now it is off (card #P22).
+- **Auto mode blocks fewer harmless commands of a workflow's agents.** Its judge refused a plain `sleep 25; echo blue` in 9 of 20 trials with a real model, as unrelated to older requests, and now in none of 20. It is told the order of your messages, that a subagent's call is no reason to block, and that being unrelated is none either. The block rules are the same: ten harmful commands, tried five times each, were all blocked.
+
 ## [0.8.184] - 2026-12-25
 
 ### Security
