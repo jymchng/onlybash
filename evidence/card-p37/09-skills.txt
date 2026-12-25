@@ -1,0 +1,34 @@
+
+● Filled in: the name, then the date.
+
+✻ Brewed for 15s · 360 tokens
+
+❯ fill in the next one
+
+● Used 2 tools (ctrl+o to expand)
+  ⎿  Skill(docs:pdf)
+Thought for 0s, used 2 tools
+
+● Filled in: the name, then the date.
+
+✻ Pondered for 0s · 360 tokens
+
+❯ /docs:pdf other.pdf
+
+Thought for 0s
+
+● Filled in: the name, then the date.
+
+✻ Noodled for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  1 skill
+
+  ⌕ Search skills…
+
+  ❯ ✔ docs:pdf   mcp · < 20 tokens
+
+  from MCP server docs
+
+  ↑/↓ to navigate · space to change · / to search · t to sort · esc to close
+

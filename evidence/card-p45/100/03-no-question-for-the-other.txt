@@ -1,0 +1,34 @@
+❯ open an issue in my-notes
+
+● gh - create (MCP)(repo: "my-notes", title: "Broken link")
+  ⎿  created in my-notes
+Thought for 8s, used 1 tool
+
+● Done.
+
+✻ Brewed for 8s · 240 tokens
+
+❯ open an issue in acme-shop
+
+● gh - create (MCP)(repo: "acme-shop", title: "Broken link")
+  ⎿  created in acme-shop
+Thought for 7s, used 1 tool
+
+● Done.
+
+✻ Pondered for 7s · 240 tokens
+
+❯ open an issue in my-notes
+
+● gh - create (MCP)(repo: "my-notes", title: "Broken link")
+  ⎿  created in my-notes
+Thought for 0s, used 1 tool
+
+● Done.
+
+✻ Noodled for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

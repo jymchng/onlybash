@@ -126,7 +126,9 @@ file; this is about a daemon that is already running.
 * In the sandbox, files are readable
   unless listed in `denyRead` or among the [logins hidden by
   default](docs/configuration.md#hidden-logins). Those of npm, the GitHub CLI, git over
-  HTTPS, Docker and Kubernetes are not among them. The daemon, MCP servers, and commands you type
+  HTTPS, Docker and Kubernetes are not among them. A secret in a file directly in the home
+  folder is covered only as the file it was when the command started
+  ([close the folder, not the file](docs/configuration.md#hidden-logins)). The daemon, MCP servers, and commands you type
   yourself are not confined.
 * The check for dangerous removals reads the command's text and can miss one: a
   script file, `find -delete`, another program that deletes, a variable set

@@ -1,0 +1,30 @@
+To sign in, open this address in a browser, on any computer:
+
+http://localhost:8787/auth/cli?challenge=1A_tT--4O4el37dcvYPd69euppJvN0GcNMigRfbJ_Dg&state=raP-cJsAa
+yC3GUCPGj_QhGzlXD6eaQ0vjP_GzMEXp9s
+
+Paste code here if prompted > eyJ2YWx1ZSI6eyJjaGFsbGVuZ2UiOiIxQV90VC0tNE80ZWwzN2RjdllQZDY5ZXVwcEp2Tj
+BHY05NaWdSZmJKX0RnIiwia2luZCI6InBlcnNvbiIsInVzZXIiOnsiaWQiOiJnb29nbGU6MTIzNCIsImVtYWlsIjoicGVyc29uQG
+V4YW1wbGUuY29tIiwibmFtZSI6IlRlc3QgUGVyc29uIn19LCJleHBpcmVzIjoxNzk4MjA1MTM3MzA4fQ.RPirVIf1CiItsD-h0Kg
+TBHuBmgyb7Ds6U4z-UmhRw8U
+Login successful. Signed in as Test Person (person@example.com) with your Google account.
+exit 0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

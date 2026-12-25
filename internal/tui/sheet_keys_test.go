@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/account"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/snapshot"
@@ -38,6 +40,11 @@ func TestSheetsNeedNoMouse(t *testing.T) {
 		"permPanel":   func(m *model) { m.openPermissions() },
 		"transcript":  func(m *model) { m.openTranscript() },
 		"rewindPanel": func(m *model) { m.rewindPanel = &rewindSheet{plan: &snapshot.Result{}} },
+		"login": func(m *model) {
+			// The site is not asked here: login_test.go has the rest of its keys.
+			ctx, cancel := context.WithCancel(context.Background())
+			m.login = &loginSheet{flow: account.Start(account.Person), ctx: ctx, cancel: cancel}
+		},
 		"resumePanel": func(m *model) {
 			m.resumePanel = newResumePicker(nil, "", nil, m.styles, m.errTextLater())
 		},

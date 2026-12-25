@@ -1,0 +1,30 @@
+OnlyBash doctor
+
+Running: dev
+Commit: none
+Platform: linux-amd64
+Path: /work/onlybash
+Home: /work/home/.onlybash
+
+Account
+- Signed in as Test Person (person@example.com), GitHub account, until 24 January 2027
+
+Settings
+- /work/home/.onlybash/settings.json: OK
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
