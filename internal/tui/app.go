@@ -3302,6 +3302,9 @@ func Run(ctx context.Context, opts Options) error {
 	if hungUp.Load() {
 		return nil // nobody is left to tell
 	}
+	if fm != nil && err == nil && !ended && opts.Quit != nil && !fm.opts.Attached {
+		opts.Quit(Quit{SessionID: fm.sessionID, Named: fm.opts.SessionTitle != "" && !fm.titleAuto, Worktree: fm.opts.InWorktree})
+	}
 	return err
 }
 

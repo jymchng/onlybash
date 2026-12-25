@@ -96,6 +96,7 @@ func (s *sessionTrees) Enter(ctx context.Context, name, path string, confirm fun
 	if in != nil { // it goes back to where it came from first
 		wt.From, wt.SettingsDir = in.From, in.SettingsDir
 	}
+	var notes []string
 	if path == "" {
 		if inside {
 			return nil, errors.New("you are in a worktree already: leave it with exit_worktree, or name another one with path")
@@ -106,11 +107,12 @@ func (s *sessionTrees) Enter(ctx context.Context, name, path string, confirm fun
 		if !treeNameRE.MatchString(name) {
 			return nil, errs.Errorf("invalid worktree name %q: use letters, digits, '.', '_' and '-'", name)
 		}
-		t, err := s.e.makeWorktree(ctx, s.task, s.session, from, name, trees.Options{Branch: "worktree-" + name, Reuse: true}, s.emit)
+		t, err := s.e.makeWorktree(ctx, s.task, s.session, from, name, trees.Options{Branch: "worktree-" + name, Reuse: true, Fresh: true}, s.emit)
 		if err != nil {
 			return nil, err
 		}
 		wt.Path, wt.Dir, wt.Branch, wt.Base, wt.Made, wt.Hooked = t.Path, t.Dir, t.Branch, t.Base, true, t.hooked
+		notes = t.notes
 	} else {
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(from, path)
@@ -141,7 +143,7 @@ func (s *sessionTrees) Enter(ctx context.Context, name, path string, confirm fun
 	if wt.Branch != "" {
 		on = ", on the branch " + wt.Branch
 	}
-	to.Note = "The conversation works in the worktree " + wt.Path + on + ". Commands run there from now on. Files that git ignores, such as installed dependencies, are not in it."
+	to.Note = strings.Join(append(notes, ""), " ") + "The conversation works in the worktree " + wt.Path + on + ". Commands run there from now on. Files that git ignores, such as installed dependencies, are not in it."
 	return to, nil
 }
 
