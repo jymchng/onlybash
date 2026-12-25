@@ -73,7 +73,8 @@ func runSandbox(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ex, err := server.ConfinedExecutor(ctx, &st, sandbox.Policy{Workspace: wd, Network: cfg.SandboxNet, Inherit: true, SecretEnv: cfg.SecretEnv()}, nil, cfg.DataDir, sandbox.NewProber(sandbox.HelperCommand()))
+	hosts := server.SandboxHosts(&st, cfg.SandboxNet)
+	ex, err := server.ConfinedExecutor(ctx, &st, sandbox.Policy{Workspace: wd, Network: cfg.SandboxNet && hosts == nil, Hosts: hosts, Inherit: true, SecretEnv: cfg.SecretEnv()}, nil, cfg.DataDir, sandbox.NewProber(sandbox.HelperCommand()))
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -104,7 +105,8 @@ func trySandbox(ctx context.Context, st *config.Settings) error {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	dataDir := firstNonEmptyStr(os.Getenv("ONLYBASH_DATA_DIR"), st.DataDir, config.Home())
-	ex, err := server.ConfinedExecutor(ctx, st.Sandbox, sandbox.Policy{Workspace: dir, Network: st.SandboxNetworkOn()}, nil, dataDir, sandbox.NewProber(sandbox.HelperCommand()))
+	hosts := server.SandboxHosts(st.Sandbox, st.SandboxNetworkOn())
+	ex, err := server.ConfinedExecutor(ctx, st.Sandbox, sandbox.Policy{Workspace: dir, Network: st.SandboxNetworkOn() && hosts == nil, Hosts: hosts}, nil, dataDir, sandbox.NewProber(sandbox.HelperCommand()))
 	if err != nil {
 		return err
 	}

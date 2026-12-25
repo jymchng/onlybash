@@ -279,6 +279,7 @@ func (s *SandboxSettings) looserThan(want *SandboxSettings) bool {
 		off(s.AllowUnsandboxed) && want.AllowUnsandboxed != nil && *want.AllowUnsandboxed ||
 		!s.AutoAllowed() && want.AutoAllow != nil && *want.AutoAllow ||
 		s.HidesLogins() && !want.HidesLogins() ||
+		slices.ContainsFunc(want.Network.AllowedDomains, func(h string) bool { return !slices.Contains(s.Network.AllowedDomains, h) }) ||
 		slices.ContainsFunc(want.Filesystem.AllowRead, func(p string) bool { return !slices.Contains(s.Filesystem.AllowRead, p) }) ||
 		slices.ContainsFunc(want.Filesystem.AllowWrite, func(p string) bool { return !slices.Contains(s.Filesystem.AllowWrite, p) })
 }
@@ -310,6 +311,8 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 		out.Filesystem.DenyWrite = appendNew(slices.Clone(f.Filesystem.DenyWrite), s.Filesystem.DenyWrite...)
 		out.Filesystem.DenyRead = appendNew(slices.Clone(f.Filesystem.DenyRead), s.Filesystem.DenyRead...)
 		out.opens(f, s)
+		out.Network.AllowedDomains = appendNew(slices.Clone(f.Network.AllowedDomains), s.Network.AllowedDomains...)
+		out.Network.DeniedDomains = appendNew(slices.Clone(f.Network.DeniedDomains), s.Network.DeniedDomains...)
 		return &out
 	}
 	out := *s
@@ -329,6 +332,7 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 	}
 	out.Filesystem.DenyWrite = appendNew(slices.Clone(s.Filesystem.DenyWrite), f.Filesystem.DenyWrite...)
 	out.Filesystem.DenyRead = appendNew(slices.Clone(s.Filesystem.DenyRead), f.Filesystem.DenyRead...)
+	out.Network.DeniedDomains = appendNew(slices.Clone(s.Network.DeniedDomains), f.Network.DeniedDomains...)
 	if f.Credentials.Preset == presetStandard {
 		out.Credentials.Preset = presetStandard
 	}

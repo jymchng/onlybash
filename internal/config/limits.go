@@ -113,6 +113,15 @@ func (s *SandboxSettings) fit() (not []string) {
 		}
 		*list = keep
 	}
+	for _, list := range []*[]string{&s.Network.AllowedDomains, &s.Network.DeniedDomains} {
+		*list = slices.DeleteFunc(*list, func(e string) bool {
+			_, _, _, ok := hostEntry(e)
+			if !ok {
+				not = append(not, "sandbox.network "+e)
+			}
+			return !ok
+		})
+	}
 	return not
 }
 
@@ -153,7 +162,7 @@ func Limits(files bool, sources []string) (out []string) {
 			case strings.HasPrefix(k, "sandbox.credentials."):
 				advice = "Name files in sandbox.filesystem.denyRead; variables that hold a secret are taken out by themselves"
 			case strings.HasPrefix(k, "sandbox."):
-				advice = "Sandboxed commands have no network unless sandboxNetwork is true; paths are absolute or start with ~/"
+				advice = "Hosts go in sandbox.network.allowedDomains, as example.com or *.example.com; paths are absolute or start with ~/"
 			case strings.HasSuffix(k, "axEffortLevel"):
 				advice = "It is one of " + strings.Join(EffortLevels, ", ")
 			case strings.HasSuffix(k, "]"):

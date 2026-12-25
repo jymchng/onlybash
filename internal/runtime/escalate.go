@@ -21,6 +21,8 @@ import (
 type SandboxInfo struct {
 	Mode    string
 	Network bool
+	// Hosts: the network is not on as a whole, but hosts can be allowed.
+	Hosts bool
 	// Writable are folders commands may write besides the workspace and /tmp.
 	Writable []string
 	// ReadOnlyRepo is the repository the workspace is a subfolder of, when
@@ -63,6 +65,9 @@ func addUnsandboxedSchema(props map[string]any, s *SandboxInfo) {
 	network := "have no network access"
 	if s.Network {
 		network = "may use the network"
+	}
+	if s.Hosts {
+		network = "connect only to hosts the user allows, by HTTP and HTTPS"
 	}
 	if s.LoginsHidden {
 		network += ", and do not see logins such as ~/.ssh and ~/.aws"
@@ -231,6 +236,12 @@ func (e *EngineImpl) permitCommand(ctx context.Context, cfg *Config, command str
 // when it failed inside, that the sandbox may be the cause. likely_denied is
 // a guess for the model to weigh; nothing acts on it.
 func noteSandbox(cfg *Config, r *toolResult, unsandboxed, readOnly bool) {
+	if cfg.Sandbox != nil && len(r.hosts) > 0 {
+		if r.Data == nil {
+			r.Data = map[string]any{}
+		}
+		r.Data["hosts_refused"] = map[string]any{"hosts": r.hosts, "note": refusedHostsNote}
+	}
 	if cfg.Sandbox == nil || r.Data == nil || r.Data["error"] != nil {
 		return
 	}
@@ -258,6 +269,12 @@ func noteSandbox(cfg *Config, r *toolResult, unsandboxed, readOnly bool) {
 	}
 	r.Data["sandbox"] = note
 }
+
+// refusedHostsNote goes with the hosts a command was not let connect to.
+const refusedHostsNote = "The sandbox does not let commands connect to these hosts, because the user has not allowed them. " +
+	"Do not look for another way there. Go on without it or end your turn and say what you need it for: " +
+	"a user who is there is then asked. Otherwise they can add the host to sandbox.network.allowedDomains in " +
+	"their own OnlyBash settings.json."
 
 // exitSIGSYS is the shell's exit code for a command killed by SIGSYS.
 const exitSIGSYS = 128 + 31

@@ -27,6 +27,9 @@ import (
 // actionAutoBlock is runtime.ActionAutoBlock.
 const actionAutoBlock = "auto_mode_block"
 
+// toolNetwork is runtime.ToolNetwork: the block is about a host.
+const toolNetwork = "network"
+
 const cannotApprove = "This row can't be approved here"
 
 // autoBlocksMsg brings a session's blocked actions, for the dialog or, with
@@ -43,6 +46,7 @@ type autoBlocksMsg struct {
 type blocksApprovedMsg struct {
 	session  string
 	approved int
+	hosts    []string // of approved, those about a host
 	retry    []string
 	always   bool
 	err      error
@@ -84,6 +88,9 @@ func (m *model) applyAutoBlocks(msg autoBlocksMsg) {
 		b := msg.blocks[0]
 		if b.Approvable && b.At.After(m.started) && len(commandLines(b.Detail, m.contentWidth()-6)) <= 8 {
 			m.stopped = &b
+			if b.Tool == toolNetwork {
+				m.toast = "" // it says the same
+			}
 		}
 	}
 }
@@ -103,6 +110,9 @@ func (m *model) approveBlocks(blocks, retry []core.AutoBlock, always bool) tea.C
 				continue
 			}
 			out.approved++
+			if b.Tool == toolNetwork {
+				out.hosts = append(out.hosts, b.Detail)
+			}
 			if slices.ContainsFunc(retry, func(r core.AutoBlock) bool { return r.ID == b.ID }) {
 				out.retry = append(out.retry, b.Detail)
 			}
@@ -127,6 +137,16 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 	if msg.always {
 		note = "Allowed the blocked command for this session"
 	}
+	hosts := strings.Join(msg.hosts, ", ")
+	if hosts != "" {
+		note = "Commands may connect to " + hosts + " in this session"
+		if msg.always {
+			note = "Commands may always connect to " + hosts
+		}
+		if more := msg.approved - len(msg.hosts); more > 0 {
+			note += fmt.Sprintf(" · approved %s for one retry", plural(more, "blocked command", "blocked commands"))
+		}
+	}
 	if len(msg.retry) > 0 && m.running {
 		note += " · send a message when OnlyBash has finished to let it retry"
 	}
@@ -138,7 +158,14 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 	if msg.always {
 		many = "for the rest of this session"
 	}
-	text := fmt.Sprintf("I allowed what auto mode had blocked, %s and exactly as written. Retry it if it is still needed:\n\n%s", many, strings.Join(msg.retry, "\n\n"))
+	commands := slices.DeleteFunc(slices.Clone(msg.retry), func(d string) bool { return slices.Contains(msg.hosts, d) })
+	text := fmt.Sprintf("I allowed what auto mode had blocked, %s and exactly as written. Retry it if it is still needed:\n\n%s", many, strings.Join(commands, "\n\n"))
+	if len(commands) == 0 {
+		text = ""
+	}
+	if hosts != "" {
+		text = strings.TrimSpace(fmt.Sprintf("Commands in the sandbox may connect to %s now. Run again what needs it.\n\n%s", hosts, text))
+	}
 	m.history = append(m.history, RenderUserTurn(&m.opts, wrapPrompt(text, flowWidth)))
 	m.startTurn()
 	return m.submit(text)
@@ -167,11 +194,15 @@ func (m *model) stoppedNote(width int) []string {
 	if m.stopped == nil || m.running {
 		return nil
 	}
-	out := []string{"  " + m.styles.yellow.Render("Blocked by auto mode")}
+	title, keys := "Blocked by auto mode", "ctrl+x o to allow it once · ctrl+x y to always allow it in this session"
+	if m.stopped.Tool == toolNetwork {
+		title, keys = "The sandbox refused a connection to", "ctrl+x o to allow it in this session · ctrl+x y to always allow it"
+	}
+	out := []string{"  " + m.styles.yellow.Render(title)}
 	for _, l := range commandLines(m.stopped.Detail, width-6) {
 		out = append(out, "    "+l)
 	}
-	return append(out, "  "+m.styles.dim.Render("ctrl+x o to allow it once · ctrl+x y to always allow it in this session"))
+	return append(out, "  "+m.styles.dim.Render(keys))
 }
 
 // The question's time limit.
@@ -352,6 +383,9 @@ func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool
 		line("  " + st.dim.Render(l))
 	}
 	keys := "r to approve and retry · enter to approve for later · "
+	if r.auto != nil && r.auto.Tool == toolNetwork {
+		keys = "r to allow it in this session and retry · enter to allow it for later · "
+	}
 	if blockedRule(r) != "" {
 		keys += "a to add an allow rule · "
 	}

@@ -50,6 +50,9 @@ type Confinement struct {
 	Backend    string
 	ProtectGit string
 	Network    bool
+	// Hosts, with Network off, lets commands connect through a proxy to
+	// what it allows. Nil: to nothing.
+	Hosts Hosts
 
 	Workspace  string
 	ExtraDirs  []string // --add-dir, permissions.additionalDirectories
@@ -73,6 +76,7 @@ type Confinement struct {
 type Plan struct {
 	Backend   string `json:"backend"`
 	Network   bool   `json:"network"`
+	Proxy     bool   `json:"proxy,omitempty"` // see Confinement.Hosts
 	Workspace string `json:"workspace"`
 	// Rules are sorted, so a folder comes before what it contains.
 	Rules []Rule `json:"rules"`
@@ -161,7 +165,7 @@ func (c Confinement) Plan() (*Plan, error) {
 	if err := b.addDenied(); err != nil {
 		return nil, err
 	}
-	p := &Plan{Backend: c.Backend, Network: c.Network, Siblings: b.siblings}
+	p := &Plan{Backend: c.Backend, Network: c.Network, Proxy: c.Hosts != nil && !c.Network && c.Backend != BackendLandlock, Siblings: b.siblings}
 	if p.Workspace, _, _, err = realPath(c.Workspace); err != nil {
 		return nil, err
 	}
