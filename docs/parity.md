@@ -191,7 +191,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` |
 | importing servers from Claude Desktop, `mcp serve` | missing | card 406 |
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
-| `purge` | missing | `onlybash cleanup` deletes by age; P24 |
+| `purge` | partly | `onlybash purge PATH`, with `--dry-run`, `--yes` and `--interactive`; no `--all` and no list to pick a project from; see [Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project) |
 | `respawn` | same | sessions run in the daemon: a new binary needs `onlybash restart` first (`cmd/onlybash/cli_respawn.go`) |
 | `setup-token` | not for OnlyBash | a token of Anthropic's subscription |
 | `stop` | partly | without an id it stops the daemon |

@@ -551,6 +551,20 @@ earlier goes), `sessions`, the conversations that are as old (`session_id`,
 `name`, `last_used`, and `kept`, the reason, for one that stays), and `prompts`,
 the number of typed prompts that leave the input history.
 
+## Purge
+
+Only the per-user daemon has these. `GET /v1/purge?path=/abs/folder` lists what is
+kept about a project and deletes nothing: `path` (links resolved), `items` (`id`,
+`kind`: `conversation`, `memory`, `prompts`, `trust` or `hooks`, `what`, `dir`,
+`last_used`, and `problem` for one that cannot be deleted), `running` (the sessions
+that work or are open; `problem` says how) and `stays` (sentences about what is not
+deleted). `POST /v1/purge` with `{"path":…,"items":["ses_…",…]}` deletes the items
+named, as far as they are still in the list, and answers with these; `problem` is
+why one stays. While something is `running` it deletes nothing and answers 409; so do both for `/`, a
+folder above the home folder and OnlyBash's own. A `POST` from a command, hook or MCP
+server that the daemon started gets 422 (seen on Linux). See
+[Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project).
+
 ## Spending
 
 `GET /v1/spending?days=7` is what every conversation spent in the last days (1 to

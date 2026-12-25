@@ -396,6 +396,71 @@ func (s *Server) getCleanup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.cleanup(r.Context()))
 }
 
+// PurgeRefused says why nothing of a project is deleted or listed: 409.
+type PurgeRefused string
+
+func (e PurgeRefused) Error() string { return string(e) }
+
+// SetPurge installs what lists, and with items deletes, what is kept about one
+// project.
+func (s *Server) SetPurge(fn func(ctx context.Context, path string, items []string) (*core.PurgePlan, error)) {
+	s.purge = fn
+}
+
+// getPurge is GET /v1/purge?path=: what `onlybash purge` would delete. It
+// deletes nothing.
+func (s *Server) getPurge(w http.ResponseWriter, r *http.Request) {
+	s.answerPurge(w, r, r.URL.Query().Get("path"), nil)
+}
+
+// postPurge is POST /v1/purge: it deletes the items of the plan that the
+// request names, and nothing else.
+func (s *Server) postPurge(w http.ResponseWriter, r *http.Request) {
+	if s.refuseWhileDraining(w, r) {
+		return
+	}
+	if s.notAPerson != nil {
+		if why := s.notAPerson(r); why != "" {
+			respondError(w, r, errUnprocessable("nothing is deleted: only you can do that, from a terminal or a script of your own, and "+why))
+			return
+		}
+	}
+	var in struct {
+		Path  string   `json:"path"`
+		Items []string `json:"items"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		respondError(w, r, err)
+		return
+	}
+	if len(in.Items) == 0 {
+		respondError(w, r, errBadRequest("items: name what to delete, from GET /v1/purge"))
+		return
+	}
+	s.answerPurge(w, r, in.Path, in.Items)
+}
+
+func (s *Server) answerPurge(w http.ResponseWriter, r *http.Request, path string, items []string) {
+	if s.purge == nil {
+		respondError(w, r, errNotFound("purge"))
+		return
+	}
+	if !filepath.IsAbs(path) {
+		respondError(w, r, errBadRequest("path must be absolute"))
+		return
+	}
+	plan, err := s.purge(r.Context(), path, items)
+	var no PurgeRefused
+	if errors.As(err, &no) {
+		err = errConflict(string(no))
+	}
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, plan)
+}
+
 func (s *Server) anyActive(tasks []*core.Task) bool {
 	for _, t := range tasks {
 		if s.TaskActive != nil && s.TaskActive(t.ID) {
