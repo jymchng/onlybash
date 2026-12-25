@@ -1603,6 +1603,9 @@ func agentModel(cfg *Config) string {
 	if cfg.Agent == nil {
 		return ""
 	}
+	if cfg.PlanModel != "" && effectiveMode(cfg) == core.PermPlan {
+		return cfg.PlanModel
+	}
 	return cfg.Agent.Model
 }
 

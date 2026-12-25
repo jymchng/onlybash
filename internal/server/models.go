@@ -217,7 +217,8 @@ func (p *providerSet) entry(ctx context.Context, cfg *config.Config, name string
 	if len(e.Models) == 0 && len(ps.Models) > 0 {
 		e.Models, e.Source = append([]string(nil), ps.Models...), "settings"
 	}
-	if e.DefaultModel != "" && !contains(e.Models, e.DefaultModel) {
+	alias := model.AliasFamily(e.DefaultModel, false) != "" || strings.EqualFold(e.DefaultModel, defaultAlias)
+	if e.DefaultModel != "" && !contains(e.Models, e.DefaultModel) && (!alias || len(e.Models) == 0) {
 		e.Models = append([]string{e.DefaultModel}, e.Models...)
 	}
 	if found {
@@ -292,25 +293,37 @@ func (p *providerSet) pricing(ctx context.Context, provider, modelID string) mod
 	if pr, ok := cfg.PricingFor(provider, modelID); ok {
 		return pr
 	}
+	if m := p.info(ctx, cfg, provider, modelID); m.Pricing != nil {
+		return *m.Pricing
+	}
+	return model.Pricing{}
+}
+
+// info is what the provider's list says about a model, empty when it says
+// nothing. A name without a date is also the dated model.
+func (p *providerSet) info(ctx context.Context, cfg *config.Config, provider, modelID string) (found model.ModelInfo) {
 	key, ps, ok := cfg.LookupProvider(firstNonEmpty(provider, cfg.Provider))
 	if !ok || !ps.Discover() || !cfg.Configured(key) {
-		return model.Pricing{}
+		return found
 	}
 	pc, err := cfg.ProviderConfigFor(key, "")
 	if err != nil {
-		return model.Pricing{}
+		return found
 	}
 	if _, err := p.list(ctx, key, pc); err != nil {
-		return model.Pricing{}
+		return found
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, m := range p.lists[key].infos {
-		if m.ID == modelID && m.Pricing != nil {
-			return *m.Pricing
+		if m.ID == modelID {
+			return m
+		}
+		if date, ok := strings.CutPrefix(m.ID, modelID+"-20"); ok && len(date) == 6 && strings.Trim(date, "0123456789") == "" {
+			found = m
 		}
 	}
-	return model.Pricing{}
+	return found
 }
 
 //go:noinline
@@ -399,7 +412,9 @@ func (p *providerSet) defaultModelIn(ctx context.Context, provider string, st *c
 	if !ok {
 		return "", errors.New(cfg.ProviderProblem(provider))
 	}
-	allowed := func(id string) bool { return id != "" && len(st.AllowedModels([]string{id})) > 0 }
+	allowed := func(id string) bool {
+		return id != "" && !strings.EqualFold(id, defaultAlias) && len(st.AllowedModels([]string{p.unaliased(ctx, cfg, provider, id, false)})) > 0
+	}
 	if key == cfg.Provider && allowed(cfg.Model) {
 		return cfg.Model, nil
 	}
@@ -431,19 +446,16 @@ func (p *providerSet) defaultModelIn(ctx context.Context, provider string, st *c
 }
 
 // contextWindow is a model's context window in tokens, as the provider's list
-// has it; 0 when it does not say or was not asked yet.
-func (p *providerSet) contextWindow(provider, modelID string) int {
+// has it; 0 when it does not say.
+func (p *providerSet) contextWindow(ctx context.Context, provider, modelID string) int {
 	if p == nil {
 		return 0
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	for _, m := range p.lists[provider].infos {
-		if m.ID == modelID {
-			return m.ContextLength
-		}
+	cfg := p.config()
+	if cfg == nil {
+		return 0
 	}
-	return 0
+	return config.KnownWindow(p.info(ctx, cfg, provider, modelID).ContextLength)
 }
 
 // pricingFor prices an agent's model (see providerSet.pricing).
@@ -485,6 +497,48 @@ func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, mod
 		}
 		return &usd
 	}
+}
+
+// defaultAlias stands for the model of a new conversation.
+const defaultAlias = "default"
+
+// unaliased is the model that an alias (opus, best, opusplan) stands for: the
+// newest of its family that provider lists. Anything else, and an alias for
+// which the provider lists none, comes back as it is.
+func (p *providerSet) unaliased(ctx context.Context, cfg *config.Config, provider, name string, plan bool) string {
+	family := model.AliasFamily(name, plan)
+	if family == "" {
+		return name
+	}
+	for _, want := range []string{name, family} { // a model may be called best
+		if id := p.offered(ctx, cfg, provider, want); id != "" {
+			return id
+		}
+	}
+	return name
+}
+
+// runModel is the model to ask when name is chosen on provider: the default
+// without a name, and what an alias stands for. plan is another one for plan
+// mode, or "".
+func (s *Server) runModel(ctx context.Context, provider, name string, st *config.Settings) (id, plan string) {
+	cfg := s.settings()
+	if s.providers == nil || cfg == nil {
+		return name, ""
+	}
+	if st == nil {
+		st = cfg.Settings()
+	}
+	if name == "" || strings.EqualFold(name, defaultAlias) {
+		name, _ = s.providers.defaultModelIn(ctx, provider, st)
+	}
+	id = s.providers.unaliased(ctx, cfg, provider, name, false)
+	if strings.EqualFold(name, model.PlanAlias) && id != name {
+		if to := s.providers.unaliased(ctx, cfg, provider, name, true); to != id && len(st.AllowedModels([]string{to})) > 0 && !strings.EqualFold(to, name) {
+			plan = to
+		}
+	}
+	return id, plan
 }
 
 // allowedModel puts a model that the settings allow in the place of one they

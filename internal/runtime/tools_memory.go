@@ -55,7 +55,7 @@ func ProjectInstructions(ctx context.Context, dir string, sources []string, inde
 	}
 	cfg := &Config{
 		MemoryFiles: files, MemoryImports: config.InstructionImports(dir), Workspace: dir,
-		MemoryIndex: index, AutoMemory: notes, AutoCompactTokens: config.AutoCompactThreshold(),
+		MemoryIndex: index, AutoMemory: notes, AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(), 0),
 		Rules: &PermissionRules{Ask: p.Ask, Deny: p.Deny},
 	}
 	loaded := loadInstructions(ctx, cfg)

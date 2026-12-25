@@ -497,11 +497,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		a.Model = m
 		agent = &a
 	}
-	if agent.Model == "" && s.providers != nil {
-		a := *agent
-		a.Model = s.providers.DefaultModel(ctx, agent.Provider)
-		agent = &a
-	}
+	named := *agent
+	st, _ := config.ModelSettings(settingsDir(task), taskFlag(task)) // allowedModel deals with the error
+	var planModel string
+	named.Model, planModel = s.runModel(ctx, agent.Provider, agent.Model, st)
+	agent = &named
 	if agent, err = e.allowedModel(ctx, task, session, agent, depth); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -753,7 +753,15 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if task.Metadata[promptsKey] == "none" && !cfg.NoPrompts {
 		refusePrompts(&cfg, "--permission-prompts none refuses")
 	}
-	cfg.ContextWindow = s.providers.contextWindow(agent.Provider, agent.Model)
+	cfg.ContextWindow = s.providers.contextWindow(ctx, agent.Provider, agent.Model)
+	if planModel != "" && agent.Model == named.Model { // no skill or restriction put another in its place
+		cfg.PlanModel = planModel
+		// One threshold for both, as the conversation goes from one to the other.
+		if w := s.providers.contextWindow(ctx, agent.Provider, planModel); w > 0 && (cfg.ContextWindow == 0 || w < cfg.ContextWindow) {
+			cfg.ContextWindow = w
+		}
+	}
+	cfg.AutoCompactTokens = config.CompactAt(cfg.AutoCompactTokens, cfg.ContextWindow)
 	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
@@ -1384,9 +1392,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		return nil, err
 	}
 	modelName, providerName := effectiveModel(session, agent)
-	if modelName == "" && s.providers != nil {
-		modelName = s.providers.DefaultModel(ctx, providerName)
-	}
+	modelName, _ = s.runModel(ctx, providerName, modelName, nil)
 	provider, err := s.providerFor(providerName)
 	if err != nil {
 		return nil, err
@@ -1421,7 +1427,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Part:              in.Part,
 		At:                at,
 		KeepTokens:        config.CompactKeepTokens(flag),
-		AutoCompactTokens: config.AutoCompactThreshold(flag),
+		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},
 	})
 	if err != nil {
@@ -1448,9 +1454,7 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 		return nil, err
 	}
 	modelName, providerName := effectiveModel(session, agent)
-	if modelName == "" && s.providers != nil {
-		modelName = s.providers.DefaultModel(ctx, providerName)
-	}
+	modelName, _ = s.runModel(ctx, providerName, modelName, nil)
 	provider, err := s.providerFor(providerName)
 	if err != nil {
 		return nil, err

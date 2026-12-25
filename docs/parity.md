@@ -40,7 +40,7 @@ Cards and the names P11 to P39 are explained under
 | --- | --- | --- |
 | `/add-dir` | same | `internal/tui/extra_cmds.go` |
 | `/agents` | missing | Claude Code prints only a reminder; the hub is `←` or `onlybash agents` |
-| `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for a fixed 400,000 tokens, not one tuned to the model ([Slash commands](tui.md#slash-commands)) |
+| `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for 400,000 tokens for every model, or the model's window if that is smaller; it starts 33,000 before, at 367,000 and 967,000 as in Claude Code; one size for all models ([Slash commands](tui.md#slash-commands)) |
 | `/background`, `/bg` | same | with a prompt too (`internal/tui/session_stop.go`) |
 | `/batch` | missing | P19 |
 | `/branch` | same | `internal/tui/session_cmds.go` |
@@ -136,7 +136,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--system-prompt-snapshot`, `--exclude-dynamic-system-prompt-sections` | missing | |
 | `--allowedTools`, `--disallowedTools` | same | a rule that can match nothing is named (`TestCLIDeadRules`) |
 | `--allow-dangerously-skip-permissions`, `--dangerously-skip-permissions`, `--permission-mode` | same | an unknown mode is refused (run) |
-| `--autocompact` | partly | the managed settings go before it; `auto` is a fixed 400,000 tokens; less than 100,000 is accepted |
+| `--autocompact` | partly | the managed settings go before it; `auto` is 400,000 tokens, or the model's window if that is smaller; less than 100,000 is accepted |
 | `--ax-screen-reader` | same | [Screen reader mode](tui.md#screen-reader-mode) |
 | `--bare` | same | |
 | `--betas` | same | goes to Anthropic-style APIs only (`internal/model/betas_test.go`) |
@@ -156,7 +156,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--max-budget-usd` | partly | works with a known price; without one a warning says that it cannot (run) |
 | `--max-turns` | same | |
 | `--mcp-config`, `--strict-mcp-config` | same | |
-| `--model` | partly | any provider's model; one that `availableModels` leaves out is replaced and that is said (run); `opus`, `sonnet` and the like are sent as they are; P25 |
+| `--model` | partly | any provider's model; one that `availableModels` leaves out is replaced and that is said (run); the aliases, but not `[1m]` behind them ([Short names](configuration.md#short-names-opus-best-opusplan)) |
 | `--permission-prompt-tool` | same | |
 | `--permission-prompts` | same | `internal/server/run_flags_test.go` |
 | `--plugin-dir` | partly | a folder; no `.zip` |
@@ -323,7 +323,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY`, `_AUTH_TOKEN`, `_BASE_URL`, `_CUSTOM_HEADERS`, `_BETAS`, `_MODEL`; proxies and certificates; `API_TIMEOUT_MS`; `BASH_*`; `MCP_TIMEOUT`, `MCP_TOOL_TIMEOUT`, `MAX_MCP_OUTPUT_TOKENS`; prompt caching and compaction | same | [env-vars.md](env-vars.md) |
 | `CLAUDE_CODE_…` | on purpose | read as `ONLYBASH_…`, so that they do not leak from a Claude Code that starts OnlyBash |
-| `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `…_SONNET_…`, `…_OPUS_…`, `…_FABLE_…` | partly | for `model:` in agent and skill files, with the anthropic provider; without them the newest of the family in the provider's list; `--model haiku` is sent as it is |
+| `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `…_SONNET_…`, `…_OPUS_…`, `…_FABLE_…` | same | with the anthropic provider; without them the newest of the family in the provider's list (`internal/server/model_alias_test.go`) |
+| `CLAUDE_CODE_DISABLE_1M_CONTEXT` | same | `ONLYBASH_DISABLE_1M_CONTEXT`; a model that sends no window in the list is not known to have one |
 | `ANTHROPIC_SMALL_FAST_MODEL` | missing | no separate small model |
 | `MAX_THINKING_TOKENS`, `ENABLE_TOOL_SEARCH`, `MAX_STRUCTURED_OUTPUT_RETRIES` | missing | the effort level and `toolLoading` stand for the first two |
 | Bedrock, Vertex, Foundry | not for OnlyBash | a gateway is a provider in the settings |
@@ -478,7 +479,6 @@ What each card asks for is with the maintainers; this is the order.
 | --- | --- |
 | P22 | workflows |
 | P23 | `/ide` and `--ide` |
-| P25 | Claude's models as Anthropic lists them: context window, `opus` and `sonnet` in `--model`, `opusplan` |
 | P27 | the subagents Explore and Plan, effort for each |
 | P28 | skills of folders below load by themselves |
 | P29 | pictures that are too large are made smaller |
