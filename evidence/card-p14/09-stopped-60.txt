@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/run-1/…
+
+● Summarized conversation
+  ⎿  The person asked for a long list and got it.
+
+❯ Now the tests
+
+● Hello from the stand-in. You said: Now the tests
+
+❯ /rewind 4
+  ⎿  Summarized the conversation up to this prompt · 1.1k →
+     200 tokens. /rewind undo brings the messages back.
+
+❯ /rewind 2
+  ⎿  stopped; the conversation is as it was
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
