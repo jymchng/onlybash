@@ -246,8 +246,8 @@ func (m *model) fetchMCP(show, startup bool, fetch func(*client.Client, context.
 func skillCommands(list []skills.Skill) []slashCommand {
 	var out []slashCommand
 	for _, s := range list {
-		if !s.UserInvocable || !s.Enabled() {
-			continue
+		if !s.UserInvocable || !s.Enabled() || s.Scope == skills.ScopeBundled && hasCommand(slashCommands, "/"+s.Name) {
+			continue // /statusline and /doctor of the terminal start theirs
 		}
 		desc := strings.Join(strings.Fields(s.Description), " ")
 		c := slashCommand{Name: "/" + s.Name, Description: desc + " (" + string(s.Scope) + ")", Skill: true, Hint: s.ArgumentHint}

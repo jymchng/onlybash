@@ -53,12 +53,12 @@ Cards and the names P11 to P39 are explained under
 | `/color` | same | `slash.go` |
 | `/compact` | same | with instructions |
 | `/config`, `/settings` | partly | `key=value` for every setting, in the user's file (`internal/tui/config_set.go`); the sheet shows the settings and changes editor mode and output style; not with `-p` |
-| `/context` | partly | the parts and what they cost; no suggestions, no `all` |
+| `/context` | same | `internal/tui/context_advice_test.go` |
 | `/copy` | partly | the Nth reply; no choice between code blocks |
 | `/dataviz`, `/deep-research` | missing | a skill and a workflow of Claude Code; P19 |
 | `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`) |
 | `/diff` | partly | the uncommitted changes; not the turns' own edits, no comparison base |
-| `/doctor` | partly | checks and says what to do; does not repair, no `prompt-audit` |
+| `/doctor` | partly | `/doctor` checks without a model; `/doctor fix` has the agent repair, with a question for each change; no `prompt-audit` |
 | `/effort` | same | `status` and `auto` too; no `ultracode` (`internal/tui/effort.go`) |
 | `/exit`, `/quit` | same | |
 | `/export` | same | also Markdown and `--all`; keeps a file that exists ([Exporting](tui.md#exporting-a-conversation)) |
@@ -102,7 +102,7 @@ Cards and the names P11 to P39 are explained under
 | `/skills` | same | search, sort, switch |
 | `/stats` | same | the Stats page of `/usage` |
 | `/status` | same | |
-| `/statusline` | partly | takes a command; the model does not write one for you |
+| `/statusline` | same | in words, or a command (`internal/tui/context_advice_test.go`) |
 | `/stop` | partly | also in a session that is not in the background; not as a reply in the hub (`internal/tui/session_stop.go`) |
 | `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) |
 | `/ship`, `/steward` | missing | P19 |
@@ -488,7 +488,6 @@ What each card asks for is with the maintainers; this is the order.
 | P33 | the sandbox hides logins and asks about single hosts |
 | P34 | hooks that call an MCP tool or ask a model |
 | P35 | a suggested next prompt, a recap on return |
-| P36 | `/statusline` in words, `/context`, `/doctor` |
 | P37 | MCP: skills, WebSocket, importing servers, `mcp serve` |
 | P38 | the rest of the result of `-p` |
 | P39 | `/code-review` with `REVIEW.md`, nits, a stack |

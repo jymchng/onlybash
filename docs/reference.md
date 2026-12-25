@@ -286,12 +286,12 @@ note that nothing was run for it.
 | `/list-agents` (`/peers`) | This session, its subagents and your other sessions, which the agent can write to |
 | `/stats` | What this session used: the Stats tab of `/usage` |
 | `/debug [what is wrong]` | Turn on the debug log and let the model look for the cause |
-| `/doctor` | Run `onlybash doctor` and show its report |
+| `/doctor [fix]` | Run `onlybash doctor` and show its report. With `fix` the agent repairs what it can and asks before each change |
 | `/restart-daemon` | Restart the background daemon on this build |
 | `/color [name\|default]` | The prompt bar's colour for this session (red, blue, green, yellow, purple, orange, pink, cyan; none: random) |
 | `/changelog`, `/release-notes` | Releases with what each brought, and where your last update started; Enter reads one, typing searches |
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
-| `/statusline [command\|off]` | Show, set or remove the status line command (setting `statusLine`) |
+| `/statusline [what to show\|command\|delete]` | Have the agent write a status line, or set, show or remove its command (setting `statusLine`) |
 | `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto, custom:NAME); saved as `theme` in user settings |
 | `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts with the files their turns changed, or open the menu for prompt n: restore files, conversation or both, summarize from it or up to it |
 | `/rewind n conversation` | Drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
@@ -311,7 +311,7 @@ note that nothing was run for it.
 | `/fewer-permission-prompts` | Allow the harmless commands this project uses most; asks before it writes ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/update-config [request]` | Change a settings file in your own words; asks before it writes ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/init` | Ask the agent to write or improve the project's AGENTS.md |
-| `/context` | A grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages, and the files that instruction files imported |
+| `/context [all]` | What would help with the largest parts, and a grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages, and the files that instruction files imported. `all` lists every instruction file, MCP server and the largest tool results |
 | `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open, a bundled [skill](skills-and-mcp.md#skills): [Repeating a prompt](tui.md#repeating-a-prompt) |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
 | `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh. `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level, or with `status`, it says the level and where it comes from |

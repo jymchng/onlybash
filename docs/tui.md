@@ -18,7 +18,7 @@ With `-p`, the prompt argument comes first and piped text follows on a new line.
 `/btw <question>` and `/recap` are answered from a throwaway copy of the
 conversation with no tools; neither joins the conversation. `/branch`
 continues in a copy of the conversation and names the original to resume.
-`/statusline <command>` sets the status line: see [Status line](#status-line).
+`/statusline` has the agent write a status line, or sets a command: see [Status line](#status-line).
 The setting `fileSuggestion` lists the files after `@` with a command of yours: it gets
 `{"query": "src/ma"}` on stdin, in the project's folder, and prints one path a line; the
 first 15 are offered, in its order. It has five seconds, and one runs at a time.
@@ -28,7 +28,9 @@ first 15 are offered, in its order. It has five seconds, and one runs at a time.
 and, when already on, shows the latest plan the agent proposed. `/color`
 colours the prompt bar for this session. `/tasks` lists background shells
 and subagents. `/reload-skills` refetches skills. `/doctor` runs
-`onlybash doctor` and prints its report under the command.
+`onlybash doctor` and prints its report under the command, without a model. `/doctor fix`
+has the agent go through what it found: it shows each change and asks about it, one question
+for one change. Sign-ins, keys and restarts it leaves to you.
 `/changelog` (also `/release-notes`) lists the releases
 with what each brought, as Claude Code; see "Updating" in
 [configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json`,
@@ -83,7 +85,10 @@ shift+tab cycle and the rules as text; `/permissions allow|ask|deny <rule>`
 saves a rule to the project's `settings.local.json` (`--user` for user
 settings) and `remove` deletes one.
 `/context` draws the context in use against the autocompact threshold, by
-category (estimated from sizes, scaled to the provider's total).
+category (estimated from sizes, scaled to the provider's total). Below it says what would
+help when an instruction file, the tools of MCP servers or one tool result takes 5% or more, or when
+80% is in use. `/context all` lists every instruction file, the MCP servers and the ten largest tool results.
+The start and `/status` say it when the notes of auto memory are longer than the 8 KB that are read.
 `/effort LEVEL` sets the reasoning effort of the next turns and saves it for the
 model in use, so new sessions start with it. `/effort LEVEL --session` and
 `/effort max` are for this session only, `/effort auto` removes the saved level,
@@ -820,6 +825,11 @@ keys, set `"vimInsertModeRemaps": {"jj": "<Esc>"}` in your user settings. In the
 `statusLine.hideVimModeIndicator` hides the footer's text.
 
 ## Status line
+
+`/statusline show the branch and the cost` has the agent write a script to `~/.onlybash/statusline.sh` and set
+it in your settings: it shows both and asks first, and the line is there after its turn. Without words
+it follows your shell's prompt, or says what is set. What starts with a program or a path
+is taken as the command itself, so begin a wish with a word like "show". `/statusline delete` removes the line.
 
 `/statusline <command>` or the setting `statusLine` shows your command's output under the footer, with its lines (up to a
 third of the screen), colours and links. The command gets the session as JSON on stdin, with the names and types that Claude Code's

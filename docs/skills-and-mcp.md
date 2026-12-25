@@ -370,8 +370,9 @@ for `/code-review`.
 | `/run [what to do]` | Start the app, use it and say what happened |
 | `/fewer-permission-prompts` | Allow harmless commands and MCP tools that this project's last 50 conversations used more than once. OnlyBash makes the list, each rule for exactly the call that ran; the model picks those that only read. The rules go into `.onlybash/settings.local.json` |
 | `/update-config [request]` | Change a settings file as you say it in words |
+| `/statusline [what to show]`, `/doctor fix` | Write a [status line](tui.md#status-line); repair what `onlybash doctor` finds, with one question for each change |
 
-- The last two show the change and ask before they write. OnlyBash sees to it as
+- The last three rows show the change and ask before they write. OnlyBash sees to it as
   well: for that turn every command that may change something, every file edit
   and every MCP tool is asked about, whatever the mode and the allow rules, and
   the model can start no other agent. With `-p` nobody can answer, so nothing is written.
