@@ -1,12 +1,14 @@
 package hooks
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -76,23 +78,31 @@ func (r *Runner) envFile(j *job, req *Request) string {
 // conversation, "" for none. The code may set anything but what the checks of
 // commands rely on: the folder, the home folder and OnlyBash's own variables.
 func (r *Runner) SessionEnv() string {
-	files, err := os.ReadDir(r.EnvDir) // sorted by name
+	files, err := os.ReadDir(r.EnvDir)
 	if r.EnvDir == "" || err != nil || len(files) == 0 {
 		return ""
 	}
-	approved := map[string]bool{}
+	order := map[string]int{} // of the approved hooks: by event, then as they are configured
 	for i := range r.set.Sources {
 		src := &r.set.Sources[i]
 		for at := range src.Handlers {
 			if h := &src.Handlers[at]; src.Status == StatusApproved && h.State == "" {
-				approved[envPrefix(src, at, h)] = true
+				order[envPrefix(src, at, h)] = len(order) + 1
 			}
 		}
 	}
+	place := func(f os.DirEntry) (event string, at int) {
+		parts := strings.Split(strings.TrimSuffix(f.Name(), ".sh"), "-")
+		return parts[0], order[strings.Join(parts[:min(3, len(parts))], "-")]
+	}
+	slices.SortStableFunc(files, func(a, b os.DirEntry) int { // a hook's own files stay sorted by name
+		ae, an := place(a)
+		be, bn := place(b)
+		return cmp.Or(cmp.Compare(ae, be), cmp.Compare(an, bn))
+	})
 	var code strings.Builder
 	for _, f := range files {
-		parts := strings.Split(strings.TrimSuffix(f.Name(), ".sh"), "-")
-		if len(parts) < 3 || !approved[strings.Join(parts[:3], "-")] {
+		if _, at := place(f); at == 0 {
 			continue
 		}
 		text := readSome(filepath.Join(r.EnvDir, f.Name()), envMost-code.Len())
