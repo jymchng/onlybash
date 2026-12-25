@@ -227,6 +227,8 @@ type Settings struct {
 	// VimInsertModeRemaps are two-key sequences that leave vim's INSERT
 	// mode, such as {"jj": "<Esc>"}. A project file cannot set them.
 	VimInsertModeRemaps map[string]string `json:"vimInsertModeRemaps,omitempty"`
+	// Agent is the agent definition that conversations run as.
+	Agent string `json:"agent,omitempty"`
 	// OutputStyle names the style of the model's answers (output_styles.go).
 	OutputStyle string `json:"outputStyle,omitempty"`
 	// Language is the language the model answers in, whatever its name.
@@ -795,6 +797,7 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.Theme, o.Theme)
 	str(&s.EditorMode, o.EditorMode)
 	str(&s.OutputStyle, o.OutputStyle)
+	str(&s.Agent, o.Agent)
 	str(&s.Language, o.Language)
 	if o.Attribution != nil {
 		s.Attribution = o.Attribution

@@ -27,7 +27,7 @@ import (
 var claudeCodeOnlyKeys = map[string]bool{}
 
 func init() {
-	for _, k := range strings.Fields(`advisorModel agent agentPushNotifEnabled allowAllClaudeAiMcps
+	for _, k := range strings.Fields(`advisorModel agentPushNotifEnabled allowAllClaudeAiMcps
 	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins
 	allowedProviders 
 	alwaysThinkingEnabled askUserQuestionTimeout appendPlugins

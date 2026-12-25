@@ -36,7 +36,7 @@ var flagSamples = map[string]string{
 	"allowedMcpServers": `[]`, "deniedMcpServers": `[{"serverName":"mine"}]`, "maxEffortLevel": `"low"`,
 	"allowManagedMcpServersOnly": `true`, "allowManagedPermissionRulesOnly": `true`, "strictKnownMarketplaces": `[]`, "blockedMarketplaces": `[{"source":"skills-dir"}]`,
 	"skillOverrides": `{"deploy":"off"}`, "availableModels": `["small-*"]`, "fallbackModel": `["small-1"]`, "disableAllHooks": `true`,
-	"defaultSessionBudgetUsd": `2.5`, "outputStyle": `"Concise"`,
+	"defaultSessionBudgetUsd": `2.5`, "outputStyle": `"Concise"`, "agent": `"reviewer"`,
 	"language": `"Welsh"`, "attribution": `{"commit":"Made-With: x"}`, "includeCoAuthoredBy": `false`, "claudeMdExcludes": `["**/CLAUDE.md"]`, "claudeMd": `"rule"`,
 	"companyAnnouncements": `["hello"]`, "respectGitignore": `false`, "fileSuggestion": `{"type":"command","command":"ls"}`, "bashOutputMaxChars": `9000`,
 
@@ -100,6 +100,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	},
 	"defaultSessionBudgetUsd":    flagBudget,
 	"outputStyle":                func(dir string, f *Settings) any { s, _ := ActiveOutputStyle(dir, nil, f); return s.Name },
+	"agent":                      func(dir string, f *Settings) any { n, _ := MainAgent(dir, nil, f); return n },
 	"language":                   func(dir string, f *Settings) any { return WritingInstructions(dir, false, f) },
 	"attribution":                func(dir string, f *Settings) any { return WritingInstructions(dir, false, f) },
 	"includeCoAuthoredBy":        func(dir string, f *Settings) any { return WritingInstructions(dir, false, f) },

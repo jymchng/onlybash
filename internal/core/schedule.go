@@ -41,6 +41,10 @@ const MetaSchedule = "schedule_id"
 // MetaReminder marks the task of a reminder: its prompt is the model's own.
 const MetaReminder = "reminder"
 
+// MetaMainAgent is the metadata of a conversation's first task with the agent
+// definition that the conversation runs as (--agent, the setting agent).
+const MetaMainAgent = "main_agent"
+
 // Kinds of Schedule.Reminder.
 const (
 	ReminderSet  = "set"  // the model created it
