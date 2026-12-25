@@ -352,6 +352,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `exit_worktree` | `action*` (`keep`, `remove`) | Leave it, and keep or remove it |
 | `exit_plan_mode` | `plan*` | Present a plan for approval (plan mode) |
 | `skill` | `name*`, `file`, `args` | Load a skill's instructions or one of its files |
+| `lsp` | `operation*`, `path*`, `line`, `symbol` | Ask a [plugin's language server](plugins.md#language-servers) for definitions, references, types, callers and symbols; only when one is there and you trust the repository |
 | `web_search` | `query*`, `allowed_domains`, `blocked_domains` | Search the web ([web-tools.md](web-tools.md)) |
 | `web_fetch` | `url*`, `prompt*` | Fetch a page and answer a question about it |
 | `finish` | `answer*` | End the run with an answer (guided mode) |
