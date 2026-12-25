@@ -66,7 +66,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	var printResult, allowBypass, verbose bool
 	outputFormat, inputFormat := "text", "text"
 	var systemPromptFile, appendSystemPromptFile, agentsArg, autocompact string
-	var given runFlags
+	given := runFlags{prompts: "host"} // agents and attach define no such flag
 	var systemPrompt, appendSystemPrompt, fallbackModel, jsonSchema, newSessionID, effort string
 	var maxTurns int
 	var allowedTools, disallowedTools toolRuleList
