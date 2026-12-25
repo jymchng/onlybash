@@ -88,7 +88,8 @@ Its agents work in the conversation's permission mode, with its rules; a script 
 ## Watching and stopping
 
 `/workflows` lists the runs. Enter opens a run (its phases with their agents), a phase, and an agent with its prompt and result. The
-footer counts what runs.
+footer counts what runs. It says `Large workflow` for a run of more than 25 agents (with a `workflowSizeGuideline`, of more than that aims
+for), or one that is likely to take more than 1.5 million tokens. That is a hint and stops nothing; with ultracode on it is not shown.
 
 | Key | |
 |---|---|
