@@ -1,6 +1,9 @@
 package tui
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,15 +49,49 @@ func withPicker(t *testing.T, m model, choose string) model {
 	return update(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(choose)})
 }
 
+// askingServer has every question asked, as a server does whose hooks allow
+// nothing.
+func askingServer(t *testing.T) *client.Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Question  string
+			Confirmed bool
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		w.Header().Set("Content-Type", "application/json")
+		if in.Question != "" && !in.Confirmed {
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"code": "model_switch_ask", "message": in.Question}})
+			return
+		}
+		_, _ = w.Write([]byte("{}"))
+	}))
+	t.Cleanup(srv.Close)
+	return client.New(srv.URL)
+}
+
+// enterAndAnswer presses Enter on the chosen model and takes the answer in.
+func enterAndAnswer(t *testing.T, m model) model {
+	t.Helper()
+	m, cmd := key(t, m, tea.KeyEnter)
+	if cmd == nil {
+		t.Fatal("nothing was sent")
+	}
+	return update(t, m, cmd())
+}
+
 func TestModelSwitchAsks(t *testing.T) {
 	m := effortModel(t, switchPrices)
-	m.width, m.height = 100, 30
+	m.width, m.height, m.sessionID = 100, 30, "ses_1"
+	m.opts.Client = askingServer(t)
 	answered(&m, time.Minute, nil)
 	m = withPicker(t, m, "opus")
-	m, cmd := key(t, m, tea.KeyEnter)
-	if cmd != nil || m.switchAsk == nil {
+	m = enterAndAnswer(t, m)
+	if m.switchAsk == nil || m.opts.Model != "gpt-5.6" {
 		t.Fatal("the model was changed without a question")
 	}
+	var cmd tea.Cmd
 	// 182,340 tokens at $6.25 (Anthropic charges for writing them) and $0.10.
 	wantIn(t, shownNow(&m), "Change the model to claude-opus-5-6?", "182.3k tokens", "about $1.14 instead of $0.02", "esc to keep gpt-5.6")
 
@@ -66,7 +103,7 @@ func TestModelSwitchAsks(t *testing.T) {
 	if cmd == nil || yes.switchAsk != nil {
 		t.Fatal("Enter does not change the model")
 	}
-	if set := cmd().(modelSetMsg); set.model != "claude-opus-5-6" || set.provider != "anthropic" || set.scope != modelScopeDefault {
+	if set := cmd().(modelSetMsg); set.model != "claude-opus-5-6" || set.provider != "anthropic" || set.scope != modelScopeDefault || set.err != nil {
 		t.Fatalf("Enter set %+v", set)
 	}
 	no, cmd := key(t, m, tea.KeyEsc)
@@ -77,7 +114,7 @@ func TestModelSwitchAsks(t *testing.T) {
 	// Without a price for the model no amount is said.
 	m = withPicker(t, no, "")
 	m.picker.filter = "luna"
-	m, _ = key(t, m, tea.KeyEnter)
+	m = enterAndAnswer(t, m)
 	if s := shownNow(&m); m.switchAsk == nil || strings.Contains(s, "$") {
 		t.Errorf("no price: %s", s)
 	}
@@ -85,7 +122,7 @@ func TestModelSwitchAsks(t *testing.T) {
 
 func TestModelSwitchDoesNotAsk(t *testing.T) {
 	m := effortModel(t, "")
-	m.sessionID = "ses_1"
+	m.sessionID, m.opts.Client = "ses_1", askingServer(t)
 	none := map[string]any{"cache_read_tokens": 0.0, "cache_write_tokens": 0.0}
 	for name, c := range map[string]struct {
 		do     func(*model)
@@ -106,7 +143,7 @@ func TestModelSwitchDoesNotAsk(t *testing.T) {
 		m := m
 		c.do(&m)
 		m = withPicker(t, m, c.choose)
-		if m, cmd := key(t, m, tea.KeyEnter); cmd == nil || m.switchAsk != nil {
+		if m := enterAndAnswer(t, m); m.switchAsk != nil {
 			t.Errorf("%s: asked", name)
 		}
 	}
@@ -114,7 +151,7 @@ func TestModelSwitchDoesNotAsk(t *testing.T) {
 	answered(&m, 0, nil)
 	m = withPicker(t, m, "opus")
 	m.picker.targetSession = "ses_2"
-	if m, cmd := key(t, m, tea.KeyEnter); cmd == nil || m.switchAsk != nil {
+	if m := enterAndAnswer(t, m); m.switchAsk != nil {
 		t.Error("asked about another conversation")
 	}
 }

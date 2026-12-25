@@ -1669,8 +1669,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if ask := client.AsksToSwitch(msg.err); ask != "" && m.picker != nil {
 			m.askSwitch(&switchAsk{title: "Change the model to " + msg.model + "?", text: ask,
 				keep: firstNonEmptyStr(m.picker.currentModel, m.opts.Model, "the model"),
-				yes:  func(m *model) tea.Cmd { return m.setModel(msg.provider, msg.model, msg.scope, true) },
-				no:   func(*model) tea.Cmd { return nil }})
+				yes:  func(m *model) tea.Cmd { return m.setModel(msg.provider, msg.model, msg.scope, "", true) },
+				no:   func(*model) tea.Cmd { return nil }}) // back to the list
 			return m, nil
 		}
 		for _, said := range msg.said {

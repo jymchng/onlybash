@@ -88,8 +88,8 @@ func (e *Executor) modelSwitchRequest(ctx context.Context, event string, session
 	return run, r
 }
 
-// BeforeModelSwitch runs the PreModelSwitch hooks. A switch they ask about is
-// refused until the person has confirmed it.
+// BeforeModelSwitch runs the PreModelSwitch hooks. A switch they ask about, or
+// the client unless they allow it, is refused until the person has confirmed it.
 func (e *Executor) BeforeModelSwitch(ctx context.Context, session *core.Session, sw api.ModelSwitch) (res api.ModelSwitchAnswer) {
 	key := session.ID + "\x00" + sw.To
 	e.mu.Lock()
@@ -100,10 +100,13 @@ func (e *Executor) BeforeModelSwitch(ctx context.Context, session *core.Session,
 		return res // they were heard about this one
 	}
 	run, req := e.modelSwitchRequest(ctx, hooks.PreModelSwitch, session, sw)
-	if run == nil {
-		return res
+	var out hooks.Outcome
+	if run != nil {
+		out = run.Run(ctx, req, hookMessages(&res.Messages))
 	}
-	out := run.Run(ctx, req, hookMessages(&res.Messages))
+	if out.Decision == hooks.None && sw.Question != "" && !sw.Confirmed {
+		out = hooks.Outcome{Decision: hooks.Ask, Reason: sw.Question}
+	}
 	switch out.Decision {
 	case hooks.Block:
 		res.Refused, res.Reason = true, out.Reason
