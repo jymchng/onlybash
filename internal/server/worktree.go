@@ -127,9 +127,11 @@ func (e *Executor) makeWorktree(ctx context.Context, task *core.Task, session *c
 	if err != nil {
 		return nil, err
 	}
-	if base := config.WorktreeBase(settingsDir(task), taskFlag(task)); base != "" {
-		o.Fresh = base == config.WorktreeFresh
+	set := config.Worktrees(settingsDir(task), taskFlag(task))
+	if set.BaseRef != "" {
+		o.Fresh = set.BaseRef == config.WorktreeFresh
 	}
+	o.Link, o.Sparse = set.SymlinkDirectories, set.SparsePaths
 	byGit := func() (*worktree, error) {
 		w, err := addWorktree(ctx, dir, name, o)
 		if err == nil {

@@ -74,7 +74,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"webTools":                   flagSwitch(func(w Switches) bool { return w.WebTools }),
 	"projectWorkspace":           flagSwitch(func(w Switches) bool { return w.ProjectWorkspace }),
 	"subagentWorktrees":          flagSwitch(func(w Switches) bool { return w.SubagentWorktrees }),
-	"worktree":                   func(dir string, f *Settings) any { return WorktreeBase(dir, f) },
+	"worktree":                   func(dir string, f *Settings) any { return Worktrees(dir, f).BaseRef },
 	"spawnSessions":              flagSwitch(func(w Switches) bool { return w.SpawnSessions }),
 	"disableSkillShellExecution": flagSwitch(func(w Switches) bool { return w.SkillCommands }),
 	"disableWorkflows":           flagSwitch(func(w Switches) bool { return w.Workflows }),

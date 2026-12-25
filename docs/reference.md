@@ -440,6 +440,30 @@ seconds and without asking you anything; when that fails, OnlyBash uses the bran
 Without a remote, or without a branch known from it, the worktree starts from your current commit, and you are told. Nothing is
 fetched in a repository you do not trust. A worktree that is there already is opened as it is.
 
+#### Folders that are linked, or left out
+
+```json
+{ "worktree": { "symlinkDirectories": ["node_modules", "web/node_modules"], "sparsePaths": ["packages/api", "shared"] } }
+```
+
+- **`symlinkDirectories`**: the new worktree gets a link to these folders of your checkout, so that tests run there without
+  installing everything again. It is the same folder: what a worktree installs or deletes in it changes for your
+  checkout too. Only a folder in the repository that git ignores is linked; one that is a link itself, or has
+  tracked files, is not, and you are told. One that is not there is left out. Removing the worktree removes the link, never what is
+  in the folder. When `.gitignore` names only folders (`node_modules/`), git would show the link as a
+  change, so OnlyBash adds the path to the repository's `.git/info/exclude`. In auto mode
+  a command that plainly writes there (`echo x > node_modules/y`) is blocked as one that reaches outside the project; what a program such
+  as `npm install` writes is only stopped by the [command sandbox](configuration.md#command-sandbox), where the linked folders are
+  read-only.
+- **`sparsePaths`**: the new worktree has only these folders and the files at the top, by git's sparse checkout.
+  Add `.onlybash` or `.claude` when the repository keeps rules, skills or settings there. With a git older than 2.25 the worktree has
+  everything, and you are told.
+
+Both hold for `--worktree`, `enter_worktree`, subagents and background sessions; paths are relative to the
+top of the repository, and the lists of all settings files count together. From a repository's own settings they
+count only after you [trust](configuration.md) it. A worktree that is there already stays as it is, one that a
+`WorktreeCreate` hook makes is the hook's matter, and that of a pull request gets no links.
+
 #### Files that git ignores
 
 Name them in `.worktreeinclude` in the top folder of the repository, in the syntax of `.gitignore`, and new

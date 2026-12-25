@@ -7,9 +7,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/pin"
@@ -239,5 +241,27 @@ func TestRemoveReopenedWorktree(t *testing.T) {
 		if hasBranch(t, h.project, branch) != there {
 			t.Errorf("branch %s: want %v", branch, there)
 		}
+	}
+}
+
+// Worktrees that the server makes follow worktree.symlinkDirectories and
+// worktree.sparsePaths, and exit_worktree leaves what a link points to.
+func TestWorktreeFolders(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need a privilege there")
+	}
+	h := treeHarness(t, toolCalls(`enter_worktree {"name":"try"}`, "bash cat deps/x; ls", `exit_worktree {"action":"remove"}`))
+	h.write(filepath.Join(h.project, ".git", "info", "exclude"), "deps/\n")
+	h.write(filepath.Join(h.project, "deps", "x"), "kept")
+	h.write(config.SettingsPath(), `{"worktree":{"symlinkDirectories":["deps"],"sparsePaths":["none"]}}`)
+	h.turn("", "one", map[string]string{"permission_mode": "auto"})
+	if got := h.lastResults(); !strings.Contains(got, "kept") {
+		t.Errorf("no link: %s", got)
+	}
+	if _, err := os.Stat(filepath.Join(h.project, ".onlybash", "worktrees", "try")); err == nil {
+		t.Error("the worktree is still there")
+	}
+	if b, err := os.ReadFile(filepath.Join(h.project, "deps", "x")); string(b) != "kept" {
+		t.Errorf("%q %v", b, err)
 	}
 }
