@@ -77,8 +77,10 @@ var errIsText = errors.New("the clipboard holds text")
 
 var errTooLarge = errs.Errorf("the picture is larger than %d bytes", runtime.MaxImageBytes)
 
+//go:noinline
 func (c clipboardSystem) wsl() bool { return c.goos == "linux" && c.getenv("WSL_DISTRO_NAME") != "" }
 
+//go:noinline
 func (c clipboardSystem) has(tool string) bool { _, err := c.look(tool); return err == nil }
 
 // pasteKey reports whether key pastes: ctrl+v, and alt+v on Windows and WSL,
@@ -312,6 +314,7 @@ func (m *model) applyClipboard(msg clipboardMsg) tea.Cmd {
 
 var imageTokenRE = lazyregexp.New(`\[Image #(\d+)\]`)
 
+//go:noinline
 func imageToken(id int) string { return fmt.Sprintf("[Image #%d]", id) }
 
 // picturesIn are the ids of the pasted pictures whose tokens are in text. A

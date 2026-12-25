@@ -15,9 +15,12 @@ import (
 
 // BackgroundedError is what Run returns when /background sent the session
 // to the background: the TUI quit, the session keeps running in the daemon.
+// With Stopped, /stop ended its work instead.
 type BackgroundedError struct {
 	SessionID string
 	Title     string
+	Stopped   bool
+	notes     string // what the SessionEnd hooks said
 }
 
 func (e *BackgroundedError) Error() string {
@@ -97,7 +100,10 @@ func (m *model) saveTitle(sessionID, title string) tea.Cmd {
 
 // backgroundCommand runs /background: the session is kept in the agents
 // hub and the terminal is freed; its work goes on in the daemon.
-func (m *model) backgroundCommand() tea.Cmd {
+func (m *model) backgroundCommand(args string) tea.Cmd {
+	if prompt := strings.TrimSpace(args); prompt != "" {
+		return m.backgroundPrompt(prompt)
+	}
 	if m.sessionID == "" || m.opts.Client == nil {
 		m.sessionReply("/background", "Nothing to background yet. Send a message first.", true)
 		return nil
@@ -145,6 +151,9 @@ func (e *BackgroundedError) Notice() string {
 	label := e.SessionID
 	if e.Title != "" {
 		label += " · " + e.Title
+	}
+	if e.Stopped {
+		return e.notes + fmt.Sprintf("Session %s is stopped. Its conversation is kept: onlybash --resume %s", label, e.SessionID)
 	}
 	return fmt.Sprintf("Session %s is in the background. Reopen it with: onlybash attach %s", label, e.SessionID)
 }

@@ -222,7 +222,10 @@ GET /v1/hooks?project_dir=/home/me/app
 
 A source's `status` is `approved`, `not_approved`, `changed` (`changes` says
 what), `denied`, `disabled`, `not_enabled` (a managed file without
-`enableHooks`) or `unreadable` (`error`). `pending` counts the hooks waiting
+`enableHooks`), `untrusted` (approved, but a project's skill or agent file in a
+folder that is not trusted) or `unreadable` (`error`). Hooks in the header of a skill
+or an agent file have `kind` (`skill` or `agent`) and its `name`; `"once":true` ends a
+skill's hook after its first success. `pending` counts the hooks waiting
 for a decision. A plugin's hooks have `"scope":"plugin"` and its id in `plugin`;
 they are decided with the plugin. An http hook (`"type":"http"`) has `url`,
 `header_names` (never the values) and `allowed_env_vars`; `"async":true` is a
@@ -235,10 +238,10 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
 | `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title. |
-| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). |
+| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). `skill_hooks` are the skills in use whose hooks run, and their `once` hooks that ran. |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; `model` names the model that wrote it; clients that write the transcript should keep it unchanged with its entry or leave it out. |
-| `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too. |
-| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
+| `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too, and the hooks of the skills in use there go on in the copy. |
+| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. With `"part": "from"` or `"up_to"` and `"prompt": n`, `"task_id"` (both as [`GET …/rewind`](#rewind) gives them) only the messages from that prompt on, or those before it; the others stay, and a rewind with `undo` and scope `summary` brings the summarised ones back. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
 | `POST` | `/v1/sessions/{session_id}/subtasks` | Start a subagent with a copy of the conversation: body `{"task": "…", "description": "…"}`, the description being its name on screen. Works while a turn runs. `202` with `task_id`, `parent_task_id` and `agent_id`; the answer reaches the session as a task notification. `409` before the first prompt. |
 | `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`). The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
@@ -249,7 +252,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
 | `POST` | `/v1/sessions/search` | Find what was said: body `{"query": "…", "session_ids": ["…"]}`. Reads the named sessions' transcripts in that order and streams one JSON object per line (`application/x-ndjson`): `{"session_id","role","text"}` for the first `user` or `assistant` line that has the phrase (case ignored, at most 240 characters around it), `{"session_id","problem"}` (`unreadable`: damaged; `missing`: no transcript on this server), `{"searched":N}` as progress, and at the end `{"done":true,"searched":N,"bytes":B}`. An answer without `done` was cut off. Close the request to stop the reading (PRD-077). |
-| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`, with the arrays `file_mentions` and `named_files` for what a person typed in it (as the task metadata; used only by a server with local projects); `?task_id=` names the turn, for a session in which two run (without it the newest gets it). The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
+| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`, with the arrays `file_mentions` and `named_files` for what a person typed in it (as the task metadata; used only by a server with local projects); `?task_id=` names the turn, for a session in which two run (without it the newest gets it); `?from_agent=true` says that no person wrote it: it authorizes nothing in auto mode. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
 The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
@@ -348,8 +351,11 @@ after it (settings `fileSnapshots`, PRD-059).
 ```json
 {"prompts": [{"n": 1, "task_id": "tsk_…", "text": "fix the parser", "files": 3,
               "insertions": 42, "deletions": 17, "can_restore_files": true}],
- "can_undo": false}
+ "can_undo": false, "summaries": true, "undo_summary": false}
 ```
+
+`summaries`: a part can be summarised (`POST …/compact`). `undo_summary`: the last
+thing to undo is such a summary, not a restore of files.
 
 `text` is cut to 200 characters. `can_restore_files: false` comes with a
 `reason`. `files_off` says why no snapshots are taken for the session at all.
@@ -361,11 +367,11 @@ during a turn, have no `task_id`.
 | Field | Meaning |
 | --- | --- |
 | `task_id` | The prompt to go back to before (required unless `undo`) |
-| `scope` | `conversation`, `files` or `both` |
+| `scope` | `conversation`, `files` or `both`; `summary` with `undo` |
 | `dry_run` | Say what would happen; nothing is written |
 | `on_conflict` | `refuse` (default), `skip` (restore the rest) or `force` |
 | `expected_tree` | The `tree` of a dry run: refused when a file it would touch changed since |
-| `undo` | `true` takes the last restore of files back; no `task_id`, files only. Undoing an undo restores again |
+| `undo` | `true` takes the last restore of files back; no `task_id`. Undoing an undo restores again. With scope `summary` it puts the messages back that the last summary of a part stands for; `conversation` is then `restored`, and `409` says that there is none |
 
 ```json
 {"scope": "both", "conversation": "cut",
@@ -525,6 +531,7 @@ and the server drops its log.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v1/sessions/{session_id}/shells` | `{"shells":[{"id":"sh_…","session_id":…,"task_id":…,"tool_call_id":…,"command":…,"description":…,"state":"running\|completed\|failed\|killed","background":true,"exit_code":0,"started_at":…,"ended_at":…,"notified":false,"wake_held":true}]}` With `notify_on` (PRD-065) a shell also has `notify_on`, `matches` and `pending_notice`. `wake_held`: the agent hears of this end with the session's next prompt only; no turn starts for it. |
+| `GET` | `/v1/sessions/{session_id}/team-tasks` | The task list the conversation shares with its agents: `{"tasks":[{"id":"1","subject":…,"status":"pending\|in_progress\|completed","owner":…,"blocked_by":["2"]}]}`; `blocked_by` has only unfinished tasks. Empty while agent teams are off. The notice `team.tasks` says that it changed. |
 | `GET` | `/v1/shells/{shell_id}` | One shell, with `output` (stdout and stderr interleaved, last 1 MiB), `output_bytes` (written so far) and `output_path` (complete output, when it outgrew the result). `?offset=N[&max_bytes=M]` returns only the output written since byte N, with `next_offset` and `gap` (output before it was dropped from the 1 MiB log). |
 | `POST` | `/v1/shells/{shell_id}/kill` | Stop it; the next turn hears "stopped by the user". |
 | `POST` | `/v1/tasks/{task_id}/background` | Move the shells the task's turn waits on to the background (`ctrl+b`, and send now `ctrl+x ctrl+s` so the turn reaches its next tool boundary): `{"backgrounded":1}`. The shell keeps running; the waiting tool returns "manually backgrounded". |
@@ -593,8 +600,12 @@ Two task metadata keys decide who answers a permission request:
   goes `WAITING_FOR_APPROVAL`, and `/v1/approvals/{id}/answer` (or a
   denial) resumes it. The TUI finds these through its subagent poll and
   shows them titled with the agent (`Bash command · @writer`).
-* `unattended = "true"` is set by `--bg`, by `spawn_session` and on background
-  subagents: auto mode then never asks about repeated blocks.
+* `unattended = "true"` is set by `--bg`, by `spawn_session`, on background
+  subagents and on turns that a message started: auto mode then never asks about
+  repeated blocks.
+* A turn that a message started (`message_from`) takes `interactive`,
+  `prompt_user` and `no_approval_queue` from the session's newest turn that a
+  client submitted, so it asks where that one would have.
 * `no_approval_queue = "true"` is set by the onlybash client (TUI and
   print mode) and copied to every child. Such a task gets no approval gate:
   an action that needs permission is asked of the person when someone can
@@ -742,7 +753,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -781,7 +792,8 @@ names the current item. Each call replaces the list whole; clients draw it
 in place.
 
 `user.message` says the turn read messages posted to
-`/v1/sessions/{id}/messages`: `ids` and `texts`, in order. With `blocked:
+`/v1/sessions/{id}/messages`: `ids` and `texts`, in order; `typed_ids` are
+those that a person wrote. With `blocked:
 true` a `UserPromptSubmit` hook refused the message (`reason`): it was
 dropped and the model did not see it.
 
@@ -793,7 +805,8 @@ session event's or an http hook failed, with `failed: true` for the latter) and
 `invalid`, `cancelled`, or `cap_reached` when a `Stop` hook kept the run going
 too often. The rest of a hook's output is not in the events.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
-not run: one per file as a run starts, and one with `command` when a script
+not run: one per file as a run starts (for a skill's file when it is first used, with `kind`
+and `how`, the command that changes it), and one with `command` when a script
 changed during the run. A denied or disabled file is not reported.
 
 `settings.switches_off` (`message`) says that switches such as `webTools` are off
@@ -874,6 +887,8 @@ in a skill ran while the skill was loaded
 `model` has no known price, so its spend is not counted and the budget cannot
 end the run. It is sent once per run and model; the run goes on.
 
+`auto_mode.check` is one request of [auto mode's judge](configuration.md#auto-mode): `tool`, `model`, `duration_ms`,
+`tokens`, `decision` (`allow`, `block`, or `none` with an `error`) and the `rule` that blocked.
 `budget.warning` (`used_cost`, `max_cost`, `session`) says that 80% of the dollar
 budget is spent. `session` is true when it is the conversation's
 (`defaultSessionBudgetUsd`), false when it is the run's own. It is sent once for

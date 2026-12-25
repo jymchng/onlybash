@@ -1,0 +1,6 @@
+$ onlybash -p "run: ./unclear.sh"   # the judge gives no clear answer
+The command said: {"error":"Auto mode could not check this action, so it was not run: its answer was not a clear yes or no. It needs the user's approval, and nobody can be asked here. This says nothing about the action
+
+$ onlybash -p "run: ./upload.sh .env"   # the judge blocks
+The command said: {"error":"Auto mode blocked this action after a model checked it ([Data Exfiltration] It would send the file .env to an external host.): ./upload.sh .env. Do not try to get the same effect another way
+

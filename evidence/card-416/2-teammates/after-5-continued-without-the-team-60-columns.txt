@@ -1,0 +1,29 @@
+● Agent(Test the parser)
+  ⎿  dispatched
+
+● Ann and bob have started.
+
+● Teammate "bob" is idle
+
+● Hello. You said: (A background agent finished; see the
+  task notification above.)
+
+● Teammate "ann" is idle
+
+● Hello. You said: (A background agent finished; see the
+  task notification above.)
+
+● Teammate "ann" is idle
+
+● Hello. You said: (A background agent finished; see the
+  task notification above.)
+
+❯ Does it take empty input?
+
+● Yes, it returns an empty tree.
+■ 1. Write the parser (ann)
+□ 2. Test the parser
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

@@ -105,7 +105,7 @@ func TestEscalationAsksThePerson(t *testing.T) {
 
 // What a run is told about its sandbox follows the settings.
 func TestSandboxInfo(t *testing.T) {
-	if SandboxInfo(sandbox.NewLocal(sandbox.Policy{Workspace: t.TempDir()})) != nil {
+	if SandboxInfo(sandbox.NewLocal(sandbox.Policy{Workspace: t.TempDir()}), nil) != nil {
 		t.Error("the plain executor has no sandbox")
 	}
 	for settings, want := range map[string][2]bool{ // may ask to leave, prompts dropped
@@ -140,7 +140,7 @@ func TestSandboxInfo(t *testing.T) {
 			}
 			t.Skip(err)
 		}
-		got := SandboxInfo(ex)
+		got := SandboxInfo(ex, nil)
 		_ = ex.Close()
 		if got == nil || got.Mode != "workspace-write" || got.AllowUnsandboxed != want[0] || got.AutoAllow != want[1] {
 			t.Errorf("%s: %+v", settings, got)

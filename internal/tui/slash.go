@@ -39,7 +39,8 @@ var slashCommands = []slashCommand{
 	{Name: "/goal-max", Description: "Clarify, Plan Goals, Then Implement and Verify Each", Hint: flowHint},
 	{Name: "/status", Description: "Show Version, Session, Model and Connections"},
 	{Name: "/usage", Description: "Show Context and Session Usage (also /cost)", Aliases: []string{"/cost"}},
-	{Name: "/config", Description: "Show the Effective Settings"},
+	{Name: "/stats", Description: "Show What This Session Used (the Stats Tab of /usage)"},
+	{Name: "/config", Description: "Show the Effective Settings, or Save One (also /settings)", Hint: "[key=value …]", Aliases: []string{"/settings"}},
 	{Name: "/autocompact", Description: "Set How Full the Context Gets Before Auto-Summarizing", Hint: "[on|off|<tokens>]"},
 	{Name: "/hooks", Description: "Review and approve command hooks"},
 	{Name: "/mcp", Description: "Manage MCP Servers", Hint: mcpHint},
@@ -50,14 +51,17 @@ var slashCommands = []slashCommand{
 	{Name: "/search", Description: "Search the Conversation", Hint: "[text]"},
 	{Name: "/rename", Description: "Rename the Current Conversation", Hint: "[name]"},
 	{Name: "/export", Description: "Save the Conversation to a File or the Clipboard", Hint: "[--all] [filename]"},
-	{Name: "/background", Description: "Send This Session to the Background and Free the Terminal (also /bg)", Aliases: []string{"/bg"}},
+	{Name: "/background", Description: "Send This Session to the Background and Free the Terminal (also /bg)", Hint: "[prompt]", Aliases: []string{"/bg"}},
+	{Name: "/stop", Description: "Stop This Session's Work and Leave; the Conversation Is Kept"},
 	{Name: "/effort", Description: "Set the Model's Effort Level", Hint: "[low|medium|high|xhigh|max|auto|status] [--session]"},
 	{Name: "/context", Description: "Show How Much of the Context Is in Use"},
 	{Name: "/btw", Description: "Ask a Side Question Without Adding It to the Conversation", Hint: "[question]"},
 	{Name: "/recap", Description: "Recap Where This Conversation Stands"},
 	{Name: "/plan", Description: "Turn On Plan Mode or View the Plan", Hint: "[description]"},
-	{Name: "/tasks", Description: "List This Session's Background Shells and Subagents"},
+	{Name: "/tasks", Description: "List This Session's Background Shells and Subagents (also /bashes)", Aliases: []string{"/bashes"}},
+	{Name: "/list-agents", Description: "List the Agents and Sessions That Can Be Messaged (also /peers)", Aliases: []string{"/peers"}},
 	{Name: "/reload-skills", Description: "Pick Up Skills Added or Changed on Disk"},
+	{Name: "/debug", Description: "Turn On the Debug Log and Let the Model Look for the Cause", Hint: "[what is wrong]"},
 	{Name: "/doctor", Description: "Check the Installation and Settings"},
 	{Name: "/schedule", Description: "List Scheduled Prompts, or Add One (/schedule add …)"},
 	{Name: "/restart-daemon", Description: "Restart the Background Daemon on This Build"},
@@ -67,7 +71,7 @@ var slashCommands = []slashCommand{
 	{Name: "/statusline", Description: "Set a Command Whose Output Shows Under the Footer", Hint: "[command]"},
 	{Name: "/theme", Description: "Change the Colour Theme", Hint: "[name]"},
 	{Name: "/output-style", Description: "List the Output Styles or Switch to One", Hint: "[style]"},
-	{Name: "/rewind", Description: "Rewind the Conversation, and Files if Asked, to Before an Earlier Prompt (also /undo, /checkpoint)", Hint: "[n [files|both] | undo]", Aliases: []string{"/checkpoint", "/undo"}},
+	{Name: "/rewind", Description: "Go Back to Before an Earlier Prompt, or Summarize From or Up to It (also /undo, /checkpoint)", Hint: "[n [conversation|files|both] | undo]", Aliases: []string{"/checkpoint", "/undo"}},
 	{Name: "/resume", Description: "Resume Another Conversation From This Project (also /continue)", Hint: "[session ID or search term]", Aliases: []string{"/continue"}},
 	{Name: "/branch", Description: "Branch the Conversation Into a New Session and Continue There", Hint: "[name]"},
 	{Name: "/fork", Description: "Copy the Conversation Into a Background Session and Stay Here", Hint: "[prompt]"},
@@ -75,6 +79,8 @@ var slashCommands = []slashCommand{
 	{Name: "/diff", Description: "Show the Uncommitted Changes"},
 	{Name: "/init", Description: "Write an AGENTS.md That Describes This Project"},
 	{Name: "/permissions", Description: "Show the Permission Rules in Effect (also /allowed-tools)", Hint: "[allow|ask|deny <rule>]", Aliases: []string{"/allowed-tools"}},
+	{Name: "/cd", Description: "Go On With This Conversation in Another Folder", Hint: "<path>"},
+	{Name: "/sandbox", Description: "Choose Whether This Project's Commands Run in the Sandbox", Hint: "[auto-allow|regular|off]"},
 	{Name: "/add-dir", Description: "Add a Working Directory", Hint: "<path>"},
 	{Name: "/copy", Description: "Copy the Last Response to the Clipboard (/copy 2 for the One Before)", Hint: "[n]"},
 	{Name: "/exit", Description: "Exit OnlyBash"},
@@ -102,6 +108,7 @@ func slashCommandsWith(current string, extra ...slashCommand) []slashCommand {
 	return all
 }
 
+//go:noinline
 func hasCommand(list []slashCommand, name string) bool {
 	return slices.ContainsFunc(list, func(c slashCommand) bool { return c.Name == name })
 }
@@ -215,6 +222,8 @@ func parseSlashLine(text string, extra ...slashCommand) (name, args string, ok b
 }
 
 // fullCommandName is the builtin an alias stands for; other names stay.
+//
+//go:noinline
 func fullCommandName(name string) string {
 	for _, c := range slashCommands {
 		if slices.Contains(c.Aliases, name) {

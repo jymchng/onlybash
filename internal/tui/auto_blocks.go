@@ -179,6 +179,8 @@ func (m *model) stoppedNote(width int) []string {
 func (s *questionSheet) counting() bool { return s != nil && !s.deadline.IsZero() }
 
 // holdQuestion stops the countdown: the person is there.
+//
+//go:noinline
 func (m *model) holdQuestion() tea.Cmd {
 	m.question.deadline = time.Time{}
 	c, id := m.opts.Client, m.question.approvalID
@@ -350,6 +352,9 @@ func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool
 		line("  " + st.dim.Render(l))
 	}
 	keys := "r to approve and retry · enter to approve for later · "
+	if blockedRule(r) != "" {
+		keys += "a to add an allow rule · "
+	}
 	if !ok {
 		line("  " + cannotApprove)
 		keys = ""
@@ -364,4 +369,15 @@ func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool
 	default:
 		line(st.dim.Render("↑/↓ to navigate · " + keys + "esc to close"))
 	}
+}
+
+// blockRule names the rule that auto mode's judge gave for a block, " · Auto
+// mode: [Git Destructive]", or is "" for one of the fixed rules.
+func blockRule(summary string) string {
+	_, rest, ok := strings.Cut(summary, "after a model checked it ([")
+	rule, _, end := strings.Cut(rest, "]")
+	if !ok || !end {
+		return ""
+	}
+	return " · Auto mode: [" + rule + "]"
 }

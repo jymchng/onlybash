@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // Agent view
@@ -272,6 +273,8 @@ type transcriptPart struct {
 
 // addResults adds the part's tool results by call id. The newest result of
 // an id counts, so parts are added from the newest to the oldest.
+//
+//go:noinline
 func (p *transcriptPart) addResults(results map[string]map[string]any) {
 	for i := len(p.entries) - 1; i >= 0; i-- {
 		en := p.entries[i]
@@ -525,6 +528,9 @@ func toolContentPreview(s string) string {
 			if v, ok := obj[k].(string); ok && strings.TrimSpace(v) != "" {
 				return strings.TrimSpace(v)
 			}
+		}
+		if t, ok := obj["task"].(map[string]any); ok {
+			return runtime.TaskSummary(str(t["id"]), str(t["subject"]), str(t["status"]), str(t["owner"]))
 		}
 	}
 	return strings.TrimSpace(s)

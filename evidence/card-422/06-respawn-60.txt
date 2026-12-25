@@ -1,0 +1,40 @@
+Restarted session ses_my26lmod4f06690fbfae629b; it goes on w
+ith its work. Open it with: onlybash attach ses_my26lmod4f06
+690fbfae629b
+Stopped session ses_my26lmod4f06690fbfae629b. Resume with on
+lybash --resume ses_my26lmod4f06690fbfae629b
+Restarted session ses_my26lmod4f06690fbfae629b; it waits for
+ a message. Open it with: onlybash attach ses_my26lmod4f0669
+0fbfae629b
+No session is working.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

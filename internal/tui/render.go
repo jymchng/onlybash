@@ -33,10 +33,21 @@ type Options struct {
 	// RestartDaemon restarts the per-user daemon (/restart-daemon,
 	// PRD-052); nil when the session talks to a named server.
 	RestartDaemon func(ctx context.Context) error
-	PrintResult   bool
-	OutputFormat  string // with PrintResult: "text" (default), "json" or "stream-json"
-	Verbose       bool   // with PrintResult and text output: running commands' new output lines on Err
-	InputFormat   string // with PrintResult: "stream-json" reads user messages from stdin
+	// DebugLog is the debug log this client writes, "" while there is none;
+	// OpenDebug starts one (/debug). DaemonLog is the per-user daemon's log.
+	DebugLog, DaemonLog string
+	OpenDebug           func() (path string, err error)
+	// AskToMove asks, for /cd, whether the person trusts dir. With no in it
+	// says yes only when there is nothing to ask. CameFrom is the client that
+	// moved the conversation here.
+	AskToMove func(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err error)
+	CameFrom  *MovedError
+	// TrySandbox runs a command in the sandbox and says why it cannot.
+	TrySandbox   func(ctx context.Context) error
+	PrintResult  bool
+	OutputFormat string // with PrintResult: "text" (default), "json" or "stream-json"
+	Verbose      bool   // with PrintResult and text output: running commands' new output lines on Err
+	InputFormat  string // with PrintResult: "stream-json" reads user messages from stdin
 	// SystemPrompt replaces OnlyBash's system prompt for this conversation;
 	// AppendSystemPrompt is added after it (Claude Code's flags).
 	SystemPrompt       string
@@ -161,6 +172,7 @@ type style struct{ of *lipgloss.Style }
 
 func styleOf(s lipgloss.Style) style { return style{&s} }
 
+//go:noinline
 func (s style) lipgloss() lipgloss.Style {
 	if s.of == nil {
 		return lipgloss.Style{}
@@ -529,6 +541,9 @@ var previewKeys = map[string][]string{
 	"send_message":   {"to", "command"},
 	"spawn_session":  {"command"},
 	"session_status": {"command"},
+	"task_create":    {"subject"},
+	"task_get":       {"task_id"},
+	"task_update":    {"task_id"},
 }
 
 // previewOneLine collapses a multi-line value to its first line.
@@ -594,6 +609,14 @@ func toolDisplayName(name string) string {
 		return "SessionStatus"
 	case "todo_write":
 		return "TodoWrite"
+	case "task_create":
+		return "TaskCreate"
+	case "task_get":
+		return "TaskGet"
+	case "task_list":
+		return "TaskList"
+	case "task_update":
+		return "TaskUpdate"
 	case "web_search":
 		return "Web Search"
 	case "kill_shell":
@@ -916,6 +939,8 @@ func footerRest(st *styles, fs footerState, rest string) string {
 
 // permLabel is the footer's name for a permission mode, and whether the
 // footer shows the cycling hint with it (not in manual mode).
+//
+//go:noinline
 func permLabel(p core.PermissionMode) (string, bool) {
 	switch p {
 	case core.PermManual:
@@ -1178,6 +1203,8 @@ func humanTokens(n int64) string {
 }
 
 // truncate shortens s to at most n runes, appending "…" when it cut.
+//
+//go:noinline
 func truncate(s string, n int) string {
 	if n <= 0 {
 		return s

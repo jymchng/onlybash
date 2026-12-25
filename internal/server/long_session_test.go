@@ -29,6 +29,9 @@ type oneToolProvider struct {
 func (*oneToolProvider) Name() string { return "fake" }
 
 func (p *oneToolProvider) Complete(_ context.Context, req model.Request) (*model.Response, error) {
+	if req.Judge {
+		return model.JudgeAllows()
+	}
 	p.calls++
 	m := model.Message{Role: model.RoleAssistant, Content: p.answer}
 	if p.answer == "" {

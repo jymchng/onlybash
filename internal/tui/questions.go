@@ -106,6 +106,8 @@ func (s *questionSheet) hasOther(i int) bool {
 }
 
 // otherRow is the free-text row's index on tab i, -1 without one.
+//
+//go:noinline
 func (s *questionSheet) otherRow(i int) int {
 	if !s.hasOther(i) {
 		return -1
@@ -114,6 +116,8 @@ func (s *questionSheet) otherRow(i int) int {
 }
 
 // rows is the number of selectable rows on the current question tab.
+//
+//go:noinline
 func (s *questionSheet) rows() int {
 	q := s.questions[s.tab]
 	n := len(q.Options)
@@ -745,8 +749,8 @@ func (m *model) askingAgent(taskID string) string {
 	}
 	for _, e := range m.subagents {
 		if e.TaskID == taskID || e.activeTask() == taskID {
-			if e.Name != "" {
-				return e.Name
+			if e.Teammate != "" || e.Name != "" {
+				return e.displayName()
 			}
 			return "agent"
 		}

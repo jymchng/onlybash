@@ -29,22 +29,26 @@ and subagents. `/reload-skills` refetches skills. `/doctor` runs
 `onlybash doctor` and prints its report under the command.
 `/changelog` (also `/release-notes`) lists the releases
 with what each brought, as Claude Code; see "Updating" in
-[configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json` (`{"bindings":
-{"ctrl+g": "submit", "ctrl+l": "none"}}`) and reloads it. A binding maps a
-key to an action (submit, interrupt, cycle-mode, help, exit, expand,
-clear-input, history-prev, history-next, complete, clear-screen, search), to another
-key, or to `none` to disable it. Plain characters cannot be bound, so
-typing is never lost. The file is read at start and on `/keybindings`.
+[configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json`,
+reads it again and lists the [bindings](#keybindings).
 `/theme` lists the colour themes and `/theme <name>` switches and saves it.
 `/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
-and `/rewind <n>` cuts the conversation back to before prompt n, putting it
-back in the input; files are left as they are. `/rewind <n> files` puts back
+and `/rewind <n>` opens a menu for prompt n: restore files and conversation,
+the conversation or the files, or summarize the conversation from there or up
+to there. A summary takes the place of those messages and leaves the rest word
+for word, like a `/compact` of one part; on its row you can type what it should
+mind before you press Enter, a number chooses a row at once, and Esc ends a
+summary that is being made. From there, the prompt is back in the input. What it
+costs is in `/usage`. `/rewind <n> conversation` cuts the conversation back to
+before prompt n without the menu, putting it back in the input; files are left
+as they are. `/rewind <n> files` puts back
 the files the turns since prompt n changed, and `/rewind <n> both` does both.
 Either opens a sheet in place of the prompt box that lists the files it would
 restore and delete; Enter applies, Esc leaves. Files that changed since (your
 own edits, or another conversation's) are listed with the reason, and the
 sheet asks whether to leave them (the default) or replace them too. `/rewind
-undo` brings back what the last restore replaced. When a restore stops half way
+undo` brings back what the last restore replaced, or the messages of the last
+summary, whichever came later; what you said since stays. When a restore stops half way
 (a full disk), the answer names the files that are back and those that are not;
 the same command again restores the rest. See "File snapshots" in
 [configuration.md](configuration.md#file-snapshots) for what is covered.
@@ -68,8 +72,11 @@ there for one retry (`r`, or Enter for later; see
 approvable, the tool calls a rule or the sandbox
 refused in this conversation. Esc clears the search, then closes; what
 changed goes to the transcript (`⎿ Added allow rule …`), nothing when
-nothing did. Claude Code's Auto mode tab is left out: OnlyBash has no
-auto-mode classifier rules. `/permissions list` prints the mode, its
+nothing did. On a blocked command `a` adds an allow rule for exactly it and asks where to
+save it; not for a line with several commands or a `*`. Auto mode, the last tab, lists your entries for
+[auto mode's judge](configuration.md#auto-mode), adds one (the list, then your words) and
+deletes one; entries from managed settings and `--settings` are only shown. It is
+not there when auto mode is disabled. `/permissions list` prints the mode, its
 shift+tab cycle and the rules as text; `/permissions allow|ask|deny <rule>`
 saves a rule to the project's `settings.local.json` (`--user` for user
 settings) and `remove` deletes one.
@@ -296,7 +303,7 @@ halfway.
 | `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
 | `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
 | `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists; warns of deny and ask rules that can never match |
-| `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…` | the error under the command |
+| `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…`, `Summarizing… esc to cancel` | the error under the command |
 | `/goal-max` (workflows) | `No goals yet · they are decided after clarify` | `Loading the goal list…` | `Could not read the goal list. …`; when the session's run cannot be looked up, that error and not `No goal-max on this session` |
 | `/schedule` | `No schedules. Add one with …` | none, the answer follows the command | the error; `Not saved. …` after a `y` |
 
@@ -312,7 +319,13 @@ the item's `activeForm`), `□` pending — with `… +N more` past six rows
 (keeping the in-progress item in view). The turn summary line gains
 `· 3/7 todos` when a list exists. The list is working memory, carried into
 the next turn's system prompt and the session's `todo.json`, never part of
-the transcript.
+the transcript. With [agent teams](agents.md#agent-teams) on, the list shared
+with the subagents stands here instead: `▸ 2. Test the parser (explorer-3f9a)`,
+`□ 3. Release · waits for 1, 2`. It stays between turns until all is completed.
+
+**Teammates.** With [agent teams](agents.md#agent-teams) on, an agent with a name
+keeps its row when it is idle: `◯ ann  Idle · Test the parser`. More than three
+idle ones share the row `◯ 2 idle agents`.
 
 **Agent rows.** `● Agent(<description>)` is drawn from the session's
 `subagent.*` events, so it changes in place: `⎿  Initializing…`, then the
@@ -518,7 +531,7 @@ fallback, no box drawing).
 | `Ctrl+F` | Search the conversation: type to filter case-insensitively, `enter` jumps to the first match from the top of the screen, `n`/`N` (or `ctrl+n`/`ctrl+p`) walk the matches, `esc` closes and restores the view. See [Searching the transcript](#searching-the-transcript). |
 | `Ctrl+O` | Open and close the [transcript view](#transcript-view). |
 | `Ctrl+X A` | View the most recently spawned subagent. |
-| `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs. |
+| `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs, and a list shared with subagents also between turns while something in it is left. |
 | `Alt+P` | Open the model picker (`/model`); your draft stays. |
 | `Alt+T` | Turn the model's thinking off or on for this session. `t` on the Config tab of `/config` does the same. A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
 | `Shift+↑` / `Shift+↓`, or `Ctrl+X` then `=` / `-` | The next higher or lower effort level that the model takes, for this session. `/effort` keeps one for later sessions too. |
@@ -559,6 +572,39 @@ and follows a turn that runs. Your draft and the place in the conversation stay.
 
 Answers of commands such as `/status` are not in it. An answer from before
 OnlyBash kept the model with it shows only the time.
+
+### Keybindings
+
+`~/.onlybash/keybindings.json` has [Claude Code's form](https://code.claude.com/docs/en/keybindings),
+so a copy of its file works:
+
+```json
+{"bindings": [
+  {"context": "Chat", "bindings": {
+    "ctrl+e": "chat:externalEditor",
+    "ctrl+k ctrl+k": "command:compact",
+    "ctrl+s": null
+  }}
+]}
+```
+
+* Contexts are `Global`, `Chat`, `Autocomplete` (the menus of `/` and `@`) and
+  `HistorySearch` (`Ctrl+R`). `/keybindings` lists the actions of each.
+* A binding adds a key; the default one works too until `null` unbinds it.
+  Two keys with a space between them are a chord: the second within 3 seconds.
+* `command:NAME` runs `/NAME`, after the turn if it cannot run during one.
+* A letter alone may be bound; the prompt then no longer types it. Dialogs and
+  searches do.
+* `Ctrl+C`, `Ctrl+D`, `Ctrl+M`, `Ctrl+[`, `Ctrl+I` and `Ctrl+H` cannot be bound.
+* What OnlyBash does not have (another context or action, a key that terminals
+  do not send) changes nothing, and `/keybindings` and `onlybash doctor` name it.
+* The file is read at the start and by `/keybindings`.
+
+The form from before keeps working: `{"bindings": {"ctrl+g": "submit",
+"ctrl+l": "none"}}` maps a key to an action (submit, interrupt, cycle-mode,
+help, exit, expand, clear-input, history-prev, history-next, complete,
+clear-screen, search, history-search, external-editor), to another key, or to
+`none`. A letter alone cannot be bound there.
 
 ### Files in a prompt
 
@@ -820,7 +866,8 @@ Commands manage the active session, client settings or local project files:
 | `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. `auto` removes the saved threshold (default 400k). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |
 | `/goal [condition\|clear]` | Set, inspect or clear a goal. See [Working with a goal](#working-with-a-goal) for status and retry behavior. |
 | `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, effort and where it comes from, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, goal, and instruction files that are large, cut or left out. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
-| `/config` | The Settings sheet on Config: the effective settings (provider, model, mode, auto-compact, max output tokens, prompt caching, executor…); change them with `onlybash config set`. |
+| `/config` | The Settings sheet on Config: the effective settings (provider, model, mode, auto-compact, max output tokens, prompt caching, executor…); change them with `/config key=value`. |
+| `/config key=value …` | Save one or more settings in `~/.onlybash/settings.json`, as `onlybash config set` does: `/config theme=dark compactKeepTokens=5`, `/config permissions.defaultMode=plan`; `key=` removes one. The answer says from when it counts, and names a file that counts more. An unknown key or value is not saved, nor is a secret (`apiKey`, a token): use `onlybash auth`. `/config --help` lists the keys. Also `/settings`. |
 | `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens, then what all conversations spent per day, project and model (`d` today, `w` 7 days, `m` 30 days, `a` all by month, `r` reload; [details](configuration.md#what-was-spent)). Stats lists the session's tool calls by tool. |
 | `/hooks` | The **Hooks** panel: settings files with hooks and their state (`✔` approved, `⚠` needs approval, `✘` cannot be checked, `◯` denied or off). Enter shows one file in full: event, matcher, whole command, pinned scripts, what changed since the last decision, with Approve, Deny and Back (selected first). Approve works once every line was on screen, and approves what is shown. Against another machine the panel only reads. |
 | `/mcp` | The **MCP servers** panel: servers grouped as Local / Project (`.mcp.json`) / User, `✔ name  N tools`, `⚠ needs approval`, `✘ failed`; Enter opens a server's page (Status, Scope, Config, Command or URL, Capabilities, Error) with View tools, Approve / Deny / Disable in this project, Reconnect, Back. `/mcp approve\|deny NAME` still works. |
@@ -829,7 +876,14 @@ Commands manage the active session, client settings or local project files:
 | `/search [text]` | Search the conversation, as `ctrl+f`: the query can be given at once, and the prompt stays open for editing. |
 | `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the terminal title. Without a name, one is made from the first prompt. |
 | `/export [--all] [file]` | Save the conversation to a file, or without a name choose the clipboard or a file. See [Exporting a conversation](#exporting-a-conversation). |
-| `/background` | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. |
+| `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. With a prompt that is given to it first: to the turn that runs, else as the next one. |
+| `/stop` | Stop this session's work, take it off the background list and leave; its conversation is kept (`onlybash --resume <id>`). In a session opened from the agents hub it returns to the hub. `/exit` leaves without stopping. |
+| `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
+| `/tasks` (`/bashes`) | This session's background shells and subagents, running ones first. |
+| `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
+| `/cd <path>` | Go on with this conversation in another folder. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
+| `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
+| `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | Exit OnlyBash. |
@@ -1036,7 +1090,7 @@ A background agent's permission prompt opens in place of the prompt box, titled 
 
 Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+x a to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 
-Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/context`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/plugin`, `/tasks`, `/doctor`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
+Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/stats`, `/context`, `/list-agents`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/plugin`, `/tasks`, `/doctor`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, `/stop`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
 
 When ↓ moves the focus to the agent list (or the background-shell count) under the footer, the input bar hides its cursor; ↑ past the top or esc gives it back. On a narrow terminal the footer drops `(shift+tab to cycle)` before cutting anything, so `← for agents` stays whole.
 
@@ -1045,3 +1099,5 @@ When ↓ moves the focus to the agent list (or the background-shell count) under
 Run `onlybash agents` to open the hub. Enter or Right opens the selected session, typing a task dispatches a session, and Esc exits an empty standalone hub. Ctrl+C clears the draft and asks for a second Ctrl+C to exit. Ctrl+J adds a line, Esc twice clears a draft, and Ctrl+Y restores it. Ctrl+F filters sessions, Ctrl+S switches between status and project groups, Alt+Up/Down jumps groups, and Alt+1 through Alt+9 opens a numbered row. Ctrl+T pins a row. Ctrl+X stops a running session, and a second Ctrl+X deletes the session on the daemon (any state; not the session you are in). A session opened from `onlybash agents` — or from the in-chat hub opened with `←` — is its own conversation, as with `onlybash attach` and Claude Code: the footer lists no `main` row (there is no main conversation behind the hub, so it would only start a new, empty session) and no second row for the session itself, its transcript is headed `› Session <id>`, and Esc on it (when it is not working) returns to the hub. Use `--json` to print active sessions, `--json --all` to include completed sessions, and `--cwd PATH` to restrict the list to a directory and its descendants.
 
 Use `onlybash stop <session_id>` or `onlybash kill <session_id>` to cancel the session’s active tasks and keep its conversation for `onlybash --resume <session_id>`. With no arguments, `onlybash stop` stops the per-user daemon.
+
+`onlybash respawn <session_id>` restarts a session: one that was stopped is in the hub again and waits for a message; in one that is working, the turn is stopped and a new one goes on from the saved conversation, with the same flags and the session's permission mode. `onlybash respawn --all` does it for every session that is working. The sessions run in the daemon, so a new onlybash binary needs `onlybash restart` first. A session that goal-max drives is left alone.

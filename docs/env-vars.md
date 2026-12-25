@@ -31,6 +31,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ANTHROPIC_MODEL` | same name | model for the anthropic provider (the default model when it is active) |
 | `ANTHROPIC_DEFAULT_MODEL` | same name | same as ANTHROPIC_MODEL, which wins |
 | `ONLYBASH_EFFORT_LEVEL` | `CLAUDE_CODE_EFFORT_LEVEL` | reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
+| `ONLYBASH_AUTO_MODE_MODEL` | `CLAUDE_CODE_AUTO_MODE_MODEL` | full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
 | `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
 | `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `ONLYBASH_DISABLE_GOAL_FLOW` | (OnlyBash's own) | set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable) |
@@ -86,6 +87,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `MAX_MCP_OUTPUT_TOKENS` | same name | MCP tool output cap in tokens (default 25000) |
 | `ONLYBASH_MAX_TURNS` | `CLAUDE_CODE_MAX_TURNS` | cap on model turns per task |
 | `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | subagent nesting allowed (default 4) |
+| `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS` | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | agent teams: a conversation and its agents share one task list (default off) |
 | `ONLYBASH_SUBAGENT_MODEL` | `CLAUDE_CODE_SUBAGENT_MODEL` | model for new subagents (default: the parent's) |
 | `ONLYBASH_CONFIG_DIR` | `CLAUDE_CONFIG_DIR` | per-user directory (default ~/.onlybash); ONLYBASH_HOME wins |
 | `DEBUG` | same name | debug logging (when ONLYBASH_LOG_LEVEL is unset) |
@@ -221,7 +223,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ATTRIBUTION_PROJECT` | — OnlyBash adds no attribution headers |
 | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | ✅ `ONLYBASH_AUTO_COMPACT_WINDOW`: context window compaction works against, in tokens (400k, 1m …) |
 | `CLAUDE_CODE_AUTO_CONNECT_IDE` | — no IDE integration |
-| `CLAUDE_CODE_AUTO_MODE_MODEL` | — auto mode uses OnlyBash's own risk checks |
+| `CLAUDE_CODE_AUTO_MODE_MODEL` | ✅ `ONLYBASH_AUTO_MODE_MODEL`: full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
 | `CLAUDE_CODE_AUTO_MODE_SERVER` | — auto mode uses OnlyBash's own risk checks |
 | `CLAUDE_CODE_AUTOMOUNT_ROOTS` | — Claude Code internals |
 | `CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS` | — Amazon Bedrock hosting is not offered |
@@ -321,7 +323,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ENABLE_TODO_TOOLS` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | ✅ `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS`: in bypass mode, remove the home folder, the disk or the working folder without asking (only from the environment onlybash is started in, never a settings file) |
 | `CLAUDE_CODE_EXIT_AFTER_STOP_DELAY` | — Agent SDK behaviour |
-| `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | — a Claude Code experiment |
+| `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | ✅ `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS`: agent teams: a conversation and its agents share one task list (default off) |
 | `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` | — a Claude Code experiment |
 | `CLAUDE_CODE_EXTRA_BODY` | ✅ `ONLYBASH_EXTRA_BODY`: JSON object merged into the top level of every model request body |
 | `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS` | — the read tool is capped by the run's max_tool_output |
@@ -558,4 +560,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-62 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+64 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

@@ -40,12 +40,13 @@ var commandWords = map[string][]string{
 }
 
 // sessionArgCommands take a session id or name as their first argument.
-var sessionArgCommands = map[string]bool{"attach": true, "stop": true, "kill": true, "rm": true, "logs": true, "msg": true}
+var sessionArgCommands = map[string]bool{"attach": true, "stop": true, "kill": true, "rm": true, "logs": true, "msg": true, "respawn": true}
 
 // commandFlags are the flags offered after a dash.
 var commandFlags = map[string][]string{
 	"":        {"--continue", "--resume", "--print", "--bg", "--name", "--model", "--provider", "--permission-mode", "--add-dir", "--server", "--token", "--json", "--help", "--version", "--goal-max", "--goal-max-goals", "--skip-clarify", "--output-format", "--require-hooks"},
 	"hooks":   {"--json", "--file", "--user", "--hash"},
+	"respawn": {"--all", "--json"},
 	"trust":   {"--hash", "--revoke"},
 	"usage":   {"--days", "--json"},
 	"cleanup": {"--dry-run", "--json"},
@@ -101,15 +102,7 @@ func completeWords(prev []string, cur string) ([]string, int) {
 			words = append(words, w)
 		}
 	}
-	filter := func(list []string) []string {
-		var out []string
-		for _, c := range list {
-			if strings.HasPrefix(c, cur) {
-				out = append(out, c)
-			}
-		}
-		return out
-	}
+	filter := startingWith(cur)
 	if strings.HasPrefix(cur, "-") {
 		cmd := ""
 		if len(words) > 0 {
@@ -359,6 +352,8 @@ Register-ArgumentCompleter -Native -CommandName onlybash -ScriptBlock {
 }
 
 // suggest returns the known word closest to word, or "".
+//
+//go:noinline
 func suggest(word string, known []string) string { return editdist.Closest(word, known) }
 
 // didYouMean is the "did you mean" sentence for an unknown subcommand of
@@ -437,5 +432,20 @@ func confirmTypo(args []string, in io.Reader, interactive bool, stderr io.Writer
 		return 0, nil, false
 	default:
 		return 2, nil, true
+	}
+}
+
+// startingWith keeps the words of a list that start with cur.
+//
+//go:noinline
+func startingWith(cur string) func(list []string) []string {
+	return func(list []string) []string {
+		var out []string
+		for _, c := range list {
+			if strings.HasPrefix(c, cur) {
+				out = append(out, c)
+			}
+		}
+		return out
 	}
 }

@@ -41,22 +41,22 @@ Cards and the names P11 to P24 are explained under
 | `/add-dir` | same | `internal/tui/extra_cmds.go` |
 | `/agents` | missing | Claude Code prints only a reminder; the hub is `←` or `onlybash agents` |
 | `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for a fixed 400,000 tokens, not one tuned to the model ([Slash commands](tui.md#slash-commands)) |
-| `/background`, `/bg` | partly | takes no prompt (`slash.go`); P15 |
+| `/background`, `/bg` | same | with a prompt too (`internal/tui/session_stop.go`) |
 | `/batch` | missing | P19 |
 | `/branch` | same | `internal/tui/session_cmds.go` |
 | `/btw` | same | `internal/tui/side_cmds.go` |
 | `/bug`, `/feedback` | missing | nowhere to send a report to; P24 |
-| `/cd` | missing | P15 |
+| `/cd` | partly | the client starts again in the folder, on the same conversation (`cmd/onlybash/cli_cd.go`); Tab does not complete folders; `CwdChanged` hooks do not run |
 | `/changelog`, `/release-notes` | same | `internal/tui/changelog_panel.go` |
 | `/clear`, `/reset`, `/new` | same | with a name for the one before ([Starting a new conversation](tui.md#starting-a-new-conversation)) |
 | `/code-review`, `/review` | partly | levels, `--fix`, branch, commits and paths; no `ultra`, `--comment`, `--max-findings` or pull request number; the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/color` | same | `slash.go` |
 | `/compact` | same | with instructions |
-| `/config` | partly | shows the settings and changes editor mode and output style; other keys with `onlybash config set`, no `key=value` (`internal/tui/infosheet.go`); P15 |
+| `/config`, `/settings` | partly | `key=value` for every setting, in the user's file (`internal/tui/config_set.go`); the sheet shows the settings and changes editor mode and output style; not with `-p` |
 | `/context` | partly | the parts and what they cost; no suggestions, no `all` |
 | `/copy` | partly | the Nth reply; no choice between code blocks |
 | `/dataviz`, `/deep-research` | missing | a skill and a workflow of Claude Code; P19 |
-| `/debug` | missing | `--debug` and `onlybash logs` exist; P15 |
+| `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`) |
 | `/diff` | partly | the uncommitted changes; not the turns' own edits, no comparison base |
 | `/doctor` | partly | checks and says what to do; does not repair, no `prompt-audit` |
 | `/effort` | same | `status` and `auto` too; no `ultracode` (`internal/tui/effort.go`) |
@@ -73,8 +73,8 @@ Cards and the names P11 to P24 are explained under
 | `/import` | missing | files of Codex and `AGENTS.md` are read as they are; P24 |
 | `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form |
 | `/insights` | missing | `/usage` has the spending; P24 |
-| `/keybindings` | partly | a form of its own; card 407 |
-| `/list-agents`, `/peers` | missing | the agent panel (`↓`) and the hub show them; P15 |
+| `/keybindings` | same | [Keybindings](tui.md#keybindings) |
+| `/list-agents`, `/peers` | same | `internal/tui/list_agents.go` |
 | `/login`, `/logout` | missing | `onlybash auth login` and `logout` in a shell |
 | `/loop` | missing | `/schedule add` starts a new session each time instead; P13 |
 | `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does |
@@ -91,21 +91,21 @@ Cards and the names P11 to P24 are explained under
 | `/rename` | same | |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
 | `/resume`, `/continue` | partly | with the picker; no archive |
-| `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; no "summarize from here"; P14 |
+| `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; the prompts are a numbered list (`/rewind n`), not one to walk with the arrows |
 | `/run`, `/verify`, `/run-skill-generator` | missing | P19 |
-| `/sandbox` | missing | settings and `onlybash sandbox`; P15 |
+| `/sandbox` | partly | the three modes, kept for the project but in your own folder, and only stricter than the settings (`internal/config/sandbox_choice.go`); a missing sandbox is named in the panel, not on a Dependencies tab; no Overrides and Config tabs |
 | `/schedule` | on purpose | prompts on this machine, not in Anthropic's cloud (PRD-063) |
 | `/security-review` | same | |
 | `/simplify` | missing | P19 |
 | `/skill-doctor` | missing | P24 |
 | `/skills` | same | search, sort, switch |
-| `/stats` | partly | a page of `/usage`, not a command of its own |
+| `/stats` | same | the Stats page of `/usage` |
 | `/status` | same | |
 | `/statusline` | partly | takes a command; the model does not write one for you |
-| `/stop` | missing | `x` in the agent panel, `onlybash stop ID`; P15 |
+| `/stop` | partly | also in a session that is not in the background; not as a reply in the hub (`internal/tui/session_stop.go`) |
 | `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) |
 | `/ship`, `/steward` | missing | P19 |
-| `/tasks`, `/bashes` | partly | without the name `/bashes` |
+| `/tasks`, `/bashes` | partly | a list, not a panel (`internal/tui/extra_cmds.go`) |
 | `/team-onboarding` | missing | P24 |
 | `/terminal-setup` | missing | Shift+Enter needs a terminal that sends it; `Ctrl+J` always works; P24 |
 | `/theme` | partly | six themes; no `auto`, no themes of your own; P16 |
@@ -187,7 +187,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | importing servers from Claude Desktop, `mcp serve` | missing | card 406 |
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
 | `purge` | missing | `onlybash cleanup` deletes by age; P24 |
-| `respawn` | missing | P15 |
+| `respawn` | same | sessions run in the daemon: a new binary needs `onlybash restart` first (`cmd/onlybash/cli_respawn.go`) |
 | `setup-token` | not for OnlyBash | a token of Anthropic's subscription |
 | `stop` | partly | without an id it stops the daemon |
 | `update` | same | |
@@ -215,7 +215,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ReportFindings` | missing | findings of a review are text |
 | `Skill` | same | also reads one of the skill's files |
 | `SubagentHandback` | missing | the last answer of a subagent is its report |
-| `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | partly | one tool `todo_write`, as Claude Code's older `TodoWrite`; no dependencies |
+| `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | partly | `task_create` and so on while [agent teams](agents.md#agent-teams) are on; else one tool `todo_write`, as Claude Code's older `TodoWrite` |
 | `TaskStop` | partly | tool `kill_shell`, for shells only |
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
@@ -245,7 +245,8 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `type: command`, `if`, `timeout`, `shell: bash`, `args` | partly | `args` not on Windows; matchers are RE2 |
 | `type: http`, `onFailure` | on purpose | the approval names the URL, the headers and their variables; no redirects ([Hooks](configuration.md#hooks), `internal/hooks/http_test.go`, `evidence/card-404`) |
 | `async` | partly | nothing it prints reaches the model (`internal/hooks/http_test.go`) |
-| `type: mcp_tool`, `prompt`, `agent`; `asyncRewake`, `once` | missing | the types and `asyncRewake` are listed as unsupported (run); card 410 |
+| `type: mcp_tool`, `prompt`, `agent`; `asyncRewake` | missing | listed as unsupported (run) |
+| `once` | same | in skills only, `internal/server/file_hooks_test.go` |
 | input `session_id`, `prompt_id`, `transcript_path`, `cwd`, `permission_mode`, `model`, `hook_event_name` | same | `internal/hooks/run.go` |
 | input `scratchpad_dir`, `effort`, `context_window`, `agent_id`, `agent_type` | partly | `context_window` has the size only, when the provider's list says it (`internal/hooks/more_events_test.go`) |
 | exit codes 0, 2 and others | same | `internal/hooks/run_test.go` |
@@ -253,7 +254,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | output `updatedToolOutput`, `retry` | same | `internal/runtime/more_hooks_test.go` |
 | output `terminalSequence` | missing | |
 | environment | on purpose | a short list of variables, no provider keys; `CLAUDE_PROJECT_DIR` is there |
-| hooks in skills and agent files | missing | card 410 |
+| hooks in skills and agent files | partly | each file needs an approval, a project's a trusted repository too (**approval**); not for a plugin's skills (`internal/server/file_hooks_test.go`) |
 
 ## Settings
 
@@ -314,7 +315,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `!` in a path rule | missing | P20 |
 | `WebFetch(domain:…)`, `mcp__server__*` | same | |
 | `Skill(…)`, `Agent(…)`, `Tool(parameter:value)` | partly | no `Agent(model:…)` (`internal/runtime/rules_call.go`) |
-| `Cd(…)` | missing | there is no `/cd`; P15 |
+| `Cd(…)` | same | `internal/runtime/cd_rules.go`; [permissions](configuration.md#where-cd-may-go) |
 | dangerous removals | same | [Dangerous removals](configuration.md#dangerous-removals) |
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
 | trusting a folder | partly | asked only in a git repository ([Trusting a folder](configuration.md#trusting-a-folder)) |
@@ -349,12 +350,13 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `mcpServers` | partly | names only; a server written out is not started |
 | `memory` | partly | at most 8 KB, through the tool `auto_memory`; `user` in a repository's file needs its trust |
 | `background` | missing | accepted without an effect: agents are always in the background |
-| `hooks`, `initialPrompt`, `autoCompactWindow`, `experimental` | missing | named in a warning; card 410 |
+| `hooks` | partly | after an approval; not from `--agents` ([Hooks](configuration.md#hooks)) |
+| `initialPrompt`, `autoCompactWindow`, `experimental` | missing | named in a warning |
 | built-in `Explore` and `Plan` | missing | a new subagent gets any name |
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
 | with the conversation (`/subtask`) | partly | the model does not start one by itself ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
-| agent teams | missing | sessions can message each other; card 416 |
+| agent teams | partly | off by default, too; shared task list, teammates that stay, messages by name; missing are split panes, plan approval by the lead and the hooks `TeammateIdle`, `TaskCreated`, `TaskCompleted` |
 
 ## Skills and commands
 
@@ -366,7 +368,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` |
 | `paths` | partly | shown to the model with the description, not matched ([Skills](skills-and-mcp.md#skills)) |
 | `context: fork`, `agent`, `background` | partly | no built-in `Explore`; a second use of a skill that still works does not wait ([A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent)) |
-| `hooks` | missing | card 410 |
+| `hooks` | partly | after an approval; not of a plugin's skill ([Hooks](configuration.md#hooks)) |
 | `shell` | missing | P23 |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
 | `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | same | a variable inside an argument stays text |
@@ -416,7 +418,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `:name:` for emoji | missing | P16 |
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
-| `keybindings.json` | partly | 14 actions in a form of its own; a file of Claude Code is an error; card 407 |
+| `keybindings.json` | partly | the contexts Global, Chat, Autocomplete and HistorySearch, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
 | status line: session, folder, model, version, cost, vim mode | partly | `internal/tui/statusline.go`; missing are `session_name`, `transcript_path`, `prompt_id`, `output_style`, `effort`, `agent`, `pr`, `worktree`, `prompt_cache`, `rate_limits`, and most documented names in `context_window` and `cost`; P16 |
 | screen reader, reduced motion, colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
@@ -448,16 +450,12 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 403 | the frontmatter of skills |
 | 405 | `/fork`, `/subtask` and `context: fork` |
 | 406 | the rest of MCP: importing servers, `mcp serve`, WebSocket, skills from servers |
-| 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |
 | 409 | the fields of agent files |
-| 410 | hooks in skills and agent files |
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
 | P11 | options and parts of plugins |
 | P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
-| P14 | summarise from a point in `/rewind` |
-| P15 | small commands: `/cd`, `/stop`, `/sandbox`, `/debug`, `/config key=value` |
 | P16 | status line fields, themes, screen settings |
 | P17 | PDF files and notebooks |
 | P18 | small flags, settings and memory files |

@@ -470,6 +470,14 @@ func (c *Client) PostMessage(ctx context.Context, sessionID, taskID, id, text st
 	return c.PostTyped(ctx, sessionID, taskID, id, text, nil, nil)
 }
 
+// PostFromAgent is PostMessage for a text that another agent or a script
+// wrote: it authorizes nothing.
+//
+//go:noinline
+func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, text string) (bool, error) {
+	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&task_id="+url.QueryEscape(taskID), map[string]any{"id": "", "text": text})
+}
+
 // PostTyped is PostMessage for a text that a person typed, with the "@file"
 // mentions and the absolute paths in it. A server that does not know them
 // refuses the message, which then goes as the next turn.
@@ -482,6 +490,10 @@ func (c *Client) PostTyped(ctx context.Context, sessionID, taskID, id, text stri
 	if len(mentions) > 0 {
 		body["file_mentions"], body["named_files"] = mentions, named
 	}
+	return c.post(ctx, path, body)
+}
+
+func (c *Client) post(ctx context.Context, path string, body map[string]any) (bool, error) {
 	err := c.do(ctx, "POST", path, body, nil)
 	if IsConflict(err) {
 		return false, nil
@@ -606,6 +618,13 @@ func (c *Client) CopyTranscript(ctx context.Context, from, to string, entries []
 			body["images_from"] = from
 			break
 		}
+	}
+	src, err := c.GetSession(ctx, from)
+	if err != nil {
+		return err
+	}
+	if len(src.SkillHooks) > 0 {
+		body["images_from"] = from // the hooks of its skills go on in the copy
 	}
 	return c.PutTranscript(ctx, to, body)
 }

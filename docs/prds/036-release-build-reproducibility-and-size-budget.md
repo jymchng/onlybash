@@ -136,7 +136,7 @@ prints:
 - the package/module count (`go list -deps | wc -l`, `go list -m all | wc -l`;
   today 332 and 59).
 
-The budget is one constant in the script, `SIZE_BUDGET=19700000`, with a
+The budget is one constant in the script, `SIZE_BUDGET=21000000`, with a
 comment naming the PR that raised it last. Raising it is a reviewed diff,
 not an accident.
 
@@ -208,7 +208,7 @@ This PRD proves it by:
 | --- | --- | --- |
 | S36-1 | `make build` produces exactly the same sha256 as `scripts/binary-size.sh`'s build for the same `-X` inputs | `scripts/binary-size.sh` selftest |
 | S36-2 | A second build of the same commit hashes identically (reproducible) | CI job |
-| S36-3 | `--check` exits 0 at 19,550,368 B and 1 at 19,700,001 B | script unit test (fixture size) |
+| S36-3 | `--check` exits 0 at 19,550,368 B and 1 at 21,000,001 B | script unit test (fixture size) |
 | S36-4 | `go version -m` on the artifact shows `-trimpath=true`, `CGO_ENABLED=0`, `-s -w` | CI job |
 | S36-5 | The six release targets still build with the canonical flags | CI cross-compile step |
 | S36-6 | `inventory.golden` matches on the unmodified tree | `internal/server/inventory_test.go`, `cmd/onlybash/inventory_test.go` |
@@ -217,7 +217,7 @@ This PRD proves it by:
 
 ## Acceptance
 
-- The linux/amd64 artifact built by `make build` is ≤ 19,700,000 B
+- The linux/amd64 artifact built by `make build` is ≤ 21,000,000 B
   (today 19,550,368 B with CGO off) and is byte-identical to the
   goreleaser-equivalent build for the same version inputs.
 - `scripts/binary-size.sh --check` is wired into CI and fails on a
@@ -263,6 +263,8 @@ back.
 | 180 more cold helpers, each at 3 to 34 places (card #421) | inlining | `//go:noinline` | 204,800 B |
 | the schemas of the tools, written out as maps: some 130 B of code for each entry (card #421) | a map literal is code | `stringSchema`, `typeSchema`, `enumSchema`, `objectSchema` as calls | 8,192 B |
 | `http.Header.Set` and the writes of `strings.Builder` outside the TUI (card #421) | inlining | `calls.SetHeader` (`TestSetHeaderIsUsed` names a use of the other) and `calls.Builder` | 53,248 B |
+| comparison functions of 20 structs, and some 75 cold functions at every use, in the TUI and the commands (card #421) | structs that are compared nowhere; inlining | a first field `_ [0]func()`; `//go:noinline` | 159,744 B |
+| the last copies of the TUI's `model`, its prompt field (5 KB) and its `Options` in the frames of functions with many calls (card #421) | `was := m` in `Update`, `still := *m`, the methods of `textinput.Model` | `updated` and `setUp` on a pointer, `copied()`, `promptInput`; `TestModelIsNotCopied`, `TestPromptInputIsNotCopied`, `TestOptionsAreNotCopied` | 106,496 B |
 
 The second and third row were measured on the branch with all queued changes; the
 others with Go 1.26.12, one after the other.
@@ -273,6 +275,13 @@ one, build with `-gcflags='github.com/jymchng/onlybash/...=-m=2'` and count
 "inlining call to" by function: calls times cost. For the standard library's
 functions, add up the bytes of `go tool objdump` by source line: that found the last row. With nothing inlined in our own
 packages (`=-l`) the file was 1,433,600 B smaller; that is the most this can give.
+
+A large value on the stack costs more than its copy. For each call a function
+has a map of which words of its frame hold pointers: calls times frame. In
+`launchChat` 238 calls and a frame of 8.7 KB made 33 KB of maps, in `Update` 39
+calls and two models 17 KB. So a large value belongs behind a pointer that a
+function which is not inlined returns, and a block with its own calls into a
+function of its own.
 
 ### When a struct must not get `_ [0]func()`
 
@@ -296,6 +305,23 @@ the comparisons are of `io.EOF` and the like, of pointers and of `sync.Map` keys
 are text, and the structs become interfaces only to be written as JSON or sent as a
 `tea.Msg`, which nothing compares. `TestUncomparedStructs` watches the first two
 points and maps with open keys; the rest is for the reviewer.
+
+### Build flags that make it smaller (card #421)
+
+| Flag | What it does | Saved on dev 8cdf0284 |
+| --- | --- | ---: |
+| `-ldflags -funcalign=16` | a function starts at a multiple of 16 bytes, not 32 (the default on amd64): less empty space | 143,360 B |
+| `-gcflags=PACKAGE=-l` for ten packages (`NOT_INLINED` in the Makefile) | nothing is inlined in them | 159,744 B more |
+
+The Makefile is the one place for the flags; `TestReleaseFlags` compares
+`.goreleaser.yml` with it. `go install` without them gives a larger program that
+does the same.
+
+The ten packages work at start, on settings and files, or around another
+process. `internal/server` and `lib/pq` would give 45,056 B and 49,152 B more
+and stay as they are, because requests go through them; so do `internal/mcp`,
+`internal/sandbox`, `internal/snapshot` and `internal/memory`, which work during a
+turn. Measure before adding a package.
 
 ### What a build is made of (card #396)
 

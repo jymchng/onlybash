@@ -6,6 +6,7 @@ package server
 // before its next model call; an idle one gets a new task in its session.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"sort"
@@ -18,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
+	"github.com/jymchng/onlybash/internal/teamtask"
 )
 
 type messenger struct {
@@ -107,6 +109,19 @@ func (m *messenger) recipients(ctx context.Context) ([]*recipient, error) {
 		seen[id], seen[o.session] = true, seen[o.session] || o.fabric
 		out = append(out, &recipient{Recipient: runtime.Recipient{Name: id, Kind: "remote", SessionID: id},
 			aliases: []string{o.session}, origin: &o})
+	}
+	if m.exec.srv.teamsOn() {
+		lead := m.session.ID
+		if me := m.exec.srv.teams.of(lead); me != nil {
+			lead = me.lead
+			add("lead", lead, teamtask.Lead, "parent")
+		}
+		for _, mate := range m.exec.srv.teams.members(lead) {
+			if !seen[mate.SessionID] {
+				seen[mate.SessionID] = true
+				out = append(out, &recipient{Recipient: mate})
+			}
+		}
 	}
 	// The agent that spawned this one.
 	if p := byID[m.task.ParentTaskID]; p != nil {
@@ -208,7 +223,7 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 		if err := hub.asks(ctx, mirror.ID, m.session.ID, running.ID); err != nil {
 			return nil, errs.Errorf("message %s: %w", r.Name, err)
 		}
-		queued, err := c.PostMessage(ctx, mirror.Remote.SessionID, running.ID, "", text)
+		queued, err := c.PostFromAgent(ctx, mirror.Remote.SessionID, running.ID, text)
 		if !queued && !unreachable(err) { // else it may have arrived
 			hub.unjoin(ctx, mirror.ID, m.session.ID, running.ID)
 		}
@@ -256,6 +271,9 @@ func remoteText(name, from, backTo, message string) string {
 func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Delivery, error) {
 	if path, ok := ctlsock.ParseAddress(to); ok {
 		return m.sendSocket(ctx, to, path, message)
+	}
+	if d, err := m.sendTeam(ctx, to, message); d != nil || err != nil {
+		return d, err
 	}
 	all, err := m.recipients(ctx)
 	if err != nil {
@@ -399,6 +417,8 @@ type turnStart struct {
 	admit func() error
 	// edit adjusts the task before it is stored.
 	edit func(*core.Task)
+	// run, when set, runs the stored task in place of start.
+	run func(*core.Task) error
 }
 
 func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from string, how turnStart) (string, error) {
@@ -425,6 +445,9 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 		if r.last.Execution.Mode != "" {
 			exec = r.last.Execution
 		}
+	}
+	if err := e.carryAsking(ctx, meta, r); err != nil {
+		return "", err
 	}
 	if e.hasMode(r.SessionID) {
 		exec.PermissionMode = "" // the session's current one, not the last turn's
@@ -461,8 +484,36 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 	if err := e.srv.turns.create(ctx, t, how.admit); err != nil {
 		return "", err
 	}
+	if how.run != nil {
+		return t.ID, how.run(t)
+	}
 	if err := e.start(context.WithoutCancel(ctx), t); err != nil {
 		return "", err
 	}
 	return t.ID, nil
+}
+
+// carryAsking lets a turn that no client started ask where the session's
+// client would have asked: of the person, in the terminal that shows the
+// session, or of nobody. Without it a permission request goes to the approval
+// queue, which no terminal shows, and the turn waits there unseen. The client's
+// own task says which, not the last one: that may be another such turn.
+func (e *Executor) carryAsking(ctx context.Context, meta map[string]string, r *recipient) error {
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: r.SessionID})
+	if err != nil {
+		return errs.Errorf("read the tasks of %s: %w", r.Name, err)
+	}
+	from := cmp.Or(clientTask(tasks), r.last)
+	if from == nil {
+		return nil
+	}
+	for _, k := range []string{InteractiveKey, PromptUserKey, NoApprovalQueueKey} {
+		if v := from.Metadata[k]; v != "" {
+			meta[k] = v
+		}
+	}
+	if meta[InteractiveKey] == "true" || meta[PromptUserKey] == "true" {
+		meta[runtime.UnattendedKey] = "true" // the person may not be looking now
+	}
+	return nil
 }

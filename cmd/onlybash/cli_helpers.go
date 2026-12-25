@@ -266,6 +266,8 @@ func (s style) accent(text string) string {
 }
 
 // daemonManager is the per-user daemon for this OnlyBash home.
+//
+//go:noinline
 func daemonManager() daemon.Manager {
 	return daemon.Manager{Home: config.Home(), Version: version}
 }
@@ -391,13 +393,15 @@ func warnUnused(stderr io.Writer, path, key string) {
 
 // loadedConfig is config.Load's result, read once per process. A broken
 // settings file leaves it nil, and callers fall back to the environment.
-var loadedConfig = sync.OnceValue(func() *config.Config {
+var loadedConfig = sync.OnceValue(readConfig)
+
+func readConfig() *config.Config {
 	cfg, err := config.Load()
 	if err != nil {
 		return nil
 	}
 	return cfg
-})
+}
 
 // defaultModel resolves the model for ephemeral agents: environment,
 // settings.json, then the provider's registry default.

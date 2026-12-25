@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
@@ -95,7 +96,7 @@ func TestSpendingIsRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	n = counted(n + 1)
-	_, _ = exec.CompactSession(ctx, sid, "") // paid for, even when refused
+	_, _ = exec.CompactSession(ctx, sid, &api.CompactRequest{}) // paid for, even when refused
 	counted(n + 1)
 }
 
@@ -149,7 +150,7 @@ func testUnsavedRunIsNotCounted(t *testing.T, st store.Store) {
 	if _, err := exec.CheckGoal(ctx, sid, "it works"); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = exec.CompactSession(ctx, sid, "")
+	_, _ = exec.CompactSession(ctx, sid, &api.CompactRequest{})
 	if n := len(fake.Requests()); n < 5 {
 		t.Fatalf("%d requests: want the run's, the subagent's, the goal check's and the compaction's", n)
 	}
@@ -219,7 +220,7 @@ func budgetServer(t testing.TB, st store.Store, settings string, fn func(req mod
 	cfg.Provider, cfg.Model, cfg.Executor, cfg.DataDir = "fake", "fake-1", "local", t.TempDir()
 	cfg.MachineID, cfg.Transport, cfg.LeaseTTL = "machine-test", "memory", 30*time.Second
 	state := filepath.Join(cfg.DataDir, "state.json") // as the daemon keeps it, when st is nil
-	srv, err := New(context.Background(), cfg, Options{Version: "test", Store: st, StatePath: state, Provider: &fnProvider{func(_ context.Context, req model.Request) (*model.Response, error) {
+	srv, err := New(context.Background(), cfg, Options{Version: "test", Store: st, StatePath: state, Provider: &fnProvider{fn: func(_ context.Context, req model.Request) (*model.Response, error) {
 		r := &model.Response{Message: model.Message{Role: model.RoleAssistant, Content: "ok"}}
 		if fn != nil {
 			if own := fn(req); own != nil {

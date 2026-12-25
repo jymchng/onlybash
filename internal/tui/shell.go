@@ -39,6 +39,7 @@ const shellContextBytes = 30000
 
 // shellDoneMsg reports a finished shell-mode command.
 type shellDoneMsg struct {
+	_        [0]func()
 	command  string
 	stdout   string
 	stderr   string
@@ -254,6 +255,9 @@ func shellTurn(input string) (d shellDoneMsg, ok bool) {
 func renderShellTurn(o *Options, input string, width int) string {
 	d, ok := shellTurn(input)
 	if !ok {
+		if line, ok := debugTurn(input); ok {
+			return RenderUserTurn(o, wrapPrompt(line, flowWidth))
+		}
 		return ""
 	}
 	return RenderShellCommand(o, d.command) + RenderShellOutput(o, d, width)
@@ -264,6 +268,9 @@ func typedPrompt(input string) string {
 	if rest, ok := strings.CutPrefix(input, shellTurnHead+"<bash-input>"); ok {
 		command, _, _ := strings.Cut(rest, "</bash-input>") // a list's text may be cut short
 		return "!" + command
+	}
+	if line, ok := debugTurn(input); ok {
+		return line
 	}
 	return input
 }

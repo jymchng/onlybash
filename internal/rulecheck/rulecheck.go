@@ -23,9 +23,11 @@ var ruleNames = map[string]string{
 	"send_message": "send_message", "spawn_session": "spawn_session", "session_status": "session_status",
 	"exit_plan_mode": "exit_plan_mode", "shell_output": "shell_output", "kill_shell": "kill_shell",
 	"ask_user_question": "ask_user_question", "finish": "finish", "structured_output": "structured_output",
-	"mcp": "mcp", "mcp_resources": "mcp_resources", "bash_unsandboxed": "BashUnsandboxed",
+	"task_create": "task_create", "task_get": "task_get", "task_list": "task_list", "task_update": "task_update",
+	"mcp": "mcp", "cd": "Cd", "mcp_resources": "mcp_resources", "bash_unsandboxed": "BashUnsandboxed",
 	// Claude Code's names.
 	"webfetch": "WebFetch", "websearch": "WebSearch", "todowrite": "TodoWrite", "bashunsandboxed": "BashUnsandboxed",
+	"taskcreate": "task_create", "taskget": "task_get", "tasklist": "task_list", "taskupdate": "task_update",
 	"agent": "Task", "bashoutput": "shell_output", "killshell": "kill_shell",
 	"askuserquestion": "ask_user_question", "exitplanmode": "exit_plan_mode",
 }
@@ -33,7 +35,7 @@ var ruleNames = map[string]string{
 // checked are the tools whose calls are compared with the rules. A deny rule
 // without a pattern takes any other tool away; an ask rule or a pattern for
 // one does nothing.
-var checked = []string{"Bash", "Read", "Edit", "Write", "WebFetch", "WebSearch", "view_image", "auto_memory", "BashUnsandboxed"}
+var checked = []string{"Bash", "Read", "Edit", "Write", "WebFetch", "WebSearch", "view_image", "auto_memory", "BashUnsandboxed", "Cd"}
 
 // claudeNames are other names Claude Code has or had for tools that OnlyBash
 // calls something else, in lower case.
@@ -45,7 +47,7 @@ var claudeNames = map[string]string{
 // rule for one is right there and harmless here.
 var claudeOnly = []string{
 	"grep", "glob", "ls", "notebookedit", "notebookread", "slashcommand", "toolsearch", "lsp", "monitor",
-	"enterplanmode", "enterworktree", "exitworktree", "taskcreate", "taskget", "tasklist", "taskupdate",
+	"enterplanmode", "enterworktree", "exitworktree",
 	"croncreate", "crondelete", "cronlist", "teamcreate", "teamdelete", "powershell",
 	"listmcpresources", "readmcpresource", "listmcpresourcestool", "readmcpresourcetool", "mcpsearch",
 	"structuredoutput", "schedulewakeup", "pushnotification", "remotetrigger", "sendusermessage", "sendfile",
@@ -152,6 +154,9 @@ func Explain(list, rule string) string {
 	if tool == "" {
 		return ""
 	}
+	if tool == "Cd" && list == "ask" {
+		return "is about the /cd that you type yourself, so " + effect + "."
+	}
 	key, _, param := strings.Cut(spec, ":")
 	key = strings.ToLower(strings.TrimSpace(key))
 	if instead, ok := noParam[tool+" "+key]; ok && param {
@@ -197,7 +202,7 @@ func likelyName(name string) (likely string, claude bool) {
 		}
 	}
 	for lower, to := range ruleNames {
-		if to != "mcp" && to != "finish" && to != "structured_output" { // not a person's to refuse
+		if to != "mcp" && to != "Cd" && to != "finish" && to != "structured_output" { // not a person's to refuse
 			add(lower, to)
 		}
 	}

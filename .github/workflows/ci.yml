@@ -142,7 +142,7 @@ jobs:
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
             export GOOS="${target%/*}" GOARCH="${target#*/}"
             echo "building $GOOS/$GOARCH"
-            CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /dev/null ./cmd/onlybash
+            make -s build BIN=/dev/null
           done
 
   # Merging waits for this name, and so does the release. It runs even when a

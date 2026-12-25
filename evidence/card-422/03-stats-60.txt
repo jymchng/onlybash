@@ -1,0 +1,40 @@
+     what is typed here stays on the screen. Use onlybash
+     auth, or an environment variable named in the settings.
+
+❯ Plan the release
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Plan the release
+
+✻ Brewed for 0s · 120 tokens
+
+❯ run: ls
+
+● Bash(ls)
+  ⎿  main.go
+Thought for 0s, listed 1 directory
+
+● The tool said:
+  {"duration_ms":20,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"main.go\n","timed_out":fals
+  e}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ /list-agents
+  ⎿  This session: (no name; /rename gives it one) ·
+     ses_my26lmod4f06690fbfae629b
+     No other sessions.
+
+❯ /tasks
+  ⎿  No tasks currently running
+     Earlier in this session (0)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Tool calls this session
+  Bash:  1
+
+  ←/→ to switch · esc to close
+

@@ -20,6 +20,7 @@ import (
 
 // rewindSheet is an open preview.
 type rewindSheet struct {
+	_       [0]func()
 	command string
 	scope   string // files or both
 	n       int
@@ -29,14 +30,16 @@ type rewindSheet struct {
 	undo    bool
 	plan    *snapshot.Result
 	sel     int
-	note    string // why the preview is shown again
-	busy    bool   // applying
+	note    string      // why the preview is shown again
+	busy    bool        // applying
+	menu    *rewindMenu // rewind_menu.go; nil for a preview
 }
 
 type rewindPreviewMsg struct{ sheet *rewindSheet }
 
 // rewindChoice is one answer the sheet offers.
 type rewindChoice struct {
+	_          [0]func()
 	label      string
 	onConflict string // "" leaves
 }
@@ -207,6 +210,9 @@ func showPath(p string) string {
 // handleRewindKey drives the sheet.
 func (m *model) handleRewindKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.rewindPanel
+	if s.menu != nil {
+		return m.handleRewindMenuKey(msg)
+	}
 	if s.busy {
 		return nil // the answer is on its way
 	}
@@ -249,9 +255,7 @@ func (m *model) renderRewindSheet(width int) string {
 		width = 80
 	}
 	var b textBuilder
-	line := func(text string) {
-		b.WriteString("  " + ansi.Truncate(text, max(10, width-4), "…") + "\n")
-	}
+	line := cutLines(&b, "  ", max(10, width-4))
 	para := func(text string) {
 		for _, l := range strings.Split(ansi.Wrap(text, max(10, width-4), "/"), "\n") {
 			b.WriteString("  " + l + "\n")
@@ -259,7 +263,9 @@ func (m *model) renderRewindSheet(width int) string {
 	}
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
 	title := fmt.Sprintf("Restore files to before prompt %d", s.n)
-	if s.undo {
+	if s.menu != nil {
+		title = fmt.Sprintf("Rewind to prompt %d", s.n)
+	} else if s.undo {
 		title = "Undo the last restore"
 	} else if s.scope == "both" {
 		title = fmt.Sprintf("Rewind the conversation and files to before prompt %d", s.n)
@@ -272,6 +278,10 @@ func (m *model) renderRewindSheet(width int) string {
 		para(st.yellow.Render(s.note))
 	}
 	b.WriteString("\n")
+	if s.menu != nil {
+		m.renderRewindMenu(&b, line)
+		return b.String()
+	}
 	paths := func(head string, names []string) {
 		if len(names) == 0 {
 			return

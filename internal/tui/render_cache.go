@@ -69,6 +69,8 @@ type renderCache struct {
 }
 
 // markerEntry reports whether raw needs view-time expansion.
+//
+//go:noinline
 func markerEntry(raw string) bool { return strings.IndexByte(raw, 0) >= 0 }
 
 // newCachedEntry builds a static entry's spaced layout and boundary flags.

@@ -1,0 +1,30 @@
+❯ /rewind 4
+  ⎿  Summarized the conversation up to this prompt · 1.1k → 200 tokens. /rewind undo brings the
+     messages back.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  0% used
+  /compact frees it · /autocompact sets when it happens by itself
+
+  Session
+  Estimated cost:         unknown (no price for this model: set modelPricing)
+  Total duration (API):   2s
+  Total duration (wall):  26s
+  Turns:                  4
+  Usage:                  14.7k tokens
+  Prompt cache:           not reported by this provider
+
+  All conversations, the last 7 days
+    Total                                 unknown  14.7k tokens
+
+  By day
+    2026-12-25                            unknown  14.7k tokens
+
+  By project
+    /tmp/run-1/proj  unknown  14.7k tokens
+  ↓ 8 more
+
+  d today · w 7 days · m 30 days · a all · r reload · ←/→ to switch · esc to close
+

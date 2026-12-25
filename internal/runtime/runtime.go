@@ -110,6 +110,8 @@ type Config struct {
 	// session id so every turn of a conversation shares a cache.
 	PromptCache model.PromptCache
 	Prompt      string // the task input; "/<skill> args" invokes a skill
+	// SkillUsed is told each skill that the person or the model uses.
+	SkillUsed func(name string)
 	// Skills are the agent skills this run may load (see internal/skills).
 	Skills []skills.Skill
 	// ProjectTrusted says that the person trusts the folder the project's
@@ -168,6 +170,8 @@ type Config struct {
 	// StateDir holds the run's artifact/ and memory/ folders when the
 	// workspace is the user's project (empty: inside the workspace).
 	StateDir string
+	// Team offers the shared task list (nil: todo_write instead).
+	Team *Team
 	// Messenger delivers send_message (nil: the tool is not offered).
 	Messenger Messenger
 	// Spawner starts and follows sessions for spawn_session and
@@ -202,6 +206,8 @@ type Config struct {
 	// NoBypass and NoAuto are permissions.disableBypassPermissionsMode and
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
+	// Judge reads calls before auto mode runs them (auto_judge.go).
+	Judge *Judge
 	// ContextWindow is the model's in tokens, 0 when the provider did not say.
 	ContextWindow int
 	// NoPrompts is permissions.denyInsteadOfPrompting: what would ask is
@@ -229,6 +235,9 @@ type Config struct {
 	// Network is whether the settings (sandboxNetwork) allow the run's
 	// commands to use the network, whatever the agent's own flag says.
 	Network bool
+	// NetworkOff is set when somebody turned the network off, and did not
+	// only leave it off: auto mode's judge may not lift that.
+	NetworkOff bool
 	// Sandbox is what confines the run's commands (PRD-061); nil: nothing.
 	Sandbox *SandboxInfo
 

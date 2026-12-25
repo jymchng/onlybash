@@ -65,7 +65,7 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
   `ONLYBASH_EFFORT_LEVEL` goes before it.
 - `paths` stands behind the description, as `[for files: docs/**]`. OnlyBash does not
   match it: the model is told from the start what the skill is for, and decides.
-- A field that does nothing here (`hooks`, `shell`, `metadata`,
+- A field that does nothing here (`shell`, `metadata`,
   `license`, a misspelt one) is named in `/skills` under the skill it belongs to.
 
 #### A skill in a subagent
@@ -233,6 +233,7 @@ the `bash` tool's:
 | --- | --- |
 | A `deny` or `ask` rule matches | The skill stops, and the message names the command and the rule. So it is in every mode, bypass included. |
 | It only reads, an `allow` rule or an answer in this session covers it, `allowed-tools` covers it, or bypass mode is on | It runs. |
+| Auto mode, and only a broad rule such as `Bash` covers it | [Auto mode's judge](configuration.md#auto-mode) reads it first. It runs when that allows it; otherwise the model is told to run it itself, and that call is checked again or asked about. |
 | Anything else in auto mode | The model is told to run it itself first; that call goes through the usual checks. |
 | Anything else in another mode | The skill stops and says which rule would allow it. |
 

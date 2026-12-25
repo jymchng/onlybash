@@ -4,7 +4,7 @@ package tui
 // screenshots/cc-permissions-dialog.txt):
 //
 //	▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
-//	  Permissions  Recently blocked   Allow   Ask   Deny   Workspace
+//	  Permissions  Recently blocked   Allow   Ask   Deny   Workspace   Auto mode
 //	  OnlyBash won't ask for these.
 //	  ⌕ type to search
 //	  ❯ Add a new rule…
@@ -13,8 +13,8 @@ package tui
 //
 // Typing searches; ↓ moves into the list; enter on "Add a new rule…" asks
 // for the rule and then where to save it; enter on a rule offers to delete
-// it. Closing writes what changed to the transcript. Claude Code's "Auto
-// mode" tab is left out: OnlyBash has no auto-mode classifier rules.
+// it. Closing writes what changed to the transcript. The Auto mode tab
+// (auto_rules_tab.go) is there while auto mode can be used.
 
 import (
 	"errors"
@@ -30,7 +30,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
-var permTabs = []string{"Recently blocked", "Allow", "Ask", "Deny", "Workspace"}
+var allPermTabs = []string{"Recently blocked", "Allow", "Ask", "Deny", "Workspace", "Auto mode"}
 
 const (
 	permTabBlocked = iota
@@ -38,6 +38,7 @@ const (
 	permTabAsk
 	permTabDeny
 	permTabWorkspace
+	permTabAuto
 )
 
 // scopeCLI marks rules from --allowed-tools / --disallowed-tools.
@@ -45,6 +46,7 @@ const scopeCLI = "cli"
 
 // permBlock is a tool call a rule or the sandbox refused.
 type permBlock struct {
+	_             [0]func()
 	label, reason string
 	at            time.Time
 }
@@ -74,7 +76,9 @@ type permSheet struct {
 
 // permForm adds a rule (then asks where to save it) or a directory.
 type permForm struct {
+	_      [0]func()
 	dir    bool
+	auto   bool   // an entry for auto mode: first the list, then its text
 	list   string // allow, ask or deny
 	input  string
 	rule   string // entered: now choosing where to save it
@@ -183,7 +187,10 @@ func (m *model) permRows() (rules []config.PermissionRule, dirs []string, hasAdd
 	case permTabBlocked:
 		return nil, nil, false
 	}
-	all := m.permRules(permList(s.tab))
+	all := m.autoEntries()
+	if s.tab != permTabAuto {
+		all = m.permRules(permList(s.tab))
+	}
 	if s.search == "" {
 		return all, nil, true
 	}
@@ -231,6 +238,11 @@ func (m *model) handlePermissionsKey(msg tea.KeyMsg) tea.Cmd {
 			return m.closePermissions()
 		}
 		return nil
+	case "a":
+		if s.tab == permTabBlocked {
+			m.ruleFromBlock()
+			return nil
+		}
 	case "r":
 		if s.tab == permTabBlocked {
 			m.markBlock(true)
@@ -245,9 +257,9 @@ func (m *model) handlePermissionsKey(msg tea.KeyMsg) tea.Cmd {
 	case "left", "right":
 		d := 1
 		if key == "left" {
-			d = len(permTabs) - 1
+			d = len(m.permTabs()) - 1
 		}
-		s.tab = (s.tab + d) % len(permTabs)
+		s.tab = (s.tab + d) % len(m.permTabs())
 		s.sel, s.focus, s.search, s.failed = 0, false, "", ""
 		return nil
 	case "down":
@@ -307,7 +319,7 @@ func (m *model) permSelect() {
 	i := s.sel
 	if add {
 		if i == 0 {
-			s.form = &permForm{dir: s.tab == permTabWorkspace, list: permList(s.tab)}
+			s.form = &permForm{dir: s.tab == permTabWorkspace, auto: s.tab == permTabAuto, list: permList(s.tab)}
 			return
 		}
 		i--
@@ -334,6 +346,10 @@ func (m *model) permFormKey(msg tea.KeyMsg) {
 	s := m.permPanel
 	f := s.form
 	key := msg.String()
+	if f.auto && f.list == "" {
+		m.autoListKey(key)
+		return
+	}
 	if f.rule != "" { // choosing where to save
 		scopes := permScopes(f.list)
 		switch key {
@@ -371,6 +387,10 @@ func (m *model) permFormKey(msg tea.KeyMsg) {
 				s.changes = append(s.changes, "Added "+abs+" as a working directory for this session")
 			}
 			s.form = nil
+			return
+		}
+		if f.auto {
+			m.saveAutoEntry(in)
 			return
 		}
 		if err := checkPermRule(in); err != nil {
@@ -445,13 +465,19 @@ func (m *model) permConfirmKey(key string) {
 			m.opts.AddDirs = kept
 			s.changes = append(s.changes, "Removed "+c.dir+" from the working directories")
 		} else {
-			changed, err := config.EditPermissionRule(c.rule.Path, c.rule.List, c.rule.Rule, false)
+			remove := func() (bool, error) { return config.EditPermissionRule(c.rule.Path, c.rule.List, c.rule.Rule, false) }
+			kind := c.rule.List + " rule"
+			if s.tab == permTabAuto {
+				remove = func() (bool, error) { return config.EditAutoModeEntry(c.rule.List, c.rule.Rule, false) }
+				kind = "auto mode " + c.rule.List + " entry"
+			}
+			changed, err := remove()
 			if err != nil {
 				s.failed = "Could not delete " + c.rule.Rule + ". " + m.errText(err, "")
 			} else if changed {
 				s.failed = ""
 				s.dead = m.deadRules("")
-				s.changes = append(s.changes, fmt.Sprintf("Deleted %s rule %s", c.rule.List, c.rule.Rule))
+				s.changes = append(s.changes, "Deleted "+kind+" "+c.rule.Rule)
 			}
 		}
 		s.confirm = nil
@@ -533,12 +559,7 @@ func (m *model) renderPermissionsSheet(width int) string {
 	var b textBuilder
 	line := indentedLines(&b)
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
-	pointer := func(on bool, text string) string {
-		if on {
-			return st.accent.Render("❯ " + text)
-		}
-		return "  " + text
-	}
+	pointer := pointedRows(st)
 	switch {
 	case s.confirm != nil && s.confirm.dir != "":
 		c := s.confirm
@@ -548,6 +569,12 @@ func (m *model) renderPermissionsSheet(width int) string {
 		line(pointer(c.yes, "Yes, remove"))
 		line(pointer(!c.yes, "No, cancel"))
 		line(st.dim.Render("enter to confirm · esc to cancel"))
+		return b.String()
+	case s.confirm != nil && s.tab == permTabAuto:
+		m.renderAutoConfirm(width, line, pointer)
+		return b.String()
+	case s.form != nil && s.form.auto:
+		m.renderAutoForm(width, line, pointer)
 		return b.String()
 	case s.confirm != nil:
 		c := s.confirm
@@ -618,7 +645,7 @@ func (m *model) renderPermissionsSheet(width int) string {
 	}
 
 	bar := st.bold.Render("Permissions")
-	for i, t := range permTabs {
+	for i, t := range m.permTabs() {
 		bar += " " + tabLabel(st, t, i == s.tab)
 	}
 	line(bar)
@@ -645,8 +672,11 @@ func (m *model) renderPermissionsSheet(width int) string {
 		permTabAllow: "OnlyBash won't ask for these.",
 		permTabAsk:   "OnlyBash will always ask for confirmation before using these tools.",
 		permTabDeny:  "OnlyBash will always reject requests to use denied tools.",
+		permTabAuto:  autoTabText,
 	}[s.tab]
-	line(st.dim.Render(desc))
+	for _, l := range wrapText(desc, max(10, width-4)) {
+		line(st.dim.Render(l))
+	}
 	for _, u := range s.unread {
 		b.WriteString(errorRows(st, u, width))
 	}
@@ -670,11 +700,19 @@ func (m *model) renderPermissionsSheet(width int) string {
 	rules, _, add := m.permRows()
 	row := 0
 	if add {
-		line(pointer(s.sel == 0, "Add a new rule…"))
+		what := "Add a new rule…"
+		if s.tab == permTabAuto {
+			what = "Add a new entry…"
+		}
+		line(pointer(s.sel == 0, what))
 		row++
 	}
 	for _, r := range rules {
-		line(pointer((s.focus || s.search != "") && s.sel == row, r.Rule))
+		label := r.Rule
+		if s.tab == permTabAuto {
+			label = fitWidth(autoEntryLabel(r), max(10, width-6))
+		}
+		line(pointer((s.focus || s.search != "") && s.sel == row, label))
 		row++
 	}
 	switch {
@@ -689,4 +727,16 @@ func (m *model) renderPermissionsSheet(width int) string {
 		line(st.dim.Render("↓ to navigate · ←/→ to switch · / to search · esc to close"))
 	}
 	return b.String()
+}
+
+// pointedRows marks the chosen row of a list.
+//
+//go:noinline
+func pointedRows(st *styles) func(on bool, text string) string {
+	return func(on bool, text string) string {
+		if on {
+			return st.accent.Render("❯ " + text)
+		}
+		return "  " + text
+	}
 }

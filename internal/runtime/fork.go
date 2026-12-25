@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"time"
@@ -71,12 +72,22 @@ func finishedSteps(entries []TranscriptEntry) []TranscriptEntry {
 // InBackground runs a subagent of the session and delivers its answer there
 // as a task notification. name is what it is called there.
 func (r *Shells) InBackground(ctx context.Context, sessionID, desc, name string, run func(context.Context) (string, error)) {
+	r.inBackground(ctx, sessionID, run, func(answer string, err error) {
+		r.agentEnded(sessionID, agentNotice(desc, name, answer, err), agentRow(desc, name, err))
+	})
+}
+
+func (r *Shells) inBackground(ctx context.Context, sessionID string, run func(context.Context) (string, error), ended func(answer string, err error)) {
 	r.AgentStarted(sessionID)
 	go func() {
 		bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Hour)
 		defer cancel()
 		answer, err := run(bg)
-		r.agentEnded(sessionID, agentNotice(desc, name, answer, err), agentRow(desc, name, err))
+		if errors.Is(err, ErrTeamEnded) {
+			r.AgentGone(sessionID) // nobody is to hear of it
+			return
+		}
+		ended(answer, err)
 	}()
 }
 
