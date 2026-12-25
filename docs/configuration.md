@@ -2241,7 +2241,8 @@ cannot write it:
   `pasted`, `projects`, `rules`, `scripts`, `sessions`, `skills`, `tasks`, `themes`, `workflows`
   and `worktrees`, and `plugins` without the saved secret options;
 * what `onlybash doctor` and `onlybash config` read: `hook-approvals.json`, `mcp-approvals.json`,
-  `folder-trust.json`, `last-version.json`, `daemon.lock` and `daemon.log`.
+  `folder-trust.json`, `last-version.json`, `daemon.lock` and `daemon.log`;
+* `sandbox`, an empty folder in which OnlyBash tests that the sandbox refuses a write.
 
 Everything else is hidden, also when it is replaced or first made while a command runs:
 the logins and keys (`auth.json`, `mcp-auth.json`, `daemon/`, `plugins/options.json`),

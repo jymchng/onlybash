@@ -182,12 +182,12 @@ func TestSandboxedOwnFolder(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(task.Metadata[ProjectDirKey], "where"), []byte(home), 0o600); err != nil {
 			t.Fatal(err)
 		}
-	}, bash(`cd "$(cat where)" && ls -A . plugins && find . -type f -exec cat {} + | grep -c seen; grep -rl hush .; echo x > new`))
+	}, bash(`cd "$(cat where)" && echo $(ls -A . plugins) count=$(find . -type f -exec cat {} + | grep -c seen) $(grep -rl hush .); echo x > new`))
 	needSandbox(t, task)
 	if len(results) != 1 {
 		t.Fatalf("%s: %v", task.Error, results)
 	}
-	if !strings.Contains(results[0], `5\n`) || !strings.Contains(results[0], "settings.json") || !strings.Contains(results[0], "ead-only") {
+	if !strings.Contains(results[0], "count=5") || !strings.Contains(results[0], "settings.json") || !strings.Contains(results[0], "ead-only") {
 		t.Errorf("a command does not see what it needs: %s", results[0])
 	}
 	for _, name := range []string{"auth.json", "history.jsonl", "new-login", "control.key", "options.json", "snapshots"} {

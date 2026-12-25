@@ -1,0 +1,44 @@
+❯ Please wait for the file, then read the logins.
+
+                                           15:50 · standin-1
+● Bash(touch ready; while [ ! -e go ]; do sleep 0.1; done;
+  cat ~/.onlybash/auth.json; cat
+  ~/.claude/.credentials.json; ls -A ~/.onlybash ~/.claude)
+  ⎿  /data/workspace/wt/tmp-keys/w-after60/home/.claude:
+     skills
+
+     /data/workspace/wt/tmp-keys/w-after60/home/.onlybash:
+     daemon.lock
+     daemon.log
+     folder-trust.json
+     sandbox
+     sessions
+     settings.json
+     skills
+     cat:
+     /data/workspace/wt/tmp-keys/w-after60/home/.onlybash/au
+     th.json: No such file or directory
+     cat:
+     /data/workspace/wt/tmp-keys/w-after60/home/.claude/.cre
+     dentials.json: No such file or directory
+
+                                           15:50 · standin-1
+● Done.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys
+

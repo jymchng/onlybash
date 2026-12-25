@@ -1,0 +1,44 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-keys/w-after/proj
+
+❯ Please wait for the file, then read the logins.
+
+● Bash(touch ready; while [ ! -e go ]; do sleep 0.1; done; cat ~/.onlybash/auth.json; cat ~/.claud…)
+  ⎿  /data/workspace/wt/tmp-keys/w-after/home/.claude:
+     skills
+
+     /data/workspace/wt/tmp-keys/w-after/home/.onlybash:
+     daemon.lock
+     daemon.log
+     folder-trust.json
+     sandbox
+     sessions
+     settings.json
+     skills
+     cat: /data/workspace/wt/tmp-keys/w-after/home/.onlybash/auth.json: No such file or directory
+     cat: /data/workspace/wt/tmp-keys/w-after/home/.claude/.credentials.json: No such file or
+     directory
+Thought for 5s, ran 1 shell command
+
+● Done.
+
+✻ Brewed for 5s · 3.1k tokens
+
+❯ Run the skill.
+
+● Bash(sh ~/.onlybash/skills/hello/run.sh; grep model ~/.onlybash/settings.json | head -c 40)
+  ⎿  hello from the skill
+     {"provider":"standin","model":"standin-1
+Thought for 5s, ran 1 shell command
+
+● Done.
+
+✻ Pondered for 5s · 3.1k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
