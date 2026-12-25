@@ -240,6 +240,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ARTIFACT_PUBLISH_EDITS` | — no claude.ai artifacts |
 | `CLAUDE_CODE_ATTRIBUTION_HEADER` | — OnlyBash adds no attribution headers |
 | `CLAUDE_CODE_ATTRIBUTION_PROJECT` | — OnlyBash adds no attribution headers |
+| `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` | ✅ `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS`: a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout) |
 | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | ✅ `ONLYBASH_AUTO_COMPACT_WINDOW`: context window compaction works against, in tokens (400k, 1m …) |
 | `CLAUDE_CODE_AUTO_CONNECT_IDE` | — no IDE integration |
 | `CLAUDE_CODE_AUTO_MODE_MODEL` | ✅ `ONLYBASH_AUTO_MODE_MODEL`: full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
@@ -271,7 +272,6 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_AUTH_REFRESH_LOCK` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | ✅ `ONLYBASH_DISABLE_AUTO_MEMORY`: disable loading and saving learned project notes |
 | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | ✅ `ONLYBASH_DISABLE_BACKGROUND_TASKS`: bash never runs in the background, nor does an MCP call; a command is stopped at its timeout |
-| `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS` | `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` | a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout) |
 | `CLAUDE_CODE_DISABLE_BEDROCK_CONTENT_TYPE_DEFAULT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_BEDROCK_CONTENT_TYPE_GUARD` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -580,4 +580,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-77 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+78 of Claude Code's 420 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
