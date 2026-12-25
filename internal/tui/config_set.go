@@ -99,7 +99,7 @@ func (m *model) configSet(args string) tea.Cmd {
 		out = append(out, text)
 	}
 	m.sessionReply("/config "+args, strings.Join(out, "\n"), failed)
-	return tea.Batch(m.refreshStatusLine(), m.askBackground(), m.followTheme())
+	return tea.Batch(m.refreshStatusLine(), m.askBackground(), m.followTheme(), m.readAsides())
 }
 
 // configSecret reports whether a typed line is a /config with a secret in it.
@@ -134,6 +134,7 @@ func (m *model) setOne(p configPair) (string, error) {
 		m.styles = newStyles(m.opts.Plain)
 	case p.key == "editorMode" && (p.value == "vim" || p.value == "normal"):
 		m.setEditorMode(p.value)
+	case p.key == "promptSuggestionEnabled" || p.key == "awaySummaryEnabled": // readAsides
 	case config.NeedsRestart(p.key):
 		text += " The daemon takes it over when it starts again: /restart-daemon."
 	default:

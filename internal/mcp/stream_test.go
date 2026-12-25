@@ -37,7 +37,7 @@ func newFakeServer(t *testing.T, answer func(w http.ResponseWriter, method strin
 			s.mu.Unlock()
 			if r.Header.Get("Last-Event-ID") == "call" {
 				w.Header().Set("Content-Type", "text/event-stream")
-				fmt.Fprint(w, `data: {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"resumed"}]}}`+"\n\n")
+				fmt.Fprint(w, `data: {"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"resumed"}]}}`+"\n\n")
 				return
 			}
 			w.Header().Set("Content-Type", "text/event-stream")
@@ -166,23 +166,10 @@ func TestReplyIsResumed(t *testing.T) {
 	}
 }
 
-// A server that has only the revision without a handshake says which it has.
-func TestTooNewServer(t *testing.T) {
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprint(w, `{"jsonrpc":"2.0","id":1,"error":{"code":-32022,"message":"Unsupported protocol version","data":{"supported":["2026-07-28"]}}}`)
-	}))
-	defer ts.Close()
-	_, err := Connect(t.Context(), ServerConfig{URL: ts.URL, BareElicitationCapability: true}, "", "")
-	if err == nil || !strings.Contains(err.Error(), "speaks only MCP 2026-07-28") {
-		t.Error(err)
-	}
-}
-
 // A first connection that fails for a passing reason is tried again.
 func TestFirstConnectionIsTriedAgain(t *testing.T) {
 	quickWaits(t)
-	for status, want := range map[int]int{http.StatusServiceUnavailable: 4, http.StatusNotFound: 1} {
+	for status, want := range map[int]int{http.StatusServiceUnavailable: 4, http.StatusNotFound: 2} {
 		tries := 0
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			tries++

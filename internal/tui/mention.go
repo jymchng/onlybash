@@ -51,10 +51,13 @@ func (m *model) mentionTargets(filter string) []mention {
 		if token := "@" + d.Name; !seenToken[token] && matches(token) {
 			seenToken[token] = true
 			from := string(d.Scope) + " file"
-			if d.Scope == agentdefs.ScopeFlag {
+			switch d.Scope {
+			case agentdefs.ScopeFlag:
 				from = d.Path
+			case agentdefs.ScopeBuiltin:
+				from = string(d.Scope)
 			}
-			out = append(out, mention{Token: token, Description: ansi.Truncate(d.Description, 80, "…") + " (" + from + ")", Kind: "agent"})
+			out = append(out, mention{Token: token, Description: ansi.Truncate(d.Description, 70, "…") + " (" + from + ")", Kind: "agent"})
 		}
 	}
 	for _, a := range m.knownAgents {

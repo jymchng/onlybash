@@ -1,0 +1,32 @@
+
+● Hello from the stand-in.
+
+✻ Brewed for 1s · 1.1k tokens
+
+❯ /code-review --stack
+
+✻ Reviewing the stack api-routes ← api-client on origin/main
+  · 2 files · by REVIEW.md, api/REVIEW.md of origin/main
+  Reusing high effort and --max-findings 5, typed last time
+  (default instead of the value ends that)
+Thought for 1s
+
+● Hello from the stand-in.
+
+✻ Pondered for 1s · 1.1k tokens
+
+❯ /code-review default --max-findings default
+
+✻ Reviewing the changes since origin/main, uncommitted ones
+  included · 2 files · by REVIEW.md, api/REVIEW.md of
+  origin/main
+Thought for 1s
+
+● Hello from the stand-in.
+
+✻ Noodled for 1s · 1.1k tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-1711-g38fa2acc…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/demo/proj
+
+❯ /effort high
+  ⎿  Set effort level to high, saved for standin-1 in new
+     sessions: careful work on harder problems.
+
+❯ where does the program start?
+
+● Agent(Find the entry point)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● An agent looks for it; its answer comes here.
+
+✻ Brewed for 0s · 3.4k tokens
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · ← for agents · ↓ to manage
+  ● main
+  ◯ Explore  Find the entry point                        3s
+

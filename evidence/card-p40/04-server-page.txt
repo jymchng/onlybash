@@ -1,0 +1,34 @@
+Thought for 2s, used 1 tool
+
+● The command said: {"content":"server got {\"action\": \"accept\", \"content\": {\"target\":
+  \"production\"}} state s1","ok":true,"server":"deploys"}
+
+✻ Brewed for 2s · 240 tokens
+
+❯ tool: mcp__deploys__undo {}
+
+● deploys - undo (MCP)
+  ⎿  undone
+Thought for 0s, used 1 tool
+
+● The command said: {"content":"undone","ok":true,"server":"deploys"}
+
+✻ Pondered for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  deploys
+  MCP server
+
+  Status:        ✔ connected
+  Scope:         user
+  Command:       python3 -I /data/workspace/wt/tmp-mcp26/newonly.py
+  Server:        deploys 2.0
+  Protocol:      MCP 2026-07-28
+  Capabilities:  2 tools · 1 resource · 1 prompt
+
+  ❯ View tools
+    Reconnect
+    Disable
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+
