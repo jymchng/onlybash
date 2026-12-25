@@ -336,7 +336,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	var prompt string
 	if args, ok := invokedLoop(&cfg); ok {
 		if !st.tools.has("reminder") {
-			return e.answerAlone(st, "/loop needs a conversation that stays open: a terminal, or a session in the background.")
+			return e.answerAlone(st, "/loop does not work here. It needs a conversation that stays open, and the tool reminder, which ONLYBASH_DISABLE_CRON or a deny rule takes away.")
 		}
 		prompt = skills.CommandMarks(skills.Loop, strings.TrimSpace(args)) + loopPrompt(&cfg, ws.Workspace, args) + hookAdd
 	} else if name, args, ok := invokedReview(&cfg); ok {

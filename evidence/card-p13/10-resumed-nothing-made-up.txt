@@ -1,0 +1,34 @@
+
+● Look number 2.
+
+● Reminder
+  ⎿  {"id":"sch_my2bf24f43971885625c56b6","next":"Fri 2026-12-25 01:34","ok":true,"prompt":"/loop
+     check whether CI is done","when":"once at 2026-12-25 01:34"}
+
+● CI still runs. I look again in two minutes.
+
+❯ /loop 1m look at the deploy
+
+● Reminder
+  ⎿  {"id":"sch_my2bf97xa94eec08ff872ee2","next":"Fri 2026-12-25 01:33","ok":true,"prompt":"look at
+     the deploy","when":"every 1m"}
+
+● It runs every minute (id sch_my2bf97xa94eec08ff872ee2). The first look: all is well.
+
+❯ look at the deploy
+
+● The deploy is fine.
+
+❯ which reminders are there
+
+● Reminder
+  ⎿  {"ok":true,"reminders":[{"id":"sch_my2bf97xa94eec08ff872ee2","next":"Fri 2026-12-25
+     01:34","prompt":"look at the deploy","when":"every 1m"}]}
+
+● The tool says: {"ok":true,"reminders":[{"id":"sch_my2bf97xa94eec08ff872ee2","next":"Fri 2026-12-25
+  01:34","prompt":"look at the deploy","when":"every 1m"}]}
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · reminder 01:36 · ← for agents
+

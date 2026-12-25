@@ -1,0 +1,34 @@
+
+[38;5;205m● [39mLook number 2.
+
+[38;5;205m● [39mReminder
+  [38;5;245m⎿ [39m [38;5;245m{"id":"sch_my2bf24f43971885625c56b6","next":"Fri 2026-12-25 01:34","ok":true,"prompt":"/loop[39m
+     [38;5;245mcheck whether CI is done","when":"once at 2026-12-25 01:34"}[39m
+
+[38;5;205m● [39mCI still runs. I look again in two minutes.
+
+[38;5;205m[48;5;236m❯ [39m/loop 1m look at the deploy [49m
+
+[38;5;205m● [39mReminder
+  [38;5;245m⎿ [39m [38;5;245m{"id":"sch_my2bf97xa94eec08ff872ee2","next":"Fri 2026-12-25 01:33","ok":true,"prompt":"look at[39m
+     [38;5;245mthe deploy","when":"every 1m"}[39m
+
+[38;5;205m● [39mIt runs every minute (id sch_my2bf97xa94eec08ff872ee2). The first look: all is well.
+
+[38;5;205m[48;5;236m❯ [39mlook at the deploy [49m
+
+[38;5;205m● [39mThe deploy is fine.
+
+[38;5;205m[48;5;236m❯ [39mwhich reminders are there [49m
+
+[38;5;205m● [39mReminder
+  [38;5;245m⎿ [39m [38;5;245m{"ok":true,"reminders":[{"id":"sch_my2bf97xa94eec08ff872ee2","next":"Fri 2026-12-25[39m
+     [38;5;245m01:34","prompt":"look at the deploy","when":"every 1m"}]}[39m
+
+[38;5;205m● [39mThe tool says: {"ok":true,"reminders":[{"id":"sch_my2bf97xa94eec08ff872ee2","next":"Fri 2026-12-25
+  01:34","prompt":"look at the deploy","when":"every 1m"}]}
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · reminder 01:36 · ← for agents[39m
+

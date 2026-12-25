@@ -45,11 +45,7 @@ func TestLoopSetsItsOwnPace(t *testing.T) {
 		return &model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{{ID: "c", Name: "reminder", Arguments: args}}}}, nil
 	})
 	w.srv.schedules.start()
-	first, err := w.srv.Store.GetTask(t.Context(), w.mustSubmit("", "/loop check CI", inBackground))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sid := first.SessionID
+	sid := waitTask(t, w.srv, w.mustSubmit("", "/loop check CI", inBackground)).SessionID
 	w.quiet(sid)
 	list, _ := w.srv.schedules.List(t.Context())
 	if len(list) != 1 || list[0].Prompt != "/loop check CI" || list[0].Reminder != core.ReminderWake || list[0].ExpiresAt == nil {
