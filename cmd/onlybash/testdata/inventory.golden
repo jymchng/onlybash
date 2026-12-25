@@ -70,7 +70,14 @@ settings:
   agentModels{}.
   agentRetentionDays
   allowManagedHooksOnly
+  allowManagedMcpServersOnly
+  allowManagedPermissionRulesOnly
   allowedHttpHookUrls
+  allowedMcpServers[]
+  allowedMcpServers[]..serverCommand[]
+  allowedMcpServers[]..serverCommand[].
+  allowedMcpServers[]..serverName
+  allowedMcpServers[]..serverUrl
   apiAddr
   apiKeyHelper
   apiToken
@@ -95,6 +102,14 @@ settings:
   backgroundWake
   backgroundWakeLimit
   bashOutputMaxChars
+  blockedMarketplaces[]
+  blockedMarketplaces[]..hostPattern
+  blockedMarketplaces[]..path
+  blockedMarketplaces[]..pathPattern
+  blockedMarketplaces[]..ref
+  blockedMarketplaces[]..repo
+  blockedMarketplaces[]..source
+  blockedMarketplaces[]..url
   budgetExceededCommand
   claudeMd
   claudeMdExcludes[]
@@ -109,6 +124,11 @@ settings:
   dataDir
   dbUrl
   defaultSessionBudgetUsd
+  deniedMcpServers[]
+  deniedMcpServers[]..serverCommand[]
+  deniedMcpServers[]..serverCommand[].
+  deniedMcpServers[]..serverName
+  deniedMcpServers[]..serverUrl
   deniedModels[]
   deniedModels[].
   disableAllHooks
@@ -157,6 +177,7 @@ settings:
   localModelDetection
   logFormat
   logLevel
+  maxEffortLevel
   maxOutputTokens
   mcpServers{}
   mcpServers{}..args[]
@@ -326,6 +347,14 @@ settings:
   statusLine.padding
   statusLine.refreshInterval
   statusLine.type
+  strictKnownMarketplaces[]
+  strictKnownMarketplaces[]..hostPattern
+  strictKnownMarketplaces[]..path
+  strictKnownMarketplaces[]..pathPattern
+  strictKnownMarketplaces[]..ref
+  strictKnownMarketplaces[]..repo
+  strictKnownMarketplaces[]..source
+  strictKnownMarketplaces[]..url
   subagentWorktrees
   syntaxHighlightingDisabled
   terminalProgressBarEnabled
