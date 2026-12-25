@@ -430,7 +430,7 @@ func (g *Staged) Commit(ctx context.Context, project string) error {
 		if err := os.RemoveAll(dir); err != nil {
 			return err
 		}
-		if err := os.Rename(g.tree.Root, dir); err != nil {
+		if err := disk.Rename(g.tree.Root, dir); err != nil {
 			return err
 		}
 		st.Plugins[g.ID] = rec

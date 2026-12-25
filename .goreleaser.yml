@@ -22,6 +22,9 @@ builds:
       - -gcflags=github.com/jymchng/onlybash/internal/skills=-l
       - -gcflags=github.com/jymchng/onlybash/internal/update=-l
       - -gcflags=github.com/jymchng/onlybash/internal/workflow/goalflow=-l
+      - -gcflags=github.com/dop251/goja/...=-l
+      - -gcflags=github.com/dlclark/regexp2/v2/...=-l
+      - -gcflags=golang.org/x/text/...=-l
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     ldflags:

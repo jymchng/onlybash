@@ -29,7 +29,7 @@ func (d at) OpenFile(name string, flag int, perm fs.FileMode) (*os.File, error) 
 }
 func (d at) Lstat(name string) (fs.FileInfo, error) { return os.Lstat(filepath.Join(string(d), name)) }
 func (d at) Rename(from, to string) error {
-	return os.Rename(filepath.Join(string(d), from), filepath.Join(string(d), to))
+	return Rename(filepath.Join(string(d), from), filepath.Join(string(d), to))
 }
 func (d at) Remove(name string) error { return os.Remove(filepath.Join(string(d), name)) }
 

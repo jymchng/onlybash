@@ -13,10 +13,12 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 func putTranscriptFile(t *testing.T, data, id, file string) {
@@ -69,6 +71,32 @@ func TestSearchSessions(t *testing.T) {
 	}
 	if err := c.SearchSessions(context.Background(), "  ", nil, visit); err == nil {
 		t.Error("an empty query is accepted")
+	}
+}
+
+// The address of a pull request finds the conversation that worked on it.
+func TestSearchPullRequest(t *testing.T) {
+	data := t.TempDir()
+	st := store.NewMemory()
+	srv := New(Deps{Config: &config.Config{DataDir: data}, Version: "test", Store: st})
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	now := time.Now()
+	for id, link := range map[string]string{"ses_a": "https://github.com/o/r/pull/7", "ses_b": "https://github.com/o/r/pull/70"} {
+		putTranscriptFile(t, data, id, `{"entries":[{"role":"user","content":"hello"}]}`)
+		if err := st.CreateSession(context.Background(), &core.Session{ID: id, AgentID: "agt_1", MachineID: "m", Status: core.SessionRunning,
+			PullRequests: []string{link}, CreatedAt: now, UpdatedAt: now, Version: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []core.SearchLine
+	err := client.New(ts.URL).SearchSessions(context.Background(), "https://github.com/o/r/pull/7/files", []string{"ses_a", "ses_b"}, func(l core.SearchLine) {
+		if l.SessionID != "" {
+			got = append(got, l)
+		}
+	})
+	if err != nil || len(got) != 1 || got[0].SessionID != "ses_a" || got[0].Text != "https://github.com/o/r/pull/7" {
+		t.Fatalf("%+v %v", got, err)
 	}
 }
 

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -137,7 +138,7 @@ func (b *spendingBook) rewriteLocked() error {
 		err = errors.Join(err, f.Sync(), f.Close())
 	}
 	if err == nil {
-		err = os.Rename(tmp, b.path)
+		err = disk.Rename(tmp, b.path)
 	}
 	if err != nil {
 		_ = os.Remove(tmp)

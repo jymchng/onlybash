@@ -215,7 +215,14 @@ func (h *scheduler) step(ctx context.Context, s *core.Schedule) *core.Schedule {
 		return s
 	}
 	if s.ExpiresAt != nil && now.After(*s.ExpiresAt) {
+		if s.Reminder != "" {
+			_ = h.Delete(ctx, s.ID)
+			return &core.Schedule{Status: core.ScheduleEnded}
+		}
 		return h.halt(ctx, s, core.ScheduleEnded, "expired")
+	}
+	if s, skipped := h.skipClosed(ctx, s, now); skipped {
+		return s
 	}
 	if h.srv.API.Draining() {
 		return s
@@ -294,6 +301,11 @@ func (a *attempt) claim(ctx context.Context) error {
 func (a *attempt) start(ctx context.Context) {
 	h := a.h
 	if reason := h.targetGone(ctx, a.s); reason != "" {
+		if a.s.Reminder != "" {
+			_ = h.Delete(ctx, a.s.ID)
+			a.s = &core.Schedule{Status: core.ScheduleEnded}
+			return
+		}
 		if a.claimed {
 			a.s = h.finish(ctx, a.s, core.ScheduleRunFailed, reason)
 		}
@@ -381,7 +393,9 @@ func (a *attempt) startIn(ctx context.Context) error {
 		},
 		edit: func(t *core.Task) {
 			a.limit(t)
-			if r.last != nil {
+			if a.s.Reminder != "" && r.last != nil {
+				asOwnTurn(t, r.last, a.s.ID)
+			} else if r.last != nil {
 				for _, k := range carriedKeys {
 					if v := r.last.Metadata[k]; v != "" {
 						t.Metadata[k] = v
@@ -397,7 +411,7 @@ func (a *attempt) startIn(ctx context.Context) error {
 }
 
 func (a *attempt) prompt() string {
-	if a.run.Manual || a.now.Sub(a.run.Slot) <= scheduleGrace {
+	if a.run.Manual || a.s.Reminder != "" || a.now.Sub(a.run.Slot) <= scheduleGrace {
 		return a.s.Prompt
 	}
 	return a.s.LatePrompt(a.run.Slot, a.now, time.Local)
@@ -513,6 +527,9 @@ func (h *scheduler) finish(ctx context.Context, s *core.Schedule, outcome, reaso
 	if err := h.save(); err != nil {
 		slog.Warn("schedule: save an outcome", "schedule_id", s.ID, "err", err)
 	}
+	if s.Reminder != "" && s.Status == core.ScheduleEnded {
+		_ = h.Delete(ctx, s.ID)
+	}
 	return s
 }
 
@@ -613,11 +630,11 @@ func (h *scheduler) Create(ctx context.Context, in core.ScheduleRequest, dryRun 
 	}
 	n := 0
 	for _, o := range list {
-		if o.Status != core.ScheduleEnded {
+		if o.Status != core.ScheduleEnded && o.Reminder == "" {
 			n++
 		}
 	}
-	if n >= core.MaxSchedules {
+	if n >= core.MaxSchedules && s.Reminder == "" {
 		return nil, errs.Errorf("%w: there are %d schedules already, the most there may be; remove one first", core.ErrInvalidSchedule, n)
 	}
 	if dryRun {
@@ -771,7 +788,7 @@ func (h *scheduler) Active(ctx context.Context) (n int, next time.Time) {
 		return 1, next // unknown: do not let the daemon go
 	}
 	for _, s := range list {
-		if s.Status != core.ScheduleActive {
+		if s.Status != core.ScheduleActive || s.Reminder != "" && !h.open(ctx, s.SessionID) {
 			continue
 		}
 		n++

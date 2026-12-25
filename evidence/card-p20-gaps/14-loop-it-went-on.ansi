@@ -1,0 +1,34 @@
+[38;5;205m[48;5;236m❯ [39m/loop check whether CI is done [49m
+
+[38;5;205m● [39mLook number 3: CI still runs.
+
+[38;5;205m● [39mReminder[38;5;245m(next)[39m
+  [38;5;245m⎿ [39m [38;5;245m{"id":"sch_my2hv49sb854a1a78f5bb2a6","next":"Fri 2026-12-25 04:33","ok":true,"prompt":"/loop[39m
+     [38;5;245mcheck whether CI is done","when":"once at 2026-12-25 04:33"}[39m
+
+[38;5;205m● [39mI look again in a minute.
+
+[38;5;205m[48;5;236m❯ [39m/loop check whether CI is done [49m
+
+[38;5;205m● [39mLook number 4: CI still runs.
+
+[38;5;205m● [39mReminder[38;5;245m(next)[39m
+  [38;5;245m⎿ [39m [38;5;245m{"id":"sch_my2hwew47dd35540e5a0c9eb","next":"Fri 2026-12-25 04:34","ok":true,"prompt":"/loop[39m
+     [38;5;245mcheck whether CI is done","when":"once at 2026-12-25 04:34"}[39m
+
+[38;5;205m● [39mI look again in a minute.
+
+[38;5;205m[48;5;236m❯ [39m/loop check whether CI is done [49m
+
+[38;5;205m● [39mLook number 5: CI still runs.
+
+[38;5;205m● [39mReminder[38;5;245m(next)[39m
+  [38;5;245m⎿ [39m [38;5;245m{"id":"sch_my2hxoskb9fd49d008067508","next":"Fri 2026-12-25 04:35","ok":true,"prompt":"/loop[39m
+     [38;5;245mcheck whether CI is done","when":"once at 2026-12-25 04:35"}[39m
+
+[38;5;205m● [39mI look again in a minute.
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · loop 04:35 · ← for agents[39m
+

@@ -2096,7 +2096,7 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | Event | When | What exit 2 (or `"decision": "block"`) does |
 | --- | --- | --- |
 | `PreToolUse` | before a tool call | refuses the call; stderr is the reason |
-| `PermissionRequest` | before a permission prompt, also in `-p` | denies it |
+| `PermissionRequest` | before a permission prompt, also in `-p` | denies it; with `"interrupt": true` beside `"behavior": "deny"` the turn ends, too |
 | `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
 | `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
 | `UserPromptExpansion` | when you type `/NAME` of a skill or command | drops the prompt, as above; what the hook prints is context for the model |
@@ -2115,7 +2115,7 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `Interrupt` | when you stop a turn of the main agent, also by saying no to a permission prompt | nothing; nobody waits for it |
 | `PreModelSwitch` | before `/model` changes the model of a conversation | keeps the model; you read the reason |
 | `PostModelSwitch` | after it | nothing; what the hook prints is context for the model, with your next prompt |
-| `TaskCreated`, `TaskCompleted` | when an agent adds a task to the list of an [agent team](agents.md#agent-teams), or sets one completed | takes the task back, or leaves it open; the agent reads the reason |
+| `TaskCreated`, `TaskCompleted` | when an agent adds a task to the list of an [agent team](agents.md#agent-teams), or sets one completed; `TaskCompleted` also when a teammate is about to stop with a task in progress | takes the task back, or leaves it open; the agent reads the reason, and a teammate goes on working |
 | `FileChanged` | when one of the files it names changed | nothing |
 | `ConfigChange` | when a settings, skill or agent file changed | you are told; the change stays |
 | `WorktreeCreate` | in place of git, when a worktree is needed | nothing starts (any other exit code but 0, too) |
@@ -2206,11 +2206,13 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
   seconds; without an answer by then the model stays. Both events get `from_model`,
   `to_model`, `requested_model`, `source`, `context_tokens`, `prompt_cache_warm`,
   `cache_ttl`, `estimated_cache_write_usd` (an estimate) and `pricing`. They run for a conversation
-  that had a turn. A fallback model for one turn is no switch. `allow` does not skip
-  OnlyBash's own question about the cache, which comes first.
+  that had a turn. A fallback model for one turn is no switch. `allow` skips
+  OnlyBash's own question about the cache; where a hook asks, only its question comes.
 - `TaskCreated` and `TaskCompleted` get `task_id`, `task_subject`, `task_description` and
-  `teammate_name`. They do not run for the to-do list of a single agent, and not when a
-  teammate ends its turn with open tasks.
+  `teammate_name`. They do not run for the to-do list of a single agent. When a teammate is
+  about to stop, `TaskCompleted` runs for each task it has in progress. A hook that blocks
+  keeps it working, within the limits of `Stop`; `{"continue": false, "stopReason": "…"}`
+  lets it go idle, also when another hook blocks. The task stays in progress either way.
 
 **Files and settings.** From the first prompt to the end of the session OnlyBash looks
 at these files once a second (at skills and agents every five seconds), whatever changed them:
@@ -2249,7 +2251,7 @@ link inside the repository are refused. OnlyBash never removes such a folder.
 | `SubagentStart`, `SubagentStop` (`agent_type`) | the subagent's name |
 | `InstructionsLoaded` (`load_reason`) | `session_start`; `include` (a file that another one imports) |
 | `UserPromptExpansion` (`command_name`) | the command's name without `/` |
-| `Interrupt` (`source`) | `user`. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
+| `Interrupt` (`source`) | `user`; `system`, when a `PermissionRequest` hook ended the turn. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
 | `PreModelSwitch`, `PostModelSwitch` | the new model's usual name, such as `claude-opus-5` for every spelling of it. For a model that is not a Claude model every hook runs: check `to_model` |
 | `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open |
 | `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
@@ -2333,6 +2335,12 @@ a picture opened with `view_image` is `Read` with `file_path`, so a `Read`
 matcher guards it (the matcher `view_image` works too). A hook that fails
 in another way (another exit code, a timeout) is a warning and the action
 goes ahead, unless it sets `"onFailure": "block"`.
+
+**PowerShell.** `"shell": "powershell"` has PowerShell read the command: `pwsh`, or
+`powershell.exe` where Windows has no other. It starts without your profile, and with the
+execution policy `Bypass` for this process. Name a script as
+`"& \"$env:CLAUDE_PROJECT_DIR\\hooks\\check.ps1\""`; `${CLAUDE_PROJECT_DIR}` works too, and
+`$CLAUDE_PROJECT_DIR` is empty there. Without PowerShell the hook is listed as unsupported.
 
 **Different from Claude Code:** the approval, in `-p` too; `PermissionRequest`
 cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);

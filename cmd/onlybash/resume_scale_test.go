@@ -22,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/pullrequest"
 	"github.com/jymchng/onlybash/internal/server"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -309,6 +310,31 @@ func TestResumeReadsOneFolder(t *testing.T) {
 		if _, _, _, err := selectConversation(ctx, c, ws, false, true, args, io.Discard); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("-p --resume %q: %v", query, err)
 		}
+	}
+
+	// --from-pr has only the conversations of that pull request.
+	stored, err := srv.Store.GetSession(ctx, "ses_27")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored.PullRequests = []string{"https://github.com/o/r/pull/3", "https://github.com/o/r/pull/12"}
+	if err := srv.Store.UpdateSession(ctx, stored, stored.Version); err != nil {
+		t.Fatal(err)
+	}
+	all, _, err := c.Conversations(ctx, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for query, want := range map[string]int{"12": 1, "#3": 1, "https://github.com/o/r/pull/12/files": 1, "1": 0, "https://github.com/o/other/pull/12": 0} {
+		pr, ok := pullrequest.Parse(query)
+		got, err := pullRequestRows(ctx, c, conversationTasks(all, func(dir string) bool { return dir == ws }), &pr)
+		if err != nil || !ok || len(got) != want || want == 1 && got[0].SessionID != "ses_27" {
+			t.Errorf("--from-pr %s lists %v (%v)", query, got, err)
+		}
+	}
+	none := pullrequest.Ref{Number: 99}
+	if _, _, _, err := pickConversation(ctx, c, ws, false, false, nil, &none, io.Discard); err == nil || !strings.Contains(err.Error(), "#99") {
+		t.Errorf("--from-pr 99: %v", err)
 	}
 
 	rows, titles, err := c.Conversations(ctx, ws)

@@ -84,6 +84,8 @@ type toolResult struct {
 	// stop ends the turn after this tool round: the user said no to a
 	// permission prompt and should say what to do instead.
 	stop bool
+	// hookStop is the text when a hook stopped it, not the person.
+	hookStop string
 	// images are shown to the model with the result (PRD-073).
 	images []ImageRef
 	// refused marks a call that a rule, the person or a hook did not let
@@ -302,7 +304,7 @@ var builtinNames = map[string]bool{
 	"exit_plan_mode": true, "enter_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
 	mcpToolName: true, resourcesName: true,
-	"task_create": true, "task_get": true, "task_list": true, "task_update": true,
+	"task_create": true, "task_get": true, "task_list": true, "task_update": true, "reminder": true,
 }
 
 // buildTools registers the standard tool set for a run.
@@ -320,6 +322,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	r.register(e.todoTool(cfg, ws))
 	if cfg.Team != nil {
 		e.registerTeam(r, cfg, ws)
+	}
+	if cfg.Remind != nil {
+		r.register(reminderTool(cfg))
 	}
 	if cfg.AutoMemory != nil {
 		r.register(e.autoMemoryTool(cfg))

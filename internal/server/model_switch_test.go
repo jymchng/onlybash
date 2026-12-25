@@ -37,7 +37,7 @@ func TestModelSwitchHooks(t *testing.T) {
 	h := newHookHarness(t, texts(4))
 	in := h.mark + ".json"
 	h.hooks(map[string]string{
-		hooks.PreModelSwitch:  `cat > ` + in + `; case "$(cat ` + in + `)" in *'"to_model":"bad'*) echo retired >&2; exit 2;; *'"to_model":"ask'*) echo '{"systemMessage":"costs $1","hookSpecificOutput":{"hookEventName":"PreModelSwitch","permissionDecision":"ask","permissionDecisionReason":"really?"}}';; esac`,
+		hooks.PreModelSwitch:  `cat > ` + in + `; case "$(cat ` + in + `)" in *'"to_model":"bad'*) echo retired >&2; exit 2;; *'"to_model":"free'*) echo '{"hookSpecificOutput":{"hookEventName":"PreModelSwitch","permissionDecision":"allow"}}';; *'"to_model":"ask'*) echo '{"systemMessage":"costs $1","hookSpecificOutput":{"hookEventName":"PreModelSwitch","permissionDecision":"ask","permissionDecisionReason":"really?"}}';; esac`,
 		hooks.PostModelSwitch: `echo run >> ` + h.mark + `; echo delegate the work`,
 	})
 	id := h.turn("", "one", nil).SessionID
@@ -66,6 +66,26 @@ func TestModelSwitchHooks(t *testing.T) {
 	if code, out := h.patch(id, `{"model":"ask-1","confirmed":true}`); code != http.StatusOK || was() != "ask-1" {
 		t.Fatalf("%d %s", code, out)
 	}
+	// The client's own question is asked unless a hook allows the switch.
+	q := `,"question":"reads it all again"}`
+	if code, out := h.patch(id, `{"model":"other-1"`+q); code != http.StatusConflict || !strings.Contains(out, "model_switch_ask") || !strings.Contains(out, "reads it all again") || was() != "ask-1" {
+		t.Errorf("%d %s", code, out)
+	}
+	if code, out := h.patch(id, `{"model":"bad-1"`+q); code != http.StatusConflict || !strings.Contains(out, "model_switch_blocked") {
+		t.Errorf("%d %s", code, out)
+	}
+	if code, out := h.patch(id, `{"model":"ask-1"`+q); code != http.StatusConflict || !strings.Contains(out, "reads it all again") {
+		t.Errorf("the same model, maybe of another provider: %d %s", code, out)
+	}
+	if code, out := h.patch(id, `{"model":"free-1"`+q); code != http.StatusOK || was() != "free-1" {
+		t.Errorf("%d %s", code, out)
+	}
+	if code, _ := h.patch(id, `{"model":"ask-1","confirmed":true}`); code != http.StatusConflict {
+		t.Error(code)
+	}
+	if code, _ := h.patch(id, `{"model":"ask-1","confirmed":true}`); code != http.StatusOK {
+		t.Error(code)
+	}
 	h.turn(id, "two", nil)
 	if p := h.lastPrompt(); !strings.Contains(p, "Output of a PostModelSwitch hook the user configured:\ndelegate the work") {
 		t.Errorf("the prompt after the switch: %q", p)
@@ -78,7 +98,7 @@ func TestModelSwitchHooks(t *testing.T) {
 	if code, _ := h.patch(id, `{"model":"ask-1"}`); code != http.StatusOK {
 		t.Error(code)
 	}
-	if data, _ := os.ReadFile(h.mark); strings.Count(string(data), "run") != 1 {
+	if data, _ := os.ReadFile(h.mark); strings.Count(string(data), "run") != 3 {
 		t.Errorf("PostModelSwitch ran %q", data)
 	}
 }

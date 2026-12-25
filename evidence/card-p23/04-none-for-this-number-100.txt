@@ -1,0 +1,30 @@
+onlybash: no conversation in /work/proj opened or worked on the pull
+request #7 (one is linked when it runs a command such as gh pr create)
+EXIT 1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

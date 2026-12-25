@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/calls"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
@@ -221,7 +222,7 @@ func (s *store) open(ctx context.Context, p *project) error {
 		if err := os.RemoveAll(s.path); err != nil {
 			return errs.Errorf("create snapshot store: %w", err)
 		}
-		if err := os.Rename(tmp, s.path); err != nil {
+		if err := disk.Rename(tmp, s.path); err != nil {
 			return errs.Errorf("create snapshot store: %w", err)
 		}
 	}
@@ -302,7 +303,7 @@ func writeFile(path string, data []byte) error {
 		err = cerr
 	}
 	if err == nil {
-		err = os.Rename(f.Name(), path)
+		err = disk.Rename(f.Name(), path)
 	}
 	if err != nil {
 		_ = os.Remove(f.Name())
@@ -539,7 +540,7 @@ func (s *store) seed(ctx context.Context, p *project) error {
 		}
 		s.saveBorrowed(lookBorrowed(p.objects, borrowed{}))
 	}
-	return os.Rename(tmp, filepath.Join(s.path, "index"))
+	return disk.Rename(tmp, filepath.Join(s.path, "index"))
 }
 
 // refresh compares the files whose times differ from the index with it, and

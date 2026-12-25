@@ -21,6 +21,7 @@ import (
 type Team struct {
 	Tasks *teamtask.List
 	Me    string // teamtask.Lead, or the agent's name
+	Mate  bool   // a teammate, not a plain subagent
 	// Changed tells the screens that the list is another one.
 	Changed func()
 }
