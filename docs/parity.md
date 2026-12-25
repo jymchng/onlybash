@@ -69,14 +69,14 @@ Cards and the names P11 to P24 are explained under
 | `/goal` | same | [Working with a goal](tui.md#working-with-a-goal); `/goal-max` is OnlyBash's own |
 | `/help` | same | |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
-| `/ide` | missing | P23 |
+| `/ide` | missing | it needs Claude Code's own extension in the editor |
 | `/import` | missing | files of Codex and `AGENTS.md` are read as they are; P24 |
 | `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form |
 | `/insights` | missing | `/usage` has the spending; P24 |
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) |
 | `/list-agents`, `/peers` | same | `internal/tui/list_agents.go` |
 | `/login`, `/logout` | missing | `onlybash auth login` and `logout` in a shell |
-| `/loop` | missing | `/schedule add` starts a new session each time instead; P13 |
+| `/loop` | same | with an interval, at the model's own pace, or without a prompt (`loop.md` or the built-in one). `/schedule add` is for prompts that run in a new session |
 | `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does |
 | `/memory` | same | also shows imports, sizes and what was left out |
 | `/model` | partly | saves for new sessions, Tab for this one; no effort slider in it |
@@ -149,7 +149,7 @@ prints `usage: onlybash root`; card 401.
 | `--forward-subagent-text` | partly | no thinking blocks; without the flag nothing of a subagent is printed, in Claude Code its tool calls are (`internal/tui/print_forward_test.go`) |
 | `--include-hook-events` | partly | no `hook_progress`; `Notification`, `SessionEnd` and hooks of subagents are not in it (`internal/server/run_flags_test.go`) |
 | `--prompt-suggestions` | missing | |
-| `--from-pr` | missing | P23 |
+| `--from-pr` | same | [Pull requests](tui.md#pull-requests); a push is looked up once, not again after later commands (`cmd/onlybash/resume_scale_test.go`) |
 | `--ide` | missing | P23 |
 | `--init`, `--init-only`, `--maintenance` | same | `--init-only` needs a provider that is set up (`evidence/card-p18`) |
 | `--include-partial-messages`, `--input-format`, `--output-format`, `--replay-user-messages`, `--verbose` | same | `internal/tui/print_json_test.go`; the fields differ, see [Input and output of -p](#input-and-output-of--p) |
@@ -205,7 +205,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `Read`, `Edit`, `Write`, `Glob`, `Grep`, `NotebookEdit` | on purpose | the model uses `bash` (**P58**). `view_image` opens pictures, PDF files and notebooks. A picture that is too large is refused, not made smaller; notebooks are changed with `bash` |
 | `Agent` | partly | tool `task`; always in the background, the answer comes as a notification |
 | `AskUserQuestion` | same | tool `ask_user_question` |
-| `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | missing | the person has `/schedule`; P13 |
+| `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | partly | one tool, `reminder`, which takes intervals, times and days instead of cron lines; rules and agent files take the names of Claude Code |
 | `EnterPlanMode` | same | tool `enter_plan_mode`; the main agent only (`internal/runtime/permissions_test.go`) |
 | `ExitPlanMode` | partly | tool `exit_plan_mode`; "use auto mode" is offered when the model came from auto mode, else accepting edits |
 | `EnterWorktree`, `ExitWorktree` | missing | `--worktree` and subagents have them; P21 |
@@ -215,7 +215,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `WaitForMcpServers` | missing | a turn waits until its servers are connected |
 | `LSP` | missing | P23 |
 | `Monitor` | partly | `bash` with `notify_on` wakes the model at a line that matches |
-| `PowerShell` | missing | Windows uses Git Bash; P23 |
+| `PowerShell` | missing | Windows uses Git Bash; the rules and checks for commands do not read PowerShell, so a tool would run what they refuse |
 | `PushNotification` | missing | OnlyBash notifies by itself ([Notifications](tui.md#notifications)) |
 | `ReportFindings` | missing | findings of a review are text |
 | `Skill` | same | also reads one of the skill's files |
@@ -293,10 +293,16 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `statusLine` | same | [Status line](tui.md#status-line) |
 | restrictions that are only listed as ignored: `deniedModels`, `maxEffortLevel`, `enforceAvailableModels`, `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `strictKnownMarketplaces`, `blockedMarketplaces`, `strictPluginOnlyCustomization`, `disableBundledSkills`, `requiredMinimumVersion`, `requiredMaximumVersion` | missing | most of them run; card 393 |
 | `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | on purpose | a project's lists can only limit (`internal/hooks/http_test.go`) |
-| `attribution`, `includeCoAuthoredBy`, `includeGitInstructions` | missing | P18 |
-| `language`, `claudeMd`, `claudeMdExcludes`, `pluginConfigs` | missing | P11, P18 |
-| `agent`, `plansDirectory`, `defaultShell`, `respectGitignore`, `fileSuggestion`, `askUserQuestionTimeout`, `companyAnnouncements`, `minimumVersion`, `autoUpdatesChannel` | missing | P18 |
-| `bashOutputMaxChars`, `taskOutputMaxChars` | missing | the first as `BASH_MAX_OUTPUT_LENGTH`; P18 |
+| `attribution`, `includeCoAuthoredBy` | partly | OnlyBash adds no line by default; what is set is an instruction to the model (`internal/config/claude_settings_test.go`) |
+| `includeGitInstructions` | not for OnlyBash | there are no such instructions and no git snapshot in the prompt to turn off |
+| `language`, `claudeMd`, `claudeMdExcludes` | same | a committed file's excludes do not count (**repository**) |
+| `pluginConfigs` | missing | P11 |
+| `respectGitignore`, `fileSuggestion`, `companyAnnouncements` | same | `evidence/card-p18-settings`; not from a committed file, except the first; `/config` does not show `respectGitignore` |
+| `agent` | missing | `--agent` takes an agent of the server here, not an agent file |
+| `plansDirectory` | not for OnlyBash | a plan is an answer, not a file |
+| `defaultShell`, `askUserQuestionTimeout`, `minimumVersion`, `autoUpdatesChannel` | missing | |
+| `bashOutputMaxChars` | same | failed commands included |
+| `taskOutputMaxChars` | not for OnlyBash | Claude Code took it out in 2.1.277 |
 | `autoMode`, `useAutoModeDuringPlan` | missing | auto mode has fixed rules; card 415 |
 | `showThinkingSummaries`, `alwaysThinkingEnabled` | missing | reasoning is set by effort and provider; `Alt+T` turns it off for a session |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |
@@ -314,7 +320,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY`, `_AUTH_TOKEN`, `_BASE_URL`, `_CUSTOM_HEADERS`, `_BETAS`, `_MODEL`; proxies and certificates; `API_TIMEOUT_MS`; `BASH_*`; `MCP_TIMEOUT`, `MCP_TOOL_TIMEOUT`, `MAX_MCP_OUTPUT_TOKENS`; prompt caching and compaction | same | [env-vars.md](env-vars.md) |
 | `CLAUDE_CODE_…` | on purpose | read as `ONLYBASH_…`, so that they do not leak from a Claude Code that starts OnlyBash |
-| `ANTHROPIC_SMALL_FAST_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `…_SONNET_…`, `…_OPUS_…` | missing | `agentModels` gives such a name a model, for subagents only; P18 |
+| `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `…_SONNET_…`, `…_OPUS_…`, `…_FABLE_…` | partly | for `model:` in agent and skill files, with the anthropic provider; without them the newest of the family in the provider's list; `--model haiku` is sent as it is |
+| `ANTHROPIC_SMALL_FAST_MODEL` | missing | no separate small model |
 | `MAX_THINKING_TOKENS`, `ENABLE_TOOL_SEARCH`, `MAX_STRUCTURED_OUTPUT_RETRIES` | missing | the effort level and `toolLoading` stand for the first two |
 | Bedrock, Vertex, Foundry | not for OnlyBash | a gateway is a provider in the settings |
 | OpenTelemetry | missing | no export; P24 |
@@ -362,7 +369,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | files in `.claude/agents`, `~/.claude/agents`, plugins | same | [agents.md](agents.md) |
-| `name`, `description`, `tools`, `disallowedTools`, `permissionMode`, `model`, `effort`, `isolation` | partly | they only narrow; `sonnet` and the like need `agentModels`; `disallowedTools: Edit, Write` does not stop `bash` (**P58**, use `permissionMode: plan`) |
+| `name`, `description`, `tools`, `disallowedTools`, `permissionMode`, `model`, `effort`, `isolation` | partly | they only narrow; `sonnet` and the like are the newest of that family that the provider lists; `disallowedTools: Edit, Write` does not stop `bash` (**P58**, use `permissionMode: plan`) |
 | `maxTurns`, `skills`, `omitClaudeMd`, `color` | same | [agents.md](agents.md#fields); `color` in the panel, not in the transcript |
 | `mcpServers` | partly | names only; a server written out is not started |
 | `memory` | partly | at most 8 KB, through the tool `auto_memory`; `user` in a repository's file needs its trust |
@@ -411,8 +418,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `AGENTS.md` | partly | loaded besides `CLAUDE.md` (run); Claude Code reads it only when there is no `CLAUDE.md`, unless you choose both |
 | `@path` imports | same | [Importing files](configuration.md#importing-files) |
 | `.claude/rules` | same | run |
-| rules with `paths`, `CLAUDE.md` in folders below | partly | named in the prompt, and the model reads them when it needs them; opening a file does not load them ([Scoped instructions](configuration.md#scoped-instructions)); P18 |
-| an organisation's `CLAUDE.md` | missing | P18 |
+| rules with `paths`, `CLAUDE.md` in folders below | partly | named in the prompt, and the model reads them when it needs them; opening a file does not load them ([Scoped instructions](configuration.md#scoped-instructions)) |
+| an organisation's `CLAUDE.md` | same | beside the managed settings ([Project memory](configuration.md#project-memory)) |
 | auto memory | partly | one `MEMORY.md` for a project, no files by topic ([Learned notes](configuration.md#learned-notes)) |
 
 ## Conversations and checkpoints
@@ -439,7 +446,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | status line | partly | no `rate_limits`, `agent`, GitLab merge requests or counts of cache misses; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
 | screen reader, reduced motion, colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
-| editor extensions | missing | P23 |
+| pull request in the footer | partly | [Pull requests](tui.md#pull-requests); no GitLab merge requests (`internal/tui/pull_request_test.go`) |
+| editor extensions | missing | they are Claude Code's own and speak to it alone |
 
 ## Input and output of -p
 
@@ -471,10 +479,8 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
 | P11 | options and parts of plugins |
-| P13 | `/loop` and the model's own reminders |
-| P18 | small flags, settings and memory files |
 | P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |
-| P23 | language servers, editors, PowerShell, pull requests |
+| P23 | language servers, `shell: powershell` in hooks and skills, `--worktree "#123"` |
 | P24 | the rest, for few people |

@@ -165,7 +165,7 @@ func (m *model) schedulesIn(id string) tea.Cmd {
 		}
 		n := 0
 		for _, s := range list {
-			if s.SessionID == id && s.Status == core.ScheduleActive {
+			if s.SessionID == id && s.Reminder == "" && s.Status == core.ScheduleActive {
 				n++
 			}
 		}

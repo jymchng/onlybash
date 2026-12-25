@@ -11,6 +11,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 func TestAutoMemoryInPlanMode(t *testing.T) {
@@ -67,6 +68,35 @@ func TestNoIndexKeepsPrompt(t *testing.T) {
 	got := promptOf(t, Config{MemoryFiles: []memory.File{file}, MemoryIndex: memory.Index{Dir: dir}})
 	if want := fmt.Sprintf("\n### Project instructions (%q)\n\nrule\n", file.Path()); !strings.HasSuffix(got, want) || strings.Contains(got, "Scoped instructions") {
 		t.Fatalf("prompt ends %q, want %q", got[max(0, len(got)-300):], want)
+	}
+}
+
+// However much the project's files say, the administrator's are there whole.
+func TestManagedInstructionsKeepTheirRoom(t *testing.T) {
+	files := []memory.Loaded{{File: memory.File{Scope: memory.ScopeManaged}, Text: "COMPANY " + strings.Repeat("a", 900)}}
+	for range 5 {
+		files = append(files, memory.Loaded{File: memory.File{Scope: "Project"}, Text: strings.Repeat("p", 900)})
+	}
+	if got := memoryInstructions(files, 2_000); !strings.Contains(got, files[0].Text) || strings.Index(got, "COMPANY") > strings.Index(got, "ppp") {
+		t.Errorf("%s", got)
+	}
+}
+
+// bashOutputMaxChars goes before the budget and BASH_MAX_OUTPUT_LENGTH.
+func TestBashOutputMaxChars(t *testing.T) {
+	t.Setenv("BASH_MAX_OUTPUT_LENGTH", "100")
+	p := model.NewFake([]model.FakeTurn{{ToolCalls: []model.ToolCall{{ID: "1", Name: "bash", Arguments: `{"command":"head -c 60000 /dev/zero | tr '\\0' x"}`}}}, {Text: "done"}})
+	exec := core.DefaultExecutionConfig()
+	exec.PermissionMode = core.PermBypass
+	dir := t.TempDir()
+	ex := sandbox.NewLocal(sandbox.Policy{Workspace: dir})
+	defer ex.Close()
+	if _, err := NewEngine(Options{}).Run(t.Context(), Config{Provider: p, Executor: ex, Workspace: dir, TranscriptPath: filepath.Join(dir, "memory", "transcript.json"), Prompt: "task", Execution: exec, BashOutput: 50_000}); err != nil {
+		t.Fatal(err)
+	}
+	msgs := p.Requests()[1].Messages
+	if n := strings.Count(msgs[len(msgs)-1].Content, "x"); n < 45_000 || n > 50_010 /* the notes have some */ {
+		t.Errorf("%d characters: %.500s", n, msgs[len(msgs)-1].Content)
 	}
 }
 

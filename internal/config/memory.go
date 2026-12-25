@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -21,7 +22,12 @@ func ProjectMemory(projectDir string, flag ...*Settings) ([]memory.File, *memory
 		return nil, nil, err
 	}
 	project, dirs := memory.Project(projectDir)
-	files := memory.Files(home, userHome, dirs)
+	files, skip := managedInstructions(), excludes(projectDir, flag)
+	for _, f := range memory.Files(home, userHome, dirs) {
+		if !excluded(skip, f.Path()) {
+			files = append(files, f)
+		}
+	}
 	if project == "" || envvar.Truthy("ONLYBASH_DISABLE_AUTO_MEMORY") {
 		return files, nil, nil
 	}
@@ -88,7 +94,11 @@ func InstructionIndex(ctx context.Context, projectDir string, indexer *memory.In
 	if !enabled {
 		return memory.Index{}, nil
 	}
-	return indexer.Index(ctx, dirs), nil
+	index := indexer.Index(ctx, dirs)
+	if skip := excludes(projectDir, flag); len(skip) > 0 {
+		index.Entries = slices.DeleteFunc(slices.Clone(index.Entries), func(e memory.Entry) bool { return excluded(skip, e.File.Path()) })
+	}
+	return index, nil
 }
 
 // SetProjectAutoMemory records the operator's toggle in project-local settings.

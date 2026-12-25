@@ -348,7 +348,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		return e.answerAlone(st, cfg.Reply)
 	}
 	var prompt string
-	if name, args, ok := invokedBundled(&cfg); ok {
+	if args, ok := invokedLoop(&cfg); ok {
+		if !st.tools.has("reminder") {
+			return e.answerAlone(st, "/loop does not work here. It needs a conversation that stays open, and the tool reminder, which ONLYBASH_DISABLE_CRON or a deny rule takes away.")
+		}
+		prompt = skills.CommandMarks(skills.Loop, strings.TrimSpace(args)) + loopPrompt(&cfg, ws.Workspace, args) + hookAdd
+	} else if name, args, ok := invokedBundled(&cfg); ok {
 		text, said, err := e.bundledPrompt(runCtx, &cfg, ws.Workspace, name, args)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
@@ -942,6 +947,9 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		if taskSchema(cfg) != nil {
 			prompt += "\nThe user wants the result in a set format: when the task is done, call " + structuredToolName + " with the result as its parameters. That call ends the run.\n"
 		}
+		if cfg.Writing != "" {
+			prompt += "\n## Language and attribution\n" + cfg.Writing + "\n"
+		}
 		if ap := strings.TrimSpace(cfg.Task.Metadata["append_system_prompt"]); ap != "" {
 			prompt += "\n" + ap + "\n"
 		}
@@ -1345,6 +1353,11 @@ func resultSummary(tool string, out toolResult) string {
 		return fmt.Sprintf("Did 1 search · %d %s", n, pluralWord(n, "result", "results"))
 	case "task_create", "task_get", "task_list", "task_update":
 		return teamSummary(out.Data)
+	case "reminder":
+		if next, _ := out.Data["next"].(string); next != "" {
+			return "next " + next
+		}
+		return "Done"
 	case "spawn_session":
 		return spawnSummary(out.Data)
 	case "session_status":
@@ -1756,7 +1769,11 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		out = safeDispatch(ctx, cfg, st, call)
 	}
 	took := watch().Milliseconds()
-	payload := capToolPayload(out.encode(), e.toolOutputBudget(cfg))
+	most := e.toolOutputBudget(cfg)
+	if call.Name == "bash" && cfg.BashOutput > 0 {
+		most = 2*cfg.BashOutput + 4096 // its output is cut already; here it is JSON
+	}
+	payload := capToolPayload(out.encode(), most)
 	own := payload // what follows it is not the tool's
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)
@@ -1809,7 +1826,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	more, output := e.postToolUse(ctx, cfg, st, call, out, took)
 	if output != nil {
 		after := strings.TrimPrefix(payload, strings.TrimSuffix(own, "}"))
-		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), e.toolOutputBudget(cfg)), "}") + after
+		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), most), "}") + after
 		out.images = nil // they show the output too
 	}
 	notes = append(notes, more...)

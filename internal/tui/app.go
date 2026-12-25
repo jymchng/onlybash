@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"os"
 	"strconv"
@@ -341,12 +342,15 @@ type model struct {
 	confirmRestart bool
 	// confirmSchedule is the schedule the next line saves or drops (PRD-063).
 	confirmSchedule *core.ScheduleRequest
+	reminders       *reminderState // as last read, never changed
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
 	// vim is vim mode, nil while it is off (vim_prompt.go).
 	vim *vimPrompt
 	// mentionCache holds the last @ filter's file rows (PRD-050).
 	mentionCache *mentionFileCache
+	// suggest is the state of the fileSuggestion command.
+	suggest fileSuggestions
 
 	// Animation state: the glyph advances on a timer while the display verb
 	// persists for a few seconds, matching the captured reference.
@@ -470,6 +474,9 @@ func (m *model) setUp(o *Options) {
 	m.histPos = -1
 	m.inputHistory = loadInputHistory(o.HistoryFile, m.historyProject())
 	m.history = append(m.history, headerMarker)
+	if n := len(o.Announcements); n > 0 {
+		m.history = append(m.history, announcement(m.styles, o.Announcements[rand.IntN(n)]))
+	}
 	if o.JustUpdated {
 		if n := updateNotice(m.styles, o.UpdatedFrom, o.Version); n != "" {
 			m.history = append(m.history, n)
@@ -541,7 +548,7 @@ func (m *model) begin() tea.Cmd {
 		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(), m.askPR(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -711,6 +718,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if hold := m.settleQuestion(); hold != nil {
 		cmd = tea.Batch(cmd, hold)
 	}
+	if ask := m.suggestFiles(); ask != nil {
+		cmd = tea.Batch(cmd, ask)
+	}
 	m.reclaimPosted()
 	if m.canDrainQueue() {
 		queuedCmd := m.dispatchQueued()
@@ -740,6 +750,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if show := m.showProgress(); show != nil {
 		cmd = tea.Batch(cmd, show)
+	}
+	if due := m.prDue(was); due != nil {
+		cmd = tea.Batch(cmd, due)
 	}
 	if due := m.statusChanged(was); due != nil {
 		cmd = tea.Batch(cmd, due)
@@ -1063,6 +1076,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				// after it, as when main's turn is interrupted.
 				return m, m.interrupt()
 			}
+			if cmd, done := m.endLoop(); done {
+				return m, cmd
+			}
 			return m, m.escAgain(escs)
 		case "up":
 			if len(m.queued) > 0 && m.composedInput() == "" {
@@ -1311,6 +1327,13 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case restartInfoMsg:
 		return m, m.applyRestartInfo(msg)
+	case *reminderState:
+		m.setReminders(msg)
+		return m, nil
+
+	case loopEndedMsg:
+		return m, m.loopEnded(msg)
+
 	case scheduleMsg:
 		m.applySchedule(msg)
 		return m, nil
@@ -1404,7 +1427,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.notesFor = msg.session
 		m.notes = msg.stream
 		m.noteStart = time.Now()
-		return m, tea.Batch(m.readNote(), m.refreshPermission())
+		return m, tea.Batch(m.readNote(), m.refreshPermission(), m.loadReminders())
 
 	case notifyEventMsg:
 		return m, tea.Batch(m.handleNote(msg.note), m.readNote())
@@ -1734,6 +1757,14 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case hubRefreshMsg:
 		return m, m.loadHub(true)
+
+	case suggestedFilesMsg:
+		m.suggest.running = false
+		m.suggest.query, m.suggest.files = msg.query, msg.files
+		if n := len(m.mentionTargets(activeToken(m.input.Value()))); m.mentionSel >= n {
+			m.mentionSel = 0
+		}
+		return m, nil
 
 	case agentsLoadedMsg:
 		// The command goroutine did the scans (PRD-006); Update only
@@ -2494,7 +2525,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 		isErr, _ := ev.Data["is_error"].(bool)
 		failed := isErr || strings.HasPrefix(summary, "Error")
-		if i, ok := m.actIndex[callID]; ok && failed {
+		if i, ok := m.actIndex[callID]; ok && !failed {
+			cmds = append(cmds, m.prAfter(m.toolActs[i].Command))
+		} else if ok {
 			m.toolActs[i].Failed = true
 			if strings.Contains(summary, "Auto mode blocked this action") {
 				m.turnBlocked = true
@@ -2812,7 +2845,7 @@ func (m model) View() string {
 		return m.renderTranscriptBar(m.contentWidth())
 	}
 	out, _ := m.layout()
-	return termtext.NoWrap(termtext.Filter(out))
+	return m.linkPR(termtext.NoWrap(termtext.Filter(out)))
 }
 
 // layout renders the screen and reports the clickable spans in absolute
@@ -2975,7 +3008,9 @@ func (m *model) layout() (string, []footerSpan) {
 			Status:     m.statusRows(),
 			StatusPad:  max(0, min(m.opts.StatusLine.Padding, width/2)), // any number may be in the settings
 			Vim:        m.vimIndicator(),
+			Next:       m.nextReminder(),
 		}
+		fs.PR, fs.PRState = m.prBadge()
 		bottom.WriteString(m.stoppedLines(width) + m.notesLine(width))
 		if m.panelFocus {
 			fs.Hint = m.panelHint()

@@ -36,7 +36,7 @@ func TestWorkspaceFilesGit(t *testing.T) {
 	}
 	writeTree(t, dir, ".gitignore", "internal/tui/app.go", "node_modules/x/index.js", "build/out.bin", "cmd/main.go")
 	_ = os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("node_modules/\nbuild/\n"), 0o644)
-	got := strings.Join(workspaceFiles(dir, 1000), ",")
+	got := strings.Join(workspaceFiles(dir, 1000, false), ",")
 	for _, want := range []string{"internal/tui/app.go", "internal/tui/", "internal/", "cmd/main.go"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %s in %s", want, got)

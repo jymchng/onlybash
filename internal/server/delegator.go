@@ -437,7 +437,7 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 	if file != nil {
 		// A new record per call: a copy, so an edit of the file does not
 		// change a child that runs.
-		if def, err = d.define(child, file, modelName); err != nil {
+		if def, err = d.define(ctx, child, file, modelName); err != nil {
 			return nil, nil, err
 		}
 	} else {
