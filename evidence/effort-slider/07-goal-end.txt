@@ -1,0 +1,40 @@
+  PATH checks; Java version was not directly probed. |
+  | Not found in PATH | `wget`, `podman` | PATH lookup in the delegated inventory; this does not
+  prove no copy exists outside PATH. |
+
+  ## Top-level folders under `/usr`
+
+  The sizes below are approximate `du -x -s -h` totals, gathered read-only; purpose labels reflect
+  conventional Linux layout and sampled immediate contents. Size may vary with filesystem accounting
+  and mounted/shared data.
+
+  | Directory | Approx. size | Role / sampled contents |
+  |---|---:|---|
+  | `/usr/bin` | 397 MB | User commands and applications; sampled entries included `apt`, `awk` and
+  X utilities. |
+  | `/usr/games` | 4 KB | Empty at the inspected level. |
+  | `/usr/include` | 32 MB | Development headers; sampled entries included standard headers and
+  architecture-specific directories. |
+  | `/usr/lib` | 1.4 GB | Libraries and supporting runtime files; sampled directories included
+  `gcc`, `jvm`, `kernel`, `locale`, and `git-core`. |
+  | `/usr/lib64` | 4 KB | Contains the `ld-linux-x86-64.so.2` dynamic-loader symlink. |
+  | `/usr/libexec` | 204 MB | Private helper programs and services; sampled entries included
+  `coreutils`, `docker`, and `gcc`. |
+  | `/usr/local` | 691 MB | Locally installed software; contains `bin`, `etc`, `go`, `lib`, `share`,
+  and other standard subdirectories. |
+  | `/usr/sbin` | 9.8 MB | System-administration commands; sampled entries included `swapoff`,
+  `newusers`, and `groupdel`. |
+  | `/usr/share` | 454 MB | Architecture-independent application data/resources; sampled directories
+  included `applications`, `apt`, `chromium`, `doc`, and `fonts`. |
+  | `/usr/src` | 88 KB | Source-related files; visible entry was `python3.13`. |
+
+  ## Goal status
+
+  All four goals were verified: hardware exploration, installed-tool inventory, `/usr` directory
+  inspection, and combining the findings into this three-section report. No files were created or
+  changed; no goals were skipped or deleted.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

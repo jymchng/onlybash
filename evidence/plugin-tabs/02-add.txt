@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/work
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Plugins   Discover   Installed   Marketplaces   Errors
+
+  Add Marketplace
+
+  Enter marketplace source:
+    · owner/repo (GitHub)
+    · https://example.com/repo.git
+    · ./path/to/marketplace
+
+  ❯ anthropics/claude-plugins-official▏
+
+  Enter to add · Esc to cancel
+

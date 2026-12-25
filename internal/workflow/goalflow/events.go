@@ -12,7 +12,8 @@ type Event struct {
 	Data map[string]any
 }
 
-// EventTextLimit bounds texts in event payloads; GET returns them whole.
+// EventTextLimit bounds texts in event payloads, the final summary excepted;
+// GET returns them whole.
 const EventTextLimit = 512
 
 // listedGoals is how many goals goal.list_initialized carries.
@@ -181,10 +182,12 @@ func PhaseInfo(c *Context) map[string]any {
 }
 
 // Outcome is the goal-flow part of workflow.completed and workflow.failed.
+// The summary is the run's answer to the person, so it is whole (at most
+// Limits.MaxSummary).
 func Outcome(c *Context) map[string]any {
 	n := c.Goals.Counts()
 	return map[string]any{
-		"summary": bound(c.Summary), "files_affected": c.FilesAffected, "fail_reason": bound(c.FailReason),
+		"summary": c.Summary, "files_affected": c.FilesAffected, "fail_reason": bound(c.FailReason),
 		"goals": map[string]int{"verified": n[GoalVerified], "skipped": n[GoalSkipped], "deleted": n[GoalDeleted],
 			"pending": n[GoalPending] + n[GoalActive] + n[GoalPostponed]},
 	}

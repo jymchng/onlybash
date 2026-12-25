@@ -55,7 +55,7 @@ func wantIn(t *testing.T, got string, want ...string) {
 // the model it was chosen for; max and --session are for this session.
 func TestEffortIsKept(t *testing.T) {
 	m := effortModel(t, "")
-	wantIn(t, effortSaid(&m, ""), "auto (the provider's default)", "Usage: /effort")
+	wantIn(t, effortSaid(&m, "status"), "auto (the provider's default)")
 	wantIn(t, effortSaid(&m, "high"), "Set effort level to high, saved for gpt-5.6 in new sessions")
 
 	next := nextStart(t)
@@ -116,9 +116,9 @@ func TestEffortCapIsShown(t *testing.T) {
 	m := effortModel(t, `{"maxEffortLevel":"low"}`)
 	wantIn(t, effortSaid(&m, "high --session"), "In force now: high", "runs as low")
 	m.opts.Effort, m.opts.EffortPicked = "", false
-	wantIn(t, effortSaid(&m, ""), "auto, which runs as low (maxEffortLevel)")
+	wantIn(t, effortSaid(&m, "status"), "auto, which runs as low (maxEffortLevel)")
 	t.Setenv("ONLYBASH_EFFORT_LEVEL", "unset")
-	wantIn(t, effortSaid(&m, ""), "auto, which runs as low (maxEffortLevel)")
+	wantIn(t, effortSaid(&m, "status"), "auto, which runs as low (maxEffortLevel)")
 }
 
 func TestEffortSaysWhatItCannotDo(t *testing.T) {
@@ -135,7 +135,7 @@ func TestEffortSaysWhatItCannotDo(t *testing.T) {
 	// The user file's effortLevel does not count for a newer Claude model.
 	m = effortModel(t, `{"effortLevel":"low"}`)
 	m.opts.Model = "claude-opus-5-5"
-	wantIn(t, effortSaid(&m, ""), "auto (the provider's default)", "effortLevel (low) in user settings is not used for claude-opus-5-5")
+	wantIn(t, effortSaid(&m, "status"), "auto (the provider's default)", "effortLevel (low) in user settings is not used for claude-opus-5-5")
 
 	// A file that cannot be saved to: the session has the level all the same.
 	m = effortModel(t, "")

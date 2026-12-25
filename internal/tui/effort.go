@@ -121,6 +121,9 @@ func parseEffort(args string) (level string, session bool) {
 // provider read a long conversation again.
 func (m *model) effortCommand(args string) {
 	level, session := parseEffort(args)
+	if level == "" && !session && m.openEffort() {
+		return
+	}
 	if word, rest, _ := strings.Cut(level, " "); word == ultracode {
 		m.setUltracode(rest)
 		return

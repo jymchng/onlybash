@@ -1,17 +1,9 @@
 package tui
 
-// The /plugin panel (PRD-069), in the prompt box's place like /skills: the
-// installed plugins with their state, and the review a person reads before
-// one is installed or updated. Everything is done on this machine's files;
-// the daemon reads them at the start of the next run.
-//
-//	  Plugins
-//	  2 plugins
-//
-//	  ❯ ✔ fmt@team 1.2.0     user · 2 skills · 1 MCP server
-//	    ◯ lint@local         disabled
-//
-//	  ↑/↓ to navigate · space to switch on or off · u to update · esc to close
+// The /plugin panel (PRD-069), in the prompt box's place like /skills: its
+// tabs (plugin_tabs.go), and the review a person reads before a plugin is
+// installed or updated. Everything is done on this machine's files; the
+// daemon reads them at the start of the next run.
 
 import (
 	"context"
@@ -45,6 +37,17 @@ type pluginSheet struct {
 	offset  int
 	seenEnd bool // the last line of the review was on screen
 
+	// The tabs (plugin_tabs.go).
+	shops   []config.PluginMarket
+	tab     int
+	query   string
+	page    string // the plugin or marketplace whose details are open
+	ask     string // what the details page asks back: "remove", "uninstall"
+	menu    int    // the line of the details page or of the review
+	showOff bool   // the disabled plugins are unfolded
+	adding  bool   // text is the source of a new marketplace
+	text    []rune
+
 	// form asks for option values (plugin_form.go).
 	form *pluginForm
 }
@@ -62,26 +65,55 @@ type pluginDoneMsg struct {
 	sheet   *pluginSheet
 	list    []config.PluginStatus
 	markets map[string]string
+	shops   []config.PluginMarket
 	note    string
 	err     error
 	listErr error // why the list could not be read
 }
 
-const pluginHelp = "Usage: /plugin [install SOURCE | configure NAME | enable NAME | disable NAME | update NAME | uninstall NAME]. Marketplaces: onlybash plugin marketplace"
+const pluginHelp = "Usage: /plugin [install SOURCE | configure NAME | enable NAME | disable NAME | update NAME | uninstall NAME | marketplace add SOURCE | marketplace update NAME | marketplace remove NAME]"
 
 // pluginCommand runs /plugin [action NAME].
 func (m *model) pluginCommand(args string) tea.Cmd {
 	f := strings.Fields(args)
-	if len(f) != 0 && len(f) != 2 && !(len(f) == 1 && f[0] == "list") {
+	markets := len(f) > 0 && (f[0] == "marketplace" || f[0] == "market")
+	tab := tabInstalled
+	switch {
+	case markets:
+		tab, f = tabMarkets, f[1:]
+		if len(f) == 1 && f[0] == "list" {
+			f = nil
+		}
+	case len(f) == 0 || len(f) == 1 && f[0] == "install":
+		tab, f = tabDiscover, nil
+	case len(f) == 1 && (f[0] == "list" || f[0] == "manage"):
+		f = nil
+	case f[0] == "install":
+		tab = tabDiscover
+	}
+	if len(f) != 0 && len(f) != 2 {
 		m.sessionReply("/plugin "+args, pluginHelp, true)
 		return nil
 	}
-	s := &pluginSheet{}
+	s := &pluginSheet{tab: tab}
 	m.pluginPanel = s
 	m.menuOpen, m.mentionOpen = false, false
-	if len(f) < 2 {
+	if len(f) == 0 {
 		s.busy = "Reading…"
 		return m.pluginAction(s, func(context.Context) (string, error) { return "", nil })
+	}
+	if markets {
+		switch f[0] {
+		case "add":
+			return m.pluginMarketAdd(s, f[1])
+		case "update":
+			return m.pluginMarketUpdate(s, f[1])
+		case "remove", "rm":
+			return m.pluginMarketRemove(s, f[1])
+		}
+		m.pluginPanel = nil
+		m.sessionReply("/plugin "+args, pluginHelp, true)
+		return nil
 	}
 	switch name := f[1]; f[0] {
 	case "install":
@@ -115,7 +147,11 @@ func (m *model) pluginAction(s *pluginSheet, work func(context.Context) (string,
 	return func() tea.Msg {
 		note, err := work(context.Background())
 		list, markets, lerr := config.PluginList(dir)
-		return pluginDoneMsg{sheet: s, list: list, markets: markets, note: note, err: err, listErr: lerr}
+		shops, serr := config.PluginMarkets()
+		if lerr == nil {
+			lerr = serr
+		}
+		return pluginDoneMsg{sheet: s, list: list, markets: markets, shops: shops, note: note, err: err, listErr: lerr}
 	}
 }
 
@@ -147,7 +183,11 @@ func (m *model) pluginStage(s *pluginSheet, name, scope string, update bool) tea
 		defer cancel()
 		store := config.PluginStore()
 		if !update {
-			g, err := config.PreparePlugins(ctx, name, dir)
+			id, err := config.ResolvePluginOffer(name)
+			if err != nil {
+				return pluginStagedMsg{sheet: s, err: err}
+			}
+			g, err := config.PreparePlugins(ctx, id, dir)
 			return pluginStagedMsg{sheet: s, staged: g, scope: scope, err: err}
 		}
 		id, err := config.ResolvePluginID(name)
@@ -182,15 +222,18 @@ func (m *model) applyPluginStaged(msg pluginStagedMsg) tea.Cmd {
 		s.busy = "Reading…"
 		return m.pluginAction(s, func(context.Context) (string, error) { return note, nil })
 	}
-	s.staged, s.scope, s.offset, s.seenEnd = msg.staged, msg.scope, 0, false
+	s.staged, s.scope, s.offset, s.seenEnd, s.menu = msg.staged, msg.scope, 0, false, 0
+	if _, scopes := m.pluginInstallChoices(s); msg.scope == config.PluginScopeProject && len(scopes) > 2 {
+		s.menu = 1
+	}
 	return nil
 }
 
 func (m *model) applyPluginDone(msg pluginDoneMsg) tea.Cmd {
 	if s := m.pluginPanel; s == msg.sheet && s != nil {
-		s.busy, s.unread = "", msg.listErr != nil && len(msg.list) == 0
+		s.busy, s.cancel, s.unread = "", nil, msg.listErr != nil && len(msg.list) == 0
 		if msg.listErr == nil || len(msg.list) > 0 {
-			s.list, s.markets = msg.list, msg.markets
+			s.list, s.markets, s.shops = msg.list, msg.markets, msg.shops
 		}
 		s.note, s.failed, s.partial = msg.note, msg.err != nil, msg.listErr != nil
 		if msg.err != nil {
@@ -200,7 +243,6 @@ func (m *model) applyPluginDone(msg pluginDoneMsg) tea.Cmd {
 			s.note = strings.TrimSpace(s.note + "\nCould not read every plugin setting. " + m.errText(msg.listErr, ""))
 			s.failed = true
 		}
-		s.cursor = min(s.cursor, max(0, len(s.list)-1))
 	}
 	m.pluginsSeen = nil        // read again by /reload-plugins
 	return m.loadSkills(false) // the slash menu follows the plugins
@@ -222,36 +264,36 @@ func (m *model) handlePluginKey(msg tea.KeyMsg) tea.Cmd {
 		return m.pluginFormKey(msg)
 	}
 	if s.staged != nil {
-		lines, rows := s.review(m.contentWidth()), m.pluginRows()
+		lines, rows := s.review(m.contentWidth()), m.reviewRows()
 		last := max(0, len(lines)-rows)
+		_, scopes := m.pluginInstallChoices(s)
+		read := s.seenEnd || s.offset >= last // what it runs has all been on screen
 		switch key {
 		case "up", "k":
-			s.offset = max(0, s.offset-1)
+			if read && s.menu > 0 {
+				s.menu--
+			} else {
+				s.offset = max(0, s.offset-1)
+			}
 		case "down", "j":
-			s.offset = min(last, s.offset+1)
+			if s.offset >= last {
+				s.menu = min(len(scopes)-1, s.menu+1)
+			} else {
+				s.offset++
+			}
 		case "pgup":
 			s.offset = max(0, s.offset-rows)
 		case "pgdown", " ":
 			s.offset = min(last, s.offset+rows)
-		case "y":
-			if !s.seenEnd && s.offset < last {
-				return nil // what it runs has not all been on screen
+		case "y", "enter":
+			if !read {
+				return nil
 			}
-			g, scope, dir := s.staged, s.scope, projectDir(&m.opts)
-			s.staged = nil
-			return m.askPluginOptions(s, g, func(values map[string]map[string]any) tea.Cmd {
-				s.busy = "Installing…"
-				return m.pluginAction(s, func(ctx context.Context) (string, error) {
-					if scope == "" {
-						one := g.Plugins[0]
-						if err := config.UpdatePlugin(ctx, one); err != nil {
-							return "", err
-						}
-						return "Updated " + one.ID, config.SetPluginOptions(ctx, one.ID, one.Plugin.Options, values[one.ID])
-					}
-					return "Installed " + g.Names(), config.InstallPlugins(ctx, g, scope, dir, values)
-				})
-			})
+			if scopes[s.menu] == "back" {
+				leave = key == "enter"
+				break
+			}
+			return m.pluginApprove(s, scopes[s.menu])
 		}
 		s.seenEnd = s.seenEnd || s.offset >= last
 		if leave || key == "n" {
@@ -264,27 +306,31 @@ func (m *model) handlePluginKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	}
-	switch {
-	case leave || key == "q":
-		m.pluginPanel = nil
-	case key == "up" || key == "k":
-		s.cursor = max(0, s.cursor-1)
-	case key == "down" || key == "j":
-		s.cursor = min(max(0, len(s.list)-1), s.cursor+1)
-	case s.cursor >= len(s.list):
-	case key == " " || key == "enter":
-		p := s.list[s.cursor]
-		if !p.Installed { // the project suggests it: read it first
-			return m.pluginStage(s, p.ID, config.PluginScopeProject, false)
-		}
-		return m.pluginSwitch(s, p.ID, !p.Enabled)
-	case key == "c" && len(s.list[s.cursor].Options) > 0:
-		return m.pluginConfigure(s, s.list[s.cursor].ID)
-	case key == "u" && s.list[s.cursor].Installed:
-		return m.pluginStage(s, s.list[s.cursor].ID, "", true)
-	}
-	return nil
+	return m.pluginTabKey(s, msg)
 }
+
+// pluginApprove installs or updates what was just read.
+func (m *model) pluginApprove(s *pluginSheet, scope string) tea.Cmd {
+	g, dir := s.staged, projectDir(&m.opts)
+	s.staged = nil
+	return m.askPluginOptions(s, g, func(values map[string]map[string]any) tea.Cmd {
+		s.goTab(tabInstalled)
+		s.busy = "Installing…"
+		return m.pluginAction(s, func(ctx context.Context) (string, error) {
+			if scope == "" {
+				one := g.Plugins[0]
+				if err := config.UpdatePlugin(ctx, one); err != nil {
+					return "", err
+				}
+				return "✔ Updated " + one.ID + ". It counts from your next message.", config.SetPluginOptions(ctx, one.ID, one.Plugin.Options, values[one.ID])
+			}
+			return "✔ Installed " + g.Names() + ". It is active from your next message.", config.InstallPlugins(ctx, g, scope, dir, values)
+		})
+	})
+}
+
+// reviewRows leaves room for the choices below the review.
+func (m *model) reviewRows() int { return max(5, m.pluginRows()-6) }
 
 func (m *model) pluginRows() int { return max(5, m.height-10) }
 
@@ -324,8 +370,9 @@ func (m *model) renderPluginSheet(width int) string {
 	hint := ""
 	switch {
 	case s.busy != "":
-		b.WriteString("  " + st.bold.Render("Plugins") + "\n\n  " + st.dim.Render(s.busy) + "\n")
-		hint = "esc to cancel"
+		m.renderPluginTabBar(&b, s)
+		b.WriteString("  " + st.dim.Render(s.busy) + "\n")
+		hint = "Esc to cancel"
 	case s.form != nil:
 		s.form.render(&b, st, width)
 		hint = "enter to save and go on · esc to stop"
@@ -335,69 +382,24 @@ func (m *model) renderPluginSheet(width int) string {
 			title = "Update this plugin?"
 		}
 		b.WriteString("  " + st.bold.Render(title) + "\n\n")
-		lines, rows := s.review(m.contentWidth()), m.pluginRows()
+		lines, rows := s.review(m.contentWidth()), m.reviewRows()
 		end := min(len(lines), s.offset+rows)
 		for _, l := range lines[min(s.offset, end):end] {
 			b.WriteString("  " + l + "\n")
 		}
-		hint = "It runs with your rights · y to approve · n to refuse"
 		if end < len(lines) && !s.seenEnd {
-			hint = fmt.Sprintf("↓ or space for %d more lines, then you can approve · n to refuse", len(lines)-end)
+			hint = fmt.Sprintf("↓ or space for %d more lines, then you can approve · Esc to go back", len(lines)-end)
+			break
 		}
+		b.WriteString("\n  " + st.yellow.Render(truncate("⚠ Make sure you trust a plugin before you install it: it runs with your rights.", max(20, width-4))) + "\n\n")
+		labels, _ := m.pluginInstallChoices(s)
+		writeChoices(&b, st, width, s.menu, labels)
+		hint = "↑/↓ to navigate · Enter to select · Esc to go back"
 	default:
-		b.WriteString("  " + st.bold.Render("Plugins") + "\n")
-		if !s.unread {
-			b.WriteString("  " + st.dim.Render(plural(len(s.list), "plugin", "plugins")) + "\n\n")
-		}
-		if len(s.list) == 0 && !s.unread {
-			b.WriteString("  " + st.dim.Render("No plugins. /plugin install ./folder, owner/repo or name@marketplace") + "\n")
-		}
-		rows := m.pluginRows()
-		first := max(0, s.cursor-rows+1)
-		for i := first; i < len(s.list) && i < first+rows; i++ {
-			p := s.list[i]
-			name := strings.TrimSpace(p.ID + " " + p.Version)
-			prefix := "    "
-			if i == s.cursor {
-				prefix, name = "  "+st.cyan.Render("❯")+" ", st.cyan.Render(name)
-			}
-			mark := st.dim.Render("◯")
-			if p.Enabled {
-				mark = st.green.Render("✔")
-			}
-			meta := []string{p.Reason}
-			if !p.Installed {
-				meta = []string{"suggested by this project · enter to review it"}
-			}
-			if n := len(p.Skills); n > 0 {
-				meta = append(meta, plural(n, "skill", "skills"))
-			}
-			if n := len(p.Servers); n > 0 {
-				meta = append(meta, plural(n, "MCP server", "MCP servers"))
-			}
-			b.WriteString(prefix + mark + " " + name + "   " + st.dim.Render(truncate(strings.Join(meta, " · "), max(10, width-len(p.ID)-14))) + "\n")
-			open := 0
-			for _, o := range p.Options {
-				if o.Missing {
-					open++
-				}
-			}
-			if open > 0 {
-				b.WriteString("      " + st.yellow.Render("⚠ "+plural(open, "option", "options")+" to fill in: c") + "\n")
-			}
-			for _, x := range p.Problems {
-				b.WriteString("      " + st.yellow.Render(truncate("⚠ "+x, max(10, width-8))) + "\n")
-			}
-		}
-		if n := len(s.markets); n > 0 {
-			b.WriteString("\n  " + st.dim.Render("This project suggests "+plural(n, "marketplace", "marketplaces")+": onlybash plugin list") + "\n")
-		}
-		hint = "↑/↓ to navigate · space to switch on or off · u to update · esc to close"
-		if s.cursor < len(s.list) && len(s.list[s.cursor].Options) > 0 {
-			hint = "space to switch on or off · c for its options · u to update · esc to close"
-		}
+		m.renderPluginTabBar(&b, s)
+		hint = m.renderPluginTab(&b, s, width)
 	}
-	if s.partial && s.busy == "" && s.staged == nil && s.form == nil {
+	if s.partial && s.busy == "" && s.staged == nil && s.form == nil && !s.adding && s.page == "" {
 		hint = "↑/↓ to navigate · " + retryHint
 	}
 	if s.note != "" && s.busy == "" && s.staged == nil && s.form == nil {

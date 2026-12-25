@@ -31,7 +31,7 @@ func phasePrompt(s State) string {
 	case VerifyGoal:
 		what = "Check that the current goal is actually satisfied: inspect the result, run tests or commands, gather concrete evidence. Then call verify_goal(satisfied, evidence). satisfied=false sends the goal back to implementation with your evidence."
 	case Summarize:
-		what = "Write a concise summary that distinguishes verified, skipped and deleted goals and names every file affected, then call complete_workflow(summary, files)."
+		what = "Write the final answer to the person, then call complete_workflow(summary, files) with it as the summary. It is shown to them as your response, in Markdown, and is the only thing they are sure to read: answer the intent in full, with the results, findings and evidence they asked for, not only that the work was done. Say which goals were verified, skipped or deleted, and name every file affected."
 	}
 	return fmt.Sprintf("[goal-flow phase: %s]\nYou are in the %s phase. %s\nOnly a successful %s call ends this phase. You must call it.", s, strings.ToUpper(string(s)), what, p.call)
 }

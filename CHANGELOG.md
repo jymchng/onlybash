@@ -11,6 +11,15 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.190] - 2026-12-25
+
+### Added
+- **`/plugin` has Claude Code's tabs**: Discover (search what your marketplaces offer), Installed, Marketplaces and Errors, with a details page for each plugin and the choice between user, project and local scope. `/plugin marketplace add|update|remove` work in a session too, and `/plugin install NAME` finds the marketplace by itself.
+- **`/effort` opens a slider**, as in Claude Code: `←/→` picks a level, `Tab` switches ultracode, `Enter` saves, `s` is for this session only. `/effort status` still says the level and where it comes from.
+
+### Fixed
+- **`/goal-max` ends with its whole answer.** The final summary was cut after 512 bytes. It is now shown in full, like any other answer, and the model is asked to answer what you wanted to know, not only to list what was done.
+
 ## [0.8.189] - 2026-12-25
 
 ### Added

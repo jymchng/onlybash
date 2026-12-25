@@ -270,7 +270,7 @@ func (f *Flow) verifyGoal(g *guard) runtime.TurnTool {
 func (f *Flow) completeWorkflow(g *guard) runtime.TurnTool {
 	return f.transition(g, "complete_workflow",
 		"End the run with the final summary (verified, skipped and deleted goals) and every file affected.",
-		obj(map[string]any{"summary": str("The final summary."), "files": strList("Every file affected.")}, "summary", "files"),
+		obj(map[string]any{"summary": str("The final answer to the person, in Markdown and complete; it is shown as your response."), "files": strList("Every file affected.")}, "summary", "files"),
 		func(raw json.RawMessage) (map[string]any, *MutationError) {
 			var a struct {
 				Summary string   `json:"summary"`
