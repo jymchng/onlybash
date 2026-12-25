@@ -1,0 +1,40 @@
+onlybash: there is no agent "nosuch". There are: Explore,
+Plan, reviewer, theirs
+EXIT 1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

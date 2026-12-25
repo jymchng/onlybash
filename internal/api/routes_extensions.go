@@ -52,6 +52,8 @@ type Extensions interface {
 	MCP(ctx context.Context, projectDir, reconnect string, pluginDirs []string) MCPList
 	AgentDefinitions(ctx context.Context, projectDir string, pluginDirs []string) AgentDefinitionList
 	Hooks(ctx context.Context, projectDir string) HookList
+	// MainAgent looks an agent up for a conversation that is to run as it.
+	MainAgent(ctx context.Context, in *agentdefs.MainRequest) (*agentdefs.Main, error)
 }
 
 // SetExtensions installs the source for GET /v1/skills and GET /v1/mcp.
@@ -71,6 +73,24 @@ func (s *Server) mountExtensionRoutes(r chi.Router) {
 		if s.extensions != nil {
 			q := r.URL.Query()
 			out = s.extensions.AgentDefinitions(r.Context(), q.Get("project_dir"), q["plugin_dir"])
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	r.Post("/agent-definitions/main", func(w http.ResponseWriter, r *http.Request) {
+		var in agentdefs.MainRequest
+		err := decodeJSON(w, r, &in)
+		if err == nil && s.extensions == nil {
+			err = errNotFound("this server has no agent definitions")
+		}
+		var out *agentdefs.Main
+		if err == nil {
+			if out, err = s.extensions.MainAgent(r.Context(), &in); err != nil {
+				err = errBadRequest(err.Error())
+			}
+		}
+		if err != nil {
+			respondError(w, r, err)
+			return
 		}
 		writeJSON(w, http.StatusOK, out)
 	})

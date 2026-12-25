@@ -43,6 +43,8 @@ type extensions struct {
 	indexer *memory.Indexer
 	// session finds a conversation.
 	session func(ctx context.Context, id string) (*core.Session, error)
+	// exec runs the tasks.
+	exec *Executor
 }
 
 func newExtensions(version string, localProjects bool) *extensions {

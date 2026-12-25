@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"errors"
+	"net/url"
 
 	"github.com/jymchng/onlybash/internal/snapshot"
 )
@@ -53,6 +54,22 @@ type RewindResult struct {
 func (c *Client) RewindInfo(ctx context.Context, id string) (*RewindInfo, error) {
 	var out RewindInfo
 	if err := c.do(ctx, "GET", "/v1/sessions/"+id+"/rewind", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SessionDiff is what a session, or one of its turns, changed: a git patch.
+type SessionDiff struct {
+	Patch  string `json:"patch"`
+	Cut    bool   `json:"cut"`    // its last files are missing
+	Reason string `json:"reason"` // why there is none
+}
+
+// SessionDiff reads what a session changed, or with a task one turn.
+func (c *Client) SessionDiff(ctx context.Context, id, task string) (*SessionDiff, error) {
+	var out SessionDiff
+	if err := c.do(ctx, "GET", "/v1/sessions/"+id+"/diff?task_id="+url.QueryEscape(task), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

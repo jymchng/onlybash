@@ -2,9 +2,7 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -172,50 +170,4 @@ func (m *model) branchCommand(args string) tea.Cmd {
 		}
 		return branchedMsg{from: from, to: to, title: title, err: err}
 	}
-}
-
-// diffCommand runs /diff: the uncommitted changes of the project, as git
-// sees them.
-func (m *model) diffCommand() {
-	git := func(args ...string) (string, error) {
-		out, err := exec.Command("git", args...).CombinedOutput()
-		return strings.TrimRight(string(out), "\n"), err
-	}
-	if _, err := git("rev-parse", "--is-inside-work-tree"); err != nil {
-		m.sessionReply("/diff", "Not a git repository: nothing to diff.", false)
-		return
-	}
-	if _, err := git("rev-parse", "--verify", "HEAD"); err != nil {
-		m.sessionReply("/diff", "No commits yet. Nothing to diff against until the repo's first commit.", false)
-		return
-	}
-	stat, err := git("diff", "HEAD", "--stat")
-	if err != nil {
-		m.sessionReply("/diff", stat, true)
-		return
-	}
-	untracked, _ := git("ls-files", "--others", "--exclude-standard")
-	if stat == "" && untracked == "" {
-		m.sessionReply("/diff", "Working tree clean: no changes since the last commit.", false)
-		return
-	}
-	text := "Uncommitted changes (git diff HEAD):"
-	if stat != "" {
-		text += "\n" + stat
-	}
-	if untracked != "" {
-		files := strings.Split(untracked, "\n")
-		if len(files) > 10 {
-			files = append(files[:10], fmt.Sprintf("… and %d more", len(files)-10))
-		}
-		text += "\nUntracked: " + strings.Join(files, ", ")
-	}
-	if patch, _ := git("diff", "HEAD"); patch != "" {
-		lines := strings.Split(patch, "\n")
-		if len(lines) > 60 {
-			lines = append(lines[:60], fmt.Sprintf("… %d more lines (git diff HEAD)", len(lines)-60))
-		}
-		text += "\n\n" + strings.Join(lines, "\n")
-	}
-	m.sessionReply("/diff", text, false)
 }

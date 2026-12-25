@@ -106,6 +106,33 @@ func TestSessionEnvCannotBreakOrMislead(t *testing.T) {
 	}
 }
 
+// A variable that a hook cannot change is named, once.
+func TestLeftOutVariablesAreNamed(t *testing.T) {
+	w := newWorld(t)
+	r := w.ready(hook(SessionStart, "", command(`cat var* >> "$CLAUDE_ENV_FILE"`)))
+	r.EnvDir = filepath.Join(w.home, "env")
+	said := func(vars string) string {
+		w.write("vars", vars)
+		text := ""
+		r.Run(context.Background(), Request{Event: SessionStart, Kind: "startup"}, func(typ string, d map[string]any) {
+			if msg, _ := d["message"].(string); typ == "hook.finished" {
+				text = msg
+			}
+		})
+		return text
+	}
+	for _, c := range []struct{ vars, want string }{
+		{"export A=1\nexport MY_HOME=/x\nexport B=HOME=/x\n", ""},
+		{"declare -x HOME=\"" + os.Getenv("HOME") + "\"\n", ""}, // all variables, as they are
+		{"export A=1; export HOME=/elsewhere\nunset ONLYBASH_HOME\n", "HOME, ONLYBASH_HOME in CLAUDE_ENV_FILE is left out: a hook cannot change it"},
+		{"export HOME=/elsewhere\nunset ONLYBASH_HOME\n", ""},
+	} {
+		if got := said(c.vars); got != c.want {
+			t.Errorf("%q: %q, want %q", c.vars, got, c.want)
+		}
+	}
+}
+
 func realpath(t *testing.T, p string) string {
 	t.Helper()
 	real, err := filepath.EvalSymlinks(p)

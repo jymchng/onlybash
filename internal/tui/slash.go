@@ -80,7 +80,7 @@ var slashCommands = []slashCommand{
 	{Name: "/branch", Description: "Branch the Conversation Into a New Session and Continue There", Hint: "[name]"},
 	{Name: "/fork", Description: "Copy the Conversation Into a Background Session and Stay Here", Hint: "[prompt]"},
 	{Name: "/subtask", Description: "Give a Task to a Subagent That Has This Conversation", Hint: "<task>"},
-	{Name: "/diff", Description: "Show the Uncommitted Changes"},
+	{Name: "/diff", Description: "Show the Changed Files"},
 	{Name: "/init", Description: "Write an AGENTS.md That Describes This Project"},
 	{Name: "/permissions", Description: "Show the Permission Rules in Effect (also /allowed-tools)", Hint: "[allow|ask|deny <rule>]", Aliases: []string{"/allowed-tools"}},
 	{Name: "/cd", Description: "Go On With This Conversation in Another Folder", Hint: "<path>"},
