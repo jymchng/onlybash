@@ -34,3 +34,6 @@ right each time. So the cost is one more request, not a failed task.
 
 To run it again: `run.py`, `tasks.py` and `servers.py`, with the built program as `ob` beside them and the servers' answers to
 `tools/list` as `lists/files.json`, `lists/github.json` and `lists/browser.json`.
+
+The folders `100` and `60` have the screens of the built program in tmux at those widths, with a stand-in model: `/context all`
+with the three servers and nothing set, and `/code-review --stack` on the default branch.
