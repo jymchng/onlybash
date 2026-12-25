@@ -247,6 +247,8 @@ type Config struct {
 	// SessionStart is how the conversation starts with this run (StartStartup
 	// …), for its hooks; empty when it just goes on.
 	SessionStart string
+	// MovedFrom is the folder of the last turn when /cd left it since.
+	MovedFrom string
 	// Setup is the trigger of the Setup hooks to run before that (SetupInit,
 	// SetupMaintenance), SetupOnly ends the run after both.
 	Setup     string

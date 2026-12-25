@@ -420,3 +420,61 @@ func TestAsyncRewakeStartsATurn(t *testing.T) {
 		}
 	}
 }
+
+// What a SessionStart hook writes to CLAUDE_ENV_FILE is there for the commands
+// of this turn and of the later ones, and goes with the conversation.
+func TestSessionStartSetsVariables(t *testing.T) {
+	h := newHookHarness(t, repeatTurns(2, `echo "kind=$KIND"`))
+	h.write(h.shared(), `{"hooks":{"SessionStart":[{"matcher":"startup","hooks":[{"type":"command","command":"echo 'export KIND=dev' >> \"$CLAUDE_ENV_FILE\""}]}]}}`)
+	h.approve()
+	session := ""
+	for _, start := range []string{"", "resume"} {
+		task := h.turn(session, "go", map[string]string{SessionStartKey: start})
+		session = task.SessionID
+		reqs := h.fake.Requests()
+		msgs := reqs[len(reqs)-1].Messages
+		if last := msgs[len(msgs)-1]; last.Role != model.RoleTool || !strings.Contains(last.Content, "kind=dev") {
+			t.Errorf("start %q, %s: %+v", start, task.State, last)
+		}
+	}
+	root, _ := h.srv.DataDir()
+	files, _ := filepath.Glob(filepath.Join(root, "sessions", session, "env", "*.sh"))
+	if len(files) != 1 {
+		t.Errorf("the conversation keeps %v", files)
+	}
+}
+
+// After /cd the hooks of the new folder hear of it with the next prompt, once,
+// and what the old folder's hooks set is gone.
+func TestCwdChanged(t *testing.T) {
+	h := newHookHarness(t, repeatTurns(4, `echo "from=$FROM"`))
+	other := filepath.Join(t.TempDir(), "other")
+	set := `{"hooks":{"CwdChanged":[{"hooks":[{"type":"command","command":"cat > ` + h.mark + `; echo \"export FROM=$(basename \"$PWD\")\" >> \"$CLAUDE_ENV_FILE\""}]}]}}`
+	h.write(filepath.Join(config.Home(), "settings.json"), set)
+	for _, src := range hooks.Load(h.project, nil).Sources {
+		if src.Scope == config.ScopeUser && src.Status != hooks.StatusApproved {
+			if err := hooks.Decide(src, hooks.Approved); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	h.write(filepath.Join(other, "README"), "x")
+	session := ""
+	for i, c := range []struct {
+		dir, want string
+		runs      bool
+	}{{h.project, "from=\\n", false}, {other, "from=other\\n", true}, {other, "from=other\\n", false}, {h.project, "from=" + filepath.Base(h.project) + "\\n", true}} {
+		_ = os.Remove(h.mark)
+		task := h.turn(session, "go", map[string]string{ProjectDirKey: c.dir})
+		session = task.SessionID
+		reqs := h.fake.Requests()
+		msgs := reqs[len(reqs)-1].Messages
+		if last := msgs[len(msgs)-1]; !strings.Contains(last.Content, c.want) {
+			t.Errorf("turn %d, %s: %s", i, task.State, last.Content)
+		}
+		said, _ := os.ReadFile(h.mark)
+		if ran := len(said) > 0; ran != c.runs || ran && !strings.Contains(string(said), `"new_cwd":"`+c.dir+`"`) {
+			t.Errorf("turn %d: the hook got %s", i, said)
+		}
+	}
+}

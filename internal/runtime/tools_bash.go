@@ -120,7 +120,11 @@ func (e *EngineImpl) commandRequest(cfg *Config, ws *Workspace, command string, 
 	if n, ok := envvar.Int("BASH_MAX_OUTPUT_LENGTH"); ok && n > 0 && cfg.BashOutput == 0 {
 		maxOut = int64(n)
 	}
-	return sandbox.ExecRequest{Command: shellCommand(command), Dir: ws.Workspace, Timeout: timeout, MaxOutput: maxOut}
+	req := sandbox.ExecRequest{Command: shellCommand(command), Dir: ws.Workspace, Timeout: timeout, MaxOutput: maxOut}
+	if h, ok := cfg.Hooks.(interface{ SessionEnv() string }); ok {
+		req.Prelude = h.SessionEnv()
+	}
+	return req
 }
 
 // runCommand runs a request that was permitted.

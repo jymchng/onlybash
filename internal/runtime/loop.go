@@ -330,6 +330,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
 		e.setup(runCtx, &cfg)
+		e.folderChanged(runCtx, &cfg)
 		start := e.sessionStart(runCtx, &cfg, st)
 		if cfg.SwitchTexts != nil {
 			start += hookBlock(hookNotes(st.ws, hooks.PostModelSwitch, cfg.SwitchTexts(runCtx)))

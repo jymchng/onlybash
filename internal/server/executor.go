@@ -790,6 +790,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if cfg.Hooks != nil && depth == 0 && !takenUp {
 		cfg.SessionStart = e.sessionStart(ctx, task, session)
+		cfg.MovedFrom = e.movedFrom(ctx, task, session, workdir)
 		cfg.SwitchTexts = func(ctx context.Context) []string { return e.switchTexts(ctx, session.ID) }
 		cfg.SetTitle = func(title string) { e.setTitle(ctx, task, session, title) }
 	}

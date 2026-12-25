@@ -51,7 +51,7 @@ const (
 	ConfigChange    = "ConfigChange"
 	WorktreeCreate  = "WorktreeCreate"
 	WorktreeRemove  = "WorktreeRemove"
-	// CwdChanged is known and never happens: see parseHandler.
+	// CwdChanged is about /cd: every command starts in the project's folder.
 	CwdChanged = "CwdChanged"
 )
 
@@ -62,7 +62,7 @@ var supportedEvents = map[string]bool{
 	SubagentStart: true, PostCompact: true, PermissionDenied: true, InstructionsLoaded: true, UserPromptExpansion: true,
 	PostToolBatch: true, Interrupt: true, PreModelSwitch: true, PostModelSwitch: true, TaskCreated: true, TaskCompleted: true,
 	FileChanged: true, ConfigChange: true, WorktreeCreate: true, WorktreeRemove: true,
-	Setup: true,
+	Setup: true, CwdChanged: true,
 }
 
 const powerShell = "powershell" // Handler.Shell
@@ -116,6 +116,8 @@ func (h Handler) newKind() string {
 // (contentHash): an older approval does not cover them.
 func eventVersion(event string) int {
 	switch {
+	case event == CwdChanged:
+		return 14
 	case event == WorktreeRemove:
 		return 10
 	case event == FileChanged || event == ConfigChange || event == WorktreeCreate:
@@ -394,8 +396,6 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	}
 
 	switch {
-	case event == CwdChanged:
-		set(StateUnsupported, "it never happens: OnlyBash starts every command in the project's folder")
 	case (event == WorktreeCreate || event == WorktreeRemove) && h.Async:
 		set(StateInvalid, "OnlyBash waits for a %s hook, so it cannot be async", event)
 	case !supportedEvents[event]:

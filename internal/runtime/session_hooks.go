@@ -44,6 +44,24 @@ func (e *EngineImpl) setup(ctx context.Context, cfg *Config) {
 	e.runHooks(ctx, cfg, req)
 }
 
+// folderChanged runs the CwdChanged hooks with the first prompt after /cd.
+func (e *EngineImpl) folderChanged(ctx context.Context, cfg *Config) {
+	if cfg.MovedFrom == "" || cfg.Hooks == nil {
+		return
+	}
+	if h, ok := cfg.Hooks.(interface{ LeaveFolder() }); ok {
+		h.LeaveFolder()
+	}
+	if !cfg.Hooks.Matches(hooks.CwdChanged, "", nil) {
+		return
+	}
+	req := e.hookRequest(cfg, hooks.CwdChanged)
+	req.More = map[string]any{"old_cwd": cfg.MovedFrom, "new_cwd": cfg.Workspace}
+	if out := e.runHooks(ctx, cfg, req); out.Watch != nil && cfg.WatchPaths != nil {
+		cfg.WatchPaths(*out.Watch)
+	}
+}
+
 // ErrCompactBlocked is a compaction a PreCompact hook stopped.
 var ErrCompactBlocked = errors.New("a PreCompact hook stopped the compaction")
 
