@@ -197,6 +197,12 @@ Deviations and details:
 - **`agent_tools` (PRD-066)** was not in the tree. Its filter must be added to
   `mcpOffered`, the one place that decides which on-demand tools exist for a run.
 
+**Since card P42** a server without `toolLoading` is no longer always eager. The tools
+of all such servers together go on demand from 10% of the context window, as with
+Claude Code's `ENABLE_TOOL_SEARCH=auto` (`internal/runtime/mcp_loading.go`). The alternative
+"switch automatically above a size" was refused above because a person cannot see why:
+`/context all` now says it, and the choice stays for a conversation.
+
 Later, besides the list below: showing the resolved name when a subagent's
 stored transcript is drawn again (it shows the call to `mcp`).
 

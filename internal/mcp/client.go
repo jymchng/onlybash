@@ -32,10 +32,11 @@ const maxMessage = 32 << 20
 
 // Tool is one tool a server offers.
 type Tool struct {
-	Name        string         `json:"name"`
-	Title       string         `json:"title,omitempty"`
-	Description string         `json:"description,omitempty"`
-	InputSchema map[string]any `json:"inputSchema,omitempty"`
+	Name        string          `json:"name"`
+	Title       string          `json:"title,omitempty"`
+	Description string          `json:"description,omitempty"`
+	InputSchema map[string]any  `json:"inputSchema,omitempty"`
+	Meta        json.RawMessage `json:"_meta,omitempty"`
 }
 
 // Content is one item of a tool result.

@@ -149,7 +149,7 @@ func approvalProject(projectDir string) string { return pin.MainCheckout(pin.Res
 // repository wrote it (a ${TOKEN} may change), and the project's own scripts
 // its command line names. How its tools are loaded is not part of it.
 func mcpApprovalHash(projectDir string, c mcp.ServerConfig) (string, error) {
-	c.Disabled, c.ToolLoading = false, ""
+	c.Disabled, c.ToolLoading, c.AlwaysLoad = false, "", nil
 	def, err := json.Marshal(c)
 	if err != nil {
 		return "", err

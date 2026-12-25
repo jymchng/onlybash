@@ -41,7 +41,7 @@ func TestRunGetsOnlyApprovedPlugins(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(project, ".onlybash"), 0o755)
 	_ = os.WriteFile(filepath.Join(project, ".onlybash", "settings.json"), []byte(`{"enabledPlugins":{"demo@local":true}}`), 0o644)
 	notBundled := func(s skills.Skill) bool { return s.Scope != skills.ScopeBundled }
-	if sk, tools, _ := x.forRun(ctx, project, nil); slices.ContainsFunc(sk, notBundled) || len(tools) != 0 || len(x.MCP(ctx, project, "").Servers) != 0 {
+	if sk, tools, _ := x.forRun(ctx, project, nil); slices.ContainsFunc(sk, notBundled) || len(tools) != 0 || len(x.MCP(ctx, project, "", nil).Servers) != 0 {
 		t.Fatalf("a repository's settings gave the run %v", sk)
 	}
 	if _, err := os.Stat(filepath.Join(config.Home(), "plugins")); err == nil {
@@ -62,7 +62,7 @@ func TestRunGetsOnlyApprovedPlugins(t *testing.T) {
 	if body, _ := c.Body(); body != "Go "+c.Dir[:len(c.Dir)-len("/commands")] {
 		t.Fatalf("body %q", body)
 	}
-	if st := x.MCP(ctx, project, "").Servers; len(st) != 1 || st[0].Name != "plugin:demo:srv" {
+	if st := x.MCP(ctx, project, "", nil).Servers; len(st) != 1 || st[0].Name != "plugin:demo:srv" {
 		t.Fatalf("servers %+v", st)
 	}
 	if e := runEntries(project, map[string]string{"strict_mcp_config": "true"}); len(e) != 0 {

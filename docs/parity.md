@@ -202,7 +202,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 
 | Tool | Status | Difference, and proof |
 | --- | --- | --- |
-| `Bash` | same | tool `bash`; background shells with `run_in_background` |
+| `Bash` | same | tool `bash`; background shells with `run_in_background`; a command at its timeout goes on in the background, with a time limit where nobody attends the run |
 | `Read`, `Edit`, `Write`, `Glob`, `Grep`, `NotebookEdit` | on purpose | the model uses `bash` (**P58**). `view_image` opens pictures, PDF files and notebooks. A picture that is too large is made smaller, but for GIF and WebP; notebooks are changed with `bash` |
 | `Agent` | partly | tool `task`; always in the background, the answer comes as a notification |
 | `AskUserQuestion` | same | tool `ask_user_question` |
@@ -223,7 +223,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `SubagentHandback` | missing | the last answer of a subagent is its report |
 | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | partly | `task_create` and so on while [agent teams](agents.md#agent-teams) are on; else one tool `todo_write`, as Claude Code's older `TodoWrite` |
 | `TaskStop` | partly | tool `kill_shell`, for shells only |
-| `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
+| `ToolSearch` | partly | one tool, `mcp`, lists, describes and runs them by server and name; no search by words ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
 | `WebSearch` | partly | Anthropic's own search with `"webSearch": "provider"` (test); without it Bing, whose unrelated results are left out and reported as "no good result" (test, [measured](../research/web-search-results.md)); no limit of searches per session |
 | `Workflow` | same | tool `workflow` ([workflows.md](workflows.md)); `stallMs` has no effect |
@@ -338,7 +338,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `…_SONNET_…`, `…_OPUS_…`, `…_FABLE_…` | same | with the anthropic provider; without them the newest of the family in the provider's list (`internal/server/model_alias_test.go`) |
 | `CLAUDE_CODE_DISABLE_1M_CONTEXT` | same | `ONLYBASH_DISABLE_1M_CONTEXT`; a model that sends no window in the list is not known to have one |
 | `ANTHROPIC_SMALL_FAST_MODEL` | missing | no separate small model |
-| `MAX_THINKING_TOKENS`, `ENABLE_TOOL_SEARCH`, `MAX_STRUCTURED_OUTPUT_RETRIES` | missing | the effort level and `toolLoading` stand for the first two |
+| `MAX_THINKING_TOKENS`, `MAX_STRUCTURED_OUTPUT_RETRIES` | missing | the effort level stands for the first |
+| `ENABLE_TOOL_SEARCH` | same | unset means `auto`, not `true`: small servers are sent whole, as reaching a tool by name takes one or two more requests here (`internal/runtime/mcp_loading_test.go`) |
 | Bedrock, Vertex, Foundry | not for OnlyBash | a gateway is a provider in the settings |
 | OpenTelemetry | missing | no export; P24 |
 
@@ -354,7 +355,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Edit`, `Write`, `Read`, `Grep` without a pattern, in deny | on purpose | there is no such tool, so nothing is taken away; it is said at the start and by `config check` (run) |
 | `!` in a path rule | same | per file, as documented; not in agent files and skills ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) |
 | `WebFetch(domain:…)`, `mcp__server__*` | same | |
-| `Skill(…)`, `Agent(…)`, `Tool(parameter:value)` | partly | no `Agent(model:…)` (`internal/runtime/rules_call.go`) |
+| `Skill(…)`, `Agent(…)`, `Tool(parameter:value)` | partly | no `Agent(model:…)`; for a parameter of an MCP tool see `internal/runtime/rules_mcp_param_test.go` |
 | `Cd(…)` | same | `internal/runtime/cd_rules.go`; [permissions](configuration.md#where-cd-may-go) |
 | dangerous removals | same | [Dangerous removals](configuration.md#dangerous-removals) |
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
@@ -373,6 +374,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | OAuth, also without a browser | same | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"` |
 | `headersHelper`, `cwd` | same | a server that still refuses is shown as failed, not as needing sign-in |
 | tools | same | names, output limit |
+| `alwaysLoad`, `anthropic/alwaysLoad` | same | [On-demand tools](skills-and-mcp.md#on-demand-tools) |
+| the model hears of a server that failed | same | also without tool search, once, in OnlyBash's words and not the server's (`internal/runtime/mcp_loading_test.go`) |
 | resources, prompts | same | [Resources and prompts](skills-and-mcp.md#resources-and-prompts) |
 | elicitation | same | forms, also with several choices, and links to open ([Questions of a server](skills-and-mcp.md#questions-of-a-server)) |
 | roots | same | the project's and the additional folders ([Changed tools](skills-and-mcp.md#questions-of-a-server)) |

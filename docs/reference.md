@@ -255,7 +255,7 @@ jq -e 'select(.type=="result") | .permission_denials == []' run.jsonl
 #### Answers before the last one
 
 A run with `-p` waits for the subagents and workflows that it started in the
-background, and goes on when one ends. `result` is then only the last answer, often a
+background, and for a command that went there at its timeout, and goes on when one ends. `result` is then only the last answer, often a
 short one; `earlier_results` lists those before it, oldest first, and is absent when
 there is none.
 

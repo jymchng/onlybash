@@ -49,7 +49,7 @@ func (e *EngineImpl) RunServed(ctx context.Context, cfg *Config, raw json.RawMes
 		} else {
 			req := e.commandRequest(cfg, ws, args.Command, timeout)
 			req.ReadOnly = readOnly
-			r = e.runCommand(ctx, cfg, ws, req, "", nil)
+			r = e.runCommand(ctx, cfg, ws, req, "", nil, shellLimits{foreground: timeout})
 		}
 	}
 	b, err := json.Marshal(r.Data)

@@ -276,7 +276,8 @@ func ruleMatches(rule, tool, detail, root string, d ruleDecision) bool {
 			return false
 		}
 		if strings.HasPrefix(name, "mcp__") {
-			return true // a parameter in parentheses is not read: every call
+			// A rule for a server or a glob has no parameter: every call.
+			return !hasSpec || !strings.EqualFold(name, tool) || paramMatches(spec, detail)
 		}
 	case strings.HasPrefix(name, "mcp__"):
 		return !hasSpec && mcpAllowMatches(name, tool)

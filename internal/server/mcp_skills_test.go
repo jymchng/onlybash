@@ -172,6 +172,18 @@ func TestBashFor(t *testing.T) {
 			t.Errorf("%s: %v", command, out)
 		}
 	}
+	write(`{"permissions":{"deny":["Bash(timeout_seconds:7)"],"ask":["Bash(timeout_seconds:8)"]}}`) // rules about a parameter
+	for limit, want := range map[string]string{"6": "yes", "7": "denied by the rule", "8": "nobody can be asked"} {
+		if text, bad := bash(context.Background(), json.RawMessage(`{"command":"ls","timeout_seconds":`+limit+`}`)); bad != (limit != "6") || !strings.Contains(text, want) {
+			t.Errorf("timeout %s: %s", limit, text)
+		}
+	}
+	if out, _ := call("sleep 0.1; pwd"); out["background"] != nil {
+		t.Errorf("%v", out)
+	}
+	if text, _ := bash(context.Background(), json.RawMessage(`{"command":"sleep 5","timeout_seconds":1}`)); !strings.Contains(text, `"timed_out":true`) || strings.Contains(text, "background") {
+		t.Errorf("at its limit: %s", text) // it is stopped: nobody could read it later
+	}
 	write(`{"permissions":{"deny":["Bash(touch yes*)"]}}`) // counts from the next call
 	if _, bad := call("touch yes2"); !bad {
 		t.Error("the changed rule does not count")

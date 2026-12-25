@@ -34,16 +34,18 @@ var firstWait = 250 * time.Millisecond
 
 // Status describes one configured server.
 type Status struct {
-	Name      string   `json:"name"`
-	Scope     Scope    `json:"scope"`
-	Transport string   `json:"transport"`
-	Target    string   `json:"target"` // command line or URL
-	State     string   `json:"state"`
-	Error     string   `json:"error,omitempty"`
-	Tools     []string `json:"tools,omitempty"`
-	Server    string   `json:"server_info,omitempty"`
-	Protocol  string   `json:"protocol,omitempty"` // the MCP revision spoken with it
-	Source    string   `json:"source,omitempty"`
+	Name      string `json:"name"`
+	Scope     Scope  `json:"scope"`
+	Transport string `json:"transport"`
+	Target    string `json:"target"` // command line or URL
+	State     string `json:"state"`
+	Error     string `json:"error,omitempty"`
+	// Why is Error for the model: OnlyBash's own words, none of the server's.
+	Why      string   `json:"-"`
+	Tools    []string `json:"tools,omitempty"`
+	Server   string   `json:"server_info,omitempty"`
+	Protocol string   `json:"protocol,omitempty"` // the MCP revision spoken with it
+	Source   string   `json:"source,omitempty"`
 	// HeadersHelper and Cwd are as configured.
 	HeadersHelper string `json:"headers_helper,omitempty"`
 	Cwd           string `json:"cwd,omitempty"`
@@ -76,8 +78,8 @@ type BoundTool struct {
 	Name   string
 	Server string
 	Tool   Tool
-	// OnDemand is the server's toolLoading setting.
-	OnDemand bool
+	// Loading is LoadEager, LoadOnDemand, or "" when the run decides.
+	Loading string
 	// Ambiguous is set when another tool has the same Name (and was left
 	// out): two raw names became equal once made safe.
 	Ambiguous bool
@@ -178,7 +180,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 			defer wg.Done()
 			c, key, err := m.connect(ctx, e, dir)
 			if err != nil {
-				statuses[i].State, statuses[i].Error = StateFailed, plainText(e.hide(err.Error()))
+				statuses[i].State, statuses[i].Error, statuses[i].Why = StateFailed, plainText(e.hide(err.Error())), reason(err)
 				return
 			}
 			c.mu.Lock()
@@ -189,7 +191,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 			tools, client, live := c.tools, c.client, c.live
 			c.mu.Unlock()
 			if client == nil {
-				statuses[i].State, statuses[i].Error = StateFailed, "the connection was closed"
+				statuses[i].State, statuses[i].Error, statuses[i].Why = StateFailed, "the connection was closed", "the connection was closed"
 				return
 			}
 			live.lost = func(ctx context.Context, err error) { m.lost(ctx, key, c, err) }
@@ -209,7 +211,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				t := t
 				statuses[i].Tools = append(statuses[i].Tools, t.Name)
 				bound[i] = append(bound[i], BoundTool{
-					Name: ToolName(e.Name, t.Name), Server: e.Name, Tool: t, OnDemand: e.Config.OnDemand(),
+					Name: ToolName(e.Name, t.Name), Server: e.Name, Tool: t, Loading: e.loading(&t),
 					call: func(ctx context.Context, args json.RawMessage) (*CallResult, error) {
 						if e.Config.HeadersHelper != "" {
 							return m.callHelped(ctx, &e, dir, t.Name, args)
@@ -302,12 +304,14 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 			return c, key, nil
 		}
 	}
+	why := reason(err)
 	if errors.Is(err, context.DeadlineExceeded) {
 		err = errors.New("timed out starting the server (raise MCP_TIMEOUT, in ms)")
 	}
 	if errors.Is(err, ErrSignInAgain) {
 		err = errs.Errorf("needs sign-in: run `onlybash mcp login %s` (or /mcp → Sign in)", e.Name)
 	}
+	err = reasonedError{err, why}
 	c.err, c.failedAt = err, time.Now()
 	return nil, key, err
 }

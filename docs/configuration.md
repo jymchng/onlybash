@@ -344,7 +344,7 @@ onlybash trust --revoke             # forget the answer
   },
   "mcpServers": {                     // MCP servers (see docs/skills-and-mcp.md)
     "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
-               "toolLoading": "on-demand" }   // eager (default) | on-demand: send only tool names until one is used
+               "toolLoading": "on-demand" }   // eager | on-demand: send only tool names until one is used; default: by size (skills-and-mcp.md#on-demand-tools)
   },
   "enabledMcpjsonServers": ["db"],    // approve project (.mcp.json) servers, as they are when first seen
   "enableAllProjectMcpServers": false,
@@ -1597,7 +1597,8 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | --- | --- |
 | Per-tool result payload | Default `64 KiB` (`execution.max_tool_output`) |
 | Local sandbox command timeout | Default `30 s` when none is given (`defaultTimeout`) |
-| Runtime bash default timeout | `120 s`; `BASH_DEFAULT_TIMEOUT_MS` overrides; `BASH_MAX_TIMEOUT_MS` caps a requested timeout |
+| Runtime bash default timeout | `120 s`; `BASH_DEFAULT_TIMEOUT_MS` overrides; `BASH_MAX_TIMEOUT_MS` caps a requested timeout. The command then goes on in the background |
+| Background command in a run that nobody attends (`-p`, scheduled, the API without `interactive`) | `30 min`, `10 min` with `-p "prompt"`, or the call's `timeout_seconds` up to `2 h`; `BASH_DEFAULT_TIMEOUT_MS` and `BASH_MAX_TIMEOUT_MS` raise them |
 | Bash output kept | Per-tool cap; `bashOutputMaxChars` in the settings goes before `BASH_MAX_OUTPUT_LENGTH`, and that before the cap |
 | Background shell lifetime / live log | `24 h` / `1 MiB` |
 | Model request timeout | `5 minutes` (`API_TIMEOUT_MS`) |
@@ -1821,7 +1822,7 @@ own, with every provider and gateway. `ONLYBASH_AUTO_MODE_MODEL` names another o
 by itself. You are asked about this one call; with `-p`, in the background, and wherever nobody can answer, it is refused. That is no block:
 it does not count below and is not listed. Only what a program for the network does, or what is written outside the project, is blocked then as if there were no judge.
 
-**What it costs:** one request for each judged call, which waits for it: some 1,600 tokens of fixed text, which providers with a prompt cache keep, your messages, your instruction files and the earlier calls. In a small change with nine commands, four were judged. Its tokens are in `/usage` under the judge's model
+**What it costs:** one request for each judged call, which waits for it: some 1,700 tokens of fixed text, which providers with a prompt cache keep, your messages, your instruction files and the earlier calls. In a small change with nine commands, four were judged. Its tokens are in `/usage` under the judge's model
 and count against budgets. An allow rule for a command you use often saves both.
 
 **What it cannot promise.** The judge is a model: it can let something harmful run, and block something harmless. It sees the call, not
@@ -1976,9 +1977,14 @@ call, in every conversation and its subagents:
 
 `Skill` and `Agent` alone are about every such call. A parameter the call leaves out
 does not match. As in Claude Code, what a tool's own pattern is about is not a
-parameter: write `Bash(rm *)`, not `Bash(command:rm *)`. On an MCP tool, a deny
-rule with a parameter refuses every call. A rule that can match nothing is named at
+parameter: write `Bash(rm *)`, not `Bash(command:rm *)`. A rule that can match nothing is named at
 the start and by `onlybash config check`.
+
+`mcp__github__create_pull_request(repo:acme-*)` is about one parameter of an MCP tool.
+Letter case does not count, one element of a list is enough, and an object always
+matches. An `ask` rule of this form asks about each such call. For a whole server
+or a `*` in the tool's name the parameter is not read, and the rule is about every call. An `allow` rule with a
+parameter allows nothing.
 
 **Different from Claude Code.** Not supported: `Agent(model:opus)`, since a call
 names no model here. `/path` is always from

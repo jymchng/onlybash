@@ -64,6 +64,9 @@ func taskMetadata(o *Options) map[string]string {
 		// Nobody wakes a print-mode run later: it waits for its
 		// background agents before it answers.
 		md["await_background_agents"] = "true"
+		if o.InputFormat != "stream-json" {
+			md["one_prompt"] = "true" // runtime.OnePromptKey
+		}
 	}
 	if o.SystemPrompt != "" {
 		md["system_prompt"] = o.SystemPrompt
@@ -227,20 +230,23 @@ func (m *model) loadMCP(show, startup bool) tea.Cmd {
 // reconnectMCP is loadMCP after connecting again to a server, or to all that
 // failed.
 func (m *model) reconnectMCP(server string) tea.Cmd {
-	return m.fetchMCP(true, false, func(c *client.Client, ctx context.Context, dir string) (*client.MCPList, error) {
-		return c.ReconnectMCP(ctx, dir, server)
+	return m.fetchMCP(true, false, func(c *client.Client, ctx context.Context, dir string, plugged ...string) (*client.MCPList, error) {
+		return c.ReconnectMCP(ctx, dir, server, plugged...)
 	})
 }
 
-func (m *model) fetchMCP(show, startup bool, fetch func(*client.Client, context.Context, string) (*client.MCPList, error)) tea.Cmd {
-	c, dir, panel := m.opts.Client, projectDir(&m.opts), m.mcpPanel != nil
+func (m *model) fetchMCP(show, startup bool, fetch func(*client.Client, context.Context, string, ...string) (*client.MCPList, error)) tea.Cmd {
+	c, dir, panel, plugged := m.opts.Client, projectDir(&m.opts), m.mcpPanel != nil, m.opts.PluginDirs
 	if c == nil {
 		return nil
+	}
+	if m.opts.StrictMCPConfig {
+		plugged = nil // the conversation does without them
 	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
-		list, err := fetch(c, ctx, dir)
+		list, err := fetch(c, ctx, dir, plugged...)
 		return mcpLoadedMsg{list: list, err: err, show: show, startup: startup, panel: panel}
 	}
 }

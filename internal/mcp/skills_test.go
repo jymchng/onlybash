@@ -109,6 +109,9 @@ func testSkillsOfAServer(t *testing.T, modern bool) {
 		map[string]any{"uri": "skill://dyn/SKILL.md", "frontmatter": map[string]any{"name": "dyn", "description": "d"}, "resources": "dynamic"},
 	}}
 	entry := s.start(t)
+	if modern { // its tools are loaded by name; its skills are there all the same
+		entry.Config.ToolLoading = LoadOnDemand
+	}
 	m := &Manager{Timeout: 10 * time.Second}
 	defer m.Close()
 	list := func() Status { _, st := m.Tools(context.Background(), []Entry{entry}, ""); return st[0] }

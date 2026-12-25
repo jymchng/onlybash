@@ -200,7 +200,7 @@ func (e *EngineImpl) runSkillCommand(ctx context.Context, cfg *Config, ws *Works
 	if toolCallIDFrom(ctx) == "" {
 		quiet.Events = nil // no call that the lines of output could belong to
 	}
-	res := e.runCommand(ctx, &quiet, ws, req, "", nil)
+	res := e.runCommand(ctx, &quiet, ws, req, "", nil, shellLimits{foreground: req.Timeout})
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
