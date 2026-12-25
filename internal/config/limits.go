@@ -98,7 +98,7 @@ func ownSandbox(v json.RawMessage) json.RawMessage {
 // that it cannot.
 func (s *SandboxSettings) fit() (not []string) {
 	f := &s.Filesystem
-	for i, list := range []*[]string{&f.AllowWrite, &f.DenyWrite, &f.DenyRead} {
+	for i, list := range []*[]string{&f.AllowWrite, &f.DenyWrite, &f.DenyRead, &f.AllowRead} {
 		var keep []string
 		for _, p := range *list {
 			p = strings.TrimSuffix(p, "/**")
@@ -150,6 +150,8 @@ func Limits(files bool, sources []string) (out []string) {
 		for _, k := range s.limits {
 			advice := limitAdvice[k]
 			switch {
+			case strings.HasPrefix(k, "sandbox.credentials."):
+				advice = "Name files in sandbox.filesystem.denyRead; variables that hold a secret are taken out by themselves"
 			case strings.HasPrefix(k, "sandbox."):
 				advice = "Sandboxed commands have no network unless sandboxNetwork is true; paths are absolute or start with ~/"
 			case strings.HasSuffix(k, "axEffortLevel"):

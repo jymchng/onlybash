@@ -379,3 +379,69 @@ func TestReadOnlyRepository(t *testing.T) {
 		}
 	}
 }
+
+// The usual places of keys are hidden, but not what of ~/.ssh is public, what
+// allowRead names or the folder a command works in.
+func TestPlanLogins(t *testing.T) {
+	r := tree(t, "ws/", "h/.ssh/id=k", "h/.ssh/id.pub=p", "h/.ssh/known_hosts=n", "h/.ssh/config=c", "h/.ssh/more/x.pub=p",
+		"h/.aws/config=c", "h/.aws/credentials=k", "h/.aws/work/", "h/.vault-token=k", "h/.npmrc=k", "h/.config/gcloud/db=k", "h/.config/other=o")
+	h := r + "/h"
+	symlink(t, h+"/.ssh/id", h+"/.ssh/link.pub")
+	c := write(r + "/ws")
+	c.Logins = Logins(h)
+	hidden := func(what string, p *Plan, paths ...string) {
+		t.Helper()
+		for _, path := range paths {
+			if p.Access(h+path) != AccessHidden {
+				t.Errorf("%s: %s is not hidden", what, path)
+			}
+		}
+	}
+	shown := func(what string, p *Plan, paths ...string) {
+		t.Helper()
+		for _, path := range paths {
+			if p.Access(h+path) != AccessRead {
+				t.Errorf("%s: %s cannot be read", what, path)
+			}
+		}
+	}
+	p := mustPlan(t, c)
+	hidden("default", p, "/.ssh", "/.ssh/id", "/.ssh/config", "/.ssh/link.pub", "/.ssh/more/x.pub", "/.aws/config", "/.vault-token", "/.config/gcloud/db")
+	shown("default", p, "/.ssh/id.pub", "/.ssh/known_hosts", "/.npmrc", "/.config/other")
+
+	c.AllowRead = []string{h, h + "/.ssh", h + "/.aws/config", h + "/.vault-token", h + "/missing"}
+	p = mustPlan(t, c)
+	hidden("allowRead", p, "/.aws/credentials", "/.config/gcloud/db") // a folder above does not open it
+	shown("allowRead", p, "/.ssh/id", "/.aws/config", "/.vault-token")
+
+	c.DenyRead = []string{h, h + "/.config/other", h + "/.aws/config"}
+	c.AllowRead = []string{h + "/.config", h + "/.aws/config"}
+	c.Secrets = []string{h + "/.config/gcloud/db"}
+	p = mustPlan(t, c)
+	hidden("denyRead", p, "/.ssh/id.pub", "/.ssh/known_hosts", "/.npmrc", "/.config/other", "/.config/gcloud/db", "/.aws/config")
+	shown("denyRead", p, "/.config/x")
+
+	c = write(h + "/.aws/work")
+	c.Logins = Logins(h)
+	p = mustPlan(t, c)
+	hidden("working in it", p, "/.aws/credentials")
+	wantAccess(t, p, map[string]Access{h + "/.aws/work/x": AccessWrite})
+	c = write(h + "/.aws")
+	c.Logins = Logins(h)
+	wantAccess(t, mustPlan(t, c), map[string]Access{h + "/.aws/credentials": AccessWrite, h + "/.ssh/id": AccessHidden})
+
+	// The home folder as the workspace: a link there can be moved.
+	c = write(h)
+	c.Logins = Logins(h)
+	hidden("home", mustPlan(t, c), "/.ssh/id", "/.aws/config")
+	symlink(t, r+"/ws", h+"/.azure")
+	if _, err := c.Plan(); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+		t.Errorf("a link that a command can move: %v", err)
+	}
+	c = write(r + "/ws")
+	c.Logins, c.AllowRead = Logins(h), []string{r + "/ws/l"}
+	symlink(t, h+"/.ssh/id", r+"/ws/l")
+	if _, err := c.Plan(); err == nil || !strings.Contains(err.Error(), "allowRead") {
+		t.Errorf("a command opens what it likes: %v", err)
+	}
+}

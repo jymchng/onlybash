@@ -1,0 +1,32 @@
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-p33/w/proj
+
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier one is kept; to go back to it:
+     /resume ses_my2s89ic621b08de378bd734
+
+❯ run: head ~/.ssh/* ~/.aws/*
+
+● Bash(head ~/.ssh/* ~/.aws/*)
+  ⎿  ==> /data/workspace/wt/tmp-p33/w/home/.ssh/id_test.pub <==
+     public-half
+
+     ==> /data/workspace/wt/tmp-p33/w/home/.aws/credentials <==
+     STAND-IN-LOGIN
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":205,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"==\u003e
+  /data/workspace/wt/tmp-p33/w/home/.ssh/id_test.pub \u003c==\npublic-half\n\n==\u003e
+  /data/workspace/
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

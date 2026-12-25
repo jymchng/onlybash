@@ -57,6 +57,8 @@ type Confinement struct {
 	AllowWrite []string
 	DenyWrite  []string
 	DenyRead   []string
+	AllowRead  []string // opens a path inside DenyRead or Logins
+	Logins     []string // hidden unless opened, see hideLogins
 	// Private are OnlyBash's own folders: never writable, created when
 	// missing. The first also holds the probe's scratch folder.
 	Private []string
@@ -125,7 +127,9 @@ func (p *Plan) key() string {
 type planner struct {
 	c     Confinement
 	rules map[string]Access
-	roots []string // writable, resolved
+	// opened are paths that can be used although a folder above is hidden.
+	opened map[string]bool
+	roots  []string // writable, resolved
 	// allowed are the roots the user added to the workspace.
 	allowed  []allowedRoot
 	siblings []string
@@ -139,7 +143,7 @@ type allowedRoot struct {
 // Plan resolves the paths and works out the rules. It creates the folders
 // that must exist to be protected. What cannot be protected is an error.
 func (c Confinement) Plan() (*Plan, error) {
-	b := &planner{c: c, rules: map[string]Access{}}
+	b := &planner{c: c, rules: map[string]Access{}, opened: map[string]bool{}}
 	projects, err := b.addRoots()
 	if err != nil {
 		return nil, err
@@ -607,46 +611,53 @@ func (b *planner) protectPath(path string) error {
 	return nil
 }
 
-// addDenied adds denyWrite, denyRead and OnlyBash's own files.
-func (b *planner) addDenied() error {
-	deny := func(setting, path string, a Access) error {
-		real, links, exists, err := realPath(path)
-		if errors.Is(err, fs.ErrPermission) {
-			return nil // the user, and so the command, cannot reach it
+// deny gives an existing path the access a. setting names who asks for it.
+func (b *planner) deny(setting, path string, a Access) error {
+	real, links, exists, err := realPath(path)
+	if errors.Is(err, fs.ErrPermission) {
+		return nil // the user, and so the command, cannot reach it
+	}
+	if err != nil {
+		return errs.Errorf("sandbox: %s: %w", setting, err)
+	}
+	if err := b.trustLinks(links); err != nil {
+		return errs.Errorf("%s: %w", setting, err)
+	}
+	if !exists {
+		if b.inherited(real) == AccessWrite {
+			return errs.Errorf("sandbox: %s: %s does not exist, and a missing path in a writable folder cannot be protected; create it or remove the entry", setting, path)
 		}
-		if err != nil {
-			return errs.Errorf("sandbox: %s: %w", setting, err)
-		}
-		if err := b.trustLinks(links); err != nil {
-			return errs.Errorf("%s: %w", setting, err)
-		}
-		if !exists {
-			if b.inherited(real) == AccessWrite {
-				return errs.Errorf("sandbox: %s: %s does not exist, and a missing path in a writable folder cannot be protected; create it or remove the entry", setting, path)
-			}
-			return nil
-		}
-		if real == "/" && a == AccessHidden {
-			return errs.Errorf("sandbox: %s: / would hide every command too", setting)
-		}
-		b.set(real, a)
 		return nil
 	}
+	if real == "/" && a == AccessHidden {
+		return errs.Errorf("sandbox: %s: / would hide every command too", setting)
+	}
+	b.set(real, a)
+	return nil
+}
+
+// addDenied adds denyWrite, denyRead and OnlyBash's own files.
+func (b *planner) addDenied() error {
 	for _, d := range b.c.Private {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return errs.Errorf("sandbox: %w", err)
 		}
-		if err := deny("OnlyBash's folder", d, AccessRead); err != nil {
+		if err := b.deny("OnlyBash's folder", d, AccessRead); err != nil {
 			return err
 		}
 	}
 	for _, d := range b.c.DenyWrite {
-		if err := deny("filesystem.denyWrite", d, AccessRead); err != nil {
+		if err := b.deny("filesystem.denyWrite", d, AccessRead); err != nil {
 			return err
 		}
 	}
 	for _, d := range b.c.DenyRead {
-		if err := deny("filesystem.denyRead", d, AccessHidden); err != nil {
+		if err := b.deny("filesystem.denyRead", d, AccessHidden); err != nil {
+			return err
+		}
+	}
+	for _, step := range []func() error{b.openAllowed, b.hideLogins, b.openAllowed} {
+		if err := step(); err != nil {
 			return err
 		}
 	}
@@ -658,7 +669,7 @@ func (b *planner) addDenied() error {
 		if _, err := os.Lstat(f); errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
-		if err := deny("OnlyBash's keys", f, AccessHidden); err != nil {
+		if err := b.deny("OnlyBash's keys", f, AccessHidden); err != nil {
 			return err
 		}
 	}
@@ -684,10 +695,11 @@ func (b *planner) finish(p *Plan) error {
 	pins := map[string]bool{}
 	for _, path := range paths {
 		a := b.rules[path]
-		if h := hiddenAbove(path); h != "" {
+		if h := hiddenAbove(path); h != "" && !b.opened[path] && b.inherited(path) == AccessHidden {
 			if a == AccessWrite {
 				return errs.Errorf("sandbox: %s must be writable but is inside %s, which filesystem.denyRead hides", path, h)
 			}
+			delete(b.rules, path) // nothing below it is there either
 			continue
 		}
 		above := b.inherited(path)

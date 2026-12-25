@@ -147,9 +147,10 @@ func (g *guard) started() error {
 
 // probeSpec is what the probe tries. Every attempt must fail.
 type probeSpec struct {
-	Create []string `json:"create"` // folders to create a file in
-	Open   []string `json:"open"`   // files to open for writing
-	Read   []string `json:"read"`   // hidden files and folders
+	Create []string `json:"create"`          // folders to create a file in
+	Open   []string `json:"open"`            // files to open for writing
+	Read   []string `json:"read"`            // hidden files and folders
+	Shown  []string `json:"shown,omitempty"` // what may be seen in them
 	NoNet  bool     `json:"no_net"`
 	Socket string   `json:"socket,omitempty"` // a listening Unix socket
 }
@@ -188,6 +189,7 @@ func probePlan(ctx context.Context, helper []string, p *Plan) error {
 				return err
 			case r.Access == AccessHidden:
 				spec.Read = append(spec.Read, r.Path)
+				spec.Shown = append(spec.Shown, p.shownIn(r.Path)...)
 			case r.Access == AccessRead && fi.IsDir():
 				spec.Create = append(spec.Create, r.Path)
 			case r.Access == AccessRead:
