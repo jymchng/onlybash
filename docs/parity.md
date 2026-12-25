@@ -52,9 +52,9 @@ Cards and the names P11 to P39 are explained under
 | `/code-review`, `/review` | partly | levels, `--fix`, `--comment`, `--max-findings`, pull requests, branches, commits and paths; `--include-nits`, `--include-pre-existing`, `--stack`, [`REVIEW.md`](skills-and-mcp.md#reviewmd) without its `@` lines; no `ultra` or GitLab; it runs in the conversation, and the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/color` | same | `slash.go` |
 | `/compact` | same | with instructions |
-| `/config`, `/settings` | partly | `key=value` for every setting, in the user's file (`internal/tui/config_set.go`); the sheet shows the settings and changes editor mode and output style; not with `-p` |
+| `/config`, `/settings` | partly | rows to switch and search (`internal/tui/config_panel.go`), and `key=value` for every setting, in the user's file; not with `-p` |
 | `/context` | same | `internal/tui/context_advice_test.go` |
-| `/copy` | partly | the Nth reply; no choice between code blocks |
+| `/copy` | same | the Nth reply, one code block or quote, `w` for a file, `copyFullResponse` (`internal/tui/copy_picker.go`) |
 | `/dataviz` | missing | a skill of Claude Code; P19 |
 | `/deep-research` | same | a [workflow](workflows.md) of our own making; `internal/workflow/script/deep_research_test.go` |
 | `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`) |
@@ -107,7 +107,7 @@ Cards and the names P11 to P39 are explained under
 | `/stop` | partly | also in a session that is not in the background; not as a reply in the hub (`internal/tui/session_stop.go`) |
 | `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) |
 | `/ship`, `/steward` | missing | P19 |
-| `/tasks`, `/bashes` | partly | a list, not a panel (`internal/tui/extra_cmds.go`) |
+| `/tasks`, `/bashes` | partly | shells, MCP calls, workflows and subagents; not scheduled tasks, the goal and forks (`internal/tui/bgshells.go`) |
 | `/team-onboarding` | missing | P24 |
 | `/terminal-setup` | missing | Shift+Enter needs a terminal that sends it; `Ctrl+J` always works; P24 |
 | `/theme` | partly | [Themes](tui.md#themes): `auto`, files, nine of the tokens; no editor; a changed file counts on the next focus (`internal/tui/theme_file_test.go`) |
@@ -307,7 +307,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `includeGitInstructions` | not for OnlyBash | there are no such instructions and no git snapshot in the prompt to turn off |
 | `language`, `claudeMd`, `claudeMdExcludes` | same | a committed file's excludes do not count (**repository**) |
 | `pluginConfigs` | same | yours and the managed ones ([Options](plugins.md#options), `internal/config/plugin_options_test.go`) |
-| `respectGitignore`, `fileSuggestion`, `companyAnnouncements` | same | `evidence/card-p18-settings`; not from a committed file, except the first; `/config` does not show `respectGitignore` |
+| `respectGitignore`, `fileSuggestion`, `companyAnnouncements` | same | `evidence/card-p18-settings`; not from a committed file, except the first |
 | `agent` | same | in a project's files only in a repository you trust ([A whole conversation as an agent](agents.md#a-whole-conversation-as-an-agent), `internal/server/main_agent_test.go`) |
 | `plansDirectory` | not for OnlyBash | a plan is an answer, not a file |
 | `defaultShell`, `askUserQuestionTimeout`, `minimumVersion`, `autoUpdatesChannel` | missing | |

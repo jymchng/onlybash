@@ -155,20 +155,25 @@ func TestAsideSwitchesInConfig(t *testing.T) {
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
 	r := asideRig(t)
 	r.m.opts.Suggestions = false
-	r.m.openInfo("Config")
 	r.update(tea.WindowSizeMsg{Width: 100, Height: 40})
-	r.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
-	r.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
+	change := func(name string) { // finds a row by its name and changes it
+		r.m.openInfo("Config")
+		r.m.View()
+		r.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(name)})
+		r.update(tea.KeyMsg{Type: tea.KeyEnter})
+	}
+	change("prompt sug")
+	change("recap")
 	if !r.m.opts.Suggestions || r.m.opts.Recap {
 		t.Fatalf("suggestions %v, recap %v", r.m.opts.Suggestions, r.m.opts.Recap)
 	}
-	if v := stripANSI(r.m.View()); !strings.Contains(v, "on · s to change") || !strings.Contains(v, "off · r to change") {
+	if v := stripANSI(r.m.View()); !strings.Contains(v, "Session recap:") || !strings.Contains(v, "Set awaySummaryEnabled to false") {
 		t.Fatalf("not shown:\n%s", v)
 	}
 	t.Setenv("ONLYBASH_ENABLE_AWAY_SUMMARY", "0")
-	r.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
-	if r.m.opts.Recap || !strings.Contains(r.m.toast, "ONLYBASH_ENABLE_AWAY_SUMMARY is set") {
-		t.Fatalf("recap %v, %q", r.m.opts.Recap, r.m.toast)
+	change("recap")
+	if r.m.opts.Recap || !strings.Contains(r.m.info.config.note, "ONLYBASH_ENABLE_AWAY_SUMMARY is set") {
+		t.Fatalf("recap %v, %q", r.m.opts.Recap, r.m.info.config.note)
 	}
 }
 

@@ -53,7 +53,7 @@ var flagUses = map[string]flagUse{
 	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient,
 	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient,
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
-	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "fileSuggestion": flagClient,
+	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "copyFullResponse": flagClient, "fileSuggestion": flagClient,
 	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "showTurnDuration": flagClient,
 	"timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "emojiCompletionEnabled": flagClient,
 	"syntaxHighlightingDisabled": flagClient, "promptSuggestionEnabled": flagClient, "awaySummaryEnabled": flagClient,

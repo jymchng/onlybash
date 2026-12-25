@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -147,54 +146,12 @@ func (m *model) applySkillsReloaded(msg skillsReloadedMsg) {
 	m.sessionReply("/reload-skills", text, false)
 }
 
-// tasksCommand runs /tasks: this session's background work, the shells
-// and subagents, running first.
-func (m *model) tasksCommand() {
-	var running, earlier []string
-	for _, s := range m.shells {
-		if !s.Background {
-			continue
-		}
-		label := firstNonEmptyStr(s.Description, s.Command)
-		kind := "shell "
-		if s.MCP {
-			kind = "MCP call "
-		}
-		line := kind + s.ID + " · " + oneLine(label)
-		if s.State == "running" {
-			if !s.StartedAt.IsZero() {
-				line += " · running " + shortDuration(time.Since(s.StartedAt))
-			}
-			running = append(running, line)
-		} else {
-			earlier = append(earlier, line+" · "+s.State)
-		}
-	}
-	for _, a := range m.subagents {
-		if a.Script {
-			continue
-		}
-		line := "agent " + firstNonEmptyStr(a.Name, a.AgentID) + " · " + oneLine(a.Brief)
-		if a.State.Terminal() {
-			earlier = append(earlier, line+" · "+strings.ToLower(string(a.State)))
-		} else {
-			running = append(running, line+" · "+strings.ToLower(string(a.State)))
-		}
-	}
-	var b textBuilder
-	if len(running) == 0 {
-		b.WriteString("No tasks currently running")
-	} else {
-		b.WriteString("Running (" + strconv.Itoa(len(running)) + ")")
-		for _, l := range running {
-			b.WriteString("\n  " + l)
-		}
-	}
-	b.WriteString("\nEarlier in this session (" + strconv.Itoa(len(earlier)) + ")")
-	for _, l := range earlier {
-		b.WriteString("\n  " + l)
-	}
-	m.sessionReply("/tasks", b.String(), false)
+// tasksCommand runs /tasks: this session's background work, the shells, MCP
+// calls, workflows and subagents, as the Background dialog's list.
+func (m *model) tasksCommand() tea.Cmd {
+	m.bgFocus, m.bg = false, &bgSheet{}
+	m.menuOpen, m.mentionOpen = false, false
+	return tea.Batch(m.pollShells(), m.scheduleShellPoll())
 }
 
 // doctorCommand runs /doctor: onlybash doctor's checks, shown under the

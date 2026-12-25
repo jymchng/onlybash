@@ -138,8 +138,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/reload-plugins":
 		return m.reloadPluginsCommand()
 	case "/tasks":
-		m.tasksCommand()
-		return nil
+		return m.tasksCommand()
 	case "/login":
 		return m.openLogin()
 	case "/logout":
