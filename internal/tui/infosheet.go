@@ -38,6 +38,7 @@ type infoSheet struct {
 	export  *exportView    // the Export tab
 	sandbox *sandboxView   // the Sandbox tab
 	copy    *copyView      // the Copy tab
+	effort  *effortSlider  // the slider of /effort
 	config  *configView    // the Config tab, once shown
 	cut     []string       // instruction files the model gets in part, or large ones
 	notes   string         // that auto memory is over its limit
@@ -85,6 +86,10 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	if s.copy != nil {
 		m.handleCopyKey(msg)
+		return nil
+	}
+	if s.effort != nil {
+		m.handleEffortKey(msg)
 		return nil
 	}
 	if s.export != nil {
@@ -176,6 +181,8 @@ func (m *model) renderInfoSheet(width int) string {
 		lines = m.usageTab(width)
 	case "Stats":
 		lines = m.statsTab()
+	case "Effort":
+		lines = m.effortTab(max(10, width-4))
 	case "Copy":
 		lines = m.copyTab(max(10, width-4), max(4, m.height-11))
 	case "Export":
@@ -220,6 +227,12 @@ func (m *model) renderInfoSheet(width int) string {
 		}
 		if s.copy != nil {
 			hint = "enter to copy · w to write to a file · esc to close"
+		}
+		if s.effort != nil {
+			hint = effortSliderHint
+			if len([]rune(hint))+2 > width {
+				hint = "←/→ adjust · s session only · Enter save · Esc cancel"
+			}
 		}
 		if s.export != nil {
 			hint = s.export.hint()

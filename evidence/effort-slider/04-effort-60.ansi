@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mgpt-6-luna[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/work[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort s/goal-max --skip-clarify Explore this machine
+  with three read-only subagents (hardware; installed tools;
+  folders of /usr) and give me a detailed report with a
+  section and a table for each.
+[38;5;245m[49m  ⎿  [38;5;203mUnknown effort level "s/goal-max --skip-clarify explore
+[39m     [38;5;203mthis machine with three read-only subagents (hardware;[39m
+     [38;5;203minstalled tools; folders of /usr) and give me a[39m
+     [38;5;203mdetailed report with a section and a table for each.".[39m
+     [38;5;203mUsage: /effort LEVEL [--session]. LEVEL is low, medium,
+[39m     [38;5;203mhigh, xhigh, max auto, or ultracode [on|off].[39m
+
+
+
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mEffort[0m
+
+         [38;5;245mFaster                             Smarter[39m
+         [38;5;245m────────────────────[38;5;37m▲[38;5;245m─────────────────────[39m
+         [38;5;245mlow[39m     [38;5;245mmedium[39m     [38;5;37mhigh[39m     [38;5;245mxhigh[39m      [38;5;245mmax[39m
+
+         Ultracode  [38;5;42mon[38;5;245m · Tab to toggle[39m
+
+  [38;5;245m←/→ adjust · s session only · Enter save · Esc cancel[39m
+

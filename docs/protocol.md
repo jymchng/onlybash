@@ -257,7 +257,7 @@ A run's own events are served by `GET /v1/workflow-runs/{id}/events`
 | `workflow.paused` / `workflow.resumed` / `workflow.cancelled` | `reason`, `phase` |
 | `workflow.gave_up` | `phase`, `reason`, `asked` |
 | `workflow.saved` | — |
-| `workflow.completed` | `summary`, `files`, goal counts by status, `phase_tasks` |
+| `workflow.completed` | `summary` (whole, up to 16,384 characters), `files`, goal counts by status, `phase_tasks` |
 | `workflow.failed` | `fail_reason`, `reason`, goal counts, `phase_tasks` |
 | `goal.list_initialized` / `goal.list_mutated` / `goal.plan_mutated` | `revision`, `operation`, `goal_id`, `source`, `goal_count`; `goals` on initialisation; `check` for operation `check_set`; `had_person_check` when a goal is skipped or deleted with the person's check not passed |
 | `goal.control_requested` | `operation`, `goal_id`, `reason` (applied at the boundary) |

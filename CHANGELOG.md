@@ -11,6 +11,12 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+- **`/effort` opens a slider**, as in Claude Code: `←/→` picks a level, `Tab` switches ultracode, `Enter` saves, `s` is for this session only. `/effort status` still says the level and where it comes from.
+
+### Fixed
+- **`/goal-max` ends with its whole answer.** The final summary was cut after 512 bytes. It is now shown in full, like any other answer, and the model is asked to answer what you wanted to know, not only to list what was done.
+
 ## [0.8.189] - 2026-12-25
 
 ### Added

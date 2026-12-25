@@ -94,7 +94,9 @@ The start and `/status` say it when the notes of auto memory are longer than the
 model in use, so new sessions start with it. `/effort LEVEL --session` and
 `/effort max` are for this session only, `/effort auto` removes the saved level,
 `/effort ultracode` has the model plan [workflows](workflows.md#ultracode) in this session,
-and `/effort` says the level and where it comes from
+`/effort status` says the level and where it comes from, and `/effort` alone opens a slider:
+`←/→` picks a level that the model takes, `Tab` turns ultracode on or off, `Enter` saves,
+`s` is for this session only
 ([the order](configuration.md#reasoning-effort)); it may
 [ask first](#a-change-that-costs).
 `/add-dir <path>` adds a working directory (`--add-dir`), and `/copy [n]`
