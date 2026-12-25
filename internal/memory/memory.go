@@ -14,6 +14,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -267,7 +268,7 @@ func (n Notes) Save(ctx context.Context, version, text string) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	if err := os.Rename(temp.Name(), n.File().Path()); err != nil {
+	if err := disk.Rename(temp.Name(), n.File().Path()); err != nil {
 		return false, err
 	}
 	return true, nil

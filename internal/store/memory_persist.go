@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -144,7 +145,7 @@ func SetDamagedAside(path string) (string, error) {
 		return "", err
 	}
 	aside := path + ".bad-" + time.Now().UTC().Format("20060102T150405")
-	return aside, os.Rename(path, aside)
+	return aside, disk.Rename(path, aside)
 }
 
 // OpenMemoryFileWithSessionLogs is OpenMemoryFile with events kept in
@@ -628,5 +629,5 @@ func writeFileAtomic(path string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	return disk.Rename(tmp.Name(), path)
 }

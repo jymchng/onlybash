@@ -53,7 +53,12 @@ func Replace(path string, data []byte, perm fs.FileMode) error {
 	if err := errors.Join(err, tmp.Close()); err != nil {
 		return Explain(err)
 	}
-	return Explain(patiently(func() error { return os.Rename(tmp.Name(), path) }))
+	return Explain(Rename(tmp.Name(), path))
+}
+
+// Rename is os.Rename onto a file that another program may be reading.
+func Rename(from, to string) error {
+	return patiently(func() error { return os.Rename(from, to) })
 }
 
 // Remove is os.Remove for a file that another program may be reading.
