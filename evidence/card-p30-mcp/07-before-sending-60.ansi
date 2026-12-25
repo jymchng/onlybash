@@ -1,0 +1,40 @@
+[38;5;205m●[39m Answered the MCP server calendar:
+  [38;5;245m⎿ [39m [38;5;245m· Connect your calendar account.[39m
+     [38;5;245mhttps://accounts.example.com/connect?service=calendar&s
+[39m     [38;5;245mtate=5f0c1d7e9a3b4c6d8e0f&return=https%3A%2F%2Fmcp.exam
+[39m     [38;5;245mple.com%2Fdone Host: accounts.example.com → Open the[39m
+     [38;5;245mlink[39m
+
+  [38;5;245mOpened in your browser. If nothing shows, open it[39m
+  [38;5;245myourself:[39m
+  https://accounts.example.com/connect?service=calendar&stat
+  e=5f0c1d7e9a3b4c6d8e0f&return=https%3A%2F%2Fmcp.example.co
+  m%2Fdone
+
+[38;5;245m  ⎿  calendar no longer waits for an answer[39m
+
+  [38;5;245m⎿ [39m [38;5;245mThree meetings today.[39m
+[38;5;245mThought for 12s, used 1 tool[39m
+
+[38;5;205m● [39mThe tool said: {"content":"Three meetings
+  today.","ok":true,"server":"calendar"}
+
+[38;5;245m✻ Pondered for 12s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mcall: mcp__calendar__choices [49m
+
+[38;5;205m● [39mcalendar - choices (MCP)
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214mMCP server calendar asks[39m
+  [38;5;245mAnswers go to this server. Do not enter passwords.[39m
+    Tell ✔   Parts ✔  [1;7m Submit
+
+[0m  [1mTell:[0m   Mailing list
+  [1mParts:[0m  binaries, container image
+
+  [38;5;37m❯[39m [38;5;245m1. [38;5;37mSubmit answers[39m
+    [38;5;245m2. [39mCancel
+
+  [38;5;245m↑/↓ to navigate · ←/→ to switch · enter to select · esc to
+[39m  [38;5;245mcancel[39m
+

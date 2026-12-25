@@ -12,6 +12,7 @@ import (
 
 func TestReconnect(t *testing.T) {
 	var up atomic.Bool
+	quickWaits(t)
 	var connects atomic.Int32
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -39,14 +40,14 @@ func TestReconnect(t *testing.T) {
 		connects int32
 		state    string
 	}{
-		{"", false, 1, StateFailed},
-		{"", true, 1, StateFailed}, // left alone for a while
-		{"b", true, 1, StateFailed},
-		{"all", true, 2, StateConnected},
-		{"all", true, 2, StateConnected}, // it works: not touched
-		{"a", true, 3, StateConnected},
-		{"off", true, 3, StateDisabled},
-		{"", true, 4, StateConnected}, // off had closed it
+		{"", false, 4, StateFailed}, // three more tries
+		{"", true, 4, StateFailed},  // left alone for a while
+		{"b", true, 4, StateFailed},
+		{"all", true, 5, StateConnected},
+		{"all", true, 5, StateConnected}, // it works: not touched
+		{"a", true, 6, StateConnected},
+		{"off", true, 6, StateDisabled},
+		{"", true, 7, StateConnected}, // off had closed it
 	} {
 		up.Store(step.up)
 		list[0].Config.Disabled = step.do == "off"

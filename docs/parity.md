@@ -360,10 +360,11 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `headersHelper`, `cwd` | same | a server that still refuses is shown as failed, not as needing sign-in |
 | tools | same | names, output limit |
 | resources, prompts | same | [Resources and prompts](skills-and-mcp.md#resources-and-prompts) |
-| elicitation | partly | forms; no links to open and no fields that are lists ([Questions of a server](skills-and-mcp.md#questions-of-a-server)) |
-| roots | missing | `internal/mcp/client.go` |
-| `list_changed` | partly | over HTTP only while a call runs: no stream is held open |
-| reconnecting | partly | with the next run, after 30 seconds |
+| elicitation | same | forms, also with several choices, and links to open ([Questions of a server](skills-and-mcp.md#questions-of-a-server)) |
+| roots | same | the project's and the additional folders ([Changed tools](skills-and-mcp.md#questions-of-a-server)) |
+| `list_changed` | same | [Changed tools](skills-and-mcp.md#questions-of-a-server) |
+| reconnecting | partly | a first connection by URL is tried again with growing waits; a lost one with the next run, after 30 seconds |
+| protocol 2026-07-28 (no handshake) | missing | 2025-11-25 and older work; a server with only the new one fails with a message |
 | channels, events, tasks on the server | missing | P24 |
 | claude.ai connectors | not for OnlyBash | |
 

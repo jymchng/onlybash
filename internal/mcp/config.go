@@ -114,6 +114,9 @@ type ServerConfig struct {
 	// ToolLoading is eager (the default when empty: every tool's schema is
 	// sent with each request) or on-demand (only the tools' names are).
 	ToolLoading string `json:"toolLoading,omitempty"`
+	// BareElicitationCapability says to the server only that it may ask
+	// questions, not of which kinds: Java servers of before 2026 refuse those.
+	BareElicitationCapability bool `json:"bareElicitationCapability,omitempty"`
 }
 
 // ToolLoading values.

@@ -532,7 +532,9 @@ wins over them:
 ### Reconnect, enable, disable
 
 `/mcp reconnect NAME` closes the connection and makes a new one; `/mcp reconnect all`
-tries those that are not connected. `/mcp disable NAME` switches a server off in this
+tries those that are not connected. The first connection to a server by URL is tried up to
+three more times, with short waits, when it cannot be reached or answers with a 5xx, 408 or
+429. `/mcp disable NAME` switches a server off in this
 project and `/mcp enable NAME` on again; both take `all`. They write
 `disabledMcpServers` in the project's `settings.local.json`, or for a project's own
 server take back the approval. `enable` does not approve one: use `/mcp approve NAME`
@@ -551,15 +553,34 @@ gives OnlyBash a permission, whatever the text says; do not enter passwords.
   ends by itself meanwhile, the question closes.
 * With `-p`, in a background session and wherever nobody can answer, a question is
   declined at once, and the agent is told so.
-* A form with more than 12 fields or 50 choices, with a field that is a list, or with
-  over 2,000 characters of text is refused, and so is a question that wants to open a link.
+* A field can take several choices: `space` marks them, `Next` goes on.
+* A server can ask you to open a **link**, for example to sign in at another service.
+  You see the whole address, its host and the server's name. Nothing is opened, or
+  asked for in advance, before you choose `Open the link`; then your browser opens it,
+  and the server learns only that you agreed. When a call needs the link first, it goes
+  on by itself once the server says that you are finished, or when you choose
+  `I am done`. Only `https://` addresses are taken (`http://` for this computer), none
+  with a user name in it.
+* A form with more than 12 fields or 50 choices, with a list that has no choices, or
+  with over 2,000 characters of text is refused.
+* An older Java server may refuse the connection because it does not know the kinds of
+  questions. Set `"bareElicitationCapability": true` in its entry.
 * Two questions of one server at the same time are not possible: the second is refused.
   A server over stdio or SSE does not say which call its question belongs to, so it can
   ask only while one call to it is running.
 
 **Changed tools.** When a server says that its tools changed, the next request to the
-model has the new ones, also within a turn. A server over HTTP can only say so while it
-answers a call.
+model has the new ones, also within a turn. For a server over HTTP a stream is held open
+for this. If it ends, it is opened again after 1 second, then after twice as long each
+time, up to 5 minutes, and the tools are read again.
+
+**Folders.** A connected server that asks for the project's folders (`roots/list`) gets
+the project's folder and the additional ones (`--add-dir`, `additionalDirectories`), and
+is told when they change. A project's server is connected only once you approved it.
+
+**Versions.** OnlyBash offers MCP 2025-11-25 and works with servers that answer with an
+older one. A server that has only 2026-07-28, which works without a connection of this
+kind, fails with a message that says so.
 
 ### On-demand tools
 
