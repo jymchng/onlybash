@@ -621,3 +621,19 @@ func TestCarveOutStaysInItsFile(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// A repository links folders into worktrees only when it is trusted; where one
+// starts it may always say. The lists of all files count.
+func TestWorktreeSettingsOfARepository(t *testing.T) {
+	h := newStyleHome(t)
+	shared, _ := projectSettingsPaths(h.project)
+	h.write(`{"worktree":{"sparsePaths":["mine"]}}`, SettingsPath())
+	h.write(`{"worktree":{"baseRef":"head","symlinkDirectories":["node_modules"],"sparsePaths":["api","mine"]}}`, shared)
+	if w := Worktrees(h.project); w.BaseRef != "head" || len(w.SymlinkDirectories) != 0 || len(w.SparsePaths) != 1 {
+		t.Errorf("not trusted: %+v", w)
+	}
+	h.git(true)
+	if w := Worktrees(h.project); w.BaseRef != "head" || len(w.SymlinkDirectories) != 1 || len(w.SparsePaths) != 2 {
+		t.Errorf("trusted: %+v", w)
+	}
+}

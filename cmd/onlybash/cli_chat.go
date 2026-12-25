@@ -619,7 +619,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			say(stderr, "⚠ %s\n", note)
 		}
 		if !hooked {
-			t, err := createWorktree(ctx, ws, worktree.name, base, !ofPR && config.WorktreeBase(ws, flagSettings) != config.WorktreeHead)
+			t, err := createWorktree(ctx, ws, worktree.name, base, !ofPR && config.Worktrees(ws, flagSettings).BaseRef != config.WorktreeHead)
 			if err != nil {
 				return fail(stderr, err)
 			}
