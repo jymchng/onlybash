@@ -88,9 +88,12 @@ func (m *model) applyAutoBlocks(msg autoBlocksMsg) {
 	// What a subagent was refused can be older than the turn.
 	if msg.offer && msg.err == nil && !m.running && len(msg.blocks) > 0 {
 		b, agent := msg.blocks[0], m.agentBlocked
-		if i := slices.IndexFunc(msg.blocks, func(b core.AutoBlock) bool { return b.Agent != "" }); agent && i >= 0 && !(b.Agent == "" && b.At.After(m.started)) {
-			b = msg.blocks[i]
+		if i := slices.IndexFunc(msg.blocks, func(b core.AutoBlock) bool { return b.Agent != "" || b.ID == m.offeredTwice }); agent && !(b.Agent == "" && b.At.After(m.started)) {
 			m.agentBlocked = false
+			if i < 0 || msg.blocks[i].ID == m.offeredTwice {
+				return
+			}
+			b = msg.blocks[i]
 		}
 		if b.Approvable && (b.At.After(m.started) || agent && b.Agent != "") && len(commandLines(b.Detail, m.contentWidth()-6)) <= 8 {
 			m.stopped = &b

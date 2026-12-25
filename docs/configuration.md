@@ -1833,7 +1833,7 @@ for deny rules, the [sandbox](#command-sandbox) and a backup. `disableAutoMode: 
 
 **What the agent knows:** in auto mode it gets your `hard_deny` and `soft_deny` entries and the `deny` rules in force as text, so that
 it does not have to run into them. A rule from a project's file is marked as such. The built-in entries are not in it. The text is sent once in a conversation, and
-again when the rules change or after a compaction: some 45 tokens, and 10 to 30 for each rule. It changes nothing in what is checked.
+again when the rules change or after a compaction: some 30 tokens, and 10 to 30 for each rule. It changes nothing in what is checked.
 
 ### Where `/cd` may go
 

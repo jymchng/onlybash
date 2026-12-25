@@ -401,7 +401,8 @@ type model struct {
 	yanked            bool   // the last key was one of them
 	turnBlocked       bool   // auto mode blocked something this turn
 	agentBlocked      bool   // and in a subagent that ended: not offered yet
-	offeredAgain      string // the ID of that block, offered a second time
+	offered           string // the ID of that block, and of the last one that
+	offeredTwice      string // is not offered again, nor what is older
 	counting          bool   // a countdownMsg is on its way
 	teamList          bool   // todos is the list shared with the agents (team_tasks.go)
 	idleOpen          bool   // the panel shows every idle teammate
@@ -2211,8 +2212,13 @@ func (m *model) syncMenus() {
 // startTurn resets per-turn counters.
 func (m *model) startTurn() {
 	m.running = true
-	if b := m.stopped; b != nil && b.Agent != "" && b.ID != m.offeredAgain {
-		m.agentBlocked, m.offeredAgain = true, b.ID // the turn may be one that nobody typed
+	if b := m.stopped; b != nil && b.Agent != "" {
+		// Offered twice: this turn may be one that nobody typed.
+		if m.offered == b.ID {
+			m.offeredTwice = b.ID
+		} else {
+			m.agentBlocked, m.offered = true, b.ID
+		}
 	}
 	m.turnBlocked, m.stopped = false, nil
 	m.hooksOf = ""

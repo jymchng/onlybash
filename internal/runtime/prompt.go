@@ -407,7 +407,7 @@ func BuildTurnContext(p PromptContext) string {
 		b.WriteString(line + "\n")
 	}
 	if p.OwnRules != "" {
-		b.WriteString("\n" + p.OwnRules + "\n")
+		b.WriteString("\n" + p.OwnRules)
 	}
 	if p.Ultracode != "" {
 		b.WriteString(p.Ultracode + "\n")

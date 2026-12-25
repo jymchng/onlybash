@@ -321,8 +321,17 @@ func TestOfferABlockOfASubagent(t *testing.T) {
 	if load(); m.stopped != nil || m.agentBlocked {
 		t.Fatal("offered a third time")
 	}
-
-	m = update(t, m, ended)
+	// Another one ends while nothing runs: only its row says so. Its block is
+	// offered, the old one is not.
+	row := subagentEntry{TaskID: "tsk_d", Background: true, State: core.TaskRunning}
+	done := row
+	done.State = core.TaskCompleted
+	m.noteTransition(row, done, time.Now())
+	if load(); m.stopped != nil || m.agentBlocked {
+		t.Fatal("an old one is offered again")
+	}
+	m.offered, m.offeredTwice = "", ""
+	m.noteTransition(row, done, time.Now())
 	load()
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyCtrlX})
 	m, msg := pressCmd(t, m, keyMsg("o"))
