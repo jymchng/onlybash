@@ -29,11 +29,12 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash config`, `config init\|providers\|env\|path\|set\|unset` | Settings, the starter file, providers and environment variables | [configuration.md](configuration.md) |
 | `onlybash sandbox [--mode M] -- CMD…` | Run one command as an agent's command runs in the command sandbox; returns its exit code | [configuration.md](configuration.md#command-sandbox) |
 | `onlybash mcp list\|get\|add\|add-json\|remove\|approve\|deny` | MCP servers, as `claude mcp` | [skills-and-mcp.md](skills-and-mcp.md) |
-| `onlybash plugin list\|install\|uninstall\|enable\|disable\|update\|validate`, `plugin marketplace list\|add\|update\|remove` | Plugins and marketplaces, as `claude plugin` | [plugins.md](plugins.md) |
+| `onlybash plugin list\|install\|uninstall\|configure\|enable\|disable\|update\|validate`, `plugin marketplace list\|add\|update\|remove` | Plugins and marketplaces, as `claude plugin` | [plugins.md](plugins.md) |
 | `onlybash trust [--hash HASH\|--revoke] [FOLDER]` | Say whether you trust a git repository, or outside git a folder's own `settings.local.json`, and whether its instruction files may import files from outside | [configuration.md](configuration.md#trusting-a-folder) |
 | `onlybash hooks list\|approve\|deny\|revoke` | Command hooks of this folder and your decision about them | [configuration.md](configuration.md#hooks) |
 | `onlybash skills`, `skills path` | Skills and where they are found | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash schedule add\|list\|show\|pause\|resume\|run\|rm` | Prompts that start at a time (`--at`) or repeatedly (`--every 2h`, `--daily 09:00`, `--weekly "mon,wed 09:00"`), in a new session of a folder or in `--session ID`. `add` shows the schedule and asks to confirm, so it needs a terminal. Nobody is there to answer: what needs approval is refused, and `bypassPermissions` applies only when `--permission-mode` names it. Missed slots become one run, three failures in a row pause it, and repeating schedules expire after 30 days unless `--expires DATE\|never`. **After a reboot or `onlybash stop`, nothing runs until OnlyBash is next used** | [OPERATIONS.md](OPERATIONS.md) |
+| `onlybash purge PATH [--dry-run] [-y\|--yes] [-i\|--interactive] [--json]` | Delete what OnlyBash keeps about one project on this computer; lists it and asks first | [configuration.md](configuration.md#deleting-what-is-kept-about-a-project) |
 | `onlybash usage [--days N \| --all] [--json]` | What was spent in the last N days (7), or since the first: tokens and estimated cost per day, project and model | [configuration.md](configuration.md#what-was-spent) |
 | `onlybash status` / `restart` | The per-user daemon: state, or restart with a new binary or settings | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash stop [ID]` | Stop a session's work, or the daemon with no id | [OPERATIONS.md](OPERATIONS.md) |
@@ -167,7 +168,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `-d`, `--debug[=FILTER]` | Log every API call (`api`) and streamed event (`events`) to `~/.onlybash/debug/<time>.log`; the path is printed on stderr. `--debug=api` keeps one category, `--debug='!events'` drops one |
 | `--debug-file PATH` | Write the debug log to PATH (turns `--debug` on) |
 | `--settings FILE\|JSON` | A settings layer for this conversation, over the settings files and under the managed ones: any key of `settings.json`. Other flags win. A key that all conversations share ends the start with a message ([which](configuration.md#settings-for-one-conversation)) |
-| `-w`, `--worktree [NAME]` | Work in a git worktree at `.onlybash/worktrees/NAME` on branch `worktree-NAME` (created from HEAD, or reused); NAME is generated when left out |
+| `-w`, `--worktree [NAME]` | Work in a git worktree at `.onlybash/worktrees/NAME` on branch `worktree-NAME` (created from HEAD, or reused); NAME is generated when left out. `"#123"` or the address of a pull request or GitLab merge request: its head is fetched from `origin`, whatever repository the address names, into the worktree `pr-123`; one that is there is opened as it is. Only in a repository you trust, and nothing asks for a password: load your ssh key first. What you trusted or approved for the project does not count in a `pr-…` worktree: you are asked again |
 | `--mcp-config JSON\|FILE` | MCP servers for this conversation, `{"mcpServers": {…}}` as a JSON string or file (repeatable); they win over same-named configured servers |
 | `--strict-mcp-config` | Use only the `--mcp-config` servers |
 | `--plugin-dir DIR` | Load a plugin from this folder for this conversation, without installing it (repeatable) |
@@ -263,7 +264,7 @@ note that nothing was run for it.
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools; `approve`, `deny`, `reconnect`, `enable`, `disable` |
 | `/memory` | View and edit project and user memory; toggle auto memory |
-| `/plugin [install SOURCE\|enable\|disable\|update\|uninstall NAME]` (`/plugins`) | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
+| `/plugin [install SOURCE\|configure\|enable\|disable\|update\|uninstall NAME]` (`/plugins`) | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
 | `/skills` | The skills available here |
 | `/rename [name]` | Rename the conversation; without a name, one from the first prompt |
 | `/export [--all] [file]` | Save the conversation to a file (Markdown for `.md`, else plain text); without a name, choose the clipboard or a file |
@@ -274,6 +275,7 @@ note that nothing was run for it.
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |
 | `/workflows` | The [workflows](workflows.md) of this session: phases, agents, stopping |
 | `/tasks` (`/bashes`) | This session's background shells and subagents, running and earlier |
+| `/reload-plugins` | Say which plugins were added, removed, updated or switched since they were last read, and load them |
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/stop` | Stop this session's work and leave; the conversation is kept |
 | `/list-agents` (`/peers`) | This session, its subagents and your other sessions, which the agent can write to |

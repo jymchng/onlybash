@@ -1,0 +1,39 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-p24/h60/h…
+
+❯ run: onlybash purge ~/my-app --yes
+
+● Bash(onlybash purge ~/my-app --yes)
+  ⎿  Error: Exit code 1
+     onlybash: nothing is deleted: run this yourself in a
+     terminal of your own. In a command that OnlyBash runs,
+     purge only lists (--dry-run)
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said:
+  {"duration_ms":0,"exit_code":1,"ok":true,"output_truncated
+  ":false,"stderr":"onlybash: nothing is deleted: run this
+  yourself in a terminal of your own. In a command that
+  OnlyBash runs, purge only lists
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents

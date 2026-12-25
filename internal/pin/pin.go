@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // Places are the folders the words of a command are Resolved against.
@@ -159,6 +161,9 @@ func HashFile(path string) (string, error) {
 // on both sides: a .git file alone can come with an unpacked archive, and
 // would let a stranger's folder borrow another project's approval.
 func MainCheckout(dir string) string {
+	if OfPullRequest(dir) {
+		return dir
+	}
 	for top := dir; ; top = filepath.Dir(top) {
 		dotGit := filepath.Join(top, ".git")
 		st, err := os.Lstat(dotGit)
@@ -197,6 +202,13 @@ func MainCheckout(dir string) string {
 		return filepath.Join(filepath.Dir(common), rel)
 	}
 }
+
+var pullRequestTree = lazyregexp.New(`(?i)[/\\]\.onlybash[/\\]worktrees[/\\]pr-[0-9]+([/\\]|$)`)
+
+// OfPullRequest reports whether dir is in the worktree of a pull request
+// (--worktree "#123"). Somebody else may have written what is in it, so it
+// shares no trust and no approval with the main checkout.
+func OfPullRequest(dir string) bool { return pullRequestTree.MatchString(dir) }
 
 func readLine(path string) string {
 	data, err := os.ReadFile(path)

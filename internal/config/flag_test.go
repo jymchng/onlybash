@@ -43,7 +43,7 @@ var flagSamples = map[string]string{
 	"remoteHosts": `{"h":{"url":"http://127.0.0.1:1"}}`, "acceptRemoteSpawn": `false`, "fabric": `{"acceptSpawn":true}`, "transport": `"nats"`,
 	"natsUrl": `"nats://127.0.0.1:1"`, "dbUrl": `"x"`, "logLevel": `"debug"`, "logFormat": `"json"`, "daemonIdleMinutes": `7`,
 	"daemonAutoUpgrade": `"off"`, "agentRetentionDays": `3`, "cleanupPeriodDays": `3`, "goalFlow": `{}`,
-	"modelPricing": `{"big-1":{}}`, "apiKeyHelper": `"echo x"`, "enabledPlugins": `{"a@b":true}`,
+	"modelPricing": `{"big-1":{}}`, "apiKeyHelper": `"echo x"`, "enabledPlugins": `{"a@b":true}`, "pluginConfigs": `{"a@b":{"options":{"x":"y"}}}`,
 	"extraKnownMarketplaces": `{"b":{"source":{"source":"directory","path":"/tmp/x"}}}`,
 	"hooks":                  `{"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}`, "allowManagedHooksOnly": `true`, "enableHooks": `false`,
 	"allowedHttpHookUrls": `["https://a.example/*"]`, "httpHookAllowedEnvVars": `["A_TOKEN"]`,

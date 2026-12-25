@@ -136,6 +136,27 @@ func Decide(src Source, decision string) error {
 	})
 }
 
+// ProjectDecisions counts the decisions about the files of a project, and with
+// forget removes them, so that its hooks wait for a person again. in says
+// whether a folder belongs to it.
+func ProjectDecisions(in func(dir string) bool, forget bool) (n int, err error) {
+	s, err := readStore()
+	if err != nil {
+		return 0, err
+	}
+	for _, a := range s.Approvals {
+		if in(a.Project) {
+			n++
+		}
+	}
+	if n > 0 && forget {
+		err = changeStore(func(s *approvals) {
+			s.Approvals = slices.DeleteFunc(s.Approvals, func(a approval) bool { return in(a.Project) })
+		})
+	}
+	return n, err
+}
+
 // Revoke forgets the decision about src's file.
 func Revoke(src Source) error {
 	if src.Project == "" || src.File == "" {

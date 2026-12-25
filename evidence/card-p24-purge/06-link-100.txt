@@ -1,0 +1,16 @@
+$ onlybash purge my-app-2 --yes; echo status $?
+Purge plan for /data/workspace/wt/tmp-p24/r100/code/my-app-2:
+
+Conversations, with snapshots, logs and task lists: 1
+  2026-12-25  ses_my2iojoo3f3c5ad9d142b287  What does main.go in my-app-2 do?
+              cannot be deleted: /data/workspace/wt/tmp-p24/r100/home/.onlybash/sessions/ses_my2iojo
+o3f3c5ad9d142b287 is a link, which OnlyBash does not follow. Delete by hand what it leads to
+
+Stays:
+  The project's own files.
+  What was spent (onlybash usage).
+  OnlyBash's logs and pasted images, which are not kept by project.
+
+Nothing was deleted: see above what to delete by hand.
+status 1
+$

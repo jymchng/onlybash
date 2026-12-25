@@ -58,6 +58,7 @@ type Source struct {
 	Handlers []Handler `json:"hooks"`
 
 	env     map[string]string // a plugin's variables
+	options map[string]string // and its option values, which are not listed
 	verify  func() error      // checks a plugin's files again
 	version int               // the hooks a plugin's approval is about (Handler.version)
 }

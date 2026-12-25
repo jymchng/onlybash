@@ -316,14 +316,15 @@ type model struct {
 	keymap         map[string]string // keybindings.json (keyFile.keys)
 	chordKey       string            // the first key of a chord bound there
 	chordKeyAt     time.Time
-	backgrounded   *BackgroundedError // set by /background; Run returns it
-	moved          *MovedError        // set by /cd; Run returns it
-	skillList      []skills.Skill     // this project's skills (extensions.go)
-	toldReplaced   map[string]bool    // builtins whose replacement by the project was said (runSkill)
-	skillCmds      []slashCommand     // their slash-menu rows
-	mcpStatus      []mcp.Status       // MCP servers, as last fetched
-	shellCancel    context.CancelFunc // stops it
-	ctxPercent     int                // context used, as a share of the auto-compact threshold
+	backgrounded   *BackgroundedError    // set by /background; Run returns it
+	moved          *MovedError           // set by /cd; Run returns it
+	pluginsSeen    map[string]seenPlugin // for /reload-plugins; nil: not read
+	skillList      []skills.Skill        // this project's skills (extensions.go)
+	toldReplaced   map[string]bool       // builtins whose replacement by the project was said (runSkill)
+	skillCmds      []slashCommand        // their slash-menu rows
+	mcpStatus      []mcp.Status          // MCP servers, as last fetched
+	shellCancel    context.CancelFunc    // stops it
+	ctxPercent     int                   // context used, as a share of the auto-compact threshold
 	// promptIn, promptCacheRead and promptCacheWrite sum the prompt tokens
 	// of this session's requests by how the provider billed them (PRD-044).
 	promptIn, promptCacheRead, promptCacheWrite int64
@@ -1846,6 +1847,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 
+	case pluginsReloadedMsg:
+		return m, m.applyPluginsReloaded(msg)
 	case skillsReloadedMsg:
 		m.applySkillsReloaded(msg)
 		return m, nil

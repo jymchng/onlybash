@@ -84,9 +84,9 @@ Cards and the names P11 to P24 are explained under
 | `/output-style` | same | [output-styles.md](output-styles.md) |
 | `/permissions`, `/allowed-tools` | same | the tabs Recently blocked, Allow, Ask, Deny, Workspace and Auto mode; a blocked command can be allowed once or get a rule (`internal/tui/auto_rules_tab_test.go`, [PRD-076](prds/076-allow-what-auto-mode-blocked.md)) |
 | `/plan` | partly | mode, description and view; no sidebar |
-| `/plugin` | partly | list, install, enable, disable, uninstall; what is not supported is under [Plugins](#plugins) |
+| `/plugin` | partly | list, install, configure, enable, disable, uninstall; what is not supported is under [Plugins](#plugins) |
 | `/recap` | partly | on demand; not by itself after an absence |
-| `/reload-plugins` | missing | changes count from the next run; P11 |
+| `/reload-plugins` | same | changes count from the next prompt, so there is no `--force` (`internal/tui/plugin_panel_test.go`) |
 | `/reload-skills` | same | |
 | `/rename` | same | |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
@@ -161,7 +161,7 @@ prints `usage: onlybash root`; card 401.
 | `--permission-prompt-tool` | same | |
 | `--permission-prompts` | same | `internal/server/run_flags_test.go` |
 | `--plugin-dir` | partly | a folder; no `.zip` |
-| `--plugin-url` | missing | P11 |
+| `--plugin-url` | missing | |
 | `--restricted` | missing | |
 | `--safe-mode` | same | `internal/server/run_flags_test.go`, `evidence/card-p18` |
 | `--setting-sources` | same | an unknown word is refused (run) |
@@ -169,7 +169,7 @@ prints `usage: onlybash root`; card 401.
 | `--teammate-mode`, `--tmux` | missing | `--tmux` run; card 416 |
 | `--tools` | partly | `Read` stands for looking at pictures (**P58**); a name that is no tool is said on stderr |
 | `--version` | same | run |
-| `--worktree` | partly | from `HEAD`, in `.onlybash/worktrees`; no `#123` for a pull request |
+| `--worktree` | partly | from `HEAD`, in `.onlybash/worktrees`; the worktree of a pull request (`"#123"`) has a trust of its own (`cmd/onlybash/cli_worktree_pr_test.go`) |
 | `--advisor`, `--allow-account-switch`, `--channels`, `--chrome`, `--cloud`, `--correlation-id`, `--desktop`, `--environment`, `--metadata`, `--no-chrome`, `--ref`, `--remote…`, `--teleport` | not for OnlyBash | Anthropic's account, cloud and apps |
 
 ## Subcommands
@@ -191,7 +191,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` |
 | importing servers from Claude Desktop, `mcp serve` | missing | card 406 |
 | `plugin …` | partly | also `validate` (run); see [Plugins](#plugins) |
-| `purge` | missing | `onlybash cleanup` deletes by age; P24 |
+| `purge` | partly | `onlybash purge PATH`, with `--dry-run`, `--yes` and `--interactive`; no `--all` and no list to pick a project from; see [Deleting what is kept about a project](configuration.md#deleting-what-is-kept-about-a-project) |
 | `respawn` | same | sessions run in the daemon: a new binary needs `onlybash restart` first (`cmd/onlybash/cli_respawn.go`) |
 | `setup-token` | not for OnlyBash | a token of Anthropic's subscription |
 | `stop` | partly | without an id it stops the daemon |
@@ -296,7 +296,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `attribution`, `includeCoAuthoredBy` | partly | OnlyBash adds no line by default; what is set is an instruction to the model (`internal/config/claude_settings_test.go`) |
 | `includeGitInstructions` | not for OnlyBash | there are no such instructions and no git snapshot in the prompt to turn off |
 | `language`, `claudeMd`, `claudeMdExcludes` | same | a committed file's excludes do not count (**repository**) |
-| `pluginConfigs` | missing | P11 |
+| `pluginConfigs` | same | yours and the managed ones ([Options](plugins.md#options), `internal/config/plugin_options_test.go`) |
 | `respectGitignore`, `fileSuggestion`, `companyAnnouncements` | same | `evidence/card-p18-settings`; not from a committed file, except the first; `/config` does not show `respectGitignore` |
 | `agent` | missing | `--agent` takes an agent of the server here, not an agent file |
 | `plansDirectory` | not for OnlyBash | a plan is an answer, not a file |
@@ -405,9 +405,11 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | skills, commands, agents, hooks, MCP servers | same | [plugins.md](plugins.md) |
 | marketplaces from git or a folder | same | |
-| marketplace entries of the types `npm`, `archive`, `command` | missing | P11 |
+| marketplace entries of the types `npm`, `archive`, `command` | on purpose | refused with the reason; only git and folders, and nothing runs before the review |
 | automatic installation and updates | on purpose | only when you ask |
-| `userConfig`, dependencies, `bin/`, output styles, themes, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet); P11 |
+| `userConfig`, output styles, themes | same | [Options](plugins.md#options), `internal/config/plugin_options_test.go` |
+| dependencies | partly | installed after one question; no search for an older version that fits (`internal/plugins/options_test.go`) |
+| `bin/`, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
 | language servers, monitors, workflows, mods | missing | P22, P23 |
 
 ## Memory
@@ -478,9 +480,8 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 409 | the fields of agent files |
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
-| P11 | options and parts of plugins |
 | P19 | bundled skills: `/batch`, `/ship`, `/steward`, `/deep-research` |
 | P21 | worktrees from within a conversation |
 | P22 | workflows |
-| P23 | language servers, `--worktree "#123"` |
+| P23 | language servers |
 | P24 | the rest, for few people |
