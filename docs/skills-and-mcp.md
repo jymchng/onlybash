@@ -640,20 +640,39 @@ gives OnlyBash a permission, whatever the text says; do not enter passwords.
   questions. Set `"bareElicitationCapability": true` in its entry.
 * Two questions of one server at the same time are not possible: the second is refused.
   A server over stdio or SSE does not say which call its question belongs to, so it can
-  ask only while one call to it is running.
+  ask only while one call to it is running. With [MCP 2026-07-28](#versions-of-mcp) neither
+  counts: the second question waits, and each belongs to its call.
 
 **Changed tools.** When a server says that its tools changed, the next request to the
 model has the new ones, also within a turn. For a server over HTTP a stream is held open
 for this. If it ends, it is opened again after 1 second, then after twice as long each
-time, up to 5 minutes, and the tools are read again.
+time, up to 5 minutes, and the tools are read again. A server with
+[MCP 2026-07-28](#versions-of-mcp) gets a request that stays open for it, over stdio too.
 
 **Folders.** A connected server that asks for the project's folders (`roots/list`) gets
 the project's folder and the additional ones (`--add-dir`, `additionalDirectories`), and
 is told when they change. A project's server is connected only once you approved it.
 
-**Versions.** OnlyBash offers MCP 2025-11-25 and works with servers that answer with an
-older one. A server that has only 2026-07-28, which works without a connection of this
-kind, fails with a message that says so.
+### Versions of MCP
+
+OnlyBash speaks MCP 2026-07-28, which has no handshake and no session, and the revisions
+before it. Nothing has to be set: it asks each server first (`server/discover`). A server
+that does not know that question gets the handshake, with 2025-11-25 or an older revision
+that it names. `/mcp` shows the revision on the server's page, as `Protocol`. A server with
+`"type": "sse"` is not asked.
+
+* **A server that does not answer** gets the handshake after 3 seconds, and one that ends
+  when it is asked is started again. Neither is asked again until the daemon is restarted.
+* `MCP_PROTOCOL_NEGOTIATION=legacy` turns the question off for all servers, and so does
+  `MCP_SDK_GENERATION=v1`; the checks when you sign in stay as they are. With
+  `MCP_PROTOCOL_NEGOTIATION=auto` the servers that did not answer are asked each time.
+* **Questions**, resources, prompts and changed lists work as with the older revisions.
+  A server that asks more than 25 times within one call is stopped.
+* **Headers.** Over HTTP the name of the tool, prompt or resource goes into a header, and so
+  do the arguments that a tool marks with `x-mcp-header`, so that they can appear in the
+  logs of a proxy on the way. A tool with a wrong mark is left out.
+* Not there: tasks, subscriptions to single resources, and the times for which a server
+  allows its lists to be kept (`ttlMs`).
 
 ### On-demand tools
 

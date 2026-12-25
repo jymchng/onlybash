@@ -378,7 +378,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | roots | same | the project's and the additional folders ([Changed tools](skills-and-mcp.md#questions-of-a-server)) |
 | `list_changed` | same | [Changed tools](skills-and-mcp.md#questions-of-a-server) |
 | reconnecting | partly | a first connection by URL is tried again with growing waits; a lost one with the next run, after 30 seconds |
-| protocol 2026-07-28 (no handshake) | missing | 2025-11-25 and older work; a server with only the new one fails with a message |
+| protocol 2026-07-28 (no handshake) | same | [Versions of MCP](skills-and-mcp.md#versions-of-mcp); `MCP_PROTOCOL_NEGOTIATION`; `MCP_SDK_GENERATION=v1` does not weaken the checks when you sign in; a server that does not answer is asked again by the next daemon, not after 7 days; `internal/mcp/modern_test.go` |
 | channels, events, tasks on the server | missing | P24 |
 | claude.ai connectors | not for OnlyBash | |
 

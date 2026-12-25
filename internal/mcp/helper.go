@@ -35,7 +35,7 @@ func refused(status int, err error) error {
 		return refusedError{err}
 	}
 	if status >= 500 || status == http.StatusRequestTimeout || status == http.StatusTooManyRequests {
-		return passingError{err}
+		return passingError{err, status}
 	}
 	return err
 }
