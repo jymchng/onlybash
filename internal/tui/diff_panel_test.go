@@ -100,6 +100,9 @@ func TestDiffCommand(t *testing.T) {
 	if strings.Contains(view(m), "b.txt") || strings.Contains(view(m), "a_test.go") {
 		t.Fatalf("too much:\n%s", view(m))
 	}
+	if narrow := stripANSI(m.renderDiffPanel(40)); !strings.Contains(narrow, "esc to close") {
+		t.Errorf("the keys are cut off:\n%s", narrow)
+	}
 	folded := diffKeys(t, m, "end", "enter")
 	has(folded, "unfolded", "a_test.go")
 	open := diffKeys(t, m, "enter")

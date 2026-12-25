@@ -416,7 +416,9 @@ func (m *model) renderDiffPanel(width int) string {
 		m.renderDiffList(line)
 	}
 	b.WriteString("\n")
-	line(st.dim.Render(d.hint()))
+	for l := range strings.SplitSeq(ansi.Wordwrap(d.hint(), max(10, width-4), ""), "\n") {
+		line(st.dim.Render(strings.TrimSpace(l)))
+	}
 	return b.String()
 }
 
