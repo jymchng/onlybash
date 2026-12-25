@@ -2027,6 +2027,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.leaveConversation()
 		m.previous, m.modelFrom, m.pendingTitle = "", "", ""
 		m.sessionID, m.opts.SessionTitle, m.titleAuto, m.opts.InWorktree = msg.id, msg.title, msg.auto, msg.tree
+		m.opts.MainAgent = msg.mainAgent
 		back := m.enterConversation()
 		if msg.earlier > 0 && len(msg.entries) > 0 {
 			m.earlierAt = len(m.history)

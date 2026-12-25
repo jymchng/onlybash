@@ -75,6 +75,36 @@ narrow, like an agent file. They go before files of the same name, and count wit
 with `-p`. OnlyBash does not start with a definition it cannot read, and names each
 problem; it warns about a field without effect. `color` is ignored.
 
+## A whole conversation as an agent
+
+`onlybash --agent reviewer`, also with `-p` and `--bg`, starts a conversation that runs as
+that agent itself, and `"agent": "reviewer"` in the settings does so for every new one.
+`--agent` wins; `--agent ""` starts without the setting's. A plugin's agent also goes by
+its name without the plugin's, when only one has it. `Explore` and `Plan` work too. The
+header shows `@reviewer`, `/status` the row "Runs as".
+
+- **Instructions.** The body takes the place of the normal system prompt, as with
+  `--system-prompt`, which wins. The instruction files still load.
+- **Limits.** `tools`, `disallowedTools` and `hooks` hold in every turn, after `--resume`
+  and `/clear` too, and bind the subagents it starts. `Agent(worker, scout)` in `tools`
+  lets it start only these. An agent that only reads cannot be let out by another
+  permission mode.
+- **What it begins with.** `model`, `effort` and `permissionMode`, unless an option says
+  otherwise, and you can change them. The mode only goes down: a file cannot take you from
+  `plan` to `auto`.
+- **`initialPrompt`** is sent as the first prompt, before yours.
+- `skills`, `memory` and `mcpServers` work as for a subagent. `maxTurns`, `omitClaudeMd`,
+  `isolation` and `color` have no effect.
+
+A conversation keeps its agent; `--agent` with `--resume` is not used, and OnlyBash says so.
+The file is read for each turn. If it is gone or cannot be read, the turn fails with the
+reason instead of running without the limits. A name that does not exist stops the start
+and lists those that do. A file of the project, and the setting `agent` in the project's
+files, count only in a git repository you [trust](configuration.md).
+
+`--agent` still takes an agent of the server, by id or name. When a file has the name too,
+the file is used and OnlyBash tells you the other's id.
+
 ## Fields
 
 | Field | Effect |
@@ -93,10 +123,11 @@ problem; it warns about a field without effect. `color` is ignored.
 | `memory` | `user`, `project` or `local`: [notes of its own](#notes-of-its-own) |
 | `mcpServers` | names of [MCP servers](skills-and-mcp.md) that are configured and approved: the agent has them also when `tools` does not name them |
 | `color` | `red`, `blue`, `green`, `yellow`, `purple`, `orange`, `pink` or `cyan`: its mark and name in the agent panel |
+| `initialPrompt` | the first prompt of a [conversation that runs as the agent](#a-whole-conversation-as-an-agent); not for a plugin's agent |
 | `background` | accepted, no effect |
 | any other | accepted with a warning |
 
-The body is placed before the normal system prompt (at most 32 KiB). A `tools`,
+For a subagent the body is placed before the normal system prompt (at most 32 KiB). `Agent(a, b)` in its `tools` counts as `Agent`. A `tools`,
 `disallowedTools` or `permissionMode` that cannot be read makes the file
 invalid. A name in `disallowedTools` that no tool has refuses nothing; OnlyBash
 [says so](configuration.md#permissions) with the likely right spelling.

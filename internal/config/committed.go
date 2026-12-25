@@ -153,8 +153,8 @@ func readKnownLayer(path string) (*Settings, error) {
 		}
 	}
 	out := s.narrowed()
-	if s.OutputStyle != "" && TrustedRepository(folderOf(path)) {
-		out.OutputStyle = s.OutputStyle
+	if s.OutputStyle+s.Agent != "" && TrustedRepository(folderOf(path)) {
+		out.OutputStyle, out.Agent = s.OutputStyle, s.Agent
 	}
 	if (s.Language != "" || s.Attribution != nil || s.IncludeCoAuthoredBy != nil) && TrustedRepository(folderOf(path)) {
 		out.Language, out.Attribution, out.IncludeCoAuthoredBy = s.Language, s.Attribution, s.IncludeCoAuthoredBy

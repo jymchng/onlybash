@@ -130,7 +130,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | --- | --- | --- |
 | `onlybash "prompt"`, `-p`, piped text, `-c`, `-r` | same | `-r ID` also from another folder (run) |
 | `--add-dir`, `--append-system-prompt`, `--system-prompt`, `--fork-session`, `--name`, `--session-id`, `--no-session-persistence` | same | `cli_chat.go` |
-| `--agent` | same | an unknown name is refused (run) |
+| `--agent` | partly | an agent file or built-in agent, also an agent of the server; its limits bind its subagents; not used with `--resume`, which keeps the conversation's; not for sessions started from `onlybash agents` ([evidence](../evidence/card-p48/README.md)) |
 | `--agents` | partly | fields without effect in [agent files](agents.md#fields) have none here; also checked with `--resume` |
 | `--append-system-prompt-file`, `--system-prompt-file` | same | `prompt_files.go` |
 | `--append-subagent-system-prompt`, `…-file` | same | `internal/server/run_flags_test.go` |
@@ -308,7 +308,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `language`, `claudeMd`, `claudeMdExcludes` | same | a committed file's excludes do not count (**repository**) |
 | `pluginConfigs` | same | yours and the managed ones ([Options](plugins.md#options), `internal/config/plugin_options_test.go`) |
 | `respectGitignore`, `fileSuggestion`, `companyAnnouncements` | same | `evidence/card-p18-settings`; not from a committed file, except the first |
-| `agent` | missing | `--agent` takes an agent of the server here, not an agent file |
+| `agent` | same | in a project's files only in a repository you trust ([A whole conversation as an agent](agents.md#a-whole-conversation-as-an-agent), `internal/server/main_agent_test.go`) |
 | `plansDirectory` | not for OnlyBash | a plan is an answer, not a file |
 | `defaultShell`, `askUserQuestionTimeout`, `minimumVersion`, `autoUpdatesChannel` | missing | |
 | `bashOutputMaxChars` | same | failed commands included |
@@ -396,7 +396,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `memory` | partly | at most 8 KB, through the tool `auto_memory`; `user` in a repository's file needs its trust |
 | `background` | missing | accepted without an effect: agents are always in the background |
 | `hooks` | partly | after an approval; not from `--agents` ([Hooks](configuration.md#hooks)) |
-| `initialPrompt`, `autoCompactWindow`, `experimental` | missing | named in a warning |
+| `initialPrompt` | same | for `--agent` and the setting `agent`; not with `--input-format stream-json` |
+| `autoCompactWindow`, `experimental` | missing | named in a warning |
 | built-in `Explore` and `Plan` | partly | `bash` runs only commands that read, not every command the conversation may run; they can be written to again; the other built-in agents (`claude`, `statusline-setup`, `claude-code-guide`) are missing ([Built in](agents.md#built-in), `internal/server/explore_plan_test.go`) |
 | effort of a call, a file, `CLAUDE_CODE_SUBAGENT_EFFORT` | same | [Effort](agents.md#effort) |
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |

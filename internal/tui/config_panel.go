@@ -95,7 +95,11 @@ func (m *model) configRows() ([]configRow, error) {
 	onOff("awaySummaryEnabled", "Session recap", is(m.opts.Recap), true, true)
 	onOff("fileSnapshots", "Rewind code (snapshots)", s.FileSnapshots, true, false)
 	add(configRow{key: "permissions.defaultMode", label: "Default permission mode", now: or(perm, "auto"), values: []string{"auto", "default", "acceptEdits", "plan", "dontAsk"}})
-	add(configRow{key: "model", label: "Model", now: or(s.Model, "provider default"), command: "/model"})
+	modelNow := "the provider's default"
+	if s.Model != "" {
+		modelNow = termtext.Printable(s.Model)
+	}
+	add(configRow{key: "model", label: "Model", now: modelNow, command: "/model"})
 	add(configRow{key: "outputStyle", label: "Output style", now: m.styleShown[1], command: "/output-style"})
 	add(configRow{key: "theme", label: "Theme", now: or(s.Theme, "dark"), values: themeValues, here: true})
 	add(configRow{key: "editorMode", label: "Editor mode", now: m.editorMode(), values: []string{"normal", "vim"}, here: true})

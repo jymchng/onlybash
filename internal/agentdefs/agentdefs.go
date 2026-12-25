@@ -138,6 +138,12 @@ type Definition struct {
 	MCPServers []string `json:"mcp_servers,omitempty"`
 	// Memory says where the notes of its own are: user, project or local.
 	Memory string `json:"memory,omitempty"`
+	// Agents are the subagents it may start when it is the main
+	// conversation's agent: Agent(a, b) in tools.
+	Agents []string `json:"agents,omitempty"`
+	// InitialPrompt goes before the first prompt of a conversation that runs
+	// as it.
+	InitialPrompt string `json:"initial_prompt,omitempty"`
 	// OmitClaudeMd leaves out the instruction files.
 	OmitClaudeMd bool   `json:"omit_claude_md,omitempty"`
 	Color        string `json:"color,omitempty"`
@@ -278,6 +284,9 @@ func (r Root) add(set *Set, seen map[string]bool, root *os.Root, file string) {
 		def.Hooks, def.HooksError = nil, ""
 		def.Warnings = append(def.Warnings, "the field \"hooks\" has no effect in a plugin's agent; a plugin has its hooks in hooks/hooks.json")
 	}
+	if r.Scope == ScopePlugin {
+		def.InitialPrompt = "" // as in Claude Code
+	}
 	if r.Expand != nil {
 		def.Prompt = r.Expand.Replace(def.Prompt)
 	}
@@ -329,7 +338,7 @@ func define(name string, meta map[string]string, body string) (def Definition, e
 		return bad(errors.New("description is required"))
 	}
 	if raw, ok := meta["tools"]; ok {
-		if def.Tools, err = parseTools(raw); err != nil {
+		if def.Tools, def.Agents, err = parseTools(raw); err != nil {
 			return bad(err)
 		}
 	}
@@ -394,7 +403,7 @@ func define(name string, meta map[string]string, body string) (def Definition, e
 	for k := range meta {
 		switch k {
 		case "name", "description", "tools", "disallowedTools", "permissionMode", "model", "effort", "isolation", "background", "color",
-			"maxTurns", "skills", "mcpServers", "memory", "omitClaudeMd", "hooks":
+			"maxTurns", "skills", "mcpServers", "memory", "omitClaudeMd", "hooks", "initialPrompt":
 		default:
 			unknown = append(unknown, k)
 		}
@@ -403,6 +412,7 @@ func define(name string, meta map[string]string, body string) (def Definition, e
 	for _, k := range unknown {
 		warn("the field %q has no effect", k)
 	}
+	def.InitialPrompt = strings.TrimSpace(meta["initialPrompt"])
 	def.Prompt = strings.TrimSpace(body)
 	if len(def.Prompt) > maxPromptBytes {
 		def.Prompt = cut(def.Prompt, maxPromptBytes) + "\n… (truncated)"
@@ -545,6 +555,8 @@ func items(field, raw string) ([]string, error) {
 }
 
 var (
+	typesRE = lazyregexp.New(`(?i)^(?:agent|task)\(([^()\n]+)\)$`)
+
 	toolRE = lazyregexp.New(`^[A-Za-z0-9_.-]+\*?$`)
 	ruleRE = lazyregexp.New(`^([A-Za-z0-9_.*-]+)(\([^\n]+\))?$`)
 )
@@ -603,29 +615,35 @@ func appendNew(list []string, more ...string) []string {
 	return list
 }
 
-func parseTools(raw string) ([]string, error) {
+func parseTools(raw string) (out, agents []string, err error) {
 	names, err := items("tools", raw)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []string
+	types := typesRE.FindStringSubmatch
 	all := false
 	for _, n := range names {
 		switch {
 		case n == "*":
 			all = true // everything the parent has
+		case types(n) != nil:
+			more, err := items("tools", types(n)[1])
+			if err != nil {
+				return nil, nil, err
+			}
+			out, agents = appendNew(out, "task"), appendNew(agents, more...)
 		case strings.Contains(n, "("):
-			return nil, errs.Errorf("tools: %q: name whole tools here; put a rule such as Bash(git push *) in disallowedTools", cut(n, 80))
+			return nil, nil, errs.Errorf("tools: %q: name whole tools here; put a rule such as Bash(git push *) in disallowedTools", cut(n, 80))
 		case !toolRE.MatchString(n) || strings.HasSuffix(n, "*") && !strings.HasPrefix(n, "mcp__"):
-			return nil, errs.Errorf("tools: %q is not a tool name", cut(n, 80))
+			return nil, nil, errs.Errorf("tools: %q is not a tool name", cut(n, 80))
 		default:
 			out = appendNew(out, canonical(n)...)
 		}
 	}
 	if all {
-		return nil, nil
+		return nil, agents, nil
 	}
-	return out, nil
+	return out, agents, nil
 }
 
 // deadRule begins the warning about a disallowedTools rule that can never

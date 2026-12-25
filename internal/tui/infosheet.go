@@ -346,6 +346,9 @@ func (m *model) statusTab() []string {
 		{"Skills", fmt.Sprintf("%d · /skills", len(ownSkills(m.skillList)))},
 		{"Setting sources", strings.Join(sources, ", ")},
 	}
+	if o.MainAgent != "" && m.viewedEntry() == nil {
+		rows = append(rows, [2]string{"Runs as", "@" + o.MainAgent})
+	}
 	if g, remote := m.shownGoal(); g != nil {
 		rows = append(rows, [2]string{"Goal", g.cond})
 	} else if remote != nil {

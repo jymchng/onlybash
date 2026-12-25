@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -278,9 +279,7 @@ func TestVimFooterAndSelection(t *testing.T) {
 
 // Switching keeps the draft, and /config is where.
 func TestVimSwitch(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("ONLYBASH_HOME", home)
-	saved := func() string { data, _ := os.ReadFile(filepath.Join(home, "settings.json")); return string(data) }
+	saved := func() string { data, _ := os.ReadFile(config.SettingsPath()); return string(data) }
 	m := vimType(t, vimModel(t, func(o *Options) { o.EditorMode = "normal" }), "one<c-j>two<left>")
 	m.openInfo("Config")
 	if v := stripANSI(m.View()); !strings.Contains(v, "Editor mode:") || !strings.Contains(v, "enter to change") {

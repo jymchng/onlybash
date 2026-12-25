@@ -251,7 +251,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.snapshots = snaps
 	s.closers = append(s.closers, func() error { snaps.Close(); return nil })
 	exec := s.NewExecutor()
-	s.executor = exec
+	s.executor, s.ext.exec = exec, exec
 	// Wire the executor's change notifications into the API hub so
 	// /v1/events/stream subscribers see task/session changes.
 	exec.onChange = func(n api.Notification) { apiSrv.PublishNotification(n) }
