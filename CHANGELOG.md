@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.191] - 2026-12-25
+
+### Fixed
+- `ctrl+r` in the agents hub renames the current session. Before its first message nothing happened, and later the input line kept the old name.
+
 ## [0.8.190] - 2026-12-25
 
 ### Added
