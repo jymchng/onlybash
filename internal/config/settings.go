@@ -78,6 +78,9 @@ type Settings struct {
 	Sandbox *SandboxSettings `json:"sandbox,omitempty"`
 	// WebTools offers web_fetch and web_search (default on).
 	WebTools *bool `json:"webTools,omitempty"`
+	// WebSearch is who answers web_search: "provider" is the model provider's
+	// own search, where its API has one.
+	WebSearch string `json:"webSearch,omitempty"`
 	// LocalModelDetection looks for the model servers on this computer when
 	// /model opens (default on). A project may only turn it off.
 	LocalModelDetection *bool `json:"localModelDetection,omitempty"`
@@ -834,6 +837,7 @@ func (s *Settings) merge(o *Settings) {
 		s.AutoCompactTokens = o.AutoCompactTokens
 	}
 	str(&s.CompactMethod, o.CompactMethod)
+	str(&s.WebSearch, o.WebSearch)
 	str(&s.EffortLevel, o.EffortLevel)
 	for k, v := range o.ModelSettings {
 		if s.ModelSettings == nil {
@@ -1432,8 +1436,8 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 			return
 		}
 		out.Allow = appendNew(out.Allow, p.Allow...)
-		out.Ask = appendNew(out.Ask, p.Ask...)
-		out.Deny = appendNew(out.Deny, p.Deny...)
+		out.Ask = appendNew(out.Ask, CarveOut(p.Ask)...)
+		out.Deny = appendNew(out.Deny, CarveOut(p.Deny)...)
 		out.AdditionalDirectories = appendNew(out.AdditionalDirectories, p.AdditionalDirectories...)
 		if p.DefaultMode != "" {
 			out.DefaultMode = p.DefaultMode
@@ -1462,8 +1466,8 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 		dir := filepath.Join(projectDir, ProjectDir)
 		if use(SourceProject) && !samePath(filepath.Join(dir, SettingsFile), SettingsPath()) {
 			if p := read(filepath.Join(dir, SettingsFile)); p != nil {
-				out.Ask = appendNew(out.Ask, p.Ask...)
-				out.Deny = appendNew(out.Deny, p.Deny...)
+				out.Ask = appendNew(out.Ask, CarveOut(p.Ask)...)
+				out.Deny = appendNew(out.Deny, CarveOut(p.Deny)...)
 			}
 		}
 		if use(SourceLocal) {

@@ -60,7 +60,12 @@ type Usage struct {
 	// CacheWrite counts prompt tokens written to the cache this request
 	// (Anthropic's cache_creation_input_tokens); they bill at a premium.
 	CacheWrite int64 `json:"cache_write_tokens,omitempty"`
+	// WebSearches are the searches the API made for Request.Search.
+	WebSearches int64 `json:"web_searches,omitempty"`
 }
+
+// webSearchUSD is what Anthropic's API takes for a search, next to the tokens.
+const webSearchUSD = 10.0 / 1000
 
 // Total returns the billable token count.
 func (u Usage) Total() int64 { return u.InputTokens + u.OutputTokens }
@@ -81,6 +86,9 @@ type Request struct {
 	// leaves the provider's default. A model with fewer levels gets the
 	// nearest below (TakenEffort).
 	Effort string
+	// Search offers the provider's own web search. Only Anthropic's API is
+	// asked for it.
+	Search *Search
 	// Judge marks a request of auto mode's judge, for Fake.
 	Judge bool
 	// NoThinking asks for a reply without thinking, where the model and the
@@ -88,12 +96,26 @@ type Request struct {
 	NoThinking bool
 }
 
+// Search limits a provider's web search. Allowed and Blocked are domains; the
+// API takes one of the two.
+type Search struct {
+	MaxUses          int
+	Allowed, Blocked []string
+}
+
+// Page is a hit of a provider's web search.
+type Page struct{ Title, URL, Age string }
+
 // Response is a completion response.
 type Response struct {
 	Message    Message `json:"message"`
 	Usage      Usage   `json:"usage"`
 	StopReason string  `json:"stop_reason"`
 	Model      string  `json:"model"`
+	// Found are the pages of a request with Search; SearchError is why a
+	// search of it failed.
+	Found       []Page `json:"-"`
+	SearchError string `json:"-"`
 	// ReasoningOff is how many assistant messages had no reasoning to send
 	// back when that made the provider turn thinking off for this request
 	// (PRD-055); 0 when it did not.
@@ -213,18 +235,23 @@ func UsageCost(u Usage, p Pricing) float64 {
 	return float64(u.InputTokens)/1e6*p.InputPerMTok +
 		float64(u.CacheRead)/1e6*p.CacheReadRate() +
 		float64(u.CacheWrite)/1e6*p.CacheWriteRate() +
-		float64(u.OutputTokens)/1e6*p.OutputPerMTok
+		float64(u.OutputTokens)/1e6*p.OutputPerMTok +
+		float64(u.WebSearches)*webSearchUSD
 }
 
 // NormalizeUsage makes provider usage comparable: when a provider reports the
 // cached count inside the prompt total (OpenAI style), the uncached input is
-// reduced so cached tokens are billed once, at the cache rate.
+// reduced so cached tokens are billed once, at the cache rate. Gateways to
+// Anthropic count the tokens written to the cache in that total as well.
 func NormalizeUsage(u Usage, promptTotalIncludesCache bool) Usage {
 	if !promptTotalIncludesCache {
 		return u
 	}
 	if u.CacheRead > 0 && u.CacheRead <= u.InputTokens {
 		u.InputTokens -= u.CacheRead
+	}
+	if u.CacheWrite > 0 && u.CacheWrite <= u.InputTokens {
+		u.InputTokens -= u.CacheWrite
 	}
 	return u
 }

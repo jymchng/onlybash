@@ -461,7 +461,8 @@ file on the next line; afterwards the transcript says that it was saved, or why
 not. A [dangerous removal](configuration.md#dangerous-removals) has the title
 `Dangerous removal`, says why it is asked and offers only `Yes, this once` and
 `No`. Plan approval (`exit_plan_mode`) uses the same box, titled
-`Plan`, and switches the footer to accept edits or manual. The first ctrl+c on an idle prompt replaces it with
+`Plan`, and switches the footer to accept edits or manual. The agent can turn plan mode on by
+itself before a larger change; when it did so in auto mode, the first answer goes back there. The first ctrl+c on an idle prompt replaces it with
 `ctrl+c again to exit` for two seconds; a second ctrl+c in that time exits.
 As in Claude Code, if the idle prompt holds text, that first ctrl+c also
 clears it (pasted rows too), and `↑` brings the text back from history.
@@ -646,10 +647,10 @@ spend a call on reading it. A line under the prompt says what came of each
 file, also when the conversation is reopened:
 
 ```
-❯ explain @docs/note.txt and @assets/logo.png
+❯ explain @docs/note.txt and @assets/font.woff
 
   ⎿  Read docs/note.txt (12 lines)
-     Not read assets/logo.png (48.2KB, not text)
+     Not read assets/font.woff (48.2KB, not text)
 ```
 
 * A path is relative to the folder of the conversation, absolute, or starts
@@ -664,6 +665,7 @@ file, also when the conversation is reopened:
 * A text file goes along up to 25,000 tokens, counted as 100,000 bytes. A
   longer one, one that is not text, and files that together would take half of
   the room before automatic compaction are named with their size, not cut.
+* A picture, a PDF file and a notebook go along too: see below.
 * A folder gives its names, at most 200, not what is in them.
 * A file mentioned again unchanged is not sent again while it is still in the
   conversation. A changed one is.
@@ -681,6 +683,28 @@ file, also when the conversation is reopened:
 * `ONLYBASH_DISABLE_FILE_MENTIONS=1`, in the shell or in the `env` of your own
   or managed settings, turns it off: the agent then gets the paths only. In a
   project's settings it is ignored.
+
+### Pictures, PDF files and notebooks
+
+The agent opens them with its `view_image` tool, and `@` in a prompt brings them
+along: `@shot.png`, `@paper.pdf`, `@analysis.ipynb`.
+
+| File | What the model gets |
+|---|---|
+| PNG, JPEG, GIF, WebP | the picture |
+| PDF, up to 10 pages | the whole file with the Anthropic API (up to 3,750,000 bytes), else a picture of each page |
+| PDF, more pages | a picture of each page the agent asks for: `pages` is `"3"` or `"1-5"`, at most 20 in a call. `@` only says how many pages there are |
+| `.ipynb` | the cells with their outputs and pictures. If that is too much for one call, the agent asks for some of them: `offset` and `limit` count cells |
+
+* `pdftoppm` draws the pages. It is part of poppler: `apt-get install
+  poppler-utils`, `brew install poppler`, or on Windows a build whose folder is in
+  `PATH`. It runs as the agent's commands do, in the [sandbox](configuration.md#command-sandbox)
+  if that is on, for at most a minute. One that lies in the project is not used.
+  Without it the call says what to install.
+* A PDF file or notebook has at most 100 MB. `Read(…)` rules hold as for any file.
+* To a model that sees no pictures the call says so; the agent can take the
+  text of a PDF file with `pdftotext`. After `/model` to another provider, a PDF
+  file that went whole is opened again page by page.
 
 ## Notifications
 

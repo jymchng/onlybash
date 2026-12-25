@@ -38,6 +38,14 @@ const (
 	PermissionDenied    = "PermissionDenied"
 	InstructionsLoaded  = "InstructionsLoaded"
 	UserPromptExpansion = "UserPromptExpansion"
+	Setup               = "Setup"
+
+	PostToolBatch   = "PostToolBatch"
+	Interrupt       = "Interrupt"
+	PreModelSwitch  = "PreModelSwitch"
+	PostModelSwitch = "PostModelSwitch"
+	TaskCreated     = "TaskCreated"
+	TaskCompleted   = "TaskCompleted"
 	// CwdChanged is known and never happens: see parseHandler.
 	CwdChanged = "CwdChanged"
 )
@@ -47,6 +55,8 @@ var supportedEvents = map[string]bool{
 	PostToolUseFailure: true, Stop: true, SubagentStop: true,
 	SessionStart: true, SessionEnd: true, PreCompact: true, Notification: true, StopFailure: true,
 	SubagentStart: true, PostCompact: true, PermissionDenied: true, InstructionsLoaded: true, UserPromptExpansion: true,
+	PostToolBatch: true, Interrupt: true, PreModelSwitch: true, PostModelSwitch: true, TaskCreated: true, TaskCompleted: true,
+	Setup: true,
 }
 
 // version tells the hooks an older OnlyBash did not run from those it did: an
@@ -76,6 +86,10 @@ func (h Handler) newKind() string {
 // (contentHash): an older approval does not cover them.
 func eventVersion(event string) int {
 	switch {
+	case event == Setup:
+		return 7
+	case event == PostToolBatch || event == Interrupt || event == PreModelSwitch || event == PostModelSwitch || event == TaskCreated || event == TaskCompleted:
+		return 6
 	case event == SubagentStart || event == PostCompact || event == PermissionDenied || event == InstructionsLoaded || event == UserPromptExpansion:
 		return 5
 	case event == StopFailure:
@@ -91,7 +105,7 @@ func eventVersion(event string) int {
 // PreCompact can stop anything.
 func sessionEvent(event string) bool {
 	switch event {
-	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure, SubagentStart, PostCompact, InstructionsLoaded:
+	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure, SubagentStart, PostCompact, InstructionsLoaded, Interrupt, PostModelSwitch, Setup:
 		return true
 	}
 	return false
@@ -99,7 +113,7 @@ func sessionEvent(event string) bool {
 
 // kindEvent reports whether the matcher is tested against Request.Kind.
 func kindEvent(event string) bool {
-	return sessionEvent(event) || event == SubagentStop || event == UserPromptExpansion
+	return sessionEvent(event) || event == SubagentStop || event == UserPromptExpansion || event == PreModelSwitch
 }
 
 func toolEvent(event string) bool {
@@ -113,7 +127,7 @@ func toolEvent(event string) bool {
 // blockingEvent reports whether onFailure applies to the event.
 func blockingEvent(event string) bool {
 	switch event {
-	case PreToolUse, PermissionRequest, UserPromptSubmit, PreCompact, UserPromptExpansion:
+	case PreToolUse, PermissionRequest, UserPromptSubmit, PreCompact, UserPromptExpansion, PreModelSwitch, PostToolBatch, TaskCreated, TaskCompleted:
 		return true
 	}
 	return false
@@ -188,7 +202,7 @@ func (h Handler) timeout() time.Duration {
 	if h.Async {
 		return 600 * time.Second
 	}
-	if h.Event == UserPromptSubmit {
+	if h.Event == UserPromptSubmit || h.Event == PreModelSwitch || h.Event == Interrupt {
 		return 30 * time.Second
 	}
 	if h.Event == SessionEnd {
@@ -318,6 +332,8 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		set(StateUnsupported, "OnlyBash has no %s event", event)
 	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP:
 		set(StateUnsupported, "only \"command\" and \"http\" hooks run, not %q", h.Type)
+	case event == Setup && h.Type == typeHTTP:
+		set(StateUnsupported, "Setup runs only \"command\" hooks")
 	case asyncRewake:
 		set(StateUnsupported, "asyncRewake hooks do not run")
 	case h.Async && h.Type == typeHTTP:
@@ -414,6 +430,7 @@ var claudeNames = map[string][]string{
 	"task":              {"Task", "Agent"},
 	"skill":             {"Skill"},
 	"exit_plan_mode":    {"ExitPlanMode"},
+	"enter_plan_mode":   {"EnterPlanMode"},
 	"ask_user_question": {"AskUserQuestion"},
 	"shell_output":      {"BashOutput"},
 	"kill_shell":        {"KillShell"},

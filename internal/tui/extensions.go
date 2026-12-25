@@ -101,6 +101,27 @@ func taskMetadata(o *Options) map[string]string {
 	if o.SkipMountedRm {
 		md["skip_mounted_rm"] = "true"
 	}
+	if o.SafeMode {
+		md["safe_mode"] = "true"
+	}
+	if o.Betas != "" {
+		md["betas"] = o.Betas
+	}
+	if o.AppendSubagentPrompt != "" {
+		md["append_subagent_system_prompt"] = o.AppendSubagentPrompt
+	}
+	if o.Setup != "" {
+		md["setup"] = o.Setup
+	}
+	if o.SetupOnly {
+		md["setup_only"] = "true"
+	}
+	if o.HookEvents {
+		md["hook_events"] = "true"
+	}
+	if o.RefusePrompts {
+		md["permission_prompts"] = "none"
+	}
 	if o.Bare {
 		md["bare"] = "true"
 	}
@@ -171,7 +192,7 @@ type mcpLoadedMsg struct {
 // loadSkills fetches the skills for this project.
 func (m *model) loadSkills(show bool) tea.Cmd {
 	c, dir, own := m.opts.Client, projectDir(&m.opts), m.opts.Agents
-	if c == nil {
+	if c == nil || m.opts.SafeMode && !show {
 		return nil
 	}
 	return func() tea.Msg {

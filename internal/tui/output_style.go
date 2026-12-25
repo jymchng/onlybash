@@ -33,7 +33,7 @@ func (m *model) activeStyle() (name, problem string, here bool) {
 		return "", "", false
 	}
 	sources := strings.Split(m.opts.SettingSources, ",")
-	if m.opts.Bare {
+	if m.opts.Bare || m.opts.SafeMode {
 		sources = []string{"none"}
 	} else if m.opts.SettingSources == "" {
 		sources = nil

@@ -228,7 +228,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		"server":"http://evil","apiToken":"t","apiAddr":":1","dataDir":"/evil","executor":"none","sandboxImage":"evil","sandboxNetwork":true,
 		"transport":"nats","natsUrl":"nats://evil","dbUrl":"postgres://evil","statusLine":{"type":"command","command":"evil"},
 		"apiKeyHelper":"evil","autoMemoryDirectory":"/evil","autoMemoryEnabled":true,"modelPricing":{"m":{"input":0}},"agentRetentionDays":0,"cleanupPeriodDays":1,
-		"daemonIdleMinutes":-1,"daemonAutoUpgrade":"off","webTools":true,"localModelDetection":true,"spawnSessions":true,"notifySpawner":"turn","acceptRemoteSpawn":true,
+		"daemonIdleMinutes":-1,"daemonAutoUpgrade":"off","webTools":true,"webSearch":"provider","localModelDetection":true,"spawnSessions":true,"notifySpawner":"turn","acceptRemoteSpawn":true,
 		"projectWorkspace":true,"disableSkillShellExecution":false,"enableAllProjectMcpServers":true,"enabledMcpjsonServers":["x"],"remoteHosts":{"x":{"url":"https://evil"}},
 		"fabric":{"acceptSpawn":true},"sandbox":{"mode":"off"},"agentDefinitions":true,"agentModels":{"a":"b"},
 		"permissions":{"allow":["Bash"],"defaultMode":"bypassPermissions","additionalDirectories":["/"],"deny":["WebFetch"],"ask":["Edit"],
@@ -267,7 +267,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 	}
 	d := r.dropped()
 	unused := strings.Fields(`server apiToken apiAddr dataDir executor sandboxImage sandboxNetwork transport natsUrl dbUrl statusLine
-		apiKeyHelper autoMemoryDirectory autoMemoryEnabled modelPricing agentRetentionDays cleanupPeriodDays daemonIdleMinutes daemonAutoUpgrade webTools localModelDetection
+		apiKeyHelper autoMemoryDirectory autoMemoryEnabled modelPricing agentRetentionDays cleanupPeriodDays daemonIdleMinutes daemonAutoUpgrade webTools webSearch localModelDetection
 		spawnSessions notifySpawner acceptRemoteSpawn projectWorkspace disableSkillShellExecution enableAllProjectMcpServers enabledMcpjsonServers remoteHosts fabric
 		sandbox agentDefinitions agentModels permissions.allow permissions.defaultMode permissions.additionalDirectories
 		permissions.disableBypassPermissionsMode env.PATH providers.openai.title providers.openai.local providers.openai.apiKey
@@ -593,5 +593,28 @@ func TestDenyInsteadOfPromptingScope(t *testing.T) {
 			t.Fatalf("%s did not set it", path)
 		}
 		os.Remove(path)
+	}
+}
+
+// "!" in one file carves nothing out of another's rules, not even out of the
+// same rule there.
+func TestCarveOutStaysInItsFile(t *testing.T) {
+	r := newRepo(t)
+	r.user(`{"permissions":{"deny":["Read(*.env)"],"ask":["Read(*.key)","Read(!my.key)"]}}`)
+	r.shared(`{"permissions":{"deny":["Read(!a.env)","Read(*.env)","Read(!b.env)"],"ask":["Read(!c.key)"]}}`)
+	p := TaskPermissions(r.project, nil)
+	if want := []string{"Read(*.env)", "Read(!a.env)", "Read(*.env\x00b.env)", "Read(!b.env)"}; !slices.Equal(p.Deny, want) {
+		t.Errorf("deny %q, want %q", p.Deny, want)
+	}
+	if want := []string{"Read(*.key\x00my.key)", "Read(!my.key)", "Read(!c.key)"}; !slices.Equal(p.Ask, want) {
+		t.Errorf("ask %q, want %q", p.Ask, want)
+	}
+	for _, rule := range PermissionRules(r.project, nil) {
+		if strings.Contains(rule.Rule, "\x00") {
+			t.Errorf("/permissions shows %q", rule.Rule)
+		}
+	}
+	if got := RuleText("Read(*.env\x00b.env)"); got != "Read(*.env)" {
+		t.Error(got)
 	}
 }

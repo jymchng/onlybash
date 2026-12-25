@@ -315,6 +315,7 @@ settings:
   transport
   vimInsertModeRemaps{}
   vimInsertModeRemaps{}.
+  webSearch
   webTools
 usage:
   onlybash — autonomous agent infrastructure

@@ -262,6 +262,7 @@ func (t *turnGates) poke(sessionID string) {
 		go t.srv.executor.wakeTeammate(m)
 		return
 	}
+	t.deliver(sessionID)
 	if t.srv.shells.PendingWake(sessionID) != "" {
 		t.schedule(sessionID, wakeGather)
 	}
@@ -455,7 +456,7 @@ func (t *turnGates) countWake(sessionID string, task *core.Task) {
 }
 
 // wakeDropped are the keys of a client's task that belong to that one turn.
-var wakeDropped = []string{"message_from", "new_session_id", core.MetaDescribe, core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages,
+var wakeDropped = []string{"message_from", "new_session_id", core.MetaDescribe, core.MetaNamedFiles, core.MetaFileMentions, core.MetaPastedImages, setupKey, setupOnlyKey,
 	core.MetaWorkflowRunID, core.MetaWorkflowPhase, core.MetaWorkflowAttempt, metaPhaseModel, metaModeCeiling,
 	metaAMPReplyMachine, metaAMPReplySession, metaAMPReplyAgent, metaAMPCorrelation, metaAMPDelivery}
 

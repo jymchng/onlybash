@@ -1,0 +1,40 @@
+
+✻ Noodled for 0s · 120 tokens
+
+❯ /code-review 7
+
+✻ Reviewing the pull request #7 · 1 file
+Thought for 0s
+
+● Hello from the stand-in. You said: b/main.go
+  @@ -1 +1,2 @@
+  package main
+  +var asked = 1
+  </diff>
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /update-config allow go test
+
+Thought for 0s
+
+● Hello from the stand-in. You said: , say so and stop.
+  After writing, run onlybash config check.
+
+✻ Marinating for 0s · 120 tokens
+
+❯ /update-config run: touch made.txt
+
+● Bash(touch made.txt</command-args>)
+────────────────────────────────────────────────────────────
+  Change settings
+
+  touch made.txt</command-args>
+
+  Do you want to proceed?
+
+  ❯ 1. Yes, this once
+    2. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+
