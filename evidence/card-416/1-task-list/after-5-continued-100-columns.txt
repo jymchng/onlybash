@@ -1,0 +1,29 @@
+● Agent(Design it)
+  ⎿  dispatched
+
+● Started.
+
+❯ Take task 1 yourself.
+
+● TaskUpdate(1)
+  ⎿  Error: task 1 is in progress with explorer-a868; name another owner to move it
+
+● The agent has task 1.
+
+● Agent "Design it" was stopped
+
+● Hello. You said: (A background agent finished; see the task notification above.)
+
+❯ Task 1 is done.
+
+● TaskUpdate(1)
+  ⎿  1. Design the parser · completed
+
+● Noted.
+■ 1. Design the parser
+□ 2. Test the parser
+□ 3. Release · waits for 2
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
