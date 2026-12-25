@@ -511,6 +511,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var runTools []runtime.ExternalTool
 	var about map[string]any
 	var live []*mcp.Live
+	var connected []runtime.MCPServer
 	var again func(context.Context) ([]runtime.ExternalTool, []*mcp.Live)
 	bare, custom := task.Metadata["bare"] == "true", customized(task)
 	if s.ext != nil {
@@ -530,7 +531,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		if task.Metadata[core.MetaReminder] != "" {
 			runSkills = reminderSkills(runSkills)
 		}
-		live = liveServers(servers)
+		live, connected = liveServers(servers), connections(servers)
 		again = func(ctx context.Context) ([]runtime.ExternalTool, []*mcp.Live) {
 			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
 			return tools, liveServers(servers)
@@ -677,6 +678,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		HookModel:         e.hookModel(task, agent, depth),
 		MCP:               live,
 		MCPAgain:          again,
+		MCPServers:        connected,
 		MCPCommands:       s.ext.typedHere(task),
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),

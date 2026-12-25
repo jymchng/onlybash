@@ -202,7 +202,8 @@ GET /v1/mcp?project_dir=/home/me/app
     "state":"failed","error":"HTTP 401 unauthorized: …"}]}
 ```
 
-`tool_loading` is `on-demand` for a server so configured and absent otherwise.
+`tool_loading` is `on-demand` for a server so configured and absent otherwise, also when
+a conversation loads its tools when needed because all are large.
 A connected server has `resources` (`uri`, `name`, `description`, `mimeType`), those a
 person can mention as `@name:uri`, and `prompts` (`name`, `description`, `arguments` with
 `name` and `required`), which run as `/name:prompt`; at most 1,000 of each.
@@ -886,7 +887,7 @@ tokens as the provider billed them (uncached, read from the prompt cache,
 written to it), `output_tokens` its answer and `context_window` the model's window,
 absent when the provider does not say; the TUI's `/usage` sums them into the share read from cache.
 `provider` (the agent's, may be empty), `model` (the one that answered) and
-`effort` (the level asked for, may be empty) say whose cache that is;
+`effort` (the level asked for, may be empty) say whose cache that is; `mcp_on_demand` is `true` when MCP tools were sent by name;
 `effort_refused` is `true` when the provider takes no level for the model.
 
 `context.compacting` (`trigger`, `context_tokens`) says that a summary is being made;

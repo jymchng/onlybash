@@ -39,6 +39,8 @@ type ExternalTool struct {
 	// OnDemand keeps the tool out of the tools array; the model reaches it
 	// through the mcp tool (PRD-068).
 	OnDemand bool
+	// MayDefer leaves OnDemand to ENABLE_TOOL_SEARCH.
+	MayDefer bool
 	// Ambiguous marks a tool whose Schema.Name another tool also has, which
 	// is therefore not offered.
 	Ambiguous bool

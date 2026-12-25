@@ -210,7 +210,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		}
 		tools = append(tools, runtime.ExternalTool{
 			Schema: model.ToolSchema{Name: b.Name, Description: desc + " (MCP server " + b.Server + ")", Parameters: params},
-			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.OnDemand, Ambiguous: b.Ambiguous,
+			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous,
 			Call: func(ctx context.Context, args json.RawMessage) (string, bool, error) {
 				res, err := b.Call(ctx, args)
 				if err != nil {
@@ -294,6 +294,16 @@ func withEnv(entries []mcp.Entry, env map[string]string) []mcp.Entry {
 		all := maps.Clone(env)
 		maps.Copy(all, c.Env)
 		c.Env = all
+	}
+	return out
+}
+
+// connections says of each server of a run whether it is there.
+func connections(list []mcp.Status) (out []runtime.MCPServer) {
+	for i := range list {
+		if s := &list[i]; s.State == mcp.StateConnected || s.State == mcp.StateFailed {
+			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Missing: s.Why})
+		}
 	}
 	return out
 }
