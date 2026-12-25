@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/pullrequest"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -41,6 +42,25 @@ func conversationTasks(tasks []*core.Task, inScope func(string) bool) []*core.Ta
 // before them (PRD-049), and fullTranscript fetches them all. With printing
 // (-p) nobody can pick one.
 func selectConversation(ctx context.Context, c *client.Client, ws string, latest, printing bool, args []string, out io.Writer) (_ *core.Session, _ []map[string]any, earlier int, _ error) {
+	return pickConversation(ctx, c, ws, latest, printing, args, nil, out)
+}
+
+// pullRequestRows keeps the conversations that worked on pr.
+func pullRequestRows(ctx context.Context, c *client.Client, rows []*core.Task, pr *pullrequest.Ref) ([]*core.Task, error) {
+	sessions, err := c.ListSessions(ctx, map[string]string{"slim": "true"})
+	if err != nil {
+		return nil, err
+	}
+	linked := map[string]bool{}
+	for _, s := range sessions {
+		linked[s.ID] = slices.ContainsFunc(s.PullRequests, pr.Names)
+	}
+	return slices.DeleteFunc(rows, func(t *core.Task) bool { return !linked[t.SessionID] }), nil
+}
+
+// pickConversation is selectConversation among those that worked on pr, all of
+// them when it is nil.
+func pickConversation(ctx context.Context, c *client.Client, ws string, latest, printing bool, args []string, pr *pullrequest.Ref, out io.Writer) (_ *core.Session, _ []map[string]any, earlier int, _ error) {
 	var id string
 	if len(args) == 1 && strings.HasPrefix(args[0], "ses_") {
 		id = args[0]
@@ -61,6 +81,11 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 			var tasks []*core.Task
 			tasks, titles, err = c.Conversations(ctx, ws)
 			rows = conversationTasks(tasks, here)
+		}
+		if pr != nil && err == nil {
+			if rows, err = pullRequestRows(ctx, c, rows, pr); err == nil && len(rows) == 0 {
+				return nil, nil, 0, errs.Errorf("no conversation in %s opened or worked on the pull request #%d (one is linked when it runs a command such as gh pr create)", ws, pr.Number)
+			}
 		}
 		if err != nil {
 			return nil, nil, 0, err

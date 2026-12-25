@@ -795,6 +795,8 @@ type footerState struct {
 	BgFocus bool
 	// Vim is vim mode's "-- INSERT --", before the rest.
 	Vim string
+	// PR is the branch's pull request ("PR #446"), PRState its review.
+	PR, PRState string
 }
 
 // agentsLabel renders the peer count with the right plural.
@@ -871,6 +873,9 @@ func footerLine(fs footerState, width int) string {
 	if lipgloss.Width(line) > width-1 && fs.Hint == "" {
 		line = strings.Replace(line, cycleHint, "", 1)
 	}
+	if fs.PR != "" && lipgloss.Width(line) > width-1 {
+		line = strings.TrimSuffix(line, " · "+fs.PR)
+	}
 	return fitWidth(line, width-1)
 }
 
@@ -910,6 +915,9 @@ func footerStatusText(fs footerState) string {
 	parts = append(parts, footerAgents(fs))
 	if fs.Manage || fs.Shells > 0 {
 		parts = append(parts, "↓ to manage")
+	}
+	if fs.PR != "" {
+		parts = append(parts, fs.PR)
 	}
 	return "  " + strings.Join(parts, " · ")
 }
@@ -951,6 +959,11 @@ var footerShellFocus = lipgloss.NewStyle().Reverse(true).Bold(true)
 // footerRest renders the status line after the mode label: dim, with the
 // shell count highlighted while ↓ has focused it.
 func footerRest(st *styles, fs footerState, rest string) string {
+	if before, ok := strings.CutSuffix(rest, " · "+fs.PR); ok && fs.PR != "" {
+		pr := fs.PR
+		fs.PR = ""
+		return footerRest(st, fs, before+" · ") + renderPR(st, pr, fs.PRState)
+	}
 	if fs.BgFocus && fs.Shells > 0 {
 		seg := shellsLabel(fs.Shells, 0)
 		if i := strings.Index(rest, seg); i >= 0 {
