@@ -193,7 +193,7 @@ type mcpLoadedMsg struct {
 
 // loadSkills fetches the skills for this project.
 func (m *model) loadSkills(show bool) tea.Cmd {
-	c, dir, own, session := m.opts.Client, projectDir(&m.opts), m.opts.Agents, m.sessionID
+	c, dir, own, session, plugged := m.opts.Client, projectDir(&m.opts), m.opts.Agents, m.sessionID, m.opts.PluginDirs
 	if c == nil || m.opts.SafeMode && !show {
 		return nil
 	}
@@ -201,7 +201,7 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		list, err := c.ListSkills(ctx, dir, session)
+		list, err := c.ListSkills(ctx, dir, session, plugged...)
 		msg := skillsLoadedMsg{list: list, err: err, show: show}
 		if unseen {
 			if on, _, perr := config.PluginList(dir); perr == nil {
@@ -209,7 +209,7 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 			}
 		}
 		// An older daemon has no such route: no agents to offer then.
-		if defs, derr := c.ListAgentDefinitions(ctx, dir); derr == nil {
+		if defs, derr := c.ListAgentDefinitions(ctx, dir, plugged...); derr == nil {
 			msg.agents = agentdefs.ParseJSON(own).Over(agentdefs.Set{Definitions: defs.Definitions}).Definitions
 		}
 		return msg
@@ -261,7 +261,7 @@ func skillCommands(list []skills.Skill) []slashCommand {
 
 // setCommands puts the skills and the prompts of MCP servers in the / menu.
 func (m *model) setCommands() {
-	m.skillCmds = skillCommands(append(m.pluginDirSkills(), m.skillList...))
+	m.skillCmds = skillCommands(m.skillList)
 	for i := range m.mcpStatus {
 		s := &m.mcpStatus[i]
 		for j := range s.Prompts {

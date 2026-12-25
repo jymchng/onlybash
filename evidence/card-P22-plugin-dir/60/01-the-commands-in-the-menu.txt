@@ -1,0 +1,28 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-1709-gafb09517…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/demo/proj
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+❯ /acme:latest  Says what changed last (plugin)
+  /acme:audit   Reads issues and sorts them by urgency (…
+────────────────────────────────────────────────────────────
+❯ /acme
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
