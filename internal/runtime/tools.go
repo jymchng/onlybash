@@ -96,6 +96,8 @@ type toolResult struct {
 	// refused marks a call that a rule, the person or a hook did not let
 	// run, so no hook hears that it failed.
 	refused bool
+	// found says for the person how much a language server found wrong.
+	found string
 	// instructions are the files added to the result (scoped.go).
 	instructions []string
 }
@@ -343,7 +345,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(e.taskTool(cfg))
 	}
 	if e.offersWorkflows(cfg) {
-		r.register(e.workflowTool(cfg))
+		r.register(e.workflowTool(cfg, ws))
 	}
 	if cfg.Messenger != nil {
 		r.register(sendMessageTool(cfg))
@@ -385,10 +387,10 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	cfg.ExternalTools = agentExternalTools(cfg)
 	for _, x := range cfg.ExternalTools {
 		if !x.OnDemand && !r.has(x.Schema.Name) { // built-ins keep their names
-			r.register(e.externalTool(cfg, x))
+			r.register(e.externalTool(cfg, ws, x))
 		}
 	}
-	e.registerMCP(r, cfg)
+	e.registerMCP(r, cfg, ws)
 	e.registerResources(r, cfg)
 	if schema := taskSchema(cfg); schema != nil {
 		r.register(structuredOutputTool(schema))

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"maps"
 	"os"
@@ -39,6 +40,8 @@ type extensions struct {
 	localProjects bool
 	// indexer finds projects' scoped instruction files (PRD-067).
 	indexer *memory.Indexer
+	// session finds a conversation.
+	session func(ctx context.Context, id string) (*core.Session, error)
 }
 
 func newExtensions(version string, localProjects bool) *extensions {
@@ -82,6 +85,18 @@ func (x *extensions) workflows(projectDir string) ([]saved.Workflow, []error) {
 	}
 	home, _ := os.UserHomeDir()
 	return saved.Discover([]string{config.Home(), filepath.Join(home, ".claude")}, config.ProjectFolders(projectDir))
+}
+
+// saveWorkflowsIn are the project's and the person's folder for a new one.
+func (x *extensions) saveWorkflowsIn(projectDir string) (in [2]string) {
+	if !x.localProjects {
+		return in
+	}
+	in[0] = saved.ProjectFolder(config.ProjectFolders(projectDir))
+	if home, err := os.UserHomeDir(); err == nil {
+		in[1] = filepath.Join(home, ".claude", "workflows")
+	}
+	return in
 }
 
 func (x *extensions) offeredWorkflows(projectDir string, flag *config.Settings) []saved.Workflow {
@@ -151,6 +166,14 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 				res, err := b.Call(ctx, args)
 				if err != nil {
 					return "", false, err
+				}
+				for _, c := range res.Content {
+					if c.Type != "image" {
+						continue
+					}
+					if data, err := base64.StdEncoding.DecodeString(c.Data); err == nil {
+						runtime.ShowPicture(ctx, data)
+					}
 				}
 				return res.Text(), res.IsError, nil
 			},
@@ -242,8 +265,16 @@ func (x *extensions) withPluginDirs(ctx context.Context, dir string, md map[stri
 }
 
 // Skills implements api.Extensions.
-func (x *extensions) Skills(_ context.Context, rawDir string) api.SkillList {
-	found, problems := x.skills(x.projectDir(rawDir), nil)
+func (x *extensions) Skills(ctx context.Context, rawDir, session string) api.SkillList {
+	dir := x.projectDir(rawDir)
+	found, problems := x.skills(dir, nil)
+	if session != "" && x.session != nil {
+		if s, err := x.session(ctx, session); err == nil && len(s.SkillFolders) > 0 {
+			if b := x.skillsBelow(dir, found, nil, s.SkillFolders); b != nil {
+				found, problems = append(found, b.all...), append(problems, b.problems...)
+			}
+		}
+	}
 	out := api.SkillList{Skills: found}
 	if out.Skills == nil {
 		out.Skills = []skills.Skill{}

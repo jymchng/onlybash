@@ -129,6 +129,7 @@ The main ones. [The reference](docs/reference.md#tools) has all of them; MCP ser
 | `enter_worktree`, `exit_worktree` | Work in a git worktree and come back |
 | `web_fetch`, `web_search` | Read a URL, search the web |
 | `skill`, `reminder` | Load a `SKILL.md`; look again later (`/loop`) |
+| `lsp` | Find definitions, references, types and callers, with a plugin's language server |
 
 There is no tool to edit files: the agent changes them with `bash`.
 
@@ -163,6 +164,8 @@ Azure, Ollama, LM Studio, vLLM and more. A local server that runs shows up in
 
 OnlyBash reads Claude Code's skills, commands, subagents and `.mcp.json`.
 [What is the same and what is not](docs/parity.md).
+In a monorepo, the skills and instruction files of a folder count from the first
+command that uses a file there.
 
 ```sh
 onlybash mcp add files npx -y @modelcontextprotocol/server-filesystem .

@@ -1,0 +1,34 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-1603-g54b6dbb8-dirty · stand-in
+/tmp/proj
+
+❯ what is in @screen.png
+
+  ⎿  Read screen.png (image/png, 2576×343, 35.4KB, made smaller; it was 9000×1200, 343.5KB)
+
+Thought for 0s
+
+● I got PNG 2576×343. I was told: made smaller; it was 9000×1200, 343.5KB.
+
+✻ Brewed for 0s · 13 tokens
+
+❯ open screen.png
+
+● View Image(screen.png)
+  ⎿  Viewed image screen.png (image/png, 2576×343, 35.4KB, made smaller; it was 9000×1200, 343.5KB)
+Thought for 0s, read 1 file
+
+● I got PNG 2576×343.
+
+✻ Pondered for 0s · 26 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

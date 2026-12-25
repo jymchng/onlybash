@@ -103,7 +103,7 @@ func TestCrashedTaskPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if calls, err := w.srv.executor.interruptedCalls(ctx, sess, lost.ID); err != nil || len(calls) != 1 {
+	if calls, _, err := w.srv.executor.interruptedCalls(ctx, sess, lost.ID); err != nil || len(calls) != 1 {
 		t.Fatalf("interrupted calls %+v %v", calls, err)
 	}
 	if err := w.srv.executor.Run(ctx, lost.ID); err != nil {

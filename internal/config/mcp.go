@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -147,6 +148,9 @@ func SetMCPServer(scope mcp.Scope, projectDir, name string, cfg *mcp.ServerConfi
 	if cfg != nil {
 		if err := cfg.Validate(); err != nil {
 			return err
+		}
+		if strings.HasPrefix(cfg.Command, "-") {
+			return errs.Errorf("%q is a flag, not a command", cfg.Command)
 		}
 	}
 	value := ""

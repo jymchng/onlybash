@@ -1,0 +1,44 @@
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · opusplan[39m
+[38;5;245m~/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mwhich model [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mYou asked the model claude-opus-5-6
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mand now [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mYou asked the model claude-sonnet-5-6
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/context [49m
+[38;5;245m  ⎿  Context usage[39m
+     [38;5;245m⛁[39m [38;5;37m⛁[39m [38;5;205m⛁[39m ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   opusplan
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   120/167k tokens (0%)[39m
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   The model takes 200k tokens[39m
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [39m
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated tokens by category[39m
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁[39m System prompt: 34 (<0.1%)
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [38;5;37m⛁[39m System tools: 83 (<0.1%)
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [38;5;205m⛁[39m Messages: 1 (<0.1%)
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Free space: 166.9k (99.9%)[39m
+     [38;5;245m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [39m
+     [38;5;245mAuto-compact at 167k tokens · /autocompact to change[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSelect model[0m  [38;5;245mcurrent: standin · opusplan[39m
+  [38;5;205m⌕ [39mopus
+  [1mstandin[0m[38;5;245m (default)[39m  [38;5;245mstandin[39m  [38;5;42m● ready[38;5;245m · 4 models[39m
+  [38;5;205m❯ claude-opus-5-5[39m
+    claude-opus-5-6
+    opus
+  [38;5;205mScope: default for new sessions[38;5;245m · tab to change[39m
+  [38;5;245m↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close[39m
+

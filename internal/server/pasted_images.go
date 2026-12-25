@@ -45,7 +45,7 @@ func takeImage(path, state string) (runtime.ImageRef, error) {
 		return runtime.ImageRef{}, err
 	}
 	defer func() { _ = os.Remove(path) }()
-	if !fi.Mode().IsRegular() || fi.Size() > runtime.MaxImageBytes {
+	if !fi.Mode().IsRegular() || fi.Size() > runtime.MaxPictureBytes {
 		return runtime.ImageRef{}, os.ErrInvalid
 	}
 	data, err := os.ReadFile(path)

@@ -430,6 +430,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if len(files) > 0 {
 		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
+	for i, ref := range cfg.Images {
+		if ref.From != "" {
+			prompt += fmt.Sprintf("\n[Pasted image %d is %s]", i+1, ref)
+		}
+	}
 	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: append(slices.Clip(cfg.Images), pictures...), Timestamp: now(), TaskID: taskID, Style: st.styleMark}
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
@@ -1603,6 +1608,9 @@ func agentModel(cfg *Config) string {
 	if cfg.Agent == nil {
 		return ""
 	}
+	if cfg.PlanModel != "" && effectiveMode(cfg) == core.PermPlan {
+		return cfg.PlanModel
+	}
 	return cfg.Agent.Model
 }
 
@@ -1846,13 +1854,20 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	if out.Data["unsandboxed"] == true {
 		endData["unsandboxed"] = true
 	}
+	if out.found != "" {
+		lines, _ := endData["output"].([]string)
+		endData["output"] = append(lines, out.found)
+	}
 	if comment != "" {
 		endData["comment"] = comment
 	}
-	add := e.scopedInstructions(ctx, cfg, st, call, out)
+	add := e.scopedFor(ctx, cfg, st, call, out)
 	if len(add.notes) > 0 {
 		lines, _ := endData["output"].([]string)
 		endData["output"] = append(lines, add.notes...)
+	}
+	if add.skills != "" {
+		endData["skills"] = true // a client's list of commands changes
 	}
 	e.emit(cfg, "tool.end", endData)
 	more, output := e.postToolUse(ctx, cfg, st, call, out, took)
@@ -1864,8 +1879,11 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	notes = append(notes, more...)
 	if add.text != "" {
 		payload = withField(payload, scopedField, add.text)
-		out.instructions = add.files
 	}
+	if add.skills != "" {
+		payload = withField(payload, skillsField, add.skills)
+	}
+	out.instructions = add.files
 	return out, withHookNotes(payload, notes)
 }
 

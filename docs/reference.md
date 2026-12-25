@@ -155,7 +155,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
 | `--bg`, `--background`; `-n`, `--name` | Start in the background; name the session |
 | `--goal-max`, `--goal-flow` INTENT; `--goal-max-goals FILE`; `--skip-clarify` | Start a goal-max run (above) |
-| `--provider`, `--model` | Choose the provider and model for this conversation |
+| `--provider`, `--model` | Choose the provider and model for this conversation; `opus`, `best`, `opusplan` and the like are [short names](configuration.md#short-names-opus-best-opusplan) |
 | `--permission-mode` | `auto`, `manual` (`default`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` |
 | `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle. It asks only about what an `ask` rule names and before [dangerous removals](configuration.md#dangerous-removals). The command sandbox, if on, stays on |
 | `--allow-dangerously-skip-permissions` | Accepted for Claude Code compatibility; bypass mode is in the cycle by default |
@@ -168,7 +168,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--append-subagent-system-prompt TEXT`, `--append-subagent-system-prompt-file FILE` | With `-p`: add text to the end of every subagent's system prompt, also of those that subagents start, but not of a copy of the conversation. One of the two |
 | `--betas LIST` | With `-p`: beta features for the `anthropic-beta` header, separated by commas, behind those of `ANTHROPIC_BETAS`. Only Anthropic-style APIs get them |
 | `--agents JSON` | Subagents for this conversation: `{"reviewer": {"description": "…", "prompt": "…", "tools": ["Read"]}}`, with the fields of [agent files](agents.md#from-the-command-line); with `-p` also the path of a JSON file |
-| `--autocompact auto\|TOKENS` | Compact this conversation at so many tokens: `200000`, `200k`, `1m`; a number from 100 to 1000 means thousands. `auto` is 400,000. Turns automatic compaction on and saves nothing. The managed settings and the [environment](configuration.md) go before it; `/autocompact` saves for later conversations and does not change this one |
+| `--autocompact auto\|TOKENS` | The window this conversation is compacted in, which starts 33,000 tokens earlier: `200000`, `200k`, `1m`; a number from 100 to 1000 means thousands. `auto` is 400,000. Turns automatic compaction on and saves nothing. The managed settings and the [environment](configuration.md) go before it; `/autocompact` saves for later conversations and does not change this one |
 | `--json-schema SCHEMA` | With `-p`: the result must match this JSON Schema object; the agent delivers it through a `structured_output` tool, JSON output adds `structured_output` |
 | `-d`, `--debug[=FILTER]` | Log every API call (`api`) and streamed event (`events`) to `~/.onlybash/debug/<time>.log`; the path is printed on stderr. `--debug=api` keeps one category, `--debug='!events'` drops one |
 | `--debug-file PATH` | Write the debug log to PATH (turns `--debug` on) |
@@ -345,13 +345,14 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `session_status` | `action` (`status`, `output`, `stop`, `list`, `hosts`), `session_id`, `limit` | Look at or stop a session it started; list the hosts |
 | `reminder` | `action*` (`create`, `list`, `delete`, `next`, `stop`), `prompt`, `in_seconds`, `every_seconds`, `at`, `daily`, `weekly`, `id`, `reason` | Come back to something later while the conversation is open; `/loop` uses it ([tui.md](tui.md#repeating-a-prompt)) |
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
-| `workflow` | `name` or `script`, `args` | Run a [workflow](workflows.md): a script that starts agents. Not offered to subagents |
+| `workflow` | `name`, `script` or `scriptPath`; `args`, `resumeFromRunId` | Run a [workflow](workflows.md): a script that starts agents. Not offered to subagents |
 | `ask_user_question` | `questions*` (1–4, each with `question`, `header`, `options`, `multiSelect`) | Ask the user multiple-choice questions (interactive sessions) |
 | `enter_plan_mode` | none | Turn plan mode on before a larger change; the main agent only |
 | `enter_worktree` | `name` or `path` | Go on in a [git worktree](#worktrees), a new one or one that exists; the main agent only |
 | `exit_worktree` | `action*` (`keep`, `remove`) | Leave it, and keep or remove it |
 | `exit_plan_mode` | `plan*` | Present a plan for approval (plan mode) |
 | `skill` | `name*`, `file`, `args` | Load a skill's instructions or one of its files |
+| `lsp` | `operation*`, `path*`, `line`, `symbol` | Ask a [plugin's language server](plugins.md#language-servers) for definitions, references, types, callers and symbols; only when one is there and you trust the repository |
 | `web_search` | `query*`, `allowed_domains`, `blocked_domains` | Search the web ([web-tools.md](web-tools.md)) |
 | `web_fetch` | `url*`, `prompt*` | Fetch a page and answer a question about it |
 | `finish` | `answer*` | End the run with an answer (guided mode) |
@@ -364,7 +365,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 
 Which tools a run gets depends on the session: `ask_user_question`,
 `enter_plan_mode` and `exit_plan_mode` only when someone is watching, `skill` only when skills
-exist, `finish` only in guided mode, the shell tools only with a shell
+exist or [folders below](skills-and-mcp.md#skills-of-folders-below) may have some, `finish` only in guided mode, the shell tools only with a shell
 registry. The permission mode decides which calls need approval
 ([configuration.md](configuration.md)).
 

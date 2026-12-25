@@ -59,6 +59,10 @@ records the calls itself. Limits:
   crashed one is reported once it is cancelled (`POST /v1/tasks/{id}/cancel`)
   or resumed.
 - A subagent's own calls are not listed; its parent's `task` call is.
+- The `task` tool answers before its subagent is stored. If the daemon was
+  killed in that moment, the next turn is told that the subagent never started.
+  This looks at the crashed runs and the last one before them, and not at
+  teammates.
 - If the log cannot be read, the daemon logs a warning and the turn runs
   without a notice.
 
@@ -271,7 +275,7 @@ a slow or busy machine does not fail them. `-short` skips them.
 | SSE delivery of an appended event | pushed: arrives with every timer at one hour | push, ms | PRD-002 |
 | Git processes that keep a turn's snapshots | 2: one before, one after | 2 (3 until card #357) | start of a turn |
 | Best of five starts: `version`, `-p` with a stand-in model | 2 s, 6 s (`TestStartupCeiling`, e2e) | see below | a start that waits for something |
-| Binary size, linux/amd64 | ≤ 30,000,000 B | 28,962,978 B | PRD-036, PRD-081 |
+| Binary size, linux/amd64 | ≤ 31,000,000 B | 29,532,322 B | PRD-036, PRD-081 |
 
 **Start-up** (card #357: linux/amd64, 9 runs each, a shared machine with a load
 of 9 to 10; the times vary by a factor of two and more, so read them as a size):

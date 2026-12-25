@@ -16,7 +16,8 @@ answers of all agents fill the conversation. Claude Code's saved workflows (`.cl
 
 1. **The engine**: `internal/workflow/script`.
 2. **Running one**: the tool, `/NAME`, approval, budget, the progress view, stopping. For its use see [workflows.md](../workflows.md).
-3. Not there yet: saving, pausing, resuming, plugins, `/deep-research`, the rest of W.
+3. **Going on**: pausing, resuming, saving, restarting an agent.
+4. Not there yet: plugins, `/deep-research`, the rest of W.
 
 ## The language
 
@@ -77,6 +78,20 @@ Another program could take the engine's place, as only the messages (`messages.g
 Each reply of each agent, and of agents that those start, is counted when it arrives: against the limits of the turn that started the
 run (money, tokens, time), also when that turn is over, and against the limit of the session. At the limit the run and its agents stop.
 A model without a known price counts tokens only, as everywhere.
+
+## Going on from a run
+
+A script has no input but its `args` and the answers of its agents, and no clock or random numbers. So the same answers in the same order
+lead to the same calls. A run keeps each answer in the order in which the script got it, with a hash of the call's prompt and options. A new
+run with them gives them out in that order; a call whose hash differs drops all from it on (W). An answer whose call does not come, because
+an agent before it failed and now works again, holds up nothing: when the script waits for something else, the next one goes out.
+
+Script and answers lie in `tool-output/RUN_ID/` of the conversation, at most 64 MB. The agent may read them. Someone who changes them
+can change what the script hears, not what it may do: the script that runs is always the one that was asked about. `scriptPath` reads only
+what the agent may read, and a file outside that folder counts as the repository's: it asks in every mode.
+
+W restarts an agent that is silent for 10 minutes. OnlyBash does not: the model's stream has a watchdog of its own, which repeats the one
+request and not the whole work.
 
 ## Leaving
 

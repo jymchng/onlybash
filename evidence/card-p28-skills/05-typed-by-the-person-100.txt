@@ -1,0 +1,30 @@
+
+❯ run: cat main.go
+
+● Bash(cat main.go)
+  ⎿  package main
+     Skills: go-style
+Thought for 0s, ran 1 shell command
+
+● The tool said:
+  {"duration_ms":24,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"package
+  main\n","timed_out":false,"project_skills":"Skills for files that this call names. The skill tool
+  loads them from now on, like those in its list. Of two for the same work, take the one whose
+  folder has the files:\n- go-style: How Go code is written here. [for files: **/*.go]\n"}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ /apps/web:deploy
+
+Thought for 0s
+
+● Hello from the stand-in. You said: lls/deploy). Its instructions:
+
+  Run make -C apps/web deploy.
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

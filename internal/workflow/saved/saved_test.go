@@ -3,6 +3,7 @@ package saved
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -78,5 +79,53 @@ func TestApprovals(t *testing.T) {
 	}
 	if AutoAllowed() || AllowAuto() != nil || !AutoAllowed() {
 		t.Error("auto mode")
+	}
+}
+
+func TestSaveFollowsNoLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need rights there")
+	}
+	for _, c := range []struct {
+		link    string
+		project bool
+		ok      bool
+	}{{".claude", true, false}, {".claude/workflows", true, false}, {".claude/workflows/w.js", true, false},
+		{".claude/workflows/w.js", false, false}, {".claude", false, true}, {".claude/workflows", false, true}} {
+		dir, elsewhere := t.TempDir(), t.TempDir()
+		link := filepath.Join(dir, c.link)
+		target := elsewhere
+		if strings.HasSuffix(link, ".js") {
+			target = filepath.Join(elsewhere, "x")
+		}
+		if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+		err := Save(filepath.Join(dir, ".claude", "workflows", "w.js"), "x", c.project, true)
+		if (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c, err)
+		}
+		if left, _ := os.ReadDir(elsewhere); !c.ok && len(left) != 0 {
+			t.Errorf("%+v: written through the link", c)
+		}
+	}
+}
+
+func TestProjectFolder(t *testing.T) {
+	top := t.TempDir()
+	mid, low := filepath.Join(top, "a"), filepath.Join(top, "a", "b")
+	folders := []string{low, mid, top}
+	if got := ProjectFolder(folders); got != filepath.Join(top, ".claude", "workflows") {
+		t.Error(got)
+	}
+	want := filepath.Join(mid, ".claude", "workflows")
+	if err := os.MkdirAll(want, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got := ProjectFolder(folders); got != want {
+		t.Error(got)
 	}
 }

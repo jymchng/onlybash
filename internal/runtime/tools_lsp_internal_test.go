@@ -53,6 +53,9 @@ func TestLanguageServerNeedsTrust(t *testing.T) {
 	if started() {
 		t.Error("a server started in a repository that nobody trusts")
 	}
+	if cfg.watchFiles("touch a.x") != nil {
+		t.Error("commands are watched in a repository that nobody trusts")
+	}
 	q, err := config.AskAboutFolder(dir)
 	if err != nil || q == nil || q.Answer(true) != nil {
 		t.Fatal(q, err)
@@ -65,5 +68,14 @@ func TestLanguageServerNeedsTrust(t *testing.T) {
 	if !started() {
 		t.Error("the server does not start in a trusted repository, so this test shows nothing")
 	}
+	cfg.Languages.root = "" // the next run
+	if cfg.watchFiles("touch a.x") == nil || cfg.watchFiles("ls") != nil {
+		t.Error("commands that change files are watched, others are not")
+	}
+	cfg.Workspace = t.TempDir() // as into a worktree
+	if cfg.watchFiles("touch a.x") != nil {
+		t.Error("the watch stays with the old folder")
+	}
+	cfg.Workspace = dir
 	try("b.y", "no language server is installed")
 }

@@ -81,7 +81,7 @@ func TestClipboardPicture(t *testing.T) {
 		"text beside it":       {fakeClipboard("linux", "xclip", x11, m{"TARGETS": "UTF8_STRING\nimage/png\n", "-t image/png": pic}), noPicture},
 		"empty":                {fakeClipboard("linux", "xclip", x11, nil), noPicture},
 		"another format":       {fakeClipboard("linux", "wl-paste", wayland, m{"--list-types": "image/tiff\n"}), "The picture in the clipboard is image/tiff; PNG"},
-		"too large":            {fakeClipboard("linux", "xclip", x11, m{"TARGETS": "image/png\n", "-t image/png": strings.Repeat("x", runtime.MaxImageBytes+1)}), "larger than 3750000 bytes"},
+		"too large":            {fakeClipboard("linux", "xclip", x11, m{"TARGETS": "image/png\n", "-t image/png": strings.Repeat("x", runtime.MaxPictureBytes+1)}), "larger than 33554432 bytes"},
 		"no tool, wayland":     {fakeClipboard("linux", "dnf", wayland, nil), "needs wl-clipboard: sudo dnf install wl-clipboard"},
 		"no tool, x11":         {fakeClipboard("linux", "apt-get", x11, nil), "needs xclip: sudo apt install xclip"},
 		"no desktop":           {fakeClipboard("linux", "", nil, nil), "no desktop"},
@@ -248,7 +248,7 @@ func TestPasteWithoutPicture(t *testing.T) {
 	if m = pressPaste(t, m, withPicture([]byte("BM not a PNG")), ""); !strings.Contains(m.toast, "not a PNG, JPEG, GIF or WebP") {
 		t.Errorf("notice %q", m.toast)
 	}
-	if m = pressPaste(t, m, withPicture(testPNG(t, 8001)), ""); !strings.Contains(m.toast, "8001×1") || m.input.Value() != "some text" {
+	if m = pressPaste(t, m, withPicture([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\xea\x60\x00\x00\xea\x60")), ""); !strings.Contains(m.toast, "60000×60000") || m.input.Value() != "some text" {
 		t.Errorf("notice %q", m.toast)
 	}
 	m.width, m.height, m.toast = 60, 30, ""

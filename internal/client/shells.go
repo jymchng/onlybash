@@ -54,6 +54,18 @@ type WorkflowRun struct {
 	CostUSD float64         `json:"cost_usd,omitempty"`
 	Result  string          `json:"result,omitempty"`
 	Error   string          `json:"error,omitempty"`
+	// Paused, Resumable and ResumedAs, the shell of the run that went on from
+	// this one, are for p; SaveTo, the files that s offers, comes with one run.
+	Paused    bool        `json:"paused,omitempty"`
+	Resumable bool        `json:"resumable,omitempty"`
+	ResumedAs string      `json:"resumed_as,omitempty"`
+	SaveTo    *SavePlaces `json:"save_to,omitempty"`
+}
+
+// SavePlaces are a project's file, "" without a project, and the person's own.
+type SavePlaces struct {
+	Project string `json:"project,omitempty"`
+	User    string `json:"user,omitempty"`
 }
 
 type WorkflowPhase struct {
@@ -74,6 +86,9 @@ type WorkflowAgent struct {
 	EndedAt   *time.Time `json:"ended_at,omitempty"`
 	Prompt    string     `json:"prompt,omitempty"`
 	Result    string     `json:"result,omitempty"`
+	// Saved: its answer is from the run before. Tries: how often it began.
+	Saved bool `json:"saved,omitempty"`
+	Tries int  `json:"tries,omitempty"`
 }
 
 // Title is the description, else the command.
@@ -119,6 +134,37 @@ func (c *Client) GetShellFrom(ctx context.Context, id string, offset int64) (*Sh
 // KillShell stops a shell.
 func (c *Client) KillShell(ctx context.Context, id string) error {
 	return c.do(ctx, "POST", "/v1/shells/"+url.PathEscape(id)+"/kill", nil, nil)
+}
+
+// PauseRun ends a workflow's run so that it can go on later, and ResumeRun
+// starts one that goes on from it.
+func (c *Client) PauseRun(ctx context.Context, id string) error {
+	return c.do(ctx, "POST", "/v1/shells/"+url.PathEscape(id)+"/pause", nil, nil)
+}
+
+func (c *Client) ResumeRun(ctx context.Context, id string) (*Shell, error) {
+	var out Shell
+	if err := c.do(ctx, "POST", "/v1/shells/"+url.PathEscape(id)+"/resume", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RestartRunAgent has a running agent of a workflow begin again.
+func (c *Client) RestartRunAgent(ctx context.Context, id string, agent int) error {
+	return c.do(ctx, "POST", "/v1/shells/"+url.PathEscape(id)+"/agents/"+strconv.Itoa(agent)+"/restart", nil, nil)
+}
+
+// SaveRun keeps the script of a run as a workflow of the project, or else of
+// the person, and returns the file. exists: another workflow is in it, and
+// nothing was saved.
+func (c *Client) SaveRun(ctx context.Context, id string, project, overwrite bool) (path string, exists bool, err error) {
+	var out struct {
+		Path   string `json:"path"`
+		Exists bool   `json:"exists"`
+	}
+	err = c.do(ctx, "POST", "/v1/shells/"+url.PathEscape(id)+"/save", map[string]bool{"project": project, "overwrite": overwrite}, &out)
+	return out.Path, out.Exists, err
 }
 
 // BackgroundTask moves the shells a task's turn is waiting on to the

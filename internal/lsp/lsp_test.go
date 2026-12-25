@@ -38,8 +38,22 @@ func serve(in io.Reader, out io.Writer) {
 		defer mu.Unlock()
 		fmt.Fprintf(out, "Content-Length: %d\r\n\r\n%s", len(data), data)
 	}
+	judge := func(uri string) {}
 	var read atomic.Bool
 	docs, setting, events, busy := map[string]string{}, "none", 0, 1
+	judge = func(uri string) { // a line with "bad" is an error, one with "so-so" a warning
+		list := []any{}
+		for i, line := range strings.Split(docs[uri], "\n") {
+			for word, severity := range map[string]int{"bad": 1, "so-so": 2, "hint": 4} {
+				if strings.Contains(line, word) {
+					list = append(list, map[string]any{"message": "no: " + line, "severity": severity, "range": map[string]any{"start": map[string]any{"line": i}}})
+				}
+			}
+		}
+		if !strings.Contains(docs[uri], "silent") {
+			send(map[string]any{"method": "textDocument/publishDiagnostics", "params": map[string]any{"uri": uri, "diagnostics": list}})
+		}
+	}
 	for {
 		size := 0
 		for {
@@ -87,6 +101,7 @@ func serve(in io.Reader, out io.Writer) {
 			send(map[string]any{"id": "c1", "method": "workspace/configuration", "params": map[string]any{"items": []any{map[string]any{"section": "a.b"}}}})
 		case "textDocument/didOpen":
 			docs[uri] = m.Params.TextDocument.Text
+			judge(uri)
 			if events == 0 { // it reads the project for a moment
 				at := func(kind string) {
 					send(map[string]any{"method": "$/progress", "params": map[string]any{"token": 1, "value": map[string]any{"kind": kind}}})
@@ -100,6 +115,7 @@ func serve(in io.Reader, out io.Writer) {
 			}
 		case "textDocument/didChange":
 			docs[uri] = m.Params.Content[0].Text
+			judge(uri)
 		case "workspace/didChangeWatchedFiles":
 			events += len(m.Params.Changes)
 		case "textDocument/hover":
@@ -278,4 +294,55 @@ func TestURI(t *testing.T) {
 	if got := fromURI(toURI(path)); got != path {
 		t.Errorf("%q, want %q (%s)", got, path, toURI(path))
 	}
+}
+
+func TestWatch(t *testing.T) {
+	root := t.TempDir()
+	at := time.Now().Add(-time.Hour)
+	write := func(name, text string) {
+		t.Helper()
+		path := filepath.Join(root, name)
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		at = at.Add(time.Second) // a coarse clock would hide a change
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := &Manager{Env: os.Environ}
+	defer m.Close()
+	w := &Watch{Manager: m, Servers: []*Server{server(t, "")}, Root: root, Limit: 10 * time.Second,
+		Hidden: func(path string) bool { return filepath.Base(path) == "secret.x" }}
+	write("old.x", "bad old\n")
+	w.Begin()
+	check := func(what, want string, issues, files int) {
+		t.Helper()
+		if r := w.Check(context.Background()); r.Text != want || r.Issues != issues || r.Files != files {
+			t.Errorf("%s: %+v, want %q", what, r, want)
+		}
+	}
+	check("nothing changed", "", 0, 0)
+	write("a.x", "so-so one\nbad two\nhint\n")
+	write("other.y", "bad\n")
+	write("secret.x", "bad\n")
+	check("a new file", "a.x:2: error: no: bad two\na.x:1: warning: no: so-so one", 2, 1)
+	write("a.x", "\nso-so one\nbad two\nbad three\n")
+	check("known ones moved", "a.x:4: error: no: bad three", 1, 1)
+	write("a.x", "fine\n")
+	check("mended", "", 0, 0)
+	write("a.x", "bad two\n")
+	check("broken again", "a.x:1: error: no: bad two", 1, 1)
+	write("a.x", strings.Repeat("bad\n", 3)+"bad 1\nbad 2\nbad 3\nbad 4\nbad 5\nbad 6\nbad 7\nbad 8\nbad 9\n")
+	if r := w.Check(context.Background()); r.Issues != 12 || !strings.HasSuffix(r.Text, "a.x: … and 2 more") {
+		t.Errorf("many: %+v", r)
+	}
+
+	// A server that says nothing in time is asked again the next time.
+	w.Limit = 300 * time.Millisecond
+	write("late.x", "silent bad\n")
+	check("silent", "", 0, 0)
+	w.Limit = 10 * time.Second
+	write("late.x", "bad late\n")
+	check("later", "late.x:1: error: no: bad late", 1, 1)
 }
