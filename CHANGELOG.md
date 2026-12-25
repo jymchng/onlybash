@@ -11,6 +11,25 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.188] - 2026-12-25
+
+### Security
+- The sign-in page that an MCP server names is opened only when it is an `http` or `https` address (card #P49)
+
+### Added
+- **Start as one of your agent files** (card #P48): `onlybash --agent reviewer`, or `"agent": "reviewer"` in the settings, gives the whole conversation that file's instructions, tools, rules, hooks, model, effort, mode and `initialPrompt`. The conversation keeps it after `--resume`; `/status` and the header name it. A project's own file or setting counts only in a repository you trust. `Agent(a, b)` in `tools` names the only subagents it may start.
+- When the sign-in to an MCP server has ended and it refuses a call, the conversation in your terminal asks whether to sign in again; after your yes the browser opens and the call goes out once more ([Signing in with OAuth](docs/skills-and-mcp.md#signing-in-with-oauth)) (card #P49)
+- **Worktrees that link folders or hold only some** (card #P47): `worktree.symlinkDirectories`, such as `["node_modules"]`, links ignored folders of your checkout into every new worktree, so that a subagent's tests run without installing again; removing the worktree leaves them alone. `worktree.sparsePaths` checks out only the folders it names. From a repository's own settings both count only when you trust it.
+
+### Changed
+- **`/diff` is a panel.** It lists the changed files with their added and removed lines; Enter opens one. `ctrl+x b` compares with the last commit, with where the branch left the default branch, or with the files as the conversation found them, and is remembered for each repository. Tab shows what one turn changed, by commands too. `←`/`→` go to the other repositories, tests and generated files fold into one line, and `ask` puts a file's changes into your prompt.
+- The program is about 0.2 MB smaller again, without a change in what it does.
+
+### Fixed
+- **A hook that writes `HOME` or another protected variable to `CLAUDE_ENV_FILE` is told so by name.** It was left out without a word.
+- When your ChatGPT sign-in could no longer be renewed, OnlyBash said only `token endpoint: HTTP 401`. It now says that the session expired and names the command that signs you in again: `onlybash auth login codex`. A sign-in that fails names the reason the server gives. (card #chatgpt-errors)
+- `/status` and `onlybash doctor` could show the login of before for a moment, mostly on Windows, when another terminal or the daemon had just changed it. (card #chatgpt-errors)
+
 ## [0.8.187] - 2026-12-25
 
 ### Security
