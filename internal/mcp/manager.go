@@ -177,7 +177,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 			defer wg.Done()
 			c, key, err := m.connect(ctx, e, dir)
 			if err != nil {
-				statuses[i].State, statuses[i].Error = StateFailed, e.hide(err.Error())
+				statuses[i].State, statuses[i].Error = StateFailed, plainText(e.hide(err.Error()))
 				return
 			}
 			c.mu.Lock()
@@ -215,7 +215,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 						res, err := client.CallTool(ctx, t.Name, args)
 						live.lost(ctx, err)
 						if err != nil && len(e.Secrets) > 0 { // it can name the address
-							err = shownError{err, e.hide(err.Error())}
+							err = shownError{err, plainText(e.hide(err.Error()))}
 						}
 						return res, err
 					},

@@ -232,7 +232,7 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%s (%s scope)\n  %s\n", e.Name, e.Scope, cfg)
 		for _, s := range st {
 			if s.Name == name {
-				fmt.Fprintf(stdout, "  Status: %s\n", mcp.PlainText(describeState(s)))
+				fmt.Fprintf(stdout, "  Status: %s\n", describeState(s))
 				if note := mcp.UnpinnedNote(s.Unpinned); note != "" {
 					fmt.Fprintf(stdout, "  Warning: %s\n", note)
 				}

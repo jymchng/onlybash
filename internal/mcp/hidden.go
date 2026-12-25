@@ -22,7 +22,7 @@ var (
 
 // Hidden is c for a person to look at, without its credentials.
 func (c ServerConfig) Hidden() ServerConfig {
-	c.URL = PlainText(c.URL)
+	c.URL = plainText(c.URL)
 	c.Args = slices.Clone(c.Args)
 	next := false // the value of a flag such as --api-key
 	for i, a := range c.Args {
@@ -34,13 +34,13 @@ func (c ServerConfig) Hidden() ServerConfig {
 		case is && credentialRE.MatchString(name) && !strings.ContainsAny(name, "/ "):
 			c.Args[i] = name + "=" + secretText(value)
 		default:
-			c.Args[i] = PlainText(a)
+			c.Args[i] = plainText(a)
 		}
 		next = flag && !is && credentialRE.MatchString(a)
 	}
 	c.Env, c.Headers = maps.Clone(c.Env), maps.Clone(c.Headers)
 	for k, v := range c.Env {
-		if c.Env[k] = PlainText(v); credentialRE.MatchString(k) {
+		if c.Env[k] = plainText(v); credentialRE.MatchString(k) {
 			c.Env[k] = secretText(v)
 		}
 	}
@@ -73,9 +73,9 @@ func secretText(s string) string {
 	return hiddenValue
 }
 
-// PlainText is any other text about a server, without a login in an address or what looks
+// plainText is any other text about a server, without a login in an address or what looks
 // like a key.
-func PlainText(s string) string {
+func plainText(s string) string {
 	if secretWordRE.MatchString(s) {
 		return hiddenValue
 	}
