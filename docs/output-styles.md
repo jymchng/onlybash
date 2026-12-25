@@ -72,4 +72,4 @@ Styles apply to the main conversation. Subagents and the phases of goal-max have
 instructions of their own. `--system-prompt` replaces the style with the rest of
 the prompt; with `--bare` only managed settings and `--settings` choose one. A
 server on another computer uses its own settings, and one that is not the per-user
-daemon has no styles. Styles in plugins are not supported yet.
+daemon has no styles. Styles of a [plugin](plugins.md) that is on are in the list as `plugin:name`.

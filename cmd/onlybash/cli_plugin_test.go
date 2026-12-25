@@ -126,3 +126,55 @@ func TestDisableSaysHooksGoOn(t *testing.T) {
 		t.Fatal(s, hooked())
 	}
 }
+
+func TestPluginConfigureCLI(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "none.json"))
+	wd := t.TempDir()
+	for p, b := range map[string]string{
+		"app/.claude-plugin/plugin.json": `{"name":"app","dependencies":["lib"],"userConfig":{
+			"port":{"type":"number","title":"Port","description":"Where it listens","required":true},
+			"token":{"type":"string","title":"Token","description":"d","sensitive":true}}}`,
+		"app/.mcp.json":                   `{"mcpServers":{"srv":{"command":"run-me","args":["${user_config.port}"],"env":{"T":"${user_config.token}"}}}}`,
+		"lib/commands/go.md":              "Go",
+		".claude-plugin/marketplace.json": `{"name":"team","owner":{"name":"x"},"plugins":[{"name":"app","source":"./app"},{"name":"lib","source":"./lib"}]}`,
+	} {
+		full := filepath.Join(wd, p)
+		_ = os.MkdirAll(filepath.Dir(full), 0o755)
+		if err := os.WriteFile(full, []byte(b), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all := ""
+	do := func(person bool, in string, args ...string) (int, string) {
+		var out bytes.Buffer
+		c := pluginCLI{wd: wd, in: strings.NewReader(in), interactive: person, out: &out, err: &out}
+		code := c.run(context.Background(), args)
+		all += out.String()
+		return code, out.String()
+	}
+	_, _ = do(false, "", "marketplace", "add", "./")
+	code, out := do(true, "y\nmany\n8080\ns3cret\n", "install", "app@team")
+	if code != exitOK || strings.Count(out, "[y/N]") != 1 || !strings.Contains(out, "want a number") || !strings.Contains(out, "Installed app@team, lib@team") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	if _, out = do(false, "", "configure", "app"); !strings.Contains(out, "8080") || !strings.Contains(out, "set, not shown") {
+		t.Fatal(out)
+	}
+	if code, out = do(false, `{"port":9090,"token":null}`, "configure", "app", "--values-stdin"); code != exitOK {
+		t.Fatal(out)
+	}
+	if _, out = do(false, "", "list"); !strings.Contains(out, "option port: 9090") || !strings.Contains(out, "option token: not set") {
+		t.Fatal(out)
+	}
+	if code, out = do(false, `{"port":"s3cret"}`, "configure", "app", "--values-stdin"); code != exitError || !strings.Contains(out, "want a number") {
+		t.Fatal(code, out)
+	}
+	_, _ = do(false, "", "disable", "lib")
+	if _, out = do(false, "", "list"); !strings.Contains(out, "it needs lib@team, which is not on") {
+		t.Fatal(out)
+	}
+	if strings.Contains(all, "s3cret") {
+		t.Fatalf("a secret was printed:\n%s", all)
+	}
+}

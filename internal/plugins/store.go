@@ -22,6 +22,7 @@ import (
 //	marketplaces/<name>.json             each marketplace's list, as fetched
 //	cache/<marketplace>/<name>/<hash>/   approved copies
 //	data/<id>/                           ${CLAUDE_PLUGIN_DATA}
+//	options.json                         sensitive option values (0600)
 //	staging/                             fetched, not approved yet
 type Store struct {
 	Root string
@@ -29,7 +30,7 @@ type Store struct {
 
 // HookVersion counts the times OnlyBash learned to run more hooks
 // (internal/hooks, Handler.version).
-const HookVersion = 10
+const HookVersion = 11
 
 // Record is one approved plugin.
 type Record struct {
@@ -120,6 +121,24 @@ func (s Store) State() (*State, error) {
 
 // update changes installed.json under a lock file, atomically.
 func (s Store) update(ctx context.Context, edit func(*State) error) error {
+	return s.locked(ctx, func() error {
+		st, err := s.State()
+		if err != nil {
+			return err
+		}
+		if err := edit(st); err != nil {
+			return err
+		}
+		data, err := json.MarshalIndent(st, "", " ")
+		if err != nil {
+			return err
+		}
+		return disk.Replace(s.statePath(), append(data, '\n'), 0o600)
+	})
+}
+
+// locked runs edit while no other process changes the store's files.
+func (s Store) locked(ctx context.Context, edit func() error) error {
 	if err := os.MkdirAll(s.Root, 0o700); err != nil {
 		return err
 	}
@@ -149,18 +168,7 @@ func (s Store) update(ctx context.Context, edit func(*State) error) error {
 		}
 	}
 	defer os.Remove(lock)
-	st, err := s.State()
-	if err != nil {
-		return err
-	}
-	if err := edit(st); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(st, "", " ")
-	if err != nil {
-		return err
-	}
-	return disk.Replace(s.statePath(), append(data, '\n'), 0o600)
+	return edit()
 }
 
 // tree is the approved file list over the installed copy.
@@ -182,7 +190,7 @@ func (s Store) tree(r Record) (*Tree, error) {
 
 // Load reads an approved plugin after checking every file against what was
 // approved. A changed file withholds the whole plugin.
-func (s Store) Load(id string, r Record, projectDir string) (*Plugin, error) {
+func (s Store) Load(id string, r Record, projectDir string, values Values) (*Plugin, error) {
 	t, err := s.tree(r)
 	if err == nil {
 		err = t.verify()
@@ -190,7 +198,7 @@ func (s Store) Load(id string, r Record, projectDir string) (*Plugin, error) {
 	if err != nil {
 		return nil, errs.Errorf("plugin %s is not loaded: %w since you approved it; reinstall it with: onlybash plugin update %s", id, err, id)
 	}
-	return load(t, loadOptions{id: id, data: DataDir(s.Root, id), projectDir: projectDir, entry: r.Entry, unseen: !r.Helpers})
+	return load(t, loadOptions{id: id, data: DataDir(s.Root, id), projectDir: projectDir, entry: r.Entry, unseen: !r.Helpers, values: values})
 }
 
 // Staged is a fetched plugin waiting for a person's decision.
