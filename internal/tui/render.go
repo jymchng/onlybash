@@ -537,7 +537,7 @@ var previewKeys = map[string][]string{
 	"task_create":    {"subject"},
 	"task_get":       {"task_id"},
 	"task_update":    {"task_id"},
-	"reminder":       {"action"},
+	"reminder":       {"command"},
 }
 
 // previewOneLine collapses a multi-line value to its first line.

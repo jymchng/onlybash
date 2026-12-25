@@ -233,7 +233,7 @@ func TestOwnSkillReplacesTheReview(t *testing.T) {
 	}
 	list := skills.WithBundled(nil, map[string]string{"code-review": skills.ModeOff})
 	for _, s := range list {
-		if s.Enabled() != (s.Name == skills.SecurityReview) || s.ListedToModel() {
+		if s.Enabled() != (s.Name == skills.SecurityReview || s.Name == skills.Loop) || s.ListedToModel() {
 			t.Errorf("%s: enabled %v, listed %v", s.Name, s.Enabled(), s.ListedToModel())
 		}
 	}
