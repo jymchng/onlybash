@@ -91,7 +91,7 @@ Cards and the names P11 to P24 are explained under
 | `/rename` | same | |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
 | `/resume`, `/continue` | partly | with the picker; no archive |
-| `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; no "summarize from here"; P14 |
+| `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; the prompts are a numbered list (`/rewind n`), not one to walk with the arrows |
 | `/run`, `/verify`, `/run-skill-generator` | missing | P19 |
 | `/sandbox` | partly | the three modes, kept for the project but in your own folder, and only stricter than the settings (`internal/config/sandbox_choice.go`); a missing sandbox is named in the panel, not on a Dependencies tab; no Overrides and Config tabs |
 | `/schedule` | on purpose | prompts on this machine, not in Anthropic's cloud (PRD-063) |
@@ -356,7 +356,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
 | with the conversation (`/subtask`) | partly | the model does not start one by itself ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
-| agent teams | partly | off by default, too; a shared task list, but no named teammates that stay (card 416), no split panes, no plan approval by the lead |
+| agent teams | partly | off by default, too; shared task list, teammates that stay, messages by name; missing are split panes, plan approval by the lead and the hooks `TeammateIdle`, `TaskCreated`, `TaskCompleted` |
 
 ## Skills and commands
 
@@ -456,7 +456,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P11 | options and parts of plugins |
 | P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
-| P14 | summarise from a point in `/rewind` |
 | P16 | status line fields, themes, screen settings |
 | P17 | PDF files and notebooks |
 | P18 | small flags, settings and memory files |

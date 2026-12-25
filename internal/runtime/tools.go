@@ -39,6 +39,8 @@ type DelegationOptions struct {
 	// project), "none" (it works in the parent's folder), or "" (the
 	// server's default: a worktree when the project is a git repository).
 	Isolation string
+	// Teammate is the name of a subagent that stays (card #416).
+	Teammate string
 	// ToolCallID is the parent's tool call that spawned the child, so
 	// subagent.* events can be tied to the call's row in a client.
 	ToolCallID string

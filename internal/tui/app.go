@@ -307,6 +307,7 @@ type model struct {
 	transcript    *transcriptView // ctrl+o
 	todos         []todoItem      // the agent's todo list (todo.updated), drawn above the composer
 	teamList      bool            // todos is the list shared with the agents (team_tasks.go)
+	idleOpen      bool            // the panel shows every idle teammate
 	commandStart  time.Time
 	agents        int       // live session count for the footer badge
 	remoteAgents  int       // of those, sessions on other hosts
@@ -1869,6 +1870,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case rewoundMsg:
 		m.rewindPanel, m.toast = nil, ""
+		m.countSummary(&msg)
 		switch {
 		case msg.err != nil:
 			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
@@ -1896,10 +1898,13 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.restoredIn = msg.target.session
 			}
 			note := firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored.")
-			if msg.prompt == "" { // a summary or a notice, which nobody typed
+			if msg.prompt == "" && msg.summary == nil { // a summary or a notice, which nobody typed
 				note = strings.Replace(note, "this prompt; it is back in the input", "that message", 1)
 			}
 			m.sessionReply(msg.command, note, false)
+			if msg.keepInput {
+				return m, nil
+			}
 			m.input.SetValue(msg.prompt)
 			m.notePaste("restored: " + withoutRead(msg.prompt, msg.files)) // it may be a message from elsewhere
 			m.input.CursorEnd()
