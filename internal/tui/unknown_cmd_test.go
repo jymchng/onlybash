@@ -240,3 +240,25 @@ func compareNames(t *testing.T, aName string, a []string, bName string, b []stri
 		}
 	}
 }
+
+// The commands of a --plugin-dir folder are asked for with the folder.
+func TestPluginDirCommandIsKnown(t *testing.T) {
+	var asked atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		list := []skills.Skill{}
+		if dirs := r.URL.Query()["plugin_dir"]; r.URL.Path == "/v1/skills" && strings.Join(dirs, " ") == "/a/demo /b/two" {
+			list = append(list, skills.Skill{Name: "demo:go", Description: "goes", Plugin: "demo", UserInvocable: true})
+		} else if r.URL.Path == "/v1/agent-definitions" {
+			asked.Store(strings.Join(dirs, " "))
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"skills": list})
+	}))
+	t.Cleanup(srv.Close)
+	o := plainOpts()
+	o.Client, o.PluginDirs = client.New(srv.URL), []string{"/a/demo", "/b/two"}
+	m := newModel(o)
+	m = runCmds(t, m, m.loadSkills(false))
+	if _, _, ok := m.slashLine("/demo:go"); !ok || asked.Load() != "/a/demo /b/two" {
+		t.Errorf("command known: %v; agents asked for with %q", ok, asked.Load())
+	}
+}

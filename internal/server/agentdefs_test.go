@@ -410,7 +410,7 @@ func TestDefinitionSwitches(t *testing.T) {
 	if count() != 1 {
 		t.Fatal("not found")
 	}
-	if l := h.srv.ext.AgentDefinitions(context.Background(), h.project); len(l.Definitions) != 1 || l.Definitions[0].Path == "" {
+	if l := h.srv.ext.AgentDefinitions(context.Background(), h.project, nil); len(l.Definitions) != 1 || l.Definitions[0].Path == "" {
 		t.Errorf("API: %+v", l)
 	}
 	// A child in a worktree sees the settings folder's files.

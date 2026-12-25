@@ -130,7 +130,27 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 	}
 	run.Async, run.InUse, run.Session = &e.asyncHooks, &e.usedSkills, owner
 	run.Show = showHooks(task)
+	run.Rewake = func(event, text string) {
+		_, printed, _ := strings.Cut(text, "\n")
+		e.srv.shells.NotifyWake(owner, text, core.SessionNotice("hook", event, "", printed))
+		ctx := context.WithoutCancel(ctx)
+		data := map[string]any{"kind": "hook", "name": event, "summary": firstLine(printed, 200), "delivery": "queued"}
+		if !sessionBusy(ctx, e.srv.Store, owner) && e.srv.turns.WakeHeld(ctx, owner) {
+			data["held"] = true
+		}
+		e.recordEvent(ctx, task, session, core.Event{Type: "session.notice_delivered", Data: data})
+	}
 	return run, use, nil
+}
+
+// hookModel finds the model a prompt hook names, as for an agent file: one of
+// the conversation's provider that the settings allow.
+func (e *Executor) hookModel(task *core.Task, agent *core.Agent, depth int) func(context.Context, string) (string, string) {
+	d := e.delegatorFor(task, depth)
+	return func(ctx context.Context, name string) (id, problem string) {
+		id, _, problem = d.definitionModel(ctx, &agentdefs.Definition{Model: name}, agent.Model, agent.Provider)
+		return id, problem
+	}
 }
 
 // conversation is the session of the conversation that a task works for.

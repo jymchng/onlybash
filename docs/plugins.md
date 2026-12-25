@@ -144,7 +144,7 @@ file, and nothing in it says who wrote it, so the command also records your answ
 in `~/.onlybash/plugins/installed.json`. A plugin allowed for one project only
 follows that project's settings, hooks included.
 
-A plugin approved by an OnlyBash that did not run HTTP or async hooks yet keeps its
+A plugin approved by an OnlyBash that did not run a type of hook yet keeps its
 other hooks. For those, `onlybash plugin update NAME` shows the plugin again and asks.
 
 Hooks of a `--plugin-dir` folder do not run, because nothing pins their content.

@@ -168,8 +168,8 @@ compactions and `web_fetch` answers included.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. |
-| `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
+| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. `&plugin_dir=FOLDER` (repeatable) adds the plugins of `--plugin-dir`, for the per-user daemon only. |
+| `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`, `&plugin_dir=` as above): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`); connects each startable server. |
 | `POST` | `/v1/mcp/{server}/reconnect` | The same after connecting again to that server; `all`: to those not connected. |
 | `GET` | `/v1/hooks` | Command hooks configured for a folder and what was decided about them (`?project_dir=`). Read-only: approving is done on the daemon's machine with `onlybash hooks approve` or `/hooks`. |
@@ -229,7 +229,9 @@ skill's hook after its first success. `pending` counts the hooks waiting
 for a decision. A plugin's hooks have `"scope":"plugin"` and its id in `plugin`;
 they are decided with the plugin. An http hook (`"type":"http"`) has `url`,
 `header_names` (never the values) and `allowed_env_vars`; `"async":true` is a
-command nobody waits for. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
+command nobody waits for, and `"async_rewake":true` one that tells the agent when it ends with
+exit code 2. `"type":"mcp_tool"` has `server`, `tool` and `input`, `"type":"prompt"` has `prompt`,
+`model` and `continue_on_block`. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
 and `problem` says why. A shared server runs no hooks and lists none.
 
 ## Sessions
@@ -1457,7 +1459,8 @@ spawner's running task (else the task that spawned it) records
 `session.notice_delivered` (`session_id`, `name`, `task_id`, `outcome`,
 `delivery`: `queued|turn`, `summary`; `held: true` when the spawner is idle
 and no turn starts for the notice; `kind: "message"` and no `outcome` for a
-message from a session on another machine). The change stream says so with
+message from a session on another machine; `kind: "hook"`, with the hook's event as
+`name`, for an `asyncRewake` hook that found a problem). The change stream says so with
 `session.notice` (`session_id`, `task_id`, `seq` of that event), so a terminal
 shows it when no turn runs. Queued notices live in the daemon's
 memory: a restart before the spawner reads them loses them.

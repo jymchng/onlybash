@@ -9,6 +9,7 @@ package server
 // nothing is run again.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -69,7 +70,10 @@ func (e *Executor) noteInterrupted(ctx context.Context, s *core.Session, current
 	calls, agents, err := e.interruptedCalls(ctx, s, current)
 	if err != nil {
 		e.srv.Logger.Warn("look for interrupted tool calls", "session_id", s.ID, "err", err)
-		return
+	}
+	cut, err := e.interruptedAgents(ctx, s, current)
+	if err != nil {
+		e.srv.Logger.Warn("look for interrupted subagents", "session_id", s.ID, "err", err)
 	}
 	for len(calls) > 0 {
 		n := 1
@@ -79,9 +83,114 @@ func (e *Executor) noteInterrupted(ctx context.Context, s *core.Session, current
 		e.srv.shells.Notify(s.ID, lostNotice(calls[:n]))
 		calls = calls[n:]
 	}
+	for _, a := range cut {
+		if a.task.SessionID == "" { // stored, and no further
+			if !slices.ContainsFunc(agents, a.is) {
+				e.srv.shells.AgentLost(s.ID, a.Description, a.AgentID)
+			}
+			continue
+		}
+		agents = slices.DeleteFunc(agents, a.is) // the event of its start was not written in time
+		e.srv.shells.AgentInterrupted(s.ID, a.Description, a.AgentID, a.Name, a.task.SessionID, a.task.ID)
+		if e.srv.teamsOn() {
+			if _, err := e.srv.teamTasks.Of(s.ID).Release(cmp.Or(a.Name, a.handle)); err != nil {
+				e.srv.Logger.Warn("give back an interrupted agent's tasks", "task_id", a.task.ID, "err", err)
+			}
+		}
+	}
 	for _, a := range agents {
 		e.srv.shells.AgentLost(s.ID, a.Description, a.AgentID)
 	}
+}
+
+// cutAgent is a background agent whose turn ended with the daemon.
+type cutAgent struct {
+	lostAgent // Name is a teammate's
+	id        string
+	handle    string // on the team's list
+	task      *core.Task
+}
+
+func (a cutAgent) is(l lostAgent) bool {
+	return l.Description == a.Description && (l.AgentID == a.AgentID || l.AgentID == a.id)
+}
+
+// maxCutRuns bounds the turns of a conversation whose agents are looked at.
+const maxCutRuns = 200
+
+// interruptedAgents lists the background agents of the session that a stop of the
+// daemon cut short, a kill or a restart, oldest first, and that the model was not
+// told of. It was told in the first run after the stop, if that ended by itself, or
+// if the transcript has the notice. Agents of a workflow are the workflow's to tell.
+func (e *Executor) interruptedAgents(ctx context.Context, s *core.Session, current string) (out []cutAgent, err error) {
+	st := e.srv.Store
+	runs, err := st.ListTasks(ctx, store.TaskFilter{SessionID: s.ID, Descending: true, Limit: maxCutRuns})
+	if err != nil {
+		return nil, errs.Errorf("list session tasks: %w", err)
+	}
+	for _, run := range runs {
+		kids, err := st.ListTasks(ctx, store.TaskFilter{ParentTaskID: run.ID})
+		if err != nil {
+			return nil, errs.Errorf("list subagents of %s: %w", run.ID, err)
+		}
+		for _, k := range kids {
+			md := k.Metadata
+			if !store.Interrupted(k) || md["background"] != "true" || md[scriptKey] != "" || k.FinishedAt == nil || k.SessionID == s.ID {
+				continue
+			}
+			if k.SessionID != "" { // someone may have gone on with it
+				last, err := st.ListTasks(ctx, store.TaskFilter{SessionID: k.SessionID, Descending: true, Limit: 1})
+				if err != nil {
+					return nil, errs.Errorf("list tasks of %s: %w", k.SessionID, err)
+				}
+				if len(last) > 0 && last[0].ID != k.ID {
+					continue
+				}
+			}
+			a := cutAgent{task: k, id: k.AgentID, lostAgent: lostAgent{AgentID: k.AgentID, Description: md["description"], Name: md[teammateKey]}}
+			if ag, err := st.GetAgent(ctx, k.AgentID); err == nil {
+				a.AgentID, a.handle = ag.Name, agentHandle(ag, k.SessionID)
+			}
+			if md[forkKey] != "" {
+				a.AgentID = forkName
+			}
+			out = append(out, a)
+		}
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	var told time.Time // the start of the newest run that ended by itself
+	for _, run := range runs {
+		if run.ID == current || !run.State.Terminal() {
+			continue
+		}
+		events, err := st.ListEvents(ctx, run.ID, 0, 0)
+		if err != nil {
+			return nil, errs.Errorf("list events of %s: %w", run.ID, err)
+		}
+		if runEnded(events) {
+			told = run.CreatedAt
+			break
+		}
+	}
+	ws, err := e.workspace(s)
+	if err != nil {
+		return nil, err
+	}
+	tr, err := e.srv.transcripts.Open(filepath.Join(ws, "memory", "transcript.json"))
+	if err != nil {
+		return nil, err
+	}
+	entries := tr.Entries()
+	out = slices.DeleteFunc(out, func(a cutAgent) bool {
+		return told.After(*a.task.FinishedAt) || slices.ContainsFunc(entries, func(en runtime.TranscriptEntry) bool {
+			// A panic ends one turn and not the daemon: it was told with its error.
+			return en.Role == "user" && (strings.Contains(en.Content, "(task "+a.task.ID+")") || strings.Contains(en.Content, a.task.Error))
+		})
+	})
+	slices.SortStableFunc(out, func(a, b cutAgent) int { return a.task.CreatedAt.Compare(b.task.CreatedAt) })
+	return out, nil
 }
 
 // interruptedCalls lists the tool calls of this session's crashed runs that

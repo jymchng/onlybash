@@ -44,11 +44,13 @@ type HookList struct {
 // Extensions serves the skills and MCP servers a run would get for a
 // project directory ("" = none; honoured only where the server allows it).
 type Extensions interface {
-	Skills(ctx context.Context, projectDir, session string) SkillList
+	// pluginDirs are the --plugin-dir folders of a conversation, honoured like
+	// projectDir.
+	Skills(ctx context.Context, projectDir, session string, pluginDirs []string) SkillList
 	// MCP connects again first to the server called reconnect, or for "all"
 	// to those that are not connected.
 	MCP(ctx context.Context, projectDir, reconnect string) MCPList
-	AgentDefinitions(ctx context.Context, projectDir string) AgentDefinitionList
+	AgentDefinitions(ctx context.Context, projectDir string, pluginDirs []string) AgentDefinitionList
 	Hooks(ctx context.Context, projectDir string) HookList
 }
 
@@ -60,14 +62,15 @@ func (s *Server) mountExtensionRoutes(r chi.Router) {
 		out := SkillList{Skills: []skills.Skill{}}
 		if s.extensions != nil {
 			q := r.URL.Query()
-			out = s.extensions.Skills(r.Context(), q.Get("project_dir"), q.Get("session_id"))
+			out = s.extensions.Skills(r.Context(), q.Get("project_dir"), q.Get("session_id"), q["plugin_dir"])
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
 	r.Get("/agent-definitions", func(w http.ResponseWriter, r *http.Request) {
 		out := AgentDefinitionList{Definitions: []agentdefs.Definition{}}
 		if s.extensions != nil {
-			out = s.extensions.AgentDefinitions(r.Context(), r.URL.Query().Get("project_dir"))
+			q := r.URL.Query()
+			out = s.extensions.AgentDefinitions(r.Context(), q.Get("project_dir"), q["plugin_dir"])
 		}
 		writeJSON(w, http.StatusOK, out)
 	})

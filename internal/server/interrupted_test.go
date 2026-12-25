@@ -584,6 +584,166 @@ func TestLostSubagentIsReported(t *testing.T) {
 	}
 }
 
+// atWork is a model whose agents go on until they are killed, once they have
+// touched a file in dir. The conversation sends one, or ("later") writes to a
+// teammate that was idle, and its own turn ends.
+func atWork(dir, run string) *fnProvider {
+	arg := `{"agent_id":"scout","input":"look","description":"Look around"`
+	if run != "agent" {
+		arg += `,"name":"ann"`
+	}
+	call := func(id, name, args string) (*model.Response, error) {
+		return &model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{{ID: id, Name: name, Arguments: args}}}}, nil
+	}
+	work := func() (*model.Response, error) {
+		return call("w1", "bash", `{"command":"touch '`+filepath.Join(dir, "began")+`'; exec sleep 20"}`)
+	}
+	return &fnProvider{fn: func(_ context.Context, req model.Request) (*model.Response, error) {
+		switch last := lastMessage(req); {
+		case strings.HasSuffix(last, "send a scout"):
+			return call("c1", "task", arg+"}")
+		case strings.HasSuffix(last, "send him on"):
+			return call("c2", "send_message", `{"to":"ann","message":"dig deeper"}`)
+		case strings.Contains(last, "dig deeper"):
+			return work()
+		case last == "look" && run != "later":
+			return work()
+		}
+		return say("fine")
+	}}
+}
+
+func leadTurn(t *testing.T, srv *Server, id, input string) {
+	t.Helper()
+	execution := core.DefaultExecutionConfig()
+	execution.PermissionMode = core.PermBypass
+	if err := srv.Store.CreateTask(context.Background(), &core.Task{ID: id, AgentID: "agt_test", SessionID: crashSession, State: core.TaskAccepted,
+		Input: input, Execution: execution, Metadata: map[string]string{InteractiveKey: "true"}, CreatedAt: core.Now(), Version: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.executor.Run(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if k := waitTask(t, srv, id); k.State != core.TaskCompleted {
+		t.Fatal(id, k.State, k.Error)
+	}
+}
+
+// TestInterruptedAgentHelper is the daemon that TestInterruptedAgentIsReported stops.
+func TestInterruptedAgentHelper(t *testing.T) {
+	dir, run := os.Getenv("OB_TEST_CUT_DIR"), os.Getenv("OB_TEST_CUT_RUN")
+	if dir == "" {
+		t.Skip("helper process of TestInterruptedAgentIsReported")
+	}
+	srv := crashServer(t, dir, atWork(dir, run), nil)
+	srv.ext.localProjects = true // as in a person's daemon
+	crashSeed(t, srv)
+	leadTurn(t, srv, "tsk_sent", "send a scout")
+	if run == "later" {
+		eventually(t, "ann is idle", func() bool {
+			m := srv.teams.members(crashSession)
+			return len(m) == 1 && m[0].State == "idle"
+		})
+		leadTurn(t, srv, "tsk_on", "send him on")
+	}
+	eventually(t, "the agent works", func() bool { return fileExists(filepath.Join(dir, "began")) })
+	for i := range 3 { // the conversation goes on meanwhile
+		leadTurn(t, srv, fmt.Sprint("tsk_more", i), "and you?")
+	}
+	if err := srv.Store.(*store.Memory).Save(); err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("OB_TEST_CUT_STOP") == "restart" {
+		if err := srv.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ready"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(30 * time.Second) // the parent kills this process long before
+}
+
+// A daemon that stops while an agent works, turns after it was sent: the
+// conversation hears of it once, and can have it go on where it was.
+func TestInterruptedAgentIsReported(t *testing.T) {
+	for _, c := range []struct{ run, stop, want string }{
+		{"agent", "kill", `Background agent "Look around" (scout) failed: the daemon stopped while it was at work`},
+		{"agent", "restart", `Background agent "Look around" (scout) failed: the daemon stopped while it was at work`},
+		{"teammate", "kill", `Teammate "ann" failed: the daemon stopped while it was at work`},
+		{"later", "kill", `Teammate "ann" failed: the daemon stopped while it was at work`},
+	} {
+		t.Run(c.run+"_"+c.stop, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv("HOME", dir)
+			t.Setenv("ONLYBASH_HOME", filepath.Join(dir, ".onlybash"))
+			t.Setenv("ONLYBASH_EXPERIMENTAL_AGENT_TEAMS", "1")
+			exe, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(exe, "-test.run=^TestInterruptedAgentHelper$")
+			cmd.Env = append(os.Environ(), "OB_TEST_CUT_DIR="+dir, "OB_TEST_CUT_RUN="+c.run, "OB_TEST_CUT_STOP="+c.stop)
+			var out bytes.Buffer
+			cmd.Stdout, cmd.Stderr = &out, &out
+			cmd.WaitDelay = time.Second
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			exited := make(chan struct{})
+			go func() { _ = cmd.Wait(); close(exited) }()
+			t.Cleanup(func() { _ = cmd.Process.Kill(); <-exited })
+			eventually(t, "the agent at work", func() bool {
+				select {
+				case <-exited:
+					t.Fatalf("helper ended early:\n%s", out.String())
+				default:
+				}
+				return fileExists(filepath.Join(dir, "ready"))
+			})
+			if err := cmd.Process.Kill(); err != nil {
+				t.Fatal(err)
+			}
+			<-exited
+
+			p := answers(1)
+			srv := crashServer(t, dir, p, nil)
+			got := crashTurn(t, srv, p, "tsk_next")
+			var to string
+			tasks, _ := srv.Store.ListTasks(context.Background(), store.TaskFilter{})
+			for _, k := range tasks {
+				if k.ParentTaskID != "" {
+					to = k.SessionID
+				}
+			}
+			wantIn(t, got, c.want, `send_message to="`+to+`"`, "\n\ncontinue")
+			if n := strings.Count(got, "<task-notification>"); n != 1 {
+				t.Fatalf("%d notices:\n%s", n, got)
+			}
+			if err := srv.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			// Told once; and the way on that it named works.
+			p = model.NewFake([]model.FakeTurn{
+				{ToolCalls: []model.ToolCall{{ID: "m1", Name: "send_message", Arguments: `{"to":"` + to + `","message":"go on please"}`}}},
+				{Text: "ok"}, {Text: "ok"}, {Text: "ok"}})
+			srv = crashServer(t, dir, p, nil)
+			if got := crashTurn(t, srv, p, "tsk_later"); strings.Contains(got, "daemon stopped") {
+				t.Fatalf("told again:\n%s", got)
+			}
+			eventually(t, "it goes on with what it knew", func() bool {
+				for _, req := range p.Requests() {
+					if strings.Contains(lastMessage(req), "go on please") && strings.Contains(fmt.Sprint(req.Messages), "look") {
+						return true
+					}
+				}
+				return false
+			})
+		})
+	}
+}
+
 // The same when the transcript was not saved in time: the notice about the lost
 // calls says it. One that began is told as before.
 func TestLostSubagentOfUnsavedTranscript(t *testing.T) {

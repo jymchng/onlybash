@@ -161,6 +161,11 @@ type Config struct {
 	Languages *Languages
 	// ExternalTools are offered beside the built-in tools (MCP servers').
 	ExternalTools []ExternalTool
+	// HookTools are the ones an mcp_tool hook may call, also where AgentTools
+	// keeps them from the agent. HookModel is the model that a prompt hook's
+	// name means, or why it cannot be asked.
+	HookTools []ExternalTool
+	HookModel func(ctx context.Context, name string) (id, problem string)
 	// MCP are the connected MCP servers, for their resources and prompts.
 	// MCPCommands lets the prompt be a server's command: a person typed it.
 	MCP         []*mcp.Live

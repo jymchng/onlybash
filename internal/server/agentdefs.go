@@ -96,8 +96,8 @@ func (x *extensions) agentDefs(dir, sources string, flag *config.Settings, extra
 }
 
 // AgentDefinitions implements api.Extensions.
-func (x *extensions) AgentDefinitions(_ context.Context, rawDir string) api.AgentDefinitionList {
-	set := x.agentDefs(rawDir, "", nil, x.pluginAgents(rawDir, "")...)
+func (x *extensions) AgentDefinitions(_ context.Context, rawDir string, pluginDirs []string) api.AgentDefinitionList {
+	set := x.agentDefs(rawDir, "", nil, x.pluginAgents(rawDir, strings.Join(pluginDirs, "\n"))...)
 	out := api.AgentDefinitionList{Definitions: set.Definitions}
 	if out.Definitions == nil {
 		out.Definitions = []agentdefs.Definition{}
