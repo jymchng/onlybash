@@ -77,12 +77,17 @@ func (h Handler) version() int {
 	if h.Type == typeHTTP || h.Async {
 		v = max(v, 4)
 	}
+	if h.usesOption() {
+		v = max(v, 11)
+	}
 	return v
 }
 
 // newKind names what version is about.
 func (h Handler) newKind() string {
 	switch {
+	case h.usesOption():
+		return "plugin option"
 	case h.Shell != "" && eventVersion(h.Event) < 9:
 		return "PowerShell"
 	case eventVersion(h.Event) > 4:
