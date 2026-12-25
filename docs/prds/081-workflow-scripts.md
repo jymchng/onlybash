@@ -52,6 +52,11 @@ sessions along.
 - **Its end:** with the run's context (turn, session or daemon), by killing its process group. If the daemon dies, the engine's
   input ends, and it does too.
 - At most 4 scripts at once in a daemon.
+- **On Linux it gives up its rights** once it has read its start, for good and in all its threads: Landlock without an exception takes
+  every file (and TCP from kernel 6.7 on), and a seccomp filter refuses every system call that Go's runtime and two pipes do not need,
+  so no file, program, socket or signal to another process. A hole in goja is then no way to the person's files. Where the kernel lacks
+  one of the two, the engine goes on without it and the daemon's log says so once. **macOS and Windows have no such step yet**:
+  there the engine has the person's rights, and only goja keeps a script from them.
 
 Another program could take the engine's place, as only the messages (`messages.go`) tie the two together.
 

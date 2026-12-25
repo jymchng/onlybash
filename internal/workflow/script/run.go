@@ -62,7 +62,10 @@ type Runner struct {
 // MaxEngines is how many scripts run at once in this process.
 const MaxEngines = 4
 
-var engines atomic.Int32
+var (
+	engines    atomic.Int32
+	unconfined sync.Once
+)
 
 // ErrBusy: MaxEngines scripts run already.
 var ErrBusy = errs.Errorf("%d workflows run already; wait for one to end, or stop one", MaxEngines)
@@ -181,6 +184,11 @@ func (r *run) do(src string, args json.RawMessage) (json.RawMessage, error) {
 	last := time.AfterFunc(2*time.Second, func() { end("") })
 	werr := cmd.Wait()
 	last.Stop()
+	if _, missing, ok := strings.Cut(stderr.String(), Unconfined); ok {
+		unconfined.Do(func() {
+			slog.Warn("workflow scripts keep the rights of this user: the kernel cannot take them away", "missing", strings.TrimSpace(missing))
+		})
+	}
 	r.mu.Lock()
 	r.gone = true
 	why = firstNonEmpty(why, r.why)
