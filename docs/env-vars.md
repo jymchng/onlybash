@@ -85,8 +85,8 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_DISABLE_1M_CONTEXT` | `CLAUDE_CODE_DISABLE_1M_CONTEXT` | count a model's context window as 200,000 tokens at most, so that compaction starts before that |
 | `ONLYBASH_DISABLE_FILE_CHECKPOINTING` | `CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING` | take no file snapshots, so /rewind restores the conversation only (settings fileSnapshots) |
 | `ONLYBASH_DISABLE_AUTO_MEMORY` | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | disable loading and saving learned project notes |
-| `BASH_DEFAULT_TIMEOUT_MS` | same name | bash timeout when the model gives none (default 120000) |
-| `BASH_MAX_TIMEOUT_MS` | same name | longest bash timeout the model may ask for |
+| `BASH_DEFAULT_TIMEOUT_MS` | same name | bash timeout when the model gives none (default 120000); above 1800000 also the time limit of background commands in runs that nobody attends |
+| `BASH_MAX_TIMEOUT_MS` | same name | longest bash timeout the model may ask for; above 7200000 also the longest time limit of background commands in runs that nobody attends |
 | `BASH_MAX_OUTPUT_LENGTH` | same name | characters of bash output kept |
 | `ONLYBASH_SHELL` | `CLAUDE_CODE_SHELL` | shell that runs bash commands (default /bin/sh; Git Bash on Windows) |
 | `ONLYBASH_SHELL_PREFIX` | `CLAUDE_CODE_SHELL_PREFIX` | wrapper command each bash command is passed to, for auditing |
@@ -94,7 +94,8 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | in bypass mode, remove the home folder, the disk or the working folder without asking (only from the environment onlybash is started in, never a settings file) |
 | `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | do not ask before removing a mounted drive or a folder at its top (only from the environment onlybash is started in, never a settings file) |
 | `ONLYBASH_IN_COMMAND` | (OnlyBash's own) | set by OnlyBash for the agent's commands: an onlybash started there takes no hooks and env from --settings |
-| `ONLYBASH_DISABLE_BACKGROUND_TASKS` | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | bash never runs in the background, nor does an MCP call |
+| `ONLYBASH_DISABLE_BACKGROUND_TASKS` | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | bash never runs in the background, nor does an MCP call; a command is stopped at its timeout |
+| `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS` | `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` | a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout) |
 | `ONLYBASH_MCP_AUTO_BACKGROUND_MS` | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
 | `ONLYBASH_DISABLE_WEB_FETCH` | `CLAUDE_CODE_DISABLE_WEB_FETCH` | no web_fetch tool |
 | `ONLYBASH_DISABLE_WORKFLOWS` | `CLAUDE_CODE_DISABLE_WORKFLOWS` | no workflow scripts (settings disableWorkflows) |
@@ -102,6 +103,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_WEBFETCH_CACHE_TTL_MS` | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | how long a fetched page is reused, in ms (default 900000) |
 | `MCP_TIMEOUT` | same name | MCP server startup timeout in ms (default 30000) |
 | `MCP_TOOL_TIMEOUT` | same name | MCP tool call timeout in ms |
+| `ENABLE_TOOL_SEARCH` | same name | when only the names of MCP tools are sent until one is used: `true` always, `false` never, `auto` (default) or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `MCP_PROTOCOL_NEGOTIATION` | same name | legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer |
 | `MCP_SDK_GENERATION` | same name | v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay) |
 | `MAX_MCP_OUTPUT_TOKENS` | same name | MCP tool output cap in tokens (default 25000) |
@@ -218,9 +220,9 @@ OnlyBash does with it.
 | `API_FORCE_IDLE_TIMEOUT` | — streaming watchdogs of Claude Code's client (see API_TIMEOUT_MS) |
 | `API_TIMEOUT_MS` | ✅ read as is: timeout of one model request in ms (default 300000) |
 | `AWS_BEARER_TOKEN_BEDROCK` | — Amazon Bedrock hosting is not offered |
-| `BASH_DEFAULT_TIMEOUT_MS` | ✅ read as is: bash timeout when the model gives none (default 120000) |
+| `BASH_DEFAULT_TIMEOUT_MS` | ✅ read as is: bash timeout when the model gives none (default 120000); above 1800000 also the time limit of background commands in runs that nobody attends |
 | `BASH_MAX_OUTPUT_LENGTH` | ✅ read as is: characters of bash output kept |
-| `BASH_MAX_TIMEOUT_MS` | ✅ read as is: longest bash timeout the model may ask for |
+| `BASH_MAX_TIMEOUT_MS` | ✅ read as is: longest bash timeout the model may ask for; above 7200000 also the longest time limit of background commands in runs that nobody attends |
 | `BETA_TRACING_ENDPOINT` | — OnlyBash has no OpenTelemetry export |
 | `CCR_FORCE_BUNDLE` | — Claude Code internals |
 | `CLAUDECODE` | — set by Claude Code for its own commands |
@@ -246,6 +248,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ARTIFACT_PUBLISH_EDITS` | — no claude.ai artifacts |
 | `CLAUDE_CODE_ATTRIBUTION_HEADER` | — OnlyBash adds no attribution headers |
 | `CLAUDE_CODE_ATTRIBUTION_PROJECT` | — OnlyBash adds no attribution headers |
+| `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` | ✅ `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS`: a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout) |
 | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | ✅ `ONLYBASH_AUTO_COMPACT_WINDOW`: context window compaction works against, in tokens (400k, 1m …) |
 | `CLAUDE_CODE_AUTO_CONNECT_IDE` | — no IDE integration |
 | `CLAUDE_CODE_AUTO_MODE_MODEL` | ✅ `ONLYBASH_AUTO_MODE_MODEL`: full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
@@ -276,7 +279,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_ATTACHMENTS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_AUTH_REFRESH_LOCK` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | ✅ `ONLYBASH_DISABLE_AUTO_MEMORY`: disable loading and saving learned project notes |
-| `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | ✅ `ONLYBASH_DISABLE_BACKGROUND_TASKS`: bash never runs in the background, nor does an MCP call |
+| `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | ✅ `ONLYBASH_DISABLE_BACKGROUND_TASKS`: bash never runs in the background, nor does an MCP call; a command is stopped at its timeout |
 | `CLAUDE_CODE_DISABLE_BEDROCK_CONTENT_TYPE_DEFAULT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_BEDROCK_CONTENT_TYPE_GUARD` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -531,7 +534,7 @@ OnlyBash does with it.
 | `ENABLE_CLAUDEAI_MCP_SERVERS` | — claude.ai connectors are not used |
 | `ENABLE_PROMPT_CACHING_1H` | ✅ read as is: ask for a 1-hour cache lifetime |
 | `ENABLE_PROMPT_CACHING_1H_BEDROCK` | — deprecated in Claude Code |
-| `ENABLE_TOOL_SEARCH` | — set toolLoading for each MCP server instead |
+| `ENABLE_TOOL_SEARCH` | ✅ read as is: when only the names of MCP tools are sent until one is used: `true` always, `false` never, `auto` (default) or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `FORCE_AUTOUPDATE_PLUGINS` | — plugins never update by themselves |
 | `FORCE_HYPERLINK` | ✅ read as is: `0` shows the pull request in the footer without a link |
 | `FORCE_PROMPT_CACHING_5M` | ✅ read as is: force the 5-minute cache lifetime (wins over the others) |
@@ -585,4 +588,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-83 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+85 of Claude Code's 420 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

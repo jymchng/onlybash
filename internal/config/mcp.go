@@ -127,6 +127,30 @@ func MCPEntries(projectDir string, flag ...*Settings) ([]mcp.Entry, error) {
 	return entries, nil
 }
 
+// TurnOffMCP switches off the entries that the person switched off by name,
+// for servers that MCPEntries does not know, such as those of --plugin-dir.
+func TurnOffMCP(projectDir string, entries []mcp.Entry, flag ...*Settings) {
+	paths := []string{SettingsPath(), ManagedSettingsPath()}
+	if projectDir != "" {
+		_, local := projectSettingsPaths(projectDir)
+		paths = append(paths, local)
+	}
+	var off []string
+	for _, p := range paths {
+		if s, err := readLayer(p); err == nil { // MCPEntries reports the others
+			off = append(off, s.DisabledMcpServers...)
+		}
+	}
+	if f := flagLayer(flag); f != nil {
+		off = append(off, f.DisabledMcpServers...)
+	}
+	for i := range entries {
+		if slices.Contains(off, entries[i].Name) {
+			entries[i].Config.Disabled = true
+		}
+	}
+}
+
 // MCPEntry returns the merged config for one server by name.
 func MCPEntry(projectDir, name string) (mcp.ServerConfig, bool) {
 	entries, err := MCPEntries(projectDir)

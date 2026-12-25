@@ -37,7 +37,7 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 				"command": stringSchema("The command to run, executed with /bin/sh -c in the workspace root."),
 				"timeout_seconds": map[string]any{
 					"type":        "integer",
-					"description": fmt.Sprintf("Optional limit in seconds; the command is stopped when it passes. Defaults to %s.", formatSeconds(def)),
+					"description": timeoutHelp(cfg, def),
 				},
 				"description": stringSchema("What the command does, in 5-10 words and active voice, shown to the user while it runs (e.g. \"List files in the current folder\")."),
 				"run_in_background": map[string]any{
@@ -94,7 +94,7 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			req.Unsandboxed = args.Unsandboxed // approved above
 			req.ReadOnly = readOnly
 			watch := cfg.watchFiles(args.Command)
-			r := e.runCommand(ctx, cfg, ws, req, args.Description, notify)
+			r := e.runCommand(ctx, cfg, ws, req, args.Description, notify, limitsFor(cfg, req.Timeout, time.Duration(args.TimeoutSeconds)*time.Second))
 			linkPR(ctx, cfg, ws, args.Command, &r)
 			if watch != nil && !req.Background && ctx.Err() == nil {
 				noteDiagnostics(ctx, watch, &r)
@@ -124,9 +124,9 @@ func (e *EngineImpl) commandRequest(cfg *Config, ws *Workspace, command string, 
 }
 
 // runCommand runs a request that was permitted.
-func (e *EngineImpl) runCommand(ctx context.Context, cfg *Config, ws *Workspace, req sandbox.ExecRequest, desc string, notify *regexp.Regexp) (r toolResult) {
+func (e *EngineImpl) runCommand(ctx context.Context, cfg *Config, ws *Workspace, req sandbox.ExecRequest, desc string, notify *regexp.Regexp, lim shellLimits) (r toolResult) {
 	if cfg.Shells != nil {
-		r = e.runWatchedShell(ctx, cfg, req, desc, req.Background, notify, req.Timeout, toolOutputDir(ws))
+		r = e.runWatchedShell(ctx, cfg, req, desc, req.Background, notify, lim, toolOutputDir(ws))
 		if r.Data != nil && notify != nil && !req.Background {
 			r.Data["note"] = "notify_on was ignored: background commands are turned off here (ONLYBASH_DISABLE_BACKGROUND_TASKS)."
 		}
@@ -243,12 +243,12 @@ func toolOutputDir(ws *Workspace) string {
 }
 
 func (e *EngineImpl) runShell(ctx context.Context, cfg *Config, req sandbox.ExecRequest, desc string, background bool, timeout time.Duration, spillDir string) toolResult {
-	return e.runWatchedShell(ctx, cfg, req, desc, background, nil, timeout, spillDir)
+	return e.runWatchedShell(ctx, cfg, req, desc, background, nil, shellLimits{foreground: timeout}, spillDir)
 }
 
 // runWatchedShell is runShell for a command whose matching lines the agent
 // hears of (notify_on; nil for none).
-func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandbox.ExecRequest, desc string, background bool, notify *regexp.Regexp, timeout time.Duration, spillDir string) toolResult {
+func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandbox.ExecRequest, desc string, background bool, notify *regexp.Regexp, lim shellLimits, spillDir string) toolResult {
 	sessionID, taskID := "", ""
 	if cfg.Session != nil {
 		sessionID = cfg.Session.ID
@@ -259,6 +259,7 @@ func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandb
 	if ctx.Err() != nil {
 		return interruptedResult(ctx, nil, 0)
 	}
+	req.Timeout = 0 // the limit is kept here: a command that moves to the background goes on after it
 	sh := cfg.Shells.startWatched(sessionID, taskID, toolCallIDFrom(ctx), desc, cfg.Executor, req, background, notify, spillDir, e.bashOutputBudget(cfg))
 	if background {
 		if ctx.Err() != nil {
@@ -268,6 +269,7 @@ func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandb
 			cfg.Shells.Kill(sh.info.ID)
 			return interruptedResult(ctx, sh.result, e.bashOutputBudget(cfg))
 		}
+		cfg.Shells.limit(sh, lim.started)
 		return toolResult{Data: map[string]any{
 			"shell_id":   sh.info.ID,
 			"background": true,
@@ -275,7 +277,11 @@ func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandb
 		}}
 	}
 	defer cfg.Shells.forget(sh)
-	timer := time.NewTimer(timeout)
+	first := lim.foreground
+	if lim.early > 0 {
+		first = min(first, lim.early)
+	}
+	timer := time.NewTimer(first)
 	defer timer.Stop()
 	// While the turn waits, the newest lines go to clients as tool.output
 	// at most every liveOutputEvery, and what was not sent by then when the
@@ -318,6 +324,13 @@ wait:
 				"message":    fmt.Sprintf("Command was manually backgrounded by user with ID: %s. You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with shell_output.", sh.info.ID),
 			}}
 		case <-timer.C:
+			if lim.moves && ctx.Err() == nil {
+				if !cfg.Shells.overtime(sh, lim.moved) {
+					continue // it ended, or the person moved it, just now
+				}
+				sendTail()
+				return overtimeResult(sh, first, first < lim.foreground, e.bashOutputBudget(cfg))
+			}
 			cfg.Shells.Kill(sh.info.ID)
 			sendTail()
 			res := sh.result

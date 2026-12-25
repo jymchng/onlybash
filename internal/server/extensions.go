@@ -210,7 +210,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		}
 		tools = append(tools, runtime.ExternalTool{
 			Schema: model.ToolSchema{Name: b.Name, Description: desc + " (MCP server " + b.Server + ")", Parameters: params},
-			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.OnDemand, Ambiguous: b.Ambiguous,
+			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous,
 			Call: func(ctx context.Context, args json.RawMessage) (string, bool, error) {
 				res, err := b.Call(ctx, args)
 				if err != nil {
@@ -298,6 +298,16 @@ func withEnv(entries []mcp.Entry, env map[string]string) []mcp.Entry {
 	return out
 }
 
+// connections says of each server of a run whether it is there.
+func connections(list []mcp.Status) (out []runtime.MCPServer) {
+	for i := range list {
+		if s := &list[i]; s.State == mcp.StateConnected || s.State == mcp.StateFailed {
+			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Missing: s.Why})
+		}
+	}
+	return out
+}
+
 func liveServers(list []mcp.Status) (out []*mcp.Live) {
 	for i := range list {
 		if l := list[i].Live; l != nil {
@@ -335,7 +345,9 @@ func (x *extensions) withPluginDirs(ctx context.Context, dir string, md map[stri
 		}
 		entries = kept
 		if md["strict_mcp_config"] != "true" {
-			entries = append(entries, config.PluginServers([]*plugins.Plugin{p})...)
+			theirs := config.PluginServers([]*plugins.Plugin{p})
+			config.TurnOffMCP(dir, theirs, taskFlag(&core.Task{Metadata: md}))
+			entries = append(entries, theirs...)
 		}
 	}
 	return found, entries
@@ -365,11 +377,15 @@ func (x *extensions) Skills(ctx context.Context, rawDir, session string, pluginD
 
 // MCP implements api.Extensions: it connects every startable server, so the
 // states are live.
-func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string) api.MCPList {
+func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string, pluginDirs []string) api.MCPList {
 	dir := x.projectDir(rawDir)
 	entries, err := config.MCPEntries(dir)
 	if err != nil {
 		return api.MCPList{Servers: []mcp.Status{}, Error: err.Error()}
+	}
+	if len(pluginDirs) > 0 {
+		_, entries = x.withPluginDirs(ctx, dir, map[string]string{"plugin_dirs": strings.Join(pluginDirs, "\n")}, nil, entries)
+		config.BlockMCP(dir, entries)
 	}
 	if reconnect != "" {
 		x.mcp.Reconnect(entries, reconnect, serverDir(dir))

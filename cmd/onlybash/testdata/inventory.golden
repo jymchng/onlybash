@@ -185,6 +185,7 @@ settings:
   maxEffortLevel
   maxOutputTokens
   mcpServers{}
+  mcpServers{}..alwaysLoad
   mcpServers{}..args[]
   mcpServers{}..args[].
   mcpServers{}..auth

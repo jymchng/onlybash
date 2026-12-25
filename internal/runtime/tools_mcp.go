@@ -1,7 +1,8 @@
 package runtime
 
 // On-demand MCP tools (PRD-068). The tools of a server marked
-// "toolLoading": "on-demand" are not sent to the model. One tool, mcp, names
+// "toolLoading": "on-demand", and those of all servers when together they are
+// large (mcp_loading.go), are not sent to the model. One tool, mcp, names
 // them; the model lists a server's tools, reads a tool's schema, and runs a
 // tool through it. Lists and schemas are ordinary tool results, so the
 // tools array, and with it the cached prefix, stays as it was.
@@ -40,6 +41,8 @@ Servers and their tools:
 type onDemandTools struct {
 	list []ExternalTool // sorted by server, then tool
 	run  map[string]tool
+	// missing says which servers did not connect, for a call to one of them.
+	missing string
 }
 
 // mcpOffered reports whether an on-demand tool may be shown to the model and
@@ -53,7 +56,7 @@ func mcpOffered(cfg *Config, name string) bool {
 
 // registerMCP offers cfg's on-demand tools through the mcp tool.
 func (e *EngineImpl) registerMCP(r *toolRegistry, cfg *Config, ws *Workspace) {
-	o := &onDemandTools{run: map[string]tool{}}
+	o := &onDemandTools{run: map[string]tool{}, missing: missingServers(cfg)}
 	for _, x := range cfg.ExternalTools {
 		name := x.Schema.Name
 		if _, dup := o.run[name]; !x.OnDemand || dup || r.has(name) || !mcpOffered(cfg, name) {
@@ -231,7 +234,7 @@ func (o *onDemandTools) server(name string) ([]ExternalTool, error) {
 	}
 	switch len(matched) {
 	case 0:
-		return nil, errs.Errorf("unknown server %q (available: %s)", name, strings.Join(servers, ", "))
+		return nil, errs.Errorf("unknown server %q (available: %s%s)", name, strings.Join(servers, ", "), o.missing)
 	case 1:
 		return tools, nil
 	}
