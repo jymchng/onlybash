@@ -168,3 +168,28 @@ func TestStoresOfOneFile(t *testing.T) {
 		t.Errorf("%d of 80 are left: %v", len(names), err)
 	}
 }
+
+// At most a quarter of a key is shown, and nothing of a short one.
+func TestMaskOfAnyLength(t *testing.T) {
+	const key = "sk-fake_0a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t"
+	for n := range len(key) + 1 {
+		m := Mask(key[:n])
+		shown := len(m) - len("…")
+		if n < 20 && m != Hidden || n >= 20 && (shown > n/4 || !strings.HasPrefix(m, "s") || !strings.HasSuffix(m, key[n-4:n])) {
+			t.Errorf("%d letters: %s", n, m)
+		}
+	}
+}
+
+func TestShown(t *testing.T) {
+	for _, name := range []string{"opnai", "my-gateway", "gw2", "MyGateway", "local-llama"} {
+		if Shown(name) != `"`+name+`"` {
+			t.Errorf("%s is a name", name)
+		}
+	}
+	for _, key := range []string{"sk-abc", "a1b2c3d4e5f6", "Zz9Yy8", "abcdefghijklmnopqrstuvwxyz"} {
+		if Shown(key) != Hidden {
+			t.Errorf("%s could be a key", key)
+		}
+	}
+}

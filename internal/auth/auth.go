@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -228,16 +229,32 @@ func (s *Store) APIKey(provider string) string {
 	return c.Key
 }
 
-// Mask renders a secret for display: a short prefix and the last four.
+// Hidden stands for a secret, or for a word that could be one.
+const Hidden = "(hidden)"
+
+// Mask renders a secret for display: of a long one both ends, a quarter of it
+// at most. Of a short one the ends would give too much away.
 func Mask(secret string) string {
-	if len(secret) <= 8 {
-		return strings.Repeat("•", len(secret))
+	if len(secret) < 20 {
+		return Hidden
 	}
 	pre := secret[:4]
-	if i := strings.LastIndexAny(secret[:min(len(secret), 12)], "-_"); i > 0 {
+	if i := strings.LastIndexAny(secret[:12], "-_"); i > 0 {
 		pre = secret[:i+1]
 	}
-	return pre + "…" + secret[len(secret)-4:]
+	return pre[:min(len(pre), len(secret)/4-4)] + "…" + secret[len(secret)-4:]
+}
+
+// Shown quotes a word that somebody typed for a name nobody knows, unless it
+// could be a key in the wrong place.
+func Shown(word string) string {
+	digit := strings.ContainsAny(word, "0123456789")
+	switch {
+	case len(word) >= 20, len(word) >= 12 && digit, digit && word != strings.ToLower(word),
+		strings.HasPrefix(word, "sk-"), strings.HasPrefix(word, "sk_"):
+		return Hidden
+	}
+	return strconv.Quote(word)
 }
 
 func norm(p string) string { return strings.ToLower(strings.TrimSpace(p)) }

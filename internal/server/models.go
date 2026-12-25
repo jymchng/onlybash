@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
+	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -123,7 +124,7 @@ func (p *providerSet) forAgent(name string) (model.Provider, error) {
 	name = firstNonEmpty(name, cfg.Provider)
 	key, _, ok := cfg.LookupProvider(name)
 	if !ok && unread != nil {
-		return nil, errs.Errorf("provider %q is not known, and the settings cannot be read: %w", name, unread)
+		return nil, errs.Errorf("provider %s is not known, and the settings cannot be read: %w", auth.Shown(name), unread)
 	}
 	if !ok {
 		return nil, errors.New(config.NotDefined(name))
