@@ -47,6 +47,12 @@ func TestApart(t *testing.T) {
 	if r := cfg.apart(permExec, "cd "+slash); r == nil || !strings.Contains(r.Data["error"].(string), "worktree") {
 		t.Errorf("%+v", r)
 	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(main, link); err == nil { // Windows may not let us
+		if cfg.apart(permEdit, filepath.Join(link, "new", "x.go")) == nil || cfg.apart(permExec, "git --git-dir="+filepath.ToSlash(link)+"/none log") == nil {
+			t.Error("a new file behind a link to the main checkout")
+		}
+	}
 	if (&Config{Workspace: main}).apart(permExec, "cd "+slash) != nil {
 		t.Error("outside a worktree")
 	}
