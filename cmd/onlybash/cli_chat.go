@@ -551,16 +551,16 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			say(stderr, "⚠ %s\n", note)
 		}
 		if !hooked {
-			if path, err = createWorktree(ctx, ws, worktree.name); err != nil {
+			if path, err = createWorktree(ctx, ws, worktree.name, ""); err != nil {
 				return fail(stderr, err)
 			}
 		}
 		name := filepath.Base(path)
 		inWorktree = &tui.StatusWorktree{Name: name, Path: path, Branch: "worktree-" + name, OriginalCwd: ws}
 		if hooked {
-			inWorktree.Branch, _ = gitOut(ctx, path, "branch", "--show-current")
+			inWorktree.Branch = branchOf(ctx, path)
 		}
-		inWorktree.OriginalBranch, _ = gitOut(ctx, ws, "branch", "--show-current")
+		inWorktree.OriginalBranch = branchOf(ctx, ws)
 		if err := os.Chdir(path); err != nil {
 			return fail(stderr, err)
 		}
