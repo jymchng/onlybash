@@ -266,7 +266,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 	}
 	d := r.dropped()
 	unused := strings.Fields(`server apiToken apiAddr dataDir executor sandboxImage sandboxNetwork transport natsUrl dbUrl statusLine
-		apiKeyHelper autoMemoryDirectory autoMemoryEnabled modelPricing agentRetentionDays cleanupPeriodDays daemonIdleMinutes daemonAutoUpgrade webTools localModelDetection
+		apiKeyHelper autoMemoryDirectory autoMemoryEnabled modelPricing agentRetentionDays cleanupPeriodDays daemonIdleMinutes daemonAutoUpgrade webTools webSearch localModelDetection
 		spawnSessions notifySpawner acceptRemoteSpawn projectWorkspace disableSkillShellExecution enableAllProjectMcpServers enabledMcpjsonServers remoteHosts fabric
 		sandbox agentDefinitions agentModels permissions.allow permissions.defaultMode permissions.additionalDirectories
 		permissions.disableBypassPermissionsMode env.PATH providers.openai.title providers.openai.local providers.openai.apiKey

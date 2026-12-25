@@ -37,7 +37,7 @@ const (
 // TestEveryKeyOfTheSettingsFlag fails for a key that is missing here.
 var flagUses = map[string]flagUse{
 	"permissions": flagTask, "sandbox": flagTask, "sandboxNetwork": flagTask,
-	"webTools": flagTask, "projectWorkspace": flagTask, "subagentWorktrees": flagTask, "spawnSessions": flagTask,
+	"webTools": flagTask, "webSearch": flagTask, "projectWorkspace": flagTask, "subagentWorktrees": flagTask, "spawnSessions": flagTask,
 	"disableSkillShellExecution": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
 	"notifySpawner": flagTask, "backgroundWake": flagTask, "backgroundWakeLimit": flagTask, "fileSnapshots": flagTask,
 	"autoCompact": flagTask, "autoCompactTokens": flagTask, "compactMethod": flagTask, "compactKeepTokens": flagTask,

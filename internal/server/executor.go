@@ -611,6 +611,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		CompactKeepTokens: config.CompactKeepTokens(flag),
 		FallbackModels:    fallbackModels(task),
 		NoWeb:             !on.WebTools,
+		ProviderSearch:    config.ProviderSearch(flag),
 		MaxOutputTokens:   config.MaxOutputTokens(flag),
 		PromptCache:       promptCachePolicy(flag),
 		Prompt:            task.Input,

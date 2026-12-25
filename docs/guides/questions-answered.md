@@ -463,6 +463,14 @@ named under it. `${CLAUDE_SKILL_DIR}` and the other variables, `arguments`,
 `when_to_use`, `model`, `effort` and `paths` work as described under
 [Skills](../skills-and-mcp.md#skills).
 
+## Why does a web search say "No good result"?
+
+Without a key the search reads Bing's page, and Bing often answers programs
+with results that belong to another question. OnlyBash leaves those out. For a
+search that works, set `BRAVE_API_KEY` (Brave's search service), or, when you
+use Anthropic's API, run `onlybash config set webSearch provider`. See
+[web tools](../web-tools.md).
+
 ## Can I use OnlyBash with a screen reader?
 
 Yes: start it with `onlybash --ax-screen-reader`, or put
