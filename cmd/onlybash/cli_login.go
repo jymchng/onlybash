@@ -45,11 +45,12 @@ func loginArgs(name string, args []string, stdout, stderr io.Writer) (noBrowser 
 		return false, exitUsage, true
 	}
 	if fs.NArg() > 0 {
+		// The word could be a key: it is not repeated.
 		hint := ""
 		if name == "login" {
-			hint = " (for the key of a model provider: onlybash auth login " + fs.Arg(0) + ")"
+			hint = " For the key of a model provider: onlybash auth login PROVIDER"
 		}
-		return false, usageError(stderr, "%s takes no %q%s\n\n%s", name, fs.Arg(0), hint, loginUsage), true
+		return false, usageError(stderr, "%s takes no name or key.%s\n\n%s", name, hint, loginUsage), true
 	}
 	if notForAgent(stderr, append([]string{name}, args...)...) {
 		return false, exitError, true

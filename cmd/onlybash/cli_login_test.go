@@ -92,7 +92,7 @@ func TestLoginIsThePersons(t *testing.T) {
 
 func TestLoginOfAProviderIsElsewhere(t *testing.T) {
 	var out, errb bytes.Buffer
-	if code := runCLI([]string{"login", "codex"}, &out, &errb); code != exitUsage || !strings.Contains(errb.String(), "onlybash auth login codex") {
+	if code := runCLI([]string{"login", "sk-fake"}, &out, &errb); code != exitUsage || !strings.Contains(errb.String(), "onlybash auth login PROVIDER") || strings.Contains(errb.String(), "sk-fake") {
 		t.Errorf("%d %s", code, errb.String())
 	}
 }
