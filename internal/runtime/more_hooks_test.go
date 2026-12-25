@@ -224,7 +224,7 @@ func TestPermissionHookInterrupts(t *testing.T) {
 		}
 		last := h.reqs[len(h.reqs)-1]
 		if stop {
-			if len(tr.script.requests) != 1 || !strings.Contains(res.Output, "PermissionRequest hook: not on Fridays") || last.Kind != "system" || last.Reason != "permission_denied" {
+			if len(tr.script.requests) != 1 || !strings.Contains(res.Output, "PermissionRequest hook: not on Fridays") || last.Kind != "system" || last.Reason != "permission_denied" || strings.Contains(fmt.Sprint(tr.events), "What should OnlyBash do instead") {
 				t.Errorf("%d requests, %q, %+v", len(tr.script.requests), res.Output, last)
 			}
 		} else if len(tr.script.requests) != 2 || last.Event == hooks.Interrupt {
