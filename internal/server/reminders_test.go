@@ -22,6 +22,19 @@ func (w *wakeHarness) remind(sid string, r runtime.Reminder) (map[string]any, er
 	return do(context.Background(), &r)
 }
 
+// background puts a session on the agents hub's list, or takes it off.
+func (w *wakeHarness) background(sid string, on bool) {
+	w.t.Helper()
+	s, err := w.srv.Store.GetSession(context.Background(), sid)
+	if err == nil {
+		s.Background = on
+		err = w.srv.Store.UpdateSession(context.Background(), s, s.Version)
+	}
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
 // inBackground is the metadata of a session that works without a terminal.
 var inBackground = map[string]string{InteractiveKey: "true", runtime.UnattendedKey: "true"}
 
@@ -51,6 +64,7 @@ func TestLoopSetsItsOwnPace(t *testing.T) {
 	if len(list) != 1 || list[0].Prompt != "/loop check CI" || list[0].Reminder != core.ReminderWake || list[0].ExpiresAt == nil {
 		t.Fatalf("%+v", list)
 	}
+	w.background(sid, true)
 	w.clock.Advance(119 * time.Second)
 	if n := len(w.tasks(sid)); n != 1 {
 		t.Fatalf("%d turns too early", n)
@@ -77,7 +91,9 @@ func TestLoopSetsItsOwnPace(t *testing.T) {
 func TestRemindersWaitForTheConversation(t *testing.T) {
 	w := newWakeHarness(t, func(context.Context, model.Request) (*model.Response, error) { return say("ok") })
 	w.srv.schedules.start()
-	sid := w.session(interactive)
+	sid := w.session(inBackground) // a turn that came from another session has that too
+	w.background(sid, true)
+	w.background(sid, false) // stopped, or never there
 	for _, r := range []runtime.Reminder{{Action: "create", Prompt: "again", EverySeconds: 300}, {Action: "create", Prompt: "once", InSeconds: 60}} {
 		if _, err := w.remind(sid, r); err != nil {
 			t.Fatal(err)

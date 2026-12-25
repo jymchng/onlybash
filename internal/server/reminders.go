@@ -15,7 +15,6 @@ import (
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/schedule"
 	"github.com/jymchng/onlybash/internal/skills"
-	"github.com/jymchng/onlybash/internal/store"
 )
 
 // maxReminders is how many one conversation may have, as in Claude Code.
@@ -100,16 +99,14 @@ func reminderLine(s *core.Schedule) map[string]any {
 	return map[string]any{"id": s.ID, "when": s.When(), "next": schedule.Next(s), "prompt": capText(s.Prompt, 200)}
 }
 
-// open reports whether a terminal shows the session, or it is one that works
-// in the background.
+// open reports whether a terminal shows the session, or the agents hub lists
+// it as one that works in the background: nothing else may cost money unseen.
 func (h *scheduler) open(ctx context.Context, sessionID string) bool {
 	if slices.Contains(h.srv.API.Viewed(), sessionID) {
 		return true
 	}
-	tasks, err := h.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID, Roots: true})
-	return err == nil && slices.ContainsFunc(tasks, func(t *core.Task) bool {
-		return t.Metadata[InteractiveKey] == "true" && t.Metadata[runtime.UnattendedKey] == "true"
-	})
+	s, err := h.srv.Store.GetSession(ctx, sessionID)
+	return err == nil && s.Background && s.Status != core.SessionPaused && s.Status != core.SessionStopped
 }
 
 // skipClosed moves a reminder that is due past now while its conversation is
