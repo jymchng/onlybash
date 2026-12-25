@@ -325,6 +325,39 @@ func TestUnsandboxedPromptHidesNothing(t *testing.T) {
 	}
 }
 
+// What is allowed is what runs: a permission question shows every space of a
+// command and of the rule it would save, and lets a long one be read.
+func TestPermissionQuestionIsExact(t *testing.T) {
+	t.Parallel()
+	ask := func(width int, command string) model {
+		m := newModel(plainOpts())
+		m.width, m.height = width, 40
+		pq := q(command+"\n\nDo you want to proceed?", "Bash command", false, "Yes", "Yes, and don't ask again for `rm \"a  b\"`", "No")
+		pq["kind"] = core.QuestionPermission
+		pq["options"].([]any)[1].(map[string]any)["description"] = "saves Bash(rm \"c   d\") in x"
+		mm, _ := m.handleEvent(questionEvent(pq))
+		return *mm
+	}
+	for _, width := range []int{100, 60} {
+		m := ask(width, "python3 - <<'E'\nif x:\n    if y:\n\tz()\nE\nrm \"a  b\"\necho 1\u202e2\r3")
+		v := m.View()
+		for _, w := range []string{"\n  if x:", "\n      if y:", "\n      z()", "\n  rm \"a  b\"", "again for `rm \"a  b\"`", "saves Bash(rm \"c   d\") in x", `echo 1\u202e2\u000d3`, "\n  Do you want to proceed?"} {
+			if !strings.Contains(v, w) {
+				t.Errorf("width %d: missing %q in:\n%s", width, w, v)
+			}
+		}
+	}
+	m := ask(100, "first\n"+strings.Repeat("x\n", 80)+"last")
+	v := m.View()
+	if !strings.Contains(v, "\n  first") || !strings.Contains(v, "pgdown to read on") || strings.Count(v, "\n") > 40 {
+		t.Errorf("the start:\n%s", v)
+	}
+	m = pressKeys(t, m, tea.KeyMsg{Type: tea.KeyPgDown}, tea.KeyMsg{Type: tea.KeyPgDown}, tea.KeyMsg{Type: tea.KeyPgDown}, tea.KeyMsg{Type: tea.KeyPgDown})
+	if v = m.View(); !strings.Contains(v, "\n  last") || !strings.Contains(v, "the end") {
+		t.Errorf("the end:\n%s", v)
+	}
+}
+
 // A command that ran outside the sandbox is marked, live and in a replay.
 func TestOutsideSandboxIsMarked(t *testing.T) {
 	t.Parallel()
