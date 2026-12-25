@@ -13,6 +13,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -331,9 +332,9 @@ func (m *model) configTab(width int) []string {
 			mark, label = st.cyan.Render("❯")+" ", st.cyan.Render(label)
 		}
 		if width+4 < configNarrow {
-			out = append(out, mark+label, truncate("    "+now, width))
+			out = append(out, mark+label, ansi.Truncate("    "+now, width, "…"))
 		} else {
-			out = append(out, truncate(mark+label+pad+"  "+now, width))
+			out = append(out, ansi.Truncate(mark+label+pad+"  "+now, width, "…"))
 		}
 	}
 	if to < len(shown) {

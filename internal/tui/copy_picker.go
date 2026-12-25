@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -156,7 +157,7 @@ func (m *model) copyTab(width, room int) []string {
 		if i == v.sel {
 			mark, name = st.cyan.Render("❯")+" ", st.cyan.Render(name)
 		}
-		out = append(out, truncate(mark+name+"  "+st.dim.Render(termtext.Printable(about)), width))
+		out = append(out, ansi.Truncate(mark+name+"  "+st.dim.Render(termtext.Printable(about)), width, "…"))
 	}
 	return out
 }
