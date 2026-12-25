@@ -437,10 +437,7 @@ func (e *EngineImpl) instructionsHook(ctx context.Context, cfg *Config, files []
 	for _, f := range files {
 		req := e.hookRequest(cfg, hooks.InstructionsLoaded)
 		req.Kind = "session_start"
-		req.More = map[string]any{"file_path": f.File.Path(), "memory_type": f.File.Scope}
-		if strings.HasSuffix(f.File.Name, ".local.md") {
-			req.More["memory_type"] = "Local"
-		}
+		req.More = map[string]any{"file_path": f.File.Path(), "memory_type": memoryType(f.File)}
 		if f.From != "" {
 			req.Kind, req.More["parent_file_path"] = "include", f.From
 		}

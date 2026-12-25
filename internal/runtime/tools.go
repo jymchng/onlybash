@@ -91,6 +91,8 @@ type toolResult struct {
 	// refused marks a call that a rule, the person or a hook did not let
 	// run, so no hook hears that it failed.
 	refused bool
+	// instructions are the files added to the result (scoped.go).
+	instructions []string
 }
 
 func newResult() toolResult { return toolResult{Data: map[string]any{}} }

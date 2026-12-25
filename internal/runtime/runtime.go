@@ -134,6 +134,8 @@ type Config struct {
 	MemoryImports memory.Imports
 	// MemoryIndex lists scoped instruction files that are not loaded.
 	MemoryIndex memory.Index
+	// MemoryExcluded names the instruction files that the settings leave out.
+	MemoryExcluded func(path string) bool
 	// AutoMemory is the project notes document. Nil disables learned memory.
 	AutoMemory *memory.Notes
 	// ExternalTools are offered beside the built-in tools (MCP servers').

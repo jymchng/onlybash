@@ -90,7 +90,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"autoMemoryDirectory":        func(dir string, f *Settings) any { _, m, _ := ProjectMemory(dir, f); return m },
 	"instructionIndex": func(dir string, f *Settings) any {
 		ix, _ := InstructionIndex(context.Background(), dir, memory.NewIndexer(), f)
-		return ix.Dir == ""
+		return ix.Unlisted
 	},
 	"defaultSessionBudgetUsd":    flagBudget,
 	"outputStyle":                func(dir string, f *Settings) any { s, _ := ActiveOutputStyle(dir, nil, f); return s.Name },

@@ -240,7 +240,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `SessionEnd`, `StopFailure` | same | four error names never come ([Hooks](configuration.md#hooks)) |
 | `Notification` | partly | four of the fourteen kinds; the others belong to things OnlyBash does not have |
 | `SubagentStart`, `PostCompact`, `PermissionDenied`, `UserPromptExpansion` | same | `internal/hooks/more_events_test.go`, `internal/runtime/more_hooks_test.go` |
-| `InstructionsLoaded` | partly | at the start only, not for rules for some paths (`internal/server/more_hooks_test.go`) |
+| `InstructionsLoaded` | partly | at the start and when a file loads later; not with `compact` (`internal/runtime/scoped_test.go`) |
 | `CwdChanged` | on purpose | never happens: every command starts in the project's folder; listed as unsupported with that reason |
 | `Setup` | partly | no `CLAUDE_ENV_FILE` (`internal/server/run_flags_test.go`) |
 | `PostToolBatch` | same | `internal/runtime/more_hooks_test.go` |
@@ -420,7 +420,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `AGENTS.md` | partly | loaded besides `CLAUDE.md` (run); Claude Code reads it only when there is no `CLAUDE.md`, unless you choose both |
 | `@path` imports | same | [Importing files](configuration.md#importing-files) |
 | `.claude/rules` | same | run |
-| rules with `paths`, `CLAUDE.md` in folders below | partly | named in the prompt, and the model reads them when it needs them; opening a file does not load them ([Scoped instructions](configuration.md#scoped-instructions)) |
+| rules with `paths`, `CLAUDE.md` in folders below | same | they load with the first command that names a file they are for ([Scoped instructions](configuration.md#scoped-instructions), `internal/runtime/scoped_test.go`) |
 | an organisation's `CLAUDE.md` | same | beside the managed settings ([Project memory](configuration.md#project-memory)) |
 | auto memory | partly | one `MEMORY.md` for a project, no files by topic ([Learned notes](configuration.md#learned-notes)) |
 

@@ -132,15 +132,8 @@ func Files(home, userHome string, dirs []string) []File {
 		}
 	}
 	for _, dir := range dirs {
-		for _, name := range []string{"AGENTS.md", "CLAUDE.md", ".claude/CLAUDE.md", "ONLYBASH.md", ".onlybash/ONLYBASH.md", "CLAUDE.local.md", "ONLYBASH.local.md"} {
-			add(dir, name, "Project")
-			if name == ".claude/CLAUDE.md" {
-				for _, folder := range ruleFolders {
-					for _, rule := range wholeRules(dir, folder) {
-						add(dir, rule, "Project")
-					}
-				}
-			}
+		for _, f := range folderFiles(dir) {
+			add(f.Root, f.Name, f.Scope)
 		}
 	}
 	return files
