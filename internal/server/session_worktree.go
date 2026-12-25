@@ -304,9 +304,10 @@ func (e *Executor) enterStored(ctx context.Context, task *core.Task, session *co
 		"message": "The conversation left the worktree " + wt.Path + ": " + why + ". It goes on in " + wt.From + "."}})
 }
 
-// otherIn names another session that works at path, "" for none.
+// otherIn names another session that works at path, a subagent's too, "" for
+// none.
 func (e *Executor) otherIn(ctx context.Context, session, path string) string {
-	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{ProjectDir: path, LatestPerSession: true, Roots: true})
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{ProjectDir: path, LatestPerSession: true})
 	if err != nil {
 		slog.Warn("look for other sessions in a worktree", "err", err)
 		return "it could not be checked"

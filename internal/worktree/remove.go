@@ -3,6 +3,10 @@ package worktree
 import (
 	"context"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -29,6 +33,10 @@ func Work(ctx context.Context, path, branch, base string) string {
 		what = append(what, "commits that cannot be counted")
 	case n > 0:
 		what = append(what, fmt.Sprintf("%d new commit(s)", n))
+	}
+	// Those of subagents are made in it, where git ignores them.
+	if inner, _ := os.ReadDir(filepath.Join(path, filepath.FromSlash(Dir))); slices.ContainsFunc(inner, fs.DirEntry.IsDir) {
+		what = append(what, "worktrees inside it")
 	}
 	return strings.Join(what, " and ")
 }

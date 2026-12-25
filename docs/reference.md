@@ -368,8 +368,9 @@ own, in the project's folder.
   always asked, whatever the rules say, except in `bypassPermissions` mode.
 - `remove` deletes the folder and its branch. If there are changed or untracked files or new
   commits, or that cannot be told, you are asked first, in every mode; where nobody can
-  answer, it stays. Files that git ignores do not count. A worktree that the agent did not
+  answer, it stays. Files that git ignores do not count, but worktrees inside it do. A worktree that the agent did not
   make, or in which another session works, stays too.
+- `/rewind` cannot undo what the agent did in the worktree in the turn in which it entered.
 - **The main checkout is left alone.** In a worktree, also one of `--worktree` or of a
   subagent, a command is refused that goes into the main checkout (`cd`) or points git there
   (`git -C`, `--git-dir`, `--work-tree`, `GIT_DIR`, `GIT_WORK_TREE`). This is read from the

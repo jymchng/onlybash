@@ -115,6 +115,7 @@ func TestRemoveWorktree(t *testing.T) {
 		"changed":     {"echo x > new.txt", false},
 		"commit":      {"echo x > new.txt; git add .; git commit -qm y", false},
 		"commit away": {"git checkout -qb else; git commit -q --allow-empty -m y; git checkout -q --detach HEAD~1", true},
+		"inner tree":  {"git worktree add -qb in .onlybash/worktrees/in", false},
 		"own branch":  {"git commit -q --allow-empty -m y; git checkout -q --detach HEAD~1", false},
 	} {
 		t.Run(name, func(t *testing.T) {
