@@ -201,7 +201,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 
 | Tool | Status | Difference, and proof |
 | --- | --- | --- |
-| `Bash` | same | tool `bash`; background shells with `run_in_background` |
+| `Bash` | same | tool `bash`; background shells with `run_in_background`; a command at its timeout goes on in the background, with a time limit where nobody attends the run |
 | `Read`, `Edit`, `Write`, `Glob`, `Grep`, `NotebookEdit` | on purpose | the model uses `bash` (**P58**). `view_image` opens pictures, PDF files and notebooks. A picture that is too large is made smaller, but for GIF and WebP; notebooks are changed with `bash` |
 | `Agent` | partly | tool `task`; always in the background, the answer comes as a notification |
 | `AskUserQuestion` | same | tool `ask_user_question` |

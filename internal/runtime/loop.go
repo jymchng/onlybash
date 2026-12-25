@@ -2029,7 +2029,7 @@ const waitingAfter = 5 * time.Second
 func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config) bool {
 	if cfg.Task.ParentTaskID == "" {
 		told := time.AfterFunc(waitingAfter, func() {
-			if n := cfg.Shells.RunningAgents(cfg.Session.ID); n > 0 {
+			if n := cfg.Shells.Awaited(cfg.Session.ID); n > 0 {
 				e.emit(cfg, "run.waiting", map[string]any{"count": n})
 			}
 		})
