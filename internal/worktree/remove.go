@@ -12,7 +12,8 @@ import (
 )
 
 // Work says what would be lost with the worktree at path: "" when there is
-// nothing that git knows of. base is the commit it started from.
+// nothing that git knows of. base is the commit it started from; when that is
+// "", what no other branch, tag, remote or fetched pull request has counts.
 func Work(ctx context.Context, path, branch, base string) string {
 	var what []string
 	status, err := Git(ctx, path, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none")
@@ -26,10 +27,18 @@ func Work(ctx context.Context, path, branch, base string) string {
 	if branch != "" {
 		tips = append(tips, "refs/heads/"+branch)
 	}
-	out, err := Git(ctx, path, append(tips, "--not", base)...)
+	if base != "" {
+		tips = append(tips, "--not", base)
+	} else {
+		if branch != "" {
+			tips = append(tips, "--exclude=refs/heads/"+branch)
+		}
+		tips = append(tips, "--not", "--glob=refs/heads/*", "--tags", "--remotes", "--glob=refs/onlybash/*") // the last are what Fetch got
+	}
+	out, err := Git(ctx, path, tips...)
 	n, bad := strconv.Atoi(out)
 	switch {
-	case base == "" || err != nil || bad != nil:
+	case err != nil || bad != nil:
 		what = append(what, "commits that cannot be counted")
 	case n > 0:
 		what = append(what, fmt.Sprintf("%d new commit(s)", n))

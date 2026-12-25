@@ -45,10 +45,7 @@ func ProjectMemory(projectDir string, flag ...*Settings) ([]memory.File, *memory
 		// A repository may opt out. Filesystem locations come from the
 		// operator's user or managed settings.
 		if (i == 0 || i == len(paths)-1 || path == FlagPath) && s.AutoMemoryDirectory != "" {
-			base = s.AutoMemoryDirectory
-			if rest, ok := strings.CutPrefix(base, "~/"); ok && userHome != "" {
-				base = filepath.Join(userHome, rest)
-			}
+			base = memoryBase(s.AutoMemoryDirectory)
 			if !filepath.IsAbs(base) {
 				return files, nil, errs.Errorf("%s: autoMemoryDirectory requires an absolute path", path)
 			}
@@ -58,6 +55,16 @@ func ProjectMemory(projectDir string, flag ...*Settings) ([]memory.File, *memory
 		return files, nil, nil
 	}
 	return files, &memory.Notes{Dir: filepath.Join(base, memory.Version(project), "memory")}, nil
+}
+
+// memoryBase is the setting autoMemoryDirectory as a path.
+func memoryBase(dir string) string {
+	if rest, ok := strings.CutPrefix(dir, "~/"); ok {
+		if home, _ := os.UserHomeDir(); home != "" {
+			return filepath.Join(home, rest)
+		}
+	}
+	return dir
 }
 
 // memorySettingsPaths lists the settings files of a project run, lowest

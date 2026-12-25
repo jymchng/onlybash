@@ -1,0 +1,4 @@
+$ onlybash purge my-app; echo status $?
+onlybash: nothing is kept about /data/workspace/wt/tmp-p24/r100/code/my-app
+status 1
+$
