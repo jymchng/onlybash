@@ -859,6 +859,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				entered = sess.Worktree
 			}
 			mainAgent = sess.MainAgent
+			if sess.Title != "" && attachedHost == "" && !forkSession {
+				attachedName, titleAuto = sess.Title, sess.TitleAuto
+			}
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
 			if !flagVisited(fs, "permission-mode") && !*skipPerms && mv.from == nil {
@@ -1255,12 +1258,20 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	mv.started()
 	if !printResult && !background && !opts.AgentHub {
 		opts.Quit = func(end tui.Quit) {
+			said := false
 			if in := end.Worktree; in != nil && in.Made && !opts.RemoteServer {
 				q := &quitTree{path: in.Path, main: firstNonEmptyStr(in.Repo, in.From), base: in.Base, branch: "worktree-" + filepath.Base(in.Path), hooked: in.Hooked}
-				q.leave(ctx, c, end, loadHooks, os.Stdin, stdout)
+				said = q.leave(ctx, c, end, loadHooks, os.Stdin, stdout)
 			}
 			if ownTree != nil {
-				ownTree.leave(ctx, c, end, loadHooks, os.Stdin, stdout)
+				said = ownTree.leave(ctx, c, end, loadHooks, os.Stdin, stdout) || said
+			}
+			dir := ""
+			if mv.from != nil {
+				dir = startDir
+			}
+			if !said {
+				sayHowToResume(termtext.Terminal(stdout), fs, args, dir, end)
 			}
 		}
 	}

@@ -11,6 +11,21 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.198] - 2026-12-26
+
+### Added
+- **`/batch <what to change>`** cuts a large change into 5 to 30 independent parts, shows the plan and asks. After **Start** each part goes to a subagent in a git worktree of its own, which makes it, tests it, commits, pushes and opens a pull request, or says why not. No agent starts before Start, a stop holds, and pushes and pull requests stay under your permission rules. (card #443)
+- **Select with the mouse**: dragging marks text in the conversation and letting go copies it (clipboard tool, OSC 52 and tmux's buffer). A double click marks a word, path or address, a triple click the line; `Shift` with a click or an arrow moves the end. `Ctrl+C` with something marked copies instead of interrupting. New setting `copyOnSelect`, new variables `ONLYBASH_DISABLE_MOUSE` and `ONLYBASH_DISABLE_MOUSE_CLICKS`. (card #450)
+- **Conversations get a title** after the first prompt, and the terminal's tab shows it with a sign: `●` working, `?` waiting for you, `✓` done. `/resume`, `--resume TITLE` and the agents hub use it. With a Claude model one request goes to a Claude Haiku of the same provider; other models take the first words and send nothing. `ONLYBASH_TITLE_MODEL`, `ONLYBASH_DISABLE_TERMINAL_TITLE` and the setting `terminalTitleFromRename` control it. (card #452)
+- On leaving after a turn, OnlyBash prints `Resume this session with: onlybash … --resume ID`; `ONLYBASH_RESUME_HINT_COMMAND` names another program. (card #451)
+
+### Changed
+- `PgUp` and `PgDn` scroll half a screen; `Ctrl+Home` and `Ctrl+End` go to the start and the end, `Ctrl+PgUp`/`Ctrl+PgDn` a whole screen, `Ctrl+Shift+↑`/`↓` a line, also while a question is open. Scrolled up, a first row names the prompt above the view and the last row says `3 new messages`; a click on either goes there. New bindable actions `scroll:top`, `bottom`, `fullPageUp`, `fullPageDown`, `lineUp` and `lineDown`. (card #450)
+- `Ctrl+D` on an empty prompt asks for a second one before it exits. `/exit` and a double `Ctrl+C` or `Ctrl+D` ask first when workflows, a reminder or `/loop`, an active `/goal` or queued messages would stop, and offer to move them to the background; a turn, shells and subagents go on in the daemon and are named. (card #451)
+
+### Fixed
+- A subagent that fails or is stopped now says which worktree holds its changes. (card #443)
+
 ## [0.8.197] - 2026-12-26
 
 ### Added

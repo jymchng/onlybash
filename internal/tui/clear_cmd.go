@@ -106,9 +106,6 @@ func (m *model) clearCommand(args string) tea.Cmd {
 	}
 	m.sessionID, m.pendingTitle = "", ""
 	if name != "" || m.titleAuto {
-		if m.opts.SessionTitle != "" {
-			cmds = append(cmds, tea.SetWindowTitle("onlybash"))
-		}
 		m.opts.SessionTitle, m.titleAuto = "", false
 	}
 	m.pendingTitle = m.opts.SessionTitle // the new session gets it when it is made

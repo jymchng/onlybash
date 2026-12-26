@@ -111,6 +111,7 @@ type model struct {
 	// find is the transcript search (ctrl+f), kept behind a pointer like
 	// the other rarely-used structures.
 	find *searchState
+	sel  *selection // marked with the mouse
 	// waiting is the command whose answer is awaited (waiting.go).
 	waiting *waitState
 	// answeredApprovals are prompts already answered here (see
@@ -139,9 +140,6 @@ type model struct {
 	ending      chan struct{}
 	hooksOf     string
 	exitArmed   time.Time // first ctrl+c on an idle prompt; see exitWindow
-	// detachArmed: the armed ctrl+c detaches an attached session's
-	// running turn instead of exiting an idle prompt.
-	detachArmed bool
 	// viewPermSaved is the main conversation's permission mode while a
 	// hub session (with its own mode) is on screen; see view_permission.go.
 	viewPermSaved core.PermissionMode
@@ -168,7 +166,6 @@ type model struct {
 	err       error
 
 	// Slash command menu state.
-	menuOpen       bool
 	menuSel        int
 	mentionSel     int
 	knownAgents    []agentSummary
@@ -228,6 +225,7 @@ type model struct {
 	// /rewind (PRD-059): the open preview, the prompt it last went back to,
 	// and the session files were last restored in.
 	rewindPanel *rewindSheet
+	leaving     *leaveSheet   // leave.go
 	diff        *diffPanel    // /diff
 	side        *diffSide     // and beside the conversation
 	resumePanel *ResumePicker // PRD-077
@@ -309,7 +307,6 @@ type model struct {
 	switchAsk      *switchAsk     // the question about it
 	ctxLimit       int            // the autocompact threshold it is measured against
 	ctxParts       map[string]int // estimated tokens by category, for /context
-	ctxOnDemand    bool           // MCP tools were sent by name
 	saidCut        string         // the last warning about cut instructions
 	imports        []importRow    // what the last run's instruction files imported, for /context
 	statusText     string         // the statusLine command's last output
@@ -372,6 +369,10 @@ type model struct {
 
 	*provenance // what in the prompt was not typed
 
+	// Pointers and a map before the run of bools: no padding (TestModelCopySize).
+	tab          *tabTitle       // tab_title.go
+	asksWorkflow map[string]bool // sent prompts that ask for a workflow, until their task starts
+
 	// Side by side, so that eight take the room of one (TestModelCopySize).
 	plain             bool
 	running           bool
@@ -385,6 +386,9 @@ type model struct {
 	noteDebounceArmed bool
 	showHelp          bool
 	mentionOpen       bool
+	menuOpen          bool
+	detachArmed       bool // the armed ctrl+c detaches an attached session's running turn
+	exitByD           bool // ctrl+d armed the exit, not ctrl+c
 	panelFocus        bool // the agent panel owns ↑/↓/enter/x/esc
 	shellPollArmed    bool
 	bgFocus           bool // ↓ focused the footer's shell count
@@ -412,14 +416,15 @@ type model struct {
 	idleOpen          bool   // the panel shows every idle teammate
 	stashedShell      bool
 	titleAuto         bool // the title is not one the person gave
+	ctxOnDemand       bool // MCP tools were sent by name
+	joins             bool // a copy that lays out rows with joinBit
 	stray             bool // text was typed that a question or panel does not take: the next Enter is no answer
 	progressBar       bool // the terminal shows progress; progressOn is what it shows
 	progressOn        bool
-	moving            bool            // /cd asks, or is about to leave: nothing is sent
-	keywordOff        bool            // the word ultracode in the prompt asks for nothing
-	asksWorkflow      map[string]bool // sent prompts that ask for a workflow, until their task starts
-	shellMode         bool            // "!" typed on an empty prompt; see shell.go
-	shellRunning      bool            // a shell-mode command is running
+	moving            bool // /cd asks, or is about to leave: nothing is sent
+	keywordOff        bool // the word ultracode in the prompt asks for nothing
+	shellMode         bool // "!" typed on an empty prompt; see shell.go
+	shellRunning      bool // a shell-mode command is running
 	animScheduled     bool
 }
 
@@ -563,11 +568,7 @@ func (m *model) begin() tea.Cmd {
 	if m.animScheduled {
 		frame = m.animTick()
 	}
-	var title tea.Cmd
-	if m.opts.SessionTitle != "" {
-		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
-	}
-	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
+	return tea.Batch(m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
@@ -686,6 +687,9 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 		// inserted as text in this one Update (PRD-006); otherwise the runes
 		// are fed one at a time, each through the key bindings.
 		if m.burstIsText(k.Runes) {
+			if m.sel != nil {
+				m.sel.on = false
+			}
 			draft := m.draftState()
 			cmd := m.typeText(k.Runes)
 			m.noteDraft(draft, k)
@@ -749,6 +753,8 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if ask := m.suggestFiles(); ask != nil {
 		cmd = tea.Batch(cmd, ask)
 	}
+	m.noteAway()
+	m.keepSelection()
 	m.reclaimPosted()
 	if m.canDrainQueue() {
 		queuedCmd := m.dispatchQueued()
@@ -778,6 +784,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if show := m.showProgress(); show != nil {
 		cmd = tea.Batch(cmd, show)
+	}
+	if title := m.showTitle(); title != nil {
+		cmd = tea.Batch(cmd, title)
 	}
 	if due := m.prDue(was); due != nil {
 		cmd = tea.Batch(cmd, due)
@@ -854,6 +863,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if msg, bound, cmd, done = m.boundKey(msg); done {
 				return m, cmd
 			}
+		}
+		if cmd, ok := m.selectionKey(msg); ok {
+			return m, cmd
 		}
 		key := msg.String()
 		if key == "ctrl+z" && m.opts.Attached {
@@ -988,7 +1000,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				// stopped: its turn keeps running in the daemon. Esc
 				// still interrupts it.
 				m.detachArmed = true
-				return m, m.confirmExit()
+				return m, m.confirmExit(false)
 			}
 			if m.running {
 				// ctrl+c stops the turn, on the server as well; queued
@@ -1011,10 +1023,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			} else if m.leaveLimit() {
 				return m, nil
 			}
-			return m, m.confirmExit()
+			return m, m.confirmExit(false)
 		case "ctrl+d":
 			if m.input.Value() == "" {
-				return m, tea.Quit
+				m.detachArmed = false
+				return m, m.confirmExit(true)
 			}
 		case "ctrl+l":
 			return m, tea.ClearScreen // draws it again; /clear starts anew
@@ -1166,12 +1179,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if cmd := m.maybeLoadEarlier(); cmd != nil {
 				return m, cmd
 			}
-		case "pgup":
-			m.scrollBy(m.page())
-			return m, m.maybeLoadEarlier()
-		case "pgdown":
-			m.scrollBy(-m.page())
-			return m, nil
+		case "pgup", "pgdown", "ctrl+pgup", "ctrl+pgdown", "ctrl+home", "ctrl+end", "ctrl+shift+up", "ctrl+shift+down":
+			cmd, _ := m.scrollKey(msg)
+			return m, cmd
 		case "down":
 			// ↓ moves down a line of a prompt of several lines first.
 			if !m.menuOpen && !m.mentionOpen && m.rowDown() {
@@ -2410,6 +2420,9 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	// Someone is watching: the agent may ask questions (ask_user_question).
 	metadata["interactive"] = "true"
 	m.keywordMetadata(text, metadata)
+	if m.pendingTitle == "" {
+		m.askTitle(text, metadata)
+	}
 	if named != "" {
 		metadata[core.MetaNamedFiles] = named
 	}
@@ -2712,7 +2725,6 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "session.titled": // a SessionStart hook named it
 		if t, _ := ev.Data["title"].(string); t != "" {
 			m.opts.SessionTitle, m.titleAuto, m.pendingTitle = termtext.Printable(t), false, ""
-			return m, tea.Batch(m.readEvent(), tea.SetWindowTitle(m.opts.SessionTitle))
 		}
 	case "hook.started":
 		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact {
@@ -2972,6 +2984,16 @@ func (m *model) contentWidth() int {
 	return m.width
 }
 
+// flowCells is what the conversation is laid out for: joinBit asks for more.
+//
+//go:noinline
+func (m *model) flowCells() int {
+	if m.joins {
+		return m.contentWidth() | joinBit
+	}
+	return m.contentWidth()
+}
+
 // defaultPlaceholder is the prompt placeholder on the main conversation.
 const defaultPlaceholder = `Try "how does <filepath> work?"`
 
@@ -3184,10 +3206,13 @@ func (m *model) layout() (string, []footerSpan) {
 			if m.detachArmed {
 				fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to detach (the session keeps running) · esc to interrupt")
 			} else {
-				fs.Hint = m.styles.yellow.Render("ctrl+c again to exit")
+				fs.Hint = m.styles.yellow.Render(m.exitHint())
 			}
 		}
 		title := m.opts.SessionTitle
+		if m.titleAuto && !m.opts.Attached { // as in Claude Code: names that you gave
+			title = ""
+		}
 		if viewed != nil {
 			title = viewed.Brief
 		}
@@ -3298,36 +3323,10 @@ func (m *model) bodyView(avail int, _ string) string {
 	if avail < 1 {
 		avail = 1
 	}
-	// Scroll 0 pins to the bottom; scrolled up, the top line stops at the
-	// top of the screen.
-	end := len(lines) - m.scroll
-	if end < min(avail, len(lines)) {
-		end = min(avail, len(lines))
-	}
-	if end > len(lines) {
-		end = len(lines)
-	}
-	start := 0
-	if end-avail > 0 {
-		start = end - avail
-	}
+	start, end := viewRange(len(lines), avail, m.scroll)
 	shown := lines[start:end]
-	shown = m.highlightSearch(shown, start)
-	var visible string
-	if m.scroll > 0 && end < len(lines) && len(shown) > 1 {
-		// Scrolled up: say so, and how to follow the conversation again.
-		// Replace the last visible line in place rather than copying the
-		// whole transcript slice.
-		below := len(lines) - end
-		how := "PgDn or scroll down"
-		if _, open := m.openPanel(); open {
-			how = "scroll down" // the panel has the keys
-		}
-		notice := clipTo(m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · %s to follow", below, plural1(below, "line", "lines"), how)), m.contentWidth())
-		visible = strings.Join(shown[:len(shown)-1], "\n") + "\n" + notice
-	} else {
-		visible = strings.Join(shown, "\n")
-	}
+	shown = m.highlightSelection(m.highlightSearch(shown, start), start)
+	visible := strings.Join(m.scrolledRows(lines, shown, start), "\n")
 	if n := len(shown); n < avail {
 		visible += strings.Repeat("\n", avail-n)
 	}
@@ -3411,6 +3410,9 @@ func Run(ctx context.Context, opts Options) error {
 	m := new(model)
 	m.setUp(&opts)
 	m.background = background
+	if m.tab = newTabTitle(); m.tab != nil {
+		_, _ = io.WriteString(opts.Out, keepTitle)
+	}
 	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
 	if m.notify.channel != "" || movingTheme() || opts.Recap || questionLimit(&opts) > 0 {
 		programOpts = append(programOpts, tea.WithReportFocus())
@@ -3427,11 +3429,14 @@ func Run(ctx context.Context, opts Options) error {
 		fm, err = runScreenReader(run, m, file, programOpts)
 	} else {
 		var final tea.Model
-		final, err = tea.NewProgram(asProgram(m), append(programOpts, tea.WithAltScreen(), tea.WithMouseCellMotion())...).Run()
+		final, err = tea.NewProgram(asProgram(m), append(append(programOpts, mouseOptions()...), tea.WithAltScreen())...).Run()
 		fm = fromProgram(final)
 		if fm != nil && fm.progressOn {
 			_, _ = io.WriteString(opts.Out, progressOff)
 		}
+	}
+	if m.tab != nil {
+		_, _ = io.WriteString(opts.Out, backTitle)
 	}
 	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
 	if ended {
@@ -3457,7 +3462,8 @@ func Run(ctx context.Context, opts Options) error {
 		return nil // nobody is left to tell
 	}
 	if fm != nil && err == nil && !ended && opts.Quit != nil && !fm.opts.Attached {
-		opts.Quit(Quit{SessionID: fm.sessionID, Named: fm.opts.SessionTitle != "" && !fm.titleAuto, Worktree: fm.opts.InWorktree})
+		opts.Quit(Quit{SessionID: fm.sessionID, Turned: fm.used || fm.startSource == "resume" || fm.startSource == "fork", GoesOn: fm.goesOn(),
+			Named: fm.opts.SessionTitle != "" && !fm.titleAuto, Worktree: fm.opts.InWorktree})
 	}
 	return err
 }
@@ -3763,7 +3769,7 @@ func (m *model) expandErrors(body string) (string, bool) {
 // foldedErrorLines is an error's wrapped rows at the window's width.
 func (m *model) foldedErrorLines(text string) []string {
 	text = strings.TrimPrefix(text, noticeMark)
-	rows := layoutText("✗ "+wrapPrompt(text, flowWidth), m.contentWidth())
+	rows := layoutText("✗ "+wrapPrompt(text, flowWidth), m.flowCells())
 	return strings.Split(strings.TrimPrefix(rows, "✗ "), "\n")
 }
 
@@ -3800,18 +3806,6 @@ func (m *model) flushNotices() {
 	m.heldNotices = nil
 }
 
-func (m *model) confirmExit() tea.Cmd {
-	if !m.exitArmed.IsZero() && time.Since(m.exitArmed) < exitWindow {
-		if m.detachArmed {
-			m.closeStream() // leave the server task running
-		}
-		return tea.Quit
-	}
-	m.exitArmed = time.Now()
-	armed := m.exitArmed
-	return tea.Tick(exitWindow, func(time.Time) tea.Msg { return exitDisarmMsg{at: armed} })
-}
-
 //go:noinline
 func (o *Options) turnExecution() core.ExecutionConfig {
 	e := o.Execution
@@ -3846,11 +3840,6 @@ func (m *model) workingStatus(elapsed time.Duration) string {
 // so the timer also appears after this long.
 const workingQuiet = 10 * time.Second
 
-type viewMetrics struct {
-	avail   int
-	updates int // Update calls on this model and its copies (tests, diagnostics)
-}
-
 // scrollLines is how far one mouse-wheel notch scrolls.
 const scrollLines = 3
 
@@ -3870,11 +3859,6 @@ func (m *model) bodyLines() int { return len(m.displayLines()) }
 // maxScroll is the offset that shows the transcript's first line at the top.
 func (m *model) maxScroll() int {
 	return max(0, m.bodyLines()-m.viewportHeight())
-}
-
-// page is a PgUp/PgDn step: the visible height less two lines of overlap.
-func (m *model) page() int {
-	return max(1, m.viewportHeight()-2)
 }
 
 // flushAnswer moves the text streamed so far into the transcript as its own

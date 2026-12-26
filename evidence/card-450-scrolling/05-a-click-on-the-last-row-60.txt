@@ -1,0 +1,30 @@
+  Line 70 of a long answer.
+  Line 71 of a long answer.
+  Line 72 of a long answer.
+  Line 73 of a long answer.
+  Line 74 of a long answer.
+  Line 75 of a long answer.
+  Line 76 of a long answer.
+  Line 77 of a long answer.
+  Line 78 of a long answer.
+  Line 79 of a long answer.
+
+✻ Brewed for 0s · 120 tokens
+
+❯ run: sleep 12; echo done
+
+● Bash(sleep 12; echo done)
+  ⎿  done
+Thought for 14s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":12015,"exit_code":0,"ok":true,"output_trunc
+  ated":false,"stderr":"","stdout":"done\n","timed_out":fals
+  e}
+
+✻ Pondered for 14s · 360 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -40,6 +40,7 @@ func TestSheetsNeedNoMouse(t *testing.T) {
 		"hooksPanel":  func(m *model) { m.openHooksSheet() },
 		"permPanel":   func(m *model) { m.openPermissions() },
 		"transcript":  func(m *model) { m.openTranscript() },
+		"leaving":     func(m *model) { m.queued = []string{"/compact"}; m.leave() },
 		"rewindPanel": func(m *model) { m.rewindPanel = &rewindSheet{plan: &snapshot.Result{}} },
 		"diff": func(m *model) {
 			m.diff = &diffPanel{turn: -1, repos: []string{"/shop", "/api"}, base: diffUncommitted, turns: []diffTurn{{task: "tsk_1", text: "one"}}, files: []diffFile{{path: "a.go", add: 1}, {path: "b.go", del: 1}}}

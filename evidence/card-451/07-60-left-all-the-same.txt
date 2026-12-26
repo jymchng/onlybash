@@ -1,0 +1,40 @@
+$ ./onlybash --dangerously-skip-permissions --strict-mcp-con
+fig
+Resume this session with: onlybash --dangerously-skip-permis
+sions --strict-mcp-config --resume ses_my45dkkg7dc2d1293aa13
+502
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

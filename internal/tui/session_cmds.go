@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -60,12 +59,11 @@ func (m *model) renameCommand(args string) tea.Cmd {
 	}
 	m.opts.SessionTitle, m.titleAuto = name, false
 	m.sessionReply(command, "Session renamed to: "+name, false)
-	setTitle := tea.SetWindowTitle(termtext.Printable(name))
 	if m.sessionID == "" || m.opts.Client == nil {
 		m.pendingTitle = name // applied once the session exists
-		return setTitle
+		return nil
 	}
-	return tea.Batch(setTitle, m.saveTitle(m.sessionID, name))
+	return m.saveTitle(m.sessionID, name)
 }
 
 // firstPrompt is the conversation's first prompt that is not a command,
@@ -123,28 +121,10 @@ func (m *model) backgroundCommand(args string) tea.Cmd {
 type backgroundedMsg struct{ sessionID, title string }
 
 // cleanTitle keeps a title to one printable line.
-func cleanTitle(s string) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, stripANSI(s))
-	return strings.Join(strings.Fields(s), " ")
-}
+func cleanTitle(s string) string { return termtext.OneLine(s) }
 
 // titleFromPrompt makes a short name from the conversation's first prompt.
-func titleFromPrompt(prompt string) string {
-	words := strings.Fields(cleanTitle(prompt))
-	if len(words) > 6 {
-		words = words[:6]
-	}
-	title := strings.Join(words, " ")
-	if r := []rune(title); len(r) > 48 {
-		title = string(r[:48]) + "…"
-	}
-	return title
-}
+func titleFromPrompt(prompt string) string { return termtext.FirstWords(prompt) }
 
 // Notice is printed after the TUI exits for /background.
 func (e *BackgroundedError) Notice() string {

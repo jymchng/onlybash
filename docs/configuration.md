@@ -181,7 +181,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -299,16 +299,18 @@ onlybash trust --revoke             # forget the answer
   "claudeMdExcludes": ["**/vendor/**/CLAUDE.md"], // instruction files to leave out (see Project memory)
   "companyAnnouncements": ["Read docs.example.com first"], // one of them shows when the TUI starts
   "copyFullResponse": false,          // true: /copy takes the whole answer without a list
+  "copyOnSelect": true,               // false: what you mark with the mouse is copied by Ctrl+C only
   "respectGitignore": true,            // false: the files after @ include those that .gitignore names
   "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
   "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
-  "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // these eight: tui.md#screen-settings
+  "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // these nine: tui.md#screen-settings
   "spinnerTipsEnabled": true,
   "showTurnDuration": true,
   "timeFormat": "24-hour",
   "timeZone": "Europe/Dublin",
   "terminalProgressBarEnabled": true,
+  "terminalTitleFromRename": true,
   "emojiCompletionEnabled": true,
   "syntaxHighlightingDisabled": false,
   "promptSuggestionEnabled": false,    // true: a suggested next prompt after an answer, one more request each (tui.md#suggested-next-prompt)
@@ -2419,11 +2421,11 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `language` | the same; it holds for the conversation, not for subagents, which answer the model |
 | `attribution`, `includeCoAuthoredBy` | OnlyBash adds no line of its own, so unset leaves it to the model; a text or `""` is an instruction to the model, not a check. `sessionUrl` is accepted and means nothing here |
 | `claudeMd`, `claudeMdExcludes` | the same ([Project memory](#project-memory)) |
-| `companyAnnouncements`, `respectGitignore`, `fileSuggestion`, `copyFullResponse` | the same |
+| `companyAnnouncements`, `respectGitignore`, `fileSuggestion`, `copyFullResponse`, `copyOnSelect` | the same |
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
-| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled` | the same ([Screen settings](tui.md#screen-settings)) |
+| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled` | the same ([Screen settings](tui.md#screen-settings)) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
 | `askUserQuestionTimeout` | the same ([Questions that nobody answers](tui.md#questions-that-nobody-answers)) |

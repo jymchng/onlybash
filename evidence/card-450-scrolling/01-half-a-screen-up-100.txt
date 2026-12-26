@@ -1,0 +1,30 @@
+❯ Write a long answer please
+  Line 55 of a long answer.
+  Line 56 of a long answer.
+  Line 57 of a long answer.
+  Line 58 of a long answer.
+  Line 59 of a long answer.
+  Line 60 of a long answer.
+  Line 61 of a long answer.
+  Line 62 of a long answer.
+  Line 63 of a long answer.
+  Line 64 of a long answer.
+  Line 65 of a long answer.
+  Line 66 of a long answer.
+  Line 67 of a long answer.
+  Line 68 of a long answer.
+  Line 69 of a long answer.
+  Line 70 of a long answer.
+  Line 71 of a long answer.
+  Line 72 of a long answer.
+  Line 73 of a long answer.
+  Line 74 of a long answer.
+  ↓ 11 more lines below · ctrl+end to follow
+
+· Noodling…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← for agents
+

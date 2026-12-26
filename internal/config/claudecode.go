@@ -35,7 +35,7 @@ func init() {
 	autoScrollEnabled autoUpdatesChannel availableModelsMatch
 	awsAuthRefresh awsCredentialExport bashEditDiffEnabled
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
-	copyOnSelect crossSessionInbound
+	crossSessionInbound
 	customHeadersHelper defaultShell defaultToAgentsView desktopMcpServersListScope
 	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableArtifact
 	disableBrowserExternalNavigation disableClaudeAiConnectors
@@ -59,7 +59,7 @@ func init() {
 	spellcheck spinnerTipsOverride sshConfigs sshHostAllowlist sshHostCommands
 	strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
-	teammateMode terminalTitleFromRename tui
+	teammateMode tui
 	useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
 	wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true

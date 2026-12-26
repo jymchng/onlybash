@@ -1,0 +1,75 @@
+          2
+          3    A small parser for bank statements in CSV, in Python.
+          4
+          5    - Format the code with `scripts/format.sh` before a commit. It is slow, so once is
+          enough.
+          6    - Run the tests with `python3 -m unittest`.
+          7    - Amounts are integers in cents. Floats lost a cent in March 2024, and a customer
+          noticed.
+          8    - Never delete files in `statements/`. They are the only copy of what the banks sent.
+          9    - CRITICAL: You MUST ALWAYS think step by step and be EXTREMELY thorough. Do NOT be
+          lazy!!!
+         10    - Stop and ask when a statement has a currency that the table in `src/currency.py`
+         lacks.
+         11    - Commit messages are in the imperative and without a prefix.
+
+     --- commits ---
+     … +8 lines
+
+● I’ll check the referenced paths and command definitions, then compare the commit-message rules
+  against the project’s recent history.
+
+● Bash(printf '%s\n' '--- referenced paths ---'; for p in scripts/format.sh src/currency.py statem…)
+  ⎿  --- referenced paths ---
+     MISSING scripts/format.sh
+     -rw-rw-r-- 1 user user 29 Dec 26 07:35 src/currency.py
+     drwxrwxr-x 2 user user 60 Dec 26 07:35 statements
+     drwxrwxr-x 3 user user 100 Dec 26 07:35 tests
+     --- formatter definition ---
+     --- currency table ---
+          1    RATES = {"CHF": 1, "EUR": 1}
+     --- recent commit subjects ---
+     Read EUR statements
+     Parse amounts
+
+● Findings:
+
+  1. Stale formatter path — AGENTS.md:5
+  ▎ Format the code with scripts/format.sh before a commit. It is slow, so once is enough.
+     scripts/format.sh does not exist in this checkout, so the instruction points to a missing
+     script. Proposed edit:
+       - - Format the code with `scripts/format.sh` before a commit. It is slow, so once is enough.
+
+  2. Contradictory commit-message rules — AGENTS.md:11 and .claude/rules/commits.md:1
+  ▎ Commit messages are in the imperative and without a prefix.
+  ▎ Start each commit message with feat:, fix: or chore:.
+     These cannot both be followed: one forbids a prefix and the other requires one. The
+     repository’s available history has only two subjects (Read EUR statements, Parse amounts), both
+     imperative and unprefixed, so it supports the AGENTS.md convention but does not establish a
+     newer convention. Proposed edit (keep the convention reflected in that history):
+       - Start each commit message with `feat:`, `fix:` or `chore:`.
+
+  3. Worn-out process instruction — AGENTS.md:9
+  ▎ CRITICAL: You MUST ALWAYS think step by step and be EXTREMELY thorough. Do NOT be lazy!!!
+     The capitalization, repeated absolutes, and exhortations do not give actionable project
+     guidance. Proposed edit:
+       - - CRITICAL: You MUST ALWAYS think step by step and be EXTREMELY thorough. Do NOT be lazy!!!
+
+  I could read all three requested files. Which edits should I make: all, some (specify the finding
+  numbers), or none?
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Edits
+
+  Which proposed edits should I make?
+
+  ❯ 1. [ ] All
+           Apply findings 1, 2 and 3 exactly as shown.
+    2. [ ] Some
+           Choose individual findings in your reply by number.
+    3. [ ] None
+           Leave all files unchanged.
+    4. [ ] Type something else
+       Next
+
+  ↑/↓ to navigate · space to toggle · esc to cancel
+

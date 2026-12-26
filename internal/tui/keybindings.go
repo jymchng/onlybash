@@ -94,7 +94,7 @@ Settings select:accept=enter confirm:no=esc settings:search=/ settings:sortByTok
 Tabs tabs:next=right tabs:previous=left
 Help help:dismiss=esc
 Transcript transcript:exit=esc
-Scroll scroll:pageUp=pgup scroll:pageDown=pgdown scroll:halfPageUp=pgup scroll:halfPageDown=pgdown
+Scroll scroll:pageUp=pgup scroll:pageDown=pgdown scroll:halfPageUp=pgup scroll:halfPageDown=pgdown scroll:fullPageUp=ctrl+pgup scroll:fullPageDown=ctrl+pgdown scroll:lineUp=ctrl+shift+up scroll:lineDown=ctrl+shift+down scroll:top=ctrl+home scroll:bottom=ctrl+end selection:extendLeft=shift+left selection:extendRight=shift+right selection:extendUp=shift+up selection:extendDown=shift+down selection:extendLineStart=shift+home selection:extendLineEnd=shift+end
 Task task:background=ctrl+b
 ThemePicker theme:toggleSyntaxHighlighting=ctrl+t
 Footer footer:up=up footer:down=down footer:openSelected=enter footer:clearSelection=esc footer:close=x
@@ -374,6 +374,8 @@ func (m *model) keyContexts() (names string, dialog, field bool) {
 // a letter is no text, field is true.
 func (m *model) panelContexts() (names string, field bool) {
 	switch {
+	case m.leaving != nil:
+		return "Confirmation Select Global", false
 	case m.transcript != nil:
 		return "Transcript Scroll Global", m.find != nil && m.find.active
 	case m.switchAsk != nil:

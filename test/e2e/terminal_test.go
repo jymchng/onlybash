@@ -136,11 +136,11 @@ func TestTerminalScroll(t *testing.T) {
 	p.say("count to 80")
 	p.wait("This is line 80.", ready)
 	p.waitGone("This is line 40.")
-	p.keys("PageUp")
+	p.keys("PageUp", "PageUp")
 	p.wait("This is line 40.", "more lines below")
 	p.waitGone("This is line 80.")
 	p.wholeWords()
-	p.keys("PageDown")
+	p.keys("PageDown", "PageDown")
 	p.wait("This is line 80.")
 	p.waitGone("more lines below")
 }

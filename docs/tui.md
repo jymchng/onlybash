@@ -112,6 +112,25 @@ true`, copies everything from then on without the list.
 `onlybash --disable-slash-commands` turns the command menu, slash commands
 and skills off: text starting with `/` is sent to the model as typed.
 
+### Select and copy
+
+Drag over the conversation to mark text. When you let go, it is copied: through
+the system clipboard tool, tmux, and OSC 52, like `/copy`. The text comes
+as it was said. Lines that were only wrapped are joined, and glyphs, margins and
+colours are left out. At the top or bottom edge the view scrolls on.
+
+- A second click marks the word, path or address, a third the line.
+- `Shift` with the arrow keys, `Home` or `End` makes the marked part longer or
+  shorter, and so does a click with `Shift`, where the terminal passes it on.
+- `Ctrl+C` copies what is marked, and does not interrupt. `Esc` and the keys that scroll
+  leave it marked; any other key takes the mark away.
+- `"copyOnSelect": false` (or `/config`) copies with `Ctrl+C` only.
+
+For the terminal's own selection hold `Shift` while you drag (iTerm2: `Option`,
+Terminal.app: `Fn`). The first copy says so. `ONLYBASH_DISABLE_MOUSE=1` leaves
+the mouse to the terminal for good; then the wheel does not scroll here, but `PgUp` and `PgDn`
+do. `ONLYBASH_DISABLE_MOUSE_CLICKS=1` takes only the wheel.
+
 ### A change that costs
 
 A provider keeps a long conversation in its cache, and reading it from there is
@@ -591,7 +610,7 @@ It is the same while anything else has the keys: a panel (`/usage`, `/export`,
 `/permissions` and all others), a picker, a menu, a search, the agents hub or
 the agent list. It stays as it is and says `A question is waiting · close this
 to answer`. The question comes when it is closed, and then not even Esc counts
-for the first 0.7 seconds. PgUp and PgDn scroll the conversation while a
+for the first 0.7 seconds. The keys that scroll the conversation work while a
 question is open.
 
 ## Colour
@@ -640,12 +659,36 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `timeFormat` | times in the [transcript view](#transcript-view) and of the next [reminder](#repeating-a-prompt): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
 | `timeZone` | the zone of those times, such as `Europe/Dublin` |
 | `terminalProgressBarEnabled` | `false`: does not tell ConEmu, Ghostty 1.2 or iTerm2 3.6.6 (and later) that a turn is running; not told in tmux |
+| `terminalTitleFromRename` | `false`: a name that you give does not change the [title of the terminal](#titles) |
 | `emojiCompletionEnabled` | `false`: `:heart:` in the prompt stays as it is, see [Emoji](#emoji) |
 | `promptSuggestionEnabled` | `true`: suggests a [next prompt](#suggested-next-prompt) after an answer |
 | `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
 | `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
 | `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs. `ONLYBASH_SYNTAX_HIGHLIGHT=false` in the environment does so in `/diff` only |
 | `askUserQuestionTimeout` | `60s`, `5m` or `10m`: how long the model's questions wait, see [Questions that nobody answers](#questions-that-nobody-answers) |
+
+### Titles
+
+The tab or window of the terminal shows the title of the conversation, with a sign before it: `●` OnlyBash works, `?` it waits
+for your answer, `✓` it is done. Without a title it says `onlybash`. When you leave, terminals that can keep a title show the
+old one again.
+
+A conversation gets its title after the first prompt that you type. `/resume`, `onlybash --resume` and the agents hub show it
+too, and `onlybash --resume "Login button bug"` opens it. A name that you give with `/rename`, `Ctrl+R` or `--name` replaces it
+and is never replaced itself.
+
+**When a request is sent for it.** Only for a conversation with a Claude model whose provider lists a Claude Haiku that your
+settings allow: one short request to that Haiku, with the first 2,000 characters of the prompt. It goes to the provider of the
+conversation and to no other. Its cost is in `/usage`. With any other model, a local one too, the title is the first six words
+of the prompt, and nothing is sent. They are also the title when the request fails.
+
+- `ONLYBASH_TITLE_MODEL=ID` names another model of the conversation's provider, also for models that are no Claude.
+  `ONLYBASH_TITLE_MODEL=none` never sends a request. The daemon reads it: set it in `env` of your own `settings.json`, or
+  restart the daemon.
+- `ONLYBASH_DISABLE_TERMINAL_TITLE=1` (or `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`) leaves the terminal's title alone. New
+  conversations get no title then, and no request is sent.
+
+`onlybash -p` makes no title.
 
 ## Interaction
 
@@ -658,11 +701,12 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `Ctrl+V` | Paste a picture from the clipboard, as in Claude Code (on Windows and WSL also `Alt+V`, for terminals that keep `Ctrl+V`). It shows as `[Image #N]` at the cursor, acts as one character, and is sent with the prompt if the token is still there on Enter. A clipboard that has plain text pastes the text, as before. Needs `wl-clipboard` (Wayland) or `xclip` (X11) on Linux and nothing on macOS (`pngpaste` is used when installed), Windows and WSL; a missing tool is named with the command that installs it. Over SSH the clipboard is on the other computer: copy the file over and paste its path. Not with a server on another computer, in shell mode or in a subagent's view; while a turn runs, the prompt waits for its end. [Limits](guides/questions-answered.md#how-do-i-show-the-agent-a-picture). |
 | Invisible characters | As in Claude Code, Enter removes characters that a terminal draws as nothing (tag characters, bidirectional controls, zero-width spaces, control characters) from the prompt and from the pastes in it, so what you send is what you saw. It says `Removed 3 invisible characters from your prompt`, and history keeps the cleaned text. A command or `!` line is not run at once: it goes back into the prompt with `Removed 3 invisible characters · review · enter to send`, and a second Enter runs it. The joiners of Persian and Indic scripts, emoji sequences and the variants of Chinese characters stay. The same holds for the agents hub's task and reply lines and for `onlybash "prompt"`. `-p`, `--bg` and a piped prompt are sent as given: a script says exactly what it means. |
 | Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
-| `Ctrl+D` | Exit when input is empty. |
+| `Ctrl+D` | On an empty prompt: `ctrl+d again to exit`; a second one within 800 ms [leaves](#leaving-a-conversation). With text in the prompt it deletes the character after the cursor. |
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far and what a stopped command had printed stay, on the screen and for the model, and after reopening the conversation shows where it was stopped); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
-| Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. What you send (a prompt, a command, a `!` line) goes to the end again. |
+| Mouse wheel, `PgUp` / `PgDn`, `Ctrl+Home` / `Ctrl+End` | Scroll the conversation: 3 lines a notch, half a screen, to the start, to the end. `Ctrl+PgUp` / `Ctrl+PgDn` go a whole screen and `Ctrl+Shift+↑` / `Ctrl+Shift+↓` a line. All of them can be bound (`scroll:*`). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. Then the first row names the newest prompt above the view, and the last one says how many lines are below, or `3 new messages` when something came since; a click on either goes there. What you send (a prompt, a command, a `!` line) goes to the end again. |
+| Drag with the mouse | Marks text in the conversation and, when you let go, copies it ([Select and copy](#select-and-copy)). |
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
 | `←` (empty prompt) | Open the agent hub (sessions grouped Needs input / Working / Completed). Every session in this directory is listed — including named ones (`ctrl+r`, `--name`, `onlybash attach <name>`) and background ones whose turn ran elsewhere — so any conversation can be opened from the hub. There, as in Claude Code: `ctrl+r` renames the selected session in place (enter to save, esc to cancel; stored as the session's `title`), `space` opens a reply box under the list (the session's latest line, `waiting 2s`, `❯ reply`; enter sends the reply as that session's next turn without leaving the hub, space or esc closes it; while it is open the cursor is only in the reply box, not in the hub's own input bar), `ctrl+x` stops a running session and arms `ctrl+x again to remove`; the second `ctrl+x` deletes the session on the daemon (`DELETE /v1/sessions/{id}`: tasks, events, subagents, folder), whatever its state, so it is gone after a restart too; enter opens. |
 | `Ctrl+F` | Search the conversation: type to filter case-insensitively, `enter` jumps to the first match from the top of the screen, `n`/`N` (or `ctrl+n`/`ctrl+p`) walk the matches, `esc` closes and restores the view. See [Searching the transcript](#searching-the-transcript). |
@@ -1223,7 +1267,7 @@ others are described [at the top](#starting-a-conversation).
 | `/code-review`, `/review`, `/security-review` | Review a change and report the findings; see [skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review). A line `✻ Reviewing <what> · N files` says what is looked at; `⚠ The diff is too large…` names the files left out of the prompt. As with every command, the first Enter in the menu fills the name in and the second runs it. |
 | `/clear [name]` (also `/reset`, `/new`) | Start a new conversation with an empty context; the one before stays in `/resume`. See [Starting a new conversation](#starting-a-new-conversation). |
 | `/search [text]` | Search the conversation, as `ctrl+f`: the query can be given at once, and the prompt stays open for editing. |
-| `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the terminal title. Without a name, one is made from the first prompt. |
+| `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the [terminal title](#titles). Without a name, one is made from the first prompt. |
 | `/export [--all] [file]` | Save the conversation to a file, or without a name choose the clipboard or a file. See [Exporting a conversation](#exporting-a-conversation). |
 | `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. With a prompt that is given to it first: to the turn that runs, else as the next one. |
 | `/stop` | Stop this session's work, take it off the background list and leave; its conversation is kept (`onlybash --resume <id>`). In a session opened from the agents hub it returns to the hub. `/exit` leaves without stopping. |
@@ -1238,7 +1282,7 @@ others are described [at the top](#starting-a-conversation).
 | `/ship [level] [pr] [+bot]`, `/steward [pr] [+bot]` | Open a pull request for your change, review it and look after it until you merge it; `/steward` only looks after it. `stop` ends the watch. See [skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward). The footer says `watch 10:21`: when it looks again. `Esc` on an empty prompt ends the watch too. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
-| `/exit`, `/quit` | Exit OnlyBash. |
+| `/exit`, `/quit` | [Leave](#leaving-a-conversation). |
 
 ### Repeating a prompt
 
@@ -1434,6 +1478,29 @@ status information. Quiet, dense, scannable.
 
 How Claude Code's screen looked when this one was made is in
 [tui-reference.md](tui-reference.md).
+
+### Leaving a conversation
+
+`/exit`, or `Ctrl+C` or `Ctrl+D` twice on an empty prompt. The work itself is in the daemon, so most of it goes on without the terminal:
+
+| When you leave | |
+| --- | --- |
+| A running turn, commands and subagents in the background, `/goal-max` | go on; the shell says so: `Goes on in the background: the turn, 1 shell` |
+| Workflows and their agents | stop. A session in the background keeps them |
+| Reminders and a `/loop` that waits | wait until the conversation is open again. A session in the background keeps them |
+| A `/goal` | pauses until your next message there |
+| Messages and commands that still wait in the terminal | are not sent |
+| Monitors of a plugin | stop, without a question, as in Claude Code |
+
+If one of rows two to five applies, OnlyBash names it and asks first: stay (also `Esc`), leave, or, where that keeps something going, move to the background and leave, as `/background` does.
+
+After a conversation with at least one turn the shell shows how to come back, with the options you started with that still matter:
+
+```
+Resume this session with: onlybash --strict-mcp-config --resume ses_…
+```
+
+Options that the conversation keeps itself (`--model`, `--provider`, `--agent`, `--permission-mode`) and `--token` are left out. After `/cd` a `cd` to the new folder stands before it; for a worktree that is kept the line is `To go on there: …`. Nothing is printed with `-p`. A script that starts OnlyBash puts its own name there with [`ONLYBASH_RESUME_HINT_COMMAND`](env-vars.md).
 
 ### Reopening a conversation
 

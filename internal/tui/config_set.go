@@ -14,7 +14,7 @@ import (
 )
 
 // configAtOnce are the settings that configChanged takes over.
-var configAtOnce = []string{"promptSuggestionEnabled", "awaySummaryEnabled", "autoContinueAtUsageLimit", "copyFullResponse", "prefersReducedMotion",
+var configAtOnce = []string{"promptSuggestionEnabled", "awaySummaryEnabled", "autoContinueAtUsageLimit", "copyFullResponse", "copyOnSelect", "prefersReducedMotion",
 	"spinnerTipsEnabled", "showTurnDuration", "terminalProgressBarEnabled", "askUserQuestionTimeout", "syntaxHighlightingDisabled"}
 
 // configPair is one key=value of a /config line.

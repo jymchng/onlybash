@@ -1,0 +1,40 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/ob-451/proj[39m
+
+[38;5;205m[48;5;236m❯ [39m/audit [49m
+
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: er in one sentence that
+  it runs; do nothing else for it now.
+
+[38;5;245m✻ Brewed for 1s · 120 tokens[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mLeave the conversation?[0m
+  This stops:
+  ● workflow audit
+
+  ❯ [1m1. Stay[0m
+    2. Leave
+    3. Move to the background and leave · workflows go on
+
+  [38;5;245m↑/↓ or a number · enter to choose · esc to stay[39m
+

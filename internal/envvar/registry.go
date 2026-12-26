@@ -18,8 +18,10 @@ type Var struct {
 
 // Two switches that a settings file cannot set (config.Settings.ApplyEnv).
 const (
-	SkipCriticalRm = "ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS"
-	SkipMountedRm  = "ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT"
+	// ResumeHintCommand is what a program that starts OnlyBash is called.
+	ResumeHintCommand = "ONLYBASH_RESUME_HINT_COMMAND"
+	SkipCriticalRm    = "ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS"
+	SkipMountedRm     = "ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT"
 )
 
 // FileMentions turns off that "@file" in a prompt brings the file along. A
@@ -35,8 +37,26 @@ const (
 	ScreenReaderQuiet = "ONLYBASH_AX_STARTUP_QUIET_MS"
 )
 
+// DisableMouse leaves the mouse to the terminal; DisableMouseClicks takes only
+// the wheel.
+const (
+	DisableMouse       = "ONLYBASH_DISABLE_MOUSE"
+	DisableMouseClicks = "ONLYBASH_DISABLE_MOUSE_CLICKS"
+)
+
 // DisableCron turns /loop and reminders off.
 const DisableCron = "ONLYBASH_DISABLE_CRON"
+
+// DisableTerminalTitle and Claude Code's own name leave the terminal's title
+// alone and ask for none.
+const (
+	DisableTerminalTitle   = "ONLYBASH_DISABLE_TERMINAL_TITLE"
+	DisableTerminalTitleCC = "CLAUDE_CODE_DISABLE_TERMINAL_TITLE"
+)
+
+// TitleModel is the model that makes titles of conversations, or "none". A
+// project's settings cannot set it.
+const TitleModel = "ONLYBASH_TITLE_MODEL"
 
 // DisableShip turns /ship and /steward off.
 const DisableShip = "ONLYBASH_DISABLE_SHIP"
@@ -104,6 +124,10 @@ var Vars = []Var{
 	{SyntaxHighlight, "CLAUDE_CODE_SYNTAX_HIGHLIGHT", "`false` shows [`/diff`](tui.md#the-changes-diff) without the colours of code; the setting `syntaxHighlightingDisabled` does so in answers too"},
 	{"API_TIMEOUT_MS", "API_TIMEOUT_MS", "timeout of one model request in ms (default 300000)"},
 	{"ONLYBASH_MAX_RETRIES", "CLAUDE_CODE_MAX_RETRIES", "retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4)"},
+	{DisableTerminalTitle, DisableTerminalTitleCC, "set to 1 to leave the title of the terminal alone; conversations get no [title](tui.md#titles) then, and no request is sent for one"},
+	{TitleModel, "", "full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings)"},
+	{DisableMouse, "CLAUDE_CODE_DISABLE_MOUSE", "`1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll"},
+	{DisableMouseClicks, "CLAUDE_CODE_DISABLE_MOUSE_CLICKS", "`1` takes only the mouse wheel: no clicks and no selecting"},
 	{DisableShip, "CLAUDE_CODE_DISABLE_SHIP", "set to 1 to turn off /ship and /steward; a watch that runs ends"},
 	{DisableCron, "CLAUDE_CODE_DISABLE_CRON", "set to 1 to turn off /loop and the tool reminder; reminders that are set do not come"},
 	{"ONLYBASH_DISABLE_GOAL_FLOW", "", "set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable)"},
@@ -182,6 +206,7 @@ var Vars = []Var{
 
 	// Files, updates, logs.
 	{"ONLYBASH_CONFIG_DIR", "CLAUDE_CONFIG_DIR", "per-user directory (default ~/.onlybash); ONLYBASH_HOME wins"},
+	{ResumeHintCommand, "CLAUDE_CODE_RESUME_HINT_COMMAND", "for a script that starts OnlyBash: the name to print instead of `onlybash` in `Resume this session with:` (letters, digits, `-` and `_`; not from a settings file)"},
 	{"DEBUG", "DEBUG", "debug logging (when ONLYBASH_LOG_LEVEL is unset)"},
 	{"DISABLE_AUTOUPDATER", "DISABLE_AUTOUPDATER", "no automatic updates (OnlyBash never updates by itself; accepted)"},
 	{"DISABLE_UPDATES", "DISABLE_UPDATES", "onlybash update refuses to install (--check still works)"},
@@ -381,7 +406,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_NO_FLICKER":             "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_PACKAGE_MANAGER":        "update with onlybash update",
 	"CLAUDE_CODE_PERFORCE":               "no Perforce mode",
-	"CLAUDE_CODE_RESUME_HINT":            "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_SCROLL_SPEED":           "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_TMUX_TRUECOLOR":         "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_USER_DIALOG":            "dialogs wait for the user",

@@ -105,6 +105,7 @@ type mdPens struct {
 	profile termenv.Profile
 	on      [11]string
 	bare    *mdPens // the same without marks for references
+	joins   bool    // rows say how they go on: joinBit
 }
 
 var mdPensNow atomic.Pointer[mdPens]
@@ -639,6 +640,9 @@ func (p *mdInline) fold(pens *mdPens, width int, emit func(row string, next *mdI
 			}
 			*p, row, last = start, last, mdRow{}
 			emit(row.take(pens), next)
+			if pens.joins {
+				row.put(string(gapJoin))
+			}
 			continue
 		}
 		for row.cells+w > width { // it is longer than a row
@@ -669,6 +673,9 @@ func (p *mdInline) fold(pens *mdPens, width int, emit func(row string, next *mdI
 				next = nil // an address, an escape or a run of marks is read from its start
 			}
 			emit(row.take(pens), next)
+			if pens.joins {
+				row.put(string(cutJoin))
+			}
 			w = cellsOf(t.text)
 		}
 		row.write(pens, &t, w)
@@ -721,6 +728,11 @@ func (a *mdLayout) appendTo(dst []string, text string, width int, mark string, s
 	pens := pensOf(st)
 	if pens.bare != nil && (len(text) > 100_000 || strings.Count(text, "\n") >= 1000) {
 		pens = pens.bare // Claude Code's limits for links in one answer
+	}
+	if width&joinBit != 0 {
+		marked := *pens
+		marked.joins, pens = true, &marked
+		width &^= joinBit
 	}
 	if width = max(1, width); !a.open || a.width != width || a.pens != pens || !strings.HasPrefix(text, a.text) {
 		*a = mdLayout{width: width, mark: mark, pens: pens, blank: true, nextBlank: true}
@@ -966,6 +978,9 @@ func (a *mdLayout) inline(p *mdInline, line, first string, next int, whole, wait
 		p.s = strings.TrimRight(line, "*_`~") // a mark that is not whole yet
 	}
 	p.fold(a.pens, max(1, a.width-cellsOf(first)), func(row string, mid *mdInline) {
+		if p.raw && first == a.hang && a.pens.joins {
+			first += string(codeEdge)
+		}
 		a.add(first + row)
 		first = a.hang
 		if mid != nil && p.open {
@@ -1145,9 +1160,11 @@ func (a *mdLayout) tableRow(line string) {
 func (a *mdLayout) tableCells(cells []string, attr mdAttr) {
 	t := a.table
 	parts, high := make([][]string, len(cells)), 0
+	pens := *a.pens
+	pens.joins = false // rows of cells beside each other
 	for i, c := range cells {
 		p := mdInline{s: c, attr: attr}
-		parts[i] = p.rows(a.pens, t.cols[i])
+		parts[i] = p.rows(&pens, t.cols[i])
 		high = max(high, len(parts[i]))
 	}
 	bar := a.pens.dim("│")
