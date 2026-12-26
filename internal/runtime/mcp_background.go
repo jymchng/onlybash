@@ -19,6 +19,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -27,7 +28,7 @@ const (
 	mcpBackgroundKey   = "ONLYBASH_MCP_AUTO_BACKGROUND_MS"
 
 	// A longer result is in a file, and the model hears where and its beginning.
-	maxNoticeResult = 50_000
+	maxResultInline = 50_000
 	longResultStart = 2000
 )
 
@@ -47,10 +48,10 @@ type externalCall struct {
 	err      error
 	pictures [][]byte
 
-	dir    string                   // where a call in the background leaves its pictures
-	budget int                      // characters of a result that the model hears
-	notice string                   // what the model hears of a call in the background
-	long   func(path string) string // the same of a long result, which is in that file
+	dir    string // where long results and pictures of a call are kept
+	limit  int    // characters of a result that the model gets, before MAX_MCP_OUTPUT_TOKENS
+	kept   string // the file of a long result
+	notice string // what the model hears of a call in the background
 }
 
 func (c *externalCall) run(ctx context.Context, cfg *Config, raw json.RawMessage) {
@@ -87,7 +88,8 @@ func attended(cfg *Config) bool {
 // callExternal calls x. moved is what the model gets instead of the result
 // when the call went to the background.
 func (e *EngineImpl) callExternal(ctx context.Context, cfg *Config, ws *Workspace, x *ExternalTool, raw json.RawMessage) (c *externalCall, moved *toolResult) {
-	c = &externalCall{tool: x, asker: &serverAsker{server: x.Server, show: permissionPrompt(cfg), signIn: attended(cfg)}, done: make(chan struct{}), from: time.Now()}
+	c = &externalCall{tool: x, asker: &serverAsker{server: x.Server, show: permissionPrompt(cfg), signIn: attended(cfg)}, done: make(chan struct{}), from: time.Now(),
+		dir: toolOutputDir(ws), limit: min(maxResultInline, e.toolOutputBudget(cfg))}
 	after := backgroundsCallsAfter(cfg)
 	if after == 0 {
 		c.run(ctx, cfg, raw)
@@ -115,13 +117,9 @@ func (e *EngineImpl) callExternal(ctx context.Context, cfg *Config, ws *Workspac
 		}
 		break
 	}
-	c.dir, c.budget = toolOutputDir(ws), x.MaxResult
-	if c.budget == 0 {
-		c.budget = min(maxNoticeResult, e.toolOutputBudget(cfg))
-	}
 	id := toolCallIDFrom(ctx)
 	sh := cfg.Shells.startWatched(cfg.Session.ID, cfg.Task.ID, id, x.Server+" - "+x.Tool, c,
-		sandbox.ExecRequest{Command: x.Schema.Name + " " + string(raw)}, true, nil, c.dir, c.budget)
+		sandbox.ExecRequest{Command: x.Schema.Name + " " + string(raw)}, true, nil, "", 0)
 	if ctx.Err() != nil { // who stopped the turn may have looked for it before
 		cfg.Shells.markNotified(sh.info.ID)
 		cfg.Shells.Kill(sh.info.ID)
@@ -152,50 +150,76 @@ func (c *externalCall) Exec(ctx context.Context, req sandbox.ExecRequest) (*sand
 	if c.err != nil || c.isError {
 		res.ExitCode, head = 1, "It failed:"
 	}
-	more := ""
+	_, _ = req.Output.Write([]byte(text)) // for shell_output and /tasks
+	text = c.fitted(text)
 	for i, data := range c.pictures[:min(len(c.pictures), maxSentImages)] {
-		more += "\n" + c.leavePicture(i, data)
+		text += "\n" + c.leavePicture(i, data)
 	}
 	c.pictures = nil
 	if c.asker.said != "" {
-		more += "\n" + c.asker.said
+		text += "\n" + c.asker.said
 	}
-	_, _ = req.Output.Write([]byte(text + more))
-	short := text
-	if n := utf8.RuneCountInString(text); n > c.budget {
-		start := truncateBytes(text, longResultStart) + "\n..." + more
-		c.long = func(path string) string {
-			return fmt.Sprintf("%s\nAll %d characters are in %s; read it with offset/limit or search it. It begins:\n%s", head, n, path, start)
-		}
-		short, _ = truncateOutput(text, c.budget, "result")
-		short += "\n(shell_output reads more of it)"
-	}
-	c.notice = head + "\n" + short + more
+	c.notice = head + "\n" + text
 	c.text = ""
 	return res, nil
+}
+
+// fitted is a result as the model gets it: whole, or when it is long its
+// beginning and the file that has all of it.
+func (c *externalCall) fitted(text string) string {
+	limit := c.limit
+	if c.tool.MaxResult > 0 {
+		limit = c.tool.MaxResult
+	}
+	if c.tool.MaxResult == 0 || len(c.pictures) > 0 {
+		limit = min(limit, mcp.OutputLimit())
+	}
+	n := utf8.RuneCountInString(text)
+	if n <= limit {
+		return text
+	}
+	path, err := c.keep("mcp-*.log", []byte(text))
+	if err != nil {
+		return truncateBytes(text, limit) + fmt.Sprintf("\n... [the result has %d characters and could not be kept in a file: %v] ...", n, err)
+	}
+	c.kept = path
+	return fmt.Sprintf("All %d characters of the result are in %s; read it with offset/limit or search it. It begins:\n%s\n...", n, path, truncateBytes(text, longResultStart))
+}
+
+// keep writes a file of the conversation, for its owner only.
+func (c *externalCall) keep(pattern string, data []byte) (string, error) {
+	if c.dir == "" {
+		return "", errors.New("the conversation has no folder")
+	}
+	if err := os.MkdirAll(c.dir, 0o700); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(c.dir, pattern)
+	if err != nil {
+		return "", err
+	}
+	_, err = f.Write(data)
+	if e := f.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		_ = os.Remove(f.Name()) // a part would pass for the whole
+	}
+	return filepath.ToSlash(f.Name()), err
 }
 
 // leavePicture puts a picture where view_image may open it: a notification is
 // text.
 func (c *externalCall) leavePicture(i int, data []byte) string {
 	kind, ok := strings.CutPrefix(imageKind(data), "image/")
-	if !ok || c.dir == "" {
+	if !ok {
 		return "A picture of the result cannot be shown."
 	}
-	f, err := os.CreateTemp(c.dir, fmt.Sprintf("mcp-%d-*.%s", i+1, kind))
-	if err != nil && os.MkdirAll(c.dir, 0o700) == nil {
-		f, err = os.CreateTemp(c.dir, fmt.Sprintf("mcp-%d-*.%s", i+1, kind))
-	}
-	if err == nil {
-		_, err = f.Write(data)
-		if e := f.Close(); err == nil {
-			err = e
-		}
-	}
+	path, err := c.keep(fmt.Sprintf("mcp-%d-*.%s", i+1, kind), data)
 	if err != nil {
 		return "A picture of the result could not be kept: " + err.Error()
 	}
-	return "A picture of the result is in " + filepath.ToSlash(f.Name()) + "; view_image opens it."
+	return "A picture of the result is in " + path + "; view_image opens it."
 }
 
 // callNotice is what the model hears of the end of a call in the background.
@@ -203,9 +227,5 @@ func callNotice(s *ShellInfo, c *externalCall) string {
 	if s.State == ShellKilled || c.notice == "" {
 		return fmt.Sprintf("MCP call %q (%s) was stopped by the user. The server may still finish the work.", s.Title(), s.ID)
 	}
-	said := c.notice
-	if c.long != nil && s.OutputPath != "" {
-		said = c.long(filepath.ToSlash(s.OutputPath))
-	}
-	return fmt.Sprintf("MCP call %q (%s) ended. %s", s.Title(), s.ID, said)
+	return fmt.Sprintf("MCP call %q (%s) ended. %s", s.Title(), s.ID, c.notice)
 }

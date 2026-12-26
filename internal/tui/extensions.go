@@ -432,6 +432,9 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 		if len(s.Unset) > 0 {
 			b.WriteString("    " + st.yellow.Render("not set: "+strings.Join(s.Unset, ", ")) + "\n")
 		}
+		if len(s.HeldBack) > 0 {
+			b.WriteString("    " + st.yellow.Render("held back: "+strings.Join(s.HeldBack, ", ")) + "\n")
+		}
 	}
 	return b.String() + "\n"
 }

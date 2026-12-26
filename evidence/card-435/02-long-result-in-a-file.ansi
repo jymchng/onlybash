@@ -1,0 +1,40 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.107-1978-g04ee2fde-dirty[0m[38;5;245m · standin-1
+/data/workspace/wt/tmp-435/d1/proj[39m
+
+[38;5;245m  1 MCP server failed · /mcp[39m
+
+[38;5;205m[48;5;236m❯ [39mreport 300000 [49m
+
+[38;5;205m● [39mfiles - report (MCP)[38;5;245m(characters: 300000)[39m
+  [38;5;245m⎿ [39m [38;5;245mAll 300000 characters of the result are in[39m
+     [38;5;245m/data/workspace/wt/tmp-435/d1/home/.onlybash/sessions/ses_my3q9j1n1cbbae0dfe5768ba/tool-output/
+[39m     [38;5;245mmcp-1412021076.log; read it with offset/limit or search it. It…[39m
+[38;5;245mThought for 0s, used 1 tool[39m
+
+[38;5;205m● [39mI was sent 2213 characters. The end of the report is not among them. A file is named: it has
+  300000 characters and the end.
+
+  They begin:
+
+  ```
+  All 300000 characters of the result are in
+  /data/workspace/wt/tmp-435/d1/home/.onlybash/sessions/ses_my3q9j1n1cbbae0dfe5768ba/tool-output/mcp
+  -1412021076.log; read it with offset/limit or search it. It begins:
+  Row 000000 of the rep
+  ```
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

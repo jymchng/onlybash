@@ -370,8 +370,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | stdio, HTTP, SSE, WebSocket | same | [MCP servers](skills-and-mcp.md#mcp-servers), `internal/mcp/transport_ws_test.go` |
 | calls that take long go to the background | same | but for `CLAUDE_AUTO_BACKGROUND_TASKS` with `-p` ([MCP servers](skills-and-mcp.md#mcp-servers)) |
-| long results go to a file, `anthropic/maxResultSizeChars` | partly | of calls in the background; one that the agent waited for loses its middle over 64 KiB (`internal/runtime/mcp_long_result_internal_test.go`) |
-| scopes, `.mcp.json`, `${VAR:-default}` | same | `doctor` names an unset variable too; [logins that read as empty](skills-and-mcp.md#logins-that-read-as-empty) are also the keys of the other providers; `internal/mcp/unset_test.go` |
+| long results go to a file, `anthropic/maxResultSizeChars` | same | also failures, which Claude Code cuts to 10,000 characters, and results with pictures ([Long results](skills-and-mcp.md#mcp-servers), `internal/runtime/mcp_long_result_internal_test.go`) |
+| scopes, `.mcp.json`, `${VAR:-default}` | same | `doctor` names an unset variable too; one that reads as empty is named, there without a warning; [logins that read as empty](skills-and-mcp.md#logins-that-read-as-empty) are also the keys of the other providers; `internal/mcp/unset_test.go` |
 | approval of a project's servers | same | also bound to the content |
 | packages without a version | on purpose | a warning (**npx**) |
 | OAuth, also without a browser | same | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"`; asked also during a call |

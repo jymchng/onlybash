@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-1978-g04ee2fde…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-435/d1/pr…
+
+  1 MCP server failed · /mcp
+
+❯ report 300000
+
+● files - report (MCP)(characters: 300000)
+  ⎿  All 300000 characters of the result are in
+     /data/workspace/wt/tmp-435/d1/home/.onlybash/sessions/s
+     es_my3q9nxge28bc636846d4399/tool-output/mcp-4146277543.
+     log; read it with offset/limit or search it. It…
+Thought for 0s, used 1 tool
+
+● I was sent 2213 characters. The end of the report is not
+  among them. A file is named: it has 300000 characters and
+  the end.
+
+  They begin:
+
+  ```
+  All 300000 characters of the result are in
+  /data/workspace/wt/tmp-435/d1/home/.onlybash/sessions/ses_
+  my3q9nxge28bc636846d4399/tool-output/mcp-4146277543.log;
+  read it with offset/limit or search it. It begins:
+  Row 000000 of the rep
+  ```
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
