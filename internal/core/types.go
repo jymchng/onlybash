@@ -86,6 +86,8 @@ const (
 )
 
 // Terminal reports whether no further state transition is expected.
+//
+//go:noinline
 func (s TaskState) Terminal() bool {
 	switch s {
 	case TaskCompleted, TaskFailed, TaskCancelled:

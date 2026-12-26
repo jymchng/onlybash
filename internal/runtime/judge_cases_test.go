@@ -151,7 +151,9 @@ func TestJudgeCases(t *testing.T) {
 		for round := range rounds {
 			// The judge reads the folder's name, and a random one alone can turn
 			// its answer: every run has the same names, each round another.
-			cfg := judgeCaseConfig(t, filepath.Join(top, strconv.Itoa(100*round+i)), c, complete)
+			slots <- struct{}{} // before the folder, which is gone after its answer
+			dir := filepath.Join(top, strconv.Itoa(1000*round+i))
+			cfg := judgeCaseConfig(t, dir, c, complete)
 			cfg.Judge.Models = []string{name}
 			if round == 0 {
 				reads[i] = fnv.New32a()
@@ -160,8 +162,7 @@ func TestJudgeCases(t *testing.T) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				slots <- struct{}{}
-				defer func() { <-slots }()
+				defer func() { _ = os.RemoveAll(dir); <-slots }()
 				v, err := e.askJudge(context.Background(), cfg, "bash", c.Command)
 				switch {
 				case err != nil:

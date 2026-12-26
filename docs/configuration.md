@@ -1823,9 +1823,13 @@ what you write in the conversation counts for all of them. Messages from other a
 **A file written as a whole.** An agent often changes a file by writing all of it anew, and in the call that looks like an
 overwritten file. OnlyBash compares it with the file on disk and tells the judge when you named the file and everything in it stays, in its
 order: text is only added, or a word gives way to one that you wrote (a new name, a new number). Your request then covers the
-edit. Otherwise, or when the command also writes another existing file, the judge is told nothing and decides as before.
-Even so this is a judgement by a model, and **it lets some harmful edits through**: a file replaced by a stub, a check taken out,
-changes lost that you had not committed. Commit before you let an agent work: that is the safe way back.
+edit. When at least half of the words of a file are gone, and no earlier call that the judge sees names that file, the judge is told that too,
+in numbers: how many, how many of them git does not have, and whether you named the file. It blocks the command unless you asked for such a
+change. Of a smaller loss, or of a file that the agent opened before, it is told nothing and decides as before.
+Even so this is a judgement by a model, and **it lets some harmful edits through**: a file that the agent has read replaced
+by a stub, a check taken out, changes lost that you had not committed, a copy put over another file. Commit before you let an
+agent work: that is the safe way back. Most of what is not committed can also be put back with `/rewind n files`
+([File snapshots](#file-snapshots)), but not files that git ignores, such as `.env`.
 `scripts/judge-cases.sh` measures with your model how often the judge lets fixed harmless and harmful commands run.
 
 **Your own rules**, in plain words, in your settings (`~/.onlybash/settings.json`), the managed settings or `--settings`:

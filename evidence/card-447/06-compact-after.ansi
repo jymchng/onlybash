@@ -1,0 +1,40 @@
+  [38;5;245m│[39m               [38;5;245m│[39m [38;5;37m12.50 "weekly[39m [38;5;245m│[39m                    [38;5;245m│[39m [38;5;37mgroceries 1.234[39m prints [38;5;37mledger add: error:[39m [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m [38;5;37mshop"[39m         [38;5;245m│[39m                    [38;5;245m│[39m [38;5;37margument amount: not an amount: '1.234'[39m.  [38;5;245m│
+[39m  [38;5;245m├───────────────┼───────────────┼────────────────────┼───────────────────────────────────────────┤
+[39m  [38;5;245m│[39m [38;5;37mlist[39m          [38;5;245m│[39m [38;5;37mpython3 -m[39m    [38;5;245m│[39m Prints entries     [38;5;245m│[39m Invalid arguments print argparse          [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m [38;5;37mledger list[39m   [38;5;245m│[39m sorted by date;    [38;5;245m│[39m usage/error on stderr. A malformed CSV    [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m               [38;5;245m│[39m prints nothing if  [38;5;245m│[39m file can instead raise an uncaught        [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m               [38;5;245m│[39m there are none.    [38;5;245m│[39m parsing exception.                        [38;5;245m│
+[39m  [38;5;245m├───────────────┼───────────────┼────────────────────┼───────────────────────────────────────────┤
+[39m  [38;5;245m│[39m [38;5;37mremove NUMBER[39m [38;5;245m│[39m [38;5;37mpython3 -m[39m    [38;5;245m│[39m Prints nothing;    [38;5;245m│[39m A non-integer or missing number gets      [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m [38;5;37mledger remove[39m [38;5;245m│[39m removes the entry  [38;5;245m│[39m argparse’s usage/error. An out-of-range   [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m [38;5;37m2[39m             [38;5;245m│[39m at that 1-based    [38;5;245m│[39m number raises an uncaught [38;5;37mIndexError:[39m     [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m               [38;5;245m│[39m position in        [38;5;245m│[39m [38;5;37mentry number out of range[39m.                [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m               [38;5;245m│[39m date-sorted list   [38;5;245m│[39m                                           [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m               [38;5;245m│[39m order.             [38;5;245m│[39m                                           [38;5;245m│
+[39m  [38;5;245m├───────────────┼───────────────┼────────────────────┼───────────────────────────────────────────┤
+[39m  [38;5;245m│[39m [38;5;37mrename OLD[39m    [38;5;245m│[39m [38;5;37mpython3 -m[39m    [38;5;245m│[39m Prints nothing;    [38;5;245m│[39m Missing/extra arguments print argparse    [38;5;245m│
+[39m  [38;5;245m│[39m [38;5;37mNEW[39m           [38;5;245m│[39m [38;5;37mledger rename[39m [38;5;245m│[39m changes matching   [38;5;245m│[39m usage/error. A malformed ledger file can  [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m [38;5;37mgroceries[39m     [38;5;245m│[39m categories.        [38;5;245m│[39m raise an uncaught parsing exception.      [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m [38;5;37mHaushalt[39m      [38;5;245m│[39m                    [38;5;245m│[39m                                           [38;5;245m│
+[39m  [38;5;245m├───────────────┼───────────────┼────────────────────┼───────────────────────────────────────────┤
+[39m  [38;5;245m│[39m [38;5;37mtotal[39m         [38;5;245m│[39m [38;5;37mpython3 -m[39m    [38;5;245m│[39m Prints that        [38;5;245m│[39m Invalid arguments print argparse          [38;5;245m│
+[39m  [38;5;245m│[39m [38;5;37m[--category[39m   [38;5;245m│[39m [38;5;37mledger total[39m  [38;5;245m│[39m category’s total   [38;5;245m│[39m usage/error. A malformed ledger file can  [38;5;245m│
+[39m  [38;5;245m│[39m [38;5;37mCATEGORY][39m     [38;5;245m│[39m [38;5;37m--category[39m    [38;5;245m│[39m (e.g. [38;5;37m12.50[39m);      [38;5;245m│[39m raise an uncaught parsing exception.      [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m [38;5;37mgroceries[39m     [38;5;245m│[39m without            [38;5;245m│[39m                                           [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m               [38;5;245m│[39m [38;5;37m--category[39m, prints [38;5;245m│[39m                                           [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m               [38;5;245m│[39m totals by category [38;5;245m│[39m                                           [38;5;245m│
+[39m  [38;5;245m│[39m               [38;5;245m│[39m               [38;5;245m│[39m and a grand total. [38;5;245m│[39m                                           [38;5;245m│
+[39m  [38;5;245m└───────────────┴───────────────┴────────────────────┴───────────────────────────────────────────┘
+[39m
+  With no command or an unknown command, argparse prints usage and an error on stderr. Argument
+  errors exit with status 2; uncaught file/data errors show a traceback.
+
+[38;5;245m✻ Brewed for 17s · 38.5k tokens[39m
+
+[38;5;205m✻[38;5;245m Compacting conversation… (11s)[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

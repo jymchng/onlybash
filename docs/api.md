@@ -636,7 +636,7 @@ Prompts the per-user daemon starts by itself (PRD-063); 404
 A run's task has the metadata `schedule_id`.
 
 A schedule with `reminder` was made by the model of the session `session_id`:
-`set`, or `wake` for the next turn of a `/loop` that sets its own pace. It runs only
+`set`, or `wake` for the next turn of a `/loop` that sets its own pace or of a watch of `/steward`. It runs only
 while the session is open (`status_reason` says when it is not), does not count among the 50, and is removed after its last
 run. Its tasks also have the metadata `reminder`. No request can set the field.
 

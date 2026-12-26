@@ -6,11 +6,13 @@ package tui
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // reminderState is about one session.
@@ -20,6 +22,7 @@ type reminderState struct {
 	next    time.Time // zero: none
 	at      string    // next, as the footer shows it
 	wake    string    // the schedule that goes on with a /loop
+	watch   bool      // or with a watch of /ship or /steward
 	list    []*core.ScheduleView
 }
 
@@ -51,7 +54,7 @@ func (m *model) loadReminders() tea.Cmd {
 				r.next = *s.NextAt
 			}
 			if s.Reminder == core.ReminderWake {
-				r.wake = s.ID
+				r.wake, r.watch = s.ID, strings.HasPrefix(s.Prompt, skills.WatchPrompt)
 			}
 		}
 		return r
@@ -74,6 +77,9 @@ func (m *model) nextReminder() string {
 	if m.reminders.wake != "" {
 		name = "loop "
 	}
+	if m.reminders.watch {
+		name = "watch "
+	}
 	return name + m.reminders.at
 }
 
@@ -83,19 +89,25 @@ func (m *model) endLoop() (cmd tea.Cmd, done bool) {
 	if r == nil || r.wake == "" || c == nil || r.session != m.shownSession() || m.hasDraft() {
 		return nil, false
 	}
-	id := r.wake
+	id, watch := r.wake, r.watch
 	m.reminders = nil // until it is read again
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		return loopEndedMsg{err: c.DeleteSchedule(ctx, id)}
+		return loopEndedMsg{err: c.DeleteSchedule(ctx, id), watch: watch}
 	}, true
 }
 
-type loopEndedMsg struct{ err error }
+type loopEndedMsg struct {
+	err   error
+	watch bool
+}
 
 func (m *model) loopEnded(msg loopEndedMsg) tea.Cmd {
 	text := "  Pending wakeup cancelled"
+	if msg.watch {
+		text = "  Stopped watching the pull request because the watch was cancelled. To watch it again, type /steward"
+	}
 	if msg.err != nil {
 		text = "  The loop goes on. " + m.errText(msg.err, "")
 	}

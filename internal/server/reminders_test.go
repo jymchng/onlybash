@@ -158,13 +158,14 @@ func TestReminderLimits(t *testing.T) {
 }
 
 // A reminder is the model's: it starts no skill that is only the person's.
+// /ship and /steward stay in the list to say so (TestOnlyATypedLineStartsShip).
 func TestReminderSkills(t *testing.T) {
 	list := skills.WithBundled([]skills.Skill{{Name: "deploy", UserInvocable: true}, {Name: "check", UserInvocable: true, ModelInvocable: true}}, nil)
 	var names []string
 	for _, s := range reminderSkills(list) {
 		names = append(names, s.Name)
 	}
-	if got := strings.Join(names, " "); got != "check loop" {
+	if got := strings.Join(names, " "); got != "check loop ship steward" {
 		t.Error(got)
 	}
 }

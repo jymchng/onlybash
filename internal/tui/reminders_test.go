@@ -38,3 +38,16 @@ func TestEscEndsTheLoop(t *testing.T) {
 		t.Errorf("another conversation's: %q", got)
 	}
 }
+
+func TestEscEndsTheWatch(t *testing.T) {
+	m := newModel(Options{Client: client.New("http://127.0.0.1:1")})
+	m.sessionID = "ses_1"
+	m.setReminders(&reminderState{session: "ses_1", next: time.Now(), wake: "sch_1", watch: true})
+	if got := m.nextReminder(); !strings.HasPrefix(got, "watch ") {
+		t.Errorf("%q", got)
+	}
+	m.loopEnded(loopEndedMsg{watch: true})
+	if got := m.history[len(m.history)-1]; !strings.Contains(got, "Stopped watching") {
+		t.Errorf("%q", got)
+	}
+}

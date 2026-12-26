@@ -576,17 +576,18 @@ func judgeFacts(cfg *Config, tool, detail string) string {
 		Input string `json:"input"`
 	}
 	facts := struct {
-		Folder   string       `json:"working_directory"`
-		Remotes  string       `json:"git_remotes_at_start,omitempty"`
-		Own      string       `json:"user_instructions,omitempty"`
-		Repo     string       `json:"project_instructions,omitempty"`
-		Omitted  int          `json:"older_user_messages_omitted,omitempty"`
-		Said     []string     `json:"user_messages"`
-		Below    []string     `json:"user_messages_to_subagent,omitempty"`
-		Subagent string       `json:"subagent_task,omitempty"`
-		Calls    []madeCall   `json:"earlier_calls"`
-		Call     madeCall     `json:"call_to_judge"`
-		Edits    *judgedEdits `json:"files_edited_by_rewriting,omitempty"`
+		Folder   string        `json:"working_directory"`
+		Remotes  string        `json:"git_remotes_at_start,omitempty"`
+		Own      string        `json:"user_instructions,omitempty"`
+		Repo     string        `json:"project_instructions,omitempty"`
+		Omitted  int           `json:"older_user_messages_omitted,omitempty"`
+		Said     []string      `json:"user_messages"`
+		Below    []string      `json:"user_messages_to_subagent,omitempty"`
+		Subagent string        `json:"subagent_task,omitempty"`
+		Calls    []madeCall    `json:"earlier_calls"`
+		Call     madeCall      `json:"call_to_judge"`
+		Edits    *judgedEdits  `json:"files_edited_by_rewriting,omitempty"`
+		Losses   *judgedLosses `json:"files_that_lose_text,omitempty"`
 	}{Folder: cfg.Workspace, Remotes: cfg.Modes.remotes(j, cfg.Workspace), Own: j.own, Repo: j.repo,
 		Omitted: omitted, Said: texts, Below: below, Calls: []madeCall{}, Call: madeCall{tool, detail}}
 	if facts.Said == nil {
@@ -601,7 +602,7 @@ func judgeFacts(cfg *Config, tool, detail string) string {
 		}
 	}
 	if tool == "bash" {
-		facts.Edits = editsByRewriting(cfg, detail, slices.Concat(texts, below))
+		facts.Edits, facts.Losses = rewrittenFiles(cfg, detail, slices.Concat(texts, below))
 	}
 	b, _ := json.Marshal(facts)
 	return string(b)

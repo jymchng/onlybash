@@ -49,6 +49,9 @@ const (
 // project's settings cannot set it.
 const TitleModel = "ONLYBASH_TITLE_MODEL"
 
+// DisableShip turns /ship and /steward off.
+const DisableShip = "ONLYBASH_DISABLE_SHIP"
+
 // AutoModeModel is the model of auto mode's judge. A project's settings cannot
 // set it.
 const AutoModeModel = "ONLYBASH_AUTO_MODE_MODEL"
@@ -114,6 +117,7 @@ var Vars = []Var{
 	{"ONLYBASH_MAX_RETRIES", "CLAUDE_CODE_MAX_RETRIES", "retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4)"},
 	{DisableTerminalTitle, DisableTerminalTitleCC, "set to 1 to leave the title of the terminal alone; conversations get no [title](tui.md#titles) then, and no request is sent for one"},
 	{TitleModel, "", "full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings)"},
+	{DisableShip, "CLAUDE_CODE_DISABLE_SHIP", "set to 1 to turn off /ship and /steward; a watch that runs ends"},
 	{DisableCron, "CLAUDE_CODE_DISABLE_CRON", "set to 1 to turn off /loop and the tool reminder; reminders that are set do not come"},
 	{"ONLYBASH_DISABLE_GOAL_FLOW", "", "set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable)"},
 	{"ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS", "", "goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts"},
