@@ -75,6 +75,21 @@ func (l *leaving) left(sessionID string) {
 	l.mu.Unlock()
 }
 
+// back forgets what was noted before the person typed a turn at the given time:
+// they are there again. A goodbye after that stays.
+func (l *leaving) back(sessionID string, typed time.Time) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	// A turn's time is cut to a millisecond.
+	if !l.said[sessionID].Truncate(time.Millisecond).After(typed) {
+		delete(l.said, sessionID)
+		delete(l.unseen, sessionID)
+	}
+}
+
 // look goes through the conversations in which a workflow or a monitor runs.
 func (l *leaving) look(ids []string, now time.Time) {
 	open := map[string]bool{}
@@ -105,11 +120,16 @@ func (l *leaving) look(ids []string, now time.Time) {
 		if s, err := l.srv.Store.GetSession(ctx, id); err != nil || s.Background {
 			continue
 		}
-		l.end(ctx, id)
 		l.mu.Lock()
+		if l.said[id] != said || l.unseen[id] != since { // the person came back
+			l.mu.Unlock()
+			continue
+		}
 		delete(l.said, id)
 		delete(l.unseen, id)
+		l.srv.executor.endMonitors(id, nil) // a turn that starts them anew waits in back
 		l.mu.Unlock()
+		l.end(ctx, id)
 	}
 }
 
@@ -124,9 +144,8 @@ func (l *leaving) interactive(id string) bool {
 	return last != nil && last.Metadata[InteractiveKey] == "true"
 }
 
-// end stops them and leaves a line in the conversation for who opens it again.
+// end stops the scripts and leaves a line in the conversation for who opens it again.
 func (l *leaving) end(ctx context.Context, id string) {
-	l.srv.executor.endMonitors(id, nil)
 	texts, rows := l.srv.shells.LeaveScripts(id)
 	if len(texts) == 0 {
 		return
