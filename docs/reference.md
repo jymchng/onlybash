@@ -369,7 +369,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `auto_memory` | `name`, `kind`, `description`, `content`, `version`, `delete` | Read, save or delete [learned notes](configuration.md#learned-notes) for this project; without `name` their index |
 | `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation`; `name` with [agent teams](agents.md#agent-teams) on | Start a subagent and get its answer; with `name`, a teammate that stays |
 | `spawn_session` | `prompt*`, `name`, `project_dir`, `model`, `effort`, `permission_mode`, `isolation`, `notify`, `host`, `workspace` | Start another session, here or on a [remote host](configuration.md#remote-hosts); it goes on by itself (off with `spawnSessions: false`) |
-| `session_status` | `action` (`status`, `output`, `stop`, `list`, `hosts`), `session_id`, `limit` | Look at or stop a session it started; list the hosts |
+| `session_status` | `action` (`status`, `output`, `stop`, `list`, `hosts`), `session_id`, `limit` | Look at a session it started, or stop it with its background commands; list the hosts |
 | `reminder` | `action*` (`create`, `list`, `delete`, `next`, `stop`), `prompt`, `in_seconds`, `every_seconds`, `at`, `daily`, `weekly`, `id`, `reason` | Come back to something later while the conversation is open; `/loop` uses it ([tui.md](tui.md#repeating-a-prompt)) |
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
 | `workflow` | `name`, `script` or `scriptPath`; `args`, `resumeFromRunId` | Run a [workflow](workflows.md): a script that starts agents. Not offered to subagents |

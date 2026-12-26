@@ -625,7 +625,7 @@ func (sp *spawner) List(ctx context.Context) ([]runtime.SpawnedSession, error) {
 	return out, nil
 }
 
-func (sp *spawner) Stop(ctx context.Context, ref string) (*runtime.SpawnedSession, error) {
+func (sp *spawner) Stop(ctx context.Context, ref string) (out *runtime.SpawnedSession, err error) {
 	s, err := sp.resolve(ctx, ref)
 	if err != nil {
 		return nil, err
@@ -653,6 +653,13 @@ func (sp *spawner) Stop(ctx context.Context, ref string) (*runtime.SpawnedSessio
 			slog.Warn("stop spawned session task", "task_id", t.ID, "err", err)
 		}
 	}
+	// A command in the background would go on, and wake the session at its end.
+	commands := sp.exec.stopTree(ctx, s.ID)
+	defer func() {
+		if out != nil && commands > 0 {
+			out.Status, out.StoppedCommands = "stopped", commands
+		}
+	}()
 	if stopped {
 		// The executor records the cancellation when the run unwinds.
 		deadline := time.Now().Add(5 * time.Second)

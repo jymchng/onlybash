@@ -98,6 +98,8 @@ type SpawnedSession struct {
 	SpawnedBy     string    `json:"spawned_by,omitempty"`
 	// Reason explains an unreachable host.
 	Reason string `json:"reason,omitempty"`
+	// StoppedCommands is how many background commands a stop ended.
+	StoppedCommands int `json:"stopped_commands,omitempty"`
 }
 
 // SessionSpawner starts and controls sessions for spawn_session and
@@ -127,7 +129,7 @@ const spawnSessionDescription = "Start a new OnlyBash session that runs in the b
 const sessionStatusDescription = "Follow the sessions you started with spawn_session, without disturbing them.\n" +
 	"- action=status (default): its state (running, idle, stopped, failed), turns, tokens and cost.\n" +
 	"- action=output: its latest transcript entries (limit, default 20, at most 200).\n" +
-	"- action=stop: cancel its running turn; the conversation is kept and can be continued.\n" +
+	"- action=stop: cancel its running turn and its background commands; the conversation is kept and can be continued.\n" +
 	"- action=list: every session this conversation started.\n" +
 	"- action=hosts: the remote hosts spawn_session can use, with their status.\n" +
 	"Only sessions started from this conversation can be read or stopped."
