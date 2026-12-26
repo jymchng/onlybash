@@ -63,6 +63,9 @@ func (c *Client) openLinks(ctx context.Context, refusal *rpcError) (bool, error)
 			if _, ok := ask(ctx, form); !ok {
 				return false
 			}
+			if form.Hooked {
+				return true // nobody opened it, so nobody is to say that it is done
+			}
 			ctx, cancel := context.WithCancelCause(ctx)
 			defer cancel(nil)
 			go func() {

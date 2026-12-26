@@ -1,0 +1,45 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · gpt-6-luna[39m
+[38;5;245m/tmp/ob-440/m1/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mStart a subagent in the background that counts slowly to 100, one number each second. [49m
+
+[38;5;205m● [39mAgent[38;5;245m(Count to 100 slowly)[39m
+  [38;5;245m⎿ [39m [38;5;245mBackgrounded agent (↓ to manage · ctrl+o to view)[39m
+[38;5;245mThought for 8s, ran 1 agent[39m
+
+[38;5;205m● [39mStarted a background subagent to count from 1 to 100, one number per second.
+
+[38;5;245m✻ Brewed for 8s · 18.0k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mI do not need the counting any more, please end it. [49m
+
+[38;5;205m● [39mKillShell
+  [38;5;245m⎿ [39m [38;5;245mStopped the subagent tsk_my3t5b56132f86b6e8c27ce0 (Count to 100 slowly).[39m
+
+[38;5;214m●[39m Agent "Count to 100 slowly" was stopped[38;5;245m · 12s[39m
+
+[38;5;245mThought for 3s, used 1 tool[39m
+
+[38;5;205m● [39mThe counting subagent has been stopped.
+
+[38;5;245m✻ Pondered for 3s · 16.4k tokens[39m
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents · ↓ to manage[39m
+  [1m● main[0m
+  [38;5;214m◯ slow-counter  Stopped · Count to 100 slowly                                 12s · ↓ 1.8k tokens[39m
+

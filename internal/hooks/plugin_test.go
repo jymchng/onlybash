@@ -228,10 +228,10 @@ func TestPluginHookOptions(t *testing.T) {
 	// An approval from before OnlyBash had options (10) does not cover it.
 	path := filepath.Join(config.PluginStore().Root, "installed.json")
 	data, err := os.ReadFile(path)
-	if err != nil || !strings.Contains(string(data), `"hook_version": 15`) {
+	if err != nil || !strings.Contains(string(data), `"hook_version": 16`) {
 		t.Fatalf("%v %s", err, data)
 	}
-	w.write(path, strings.Replace(string(data), `"hook_version": 15`, `"hook_version": 10`, 1))
+	w.write(path, strings.Replace(string(data), `"hook_version": 16`, `"hook_version": 10`, 1))
 	if h := first(); h.State != StateUnapproved || !strings.Contains(h.Problem, "onlybash plugin update "+guardID) {
 		t.Fatalf("%+v", h)
 	}

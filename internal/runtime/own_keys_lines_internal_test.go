@@ -22,6 +22,7 @@ func TestOwnKeysInCommands(t *testing.T) {
 			"cd ~ && cat .onlybash/auth.json", "ls; cat ~/.onlybash/auth.json | head", "cat < ~/.onlybash/auth.json", "echo $(cat ~/.onlybash/auth.json)",
 			"echo $(<~/.onlybash/auth.json)", "while read l; do echo $l; done < ~/.onlybash/auth.json",
 			"F=~/.onlybash/auth.json; cat $F", "D=~/.onlybash; cat $D/auth.json", `cat "$ONLYBASH_HOME/auth.json"`,
+			`D=~/.onlybash; cat "$|" "$D/auth.json"`, `D=~/.onlybash; cat "${D}/auth.json"`, `cat ~/.onlybash/"$1"`, `cat ~/.onlybash/"$@"`, `cat ~/.onlybash/"$[1]"`,
 			"for f in ~/.onlybash/*; do cat $f; done", "grep -r sk- ~/.onlybash", "grep -rn sk- ~", "grep key ~/.onlybash/auth.json", "rg sk- ~/.onlybash", "rg -uu sk- ~", "rg --hidden sk- ~",
 			`find ~ -name auth.json -exec cat {} \;`, "find ~ -type f | xargs cat", "find ~/.onlybash -type f -exec head {} +", `find ~ -name '*.json' -exec cat {} \;`,
 			"git diff --no-index /dev/null ~/.onlybash/auth.json", "git diff --no-index /tmp ~/.onlybash", "diff -r /tmp ~/.onlybash",
@@ -47,6 +48,8 @@ func TestOwnKeysInCommands(t *testing.T) {
 			"ls -la ~/.onlybash", "stat ~/.onlybash/auth.json", "du -sh ~", "cat ~/.onlybash/settings.json", "cd ~ && ls", "find ~ -name auth.json", "git status", "go test ./...",
 			"echo ~/.onlybash/auth.json", "test -f ~/.onlybash/auth.json && echo there", "cat ~/work/app/auth.json", "grep -r foo ~/work", "tree ~", `git commit -m "say where .onlybash/auth.json is"`,
 			"for f in *.go; do cat $f; done", "cat $D/a.go", "grep -rn --exclude-dir=.onlybash foo ~", `find ~ -name '*.go' -exec grep foo {} +`, "python3 x.py ~", "cat ~/notes.txt",
+			// A $ that names no variable is a character of the pattern (card #440).
+			`rg -v "shipped$|^END" ~/.onlybash/sessions/s/tool-output/mcp-1.log`, `grep "x$" ~/.onlybash/sessions/s/tool-output/mcp-1.log`,
 		},
 		project: {"cat auth.json", "cat a*.go", "grep -r foo .", "rg --hidden foo", "find . -type f -exec cat {} +", "grep -rn .onlybash/auth.json a.go", "tar cf x.tar .", "cat [a-z].go", "cat {a,b}.go"},
 		home:    {"cat *", "rg foo", "grep foo notes.txt", "cat *.txt"},

@@ -228,7 +228,7 @@ func TestRequireHooks(t *testing.T) {
 	}
 	fails("unapproved", "not approved", req)
 	fails("bare", "--bare", map[string]string{RequireHooksKey: "true", "bare": "true"})
-	h.write(h.shared(), `{"hooks":{"DirectoryAdded":[{"hooks":[{"type":"command","command":"true"}]}]}}`)
+	h.write(h.shared(), `{"hooks":{"NoSuchEvent":[{"hooks":[{"type":"command","command":"true"}]}]}}`)
 	h.approve()
 	fails("unsupported", "unsupported", req)
 	h.settings(h.shared(), "true", "")

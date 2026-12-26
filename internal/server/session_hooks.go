@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/api"
@@ -188,9 +189,40 @@ func (e *Executor) SessionHook(ctx context.Context, sessionID string, in api.Ses
 		return &api.SessionHookResult{}, err
 	}
 	r := req(in.Event)
-	r.Kind, r.Message = in.Kind, in.Message
-	run.Run(ctx, r, func(string, map[string]any) {}) // nothing it says is shown
-	return &api.SessionHookResult{}, nil
+	r.Kind = in.Kind
+	res := &api.SessionHookResult{}
+	failed := 0
+	var mu sync.Mutex // hooks of one event run at once
+	hear := func(_ string, d map[string]any) {
+		mu.Lock()
+		defer mu.Unlock()
+		seq, _ := d["terminal_sequence"].(string)
+		res.TerminalSequence += seq
+		msg, _ := d["message"].(string)
+		switch d["outcome"] {
+		case "error", "timeout", "bad_output":
+			failed++
+			slog.Warn(in.Event+" hook", "err", msg)
+		default:
+			if msg != "" {
+				res.Messages = append(res.Messages, msg)
+			}
+		}
+	}
+	if in.Event == hooks.Notification {
+		r.Message = in.Message
+		run.Run(ctx, r, hear) // nothing it says is shown
+		return &api.SessionHookResult{TerminalSequence: res.TerminalSequence}, nil
+	}
+	r.More = map[string]any{"directory": in.Message}
+	run.Run(ctx, r, hear)
+	if failed > 0 {
+		res.Messages = append(res.Messages, fmt.Sprintf("%d of them failed; the daemon's log says why.", failed))
+	}
+	if runner, ok := run.(*hooks.Runner); ok && len(res.Messages) > 0 { // the agent hears of it, and answers at once if it is idle
+		runner.Rewake(in.Event, "DirectoryAdded hooks the user configured ran for "+termtext.Printable(in.Message)+":\n"+strings.Join(res.Messages, "\n"))
+	}
+	return res, nil
 }
 
 // sessionEnd is one end of a session: due, then running, then done.

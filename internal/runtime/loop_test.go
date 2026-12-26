@@ -1088,7 +1088,7 @@ func TestDelegation(t *testing.T) {
 		t.Fatal("delegation never ran")
 	}
 	res := toolResults(run.script.requests[1])
-	if len(res) != 1 || !strings.Contains(res[0], `"status":"dispatched"`) {
+	if len(res) != 1 || !strings.Contains(res[0], `"status":"dispatched"`) || !strings.Contains(res[0], "Do not start it again.") {
 		t.Fatalf("even wait:true must dispatch in the background: %v", res)
 	}
 }

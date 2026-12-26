@@ -22,13 +22,13 @@ const (
 // mcpEvent reports whether the event happens inside a run, which has the
 // conversation's MCP servers.
 func mcpEvent(event string) bool {
-	return promptEvent(event) || slices.Contains([]string{SessionStart, StopFailure, SubagentStart, InstructionsLoaded, PreSkillShellCommand}, event)
+	return promptEvent(event) || slices.Contains([]string{SessionStart, StopFailure, SubagentStart, InstructionsLoaded, PreSkillShellCommand, Elicitation, ElicitationResult}, event)
 }
 
 // promptEvent reports whether Claude Code documents prompt hooks for the event.
 func promptEvent(event string) bool {
 	return slices.Contains([]string{PermissionDenied, PermissionRequest, PostToolBatch, PostToolUse, PostToolUseFailure, PreToolUse,
-		Stop, SubagentStop, TaskCompleted, TaskCreated, UserPromptExpansion, UserPromptSubmit}, event)
+		Stop, SubagentStop, TaskCompleted, TaskCreated, TeammateIdle, UserPromptExpansion, UserPromptSubmit}, event)
 }
 
 // within runs call with the hook's time limit.
@@ -179,7 +179,7 @@ func readVerdict(h Handler, text string) (res result, err error) {
 		return res, nil
 	}
 	res.decision, res.reason = Block, firstOf(strings.TrimSpace(v.Reason), "a prompt hook said no and gave no reason")
-	if !h.ContinueOnBlock && (h.Event == PreToolUse || h.Event == PostToolUse || h.Event == TaskCompleted) {
+	if !h.ContinueOnBlock && (h.Event == PreToolUse || h.Event == PostToolUse || h.Event == TaskCompleted || h.Event == TeammateIdle) {
 		res.stop, res.stopWhy = true, res.reason
 	}
 	return res, nil
