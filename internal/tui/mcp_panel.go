@@ -7,7 +7,7 @@ package tui
 //	MCP servers
 //	3 servers
 //
-//	  Project MCPs (.mcp.json)
+//	  Project MCPs (.mcp.json, agent files)
 //	❯ ✔ calc            1 tool
 //	  ⚠ docs            needs approval
 //	  User MCPs
@@ -50,7 +50,7 @@ var mcpGroups = []struct {
 	title string
 }{
 	{mcp.ScopeLocal, "Local MCPs (this project, only you)"},
-	{mcp.ScopeProject, "Project MCPs (.mcp.json)"},
+	{mcp.ScopeProject, "Project MCPs (.mcp.json, agent files)"},
 	{mcp.ScopeUser, "User MCPs"},
 	{mcp.ScopePlugin, "Plugin MCPs"},
 }
@@ -119,7 +119,7 @@ func mcpActions(s mcp.Status) []string {
 			acts = append(acts, "Disable in this project")
 		}
 	}
-	if s.State != mcp.StateDisabled && s.State != mcp.StateNeedsApproval {
+	if s.State != mcp.StateDisabled && s.State != mcp.StateNeedsApproval && s.State != mcp.StateIdle {
 		acts = append(acts, "Reconnect")
 	}
 	if s.Scope != mcp.ScopeProject {
@@ -227,6 +227,8 @@ func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 		return st.yellow.Render("⚠"), "needs approval"
 	case mcp.StateDisabled:
 		return st.dim.Render("◯"), "disabled"
+	case mcp.StateIdle:
+		return st.green.Render("✔"), "starts with its agent"
 	case mcp.StateBlocked:
 		return st.red.Render("✘"), "blocked"
 	}
@@ -316,8 +318,11 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	}
 	glyph, text := mcpStateCell(st, s)
 	status := glyph + " " + s.State
-	if s.State == mcp.StateConnected {
+	switch s.State {
+	case mcp.StateConnected:
 		status = glyph + " connected"
+	case mcp.StateIdle:
+		status = glyph + " approved, " + text
 	}
 	target := "Command:"
 	if s.Transport != "stdio" {
@@ -369,9 +374,13 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 			b.WriteString("  " + st.yellow.Render(l) + "\n")
 		}
 	}
-	if s.HeadersHelper != "" { // whole: an approval covers it
-		b.WriteString("\n  Runs for its headers:\n")
-		for _, para := range strings.Split(s.HeadersHelper, "\n") {
+	title, text := "Runs for its headers:", s.HeadersHelper
+	if s.Whole != "" { // nothing of what an approval covers is cut off
+		title, text = "You would approve:", s.Whole
+	}
+	if text != "" {
+		b.WriteString("\n  " + title + "\n")
+		for _, para := range strings.Split(text, "\n") {
 			for _, l := range commandLines(shownText(para), max(10, width-6)) {
 				b.WriteString("    " + l + "\n")
 			}

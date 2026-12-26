@@ -23,6 +23,7 @@ const (
 	StateNeedsApproval = "needs-approval"
 	StateDisabled      = "disabled"
 	StateBlocked       = "blocked" // by the settings; Error says which
+	StateIdle          = "idle"    // starts with the agent whose file has it
 )
 
 // retryAfter is how long a failed server is left alone before the next run
@@ -57,6 +58,9 @@ type Status struct {
 	ToolLoading string `json:"tool_loading,omitempty"`
 	// ApprovalHash is what an approval of this project server covers.
 	ApprovalHash string `json:"approval_hash,omitempty"`
+	// Whole is all that a server waiting for an approval would be started
+	// with, as JSON.
+	Whole string `json:"whole,omitempty"`
 	// Unpinned names packages a project server downloads without an exact
 	// version, which an approval does not cover.
 	Unpinned []string `json:"unpinned,omitempty"`
@@ -125,6 +129,7 @@ type conn struct {
 	live     Live // without lost
 	err      error
 	failedAt time.Time
+	holders  map[string]bool // see Manager.Leave
 }
 
 func (m *Manager) timeout() time.Duration {
@@ -167,6 +172,9 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 			st.OAuth = true
 			st.SignedIn = serverHasToken(m.home(), e.Name)
 		}
+		if e.NeedsApproval { // also one that is off: it can be approved
+			st.Whole = whole(e.Readable())
+		}
 		switch {
 		case e.Blocked != "":
 			st.State, st.Error = StateBlocked, e.Blocked
@@ -176,6 +184,8 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 			m.forget(&entries[i], dir, false)
 		case e.NeedsApproval:
 			st.State, st.Error = StateNeedsApproval, e.Reason
+		case e.Agent != "":
+			st.State = StateIdle
 		}
 		st.Invalid = e.Config.Validate() != nil
 		statuses[i] = st
@@ -275,6 +285,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 		c = &conn{}
 		m.conns[key] = c
 	}
+	c.hold(e.Holder)
 	m.mu.Unlock()
 
 	c.mu.Lock()
@@ -393,7 +404,11 @@ func (m *Manager) forget(e *Entry, dir string, failed bool) {
 }
 
 func (e *Entry) key(cfg ServerConfig, dir string) string {
-	return e.Name + "\x00" + cfg.Hash() + "\x00" + dir + "\x00" + string(e.Scope) + "\x00" + e.Root
+	key := e.Name + "\x00" + cfg.Hash() + "\x00" + dir + "\x00" + string(e.Scope) + "\x00" + e.Root
+	if e.Holder != "" { // agents share theirs with agents only
+		key += "\x00agent"
+	}
+	return key
 }
 
 // drop forgets a broken connection.
@@ -403,12 +418,7 @@ func (m *Manager) drop(key string, c *conn) {
 		delete(m.conns, key)
 	}
 	m.mu.Unlock()
-	c.mu.Lock()
-	if c.client != nil {
-		_ = c.client.Close()
-		c.client = nil
-	}
-	c.mu.Unlock()
+	c.close()
 }
 
 // Close stops every server.
@@ -422,12 +432,7 @@ func (m *Manager) Close() error {
 		wg.Add(1)
 		go func(c *conn) {
 			defer wg.Done()
-			c.mu.Lock()
-			defer c.mu.Unlock()
-			if c.client != nil {
-				_ = c.client.Close()
-				c.client = nil
-			}
+			c.close()
 		}(c)
 	}
 	wg.Wait()
@@ -442,6 +447,16 @@ type shownError struct {
 
 func (e shownError) Error() string { return e.text }
 func (e shownError) Unwrap() error { return e.error }
+
+// whole is c as JSON that is easy to read.
+func whole(c ServerConfig) string {
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(c)
+	return strings.TrimSpace(b.String())
+}
 
 // target is a one-line description of where a server runs.
 func target(c ServerConfig) string {
