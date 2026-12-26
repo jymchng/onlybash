@@ -23,7 +23,7 @@ Thought for 1s, ran 4 shell commands, used 1 tool · 1 failed
   Background
   1 background task
 
-  ❯ ● /steward --tend https://github.com/o/r/pull/7        loop · next 01:45
+  ❯ ● /steward --tend https://github.com/o/r/pull/7        loop · next 03:06
       Earlier in this session (0)
 
   ↑/↓ to navigate · x to stop · enter to view · esc to close

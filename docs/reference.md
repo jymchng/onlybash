@@ -341,7 +341,7 @@ note that nothing was run for it.
 | `/context [all]` | What would help with the largest parts, and a grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages, and the files that instruction files imported. `all` lists every instruction file, MCP server and the largest tool results |
 | `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open, a bundled [skill](skills-and-mcp.md#skills): [Repeating a prompt](tui.md#repeating-a-prompt) |
 | `/ship [level] [pr] [+bot]`, `/ship stop`, `/ship terms` | Commit, push and open a pull request, review it, and look after it until you merge it: [`/ship` and `/steward`](skills-and-mcp.md#bundled-ship-and-steward) |
-| `/steward [pr] [+bot]`, `/steward stop` | Look after the open pull request of this branch, without a review |
+| `/steward [pr] [+bot]`, `/steward stop` | Look after the open pull request of this branch, without a review ([skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward)) |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
 | `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh. `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level, or with `status`, it says the level and where it comes from |
 | `/add-dir <path>` | Let the file tools use another folder from the next turn |

@@ -351,7 +351,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		e.registerTeam(r, cfg, ws)
 	}
 	if cfg.Remind != nil {
-		r.register(reminderTool(cfg))
+		r.register(e.reminderTool(cfg, ws))
 	}
 	if cfg.AutoMemory != nil {
 		r.register(e.autoMemoryTool(cfg))

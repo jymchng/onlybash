@@ -31,6 +31,12 @@ const (
 // daemon sends; the pull request follows.
 const WatchPrompt = "/" + Steward + " --tend "
 
+// Ships reports whether the prompt is /ship or /steward.
+func Ships(prompt string) bool {
+	word, _ := CutCommand(prompt)
+	return word == "/"+Ship || word == "/"+Steward
+}
+
 // shipSkill is Claude Code's name of /ship in skillOverrides.
 const shipSkill = "ship-local"
 

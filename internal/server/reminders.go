@@ -51,6 +51,7 @@ func (h *scheduler) reminders(task *core.Task) func(context.Context, *runtime.Re
 		in := core.ScheduleRequest{Prompt: r.Prompt, SessionID: task.SessionID, Reminder: core.ReminderSet,
 			At: r.At, EverySeconds: r.EverySeconds, Daily: r.Daily, Weekly: r.Weekly}
 		later := func() { in.At = h.clock.Now().Add(time.Duration(r.InSeconds) * time.Second).Format(time.RFC3339) }
+		over := false
 		switch r.Action {
 		case "list":
 			out := make([]map[string]any, 0, len(own))
@@ -70,16 +71,20 @@ func (h *scheduler) reminders(task *core.Task) func(context.Context, *runtime.Re
 			if r.InSeconds < 60 || r.InSeconds > 3600 {
 				return nil, errs.Errorf("in_seconds must be from 60 to 3600")
 			}
-			in.Prompt, in.Reminder, in.Expires = task.Input, core.ReminderWake, h.clock.Now().Add(loopLife).Format(time.RFC3339)
-			if s, err := h.get(ctx, task.Metadata[core.MetaSchedule]); err == nil && s.ExpiresAt != nil {
-				in.Expires = s.ExpiresAt.Format(time.RFC3339)
-			}
-			later()
+			in.Prompt, in.Reminder = task.Input, core.ReminderWake
+			now, life := h.clock.Now(), loopLife
 			if r.Watch != "" {
-				if over, err := h.nextWatch(ctx, task, r, &in, own); over != nil || err != nil {
-					return over, err
-				}
+				in.Prompt, life = r.Watch, watchLife
 			}
+			until := now.Add(life)
+			if s, err := h.get(ctx, task.Metadata[core.MetaSchedule]); err == nil && s.ExpiresAt != nil {
+				until = *s.ExpiresAt // it counts from when the person started it
+			} else if r.Watch != "" && task.Metadata[core.MetaReminder] != "" {
+				until = now // the person ended the watch during this turn
+			}
+			in.Expires = until.Format(time.RFC3339)
+			over = r.Watch != "" && now.Add(time.Duration(r.InSeconds)*time.Second).After(until)
+			later()
 		case "stop":
 			if r.Watch != "" { // a /loop goes on
 				own = slices.DeleteFunc(own, func(s *core.Schedule) bool { return !strings.HasPrefix(s.Prompt, r.Watch) })
@@ -104,6 +109,9 @@ func (h *scheduler) reminders(task *core.Task) func(context.Context, *runtime.Re
 						return nil, err
 					}
 				}
+			}
+			if over {
+				return map[string]any{"watch": "over: it was ended, or reached its time limit of seven days"}, nil
 			}
 			if r.Action == "stop" {
 				return map[string]any{"loop": "ended", "watched": r.Watch != ""}, nil

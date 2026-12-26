@@ -373,7 +373,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		return &Result{Elapsed: watch()}, errNoPrompt
 	}
 	if cfg.Watched {
-		cfg.guardWatched(runCtx, ws.Workspace)
+		cfg.guardShip(reviewGit{ctx: runCtx, cfg: &cfg, dir: ws.Workspace}, &shipTurn{alone: true, noWatch: "nobody typed this turn"})
 	}
 	var prompt string
 	if args, ok := invokedLoop(&cfg); ok {

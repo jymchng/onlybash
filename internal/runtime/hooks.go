@@ -440,6 +440,7 @@ func hookText(ws *Workspace, s string) string {
 	return short + "\n[cut]"
 }
 
+//go:noinline
 func truncateRunes(s string, n int) string {
 	if len(s) <= n {
 		return s

@@ -32,6 +32,7 @@ const (
 
 const criticalAction = "critical_removal"
 
+//go:noinline
 func taskFlag(cfg *Config, key string) bool {
 	return cfg.Task != nil && cfg.Task.Metadata[key] == "true"
 }

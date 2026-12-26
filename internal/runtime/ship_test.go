@@ -103,7 +103,7 @@ func TestShipStartsOnlyWhenTyped(t *testing.T) {
 		}
 	}
 	// Typed, --tend is no way in either.
-	if got, _ := r.turn("/steward --tend https://github.com/o/r/pull/7", nil); got.prompt != "" || !strings.HasPrefix(got.output, "Usage: /steward") {
+	if got, _ := r.turn("/steward --tend https://github.com/o/r/pull/7", nil); got.prompt != "" || !strings.HasPrefix(got.output, "Usage: ") {
 		t.Errorf("%+v", got)
 	}
 	if got := r.called(); got != "" {
@@ -133,7 +133,7 @@ func TestShipNeverMerges(t *testing.T) {
 		"gh pr review 7 --approve", "gh pr review -a", `gh "$(echo pr)" merge 7`, `V=merge; gh pr $V 7`,
 		"gh api -X PUT repos/o/r/pulls/7/merge", "gh api repos/o/r/merges -f base=main -f head=topic",
 		`gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:{pullRequestId:"x"}){clientMutationId}}'`,
-		`gh api repos/o/r/pulls/7/reviews -f event=APPROVE`, "gh api graphql -F query=@q", "gh alias set m 'pr merge'",
+		`gh api repos/o/r/pulls/7/reviews -f event=APPROVE`, "gh api graphql -F query=@q", "gh alias set m 'pr merge'", "gh api -X put repos/o/r/PULLS/7/Merge", `gh api --input f repos/o/r/pulls/7/reviews`, "git -C . -c x=y push -o a=b origin", "$(which gh) pr merge 7", "gh --repo=o/r pr merge 7", "gh -Ro/r pr merge 7", "gh pr --repo=o/r merge 7", "git --no-pager push --force origin topic",
 		"git push --force origin topic", "git push -uf origin topic", "git push --force-with-lease origin topic", "git push origin +topic",
 		"git push origin topic:main", "git push origin HEAD:refs/heads/main", "git push origin main", "git push", "git push origin HEAD",
 		"git push origin :topic", "git push --mirror origin", "git -C . push origin topic:main", "git -c alias.p='push --force' p", "git switch main",
@@ -247,14 +247,14 @@ func TestShipRequest(t *testing.T) {
 		{name: "denied push", prompt: "/ship", change: deny("Bash(git push *)"), has: []string{"Commit and push nothing", `the rule "Bash(git push *)"`, "Watch nothing"}},
 		{name: "bypass", prompt: "/ship", change: func(c *runtime.Config) { c.Execution.PermissionMode = core.PermBypass }, has: []string{"git push -u", "Watch nothing after that: this session is in bypassPermissions mode"}},
 		{name: "trusted", prompt: "/steward", pr: shipPR(open, "topic", "ann"), change: func(c *runtime.Config) { c.ProjectTrusted = true }, has: []string{"skills/steward/SKILL.md", "Look after the pull request https://github.com/o/r/pull/7"}, lack: []string{"Review the change"}},
-		{name: "no gh", prompt: "/ship", change: deny("Bash(gh *)"), said: `didn't start: the rule "Bash(gh *)"`},
+		{name: "no gh", prompt: "/ship", change: deny("Bash(gh *)"), said: `the rule "Bash(gh *)" in`},
 		{name: "plan", prompt: "/ship", change: func(c *runtime.Config) { c.Execution.PermissionMode = core.PermPlan }, said: "plan mode"},
 		{name: "usage", prompt: "/ship it now", said: "Usage: /ship"},
-		{name: "terms", prompt: "/ship terms", said: "never merge"},
+		{name: "terms", prompt: "/ship terms", said: "merge, approve, turn on auto-merge or force-push are refused in every mode"},
 		{name: "nothing to stop", prompt: "/ship stop", said: "Nothing to stop"},
 		{name: "steward without one", prompt: "/steward", said: "no open pull request"},
 		{name: "steward of another", prompt: "/steward", pr: shipPR(open, "topic", "bob"), said: "somebody else's"},
-		{name: "steward elsewhere", prompt: "/steward 7", pr: shipPR(open, "other", "ann"), said: "other is not checked out"},
+		{name: "steward elsewhere", prompt: "/steward 7", pr: shipPR(open, "other", "ann"), said: "another branch is checked out than its own, other"},
 		{name: "steward in the background", prompt: "/steward", pr: shipPR(open, "topic", "ann"), change: func(c *runtime.Config) { c.Task.Metadata = map[string]string{"unattended": "true"} }, said: "runs in the background"},
 		{name: "steward denied", prompt: "/steward", pr: shipPR(open, "topic", "ann"), change: deny("Bash(git push:*)"), said: "denies a command"},
 	} {

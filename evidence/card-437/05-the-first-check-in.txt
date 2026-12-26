@@ -26,5 +26,5 @@ Thought for 0s, ran 1 shell command, used 1 tool
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-  ⏵⏵ auto mode on (shift+tab to cycle) · watch 01:46 · ← for agents · PR #7
+  ⏵⏵ auto mode on (shift+tab to cycle) · watch 03:07 · ← for agents · PR #7
 

@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // watchHarness is a repository on the branch topic with a stand-in for gh,
@@ -220,6 +221,7 @@ func TestOnlyATypedLineStartsShip(t *testing.T) {
 	for name, md := range map[string]map[string]string{
 		"a message of another session": {"message_from": "ses_x"},
 		"a spawned session":            {"delegated": "true"},
+		"a background session":         {runtime.UnattendedKey: "true"},
 		"-p":                           {InteractiveKey: ""},
 	} {
 		meta := h.typed()
