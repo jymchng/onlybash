@@ -122,6 +122,8 @@ func (t *turnGates) create(ctx context.Context, task *core.Task, admit func() er
 
 // daemonTurn reports whether the daemon started the task by itself, so later
 // turns of the session wait for it.
+//
+//go:noinline
 func daemonTurn(task *core.Task) bool {
 	return task.Metadata[core.MetaWake] != "" || task.Metadata[core.MetaSchedule] != ""
 }

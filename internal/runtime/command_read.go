@@ -26,6 +26,9 @@ type simpleCommand struct {
 	// prefixed is set when an assignment or a wrapper stood before the
 	// program; loaded when that can change what runs (LD_PRELOAD=, xargs).
 	prefixed, loaded bool
+	fed              bool        // xargs adds words
+	sets             []shellWord // the assignments before the program
+	input            *string     // its here-document or here-string
 }
 
 type shellWord struct {
@@ -125,6 +128,7 @@ func oddVariable(s string) bool {
 type hereDoc struct {
 	end          string
 	tabs, quoted bool
+	body         *string
 	text         int // in commandReader.texts
 }
 
@@ -159,10 +163,15 @@ func (r *commandReader) list(i int, closing byte, depth int) int {
 				break // ((x << 2))
 			}
 			r.odd = r.odd || w.open || parens > 0
-			docs = append(docs, hereDoc{end: w.text, tabs: op == "<<-", quoted: w.quoted, text: len(r.texts)})
+			cmd.input = new(string)
+			docs = append(docs, hereDoc{end: w.text, tabs: op == "<<-", quoted: w.quoted, body: cmd.input, text: len(r.texts)})
 			cmd.docs = append(cmd.docs, len(r.texts))
 			r.texts = append(r.texts, nil)
 		case "<<<":
+			in := w.text
+			if cmd.input = &in; w.subst {
+				in = "$_ " + in // the text lacks the output
+			}
 		case "<&", ">&":
 			if strings.Trim(w.text, "0123456789-") != "" { // not a descriptor
 				cmd.redirs = append(cmd.redirs, redirection{write: op == ">&", read: op == "<&", target: w})
@@ -338,6 +347,7 @@ func (r *commandReader) bodies(i int, docs []hereDoc, depth int) int {
 				break
 			}
 		}
+		*d.body = r.s[start:end]
 		if d.quoted && !d.tabs {
 			text := r.s[start:end]
 			r.texts[d.text] = &text
@@ -366,7 +376,7 @@ func unwrap(c *simpleCommand) {
 		assign = assign && isVarName(strings.TrimSuffix(name, "+"))
 		if slices.Contains(shellWords, w.text) || assign {
 			if assign {
-				c.prefixed = true
+				c.prefixed, c.sets = true, append(c.sets, w)
 				c.loaded = c.loaded || name != "NO_COLOR" && name != "LANG" && !strings.HasPrefix(name, "LC_")
 			}
 			c.words = c.words[1:]
@@ -381,7 +391,8 @@ func unwrap(c *simpleCommand) {
 			return
 		}
 		c.words, c.prefixed = rest, true
-		c.loaded = c.loaded || w.text == "xargs" // more words come from its input
+		c.fed = c.fed || w.text == "xargs" // more words come from its input
+		c.loaded = c.loaded || c.fed
 	}
 }
 
