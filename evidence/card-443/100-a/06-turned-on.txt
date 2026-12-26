@@ -1,0 +1,36 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-2018-gd202b1f0-dirty · standin-1
+/tmp/ob443a/proj
+
+❯ /import
+  ⎿  Imported instructions AGENTS.override.md → ~/.onlybash/AGENTS.md
+     Imported command draft → ~/.onlybash/commands/draft.md
+     command tidy is there already and stays. To replace it, pick it in the list of: onlybash import
+     Imported MCP server docs → ~/.onlybash/settings.json
+       off until you look at it and turn it on: /mcp enable docs
+       values not copied; set them as environment variables: DOCS_TOKEN, LEVEL, MCP_DOCS_SECRET
+       no counterpart here, left out: enabled_tools
+     Imported MCP server tracker → ~/.onlybash/settings.json
+       off until you look at it and turn it on: /mcp enable tracker
+     Imported agent reviewer → ~/.onlybash/agents/reviewer.md
+     Imported skill ship → ~/.onlybash/skills/ship
+     Imported MCP server local → .mcp.json
+       off until you look at it and turn it on: /mcp approve local
+     Imported command pr → .onlybash/commands/pr.md
+     Imported rule ts → .onlybash/rules/ts.md
+
+  MCP Servers
+  docs     user     ✘ failed: start docs-server: exec: "docs-server": executable file not found in
+  $PATH
+    not set: DOCS_TOKEN, LEVEL, MCP_DOCS_SECRET
+  local    project  needs approval · /mcp approve local
+  tracker  user     disabled
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

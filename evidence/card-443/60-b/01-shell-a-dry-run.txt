@@ -1,0 +1,36 @@
+  3  command tidy (another one is there)
+     ~/.codex/prompts/tidy.md → ~/.onlybash/commands/tidy.md
+  4  MCP server docs
+     ~/.codex/config.toml, docs → ~/.onlybash/settings.json
+     docs-server serve --api-key ${MCP_DOCS_SECRET}
+     off until you look at it and turn it on: /mcp enable do
+cs
+     values not copied; set them as environment variables: D
+OCS_TOKEN, LEVEL, MCP_DOCS_SECRET
+     no counterpart here, left out: enabled_tools
+  5  MCP server tracker
+     ~/.codex/config.toml, tracker → ~/.onlybash/settings.js
+on
+     https://tracker.example/mcp
+     off until you look at it and turn it on: /mcp enable tr
+acker
+  6  agent reviewer
+     ~/.codex/agents/reviewer.toml → ~/.onlybash/agents/revi
+ewer.md
+     no counterpart here, left out: model
+  7  skill ship
+     ~/.agents/skills/ship → ~/.onlybash/skills/ship
+  8  MCP server local
+     .cursor/mcp.json, local → .mcp.json
+     node ./s.js
+     off until you look at it and turn it on: /mcp approve l
+ocal
+  9  command pr
+     .cursor/commands/pr.md → .onlybash/commands/pr.md
+ 10  rule ts
+     .cursor/rules/ts.mdc → .onlybash/rules/ts.md
+Left out: ~/.codex/prompts/call.md: line 1 of call.md has wh
+at looks like a key. Take it out there, then import again
+
+Dry run: nothing was imported.
+$

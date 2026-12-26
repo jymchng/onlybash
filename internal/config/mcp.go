@@ -223,6 +223,12 @@ func SwitchMCP(projectDir, name string, on bool) error {
 	if err := setSettingAt(path, "disabledMcpServers", value); err != nil || !on {
 		return err
 	}
+	// An imported server waits with "disabled" in the user's settings.
+	if user, err := readSettings(SettingsPath()); err == nil && user.MCPServers[name].Disabled {
+		if err := setSettingAt(SettingsPath(), "mcpServers."+name+".disabled", ""); err != nil {
+			return err
+		}
+	}
 	entries, err := MCPEntries(projectDir)
 	for _, e := range entries {
 		if e.Name == name && e.Config.Disabled {

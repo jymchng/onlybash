@@ -32,6 +32,7 @@ In order of worth. The first twelve are written as cards.
 | 10 | Tab adds a comment to Yes or No; after No with one "Claude continues working" (permissions) | **Different.** No text is taken and the turn ends (T) | daily in manual mode | S |
 | 11 | `cleanupPeriodDays`: old transcripts are deleted, after 30 days by default (settings-reference) | **Built** (card #286), when it is set. Without it nothing is ever deleted: the user's decision, unlike Claude Code's 30 days | seldom | M |
 | 11a | `claude purge [path]` deletes the local state of one project (claude-directory) | **Built** (card P24), see [purge.md](purge.md) | seldom, privacy | S |
+| 11d | `/import` from Codex, Gemini CLI and Cursor (commands) | **Built** (card #443), see [import.md](import.md) | seldom | M |
 | 11b | what bypass mode lets a command do to Claude Code itself (permission-modes) | **On purpose stricter**, see [person-only.md](person-only.md) | safety | S |
 | 11c | restrictions for MCP servers, marketplaces, folders, effort and permission rules (settings-reference, managed-mcp, model-config) | **Built** (card P32), see [restrictions.md](restrictions.md) | seldom, organizations | M |
 | 12 | SessionStart hooks add context at the start (hooks) | **Missing.** Never runs; the start screen still says it "needs approval", and only `/hooks` says "unsupported" (T) | daily, where used | M |

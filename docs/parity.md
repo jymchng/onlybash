@@ -71,8 +71,8 @@ Cards and the names P11 to P39 are explained under
 | `/help` | same | |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
 | `/ide` | missing | it needs Claude Code's own extension in the editor |
-| `/import` | missing | files of Codex and `AGENTS.md` are read as they are; P24 |
-| `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form |
+| `/import` | same | also Cursor's rules. Imported servers stay off until you turn them on; what would replace something is asked about by itself ([Importing](skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor), `internal/importing/importing_test.go`) |
+| `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form; does not offer `/import` |
 | `/insights` | missing | `/usage` has the spending; P24 |
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) |
 | `/list-agents`, `/peers` | same | `internal/tui/list_agents.go` |
@@ -186,7 +186,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `daemon` | same | also `onlybash status` and `restart` |
 | `doctor` | partly | see `/doctor` |
 | `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services |
-| `import` | missing | P24 |
+| `import` | same | see `/import` |
 | `install` | missing | `update`, or the install script |
 | `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` |
 | `mcp add-from-claude-desktop` | same | numbers instead of a dialog; also on Windows, or with a file you name ([Importing](skills-and-mcp.md#importing-servers-from-claude-desktop), `cmd/onlybash/cli_mcp_import_test.go`) |

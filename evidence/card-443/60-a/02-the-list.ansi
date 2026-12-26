@@ -1,0 +1,36 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.8.107-2018-gd202b1f0…
+[0m[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/ob443a/proj[39m
+
+
+
+
+
+
+
+
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mImport[0m
+
+  [38;5;37m❯ [✔] instructions AGENTS.override.md[39m
+    [✔] command draft
+    [ ] command tidy (another one is there)
+    [✔] MCP server docs
+    [✔] MCP server tracker
+    [✔] agent reviewer
+    [✔] skill ship
+    [✔] MCP server local
+    [✔] command pr
+    [✔] rule ts
+
+  [38;5;245m~/.codex/AGENTS.override.md → ~/.onlybash/AGENTS.md (at[39m
+    [38;5;245mits end)[39m
+
+  [38;5;245mLeft out: ~/.codex/prompts/call.md: line 1 of call.md[39m
+    [38;5;245mhas what looks like a key. Take it out there, then[39m
+    [38;5;245mimport again[39m
+
+  [38;5;245m↑/↓ · space to mark · enter to import · esc to close[39m
+

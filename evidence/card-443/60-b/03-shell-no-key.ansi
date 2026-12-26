@@ -1,0 +1,36 @@
+grep: AGENTS.md: No such file or directory
+{
+  "mcpServers": {
+    "docs": {
+      "args": [
+        "serve",
+        "--api-key",
+        "${MCP_DOCS_SECRET}"
+      ],
+      "command": "docs-server",
+      "disabled": true,
+      "env": {
+        "DOCS_TOKEN": "${DOCS_TOKEN}",
+        "LEVEL": "${LEVEL}"
+      }
+    },
+    "tracker": {
+      "disabled": true,
+      "headers": {
+        "Authorization": "Bearer ${TRACKER_TOKEN}"
+      },
+      "type": "http",
+      "url": "https://tracker.example/mcp"
+    }
+  },
+  "provider": "standin",
+  "providers": {
+    "standin": {
+      "api": "openai",
+      "auth": "none",
+      "baseUrl": "http://127.0.0.1:34983/v1",
+      "model": "standin-1"
+    }
+  }
+}
+$
