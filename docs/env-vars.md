@@ -109,8 +109,10 @@ notes about the daemon and the network on stderr), and for the installer
 | `MAX_MCP_OUTPUT_TOKENS` | same name | MCP tool output cap in tokens (default 25000) |
 | `ONLYBASH_MAX_TURNS` | `CLAUDE_CODE_MAX_TURNS` | cap on model turns per task |
 | `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | subagent nesting allowed (default 4) |
+| `ONLYBASH_MAX_CONCURRENT_SUBAGENTS` | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | how many [subagents](agents.md#how-many-at-once) of one conversation may run at once (default 64, with 4 GB of memory or less 32); workflows and teammates do not count |
 | `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS` | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | agent teams: a conversation and its agents share one task list (default off) |
-| `ONLYBASH_SUBAGENT_MODEL` | `CLAUDE_CODE_SUBAGENT_MODEL` | model for new subagents (default: the parent's), except the built-in Explore and Plan |
+| `ONLYBASH_SUBAGENT_MODEL` | `CLAUDE_CODE_SUBAGENT_MODEL` | model for subagents when neither the call nor the agent file [names one](agents.md#model) (default: the parent's), except the built-in Explore and Plan |
+| `ONLYBASH_SUBAGENT_MODEL_FORCE` | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | `1` runs every subagent, teammate and workflow agent on `ONLYBASH_SUBAGENT_MODEL`, or without it on the conversation's model, whatever the call or the file names |
 | `ONLYBASH_SUBAGENT_EFFORT` | `CLAUDE_CODE_SUBAGENT_EFFORT` | reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh` or `max` (default: the conversation's, on the same model) |
 | `ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS` | `CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS` | set to 1 to remove the built-in [subagents](agents.md#built-in) Explore and Plan |
 | `ONLYBASH_CONFIG_DIR` | `CLAUDE_CONFIG_DIR` | per-user directory (default ~/.onlybash); ONLYBASH_HOME wins |
@@ -376,7 +378,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_IDE_SKIP_VALID_CHECK` | — no IDE integration |
 | `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | — no idle compaction |
 | `CLAUDE_CODE_LOOP_KEEPALIVE` | — /loop runs while the conversation is open |
-| `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | — subagents are not capped |
+| `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | ✅ `ONLYBASH_MAX_CONCURRENT_SUBAGENTS`: how many [subagents](agents.md#how-many-at-once) of one conversation may run at once (default 64, with 4 GB of memory or less 32); workflows and teammates do not count |
 | `CLAUDE_CODE_MAX_CONTEXT_TOKENS` | — the context bar measures against the auto-compact window (ONLYBASH_AUTO_COMPACT_WINDOW) |
 | `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` | — MCP descriptions are sent whole |
 | `CLAUDE_CODE_MAX_OUTPUT_TOKENS` | ✅ `ONLYBASH_MAX_OUTPUT_TOKENS`: output token cap per reply (default 128000; a model with a lower limit is retried at it) |
@@ -460,8 +462,8 @@ OnlyBash does with it.
 | `CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT` | — dangerous removals always ask (docs/configuration.md) |
 | `CLAUDE_CODE_SUBAGENT_EFFORT` | ✅ `ONLYBASH_SUBAGENT_EFFORT`: reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh` or `max` (default: the conversation's, on the same model) |
 | `CLAUDE_CODE_SUBAGENT_HISTORY` | — subagent settings OnlyBash does not have (see ONLYBASH_SUBAGENT_MODEL) |
-| `CLAUDE_CODE_SUBAGENT_MODEL` | ✅ `ONLYBASH_SUBAGENT_MODEL`: model for new subagents (default: the parent's), except the built-in Explore and Plan |
-| `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | — see ONLYBASH_SUBAGENT_MODEL |
+| `CLAUDE_CODE_SUBAGENT_MODEL` | ✅ `ONLYBASH_SUBAGENT_MODEL`: model for subagents when neither the call nor the agent file [names one](agents.md#model) (default: the parent's), except the built-in Explore and Plan |
+| `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | ✅ `ONLYBASH_SUBAGENT_MODEL_FORCE`: `1` runs every subagent, teammate and workflow agent on `ONLYBASH_SUBAGENT_MODEL`, or without it on the conversation's model, whatever the call or the file names |
 | `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL` | — one cache lifetime for all requests |
 | `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` | — always on for the agent's commands (docs/configuration.md, What commands see of your environment) |
 | `CLAUDE_CODE_SYNC_PLUGIN_INSTALL` | — plugins are never installed without a person |
@@ -588,4 +590,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-85 of Claude Code's 420 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+87 of Claude Code's 420 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

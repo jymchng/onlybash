@@ -17,6 +17,8 @@ type SkillList struct {
 	Skills []skills.Skill `json:"skills"`
 	// Problems names skills that could not be loaded (bad frontmatter…).
 	Problems []string `json:"problems,omitempty"`
+	// Uses is how often each ran; nil on a shared server, which does not count.
+	Uses *skills.Uses `json:"uses,omitempty"`
 }
 
 // MCPList is the GET /v1/mcp response.

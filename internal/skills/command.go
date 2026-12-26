@@ -39,3 +39,32 @@ func Invoked(all []Skill, prompt string) (sk Skill, args string, ok bool) {
 	sk, ok = Find(all, name)
 	return sk, args, ok && sk.UserInvocable && sk.Enabled()
 }
+
+// maxStacked is how many skills one prompt loads: the first and five more, as
+// in Claude Code.
+const maxStacked = 6
+
+// Typed are the skills that a prompt runs, with the text after them as the
+// arguments of each: the one it starts with, and at the prompt of a terminal
+// (md is the task's metadata) those that follow it directly.
+func Typed(all []Skill, prompt string, md map[string]string) (list []Skill, args string) {
+	stacks := md["interactive"] == "true" && md["unattended"] != "true" && md["message_from"] == ""
+	for args = prompt; len(list) < maxStacked; {
+		sk, rest, ok := Invoked(all, args)
+		if !ok || len(list) > 0 && !sk.stacks() {
+			break
+		}
+		list, args = append(list, sk), rest
+		if !stacks || !sk.stacks() {
+			break
+		}
+	}
+	return list, args
+}
+
+// stacks reports whether the skill can stand with others in a prompt. One in a
+// subagent, a workflow and /loop take what follows as their own text, and so do
+// the bundled ones that look for a target or a request in it.
+func (s *Skill) stacks() bool {
+	return !s.Fork && !s.Workflow && (s.Scope != ScopeBundled || s.Name == Run || s.Name == Verify)
+}

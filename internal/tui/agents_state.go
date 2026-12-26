@@ -59,7 +59,8 @@ type subagentEntry struct {
 	Teammate     string // the name of one that stays (card #416)
 	SessionID    string
 	// Model and Provider are the session's stored model and provider (its
-	// /model choice), when the server reported them.
+	// /model choice), when the server reported them. A subagent's Model is
+	// the one it was started on.
 	Model       string
 	Provider    string
 	State       core.TaskState
@@ -181,7 +182,7 @@ func entryFromTask(t *core.Task, depth int) subagentEntry {
 		e.Brief = d
 	}
 	e.Background, e.Teammate = t.Metadata["background"] == "true", t.Metadata["teammate"]
-	e.Color, e.Script = t.Metadata["color"], t.Metadata["workflow_script"] != ""
+	e.Model, e.Color, e.Script = t.Metadata["model"], t.Metadata["color"], t.Metadata["workflow_script"] != ""
 	if t.StartedAt != nil {
 		e.Started = *t.StartedAt
 	}
@@ -571,6 +572,7 @@ func (m *model) applySubagentEvent(ev *core.Event) {
 		e.Brief, _ = ev.Data["description"].(string)
 		e.Background, _ = ev.Data["background"].(bool)
 		e.Color, _ = ev.Data["color"].(string)
+		e.Model, _ = ev.Data["model"].(string)
 		e.Script = ev.Data["workflow_script"] != nil
 		if d, ok := ev.Data["depth"].(float64); ok && d > 1 {
 			e.Depth = int(d) - 1

@@ -29,6 +29,12 @@ type Delegator interface {
 	Delegate(ctx context.Context, agentID, input string) (string, error)
 }
 
+// Placer is a Delegator that limits how many subagents run at once. Place
+// takes a place for one until leave is called, or says why there is none.
+type Placer interface {
+	Place(ctx context.Context) (leave func(), err error)
+}
+
 // DelegationOptions describes how a delegation was requested. They travel on
 // the context so the Delegator interface stays stable: infrastructure reads
 // them to label the child task and announce it on the parent's event stream.
@@ -49,9 +55,11 @@ type DelegationOptions struct {
 	// Skill is the skill with context: fork that the child runs: its
 	// disallowed-tools, effort and model are the child's.
 	Skill *skills.Skill
-	// Model and Schema are what a workflow's script asks for: the model the
-	// child runs on, and the JSON Schema of its answer.
+	// Model is the model that the call or a workflow's script asks for, and
+	// Schema the JSON Schema that a script wants the answer in.
 	Model, Schema string
+	// Placed says that the call holds a place for the child already.
+	Placed bool
 	// MaxTurns ends the child after so many model turns; 0 is no limit.
 	MaxTurns int
 	// Effort is the level the call asks for; TurnEffort the one that a skill

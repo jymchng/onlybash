@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -54,6 +55,7 @@ type Executor struct {
 	// children are the subagents' runs, apart from inflight, which counts
 	// the turns that keep the daemon up.
 	children   map[string]context.CancelFunc
+	places     map[string]int // subagents at work, by conversation: see place
 	engineOpts runtime.Options
 	// checked holds the sessions already searched for tool calls a crash
 	// interrupted (PRD-062).
@@ -81,6 +83,7 @@ func (s *Server) NewExecutor() *Executor {
 		inflight:   make(map[string]context.CancelFunc),
 		leased:     make(map[string]func()),
 		children:   make(map[string]context.CancelFunc),
+		places:     map[string]int{},
 		engineOpts: runtime.Options{},
 
 		toldSwitches: map[string]string{},
@@ -561,7 +564,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 	}
 	judgeAs := agent // a skill does not choose who judges it
-	if (depth == 0 || task.Metadata[forkedSkillKey] != "") && task.Metadata[metaPhaseModel] == "" {
+	if (depth == 0 || task.Metadata[forkedSkillKey] != "" && !envvar.Truthy(envvar.SubagentModelForce)) && task.Metadata[metaPhaseModel] == "" {
 		agent = e.skillModel(ctx, task, session, agent, runSkills)
 	}
 	if agent.Provider != judgeAs.Provider {
@@ -613,6 +616,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// subagent or teammate session resolves to the session that spawned it,
 	// also when its turn was sent from the agents hub.
 	conversation, below := conversationPath(ctx, s.Store, session.ID, task)
+	if depth == 0 && len(below) > 0 && s.teams.of(session.ID) == nil { // a subagent that goes on
+		defer e.place(conversation, 0)()
+	}
 	of := ""
 	var budget *runtime.SessionBudget
 	team := false // it spends from the budget of the lead's conversation
@@ -800,6 +806,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
+	cfg.SkillUsed = s.ext.countSkills(cfg.SkillUsed)
 	if depth == 0 {
 		e.watchFiles(ctx, task, session, cfg.Hooks)
 		cfg.WatchPaths = func(paths []string) { e.watchPaths(session.ID, paths) }

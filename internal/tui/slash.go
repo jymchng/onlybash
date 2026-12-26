@@ -47,6 +47,7 @@ var slashCommands = []slashCommand{
 	{Name: "/memory", Description: "View and Edit Project and User Memory"},
 	{Name: "/plugin", Description: "Manage Plugins", Hint: "[install SOURCE | marketplace add SOURCE | configure | enable | disable | update | uninstall NAME]", Aliases: []string{"/plugins"}},
 	{Name: "/skills", Description: "List Available Skills"},
+	{Name: "/skill-doctor", Description: "Show What Each Skill Costs and How Often It Ran"},
 	{Name: "/clear", Description: "Start a New Conversation (also /reset, /new)", Hint: "[name for this one]", Aliases: []string{"/reset", "/new"}},
 	{Name: "/search", Description: "Search the Conversation", Hint: "[text]"},
 	{Name: "/rename", Description: "Rename the Current Conversation", Hint: "[name]"},

@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/plugins"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 type pluginSheet struct {
@@ -47,6 +48,12 @@ type pluginSheet struct {
 	showOff bool   // the disabled plugins are unfolded
 	adding  bool   // text is the source of a new marketplace
 	text    []rune
+
+	// costs are the skills on the Stats tab (skill_doctor.go), nil until read;
+	// summary is what stands above them.
+	costs   []skills.Cost
+	from    []string // where each comes from
+	summary string
 
 	// form asks for option values (plugin_form.go).
 	form *pluginForm
@@ -86,6 +93,8 @@ func (m *model) pluginCommand(args string) tea.Cmd {
 		}
 	case len(f) == 0 || len(f) == 1 && f[0] == "install":
 		tab, f = tabDiscover, nil
+	case len(f) == 1 && f[0] == "stats":
+		tab, f = tabStats, nil
 	case len(f) == 1 && (f[0] == "list" || f[0] == "manage"):
 		f = nil
 	case f[0] == "install":
@@ -370,7 +379,7 @@ func (m *model) renderPluginSheet(width int) string {
 	hint := ""
 	switch {
 	case s.busy != "":
-		m.renderPluginTabBar(&b, s)
+		m.renderPluginTabBar(&b, s, width)
 		b.WriteString("  " + st.dim.Render(s.busy) + "\n")
 		hint = "Esc to cancel"
 	case s.form != nil:
@@ -396,7 +405,7 @@ func (m *model) renderPluginSheet(width int) string {
 		writeChoices(&b, st, width, s.menu, labels)
 		hint = "↑/↓ to navigate · Enter to select · Esc to go back"
 	default:
-		m.renderPluginTabBar(&b, s)
+		m.renderPluginTabBar(&b, s, width)
 		hint = m.renderPluginTab(&b, s, width)
 	}
 	if s.partial && s.busy == "" && s.staged == nil && s.form == nil && !s.adding && s.page == "" {

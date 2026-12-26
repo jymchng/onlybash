@@ -83,7 +83,7 @@ func callMatches(rule, tool, named string, args map[string]any) bool {
 		if !slices.Contains(textParams, key) {
 			switch v := args[key].(type) {
 			case string:
-				if globMatch(want, v) {
+				if globMatch(want, v) || key == "model" && globMatch(strings.ToLower(want), strings.ToLower(v)) {
 					return true
 				}
 			case bool, json.Number:

@@ -41,6 +41,7 @@ type taskArgs struct {
 	RunInBackground bool   `json:"run_in_background,omitempty"`
 	Isolation       string `json:"isolation,omitempty"`
 	Effort          string `json:"effort,omitempty"`
+	Model           string `json:"model,omitempty"`
 	Name            string `json:"name,omitempty"`
 }
 
@@ -183,6 +184,7 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 					"description": stringSchema("Short (3-5 word) label for the subtask, shown to the operator while the child works."),
 					"isolation":   map[string]any{"type": "string", "enum": []string{"worktree", "none"}, "description": "worktree (the default in a git repository): the child works in its own git worktree of the project on its own branch, so parallel agents do not collide; an unchanged worktree is removed, otherwise you are told its path and branch. none: the child works in your folder."},
 					"effort":      enumSchema("The subagent's reasoning effort. Only when the user asked for a level.", "low", "medium", "high", "xhigh", "max"),
+					"model":       stringSchema("The model it runs on: haiku, sonnet, opus or fable, or the id of a model. Leave it out, and it is its agent file's or yours. Name a cheaper one for simple work; one that costs more than yours only when the user asked for it."),
 				},
 				"required": []string{"agent_id", "input"},
 			},
@@ -212,9 +214,17 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 			if args.Effort != "" && !slices.Contains(config.EffortLevels, args.Effort) {
 				return errorResult("effort must be low, medium, high, xhigh or max")
 			}
-			opts := DelegationOptions{Effort: args.Effort, TurnEffort: cfg.effort, Description: args.Description, Background: !wait, ToolCallID: toolCallIDFrom(ctx), Isolation: args.Isolation}
+			opts := DelegationOptions{Model: args.Model, Effort: args.Effort, TurnEffort: cfg.effort, Description: args.Description, Background: !wait, ToolCallID: toolCallIDFrom(ctx), Isolation: args.Isolation}
 			if leads && args.Isolation == "" {
 				opts.Teammate = args.Name
+			}
+			leave := func() {}
+			if p, ok := e.delegator.(Placer); ok && opts.Teammate == "" {
+				var err error
+				if leave, err = p.Place(ctx); err != nil {
+					return errorResult("%v", err)
+				}
+				opts.Placed = true
 			}
 			ctx = WithDelegationOptions(ctx, opts)
 			if !wait {
@@ -223,6 +233,7 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 					sid = cfg.Session.ID
 				}
 				run := func(bg context.Context) (string, error) {
+					defer leave()
 					return e.delegator.Delegate(bg, args.AgentID, args.Input)
 				}
 				if opts.Teammate != "" {
@@ -238,6 +249,7 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 					"waited":   false,
 				}}
 			}
+			defer leave()
 			answer, err := e.delegator.Delegate(ctx, args.AgentID, args.Input)
 			if err != nil {
 				return errorResult("delegation to %s failed: %v", args.AgentID, err)

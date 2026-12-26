@@ -135,6 +135,7 @@ type childDefinition struct {
 	effort     string
 	isolation  string
 	warnings   []string
+	noModel    string            // why it does not run on the file's model
 	meta       map[string]string // see agentFieldKeys
 }
 
@@ -165,11 +166,7 @@ func (d *delegator) define(ctx context.Context, child *core.Agent, file *agentde
 		def.readOnly = readOnly || file.Scope == agentdefs.ScopeBuiltin
 	}
 
-	var warning string
-	child.Model, child.Provider, warning = d.definitionModel(ctx, file, parentModel, child.Provider)
-	if warning != "" {
-		def.warnings = append(def.warnings, warning)
-	}
+	child.Model, child.Provider, def.noModel = d.definitionModel(ctx, file, parentModel, child.Provider)
 	child.Name = file.Name
 	child.Description = file.Description
 	child.SystemPrompt = file.Prompt
@@ -290,18 +287,21 @@ func readOnlyDefinition(def *agentdefs.Definition) bool {
 	return len(def.Tools) > 0 && !slices.Contains(def.Tools, "bash")
 }
 
-// definitionModel is the model a defined child runs on: the file's, else
-// ONLYBASH_SUBAGENT_MODEL, else the parent's. Only a person's own file or
-// their agentModels setting may choose another provider: a repository must
-// not decide where code is sent.
+// definitionModel is the model a defined child runs on: the file's ("inherit"
+// is the parent's), else ONLYBASH_SUBAGENT_MODEL, else the parent's. Only a
+// person's own file or their agentModels setting may choose another provider: a
+// repository must not decide where code is sent.
 func (d *delegator) definitionModel(ctx context.Context, def *agentdefs.Definition, parentModel, provider string) (model, prov, warning string) {
 	if def.Scope == agentdefs.ScopeBuiltin {
 		return d.builtinModel(ctx, def.Name, parentModel, provider), provider, ""
 	}
 	next := subagentModel(parentModel)
 	want, trusted := def.Model, def.Scope == agentdefs.ScopeUser || def.Scope == agentdefs.ScopeFlag
-	if want == "" || strings.EqualFold(want, "inherit") {
+	switch {
+	case want == "":
 		return next, provider, ""
+	case strings.EqualFold(want, "inherit"):
+		return parentModel, provider, ""
 	}
 	skip := func(why string) (string, string, string) {
 		return next, provider, fmt.Sprintf("model %q %s; using %s", def.Model, why, firstNonEmpty(next, "the default model"))

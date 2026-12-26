@@ -577,7 +577,14 @@ func (e *Executor) allowedModel(ctx context.Context, task *core.Task, session *c
 // nothing, and that is said. A project's skill cannot send the conversation to
 // another provider.
 func (e *Executor) skillModel(ctx context.Context, task *core.Task, session *core.Session, agent *core.Agent, list []skills.Skill) *core.Agent {
-	sk, _, ok := skills.Invoked(list, task.Input)
+	var sk skills.Skill
+	typed, _ := skills.Typed(list, task.Input, task.Metadata)
+	for i := range typed { // of several the last that names one, as for the effort
+		if i == 0 || typed[i].Model != "" {
+			sk = typed[i]
+		}
+	}
+	ok := len(typed) > 0
 	if name := task.Metadata[forkedSkillKey]; name != "" {
 		sk, ok = skills.Find(list, name)
 	} else if sk.Fork {

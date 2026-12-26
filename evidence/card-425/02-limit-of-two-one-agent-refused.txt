@@ -1,0 +1,30 @@
+● The command said: {"error":"Permission to use task has been denied by the rule
+  \"Agent(model:opus)\" in /data/workspace/wt/tmp-425/run/home/.onlybash/settings.json. Do not try
+  to get the same effect another way; tell the user what you needed.","ok":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ agents: helper=haiku Explore third
+
+● Agent(Read the logs)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+
+● Agent(Read the logs)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+
+● Agent(Read the logs)
+  ⎿  Error: Concurrent subagent limit reached: 2 are at work in this conversation, so this one was
+     not started. Start it again when …
+Thought for 0s, ran 3 agents · 1 failed
+
+● The command said: {"agent_id":"third","ok":true,"status":"dispatched","waited":false}
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents · ↓ to manage
+  ● main
+  ◯ third  Read the logs                                                                         0s
+  ◯ helper  Read the logs                                                                        0s
+

@@ -38,7 +38,7 @@ func (m *model) queuePlaceholder() {
 var immediateCommands = map[string]bool{
 	"/help": true, "/model": true, "/status": true, "/config": true,
 	"/usage": true, "/context": true, "/effort": true,
-	"/hooks": true, "/mcp": true, "/memory": true, "/skills": true, "/plugin": true, "/tasks": true, "/workflows": true,
+	"/hooks": true, "/mcp": true, "/memory": true, "/skills": true, "/skill-doctor": true, "/plugin": true, "/tasks": true, "/workflows": true,
 	"/reload-plugins": true,
 	"/doctor":         true, "/keybindings": true, "/statusline": true,
 	"/changelog": true, "/login": true, "/logout": true,

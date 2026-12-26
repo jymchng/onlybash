@@ -1,0 +1,30 @@
+› From main · claude-haiku-5
+
+❯ hold 25
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+· Spelunking…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+──────────────────────────────────────────── Read the logs ─
+❯ Message @helper…
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · esc to stop · ← for…
+  ◯ main
+  ◯ third  Read the logs                                 7s
+  ● helper  Read the logs                                6s
+

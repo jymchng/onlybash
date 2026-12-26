@@ -168,7 +168,7 @@ compactions and `web_fetch` answers included.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. `&plugin_dir=FOLDER` (repeatable) adds the plugins of `--plugin-dir`, for the per-user daemon only. |
+| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. `&plugin_dir=FOLDER` (repeatable) adds the plugins of `--plugin-dir`, for the per-user daemon only. There `uses` says how often each skill ran: `{"since":"<time>","count":{"<name>":3}}`. |
 | `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`, `&plugin_dir=` as above): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
 | `POST` | `/v1/agent-definitions/main` | Looks up the agent a new conversation is to run as: `{"name","metadata","model","provider","permission_mode"}`, with the metadata of its tasks and what it would run with otherwise. The answer has `name`, `path` and, where the agent says so, `model`, `provider`, `effort`, `permission_mode`, `initial_prompt` and `warnings`; 400 says why there is none. The first task then has the metadata `main_agent`, and the session keeps it. A server that can do this has `main_agent` in the `capabilities` of `GET /v1/runtime/info`. |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`, `&plugin_dir=` as above); connects each startable server. |
@@ -927,7 +927,10 @@ asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it 
 none. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
-asks for more than is left fails at once, saying so.
+asks for more than is left fails at once, saying so. So does an error whose own
+code is final, such as ChatGPT's `usage_limit_reached` (also with HTTP 429) or
+`invalid_request_error` in a stream; the text of a stream's error decides only
+when it has neither a code nor a status.
 
 `skill.model` (`skill`, `asked`, `model`) says that this turn runs on the model
 that a skill typed as `/name` asks for. With `problem` it does not: `model` is then
@@ -1262,7 +1265,8 @@ place. `subagent.progress` is recorded once per tool call the child makes
 `subagent.finished` carries the final counts. A grandchild reports to its
 own parent only.
 
-`subagent.started` also carries the child's `model` and, for an agent defined
+`subagent.started` also carries the child's `model`, which the child task's metadata
+has too, and, for an agent defined
 in a file, `definition` (its name), `color` and `warnings` (a list); the last two are
 absent when empty. The `task.completed` of an agent that reached its `maxTurns` has
 `partial: true`.

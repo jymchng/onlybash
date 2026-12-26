@@ -73,6 +73,18 @@ func TestSkillModelAndEffort(t *testing.T) {
 			if asked[1].Model != "fake-1" || asked[1].Effort != "low" {
 				t.Errorf("after it: %s, %s", asked[1].Model, asked[1].Effort)
 			}
+			// Behind another skill in the same message it counts too.
+			plain := filepath.Join(config.Home(), "skills", "plain")
+			if err := os.MkdirAll(plain, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(plain, "SKILL.md"), []byte("Plain"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			md[InteractiveKey] = "true"
+			if waitTask(t, w.srv, w.mustSubmit("", "/plain /probe x", md)); len(asked) != 3 || asked[2].Model != c.model || asked[2].Effort != "high" {
+				t.Errorf("behind another: %d requests, %s, %s", len(asked), asked[len(asked)-1].Model, asked[len(asked)-1].Effort)
+			}
 			said := ""
 			w.srv.executor.flushEvents(first.ID)
 			events, _ := w.srv.Store.ListEvents(context.Background(), first.ID, 0, 0)

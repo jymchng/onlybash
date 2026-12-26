@@ -419,6 +419,9 @@ func bgRowText(r bgRow, now time.Time) (name, about string) {
 		if a.live() && !a.Started.IsZero() {
 			about += " · " + shortDuration(now.Sub(a.Started))
 		}
+		if a.Model != "" {
+			about += " · " + a.Model
+		}
 		return firstNonEmptyStr(a.Name, a.AgentID) + ": " + oneLine(a.Brief), "agent · " + about
 	}
 	if o := r.other; o != nil {

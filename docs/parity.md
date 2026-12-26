@@ -60,7 +60,7 @@ Cards and the names P11 to P39 are explained under
 | `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`) |
 | `/diff` | partly | the dialog: files with counts, one turn, three comparison bases, repositories, `ask`; not the panel beside the conversation. A turn also shows what its commands changed |
 | `/doctor` | partly | `/doctor` checks without a model; `/doctor fix` has the agent repair, with a question for each change; no `prompt-audit` |
-| `/effort` | same | `status`, `auto` and `ultracode` too; ultracode works with every model and does not lift the limit of subagents at once (`internal/tui/effort.go`) |
+| `/effort` | same | `status`, `auto` and `ultracode` too; ultracode works with every model and does not lift the [limit of subagents at once](agents.md#how-many-at-once) (`internal/tui/effort.go`) |
 | `/exit`, `/quit` | same | |
 | `/export` | same | also Markdown and `--all`; keeps a file that exists ([Exporting](tui.md#exporting-a-conversation)) |
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
@@ -99,7 +99,7 @@ Cards and the names P11 to P39 are explained under
 | `/schedule` | on purpose | prompts on this machine, not in Anthropic's cloud (PRD-063) |
 | `/security-review` | same | |
 | `/simplify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
-| `/skill-doctor` | missing | P24 |
+| `/skill-doctor` | partly | on the Stats tab of `/plugin`, as text with `-p`; no plugins that were not used recently, as only counts are kept ([Finding unused skills](skills-and-mcp.md#finding-unused-skills), `internal/server/skill_uses_test.go`) |
 | `/skills` | same | search, sort, switch |
 | `/stats` | same | the Stats page of `/usage` |
 | `/status` | same | |
@@ -107,7 +107,7 @@ Cards and the names P11 to P39 are explained under
 | `/stop` | partly | also in a session that is not in the background; not as a reply in the hub (`internal/tui/session_stop.go`) |
 | `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) |
 | `/ship`, `/steward` | missing | P19 |
-| `/tasks`, `/bashes` | same | also the goal and the copies made with `/fork`; asks before it removes a reminder or stops either of these ([`/tasks`](tui.md#tasks); `internal/tui/bgtasks_test.go`) |
+| `/tasks`, `/bashes` | same | names a subagent's model; also the goal and the copies made with `/fork`; asks before it removes a reminder or stops either of these ([`/tasks`](tui.md#tasks); `internal/tui/bgtasks_test.go`) |
 | `/team-onboarding` | missing | P24 |
 | `/terminal-setup` | missing | Shift+Enter needs a terminal that sends it; `Ctrl+J` always works; P24 |
 | `/theme` | partly | [Themes](tui.md#themes): `auto`, files, nine of the tokens; no editor; a changed file counts on the next focus (`internal/tui/theme_file_test.go`) |
@@ -355,7 +355,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Edit`, `Write`, `Read`, `Grep` without a pattern, in deny | on purpose | there is no such tool, so nothing is taken away; it is said at the start and by `config check` (run) |
 | `!` in a path rule | same | per file, as documented; not in agent files and skills ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) |
 | `WebFetch(domain:…)`, `mcp__server__*` | same | |
-| `Skill(…)`, `Agent(…)`, `Tool(parameter:value)` | partly | no `Agent(model:…)`; for a parameter of an MCP tool see `internal/runtime/rules_mcp_param_test.go` |
+| `Skill(…)`, `Agent(…)`, `Tool(parameter:value)` | same | `Agent(model:…)` in any letter case (`internal/runtime/rules_call_internal_test.go`); for a parameter of an MCP tool see `internal/runtime/rules_mcp_param_test.go` |
 | `Cd(…)` | same | `internal/runtime/cd_rules.go`; [permissions](configuration.md#where-cd-may-go) |
 | dangerous removals | same | [Dangerous removals](configuration.md#dangerous-removals) |
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
@@ -399,6 +399,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `initialPrompt` | same | for `--agent` and the setting `agent`; not with `--input-format stream-json` |
 | `autoCompactWindow`, `experimental` | missing | named in a warning |
 | built-in `Explore` and `Plan` | partly | `bash` runs only commands that read, not every command the conversation may run; they can be written to again; the other built-in agents (`claude`, `statusline-setup`, `claude-code-guide`) are missing ([Built in](agents.md#built-in), `internal/server/explore_plan_test.go`) |
+| model of a call, a file, `CLAUDE_CODE_SUBAGENT_MODEL`, `…_FORCE` | partly | a call takes a full id too; `opus` in a file is the newest, also when the conversation runs on an older Opus; with `…_FORCE` a skill with `model: inherit` is on the forced model too ([Model](agents.md#model), `internal/server/subagent_model_test.go`) |
+| limit of subagents at once, `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | partly | ultracode does not lift it ([How many at once](agents.md#how-many-at-once)) |
 | effort of a call, a file, `CLAUDE_CODE_SUBAGENT_EFFORT` | same | [Effort](agents.md#effort) |
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
@@ -419,6 +421,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `shell` | partly | bash runs the commands, as in Claude Code without its PowerShell tool |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
 | `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | same | a variable inside an argument stays text |
+| several skills in one message | partly | of the bundled ones only `/run` and `/verify` ([Several skills](skills-and-mcp.md#several-skills-in-one-message), `internal/runtime/stacked_skills_test.go`) |
 | `` !`command` `` | on purpose | arguments are quoted; a project's skill needs a trusted repository ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)) |
 | skills from MCP servers | partly | "don't ask again" for a version ends with the conversation; no `disableDirectMcpSkills`; also with `-p` ([Skills of a server](skills-and-mcp.md#skills-of-a-server), `internal/server/mcp_skills_test.go`) |
 

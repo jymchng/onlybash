@@ -1,0 +1,30 @@
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-428/run/p…
+
+[38;5;205m[48;5;236m❯ [39mread the bad file [49m
+
+[38;5;203m✗ runtime: model turn 1: chatgpt: {"type":[39m
+[38;5;203m  "invalid_request_error", "code": null, "message": "The[39m
+[38;5;203m  download of the file timed out."}[39m
+
+[38;5;205m[48;5;236m❯ [39mask at the plan limit [49m
+
+[38;5;203m✗ runtime: model turn 1: chatgpt: HTTP 429[39m
+[38;5;203m  usage_limit_reached: The usage limit has been reached[39m
+[38;5;203m  (rate limited)[39m
+
+[38;5;245m∷ provider quota exhausted · check provider limits, wait for
+[39m  [38;5;245mreset, or use /model[39m
+
+[38;5;205m[48;5;236m❯ [39mask the slow server [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in.
+
+[38;5;245m✻ Noodled for 0s · 15 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

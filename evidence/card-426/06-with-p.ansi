@@ -1,0 +1,30 @@
+Skills: 3. Their lines in every request: ~30 tokens.
+Never used but listed: 1, counted on this computer since 2026-12-25.
+
+  pdf-tools    < 20 tokens  never used  user
+  write-tests  < 20 tokens  used once   user
+  fix-issue    < 20 tokens  used once   user
+
+To turn one off, use /skills in the terminal app, or write in .onlybash/settings.local.json:
+  {"skillOverrides": {"pdf-tools": "off"}}
+"name-only" keeps the name without the description;
+"user-invocable-only" leaves the skill to you alone.
+
+I was given: WRITE-TESTS for /fix-issue 123
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

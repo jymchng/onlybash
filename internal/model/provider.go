@@ -363,8 +363,8 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 			if unsupportedImageInput(string(head)) {
 				return resp, nil, nil // no wait gives the model eyes (PRD-073)
 			}
-			if code, msg := refusal(resp.StatusCode, head); outOfCredit(resp.StatusCode, code, msg) {
-				return resp, nil, nil // waiting does not pay a bill
+			if code, msg := refusal(resp.StatusCode, head); outOfCredit(resp.StatusCode, code, msg) || code == "usage_limit_reached" {
+				return resp, nil, nil // waiting does not pay a bill, and a plan's limit lasts for hours
 			}
 		} else {
 			return resp, nil, nil

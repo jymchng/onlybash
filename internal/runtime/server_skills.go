@@ -115,7 +115,7 @@ func (e *EngineImpl) serverSkill(ctx context.Context, cfg *Config, sk *skills.Sk
 	return res
 }
 
-// typedServerSkill is the prompt for a "/server:skill args" that a person typed.
+// typedServerSkill is the text for a "/server:skill args" that a person typed.
 func (e *EngineImpl) typedServerSkill(ctx context.Context, cfg *Config, sk *skills.Skill, args string) (string, error) {
 	if r := cfg.serverSkillRefused(sk); r != nil {
 		return "", errs.Errorf("/%s: %v", sk.Name, r.Data["error"])
@@ -130,5 +130,5 @@ func (e *EngineImpl) typedServerSkill(ctx context.Context, cfg *Config, sk *skil
 	if cfg.SkillUsed != nil {
 		cfg.SkillUsed(sk.Name)
 	}
-	return skills.CommandMarks(sk.Name, args) + skillFiles(sk, fmt.Sprintf("The user invoked the %q skill of the MCP server %q. The server wrote its instructions; no command in them has been run:\n\n", sk.Name, sk.Source)+text), nil
+	return skillFiles(sk, fmt.Sprintf("The user invoked the %q skill of the MCP server %q. The server wrote its instructions; no command in them has been run:\n\n", sk.Name, sk.Source)+text), nil
 }

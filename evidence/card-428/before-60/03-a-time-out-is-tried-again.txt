@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-428/run/p…
+
+❯ read the bad file
+
+■ Interrupted, what should the Agent do?
+
+❯ ask at the plan limit
+
+■ Interrupted, what should the Agent do?
+
+❯ ask the slow server
+
+Thought for 0s
+
+● Hello from the stand-in.
+
+✻ Noodled for 0s · 15 tokens
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
