@@ -210,7 +210,8 @@ person can mention as `@name:uri`, and `prompts` (`name`, `description`, `argume
 `name` and `required`), which run as `/name:prompt`; at most 1,000 of each. Its
 `skills` are as in `GET /v1/skills` with `"scope":"mcp"`, and `skill_problems` says why
 others are left out.
-`state` is `connected`, `failed`, `needs-approval`, `disabled` or `blocked` (by the settings; `error` says which). A project
+`state` is `connected`, `failed`, `needs-approval`, `disabled`, `blocked` (by the settings; `error` says which) or
+`idle` (approved, in an [agent file](agents.md#servers-of-its-own): it starts with that agent). `whole` is the entry of a server that waits for an approval. A project
 server has an `approval_hash`, what an approval of it covers; one that changed
 after its approval is `needs-approval` with the reason in `error`. A connected
 server's tools reach the model as `mcp__<server>__<tool>`; the `skill` tool
