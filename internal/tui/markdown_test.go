@@ -129,6 +129,20 @@ func TestMarkdownStreams(t *testing.T) {
 	}
 }
 
+// TestMarkdownStreamsUndecided: a mark in a word that does not fit can turn
+// out to be none of the text, and the word fits after all.
+func TestMarkdownStreamsUndecided(t *testing.T) {
+	text := "b a~~~~*é é*https://"
+	var a mdLayout
+	for n := 6; n <= len(text); n += 6 {
+		got := a.appendTo(nil, text[:n], 8, "● ", themedStyles(), false, true)
+		var whole mdLayout
+		if want := whole.appendTo(nil, text[:n], 8, "● ", themedStyles(), false, true); strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Errorf("after %q: %q, want %q", text[:n], got, want)
+		}
+	}
+}
+
 // TestMarkdownTableGrows: while a table that fits streams, no line goes away
 // and no raw bar is seen.
 func TestMarkdownTableGrows(t *testing.T) {

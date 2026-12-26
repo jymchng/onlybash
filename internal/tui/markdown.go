@@ -587,7 +587,6 @@ func (p *mdInline) fold(pens *mdPens, width int, emit func(row string, next *mdI
 	var (
 		row, last mdRow    // the row, and what it was before its last word
 		start     mdInline // where that word starts, when the row has two
-		sure      bool
 		t         mdToken
 	)
 	for {
@@ -597,16 +596,15 @@ func (p *mdInline) fold(pens *mdPens, width int, emit func(row string, next *mdI
 		}
 		w := cellsOf(t.text)
 		if t.gap = t.gap && row.cells > 0; t.gap {
-			// A mark right before the space may turn out to be text.
-			last, start, sure = row, before, !p.unsure // last shares row's text
+			last, start = row, before // last shares row's text
 			w++
 		}
 		if last.cells > 0 && row.cells+w > width { // the word goes to the next row
-			*p, row, last = start, last, mdRow{}
 			var next *mdInline
-			if sure {
+			if !p.unsure { // the word may still get shorter, and fit
 				next = start.from(start.at)
 			}
+			*p, row, last = start, last, mdRow{}
 			emit(row.take(pens), next)
 			continue
 		}
