@@ -12,9 +12,14 @@ import (
 	"github.com/jymchng/onlybash/internal/store"
 )
 
-// leaving ends the workflow scripts (PRD-081) of a conversation that nobody
-// has open any more: their agents would go on costing money unseen. One that
-// was sent to the background keeps them.
+// watched are the conversations of which look must know who has them open.
+func (l *leaving) watched() []string {
+	return l.srv.executor.monitored(l.srv.shells.RunningScripts())
+}
+
+// leaving ends the workflow scripts (PRD-081) and the monitors of a conversation
+// that nobody has open any more: they would go on costing money unseen. One
+// that was sent to the background keeps them.
 type leaving struct {
 	srv  *Server
 	stop chan struct{}
@@ -46,7 +51,7 @@ func newLeaving(s *Server) *leaving {
 			case <-l.stop:
 				return
 			case now := <-tick.C:
-				if ids := s.shells.RunningScripts(); len(ids) > 0 {
+				if ids := l.watched(); len(ids) > 0 {
 					l.look(ids, now)
 				}
 			}
@@ -70,7 +75,7 @@ func (l *leaving) left(sessionID string) {
 	l.mu.Unlock()
 }
 
-// look goes through the conversations in which a workflow runs.
+// look goes through the conversations in which a workflow or a monitor runs.
 func (l *leaving) look(ids []string, now time.Time) {
 	open := map[string]bool{}
 	for _, id := range l.srv.API.Viewed() {
@@ -121,6 +126,7 @@ func (l *leaving) interactive(id string) bool {
 
 // end stops them and leaves a line in the conversation for who opens it again.
 func (l *leaving) end(ctx context.Context, id string) {
+	l.srv.executor.endMonitors(id, nil)
 	texts, rows := l.srv.shells.LeaveScripts(id)
 	if len(texts) == 0 {
 		return

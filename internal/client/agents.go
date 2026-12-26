@@ -391,10 +391,12 @@ func (c *Client) DecideApproval(ctx context.Context, id, decision, by string) er
 // AnswerQuestions answers a question approval (the agent's
 // ask_user_question call); answers maps each question's text to the answer.
 // To decline, use DecideApproval with core.ApprovalDenied. comment is only
-// for a permission prompt's option that takes one, else "".
+// for a permission prompt's option that takes one, else "", or AwayAnswer.
 func (c *Client) AnswerQuestions(ctx context.Context, id string, answers map[string]string, comment string) error {
 	in := map[string]any{"answers": answers, "by": "user"}
-	if comment != "" { // an older daemon refuses the field
+	if comment == core.AwayAnswer {
+		in["by"] = "timeout"
+	} else if comment != "" { // an older daemon refuses the field
 		in["comment"] = comment
 	}
 	return c.do(ctx, "POST", "/v1/approvals/"+id+"/answer", in, nil)

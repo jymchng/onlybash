@@ -686,6 +686,10 @@ type QuestionOption struct {
 // gave with the answer to a permission prompt.
 const CommentAnswer = "comment"
 
+// AwayAnswer is the key of Approval.Answers that says that nobody was there:
+// the answers are what was selected until then, and some may be missing.
+const AwayAnswer = " away"
+
 // Approval states.
 const (
 	ApprovalPending  = "pending"

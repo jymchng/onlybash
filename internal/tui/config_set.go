@@ -15,7 +15,7 @@ import (
 
 // configAtOnce are the settings that configChanged takes over.
 var configAtOnce = []string{"promptSuggestionEnabled", "awaySummaryEnabled", "autoContinueAtUsageLimit", "copyFullResponse", "prefersReducedMotion",
-	"spinnerTipsEnabled", "showTurnDuration", "terminalProgressBarEnabled"}
+	"spinnerTipsEnabled", "showTurnDuration", "terminalProgressBarEnabled", "askUserQuestionTimeout", "syntaxHighlightingDisabled"}
 
 // configPair is one key=value of a /config line.
 type configPair struct{ key, value string }
@@ -138,8 +138,7 @@ func (m *model) setOne(p configPair) (string, error) {
 		return text + " It has no effect here: " + name + " is set, and counts more.", nil
 	}
 	switch {
-	case p.key == "theme" && p.value != "" && SetTheme(p.value):
-		m.styles = newStyles(m.opts.Plain)
+	case p.key == "theme" && p.value != "" && m.showTheme(p.value):
 	case p.key == "editorMode" && (p.value == "vim" || p.value == "normal"):
 		m.setEditorMode(p.value)
 	case slices.Contains(configAtOnce, p.key):

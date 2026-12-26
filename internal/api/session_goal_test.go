@@ -22,6 +22,10 @@ func TestSessionGoalPutGetDelete(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("put: %d %s", rec.Code, rec.Body.String())
 	}
+	if rec := doReq(t, h, "PUT", "/v1/sessions/"+sess.ID+"/goal", map[string]any{"condition": strings.Repeat("é", 8000)}, nil); rec.Code != http.StatusOK {
+		t.Fatalf("8,000 characters: %d", rec.Code)
+	}
+	doReq(t, h, "PUT", path, map[string]any{"condition": "two.txt exists", "driver": "tui_a", "turns": 2}, nil)
 	rec = doReq(t, h, "GET", "/v1/sessions/"+sess.ID, nil, nil)
 	var got core.Session
 	decodeBody(t, rec, &got)

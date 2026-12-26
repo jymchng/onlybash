@@ -253,7 +253,7 @@ back.
 | `CHANGELOG.md` as plain text | `/changelog` | `internal/changelog/releases.md.gz`, written by `scripts/changelog-cut.sh` | 98,304 B |
 | `sync.OnceValue` inlined into every `lazyregexp.New`: three functions for each of 109 patterns, and code that builds them at start | the lazy patterns | a plain struct literal, which the linker finds in the data | 163,840 B |
 | `slices.SortFunc` for a type of our own: its own copy of the whole sort, 8 to 22 KB for each type | three sorted lists | `sort.Slice`, one copy for all | 57,344 B |
-| `slices.SortFunc` and `SortStableFunc` for nine more types of our own (card #439) | newer code | `sort.Slice` and `sort.SliceStable`; a split into two lists for the search in `/plugin` | 118,784 B |
+| `slices.SortFunc` and `SortStableFunc` for nine more types of our own (card #439; #445 did the last three and `internal/calls` has a test) | newer code | `sort.Slice` and `sort.SliceStable`; a split into two lists for the search in `/plugin` | 118,784 B |
 | more copies of the TUI's `model`: every `return m, cmd` of `update`, `handleEvent` and `updateFlow` made one, and `layout` and others took one | value receivers of methods that change the model | they change the model of their caller, which is `Update`'s or `View`'s own copy | 86,016 B |
 | copies of the TUI's `Options` (968 B) at every call of 34 functions that only read them (card #343) | value parameters | `o *Options`; `TestOptionsAreNotCopied` | 28,672 B |
 | `fmt.Errorf` with `errors.New` at each of some 1,150 calls: Go 1.26 inlines both, about 110 B a call (card #396) | Go 1.26 | `errs.Errorf`, the same function not inlined; `TestErrorfIsUsed` names a call of the other | 131,072 B |
@@ -267,6 +267,8 @@ back.
 | comparison functions of 20 structs, and some 75 cold functions at every use, in the TUI and the commands (card #421) | structs that are compared nowhere; inlining | a first field `_ [0]func()`; `//go:noinline` | 159,744 B |
 | the last copies of the TUI's `model`, its prompt field (5 KB) and its `Options` in the frames of functions with many calls (card #421) | `was := m` in `Update`, `still := *m`, the methods of `textinput.Model` | `updated` and `setUp` on a pointer, `copied()`, `promptInput`; `TestModelIsNotCopied`, `TestPromptInputIsNotCopied`, `TestOptionsAreNotCopied` | 106,496 B |
 | inlining in NATS, its compression and the Postgres driver, which wait for a server (card P22) | inlining | `NOT_INLINED_MODULES` in the Makefile. The driver: 3.7 % more instructions for a task written, 1.0 % for one read, 0.1 % for a list of 200 | 241,664 B |
+| inlining in `internal/rmcheck` and `internal/rulecheck`, which look at one command before it runs and at the rules of the settings (card #443) | inlining | `NOT_INLINED` in the Makefile. Instructions counted by the processor: `git status` 8,216 instead of 8,182, a line with a loop and a pipe some 4 % more, a rule 1,092 instead of 1,326 | 12,288 B |
+| the reading of Codex', Gemini CLI's and Cursor's files for `/import`, written in Go (card #443) | 60 functions that run once | `import.js`, packed, for the JavaScript engine that is there for workflows, and less Go around it | 81,920 B |
 | `github.com/nats-io/nats.go/jetstream`, a second client for the same server calls | the NATS transport | `nats.JetStreamContext`, in the package `nats.go` that is linked anyway | 495,616 B |
 
 The second and third row were measured on the branch with all queued changes; the

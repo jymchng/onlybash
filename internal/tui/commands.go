@@ -113,6 +113,8 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return m.addDirCommand(args)
 	case "/copy":
 		return m.copyCommand(args)
+	case "/import":
+		return m.importCommand(args)
 	case "/context":
 		return m.contextCommand(args)
 	case "/btw":

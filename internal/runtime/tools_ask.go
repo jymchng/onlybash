@@ -107,6 +107,9 @@ func AnswerText(questions []core.Question, answers map[string]string) string {
 		}
 		parts = append(parts, fmt.Sprintf("%q=%q", q.Question, a))
 	}
+	if answers[core.AwayAnswer] != "" {
+		return "The user did not answer in time and may be away from the keyboard. What was selected until then: " + strings.Join(parts, ", ") + ". Go on by your own judgment; you can ask again later."
+	}
 	return "User has answered your questions: " + strings.Join(parts, ", ") + ". You can now continue with the user's answers in mind."
 }
 

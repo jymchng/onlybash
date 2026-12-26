@@ -83,6 +83,8 @@ type ShellInfo struct {
 	PendingNotice bool   `json:"pending_notice,omitempty"`
 	// MCP marks a call to an MCP server that went to the background.
 	MCP bool `json:"mcp,omitempty"`
+	// Monitor is the plugin whose monitor this is (monitors.go).
+	Monitor string `json:"monitor,omitempty"`
 	// Workflow is what a workflow script's run did so far (PRD-081).
 	Workflow *ScriptInfo `json:"workflow,omitempty"`
 }
@@ -405,6 +407,11 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 		sh.watch = &lineMatcher{log: log, re: notify, onFirst: func() { r.noticed(sessionID) }}
 		req.Output = sh.watch
 	}
+	if m, ok := ex.(*monitorRun); ok {
+		sh.info.Monitor = m.plugin
+		sh.watch = &lineMatcher{log: log, plugin: m.plugin, onFirst: func() { r.noticed(sessionID) }}
+		req.Output = sh.watch
+	}
 	call, _ := ex.(*externalCall)
 	if sh.call = call; call != nil {
 		sh.info.MCP, sh.info.StartedAt = true, call.from.UTC()
@@ -448,6 +455,9 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 		if !sh.info.Background {
 			// A turn was waiting: it reports the result itself.
 			sh.info.Notified = true
+		}
+		if sh.info.Monitor != "" {
+			r.monitorEnded(sh)
 		}
 		tell := !sh.info.Notified
 		if sh.awaited && r.changed != nil {
@@ -883,13 +893,15 @@ func (r *Shells) Running(sessionID string) int {
 	return n
 }
 
-// RunningBackground counts running background shells in every session.
+// RunningBackground counts running background shells in every session. The
+// monitors of plugins are none of a person's work: another daemon starts them
+// again.
 func (r *Shells) RunningBackground() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	n := 0
 	for _, sh := range r.shells {
-		if sh.info.Background && sh.info.State == ShellRunning {
+		if sh.info.Background && sh.info.State == ShellRunning && sh.info.Monitor == "" {
 			n++
 		}
 	}

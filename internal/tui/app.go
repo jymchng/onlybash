@@ -321,18 +321,19 @@ type model struct {
 	aside          *asides           // suggested prompt, recap (aside.go) and rate limits
 	outChars       int               // model output this turn, for the working line's ↓ tokens
 	keymap         map[string]string // keybindings.json (keyFile.keys)
-	chordKey       string            // the first key of a chord bound there
+	themes         *themePicker
+	chordKey       string // the first key of a chord bound there
 	chordKeyAt     time.Time
-	backgrounded   *BackgroundedError    // set by /background; Run returns it
-	moved          *MovedError           // set by /cd; Run returns it
-	pluginsSeen    map[string]seenPlugin // for /reload-plugins; nil: not read
-	skillList      []skills.Skill        // this project's skills (extensions.go)
-	skillsAt       string                // the skill that /skills opens on (skill_doctor.go)
-	toldReplaced   map[string]bool       // builtins whose replacement by the project was said (runSkill)
-	skillCmds      []slashCommand        // their slash-menu rows
-	mcpStatus      []mcp.Status          // MCP servers, as last fetched
-	shellCancel    context.CancelFunc    // stops it
-	ctxPercent     int                   // context used, as a share of the auto-compact threshold
+	backgrounded   *BackgroundedError // set by /background; Run returns it
+	moved          *MovedError        // set by /cd; Run returns it
+	pluginsSeen    *seenPlugins       // for /reload-plugins; nil: not read
+	skillList      []skills.Skill     // this project's skills (extensions.go)
+	skillsAt       string             // the skill that /skills opens on (skill_doctor.go)
+	toldReplaced   map[string]bool    // builtins whose replacement by the project was said (runSkill)
+	skillCmds      []slashCommand     // their slash-menu rows
+	mcpStatus      []mcp.Status       // MCP servers, as last fetched
+	shellCancel    context.CancelFunc // stops it
+	ctxPercent     int                // context used, as a share of the auto-compact threshold
 	// promptIn, promptCacheRead and promptCacheWrite sum the prompt tokens
 	// of this session's requests by how the provider billed them (PRD-044).
 	promptIn, promptCacheRead, promptCacheWrite int64
@@ -459,8 +460,7 @@ func (m *model) setUp(o *Options) {
 	m.turn = -1
 	m.aside = &asides{recapped: -1}
 	m.side = &diffSide{}
-	off := o.screen().SyntaxHighlightingDisabled
-	codeOff.Store(off != nil && *off)
+	codeOff.Store(syntaxOff(o))
 	m.reconnectRow = -1
 	m.agentNames = map[string]string{}
 	m.stopRequested = map[string]bool{}
@@ -748,7 +748,7 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		queuedCmd := m.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
 	}
-	if !m.counting && m.question.counting() {
+	if !m.counting && m.question.ticks() {
 		m.counting = true
 		cmd = tea.Batch(cmd, tea.Tick(time.Second, func(time.Time) tea.Msg { return countdownMsg{} }))
 	}
@@ -1027,7 +1027,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				if token, ok := m.selectedMention(); ok {
 					m.input.SetValue(applyMention(m.input.Value(), token))
 					m.input.CursorEnd()
-					m.mentionOpen = false
+					m.mentionOpen = strings.HasPrefix(m.input.Value(), cdPrefix) // on to the folders in it
 					m.mentionSel = 0
 					return m, nil
 				}
@@ -1201,6 +1201,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			m.scrollBy(-1)
 		case "enter":
+			if m.mentionOpen && strings.HasPrefix(m.input.Value(), cdPrefix) {
+				m.mentionOpen = false // Enter goes there; Tab completes
+			}
 			if m.mentionOpen {
 				if token, ok := m.selectedMention(); ok {
 					m.input.SetValue(applyMention(m.input.Value(), token))
@@ -1428,7 +1431,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, m.applyApproved(msg)
 	case countdownMsg:
 		m.counting = false // finishUpdate starts the next second
-		return m, nil
+		return m, m.leaveQuestion()
 
 	case animTickMsg:
 		m.animScheduled = false
@@ -1457,7 +1460,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.startSource, m.used = "", true
 		m.rootTasks = append(m.rootTasks, msg.taskID)
 		// Capture the session id so later turns continue this conversation.
-		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending())
+		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending(), m.pluginsElsewhere())
 
 	case notifyOpenedMsg:
 		if msg.off {
@@ -2232,7 +2235,7 @@ func (m *model) syncMenus() {
 	// the prompt (/goal /st in the middle of a goal, hi /st in a sentence), as
 	// Claude Code completes commands mid-prompt. A slash inside a path or URL
 	// does not open it.
-	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.opts.DisableSlashCommands && !m.shellMode {
+	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.mentionOpen && !m.opts.DisableSlashCommands && !m.shellMode {
 		if !m.menuOpen {
 			m.menuSel = 0
 		}
@@ -2701,6 +2704,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact {
 			m.hooksOf = name
 		}
+	case "monitor.started":
+		m.monitorStarted(ev)
+		cmds = append(cmds, m.pollShells())
 	case "hooks.withheld", "hook.finished", "skill.command":
 		m.hooksOf = ""
 		m.applyHookEvent(ev)
@@ -2922,7 +2928,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	m.history = append(m.history,
 		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+
 			RenderAssistant(&m.opts, output, flowWidth)+
-			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells()), m.runningRuns(), m.runningCalls()))
+			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, m.stillRunning(), m.runningRuns(), m.runningCalls()))
 }
 
 func (m *model) closeStream() {
@@ -3132,6 +3138,7 @@ func (m *model) layout() (string, []footerSpan) {
 			Workflows:  m.runningRuns(),
 			LargeRun:   m.largeRun(),
 			Calls:      m.runningCalls(),
+			Monitors:   len(m.backgroundShells()) - m.stillRunning(),
 			Ultracode:  m.opts.ultracodeOn(),
 			BgFocus:    m.bgFocus,
 			Status:     m.statusRows(),
@@ -3385,7 +3392,7 @@ func Run(ctx context.Context, opts Options) error {
 	m.setUp(&opts)
 	m.background = background
 	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
-	if m.notify.channel != "" || movingTheme() || opts.Recap {
+	if m.notify.channel != "" || movingTheme() || opts.Recap || questionLimit(&opts) > 0 {
 		programOpts = append(programOpts, tea.WithReportFocus())
 	}
 	run, signalled, hungUp, stop := watchSignals(ctx)

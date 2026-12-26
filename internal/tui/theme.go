@@ -137,34 +137,19 @@ func (m *model) themeCommand(args string) tea.Cmd {
 	}
 	command := strings.TrimSpace("/theme " + args)
 	if name == "" {
-		var b textBuilder
-		b.WriteString("Themes (choose one with /theme <name>):")
-		list := func(name, label string) {
-			mark := "  "
-			if name == themeName() {
-				mark = "✔ "
-			}
-			fmt.Fprintf(&b, "\n%s%-17s %s", mark, name, label)
+		p := m.themeList()
+		if !m.opts.Plain && !m.opts.RemoteServer {
+			m.themes = p
+			return nil
 		}
-		list("auto", "Follows your terminal's background")
-		for i := range themes {
-			list(themes[i].name, themes[i].label)
-		}
-		for _, slug := range themeFiles() {
-			if t, err := loadTheme(slug); err != nil {
-				list("custom:"+slug, m.errText(err, "/theme"))
-			} else {
-				list("custom:"+slug, t.label)
-			}
-		}
-		m.sessionReply(command, b.String(), false)
+		list, row := "\n  "+strings.Join(p.rows, "\n  "), "\n  "+p.rows[p.sel]
+		m.sessionReply(command, "Themes (choose one with /theme <name>):"+strings.Replace(list, row, "\n✔ "+row[3:], 1), false)
 		return nil
 	}
-	if !SetTheme(name) {
+	if !m.showTheme(name) {
 		m.sessionReply(command, fmt.Sprintf("Unknown theme %q. /theme lists them.", name), true)
 		return nil
 	}
-	m.styles = newStyles(m.opts.Plain)
 	text := "Theme set to " + name + "."
 	if err := saveTheme(name); err != nil {
 		text += " Not saved. " + m.errText(err, command)

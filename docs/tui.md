@@ -31,11 +31,13 @@ background work. `/reload-skills` refetches skills. `/doctor` runs
 `onlybash doctor` and prints its report under the command, without a model. `/doctor fix`
 has the agent go through what it found: it shows each change and asks about it, one question
 for one change. Sign-ins, keys and restarts it leaves to you.
+`/import` lists what you set up for Codex, Gemini CLI or Cursor, to mark with Space and
+[bring over](skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor) with Enter.
 `/changelog` (also `/release-notes`) lists the releases
 with what each brought, as Claude Code; see "Updating" in
 [configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json`,
 reads it again and lists the [bindings](#keybindings).
-`/theme` lists the [colour themes](#themes) and `/theme <name>` switches and saves it.
+`/theme` opens the [colour themes](#themes) and `/theme <name>` switches and saves it.
 `/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
 and `/rewind <n>` opens a menu for prompt n: restore files and conversation,
 the conversation or the files, or summarize the conversation from there or up
@@ -150,6 +152,8 @@ Enter a condition you can verify. The confirmation appears immediately below the
 ```
 
 The footer shows `◎ /goal active` while the turn runs. After a successful turn, OnlyBash checks the condition against the conversation. If more work is needed, the next turn receives the checker's reason. When the check succeeds, the transcript shows `✔ Goal achieved` and the indicator disappears.
+
+A condition has at most 8,000 characters and may name a limit of its own: `/goal all tests pass, or stop after 20 turns`. The checker is told how many turns and how much time went by. When only the limit was reached, the transcript shows `◎ Goal ended by its own stop rule` with what is still missing.
 
 The goal belongs to the session, not to the terminal: it is stored on the session (`PUT /v1/sessions/{id}/goal`), so another terminal showing it (`onlybash agents` → the session, `onlybash attach`, `--resume`) shows `◎ /goal active` and the `/goal` sheet ("driven by another terminal"), and `/goal clear` there stops the loop in the terminal that set it at its next check (`◎ Goal cleared from another terminal`). `/goal <condition>` in a session opened from `onlybash agents` sets that session's goal, and that terminal runs its loop: when the session's turn ends it checks the goal and sends the next `Goal check: …` turn; its notes appear under the session's transcript. Leaving the session pauses that goal until a message is sent there. `/goal`, `/goal clear` and `/goal <condition>` act at once during a turn. Quitting a terminal that drives a goal marks it `paused`. Open `/goal` during a turn to inspect the condition. Esc closes that sheet. In the main conversation, Esc interrupts the turn and pauses the goal. After a temporary provider rate limit, the transcript explains the pause and the composer reads `Resend your message to try again`. Quota exhaustion (`usage_limit_reached` or `insufficient_quota`) instead tells you to check provider limits, wait for the reset, or use `/model`; resending immediately does not restore quota. Send a message to resume, or use `/goal clear` to discard the condition. Clearing a goal ends its automatic continuation and leaves the conversation available.
 
@@ -408,7 +412,7 @@ child's last three tool calls (`+N more tool uses`), then
 - **Stats** (`/skill-doctor`) shows what each skill costs and how often it ran; `Enter` leads to where it is turned off. See [Finding unused skills](skills-and-mcp.md#finding-unused-skills).
 
 `/plugin install NAME` goes straight to the review; a bare name is looked up in your marketplaces. `/plugin marketplace add|update|remove` do the same as the tab. A plugin with options asks for them one by one; sensitive ones show as dots, `esc` leaves the rest as it is.
-`/reload-plugins` says what changed since the plugins were last read. See `docs/plugins.md`.
+`/reload-plugins` says what changed since the plugins were last read; an open conversation also looks with each prompt. See `docs/plugins.md`.
 
 **Skills and MCP.** `/skills` opens Claude Code's skills panel in the prompt
 box's place (`Skills` / `N skills` / `⌕ Search skills…`, then rows such as
@@ -463,7 +467,8 @@ hides and `1 shell` is drawn bold in reverse video, with `enter to view
 tasks` after it. Enter then opens the Background dialog:
 the list (`● command   running`, `Earlier in this session (N)`; `x` stops
 one) or, for a single shell, its page (Status, Runtime, Command, the last ten
-lines of Output in a box). When a shell ends the transcript shows `●
+lines of Output in a box). A plugin's [monitor](plugins.md#monitors) is counted as
+`1 monitor` and is not in the turn summary. When a shell ends the transcript shows `●
 Background command "…" completed (exit code 0)` (or `● Task "…" was stopped
 by the user`), and, if no turn is running, a turn starts so the agent can
 react, with the notice in its prompt. The daemon starts that turn (PRD-065),
@@ -605,6 +610,9 @@ A colour is `#rrggbb`, `#rgb`, `rgb(r,g,b)`, `ansi256(n)` or `ansi:name`, such a
 have a colour here: `claude`, `inactive`, `suggestion`, `permission` (goals and questions), `success`, `warning`, `error`, `userMessageBackground` and
 `inverseText`. Others are ignored. A changed file counts when the window gets the focus, or after `/theme custom:NAME`.
 
+`/theme` without a name opens the list: `↑`/`↓` show the marked theme at once, `Enter` keeps it, `Esc` goes back to the one before,
+and `Ctrl+T` switches the colours of code (`syntaxHighlightingDisabled`). In plain and [screen reader](#screen-reader-mode) mode it is a list to read.
+
 ### Screen settings
 
 These have Claude Code's names and may stand in any settings file. They count from the next start.
@@ -621,7 +629,8 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `promptSuggestionEnabled` | `true`: suggests a [next prompt](#suggested-next-prompt) after an answer |
 | `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
 | `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
-| `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs |
+| `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs. `ONLYBASH_SYNTAX_HIGHLIGHT=false` in the environment does so in `/diff` only |
+| `askUserQuestionTimeout` | `60s`, `5m` or `10m`: how long the model's questions wait, see [Questions that nobody answers](#questions-that-nobody-answers) |
 
 ## Interaction
 
@@ -703,12 +712,14 @@ so a copy of its file works:
 ```
 
 * Contexts are `Global`, `Chat`, `Autocomplete` (the menus of `/` and `@`),
-  `HistorySearch` (`Ctrl+R`) and `DiffPanel` (`/diff` beside the conversation). `/keybindings` lists the actions of each.
+  `HistorySearch` (`Ctrl+R`), `DiffPanel` (`/diff` beside the conversation), `Task` (a running command),
+  `Footer`, `Scroll` and `PermissionPrompt` (after a block in auto mode), and in dialogs `Confirmation`, `Select`, `Tabs`, `Settings`, `Help`, `Transcript`,
+  `DiffDialog`, `MessageSelector`, `ModelPicker`, `EffortSlider`, `ThemePicker` and `Plugin`. `/keybindings` lists the actions of each.
 * A binding adds a key; the default one works too until `null` unbinds it.
   Two keys with a space between them are a chord: the second within 3 seconds.
 * `command:NAME` runs `/NAME`, after the turn if it cannot run during one.
-* A letter alone may be bound; the prompt then no longer types it. Dialogs and
-  searches do.
+* A letter alone may be bound; the prompt then no longer types it. In a dialog
+  it acts too, but in a search or a field of the dialog it is text.
 * `Ctrl+C`, `Ctrl+D`, `Ctrl+M`, `Ctrl+[`, `Ctrl+I` and `Ctrl+H` cannot be bound.
 * What OnlyBash does not have (another context or action, a key that terminals
   do not send) changes nothing, and `/keybindings` and `onlybash doctor` name it.
@@ -835,6 +846,15 @@ It is on; **Session recap** in `/config`, `"awaySummaryEnabled": false` or
 writes one. `/recap` gives you one at any time.
 
 What both cost is in `/usage`, in the sums of the conversation and of the project.
+
+### Questions that nobody answers
+
+A question of the model waits until you answer it. With `"askUserQuestionTimeout": "60s"` (or `5m`, `10m`; `never` is the default) it
+closes after that time without a key from you, and the turn goes on: the model gets what was selected until then, reads that you may be
+away, and may ask again later. The last 20 seconds are counted down in the dialog, and any key starts the time again. While your terminal
+says that its window has the focus, the time stands still. Permission prompts, plans and questions of MCP servers always wait, and so does
+every question in screen reader mode. The setting counts in your own and the managed settings, not in a project's; `/config` has it as
+"Question auto-continue timeout".
 
 ### When a rate limit stops the turn
 
@@ -1196,7 +1216,7 @@ others are described [at the top](#starting-a-conversation).
 | `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |
 | `/tasks` (`/bashes`) | The Background dialog's list: this session's background work, reminders, goal and copies. See [`/tasks`](#tasks). |
 | `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
-| `/cd <path>` | Go on with this conversation in another folder. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
+| `/cd <path>` | Go on with this conversation in another folder. While you type the path, the folders that match are listed: `Tab` takes the marked one, `Enter` goes to what is typed. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
 | `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
 | `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open. See [Repeating a prompt](#repeating-a-prompt). |
@@ -1455,7 +1475,7 @@ A background agent's permission prompt opens in place of the prompt box, titled 
 
 Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+x a to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 
-Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/stats`, `/context`, `/list-agents`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/skill-doctor`, `/plugin`, `/tasks`, `/doctor`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, `/stop`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
+Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/stats`, `/context`, `/list-agents`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/skill-doctor`, `/plugin`, `/tasks`, `/doctor`, `/import`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, `/stop`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
 
 When ↓ moves the focus to the agent list (or the background-shell count) under the footer, the input bar hides its cursor; ↑ past the top or esc gives it back. On a narrow terminal the footer drops `(shift+tab to cycle)` before cutting anything, so `← for agents` stays whole.
 

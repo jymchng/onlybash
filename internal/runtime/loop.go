@@ -233,6 +233,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	// create one engine per session.
 	e.runSerial.Lock()
 	defer e.runSerial.Unlock()
+	notePluginBins(cfg.PluginBins)
 	now := func() time.Time { return e.now(&cfg) }
 	startedAt, watch := now(), e.stopwatch(&cfg)
 
@@ -1500,6 +1501,9 @@ func resultSummary(tool string, out toolResult) string {
 		return "Done"
 	case "ask_user_question":
 		if answers, ok := out.Data["answers"].(map[string]string); ok {
+			if answers[core.AwayAnswer] != "" {
+				return "Nobody answered in time"
+			}
 			return fmt.Sprintf("User answered %d %s", len(answers), pluralWord(len(answers), "question", "questions"))
 		}
 	case "skill":

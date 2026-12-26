@@ -120,7 +120,7 @@ func usedBy(ctx context.Context, c *client.Client, path, session string) string 
 	if err != nil && !client.IsNotFound(err) {
 		return unknown
 	}
-	if slices.ContainsFunc(shells, func(s client.Shell) bool { return s.State == "running" }) {
+	if slices.ContainsFunc(shells, func(s client.Shell) bool { return s.State == "running" && s.Monitor == "" }) {
 		return "a background command still runs"
 	}
 	return ""

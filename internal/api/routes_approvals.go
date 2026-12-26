@@ -112,6 +112,12 @@ func (s *Server) answerApproval(w http.ResponseWriter, r *http.Request) {
 	answers := map[string]string{}
 	for _, q := range existing.Questions {
 		a := strings.TrimSpace(in.Answers[q.Question])
+		if in.By == "timeout" && q.Kind == "" { // askUserQuestionTimeout
+			answers[core.AwayAnswer] = "true"
+			if a == "" {
+				continue
+			}
+		}
 		if a == "" {
 			respondError(w, r, errBadRequest("missing answer for "+strconv.Quote(q.Question)))
 			return

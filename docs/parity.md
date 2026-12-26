@@ -46,7 +46,7 @@ Cards and the names P11 to P39 are explained under
 | `/branch` | same | `internal/tui/session_cmds.go` |
 | `/btw` | same | `internal/tui/side_cmds.go` |
 | `/bug`, `/feedback` | missing | nowhere to send a report to; P24 |
-| `/cd` | partly | the client starts again in the folder, on the same conversation (`cmd/onlybash/cli_cd.go`); Tab does not complete folders; `CwdChanged` hooks run with the next prompt |
+| `/cd` | partly | the client starts again in the folder, on the same conversation (`cmd/onlybash/cli_cd.go`); Tab completes folders (`internal/tui/small_gaps_test.go`); `CwdChanged` hooks run with the next prompt |
 | `/changelog`, `/release-notes` | same | `internal/tui/changelog_panel.go` |
 | `/clear`, `/reset`, `/new` | same | with a name for the one before ([Starting a new conversation](tui.md#starting-a-new-conversation)) |
 | `/code-review`, `/review` | partly | levels, `--fix`, `--comment`, `--max-findings`, pull requests, branches, commits and paths; `--include-nits`, `--include-pre-existing`, `--stack`, [`REVIEW.md`](skills-and-mcp.md#reviewmd) without its `@` lines; no `ultra` or GitLab; it runs in the conversation, and the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
@@ -67,12 +67,12 @@ Cards and the names P11 to P39 are explained under
 | `/fewer-permission-prompts` | partly | rules for exactly what ran, in `settings.local.json`, because a repository's own rules allow nothing here ([Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/focus` | missing | P24 |
 | `/fork` | partly | the copy makes a worktree of its own before it changes files, from the current commit unless `baseRef` is set; it commits there, but does not push unasked; the name in the confirmation cannot be clicked ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
-| `/goal` | same | [Working with a goal](tui.md#working-with-a-goal); `/goal-max` is OnlyBash's own |
+| `/goal` | same | [Working with a goal](tui.md#working-with-a-goal): 8,000 characters, and a goal that its own limit ended is told from one that is met; `/goal-max` is OnlyBash's own |
 | `/help` | same | |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
 | `/ide` | missing | it needs Claude Code's own extension in the editor |
-| `/import` | missing | files of Codex and `AGENTS.md` are read as they are; P24 |
-| `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form |
+| `/import` | same | also Cursor's rules. Imported servers stay off until you turn them on; what would replace something is asked about by itself ([Importing](skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor), `internal/importing/importing_test.go`) |
+| `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form; does not offer `/import` |
 | `/insights` | missing | `/usage` has the spending; P24 |
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) |
 | `/list-agents`, `/peers` | same | `internal/tui/list_agents.go` |
@@ -110,7 +110,7 @@ Cards and the names P11 to P39 are explained under
 | `/tasks`, `/bashes` | same | names a subagent's model; also the goal and the copies made with `/fork`; asks before it removes a reminder or stops either of these ([`/tasks`](tui.md#tasks); `internal/tui/bgtasks_test.go`) |
 | `/team-onboarding` | missing | P24 |
 | `/terminal-setup` | missing | Shift+Enter needs a terminal that sends it; `Ctrl+J` always works; P24 |
-| `/theme` | partly | [Themes](tui.md#themes): `auto`, files, nine of the tokens; no editor; a changed file counts on the next focus (`internal/tui/theme_file_test.go`) |
+| `/theme` | partly | [Themes](tui.md#themes): `auto`, files, nine of the tokens; the list shows the marked one, `Ctrl+T` switches the colours of code; no editor; a changed file counts on the next focus (`internal/tui/theme_file_test.go`) |
 | `/tui`, `/scroll-speed` | missing | OnlyBash always uses the whole screen |
 | `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
 | `/usage`, `/cost` | same | with spending per day, project and model |
@@ -186,7 +186,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `daemon` | same | also `onlybash status` and `restart` |
 | `doctor` | partly | see `/doctor` |
 | `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services |
-| `import` | missing | P24 |
+| `import` | same | see `/import` |
 | `install` | missing | `update`, or the install script |
 | `mcp add`, `add-json`, `get`, `list`, `remove`, `login`, `logout` | same | also `approve` |
 | `mcp add-from-claude-desktop` | same | numbers instead of a dialog; also on Windows, or with a file you name ([Importing](skills-and-mcp.md#importing-servers-from-claude-desktop), `cmd/onlybash/cli_mcp_import_test.go`) |
@@ -239,7 +239,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `UserPromptSubmit`, `Stop`, `SubagentStop`, `PreCompact` | same | `internal/hooks/run_test.go` |
 | `SessionStart` | same | runs with the first prompt; `CLAUDE_ENV_FILE`, `initialUserMessage` (`-p`) and `reloadSkills` work |
 | `SessionEnd`, `StopFailure` | same | four error names never come ([Hooks](configuration.md#hooks)) |
-| `Notification` | partly | four of the fourteen kinds; the others belong to things OnlyBash does not have |
+| `Notification` | partly | nine of the fourteen kinds (`internal/tui/small_gaps_test.go`); `auth_success` is not sent yet, the others belong to things OnlyBash does not have |
 | `SubagentStart`, `PostCompact`, `PermissionDenied`, `UserPromptExpansion` | same | `internal/hooks/more_events_test.go`, `internal/runtime/more_hooks_test.go` |
 | `InstructionsLoaded` | partly | at the start and when a file loads later; not with `compact` (`internal/runtime/scoped_test.go`) |
 | `CwdChanged` | partly | with the first prompt after `/cd`; no command changes the folder (`internal/server/session_hooks_test.go`) |
@@ -314,7 +314,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `respectGitignore`, `fileSuggestion`, `companyAnnouncements` | same | `evidence/card-p18-settings`; not from a committed file, except the first |
 | `agent` | same | in a project's files only in a repository you trust ([A whole conversation as an agent](agents.md#a-whole-conversation-as-an-agent), `internal/server/main_agent_test.go`) |
 | `plansDirectory` | not for OnlyBash | a plan is an answer, not a file |
-| `defaultShell`, `askUserQuestionTimeout`, `minimumVersion`, `autoUpdatesChannel` | missing | |
+| `askUserQuestionTimeout` | same | [Questions that nobody answers](tui.md#questions-that-nobody-answers), `internal/tui/small_gaps_test.go` |
+| `defaultShell`, `minimumVersion`, `autoUpdatesChannel` | missing | |
 | `bashOutputMaxChars` | same | failed commands included |
 | `taskOutputMaxChars` | not for OnlyBash | Claude Code took it out in 2.1.277 |
 | `autoMode` | same | a model judges ([Auto mode](configuration.md#what-auto-mode-blocks), `internal/server/auto_judge.go`); the agent is told your own entries and deny rules (`internal/runtime/own_rules.go`), and the judge that a file written as a whole loses nothing (`internal/runtime/auto_judge_edits.go`) |
@@ -326,7 +327,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `timeFormat`, `timeZone` | partly | the times in the transcript view; without a format, 24 hours |
 | Markdown in answers | partly | headings, lists, quotes, links, code and tables ([Elements](tui.md#elements)); code is coloured for the languages met most, not for all that Claude Code knows, and `Ctrl+O` shows the marks; `internal/tui/markdown.go`, `internal/tui/code_colours_test.go` |
 | `owner/repo#123` as a link, `FORCE_HYPERLINK` | same | in answers, on the host of the git remote ([Elements](tui.md#elements)); which terminals count as known is OnlyBash's own list; `internal/tui/issue_links_test.go` |
-| `syntaxHighlightingDisabled` | same | code blocks and `/diff` ([Screen settings](tui.md#screen-settings)); no `Ctrl+T` for it in `/theme`, and the lines shown under a finished edit are always dim |
+| `syntaxHighlightingDisabled` | same | code blocks and `/diff` ([Screen settings](tui.md#screen-settings)), `Ctrl+T` in `/theme`; the lines shown under a finished edit are always dim |
 | `copyOnSelect` | on purpose | nothing to turn off: text is selected with the terminal |
 | `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
@@ -444,10 +445,13 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | automatic installation and updates | on purpose | only when you ask |
 | `userConfig`, output styles, themes | same | [Options](plugins.md#options), `internal/config/plugin_options_test.go` |
 | dependencies | partly | installed after one question; no search for an older version that fits (`internal/plugins/options_test.go`) |
-| `bin/`, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
+| `bin/` | same | last in the `PATH`; not in a repository you do not trust ([Programs](plugins.md#programs-for-the-agents-commands), `internal/server/monitors_test.go`) |
+| `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
 | language servers | partly | only in a git repository you trust ([Language servers](plugins.md#language-servers)) |
 | workflows | same | [workflows.md](workflows.md) |
-| monitors, mods | missing | P22 |
+| monitors | partly | from the first prompt, at most 30 lines a minute; they stop with the plugin and when no terminal is left; plugin variables are the shell's own, so not inside single quotes ([Monitors](plugins.md#monitors), `internal/server/monitors_test.go`) |
+| a plugin installed in another terminal | same | loaded with the next prompt, without `/reload-plugins` (`internal/tui/monitors_test.go`) |
+| mods | missing | P22 |
 
 ## Memory
 
@@ -481,7 +485,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `:name:` for emoji | same | [Emoji](tui.md#emoji), about 320 names |
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
-| `keybindings.json` | partly | the contexts Global, Chat, Autocomplete, HistorySearch and DiffPanel, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
+| `keybindings.json` | partly | also in dialogs, `internal/tui/keybindings_test.go`, `internal/tui/small_gaps_test.go`; Attachments, AbovePrompt, Pane and Agents have no counterpart here and are named by `/keybindings` and doctor; a change counts after `/keybindings` |
 | status line | partly | no `rate_limits`, `agent`, GitLab merge requests or counts of cache misses; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
 | screen reader, reduced motion (also as GNOME or macOS asks), colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
@@ -508,7 +512,7 @@ What each card asks for is with the maintainers; this is the order.
 
 | Card | What |
 | --- | --- |
-| P22 | monitors, mods |
+| P22 | mods |
 | P23 | `/ide` and `--ide` |
 | P28 | skills of folders below load by themselves |
 | P29 | pictures that are too large are made smaller |

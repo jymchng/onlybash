@@ -51,6 +51,10 @@ type Plugin struct {
 	Themes []string
 	// Workflows are its workflow scripts (PRD-081), with slashes.
 	Workflows []string
+	// Monitors run beside a conversation, and Programs are the names in bin/,
+	// which the agent's commands find (programs.go).
+	Monitors []Monitor
+	Programs []string
 	// Options are the values it asks for (options.go).
 	Options []Option
 	// Needs are the plugins it depends on.
@@ -116,8 +120,10 @@ type manifest struct {
 	OutputStyles   json.RawMessage `json:"outputStyles"`
 	Themes         json.RawMessage `json:"themes"`
 	Workflows      json.RawMessage `json:"workflows"`
+	Monitors       json.RawMessage `json:"monitors"`
 	Experimental   struct {
-		Themes json.RawMessage `json:"themes"`
+		Themes   json.RawMessage `json:"themes"`
+		Monitors json.RawMessage `json:"monitors"`
 	} `json:"experimental"`
 	UserConfig   json.RawMessage   `json:"userConfig"`
 	Dependencies []json.RawMessage `json:"dependencies"`
@@ -141,6 +147,8 @@ type loadOptions struct {
 	unseen bool
 	// noLanguages: see Record.Languages.
 	noLanguages bool
+	// noPrograms: approved before HookVersion 17.
+	noPrograms bool
 	// values reads the saved option values of the plugin with this id. Without
 	// it the plugin is read for a review: nobody has answered yet, and a
 	// server that needs an answer is listed all the same.
@@ -274,13 +282,13 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 		l.problem("its language servers do not run: you approved it before OnlyBash had them; look at it with: onlybash plugin update %s", p.ID)
 	}
 
-	for _, x := range []struct{ path, what string }{
-		{"monitors/monitors.json", "monitors"},
-		{"bin", "commands on PATH (bin/)"}, {".app.json", "apps"},
-	} {
-		if t.has(x.path) || t.hasDir(x.path) {
-			p.Unsupported = append(p.Unsupported, x.what)
-		}
+	if !set(m.Experimental.Monitors) {
+		m.Experimental.Monitors = m.Monitors
+	}
+	l.programs(m.Experimental.Monitors, o.noPrograms)
+
+	if t.has(".app.json") {
+		p.Unsupported = append(p.Unsupported, "apps")
 	}
 	for i := range p.Problems {
 		p.Problems[i] = Clean(p.Problems[i])
@@ -302,7 +310,7 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // empty reports a folder with nothing a plugin could contribute.
 func (p *Plugin) empty() bool {
-	return len(p.Skills)+len(p.Commands)+len(p.Servers)+len(p.Agents)+len(p.Hooks)+len(p.Styles)+len(p.Themes)+len(p.Workflows)+len(p.Languages)+len(p.Options)+len(p.Needs)+len(p.Problems)+len(p.Unsupported) == 0
+	return len(p.Skills)+len(p.Commands)+len(p.Servers)+len(p.Agents)+len(p.Hooks)+len(p.Styles)+len(p.Themes)+len(p.Workflows)+len(p.Languages)+len(p.Monitors)+len(p.Programs)+len(p.Options)+len(p.Needs)+len(p.Problems)+len(p.Unsupported) == 0
 }
 
 // vars are the path variables a plugin may use.
@@ -823,9 +831,9 @@ func DataDir(pluginsRoot, id string) string {
 	return filepath.Join(pluginsRoot, "data", regexp.MustCompile(`[^A-Za-z0-9_-]`).ReplaceAllString(id, "-"))
 }
 
-// EnsureData creates the data folder when a server or hook may use it.
+// EnsureData creates the data folder when a server, hook or monitor may use it.
 func (p *Plugin) EnsureData() error {
-	if len(p.Hooks) > 0 {
+	if len(p.Hooks)+len(p.Monitors) > 0 {
 		return os.MkdirAll(p.Data, 0o700)
 	}
 	for _, s := range p.Servers {

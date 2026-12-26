@@ -1,0 +1,36 @@
+[1mOnlyBash v0.8.107-2026-g5059e2a8-dirty[0m[38;5;245m · standin-1[39m
+[38;5;245m/tmp/demo/proj[39m
+
+[38;5;126m[48;5;254m❯ [39m/config syntaxHighlightingDisabled=true [49m
+[38;5;242m  ⎿  Set syntaxHighlightingDisabled to true in ~/.onlybash/settings.json.[39m
+
+[38;5;126m[48;5;254m❯ [39m/config syntaxHighlightingDisabled=false [49m
+[38;5;242m  ⎿  Set syntaxHighlightingDisabled to false in ~/.onlybash/settings.json.[39m
+
+[38;5;205m[48;5;236m❯ [39m/goal the tests pass, or stop after 1 turn [49m
+[38;5;245m  ⎿  [39mGoal set: the tests pass, or stop after 1 turn
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: nd stop when it is met: the tests pass, or stop after 1 turn
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;214m◎[39m Goal ended by its own stop rule [38;5;245m(1s · 1 turn · 240 tokens)[39m
+[38;5;245mTwo tests still fail.[39m
+
+[38;5;205m[48;5;236m❯ [39mwhich db [49m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [1mAsk[0m[38;5;245m · [39mDatabase
+
+  Which database?
+
+  [38;5;37m❯[39m [38;5;245m1. [39m[✔] [38;5;37mPostgres[39m
+           [38;5;245mA server[39m
+    [38;5;245m2. [39m[ ] SQLite
+           [38;5;245mA file[39m
+    [38;5;245m3. [39m[ ] Type something else
+       Next
+
+[38;5;214m  OnlyBash goes on without an answer in 0:17 · any key to wait[39m
+

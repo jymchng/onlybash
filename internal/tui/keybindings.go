@@ -85,6 +85,40 @@ var claudeActions = map[string]map[string]string{
 	},
 }
 
+// dialogActions are those of the dialogs, as "context action=key …". Their
+// keys are this program's, and what a dialog has no use for does nothing.
+const dialogActions = `Confirmation confirm:yes=enter confirm:no=esc confirm:previous=up confirm:next=down confirm:toggle=space confirm:cycleMode=shift+tab
+Select select:next=down select:previous=up select:pageUp=pgup select:pageDown=pgdown select:first=home select:last=end select:accept=enter select:cancel=esc
+MessageSelector select:next=down select:previous=up select:accept=enter select:cancel=esc
+Settings select:accept=enter confirm:no=esc settings:search=/ settings:sortByTokens=t settings:periodDay=d settings:periodWeek=w settings:retry=r
+Tabs tabs:next=right tabs:previous=left
+Help help:dismiss=esc
+Transcript transcript:exit=esc
+Scroll scroll:pageUp=pgup scroll:pageDown=pgdown scroll:halfPageUp=pgup scroll:halfPageDown=pgdown
+Task task:background=ctrl+b
+ThemePicker theme:toggleSyntaxHighlighting=ctrl+t
+Footer footer:up=up footer:down=down footer:openSelected=enter footer:clearSelection=esc footer:close=x
+DiffDialog diff:dismiss=esc diff:back=esc diff:nextSource=tab diff:previousFile=up diff:nextFile=down diff:viewDetails=enter scroll:pageUp=pgup scroll:pageDown=pgdown scroll:top=home scroll:bottom=end
+ModelPicker modelPicker:thisSessionOnly=ctrl+s
+EffortSlider effortSlider:decreaseEffort=left effortSlider:increaseEffort=right effortSlider:toggleUltracode=tab effortSlider:thisSessionOnly=s
+PermissionPrompt permissionPrompt:allowBlocked=ctrl+x_y permissionPrompt:allowBlockedOnce=ctrl+x_o
+Plugin plugin:toggle=space`
+
+// dialogKey is the key of an action in dialogActions, "" when there is none.
+// With no action it only tells whether the context exists.
+//
+//go:noinline
+func dialogKey(context, action string) (key string, ok bool) {
+	_, line, ok := strings.Cut("\n"+dialogActions, "\n"+context+" ")
+	if !ok || action == "" {
+		return "", ok
+	}
+	line, _, _ = strings.Cut(line, "\n")
+	_, key, ok = strings.Cut(" "+line, " "+action+"=")
+	key, _, _ = strings.Cut(key, " ")
+	return strings.Replace(key, "_", " ", 1), ok
+}
+
 // claudeAction is the key that does an action in a context. An action of
 // Global or Chat may stand in either.
 func claudeAction(context, action string) (string, bool) {
@@ -92,6 +126,9 @@ func claudeAction(context, action string) (string, bool) {
 		return "/" + strings.TrimPrefix(name, "/"), true
 	}
 	key, ok := claudeActions[context][action]
+	if !ok {
+		key, ok = dialogKey(context, action)
+	}
 	if !ok && (context == "Global" || context == "Chat") {
 		if key, ok = claudeActions["Chat"][action]; !ok {
 			key, ok = claudeActions["Global"][action]
@@ -197,7 +234,7 @@ func readKeybindings() (keyFile, error) {
 		return f, errs.Errorf("%s: %w", keybindingsPath(), err)
 	}
 	for _, b := range blocks {
-		if claudeActions[b.Context] == nil {
+		if _, dialog := dialogKey(b.Context, ""); !dialog && claudeActions[b.Context] == nil {
 			if len(b.Bindings) > 0 {
 				f.not = append(f.not, fmt.Sprintf("context %s (%s): OnlyBash has no such context", termtext.Printable(b.Context), plural(len(b.Bindings), "binding", "bindings")))
 			}
@@ -284,15 +321,13 @@ func keyMsgFor(name string) (tea.KeyMsg, bool) {
 		k.Alt = true
 		return k, ok
 	}
-	named := map[string]tea.KeyType{
-		"enter": tea.KeyEnter, "esc": tea.KeyEsc, "tab": tea.KeyTab, "shift+tab": tea.KeyShiftTab,
-		"backspace": tea.KeyBackspace, "up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft,
-		"right": tea.KeyRight, "home": tea.KeyHome, "end": tea.KeyEnd, "pgup": tea.KeyPgUp, "pgdown": tea.KeyPgDown,
-		"shift+up": tea.KeyShiftUp, "shift+down": tea.KeyShiftDown, "ctrl+_": tea.KeyCtrlUnderscore, "delete": tea.KeyDelete,
-		"ctrl+up": tea.KeyCtrlUp, "ctrl+down": tea.KeyCtrlDown,
+	if name == "space" || name == " " {
+		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}, true
 	}
-	if t, ok := named[name]; ok {
-		return tea.KeyMsg{Type: t}, true
+	for t := tea.KeyType(-128); t < 128 && name != ""; t++ {
+		if (tea.Key{Type: t}).String() == name {
+			return tea.KeyMsg{Type: t}, true
+		}
 	}
 	if c, ok := strings.CutPrefix(name, "ctrl+"); ok && len(c) == 1 && c[0] >= 'a' && c[0] <= 'z' {
 		return tea.KeyMsg{Type: tea.KeyCtrlA + tea.KeyType(c[0]-'a')}, true
@@ -304,21 +339,69 @@ func keyMsgFor(name string) (tea.KeyMsg, bool) {
 }
 
 // keyContexts are Claude Code's contexts that hold now, the nearest first.
-// dialog says that what is typed goes to a dialog or a search.
-func (m *model) keyContexts() (contexts []string, dialog bool) {
+// dialog says that a dialog or a search has the keys, field that a letter is
+// text there.
+func (m *model) keyContexts() (names string, dialog, field bool) {
 	_, panel := m.openPanel()
 	switch {
-	case panel || m.overlay != nil || m.questionReady() || m.find != nil && m.find.active:
-		return []string{"Global"}, true
+	case m.overlay != nil || m.find != nil && m.find.active:
+		return "Global", true, true
+	case panel:
+		names, field = m.panelContexts()
+		return names, true, field
+	case m.questionReady():
+		s := m.question
+		return "Confirmation Select Global", true, s.comment || s.tab < len(s.questions) && s.cursor[s.tab] == s.otherRow(s.tab)
 	case m.histSearch != nil:
-		return []string{"HistorySearch", "Global"}, true
+		return "HistorySearch Global", true, true
 	case m.menuOpen || m.mentionOpen:
-		return []string{"Autocomplete", "Chat", "Global"}, false
+		return "Autocomplete Chat Global", false, false
+	case m.showHelp:
+		return "Help Chat Global", false, false
+	case m.bgFocus || m.panelFocus:
+		return "Footer Chat Global", false, false
+	case m.commandRuns():
+		return "Task Chat DiffPanel Scroll Global", false, false
+	case m.stopped != nil && !m.running:
+		return "PermissionPrompt Chat DiffPanel Scroll Global", false, false
+	case m.sideShown():
+		return "Chat DiffPanel Scroll Global", false, false
 	}
-	if m.sideShown() {
-		return []string{"Chat", "DiffPanel", "Global"}, false
+	return "Chat Scroll Global", false, false
+}
+
+// panelContexts are the contexts of the open panel. Where it is not known that
+// a letter is no text, field is true.
+func (m *model) panelContexts() (names string, field bool) {
+	switch {
+	case m.transcript != nil:
+		return "Transcript Scroll Global", m.find != nil && m.find.active
+	case m.switchAsk != nil:
+		return "Confirmation Select Global", false
+	case m.picker != nil:
+		return "ModelPicker Select Global", true
+	case m.skillsPanel != nil:
+		return "Settings Select Global", m.skillsPanel.searching
+	case m.info != nil && m.info.effort != nil:
+		return "EffortSlider Select Global", false
+	case m.info != nil && m.info.help:
+		return "Help Tabs Select Global", false
+	case m.info != nil:
+		return "Settings Tabs Select Global", m.info.config != nil || m.info.export != nil
+	case m.pluginPanel != nil:
+		return "Plugin Tabs Select Global", true
+	case m.permPanel != nil:
+		return "Tabs Select Global", true
+	case m.rewindPanel != nil:
+		return "MessageSelector Select Global", false
+	case m.diff != nil:
+		return "DiffDialog Select Global", false
+	case m.themes != nil:
+		return "ThemePicker Select Global", false
+	case m.memoryPanel != nil, m.hooksPanel != nil, m.bg != nil, m.runs != nil:
+		return "Select Global", false
 	}
-	return []string{"Chat", "Global"}, false
+	return "Select Global", true
 }
 
 // binding is what keybindings.json has for a key, or a chord, here.
@@ -338,7 +421,8 @@ func (m *model) binding(key string, contexts []string) (string, bool) {
 // on with and whether a binding made it, or done when nothing is left to do.
 func (m *model) boundKey(msg tea.KeyMsg) (_ tea.KeyMsg, bound bool, cmd tea.Cmd, done bool) {
 	key := msg.String()
-	contexts, dialog := m.keyContexts()
+	names, dialog, field := m.keyContexts()
+	contexts := strings.Fields(names)
 	first := m.chordKey
 	m.chordKey = ""
 	to, ok := "", false
@@ -347,7 +431,7 @@ func (m *model) boundKey(msg tea.KeyMsg) (_ tea.KeyMsg, bound bool, cmd tea.Cmd,
 			m.chordX = false
 		}
 	}
-	if typed := msg.Type == tea.KeyRunes && !msg.Alt || msg.Type == tea.KeySpace; !ok && (msg.Paste || typed && dialog) {
+	if typed := msg.Type == tea.KeyRunes && !msg.Alt || msg.Type == tea.KeySpace; !ok && (msg.Paste || typed && field) {
 		return msg, false, nil, false
 	}
 	if !ok {
@@ -424,6 +508,6 @@ func (m *model) keybindingsCommand() {
 	for _, c := range []string{"Global", "Chat", "Autocomplete", "HistorySearch", "DiffPanel"} {
 		b.WriteString("\n" + c + ": " + strings.Join(slices.Sorted(maps.Keys(claudeActions[c])), ", "))
 	}
-	b.WriteString("\nAlso command:NAME, and null to unbind. The form is Claude Code's: {\"bindings\": [{\"context\": \"Chat\", \"bindings\": {\"ctrl+e\": \"chat:externalEditor\"}}]}. Run /keybindings again after editing.")
+	b.WriteString("\nIn dialogs, with their keys:\n" + dialogActions + "\nAlso command:NAME, and null to unbind. The form is Claude Code's: {\"bindings\": [{\"context\": \"Chat\", \"bindings\": {\"ctrl+e\": \"chat:externalEditor\"}}]}. Run /keybindings again after editing.")
 	m.sessionReply("/keybindings", b.String(), false)
 }

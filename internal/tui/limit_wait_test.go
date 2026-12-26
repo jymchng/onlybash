@@ -75,7 +75,7 @@ func TestGoesOnWhenTheLimitEnds(t *testing.T) {
 	if cmd == nil || !r.m.running || !r.shows("Rate limit ended · Continuing automatically") {
 		t.Fatalf("did not go on:\n%s", stripANSI(r.m.View()))
 	}
-	if cmd(); sent.Input != limitContinue || sent.SessionID != "ses_1" {
+	if afterwards(cmd); sent.Input != limitContinue || sent.SessionID != "ses_1" {
 		t.Fatalf("sent %+v", sent)
 	}
 	// Three times without a word from the person, then no more.

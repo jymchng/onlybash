@@ -12,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 func askCall() model.ToolCall {
@@ -94,6 +95,46 @@ func TestAskUserQuestionRoundTrip(t *testing.T) {
 	}
 	if !asked || !answered || toolEnd != "User answered 1 question" {
 		t.Fatalf("events asked=%v answered=%v tool.end=%q", asked, answered, toolEnd)
+	}
+}
+
+// askUserQuestionTimeout: the client answers for a person who is away, also
+// where nothing was selected, and the model is told so.
+func TestAskUserQuestionAway(t *testing.T) {
+	srv, exec := executorHarness(t, []model.FakeTurn{{ToolCalls: []model.ToolCall{askCall()}}, {Text: "done"}})
+	_, task := seedAgentAndTask(t, srv, "ask me")
+	task.Metadata = map[string]string{InteractiveKey: "true"}
+	_ = srv.Store.UpdateTask(context.Background(), task, task.Version)
+	if err := exec.Run(context.Background(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	for deadline := time.Now().Add(10 * time.Second); id == "" && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if list, _ := srv.Store.ListApprovals(context.Background(), task.ID, core.ApprovalPending); len(list) > 0 {
+			id = list[0].ID
+		}
+	}
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest("POST", "/v1/approvals/"+id+"/answer", strings.NewReader(`{"answers":{},"by":"timeout"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if got := waitTask(t, srv, task.ID); got.State != core.TaskCompleted {
+		t.Fatalf("state %s (%s)", got.State, got.Error)
+	}
+	events, _ := srv.Store.ListEvents(context.Background(), task.ID, 0, 0)
+	said := ""
+	for _, ev := range events {
+		if ev.Type == "tool.end" {
+			said, _ = ev.Data["summary"].(string)
+		}
+	}
+	if said != "Nobody answered in time" {
+		t.Errorf("the call ended with %q", said)
+	}
+	if text := runtime.AnswerText([]core.Question{{Question: "A?"}, {Question: "B?"}}, map[string]string{"A?": "x", core.AwayAnswer: "true"}); !strings.Contains(text, "may be away") ||
+		!strings.Contains(text, `"A?"="x"`) || !strings.Contains(text, `"B?"="(no answer)"`) {
+		t.Errorf("the model reads %q", text)
 	}
 }
 

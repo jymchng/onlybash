@@ -543,7 +543,8 @@ Servers are configured in Claude Code's format:
   not set and has no default stays as written, and the server starts: `/mcp`, `onlybash mcp list`,
   `mcp get` and `onlybash doctor` name it. One set to nothing counts as set.
 * Some logins [read as empty](#logins-that-read-as-empty) in `url` and `headers`.
-* `"disabled": true` keeps an entry without starting it.
+* `"disabled": true` keeps an entry without starting it. `/mcp enable NAME` takes it out of
+  your own settings.
 * `"toolLoading": "on-demand"` sends only the tools' names until one is used,
   `eager` every schema with each request. Without it `ENABLE_TOOL_SEARCH` decides,
   usually for the names (see [On-demand tools](#on-demand-tools)).
@@ -973,6 +974,45 @@ It finds the settings on macOS, Windows and WSL. Elsewhere, name the file:
 `onlybash mcp add-from-claude-desktop FILE`. A server whose name you have already gets a
 number (`files_1`). One with a space or another character in its name is left out, and the
 command says so.
+
+### Importing from Codex, Gemini CLI and Cursor
+
+`/import`, or `onlybash import` in a shell, brings over what you set up for another agent:
+
+```
+onlybash import                   # lists what all three have, then asks
+onlybash import codex --dry-run   # only lists
+onlybash import cursor --yes      # for a script
+```
+
+In `/import` Space marks and Enter imports. With `-p` it only lists, and names the command
+to run.
+
+| | becomes |
+| --- | --- |
+| `AGENTS.override.md`, `GEMINI.md` | a copy at the end of `AGENTS.md`, which names where it is from |
+| MCP servers | entries in your settings, or in the project's `.mcp.json` |
+| prompts and commands | [commands](#skills); the places for arguments are rewritten |
+| agents | [agents](agents.md), without their model |
+| skills | skills, without hidden files and key files |
+| Cursor's rules | rules; one with only a description, or none, a skill |
+
+`~/.codex/AGENTS.md` and a project's `AGENTS.md` are read where they are. Your own things go to
+`~/.onlybash`, those of the current folder to its `.onlybash`, `AGENTS.md` and `.mcp.json`.
+
+* **No key is copied or shown.** Each value of a server's `env` and headers becomes a variable,
+  `${NAME}`, also one that is no secret, and the list says which ones to set. So does what looks
+  like a key in an argument or an address. An instruction, a command, an agent or a skill
+  with what looks like a key is left out, with the file and the line.
+* **An imported server does not start by itself.** Yours is off until `/mcp enable NAME`, a
+  project's waits for `/mcp approve NAME`.
+* **Nothing is replaced unasked.** Where you have something else by that name, it is not marked,
+  `all` and `--yes` leave it, and picking it asks once more.
+* What has no counterpart, such as a list of a server's tools, is named and left out. Look at
+  that before you turn a server on.
+
+It copies once. A later change over there comes with the next import. The agent cannot run
+it for you, except with `--dry-run`.
 
 ### OnlyBash as an MCP server
 

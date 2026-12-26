@@ -72,6 +72,9 @@ const (
 	AwaySummary      = "ONLYBASH_ENABLE_AWAY_SUMMARY"
 )
 
+// SyntaxHighlight set to false takes the colours of code out of /diff.
+const SyntaxHighlight = "ONLYBASH_SYNTAX_HIGHLIGHT"
+
 // SafeMode starts without the person's own additions, as --safe-mode.
 const SafeMode = "ONLYBASH_SAFE_MODE"
 
@@ -98,6 +101,7 @@ var Vars = []Var{
 	{AutoModeModel, "CLAUDE_CODE_AUTO_MODE_MODEL", "full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings)"},
 	{PromptSuggestion, "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION", "`1` suggests a next prompt after an answer, `0` does not ([Suggested next prompt](tui.md#suggested-next-prompt)); wins over the setting `promptSuggestionEnabled`"},
 	{AwaySummary, "CLAUDE_CODE_ENABLE_AWAY_SUMMARY", "`1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled`"},
+	{SyntaxHighlight, "CLAUDE_CODE_SYNTAX_HIGHLIGHT", "`false` shows [`/diff`](tui.md#the-changes-diff) without the colours of code; the setting `syntaxHighlightingDisabled` does so in answers too"},
 	{"API_TIMEOUT_MS", "API_TIMEOUT_MS", "timeout of one model request in ms (default 300000)"},
 	{"ONLYBASH_MAX_RETRIES", "CLAUDE_CODE_MAX_RETRIES", "retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4)"},
 	{DisableShip, "CLAUDE_CODE_DISABLE_SHIP", "set to 1 to turn off /ship and /steward; a watch that runs ends"},
@@ -379,7 +383,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_PERFORCE":               "no Perforce mode",
 	"CLAUDE_CODE_RESUME_HINT":            "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_SCROLL_SPEED":           "terminal behaviour of Claude Code's own UI",
-	"CLAUDE_CODE_SYNTAX_HIGHLIGHT":       "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_TMUX_TRUECOLOR":         "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_USER_DIALOG":            "dialogs wait for the user",
 	"CLAUDE_CODE_ALT_SCREEN":             "terminal behaviour of Claude Code's own UI",

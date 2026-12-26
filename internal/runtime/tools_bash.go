@@ -120,7 +120,7 @@ func (e *EngineImpl) commandRequest(cfg *Config, ws *Workspace, command string, 
 	if n, ok := envvar.Int("BASH_MAX_OUTPUT_LENGTH"); ok && n > 0 && cfg.BashOutput == 0 {
 		maxOut = int64(n)
 	}
-	req := sandbox.ExecRequest{Command: shellCommand(command), Dir: ws.Workspace, Timeout: timeout, MaxOutput: maxOut}
+	req := sandbox.ExecRequest{Command: shellCommand(command), Dir: ws.Workspace, Timeout: timeout, MaxOutput: maxOut, Path: cfg.PluginBins}
 	if h, ok := cfg.Hooks.(interface{ SessionEnv() string }); ok {
 		req.Prelude = h.SessionEnv()
 	}
@@ -422,6 +422,9 @@ func shellOutputTool(cfg *Config) tool {
 			}
 			if omitted > 0 || info.Truncated {
 				data["output_truncated"] = true
+			}
+			if info.Monitor != "" {
+				data["note"] = "The output is " + monitorNote + ". Plugin: " + info.Monitor
 			}
 			r := toolResult{Data: data}
 			noteSandbox(cfg, &r, info.Unsandboxed, info.ReadOnly)

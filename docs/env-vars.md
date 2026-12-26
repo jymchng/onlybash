@@ -45,6 +45,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_AUTO_MODE_MODEL` | `CLAUDE_CODE_AUTO_MODE_MODEL` | full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
 | `ONLYBASH_ENABLE_PROMPT_SUGGESTION` | `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION` | `1` suggests a next prompt after an answer, `0` does not ([Suggested next prompt](tui.md#suggested-next-prompt)); wins over the setting `promptSuggestionEnabled` |
 | `ONLYBASH_ENABLE_AWAY_SUMMARY` | `CLAUDE_CODE_ENABLE_AWAY_SUMMARY` | `1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled` |
+| `ONLYBASH_SYNTAX_HIGHLIGHT` | `CLAUDE_CODE_SYNTAX_HIGHLIGHT` | `false` shows [`/diff`](tui.md#the-changes-diff) without the colours of code; the setting `syntaxHighlightingDisabled` does so in answers too |
 | `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
 | `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `ONLYBASH_DISABLE_SHIP` | `CLAUDE_CODE_DISABLE_SHIP` | set to 1 to turn off /ship and /steward; a watch that runs ends |
@@ -472,7 +473,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SYNC_SKILLS` | — claude.ai skills are not synced |
 | `CLAUDE_CODE_SYNC_SKILLS_INSTALL_TIMEOUT_MS` | — claude.ai skills are not synced |
 | `CLAUDE_CODE_SYNC_SKILLS_WAIT_TIMEOUT_MS` | — claude.ai skills are not synced |
-| `CLAUDE_CODE_SYNTAX_HIGHLIGHT` | — terminal behaviour of Claude Code's own UI |
+| `CLAUDE_CODE_SYNTAX_HIGHLIGHT` | ✅ `ONLYBASH_SYNTAX_HIGHLIGHT`: `false` shows [`/diff`](tui.md#the-changes-diff) without the colours of code; the setting `syntaxHighlightingDisabled` does so in answers too |
 | `CLAUDE_CODE_TASK_LIST_ID` | — the list of an agent team belongs to its conversation |
 | `CLAUDE_CODE_TMPDIR` | — Go uses TMPDIR |
 | `CLAUDE_CODE_TMUX_TRUECOLOR` | — terminal behaviour of Claude Code's own UI |

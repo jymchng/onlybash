@@ -1,0 +1,36 @@
+  1  MCP server local
+     .cursor/mcp.json, local → .mcp.json
+     node ./s.js
+     off until you look at it and turn it on: /mcp approve local
+  2  command pr
+     .cursor/commands/pr.md → .onlybash/commands/pr.md
+  3  rule ts
+     .cursor/rules/ts.mdc → .onlybash/rules/ts.md
+There already: 1
+
+Nothing was imported. To import, run in a terminal: onlybash import cursor --yes
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
