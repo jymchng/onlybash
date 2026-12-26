@@ -438,6 +438,7 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
 | `/simplify [pr\|branch\|commit\|range\|path]` | Clean up the change, with the targets of `/code-review`: four subagents look for things that exist already, needless parts, wasted work and code in the wrong place, then it makes the changes in the working tree. It looks for no bugs and does not commit |
 | `/verify [what to check]` | Build and start the app, do what the change is for and compare. Tests and type checks are no proof. The steps that worked go into `.claude/skills/verify/SKILL.md`; from then on that skill is your `/verify` |
 | `/run [what to do]` | Start the app, use it and say what happened |
+| `/batch <what to change>` | [A large change in parts](#batch), each by an agent in a worktree of its own |
 | `/fewer-permission-prompts` | Allow harmless commands and MCP tools that this project's last 50 conversations used more than once. OnlyBash makes the list, each rule for exactly the call that ran; the model picks those that only read. The rules go into `.onlybash/settings.local.json` |
 | `/update-config [request]` | Change a settings file as you say it in words |
 | `/statusline [what to show]`, `/doctor fix` | Write a [status line](tui.md#status-line); repair what `onlybash doctor` finds, with one question for each change |
@@ -451,6 +452,29 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
   `verify`, then `AGENTS.md`, the README and the project's build files.
 - As above, only you can start them, a skill of your own with the name replaces
   one, `skillOverrides` switches one off, and `disableBundledSkills` all of them.
+
+### /batch
+
+`/batch migrate src/ from JavaScript to TypeScript` is for a change that touches the whole
+codebase. The agent looks through the code, cuts the work into 5 to 30 independent parts and shows
+the plan. **No agent starts before you choose Start**; OnlyBash sees to it, not only the model.
+Each part then goes to a [subagent](agents.md) in a git worktree and on a branch of its own. It
+makes the part, runs the tests, commits, pushes and opens a pull request, or says why not.
+
+- It needs a git repository with a commit, or a `WorktreeCreate` [hook](configuration.md#hooks). What is not committed is
+  in no worktree: the agent names those files first, and asks you to commit if a part needs them.
+- Permissions are those of your conversation. The Start is no leave to push: `git push` and `gh pr create` are asked about, allowed
+  or refused as always. Without a remote or without `gh`, the work stays on the branches.
+- The [limit of subagents](agents.md#how-many-at-once) holds; the parts beyond it wait.
+- `Ctrl+X Ctrl+K` stops all agents, [`/tasks`](tui.md#tasks) shows and stops them one by one. After either, no waiting
+  part starts until you write how to go on or choose Start again.
+- The plan can wait for you over several turns, for example until you have committed something. If the conversation
+  is summarized between two of them, only the model's instructions still hold the agents back.
+- In auto mode a part's `gh pr create` may be refused when you did not ask for pull requests: say so in the
+  request (`/batch … and open a pull request for each`).
+- The table at the end has every part, also those that failed or were stopped, with the reason. Their
+  worktrees stay with what was done.
+- With `-p` nobody can choose Start, so you get the plan only.
 
 ### /doctor prompt-audit
 

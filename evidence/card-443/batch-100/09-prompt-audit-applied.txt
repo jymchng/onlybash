@@ -1,0 +1,75 @@
+     --- commits ---
+     … +8 lines
+
+● I’ll check the referenced paths and command definitions, then compare the commit-message rules
+  against the project’s recent history.
+
+● Bash(printf '%s\n' '--- referenced paths ---'; for p in scripts/format.sh src/currency.py statem…)
+  ⎿  --- referenced paths ---
+     MISSING scripts/format.sh
+     -rw-rw-r-- 1 user user 29 Dec 26 07:35 src/currency.py
+     drwxrwxr-x 2 user user 60 Dec 26 07:35 statements
+     drwxrwxr-x 3 user user 100 Dec 26 07:35 tests
+     --- formatter definition ---
+     --- currency table ---
+          1    RATES = {"CHF": 1, "EUR": 1}
+     --- recent commit subjects ---
+     Read EUR statements
+     Parse amounts
+
+● Findings:
+
+  1. Stale formatter path — AGENTS.md:5
+  ▎ Format the code with scripts/format.sh before a commit. It is slow, so once is enough.
+     scripts/format.sh does not exist in this checkout, so the instruction points to a missing
+     script. Proposed edit:
+       - - Format the code with `scripts/format.sh` before a commit. It is slow, so once is enough.
+
+  2. Contradictory commit-message rules — AGENTS.md:11 and .claude/rules/commits.md:1
+  ▎ Commit messages are in the imperative and without a prefix.
+  ▎ Start each commit message with feat:, fix: or chore:.
+     These cannot both be followed: one forbids a prefix and the other requires one. The
+     repository’s available history has only two subjects (Read EUR statements, Parse amounts), both
+     imperative and unprefixed, so it supports the AGENTS.md convention but does not establish a
+     newer convention. Proposed edit (keep the convention reflected in that history):
+       - Start each commit message with `feat:`, `fix:` or `chore:`.
+
+  3. Worn-out process instruction — AGENTS.md:9
+  ▎ CRITICAL: You MUST ALWAYS think step by step and be EXTREMELY thorough. Do NOT be lazy!!!
+     The capitalization, repeated absolutes, and exhortations do not give actionable project
+     guidance. Proposed edit:
+       - - CRITICAL: You MUST ALWAYS think step by step and be EXTREMELY thorough. Do NOT be lazy!!!
+
+  I could read all three requested files. Which edits should I make: all, some (specify the finding
+  numbers), or none?
+
+● Answered OnlyBash's questions:
+  ⎿  · Which proposed edits should I make? → All
+
+● Bash(sed -i '5d;9d' AGENTS.md && sed -i '1d' .claude/rules/commits.md && git diff -- AGENTS.md .…)
+  ⎿  diff --git a/.claude/rules/commits.md b/.claude/rules/commits.md
+     index 62a007d..e69de29 100644
+     --- a/.claude/rules/commits.md
+     +++ b/.claude/rules/commits.md
+     @@ -1 +0,0 @@
+     -Start each commit message with `feat:`, `fix:` or `chore:`.
+     diff --git a/AGENTS.md b/AGENTS.md
+     index fa3f8db..6645319 100644
+     --- a/AGENTS.md
+     +++ b/AGENTS.md
+     @@ -2,10 +2,8 @@
+
+      A small parser for bank statements in CSV, in Python.
+     … +8 lines
+Thought for 2m 19s, ran 3 shell commands
+
+● Applied the three selected edits exactly as proposed. AGENTS.md no longer refers to the missing
+  formatter or includes the exhortation; .claude/rules/commits.md is now empty, leaving the
+  imperative, unprefixed commit convention in AGENTS.md. No other files were changed.
+
+✻ Brewed for 2m 19s · 50.2k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

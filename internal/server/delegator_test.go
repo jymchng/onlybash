@@ -758,6 +758,23 @@ func TestSubagentWorktreeObeysLocalSettings(t *testing.T) {
 	}
 }
 
+// A subagent that fails leaves its changes in its worktree, and the error says
+// where they are.
+func TestFailedSubagentKeepsItsChanges(t *testing.T) {
+	srv, _, sp, _ := spawnHarness(t, []model.FakeTurn{touchTurns("made.txt")[0], {Err: errors.New("provider exploded")}})
+	sp.task.Metadata[ProjectDirKey] = gitRepo(t)
+	d := &delegator{exec: srv.executor, parent: sp.task}
+	_, err := d.Delegate(context.Background(), "helper", "touch it")
+	agents, lerr := srv.Store.ListAgents(context.Background(), store.AgentFilter{Name: "helper"})
+	if err == nil || lerr != nil || len(agents) != 1 {
+		t.Fatalf("%v, agents: %v %v", err, agents, lerr)
+	}
+	tree := childTaskOf(t, srv, agents[0].ID).Metadata["worktree"]
+	if tree == "" || !strings.Contains(err.Error(), "provider exploded") || !strings.Contains(err.Error(), tree) {
+		t.Errorf("the worktree is %q, the error: %v", tree, err)
+	}
+}
+
 // The same holds for a spawned session in a worktree, for a turn a message
 // starts there, and for a turn typed in it by a client that only knows its
 // folder.

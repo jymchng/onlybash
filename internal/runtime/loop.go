@@ -373,6 +373,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		e.failRun(st, errNoPrompt, "failed")
 		return &Result{Elapsed: watch()}, errNoPrompt
 	}
+	cfg.said = tr
+	if state, _ := cfg.batchState(); state == batchPlan {
+		cfg.holdAgents()
+	}
 	var prompt string
 	if args, ok := invokedLoop(&cfg); ok {
 		if !st.tools.has("reminder") {

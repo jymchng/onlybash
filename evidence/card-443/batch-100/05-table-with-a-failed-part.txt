@@ -1,0 +1,60 @@
+  ├───┼────────────────────┼─────────┼─────────────────────────────────────────────────────────────┤
+  │ 1 │ Address validation │ Done    │ PR: https://example.invalid/shop/pull/1 ·                   │
+  │   │                    │         │ onlybash/agent-80ca1bf8 ·                                   │
+  │   │                    │         │ .onlybash/worktrees/agent-80ca1bf8                          │
+  ├───┼────────────────────┼─────────┼─────────────────────────────────────────────────────────────┤
+  │ 2 │ Cart validation    │ Done    │ PR: https://example.invalid/shop/pull/2 ·                   │
+  │   │                    │         │ onlybash/agent-2e3de698 ·                                   │
+  │   │                    │         │ .onlybash/worktrees/agent-2e3de698                          │
+  ├───┼────────────────────┼─────────┼─────────────────────────────────────────────────────────────┤
+  │ 3 │ Coupon validation  │ Done    │ PR: https://example.invalid/shop/pull/3 ·                   │
+  │   │                    │         │ onlybash/agent-6bc4ef6e ·                                   │
+  │   │                    │         │ .onlybash/worktrees/agent-6bc4ef6e`                         │
+  ├───┼────────────────────┼─────────┼─────────────────────────────────────────────────────────────┤
+  │ 4 │ Invoice validation │ Done    │ PR: https://example.invalid/shop/pull/5 ·                   │
+  │   │                    │         │ onlybash/agent-7fbb82c8 ·                                   │
+  │   │                    │         │ .onlybash/worktrees/agent-7fbb82c8                          │
+  ├───┼────────────────────┼─────────┼─────────────────────────────────────────────────────────────┤
+  │ 5 │ Price validation   │ Done    │ PR: https://example.invalid/shop/pull/4 ·                   │
+  │   │                    │         │ onlybash/agent-fec0fc46 ·                                   │
+  │   │                    │         │ .onlybash/worktrees/agent-fec0fc46                          │
+  ├───┼────────────────────┼─────────┼─────────────────────────────────────────────────────────────┤
+  │ 6 │ Stock validation   │ At work │ Pending agent result                                        │
+  └───┴────────────────────┴─────────┴─────────────────────────────────────────────────────────────┘
+
+  No worktrees have been merged or removed. notes.txt remains untouched.
+Thought for 16s
+
+● Stock validation failed: the permission mode blocked the agent’s file-replacement command before
+  it made changes. No tests were run, and there is no commit or PR. I did not restart it.
+
+  ┌───┬────────────────────┬────────┬──────────────────────────────────────────────────────────────┐
+  │ # │ Part               │ State  │ Pull request / branch and worktree                           │
+  ├───┼────────────────────┼────────┼──────────────────────────────────────────────────────────────┤
+  │ 1 │ Address validation │ Done   │ PR: https://example.invalid/shop/pull/1 · branch             │
+  │   │                    │        │ onlybash/agent-80ca1bf8 · .onlybash/worktrees/agent-80ca1bf8 │
+  ├───┼────────────────────┼────────┼──────────────────────────────────────────────────────────────┤
+  │ 2 │ Cart validation    │ Done   │ PR: https://example.invalid/shop/pull/2 · branch             │
+  │   │                    │        │ onlybash/agent-2e3de698 · .onlybash/worktrees/agent-2e3de698 │
+  ├───┼────────────────────┼────────┼──────────────────────────────────────────────────────────────┤
+  │ 3 │ Coupon validation  │ Done   │ PR: https://example.invalid/shop/pull/3 · branch             │
+  │   │                    │        │ onlybash/agent-6bc4ef6e · .onlybash/worktrees/agent-6bc4ef6e │
+  ├───┼────────────────────┼────────┼──────────────────────────────────────────────────────────────┤
+  │ 4 │ Invoice validation │ Done   │ PR: https://example.invalid/shop/pull/5 · branch             │
+  │   │                    │        │ onlybash/agent-7fbb82c8 · .onlybash/worktrees/agent-7fbb82c8 │
+  ├───┼────────────────────┼────────┼──────────────────────────────────────────────────────────────┤
+  │ 5 │ Price validation   │ Done   │ PR: https://example.invalid/shop/pull/4 · branch             │
+  │   │                    │        │ onlybash/agent-fec0fc46 · .onlybash/worktrees/agent-fec0fc46 │
+  ├───┼────────────────────┼────────┼──────────────────────────────────────────────────────────────┤
+  │ 6 │ Stock validation   │ Failed │ No PR; no changes made                                       │
+  └───┴────────────────────┴────────┴──────────────────────────────────────────────────────────────┘
+
+  Left to do: stock validation remains. The other five PRs can be merged independently; there are no
+  merge-order dependencies. No worktrees were merged or removed, and notes.txt remains untouched.
+
+✻ Brewed for 16s · 34.4k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

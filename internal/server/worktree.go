@@ -180,6 +180,16 @@ func addWorktree(ctx context.Context, dir, name string, o trees.Options) (*workt
 	return &worktree{Path: t.Path, Dir: t.Dir, Branch: t.Branch, Base: t.Base, repo: t.Repo, notes: t.Notes}, nil
 }
 
+// keep is finish for a subagent that ended with err: the error then says where
+// its changes are.
+func (w *worktree) keep(ctx context.Context, err error) error {
+	note := w.finish(ctx)
+	if note == "" {
+		note = "It had changed nothing, so its worktree is gone."
+	}
+	return errs.Errorf("%w\n\n%s", err, note)
+}
+
 // finish removes the worktree and its branch when the subagent changed
 // nothing; otherwise it keeps both and says where the changes are.
 func (w *worktree) finish(ctx context.Context) (note string) {

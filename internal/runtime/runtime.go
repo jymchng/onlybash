@@ -7,6 +7,7 @@ package runtime
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -95,6 +96,10 @@ type Config struct {
 	// careful asks about everything that may change something, whatever the
 	// mode and the rules: the run is about the person's own settings.
 	careful bool
+	// batch is set in a turn of /batch: no agent starts until the person agreed
+	// to the plan, and then it is true.
+	batch *atomic.Bool
+	said  *Transcript // of this run
 	// effort replaces the task's for this run (/code-review high).
 	effort string
 	// Crashes keeps the stack of a tool that panicked. Optional.

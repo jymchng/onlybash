@@ -200,6 +200,12 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 			if args.Input == "" {
 				return errorResult("input is required")
 			}
+			if r := cfg.noAgentYet(); r != nil {
+				return *r
+			}
+			if cfg.batch != nil {
+				args.Isolation = "worktree"
+			}
 			if r := e.permitAgent(ctx, cfg, args.AgentID, args.Input); r != nil {
 				return *r
 			}

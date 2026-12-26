@@ -20,6 +20,7 @@ const (
 	Loop           = "loop"
 	StatusLine     = "statusline"
 	Doctor         = "doctor"
+	Batch          = "batch"
 )
 
 const (
@@ -39,6 +40,7 @@ var bundled = []Skill{
 	{Name: Loop, Description: "Repeat a Prompt While This Conversation Is Open", ArgumentHint: "[interval] [prompt]"},
 	{Name: StatusLine, Description: "Write a Status Line in Your Own Words", ArgumentHint: "[what to show]"},
 	{Name: Doctor, Description: "Check the Installation and Offer to Repair It", ArgumentHint: "[fix|prompt-audit [path]]"},
+	{Name: Batch, Description: "Make a Large Change in Parts, Each by an Agent in Its Own Worktree", ArgumentHint: "<what to change>"},
 }
 
 // WithBundled adds the bundled skills to found. A skill of the person's own
