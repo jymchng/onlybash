@@ -835,6 +835,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		in := &sessionTrees{e: e, task: task, session: session, agent: agent, cfg: &cfg, engine: engine}
 		defer in.close()
 		cfg.Worktrees = in
+		cfg.OwnTree = e.ownTree(ctx, task, session)
 	}
 
 	// The runtime owns strategy but not persistence: it annotates the task

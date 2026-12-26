@@ -1030,6 +1030,9 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 			prompt += "\n" + ap + "\n"
 		}
 	}
+	if cfg.OwnTree != "" {
+		prompt += "\n" + cfg.OwnTree + "\n"
+	}
 	if cfg.Agent != nil && cfg.Agent.SystemPrompt != "" {
 		prompt = cfg.Agent.SystemPrompt + "\n\n" + prompt
 	}

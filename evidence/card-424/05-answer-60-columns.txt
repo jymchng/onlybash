@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-1957-g2c29ece9…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   ~/proj
+
+❯ show markdown
+
+Thought for 0s
+
+● Fruit
+
+  Three kinds, fresh and ripe. The command is ls -la; see
+  the guide (https://example.com/guide).
+
+  Table
+
+  ┌─────────┬────────┬─────────────────────────────────────┐
+  │ Fruit   │ Colour │                                Note │
+  ├─────────┼────────┼─────────────────────────────────────┤
+  │ Apple   │  Red   │                               crisp │
+  ├─────────┼────────┼─────────────────────────────────────┤
+  │ Banana  │ Yellow │  soft and sweet, good for bread and │
+  │         │        │                          for shakes │
+  ├─────────┼────────┼─────────────────────────────────────┤
+  │ 苹果 🍎 │  Red   │                                wide │
+  └─────────┴────────┴─────────────────────────────────────┘
+
+  1. First
+     - nested one that is long enough to go on in a second
+       row of the window when it is narrow
+     - nested two
+  2. Second
+
+  ▎ A quote with bold text.
+
+  ↓ 7 more lines below · PgDn or scroll down to follow
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

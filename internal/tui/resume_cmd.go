@@ -30,6 +30,7 @@ type resumeListMsg struct {
 	dir     string
 	query   string
 	rows    []resumeRow
+	hidden  map[string]bool // the archived ones
 	err     error
 }
 
@@ -68,12 +69,23 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		rows, err := projectConversations(ctx, c, ws, current)
+		var hidden map[string]bool
+		if err == nil {
+			hidden, err = c.Archived(ctx)
+		}
 		if err != nil || sel == "" {
-			return resumeListMsg{command: command, dir: ws, rows: rows, err: err}
+			return resumeListMsg{command: command, dir: ws, rows: rows, hidden: hidden, err: err}
 		}
 		var pick *resumeRow
-		if n, err := strconv.Atoi(sel); err == nil && n >= 1 && n <= len(rows) {
-			pick = &rows[n-1]
+		if n, err := strconv.Atoi(sel); err == nil { // counted as the picker lists them
+			for i := range rows {
+				if hidden[rows[i].id] {
+					continue
+				}
+				if n--; n == 0 {
+					pick = &rows[i]
+				}
+			}
 		}
 		for i := range rows {
 			if pick == nil && (rows[i].id == sel || strings.EqualFold(rows[i].title, sel)) {
@@ -84,7 +96,7 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 			pick = &resumeRow{id: sel}
 		}
 		if pick == nil {
-			return resumeListMsg{command: command, dir: ws, query: sel, rows: rows}
+			return resumeListMsg{command: command, dir: ws, query: sel, rows: rows, hidden: hidden}
 		}
 		entries, earlier, err := ResumeEntries(ctx, c, pick.id)
 		if err != nil && !client.IsNotFound(err) {
@@ -165,6 +177,7 @@ func (m *model) openResumePicker(msg resumeListMsg) tea.Cmd {
 		m.sessionReply(msg.command, "Wait for the turn to finish before switching conversations.", true)
 	default:
 		m.resumePanel, m.panelFocus = newResumePicker(m.opts.Client, msg.dir, msg.rows, m.styles, m.errTextLater()), false
+		m.resumePanel.Hide(msg.hidden)
 		return m.resumePanel.SetQuery(safeLine(msg.query))
 	}
 	return nil

@@ -1,0 +1,30 @@
+
+[38;5;205m[48;5;236m❯ [39mrun: echo x > b.txt [49m
+
+[38;5;205m● [39mBash[38;5;245m(echo x > b.txt)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: Nothing was done: this conversation is a copy, and the other one works in this folder[39m
+     [38;5;203m(/work/proj/b.txt). Call enter_worktree first, and make the change in[39m
+     [38;5;203mthe worktree. The user can turn this off with "worktree": {"bgIsolation": "none"} in the[39m
+     [38;5;203msettings.[39m
+
+[38;5;205m● [39mThe command said: {"error":"Nothing was done: this conversation is a copy, and the other one works
+  in this folder (/work/proj/b.txt). Call enter_worktree first, and make the
+  change in the worktr
+
+[38;5;205m[48;5;236m❯ [39mcall: enter_worktree {"name":"own"} [49m
+
+[38;5;205m● [39mEnterWorktree
+  [38;5;245m⎿ [39m [38;5;245mCompleted[39m
+[38;5;245mThought for 0s, used 1 tool[39m
+
+[38;5;205m● [39mThe command said:
+  {"folder":"/work/proj/.onlybash/worktrees/own","message":"The conversation
+  works in the worktree /work/proj/.onlybash/worktrees/own, on the branch
+  workt
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────── run: echo x > b.txt ─
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

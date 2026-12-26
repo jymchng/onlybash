@@ -293,7 +293,7 @@ note that nothing was run for it.
 | `/config [key=value …]` (`/settings`) | The settings, to switch and search; with `key=value`, save settings in your own file (`--help` lists the keys) |
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools; `approve`, `deny`, `reconnect`, `enable`, `disable` |
-| `/memory` | View and edit project and user memory; toggle auto memory |
+| `/memory` | View and edit project and user memory; view, edit and delete learned notes; toggle auto memory |
 | `/plugin [install SOURCE\|configure\|enable\|disable\|update\|uninstall NAME]` (`/plugins`) | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
 | `/skills` | The skills available here |
 | `/skill-doctor` | What each skill costs and how often it ran, the unused ones first; also with `-p` ([the Stats tab](tui.md)) |
@@ -324,9 +324,9 @@ note that nothing was run for it.
 | `/rewind n conversation` | Drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
 | `/rewind undo` | Bring back the files the last restore replaced, or the messages of the last summary |
-| `/resume [n\|id\|title]` (`/continue`) | Pick another conversation of this project, or switch to one; other text searches in what was said |
+| `/resume [n\|id\|title]` (`/continue`) | Pick another conversation of this project, or switch to one; other text searches in what was said; `Ctrl+E` in the list archives one |
 | `/branch [name]` | Copy the conversation to a new session and continue there; the original stays |
-| `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one |
+| `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one, and changes files in a worktree of its own |
 | `/subtask <task>` | Give a task to a [subagent that has this conversation](tui.md#fork-and-subtask); its answer comes back here |
 | `/output-style [style]` | List the [output styles](output-styles.md), or switch to one from the next message on; saved as `outputStyle` in the project's `settings.local.json`. Also with `-p` |
 | `/diff` | The changed files with their counts; `enter` opens one, `ctrl+x b` changes what they are compared with. See [The changes](tui.md#the-changes-diff) |
@@ -366,7 +366,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `transcript` | `action*` (`view`, `append`, `replace`, `prune`), `content`, `role`, `entries`, `max_bytes` | Read or change the run's working memory |
 | `todo_write` | `todos*` (1–100, each with `content*`, `status*`, `activeForm`) | Record or update the task list (the plan of record); the TUI shows it in place |
 | `task_create`, `task_get`, `task_list`, `task_update` | `subject*`, `description`, `blocked_by`; `task_id*`; none; `task_id*`, `status`, `owner`, `subject`, `description`, `blocked_by`, `unblock` | With [agent teams](agents.md#agent-teams) on, in place of `todo_write`: the task list shared with the subagents |
-| `auto_memory` | `content`, `version` | Read or save learned notes for this project |
+| `auto_memory` | `name`, `kind`, `description`, `content`, `version`, `delete` | Read, save or delete [learned notes](configuration.md#learned-notes) for this project; without `name` their index |
 | `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation`; `name` with [agent teams](agents.md#agent-teams) on | Start a subagent and get its answer; with `name`, a teammate that stays |
 | `spawn_session` | `prompt*`, `name`, `project_dir`, `model`, `effort`, `permission_mode`, `isolation`, `notify`, `host`, `workspace` | Start another session, here or on a [remote host](configuration.md#remote-hosts); it goes on by itself (off with `spawnSessions: false`) |
 | `session_status` | `action` (`status`, `output`, `stop`, `list`, `hosts`), `session_id`, `limit` | Look at or stop a session it started; list the hosts |
@@ -430,7 +430,7 @@ signal or a closed terminal. Files that git ignores, such as `.env`, do not coun
 
 `worktree.baseRef` in the [settings](configuration.md):
 
-| Value | `--worktree`, `enter_worktree` | Subagents and background sessions |
+| Value | `--worktree`, `enter_worktree` | Subagents, background sessions and copies of [`/fork`](tui.md#fork-and-subtask) |
 | --- | --- | --- |
 | not set | the remote's default branch | your current commit, so they see what you have not pushed |
 | `"fresh"` | the remote's default branch | the same |

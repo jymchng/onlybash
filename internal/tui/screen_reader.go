@@ -695,13 +695,6 @@ func flatTables(text string) string {
 	if !strings.Contains(text, "|") {
 		return text
 	}
-	cells := func(l string) []string {
-		out := strings.Split(strings.Trim(strings.TrimSpace(l), "|"), "|")
-		for i := range out {
-			out[i] = strings.TrimSpace(out[i])
-		}
-		return out
-	}
 	lines := strings.Split(text, "\n")
 	var out, heads []string
 	fenced := false
@@ -714,7 +707,7 @@ func flatTables(text string) string {
 			heads = nil
 		} else if heads != nil {
 			var row []string
-			for j, c := range cells(l) {
+			for j, c := range mdCells(l, 0) {
 				if c != "" && j < len(heads) && heads[j] != "" {
 					c = heads[j] + ": " + c
 				}
@@ -725,7 +718,7 @@ func flatTables(text string) string {
 			out = append(out, strings.Join(row, ". ")+".")
 			continue
 		} else if i+1 < len(lines) && strings.Contains(lines[i+1], "|") && strings.Contains(lines[i+1], "-") && strings.Trim(lines[i+1], " |:-\t") == "" {
-			heads = cells(l)
+			heads = mdCells(l, 0)
 			i++
 			continue
 		}

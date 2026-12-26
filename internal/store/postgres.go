@@ -71,6 +71,7 @@ CREATE INDEX IF NOT EXISTS sessions_machine_idx ON sessions (machine_id);
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS workspace text GENERATED ALWAYS AS (data->>'workspace') STORED;
 CREATE INDEX IF NOT EXISTS sessions_workspace_idx ON sessions (workspace text_pattern_ops);
 CREATE INDEX IF NOT EXISTS sessions_named_idx ON sessions (created_at, id) WHERE COALESCE(data->>'title','') <> '';
+CREATE INDEX IF NOT EXISTS sessions_archived_idx ON sessions (created_at, id) WHERE data->>'archived' = 'true';
 
 CREATE TABLE IF NOT EXISTS tasks (
 	id              text PRIMARY KEY,
@@ -623,10 +624,11 @@ func (p *Postgres) ListSessions(ctx context.Context, f SessionFilter) ([]*core.S
 		   AND ($6::text = '' OR workspace = $6::text OR workspace LIKE $7::text ESCAPE E'\\')
 		   AND ($8::timestamptz IS NULL OR (created_at, id) `+cmp+` ($8::timestamptz, $9::text))
 		   AND (NOT $11::boolean OR COALESCE(data->>'title','') <> '')
+		   AND (NOT $12::boolean OR data->>'archived' = 'true')
 		 ORDER BY created_at `+order+`, id `+order+`
 		 LIMIT $10::bigint`,
 		f.AgentID, f.MachineID, string(f.Status), f.AliveOnly, f.SpawnedBy,
-		dir, likePattern(prefix), pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit), f.Named)
+		dir, likePattern(prefix), pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit), f.Named, f.Archived)
 	if err != nil {
 		return nil, errs.Errorf("list sessions: %w", err)
 	}

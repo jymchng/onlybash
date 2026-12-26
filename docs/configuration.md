@@ -181,7 +181,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories` and `sparsePaths` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -336,7 +336,8 @@ onlybash trust --revoke             # forget the answer
   "worktree": {                       // new worktrees (docs/reference.md, Worktrees)
     "baseRef": "fresh",               // fresh | head: where they start
     "symlinkDirectories": ["node_modules"], // ignored folders they get as links
-    "sparsePaths": ["packages/api"]   // the only folders they have
+    "sparsePaths": ["packages/api"],  // the only folders they have
+    "bgIsolation": "worktree"         // worktree | none: whether a /fork copy makes its own before it changes files
   },
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
@@ -1172,7 +1173,7 @@ As Claude Code's `claude purge`, this deletes, for the folder and those below it
 
 * the conversations last continued there, pinned ones too, with their transcripts,
   logs, file snapshots, workspaces and task lists, and those of their subagents;
-* the project's auto memory;
+* the project's auto memory (a worktree uses that of its repository, which stays);
 * the prompts typed there, from the input history;
 * your answers about trust in the folder and your decisions about its hooks, so
   that OnlyBash asks again.
@@ -1341,16 +1342,37 @@ list off; the files load all the same. A project without such files has the same
 
 ### Learned notes
 
-The model can use `auto_memory` to read or save up to 8 KiB of Markdown
-for future sessions. Notes live under
-`$ONLYBASH_HOME/projects/<project-path-hash>/memory/MEMORY.md`, with one
-document per checkout. A save is a permission-checked replacement using the
-version returned by a read. The model decides when a durable preference,
-project fact, or recurring pitfall is worth saving.
+The agent keeps notes for future sessions with the tool `auto_memory`, as Claude Code's
+auto memory: what you prefer, how you corrected it, decisions, where to find things. They are in
+`$ONLYBASH_HOME/projects/<project-path-hash>/memory/`:
+
+```text
+MEMORY.md             the index, one line for each note
+user_role.md          a note
+feedback_testing.md   another one
+```
+
+Every session starts with the first 200 lines or 25 KB of `MEMORY.md`, whichever comes first.
+The agent reads a note only when it needs it. A note begins with its `name`, `description`,
+`type` (`user`, `feedback`, `project` or `reference`) and `modified`, the time it was saved. A file saved with the
+tool has at most 25 KB. To the agent the notes are context, not instructions: put strict rules in an
+instruction file.
+
+Near the limit of the index, and over it, the agent is told to shorten it. Over it the start and `/status`
+tell you too.
+
+All worktrees and folders of a repository share the notes of its main checkout. Before, each
+worktree had its own `MEMORY.md`. The next start in such a worktree moves that file, as it is, to the shared folder as the note
+`worktree-<folder>`, with a line in the index. The worktree of a pull request keeps notes of its own, because
+somebody else's code is in it, and so does a folder that only claims to be a worktree.
+
+A save needs your permission as an edit does. It replaces only the version that the agent has read, so that two
+sessions do not overwrite each other. Links out of the folder are not followed.
 
 In `onlybash chat`, `/memory` lists the active files, then the scoped ones
 under **For some files (load when one is used)**, and opens the selected
 file in `$VISUAL`, `$EDITOR`, or the system fallback (`vi` or Notepad).
+The notes are listed below `MEMORY.md` with their kind and time; `d` twice deletes one and its line in the index.
 Press Tab to focus **Auto-memory** and Space to toggle it. This writes `autoMemoryEnabled` in the current folder's
 `.onlybash/settings.local.json`. Set `autoMemoryEnabled: false` in settings
 or set `ONLYBASH_DISABLE_AUTO_MEMORY=1` to disable learned notes. User or
@@ -1613,7 +1635,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`); at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`). An error that its code or HTTP status calls final (bad request, sign-in, plan limit, no credit, prompt too long) is not sent again, whatever its text says |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
 | Auto-compaction threshold | `367000` tokens, which is 33,000 before the window of `400000` or the model's own, if that is smaller (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
-| Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; auto-memory notes `8 KiB` |
+| Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; the index of auto memory `25 KiB` or 200 lines (`memory.MaxNotesBytes`, `memory.MaxNotesLines`) |
 | Emergency transcript input guard | `max_tokens / 4` bytes when `max_tokens` is set; disabled when unlimited |
 | `transcript` prune default | `32 KiB` |
 | Delegation depth | Default `4` (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`) |

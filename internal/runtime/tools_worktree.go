@@ -155,6 +155,9 @@ func (cfg *Config) apart(class permClass, detail string) *toolResult {
 	if r := cfg.outside(class, detail); r != nil {
 		return r
 	}
+	if r := cfg.beside(class, detail); r != nil {
+		return r
+	}
 	if cfg.Apart == nil || class != permExec && class != permEdit {
 		return nil
 	}

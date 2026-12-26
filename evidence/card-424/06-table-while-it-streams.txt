@@ -1,0 +1,30 @@
+  ▎ A quote with bold text.
+
+    func main() {
+        fmt.Println("**not bold**")  // | kept |
+    }
+
+  ──────────────────────────────────────────────────────────────────────────────────────────────────
+  Done.
+
+✻ Brewed for 0s · 120 tokens
+
+❯ slow table
+
+● ┌─────────┬─────────────────────┐
+  │ Fruit   │ Notes               │
+  ├─────────┼─────────────────────┤
+  │ Fruit 0 │ ripe                │
+  │ Fruit 1 │ ripe ripe           │
+  │ Fruit 2 │ ripe ripe ripe      │
+  │ Fruit 3 │ ripe ripe ripe ripe │
+  └─────────┴─────────────────────┘
+
+
+✶ Noodling… (3s · ↓ 48 tokens)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← for agents
+
