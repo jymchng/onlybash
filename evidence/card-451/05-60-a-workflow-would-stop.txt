@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-451/proj
+
+❯ /audit
+
+Thought for 1s
+
+● Hello from the stand-in. You said: er in one sentence that
+  it runs; do nothing else for it now.
+
+✻ Brewed for 1s · 120 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Leave the conversation?
+  This stops:
+  ● workflow audit
+
+  ❯ 1. Stay
+    2. Leave
+    3. Move to the background and leave · workflows go on
+
+  ↑/↓ or a number · enter to choose · esc to stay
+

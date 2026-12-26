@@ -374,6 +374,8 @@ func (m *model) keyContexts() (names string, dialog, field bool) {
 // a letter is no text, field is true.
 func (m *model) panelContexts() (names string, field bool) {
 	switch {
+	case m.leaving != nil:
+		return "Confirmation Select Global", false
 	case m.transcript != nil:
 		return "Transcript Scroll Global", m.find != nil && m.find.active
 	case m.switchAsk != nil:

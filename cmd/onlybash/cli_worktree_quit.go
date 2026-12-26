@@ -28,21 +28,22 @@ type quitTree struct {
 
 // leave removes the worktree when nothing is lost with it. When there is work
 // in it, or the conversation has a name, the person is asked; whatever is not
-// a clear yes keeps it.
-func (q *quitTree) leave(ctx context.Context, c *client.Client, end tui.Quit, load func(dir string) *hooks.Runner, in io.Reader, out io.Writer) {
+// a clear yes keeps it. said: it told how to go on.
+func (q *quitTree) leave(ctx context.Context, c *client.Client, end tui.Quit, load func(dir string) *hooks.Runner, in io.Reader, out io.Writer) (said bool) {
 	if info, err := os.Stat(q.path); err != nil || !info.IsDir() {
-		return
+		return false
 	}
 	path := termtext.Printable(q.path)
 	kept := func(why string) {
 		fmt.Fprintf(out, "Worktree kept at %s%s\n", path, why)
 		if top, name := filepath.Split(q.path); end.SessionID != "" && strings.HasSuffix(filepath.ToSlash(top), "/"+worktree.Dir+"/") {
 			fmt.Fprintf(out, "To go on there: onlybash --worktree %s --resume %s\n", termtext.Printable(name), end.SessionID)
+			said = true
 		}
 	}
 	if used := usedBy(ctx, c, q.path, end.SessionID); used != "" {
 		kept(", because " + used)
-		return
+		return said
 	}
 	work := "maybe work of its own (a WorktreeCreate hook made it)"
 	if !q.hooked {
@@ -56,19 +57,20 @@ func (q *quitTree) leave(ctx context.Context, c *client.Client, end tui.Quit, lo
 		answer, _ := bufio.NewReader(in).ReadString('\n')
 		if strings.TrimSpace(answer) != "2" {
 			kept("")
-			return
+			return said
 		}
 	}
 	_ = os.Chdir(q.main) // no folder goes while a program is in it, on Windows
 	if err := q.remove(ctx, load); err != nil {
 		kept(": " + termtext.Printable(err.Error()))
-		return
+		return said
 	}
 	if _, err := os.Lstat(q.path); err == nil {
 		kept("")
-		return
+		return said
 	}
 	fmt.Fprintf(out, "Worktree removed: %s\n", path)
+	return said
 }
 
 func (q *quitTree) remove(ctx context.Context, load func(dir string) *hooks.Runner) error {

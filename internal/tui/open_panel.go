@@ -33,6 +33,8 @@ func cutLines(b *textBuilder, indent string, width int) func(string) {
 // question that must wait, text typed in a burst) asks this and no list.
 func (m *model) openPanel() (panel, bool) {
 	switch {
+	case m.leaving != nil:
+		return panel{(*model).handleLeaveKey, (*model).renderLeaveSheet}, true
 	case m.transcript != nil:
 		return panel{(*model).handleTranscriptKey, (*model).renderTranscriptBar}, true
 	case m.switchAsk != nil: // over the /model list

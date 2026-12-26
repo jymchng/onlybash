@@ -122,6 +122,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_SUBAGENT_EFFORT` | `CLAUDE_CODE_SUBAGENT_EFFORT` | reasoning effort of subagents and workflow agents when nothing else names one: `low`, `medium`, `high`, `xhigh` or `max` (default: the conversation's, on the same model) |
 | `ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS` | `CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS` | set to 1 to remove the built-in [subagents](agents.md#built-in) Explore and Plan |
 | `ONLYBASH_CONFIG_DIR` | `CLAUDE_CONFIG_DIR` | per-user directory (default ~/.onlybash); ONLYBASH_HOME wins |
+| `ONLYBASH_RESUME_HINT_COMMAND` | `CLAUDE_CODE_RESUME_HINT_COMMAND` | for a script that starts OnlyBash: the name to print instead of `onlybash` in `Resume this session with:` (letters, digits, `-` and `_`; not from a settings file) |
 | `DEBUG` | same name | debug logging (when ONLYBASH_LOG_LEVEL is unset) |
 | `DISABLE_AUTOUPDATER` | same name | no automatic updates (OnlyBash never updates by itself; accepted) |
 | `DISABLE_UPDATES` | same name | onlybash update refuses to install (--check still works) |
@@ -435,7 +436,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_REMOTE` | — no cloud sessions |
 | `CLAUDE_CODE_REMOTE_SESSION_ID` | — no cloud sessions |
 | `CLAUDE_CODE_RESTRICTED` | — no restricted mode (use permissions) |
-| `CLAUDE_CODE_RESUME_HINT_COMMAND` | — terminal behaviour of Claude Code's own UI |
+| `CLAUDE_CODE_RESUME_HINT_COMMAND` | ✅ `ONLYBASH_RESUME_HINT_COMMAND`: for a script that starts OnlyBash: the name to print instead of `onlybash` in `Resume this session with:` (letters, digits, `-` and `_`; not from a settings file) |
 | `CLAUDE_CODE_RESUME_INTERRUPTED_TURN` | — Agent SDK resume behaviour |
 | `CLAUDE_CODE_RESUME_INTERRUPTED_TURN_MAX_AGE_MS` | — Agent SDK resume behaviour |
 | `CLAUDE_CODE_RESUME_PROMPT` | — Agent SDK resume behaviour |
@@ -596,4 +597,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-92 of Claude Code's 420 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+93 of Claude Code's 420 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

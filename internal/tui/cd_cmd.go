@@ -49,6 +49,8 @@ type Quit struct {
 	SessionID string
 	Named     bool // by the person
 	Worktree  *core.SessionWorktree
+	Turned    bool   // there is a conversation to come back to
+	GoesOn    string // what the daemon still does for it
 }
 
 func (e *MovedError) Error() string { return "the conversation goes on in " + e.Dir }

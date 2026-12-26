@@ -18,8 +18,10 @@ type Var struct {
 
 // Two switches that a settings file cannot set (config.Settings.ApplyEnv).
 const (
-	SkipCriticalRm = "ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS"
-	SkipMountedRm  = "ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT"
+	// ResumeHintCommand is what a program that starts OnlyBash is called.
+	ResumeHintCommand = "ONLYBASH_RESUME_HINT_COMMAND"
+	SkipCriticalRm    = "ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS"
+	SkipMountedRm     = "ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT"
 )
 
 // FileMentions turns off that "@file" in a prompt brings the file along. A
@@ -204,6 +206,7 @@ var Vars = []Var{
 
 	// Files, updates, logs.
 	{"ONLYBASH_CONFIG_DIR", "CLAUDE_CONFIG_DIR", "per-user directory (default ~/.onlybash); ONLYBASH_HOME wins"},
+	{ResumeHintCommand, "CLAUDE_CODE_RESUME_HINT_COMMAND", "for a script that starts OnlyBash: the name to print instead of `onlybash` in `Resume this session with:` (letters, digits, `-` and `_`; not from a settings file)"},
 	{"DEBUG", "DEBUG", "debug logging (when ONLYBASH_LOG_LEVEL is unset)"},
 	{"DISABLE_AUTOUPDATER", "DISABLE_AUTOUPDATER", "no automatic updates (OnlyBash never updates by itself; accepted)"},
 	{"DISABLE_UPDATES", "DISABLE_UPDATES", "onlybash update refuses to install (--check still works)"},
@@ -403,7 +406,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_NO_FLICKER":             "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_PACKAGE_MANAGER":        "update with onlybash update",
 	"CLAUDE_CODE_PERFORCE":               "no Perforce mode",
-	"CLAUDE_CODE_RESUME_HINT":            "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_SCROLL_SPEED":           "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_TMUX_TRUECOLOR":         "terminal behaviour of Claude Code's own UI",
 	"CLAUDE_CODE_USER_DIALOG":            "dialogs wait for the user",
