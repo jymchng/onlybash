@@ -393,7 +393,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `name`, `description`, `tools`, `disallowedTools`, `permissionMode`, `model`, `effort`, `isolation` | partly | they only narrow; `sonnet` and the like are the newest of that family that the provider lists; `disallowedTools: Edit, Write` does not stop `bash` (**P58**, use `permissionMode: plan`) |
 | `maxTurns`, `skills`, `omitClaudeMd`, `color` | same | [agents.md](agents.md#fields); `color` in the panel, not in the transcript |
 | `mcpServers` | partly | names only; a server written out is not started |
-| `memory` | partly | at most 8 KB, through the tool `auto_memory`; `user` in a repository's file needs its trust |
+| `memory` | partly | through the tool `auto_memory`, not with file tools; `user` in a repository's file needs its trust |
 | `background` | missing | accepted without an effect: agents are always in the background |
 | `hooks` | partly | after an approval; not from `--agents` ([Hooks](configuration.md#hooks)) |
 | `initialPrompt` | same | for `--agent` and the setting `agent`; not with `--input-format stream-json` |
@@ -449,7 +449,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `.claude/rules` | same | run |
 | rules with `paths`, `CLAUDE.md` in folders below | same | they load with the first command that names a file they are for ([Scoped instructions](configuration.md#scoped-instructions), `internal/runtime/scoped_test.go`) |
 | an organisation's `CLAUDE.md` | same | beside the managed settings ([Project memory](configuration.md#project-memory)) |
-| auto memory | partly | one `MEMORY.md` for a project, no files by topic ([Learned notes](configuration.md#learned-notes)) |
+| auto memory | partly | index and files as there, but read and saved with the tool `auto_memory`; one file has at most 25 KB; the worktree of a pull request has notes of its own; `autoMemoryDirectory` is the parent of the projects' folders ([Learned notes](configuration.md#learned-notes), `internal/config/memory_move_test.go`) |
 
 ## Conversations and checkpoints
 

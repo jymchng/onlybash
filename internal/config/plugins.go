@@ -135,6 +135,17 @@ func projectKey(dir string) string {
 // mainCheckout resolves a worktree's .git file. The repository must name the
 // worktree back, so a downloaded folder cannot pass as an approved project.
 func mainCheckout(worktree, gitFile string) string {
+	if common := commonFolder(worktree, gitFile); filepath.Base(common) == ".git" {
+		if main, err := filepath.EvalSymlinks(filepath.Dir(common)); err == nil {
+			return main
+		}
+	}
+	return ""
+}
+
+// commonFolder is the git folder of the repository that the worktree with
+// this .git file belongs to, or "".
+func commonFolder(worktree, gitFile string) string {
 	if pin.OfPullRequest(worktree) {
 		return ""
 	}
@@ -146,7 +157,7 @@ func mainCheckout(worktree, gitFile string) string {
 		dir = filepath.Join(worktree, dir)
 	}
 	parent := filepath.Dir(dir) // <main>/.git/worktrees
-	if filepath.Base(parent) != "worktrees" || filepath.Base(filepath.Dir(parent)) != ".git" {
+	if filepath.Base(parent) != "worktrees" {
 		return ""
 	}
 	back, err := os.ReadFile(filepath.Join(dir, "gitdir"))
@@ -160,11 +171,7 @@ func mainCheckout(worktree, gitFile string) string {
 	if !samePath(filepath.Dir(at), worktree) {
 		return ""
 	}
-	main, err := filepath.EvalSymlinks(filepath.Dir(filepath.Dir(parent)))
-	if err != nil {
-		return ""
-	}
-	return main
+	return filepath.Dir(parent)
 }
 
 // ProjectKey names the project of dir: a git worktree is its main checkout.

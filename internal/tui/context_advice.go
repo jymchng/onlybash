@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"slices"
 	"time"
 
@@ -182,17 +181,17 @@ func (f *contextFacts) advice(used, limit int) (out []string) {
 	return out
 }
 
-// NotesOverLimit says that the notes of auto memory for dir are larger than
-// what is read of them, or "".
+// NotesOverLimit says that the index of auto memory for dir is longer than
+// what is read of it, or "".
 func NotesOverLimit(dir string) string {
 	_, notes, err := config.ProjectMemory(dir)
 	if err != nil || notes == nil {
 		return ""
 	}
-	info, err := os.Stat(notes.File().Path())
-	if err != nil || info.Size() <= memory.MaxNotesBytes {
+	text, _, err := notes.Read()
+	problem, over := memory.IndexSize(text)
+	if err != nil || !over {
 		return ""
 	}
-	return fmt.Sprintf("The notes of auto memory are too long: %.1f KB, and only the first %d KB are read. Shorten them in /memory, or ask the agent to.",
-		float64(info.Size())/1024, memory.MaxNotesBytes/1024)
+	return "The index of auto memory, MEMORY.md, is too long: " + problem + ". Shorten it in /memory, or ask the agent to."
 }

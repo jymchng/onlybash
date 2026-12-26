@@ -54,7 +54,37 @@ func ProjectMemory(projectDir string, flag ...*Settings) ([]memory.File, *memory
 	if !enabled {
 		return files, nil, nil
 	}
-	return files, &memory.Notes{Dir: filepath.Join(base, memory.Version(project), "memory")}, nil
+	of := func(dir string) *memory.Notes {
+		return &memory.Notes{Dir: filepath.Join(base, memory.Version(dir), "memory")}
+	}
+	notes := of(NotesProject(project))
+	if own := of(project); own.Dir != notes.Dir {
+		// Versions before had notes for each worktree.
+		if err := notes.Adopt(own, filepath.Base(project)); err != nil {
+			return files, notes, errs.Errorf("the notes of this worktree in %s could not be moved to those of the repository: %w", own.Dir, err)
+		}
+	}
+	return files, notes, nil
+}
+
+// NotesProject is the folder whose notes a checkout uses: its main checkout,
+// or the bare repository of a worktree.
+func NotesProject(checkout string) string {
+	data, err := os.ReadFile(filepath.Join(checkout, ".git"))
+	if err != nil {
+		return checkout
+	}
+	common := commonFolder(checkout, string(data))
+	if common == "" {
+		return checkout
+	}
+	if filepath.Base(common) == ".git" {
+		common = filepath.Dir(common)
+	}
+	if real, err := filepath.EvalSymlinks(common); err == nil {
+		return real
+	}
+	return checkout
 }
 
 // memoryBase is the setting autoMemoryDirectory as a path.

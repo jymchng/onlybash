@@ -350,6 +350,9 @@ func (p *purge) memories(out *core.PurgePlan) {
 	}
 	slices.Sort(keys)
 	above, _ := memory.Project(p.root)
+	if above != "" {
+		above = config.NotesProject(above) // a worktree has those of its repository
+	}
 	for _, base := range config.MemoryBases() {
 		if above != "" && above != p.root {
 			if dir := filepath.Join(base, memory.Version(above)); exists(dir) {

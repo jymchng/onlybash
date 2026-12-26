@@ -1,0 +1,30 @@
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+    User · ONLYBASH.md
+    /data/workspace/wt/tmp-430/run/home/.onlybash/
+    ONLYBASH.md
+    Project · ONLYBASH.md
+    /data/workspace/wt/tmp-430/run/fix/ONLYBASH.md
+    Auto memory · MEMORY.md
+    /data/workspace/wt/tmp-430/run/home/.onlybash/projects/
+    c80c171a397292bd839d3fb54bde9219b685283279f19a3e1f542149
+    6cf5af53/memory/MEMORY.md
+    Note · feedback_testing.md
+    feedback · 2026-12-26 · How to run the tests here
+    /data/workspace/wt/tmp-430/run/home/.onlybash/projects/
+    c80c171a397292bd839d3fb54bde9219b685283279f19a3e1f542149
+    6cf5af53/memory/feedback_testing.md
+  ❯ Note · worktree-fix.md
+    2026-12-26
+    /data/workspace/wt/tmp-430/run/home/.onlybash/projects/
+    c80c171a397292bd839d3fb54bde9219b685283279f19a3e1f542149
+    6cf5af53/memory/worktree-fix.md
+  For some files (load when one is used)
+    Open learned notes folder
+
+  d again deletes this note and its line in MEMORY.md · esc
+  keep it
+
