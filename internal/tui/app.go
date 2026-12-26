@@ -228,9 +228,8 @@ type model struct {
 	// /rewind (PRD-059): the open preview, the prompt it last went back to,
 	// and the session files were last restored in.
 	rewindPanel *rewindSheet
-	diff        *diffPanel // /diff
-	diffSeq     int
-	diffPaste   int           // the paste that holds a file's changes
+	diff        *diffPanel    // /diff
+	side        *diffSide     // and beside the conversation
 	resumePanel *ResumePicker // PRD-077
 	rewound     rewindTarget
 	restoredIn  string
@@ -459,6 +458,7 @@ func (m *model) setUp(o *Options) {
 	m.plain = plain
 	m.turn = -1
 	m.aside = &asides{recapped: -1}
+	m.side = &diffSide{}
 	m.reconnectRow = -1
 	m.agentNames = map[string]string{}
 	m.stopRequested = map[string]bool{}
@@ -565,7 +565,7 @@ func (m *model) begin() tea.Cmd {
 		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(), m.askPR(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -699,6 +699,9 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 	// A resize puts what was in view back itself.
 	_, isResize := msg.(tea.WindowSizeMsg)
 	_, isReflow := msg.(reflowMsg)
+	if _, isDiff := msg.(diffReadMsg); isDiff {
+		isResize = true // the panel may open beside it
+	}
 	if _, isKey := msg.(tea.KeyMsg); m.scroll > 0 && !isKey && !isMouse && !isEarlier && !isResize && !isReflow {
 		before = m.bodyLines()
 	}
@@ -783,6 +786,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if due := m.hookNotice(was); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
+	if due := m.sideDue(was); due != nil {
+		cmd = tea.Batch(cmd, due)
+	}
 	*next = cmd
 }
 
@@ -798,12 +804,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, cmd
 
 	case tea.WindowSizeMsg:
-		reflow := m.resizeConversation(msg.Width, msg.Height)
-		if msg.Width > 4 {
-			m.input.Width = msg.Width - 4
-		} else {
-			m.input.Width = msg.Width
-		}
+		reflow := m.fitWindow(msg.Width, msg.Height)
 		// A short tail that leaves the screen half empty loads more.
 		return m, tea.Batch(reflow, m.maybeLoadEarlier())
 
@@ -881,6 +882,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		if m.find != nil {
 			if cmd, handled := m.handleSearchKey(msg); handled {
+				return m, cmd
+			}
+		}
+		if m.sideShown() {
+			if cmd, ok := m.sideKey(key, chord); ok {
 				return m, cmd
 			}
 		}
@@ -1974,7 +1980,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.reloadTheme()
 		}
 		return m, m.nextBackground()
-	case statusLineMsg, statusDueMsg, statusTimerMsg, statusPRMsg:
+	case statusLineMsg, statusDueMsg, statusTimerMsg, statusPRMsg, surroundingsMsg:
 		return m, m.statusMessage(msg)
 	case rewindPreviewMsg:
 		if m.running {
@@ -1985,8 +1991,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.rewindPanel, m.panelFocus, m.toast = msg.sheet, false, ""
 		return m, nil
 	case diffReadMsg:
-		m.diffRead(msg)
-		return m, nil
+		return m, m.diffRead(msg)
 	case rewindFilesMsg:
 		m.rewindPanel, m.toast = nil, ""
 		if msg.err != nil {
@@ -2017,6 +2022,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if msg.fresh {
 				m.sessionID = ""
 			}
+			m.side.stale = true // files may be restored
 			m.answers, m.ctxUsed, m.ctxPercent = nil, 0, 0
 			m.answered = nil // how much of the cache the shorter one keeps is not known
 			m.history, m.scroll = []string{headerMarker}, 0
@@ -2598,6 +2604,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.startToolRow(callID, name, command, toolPreviewN(name, ev.Data, previewCells))
 		m.openTool = callID
 	case "tool.end":
+		m.side.stale = true
 		callID, _ := ev.Data["tool_call_id"].(string)
 		if m.askCalls[callID] {
 			break
@@ -2656,6 +2663,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			m.flushNotices()
 		}
 	case "subagent.progress":
+		m.side.stale = true
 		m.applyAgentRowEvent(ev)
 	case "subagent.started", "subagent.finished":
 		m.applyAgentRowEvent(ev)
@@ -2691,9 +2699,10 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact {
 			m.hooksOf = name
 		}
-	case "hooks.withheld", "hook.finished":
+	case "hooks.withheld", "hook.finished", "skill.command":
 		m.hooksOf = ""
 		m.applyHookEvent(ev)
+		cmds = append(cmds, m.hookSequence(ev))
 	case "model.delta":
 		if text, ok := ev.Data["text"].(string); ok {
 			m.addAnswer(text)
@@ -2949,7 +2958,11 @@ func (m model) View() string {
 		return m.renderTranscriptBar(m.contentWidth())
 	}
 	out, _ := m.layout()
-	return m.linkPR(termtext.NoWrap(termtext.Filter(out)))
+	out = m.linkPR(m.linkIssues(termtext.NoWrap(termtext.Filter(out))))
+	if m.overlay == nil && m.sideShown() {
+		return m.beside(out)
+	}
+	return out
 }
 
 // layout renders the screen and reports the clickable spans in absolute
@@ -2959,6 +2972,7 @@ func (m model) View() string {
 func (m *model) layout() (string, []footerSpan) {
 	width := m.contentWidth()
 	if m.overlay != nil {
+		width = m.screenWidth()
 		if note := m.questionBehind(); note != "" {
 			return layoutText(m.renderAgentHub(width, m.height-2)+"\n"+note, width), nil
 		}

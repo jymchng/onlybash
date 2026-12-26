@@ -46,6 +46,9 @@ const promptToolUse = `
 - When a decision is the user's to make, ask with ask_user_question instead of guessing.
 `
 
+// promptSessions stands where both tools are offered.
+const promptSessions = "- Start what the user calls a subagent, an agent or a helper with task, also for long work and in the background; spawn_session is only for what they call a session.\n"
+
 const promptTone = `
 ## Tone and style
 - Be concise and direct. Lead with the answer or the action, without preamble or a restatement of the question; go into detail when the task needs it.

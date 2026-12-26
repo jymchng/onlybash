@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-434/w/proj
+
+❯ what broke?
+
+Thought for 0s
+
+● The crash is acme/shop#42, reported again in acme/shop#57
+  and (acme/shop-api#7).
+
+  - fixed by acme/shop#61
+  - not a link: #42, group/sub/shop#42, acme/shop#42
+
+  ┌──────────────┬───────┐
+  │ Issue        │ State │
+  ├──────────────┼───────┤
+  │ acme/shop#42 │ open  │
+  └──────────────┴───────┘
+
+    git log --grep acme/shop#42
+
+✻ Brewed for 0s · 120 tokens
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · ← for agents
+

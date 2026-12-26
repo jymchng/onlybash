@@ -784,7 +784,8 @@ func (c *Client) CompactSession(ctx context.Context, sessionID, instructions str
 
 // SessionHookResult is what a session's hooks had to say.
 type SessionHookResult struct {
-	Messages []string `json:"messages,omitempty"`
+	TerminalSequence string   `json:"terminal_sequence,omitempty"`
+	Messages         []string `json:"messages,omitempty"`
 	// Later: the hooks run when the turn that still works has ended.
 	Later bool `json:"later,omitempty"`
 }

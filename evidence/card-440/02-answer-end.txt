@@ -1,0 +1,45 @@
+  │ Database   │ Typical fit        │ Deployment         │ Concurrent shop    │ Main trade-off     │
+  │            │                    │                    │ traffic            │                    │
+  ├────────────┼────────────────────┼────────────────────┼────────────────────┼────────────────────┤
+  │ SQLite     │ Small, simple shop │ Embedded local     │ Fine for modest    │ Very easy to       │
+  │            │                    │ file               │ workloads; writes  │ operate, less      │
+  │            │                    │                    │ serialize          │ suited to          │
+  │            │                    │                    │                    │ distributed app    │
+  │            │                    │                    │                    │ servers            │
+  ├────────────┼────────────────────┼────────────────────┼────────────────────┼────────────────────┤
+  │ PostgreSQL │ Production shop    │ Client/server or   │ Strong fit for     │ More setup and     │
+  │            │ with growth plans  │ managed service    │ multiple users and │ administration     │
+  │            │                    │                    │ app instances      │                    │
+  ├────────────┼────────────────────┼────────────────────┼────────────────────┼────────────────────┤
+  │ DuckDB     │ Reporting and      │ Embedded,          │ Not intended as    │ Excellent          │
+  │            │ analytics          │ in-process         │ the usual          │ analytics, weaker  │
+  │            │                    │                    │ transactional web  │ fit for live order │
+  │            │                    │                    │ backend            │ processing         │
+  └────────────┴────────────────────┴────────────────────┴────────────────────┴────────────────────┘
+
+  Recommendation
+
+  For a small shop that accepts orders and may grow, PostgreSQL is the safest default. Choose SQLite
+  if the shop is genuinely small and deployed as a single app instance. Use DuckDB alongside either
+  one for analytics if needed.
+
+  Example
+
+  A basic product table uses standard SQL supported by SQLite and PostgreSQL:
+
+    CREATE TABLE products (
+        id          INTEGER PRIMARY KEY,
+        name        TEXT NOT NULL,
+        price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+        stock       INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0)
+    );
+
+    INSERT INTO products (id, name, price_cents, stock)
+    VALUES (1, 'Canvas tote', 2400, 12);
+
+✻ Brewed for 11s · 8.4k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

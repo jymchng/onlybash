@@ -260,7 +260,7 @@ func (m *model) changeConfig(r *configRow, step int) tea.Cmd {
 func (m *model) configChanged() tea.Cmd {
 	if s, err := config.LoadSettings(); err == nil {
 		m.opts.Screen = s
-		m.opts.ReduceMotion = s.PrefersReducedMotion != nil && *s.PrefersReducedMotion
+		m.followMotion()
 		m.progressBar = progressTerminal(os.Getenv) && !turnedOff(s.TerminalProgressBarEnabled)
 	}
 	return tea.Batch(m.refreshStatusLine(), m.askBackground(), m.followTheme(), m.readAsides())

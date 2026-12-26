@@ -58,7 +58,7 @@ Cards and the names P11 to P39 are explained under
 | `/dataviz` | missing | a skill of Claude Code; P19 |
 | `/deep-research` | same | a [workflow](workflows.md) of our own making; `internal/workflow/script/deep_research_test.go` |
 | `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`) |
-| `/diff` | partly | the dialog: files with counts, one turn, three comparison bases, repositories, `ask`; not the panel beside the conversation. A turn also shows what its commands changed |
+| `/diff` | same | the panel beside the conversation from 110 columns, else the dialog: files with counts, one turn, three comparison bases, repositories, `ask`. A turn also shows what its commands changed ([The changes](tui.md#the-changes-diff), `internal/tui/diff_side_test.go`) |
 | `/doctor` | partly | `/doctor` checks without a model; `/doctor fix` has the agent repair, with a question for each change; no `prompt-audit` |
 | `/effort` | same | `status`, `auto` and `ultracode` too; ultracode works with every model and does not lift the [limit of subagents at once](agents.md#how-many-at-once) (`internal/tui/effort.go`) |
 | `/exit`, `/quit` | same | |
@@ -252,14 +252,18 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ConfigChange` | partly | a block is told, but cannot keep the old settings (`internal/server/hook_watch_test.go`) |
 | `WorktreeCreate` | same | `--worktree`, subagents, background sessions (`internal/server/hook_watch_test.go`, `internal/hooks/more_events_test.go`) |
 | `WorktreeRemove` | partly | with `exit_worktree` and when you quit; worktrees of subagents and background sessions that a hook made are never removed (`internal/server/session_worktree_test.go`) |
-| `PreSkillShellCommand`, `MessageDisplay`, `TeammateIdle`, `DirectoryAdded`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported |
+| `PreSkillShellCommand` | partly | `tool_name` is always `Bash`; the built-in reviews run fixed git commands without it (`internal/runtime/skill_hooks_test.go`, `internal/hooks/skill_event_test.go`) |
+| `Elicitation`, `ElicitationResult` | partly | a form that OnlyBash cannot show is refused before a hook sees it (`internal/runtime/last_hooks_test.go`) |
+| `TeammateIdle` | same | `internal/runtime/last_hooks_test.go` |
+| `DirectoryAdded` | partly | not before the first prompt; no `register_repo_root` (`internal/server/async_hooks_test.go`) |
+| `MessageDisplay` | missing | listed as unsupported; left out for the size of the program |
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | before the first run | on purpose | every hook of yours or a project waits for your approval, with `-p` too (**approval**) |
 | `type: command`, `if`, `timeout`, `shell`, `args` | partly | `args` not on Windows, where a hook without `shell` never runs in PowerShell; matchers are RE2 |
 | `type: http`, `onFailure` | on purpose | the approval names the URL, the headers and their variables; no redirects ([Hooks](configuration.md#hooks), `internal/hooks/http_test.go`, `evidence/card-404`) |
-| `async` | partly | nothing it prints reaches the model, unless it has `asyncRewake` (`internal/hooks/http_test.go`) |
+| `async` | same | `internal/server/async_hooks_test.go` |
 | `type: mcp_tool`, `prompt`; `asyncRewake` | partly | `mcp_tool` not on the events outside a turn; a `prompt` hook without `model` asks the conversation's model ([Hooks](configuration.md#hooks), `internal/hooks/model_test.go`) |
 | `type: agent` | missing | experimental in Claude Code, which prefers command hooks; listed as unsupported (run) |
 | `once` | same | in skills only, `internal/server/file_hooks_test.go` |
@@ -268,7 +272,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | exit codes 0, 2 and others | same | `internal/hooks/run_test.go` |
 | output `continue`, `stopReason`, `decision`, `systemMessage`, `permissionDecision`, `updatedInput`, `additionalContext`, `sessionTitle` | same | fields that are not used are named |
 | output `updatedToolOutput`, `retry` | same | `internal/runtime/more_hooks_test.go` |
-| output `terminalSequence` | missing | |
+| output `terminalSequence` | partly | of OSC 9, 99 and 777 only notifications and the progress bar; not for hooks between two turns, except `Notification` (`internal/hooks/terminal_test.go`) |
 | environment | on purpose | a short list of variables, no provider keys; `CLAUDE_PROJECT_DIR` is there |
 | hooks in skills and agent files | partly | each file needs an approval, a project's a trusted repository too (**approval**); not for a plugin's skills (`internal/server/file_hooks_test.go`) |
 
@@ -321,6 +325,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |
 | `timeFormat`, `timeZone` | partly | the times in the transcript view; without a format, 24 hours |
 | Markdown in answers | partly | headings, lists, quotes, links, code and tables ([Elements](tui.md#elements)); code is not coloured by language, and `Ctrl+O` shows the marks; `internal/tui/markdown.go` |
+| `owner/repo#123` as a link, `FORCE_HYPERLINK` | same | in answers, on the host of the git remote ([Elements](tui.md#elements)); which terminals count as known is OnlyBash's own list; `internal/tui/issue_links_test.go` |
 | `syntaxHighlightingDisabled`, `copyOnSelect` | on purpose | nothing to turn off: code is not coloured by language, and text is selected with the terminal |
 | `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
@@ -408,7 +413,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
 | with the conversation (`/subtask`) | partly | the model does not start one by itself ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
-| agent teams | partly | off by default, too; shared task list, teammates that stay, messages by name; missing are split panes, plan approval by the lead and the hook `TeammateIdle` |
+| agent teams | partly | off by default, too; shared task list, teammates that stay, messages by name; missing are split panes and plan approval by the lead |
 
 ## Skills and commands
 
@@ -475,9 +480,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `:name:` for emoji | same | [Emoji](tui.md#emoji), about 320 names |
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
-| `keybindings.json` | partly | the contexts Global, Chat, Autocomplete and HistorySearch, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
+| `keybindings.json` | partly | the contexts Global, Chat, Autocomplete, HistorySearch and DiffPanel, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
 | status line | partly | no `rate_limits`, `agent`, GitLab merge requests or counts of cache misses; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
-| screen reader, reduced motion, colours | same | [Accessibility](tui.md#accessibility) |
+| screen reader, reduced motion (also as GNOME or macOS asks), colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
 | pull request in the footer | partly | [Pull requests](tui.md#pull-requests); no GitLab merge requests (`internal/tui/pull_request_test.go`) |
 | editor extensions | missing | they are Claude Code's own and speak to it alone |

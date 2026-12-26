@@ -110,8 +110,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		m.effortCommand(args)
 		return nil
 	case "/add-dir":
-		m.addDirCommand(args)
-		return nil
+		return m.addDirCommand(args)
 	case "/copy":
 		return m.copyCommand(args)
 	case "/context":

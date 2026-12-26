@@ -1,0 +1,40 @@
+❯ run: echo nothing                                                                             │ Changes of one turn                                          ✕
+                                                                                                │ /diff to close · ctrl+x b to compare
+● Bash(echo nothing)                                                                            │ source T2 run: seq 60 > numbers.txt; echo x > a_test.go ▾
+  ⎿  nothing                                                                                    │ 2 files changed  +61 -0
+Thought for 0s, ran 1 shell command                                                             │   +60 -0    numbers.txt · new
+                                                                                                │   1 file of tests or generated · click to show
+● The command said:                                                                             │ ──────────────────────────────────────────────────────────────
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"nothin│ numbers.txt  +60 -0
+  g\n","timed_out":false}                                                                       │ @@ -0,0 +1,60 @@
+                                                                                                │ +1
+✻ Brewed for 0s · 240 tokens                                                                    │ +2
+                                                                                                │ +3
+❯ run: printf "package main\n\nfunc main() {}\n" > main.go; echo "hello 👩‍💻 world"               │ +4
+                                                                                                │ +5
+● Bash(printf "package main\n\nfunc main() {}\n" > main.go; echo "hello 👩‍💻 world")              │ +6
+  ⎿  hello 👩‍💻 world                                                                             │ +7
+Thought for 0s, ran 1 shell command                                                             │ +8
+                                                                                                │ +9
+● The command said:                                                                             │ +10
+  {"duration_ms":15,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hello│ +11
+  👩‍💻 world\n","timed_out":false}                                                                │ +12
+                                                                                                │ +13
+✻ Pondered for 0s · 240 tokens                                                                  │ +14
+                                                                                                │ +15
+❯ run: seq 60 > numbers.txt; echo x > a_test.go                                                 │ +16
+                                                                                                │ +17
+● Bash(seq 60 > numbers.txt; echo x > a_test.go)                                                │ +18
+  ⎿  (No output)                                                                                │ +19
+Thought for 0s, ran 1 shell command                                                             │ +20
+                                                                                                │ +21
+● The command said:                                                                             │ +22
+  {"duration_ms":3,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","tim│ +23
+  ed_out":false}                                                                                │ +24
+                                                                                                │ +25
+✻ Noodled for 0s · 240 tokens                                                                   │ +26
+────────────────────────────────────────────────────────────────────────────────────────────────│ +27
+❯ the prompt keeps the keys[Pasted text #1 +66 lines]                                           │ +28
+────────────────────────────────────────────────────────────────────────────────────────────────│ +29
+  paste again to expand                                                                         │ +30
+                                                                                                │ +31

@@ -1,0 +1,45 @@
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.193[0m[38;5;245m · gpt-6-luna[39m
+[38;5;245m/tmp/ob-440/g1/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mCompare SQLite, PostgreSQL and DuckDB for a small web shop. Give me headings, a list with [49m
+[48;5;236m  sub-points, a table with five columns, and a short SQL example.                           [49m
+
+[38;5;245mThought for 11s[39m
+
+[38;5;205m● [1m[39mQuick comparison[0m
+
+  - [1mSQLite[0m
+    - Best for a simple shop on one application server, prototypes, or low traffic.
+    - Stores the database in a local file; little setup or maintenance.
+    - Handles ordinary transactions well, but concurrent writes can become a bottleneck.
+    - Use when simplicity matters more than scaling across multiple app servers.
+
+  - [1mPostgreSQL[0m
+    - Best general-purpose choice for a growing web shop or a team expecting more traffic.
+    - A client/server database with strong transactions, constraints, and broad tooling.
+    - Supports many concurrent users and can run as a managed cloud service.
+    - Requires more setup and operational care than SQLite.
+
+  - [1mDuckDB[0m
+    - Best for analytics, reports, and exploring shop data—not usually the primary database behind a
+      live shop.
+    - Runs in-process and is optimized for analytical queries over larger datasets.
+    - Convenient for importing and querying data locally.
+    - Its workload and deployment model are less suited to a multi-user, write-heavy web
+      application.
+
+  [1mAt a glance[0m
+
+  [38;5;245m┌────────────┬────────────────────┬────────────────────┬────────────────────┬────────────────────┐
+[39m  [38;5;245m│[39m [1mDatabase[0m   [38;5;245m│[39m [1mTypical fit[0m        [38;5;245m│[39m [1mDeployment[0m         [38;5;245m│[39m [1mConcurrent shop[0m    [38;5;245m│[39m [1mMain trade-off[0m     [38;5;245m│
+  ↓ 38 more lines below · PgDn or scroll down to follow[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

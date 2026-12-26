@@ -1,0 +1,30 @@
+
+● The command said:
+  {"duration_ms":15,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hello 👩‍💻
+  world\n","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ run: seq 60 > numbers.txt; echo x > a_test.go
+
+● Bash(seq 60 > numbers.txt; echo x > a_test.go)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":3,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+
+✻ Noodled for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Uncommitted changes
+  source Current
+
+  4 files changed  +64 -1
+  ❯    +2 -0    main.go
+       +1 -1    notes.txt
+      +60 -0    numbers.txt · new
+    1 file of tests or generated · enter to show
+
+  enter to open · tab for a turn · ctrl+x b to compare · esc to close
+

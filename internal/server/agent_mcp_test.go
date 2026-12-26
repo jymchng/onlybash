@@ -76,6 +76,11 @@ func TestProjectAgentServerNeedsApproval(t *testing.T) {
 		if hits.Load() != before || has() || len(w) != 1 || !strings.Contains(w[0], `"db" waits for your approval`) || !strings.Contains(w[0], "agent:dev:db") {
 			t.Errorf("%s: %d requests, %q", when, hits.Load()-before, w)
 		}
+		// The agent hears why, or it looks for its tools elsewhere.
+		reqs := h.fake.Requests()
+		if last := reqs[len(reqs)-1].Messages; !strings.Contains(last[len(last)-1].Reminder, "MCP server db is not connected: it waits for the user's approval") {
+			t.Errorf("%s: the agent is not told: %q", when, last[len(last)-1].Reminder)
+		}
 		if s := h.listed("agent:dev:db"); s.State != mcp.StateNeedsApproval || s.Target != url+"/"+when || !strings.Contains(s.Whole, s.Target) || !strings.HasSuffix(s.Source, "dev.md") || hits.Load() != before {
 			t.Errorf("%s: %+v", when, s)
 		}

@@ -85,6 +85,9 @@ func (e *EngineImpl) sessionStart(ctx context.Context, cfg *Config, st *runState
 			}
 		}
 	}
+	req.Known = func(text string) bool {
+		return slices.ContainsFunc(st.tr.Entries(), func(t TranscriptEntry) bool { return strings.Contains(t.Content, text) })
+	}
 	out := e.runHooks(ctx, cfg, req)
 	if out.Title != "" && req.Kind != StartClear && cfg.SetTitle != nil {
 		cfg.SetTitle(out.Title)
@@ -122,7 +125,7 @@ func (e *EngineImpl) goOn(ctx context.Context, cfg *Config, st *runState) (bool,
 		return false, nil
 	}
 	cfg.next, cfg.Prompt = nil, p.text
-	add, blocked := e.promptHook(ctx, cfg, st, p.text)
+	add, blocked := e.promptHook(ctx, cfg, st, p.text, p.images)
 	if err := ctx.Err(); err != nil {
 		return false, errs.Errorf("runtime: %w", err)
 	}

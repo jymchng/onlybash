@@ -20,6 +20,7 @@ import (
 // Team is a run's place in its conversation's team.
 type Team struct {
 	Tasks *teamtask.List
+	Name  string // for hooks
 	Me    string // teamtask.Lead, or the agent's name
 	Mate  bool   // a teammate, not a plain subagent
 	// Changed tells the screens that the list is another one.

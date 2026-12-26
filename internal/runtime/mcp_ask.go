@@ -23,6 +23,8 @@ type serverAsker struct {
 	server string
 	show   AskFunc // nil: nobody can answer
 	signIn bool    // the person is at a terminal and can sign in to the server
+	e      *EngineImpl
+	cfg    *Config // nil: no hooks
 
 	mu   sync.Mutex // held while a question is open
 	over bool
@@ -65,6 +67,13 @@ func (a *serverAsker) ask(ctx context.Context, f *mcp.Form) (map[string]any, boo
 	if f.SignIn != "" {
 		return nil, a.askSignIn(ctx, f)
 	}
+	if f.Finish {
+		return a.askPerson(ctx, f)
+	}
+	return a.askHooked(ctx, f)
+}
+
+func (a *serverAsker) askPerson(ctx context.Context, f *mcp.Form) (map[string]any, bool) {
 	if a.away {
 		a.said = "The server asked the user something. Nobody is asked for a call in the background, so it was declined."
 		return nil, false
