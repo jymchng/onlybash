@@ -1,0 +1,50 @@
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-2003-gd75a93e0-dirty · standin-1
+/tmp/demo/proj
+
+❯ show code
+
+Thought for 6s
+
+● Here is the fix in Go, and what calls it:
+
+    // Parse reads a line. It's fast.
+    func Parse(s string) (int, error) {
+        /* an empty line
+           is not an error */
+        if s == "" {
+            return 0x1F, nil
+        }
+        return len(s) + 42, errors.New("too long: a line that does not fit in a narrow window")
+    }
+
+    def load(path: str) -> dict:
+        """Read the file,
+        if there is one."""
+        return {"n": 1.5, 'ok': True}  # done
+
+    if [ $# = 1 ]; then echo "hello $1"; fi  # greet
+
+    {"name": "x", "sizes": [1, -2.5e3], "ok": true}
+
+    name: build  # CI
+    on: [push]
+
+    SELECT id, 'it''s' FROM users WHERE age > 30; -- adults
+
+    <!-- a card --><div class="card">it's 5 < 6</div>
+
+    @@ -1,2 +1,2 @@
+    -old := "a"
+    +new := "b"
+     same
+
+    if no language is named { nothing is coloured }
+
+✻ Brewed for 6s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

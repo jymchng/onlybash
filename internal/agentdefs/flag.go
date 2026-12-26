@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -157,6 +158,6 @@ func (s Set) Over(under Set) Set {
 			out.Problems = append(out.Problems, p)
 		}
 	}
-	slices.SortStableFunc(out.Definitions, func(a, b Definition) int { return strings.Compare(a.Name, b.Name) })
+	sort.SliceStable(out.Definitions, func(i, j int) bool { return out.Definitions[i].Name < out.Definitions[j].Name })
 	return out
 }

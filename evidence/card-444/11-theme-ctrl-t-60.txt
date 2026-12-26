@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-2026-g5059e2a8…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+❯ /config syntaxHighlightingDisabled=true
+  ⎿  Set syntaxHighlightingDisabled to true in
+     ~/.onlybash/settings.json.
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Theme
+
+    auto              Follows your terminal's background
+    dark              Dark mode
+  ❯ light             Light mode
+    dark-daltonized   Dark mode (colorblind-friendly)
+    light-daltonized  Light mode (colorblind-friendly)
+    dark-ansi         Dark mode (ANSI colors only)
+    light-ansi        Light mode (ANSI colors only)
+
+  Syntax highlighting off · ctrl+t to switch it
+  ↑/↓ to look · enter to keep · esc to cancel
+

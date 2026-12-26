@@ -1,0 +1,50 @@
+
+    def load(path: str) -> dict:
+        """Read the file,
+        if there is one."""
+        return {"n": 1.5, 'ok': True}  # done
+
+    if [ $# = 1 ]; then echo "hello $1"; fi  # greet
+
+    {"name": "x", "sizes": [1, -2.5e3], "ok": true}
+
+    name: build  # CI
+    on: [push]
+
+    SELECT id, 'it''s' FROM users WHERE age > 30; -- adults
+
+    <!-- a card --><div class="card">it's 5 < 6</div>
+
+    @@ -1,2 +1,2 @@
+    -old := "a"
+    +new := "b"
+     same
+
+    if no language is named { nothing is coloured }
+
+✻ Brewed for 7s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Uncommitted changes
+
+  main.go  +6 -4  [ask]
+  @@ -1,11 +1,13 @@
+   package main
+
+   /* Prints
+  -a number. */
+  +a number, if asked. */
+   func main() {
+  -    x := 41 // wrong
+  -    println("the answer is", x)
+  +    x := 42 // right
+  +    if x > 0 {
+  +        println("the answer is", x)
+  +    }
+       s := `raw
+  -text`
+  +return text`
+       println(s)
+   }
+
+  ↑/↓ to scroll · tab to ask about it · esc to go back
+

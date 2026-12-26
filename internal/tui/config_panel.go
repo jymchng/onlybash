@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -31,6 +32,29 @@ type configRow struct {
 	here       bool     // this window's, also when the server is another one
 }
 
+type configList []configRow
+
+// add appends a row. Its arguments are no struct: that takes 6 KB more.
+//
+//go:noinline
+func (l *configList) add(key, label, now, command string, values []string, here bool) {
+	*l = append(*l, configRow{})
+	r := &(*l)[len(*l)-1]
+	r.key, r.label, r.now, r.command, r.values, r.here = key, label, now, command, values, here
+	if at, ok := config.OverriddenBy(key); ok && key != "" {
+		r.by, r.fixed = termtext.Printable(settingsSourceName(at)), at == config.ManagedSettingsPath()
+	}
+}
+
+//go:noinline
+func (l *configList) onOff(key, label string, b *bool, def, here bool) {
+	now := "off"
+	if b != nil && *b || b == nil && def {
+		now = "on"
+	}
+	l.add(key, label, now, "", switchValues, here)
+}
+
 type configView struct {
 	_         [0]func()
 	rows      []configRow
@@ -43,43 +67,25 @@ type configView struct {
 var switchValues = []string{"on", "off"}
 
 // configRows reads the settings for the rows.
+// shownOr is the value of a setting, or its default.
+//
+//go:noinline
+func shownOr(v, def string) string {
+	if v == "" || v == "0" {
+		return def + " (default)"
+	}
+	return termtext.Printable(v)
+}
+
 func (m *model) configRows() ([]configRow, error) {
 	s, err := config.LoadSettings()
 	if err != nil {
 		return nil, err
 	}
-	var rows []configRow
-	add := func(r configRow) {
-		if r.key != "" {
-			if at, ok := config.OverriddenBy(r.key); ok {
-				r.by, r.fixed = termtext.Printable(settingsSourceName(at)), at == config.ManagedSettingsPath()
-			}
-		}
-		rows = append(rows, r)
-	}
-	onOff := func(key, label string, b *bool, def, here bool) {
-		now := "off"
-		if b != nil && *b || b == nil && def {
-			now = "on"
-		}
-		add(configRow{key: key, label: label, now: now, values: switchValues, here: here})
-	}
-	or := func(v, def string) string {
-		if v == "" || v == "0" {
-			return def + " (default)"
-		}
-		return termtext.Printable(v)
-	}
+	var rows configList
 	perm := ""
 	if s.Permissions != nil {
 		perm = s.Permissions.DefaultMode
-	}
-	yes, no := true, false
-	is := func(on bool) *bool {
-		if on {
-			return &yes
-		}
-		return &no
 	}
 	confined, network := sandbox.Describe(s.Executor, s.Sandbox.ModeName(), s.SandboxNetworkOn())
 	themeValues := []string{"auto"}
@@ -87,42 +93,43 @@ func (m *model) configRows() ([]configRow, error) {
 		themeValues = append(themeValues, themes[i].name)
 	}
 
-	onOff("autoCompact", "Auto-compact", s.AutoCompact, true, false)
-	add(configRow{key: "autoCompactTokens", label: "Auto-compact window", now: or(fmt.Sprint(s.AutoCompactTokens), "auto"), command: "/autocompact"})
-	onOff("spinnerTipsEnabled", "Show tips", s.SpinnerTipsEnabled, true, true)
-	onOff("prefersReducedMotion", "Reduce motion", is(m.opts.ReduceMotion), false, true)
-	add(configRow{label: "Thinking", now: m.thinkingState(), values: switchValues, here: true})
-	onOff("promptSuggestionEnabled", "Prompt suggestions", is(m.opts.Suggestions), false, true)
-	onOff("awaySummaryEnabled", "Session recap", is(m.opts.Recap), true, true)
-	onOff("autoContinueAtUsageLimit", "Continue automatically at usage limit", s.AutoContinueAtUsageLimit, true, true)
-	onOff("fileSnapshots", "Rewind code (snapshots)", s.FileSnapshots, true, false)
-	add(configRow{key: "permissions.defaultMode", label: "Default permission mode", now: or(perm, "auto"), values: []string{"auto", "default", "acceptEdits", "plan", "dontAsk"}})
+	rows.onOff("autoCompact", "Auto-compact", s.AutoCompact, true, false)
+	rows.add("autoCompactTokens", "Auto-compact window", shownOr(strconv.Itoa(s.AutoCompactTokens), "auto"), "/autocompact", nil, false)
+	rows.onOff("spinnerTipsEnabled", "Show tips", s.SpinnerTipsEnabled, true, true)
+	rows.onOff("prefersReducedMotion", "Reduce motion", &m.opts.ReduceMotion, false, true)
+	rows.add("", "Thinking", m.thinkingState(), "", switchValues, true)
+	rows.onOff("promptSuggestionEnabled", "Prompt suggestions", &m.opts.Suggestions, false, true)
+	rows.onOff("awaySummaryEnabled", "Session recap", &m.opts.Recap, true, true)
+	rows.onOff("autoContinueAtUsageLimit", "Continue automatically at usage limit", s.AutoContinueAtUsageLimit, true, true)
+	rows.add("askUserQuestionTimeout", "Question auto-continue timeout", shownOr(s.AskUserQuestionTimeout, "never"), "", []string{"never", "60s", "5m", "10m"}, true)
+	rows.onOff("fileSnapshots", "Rewind code (snapshots)", s.FileSnapshots, true, false)
+	rows.add("permissions.defaultMode", "Default permission mode", shownOr(perm, "auto"), "", []string{"auto", "default", "acceptEdits", "plan", "dontAsk"}, false)
 	modelNow := "the provider's default"
 	if s.Model != "" {
 		modelNow = termtext.Printable(s.Model)
 	}
-	add(configRow{key: "model", label: "Model", now: modelNow, command: "/model"})
-	add(configRow{key: "outputStyle", label: "Output style", now: m.styleShown[1], command: "/output-style"})
-	add(configRow{key: "theme", label: "Theme", now: or(s.Theme, "dark"), values: themeValues, here: true})
-	add(configRow{key: "editorMode", label: "Editor mode", now: m.editorMode(), values: []string{"normal", "vim"}, here: true})
-	add(configRow{key: "preferredNotifChannel", label: "Local notifications", now: or(s.PreferredNotifChannel, "auto"), values: config.NotifChannels, here: true})
-	onOff("terminalProgressBarEnabled", "Terminal progress bar", s.TerminalProgressBarEnabled, true, true)
-	onOff("showTurnDuration", "Show turn duration", s.ShowTurnDuration, true, true)
-	onOff("respectGitignore", "Respect .gitignore in file picker", s.RespectGitignore, true, true)
-	onOff("copyFullResponse", "Skip the /copy picker", s.CopyFullResponse, false, true)
-	onOff("promptCaching", "Prompt caching", s.PromptCaching, true, false)
-	add(configRow{key: "promptCacheTTL", label: "Prompt cache TTL", now: or(s.PromptCacheTTL, "5m"), values: []string{"5m", "1h"}})
-	add(configRow{key: "maxOutputTokens", label: "Max output tokens", now: or(fmt.Sprint(s.MaxOutputTokens), "128000")})
-	add(configRow{key: "provider", label: "Provider", now: or(s.Provider, "auto")})
-	add(configRow{key: "mode", label: "Autonomy mode", now: or(s.Mode, "autonomous")})
-	add(configRow{key: "executor", label: "Executor", now: or(s.Executor, "local")})
-	add(configRow{label: "Sandbox", now: confined, command: "/sandbox"})
-	add(configRow{label: "Network", now: network, command: "/sandbox"})
-	add(configRow{key: "transport", label: "Transport", now: or(s.Transport, "memory")})
-	add(configRow{key: "daemonIdleMinutes", label: "Daemon idle minutes", now: or(fmt.Sprint(s.DaemonIdleMinutes), "30")})
-	add(configRow{key: "logLevel", label: "Log level", now: or(s.LogLevel, "info"), values: []string{"debug", "info", "warn", "error"}})
-	add(configRow{label: "MCP servers (user)", now: fmt.Sprint(len(s.MCPServers)), command: "/mcp"})
-	add(configRow{label: "Skill overrides", now: fmt.Sprint(len(s.SkillOverrides)), command: "/skills"})
+	rows.add("model", "Model", modelNow, "/model", nil, false)
+	rows.add("outputStyle", "Output style", m.styleShown[1], "/output-style", nil, false)
+	rows.add("theme", "Theme", shownOr(s.Theme, "dark"), "", themeValues, true)
+	rows.add("editorMode", "Editor mode", m.editorMode(), "", []string{"normal", "vim"}, true)
+	rows.add("preferredNotifChannel", "Local notifications", shownOr(s.PreferredNotifChannel, "auto"), "", config.NotifChannels, true)
+	rows.onOff("terminalProgressBarEnabled", "Terminal progress bar", s.TerminalProgressBarEnabled, true, true)
+	rows.onOff("showTurnDuration", "Show turn duration", s.ShowTurnDuration, true, true)
+	rows.onOff("respectGitignore", "Respect .gitignore in file picker", s.RespectGitignore, true, true)
+	rows.onOff("copyFullResponse", "Skip the /copy picker", s.CopyFullResponse, false, true)
+	rows.onOff("promptCaching", "Prompt caching", s.PromptCaching, true, false)
+	rows.add("promptCacheTTL", "Prompt cache TTL", shownOr(s.PromptCacheTTL, "5m"), "", []string{"5m", "1h"}, false)
+	rows.add("maxOutputTokens", "Max output tokens", shownOr(strconv.Itoa(s.MaxOutputTokens), "128000"), "", nil, false)
+	rows.add("provider", "Provider", shownOr(s.Provider, "auto"), "", nil, false)
+	rows.add("mode", "Autonomy mode", shownOr(s.Mode, "autonomous"), "", nil, false)
+	rows.add("executor", "Executor", shownOr(s.Executor, "local"), "", nil, false)
+	rows.add("", "Sandbox", confined, "/sandbox", nil, false)
+	rows.add("", "Network", network, "/sandbox", nil, false)
+	rows.add("transport", "Transport", shownOr(s.Transport, "memory"), "", nil, false)
+	rows.add("daemonIdleMinutes", "Daemon idle minutes", shownOr(strconv.Itoa(s.DaemonIdleMinutes), "30"), "", nil, false)
+	rows.add("logLevel", "Log level", shownOr(s.LogLevel, "info"), "", []string{"debug", "info", "warn", "error"}, false)
+	rows.add("", "MCP servers (user)", strconv.Itoa(len(s.MCPServers)), "/mcp", nil, false)
+	rows.add("", "Skill overrides", strconv.Itoa(len(s.SkillOverrides)), "/skills", nil, false)
 	return rows, nil
 }
 
@@ -260,6 +267,7 @@ func (m *model) changeConfig(r *configRow, step int) tea.Cmd {
 func (m *model) configChanged() tea.Cmd {
 	if s, err := config.LoadSettings(); err == nil {
 		m.opts.Screen = s
+		codeOff.Store(syntaxOff(&m.opts))
 		m.followMotion()
 		m.progressBar = progressTerminal(os.Getenv) && !turnedOff(s.TerminalProgressBarEnabled)
 	}

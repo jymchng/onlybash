@@ -55,12 +55,15 @@ type questionSheet struct {
 	comment   bool           // the comment field is open on the cursor's row
 	noComment bool           // Tab was pressed where no comment can be given
 	reviewSel int
-	deadline  time.Time // the answer is due by then; zero: no limit
-	waited    bool      // something else had the keys when it came
-	ready     bool      // it takes keys (question_wait.go)
-	pauseEnds time.Time // until then only esc counts
-	scroll    int       // the first line shown of a workflow's script
-	page      int       // how far pgdown goes there; 0: all of it is shown
+	deadline  time.Time     // the answer is due by then; zero: no limit
+	waited    bool          // something else had the keys when it came
+	ready     bool          // it takes keys (question_wait.go)
+	pauseEnds time.Time     // until then only esc counts
+	scroll    int           // the first line shown of a workflow's script
+	page      int           // how far pgdown goes there; 0: all of it is shown
+	idle      time.Duration // askUserQuestionTimeout, 0: it waits for ever
+	idleSince time.Time     // the last sign of the person
+	away      bool          // it was up
 }
 
 // questionAnsweredMsg reports the server's reply to an answer or decline.
@@ -99,6 +102,7 @@ func (m *model) openQuestions(ev *core.Event) {
 		plan := strings.TrimPrefix(qs[0].Question, "Here is OnlyBash's plan:\n\n")
 		m.lastPlan = strings.TrimSuffix(plan, "\n\nWould you like to proceed?")
 	}
+	s.idle, s.idleSince = m.questionIdle(qs), time.Now()
 	m.question = s
 	if !m.questionWaits() {
 		m.menuOpen, m.mentionOpen = false, false
@@ -362,6 +366,9 @@ func (m *model) submitAnswers() tea.Cmd {
 		m.openLink(q.URL)
 	}
 	c, id, answers, comment := m.opts.Client, s.approvalID, s.answers(), s.givenComment()
+	if s.away {
+		comment = core.AwayAnswer
+	}
 	if c == nil {
 		return nil
 	}
@@ -666,6 +673,11 @@ func (m *model) renderQuestionSheet(width int) string {
 // questionHint is the sheet's last line: its keys, or how to get to them
 // while the person is writing something else.
 func (m *model) questionHint(keys string) string {
+	if s := m.question; s.idle > 0 {
+		if left := time.Until(s.idleSince.Add(s.idle)).Round(time.Second); left <= idleShown {
+			return m.styles.yellow.Render(fmt.Sprintf("  OnlyBash goes on without an answer in 0:%02d · any key to wait", max(0, int(left.Seconds())))) + "\n"
+		}
+	}
 	switch {
 	case !m.questionWaits():
 		return "  " + m.styles.dim.Render(keys) + "\n"

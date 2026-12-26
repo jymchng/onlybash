@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-2026-g5059e2a8…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+❯ /config syntaxHighlightingDisabled=true
+  ⎿  Set syntaxHighlightingDisabled to true in
+     ~/.onlybash/settings.json.
+
+❯ /config syntaxHighlightingDisabled=false
+  ⎿  Set syntaxHighlightingDisabled to false in
+     ~/.onlybash/settings.json.
+
+❯ /goal the tests pass, or stop after 1 turn
+  ⎿  Goal set: the tests pass, or stop after 1 turn
+
+Thought for 0s
+
+● Hello from the stand-in. You said: nd stop when it is met:
+  the tests pass, or stop after 1 turn
+
+✻ Brewed for 0s · 120 tokens
+
+◎ Goal ended by its own stop rule (1s · 1 turn · 240 tokens)
+Two tests still fail.
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

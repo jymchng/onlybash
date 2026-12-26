@@ -221,9 +221,12 @@ type Settings struct {
 	// AutoContinueAtUsageLimit goes on with a turn when the rate limit that
 	// stopped it ends (on by default).
 	AutoContinueAtUsageLimit *bool `json:"autoContinueAtUsageLimit,omitempty"`
-	// SyntaxHighlightingDisabled changes nothing: code is never coloured by
-	// language here.
+	// SyntaxHighlightingDisabled draws code in answers and in /diff without
+	// the colours of its language.
 	SyntaxHighlightingDisabled *bool `json:"syntaxHighlightingDisabled,omitempty"`
+	// AskUserQuestionTimeout is how long the model's questions wait without a
+	// sign of the person: 60s, 5m, 10m or never (default). Not from a project.
+	AskUserQuestionTimeout string `json:"askUserQuestionTimeout,omitempty"`
 	// EditorMode is how keys work in the TUI's prompt, as in Claude Code:
 	// normal (default) or vim (/config, PRD-079).
 	EditorMode string `json:"editorMode,omitempty"`
@@ -801,6 +804,7 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.Provider, o.Provider)
 	str(&s.Theme, o.Theme)
 	str(&s.EditorMode, o.EditorMode)
+	str(&s.AskUserQuestionTimeout, o.AskUserQuestionTimeout)
 	str(&s.OutputStyle, o.OutputStyle)
 	str(&s.Agent, o.Agent)
 	str(&s.Language, o.Language)

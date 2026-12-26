@@ -1,0 +1,50 @@
+                ── THE BASH-POWERED WORKSPACE ──                                                      │ Changes since this conversation began                            ✕
+                                                                                                      │ /diff to close · ctrl+x b to compare
+OnlyBash v0.8.107-2003-gd75a93e0-dirty · standin-1                                                    │ 0 files changed  +0 -0
+/tmp/demo/proj                                                                     │   From before this conversation · click to hide
+                                                                                                      │    +6 -4    main.go
+❯ show code                                                                                           │ ──────────────────────────────────────────────────────────────────
+                                                                                                      │ main.go  +6 -4                                               [ask]
+Thought for 7s                                                                                        │ @@ -1,11 +1,13 @@
+                                                                                                      │  package main
+● Here is the fix in Go, and what calls it:                                                           │
+                                                                                                      │  /* Prints
+    // Parse reads a line. It's fast.                                                                 │ -a number. */
+    func Parse(s string) (int, error) {                                                               │ +a number, if asked. */
+        /* an empty line                                                                              │  func main() {
+           is not an error */                                                                         │ -    x := 41 // wrong
+        if s == "" {                                                                                  │ -    println("the answer is", x)
+            return 0x1F, nil                                                                          │ +    x := 42 // right
+        }                                                                                             │ +    if x > 0 {
+        return len(s) + 42, errors.New("too long: a line that does not fit in a narrow window")       │ +        println("the answer is", x)
+    }                                                                                                 │ +    }
+                                                                                                      │      s := `raw
+    def load(path: str) -> dict:                                                                      │ -text`
+        """Read the file,                                                                             │ +return text`
+        if there is one."""                                                                           │      println(s)
+        return {"n": 1.5, 'ok': True}  # done                                                         │  }
+                                                                                                      │
+    if [ $# = 1 ]; then echo "hello $1"; fi  # greet                                                  │
+                                                                                                      │
+    {"name": "x", "sizes": [1, -2.5e3], "ok": true}                                                   │
+                                                                                                      │
+    name: build  # CI                                                                                 │
+    on: [push]                                                                                        │
+                                                                                                      │
+    SELECT id, 'it''s' FROM users WHERE age > 30; -- adults                                           │
+                                                                                                      │
+    <!-- a card --><div class="card">it's 5 < 6</div>                                                 │
+                                                                                                      │
+    @@ -1,2 +1,2 @@                                                                                   │
+    -old := "a"                                                                                       │
+    +new := "b"                                                                                       │
+     same                                                                                             │
+                                                                                                      │
+    if no language is named { nothing is coloured }                                                   │
+                                                                                                      │
+✻ Brewed for 7s · 120 tokens                                                                          │
+──────────────────────────────────────────────────────────────────────────────────────────────────────│
+❯ Try "how does <filepath> work?"                                                                     │
+──────────────────────────────────────────────────────────────────────────────────────────────────────│
+  ⏸ manual mode on · ? for shortcuts · ← for agents                                                   │
+                                                                                                      │

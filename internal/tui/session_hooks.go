@@ -279,6 +279,11 @@ func (m *model) sendHookNotice(msg hookNoticeMsg) tea.Cmd {
 		text = "OnlyBash needs your answer"
 		if qs := m.question.questions; len(qs) > 0 && qs[0].Kind == core.QuestionPermission {
 			text = "OnlyBash needs your permission"
+		} else if len(qs) > 0 && qs[0].Kind == core.QuestionServer {
+			msg.kind, text = "elicitation_dialog", "An MCP server needs your input"
+			if qs[0].URL != "" {
+				msg.kind = "elicitation_url_dialog"
+			}
 		}
 	case "idle_prompt":
 		if msg.turn != m.turn || m.atWork() || m.notify.lastKey.After(msg.since) {

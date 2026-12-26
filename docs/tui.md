@@ -35,7 +35,7 @@ for one change. Sign-ins, keys and restarts it leaves to you.
 with what each brought, as Claude Code; see "Updating" in
 [configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json`,
 reads it again and lists the [bindings](#keybindings).
-`/theme` lists the [colour themes](#themes) and `/theme <name>` switches and saves it.
+`/theme` opens the [colour themes](#themes) and `/theme <name>` switches and saves it.
 `/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
 and `/rewind <n>` opens a menu for prompt n: restore files and conversation,
 the conversation or the files, or summarize the conversation from there or up
@@ -150,6 +150,8 @@ Enter a condition you can verify. The confirmation appears immediately below the
 ```
 
 The footer shows `◎ /goal active` while the turn runs. After a successful turn, OnlyBash checks the condition against the conversation. If more work is needed, the next turn receives the checker's reason. When the check succeeds, the transcript shows `✔ Goal achieved` and the indicator disappears.
+
+A condition has at most 8,000 characters and may name a limit of its own: `/goal all tests pass, or stop after 20 turns`. The checker is told how many turns and how much time went by. When only the limit was reached, the transcript shows `◎ Goal ended by its own stop rule` with what is still missing.
 
 The goal belongs to the session, not to the terminal: it is stored on the session (`PUT /v1/sessions/{id}/goal`), so another terminal showing it (`onlybash agents` → the session, `onlybash attach`, `--resume`) shows `◎ /goal active` and the `/goal` sheet ("driven by another terminal"), and `/goal clear` there stops the loop in the terminal that set it at its next check (`◎ Goal cleared from another terminal`). `/goal <condition>` in a session opened from `onlybash agents` sets that session's goal, and that terminal runs its loop: when the session's turn ends it checks the goal and sends the next `Goal check: …` turn; its notes appear under the session's transcript. Leaving the session pauses that goal until a message is sent there. `/goal`, `/goal clear` and `/goal <condition>` act at once during a turn. Quitting a terminal that drives a goal marks it `paused`. Open `/goal` during a turn to inspect the condition. Esc closes that sheet. In the main conversation, Esc interrupts the turn and pauses the goal. After a temporary provider rate limit, the transcript explains the pause and the composer reads `Resend your message to try again`. Quota exhaustion (`usage_limit_reached` or `insufficient_quota`) instead tells you to check provider limits, wait for the reset, or use `/model`; resending immediately does not restore quota. Send a message to resume, or use `/goal clear` to discard the condition. Clearing a goal ends its automatic continuation and leaves the conversation available.
 
@@ -281,8 +283,16 @@ answer of `/goal-max`:
 A half-written table shows its finished rows, and its columns only get wider.
 A mark that opens `**bold**` or `` `code` `` is hidden before its end arrives.
 Bold and the like must end on the line they start on; HTML and formulas stay as
-they are, and code is not coloured by language. Escape sequences and control
-characters from the model are left out.
+they are. Escape sequences and control characters from the model are left out.
+
+**Code is coloured** when the ` ``` ` names its language: comments dim, strings, numbers and
+keywords in colours of the theme. OnlyBash knows Go, Python, JavaScript and TypeScript, JSON,
+YAML, shell, Rust, SQL, HTML and XML, CSS, and with one common list of keywords C, C++, Java, C#,
+Kotlin, Swift, Scala and Dart; in a `diff` block the added and removed lines have the
+theme's colours for them. Without a language, or with another one, nothing is guessed. It is a small
+scanner, not a parser: in rare places, such as a regular expression with a quote in it, a colour
+is wrong, but never a character. `/diff` colours code by the end of the file's name. To turn it off, set
+[`syntaxHighlightingDisabled`](#screen-settings).
 
 **`owner/repo#123` is a link** to that issue or pull request, on the host of the
 folder's git remote `origin`:
@@ -305,7 +315,8 @@ The text itself does not change: `/copy`, `/export` and the
 [transcript view](#transcript-view) (`Ctrl+O`) give the Markdown as the model
 wrote it. With `NO_COLOR`, in a pipe and with `-p` the answer stays as
 written, and [screen reader mode](#screen-reader-mode) reads it as plain text.
-The drawing is in `internal/tui/markdown.go`.
+The drawing is in `internal/tui/markdown.go`, the colours of code in
+`internal/tui/code_colours.go`.
 
 **Errors.** A failure starts a block at column 0 with a red `✗ ` and is
 wrapped with a two-space hanging indent. Short messages show whole; a long
@@ -596,6 +607,9 @@ A colour is `#rrggbb`, `#rgb`, `rgb(r,g,b)`, `ansi256(n)` or `ansi:name`, such a
 have a colour here: `claude`, `inactive`, `suggestion`, `permission` (goals and questions), `success`, `warning`, `error`, `userMessageBackground` and
 `inverseText`. Others are ignored. A changed file counts when the window gets the focus, or after `/theme custom:NAME`.
 
+`/theme` without a name opens the list: `↑`/`↓` show the marked theme at once, `Enter` keeps it, `Esc` goes back to the one before,
+and `Ctrl+T` switches the colours of code (`syntaxHighlightingDisabled`). In plain and [screen reader](#screen-reader-mode) mode it is a list to read.
+
 ### Screen settings
 
 These have Claude Code's names and may stand in any settings file. They count from the next start.
@@ -612,7 +626,8 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `promptSuggestionEnabled` | `true`: suggests a [next prompt](#suggested-next-prompt) after an answer |
 | `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
 | `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
-| `syntaxHighlightingDisabled` | accepted; OnlyBash does not colour code by language |
+| `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs. `ONLYBASH_SYNTAX_HIGHLIGHT=false` in the environment does so in `/diff` only |
+| `askUserQuestionTimeout` | `60s`, `5m` or `10m`: how long the model's questions wait, see [Questions that nobody answers](#questions-that-nobody-answers) |
 
 ## Interaction
 
@@ -694,12 +709,14 @@ so a copy of its file works:
 ```
 
 * Contexts are `Global`, `Chat`, `Autocomplete` (the menus of `/` and `@`),
-  `HistorySearch` (`Ctrl+R`) and `DiffPanel` (`/diff` beside the conversation). `/keybindings` lists the actions of each.
+  `HistorySearch` (`Ctrl+R`), `DiffPanel` (`/diff` beside the conversation), `Task` (a running command),
+  `Footer`, `Scroll` and `PermissionPrompt` (after a block in auto mode), and in dialogs `Confirmation`, `Select`, `Tabs`, `Settings`, `Help`, `Transcript`,
+  `DiffDialog`, `MessageSelector`, `ModelPicker`, `EffortSlider`, `ThemePicker` and `Plugin`. `/keybindings` lists the actions of each.
 * A binding adds a key; the default one works too until `null` unbinds it.
   Two keys with a space between them are a chord: the second within 3 seconds.
 * `command:NAME` runs `/NAME`, after the turn if it cannot run during one.
-* A letter alone may be bound; the prompt then no longer types it. Dialogs and
-  searches do.
+* A letter alone may be bound; the prompt then no longer types it. In a dialog
+  it acts too, but in a search or a field of the dialog it is text.
 * `Ctrl+C`, `Ctrl+D`, `Ctrl+M`, `Ctrl+[`, `Ctrl+I` and `Ctrl+H` cannot be bound.
 * What OnlyBash does not have (another context or action, a key that terminals
   do not send) changes nothing, and `/keybindings` and `onlybash doctor` name it.
@@ -826,6 +843,15 @@ It is on; **Session recap** in `/config`, `"awaySummaryEnabled": false` or
 writes one. `/recap` gives you one at any time.
 
 What both cost is in `/usage`, in the sums of the conversation and of the project.
+
+### Questions that nobody answers
+
+A question of the model waits until you answer it. With `"askUserQuestionTimeout": "60s"` (or `5m`, `10m`; `never` is the default) it
+closes after that time without a key from you, and the turn goes on: the model gets what was selected until then, reads that you may be
+away, and may ask again later. The last 20 seconds are counted down in the dialog, and any key starts the time again. While your terminal
+says that its window has the focus, the time stands still. Permission prompts, plans and questions of MCP servers always wait, and so does
+every question in screen reader mode. The setting counts in your own and the managed settings, not in a project's; `/config` has it as
+"Question auto-continue timeout".
 
 ### When a rate limit stops the turn
 
@@ -1187,7 +1213,7 @@ others are described [at the top](#starting-a-conversation).
 | `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |
 | `/tasks` (`/bashes`) | The Background dialog's list: this session's background work, reminders, goal and copies. See [`/tasks`](#tasks). |
 | `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
-| `/cd <path>` | Go on with this conversation in another folder. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
+| `/cd <path>` | Go on with this conversation in another folder. While you type the path, the folders that match are listed: `Tab` takes the marked one, `Enter` goes to what is typed. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
 | `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
 | `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open. See [Repeating a prompt](#repeating-a-prompt). |
@@ -1251,6 +1277,10 @@ or the conversation changed comes from the snapshots of [`/rewind`](configuratio
 So it has what commands changed, too, but also what you or another conversation changed while a turn
 ran, and nothing of a turn that still runs. A submodule is one entry, when its commit changed.
 No diff program or filter that the repository names is run.
+
+Added and removed lines keep their `+` and `-`, in bold and in the theme's colour for them; the code
+after it is coloured by its language ([Elements](#elements)), and what has no colour of its own takes that
+of the line. The themes for people who cannot tell red from green have orange and blue here.
 
 #### Beside the conversation
 

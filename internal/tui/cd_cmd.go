@@ -7,6 +7,7 @@ package tui
 // same conversation.
 
 import (
+	"cmp"
 	"io"
 	"os"
 	"path/filepath"
@@ -129,6 +130,39 @@ func (m *model) cdCommand(args string) tea.Cmd {
 		return msg
 	})
 }
+
+const cdPrefix = "/cd "
+
+// cdTargets are the folders that go on from what is typed after /cd.
+func (m *model) cdTargets(typed string) (out []mention) {
+	c := m.mentionCache
+	if m.opts.RemoteServer || strings.ContainsAny(typed, "\n\"'") {
+		return nil
+	}
+	if c.n == cdRows && c.query == typed {
+		return c.rows
+	}
+	at := strings.LastIndexByte(filepath.ToSlash(typed), '/') + 1
+	from, name := typed[:at], strings.ToLower(typed[at:])
+	dir, err := cdTarget(cmp.Or(from, "."))
+	if err == nil {
+		files, _ := os.ReadDir(dir)
+		for _, f := range files {
+			n := f.Name()
+			if !strings.HasPrefix(strings.ToLower(n), name) || n[0] == '.' && name == "" || termtext.Printable(n) != n || len(out) == mentionFileRows {
+				continue
+			}
+			if _, err := cdTarget(filepath.Join(dir, n)); err == nil {
+				out = append(out, mention{Token: from + n + "/", Description: "folder", Kind: "cd"})
+			}
+		}
+	}
+	c.query, c.n, c.rows = typed, cdRows, out
+	return out
+}
+
+// cdRows marks the rows of the mentionCache as those of cdTargets.
+const cdRows = -2
 
 // cdTarget is the folder a typed path means.
 func cdTarget(path string) (string, error) {

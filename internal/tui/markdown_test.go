@@ -214,9 +214,13 @@ func TestTranscriptKeepsMarkdown(t *testing.T) {
 // TestMarkdownLongLinesCost: a line of any length costs in line with it, also
 // one that is full of marks.
 func TestMarkdownLongLinesCost(t *testing.T) {
-	for _, unit := range []string{"*a ", "**a ", "`a ``b ", "[a ", "xy", "a_b__c ", "| a | b |\n", "- *a `b\n", "\x1b]0;"} {
+	for i, unit := range []string{"*a ", "**a ", "`a ``b ", "[a ", "xy", "a_b__c ", "| a | b |\n", "- *a `b\n", "\x1b]0;",
+		"```go\n", "x := \"a", "/* a ", "if(a);", "'\\"} {
 		cost := func(n int) float64 {
 			text := strings.Repeat(unit, n/len(unit))
+			if i >= 9 { // code
+				text = "```go\n" + text
+			}
 			return allocated(func() {
 				var a mdLayout
 				for i := 0; i < len(text); i += 40 {
