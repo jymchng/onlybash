@@ -218,6 +218,9 @@ type Settings struct {
 	// AwaySummaryEnabled recaps for a person who was away (aside.go).
 	PromptSuggestionEnabled *bool `json:"promptSuggestionEnabled,omitempty"`
 	AwaySummaryEnabled      *bool `json:"awaySummaryEnabled,omitempty"`
+	// AutoContinueAtUsageLimit goes on with a turn when the rate limit that
+	// stopped it ends (on by default).
+	AutoContinueAtUsageLimit *bool `json:"autoContinueAtUsageLimit,omitempty"`
 	// SyntaxHighlightingDisabled changes nothing: code is never coloured by
 	// language here.
 	SyntaxHighlightingDisabled *bool `json:"syntaxHighlightingDisabled,omitempty"`
@@ -958,6 +961,7 @@ func (s *Settings) merge(o *Settings) {
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
+		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit},
 		{&s.Ultracode, &o.Ultracode}, {&s.WorkflowKeywordTriggerEnabled, &o.WorkflowKeywordTriggerEnabled},
 	} {
 		if *b[1] != nil {

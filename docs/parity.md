@@ -317,6 +317,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `useAutoModeDuringPlan` | missing | |
 | `showThinkingSummaries`, `alwaysThinkingEnabled` | missing | reasoning is set by effort and provider; `Alt+T` turns it off for a session |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | same | the first is off by default, as in Claude Code with other providers; from a committed file only `false` counts (`internal/config/aside_test.go`) |
+| `autoContinueAtUsageLimit` | partly | with any provider that names the end of its limit, not only a subscription; no `/rate-limit-options` to start a wait by hand; `/model` ends the wait and does not go on by itself ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn), `internal/tui/limit_wait_test.go`) |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |
 | `timeFormat`, `timeZone` | partly | the times in the transcript view; without a format, 24 hours |
 | `syntaxHighlightingDisabled`, `copyOnSelect` | on purpose | nothing to turn off: code is not coloured by language, and text is selected with the terminal |

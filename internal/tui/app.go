@@ -320,6 +320,10 @@ type model struct {
 	background     chan bool         // the terminal's answers: a light background
 	notify         *notifier         // terminal notifications (PRD-072)
 	aside          *asides           // suggested prompt and recap (aside.go)
+	limit          *limitWait        // the wait for a rate limit to end (limit_wait.go)
+	limitLeft      time.Time         // the end of the one that the person cancelled
+	limitRuns      int               // turns it started since the person last wrote
+	ownTask        string            // the last turn that this window sent
 	outChars       int               // model output this turn, for the working line's ↓ tokens
 	keymap         map[string]string // keybindings.json (keyFile.keys)
 	chordKey       string            // the first key of a chord bound there
@@ -988,6 +992,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				m.menuOpen, m.mentionOpen = false, false
+			} else if m.leaveLimit() {
+				return m, nil
 			}
 			return m, m.confirmExit()
 		case "ctrl+d":
@@ -1101,6 +1107,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				// esc stops the turn, on the server too; the queue goes
 				// after it, as when main's turn is interrupted.
 				return m, m.interrupt()
+			}
+			if m.leaveLimit() {
+				return m, nil
 			}
 			if cmd, done := m.endLoop(); done {
 				return m, cmd
@@ -1310,6 +1319,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				}
 				return m, m.sendToAgent(*e, text)
 			}
+			if w := m.limitWaiting(); text == "" && w != nil && w.asks && !m.running {
+				return m, m.goOnAfterLimit(w)
+			}
 			if text == "" || m.running {
 				return m, nil
 			}
@@ -1426,8 +1438,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 
+	case limitTickMsg:
+		return m, m.lookAtLimit(msg.w, time.Now())
+
 	case turnStartedMsg:
-		m.taskID = msg.taskID
+		m.taskID, m.ownTask = msg.taskID, msg.taskID
 		if m.startedAs = m.startSource; m.startedAs == "" {
 			m.startedAs = "startup"
 		}
@@ -1730,6 +1745,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		mainTarget := msg.target == "" || msg.target == m.sessionID
 		if mainTarget {
 			m.opts.Model, m.provider = msg.model, msg.provider
+			m.limit = nil // another model may answer now
 			if msg.target == "" {
 				m.modelFrom = "" // chosen for the conversation to come
 			}
@@ -2004,7 +2020,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if len(msg.entries) > 0 {
 				m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, msg.entries, flowWidth))
 			}
-			m.rewound = msg.target
+			m.rewound, m.limit = msg.target, nil
 			if strings.HasSuffix(msg.command, " both") {
 				m.restoredIn = msg.target.session
 			}
@@ -2350,6 +2366,7 @@ func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", 
 // may open the pictures it names, and it carries those pasted into it and the
 // files it mentions.
 func (m *model) submitTyped(text string) tea.Cmd {
+	m.limitRuns = 0
 	return m.submitWith(text, m.namedFiles(text), strings.Join(m.fileMentions(text), "\n"), m.picturesIn(text))
 }
 
@@ -2759,8 +2776,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 		m.notify.turnEnd = turnFailed
 		m.history = append(m.history, m.errorLine(msg))
+		wait := m.waitForLimit(ev, time.Now())
 		m.pauseGoalAfterFailure(msg)
-		return m, m.readEvent()
+		return m, tea.Batch(wait, m.readEvent())
 	case "task.cancelled":
 		m.pauseGoal()
 		m.flushNotices()
@@ -3070,7 +3088,7 @@ func (m *model) layout() (string, []footerSpan) {
 				if live != "" {
 					overhead += rowsOf(live, width)
 				}
-				overhead += rowsOf(m.stoppedLines(width)+m.notesLine(width), width)
+				overhead += rowsOf(m.stoppedLines(width)+m.limitLines(width)+m.notesLine(width), width)
 				limit := max(1, m.height-overhead)
 				if m.height <= 0 {
 					limit = 1000 // the size is not known yet
@@ -3103,7 +3121,7 @@ func (m *model) layout() (string, []footerSpan) {
 			Next:       m.nextReminder(),
 		}
 		fs.PR, fs.PRState = m.prBadge()
-		bottom.WriteString(m.stoppedLines(width) + m.notesLine(width))
+		bottom.WriteString(m.stoppedLines(width) + m.limitLines(width) + m.notesLine(width))
 		if m.panelFocus {
 			fs.Hint = m.panelHint()
 		}
