@@ -301,7 +301,7 @@ func (e *EngineImpl) typedSkill(ctx context.Context, cfg *Config, ws *Workspace,
 	if cfg.SkillUsed != nil {
 		cfg.SkillUsed(sk.Name)
 	}
-	return skillPrompt(sk, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", text), nil
+	return skillPrompt(sk, "The user invoked the %q skill (directory: %s). It is loaded, do not load it again. Its instructions:\n\n", text), nil
 }
 
 // skillPrompt is a skill's text as a prompt, after intro, which takes its name
