@@ -69,6 +69,9 @@ func SessionNotice(kind, name, outcome, detail string) Notice {
 	if kind == "message" {
 		return Notice{Text: fmt.Sprintf("Message from session %q", name), Detail: clipNotice(detail)}
 	}
+	if name == "DirectoryAdded" && kind == "hook" {
+		return Notice{Text: "The hooks for the added folder ran", Detail: clipNotice(detail)}
+	}
 	if kind == "hook" {
 		return Notice{Text: "A background " + name + " hook reports a problem", State: "failed", Detail: clipNotice(detail)}
 	}

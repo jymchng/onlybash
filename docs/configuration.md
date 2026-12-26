@@ -2479,7 +2479,11 @@ at a point in a turn or a session; it can refuse, allow or change what happens, 
 | `PreModelSwitch` | before `/model` changes the model of a conversation | keeps the model; you read the reason |
 | `PostModelSwitch` | after it | nothing; what the hook prints is context for the model, with your next prompt |
 | `TaskCreated`, `TaskCompleted` | when an agent adds a task to the list of an [agent team](agents.md#agent-teams), or sets one completed; `TaskCompleted` also when a teammate is about to stop with a task in progress | takes the task back, or leaves it open; the agent reads the reason, and a teammate goes on working |
+| `TeammateIdle` | when a teammate of an [agent team](agents.md#agent-teams) is about to go idle | the teammate reads the reason and goes on working |
 | `CwdChanged` | with the first prompt after `/cd` | nothing |
+| `DirectoryAdded` | after `/add-dir` added a folder | nothing; nobody waits for it |
+| `Elicitation` | when an MCP server [asks you something](skills-and-mcp.md#questions-of-a-server) | declines it; you are not asked |
+| `ElicitationResult` | after you answered, before the server hears it | the server hears `decline` |
 | `FileChanged` | when one of the files it names changed | nothing |
 | `ConfigChange` | when a settings, skill or agent file changed | you are told; the change stays |
 | `WorktreeCreate` | in place of git, when a worktree is needed | nothing starts (any other exit code but 0, too) |
@@ -2541,8 +2545,12 @@ project's file.
   merged. A project's list counts only where those have none, so it can limit and
   never add. For hooks in the managed settings only the managed lists count.
 
-**Async hooks.** A command with `"async": true` is started and not waited for. What
-it prints and how it ends count for nothing, `onFailure` included. It goes on after
+**Async hooks.** A command with `"async": true` is started and not waited for. When it ends
+with exit code 0, the agent reads the `additionalContext` and `systemMessage` of the JSON
+it printed, alone or on a line of its own, with the next request: during the turn, or with
+your next prompt. You do not see them, and they start no turn. A `SessionStart` hook that
+says what the conversation has already is not repeated. Anything else it prints, and
+`onFailure`, count for nothing. It goes on after
 the turn, until its `timeout` (600 seconds without one), and is ended with the
 conversation (with `-p`, when the answer is there) and with the daemon. An async
 `SessionEnd` hook runs on after the conversation. At most 16 run at once; more of
@@ -2568,8 +2576,8 @@ idle starts a turn for it. After `SessionEnd` there is no one to tell.
   nothing. A tool that fails, a server that is not connected and the timeout (600 seconds, 30
   for `UserPromptSubmit`) are a warning, and the action goes ahead unless the hook has
   `"onFailure": "block"`. With that, an answer that is not empty and holds no decision fails, too.
-- They run on the events of a turn, `SessionStart`, `StopFailure`, `SubagentStart` and
-  `InstructionsLoaded`. Elsewhere no server is at hand, and they are listed as unsupported.
+- They run on the events of a turn, `Elicitation`, `ElicitationResult`, `SessionStart`,
+  `StopFailure`, `SubagentStart` and `InstructionsLoaded`. Elsewhere no server is at hand, and they are listed as unsupported.
 
 **Prompt hooks** ask a model for a yes or a no:
 
@@ -2584,9 +2592,9 @@ idle starts a turn for it. After `SessionEnd` there is no one to tell.
   the session's cost and in a budget.
 - They run on `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`,
   `PermissionRequest`, `PermissionDenied`, `UserPromptSubmit`, `UserPromptExpansion`, `Stop`,
-  `SubagentStop`, `TaskCreated` and `TaskCompleted`.
+  `SubagentStop`, `TaskCreated`, `TaskCompleted` and `TeammateIdle`.
 - A no does what `"decision": "block"` does, with the model's reason. On `PreToolUse`,
-  `PostToolUse` and `TaskCompleted` (when a teammate is about to stop) it also ends the turn;
+  `PostToolUse`, `TeammateIdle` and `TaskCompleted` (when a teammate is about to stop) it also ends the turn;
   with `"continueOnBlock": true` the agent goes on with the reason. On `PermissionRequest` and
   `PermissionDenied` it does nothing. For `Stop`, a model that finds the condition can never be
   met lets the run end.
@@ -2598,7 +2606,9 @@ idle starts a turn for it. After `SessionEnd` there is no one to tell.
 they are known: `agent_id` (in a subagent), `agent_type` (the subagent's name, or
 that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 (`{"context_window_size": 200000}`, from the provider's list of models) and
-`scratchpad_dir`, the session's folder for temporary files.
+`scratchpad_dir`, the session's folder for temporary files. `UserPromptSubmit` gets
+`attachments` when you sent pictures or PDF files with the prompt: `type` (`image` or
+`document`), `media_type` and `file_path`, the copy that the session keeps. Files named with `@` are not in it.
 
 **What a hook can answer**, in `hookSpecificOutput`:
 
@@ -2630,6 +2640,31 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
   about to stop, `TaskCompleted` runs for each task it has in progress. A hook that blocks
   keeps it working, within the limits of `Stop`; `{"continue": false, "stopReason": "…"}`
   lets it go idle, also when another hook blocks. The task stays in progress either way.
+- `TeammateIdle` gets `teammate_name` and `team_name`, which `TaskCreated` and `TaskCompleted` have too, runs after `SubagentStop`, and answers in the
+  same way, within the same limits.
+- `DirectoryAdded` gets `directory` and `source`, which is `slash_command`. The agent reads the
+  `systemMessage` of the hooks and how many failed, and answers at once if it is idle; why one failed
+  is in the daemon's log. It does not run before the first prompt of a conversation, for `--add-dir`,
+  for a folder added in `/permissions`, or for one inside a folder that is there already.
+- `Elicitation` gets `mcp_server_name`, `message`, `mode` (`form` or `url`), `requested_schema` or `url`,
+  and `elicitation_id`. With `"action"` it answers for you: `accept` with the values in `content`,
+  `decline` or `cancel`. This works in `-p` and in the background too, where nobody can be asked. A
+  link that a hook accepts is not opened. Without an `action` you are asked.
+- `ElicitationResult` gets your `action` and `content`. An `action` of the hook takes the place of
+  yours, and `content` replaces all your values. A decline of one hook beats the others. The values
+  go to the server as the hook wrote them, and you do not see why a hook declined. The matcher of both events is the name of the server.
+- `terminalSequence`, a field beside `hookSpecificOutput`, is written to your terminal: a bell, a window
+  title (OSC 0, 1, 2) or a notification (OSC 9, 99, 777), one or more, each ended with BEL or ST:
+
+  ```bash
+  printf '%s' '{"terminalSequence":"\u001b]777;notify;OnlyBash;Needs your attention\u0007"}'
+  ```
+
+  Anything else in it, such as a colour, a link, the clipboard or a character you cannot see, and all of it is dropped
+  and named in `ignored_fields`. Also dropped are commands that share a number: of OSC 9 only text and
+  the progress bar (`9;4`) pass, of OSC 777 only `notify`, of OSC 99 no question and no report. The whole is at most 4,096 bytes. It works
+  for hooks of a turn and for `Notification`, in the terminal that shows the conversation; not for async hooks, `SessionEnd`,
+  subagents or `-p`. In tmux it needs `set -g allow-passthrough on`.
 
 **Files and settings.** From the first prompt to the end of the session OnlyBash looks
 at these files once a second (at skills and agents every five seconds), whatever changed them:
@@ -2790,12 +2825,12 @@ execution policy `Bypass` for this process. Name a script as
 **Different from Claude Code:** the approval, in `-p` too; `PermissionRequest`
 cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
 the environment above; `enableHooks`; redirects of an HTTP hook, and a project's
-`allowedHttpHookUrls`; an async hook tells the model nothing, unless it has `asyncRewake`; a
+`allowedHttpHookUrls`; a
 prompt hook without `model` asks the conversation's model, not a small one. Refer to scripts with
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
 is another one in a worktree. Other events and hook types than those above are
 listed as unsupported, and so are not run: the type `agent` (Claude Code calls it
-experimental and prefers command hooks). No hook has `terminalSequence`. `CwdChanged` is about `/cd` only, because every command
+experimental and prefers command hooks). `CwdChanged` is about `/cd` only, because every command
 starts in the project's folder. `InstructionsLoaded` does
 not run after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors

@@ -134,6 +134,9 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 	if root, err := e.srv.DataDir(); err == nil && owner != "" { // goes with the conversation's folder
 		run.EnvDir = filepath.Join(root, "sessions", owner, "env")
 	}
+	run.Tell = func(event, text string) {
+		e.srv.shells.Aside(owner, "Output of a background "+event+" hook the user configured:\n"+text)
+	}
 	run.Rewake = func(event, text string) {
 		_, printed, _ := strings.Cut(text, "\n")
 		e.srv.shells.NotifyWake(owner, text, core.SessionNotice("hook", event, "", printed))

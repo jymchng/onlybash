@@ -86,7 +86,7 @@ func Describe(src Source) []string {
 		if h.AsyncRewake {
 			add("   in the background; with exit code 2 the agent is told what it printed")
 		} else if h.Async {
-			add("   in the background; its output is not read")
+			add("   in the background; the agent reads what its JSON says with the next request")
 		}
 		if h.Once && src.Kind == KindSkill {
 			add("   once: not again after it succeeded")

@@ -88,7 +88,7 @@ func attended(cfg *Config) bool {
 // callExternal calls x. moved is what the model gets instead of the result
 // when the call went to the background.
 func (e *EngineImpl) callExternal(ctx context.Context, cfg *Config, ws *Workspace, x *ExternalTool, raw json.RawMessage) (c *externalCall, moved *toolResult) {
-	c = &externalCall{tool: x, asker: &serverAsker{server: x.Server, show: permissionPrompt(cfg), signIn: attended(cfg)}, done: make(chan struct{}), from: time.Now(),
+	c = &externalCall{tool: x, asker: &serverAsker{server: x.Server, show: permissionPrompt(cfg), e: e, cfg: cfg, signIn: attended(cfg)}, done: make(chan struct{}), from: time.Now(),
 		dir: toolOutputDir(ws), limit: min(maxResultInline, e.toolOutputBudget(cfg))}
 	after := backgroundsCallsAfter(cfg)
 	if after == 0 {
