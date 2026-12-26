@@ -1,4 +1,4 @@
-# Card #443: /import
+# Card #443: /import, /doctor prompt-audit
 
 The built program in tmux, at 100 (`100-*`) and 60 columns (`60-*`), with a made-up home, a
 made-up key and a stand-in model. `.txt` is the screen as read, `.ansi` with its colours.
@@ -18,3 +18,14 @@ made-up key and a stand-in model. `.txt` is the screen as read, `.ansi` with its
 2. `onlybash import codex`, answered with `all`: the command that is there stays
 3. a search for the key in all that was written finds nothing; the settings have `${NAME}`
 4. `onlybash -p '/import cursor'` only lists
+
+## /doctor prompt-audit
+
+`audit-100`, `audit-60`: a stand-in model with a script plays the agent, so its findings are made up; the
+question, the permission and the list of files are OnlyBash's.
+
+1. the command in the menu
+2. the report, and the question which edits to make
+3. after "All": the write still needs a yes
+4. after No: the file is as it was
+5. a folder without Markdown files

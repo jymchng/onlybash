@@ -38,7 +38,7 @@ var bundled = []Skill{
 	{Name: UpdateConfig, Description: "Change the Settings in Your Own Words", ArgumentHint: "[request]"},
 	{Name: Loop, Description: "Repeat a Prompt While This Conversation Is Open", ArgumentHint: "[interval] [prompt]"},
 	{Name: StatusLine, Description: "Write a Status Line in Your Own Words", ArgumentHint: "[what to show]"},
-	{Name: Doctor, Description: "Check the Installation and Offer to Repair It", ArgumentHint: "[fix]"},
+	{Name: Doctor, Description: "Check the Installation and Offer to Repair It", ArgumentHint: "[fix|prompt-audit [path]]"},
 }
 
 // WithBundled adds the bundled skills to found. A skill of the person's own
