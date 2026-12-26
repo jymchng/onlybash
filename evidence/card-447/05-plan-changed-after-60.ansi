@@ -1,0 +1,40 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.8.107-2049-geb6c4ae8[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mgpt-6-luna[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/tmp/demo…
+
+[38;5;205m[48;5;236m❯ [39mMake a plan for a command ledger top N: the N largest [49m
+[48;5;236m  entries. Show it to me for approval.                  [49m
+
+[38;5;205m● [39mRan 2 shell commands[38;5;245m (ctrl+o to expand)[39m
+  [38;5;245m⎿  Bash(cat -n ledger/cli.py && cat -n ledger/model.py &…)
+
+[38;5;205m●[39m User rejected OnlyBash's plan
+
+[38;5;205m[48;5;236m❯ [39mI pressed the wrong key. Show me the plan again. [49m
+
+[38;5;205m●[39m Answered OnlyBash's plan:
+  [38;5;245m⎿ [39m [38;5;245mLeave the README alone, and N is 5 when I leave it out[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;205m✢[38;5;245m Brewing… (15s)[39m
+[38;5;245m  ⎿  Tip: Press esc to interrupt the current turn[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;37m⏸ plan mode on[38;5;245m · esc to interrupt · ← for agents[39m
+

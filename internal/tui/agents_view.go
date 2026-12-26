@@ -378,6 +378,9 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 			if id != "" {
 				p.orphans[id] = true
 			}
+			if name == "todo_write" {
+				continue
+			}
 			writeResult(en, name)
 		default:
 			if n, _ := en["notice"].(string); n != "" {
@@ -393,6 +396,10 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 				id, _ := call["id"].(string)
 				raw, _ := call["arguments"].(string)
 				names[id], p.calls[id] = name, name
+				if name == "todo_write" {
+					done[id] = id != "" // the list stands for it, as live
+					continue
+				}
 				avail := width - len(toolDisplayName(name)) - 5
 				b.WriteString(head(RenderTool(o, name, toolPreviewN(name, argsPreviewData(name, raw), min(max(10, avail), previewCells)))))
 				// Its result right beneath, as the live view draws it.
