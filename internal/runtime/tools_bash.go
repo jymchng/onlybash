@@ -434,8 +434,8 @@ func killShellTool(cfg *Config) tool {
 	return tool{
 		schema: model.ToolSchema{
 			Name:        "kill_shell",
-			Description: "Stop a running background shell by its id. Use it for servers or watchers you no longer need; a shell that already ended is left as it is.",
-			Parameters:  objectSchema(map[string]any{"shell_id": stringSchema("The id run_in_background returned.")}, "shell_id"),
+			Description: "Stop a running background shell by its id. Use it for servers or watchers you no longer need; a shell that already ended is left as it is. It also stops a running subagent that you started, with what that one started.",
+			Parameters:  objectSchema(map[string]any{"shell_id": stringSchema("The id run_in_background returned, or a subagent's name, description or id.")}, "shell_id"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args shellArgs
@@ -444,7 +444,14 @@ func killShellTool(cfg *Config) tool {
 			}
 			info, ok := cfg.Shells.Get(args.ShellID)
 			if !ok || (cfg.Session != nil && info.SessionID != cfg.Session.ID) {
-				return errorResult("no shell %q in this session", args.ShellID)
+				if cfg.StopAgent == nil {
+					return errorResult("no shell %q in this session", args.ShellID)
+				}
+				name, err := cfg.StopAgent(ctx, strings.TrimSpace(args.ShellID))
+				if err != nil {
+					return errorResult("no shell %q in this session, and %v", args.ShellID, err)
+				}
+				return toolResult{Data: map[string]any{"message": "Stopped the subagent " + name + "."}}
 			}
 			info, killed := cfg.Shells.Kill(args.ShellID)
 			if !killed {

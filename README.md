@@ -124,7 +124,7 @@ The main ones. [The reference](docs/reference.md#tools) has all of them; MCP ser
 
 | Tool | Purpose |
 | --- | --- |
-| `bash`, `shell_output`, `kill_shell` | Run a command (and read, create and change files), read or stop a background one |
+| `bash`, `shell_output`, `kill_shell` | Run a command (and read, create and change files), read or stop a background one; `kill_shell` also stops a subagent |
 | `view_image` | Look at a picture, a PDF file or a notebook |
 | `transcript`, `todo_write`, `auto_memory` | Edit the model's own working memory, keep a task list, save notes about the project |
 | `task`, `spawn_session`, `send_message` | Start a subagent or another session, and write to them |

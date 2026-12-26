@@ -20,6 +20,7 @@ type reminderState struct {
 	next    time.Time // zero: none
 	at      string    // next, as the footer shows it
 	wake    string    // the schedule that goes on with a /loop
+	list    []*core.ScheduleView
 }
 
 // loadReminders reads them again, when the notifications say that a schedule
@@ -39,7 +40,11 @@ func (m *model) loadReminders() tea.Cmd {
 		}
 		r := &reminderState{session: session}
 		for _, s := range list {
-			if s.Reminder == "" || s.SessionID != session || s.NextAt == nil || s.Status != core.ScheduleActive {
+			if s.Reminder == "" || s.SessionID != session || s.Status == core.ScheduleEnded {
+				continue
+			}
+			r.list = append(r.list, s)
+			if s.NextAt == nil || s.Status != core.ScheduleActive {
 				continue
 			}
 			if r.next.IsZero() || s.NextAt.Before(r.next) {

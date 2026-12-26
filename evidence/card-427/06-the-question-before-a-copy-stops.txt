@@ -1,0 +1,30 @@
+● Agent(read the parser)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 3s, ran 1 agent
+
+● The command said: {"agent_id":"explorer","ok":true,"status":"dispatched","waited":false}
+
+✻ Brewed for 3s · 360 tokens
+
+❯ /goal the tests pass
+  ⎿  Goal set: the tests pass
+
+Thought for 0s
+
+● Hello from the stand-in. You said: ork toward this goal and stop when it is met: the tests pass
+
+✻ Marinating for 0s · 120 tokens
+
+  Removed the reminder: push the branch and say so
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Stop this copy?
+  waits for its first prompt
+
+  hello there (Fork)
+
+  Its turn ends. The conversation is kept.
+    Yes, stop it
+  ❯ No, keep it
+
+  ↑/↓ to choose · enter to confirm · esc to cancel
+
