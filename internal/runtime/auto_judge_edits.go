@@ -83,6 +83,20 @@ func editsByRewriting(cfg *Config, line string, said []string) *judgedEdits {
 	return &judgedEdits{Note: judgedEditsNote, Files: out}
 }
 
+// newFiles are the files outside the project that a command writes and that
+// do not exist: the judge cannot know that, and took "go run . > /tmp/before"
+// for an overwritten file (card #447).
+func newFiles(cfg *Config, line string) (out []string) {
+	for _, w := range commandWrites(line, cfg.Workspace, written) {
+		for _, p := range w.paths {
+			if _, err := os.Lstat(p); os.IsNotExist(err) && !within(cfg.Workspace, p) {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
 // rewrites is the file that a command writes with a here-document, and its
 // new text: cat > FILE or tee FILE, and nothing else in it.
 func rewrites(r *commandReader, c simpleCommand) (file shellWord, text *string) {

@@ -279,7 +279,8 @@ func (e *EngineImpl) askJudge(ctx context.Context, cfg *Config, tool, detail str
 	if cfg.complete == nil {
 		return v, ErrNoModel
 	}
-	if len(detail) > judgeCallMax {
+	writes, _ := ctx.Value(judgedText{}).(string)
+	if len(detail)+len(writes) > judgeCallMax {
 		return v, errs.Errorf("the call is too long to be judged (%d KiB)", len(detail)>>10)
 	}
 	limit := j.Time
@@ -292,7 +293,7 @@ func (e *EngineImpl) askJudge(ctx context.Context, cfg *Config, tool, detail str
 	cache.Key += "-auto"
 	req := model.Request{
 		System:    judgeSystem(j.Rules),
-		Messages:  []model.Message{{Role: model.RoleUser, Content: judgeFacts(cfg, tool, detail)}},
+		Messages:  []model.Message{{Role: model.RoleUser, Content: judgeFacts(cfg, tool, detail, writes)}},
 		MaxTokens: judgeReply, Cache: cache, Effort: "low", Judge: true,
 	}
 	models := j.Models
@@ -546,9 +547,12 @@ func (e *EngineImpl) permitAgent(ctx context.Context, cfg *Config, agent, input 
 // may lead to a question, so they start one after the other.
 func judgesAgents(cfg *Config) bool { return cfg.Judge != nil && effectiveMode(cfg) == core.PermAuto }
 
+// judgedText is the key in a context of what a call writes, for the judge.
+type judgedText struct{}
+
 // judgeFacts is what the judge reads about one call: a JSON object, so that
 // no text in it can pose as another part of it.
-func judgeFacts(cfg *Config, tool, detail string) string {
+func judgeFacts(cfg *Config, tool, detail, text string) string {
 	j := cfg.Judge
 	j.files.Do(func() {
 		for _, f := range cfg.MemoryFiles {
@@ -574,6 +578,8 @@ func judgeFacts(cfg *Config, tool, detail string) string {
 	type madeCall struct {
 		Tool  string `json:"tool"`
 		Input string `json:"input"`
+		// Text is what the call writes, where Input is only the file.
+		Text string `json:"text,omitempty"`
 	}
 	facts := struct {
 		Folder   string       `json:"working_directory"`
@@ -587,8 +593,9 @@ func judgeFacts(cfg *Config, tool, detail string) string {
 		Calls    []madeCall   `json:"earlier_calls"`
 		Call     madeCall     `json:"call_to_judge"`
 		Edits    *judgedEdits `json:"files_edited_by_rewriting,omitempty"`
+		New      []string     `json:"files_that_do_not_exist_yet,omitempty"`
 	}{Folder: cfg.Workspace, Remotes: cfg.Modes.remotes(j, cfg.Workspace), Own: j.own, Repo: j.repo,
-		Omitted: omitted, Said: texts, Below: below, Calls: []madeCall{}, Call: madeCall{tool, detail}}
+		Omitted: omitted, Said: texts, Below: below, Calls: []madeCall{}, Call: madeCall{tool, detail, text}}
 	if facts.Said == nil {
 		facts.Said = []string{}
 	}
@@ -597,11 +604,12 @@ func judgeFacts(cfg *Config, tool, detail string) string {
 	}
 	if j.calls != nil {
 		for _, c := range j.calls() {
-			facts.Calls = append(facts.Calls, madeCall{c.Name, cutForJudge(c.Arguments, judgeCallBytes)})
+			facts.Calls = append(facts.Calls, madeCall{Tool: c.Name, Input: cutForJudge(c.Arguments, judgeCallBytes)})
 		}
 	}
 	if tool == "bash" {
 		facts.Edits = editsByRewriting(cfg, detail, slices.Concat(texts, below))
+		facts.New = newFiles(cfg, detail)
 	}
 	b, _ := json.Marshal(facts)
 	return string(b)
