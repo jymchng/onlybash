@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -27,12 +28,18 @@ type Reminder struct {
 	Weekly       string `json:"weekly"`
 	ID           string `json:"id"`
 	Reason       string `json:"reason"`
+
+	// Watch is the prompt of a watch of /ship or /steward that next goes on
+	// with, until Until (zero: a new one), or that stop is about. The model
+	// cannot give them.
+	Watch string    `json:"-"`
+	Until time.Time `json:"-"`
 }
 
 const reminderText = `Prompts that you send yourself later in this conversation. They come while it is open and idle; repeating ones end after 30 days.
 - create: prompt, and one of in_seconds, at ("2006-01-02 15:04"), every_seconds (at least 60), daily ("09:00"), weekly ("mon,wed 09:00")
 - list; delete with id
-- next: in a /loop without an interval, goes on with the same prompt after in_seconds (60 to 3600); give the reason. stop: ends that loop`
+- next: in a /loop without an interval, and in /ship and /steward, goes on with the same prompt after in_seconds (60 to 3600); give the reason. stop: ends that loop`
 
 func reminderTool(cfg *Config) tool {
 	num := func() map[string]any { return map[string]any{"type": "integer"} }
@@ -50,6 +57,9 @@ func reminderTool(cfg *Config) tool {
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var r Reminder
 			err := decodeArgs(raw, &r)
+			if err == nil && cfg.ship != nil {
+				err = cfg.ship.remind(ctx, &r)
+			}
 			if err == nil {
 				var out map[string]any
 				if out, err = cfg.Remind(ctx, &r); err == nil {

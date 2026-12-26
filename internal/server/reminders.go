@@ -7,6 +7,7 @@ package server
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -63,7 +64,7 @@ func (h *scheduler) reminders(task *core.Task) func(context.Context, *runtime.Re
 			}
 			return map[string]any{"deleted": r.ID}, h.Delete(ctx, r.ID)
 		case "next":
-			if word, _ := skills.CutCommand(task.Input); word != "/"+skills.Loop {
+			if word, _ := skills.CutCommand(task.Input); r.Watch == "" && word != "/"+skills.Loop {
 				return nil, errs.Errorf("next is for a turn of /loop; use create")
 			}
 			if r.InSeconds < 60 || r.InSeconds > 3600 {
@@ -74,7 +75,18 @@ func (h *scheduler) reminders(task *core.Task) func(context.Context, *runtime.Re
 				in.Expires = s.ExpiresAt.Format(time.RFC3339)
 			}
 			later()
+			if r.Watch != "" {
+				if over, err := h.nextWatch(ctx, task, r, &in, own); over != nil || err != nil {
+					return over, err
+				}
+			}
 		case "stop":
+			if r.Watch != "" { // a /loop goes on
+				own = slices.DeleteFunc(own, func(s *core.Schedule) bool { return !strings.HasPrefix(s.Prompt, r.Watch) })
+				if len(own) == 0 {
+					return map[string]any{"watched": false}, nil
+				}
+			}
 		case "create":
 			if r.InSeconds > 0 {
 				later()
@@ -94,7 +106,7 @@ func (h *scheduler) reminders(task *core.Task) func(context.Context, *runtime.Re
 				}
 			}
 			if r.Action == "stop" {
-				return map[string]any{"loop": "ended"}, nil
+				return map[string]any{"loop": "ended", "watched": r.Watch != ""}, nil
 			}
 		}
 		v, err := h.Create(ctx, in, false)
@@ -171,9 +183,10 @@ func untypedSkills(list []skills.Skill) {
 }
 
 // reminderSkills are the skills a reminder's prompt may start: those that the
-// model may start itself, and /loop.
+// model may start itself, /loop, and /ship and /steward, which say that they
+// start only when typed.
 func reminderSkills(list []skills.Skill) []skills.Skill {
 	return slices.DeleteFunc(slices.Clone(list), func(s skills.Skill) bool {
-		return !s.ListedToModel() && !(s.Scope == skills.ScopeBundled && s.Name == skills.Loop)
+		return !s.ListedToModel() && !(s.Scope == skills.ScopeBundled && (s.Name == skills.Loop || s.Name == skills.Ship || s.Name == skills.Steward))
 	})
 }

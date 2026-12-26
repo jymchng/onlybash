@@ -372,6 +372,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		e.failRun(st, errNoPrompt, "failed")
 		return &Result{Elapsed: watch()}, errNoPrompt
 	}
+	if cfg.Watched {
+		cfg.guardWatched(runCtx, ws.Workspace)
+	}
 	var prompt string
 	if args, ok := invokedLoop(&cfg); ok {
 		if !st.tools.has("reminder") {

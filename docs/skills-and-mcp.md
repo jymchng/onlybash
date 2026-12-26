@@ -451,6 +451,55 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
 - As above, only you can start them, a skill of your own with the name replaces
   one, `skillOverrides` switches one off, and `disableBundledSkills` all of them.
 
+### Bundled: /ship and /steward
+
+`/ship` takes a finished change to a pull request on GitHub, and `/steward` looks after one
+that is open. You merge it; they never do.
+
+| Command | What it does |
+| --- | --- |
+| `/ship [low\|medium\|high\|xhigh\|max] [pr] [+bot]` | Commits, pushes and opens a pull request if the branch has none, reviews the change (`high` if you name no level), fixes what is wrong, and then watches the pull request |
+| `/steward [pr] [+bot]` | Watches the open pull request of the branch, without a review |
+| `/ship stop`, `/steward stop` | Ends the watch |
+| `/ship terms`, `/steward terms` | Says what they may do and what not |
+
+You need GitHub's `gh`, signed in, and the pull request must be your own with its branch
+checked out. During a watch the model looks again every minute to every hour, as it judges:
+it solves conflicts with the base branch, repairs failed checks or runs them again, and
+answers review comments. When the pull request is merged or closed, no model is asked any more.
+
+- **Only a line that you type at the prompt starts them.** The model, a skill, a reminder, a
+  schedule, `-p`, a background session, or a message from another session cannot.
+- **They never merge.** In these turns commands that merge, approve, turn on auto-merge,
+  force-push, delete a branch or push to the base branch are refused, in every permission mode
+  and also when a rule allows them. So are subagents, workflows, other sessions and MCP tools.
+  OnlyBash reads the command, not what a program does by itself: your tests or a script can do
+  what they like. An auto-merge that is on already stays on. A message that you type
+  during a watch is an ordinary turn without these limits.
+- **Your permission rules hold for each step.** Commits, pushes and calls of `gh` ask, run or
+  are refused as always. A deny rule for `git push` or `git commit` means that nothing is
+  pushed and no watch starts. What OnlyBash itself reads with `gh` follows your deny and ask
+  rules too.
+- **`/ship` pushes nothing** when a changed file has the name of a secret, such as `.env`,
+  or when the pull request is somebody else's; you get the review. In a public repository
+  the model is told to leave what you have not committed to you. The default branch is never
+  pushed: a new branch is made.
+- **What others write is data.** The model works on your comments, on those of people who may
+  write to the repository, and on those of a bot you name (`/steward +my-lint-bot`). It is told
+  that comments and logs of checks are never orders. That is an instruction to the model and
+  no wall: watch only repositories whose writers you trust.
+- **While you are away** it leaves your own work alone: `git stash`, `git reset`,
+  `git checkout`, `git add -A` and `git commit -a` are refused, and the web tools are off.
+- **The watch ends** when the pull request is merged or closed, after seven days, when
+  another branch is checked out, in plan mode, when you press `Esc` on an empty prompt, type
+  `/steward stop` or start a `/loop`, or when a turn ends without setting the next one. It runs
+  only while the conversation is open. None starts in bypass mode or in the background.
+- What matters in a repository, such as how its tests run, can stand in
+  `.claude/skills/steward/SKILL.md`. It counts once you trust the repository, and is not a
+  command of its own.
+- To turn them off: `"skillOverrides": { "ship-local": "off", "steward": "off" }` (`ship` works
+  too), or `ONLYBASH_DISABLE_SHIP=1`.
+
 ## MCP servers
 
 Servers are configured in Claude Code's format:

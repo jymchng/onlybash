@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -91,6 +92,10 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.personal(r, in.Metadata); err != nil {
 		respondError(w, r, err)
+		return
+	}
+	if word, _ := skills.CutCommand(in.Input); (word == "/"+skills.Ship || word == "/"+skills.Steward) && s.notAPerson != nil && s.notAPerson(r) == FromCommand {
+		respondError(w, r, errUnprocessable("Nothing started. "+word+" starts only from a line that a person types, and "+FromCommand))
 		return
 	}
 

@@ -229,6 +229,14 @@ type Config struct {
 	StateDir string
 	// Remind offers the tool reminder and /loop (nil: neither).
 	Remind func(ctx context.Context, r *Reminder) (map[string]any, error)
+	// ShipTyped says that a person typed the prompt at a terminal: only that
+	// starts /ship and /steward. WatchUntil is set when the turn is a check-in
+	// of their watch, which ends then. Watched is a turn that nobody typed
+	// while a watch is on, such as after a command in the background: what a
+	// watch may not do holds there too.
+	ShipTyped, Watched bool
+	WatchUntil         time.Time
+	ship               *shipTurn
 	// Team offers the shared task list (nil: todo_write instead).
 	Team *Team
 	// Messenger delivers send_message (nil: the tool is not offered).

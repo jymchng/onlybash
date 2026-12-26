@@ -1,0 +1,30 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/work/proj
+
+❯ /ship
+
+● Ran 4 shell commands, used 1 tool · 1 failed (ctrl+o to expand)
+  ⎿  Reminder(next)
+Thought for 1s, ran 4 shell commands, used 1 tool · 1 failed
+
+● The checks run. I look again in a minute; you merge.
+
+✻ Brewed for 1s · 720 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Background
+  1 background task
+
+  ❯ ● /steward --tend https://github.com/o/r/pull/7        loop · next 01:45
+      Earlier in this session (0)
+
+  ↑/↓ to navigate · x to stop · enter to view · esc to close
+
