@@ -1,0 +1,30 @@
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: plain-1 …
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   1 awaiting input
+
+  Your session moved to the background · enter/→ to open · …
+
+  Needs input
+❯ ✻ count the files in this folder  count the files in t… 3s
+
+  Completed
+  ✔ onlybash-cli  say hello                               3s
+  ✔ shop phones  run: ls                                  6s
+  ✔ Login button bug  run: touch x                        4s
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────
+  plain-1 · enter to open · space to reply · ctrl+x to
+  stop/remove · ? for shortcuts
+

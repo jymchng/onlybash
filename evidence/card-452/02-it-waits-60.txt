@@ -1,0 +1,30 @@
+
+❯ please repair the login button, it does nothing on phones
+
+Thought for 3s
+
+● Hello from the stand-in. You said: please repair the login
+  button, it does nothing on phones
+
+✻ Brewed for 3s · 120 tokens
+
+❯ run: touch x
+
+● Bash(touch x)
+────────────────────────────────────────────────────────────
+  Bash command
+
+  touch x
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `touch` commands this
+       session
+    3. Yes, and don't ask again in this project
+       saves Bash(touch x) in
+       .onlybash/settings.local.json
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+

@@ -423,6 +423,8 @@ is deleted. Sessions carry `archived` when it is set.
 
 `PATCH /v1/sessions/{session_id}` with `{"title":"tests run"}` renames a
 session (the hub's ctrl+r); `""` clears it. Sessions carry `title` when set.
+`title_auto` says that it was made from the first prompt: the task metadata
+`"title": "true"` asks for that ([Titles](tui.md#titles)).
 `{"permission_mode":"plan"}` changes the session's permission mode
 (shift+tab); a running turn follows it from its next tool call. Generated workflow phase tasks inherit that session choice rather than resetting it from older execution settings; a change made while a workflow run is active overrides that run's phase mode ceilings (a mode set before the run starts still respects them), and managed restrictions still apply.
 `{"model":"gpt-6-luna","provider":"gw"}` stores the model and provider the

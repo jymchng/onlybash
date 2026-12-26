@@ -1,0 +1,15 @@
+before the start: my shell
+started: onlybash
+a prompt was sent: ● onlybash
+it works, the title has come: ● Login button bug
+done: ✓ Login button bug
+it waits for an answer: ? Login button bug
+refused: ✓ Login button bug
+after /clear: onlybash
+a second conversation: ✓ Login button bug
+after leaving: my shell
+--resume lists: my shell
+--resume of the generated title: Login button bug
+after /rename shop phones: shop phones
+turned off: my shell
+a model that is no Claude: ✓ count the files in this folder
