@@ -68,6 +68,10 @@ func newReviewRepo(t *testing.T) reviewRepo {
 	return r
 }
 
+func (r reviewRepo) executor() *sandbox.Local {
+	return sandbox.NewLocal(sandbox.Policy{Workspace: r.dir})
+}
+
 type reviewed struct {
 	prompt string // what the model was sent; "" when it was not asked
 	output string

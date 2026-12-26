@@ -82,6 +82,9 @@ func (e *EngineImpl) bundledPrompt(ctx context.Context, cfg *Config, dir, name, 
 		return fewerPrompts(ctx, cfg)
 	case skills.StatusLine:
 		return statusLinePrompt(line), "", nil
+	case skills.Batch:
+		prompt, err = cfg.batchPrompt(&reviewGit{ctx: ctx, cfg: cfg, dir: dir}, line)
+		return prompt, "", err
 	case skills.Doctor:
 		if word, path, _ := strings.Cut(line, " "); word == "prompt-audit" {
 			prompt, err = auditPrompt(cfg, dir, strings.TrimSpace(path))
