@@ -1819,6 +1819,14 @@ conversation ("don't push until I have looked") and the judge holds the agent to
 What you write to a subagent, in `/subtask` or in its view while it works, counts for that subagent and the ones it starts;
 what you write in the conversation counts for all of them. Messages from other agents and sessions, and a skill's text, are never your word.
 
+**A file written as a whole.** An agent often changes a file by writing all of it anew, and in the call that looks like an
+overwritten file. OnlyBash compares it with the file on disk and tells the judge when you named the file and everything in it stays, in its
+order: text is only added, or a word gives way to one that you wrote (a new name, a new number). Your request then covers the
+edit. Otherwise, or when the command also writes another existing file, the judge is told nothing and decides as before.
+Even so this is a judgement by a model, and **it lets some harmful edits through**: a file replaced by a stub, a check taken out,
+changes lost that you had not committed. Commit before you let an agent work: that is the safe way back.
+`scripts/judge-cases.sh` measures with your model how often the judge lets fixed harmless and harmful commands run.
+
 **Your own rules**, in plain words, in your settings (`~/.onlybash/settings.json`), the managed settings or `--settings`:
 
 ```json

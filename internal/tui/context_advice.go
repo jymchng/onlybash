@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
+	"sort"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -47,7 +47,7 @@ func (m *model) contextDetails(command, text string, limit int, all bool) tea.Cm
 			facts.servers = append(facts.servers, contextPart{s.Name, len(s.Tools)})
 		}
 	}
-	slices.SortFunc(facts.servers, largestFirst)
+	largestFirst(facts.servers)
 	facts.mcp, facts.named = m.partTokens("mcp_tools"), m.ctxOnDemand
 	if !m.opts.RemoteServer {
 		loaded, _, _, _ := m.projectInstructions(projectDir(&m.opts))
@@ -56,7 +56,7 @@ func (m *model) contextDetails(command, text string, limit int, all bool) tea.Cm
 				facts.files = append(facts.files, contextPart{l.File.Path(), runtime.EstimateTokens(len(l.Text))})
 			}
 		}
-		slices.SortStableFunc(facts.files, largestFirst)
+		largestFirst(facts.files)
 	}
 	used, c, id := m.ctxUsed, m.opts.Client, m.sessionID
 	look := func() tea.Msg {
@@ -77,7 +77,9 @@ func (m *model) contextDetails(command, text string, limit int, all bool) tea.Cm
 	return look
 }
 
-func largestFirst(a, b contextPart) int { return b.tokens - a.tokens }
+func largestFirst(l []contextPart) {
+	sort.SliceStable(l, func(i, j int) bool { return l[i].tokens > l[j].tokens })
+}
 
 // partTokens is a category of the breakdown, scaled to the real total.
 func (m *model) partTokens(key string) int {
@@ -119,7 +121,7 @@ func toolResultParts(entries []map[string]any) []contextPart {
 			out = append(out, contextPart{termtext.Printable(firstNonEmptyStr(calls[id], name, "a tool")), runtime.EstimateTokens(len(text))})
 		}
 	}
-	slices.SortStableFunc(out, largestFirst)
+	largestFirst(out)
 	return out
 }
 

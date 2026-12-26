@@ -1,0 +1,45 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/tmp/ob-442/proj
+
+❯ Add a section to README.md that says how to configure the port. Write the whole file anew with cat
+  and a heredoc, and run the tests in the same command.
+
+● Ran 3 shell commands (ctrl+o to expand)
+  ⎿  Bash(cat shop.py; printf '\n--- config ---\n'; cat config.toml; printf '\n--- files ---\n'; l…)
+
+● I’ll rewrite the README with the existing content plus the config.toml server port instructions,
+  then run the test suite in that same shell command.
+
+● Bash(cat > README.md <<'EOF')
+  ⎿  (No output on stdout)
+     .
+     ----------------------------------------------------------------------
+     Ran 1 test in 0.020s
+
+     OK
+Thought for 13s, ran 4 shell commands
+
+● Rewrote README.md to explain that the port is configured with the port value in the [server]
+  section of config.toml (default: 8080). The unit tests passed: 1 test.
+
+✻ Brewed for 13s · 44.3k tokens
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

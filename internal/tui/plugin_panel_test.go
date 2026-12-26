@@ -254,3 +254,19 @@ func TestPluginTabs(t *testing.T) {
 		t.Fatal("still open")
 	}
 }
+
+// A search lists a hit in the name before one in the description, each group in
+// its own order.
+func TestPluginSearchOrder(t *testing.T) {
+	s := &pluginSheet{query: "GIT"}
+	for _, n := range []string{"notes", "git-log", "tasks", "my-git"} {
+		s.shops = append(s.shops, config.PluginMarket{Offers: []config.PluginOffer{{ID: n + "@shop", Name: n, Description: "for git"}}})
+	}
+	var got []string
+	for _, r := range s.rows(newStyles(true)) {
+		got = append(got, r.title)
+	}
+	if want := "git-log my-git notes tasks"; strings.Join(got, " ") != want {
+		t.Errorf("rows: %v, want %s", got, want)
+	}
+}
