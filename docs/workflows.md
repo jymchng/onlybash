@@ -108,7 +108,7 @@ A run also ends
 
 - when the turn's or the session's limit is reached (`--max-budget-usd`, `sessionBudgetUSD`, tokens, time): all its agents count, also
   those that its agents start;
-- when you leave the conversation: `/exit`, `/clear`, `/stop`, or a closed terminal, about a minute after it is gone. The conversation
+- when you leave the conversation (`/exit` and `Ctrl+C` or `Ctrl+D` twice ask first): `/exit`, `/clear`, `/stop`, or a closed terminal, about a minute after it is gone. The conversation
   says so when you open it again. `/background` keeps the run going;
 - with the daemon. `onlybash -p` waits for its workflows, and stopping it (ctrl+c, TERM) stops them. One that is
   killed outright (KILL) leaves them to run to their end; the limits still hold.

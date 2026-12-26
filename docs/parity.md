@@ -63,7 +63,7 @@ Cards and names such as P19 are explained under
 | `/diff` | same | the panel beside the conversation from 110 columns, else the dialog: files with counts, one turn, three comparison bases, repositories, `ask`. A turn also shows what its commands changed ([The changes](tui.md#the-changes-diff), `internal/tui/diff_side_test.go`) |
 | `/doctor` | yes | `/doctor` checks without a model; `/doctor fix` has the agent repair, with a question for each change; `/doctor prompt-audit [path]` as in Claude Code, and it asks which edits to make. No alias `/checkup` |
 | `/effort` | same | `status`, `auto` and `ultracode` too; ultracode works with every model and does not lift the [limit of subagents at once](agents.md#how-many-at-once) (`internal/tui/effort.go`) |
-| `/exit`, `/quit` | partly | says nothing on the way out: not how to come back to the conversation, and no question while a command still runs in the background (run) |
+| `/exit`, `/quit` | same | asks only for what really stops: a turn, shells and subagents go on in the daemon ([Leaving](tui.md#leaving-a-conversation), `internal/tui/leave.go`) |
 | `/export` | same | also Markdown and `--all`; keeps a file that exists ([Exporting](tui.md#exporting-a-conversation)) |
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
 | `/fewer-permission-prompts` | partly | rules for exactly what ran, in `settings.local.json`, because a repository's own rules allow nothing here ([Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
@@ -484,7 +484,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Key or part | Status | Difference, and proof |
 | --- | --- | --- |
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+L`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Shift+Tab`, `Tab`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` |
-| `Ctrl+D` | partly | one press on an empty prompt leaves; Claude Code asks for a second one within 800 ms (run) |
+| `Ctrl+D` | same | `internal/tui/leave.go` |
 | `Ctrl+R` | partly | one match on one line, `Ctrl+R` for the next older; Claude Code's full screen has a list with a preview (run) |
 | `↑` | partly | takes back the last queued message; Claude Code takes back all of them, one on each line (run) |
 | the mouse | partly | the wheel, the rows of the agent panel and the diff panel; no selecting, no click into the prompt, on an option, on a cut result or on a path; `CLAUDE_CODE_DISABLE_MOUSE` has no counterpart (`internal/tui/agents_panel.go`, run) |

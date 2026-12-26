@@ -349,7 +349,7 @@ note that nothing was run for it.
 | `/sandbox [auto-allow\|regular\|off]` | Run this project's commands in the [command sandbox](configuration.md#command-sandbox), or not |
 | `/copy [n]` | Copy the latest answer (or the nth latest), or one code block or quote of it |
 | `/clear [name]`, `/reset`, `/new` | Start a new conversation with an empty context; the earlier one stays in `/resume` |
-| `/exit`, `/quit` | Exit OnlyBash |
+| `/exit`, `/quit` | Leave; asks first when that stops work ([Leaving](tui.md#leaving-a-conversation)) |
 
 Keyboard shortcuts (shift+tab permission modes, ← agents hub, ctrl+b
 background, ctrl+s stash, `!` shell mode, `@` mentions, …) are listed in

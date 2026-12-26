@@ -139,9 +139,6 @@ type model struct {
 	ending      chan struct{}
 	hooksOf     string
 	exitArmed   time.Time // first ctrl+c on an idle prompt; see exitWindow
-	// detachArmed: the armed ctrl+c detaches an attached session's
-	// running turn instead of exiting an idle prompt.
-	detachArmed bool
 	// viewPermSaved is the main conversation's permission mode while a
 	// hub session (with its own mode) is on screen; see view_permission.go.
 	viewPermSaved core.PermissionMode
@@ -168,7 +165,6 @@ type model struct {
 	err       error
 
 	// Slash command menu state.
-	menuOpen       bool
 	menuSel        int
 	mentionSel     int
 	knownAgents    []agentSummary
@@ -228,6 +224,7 @@ type model struct {
 	// /rewind (PRD-059): the open preview, the prompt it last went back to,
 	// and the session files were last restored in.
 	rewindPanel *rewindSheet
+	leaving     *leaveSheet   // leave.go
 	diff        *diffPanel    // /diff
 	side        *diffSide     // and beside the conversation
 	resumePanel *ResumePicker // PRD-077
@@ -385,6 +382,9 @@ type model struct {
 	noteDebounceArmed bool
 	showHelp          bool
 	mentionOpen       bool
+	menuOpen          bool
+	detachArmed       bool // that ctrl+c detaches from a running turn
+	exitByD           bool // ctrl+d armed the exit, not ctrl+c
 	panelFocus        bool // the agent panel owns ↑/↓/enter/x/esc
 	shellPollArmed    bool
 	bgFocus           bool // ↓ focused the footer's shell count
@@ -988,7 +988,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				// stopped: its turn keeps running in the daemon. Esc
 				// still interrupts it.
 				m.detachArmed = true
-				return m, m.confirmExit()
+				return m, m.confirmExit(false)
 			}
 			if m.running {
 				// ctrl+c stops the turn, on the server as well; queued
@@ -1011,10 +1011,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			} else if m.leaveLimit() {
 				return m, nil
 			}
-			return m, m.confirmExit()
+			return m, m.confirmExit(false)
 		case "ctrl+d":
 			if m.input.Value() == "" {
-				return m, tea.Quit
+				m.detachArmed = false
+				return m, m.confirmExit(true)
 			}
 		case "ctrl+l":
 			return m, tea.ClearScreen // draws it again; /clear starts anew
@@ -3181,7 +3182,7 @@ func (m *model) layout() (string, []footerSpan) {
 			if m.detachArmed {
 				fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to detach (the session keeps running) · esc to interrupt")
 			} else {
-				fs.Hint = m.styles.yellow.Render("ctrl+c again to exit")
+				fs.Hint = m.styles.yellow.Render(m.exitHint())
 			}
 		}
 		title := m.opts.SessionTitle
@@ -3454,7 +3455,8 @@ func Run(ctx context.Context, opts Options) error {
 		return nil // nobody is left to tell
 	}
 	if fm != nil && err == nil && !ended && opts.Quit != nil && !fm.opts.Attached {
-		opts.Quit(Quit{SessionID: fm.sessionID, Named: fm.opts.SessionTitle != "" && !fm.titleAuto, Worktree: fm.opts.InWorktree})
+		opts.Quit(Quit{SessionID: fm.sessionID, Turned: fm.used || fm.startSource == "resume" || fm.startSource == "fork", GoesOn: fm.goesOn(),
+			Named: fm.opts.SessionTitle != "" && !fm.titleAuto, Worktree: fm.opts.InWorktree})
 	}
 	return err
 }
@@ -3795,18 +3797,6 @@ func (m *model) flushNotices() {
 	m.openTool = ""
 	m.history = append(m.history, m.heldNotices...)
 	m.heldNotices = nil
-}
-
-func (m *model) confirmExit() tea.Cmd {
-	if !m.exitArmed.IsZero() && time.Since(m.exitArmed) < exitWindow {
-		if m.detachArmed {
-			m.closeStream() // leave the server task running
-		}
-		return tea.Quit
-	}
-	m.exitArmed = time.Now()
-	armed := m.exitArmed
-	return tea.Tick(exitWindow, func(time.Time) tea.Msg { return exitDisarmMsg{at: armed} })
 }
 
 //go:noinline

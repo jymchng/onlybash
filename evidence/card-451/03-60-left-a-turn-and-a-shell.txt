@@ -1,0 +1,40 @@
+$ ./onlybash --dangerously-skip-permissions --strict-mcp-con
+fig
+"/tmp/ob-451/proj" is a git repository you have not trusted
+yet.
+OnlyBash works with its files and runs git there. A
+repository's own git configuration can start programs.
+
+Yes works here and does not ask again, no starts nothing.
+Do you trust this folder? [y/n]y
+Trusted.
+Goes on in the background: the turn, 1 shell
+Resume this session with: onlybash --dangerously-skip-permis
+sions --strict-mcp-config --resume ses_my45d2qkba58fc94dbb71
+625
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

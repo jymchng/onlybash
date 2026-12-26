@@ -1223,6 +1223,7 @@ var pathEnv = map[string]bool{
 	"HOME": true, "USERPROFILE": true,
 	// Only the person starting OnlyBash turns these questions off (PRD-075).
 	envvar.SkipCriticalRm: true, envvar.SkipMountedRm: true,
+	envvar.ResumeHintCommand: true, // it names what the person typed
 }
 
 // appliedEnv are the variables that came from settings files, leftEnv those

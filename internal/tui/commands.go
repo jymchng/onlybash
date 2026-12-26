@@ -185,7 +185,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/permissions":
 		return m.permissionsCommand(args)
 	case "/quit", "/exit":
-		return tea.Quit
+		return m.leave()
 	default:
 		m.reportUnknownCommand(strings.TrimSpace(name + " " + args))
 		return nil
