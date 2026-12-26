@@ -1,0 +1,40 @@
+OnlyBash v0.8.107-2043-g048ab26b · gpt-6-luna
+/tmp/demo/notes
+
+❯ /code-review
+
+✻ Reviewing the uncommitted changes · 2 files
+
+● Bash(git status --short && sed -n '1,180p' main.go && sed -n '1,140p' internal/store/store.go)
+  ⎿   M internal/store/store.go
+      M main.go
+     // notes keeps short notes: notes add TEXT [#tag…], notes list
+     package main
+
+     import (
+         "fmt"
+         "os"
+         "strconv"
+         "strings"
+
+         "example.com/notes/internal/store"
+     )
+     … +133 lines
+Thought for 9s, ran 1 shell command
+
+● - Important: main.go:71 — recent can panic when fewer notes exist than the requested count. For
+    example, with 3 notes and the default count of 5, the loop eventually indexes notes[-1]; with an
+    empty store it panics immediately. Stop the loop at index 0 or clamp the count to the number of
+    notes.
+  - Important: internal/store/store.go:57 — editing never updates the stored note because n is a
+    copy of each slice element. When an ID matches, the function changes only that copy, then writes
+    the unchanged notes back to disk.
+  - Important: main.go:76 — edit indexes args[1] without checking the argument count. Running edit
+    without an ID panics instead of returning an error.
+
+✻ Brewed for 9s · 19.2k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

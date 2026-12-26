@@ -547,7 +547,12 @@ func toolPreviewN(tool string, data map[string]any, n int) string {
 	}
 	for _, key := range keys {
 		if v, ok := data[key].(string); ok && v != "" {
-			return truncate(previewOneLine(v), n)
+			first := previewOneLine(v)
+			if first != v && tool == "bash" {
+				// "python3 - <<'PY'" alone does not say what the script is for.
+				first += scriptPurpose(data)
+			}
+			return truncate(first, n)
 		}
 	}
 	return ""
@@ -580,6 +585,8 @@ var previewKeys = map[string][]string{
 }
 
 // previewOneLine collapses a multi-line value to its first line.
+//
+//go:noinline
 func previewOneLine(s string) string {
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
 		s = s[:i]

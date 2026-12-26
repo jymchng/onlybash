@@ -1,0 +1,40 @@
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-2049-geb6c4ae8 · gpt-6-luna
+/tmp/demo/ledger
+
+❯ Add ledger remove N, it removes entry N of the list, with a test. Keep the output of ledger list
+  from before your change in /tmp/ob447-list-before so that we can compare. Remember for the future:
+  the accountant calls groceries Haushalt.
+
+● I’ll inspect the CLI and its tests, then preserve the current list output before editing.
+
+● Ran 4 shell commands · 1 failed (ctrl+o to expand)
+  ⎿  Bash
+
+● The existing list is date-sorted and unnumbered, so I’ll make remove N use a 1-based position in
+  that displayed order and add coverage proving the other entries remain.
+
+● Ran 1 shell command, used 1 tool (ctrl+o to expand)
+  ⎿  Auto Memory
+Thought for 43s, ran 5 shell commands, used 1 tool · 1 failed · 4/4 todos
+
+● Implemented ledger remove N as a 1-based position in the date-sorted ledger list output. Added a
+  test verifying the selected entry is removed while the others remain.
+
+  All 4 tests pass, and git diff --check passes. The pre-change list output is saved at
+  /tmp/ob447-list-before (empty because the default ledger had no entries). I also saved the
+  preference that groceries is called “Haushalt.”
+
+✻ Brewed for 43s · 105.5k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

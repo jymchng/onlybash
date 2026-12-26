@@ -254,9 +254,11 @@ The live input box reuses the same glyph.
 tense, elapsed time, and what was done, with a verb per kind of tool call —
 e.g. `Thought for 8s, listed 1 directory, ran 3 shell commands · 1 failed`.
 A shell command whose first real step is `ls`, `find`, `tree` or `fd` counts
-as listing a directory. With no tool calls the line is just `Thought for 8s`.
+as listing a directory. With no tool calls the line is just `Thought for 8s`, and so it is when the row
+right above it already counts all calls of the turn.
 
-**Shell tool rows.** `● Bash(<command>)` clipped to the window with `…`, then
+**Shell tool rows.** `● Bash(<command>)` clipped to the window with `…` (of a command with several lines the first one,
+and what the model says it does: `● Bash(python3 - <<'PY' … · Add the edit tests)`), then
 a `⎿` block with the command's real output: the first stdout line, up to 12
 more (`… +N lines` past that), stderr in red; `(No output)` for silence and
 `Error: Exit code N` for a failure.
@@ -383,7 +385,8 @@ An event stream ending before a terminal task event is a disconnect, not a succe
 
 **Compaction rows.** `✻ Compacting conversation…` and `✻ Conversation
 compacted · N → M tokens` are block openers like the turn summary: at column
-0, never indented under a tool row.
+0, never indented under a tool row. While `/compact` works, the working line says so with its time:
+`✽ Compacting conversation… (24s)`.
 
 **Todo list.** When the agent calls `todo_write`, the checklist is drawn above
 the composer (below the working spinner) and updates in place with one row per item (no redundant `Todos (3/7)` label) — `■` completed (dim), `▸` in progress (accent, showing
@@ -391,7 +394,7 @@ the item's `activeForm`), `□` pending — with `… +N more` past six rows
 (keeping the in-progress item in view). The turn summary line gains
 `· 3/7 todos` when a list exists. The list is working memory, carried into
 the next turn's system prompt and the session's `todo.json`, never part of
-the transcript. With [agent teams](agents.md#agent-teams) on, the list shared
+the transcript, so `todo_write` has no row there. With [agent teams](agents.md#agent-teams) on, the list shared
 with the subagents stands here instead: `▸ 2. Test the parser (explorer-3f9a)`,
 `□ 3. Release · waits for 1, 2`. It stays between turns until all is completed.
 
