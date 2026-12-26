@@ -77,6 +77,9 @@ func (e *EngineImpl) askTool(cfg *Config) tool {
 			if err := validateQuestions(args.Questions); err != nil {
 				return errorResult("%v", err)
 			}
+			if r := cfg.planMissing(args.Questions); r != nil {
+				return *r
+			}
 			for i := range args.Questions {
 				q := &args.Questions[i] // the runtime's own prompts set these
 				q.Action, q.Kind, q.From, q.URL = "", "", "", ""
@@ -88,10 +91,11 @@ func (e *EngineImpl) askTool(cfg *Config) tool {
 			if err != nil {
 				return errorResult("asking the user failed: %v", err)
 			}
+			agreed := cfg.batchAnswered(answers)
 			res := newResult()
 			res.Data["answers"] = answers
 			res.Data["content"] = AnswerText(args.Questions, answers)
-			cfg.Modes.hear(cfg.Judge, "(Answers to the agent's questions; the questions and choices are the agent's words.) "+AnswerText(args.Questions, answers))
+			cfg.Modes.hear(cfg.Judge, "(Answers to the agent's questions; the questions and choices are the agent's words.) "+AnswerText(args.Questions, answers)+agreed)
 			return res
 		},
 	}

@@ -373,6 +373,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		e.failRun(st, errNoPrompt, "failed")
 		return &Result{Elapsed: watch()}, errNoPrompt
 	}
+	cfg.said = tr
+	if state, _ := cfg.batchState(); state == batchPlan {
+		cfg.holdAgents()
+	}
 	if cfg.Watched {
 		cfg.guardShip(reviewGit{ctx: runCtx, cfg: &cfg, dir: ws.Workspace}, &shipTurn{alone: true, noWatch: "nobody typed this turn"})
 	}

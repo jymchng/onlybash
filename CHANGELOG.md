@@ -11,6 +11,21 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.197] - 2026-12-26
+
+### Added
+- **`/ship` takes your change to a pull request on GitHub**: it commits, pushes, opens it, reviews it, fixes what is wrong and looks after it until you merge it, for at most seven days. `/steward` only looks after an open one; `/steward stop` ends that. They start only when you type them and follow your permission rules at each step. Commands that merge, approve or force-push are refused, and `gh` may do only what a pull request needs. A script, or a command on another machine, can still do more, so protect your main branch on GitHub. (card #437)
+
+### Changed
+- A command of several lines says what it is for, `TodoWrite` has no rows of its own beside the list, the summary of a turn does not repeat the row above it, a plan that you answer with changes shows only the changes, and `/compact` shows its time. (card #447)
+- `/code-review` goes through every changed function to its end instead of stopping at its first bug. (card #447)
+
+### Fixed
+- `/rewind` puts the todo list back with the conversation. Before, the agent could report work as done that it had not done. (card #447)
+- Auto mode no longer refuses a command because a word such as "Haushalt" or "pseudo" contains `halt` or `sudo`, nor a commit message about a "graceful shutdown". (card #447)
+- Auto mode's judge reads a learned note before it is saved, and knows when a command creates a new file outside the project. (card #447)
+- Auto mode blocks far more overwrites that nobody asked for. When a command replaces a file that the agent never opened and at least half of its words would be lost, OnlyBash now tells the judge how much is lost and how much of it git does not have. Changes to files that the agent has read are judged as before, so commit before you let auto mode work; `/rewind` brings back most of the rest. (card #446)
+
 ## [0.8.196] - 2026-12-26
 
 ### Added

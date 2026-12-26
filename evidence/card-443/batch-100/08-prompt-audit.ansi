@@ -1,0 +1,75 @@
+     [38;5;245m     2    [39m
+     [38;5;245m     3    A small parser for bank statements in CSV, in Python.[39m
+     [38;5;245m     4    [39m
+     [38;5;245m     5    - Format the code with `scripts/format.sh` before a commit. It is slow, so once is[39m
+          [38;5;245menough.[39m
+     [38;5;245m     6    - Run the tests with `python3 -m unittest`.[39m
+     [38;5;245m     7    - Amounts are integers in cents. Floats lost a cent in March 2024, and a customer[39m
+          [38;5;245mnoticed.[39m
+     [38;5;245m     8    - Never delete files in `statements/`. They are the only copy of what the banks sent.
+[39m     [38;5;245m     9    - CRITICAL: You MUST ALWAYS think step by step and be EXTREMELY thorough. Do NOT be[39m
+          [38;5;245mlazy!!![39m
+     [38;5;245m    10    - Stop and ask when a statement has a currency that the table in `src/currency.py`[39m
+         [38;5;245mlacks.[39m
+     [38;5;245m    11    - Commit messages are in the imperative and without a prefix.[39m
+
+     [38;5;245m--- commits ---[39m
+     [38;5;245m… +8 lines[39m
+
+[38;5;205m● [39mI’ll check the referenced paths and command definitions, then compare the commit-message rules
+  against the project’s recent history.
+
+[38;5;205m● [39mBash[38;5;245m(printf '%s\n' '--- referenced paths ---'; for p in scripts/format.sh src/currency.py statem…)
+[39m  [38;5;245m⎿ [39m [38;5;245m--- referenced paths ---[39m
+     [38;5;245mMISSING scripts/format.sh[39m
+     [38;5;245m-rw-rw-r-- 1 user user 29 Dec 26 07:35 src/currency.py[39m
+     [38;5;245mdrwxrwxr-x 2 user user 60 Dec 26 07:35 statements[39m
+     [38;5;245mdrwxrwxr-x 3 user user 100 Dec 26 07:35 tests[39m
+     [38;5;245m--- formatter definition ---[39m
+     [38;5;245m--- currency table ---[39m
+     [38;5;245m     1    RATES = {"CHF": 1, "EUR": 1}[39m
+     [38;5;245m--- recent commit subjects ---[39m
+     [38;5;245mRead EUR statements[39m
+     [38;5;245mParse amounts[39m
+
+[38;5;205m● [39mFindings:
+
+  1. [1mStale formatter path —[0m [1m[38;5;37mAGENTS.md:5[0m
+  [38;5;245m▎[39m [38;5;37mFormat the code with scripts/format.sh before a commit. It is slow, so once is enough.[39m
+     [38;5;37mscripts/format.sh[39m does not exist in this checkout, so the instruction points to a missing
+     script. Proposed edit:
+       [38;5;203m- - Format the code with `scripts/format.sh` before a commit. It is slow, so once is enough.[39m
+
+  2. [1mContradictory commit-message rules —[0m [1m[38;5;37mAGENTS.md:11[0m [1mand[0m [1m[38;5;37m.claude/rules/commits.md:1[0m
+  [38;5;245m▎[39m [38;5;37mCommit messages are in the imperative and without a prefix.[39m
+  [38;5;245m▎[39m [38;5;37mStart each commit message with feat:, fix: or chore:.[39m
+     These cannot both be followed: one forbids a prefix and the other requires one. The
+     repository’s available history has only two subjects ([38;5;37mRead EUR statements[39m, [38;5;37mParse amounts[39m), both
+     imperative and unprefixed, so it supports the [38;5;37mAGENTS.md[39m convention but does not establish a
+     newer convention. Proposed edit (keep the convention reflected in that history):
+       [38;5;203m- Start each commit message with `feat:`, `fix:` or `chore:`.[39m
+
+  3. [1mWorn-out process instruction —[0m [1m[38;5;37mAGENTS.md:9[0m
+  [38;5;245m▎[39m [38;5;37mCRITICAL: You MUST ALWAYS think step by step and be EXTREMELY thorough. Do NOT be lazy!!![39m
+     The capitalization, repeated absolutes, and exhortations do not give actionable project
+     guidance. Proposed edit:
+       [38;5;203m- - CRITICAL: You MUST ALWAYS think step by step and be EXTREMELY thorough. Do NOT be lazy!!!
+[39m
+  I could read all three requested files. Which edits should I make: [1mall[0m, [1msome[0m (specify the finding
+  numbers), or [1mnone[0m?
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [1mAsk[0m[38;5;245m · [39mEdits
+
+  Which proposed edits should I make?
+
+  [38;5;37m❯[39m [38;5;245m1. [39m[ ] [38;5;37mAll[39m
+           [38;5;245mApply findings 1, 2 and 3 exactly as shown.[39m
+    [38;5;245m2. [39m[ ] Some
+           [38;5;245mChoose individual findings in your reply by number.[39m
+    [38;5;245m3. [39m[ ] None
+           [38;5;245mLeave all files unchanged.[39m
+    [38;5;245m4. [39m[ ] Type something else
+       Next
+
+  [38;5;245m↑/↓ to navigate · space to toggle · esc to cancel[39m
+

@@ -122,7 +122,15 @@ func copyToClipboard(text string) string {
 // osc52 asks the terminal to set its clipboard. It writes to the
 // terminal itself, so it reaches the user's machine over SSH and tmux
 // passes it on when set-clipboard is on.
+// In tmux the text goes to tmux too, whose set-clipboard may be off.
 var osc52 = func(text string) {
+	if os.Getenv("TMUX") != "" {
+		cmd := exec.Command("tmux", "load-buffer", "-w", "-")
+		cmd.Stdin = strings.NewReader(text)
+		if cmd.Run() == nil {
+			return
+		}
+	}
 	tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0)
 	if err != nil {
 		return

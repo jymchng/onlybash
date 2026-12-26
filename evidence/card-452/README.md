@@ -12,3 +12,7 @@ tmux had as the title of the pane at each step. The folder is shortened to `/wor
    and one with `plain-1` (first words, no request).
 
 The stand-in counted two requests for a title, one for each new conversation with the Claude model.
+
+The CLI inventory (`cmd/onlybash/testdata/inventory.golden`) gains one setting,
+`terminalTitleFromRename`: the Claude Code key this card adds, so that only a `/rename` name
+becomes the title of the terminal.

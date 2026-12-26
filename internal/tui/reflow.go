@@ -29,6 +29,13 @@ const (
 	// previewCells is the most a history entry keeps of a preview or of a
 	// line of output.
 	previewCells = 400
+	// joinBit in a width asks for a mark where a wrapped row's text starts,
+	// for a selection: gapJoin when it broke at a space, else cutJoin.
+	joinBit   = 1 << 30
+	gapJoin   = '\x1c'
+	cutJoin   = '\x1d'
+	codeEdge  = '\x1a' // where the text of a line of code starts
+	joinMarks = "\x1a\x1c\x1d"
 )
 
 // clipLine marks a rendered line as a one-line preview.
@@ -50,7 +57,7 @@ func textWidth(text string) int {
 // layoutText breaks text's lines at width, at spaces where it can. The rows
 // of a line hang under its text, past a row marker. What fits stays as it is.
 func layoutText(text string, width int) string {
-	if width <= 0 || !strings.ContainsAny(text, clipMark+sideMark+mdMark) && textWidth(text) <= width {
+	if width <= 0 || !strings.ContainsAny(text, clipMark+sideMark+mdMark) && textWidth(text) <= width&^joinBit {
 		return text
 	}
 	lines := strings.Split(text, "\n")
@@ -64,7 +71,7 @@ func layoutText(text string, width int) string {
 			continue
 		}
 		if rest, ok := strings.CutPrefix(line, clipMark); ok {
-			out = append(out, clipTo(rest, width))
+			out = append(out, clipTo(rest, width&^joinBit))
 			continue
 		}
 		if strings.Contains(line, sideMark) {
@@ -72,7 +79,7 @@ func layoutText(text string, width int) string {
 			for n < len(lines) && strings.Contains(lines[n], sideMark) {
 				n++
 			}
-			out = appendBeside(out, lines[i:n], width)
+			out = appendBeside(out, lines[i:n], width&^joinBit)
 			i = n - 1
 			continue
 		}
@@ -171,6 +178,8 @@ func hangOf(line string, width int) int {
 // appendFolded appends line's rows to dst. Colours go on across rows, each
 // of which starts and ends with its own.
 func appendFolded(dst []string, line string, width int) []string {
+	joins := width&joinBit != 0
+	width &^= joinBit
 	if len(line) <= width || ansi.StringWidth(line) <= width {
 		return append(dst, line)
 	}
@@ -194,9 +203,12 @@ func appendFolded(dst []string, line string, width int) []string {
 		}
 		dst = append(dst, text)
 	}
-	start := func(style, text string, w int) {
+	start := func(style, text string, w int, join string) {
 		row.Reset()
 		row.WriteString(strings.Repeat(" ", hang))
+		if joins {
+			row.WriteString(join)
+		}
 		row.WriteString(style)
 		row.WriteString(text)
 		cells, full, inGap, gap = hang+w, false, false, 0
@@ -241,16 +253,16 @@ func appendFolded(dst []string, line string, width int) []string {
 			continue
 		}
 		if full {
-			start(style, "", 0)
+			start(style, "", 0, string(gapJoin))
 		} else if cells+w > width && cells > hang {
 			if gap > 0 {
 				text := row.String()
 				end(text[:gap], before)
-				start(after, text[gapEnd:], cells-wide)
+				start(after, text[gapEnd:], cells-wide, string(gapJoin))
 			}
 			if cells+w > width && cells > hang {
 				end(row.String(), style)
-				start(style, "", 0)
+				start(style, "", 0, string(cutJoin))
 			}
 		}
 		inGap = false
@@ -314,7 +326,7 @@ func appendBand(dst, lines []string, style string, width int) []string {
 	for _, r := range rows {
 		w = max(w, ansi.StringWidth(r)+1)
 	}
-	w = min(w, width)
+	w = min(w, width&^joinBit)
 	for i, r := range rows {
 		pad := strings.Repeat(" ", max(0, w-ansi.StringWidth(r)))
 		if i == 0 {
@@ -328,7 +340,7 @@ func appendBand(dst, lines []string, style string, width int) []string {
 
 // userTurn is a prompt laid out for the window, for what is not history.
 func (m *model) userTurn(text string) string {
-	return layoutText(RenderUserTurn(&m.opts, wrapPrompt(text, flowWidth)), m.contentWidth())
+	return layoutText(RenderUserTurn(&m.opts, wrapPrompt(text, flowWidth)), m.flowCells())
 }
 
 // reflowMsg lays out the next piece of a conversation after a resize.

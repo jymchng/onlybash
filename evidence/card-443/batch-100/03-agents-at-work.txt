@@ -1,0 +1,60 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-2056-gf1e72b02-dirty · gpt-6-luna
+/tmp/ob443r/proj
+
+❯ /batch in every module of shop/ raise ShopError with the message instead of printing it and
+  returning None, and adapt the tests. Open a pull request for each part
+
+● Listed 1 directory, ran 2 shell commands (ctrl+o to expand)
+  ⎿  Bash(for f in tests/test_*.py README.md; do printf '\n===== %s =====\n' "$f"; cat -n "$f"; do…)
+
+● notes.txt is uncommitted (?? notes.txt); none of these parts needs it, and no part will touch it.
+  I inspected all six shop modules and their paired tests. Each module currently prints an error and
+  returns None; shop/errors.py already defines ShopError(ValueError). Tests use unittest, run with
+  python3 -m unittest, and the ordinary successful behavior is exercised by each test’s test_good.
+  The six module/test pairs are independent and touch no overlapping files. A remote and gh are
+  present, though each agent will report if push or PR creation does not work.
+
+  1. Address validation — shop/address.py, tests/test_address.py: raise ShopError with the current
+     message instead of printing and returning None; assert the exception and message.
+  2. Cart validation — shop/cart.py, tests/test_cart.py: same change for invalid count.
+  3. Coupon validation — shop/coupon.py, tests/test_coupon.py: same change for invalid percentage.
+  4. Invoice validation — shop/invoice.py, tests/test_invoice.py: same change for invalid serial.
+  5. Price validation — shop/price.py, tests/test_price.py: same change for negative prices.
+  6. Stock validation — shop/stock.py, tests/test_stock.py: same change for insufficient stock.
+
+  Each part will be checked with its relevant unittest module and, where possible, the full python3
+  -m unittest suite. Successful behavior remains covered by the existing good-case tests. Scope
+  excludes shop/errors.py, notes.txt, and unrelated behavior. Each agent will commit on its worktree
+  branch, push, and open a PR if those steps succeed; otherwise it will report the branch/worktree
+  and reason. Ctrl+X Ctrl+K stops all agents at once.
+
+  Should I start?
+
+● Answered OnlyBash's questions:
+  ⎿  · Should I start the six independent worktree agents with this plan? → Start
+
+● Agent(Address validation)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+
+● Agent(Cart validation)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+
+● Agent(Coupon validation)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+
+* Orbiting… (59s · ↓ 441 tokens)
+  ⎿  Tip: Ask for a plan first in guided mode to steer smaller models
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← for agents · ↓ to manage
+  ● main
+  ◯ address  Bash(cat > shop/address.py <<'EOF')                                                20s
+  ◯ cart  Bash(cat shop/errors.py && find . -maxdepth 2 -type f | sort | he…)                   12s
+  ◯ coupon  TodoWrite                                                                            3s
+

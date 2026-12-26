@@ -343,7 +343,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		}
 		d.giveBack(ctx, childTask, child)
 		if wt != nil {
-			_ = wt.finish(ctx) // removed when untouched; kept otherwise
+			return "", wt.keep(ctx, ctx.Err())
 		}
 		return "", ctx.Err()
 	case out := <-done:
@@ -353,7 +353,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		if out.err != nil {
 			d.giveBack(ctx, childTask, child)
 			if wt != nil {
-				_ = wt.finish(ctx)
+				return "", wt.keep(ctx, out.err)
 			}
 			return "", out.err
 		}
@@ -362,10 +362,14 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		// Surface the persisted error rather than handing the parent an empty
 		// answer.
 		if stored, serr := d.exec.srv.Store.GetTask(ctx, childTask.ID); serr == nil && stored.State == core.TaskFailed {
+			err := errs.Errorf("child task %s failed", childTask.ID)
 			if stored.Error != "" {
-				return "", errs.Errorf("child task %s failed: %s", childTask.ID, stored.Error)
+				err = errs.Errorf("%w: %s", err, stored.Error)
 			}
-			return "", errs.Errorf("child task %s failed", childTask.ID)
+			if wt != nil {
+				err = wt.keep(ctx, err)
+			}
+			return "", err
 		}
 		if wt != nil {
 			if note := wt.finish(ctx); note != "" && opts.Schema == "" {

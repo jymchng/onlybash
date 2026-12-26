@@ -35,6 +35,13 @@ const (
 	ScreenReaderQuiet = "ONLYBASH_AX_STARTUP_QUIET_MS"
 )
 
+// DisableMouse leaves the mouse to the terminal; DisableMouseClicks takes only
+// the wheel.
+const (
+	DisableMouse       = "ONLYBASH_DISABLE_MOUSE"
+	DisableMouseClicks = "ONLYBASH_DISABLE_MOUSE_CLICKS"
+)
+
 // DisableCron turns /loop and reminders off.
 const DisableCron = "ONLYBASH_DISABLE_CRON"
 
@@ -117,6 +124,8 @@ var Vars = []Var{
 	{"ONLYBASH_MAX_RETRIES", "CLAUDE_CODE_MAX_RETRIES", "retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4)"},
 	{DisableTerminalTitle, DisableTerminalTitleCC, "set to 1 to leave the title of the terminal alone; conversations get no [title](tui.md#titles) then, and no request is sent for one"},
 	{TitleModel, "", "full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings)"},
+	{DisableMouse, "CLAUDE_CODE_DISABLE_MOUSE", "`1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll"},
+	{DisableMouseClicks, "CLAUDE_CODE_DISABLE_MOUSE_CLICKS", "`1` takes only the mouse wheel: no clicks and no selecting"},
 	{DisableShip, "CLAUDE_CODE_DISABLE_SHIP", "set to 1 to turn off /ship and /steward; a watch that runs ends"},
 	{DisableCron, "CLAUDE_CODE_DISABLE_CRON", "set to 1 to turn off /loop and the tool reminder; reminders that are set do not come"},
 	{"ONLYBASH_DISABLE_GOAL_FLOW", "", "set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable)"},

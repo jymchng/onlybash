@@ -116,6 +116,7 @@ func (m *model) configRows() ([]configRow, error) {
 	rows.onOff("terminalProgressBarEnabled", "Terminal progress bar", s.TerminalProgressBarEnabled, true, true)
 	rows.onOff("showTurnDuration", "Show turn duration", s.ShowTurnDuration, true, true)
 	rows.onOff("respectGitignore", "Respect .gitignore in file picker", s.RespectGitignore, true, true)
+	rows.onOff("copyOnSelect", "Copy on select", s.CopyOnSelect, true, true)
 	rows.onOff("copyFullResponse", "Skip the /copy picker", s.CopyFullResponse, false, true)
 	rows.onOff("promptCaching", "Prompt caching", s.PromptCaching, true, false)
 	rows.add("promptCacheTTL", "Prompt cache TTL", shownOr(s.PromptCacheTTL, "5m"), "", []string{"5m", "1h"}, false)
