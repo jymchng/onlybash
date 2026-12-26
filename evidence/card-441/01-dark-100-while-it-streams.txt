@@ -1,0 +1,50 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-2003-gd75a93e0-dirty · standin-1
+/tmp/demo/proj
+
+❯ show code
+
+● Here is the fix in Go, and what calls it:
+
+    // Parse reads a line. It's fast.
+    func Parse(s string) (int, error) {
+        /* an empty line
+           is not an error */
+        if s == "" {
+            return 0x1F, nil
+        }
+        return len(s) + 42, errors.New("too long: a line that does not fit in a narrow window")
+    }
+
+    def load(path: str) -> dict:
+        """Read the fil
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✻ Simmering… (3s · ↓ 88 tokens)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · esc to interrupt · ← for agents
+

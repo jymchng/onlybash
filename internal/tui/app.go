@@ -460,6 +460,8 @@ func (m *model) setUp(o *Options) {
 	m.turn = -1
 	m.aside = &asides{recapped: -1}
 	m.side = &diffSide{}
+	off := o.screen().SyntaxHighlightingDisabled
+	codeOff.Store(off != nil && *off)
 	m.reconnectRow = -1
 	m.agentNames = map[string]string{}
 	m.stopRequested = map[string]bool{}
