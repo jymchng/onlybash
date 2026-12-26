@@ -1,0 +1,30 @@
+  Line 65 of a long answer.
+  Line 66 of a long answer.
+  Line 67 of a long answer.
+  Line 68 of a long answer.
+  Line 69 of a long answer.
+  Line 70 of a long answer.
+  Line 71 of a long answer.
+  Line 72 of a long answer.
+  Line 73 of a long answer.
+  Line 74 of a long answer.
+  Line 75 of a long answer.
+  Line 76 of a long answer.
+  Line 77 of a long answer.
+  Line 78 of a long answer.
+  Line 79 of a long answer.
+
+✻ Noodled for 0s · 120 tokens
+
+❯ /rewind
+  ⎿  Choose a prompt with /rewind <n>: go back to before it, with or without the files, or have the
+     messages from it on, or before it, summarized:
+      1. run: touch a.txt && sleep 6 · 1 file +0 -0
+      2. also add 2 tests
+      3. run: touch b.txt · 1 file +0 -0
+      4. long
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
