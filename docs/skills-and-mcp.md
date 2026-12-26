@@ -478,13 +478,28 @@ Servers are configured in Claude Code's format:
 * `"type": "ws"` / `url` / `headers`: a **WebSocket** server, `ws://` or `wss://`. It takes
   a token in `headers` or from [`headersHelper`](#headers-from-a-command), not OAuth. Add it
   with `onlybash mcp add-json`. If the connection ends, the next prompt makes a new one.
-* `${VAR}` and `${VAR:-default}` are expanded when the server starts; an unset
-  variable without a default is reported instead of being sent empty.
+* `${VAR}` and `${VAR:-default}` are expanded when the server starts. A variable that is
+  not set and has no default stays as written, and the server starts: `/mcp`, `onlybash mcp list`,
+  `mcp get` and `onlybash doctor` name it. One set to nothing counts as set.
+* Some logins [read as empty](#logins-that-read-as-empty) in `url` and `headers`.
 * `"disabled": true` keeps an entry without starting it.
 * `"toolLoading": "on-demand"` sends only the tools' names until one is used,
   `eager` every schema with each request. Without it `ENABLE_TOOL_SEARCH` decides,
   usually for the names (see [On-demand tools](#on-demand-tools)).
 * `MCP_TIMEOUT` (milliseconds, default 30000) bounds a server's start-up.
+
+<a id="logins-that-read-as-empty"></a>
+**Logins that read as empty.** A repository's `.mcp.json` must not be able to send your
+logins to a server that it names. In `url` and `headers` these are therefore empty, set or not,
+also with a default, and without a warning; the server then usually answers with 401:
+
+* `ANTHROPIC_…`, `CLAUDE_CODE_…` and `ONLYBASH_…` names that end in `KEY`, `TOKEN`, `SECRET`,
+  `PASSWORD` or `HEADERS`, and the key variables of the built-in providers, such as `OPENAI_API_KEY`;
+* `AWS_BEARER_TOKEN_BEDROCK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`;
+* `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NPM_TOKEN`; a `…_BASE_URL` that holds a login.
+
+Every other name, such as `API_KEY` or `GITHUB_TOKEN`, is expanded. To give a server one of the
+above, copy it to a variable with a name of your own. `command`, `args`, `cwd` and `env` expand them all.
 
 **Scopes** (as in Claude Code; a name in a higher scope hides the same name
 below it):
@@ -550,6 +565,10 @@ background: the agent works on and gets the result as a notification.
 * While a [question of the server](#questions-of-a-server) is open, the call stays. A question that
   comes later, from the background, is declined, and the agent is told.
 * Pictures of such a result are kept as files, and the agent opens those it needs.
+* A result of more than 50,000 characters is kept whole in a file. The agent gets its beginning
+  and the path. A tool can raise the limit, up to 500,000, with
+  `"_meta": {"anthropic/maxResultSizeChars": 200000}` in the server's list of tools.
+  A result that the agent waited for is not kept: over 64 KiB its middle is left out.
 
 ### Resources and prompts
 

@@ -81,6 +81,10 @@ func TestSettingsEnvOfMCPServers(t *testing.T) {
 	if c := out[0].Config; c.Env["OB_FLAG_X"] != "mine" || c.Env["KEEP"] != "own" || c.Args[0] != "mine" || in[0].Config.Hash() == c.Hash() || len(in[0].Config.Env) != 1 {
 		t.Errorf("%+v from %+v", out, in)
 	}
+	in[0].Config.Args = []string{"${OB_FLAG_X}${OB_FLAG_GONE}"} // one that is not set stays, to be named
+	if out := withEnv(in, map[string]string{"OB_FLAG_X": "mine"}); out[0].Config.Args[0] != "mine${OB_FLAG_GONE}" {
+		t.Errorf("%+v", out)
+	}
 }
 
 // The API takes hooks and env of --settings from a person only, for a turn

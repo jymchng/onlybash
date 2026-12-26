@@ -11,4 +11,4 @@ screen, `.ansi` the same with colours (`cat` it).
 | 03 | `/skill-doctor` | the two uses are counted, the unused skill is first |
 | 04 | the same at 60 columns | |
 | 05 | `Enter` on `pdf-tools`, 60 columns | `/skills` opens on that skill |
-| 06 | `onlybash -p /skill-doctor`, then `onlybash -p "/write-tests /fix-issue 123"` | the report as text; with `-p` only the first skill loads. The line break before `"user-invocable-only"` was put in after this run |
+| 06 | `onlybash -p /skill-doctor`, then `onlybash -p "/write-tests /fix-issue 123"` | the report as text; with `-p` only the first skill loads |

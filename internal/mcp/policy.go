@@ -93,8 +93,8 @@ func (p *Policy) names(r *Rule, e *Entry, cfg *ServerConfig, allows bool) bool {
 	case r.Name != "":
 		return r.Name == e.Name
 	case len(r.Command) > 0 && !remote:
-		want, err := ServerConfig{Command: r.Command[0], Args: r.Command[1:]}.Expanded(p.Lookup)
-		return err == nil && want.Command == cfg.Command && slices.Equal(want.Args, cfg.Args) || !allows && r.Command[0] == cfg.Command && slices.Equal(r.Command[1:], cfg.Args)
+		want, _ := ServerConfig{Command: r.Command[0], Args: r.Command[1:]}.Expanded(p.Lookup)
+		return want.Command == cfg.Command && slices.Equal(want.Args, cfg.Args) || !allows && r.Command[0] == cfg.Command && slices.Equal(r.Command[1:], cfg.Args)
 	case r.URL != "" && remote:
 		return matchURL(r.URL, cfg.URL, allows)
 	}

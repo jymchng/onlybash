@@ -15,6 +15,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -24,6 +25,10 @@ import (
 const (
 	mcpBackgroundAfter = 2 * time.Minute
 	mcpBackgroundKey   = "ONLYBASH_MCP_AUTO_BACKGROUND_MS"
+
+	// A longer result is in a file, and the model hears where and its beginning.
+	maxNoticeResult = 50_000
+	longResultStart = 2000
 )
 
 // externalCall is one call of an external tool. What it brought is there to
@@ -42,9 +47,10 @@ type externalCall struct {
 	err      error
 	pictures [][]byte
 
-	dir    string // where a call in the background leaves its pictures
-	budget int
-	notice string // what the model hears of a call in the background
+	dir    string                   // where a call in the background leaves its pictures
+	budget int                      // characters of a result that the model hears
+	notice string                   // what the model hears of a call in the background
+	long   func(path string) string // the same of a long result, which is in that file
 }
 
 func (c *externalCall) run(ctx context.Context, cfg *Config, raw json.RawMessage) {
@@ -109,7 +115,10 @@ func (e *EngineImpl) callExternal(ctx context.Context, cfg *Config, ws *Workspac
 		}
 		break
 	}
-	c.dir, c.budget = toolOutputDir(ws), e.toolOutputBudget(cfg)
+	c.dir, c.budget = toolOutputDir(ws), x.MaxResult
+	if c.budget == 0 {
+		c.budget = min(maxNoticeResult, e.toolOutputBudget(cfg))
+	}
 	id := toolCallIDFrom(ctx)
 	sh := cfg.Shells.startWatched(cfg.Session.ID, cfg.Task.ID, id, x.Server+" - "+x.Tool, c,
 		sandbox.ExecRequest{Command: x.Schema.Name + " " + string(raw)}, true, nil, c.dir, c.budget)
@@ -143,19 +152,25 @@ func (c *externalCall) Exec(ctx context.Context, req sandbox.ExecRequest) (*sand
 	if c.err != nil || c.isError {
 		res.ExitCode, head = 1, "It failed:"
 	}
+	more := ""
 	for i, data := range c.pictures[:min(len(c.pictures), maxSentImages)] {
-		text += "\n" + c.leavePicture(i, data)
+		more += "\n" + c.leavePicture(i, data)
 	}
 	c.pictures = nil
 	if c.asker.said != "" {
-		text += "\n" + c.asker.said
+		more += "\n" + c.asker.said
 	}
-	_, _ = req.Output.Write([]byte(text))
-	short, omitted := truncateOutput(text, c.budget, "result")
-	if omitted > 0 {
+	_, _ = req.Output.Write([]byte(text + more))
+	short := text
+	if n := utf8.RuneCountInString(text); n > c.budget {
+		start := truncateBytes(text, longResultStart) + "\n..." + more
+		c.long = func(path string) string {
+			return fmt.Sprintf("%s\nAll %d characters are in %s; read it with offset/limit or search it. It begins:\n%s", head, n, path, start)
+		}
+		short, _ = truncateOutput(text, c.budget, "result")
 		short += "\n(shell_output reads more of it)"
 	}
-	c.notice = head + "\n" + short
+	c.notice = head + "\n" + short + more
 	c.text = ""
 	return res, nil
 }
@@ -188,5 +203,9 @@ func callNotice(s *ShellInfo, c *externalCall) string {
 	if s.State == ShellKilled || c.notice == "" {
 		return fmt.Sprintf("MCP call %q (%s) was stopped by the user. The server may still finish the work.", s.Title(), s.ID)
 	}
-	return fmt.Sprintf("MCP call %q (%s) ended. %s", s.Title(), s.ID, c.notice)
+	said := c.notice
+	if c.long != nil && s.OutputPath != "" {
+		said = c.long(filepath.ToSlash(s.OutputPath))
+	}
+	return fmt.Sprintf("MCP call %q (%s) ended. %s", s.Title(), s.ID, said)
 }
