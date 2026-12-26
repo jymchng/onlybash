@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/disk"
-	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -94,38 +93,13 @@ func saveTodos(path string, todos []TodoItem) error {
 		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return errs.Errorf("create todo dir: %w", err)
+		return err
 	}
-	payload, err := json.MarshalIndent(todos, "", "  ")
+	payload, err := json.Marshal(todos)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".todo-*.tmp")
-	if err != nil {
-		return errs.Errorf("create todo temp file: %w", err)
-	}
-	tmpName := tmp.Name()
-	cleanup := func() {
-		_ = tmp.Close()
-		_ = os.Remove(tmpName)
-	}
-	if _, err := tmp.Write(payload); err != nil {
-		cleanup()
-		return errs.Errorf("write todo: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		cleanup()
-		return errs.Errorf("close todo: %w", err)
-	}
-	if err := os.Chmod(tmpName, 0o600); err != nil {
-		_ = os.Remove(tmpName)
-		return errs.Errorf("chmod todo: %w", err)
-	}
-	if err := disk.Rename(tmpName, path); err != nil {
-		_ = os.Remove(tmpName)
-		return errs.Errorf("rename todo: %w", err)
-	}
-	return nil
+	return disk.Replace(path, payload, 0o600)
 }
 
 // loadTodos reads a saved list, tolerating a missing or damaged file (an
