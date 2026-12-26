@@ -525,7 +525,7 @@ func (m *model) sideChanges(p *sidePage) {
 			case len(f.lines) == 0:
 				p.say(m.styles.dim.Render(f.noText()))
 			default:
-				p.say(m.diffLine(f.lines[at-1]))
+				p.say(m.diffLine(f, at-1))
 			}
 		}
 		skip = max(0, skip-n)

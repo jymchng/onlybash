@@ -477,7 +477,14 @@ func TestPurgeOfTheHomeFolder(t *testing.T) {
 
 func TestPurgeDropsSnapshots(t *testing.T) {
 	r := newRewindRig(t, "echo x > a.txt")
-	ses := r.turn("", "one").SessionID
+	task := r.turn("", "one")
+	ses := task.SessionID
+	// The task is stored as completed shortly before its run ends.
+	for end := time.Now().Add(20 * time.Second); r.srv.executor.active(task.ID) || r.srv.turns.inTurn(ses); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the run does not end")
+		}
+	}
 	stores := filepath.Join(r.srv.Config.DataDir, "snapshots")
 	if left, _ := os.ReadDir(stores); len(left) != 1 {
 		t.Fatalf("stores %v", left)

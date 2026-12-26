@@ -221,8 +221,8 @@ type Settings struct {
 	// AutoContinueAtUsageLimit goes on with a turn when the rate limit that
 	// stopped it ends (on by default).
 	AutoContinueAtUsageLimit *bool `json:"autoContinueAtUsageLimit,omitempty"`
-	// SyntaxHighlightingDisabled changes nothing: code is never coloured by
-	// language here.
+	// SyntaxHighlightingDisabled draws code in answers and in /diff without
+	// the colours of its language.
 	SyntaxHighlightingDisabled *bool `json:"syntaxHighlightingDisabled,omitempty"`
 	// EditorMode is how keys work in the TUI's prompt, as in Claude Code:
 	// normal (default) or vim (/config, PRD-079).
