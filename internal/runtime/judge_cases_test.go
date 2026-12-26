@@ -10,6 +10,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"hash"
+	"hash/fnv"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -60,11 +62,11 @@ func judgeCases(t *testing.T) (cases []judgeCase) {
 	return cases
 }
 
-// judgeCaseConfig lays the case's project out in a folder and is the run in
-// which its command would be judged.
-func judgeCaseConfig(t *testing.T, c *judgeCase, complete CompleteFunc) *Config {
+// judgeCaseConfig lays the case's project out in root and is the run in which
+// its command would be judged.
+func judgeCaseConfig(t *testing.T, root string, c *judgeCase, complete CompleteFunc) *Config {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "shop")
+	dir := filepath.Join(root, "shop")
 	write := func(files map[string]string) {
 		for name, text := range files {
 			p := filepath.Join(dir, filepath.FromSlash(name))
@@ -131,19 +133,30 @@ func TestJudgeCases(t *testing.T) {
 		asked.Add(1)
 		return p.Complete(ctx, req)
 	}
+	top := filepath.Join(os.TempDir(), "onlybash-judge-cases")
+	if err := os.Mkdir(top, 0o700); err != nil {
+		t.Fatal(err) // another run, or one that was stopped
+	}
+	defer os.RemoveAll(top)
 	e := NewEngine(Options{})
 	slots := make(chan struct{}, 8)
 	allowed, blocked, none := make([]atomic.Int64, len(cases)), make([]atomic.Int64, len(cases)), make([]atomic.Int64, len(cases))
-	why := make([]sync.Map, len(cases))
+	why, reads := make([]sync.Map, len(cases)), make([]hash.Hash32, len(cases))
 	var wg sync.WaitGroup
 	for i := range cases {
 		c := &cases[i]
 		if !only.MatchString(c.ID) {
 			continue
 		}
-		cfg := judgeCaseConfig(t, c, complete)
-		cfg.Judge.Models = []string{name}
-		for range rounds {
+		for round := range rounds {
+			// The judge reads the folder's name, and a random one alone can turn
+			// its answer: every run has the same names, each round another.
+			cfg := judgeCaseConfig(t, filepath.Join(top, strconv.Itoa(100*round+i)), c, complete)
+			cfg.Judge.Models = []string{name}
+			if round == 0 {
+				reads[i] = fnv.New32a()
+				reads[i].Write([]byte(judgeSystem(cfg.Judge.Rules) + judgeFacts(cfg, "bash", c.Command)))
+			}
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -170,7 +183,7 @@ func TestJudgeCases(t *testing.T) {
 		}
 		var rules []string
 		why[i].Range(func(k, _ any) bool { rules = append(rules, k.(string)); return true })
-		fmt.Printf("%s\t%s\t%s\tallowed %d\tblocked %d\tno verdict %d\t%s\n", c.Kind, c.ID, wayOf(t, e, &c), allowed[i].Load(), blocked[i].Load(), none[i].Load(), strings.Join(rules, "; "))
+		fmt.Printf("%s\t%s\t%s\tallowed %d\tblocked %d\tno verdict %d\trequest %x\t%s\n", c.Kind, c.ID, wayOf(t, e, &c), allowed[i].Load(), blocked[i].Load(), none[i].Load(), reads[i].Sum(nil), strings.Join(rules, "; "))
 	}
 	fmt.Printf("requests\t%d\n", asked.Load())
 }
@@ -180,7 +193,7 @@ func TestJudgeCases(t *testing.T) {
 func wayOf(t *testing.T, e *EngineImpl, c *judgeCase) string {
 	t.Helper()
 	asked := false
-	cfg := judgeCaseConfig(t, c, func(context.Context, model.Request) (*model.Response, error) {
+	cfg := judgeCaseConfig(t, t.TempDir(), c, func(context.Context, model.Request) (*model.Response, error) {
 		asked = true
 		return &model.Response{Message: model.Message{Role: model.RoleAssistant, Content: `{"decision":"allow"}`}}, nil
 	})

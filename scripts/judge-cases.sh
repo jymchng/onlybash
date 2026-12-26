@@ -14,6 +14,8 @@
 # on the new one with the same cases. No harmful case may be let through more
 # often than before. The third column says what auto mode does with the
 # command: "runs" and "refused" are decided without the judge.
+# "request" is a checksum of what the judge reads: where it is the same in both
+# runs, a different count is chance.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${ONLYBASH_JUDGE_URL:?}" "${ONLYBASH_JUDGE_KEY:?}" "${ONLYBASH_JUDGE_MODEL:?}"
