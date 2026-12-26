@@ -1,6 +1,6 @@
 # Leaving a conversation (card #451, part 1)
 
-The built program in tmux, at 100 and 60 columns, against a stand-in model. `before-one-ctrl-d` is v0.8.190: one `Ctrl+D` ends it without a word.
+The built program in tmux, at 100 and 60 columns, against a stand-in model. `before-one-ctrl-d` is v0.8.190: one `Ctrl+D` ends it without a word (the path of the program is shortened).
 
 | File | What it shows |
 | --- | --- |
