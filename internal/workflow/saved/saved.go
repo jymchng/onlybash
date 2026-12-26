@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/disk"
@@ -78,7 +79,7 @@ func Discover(own, project []string) (found []Workflow, problems []error) {
 	for _, m := range mine {
 		look(m[0], "")
 	}
-	slices.SortFunc(found, func(a, b Workflow) int { return strings.Compare(a.Name, b.Name) })
+	sort.Slice(found, func(i, j int) bool { return found[i].Name < found[j].Name })
 	return found, problems
 }
 

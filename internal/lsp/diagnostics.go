@@ -1,7 +1,6 @@
 package lsp
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -9,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -216,7 +216,7 @@ func (w *Watch) ask(ctx context.Context, srv *Server, paths []string) (*conn, ma
 // report adds what was not wrong in the file before, errors first.
 func (w *Watch) report(r *Report, out *strings.Builder, srv *Server, path string, list []diagnostic) {
 	list = slices.DeleteFunc(slices.Clone(list), func(d diagnostic) bool { return d.Severity > 2 })
-	slices.SortStableFunc(list, func(a, b diagnostic) int { return cmp.Compare(a.Severity, b.Severity) })
+	sort.SliceStable(list, func(i, j int) bool { return list[i].Severity < list[j].Severity })
 	name := path
 	if rel, err := filepath.Rel(w.Root, path); err == nil {
 		name = rel

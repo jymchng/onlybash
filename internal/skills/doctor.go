@@ -3,7 +3,7 @@ package skills
 import (
 	"cmp"
 	"fmt"
-	"slices"
+	"sort"
 	"strings"
 	"time"
 )
@@ -43,14 +43,12 @@ func Costs(list []Skill, uses *Uses) []Cost {
 		c.Waste = c.Tokens > 0 && c.Uses == 0
 		out = append(out, c)
 	}
-	slices.SortStableFunc(out, func(a, b Cost) int {
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := &out[i], &out[j]
 		if a.Waste != b.Waste {
-			if a.Waste {
-				return -1
-			}
-			return 1
+			return a.Waste
 		}
-		return cmp.Or(b.Tokens-a.Tokens, a.Uses-b.Uses, strings.Compare(a.Skill.Name, b.Skill.Name))
+		return cmp.Or(b.Tokens-a.Tokens, a.Uses-b.Uses, strings.Compare(a.Skill.Name, b.Skill.Name)) < 0
 	})
 	return out
 }

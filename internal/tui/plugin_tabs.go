@@ -15,7 +15,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 
@@ -179,15 +178,15 @@ func (s *pluginSheet) rows(st *styles) (out []pluginRow) {
 		out = s.costRows(st)
 	}
 	if query != "" { // a hit in the name before one in the description
-		slices.SortStableFunc(out, func(a, b pluginRow) int {
-			rank := func(r pluginRow) int {
-				if strings.Contains(strings.ToLower(r.title), query) {
-					return 0
-				}
-				return 1
+		var first, rest []pluginRow
+		for _, r := range out {
+			if strings.Contains(strings.ToLower(r.title), query) {
+				first = append(first, r)
+			} else {
+				rest = append(rest, r)
 			}
-			return rank(a) - rank(b)
-		})
+		}
+		out = append(first, rest...)
 	}
 	return out
 }
