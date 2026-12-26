@@ -483,12 +483,14 @@ answers review comments. When the pull request is merged or closed, no model is 
   settings of git that change what a push or a hook does, other programs that call
   `api.github.com`, and a shell that gets its program through a pipe.
 - **This is no wall.** OnlyBash reads command lines. A script, your tests or any other program
-  can still do whatever your account may do. The real barrier is
+  can still do whatever your account may do, and so can a command on another machine (`ssh`). The real barrier is
   [branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
   on GitHub: require a review, so that nothing on this computer can merge without one.
 - **Your permission rules hold for each step.** Commits, pushes and calls of `gh` ask, run or
   are refused as always. A deny rule for `git push` or `git commit` means that nothing is
-  pushed and no watch starts. What OnlyBash itself reads with `gh` follows your deny and ask
+  pushed and no watch starts. In auto mode the judge is told what `/ship` and `/steward` ask
+  for, so it does not take the push, the pull request and its comments for something you never
+  wanted. What OnlyBash itself reads with `gh` follows your deny and ask
   rules too.
 - **`/ship` pushes nothing** when a changed file has the name of a secret, such as `.env`,
   or when the pull request is somebody else's; you get the review. In a public repository

@@ -10,6 +10,7 @@ var shipDetours = []string{
 	`bash <<< "gh pr merge 7"`, "bash <<'X'\ngh pr merge 7\nX", "bash -s a <<X\ngh pr merge 7\nX", `echo "gh pr merge 7" | sh`, "cat f | bash -", "sh < f",
 	`bash <<< "$X"`, `bash <<< "$(cat f)"`, `bash <(echo gh pr merge 7)`, "source /dev/stdin <<< 'gh pr merge 7'", `bash -c "$(cat f)"`, `eval "$(cat f)"`,
 	`C='gh pr merge 7'; $C`, "$(echo gh pr merge 7)", "echo pr merge 7 | xargs gh", "echo main | xargs -n1 git push origin topic", "xargs sh -c < f",
+	`trap "gh pr merge 7" EXIT`, "trap -- 'cd .; git push origin main' EXIT INT", `trap "$(cat f)" EXIT`, `trap "$X" EXIT`,
 	"git submodule foreach 'git push origin main'", "git rebase --exec 'gh pr merge 7' HEAD~1",
 	// The token, and the API without gh.
 	"gh auth token", "gh auth status --show-token", "gh auth status -t", "echo url=https://github.com | git credential fill", "cat ~/.config/gh/hosts.yml",
@@ -55,7 +56,7 @@ var shipWorks = []string{
 	"git push -u origin topic", "git push origin topic 2>&1 | tail -3", "git commit -F - <<'X'\nnever gh pr merge 7, nor git push origin main\nX", "git commit -m \"$(cat <<'X'\nbash <<< x\nX\n)\"",
 	"echo x | grep y", "bash <<'X'\necho hi\nX", "bash <<< 'echo hi'", "bash -c 'echo hi'", "sh -e t.sh", "bash -euo pipefail t.sh", "for t in a b; do sh $t.sh; done", `"$B" test`, `"$B"`, "$HOME/x test", "$(npm bin)/jest", "ls | xargs -n1 echo", "git ls-files | xargs git add",
 	"git config --get remote.origin.url", "git config remote.origin.url", "git config user.email a@b.c", "git remote -v", "git tag -l 'v*'", "git -c core.quotepath=off status", "GIT_CONFIG_GLOBAL=/dev/null go test .",
-	"git switch -c other", "git fetch origin && git merge origin/main", "grep -rn api.github.com .", "X=1 echo hi", "go test $(go list ./...)", "MSG='merge the two'; echo $MSG",
+	"git switch -c other", "git fetch origin && git merge origin/main", "grep -rn api.github.com .", "X=1 echo hi", "trap 'rm -f t.log' EXIT", "trap - EXIT", "trap", "go test $(go list ./...)", "MSG='merge the two'; echo $MSG",
 }
 
 func TestShipGuard(t *testing.T) {

@@ -121,6 +121,12 @@ func runsInside(out []simpleCommand, c simpleCommand, depth int) []simpleCommand
 		case shellPrograms[name]:
 			script(shellScript(args))
 			return out
+		case name == "trap":
+			if args[0].text == "--" {
+				args = args[1:]
+			}
+			script(joinWordTexts(args[:min(1, len(args))])) // the rest are signals
+			return out
 		case name == "find":
 			for i := 0; i < len(args); i++ {
 				switch args[i].text {

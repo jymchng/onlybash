@@ -62,7 +62,7 @@ func (t *shipTurn) refuse(class permClass, line string) *toolResult {
 		return nil
 	}
 	if why := t.wrongLine(line); why != "" {
-		r := errorResult("Nothing was run: in a turn of /ship or /steward, %s. Do not look for another way; tell the person when it is needed.", why)
+		r := errorResult("Nothing was run: in a turn of /ship or /steward, %s. If that names a form that does what you need, use it; do not get round this in any other way, but tell the person.", why)
 		r.refused = true
 		return &r
 	}
@@ -113,7 +113,7 @@ func (t *shipTurn) wrong(c *simpleCommand) string {
 			return shipWriteOut
 		}
 		return ""
-	case name == "eval" && len(args) > 0 && args[0].subst && strings.TrimSpace(args[0].text) == "":
+	case (name == "eval" || name == "trap") && slices.ContainsFunc(args, func(w shellWord) bool { return w.subst && strings.TrimSpace(w.text) == "" }):
 		return shipWriteOut
 	case shellPrograms[name] || name == "source" || name == ".":
 		return t.wrongShell(c, name, args)
