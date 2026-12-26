@@ -412,6 +412,7 @@ type model struct {
 	idleOpen          bool   // the panel shows every idle teammate
 	stashedShell      bool
 	titleAuto         bool // the title is not one the person gave
+	stray             bool // text was typed that a question or panel does not take: the next Enter is no answer
 	progressBar       bool // the terminal shows progress; progressOn is what it shows
 	progressOn        bool
 	moving            bool            // /cd asks, or is about to leave: nothing is sent
@@ -656,10 +657,15 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
 		runes := k.Runes
 		if m.questionReady() {
-			// Pasted text is no row of a question, whatever it holds.
-			cmd := m.questionKey(k)
-			m.finishUpdate(was, &cmd, -1)
-			return cmd
+			if m.question.takesText(k) {
+				cmd, _ := m.questionKey(k)
+				m.finishUpdate(was, &cmd, -1)
+				return cmd
+			}
+			// It is no row of the question, whatever it holds, and an Enter in
+			// it sends nothing: a paste for the prompt line.
+			k.Paste = true
+			return m.updated(was, k)
 		}
 		// Unbracketed multiline paste arrives as one rune burst on some
 		// terminals. Treat each newline as Enter, matching Claude Code.
@@ -876,11 +882,16 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 		}
 		if p, ok := m.openPanel(); ok {
+			if m.strayInPanel(msg) {
+				return m, nil
+			}
 			return m, p.key(m, msg)
 		}
 		// A question comes after whatever else takes the keys (question_wait.go).
 		if m.question != nil && !m.questionWaits() {
-			return m, m.questionKey(msg)
+			if cmd, done := m.questionKey(msg); done {
+				return m, cmd
+			}
 		}
 		if m.find != nil {
 			if cmd, handled := m.handleSearchKey(msg); handled {
@@ -1237,6 +1248,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			// is sent has them swapped for the pasted text.
 			raw := m.composedInput()
 			text := m.expandPastes(raw)
+			if text != "" {
+				m.scroll = 0 // what was sent is seen, and its answer
+			}
 			m.keepKeyword(text)
 			if m.shellMode {
 				m.recordInput("!" + raw)
@@ -3005,6 +3019,9 @@ func (m *model) layout() (string, []footerSpan) {
 	if p, ok := m.openPanel(); ok {
 		// It takes the prompt box's place.
 		bottom.WriteString(p.view(m, width))
+		if m.stray {
+			bottom.WriteString("  " + m.styles.yellow.Render("Enter once more to choose · what you typed is no answer") + "\n")
+		}
 		if note := m.questionBehind(); note != "" {
 			bottom.WriteString(note + "\n")
 		}

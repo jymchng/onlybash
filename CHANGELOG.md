@@ -11,6 +11,24 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.196] - 2026-12-26
+
+### Added
+- **`/import` and `onlybash import`** bring over what you set up for Codex, Gemini CLI or Cursor: instructions, MCP servers, commands, agents, skills and Cursor's rules. You see the list first and choose. No key is copied: you are told which variables to set. What you have already stays unless you say so, and an imported server stays off until you turn it on. (card #443)
+- **Plugins: programs, monitors, and new plugins in open conversations.** (card #445)
+  - The programs in `bin/` of a plugin that is on can be called in the agent's commands. They come last in the `PATH`, so they hide nothing of your system.
+  - A plugin's monitors run beside a conversation and tell the agent what happens, such as an error in a log. The footer counts them, and `/tasks` shows and stops them. They need the plugin's approval, do not start in a repository you have not trusted, follow `disableAllHooks`, and end with the conversation or the daemon. Their lines can start turns of the agent while you are idle, at most 30 lines a minute.
+  - If you approved a plugin before this version, `onlybash plugin update NAME` shows its monitors and programs and asks; until then they are not used.
+  - A plugin that you install, update or switch in another terminal is loaded with the next prompt of an open conversation, which says so.
+- **`/doctor prompt-audit [path]`** checks the files that tell the agent how to work: `AGENTS.md`, `CLAUDE.md`, rules, skills, commands, agents, output styles and the project's notes. It reports paths and commands that no longer exist, places that contradict each other, and rules written for older models, each with the edit it proposes, and asks which edits to make. Nothing is changed without your yes. (card #443)
+
+### Changed
+- `/mcp enable NAME` also turns on a server that has `"disabled": true` in your own settings. (card #443)
+
+### Fixed
+- **What you type while a question is open is no longer lost, and no longer answers it.** It becomes a draft below the question; Enter sends the draft, and only the next Enter answers. Before, a pause of more than 0.7 seconds and Enter approved the command. (card #449)
+- What you send after scrolling up is now shown with its answer, a command too. (card #449)
+
 ## [0.8.195] - 2026-12-26
 
 ### Added

@@ -6,6 +6,7 @@ package tui
 // it (Ctrl+S) to answer".
 
 import (
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -13,8 +14,7 @@ import (
 
 // questionPause is how long a prompt that has just come up takes only esc
 // (not even that when it waited for something to be closed):
-// a key pressed then was meant for the prompt line. Text typed at a prompt
-// that takes none starts it again, so the Enter after it is no answer.
+// a key pressed then was meant for the prompt line.
 const questionPause = 700 * time.Millisecond
 
 // questionWaits reports an open question that takes no key, because
@@ -73,52 +73,118 @@ func (m *model) settleQuestion() (hold tea.Cmd) {
 	if waits {
 		s.waited = true
 	} else if !s.ready {
-		s.pauseEnds = time.Now().Add(questionPause)
+		s.pauseEnds, s.early, m.stray = time.Now().Add(questionPause), "", false
 	}
 	s.ready = !waits
 	return hold
 }
 
 // questionKey gives a key to the question, unless it was meant for the
-// prompt line.
-func (m *model) questionKey(msg tea.KeyMsg) tea.Cmd {
+// prompt line: text that is no answer goes on to the draft (done is false),
+// and the question then waits for that like for any draft.
+func (m *model) questionKey(msg tea.KeyMsg) (cmd tea.Cmd, done bool) {
 	s := m.question
-	switch msg.String() { // reading answers nothing
-	case "pgup", "pgdown":
-		if s.page > 0 { // more of a script or command
-			if s.scroll += s.page; msg.String() == "pgup" {
-				s.scroll -= 2 * s.page
-			}
-			return nil
+	if msg.Type == tea.KeyPgUp || msg.Type == tea.KeyPgDown { // reading answers nothing
+		by := m.page()
+		if s.page > 0 {
+			by = s.page
 		}
-	}
-	switch msg.String() {
-	case "pgup":
-		m.scrollBy(m.page())
-		return m.maybeLoadEarlier()
-	case "pgdown":
-		m.scrollBy(-m.page())
-		return nil
+		if msg.Type == tea.KeyPgDown {
+			by = -by
+		}
+		if s.page > 0 { // more of a script or command
+			s.scroll -= by
+			return nil, true
+		}
+		m.scrollBy(by)
+		return m.maybeLoadEarlier(), true
 	}
 	text := msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace
+	early := time.Now().Before(s.pauseEnds)
 	// Tab only opens the comment field, and what is typed there is no answer:
 	// neither is lost. The Enter that sends it waits for the pause.
 	comment := s.takesComment() && (msg.Type == tea.KeyTab || s.comment && text)
-	if comment && text && time.Now().Before(s.pauseEnds) {
+	if comment && text && early {
 		s.pauseEnds = time.Now().Add(questionPause)
 	}
+	means := text && s.takesText(msg)
+	if text && !means {
+		return nil, m.strayText(msg)
+	}
 	// The esc after the one that closed a panel is not a "No" either.
-	if !comment && (msg.String() != "esc" || s.waited) && time.Now().Before(s.pauseEnds) {
+	if !comment && early && (msg.String() != "esc" || s.waited) {
+		if _, number := questionNumber(msg); number {
+			s.early += string(msg.Runes)
+		}
+		if msg.Type == tea.KeyEnter {
+			s.early, m.stray = "", false
+		}
 		if text || msg.Type == tea.KeyEnter {
 			s.pauseEnds = time.Now().Add(questionPause) // still typing
 		}
-		return nil
+		return nil, true
 	}
-	if text && !s.takesText(msg) {
-		s.pauseEnds = time.Now().Add(questionPause)
-		return nil
+	s.early = ""
+	if m.stray && msg.Type == tea.KeyEnter {
+		m.stray = false
+		return nil, true
 	}
-	return m.handleQuestionKey(msg)
+	m.stray = false
+	return m.handleQuestionKey(msg), true
+}
+
+// strayText gives text that is no answer to the prompt line, with the digits
+// typed just before it. Where the prompt line would not show it, it is
+// dropped (true), and the next Enter is no answer.
+func (m *model) strayText(msg tea.KeyMsg) (dropped bool) {
+	s := m.question
+	key := string(msg.Runes)
+	command := m.vim != nil && m.vim.mode != vimInsert && !msg.Paste
+	if msg.Alt || key == " " && s.early == "" || command && !strings.Contains("iIaAoO", key) {
+		s.pauseEnds, m.stray = time.Now().Add(questionPause), true
+		return true
+	}
+	if key == "?" { // the prompt line's own key, for the help
+		s.early += key
+	}
+	if s.early != "" && !command {
+		m.input.SetValue(s.early)
+		m.input.CursorEnd()
+	}
+	s.early = ""
+	return key == "?"
+}
+
+// strayInPanel reports a key to drop in a panel that approves something or
+// asks: text that means nothing there, and the first Enter after it.
+func (m *model) strayInPanel(msg tea.KeyMsg) bool {
+	means := " "
+	switch {
+	case m.switchAsk != nil, m.hooksPanel != nil && m.hooksPanel.page != nil, m.mcpPanel != nil && m.mcpPanel.page != "":
+	case m.pluginPanel != nil && m.pluginPanel.staged != nil:
+		if means = " jkyn"; m.stray { // a "y" in a sentence
+			means = " "
+		}
+	default:
+		m.stray = false
+		return false
+	}
+	switch msg.Type {
+	case tea.KeyPgUp, tea.KeyPgDown:
+		return false
+	case tea.KeyRunes, tea.KeySpace:
+		if key := string(msg.Runes); msg.Paste || !strings.Contains(means, key) {
+			m.stray = true
+			if m.switchAsk != nil {
+				m.switchAsk.pauseEnds = time.Now().Add(questionPause)
+			}
+			return true
+		}
+		return false
+	}
+	was := m.stray
+	m.stray = false
+	return was && msg.Type == tea.KeyEnter
 }
 
 // takesText reports whether typed text means something to the question here:

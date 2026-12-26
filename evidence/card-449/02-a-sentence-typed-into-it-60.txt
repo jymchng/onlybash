@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-449/run/p…
+
+❯ run: touch a.txt && sleep 6
+
+● Bash(touch a.txt && sleep 6)
+
+
+────────────────────────────────────────────────────────────
+  Bash command
+
+  touch a.txt && sleep 6
+
+  Do you want to proceed?
+
+    1. Yes
+    2. Yes, and don't ask again for `touch` and `sleep`
+       commands this session
+    3. Yes, and don't ask again in this project
+       saves Bash(touch a.txt && sleep 6) in
+       .onlybash/settings.local.json
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  Send, clear or stash your draft (ctrl+s) to answer
+────────────────────────────────────────────────────────────
+❯ also add 2 tests
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · esc to interrupt · …
+
