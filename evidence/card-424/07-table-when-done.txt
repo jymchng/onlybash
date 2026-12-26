@@ -1,0 +1,30 @@
+
+Thought for 8s
+
+● ┌──────────┬─────────────────────┐
+  │ Fruit    │ Notes               │
+  ├──────────┼─────────────────────┤
+  │ Fruit 0  │ ripe                │
+  │ Fruit 1  │ ripe ripe           │
+  │ Fruit 2  │ ripe ripe ripe      │
+  │ Fruit 3  │ ripe ripe ripe ripe │
+  │ Fruit 4  │ ripe                │
+  │ Fruit 5  │ ripe ripe           │
+  │ Fruit 6  │ ripe ripe ripe      │
+  │ Fruit 7  │ ripe ripe ripe ripe │
+  │ Fruit 8  │ ripe                │
+  │ Fruit 9  │ ripe ripe           │
+  │ Fruit 10 │ ripe ripe ripe      │
+  │ Fruit 11 │ ripe ripe ripe ripe │
+  │ Fruit 12 │ ripe                │
+  │ Fruit 13 │ ripe ripe           │
+  └──────────┴─────────────────────┘
+
+  That is all of it.
+
+✻ Pondered for 8s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

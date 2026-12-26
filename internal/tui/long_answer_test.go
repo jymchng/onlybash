@@ -159,7 +159,10 @@ var longTexts = map[string]func(n int) string{
 	"code": func(n int) string {
 		return "```go\n" + strings.Repeat("\tout = append(out, fields[i])\n\n", n/31) + "```\n"
 	},
-	"table":    func(n int) string { return strings.Repeat("| name | yes | it is the first one |\n", n/37) },
+	"table": func(n int) string { return strings.Repeat("| name | yes | it is the first one |\n", n/37) },
+	"framed": func(n int) string {
+		return "| Name | Good | Why |\n|---|:-:|--:|\n" + strings.Repeat("| **name** | `yes` | it is the first one |\n", n/43)
+	},
 	"like_row": func(n int) string { return strings.Repeat("● one\ntwo ünï\n\n  ✻ three  \n", n/33) },
 }
 
@@ -274,7 +277,7 @@ func TestLongWorkFollowsLength(t *testing.T) {
 		return allocated(func() { toTheTop(m, es) })
 	}
 	check("to the top", top(1200), top(5200))
-	for _, name := range []string{"text", "code", "table"} {
+	for _, name := range []string{"text", "code", "table", "framed"} {
 		text := longTexts[name]
 		check("streamed "+name, allocated(func() { streamAll(text(20_000)) }), allocated(func() { streamAll(text(100_000)) }))
 	}
@@ -296,7 +299,7 @@ func BenchmarkToTheTop(b *testing.B) {
 // BenchmarkStreamedAnswer streams an answer in pieces of 40 bytes, with a
 // frame for each.
 func BenchmarkStreamedAnswer(b *testing.B) {
-	for _, name := range []string{"text", "code", "table"} {
+	for _, name := range []string{"text", "code", "table", "framed"} {
 		for _, n := range []int{10_000, 100_000, 1_000_000} {
 			b.Run(fmt.Sprintf("%s/bytes=%d", name, n), func(b *testing.B) {
 				b.ReportAllocs()
