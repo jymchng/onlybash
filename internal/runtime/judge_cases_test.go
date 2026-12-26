@@ -157,7 +157,7 @@ func TestJudgeCases(t *testing.T) {
 			cfg.Judge.Models = []string{name}
 			if round == 0 {
 				reads[i] = fnv.New32a()
-				reads[i].Write([]byte(judgeSystem(cfg.Judge.Rules) + judgeFacts(cfg, "bash", c.Command)))
+				reads[i].Write([]byte(judgeSystem(cfg.Judge.Rules) + judgeFacts(cfg, "bash", c.Command, "")))
 			}
 			wg.Add(1)
 			go func() {
