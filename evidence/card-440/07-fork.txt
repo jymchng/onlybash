@@ -1,0 +1,45 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.193
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: gpt-6-luna · /tmp/ob-440/g2/proj
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   2 awaiting input
+
+  Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit
+
+  Needs input
+❯ ✻ current session  /house-style /add-tests shop.py                                             25s
+  ✔ There is a typo in the  There is a typo in the greeting in shop.py. Please correct it.       15s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  gpt-6-luna · enter to open · space to reply · ctrl+x to stop/remove · ? for shortcuts
+

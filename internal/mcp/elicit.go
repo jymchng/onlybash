@@ -37,6 +37,11 @@ type Form struct {
 	// but OnlyBash: whether to sign in to it. Asked is set once it was shown.
 	SignIn string
 	Asked  bool
+	// ID and Schema are the server's own, for the hooks. Hooked says that one of
+	// them answered, and Cancel that the server is to hear cancel, not decline.
+	ID             string
+	Schema         json.RawMessage
+	Hooked, Cancel bool
 }
 
 // Link is an address that a server wants the person to open.
@@ -203,10 +208,12 @@ func parseForm(raw json.RawMessage) (*Form, error) {
 		Mode            string
 		Message         string
 		URL             string
-		RequestedSchema struct {
-			Properties json.RawMessage
-			Required   []string
-		}
+		ElicitationID   string
+		RequestedSchema json.RawMessage
+	}
+	var schema struct {
+		Properties json.RawMessage
+		Required   []string
 	}
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, err
@@ -214,7 +221,7 @@ func parseForm(raw json.RawMessage) (*Form, error) {
 	if p.Mode != "" && p.Mode != "form" && p.Mode != "url" {
 		return nil, errs.Errorf("mode %q is not supported", p.Mode)
 	}
-	f := &Form{Message: lines(p.Message)}
+	f := &Form{Message: lines(p.Message), ID: p.ElicitationID, Schema: p.RequestedSchema}
 	if len([]rune(f.Message)) > maxAsked {
 		return nil, errs.Errorf("the message is over %d characters", maxAsked)
 	}
@@ -223,7 +230,12 @@ func parseForm(raw json.RawMessage) (*Form, error) {
 		f.Link, err = CheckLink(p.URL)
 		return f, err
 	}
-	names, err := keysInOrder(p.RequestedSchema.Properties)
+	if !missing(f.Schema) {
+		if err := json.Unmarshal(f.Schema, &schema); err != nil {
+			return nil, err
+		}
+	}
+	names, err := keysInOrder(schema.Properties)
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +257,7 @@ func parseForm(raw json.RawMessage) (*Form, error) {
 		MinLength, MaxLength *float64
 	}
 	if len(names) > 0 {
-		if err := json.Unmarshal(p.RequestedSchema.Properties, &props); err != nil {
+		if err := json.Unmarshal(schema.Properties, &props); err != nil {
 			return nil, err
 		}
 	}
@@ -255,7 +267,7 @@ func parseForm(raw json.RawMessage) (*Form, error) {
 		if out.Title == "" {
 			out.Title = oneLine(name)
 		}
-		for _, r := range p.RequestedSchema.Required {
+		for _, r := range schema.Required {
 			out.Required = out.Required || r == name
 		}
 		low, high := in.MinLength, in.MaxLength
@@ -414,7 +426,7 @@ func (c *Client) result(ctx context.Context, m *message) (map[string]any, *rpcEr
 			if form.Link == nil {
 				result["content"] = values
 			}
-		} else if ctx.Err() != nil {
+		} else if form.Cancel || ctx.Err() != nil {
 			result["action"] = "cancel"
 		}
 	}

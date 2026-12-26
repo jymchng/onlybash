@@ -1,0 +1,45 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/tmp/ob-440/m1/proj
+
+❯ Start a subagent in the background that counts slowly to 100, one number each second.
+
+● Agent(Count to 100 slowly)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 8s, ran 1 agent
+
+● Started a background subagent to count from 1 to 100, one number per second.
+
+✻ Brewed for 8s · 18.0k tokens
+
+❯ I do not need the counting any more, please end it.
+
+● KillShell
+  ⎿  Stopped the subagent tsk_my3t5b56132f86b6e8c27ce0 (Count to 100 slowly).
+
+● Agent "Count to 100 slowly" was stopped · 12s
+
+Thought for 3s, used 1 tool
+
+● The counting subagent has been stopped.
+
+✻ Pondered for 3s · 16.4k tokens
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents · ↓ to manage
+  ● main
+  ◯ slow-counter  Stopped · Count to 100 slowly                                 12s · ↓ 1.8k tokens
+

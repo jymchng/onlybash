@@ -250,6 +250,24 @@ func TestPromptStatesPermissionModeAndEnvironment(t *testing.T) {
 	}
 }
 
+// Card #440: a model started "a subagent in the background" with spawn_session.
+func TestPromptSaysWhatSessionsAreFor(t *testing.T) {
+	t.Parallel()
+	p := promptContext(core.ModeAdaptive)
+	for _, c := range []struct {
+		names []string
+		want  bool
+	}{{[]string{"task", "spawn_session"}, true}, {[]string{"task"}, false}, {[]string{"spawn_session"}, false}} {
+		p.Tools = nil
+		for _, n := range c.names {
+			p.Tools = append(p.Tools, model.ToolSchema{Name: n, Description: "x"})
+		}
+		if got := runtime.BuildSystemPrompt(p); strings.Contains(got, "a subagent, an agent or a helper with task") != c.want {
+			t.Errorf("%v: want the line %v", c.names, c.want)
+		}
+	}
+}
+
 func TestPromptSections(t *testing.T) {
 	t.Parallel()
 	prompt := runtime.BuildSystemPrompt(promptContext(core.ModeAdaptive))

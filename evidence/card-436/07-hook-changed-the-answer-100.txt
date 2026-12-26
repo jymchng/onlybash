@@ -1,0 +1,34 @@
+✻ Noodled for 0s · 120 tokens
+
+❯ call: known
+
+● git - known (MCP)
+  ⎿  the server got {"action": "accept", "content": {"project_key": "DOCS"}}
+Thought for 0s, used 1 tool
+
+● I read this:
+  {"content":"the server got {\"action\": \"accept\", \"content\": {\"project_key\":
+  \"DOCS\"}}","ok":true,"server":"git"}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ call: ask
+
+● git - ask (MCP)
+
+● Answered the MCP server git:
+  ⎿  · Which branch? branch → main
+
+  ⎿  the server got {"action": "accept", "content": {"branch": "team/main"}}
+Thought for 1s, used 1 tool
+
+● I read this:
+  {"content":"the server got {\"action\": \"accept\", \"content\": {\"branch\":
+  \"team/main\"}}","ok":true,"server":"git"}
+
+✻ Marinating for 1s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

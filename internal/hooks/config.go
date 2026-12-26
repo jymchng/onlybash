@@ -55,6 +55,14 @@ const (
 	CwdChanged = "CwdChanged"
 	// PreSkillShellCommand is about a command that runs while a skill loads.
 	PreSkillShellCommand = "PreSkillShellCommand"
+
+	TeammateIdle = "TeammateIdle"
+	// DirectoryAdded is about /add-dir.
+	DirectoryAdded = "DirectoryAdded"
+	// Elicitation can answer the question of an MCP server, and
+	// ElicitationResult change the person's answer.
+	Elicitation       = "Elicitation"
+	ElicitationResult = "ElicitationResult"
 )
 
 var supportedEvents = map[string]bool{
@@ -65,6 +73,7 @@ var supportedEvents = map[string]bool{
 	PostToolBatch: true, Interrupt: true, PreModelSwitch: true, PostModelSwitch: true, TaskCreated: true, TaskCompleted: true,
 	FileChanged: true, ConfigChange: true, WorktreeCreate: true, WorktreeRemove: true,
 	Setup: true, CwdChanged: true, PreSkillShellCommand: true,
+	TeammateIdle: true, DirectoryAdded: true, Elicitation: true, ElicitationResult: true,
 }
 
 const powerShell = "powershell" // Handler.Shell
@@ -123,6 +132,8 @@ func (h Handler) newKind() string {
 // (contentHash): an older approval does not cover them.
 func eventVersion(event string) int {
 	switch {
+	case event == TeammateIdle || event == DirectoryAdded || eliciting(event):
+		return 16
 	case event == PreSkillShellCommand:
 		return 15
 	case event == CwdChanged:
@@ -150,7 +161,7 @@ func eventVersion(event string) int {
 // PreCompact can stop anything.
 func sessionEvent(event string) bool {
 	switch event {
-	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure, SubagentStart, PostCompact, InstructionsLoaded, Interrupt, PostModelSwitch, Setup, FileChanged:
+	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure, SubagentStart, PostCompact, InstructionsLoaded, Interrupt, PostModelSwitch, Setup, FileChanged, DirectoryAdded:
 		return true
 	}
 	return false
@@ -158,8 +169,10 @@ func sessionEvent(event string) bool {
 
 // kindEvent reports whether the matcher is tested against Request.Kind.
 func kindEvent(event string) bool {
-	return sessionEvent(event) || event == SubagentStop || event == UserPromptExpansion || event == PreModelSwitch || event == ConfigChange
+	return sessionEvent(event) || event == SubagentStop || event == UserPromptExpansion || event == PreModelSwitch || event == ConfigChange || eliciting(event)
 }
+
+func eliciting(event string) bool { return event == Elicitation || event == ElicitationResult }
 
 func toolEvent(event string) bool {
 	switch event {
@@ -172,7 +185,7 @@ func toolEvent(event string) bool {
 // blockingEvent reports whether onFailure applies to the event.
 func blockingEvent(event string) bool {
 	switch event {
-	case PreToolUse, PermissionRequest, UserPromptSubmit, PreCompact, UserPromptExpansion, PreModelSwitch, PostToolBatch, TaskCreated, TaskCompleted, PreSkillShellCommand:
+	case PreToolUse, PermissionRequest, UserPromptSubmit, PreCompact, UserPromptExpansion, PreModelSwitch, PostToolBatch, TaskCreated, TaskCompleted, PreSkillShellCommand, Elicitation, ElicitationResult:
 		return true
 	}
 	return false

@@ -1,0 +1,45 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/tmp/ob-440/fx/proj
+
+  1 project MCP server needs approval · /mcp
+
+❯ How many red mugs do we have in the warehouse?
+
+● Agent(Check red mug inventory)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+
+● Agent(Check red mug inventory)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+
+● Agent "Check red mug inventory" finished · 2s
+
+Thought for 7s, ran 2 agents
+
+● I can’t access the warehouse stock right now—the warehouse tool isn’t connected. Connect it via
+  /mcp, and I can check the red mug count.
+
+✻ Brewed for 7s · 27.9k tokens
+
+● Agent "Check red mug inventory" finished · 1s
+
+Thought for 1s
+
+● The warehouse stock tool still isn’t connected, so I can’t retrieve the red mug count. Connect it
+  via /mcp to enable the lookup.
+
+✻ Pondered for 1s · 8.4k tokens
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

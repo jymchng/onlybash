@@ -38,6 +38,9 @@ type HookRunner interface {
 const (
 	// hookTextMax caps hook output given to the model, in characters.
 	hookTextMax = 10_000
+	// maxAsides is how much async hooks say between two requests, in bytes: no
+	// other is added after that.
+	maxAsides = 40_000
 	// stopHookMax caps the continuations of one run, tool calls or not.
 	stopHookMax = 50
 )
@@ -290,9 +293,7 @@ func (e *EngineImpl) batchHook(ctx context.Context, cfg *Config, st *runState, c
 	if out.Decision == hooks.Block {
 		texts = append([]string{out.Reason}, texts...)
 	}
-	if add := strings.TrimSpace(hookBlock(hookNotes(st.ws, hooks.PostToolBatch, texts))); add != "" {
-		st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: add, Timestamp: e.now(cfg)})
-	}
+	e.hookSays(cfg, st, hooks.PostToolBatch, texts...)
 	if out.Decision != hooks.Block {
 		return ""
 	}
@@ -309,14 +310,19 @@ func (e *EngineImpl) taskHook(ctx context.Context, cfg *Config, ws *Workspace, e
 	return fmt.Sprintf("A %s hook the user configured refused this: %s", event, hookText(ws, out.Reason))
 }
 
+// taskHooks runs the hooks about a task of the team, or with t nil those about
+// a teammate.
 func (e *EngineImpl) taskHooks(ctx context.Context, cfg *Config, event string, t *teamtask.Task) hooks.Outcome {
 	if cfg.Hooks == nil || !cfg.Hooks.Matches(event, "", nil) {
 		return hooks.Outcome{}
 	}
 	req := e.hookRequest(cfg, event)
-	req.More = map[string]any{"task_id": t.ID, "task_subject": t.Subject}
-	if t.Description != "" {
-		req.More["task_description"] = t.Description
+	req.More = map[string]any{"team_name": cfg.Team.Name}
+	if t != nil {
+		req.More["task_id"], req.More["task_subject"] = t.ID, t.Subject
+		if t.Description != "" {
+			req.More["task_description"] = t.Description
+		}
 	}
 	if cfg.Team.Me != teamtask.Lead {
 		req.More["teammate_name"] = cfg.Team.Me
@@ -342,10 +348,7 @@ func (e *EngineImpl) openTasksHook(ctx context.Context, cfg *Config, st *runStat
 		}
 		out := e.taskHooks(ctx, cfg, hooks.TaskCompleted, t)
 		if out.Stop {
-			if out.StopReason != "" {
-				st.tr.Append(TranscriptEntry{Role: model.RoleUser, Timestamp: e.now(cfg),
-					Content: strings.TrimSpace(hookBlock(hookNotes(st.ws, hooks.TaskCompleted, []string{out.StopReason})))})
-			}
+			e.hookSays(cfg, st, hooks.TaskCompleted, out.StopReason)
 			return "", true
 		}
 		if out.Decision == hooks.Block {
@@ -353,6 +356,28 @@ func (e *EngineImpl) openTasksHook(ctx context.Context, cfg *Config, st *runStat
 		}
 	}
 	return strings.Join(texts, "\n"), false
+}
+
+// hookSays adds what hooks said to the conversation, for the model.
+func (e *EngineImpl) hookSays(cfg *Config, st *runState, event string, texts ...string) {
+	if add := strings.TrimSpace(hookBlock(hookNotes(st.ws, event, texts))); add != "" {
+		st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: add, Timestamp: e.now(cfg)})
+	}
+}
+
+// idleHook runs the TeammateIdle hooks when nothing else keeps a teammate
+// going, and returns why it is to go on.
+func (e *EngineImpl) idleHook(ctx context.Context, cfg *Config, st *runState) string {
+	if cfg.Team == nil || !cfg.Team.Mate {
+		return ""
+	}
+	out := e.taskHooks(ctx, cfg, hooks.TeammateIdle, nil)
+	if out.Stop {
+		e.hookSays(cfg, st, hooks.TeammateIdle, out.StopReason)
+	} else if out.Decision == hooks.Block {
+		return out.Reason
+	}
+	return ""
 }
 
 // interruptHook runs the Interrupt hooks when a refusal ends the turn: the
@@ -540,14 +565,31 @@ var errPromptBlocked = errors.New("prompt blocked by a UserPromptSubmit hook")
 
 var errExpansionBlocked = errors.New("command blocked by a UserPromptExpansion hook")
 
+// attachment is a file sent with a prompt, as UserPromptSubmit hooks hear of it.
+type attachment struct {
+	Type      string `json:"type"`
+	MediaType string `json:"media_type"`
+	FilePath  string `json:"file_path"`
+}
+
 // promptHook runs the UserPromptSubmit hooks on something a person sent. It
 // returns the text to add to the prompt, or why the prompt is dropped.
-func (e *EngineImpl) promptHook(ctx context.Context, cfg *Config, st *runState, prompt string) (add, blocked string) {
+func (e *EngineImpl) promptHook(ctx context.Context, cfg *Config, st *runState, prompt string, images []ImageRef) (add, blocked string) {
 	if cfg.Hooks == nil || !cfg.Hooks.Matches(hooks.UserPromptSubmit, "", nil) {
 		return "", ""
 	}
 	req := e.hookRequest(cfg, hooks.UserPromptSubmit)
 	req.Prompt = prompt
+	if len(images) > 0 {
+		files := make([]attachment, len(images))
+		for i, ref := range images {
+			files[i] = attachment{"image", ref.MediaType, filepath.Join(imageDir(st.ws), ref.SHA256)}
+			if ref.MediaType == model.PDFType {
+				files[i].Type = "document"
+			}
+		}
+		req.More = map[string]any{"attachments": files}
+	}
 	out := e.runHooks(ctx, cfg, req)
 	if out.Decision == hooks.Block {
 		return "", out.Reason
@@ -577,17 +619,20 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 	if why != "" {
 		event = hooks.TaskCompleted
 	} else {
-		if !cfg.Hooks.Matches(event, kind, nil) {
+		if cfg.Hooks.Matches(event, kind, nil) {
+			req := e.hookRequest(cfg, event)
+			req.Kind = kind
+			req.StopActive, req.LastMessage = st.stopTotal > 0, last
+			if out := e.runHooks(ctx, cfg, req); out.Decision == hooks.Block {
+				why = out.Reason
+			}
+		}
+		if why == "" && ctx.Err() == nil {
+			why, event = e.idleHook(ctx, cfg, st), hooks.TeammateIdle
+		}
+		if why == "" || ctx.Err() != nil {
 			return ""
 		}
-		req := e.hookRequest(cfg, event)
-		req.Kind = kind
-		req.StopActive, req.LastMessage = st.stopTotal > 0, last
-		out := e.runHooks(ctx, cfg, req)
-		if out.Decision != hooks.Block || ctx.Err() != nil {
-			return ""
-		}
-		why = out.Reason
 	}
 	if st.stopRow >= stopHookRow() || st.stopTotal >= stopHookMax {
 		e.emit(cfg, "hook.finished", map[string]any{"event": event, "outcome": "cap_reached"})

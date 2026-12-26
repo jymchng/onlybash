@@ -69,6 +69,7 @@ sentence that stands alone, because the prompt lists it.
 | `read`, `write`, `edit` | not offered to the model (removed from its toolset; the code stays behind `runtime.Options.FileTools`, which tests use). The `bash` description and the "Using your tools" section tell it to read files with `cat -n`/`sed -n`/`head`/`tail`, create them with a quoted heredoc and change part of one with `sed -i` or a patch, then check the result |
 | `transcript` | view/append/replace/prune, what working memory is for |
 | `task` | new or existing agents, self-contained input, parallel calls, wait by default and when to background, relay the answer, worktrees; the agents defined in files, when there are any |
+| `spawn_session` | what a session of its own is for, and that a subagent is started with `task`; the "Using your tools" section says so too when both tools are there |
 | `ask_user_question` | when to ask and when not to, no "Other" option, "(Recommended)" first |
 | `mcp` | the three forms (list, schema, run), read a schema before first use; then the on-demand servers and their tool names, at most 4 KiB. Offered when there are MCP tools that are not sent whole |
 | `skill` | load a matching skill, `/name` means that skill, `file` for reference files |

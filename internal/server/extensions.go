@@ -311,6 +311,8 @@ func connections(list []mcp.Status) (out []runtime.MCPServer) {
 	for i := range list {
 		if s := &list[i]; s.State == mcp.StateConnected || s.State == mcp.StateFailed {
 			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Missing: s.Why})
+		} else if s.State == mcp.StateNeedsApproval {
+			out = append(out, runtime.MCPServer{Name: mcp.SafeName(s.Name), Missing: "it waits for the user's approval"})
 		}
 	}
 	return out
