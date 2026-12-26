@@ -183,7 +183,7 @@ the agent does not get those of the server either.
 | a plugin's | never start; a plugin has its servers in `.mcp.json` |
 
 **Approving one.** A server in a project's file is listed as `agent:AGENT:SERVER` in `/mcp` and
-`onlybash mcp list`, and its agent works without it until you approve it:
+`onlybash mcp list`, and its agent works without it until you approve it, and is told what it waits for:
 
 ```sh
 onlybash mcp get agent:browser-tester:playwright      # what it would run
