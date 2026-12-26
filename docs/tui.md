@@ -676,8 +676,8 @@ so a copy of its file works:
 ]}
 ```
 
-* Contexts are `Global`, `Chat`, `Autocomplete` (the menus of `/` and `@`) and
-  `HistorySearch` (`Ctrl+R`). `/keybindings` lists the actions of each.
+* Contexts are `Global`, `Chat`, `Autocomplete` (the menus of `/` and `@`),
+  `HistorySearch` (`Ctrl+R`) and `DiffPanel` (`/diff` beside the conversation). `/keybindings` lists the actions of each.
 * A binding adds a key; the default one works too until `null` unbinds it.
   Two keys with a space between them are a chord: the second within 3 seconds.
 * `command:NAME` runs `/NAME`, after the turn if it cannot run during one.
@@ -1215,15 +1215,16 @@ For work that should run without an open conversation, use `/schedule`.
 
 ### The changes (`/diff`)
 
-`/diff` lists the changed files with their added and removed lines in place of the prompt box, also
-while the agent works. It reads them when it opens.
+`/diff` lists the changed files with their added and removed lines, also while the agent works. From
+110 columns it opens [beside the conversation](#beside-the-conversation); in a narrower window, and
+for a screen reader, it takes the prompt box's place. There it reads the files when it opens:
 
 | Key | |
 | --- | --- |
 | `↑`/`↓`, `pgup`/`pgdn`, `home`/`end` | choose a file, or scroll the open one |
 | `enter` | open the file |
 | `esc` | back to the list, then close |
-| `ctrl+x b` | compare with: the last commit (at first), where the branch left the default branch, the files as this conversation found them. Kept for each repository, in `~/.onlybash/diff-bases.json` |
+| `ctrl+x b` | compare with: the last commit (at first), where the branch left the default branch, the files as this conversation found them. Kept for each repository, in `~/.onlybash/diff-bases.json`, for the panel too |
 | `tab` in the list | show what one turn changed (`T1`, `T2`, …), or `Current` again |
 | `tab` in a file, then `enter` | `ask`: put the file's changes into your prompt, as a pasted text. Another file's replace them |
 | `←`/`→` | another repository: those of `/add-dir`, or those directly in a folder that is none itself |
@@ -1233,6 +1234,29 @@ or the conversation changed comes from the snapshots of [`/rewind`](configuratio
 So it has what commands changed, too, but also what you or another conversation changed while a turn
 ran, and nothing of a turn that still runs. A submodule is one entry, when its commit changed.
 No diff program or filter that the repository names is run.
+
+#### Beside the conversation
+
+The panel has the list on top and the changes of its files, one after the other, below. The prompt
+keeps the keys.
+
+* `/diff` again, or a click on `✕`, closes it. In a window that gets narrower than 110 columns it is
+  hidden until there is room again.
+* It is read again after each command of the agent, each `!` command and each turn: one read at a
+  time, beside the screen, and with a pause as long as the last read took (5 seconds at most). During an
+  unfinished merge, rebase, cherry-pick or revert it stays as it was; the first read after that is
+  the next of these.
+* It opens by itself when the conversation first changes a file and the window has 144 columns; after a
+  `/diff` of your own, in this or an earlier conversation, 110 are enough. Closed, it stays closed, in
+  later conversations too, until the next `/diff`. It does not open by itself when the daemon is on
+  another machine.
+* Click a file to go to its changes, `[ask]` to put them into your prompt, `source` for one turn's
+  changes (`↑`/`↓` and `enter`, or a click), and the line of tests and generated files to list them.
+  The mouse wheel scrolls the changes. `ctrl+↑`/`ctrl+↓`, or `alt+↑`/`alt+↓`, scroll a list that is too long.
+* At first it shows the uncommitted changes of this conversation. Those from before fold into one
+  line: files that no finished turn changed and that were last written before the conversation began.
+  A program that keeps a file's old date, such as `cp -p`, can put it there until the turn ends.
+  `ctrl+x b` goes on to all uncommitted changes, then to those of the branch.
 
 ### Starting a new conversation
 

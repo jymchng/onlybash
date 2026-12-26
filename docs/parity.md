@@ -58,7 +58,7 @@ Cards and the names P11 to P39 are explained under
 | `/dataviz` | missing | a skill of Claude Code; P19 |
 | `/deep-research` | same | a [workflow](workflows.md) of our own making; `internal/workflow/script/deep_research_test.go` |
 | `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`) |
-| `/diff` | partly | the dialog: files with counts, one turn, three comparison bases, repositories, `ask`; not the panel beside the conversation. A turn also shows what its commands changed |
+| `/diff` | same | the panel beside the conversation from 110 columns, else the dialog: files with counts, one turn, three comparison bases, repositories, `ask`. A turn also shows what its commands changed ([The changes](tui.md#the-changes-diff), `internal/tui/diff_side_test.go`) |
 | `/doctor` | partly | `/doctor` checks without a model; `/doctor fix` has the agent repair, with a question for each change; no `prompt-audit` |
 | `/effort` | same | `status`, `auto` and `ultracode` too; ultracode works with every model and does not lift the [limit of subagents at once](agents.md#how-many-at-once) (`internal/tui/effort.go`) |
 | `/exit`, `/quit` | same | |
@@ -475,7 +475,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `:name:` for emoji | same | [Emoji](tui.md#emoji), about 320 names |
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
-| `keybindings.json` | partly | the contexts Global, Chat, Autocomplete and HistorySearch, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
+| `keybindings.json` | partly | the contexts Global, Chat, Autocomplete, HistorySearch and DiffPanel, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
 | status line | partly | no `rate_limits`, `agent`, GitLab merge requests or counts of cache misses; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
 | screen reader, reduced motion, colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |

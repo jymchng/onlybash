@@ -65,3 +65,24 @@ No new binding conflicts with an existing EVRA key. `ctrl+s` (the old
 
 | Composer | `/compact @`, `/goal @` | mention picker after a command; `@` then filter, `Enter` / `Tab` accept | O (2.1.347 probe) |
 | Composer | `Tab` | also accepts the highlighted `@` mention | O |
+
+## Diff panel (`/diff` in fullscreen rendering)
+
+From the public pages `interactive-mode` ("Diff panel") and `keybindings` ("Diff panel actions"), read on 2026-12-26.
+
+* It needs a git repository and 110 columns. From 144 columns it opens by itself once Claude starts to edit files; after a
+  `/diff` of the person's own, later sessions open it in any terminal it fits. Closed, it stays closed, in later sessions
+  too, until `/diff`. `/diff` again or a click on `✕` closes it.
+* Files with their counts, and each file's diff under the list. Read again after each edit and shell command, but not
+  during an unfinished merge, rebase, cherry-pick or revert.
+* Click a file to jump to it; the wheel scrolls; `ask` at a file's name adds its diff to the next prompt and reads
+  `asked ✓` until that is sent; the `source` picker shows `T1`, `T2`, … or `Current`.
+* Test and generated files, and changes from before the session, are one line each; a click expands them.
+
+| Context | Key | Effect |
+| --- | --- | --- |
+| `DiffPanel` | `Ctrl+X B` (`app:cycleDiffBase`) | This session's changes, uncommitted, the branch; kept for each repository |
+| `Global` | `Ctrl+Up`/`Ctrl+Down`, `Alt+Up`/`Alt+Down` (`app:diffFileListUp`, `app:diffFileListDown`) | Scroll a file list that is too long |
+| `Global` | unbound (`app:toggleReplTab`) | Open or close the panel |
+
+Not on the pages: the panel's width. OnlyBash gives it two fifths of the window.

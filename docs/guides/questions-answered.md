@@ -557,3 +557,10 @@ Yes: start it with `onlybash --ax-screen-reader`, or put
 plain text with a label at the start of the line, and questions are answered
 by number. Reduced motion, contrast and the rest are under
 [Accessibility](../tui.md#accessibility).
+
+## How do I close the panel with the changed files, or see it all the time?
+
+`/diff` closes it, or a click on its `✕`. It then stays closed in later
+conversations too. Another `/diff` opens it again, and from then on it opens at
+the first change in every window of 110 columns or more. See
+[Beside the conversation](../tui.md#beside-the-conversation).
