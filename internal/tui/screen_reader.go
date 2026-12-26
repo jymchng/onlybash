@@ -355,7 +355,7 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 			t[9] = "queued: " + strings.Join(m.queued, "\nqueued: ") + "\n"
 		}
 		if !m.exitArmed.IsZero() {
-			t[10] = "ctrl+c again to exit\n"
+			t[10] = m.exitHint() + "\n"
 		}
 		t[11] = m.vimIndicator()
 	}

@@ -677,7 +677,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `Ctrl+V` | Paste a picture from the clipboard, as in Claude Code (on Windows and WSL also `Alt+V`, for terminals that keep `Ctrl+V`). It shows as `[Image #N]` at the cursor, acts as one character, and is sent with the prompt if the token is still there on Enter. A clipboard that has plain text pastes the text, as before. Needs `wl-clipboard` (Wayland) or `xclip` (X11) on Linux and nothing on macOS (`pngpaste` is used when installed), Windows and WSL; a missing tool is named with the command that installs it. Over SSH the clipboard is on the other computer: copy the file over and paste its path. Not with a server on another computer, in shell mode or in a subagent's view; while a turn runs, the prompt waits for its end. [Limits](guides/questions-answered.md#how-do-i-show-the-agent-a-picture). |
 | Invisible characters | As in Claude Code, Enter removes characters that a terminal draws as nothing (tag characters, bidirectional controls, zero-width spaces, control characters) from the prompt and from the pastes in it, so what you send is what you saw. It says `Removed 3 invisible characters from your prompt`, and history keeps the cleaned text. A command or `!` line is not run at once: it goes back into the prompt with `Removed 3 invisible characters · review · enter to send`, and a second Enter runs it. The joiners of Persian and Indic scripts, emoji sequences and the variants of Chinese characters stay. The same holds for the agents hub's task and reply lines and for `onlybash "prompt"`. `-p`, `--bg` and a piped prompt are sent as given: a script says exactly what it means. |
 | Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
-| `Ctrl+D` | Exit when input is empty. |
+| `Ctrl+D` | On an empty prompt: `ctrl+d again to exit`; a second one within 800 ms [leaves](#leaving-a-conversation). With text in the prompt it deletes the character after the cursor. |
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far and what a stopped command had printed stay, on the screen and for the model, and after reopening the conversation shows where it was stopped); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
@@ -1258,7 +1258,7 @@ others are described [at the top](#starting-a-conversation).
 | `/ship [level] [pr] [+bot]`, `/steward [pr] [+bot]` | Open a pull request for your change, review it and look after it until you merge it; `/steward` only looks after it. `stop` ends the watch. See [skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward). The footer says `watch 10:21`: when it looks again. `Esc` on an empty prompt ends the watch too. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
-| `/exit`, `/quit` | Exit OnlyBash. |
+| `/exit`, `/quit` | [Leave](#leaving-a-conversation). |
 
 ### Repeating a prompt
 
@@ -1454,6 +1454,29 @@ status information. Quiet, dense, scannable.
 
 How Claude Code's screen looked when this one was made is in
 [tui-reference.md](tui-reference.md).
+
+### Leaving a conversation
+
+`/exit`, or `Ctrl+C` or `Ctrl+D` twice on an empty prompt. The work itself is in the daemon, so most of it goes on without the terminal:
+
+| When you leave | |
+| --- | --- |
+| A running turn, commands and subagents in the background, `/goal-max` | go on; the shell says so: `Goes on in the background: the turn, 1 shell` |
+| Workflows and their agents | stop. A session in the background keeps them |
+| Reminders and a `/loop` that waits | wait until the conversation is open again. A session in the background keeps them |
+| A `/goal` | pauses until your next message there |
+| Messages and commands that still wait in the terminal | are not sent |
+| Monitors of a plugin | stop, without a question, as in Claude Code |
+
+If one of rows two to five applies, OnlyBash names it and asks first: stay (also `Esc`), leave, or, where that keeps something going, move to the background and leave, as `/background` does.
+
+After a conversation with at least one turn the shell shows how to come back, with the options you started with that still matter:
+
+```
+Resume this session with: onlybash --strict-mcp-config --resume ses_…
+```
+
+Options that the conversation keeps itself (`--model`, `--provider`, `--agent`, `--permission-mode`) and `--token` are left out. After `/cd` a `cd` to the new folder stands before it; for a worktree that is kept the line is `To go on there: …`. Nothing is printed with `-p`. A script that starts OnlyBash puts its own name there with [`ONLYBASH_RESUME_HINT_COMMAND`](env-vars.md).
 
 ### Reopening a conversation
 
