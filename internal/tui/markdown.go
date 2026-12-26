@@ -92,6 +92,7 @@ const (
 	mdCode
 	mdURL
 	mdDim
+	mdRef // owner/repo#123, see issue_links.go
 )
 
 // mdPens are the sequences that turn the attributes on, "" without colours.
@@ -99,7 +100,8 @@ type mdPens struct {
 	_       [0]func()
 	st      *styles
 	profile termenv.Profile
-	on      [7]string
+	on      [8]string
+	bare    *mdPens // the same without marks for references
 }
 
 var mdPensNow atomic.Pointer[mdPens]
@@ -117,6 +119,10 @@ func pensOf(st *styles) *mdPens {
 	}
 	if p.on[0] != "" { // colours are on
 		p.on[1], p.on[2], p.on[3] = "\x1b[3m", "\x1b[9m", "\x1b[4m"
+	}
+	if !st.plain {
+		bare := *p
+		p.bare, p.on[7] = &bare, mdRefPen
 	}
 	mdPensNow.Store(p)
 	return p
@@ -463,6 +469,14 @@ func (p *mdInline) text(t *mdToken, i int) {
 	}
 	url := false
 	j := i
+	if !p.raw && p.code == 0 && p.link == 0 {
+		if end := issueRef(s, i); end > 0 && end <= stop {
+			p.at, t.text = end, s[i:end]
+			t.attr |= mdRef
+			p.unsure = p.unsure || p.open && end == len(s)
+			return
+		}
+	}
 	if !p.raw && p.code == 0 && s[i] == 'h' && (i == 0 || !mdAlnum(s[i-1])) {
 		rest := s[i:]
 		url = strings.HasPrefix(rest, "https://") || strings.HasPrefix(rest, "http://")
@@ -491,7 +505,7 @@ func (p *mdInline) text(t *mdToken, i int) {
 			case p.code > 0 || p.raw:
 			case c == '\\' || c == '`' || c == '*' || c == '_' || c == '~' || c == '[' || c == '!':
 				break scan
-			case c == 'h' && !mdAlnum(s[j-1]):
+			case c == 'h' && !mdAlnum(s[j-1]), mdAlnum(c) && p.link == 0 && issueRef(s, j) > 0:
 				break scan
 			}
 		}
@@ -539,13 +553,14 @@ func (r *mdRow) write(pens *mdPens, t *mdToken, w int) {
 	if t.text == "" {
 		return
 	}
-	if t.attr != r.pen {
+	fresh := t.attr != r.pen || t.attr&mdRef != 0 // each reference has a mark of its own
+	if fresh {
 		r.off(pens)
 	}
 	if t.gap {
 		r.put(" ")
 	}
-	if t.attr != r.pen {
+	if fresh {
 		r.pen = t.attr
 		r.put(pens.of(r.pen))
 	}
@@ -618,6 +633,7 @@ func (p *mdInline) fold(pens *mdPens, width int, emit func(row string, next *mdI
 			if n == len(t.text) {
 				break
 			}
+			t.attr &^= mdRef // half of one would lead elsewhere
 			piece := t
 			piece.text = t.text[:n]
 			row.write(pens, &piece, 0)
@@ -677,6 +693,9 @@ type mdLayout struct {
 // With plain styles it only breaks the lines.
 func (a *mdLayout) appendTo(dst []string, text string, width int, mark string, st *styles, spaced, open bool) []string {
 	pens := pensOf(st)
+	if pens.bare != nil && (len(text) > 100_000 || strings.Count(text, "\n") >= 1000) {
+		pens = pens.bare // Claude Code's limits for links in one answer
+	}
 	if width = max(1, width); !a.open || a.width != width || a.pens != pens || !strings.HasPrefix(text, a.text) {
 		*a = mdLayout{width: width, mark: mark, pens: pens, blank: true, nextBlank: true}
 	}

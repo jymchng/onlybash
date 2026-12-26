@@ -565,7 +565,7 @@ func (m *model) begin() tea.Cmd {
 		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(), m.askPR(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -1974,7 +1974,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.reloadTheme()
 		}
 		return m, m.nextBackground()
-	case statusLineMsg, statusDueMsg, statusTimerMsg, statusPRMsg:
+	case statusLineMsg, statusDueMsg, statusTimerMsg, statusPRMsg, surroundingsMsg:
 		return m, m.statusMessage(msg)
 	case rewindPreviewMsg:
 		if m.running {
@@ -2949,7 +2949,7 @@ func (m model) View() string {
 		return m.renderTranscriptBar(m.contentWidth())
 	}
 	out, _ := m.layout()
-	return m.linkPR(termtext.NoWrap(termtext.Filter(out)))
+	return m.linkPR(m.linkIssues(termtext.NoWrap(termtext.Filter(out))))
 }
 
 // layout renders the screen and reports the clickable spans in absolute
