@@ -21,7 +21,7 @@ NOT_INLINED := cmd/onlybash internal/account internal/agentdefs \
 	internal/auth internal/changelog \
 	internal/config internal/crash internal/ctlsock internal/daemon internal/disk \
 	internal/envvar internal/export internal/fabric internal/frontmatter internal/hooks internal/importing \
-	internal/lsp internal/netenv internal/pin internal/plugins internal/pullrequest internal/sandbox internal/rmcheck internal/rulecheck internal/memory \
+	internal/lsp internal/netenv internal/pin internal/plugins internal/pullrequest internal/rmcheck internal/rulecheck \
 	internal/remote internal/schedule internal/skills internal/teamtask internal/update \
 	internal/workflow internal/workflow/goalflow internal/workflow/saved \
 	internal/workflow/script internal/workflow/script/engine internal/worktree
