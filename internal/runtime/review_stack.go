@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -78,7 +79,7 @@ func (g reviewGit) stackBelow(base, top string) ([]string, error) {
 		count, _ := strconv.Atoi(n)
 		list = append(list, found{name, count})
 	}
-	slices.SortFunc(list, func(a, b found) int { return a.commits - b.commits })
+	sort.Slice(list, func(i, j int) bool { return list[i].commits < list[j].commits })
 	for _, f := range list[max(0, len(list)-maxStack):] {
 		// One beside the others, merged into top, is part of the branch above.
 		if len(below) == 0 || g.isAncestor(below[len(below)-1], f.name) {

@@ -189,7 +189,7 @@ func (e *Executor) interruptedAgents(ctx context.Context, s *core.Session, curre
 			return en.Role == "user" && (strings.Contains(en.Content, "(task "+a.task.ID+")") || strings.Contains(en.Content, a.task.Error))
 		})
 	})
-	slices.SortStableFunc(out, func(a, b cutAgent) int { return a.task.CreatedAt.Compare(b.task.CreatedAt) })
+	sort.SliceStable(out, func(i, j int) bool { return out[i].task.CreatedAt.Before(out[j].task.CreatedAt) })
 	return out, nil
 }
 

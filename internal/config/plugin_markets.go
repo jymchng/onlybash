@@ -3,6 +3,7 @@ package config
 import (
 	"maps"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -45,7 +46,7 @@ func PluginMarkets() (out []PluginMarket, err error) {
 			pm.Offers = append(pm.Offers, PluginOffer{ID: plugins.ID(e.Name, name), Name: e.Name, Market: name,
 				Version: plugins.Clean(e.Version), Description: plugins.Clean(e.Description)})
 		}
-		slices.SortFunc(pm.Offers, func(a, b PluginOffer) int { return strings.Compare(a.Name, b.Name) })
+		sort.Slice(pm.Offers, func(i, j int) bool { return pm.Offers[i].Name < pm.Offers[j].Name })
 		out = append(out, pm)
 	}
 	return out, nil
