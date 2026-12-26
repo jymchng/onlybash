@@ -701,9 +701,13 @@ func tabLabel(st *styles, label string, active bool) string {
 	return " " + label + " "
 }
 
+//go:noinline
 func whoAsked(qs []core.Question) string {
 	if qs[0].Kind == core.QuestionServer {
 		return "the MCP server " + shownText(qs[0].From)
+	}
+	if qs[0].Kind == core.QuestionPlan {
+		return "OnlyBash's plan"
 	}
 	return "OnlyBash's questions"
 }
@@ -723,17 +727,24 @@ func renderAnswered(st *styles, qs []core.Question, answers map[string]string, w
 	}
 	b.WriteString(st.accent.Render("●") + " Answered " + whoAsked(qs) + ":\n")
 	for i, q := range qs {
+		asked := "· " + oneLine(q.Question) + " → "
+		if q.Kind == core.QuestionPlan {
+			asked = "" // not the whole plan again, on one line
+		}
 		prefix := "     "
 		if i == 0 {
 			prefix = "  " + st.dim.Render("⎿ ") + " "
 		}
-		b.WriteString(prefix + st.dim.Render(truncate("· "+oneLine(q.Question)+" → "+answers[q.Question], max(10, width-6))) + "\n")
+		b.WriteString(prefix + st.dim.Render(truncate(asked+answers[q.Question], max(10, width-6))) + "\n")
 	}
 	return b.String() + "\n"
 }
 
 // renderDeclined is the transcript block after the user declines.
 func renderDeclined(st *styles, qs []core.Question, width int) string {
+	if qs[0].Kind == core.QuestionPlan {
+		return st.accent.Render("●") + " User rejected OnlyBash's plan\n\n"
+	}
 	var b textBuilder
 	b.WriteString(st.accent.Render("●") + " Declined to answer " + whoAsked(qs) + ":\n")
 	for i, q := range qs {
