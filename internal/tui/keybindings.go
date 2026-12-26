@@ -67,6 +67,7 @@ type keyFile struct {
 var claudeActions = map[string]map[string]string{
 	"Global": {
 		"app:interrupt": "ctrl+c", "app:exit": "ctrl+d", "app:redraw": "ctrl+l", "app:toggleTodos": "ctrl+t",
+		"app:toggleReplTab": "/diff", "app:diffFileListUp": "ctrl+up", "app:diffFileListDown": "ctrl+down",
 		"app:toggleTranscript": "ctrl+o", "history:search": "ctrl+r", "history:previous": "up", "history:next": "down",
 	},
 	"Chat": {
@@ -75,6 +76,7 @@ var claudeActions = map[string]map[string]string{
 		"chat:thinkingToggle": "alt+t", "chat:submit": "enter", "chat:sendNow": "ctrl+x ctrl+s", "chat:newline": "ctrl+j",
 		"chat:undo": "ctrl+_", "chat:externalEditor": "ctrl+g", "chat:stash": "ctrl+s", "chat:imagePaste": "ctrl+v",
 	},
+	"DiffPanel": {"app:cycleDiffBase": "ctrl+x b"},
 	"Autocomplete": {
 		"autocomplete:accept": "tab", "autocomplete:dismiss": "esc", "autocomplete:previous": "up", "autocomplete:next": "down",
 	},
@@ -287,6 +289,7 @@ func keyMsgFor(name string) (tea.KeyMsg, bool) {
 		"backspace": tea.KeyBackspace, "up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft,
 		"right": tea.KeyRight, "home": tea.KeyHome, "end": tea.KeyEnd, "pgup": tea.KeyPgUp, "pgdown": tea.KeyPgDown,
 		"shift+up": tea.KeyShiftUp, "shift+down": tea.KeyShiftDown, "ctrl+_": tea.KeyCtrlUnderscore, "delete": tea.KeyDelete,
+		"ctrl+up": tea.KeyCtrlUp, "ctrl+down": tea.KeyCtrlDown,
 	}
 	if t, ok := named[name]; ok {
 		return tea.KeyMsg{Type: t}, true
@@ -311,6 +314,9 @@ func (m *model) keyContexts() (contexts []string, dialog bool) {
 		return []string{"HistorySearch", "Global"}, true
 	case m.menuOpen || m.mentionOpen:
 		return []string{"Autocomplete", "Chat", "Global"}, false
+	}
+	if m.sideShown() {
+		return []string{"Chat", "DiffPanel", "Global"}, false
 	}
 	return []string{"Chat", "Global"}, false
 }
@@ -415,7 +421,7 @@ func (m *model) keybindingsCommand() {
 			b.WriteString("\n  " + n)
 		}
 	}
-	for _, c := range []string{"Global", "Chat", "Autocomplete", "HistorySearch"} {
+	for _, c := range []string{"Global", "Chat", "Autocomplete", "HistorySearch", "DiffPanel"} {
 		b.WriteString("\n" + c + ": " + strings.Join(slices.Sorted(maps.Keys(claudeActions[c])), ", "))
 	}
 	b.WriteString("\nAlso command:NAME, and null to unbind. The form is Claude Code's: {\"bindings\": [{\"context\": \"Chat\", \"bindings\": {\"ctrl+e\": \"chat:externalEditor\"}}]}. Run /keybindings again after editing.")

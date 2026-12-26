@@ -432,6 +432,9 @@ func shiftSpans(spans []footerSpan, by int) []footerSpan {
 // handleMouse routes clicks: a panel row views that agent, the `← N agents`
 // segment opens the agent hub.
 func (m *model) handleMouse(msg tea.MouseMsg) (*model, tea.Cmd) {
+	if cmd, ok := m.sideMouse(msg); ok {
+		return m, cmd
+	}
 	// The TUI owns the screen (alternate screen, mouse reporting), so the
 	// terminal's own scrollback cannot move the conversation: the wheel
 	// scrolls it here.

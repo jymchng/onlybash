@@ -1,0 +1,40 @@
+[38;5;205m[48;5;236m❯ [39mrun: echo nothing [49m                                                                            [38;5;245m│[39m [1mChanges of one turn[0m                                          ✕
+                                                                                                [38;5;245m│[39m [38;5;245m/diff to close · ctrl+x b to compare[39m
+[38;5;205m● [39mBash[38;5;245m(echo nothing)[39m                                                                            [38;5;245m│[39m [38;5;245msource [39mT2 run: seq 60 > numbers.txt; echo x > a_test.go[38;5;245m ▾[39m
+  [38;5;245m⎿ [39m [38;5;245mnothing[39m                                                                                    [38;5;245m│[39m 2 files changed  [38;5;42m+61[39m [38;5;203m-0[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m                                                             [38;5;245m│[39m [38;5;42m  +60[39m [38;5;203m-0   [39m numbers.txt[38;5;245m · new[39m
+                                                                                                [38;5;245m│[39m   [38;5;245m1 file of tests or generated · click to show[39m
+[38;5;205m● [39mThe command said:                                                                             [38;5;245m│[39m [38;5;245m──────────────────────────────────────────────────────────────
+[39m  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"nothin[38;5;245m│[39m [1mnumbers.txt[0m  [38;5;42m+60[39m [38;5;203m-0[39m
+  g\n","timed_out":false}                                                                       [38;5;245m│[39m [38;5;245m@@ -0,0 +1,60 @@[39m
+                                                                                                [38;5;245m│[39m [38;5;42m+1[39m
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m                                                                    [38;5;245m│[39m [38;5;42m+2[39m
+                                                                                                [38;5;245m│[39m [38;5;42m+3[39m
+[38;5;205m[48;5;236m❯ [39mrun: printf "package main\n\nfunc main() {}\n" > main.go; echo "hello 👩‍💻 world" [49m              [38;5;245m│[39m [38;5;42m+4[39m
+                                                                                                [38;5;245m│[39m [38;5;42m+5[39m
+[38;5;205m● [39mBash[38;5;245m(printf "package main\n\nfunc main() {}\n" > main.go; echo "hello 👩‍💻 world")[39m              [38;5;245m│[39m [38;5;42m+6[39m
+  [38;5;245m⎿ [39m [38;5;245mhello 👩‍💻 world[39m                                                                             [38;5;245m│[39m [38;5;42m+7[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m                                                             [38;5;245m│[39m [38;5;42m+8[39m
+                                                                                                [38;5;245m│[39m [38;5;42m+9[39m
+[38;5;205m● [39mThe command said:                                                                             [38;5;245m│[39m [38;5;42m+10[39m
+  {"duration_ms":15,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hello[38;5;245m│[39m [38;5;42m+11[39m
+  👩‍💻 world\n","timed_out":false}                                                                [38;5;245m│[39m [38;5;42m+12[39m
+                                                                                                [38;5;245m│[39m [38;5;42m+13[39m
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m                                                                  [38;5;245m│[39m [38;5;42m+14[39m
+                                                                                                [38;5;245m│[39m [38;5;42m+15[39m
+[38;5;205m[48;5;236m❯ [39mrun: seq 60 > numbers.txt; echo x > a_test.go [49m                                                [38;5;245m│[39m [38;5;42m+16[39m
+                                                                                                [38;5;245m│[39m [38;5;42m+17[39m
+[38;5;205m● [39mBash[38;5;245m(seq 60 > numbers.txt; echo x > a_test.go)[39m                                                [38;5;245m│[39m [38;5;42m+18[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output)[39m                                                                                [38;5;245m│[39m [38;5;42m+19[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m                                                             [38;5;245m│[39m [38;5;42m+20[39m
+                                                                                                [38;5;245m│[39m [38;5;42m+21[39m
+[38;5;205m● [39mThe command said:                                                                             [38;5;245m│[39m [38;5;42m+22[39m
+  {"duration_ms":3,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","tim[38;5;245m│[39m [38;5;42m+23[39m
+  ed_out":false}                                                                                [38;5;245m│[39m [38;5;42m+24[39m
+                                                                                                [38;5;245m│[39m [38;5;42m+25[39m
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m                                                                   [38;5;245m│[39m [38;5;42m+26[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────│[39m [38;5;42m+27[39m
+❯ the prompt keeps the keys[Pasted text #1 +66 lines] [7m [0m                                         [38;5;245m│[39m [38;5;42m+28[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────│[39m [38;5;42m+29[39m
+[38;5;245m  paste again to expand[39m                                                                         [38;5;245m│[39m [38;5;42m+30[39m
+                                                                                                [38;5;245m│[39m [38;5;42m+31[39m
