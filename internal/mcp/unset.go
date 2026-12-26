@@ -77,6 +77,33 @@ func UnsetNote(names []string) string {
 	return "not set: " + strings.Join(names, ", ") + ". The text ${" + names[0] + "} is used as written; set the variable, or give a default: ${" + names[0] + ":-value}"
 }
 
+// HeldBack names the variables of c that read as empty (HeldBack) although
+// they are set or have a default: the server misses what c gives it.
+func (c ServerConfig) HeldBack(lookup func(string) (string, bool)) (names []string) {
+	if c.Transport() == TypeStdio {
+		return nil
+	}
+	text := c.URL
+	for _, v := range c.Headers {
+		text += "\n" + v
+	}
+	for _, m := range varRE.FindAllStringSubmatch(text, -1) {
+		if v, _ := lookup(m[1]); HeldBack(m[1], v) && v+m[3] != "" && !slices.Contains(names, m[1]) {
+			names = append(names, m[1])
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+// HeldBackNote names the variables of Status.HeldBack, or is "".
+func HeldBackNote(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	return "held back: " + strings.Join(names, ", ") + ". The server gets nothing for it, as it is the name of a login; to send it, copy it to a variable with a name of your own"
+}
+
 const maxResultSize = 500_000
 
 // MaxResultSize is how many characters of a result the tool wants in the

@@ -49,16 +49,16 @@ func TestMCPNamesUnsetVariables(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 60, 40
 	m.openMCPSheet()
-	list := &client.MCPList{Servers: []mcp.Status{{Name: "docs", Scope: mcp.ScopeUser, State: mcp.StateConnected, Transport: "stdio", Target: "docs-mcp", Unset: []string{"DOCS_DIR"}}}}
+	list := &client.MCPList{Servers: []mcp.Status{{Name: "docs", Scope: mcp.ScopeUser, State: mcp.StateConnected, Transport: "stdio", Target: "docs-mcp", Unset: []string{"DOCS_DIR"}, HeldBack: []string{"NPM_TOKEN"}}}}
 	m.applyMCP(mcpLoadedMsg{show: true, list: list})
 	if v := m.View(); !strings.Contains(v, "0 tools · not set: DOCS_DIR") {
 		t.Errorf("list:\n%s", v)
 	}
 	m = pressKeys(t, m, kEnter)
-	if v := m.View(); !strings.Contains(v, "Warning: not set: DOCS_DIR.") || !strings.Contains(v, ":-value}") {
+	if v := m.View(); !strings.Contains(v, "Warning: not set: DOCS_DIR.") || !strings.Contains(v, "Warning: held back: NPM_TOKEN.") || !strings.Contains(v, ":-value}") {
 		t.Errorf("page:\n%s", v)
 	}
-	if v := renderMCPList(m.styles, list, 60); !strings.Contains(v, "not set: DOCS_DIR") {
+	if v := renderMCPList(m.styles, list, 60); !strings.Contains(v, "not set: DOCS_DIR") || !strings.Contains(v, "held back: NPM_TOKEN") {
 		t.Errorf("reply:\n%s", v)
 	}
 }

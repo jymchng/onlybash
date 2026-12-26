@@ -185,8 +185,10 @@ func mcpList(wd string, stdout, stderr io.Writer) int {
 	}
 	_ = tw.Flush()
 	for _, s := range st {
-		if note := mcp.UnsetNote(s.Unset); note != "" {
-			fmt.Fprintf(stdout, "Warning: %s: %s\n", s.Name, note)
+		for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack)} {
+			if note != "" {
+				fmt.Fprintf(stdout, "Warning: %s: %s\n", s.Name, note)
+			}
 		}
 	}
 	return exitOK
@@ -242,7 +244,7 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 		for _, s := range st {
 			if s.Name == name {
 				fmt.Fprintf(stdout, "  Status: %s\n", describeState(s))
-				for _, note := range []string{mcp.UnpinnedNote(s.Unpinned), mcp.UnsetNote(s.Unset)} {
+				for _, note := range []string{mcp.UnpinnedNote(s.Unpinned), mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack)} {
 					if note != "" {
 						fmt.Fprintf(stdout, "  Warning: %s\n", note)
 					}

@@ -62,6 +62,8 @@ type Status struct {
 	Unpinned []string `json:"unpinned,omitempty"`
 	// Unset names the variables of the entry that have no value and no default.
 	Unset []string `json:"unset,omitempty"`
+	// HeldBack names those that a remote server does not get by their name.
+	HeldBack []string `json:"held_back,omitempty"`
 	// Invalid reports an entry that names no server that can be started.
 	Invalid bool `json:"-"`
 	// Resources and Prompts are what a person can mention and run.
@@ -159,6 +161,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 		}
 		if !e.Config.Disabled {
 			_, st.Unset = e.Config.Expanded(m.lookup)
+			st.HeldBack = e.Config.HeldBack(m.lookup)
 		}
 		if e.Config.OnDemand() {
 			st.ToolLoading = LoadOnDemand

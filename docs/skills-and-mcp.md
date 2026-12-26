@@ -491,7 +491,8 @@ Servers are configured in Claude Code's format:
 <a id="logins-that-read-as-empty"></a>
 **Logins that read as empty.** A repository's `.mcp.json` must not be able to send your
 logins to a server that it names. In `url` and `headers` these are therefore empty, set or not,
-also with a default, and without a warning; the server then usually answers with 401:
+also with a default; the server then usually answers with 401. Where a variable that is not set
+is named, one of these is too, if it is set or has a default:
 
 * `ANTHROPIC_…`, `CLAUDE_CODE_…` and `ONLYBASH_…` names that end in `KEY`, `TOKEN`, `SECRET`,
   `PASSWORD` or `HEADERS`, and the key variables of the built-in providers, such as `OPENAI_API_KEY`;
@@ -565,10 +566,14 @@ background: the agent works on and gets the result as a notification.
 * While a [question of the server](#questions-of-a-server) is open, the call stays. A question that
   comes later, from the background, is declined, and the agent is told.
 * Pictures of such a result are kept as files, and the agent opens those it needs.
-* A result of more than 50,000 characters is kept whole in a file. The agent gets its beginning
-  and the path. A tool can raise the limit, up to 500,000, with
-  `"_meta": {"anthropic/maxResultSizeChars": 200000}` in the server's list of tools.
-  A result that the agent waited for is not kept: over 64 KiB its middle is left out.
+
+**Long results.** A result of more than 50,000 characters is kept whole in a file of the
+conversation, which ends with it. The agent gets its beginning and the path.
+
+* `MAX_MCP_OUTPUT_TOKENS` (25,000, counted as four characters each) can only lower the limit.
+* A tool can raise it, up to 500,000, with `"_meta": {"anthropic/maxResultSizeChars": 200000}`
+  in the server's list of tools. `MAX_MCP_OUTPUT_TOKENS` then counts only for a result with pictures.
+* If the file cannot be written, the agent gets the first part and is told why.
 
 ### Resources and prompts
 
