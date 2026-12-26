@@ -267,6 +267,8 @@ back.
 | comparison functions of 20 structs, and some 75 cold functions at every use, in the TUI and the commands (card #421) | structs that are compared nowhere; inlining | a first field `_ [0]func()`; `//go:noinline` | 159,744 B |
 | the last copies of the TUI's `model`, its prompt field (5 KB) and its `Options` in the frames of functions with many calls (card #421) | `was := m` in `Update`, `still := *m`, the methods of `textinput.Model` | `updated` and `setUp` on a pointer, `copied()`, `promptInput`; `TestModelIsNotCopied`, `TestPromptInputIsNotCopied`, `TestOptionsAreNotCopied` | 106,496 B |
 | inlining in NATS, its compression and the Postgres driver, which wait for a server (card P22) | inlining | `NOT_INLINED_MODULES` in the Makefile. The driver: 3.7 % more instructions for a task written, 1.0 % for one read, 0.1 % for a list of 200 | 241,664 B |
+| inlining in `internal/rmcheck` and `internal/rulecheck`, which look at one command before it runs and at the rules of the settings (card #443) | inlining | `NOT_INLINED` in the Makefile. Instructions counted by the processor: `git status` 8,216 instead of 8,182, a line with a loop and a pipe some 4 % more, a rule 1,092 instead of 1,326 | 12,288 B |
+| the reading of Codex', Gemini CLI's and Cursor's files for `/import`, written in Go (card #443) | 60 functions that run once | `import.js`, packed, for the JavaScript engine that is there for workflows, and less Go around it | 81,920 B |
 | `github.com/nats-io/nats.go/jetstream`, a second client for the same server calls | the NATS transport | `nats.JetStreamContext`, in the package `nats.go` that is linked anyway | 495,616 B |
 
 The second and third row were measured on the branch with all queued changes; the

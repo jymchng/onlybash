@@ -27,11 +27,14 @@ builds:
       - -gcflags=github.com/jymchng/onlybash/internal/fabric=-l
       - -gcflags=github.com/jymchng/onlybash/internal/frontmatter=-l
       - -gcflags=github.com/jymchng/onlybash/internal/hooks=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/importing=-l
       - -gcflags=github.com/jymchng/onlybash/internal/lsp=-l
       - -gcflags=github.com/jymchng/onlybash/internal/netenv=-l
       - -gcflags=github.com/jymchng/onlybash/internal/pin=-l
       - -gcflags=github.com/jymchng/onlybash/internal/plugins=-l
       - -gcflags=github.com/jymchng/onlybash/internal/pullrequest=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/rmcheck=-l
+      - -gcflags=github.com/jymchng/onlybash/internal/rulecheck=-l
       - -gcflags=github.com/jymchng/onlybash/internal/remote=-l
       - -gcflags=github.com/jymchng/onlybash/internal/schedule=-l
       - -gcflags=github.com/jymchng/onlybash/internal/skills=-l

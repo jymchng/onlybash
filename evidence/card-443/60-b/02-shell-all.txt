@@ -1,0 +1,36 @@
+     values not copied; set them as environment variables: D
+OCS_TOKEN, LEVEL, MCP_DOCS_SECRET
+     no counterpart here, left out: enabled_tools
+  5  MCP server tracker
+     ~/.codex/config.toml, tracker → ~/.onlybash/settings.js
+on
+     https://tracker.example/mcp
+     off until you look at it and turn it on: /mcp enable tr
+acker
+  6  agent reviewer
+     ~/.codex/agents/reviewer.toml → ~/.onlybash/agents/revi
+ewer.md
+     no counterpart here, left out: model
+  7  skill ship
+     ~/.agents/skills/ship → ~/.onlybash/skills/ship
+Left out: ~/.codex/prompts/call.md: line 1 of call.md has wh
+at looks like a key. Take it out there, then import again
+
+Which ones? [all, none, or numbers such as 1,3] all
+
+Imported instructions AGENTS.override.md → ~/.onlybash/AGENT
+S.md
+Imported command draft → ~/.onlybash/commands/draft.md
+command tidy is there already and stays. To replace it, pick
+ it in the list of: onlybash import
+Imported MCP server docs → ~/.onlybash/settings.json
+  off until you look at it and turn it on: /mcp enable docs
+  values not copied; set them as environment variables: DOCS
+_TOKEN, LEVEL, MCP_DOCS_SECRET
+  no counterpart here, left out: enabled_tools
+Imported MCP server tracker → ~/.onlybash/settings.json
+  off until you look at it and turn it on: /mcp enable track
+er
+Imported agent reviewer → ~/.onlybash/agents/reviewer.md
+Imported skill ship → ~/.onlybash/skills/ship
+$

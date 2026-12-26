@@ -1,0 +1,36 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-2018-gd202b1f0-dirty · standin-1
+/tmp/ob443a/proj
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Import
+
+    [✔] instructions AGENTS.override.md
+    [✔] command draft
+  ❯ [ ] command tidy (another one is there)
+    [✔] MCP server docs
+    [✔] MCP server tracker
+    [✔] agent reviewer
+    [✔] skill ship
+    [✔] MCP server local
+    [✔] command pr
+    [✔] rule ts
+
+  ~/.codex/prompts/tidy.md → ~/.onlybash/commands/tidy.md
+
+  Left out: ~/.codex/prompts/call.md: line 1 of call.md has what looks like a key. Take it out
+    there, then import again
+
+  ↑/↓ · space to mark · enter to import · esc to close
+
