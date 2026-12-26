@@ -543,6 +543,13 @@ search that works, set `BRAVE_API_KEY` (Brave's search service), or, when you
 use Anthropic's API, run `onlybash config set webSearch provider`. See
 [web tools](../web-tools.md).
 
+## How do I get an answer's Markdown, as the model wrote it?
+
+On the screen answers are drawn: headings, lists, tables and code without their
+marks. `/copy` copies the last answer with them, `/export notes.md` saves the
+whole conversation, and `Ctrl+O` shows it that way. Start with `NO_COLOR=1` to
+see the marks all the time. See [Elements](../tui.md#elements).
+
 ## Can I use OnlyBash with a screen reader?
 
 Yes: start it with `onlybash --ax-screen-reader`, or put

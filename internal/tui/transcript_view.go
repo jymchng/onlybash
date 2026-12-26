@@ -220,7 +220,7 @@ func (t *transcriptView) lay(m *model) {
 				add(renderLines(st.dim, "  ", strings.TrimSpace(str(r["text"]))), false)
 			}
 			if strings.TrimSpace(content) != "" {
-				add(RenderAssistant(o, content, flowWidth), false)
+				add(answerSource(o, content), false)
 			}
 			calls, _ := en["tool_calls"].([]any)
 			for _, c := range calls {

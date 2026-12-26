@@ -264,6 +264,32 @@ ran, used) with the latest call under it (`⎿  Bash(ls /nope)`). The row grows
 in place as calls arrive. The [transcript view](#transcript-view) (`ctrl+o`)
 shows every call with its output. A single call stays a normal row.
 
+**Answers are drawn as Markdown.** This is so while an answer streams, in a
+conversation you reopen, in an agent's view, for `/btw` and for the final
+answer of `/goal-max`:
+
+| In the answer | On the screen |
+| --- | --- |
+| `# Heading` | bold, the first level also underlined |
+| `**bold**`, `*italic*`, `~~struck~~`, `` `code` `` | drawn so, without the marks |
+| lists | `-` or the number; a long item goes on under its text |
+| `> quote`, `---` | a dim bar at the side; a line |
+| `[text](address)` | the text, then the address in brackets, so you see where it leads |
+| a code block | its lines indented by two, every character as written; a tab is drawn as spaces to the next fourth column; a line that is too long goes on in the next row |
+| a table | with a frame and aligned columns. Long cells wrap; where a column would be too narrow for its words, each row is a list of `Header: value` lines |
+
+A half-written table shows its finished rows, and its columns only get wider.
+A mark that opens `**bold**` or `` `code` `` is hidden before its end arrives.
+Bold and the like must end on the line they start on; HTML and formulas stay as
+they are, and code is not coloured by language. Escape sequences and control
+characters from the model are left out.
+
+The text itself does not change: `/copy`, `/export` and the
+[transcript view](#transcript-view) (`Ctrl+O`) give the Markdown as the model
+wrote it. With `NO_COLOR`, in a pipe and with `-p` the answer stays as
+written, and [screen reader mode](#screen-reader-mode) reads it as plain text.
+The drawing is in `internal/tui/markdown.go`.
+
 **Errors.** A failure starts a block at column 0 with a red `✗ ` and is
 wrapped with a two-space hanging indent. Short messages show whole; a long
 one (over 10 wrapped rows, as in Claude Code) is cut at 10 rows and ends in
@@ -615,7 +641,8 @@ These have Claude Code's names and may stand in any settings file. They count fr
 
 `Ctrl+O` shows the conversation in full: each command and its whole output, the
 arguments of other tools, what the model thought where the provider sends it, and
-for each answer the time and the model. It is read from the stored conversation
+for each answer the time and the model. Answers are shown as the model wrote them,
+with their Markdown marks. It is read from the stored conversation
 and follows a turn that runs. Your draft and the place in the conversation stay.
 
 | Key | |

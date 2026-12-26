@@ -496,6 +496,9 @@ func RenderAssistant(o *Options, text string, width int) string {
 	if o.ScreenReader != "" {
 		return replyLabel + strings.TrimSpace(flatTables(text)) + "\n"
 	}
+	if !o.Plain {
+		return markdownEntry(o, text, width)
+	}
 	body := wrap(text, width-len(answerIndent))
 	var b textBuilder
 	lines := strings.Split(body, "\n")
