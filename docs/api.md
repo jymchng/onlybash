@@ -1520,7 +1520,8 @@ status: running|idle|stopped|failed, current_task, last_task_state, turns,
 tokens, cost_usd, started_at, updated_at, spawned_by}` from the store, with
 no model call. `output` adds the last `limit` (default 20, at most 200)
 transcript entries, each cut to 2000 bytes, and `last_result` /
-`last_error`. `stop` cancels the session's running turns (the session stays;
+`last_error`. `stop` cancels the session's running turns and its background commands, also
+when no turn runs; `stopped_commands` says how many commands (the session stays;
 `DELETE /v1/sessions/{id}` deletes it). `list` returns `sessions[]` and `count`.
 `hosts` returns the remote hosts with `{name, description, status,
 allow_spawn, max_sessions, running}` (no URL, no token). A session on a
