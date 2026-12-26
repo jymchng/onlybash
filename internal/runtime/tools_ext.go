@@ -151,7 +151,7 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 			}
 			before := cfg.effort
 			cfg.skillEffort(sk)
-			text, err := e.skillText(ctx, cfg, ws, tools, sk, args.Args)
+			text, err := e.skillText(ctx, cfg, ws, tools, sk, args.Args, byModel)
 			if err != nil {
 				cfg.effort = before
 				return errorResult("%v", err)
@@ -293,7 +293,7 @@ func (e *EngineImpl) typedSkill(ctx context.Context, cfg *Config, ws *Workspace,
 		}
 		return text, nil
 	}
-	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
+	text, err := e.skillText(ctx, cfg, ws, tools, sk, args, typedBy(cfg))
 	if err != nil {
 		return "", errs.Errorf("/%s: %w", sk.Name, err)
 	}

@@ -109,6 +109,8 @@ type Outcome struct {
 	// "continue": false when a teammate is about to stop with an open task.
 	Stop       bool
 	StopReason string
+	// Failed names a hook that gave no answer, where that refuses nothing.
+	Failed string
 	// Context is text for the model.
 	Context []string
 	// Title is the name a SessionStart hook gives the session.
@@ -238,6 +240,7 @@ type result struct {
 	retry    bool
 	stop     bool
 	stopWhy  string
+	failed   string
 	context  string
 	title    string
 	first    string
@@ -290,6 +293,7 @@ func combine(results []result) Outcome {
 			out.Output = res.output
 		}
 		out.Retry = out.Retry || res.retry
+		out.Failed = firstOf(out.Failed, res.failed)
 		if res.stop {
 			out.Stop, out.StopReason = true, firstOf(out.StopReason, res.stopWhy)
 		}
@@ -448,7 +452,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		if h.failsClosed() {
 			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q %s, and it is set to block on failure", h.Event, h.name(), what)}
 		}
-		return result{}
+		return result{failed: fmt.Sprintf("the hook %q %s", h.name(), what)}
 	}
 	noAnswer := func(what string) result { // it did not run, or not to its end
 		if r.Alone && h.Event == PreToolUse {
@@ -462,7 +466,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	broke := "could not be started"
 	away := h.Type == typeHTTP || h.Type == typeMCP || h.Type == typePrompt
 	if away { // the person cannot see that a server is away
-		told, broke = !silent(h.Event), "got no usable answer"
+		told, broke = !silent(h.Event) && h.Event != PreSkillShellCommand, "got no usable answer"
 	}
 	id := ""
 	if r.Show != nil && r.Show(h.Event) {
@@ -862,10 +866,10 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		take(top, "continue", &goOn)
 		take(top, "stopReason", &stopReason)
 	}
-	if event == TaskCompleted {
+	if event == TaskCompleted || event == PreSkillShellCommand {
 		take(top, "continue", &goOn)
 		take(top, "stopReason", &a.stopWhy)
-		a.stop, goOn = !goOn, true // no decision about the task
+		a.stop, goOn = !goOn, true // no decision about the task or the command
 	}
 	take(specific, "hookEventName", &hookEvent)
 	switch event {
@@ -874,6 +878,15 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		take(specific, "permissionDecisionReason", &permissionReason)
 		take(specific, "updatedInput", &updated)
 		take(specific, "additionalContext", &extra)
+	case PreSkillShellCommand:
+		take(specific, "permissionDecision", &permission)
+		take(specific, "permissionDecisionReason", &permissionReason)
+		take(specific, "updatedInput", &updated)
+		// It can only refuse: what asks for more does so, too.
+		if permission == "ask" || permission == "defer" || updated != nil {
+			permission, updated = "deny", nil
+			permissionReason = firstOf(permissionReason, "the hook wants to ask you or to change the command, and can only refuse it here")
+		}
 	case PreModelSwitch:
 		take(specific, "permissionDecision", &permission)
 		take(specific, "permissionDecisionReason", &permissionReason)
@@ -900,7 +913,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	if firstErr != nil {
 		return a, firstErr
 	}
-	if hookEvent != "" && hookEvent != event {
+	if hookEvent != "" && hookEvent != event && !(event == PreSkillShellCommand && hookEvent == PreToolUse) {
 		return a, errs.Errorf("hookSpecificOutput is for %s", hookEvent)
 	}
 	a.context = strings.TrimSpace(extra)

@@ -2691,7 +2691,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact {
 			m.hooksOf = name
 		}
-	case "hooks.withheld", "hook.finished":
+	case "hooks.withheld", "hook.finished", "skill.command":
 		m.hooksOf = ""
 		m.applyHookEvent(ev)
 	case "model.delta":
