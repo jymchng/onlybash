@@ -18,12 +18,13 @@ import (
 
 // addDirCommand runs /add-dir <path>: the file tools may use the folder
 // from the next turn on (as --add-dir does).
-func (m *model) addDirCommand(args string) {
+func (m *model) addDirCommand(args string) tea.Cmd {
 	command := strings.TrimSpace("/add-dir " + args)
 	if strings.TrimSpace(args) == "" {
 		m.sessionReply(command, "Usage: /add-dir <path>", true)
-		return
+		return nil
 	}
+	had := append([]string{m.projectFolder()}, m.opts.AddDirs...)
 	abs, added, err := m.addDir(args)
 	switch {
 	case err != nil:
@@ -32,7 +33,9 @@ func (m *model) addDirCommand(args string) {
 		m.sessionReply(command, abs+" is already a working directory.", false)
 	default:
 		m.sessionReply(command, "Added "+abs+" as a working directory for this session.", false)
+		return m.folderHook(abs, had)
 	}
+	return nil
 }
 
 // addDir adds a working directory for this session (/add-dir, and

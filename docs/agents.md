@@ -329,8 +329,9 @@ A teammate can start plain subagents, but no teammates. With `-p`, or with
 Two limits are OnlyBash's own: a team has at most 32 teammates, and its agents
 can send 200 messages before you write to the lead again.
 
-Not there yet: split panes (`teammateMode`), plans that the lead approves, and
-the hooks `TeammateIdle`, `TaskCreated` and `TaskCompleted`. There is no
+The [hooks](configuration.md#hooks) `TaskCreated`, `TaskCompleted` and `TeammateIdle` can keep a teammate working.
+
+Not there yet: split panes (`teammateMode`) and plans that the lead approves. There is no
 `teams/…/config.json`: `send_message` without a name lists the members. A lead in
 `dontAsk` mode has teammates in `dontAsk` mode, not in Manual.
 

@@ -1,0 +1,34 @@
+  see a_test.go
+  two tests fail
+  </task-notification>
+  (Another session has news; see the task notification above.)
+
+✻ Noodled for 0s · 120 tokens
+
+❯ call: known
+
+● git - known (MCP)
+  ⎿  the server got {"action": "accept", "content": {"project_key": "DOCS"}}
+Thought for 0s, used 1 tool
+
+● I read this:
+  {"content":"the server got {\"action\": \"accept\", \"content\": {\"project_key\":
+  \"DOCS\"}}","ok":true,"server":"git"}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ call: ask
+
+● git - ask (MCP)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  MCP server git asks
+  Answers go to this server. Do not enter passwords.
+
+  Which branch?
+
+  branch
+
+  ❯ 1. Type something else█
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

@@ -727,6 +727,8 @@ gives OnlyBash a permission, whatever the text says; do not enter passwords.
   ends by itself meanwhile, the question closes.
 * With `-p`, in a background session and wherever nobody can answer, a question is
   declined at once, and the agent is told so.
+* Your own [hooks](configuration.md#hooks) can answer first (`Elicitation`), there too, or change
+  your answer (`ElicitationResult`). A form that OnlyBash refuses, such as one that is too long, does not reach them.
 * A field can take several choices: `space` marks them, `Next` goes on.
 * A server can ask you to open a **link**, for example to sign in at another service.
   You see the whole address, its host and the server's name. Nothing is opened, or

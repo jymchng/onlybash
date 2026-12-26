@@ -2694,6 +2694,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "hooks.withheld", "hook.finished", "skill.command":
 		m.hooksOf = ""
 		m.applyHookEvent(ev)
+		cmds = append(cmds, m.hookSequence(ev))
 	case "model.delta":
 		if text, ok := ev.Data["text"].(string); ok {
 			m.addAnswer(text)

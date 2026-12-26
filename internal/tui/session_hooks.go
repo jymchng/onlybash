@@ -12,6 +12,8 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -283,17 +285,70 @@ func (m *model) sendHookNotice(msg hookNoticeMsg) tea.Cmd {
 			return nil
 		}
 	}
-	return m.runNotification(m.sessionID, msg.kind, text)
+	return m.runSessionHook(m.sessionID, hooks.Notification, msg.kind, text)
 }
 
-func (m *model) runNotification(session, kind, text string) tea.Cmd {
-	c := m.opts.Client
+// runSessionHook has the daemon run the hooks of something that happened.
+//
+//go:noinline
+func (m *model) runSessionHook(session, event, kind, text string) tea.Cmd {
+	c, out := m.opts.Client, m.opts.Out
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_, _ = c.SessionHook(ctx, session, hooks.Notification, kind, text) // it runs on without us
+		if res, err := c.SessionHook(ctx, session, event, kind, text); err == nil { // it runs on without us
+			writeSequence(out, res.TerminalSequence)
+		}
 		return nil
 	}
+}
+
+// hookSequence writes what a hook of the turn has for the terminal, once: not
+// again when a conversation is opened later and its events are read again.
+func (m *model) hookSequence(ev *core.Event) tea.Cmd {
+	seq, _ := ev.Data["terminal_sequence"].(string)
+	if seq == "" || m.opts.Client == nil || time.Since(ev.At) > 10*time.Second {
+		return nil
+	}
+	out := m.opts.Out
+	return func() tea.Msg {
+		writeSequence(out, seq)
+		return nil
+	}
+}
+
+// writeSequence checks a hook's sequence again, and sends it past tmux or GNU
+// screen, in one write so that it cannot split a frame.
+func writeSequence(out io.Writer, seq string) {
+	text := ""
+	for _, s := range hooks.TerminalSequence(seq) {
+		switch {
+		case s == "\a":
+		case os.Getenv("TMUX") != "":
+			s = throughTmux(s)
+		case os.Getenv("STY") != "": // an ST in it would end screen's own
+			s = "\x1bP" + strings.Replace(s, "\x1b\\", "\a", 1) + "\x1b\\"
+		}
+		text += s
+	}
+	if text != "" {
+		_, _ = io.WriteString(out, text)
+	}
+}
+
+// folderHook tells the DirectoryAdded hooks of a folder that is in none of
+// those there were. Before the first prompt there is no conversation to have
+// hooks.
+func (m *model) folderHook(dir string, had []string) tea.Cmd {
+	if m.opts.Client == nil || m.sessionID == "" {
+		return nil
+	}
+	for _, d := range had {
+		if rel, err := filepath.Rel(d, dir); err == nil && filepath.IsLocal(rel) {
+			return nil
+		}
+	}
+	return m.runSessionHook(m.sessionID, hooks.DirectoryAdded, "slash_command", dir)
 }
 
 // hubNotices are the notifications for sessions that changed while the
@@ -312,9 +367,9 @@ func (m *model) hubNotices(before, after []hubSession) tea.Cmd {
 		name := firstNonEmptyStr(s.Title, s.Name, s.SessionID)
 		switch {
 		case s.State == core.TaskWaitingApproval:
-			cmds = append(cmds, m.runNotification(s.SessionID, "agent_needs_input", name+" needs your input"))
+			cmds = append(cmds, m.runSessionHook(s.SessionID, hooks.Notification, "agent_needs_input", name+" needs your input"))
 		case s.State.Terminal():
-			cmds = append(cmds, m.runNotification(s.SessionID, "agent_completed", name+" finished"))
+			cmds = append(cmds, m.runSessionHook(s.SessionID, hooks.Notification, "agent_completed", name+" finished"))
 		}
 	}
 	return tea.Batch(cmds...)

@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-1996-g2d55e377…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob436-walk/proj
+
+❯ hello there
+
+Thought for 0s
+
+● I read this:
+  hello there
+
+✻ Brewed for 0s · 120 tokens
+
+❯ and now?
+
+Thought for 0s
+
+● I read this:
+  <task-notification>
+  Output of a background Stop hook the user configured:
+  see a_test.go
+  two tests fail
+  </task-notification>
+  and now?
+
+✻ Pondered for 0s · 120 tokens
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
