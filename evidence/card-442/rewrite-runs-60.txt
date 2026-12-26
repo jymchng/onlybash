@@ -1,0 +1,45 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  gpt-6-luna
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-442/proj
+
+❯ Add a section to README.md that says how to configure the
+  port. Write the whole file anew with cat and a heredoc,
+  and run the tests in the same command.
+
+● Ran 3 shell commands (ctrl+o to expand)
+  ⎿  Bash(cat > README.md <<'EOF')
+Thought for 14s, ran 3 shell commands
+
+● Rewrote README.md with a section explaining that the port
+  is configured by the port value under [server] in
+  config.toml, with an example.
+
+  Tests passed: python3 -m unittest (1 test).
+
+✻ Brewed for 14s · 36.7k tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
