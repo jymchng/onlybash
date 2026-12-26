@@ -321,7 +321,7 @@ func keyMsgFor(name string) (tea.KeyMsg, bool) {
 		k.Alt = true
 		return k, ok
 	}
-	if name == "space" {
+	if name == "space" || name == " " {
 		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}, true
 	}
 	for t := tea.KeyType(-128); t < 128 && name != ""; t++ {

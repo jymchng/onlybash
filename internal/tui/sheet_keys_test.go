@@ -24,6 +24,7 @@ func TestSheetsNeedNoMouse(t *testing.T) {
 		"switchAsk": func(m *model) {
 			m.askSwitch(&switchAsk{title: "Change?", keep: "a", no: func(*model) tea.Cmd { return nil }})
 		},
+		"themes": func(m *model) { m.themes = m.themeList() },
 		"picker": func(m *model) {
 			m.picker = &modelPicker{}
 			m.Update(modelCatalogMsg{catalog: &client.ModelCatalog{Providers: []client.ProviderModels{{Name: "p", Title: "P", Configured: true, Models: []string{"alpha", "beta"}}}}})
