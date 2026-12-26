@@ -324,9 +324,9 @@ note that nothing was run for it.
 | `/rewind n conversation` | Drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
 | `/rewind undo` | Bring back the files the last restore replaced, or the messages of the last summary |
-| `/resume [n\|id\|title]` (`/continue`) | Pick another conversation of this project, or switch to one; other text searches in what was said |
+| `/resume [n\|id\|title]` (`/continue`) | Pick another conversation of this project, or switch to one; other text searches in what was said; `Ctrl+E` in the list archives one |
 | `/branch [name]` | Copy the conversation to a new session and continue there; the original stays |
-| `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one |
+| `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one, and changes files in a worktree of its own |
 | `/subtask <task>` | Give a task to a [subagent that has this conversation](tui.md#fork-and-subtask); its answer comes back here |
 | `/output-style [style]` | List the [output styles](output-styles.md), or switch to one from the next message on; saved as `outputStyle` in the project's `settings.local.json`. Also with `-p` |
 | `/diff` | The changed files with their counts; `enter` opens one, `ctrl+x b` changes what they are compared with. See [The changes](tui.md#the-changes-diff) |
@@ -430,7 +430,7 @@ signal or a closed terminal. Files that git ignores, such as `.env`, do not coun
 
 `worktree.baseRef` in the [settings](configuration.md):
 
-| Value | `--worktree`, `enter_worktree` | Subagents and background sessions |
+| Value | `--worktree`, `enter_worktree` | Subagents, background sessions and copies of [`/fork`](tui.md#fork-and-subtask) |
 | --- | --- | --- |
 | not set | the remote's default branch | your current commit, so they see what you have not pushed |
 | `"fresh"` | the remote's default branch | the same |

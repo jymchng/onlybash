@@ -72,9 +72,17 @@ func pickConversation(ctx context.Context, c *client.Client, ws string, latest, 
 		here := func(dir string) bool { return dir == ws }
 		var rows []*core.Task
 		var titles map[string]string
+		archived, err := c.Archived(ctx)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		skipped := false
 		if latest {
 			err = c.RecentConversationTasks(ctx, ws, func(tasks []*core.Task) bool {
-				rows = conversationTasks(tasks, here)
+				rows = slices.DeleteFunc(conversationTasks(tasks, here), func(t *core.Task) bool {
+					skipped = skipped || archived[t.SessionID]
+					return archived[t.SessionID]
+				})
 				return len(rows) == 0
 			})
 		} else {
@@ -91,11 +99,14 @@ func pickConversation(ctx context.Context, c *client.Client, ws string, latest, 
 			return nil, nil, 0, err
 		}
 		if len(rows) == 0 {
+			if skipped {
+				return nil, nil, 0, errs.Errorf("every conversation in %s is archived (choose one with --resume and ctrl+s)", ws)
+			}
 			return nil, nil, 0, errs.Errorf("no conversations in %s", ws)
 		}
 		id = rows[0].SessionID
 		if !latest {
-			picker := &conversationPicker{rows: rows, titles: titles}
+			picker := &conversationPicker{rows: rows, titles: titles, archived: archived}
 			picker.client, picker.dir, picker.out = c, ws, out
 			if len(args) == 1 {
 				picker.query = args[0]
@@ -170,6 +181,8 @@ type conversationPicker struct {
 	query  string
 	chosen string
 
+	archived map[string]bool
+
 	client        *client.Client // searches the messages (PRD-077)
 	dir           string
 	out           io.Writer
@@ -183,6 +196,7 @@ type conversationPicker struct {
 func (p *conversationPicker) picker() *tui.ResumePicker {
 	if p.list == nil {
 		p.list = tui.NewResumePicker(p.client, p.dir, p.rows, p.titles, p.out)
+		p.list.Hide(p.archived)
 	}
 	return p.list
 }

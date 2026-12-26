@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/work/pr…
+
+[38;5;205m[48;5;236m❯ [39m/clear [49m
+[38;5;245m  ⎿  New conversation, with an empty context. The earlier[39m
+     [38;5;245mone is kept; to go back to it:[39m
+     [38;5;245m/resume ses_my3p2zmo5909f6dc6cdfee11[39m
+
+[38;5;205m[48;5;236m❯ [39mhello [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+
+
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[1m[39mResume conversation[0m[38;5;245m · this project (/data/workspace/wt/tmp…[39m
+Search: ▏
+
+❯ [1mcolours of the table[0m[38;5;245m · archived · just now[39m
+  fix the parser[38;5;245m · just now[39m
+  write the release notes[38;5;245m · just now[39m
+
+[38;5;245m↑/↓ select · enter resume · ctrl+e bring back[39m
+[38;5;245mctrl+s hide archived · esc cancel[39m
+

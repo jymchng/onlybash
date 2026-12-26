@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/pr…
+
+❯ hello
+
+● Hello from the stand-in. You said: hello
+
+❯ run: echo x > b.txt
+
+● Bash(echo x > b.txt)
+  ⎿  Error: Nothing was done: this conversation is a copy,
+     and the other one works in this folder
+     (/work/proj/b.txt). Call
+     enter_worktree first, and make the change in the
+     worktree. The user can turn this off with "worktree":
+     {"bgIsolation": "none"} in the settings.
+
+● The command said: {"error":"Nothing was done: this
+  conversation is a copy, and the other one works in this
+  folder (/work/proj/b.txt). Call
+  enter_worktree first, and make the change in the worktr
+
+
+
+────────────────────────────────────── run: echo x > b.txt ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

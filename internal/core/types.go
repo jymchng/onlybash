@@ -385,6 +385,9 @@ type Session struct {
 	// CopyOf is the session that /fork copied this one from: /tasks there
 	// lists it.
 	CopyOf string `json:"copy_of,omitempty"`
+	// Archived hides the session in the list of --resume and from --continue,
+	// until a message is sent to it. It is deleted for its age like any other.
+	Archived bool `json:"archived,omitempty"`
 	// SpawnedBy records the run that started this session with
 	// spawn_session. It is lineage only: the session takes nothing else
 	// from its spawner (no permissions, settings, budget or lifecycle).

@@ -107,7 +107,7 @@ func (s *sessionTrees) Enter(ctx context.Context, name, path string, confirm fun
 		if !treeNameRE.MatchString(name) {
 			return nil, errs.Errorf("invalid worktree name %q: use letters, digits, '.', '_' and '-'", name)
 		}
-		t, err := s.e.makeWorktree(ctx, s.task, s.session, from, name, trees.Options{Branch: "worktree-" + name, Reuse: true, Fresh: true}, s.emit)
+		t, err := s.e.makeWorktree(ctx, s.task, s.session, from, name, trees.Options{Branch: "worktree-" + name, Reuse: true, Fresh: s.cfg.OwnTree == ""}, s.emit) // unasked: with what is not pushed
 		if err != nil {
 			return nil, err
 		}

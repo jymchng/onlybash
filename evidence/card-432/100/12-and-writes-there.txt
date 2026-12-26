@@ -1,0 +1,30 @@
+
+❯ call: enter_worktree {"name":"own"}
+
+● EnterWorktree
+  ⎿  Completed
+Thought for 0s, used 1 tool
+
+● The command said:
+  {"folder":"/work/proj/.onlybash/worktrees/own","message":"The conversation
+  works in the worktree /work/proj/.onlybash/worktrees/own, on the branch
+  workt
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: echo x > b.txt
+
+● Bash(echo x > b.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────── run: echo x > b.txt ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
