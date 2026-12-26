@@ -118,9 +118,9 @@ const (
 	maxOutputEntries     = 200
 )
 
-const spawnSessionDescription = "Start a new OnlyBash session that runs in the background on this machine, with its own conversation, and return at once.\n" +
+const spawnSessionDescription = "Start a separate OnlyBash session that the user opens and continues on their own, and return at once. Not for a subagent, an agent or a helper, also not in the background: those are started with task.\n" +
 	"- A session is independent: it keeps running after this turn, the user sees it in the agents hub and can attach to it (`onlybash attach <name>`), continue it and resume it. It does not see this conversation, so the prompt must stand on its own: say what to do, where, and what done looks like.\n" +
-	"- Use the task tool instead for work whose answer you need in this conversation; use spawn_session for work that should go on by itself, in another folder or with another model.\n" +
+	"- When the user wants a subagent, an agent, a helper or a cheaper model for some work, use the task tool: it runs in the background too. Use spawn_session only when they ask for a session, or for work in another folder, on another host, or that has to outlive this conversation.\n" +
 	"- When one of its turns ends you get a notice with its outcome (unless notify is false). Message it with send_message, read its state or recent output with session_status, stop it with session_status action=stop.\n" +
 	"- The session works in project_dir (default: this project) under that folder's own settings and the permission mode you name (default: the project's default mode); it gets none of your permissions."
 

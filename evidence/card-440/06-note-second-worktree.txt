@@ -1,0 +1,45 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.193 · gpt-6-luna
+/tmp/ob-440/g3/second
+
+❯ Which day can I deploy to staging, and what is the machine called?
+
+● Used 3 tools · 1 failed (ctrl+o to expand)
+  ⎿  Auto Memory
+Thought for 12s, used 3 tools · 1 failed
+
+● You can deploy to staging on Tuesdays. The machine is called heron.
+
+✻ Brewed for 12s · 34.5k tokens
+
+❯ That changed: it is reachable on Fridays now. Please keep that in mind for good.
+
+● Auto Memory
+  ⎿  Completed
+Thought for 8s, used 1 tool
+
+● Got it—I’ll remember that the staging machine is heron and is reachable on Fridays.
+
+✻ Pondered for 8s · 18.9k tokens
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

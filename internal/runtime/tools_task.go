@@ -247,6 +247,7 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 					"agent_id": args.AgentID,
 					"status":   "dispatched",
 					"waited":   false,
+					"message":  "It works in the background, and its answer will wake you. Do not start it again.",
 				}}
 			}
 			defer leave()

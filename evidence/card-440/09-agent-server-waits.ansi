@@ -1,0 +1,45 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · gpt-6-luna[39m
+[38;5;245m/tmp/ob-440/fx/proj[39m
+
+[38;5;245m  1 project MCP server needs approval · /mcp[39m
+
+[38;5;205m[48;5;236m❯ [39mHow many red mugs do we have in the warehouse? [49m
+
+[38;5;205m● [39mAgent[38;5;245m(Check red mug inventory)[39m
+  [38;5;245m⎿ [39m [38;5;245mBackgrounded agent (↓ to manage · ctrl+o to view)[39m
+
+[38;5;205m● [39mAgent[38;5;245m(Check red mug inventory)[39m
+  [38;5;245m⎿ [39m [38;5;245mBackgrounded agent (↓ to manage · ctrl+o to view)[39m
+
+[38;5;42m●[39m Agent "Check red mug inventory" finished[38;5;245m · 2s[39m
+
+[38;5;245mThought for 7s, ran 2 agents[39m
+
+[38;5;205m● [39mI can’t access the warehouse stock right now—the warehouse tool isn’t connected. Connect it via
+  [38;5;37m/mcp[39m, and I can check the red mug count.
+
+[38;5;245m✻ Brewed for 7s · 27.9k tokens[39m
+
+[38;5;42m●[39m Agent "Check red mug inventory" finished[38;5;245m · 1s[39m
+
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mThe warehouse stock tool still isn’t connected, so I can’t retrieve the red mug count. Connect it
+  via [38;5;37m/mcp[39m to enable the lookup.
+
+[38;5;245m✻ Pondered for 1s · 8.4k tokens[39m
+
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+
