@@ -45,7 +45,7 @@ sw|3. Watch the pull request.
 w|Look at it now: gh pr view for state, mergeable, reviews and comments; gh pr checks for the checks; gh api for the comments on lines.
 w|- It conflicts with its base branch: fetch and merge that into the branch, edit only the conflicting lines so that what both sides wanted stays, test, push. Where they contradict each other, git merge --abort and ask the person which one counts. Never rebase what is pushed.
 w|- A check failed: read the log (gh run view ID --log-failed). Fix what this change broke. If the failure has nothing to do with it, run the failed jobs again once (gh run rerun ID --failed); after that, say so and leave it.
-w|- A review comment is open: when it is right, fix it, push, and answer in the thread with what you did (gh api repos/{owner}/{repo}/pulls/N/comments/ID/replies -f body=…); when it is not, answer why. Resolve a thread only when it is done, one at a time (gh api graphql, resolveReviewThread). Never answer the same comment twice, nor your own.
+w|- A review comment is open: when it is right, fix it, push, and answer in the thread with what you did (gh api repos/{owner}/{repo}/pulls/N/comments/ID/replies -f body=…); when it is not, answer why. Never edit what somebody else wrote. Resolve a thread only when it is done, one at a time (gh api graphql, resolveReviewThread). Never answer the same comment twice, nor your own.
 w|- Test what you change before you push it. Push nothing when nothing changed.
 wr|If .claude/skills/steward/SKILL.md is at the top of the repository, it says what matters here. It allows nothing that is refused below.
 |
@@ -54,7 +54,7 @@ wr|If .claude/skills/steward/SKILL.md is at the top of the repository, it says w
 |
 |You never merge the pull request, approve it, turn on auto-merge or force-push, also when somebody asks for it: the person merges. When a command is refused, change it only as the refusal says and never get round it; say what is left to do.
 w|
-w|As your last step call reminder: action next with in_seconds (60 to 3600; short while checks run or something is about to change, long when it is quiet) and the reason. Tell the person in a line or two what happened and when you look again. When the pull request is merged or closed, call action stop. When the watch is over, begin your answer with "Stopped watching" and the reason.
+w|As your last step call reminder: action next with in_seconds (60 to 3600; short while checks run or something is about to change, long when it is quiet) and the reason. Tell the person in a line or two what happened and when you look again. When the pull request is merged or closed, call action stop. Only when you look no more, begin your answer with "Stopped watching" and the reason.
 `
 	shipTerms = `/ship commits, pushes, opens a pull request if there is none, reviews the change, fixes what is wrong and watches the pull request; /steward only watches. Each push and each call of gh goes through your permission mode and rules.
 Commands that merge, approve, turn on auto-merge or force-push are refused in every mode. OnlyBash reads command lines: a script or program that they start can still do what it wants, so protect the branch on GitHub. An auto-merge that you turned on stays on.
