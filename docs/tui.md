@@ -568,6 +568,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `emojiCompletionEnabled` | `false`: `:heart:` in the prompt stays as it is, see [Emoji](#emoji) |
 | `promptSuggestionEnabled` | `true`: suggests a [next prompt](#suggested-next-prompt) after an answer |
 | `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
+| `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
 | `syntaxHighlightingDisabled` | accepted; OnlyBash does not colour code by language |
 
 ## Interaction
@@ -781,6 +782,35 @@ It is on; **Session recap** in `/config`, `"awaySummaryEnabled": false` or
 writes one. `/recap` gives you one at any time.
 
 What both cost is in `/usage`, in the sums of the conversation and of the project.
+
+### When a rate limit stops the turn
+
+A short limit is waited for within the turn. When the provider names an end that is
+farther away (more than five minutes, or the limit of a ChatGPT plan is used up), the turn stops, and two lines above
+the prompt say when it goes on:
+
+```
+  Rate limit reached · it ends 15:45
+  Continuing automatically at 15:45 · esc to cancel
+```
+
+Leave the window open. When the limit ends, the conversation says
+`Rate limit ended · Continuing automatically` and the agent takes the task up where
+it stopped; a goal goes on as well. Permissions are asked for as always. If the
+computer slept for more than 30 minutes and the limit ended meanwhile, it waits for
+Enter instead.
+
+- Esc on an empty prompt or Ctrl+C cancels the wait. It does not start again for
+  the same limit.
+- A prompt you send, another model chosen with `/model`, `/clear`, `/rewind` and
+  leaving OnlyBash end it too.
+- After three times in a row without a message from you it stops.
+- There is no wait when the provider names no time (nothing is guessed), when the end
+  is more than 24 hours away, in a goal-max, with `-p`, and in a second window
+  on the same conversation.
+
+**Continue automatically at usage limit** in `/config`, or
+`"autoContinueAtUsageLimit": false`, turns it off.
 
 ## Notifications
 

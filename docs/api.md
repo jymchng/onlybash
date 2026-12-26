@@ -1233,6 +1233,8 @@ waits before a retry; a request that got no reply is not in it) and `stop_reason
 one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 `max_turns`, `budget_exhausted`, `prompt_too_long`, `hook_stopped`,
 `api_error`, `turn_setup_failed`; it is absent when the run could not begin.
+When a rate limit stopped the turn and the provider said when that ends, `retry_at`
+is the time (RFC 3339, UTC).
 
 With the task metadata `describe` = `true`, which `onlybash -p` sets for JSON
 output, `task.started` has `about`: `tools`, `mcp_servers`, `mcp_server_errors`,

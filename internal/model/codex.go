@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -313,7 +314,7 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 				return nil, errs.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), ErrInvalidRequest)
 			}
 			if strings.Contains(msg, "usage_limit_reached") || strings.Contains(msg, "rate_limit") {
-				return nil, errs.Errorf("chatgpt: %s (%w)", truncateStr(msg, 400), ErrRateLimited)
+				return nil, limitedUntil(errs.Errorf("chatgpt: %s (%w)", truncateStr(msg, 400), ErrRateLimited), bodyReset(data, time.Now()))
 			}
 			return nil, errs.Errorf("chatgpt: %s", truncateStr(msg, 400))
 		}

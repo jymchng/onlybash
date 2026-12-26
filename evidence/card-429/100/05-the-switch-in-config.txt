@@ -1,0 +1,30 @@
+/data/workspace/wt/tmp-429/run/proj
+
+❯ a task with a short limit
+
+✗ runtime: model turn 1: chatgpt: HTTP 429 usage_limit_reached: The usage limit has been reached
+  (rate limited)
+
+⚠ Rate limit ended · Continuing automatically
+
+Thought for 0s
+
+● I went on where I stopped: the task is done.
+
+✻ Pondered for 0s · 15 tokens
+
+❯ a task with a long limit
+
+✗ runtime: model turn 1: chatgpt: HTTP 429 usage_limit_reached: The usage limit has been reached
+  (rate limited)
+
+  Automatic continue cancelled. Send a message to go on.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Search: usage limit▏
+
+  ❯ Continue automatically at usage limit:  on
+
+  enter to change · esc to end the search
+

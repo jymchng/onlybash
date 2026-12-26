@@ -295,6 +295,9 @@ func (m *model) pauseGoalAfterFailure(message string) {
 		m.goal.rateLimited = rateLimited
 		prefix = "Goal paused · "
 	}
+	if m.limitWaiting() != nil {
+		return // the lines above the prompt say when it goes on
+	}
 	var hint string
 	switch {
 	case quota:
