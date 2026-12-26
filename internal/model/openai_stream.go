@@ -34,6 +34,7 @@ type openAIChunk struct {
 	Error *struct {
 		Message string `json:"message"`
 		Type    string `json:"type"`
+		Code    any    `json:"code"`
 	} `json:"error"`
 }
 
@@ -80,7 +81,7 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 		}
 		if ch.Error != nil {
 			msg := ch.Error.Message
-			if transientStreamMessage(msg) || ch.Error.Type == "server_error" {
+			if passingError(msg, ch.Error.Code, ch.Error.Type) {
 				return nil, errs.Errorf("openai: %s: %w", truncateStr(msg, 400), errDown)
 			}
 			return nil, errs.Errorf("openai: %s: %w", truncateStr(msg, 400), ErrInvalidRequest)

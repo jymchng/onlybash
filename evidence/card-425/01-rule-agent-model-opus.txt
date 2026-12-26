@@ -1,0 +1,30 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · claude-opus-4-7
+/data/workspace/wt/tmp-425/run/proj
+
+❯ agents: reviewer=opus
+
+● Agent(Read the logs)
+  ⎿  Error: Permission to use task has been denied by the rule "Agent(model:opus)" in
+     /data/workspace/wt/tmp-425/run/home/.onlybash/…
+Thought for 0s, ran 1 agent · 1 failed
+
+● The command said: {"error":"Permission to use task has been denied by the rule
+  \"Agent(model:opus)\" in /data/workspace/wt/tmp-425/run/home/.onlybash/settings.json. Do not try
+  to get the same effect another way; tell the user what you needed.","ok":false}
+
+✻ Brewed for 0s · 240 tokens
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

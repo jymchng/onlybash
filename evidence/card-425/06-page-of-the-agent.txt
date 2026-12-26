@@ -1,0 +1,30 @@
+› From main · claude-haiku-5
+
+❯ hold 25
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✻ Spelunking…
+  ⎿  Tip: Press shift+tab to cycle autonomy modes
+──────────────────────────────────────────────────────────────────────────────────── Read the logs ─
+❯ Message @helper…
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · esc to stop · ← for agents · ↓ to manage
+  ◯ main
+  ◯ third  Read the logs                                                                         8s
+  ● helper  Read the logs                                                                        8s
+

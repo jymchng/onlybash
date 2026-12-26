@@ -39,6 +39,14 @@ func TestRulesAboutACall(t *testing.T) {
 		{"Agent(Explore)", "task", `{"agent_id":"explorer"}`, false},
 		{"Agent(isolation:worktree)", "task", `{"agent_id":"a","isolation":"worktree"}`, true},
 		{"Agent(isolation:worktree)", "task", `{"agent_id":"a"}`, false},
+		{"Agent(model:opus)", "task", `{"agent_id":"a","model":"opus"}`, true},
+		{"Agent(model:opus)", "task", `{"agent_id":"a","model":"Opus"}`, true}, // it means the same model
+		{"Agent(model:GLM-5*)", "task", `{"agent_id":"a","model":"GLM-5.1"}`, true},
+		{"Agent(model:*)", "task", `{"agent_id":"a","model":"haiku"}`, true},
+		{"Agent(model:opus)", "task", `{"agent_id":"a","model":"claude-opus-5-5"}`, false}, // as documented
+		{"Agent(model:opus)", "task", `{"agent_id":"a"}`, false},
+		{"Agent(model:*)", "task", `{"agent_id":"a"}`, false},
+		{"Agent(model:opus)", "task", `{"agent_id":"opus"}`, false},
 		{"Bash(run_in_background:true)", "bash", `{"command":"ls","run_in_background":true}`, true},
 		{"Bash(run_in_background: true)", "bash", `{"command":"ls","background":true}`, true},
 		{"Bash(run_in_background:true)", "bash", `{"command":"ls","run_in_background":false}`, false},

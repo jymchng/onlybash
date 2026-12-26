@@ -350,7 +350,8 @@ func TestDefinitionModel(t *testing.T) {
 		wantWarning bool
 	}{
 		{"project", "", "", "fake-1", "fake", false},
-		{"project", "inherit", "env-model", "env-model", "fake", false},
+		{"project", "", "env-model", "env-model", "fake", false},
+		{"project", "inherit", "env-model", "fake-1", "fake", false},
 		{"project", "haiku", "env-model", "small", "fake", false},
 		{"project", "far", "", "tiny", "ollama", false}, // the person's own mapping
 		{"project", "sonnet", "", "fake-1", "fake", true},

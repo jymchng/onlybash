@@ -54,7 +54,11 @@ func (m *model) forkCommand(args string) tea.Cmd {
 		if out.err = c.SetPermissionMode(ctx, out.id, string(execution.PermissionMode)); out.err != nil {
 			return out
 		}
-		if out.err = c.SetSessionBackground(ctx, out.id, true, title); out.err != nil || prompt == "" {
+		if out.err = c.SetSessionBackground(ctx, out.id, true, title); out.err != nil {
+			return out
+		}
+		_ = c.MarkCopy(ctx, out.id, from) // for /tasks; an older daemon has no such field
+		if prompt == "" {
 			return out
 		}
 		_, out.err = c.SubmitTask(ctx, agentID, client.TaskSubmit{Input: prompt, SessionID: out.id, Execution: &execution, Metadata: meta}, "")

@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -814,6 +815,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		Model          *string              `json:"model"`
 		Provider       *string              `json:"provider"`
 		Pinned         *bool                `json:"pinned"`
+		CopyOf         string               `json:"copy_of"` // with Background
 		// Source and Confirmed go with Model, for the hooks around a switch.
 		Source    string `json:"source"`
 		Confirmed bool   `json:"confirmed"`
@@ -902,6 +904,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Background != nil {
 			sess.Background = *in.Background
+			sess.CopyOf = cmp.Or(in.CopyOf, sess.CopyOf)
 		}
 		if in.Pinned != nil {
 			sess.Pinned = *in.Pinned

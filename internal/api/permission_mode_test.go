@@ -54,7 +54,7 @@ func TestSessionBackgroundBetweenTurns(t *testing.T) {
 		title      string
 		background bool
 	}{
-		{map[string]any{"title": "review", "background": true}, http.StatusOK, "review", true},
+		{map[string]any{"title": "review", "background": true, "copy_of": "ses_from"}, http.StatusOK, "review", true},
 		{map[string]any{"title": "discard", "background": false, "permission_mode": "invalid"}, http.StatusBadRequest, "review", true},
 		{map[string]any{"background": false}, http.StatusOK, "review", false},
 	} {
@@ -65,7 +65,7 @@ func TestSessionBackgroundBetweenTurns(t *testing.T) {
 		rec = doReq(t, h, "GET", path, nil, nil)
 		var got core.Session
 		decodeBody(t, rec, &got)
-		if got.Title != step.title || got.Background != step.background {
+		if got.Title != step.title || got.Background != step.background || got.CopyOf != "ses_from" {
 			t.Fatalf("PATCH %v: got title %q and background %t", step.patch, got.Title, got.Background)
 		}
 	}

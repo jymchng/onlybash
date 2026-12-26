@@ -186,7 +186,7 @@ running shell to the background.
 
 ## Which tools does the agent have?
 
-Built in, always: `view_image` (shows the model a picture, a PDF file or a notebook), `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory), `todo_write` (its checklist). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question`, `enter_plan_mode` and `exit_plan_mode` (an interactive main conversation), `enter_worktree` and `exit_worktree` (in a git project), `spawn_session` and `session_status` (sessions of their own), `reminder` (`/loop` and reminders), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
+Built in, always: `view_image` (shows the model a picture, a PDF file or a notebook), `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory), `todo_write` (its checklist). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question`, `enter_plan_mode` and `exit_plan_mode` (an interactive main conversation), `enter_worktree` and `exit_worktree` (in a git project), `spawn_session` and `session_status` (sessions of their own), `reminder` (`/loop` and reminders), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells; `kill_shell` also stops a subagent that the agent started), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
 
 There is no `read`, `write` or `edit` tool: they were taken out of the model's toolset. `Read(path)` and `Edit(path)` rules in `deny` and `ask` apply to `view_image` and to the `bash` commands that name the file ([what they see](../configuration.md#what-path-rules-see-in-a-command)); in `allow`, write `Bash(…)` rules. Their code is kept (`runtime.Options.FileTools`).
 
@@ -311,7 +311,7 @@ next turn on.
 
 ## Why does a turn look stuck when the provider has failed?
 
-Read the error block for the provider's reason. A ChatGPT `usage_limit_reached` or `insufficient_quota` means quota is exhausted: check your provider limits, wait for the reset, or choose another available provider/model with `/model`. Sending the same request immediately does not restore quota. A temporary rate limit can be retried later.
+Read the error block for the provider's reason. A ChatGPT `usage_limit_reached` or `insufficient_quota` means quota is exhausted: check your provider limits, wait for the reset, or choose another available provider/model with `/model`. Sending the same request immediately does not restore quota, so OnlyBash reports a plan limit at once, as it does a bad request, a refused sign-in or a prompt that is too long. A temporary rate limit, a time-out or a server error is tried again by itself first.
 
 If the event stream disconnects before a terminal event, OnlyBash reconnects from the last event it received and keeps the turn running; a "Reconnecting…" row shows while it retries. After three failed reconnects in a row it reports the disconnect rather than success. Reattach to check the task's state; the task may still be running on the daemon. Partial response text remains above the error.
 
@@ -521,6 +521,12 @@ Open `/skills` and move to it. Fields of its header that do nothing in OnlyBash 
 named under it. `${CLAUDE_SKILL_DIR}` and the other variables, `arguments`,
 `when_to_use`, `model`, `effort` and `paths` work as described under
 [Skills](../skills-and-mcp.md#skills).
+
+## Which of my skills can I turn off?
+
+Type `/skill-doctor`. At the top are the skills that cost context in every request and
+never ran, the dearest first; `Enter` leads to where you turn one off.
+[What is counted](../skills-and-mcp.md#finding-unused-skills).
 
 ## Can Claude Desktop, or another program, run commands with OnlyBash?
 

@@ -222,4 +222,4 @@ and the key.
 | `provider "x" is not defined in …` | Define it in the file the message names (`onlybash config add-provider x …`), or pick another with `/model`. The next turn uses it. |
 | `x takes no effort level for …` | Nothing: the request went without it. [To never send one](configuration.md#reasoning). |
 | A changed setting has no effect | Variables, `env` and a few daemon settings need `onlybash restart`; `config set` says so. |
-| `HTTP 429 usage_limit_reached` (ChatGPT) | Your plan's limit; switch provider or wait. |
+| `HTTP 429 usage_limit_reached` (ChatGPT) | Your plan's limit, reported at once and not tried again; switch provider or wait. |

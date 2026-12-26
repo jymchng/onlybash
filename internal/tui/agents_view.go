@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Agent view
@@ -187,6 +188,9 @@ func (m *model) viewTail() string {
 // came from.
 func (m *model) agentViewOrigin(e subagentEntry) string {
 	origin := "› From main"
+	if e.Model != "" {
+		origin += " · " + termtext.Printable(e.Model)
+	}
 	if e.TaskID == "" || m.opts.AgentHub || e.HubSession {
 		// Opened from the agents hub: the session is the conversation,
 		// it did not come from a main one.

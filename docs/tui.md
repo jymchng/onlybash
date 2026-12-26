@@ -26,8 +26,8 @@ first 15 are offered, in its order. It has five seconds, and one runs at a time.
 `.gitignore` names.
 `/plan` turns on plan mode (text after it is sent as a prompt in plan mode)
 and, when already on, shows the latest plan the agent proposed. `/color`
-colours the prompt bar for this session. `/tasks` lists background shells
-and subagents. `/reload-skills` refetches skills. `/doctor` runs
+colours the prompt bar for this session. [`/tasks`](#tasks) lists the
+background work. `/reload-skills` refetches skills. `/doctor` runs
 `onlybash doctor` and prints its report under the command, without a model. `/doctor fix`
 has the agent go through what it found: it shows each change and asks about it, one question
 for one change. Sign-ins, keys and restarts it leaves to you.
@@ -347,12 +347,13 @@ idle ones share the row `◯ 2 idle agents`.
 child's last three tool calls (`+N more tool uses`), then
 `⎿  Done (4 tool uses · 34.5k tokens · 1m 2s)`, `Error: …` or `Stopped`.
 
-**Plugins.** `/plugin` opens a panel with four tabs, as in Claude Code; `Tab` or `←`/`→` switch between them.
+**Plugins.** `/plugin` opens a panel with five tabs, as in Claude Code; `Tab` or `←`/`→` switch between them.
 
 - **Discover** lists what your marketplaces offer. Type to search, `Enter` fetches a plugin and shows what it would run on your machine. Once you have seen all of it you choose where to install it: for you, for everybody on this repository, or for you in this repository only.
 - **Installed**: `Space` switches a plugin on or off, `Enter` opens its details, where you can also update, configure or uninstall it. Plugins that are off are folded at the bottom.
 - **Marketplaces**: add one (`owner/repo`, a git URL or a folder); `u` updates and `r` removes the selected one.
 - **Errors** says what could not be loaded, and why.
+- **Stats** (`/skill-doctor`) shows what each skill costs and how often it ran; `Enter` leads to where it is turned off. See [Finding unused skills](skills-and-mcp.md#finding-unused-skills).
 
 `/plugin install NAME` goes straight to the review; a bare name is looked up in your marketplaces. `/plugin marketplace add|update|remove` do the same as the tab. A plugin with options asks for them one by one; sensitive ones show as dots, `esc` leaves the rest as it is.
 `/reload-plugins` says what changed since the plugins were last read. See `docs/plugins.md`.
@@ -1035,6 +1036,32 @@ that waits for its first prompt keeps the model and the permission mode;
 `--add-dir` and other flags of this start are only sent with a prompt.
 `/branch` copies the conversation and takes you into the copy.
 
+### `/tasks`
+
+Lists what goes on or waits in the background of this conversation. `/bashes` is
+the same.
+
+| Row | Enter | `x` |
+| --- | --- | --- |
+| a shell or an MCP call | its output | stops it |
+| a workflow | its run | stops it |
+| a subagent, with its model | its conversation | stops it |
+| a `reminder`, or the `loop` that sets its own pace | its whole text | removes it, after a question |
+| the `goal` | the `/goal` sheet | clears it, after a question |
+| a `copy` made with `/fork` | its conversation; `←` leaves it for the agents hub | stops it, after a question |
+
+The question starts on "No, keep it": `↑`/`↓` and Enter choose, `y` and `n` answer at
+once, Esc cancels. Removing a loop or a goal lets the running turn end by itself. A
+copy that you stop keeps its conversation, and `onlybash attach ID` opens it. Enter on
+`Earlier in this session` lists what ended, copies that are through with their turn
+included. At most 20 copies are listed, the newest. A copy made with an older version
+is only in the agents hub.
+
+The agent stops its own background work with the tool `kill_shell`: a command, a
+workflow, or a subagent or teammate that it started itself, with all that this one
+started. It cannot stop a subagent of another conversation, one that a subagent of its
+own or a workflow started, or your `/subtask`.
+
 ## Slash commands
 
 Every command is in [reference.md](reference.md#slash-commands); this table says more
@@ -1064,7 +1091,7 @@ others are described [at the top](#starting-a-conversation).
 | `/stop` | Stop this session's work, take it off the background list and leave; its conversation is kept (`onlybash --resume <id>`). In a session opened from the agents hub it returns to the hub. `/exit` leaves without stopping. |
 | `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
 | `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |
-| `/tasks` (`/bashes`) | The Background dialog's list: this session's background shells, MCP calls, workflows and subagents. Enter opens the output, the run or the agent's conversation, `x` stops one, and Enter on `Earlier in this session` lists what ended. |
+| `/tasks` (`/bashes`) | The Background dialog's list: this session's background work, reminders, goal and copies. See [`/tasks`](#tasks). |
 | `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
 | `/cd <path>` | Go on with this conversation in another folder. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables from the old folder's settings stay unless the new ones set them. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
 | `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
@@ -1093,7 +1120,8 @@ ask which ones there are and to delete one. The tool is `reminder`; the rule nam
 
 - The footer shows the time of the next one: `loop 10:21`, or `reminder 10:21`.
 - `Esc` on an empty prompt ends a loop that waits and sets its own pace. One with an
-  interval ends when you ask the model to delete it, or with `onlybash schedule rm ID`.
+  interval ends with `x` in [`/tasks`](#tasks), when you ask the model to delete it, or
+  with `onlybash schedule rm ID`.
 - They run only while the conversation is open in a terminal, or listed in the agents
   hub as one in the background, and between turns. Once you close the terminal or use
   `/stop`, nothing more runs. What was due meanwhile is not made up for.
@@ -1293,7 +1321,7 @@ A background agent's permission prompt opens in place of the prompt box, titled 
 
 Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+x a to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 
-Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/stats`, `/context`, `/list-agents`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/plugin`, `/tasks`, `/doctor`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, `/stop`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
+Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/stats`, `/context`, `/list-agents`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/skill-doctor`, `/plugin`, `/tasks`, `/doctor`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, `/stop`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
 
 When ↓ moves the focus to the agent list (or the background-shell count) under the footer, the input bar hides its cursor; ↑ past the top or esc gives it back. On a narrow terminal the footer drops `(shift+tab to cycle)` before cutting anything, so `← for agents` stays whole.
 

@@ -1,0 +1,30 @@
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-426/run/proj[39m
+
+[38;5;205m[48;5;236m❯ [39m/reload-skills [49m
+[38;5;245m  ⎿  Reloaded skills: 3 skills available (none added or removed).[39m
+
+[38;5;205m[48;5;236m❯ [39m/write-tests /fix-issue 123 [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mI was given: WRITE-TESTS for 123 and FIX-ISSUE 123
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [38;5;205mPlugins[39m   Discover   Installed   Marketplaces   Errors  [1;7m Stats [0m
+
+  [38;5;245mSkills: 3. Their lines in every request: ~70 tokens. Never used but listed: 1, counted on this[39m
+  [38;5;245mcomputer since 2026-12-25.[39m
+
+  [38;5;37m❯ pdf-tools[38;5;245m · ~40 tokens[38;5;214m · never used[39m
+      [38;5;245m~/.onlybash/skills/pdf-tools/SKILL.md[39m
+
+    write-tests[38;5;245m · < 20 tokens · used once[39m
+      [38;5;245m~/.onlybash/skills/write-tests/SKILL.md[39m
+
+    fix-issue[38;5;245m · < 20 tokens · used once[39m
+      [38;5;245m~/.onlybash/skills/fix-issue/SKILL.md[39m
+
+  [38;5;245mEnter to turn it off · Tab for the next tab · Esc to close[39m
+

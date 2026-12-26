@@ -218,6 +218,27 @@ model sees it. `/skills` opens a panel to search, sort and switch them, and
 shows the file each comes from; `onlybash skills` lists them, and `onlybash
 skills path` the folders searched.
 
+#### Several skills in one message
+
+At the prompt in the terminal a message can start with more than one skill:
+
+```text
+/write-tests /fix-issue 123
+```
+
+Both load, the first and up to five more, and each gets the text after them all as its
+`$ARGUMENTS`, here `123`. The first word that is no skill you can type ends the row, and so
+does a skill that takes what follows as its own: one with `context: fork`, a workflow, `/loop`
+and the bundled ones except `/run` and `/verify`. That word and the rest are then the
+arguments: `/write-tests /code-review main` loads `/write-tests` with `/code-review main`.
+
+- When one of them stops, because a command in it may not run or a hook refuses it, nothing
+  is sent.
+- `UserPromptExpansion` hooks run for each. When several name a `model` or an `effort`, the
+  last one counts.
+- With `-p`, in a background session and in a message from another session only the first
+  loads, and the rest of the line is its arguments.
+
 ### Commands in a skill
 
 As in Claude Code, a skill or command file can hold shell commands. They run
@@ -310,6 +331,24 @@ choices are read too (OnlyBash's own files win).
 ```json
 { "skillOverrides": { "pdf": "off", "release-notes": "name-only" } }
 ```
+
+### Finding unused skills
+
+The line of every skill that the model may start is in every request. `/skill-doctor` shows
+what each line costs and how often the skill ran, those that were never used first and the
+dearest of them at the top. In the terminal it is the Stats tab of `/plugin`; `Enter` leads to
+where the skill is turned off: `/skills`, or the page of its plugin. `onlybash -p /skill-doctor`
+prints the same as text, without asking a model.
+
+A use counts when you type `/name` or the model loads the skill, in every project and also
+with `-p`. The daemon keeps the numbers in `~/.onlybash/skill-uses.json`: the name of each
+skill, how often it ran, and the day the counting began. No prompt, argument or project is in
+it, and it is not sent anywhere. Skills of the same name in two projects count together.
+Delete the file to start again. A shared server does not count.
+
+The costs are estimates, about four bytes a token. Bundled skills are not listed: they cost
+nothing until you type them. Unlike Claude Code's, the report names no plugins that you have
+not used recently, as no dates are kept.
 
 ### Bundled: /code-review and /security-review
 

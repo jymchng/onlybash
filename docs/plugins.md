@@ -25,7 +25,7 @@ run or address it would connect to**, and asks. Nothing from the plugin runs
 while it is fetched, and nothing is installed until you answer `y`. There is no
 flag that answers for you, so install and update need a terminal.
 
-In the TUI, `/plugin` opens the tabs Discover, Installed, Marketplaces and Errors
+In the TUI, `/plugin` opens the tabs Discover, Installed, Marketplaces, Errors and Stats
 (see [the TUI guide](tui.md)), and `/plugin install SOURCE` installs one.
 After a change made in another terminal, `/reload-plugins` says what is different.
 

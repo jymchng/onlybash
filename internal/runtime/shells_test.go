@@ -2,6 +2,7 @@ package runtime_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -157,5 +158,24 @@ func TestStoppedCommandKeepsItsOutput(t *testing.T) {
 		if e.Stopped {
 			t.Errorf("also stopped: %+v", e)
 		}
+	}
+}
+
+// Card #427: what is no shell goes to StopAgent, whose refusal the model reads.
+func TestKillShellStopsASubagent(t *testing.T) {
+	t.Parallel()
+	tr := newTestRun(t, toolTurn(call("c1", "kill_shell", map[string]any{"shell_id": "explorer"}), call("c2", "kill_shell", map[string]any{"shell_id": "tsk_x"})), textTurn("ok", model.Usage{}))
+	tr.cfg.Shells = runtime.NewShells()
+	tr.cfg.StopAgent = func(_ context.Context, ref string) (string, error) {
+		if ref != "explorer" {
+			return "", errors.New("it is no running subagent that you started")
+		}
+		return "tsk_1 (explorer)", nil
+	}
+	if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+		t.Fatal(err)
+	}
+	if res := toolResults(tr.script.requests[1]); !strings.Contains(res[0], "Stopped the subagent tsk_1 (explorer).") || !strings.Contains(res[1], "no running subagent that you started") {
+		t.Errorf("%v", res)
 	}
 }

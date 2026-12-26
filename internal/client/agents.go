@@ -783,6 +783,7 @@ func (c *Client) SessionHook(ctx context.Context, sessionID, event, kind, messag
 type SkillList struct {
 	Skills   []skills.Skill `json:"skills"`
 	Problems []string       `json:"problems,omitempty"`
+	Uses     *skills.Uses   `json:"uses,omitempty"`
 }
 
 // HookList is the GET /v1/hooks response.
@@ -926,6 +927,12 @@ func (c *Client) SetSessionBackground(ctx context.Context, id string, background
 		body["title"] = title
 	}
 	return c.do(ctx, "PATCH", "/v1/sessions/"+id, body, nil)
+}
+
+// MarkCopy says which session a background session is a copy of. A server
+// before it had the field refuses it.
+func (c *Client) MarkCopy(ctx context.Context, id, from string) error {
+	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]any{"background": true, "copy_of": from}, nil)
 }
 
 // SetPermissionMode changes a session's permission mode (auto, manual,

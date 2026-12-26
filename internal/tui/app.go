@@ -328,6 +328,7 @@ type model struct {
 	moved          *MovedError           // set by /cd; Run returns it
 	pluginsSeen    map[string]seenPlugin // for /reload-plugins; nil: not read
 	skillList      []skills.Skill        // this project's skills (extensions.go)
+	skillsAt       string                // the skill that /skills opens on (skill_doctor.go)
 	toldReplaced   map[string]bool       // builtins whose replacement by the project was said (runSkill)
 	skillCmds      []slashCommand        // their slash-menu rows
 	mcpStatus      []mcp.Status          // MCP servers, as last fetched
@@ -1357,6 +1358,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case *reminderState:
 		m.setReminders(msg)
 		return m, nil
+
+	case bgMsg:
+		return m, msg(m)
 
 	case loopEndedMsg:
 		return m, m.loopEnded(msg)

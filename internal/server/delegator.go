@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -79,11 +78,19 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 
 	var child *core.Agent
 	var def *childDefinition
+	var warning string
 	var err error
+	opts := runtime.DelegationOptionsFrom(ctx)
+	if opts.Script == "" {
+		opts.Script = d.parent.Metadata[scriptKey]
+	}
+	if !opts.Placed && opts.Teammate == "" && opts.Script == "" {
+		defer d.exec.place(d.main(ctx), 0)()
+	}
 	if d.fork {
 		child, err = d.forkAgent(ctx)
 	} else {
-		child, def, err = d.resolveChild(ctx, agentRef, input)
+		child, def, warning, err = d.childFor(ctx, agentRef, input, &opts)
 	}
 	if err != nil {
 		return "", err
@@ -102,7 +109,6 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 
 	// The child task is its own top-level task in the store, linked to the
 	// parent for traceability.
-	opts := runtime.DelegationOptionsFrom(ctx)
 	if opts.Teammate != "" {
 		opts.Isolation = "none" // it works beside the lead, turn after turn
 	}
@@ -190,19 +196,8 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if opts.Skill != nil {
 		d.forkedSkill(meta, opts.Skill)
 	}
-	warning := ""
-	if opts.Model != "" {
-		// A script is not trusted with another provider than the conversation's.
-		var m string
-		if m, _, warning = d.definitionModel(ctx, &agentdefs.Definition{Model: opts.Model}, child.Model, child.Provider); warning == "" {
-			meta[metaPhaseModel] = m
-		} else {
-			slog.Warn("workflow agent", "warning", warning)
-		}
-	}
-	if opts.Script == "" {
-		opts.Script = d.parent.Metadata[scriptKey]
-	}
+	runsOn, _ := d.exec.srv.runModel(ctx, child.Provider, child.Model, nil)
+	meta["model"] = runsOn // clients name it
 	if opts.Script != "" {
 		meta[scriptKey] = opts.Script
 	}
@@ -281,21 +276,20 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		}()
 	}()
 	started := time.Now()
-	startData := map[string]any{"depth": d.depth + 1, "model": child.Model}
+	startData := map[string]any{"depth": d.depth + 1, "model": runsOn}
+	var warnings []string
 	if def != nil {
 		startData["definition"] = def.name
 		if c := def.meta[agentColorKey]; c != "" {
 			startData["color"] = c
 		}
-		if len(def.warnings) > 0 {
-			startData["warnings"] = def.warnings
-		}
-	}
-	if m := meta[metaPhaseModel]; m != "" {
-		startData["model"] = m
+		warnings = def.warnings
 	}
 	if warning != "" {
-		startData["warnings"] = []string{warning}
+		warnings = append(warnings, warning)
+	}
+	if len(warnings) > 0 {
+		startData["warnings"] = warnings
 	}
 	if wt != nil {
 		startData["worktree"] = wt.Path
@@ -423,14 +417,15 @@ type runOutcome struct {
 // resolveChild finds an agent by id or by the unique name a person gave it,
 // then an agent definition file (PRD-066); when nothing matches, the ref names
 // a new subagent with the parent's configuration. The definition is nil unless
-// one was used.
-func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*core.Agent, *childDefinition, error) {
+// one was used. A new subagent is not in the store yet: alike has the agents
+// of its name there, and is nil for one that is.
+func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (child *core.Agent, def *childDefinition, alike []*core.Agent, err error) {
 	if ag, err := d.exec.srv.Store.GetAgent(ctx, agentRef); err == nil {
-		return ag, nil, nil
+		return ag, nil, nil, nil
 	}
 	agents, err := d.exec.srv.Store.ListAgents(ctx, store.AgentFilter{Name: agentRef})
 	if err != nil {
-		return nil, nil, errs.Errorf("look up agent %q: %w", agentRef, err)
+		return nil, nil, nil, errs.Errorf("look up agent %q: %w", agentRef, err)
 	}
 	// A name finds an agent a person created. Automatic ones belong to the
 	// run that made them: see reusable below.
@@ -441,36 +436,27 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 		}
 	}
 	if len(made) == 1 {
-		return made[0], nil, nil
+		return made[0], nil, nil, nil
 	}
 	file, err := d.exec.agents(d.parent).Find(agentRef)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	// Anything else names a new subagent, except an id of another kind:
 	// a session or task is not an agent to delegate to.
 	for _, p := range []string{core.PrefixSession, core.PrefixTask, core.PrefixApproval, core.PrefixMessage} {
 		if file == nil && strings.HasPrefix(agentRef, p) {
-			return nil, nil, errs.Errorf("agent_id %q is not an agent: give an existing agent's id or name, or a short name for a new subagent; to message a session, use send_message", agentRef)
+			return nil, nil, nil, errs.Errorf("agent_id %q is not an agent: give an existing agent's id or name, or a short name for a new subagent; to message a session, use send_message", agentRef)
 		}
 	}
 
 	// Spawn a child agent: clone the parent's execution and sandbox policy so
 	// the subagent is bounded at least as tightly as its parent.
-	parent, perr := d.exec.srv.Store.GetAgent(ctx, d.parent.AgentID)
-	if perr != nil {
-		return nil, nil, errs.Errorf("resolve parent agent: %w", perr)
+	parent, modelName, providerName, err := d.parentModel(ctx)
+	if err != nil {
+		return nil, nil, nil, err
 	}
-	// A child inherits the parent conversation's model, including a /model
-	// choice stored on the session, so switching the session switches its
-	// subagents too.
-	modelName, providerName := parent.Model, parent.Provider
-	if d.parent.SessionID != "" {
-		if sess, serr := d.exec.srv.Store.GetSession(ctx, d.parent.SessionID); serr == nil {
-			modelName, providerName = effectiveModel(sess, parent)
-		}
-	}
-	child := &core.Agent{
+	child = &core.Agent{
 		ID:           core.NewID(core.PrefixAgent),
 		Name:         agentRef,
 		Description:  fmt.Sprintf("Subagent spawned by %s (%s)", parent.Name, d.parent.ID),
@@ -485,26 +471,12 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 		CreatedAt:    core.Now(),
 		UpdatedAt:    core.Now(),
 	}
-	var def *childDefinition
 	if file != nil {
 		// A new record per call: a copy, so an edit of the file does not
 		// change a child that runs.
-		if def, err = d.define(ctx, child, file, modelName); err != nil {
-			return nil, nil, err
-		}
-	} else {
-		for _, a := range agents {
-			if reusable(a, child) {
-				return a, nil, nil
-			}
-		}
+		def, err = d.define(ctx, child, file, modelName)
 	}
-	if err := d.exec.srv.Store.CreateAgent(ctx, child); err != nil {
-		return nil, nil, errs.Errorf("create child agent: %w", err)
-	}
-	slog.Info("spawned subagent", "agent_id", child.ID, "name", child.Name,
-		"parent", parent.ID, "task", d.parent.ID)
-	return child, def, nil
+	return child, def, append([]*core.Agent{}, agents...), err
 }
 
 // reusable reports whether a is the improvised subagent that want would
@@ -596,13 +568,4 @@ func withChildObserver(ctx context.Context, fn func(core.Event)) context.Context
 func childObserverFrom(ctx context.Context) func(core.Event) {
 	fn, _ := ctx.Value(childObserverKey{}).(func(core.Event))
 	return fn
-}
-
-// subagentModel is the model a new subagent gets: ONLYBASH_SUBAGENT_MODEL
-// (Claude Code's CLAUDE_CODE_SUBAGENT_MODEL), else its parent's.
-func subagentModel(parent string) string {
-	if m := envvar.Get("ONLYBASH_SUBAGENT_MODEL"); m != "" {
-		return m
-	}
-	return parent
 }

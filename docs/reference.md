@@ -296,6 +296,7 @@ note that nothing was run for it.
 | `/memory` | View and edit project and user memory; toggle auto memory |
 | `/plugin [install SOURCE\|configure\|enable\|disable\|update\|uninstall NAME]` (`/plugins`) | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
 | `/skills` | The skills available here |
+| `/skill-doctor` | What each skill costs and how often it ran, the unused ones first; also with `-p` ([the Stats tab](tui.md)) |
 | `/rename [name]` | Rename the conversation; without a name, one from the first prompt |
 | `/export [--all] [file]` | Save the conversation to a file (Markdown for `.md`, else plain text); without a name, choose the clipboard or a file |
 | `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal |
@@ -304,7 +305,7 @@ note that nothing was run for it.
 | `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it, at most 400 characters); one also comes [by itself](tui.md#recap) after an absence |
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |
 | `/workflows` | The [workflows](workflows.md) of this session: phases, agents, stopping |
-| `/tasks` (`/bashes`) | This session's background shells, MCP calls, workflows and subagents: open or stop one |
+| `/tasks` (`/bashes`) | This session's background shells, MCP calls, workflows, subagents, reminders, goal and copies made with `/fork`: open or stop one |
 | `/reload-plugins` | Say which plugins were added, removed, updated or switched since they were last read, and load them |
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/stop` | Stop this session's work and leave; the conversation is kept |
@@ -361,7 +362,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 |---|---|---|
 | `bash` | `command*`, `description`, `timeout_seconds`, `run_in_background`, `notify_on`; with the command sandbox on also `unsandboxed`, `justification` | Run a shell command in the workspace; [outside the sandbox](configuration.md#leaving-the-sandbox) only with your approval. `notify_on` (with `run_in_background`) is a regular expression, and the agent is told of output lines that match |
 | `shell_output` | `shell_id*`, `block`, `timeout_seconds` | Read a background shell's state and output |
-| `kill_shell` | `shell_id*` | Stop a background shell |
+| `kill_shell` | `shell_id*` | Stop a background shell, or a running subagent that the agent started itself: `shell_id` is then its name, description or id |
 | `transcript` | `action*` (`view`, `append`, `replace`, `prune`), `content`, `role`, `entries`, `max_bytes` | Read or change the run's working memory |
 | `todo_write` | `todos*` (1–100, each with `content*`, `status*`, `activeForm`) | Record or update the task list (the plan of record); the TUI shows it in place |
 | `task_create`, `task_get`, `task_list`, `task_update` | `subject*`, `description`, `blocked_by`; `task_id*`; none; `task_id*`, `status`, `owner`, `subject`, `description`, `blocked_by`, `unblock` | With [agent teams](agents.md#agent-teams) on, in place of `todo_write`: the task list shared with the subagents |

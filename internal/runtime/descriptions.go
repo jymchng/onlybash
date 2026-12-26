@@ -44,7 +44,7 @@ const todoDescription = `Record and update the task list, the plan of record for
 - The user sees the list in their terminal, so it is how you show what you are doing and how far along you are. Use it for work with several steps; the list persists across turns.`
 
 const taskDescription = `Start a subagent on a self-contained task. It runs in the background: the call returns at once and its answer arrives as a task notification when it finishes.
-- agent_id names an existing agent (id or name), or gives a short name to a new subagent, which gets your model, tools, sandbox and permission mode.
+- agent_id names an existing agent (id or name), or gives a short name to a new subagent, which gets your model (unless you name another), tools, sandbox and permission mode.
 - The subagent does not see this conversation. Give it everything in input: the goal, the paths and findings it needs, the constraints, and what to report back.
 - Use it for wide searches or research that would fill your context with output, and to run independent pieces of work in parallel: several task calls in one message run at once.
 - Every subagent runs in the background. Carry on with other work, or end your turn if you have none: you are woken with the answer when it finishes. Do not poll, do not sleep, and do not start another agent to fetch its result.
