@@ -49,21 +49,22 @@ func settingSources(task *core.Task) []string {
 // commands from files its callers name.
 //
 // known are the skills the run has. Their hooks begin when the returned
-// function is told that one is used.
-func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.Session, workdir string, depth int, known []skills.Skill) (_ runtime.HookRunner, use func(skill string), _ error) {
+// function is told that one is used. The monitors are the plugins' that the
+// same rules let run.
+func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.Session, workdir string, depth int, known []skills.Skill) (_ runtime.HookRunner, use func(skill string), monitors []*hooks.Monitor, _ error) {
 	require := task.Metadata[RequireHooksKey] == "true"
 	x := e.srv.ext
 	switch {
 	case x == nil || !x.localProjects:
 		if require {
-			return nil, nil, errors.New("hooks are required, but this server runs none (only the per-user daemon does)")
+			return nil, nil, nil, errors.New("hooks are required, but this server runs none (only the per-user daemon does)")
 		}
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	case task.Metadata["bare"] == "true":
 		if require {
-			return nil, nil, errors.New("hooks are required, but none run with --bare")
+			return nil, nil, nil, errors.New("hooks are required, but none run with --bare")
 		}
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	dir := x.projectDir(settingsDir(task))
 	set := hooks.Load(dir, settingSources(task), taskFlag(task))
@@ -117,11 +118,11 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 	}
 	if require {
 		if err := set.Missing(); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 	if !approved {
-		return nil, use, nil
+		return nil, use, set.Monitors, nil
 	}
 	run := hooks.NewRunner(set, workdir, func(rule, tool string, input json.RawMessage) bool {
 		return runtime.HookRuleMatches(rule, tool, input, workdir)
@@ -147,7 +148,7 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 		}
 		e.recordEvent(ctx, task, session, core.Event{Type: "session.notice_delivered", Data: data})
 	}
-	return run, use, nil
+	return run, use, set.Monitors, nil
 }
 
 // hookModel finds the model a prompt hook names, as for an agent file: one of

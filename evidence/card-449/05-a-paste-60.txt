@@ -1,0 +1,30 @@
+● Hello from the stand-in. You said: , adjust; otherwise
+  answer it once the current step is done.
+
+✻ Brewed for 17s · 240 tokens
+
+❯ run: touch b.txt
+
+● Bash(touch b.txt)
+────────────────────────────────────────────────────────────
+  Bash command
+
+  touch b.txt
+
+  Do you want to proceed?
+
+    1. Yes
+    2. Yes, and don't ask again for `touch` commands this
+       session
+    3. Yes, and don't ask again in this project
+       saves Bash(touch b.txt) in
+       .onlybash/settings.local.json
+    4. No, and tell OnlyBash what to do differently (esc)
+
+  Send, clear or stash your draft (ctrl+s) to answer
+────────────────────────────────────────────────────────────
+❯ 1
+  second line
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · esc to interrupt · …
+

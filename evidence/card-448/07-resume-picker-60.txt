@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-448/run/p…
+
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_my4224bw6582576b0f06ebd0
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+Resume conversation · this project (/data/workspace/wt/tmp…
+Search: ▏
+
+❯ long · just now
+
+↑/↓ select · enter resume · ctrl+e archive
+ctrl+s show archived · esc cancel
+

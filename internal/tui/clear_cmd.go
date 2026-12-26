@@ -68,7 +68,7 @@ func (m *model) clearCommand(args string) tea.Cmd {
 	}
 	var on []string
 	runs := m.runningRuns()
-	if n := len(m.backgroundShells()) - runs; n > 0 {
+	if n := m.stillRunning() - runs; n > 0 {
 		on = append(on, plural(n, "background command", "background commands"))
 	}
 	agents := 0

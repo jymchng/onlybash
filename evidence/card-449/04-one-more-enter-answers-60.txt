@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-449/run/p…
+
+❯ run: touch a.txt && sleep 6
+
+● Bash(touch a.txt && sleep 6)
+     (ctrl+b to run in background)
+
+❯ also add 2 tests
+  ⎿  Queued · ctrl+x ctrl+s to send now
+
+
+
+
+
+
+
+
+
+
+
+
+✢ Herding… (13s)
+  ⎿  Tip: Press shift+tab to cycle autonomy modes
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · esc to interrupt · …
+

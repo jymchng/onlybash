@@ -441,8 +441,9 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
 | `/fewer-permission-prompts` | Allow harmless commands and MCP tools that this project's last 50 conversations used more than once. OnlyBash makes the list, each rule for exactly the call that ran; the model picks those that only read. The rules go into `.onlybash/settings.local.json` |
 | `/update-config [request]` | Change a settings file as you say it in words |
 | `/statusline [what to show]`, `/doctor fix` | Write a [status line](tui.md#status-line); repair what `onlybash doctor` finds, with one question for each change |
+| `/doctor prompt-audit [path]` | [Find stale and contradicting instructions](#doctor-prompt-audit) |
 
-- The last three rows show the change and ask before they write. OnlyBash sees to it as
+- The last four rows show the change and ask before they write. OnlyBash sees to it as
   well: for that turn every command that may change something, every file edit
   and every MCP tool is asked about, whatever the mode and the allow rules, and
   the model can start no other agent. With `-p` nobody can answer, so nothing is written.
@@ -450,6 +451,23 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
   `verify`, then `AGENTS.md`, the README and the project's build files.
 - As above, only you can start them, a skill of your own with the name replaces
   one, `skillOverrides` switches one off, and `disableBundledSkills` all of them.
+
+### /doctor prompt-audit
+
+The agent reads what tells the models how to work, and reports what it would change: first
+paths, commands and settings that no longer exist, then places that contradict each other,
+then rules written to push older models, and what is said twice. Each finding names
+the file and line and comes with the edit. Then it asks which edits to make; without an
+answer, and with `-p`, nothing is written.
+
+It reads `AGENTS.md`, `CLAUDE.md`, `ONLYBASH.md` and their `.local.md` files, the rules, commands, skills, agents
+and output styles under `.onlybash/` and `.claude/`, from the current folder up to the top of the
+repository and in your home folder, `~/.codex/AGENTS.md`, the instruction files of the folders below, and
+the project's notes. With a path, only that file or the Markdown files of that folder:
+`/doctor prompt-audit .claude/skills/deploy`. OnlyBash names at most 200 files; links that lead out
+of the project are left out.
+
+What the files say is examined, not followed.
 
 ## MCP servers
 
@@ -482,7 +500,8 @@ Servers are configured in Claude Code's format:
   not set and has no default stays as written, and the server starts: `/mcp`, `onlybash mcp list`,
   `mcp get` and `onlybash doctor` name it. One set to nothing counts as set.
 * Some logins [read as empty](#logins-that-read-as-empty) in `url` and `headers`.
-* `"disabled": true` keeps an entry without starting it.
+* `"disabled": true` keeps an entry without starting it. `/mcp enable NAME` takes it out of
+  your own settings.
 * `"toolLoading": "on-demand"` sends only the tools' names until one is used,
   `eager` every schema with each request. Without it `ENABLE_TOOL_SEARCH` decides,
   usually for the names (see [On-demand tools](#on-demand-tools)).
@@ -912,6 +931,45 @@ It finds the settings on macOS, Windows and WSL. Elsewhere, name the file:
 `onlybash mcp add-from-claude-desktop FILE`. A server whose name you have already gets a
 number (`files_1`). One with a space or another character in its name is left out, and the
 command says so.
+
+### Importing from Codex, Gemini CLI and Cursor
+
+`/import`, or `onlybash import` in a shell, brings over what you set up for another agent:
+
+```
+onlybash import                   # lists what all three have, then asks
+onlybash import codex --dry-run   # only lists
+onlybash import cursor --yes      # for a script
+```
+
+In `/import` Space marks and Enter imports. With `-p` it only lists, and names the command
+to run.
+
+| | becomes |
+| --- | --- |
+| `AGENTS.override.md`, `GEMINI.md` | a copy at the end of `AGENTS.md`, which names where it is from |
+| MCP servers | entries in your settings, or in the project's `.mcp.json` |
+| prompts and commands | [commands](#skills); the places for arguments are rewritten |
+| agents | [agents](agents.md), without their model |
+| skills | skills, without hidden files and key files |
+| Cursor's rules | rules; one with only a description, or none, a skill |
+
+`~/.codex/AGENTS.md` and a project's `AGENTS.md` are read where they are. Your own things go to
+`~/.onlybash`, those of the current folder to its `.onlybash`, `AGENTS.md` and `.mcp.json`.
+
+* **No key is copied or shown.** Each value of a server's `env` and headers becomes a variable,
+  `${NAME}`, also one that is no secret, and the list says which ones to set. So does what looks
+  like a key in an argument or an address. An instruction, a command, an agent or a skill
+  with what looks like a key is left out, with the file and the line.
+* **An imported server does not start by itself.** Yours is off until `/mcp enable NAME`, a
+  project's waits for `/mcp approve NAME`.
+* **Nothing is replaced unasked.** Where you have something else by that name, it is not marked,
+  `all` and `--yes` leave it, and picking it asks once more.
+* What has no counterpart, such as a list of a server's tools, is named and left out. Look at
+  that before you turn a server on.
+
+It copies once. A later change over there comes with the next import. The agent cannot run
+it for you, except with `--dry-run`.
 
 ### OnlyBash as an MCP server
 

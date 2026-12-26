@@ -169,6 +169,8 @@ type Config struct {
 	AutoMemory *memory.Notes
 	// Languages are the language servers for the lsp tool; nil without one.
 	Languages *Languages
+	// PluginBins are the bin folders of the plugins, for the end of the PATH.
+	PluginBins []string
 	// ExternalTools are offered beside the built-in tools (MCP servers').
 	ExternalTools []ExternalTool
 	// HookTools are the ones an mcp_tool hook may call, also where AgentTools

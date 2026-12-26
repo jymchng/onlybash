@@ -8,6 +8,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/jymchng/onlybash/internal/importing"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -67,7 +68,8 @@ var slashCommands = []slashCommand{
 	{Name: "/debug", Description: "Turn On the Debug Log and Let the Model Look for the Cause", Hint: "[what is wrong]"},
 	{Name: "/login", Description: "Sign In to Your OnlyBash Account With Google or GitHub"},
 	{Name: "/logout", Description: "Sign Out of Your OnlyBash Account"},
-	{Name: "/doctor", Description: "Check the Installation and Settings", Hint: "[fix]"},
+	{Name: "/doctor", Description: "Check the Installation and Settings", Hint: "[fix|prompt-audit [path]]"},
+	{Name: "/import", Description: "Bring Over Your Setup From Codex, Gemini CLI or Cursor", Hint: importing.Usage},
 	{Name: "/schedule", Description: "List Scheduled Prompts, or Add One (/schedule add …)"},
 	{Name: "/restart-daemon", Description: "Restart the Background Daemon on This Build"},
 	{Name: "/color", Description: "Set the Prompt Bar Colour for This Session", Hint: "[red|blue|green|yellow|purple|orange|pink|cyan|default]"},

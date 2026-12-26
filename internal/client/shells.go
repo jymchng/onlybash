@@ -40,6 +40,8 @@ type Shell struct {
 	PendingNotice bool   `json:"pending_notice,omitempty"`
 	// MCP marks a call to an MCP server that went to the background.
 	MCP bool `json:"mcp,omitempty"`
+	// Monitor is the plugin whose monitor this is.
+	Monitor string `json:"monitor,omitempty"`
 	// Workflow is set for the run of a workflow script (PRD-081).
 	Workflow *WorkflowRun `json:"workflow,omitempty"`
 }

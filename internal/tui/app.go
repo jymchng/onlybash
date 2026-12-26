@@ -324,16 +324,16 @@ type model struct {
 	themes         *themePicker
 	chordKey       string // the first key of a chord bound there
 	chordKeyAt     time.Time
-	backgrounded   *BackgroundedError    // set by /background; Run returns it
-	moved          *MovedError           // set by /cd; Run returns it
-	pluginsSeen    map[string]seenPlugin // for /reload-plugins; nil: not read
-	skillList      []skills.Skill        // this project's skills (extensions.go)
-	skillsAt       string                // the skill that /skills opens on (skill_doctor.go)
-	toldReplaced   map[string]bool       // builtins whose replacement by the project was said (runSkill)
-	skillCmds      []slashCommand        // their slash-menu rows
-	mcpStatus      []mcp.Status          // MCP servers, as last fetched
-	shellCancel    context.CancelFunc    // stops it
-	ctxPercent     int                   // context used, as a share of the auto-compact threshold
+	backgrounded   *BackgroundedError // set by /background; Run returns it
+	moved          *MovedError        // set by /cd; Run returns it
+	pluginsSeen    *seenPlugins       // for /reload-plugins; nil: not read
+	skillList      []skills.Skill     // this project's skills (extensions.go)
+	skillsAt       string             // the skill that /skills opens on (skill_doctor.go)
+	toldReplaced   map[string]bool    // builtins whose replacement by the project was said (runSkill)
+	skillCmds      []slashCommand     // their slash-menu rows
+	mcpStatus      []mcp.Status       // MCP servers, as last fetched
+	shellCancel    context.CancelFunc // stops it
+	ctxPercent     int                // context used, as a share of the auto-compact threshold
 	// promptIn, promptCacheRead and promptCacheWrite sum the prompt tokens
 	// of this session's requests by how the provider billed them (PRD-044).
 	promptIn, promptCacheRead, promptCacheWrite int64
@@ -412,6 +412,7 @@ type model struct {
 	idleOpen          bool   // the panel shows every idle teammate
 	stashedShell      bool
 	titleAuto         bool // the title is not one the person gave
+	stray             bool // text was typed that a question or panel does not take: the next Enter is no answer
 	progressBar       bool // the terminal shows progress; progressOn is what it shows
 	progressOn        bool
 	moving            bool            // /cd asks, or is about to leave: nothing is sent
@@ -656,10 +657,15 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
 		runes := k.Runes
 		if m.questionReady() {
-			// Pasted text is no row of a question, whatever it holds.
-			cmd := m.questionKey(k)
-			m.finishUpdate(was, &cmd, -1)
-			return cmd
+			if m.question.takesText(k) {
+				cmd, _ := m.questionKey(k)
+				m.finishUpdate(was, &cmd, -1)
+				return cmd
+			}
+			// It is no row of the question, whatever it holds, and an Enter in
+			// it sends nothing: a paste for the prompt line.
+			k.Paste = true
+			return m.updated(was, k)
 		}
 		// Unbracketed multiline paste arrives as one rune burst on some
 		// terminals. Treat each newline as Enter, matching Claude Code.
@@ -876,11 +882,16 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 		}
 		if p, ok := m.openPanel(); ok {
+			if m.strayInPanel(msg) {
+				return m, nil
+			}
 			return m, p.key(m, msg)
 		}
 		// A question comes after whatever else takes the keys (question_wait.go).
 		if m.question != nil && !m.questionWaits() {
-			return m, m.questionKey(msg)
+			if cmd, done := m.questionKey(msg); done {
+				return m, cmd
+			}
 		}
 		if m.find != nil {
 			if cmd, handled := m.handleSearchKey(msg); handled {
@@ -1237,6 +1248,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			// is sent has them swapped for the pasted text.
 			raw := m.composedInput()
 			text := m.expandPastes(raw)
+			if text != "" {
+				m.scroll = 0 // what was sent is seen, and its answer
+			}
 			m.keepKeyword(text)
 			if m.shellMode {
 				m.recordInput("!" + raw)
@@ -1460,7 +1474,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.startSource, m.used = "", true
 		m.rootTasks = append(m.rootTasks, msg.taskID)
 		// Capture the session id so later turns continue this conversation.
-		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending())
+		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending(), m.pluginsElsewhere())
 
 	case notifyOpenedMsg:
 		if msg.off {
@@ -2704,6 +2718,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact {
 			m.hooksOf = name
 		}
+	case "monitor.started":
+		m.monitorStarted(ev)
+		cmds = append(cmds, m.pollShells())
 	case "hooks.withheld", "hook.finished", "skill.command":
 		m.hooksOf = ""
 		m.applyHookEvent(ev)
@@ -2925,7 +2942,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	m.history = append(m.history,
 		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+
 			RenderAssistant(&m.opts, output, flowWidth)+
-			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells()), m.runningRuns(), m.runningCalls()))
+			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, m.stillRunning(), m.runningRuns(), m.runningCalls()))
 }
 
 func (m *model) closeStream() {
@@ -3002,6 +3019,9 @@ func (m *model) layout() (string, []footerSpan) {
 	if p, ok := m.openPanel(); ok {
 		// It takes the prompt box's place.
 		bottom.WriteString(p.view(m, width))
+		if m.stray {
+			bottom.WriteString("  " + m.styles.yellow.Render("Enter once more to choose · what you typed is no answer") + "\n")
+		}
 		if note := m.questionBehind(); note != "" {
 			bottom.WriteString(note + "\n")
 		}
@@ -3135,6 +3155,7 @@ func (m *model) layout() (string, []footerSpan) {
 			Workflows:  m.runningRuns(),
 			LargeRun:   m.largeRun(),
 			Calls:      m.runningCalls(),
+			Monitors:   len(m.backgroundShells()) - m.stillRunning(),
 			Ultracode:  m.opts.ultracodeOn(),
 			BgFocus:    m.bgFocus,
 			Status:     m.statusRows(),

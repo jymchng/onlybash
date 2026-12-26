@@ -103,10 +103,22 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := shell.Command(runCtx, cmp.Or(req.Shell, shell.Path()), req.Prelude+req.Command)
+	path := cmp.Or(req.Shell, shell.Path())
+	if req.Bound {
+		req.Prelude = boundPrelude + req.Prelude
+	}
+	cmd := shell.Command(runCtx, path, req.Prelude+req.Command)
 	cmd.Dir = dir
 	cmd.Env = l.buildEnv(req.Env)
+	addPath(cmd.Env, req.Path)
 	cmd.Stdin = strings.NewReader(req.Stdin)
+	if req.Bound {
+		release, err := bind(cmd, path)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+	}
 	stdout := newCappedBuffer(maxOut)
 	stderr := newCappedBuffer(maxOut)
 	cmd.Stdout = stdout

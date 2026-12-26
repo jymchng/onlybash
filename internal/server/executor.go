@@ -67,6 +67,8 @@ type Executor struct {
 	endDue, ended map[string]*sessionEnd
 	// See model_switch.go.
 	watches     map[string]*hookWatch // by session
+	monitorsMu  sync.Mutex
+	monitors    map[string]map[string]string // by session: a monitor's key to its shell (monitors.go)
 	watching    sync.WaitGroup
 	switchNotes map[string]*switchNote       // by session
 	askedSwitch map[string]bool              // by session and model
@@ -737,7 +739,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.Skills = runSkills
 	}
 	if s.ext != nil {
-		cfg.Languages = s.ext.languages(ctx, task.Metadata[ProjectDirKey], task.Metadata)
+		cfg.Languages, cfg.PluginBins = s.ext.pluginParts(ctx, task.Metadata[ProjectDirKey], task.Metadata)
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
 		cfg.ProjectTrusted = config.TrustedRepository(dir)
 		if cfg.SkillsDir = dir; dir != "" {
@@ -804,10 +806,14 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
 	}
-	if cfg.Hooks, cfg.SkillUsed, err = e.hooksFor(ctx, task, session, workdir, depth, runSkills); err != nil {
+	var monitors []*hooks.Monitor
+	if cfg.Hooks, cfg.SkillUsed, monitors, err = e.hooksFor(ctx, task, session, workdir, depth, runSkills); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
 		return
+	}
+	if depth == 0 && conversation == session.ID {
+		cfg.SkillUsed = e.monitorTurn(ctx, task, session, workdir, monitors, cfg.SkillUsed)
 	}
 	cfg.SkillUsed = s.ext.countSkills(cfg.SkillUsed)
 	if depth == 0 {
@@ -1278,6 +1284,7 @@ func (e *Executor) onlyTask(ctx context.Context, sessionID, taskID string) bool 
 // shells are stopped first: nothing could address them afterwards.
 func (e *Executor) forgetSession(ctx context.Context, sess *core.Session) {
 	ctx = context.WithoutCancel(ctx)
+	e.endMonitors(sess.ID, nil)
 	if e.srv.shells != nil && sess.ID != "" { // List("") is every session's
 		for _, sh := range e.srv.shells.List(sess.ID) {
 			if sh.State == runtime.ShellRunning {

@@ -1,0 +1,30 @@
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-445/cap/run/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mhello there [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello there
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mhello again [49m
+
+[38;5;245m  Plugins changed outside this conversation. It has them from this prompt on:[39m
+[38;5;245m  + logs@local installed (on)[39m
+
+[38;5;245m  Monitor "Errors in app.log" of the plugin logs@local started · /tasks shows it[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello again
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m · 1 monitor · ← for agents · ↓ to manage[39m
+

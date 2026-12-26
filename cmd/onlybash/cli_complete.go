@@ -34,6 +34,7 @@ var commandWords = map[string][]string{
 	"skills":    {"list", "path"},
 	"remote":    {"list", "test", "login", "add"},
 	"daemon":    {"ensure", "key"},
+	"import":    {"codex", "gemini", "cursor"},
 	"schedule":  {"add", "list", "show", "pause", "resume", "run", "rm"},
 	"goal-max":  {"list", "show", "goals", "pause", "resume", "cancel", "add", "skip", "postpone", "delete", "first", "check", "logs"},
 	"goal-flow": {"list", "show", "goals", "pause", "resume", "cancel", "add", "skip", "postpone", "delete", "first", "check", "logs"},
@@ -52,6 +53,7 @@ var commandFlags = map[string][]string{
 	"trust":       {"--hash", "--revoke"},
 	"usage":       {"--days", "--json"},
 	"cleanup":     {"--dry-run", "--json"},
+	"import":      {"--dry-run", "--yes"},
 	"purge":       {"--dry-run", "--yes", "--interactive", "--json"},
 }
 

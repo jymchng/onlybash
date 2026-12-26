@@ -191,7 +191,7 @@ type skillsLoadedMsg struct {
 	err    error
 	show   bool // render the list (/skills)
 	// plugins is set when they were not read before (/reload-plugins).
-	plugins map[string]seenPlugin
+	plugins *seenPlugins
 }
 
 // mcpLoadedMsg carries GET /v1/mcp.
@@ -216,8 +216,9 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 		list, err := c.ListSkills(ctx, dir, session, plugged...)
 		msg := skillsLoadedMsg{list: list, err: err, show: show}
 		if unseen {
+			stamp := config.PluginStamp(dir)
 			if on, _, perr := config.PluginList(dir); perr == nil {
-				msg.plugins = seePlugins(on)
+				msg.plugins = &seenPlugins{stamp, seePlugins(on)}
 			}
 		}
 		// An older daemon has no such route: no agents to offer then.

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -99,5 +100,41 @@ func TestUncomparedStructs(t *testing.T) {
 		if m := openKeys.FindString(s); m != "" {
 			t.Errorf("%s: %s: a key that cannot be compared panics there; use the real type of the key", path, m)
 		}
+	}
+}
+
+// sort.Slice and sort.SliceStable are one copy for all types. The generic
+// sorts of slices take 8 to 22 KB of the binary for each type of our own
+// (PRD-036).
+func TestGenericSortsAreNotUsed(t *testing.T) {
+	generic := regexp.MustCompile(`slices\.Sort(?:Stable)?Func\(.*func\(\w+, \w+ ([\w.*\[\]]+)\)`)
+	basic := []string{"string", "int", "int64"}
+	seen := 0
+	for _, dir := range []string{"internal", "cmd"} {
+		err := filepath.WalkDir(filepath.Join("..", "..", dir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			data, err := os.ReadFile(path)
+			for i, line := range strings.Split(string(data), "\n") {
+				code, _, _ := strings.Cut(line, "//")
+				m := generic.FindStringSubmatch(code)
+				if m == nil {
+					continue
+				}
+				seen++
+				// LoggedEvents runs for every request; sort.SliceStable took a tenth more there.
+				if !slices.Contains(basic, m[1]) && filepath.Base(path) != "event_unload.go" {
+					t.Errorf("%s:%d: use sort.Slice or sort.SliceStable: the generic sort makes 8 to 22 KB of code for %s", path, i+1, m[1])
+				}
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if seen == 0 {
+		t.Error("no sort was found: the pattern no longer matches")
 	}
 }

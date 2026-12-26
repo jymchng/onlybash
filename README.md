@@ -166,6 +166,8 @@ Azure, Ollama, LM Studio, vLLM and more. A local server that runs shows up in
 ## Skills and MCP
 
 OnlyBash reads Claude Code's skills, commands, subagents and `.mcp.json`.
+`/import` [brings over](docs/skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor) what you set up for
+Codex, Gemini CLI or Cursor. It asks first and copies no key.
 [What is the same and what is not](docs/parity.md).
 In a monorepo, the skills and instruction files of a folder count from the first
 command that uses a file there.

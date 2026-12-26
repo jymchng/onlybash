@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -187,7 +188,7 @@ func (w *hookWatch) changes(withFolders bool) (out []fileChange) {
 		}
 		out = append(out, fileChange{k[1], what, k[0]})
 	}
-	slices.SortFunc(out, func(a, b fileChange) int { return strings.Compare(a.source+a.path, b.source+b.path) })
+	sort.Slice(out, func(i, j int) bool { return out[i].source+out[i].path < out[j].source+out[j].path })
 	return out
 }
 

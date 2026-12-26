@@ -2143,7 +2143,7 @@ can run yourself:
 * `onlybash plugin configure`, except for listing the options, and the answer that
   `plugin install` and `plugin update` ask for;
 * deleting a conversation: `onlybash rm --on-host`, and `DELETE /v1/sessions/ID`;
-* `onlybash purge`, except for `--dry-run`.
+* `onlybash purge` and `onlybash import`, except for `--dry-run`.
 
 The agent can still run `onlybash -p`, also with `--no-session-persistence`, which
 deletes its own conversation afterwards. `onlybash rm` works for it too: it takes a

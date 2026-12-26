@@ -108,6 +108,17 @@ func (t *Tree) verify() error {
 			return errs.Errorf("%s changed", Clean(p))
 		}
 	}
+	if t.hasDir(binDir) { // on the PATH, where a file that was added counts too
+		list, err := fs.ReadDir(root.FS(), binDir)
+		if err != nil {
+			return err
+		}
+		for _, f := range list {
+			if p := binDir + "/" + f.Name(); !f.IsDir() && !t.has(p) {
+				return errs.Errorf("%s was added", Clean(p))
+			}
+		}
+	}
 	return nil
 }
 

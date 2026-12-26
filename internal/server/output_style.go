@@ -5,6 +5,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/importing"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -17,9 +18,13 @@ func (e *Executor) outputStyle(ctx context.Context, task *core.Task, session *co
 	}
 	dir := settingsDir(task)
 	name, args := skills.CutCommand(cfg.Prompt)
-	ours := (name == "/output-style" || name == "/skill-doctor") && e.srv.ext.typedHere(task) && task.Metadata["disable_skills"] != "true"
+	ours := (name == "/output-style" || name == "/skill-doctor" || name == "/import") && e.srv.ext.typedHere(task) && task.Metadata["disable_skills"] != "true"
 	for i := range cfg.Skills {
 		ours = ours && "/"+cfg.Skills[i].Name != name
+	}
+	if ours && name == "/import" {
+		cfg.Reply = importing.Listing(dir, args)
+		return
 	}
 	if ours && name == "/skill-doctor" {
 		cfg.Reply = skills.CostReport(cfg.Skills, config.SkillUses())

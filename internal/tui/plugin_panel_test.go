@@ -119,7 +119,7 @@ func TestPluginOptionsAndReload(t *testing.T) {
 	o.Workspace = dir
 	m := newModel(o)
 	m.width, m.height = 80, 40
-	m.pluginsSeen = map[string]seenPlugin{}
+	m.pluginsSeen = &seenPlugins{byID: map[string]seenPlugin{}}
 	enter := tea.KeyMsg{Type: tea.KeyEnter}
 
 	m = finish(t, m, m.execCommandArgs("/plugin", "install ./p"))
@@ -155,7 +155,7 @@ func TestPluginOptionsAndReload(t *testing.T) {
 	}
 	m = pressKeys(t, m, kEsc)
 
-	m.pluginsSeen = map[string]seenPlugin{"demo@local": {version: "0.9"}, "old@local": {on: true}}
+	m.pluginsSeen = &seenPlugins{byID: map[string]seenPlugin{"demo@local": {version: "0.9"}, "old@local": {on: true}}}
 	m = finish(t, m, m.execCommandArgs("/reload-plugins", ""))
 	for _, want := range []string{"1 plugin, 1 on", "demo@local switched on", "demo@local updated: 0.9 → 1.0", "- old@local uninstalled"} {
 		if v := m.View(); !strings.Contains(v, want) {
