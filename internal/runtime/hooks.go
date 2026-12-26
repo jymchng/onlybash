@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/teamtask"
@@ -83,7 +84,8 @@ func (e *EngineImpl) hookRequest(cfg *Config, event string) hooks.Request {
 		for _, t := range servers {
 			if t.Server == server {
 				if known = true; t.Tool == name {
-					return t.Call(ctx, args)
+					text, isError, err := t.Call(ctx, args)
+					return mcp.CapOutput(text), isError, err
 				}
 			}
 		}

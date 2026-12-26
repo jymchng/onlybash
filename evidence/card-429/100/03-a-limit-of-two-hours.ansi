@@ -1,0 +1,30 @@
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-429/run/proj[39m
+
+[38;5;205m[48;5;236m❯ [39ma task with a short limit [49m
+
+[38;5;203m✗ runtime: model turn 1: chatgpt: HTTP 429 usage_limit_reached: The usage limit has been reached[39m
+[38;5;203m  (rate limited)[39m
+
+[38;5;214m⚠ Rate limit ended · Continuing automatically[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mI went on where I stopped: the task is done.
+
+[38;5;245m✻ Pondered for 0s · 15 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39ma task with a long limit [49m
+
+[38;5;203m✗ runtime: model turn 1: chatgpt: HTTP 429 usage_limit_reached: The usage limit has been reached[39m
+[38;5;203m  (rate limited)[39m
+  [38;5;214mRate limit reached · it ends 26 Dec 01:59[39m
+  [38;5;245mContinuing automatically at 26 Dec 01:59 · esc to cancel[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

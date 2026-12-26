@@ -64,6 +64,8 @@ type Status struct {
 	// Unpinned names packages a project server downloads without an exact
 	// version, which an approval does not cover.
 	Unpinned []string `json:"unpinned,omitempty"`
+	// Unset names the variables of the entry that have no value and no default.
+	Unset []string `json:"unset,omitempty"`
 	// Invalid reports an entry that names no server that can be started.
 	Invalid bool `json:"-"`
 	// Resources and Prompts are what a person can mention and run.
@@ -159,6 +161,9 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 			HeadersHelper: e.Config.HeadersHelper, Cwd: e.hide(e.Config.Cwd)}
 		if e.Scope == ScopeProject {
 			st.Unpinned = e.Config.Unpinned()
+		}
+		if !e.Config.Disabled {
+			_, st.Unset = e.Config.Expanded(m.lookup)
 		}
 		if e.Config.OnDemand() {
 			st.ToolLoading = LoadOnDemand
@@ -269,10 +274,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 
 // connect returns a live connection for e, starting it if needed.
 func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, string, error) {
-	cfg, err := e.Config.Expanded(m.lookup)
-	if err != nil {
-		return nil, "", err
-	}
+	cfg, _ := e.Config.Expanded(m.lookup)
 	key := e.key(cfg, dir)
 	m.mu.Lock()
 	if m.conns == nil {
@@ -299,7 +301,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	cctx, cancel := context.WithTimeout(ctx, m.timeout())
 	defer cancel()
-	cfg, err = e.withHelper(cctx, cfg, dir, m.home())
+	cfg, err := e.withHelper(cctx, cfg, dir, m.home())
 	if err != nil {
 		c.err, c.failedAt = err, time.Now()
 		return nil, key, err
@@ -385,10 +387,7 @@ func (m *Manager) Reconnect(entries []Entry, name, dir string) {
 func (m *Manager) forget(e *Entry, dir string, failed bool) {
 	cfg := e.Config
 	cfg.Disabled = false
-	cfg, err := cfg.Expanded(m.lookup)
-	if err != nil {
-		return
-	}
+	cfg, _ = cfg.Expanded(m.lookup)
 	key := e.key(cfg, dir)
 	m.mu.Lock()
 	c := m.conns[key]

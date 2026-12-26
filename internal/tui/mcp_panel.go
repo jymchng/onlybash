@@ -289,6 +289,9 @@ func (m *model) renderMCPSheet(width int) string {
 		if text == "failed" || text == "blocked" {
 			text += " · enter shows why"
 		}
+		if len(s.Unset) > 0 {
+			text += " · not set: " + strings.Join(s.Unset, ", ")
+		}
 		b.WriteString(prefix + glyph + " " + name + "   " + st.dim.Render(text) + "\n")
 	}
 	b.WriteString("\n  " + st.dim.Render("Learn more: docs/skills-and-mcp.md") + "\n")
@@ -364,6 +367,12 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	}
 	for _, l := range m.kv(rows) {
 		b.WriteString("  " + truncate(l, max(10, width-4)) + "\n")
+	}
+	if note := mcp.UnsetNote(s.Unset); note != "" {
+		b.WriteString("\n")
+		for _, l := range wrapText("Warning: "+note, max(20, width-4)) {
+			b.WriteString("  " + st.yellow.Render(l) + "\n")
+		}
 	}
 	title, text := "Runs for its headers:", s.HeadersHelper
 	if s.Whole != "" { // nothing of what an approval covers is cut off

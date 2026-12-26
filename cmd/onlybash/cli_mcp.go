@@ -159,6 +159,9 @@ func mcpStatuses(wd string) ([]mcp.Status, error) {
 	if err != nil {
 		return nil, err
 	}
+	if st, err := config.LoadSettings(); err == nil {
+		st.ApplyEnv() // a server may name the variables of "env"
+	}
 	m := &mcp.Manager{ClientVersion: version}
 	defer m.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -182,6 +185,11 @@ func mcpList(wd string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", s.Name, s.Scope, s.Target, describeState(s))
 	}
 	_ = tw.Flush()
+	for _, s := range st {
+		if note := mcp.UnsetNote(s.Unset); note != "" {
+			fmt.Fprintf(stdout, "Warning: %s: %s\n", s.Name, note)
+		}
+	}
 	return exitOK
 }
 
@@ -237,8 +245,10 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 		for _, s := range st {
 			if s.Name == name {
 				fmt.Fprintf(stdout, "  Status: %s\n", describeState(s))
-				if note := mcp.UnpinnedNote(s.Unpinned); note != "" {
-					fmt.Fprintf(stdout, "  Warning: %s\n", note)
+				for _, note := range []string{mcp.UnpinnedNote(s.Unpinned), mcp.UnsetNote(s.Unset)} {
+					if note != "" {
+						fmt.Fprintf(stdout, "  Warning: %s\n", note)
+					}
 				}
 				for _, t := range s.Tools {
 					fmt.Fprintf(stdout, "    %s\n", mcp.ToolName(name, t))

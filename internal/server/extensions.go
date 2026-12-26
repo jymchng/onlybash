@@ -220,7 +220,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		}
 		tools = append(tools, runtime.ExternalTool{
 			Schema: model.ToolSchema{Name: b.Name, Description: desc + " (MCP server " + b.Server + ")", Parameters: params},
-			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous,
+			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous, MaxResult: b.Tool.MaxResultSize(),
 			Call: func(ctx context.Context, args json.RawMessage) (string, bool, error) {
 				res, err := b.Call(ctx, args)
 				if err != nil {
@@ -293,14 +293,12 @@ func withEnv(entries []mcp.Entry, env map[string]string) []mcp.Entry {
 	out := slices.Clone(entries)
 	for i := range out {
 		c := &out[i].Config
-		if full, err := c.Expanded(func(name string) (string, bool) {
+		*c, _ = c.Expanded(func(name string) (string, bool) {
 			if v, ok := env[name]; ok {
 				return v, true
 			}
 			return os.LookupEnv(name)
-		}); err == nil {
-			*c = full
-		}
+		})
 		all := maps.Clone(env)
 		maps.Copy(all, c.Env)
 		c.Env = all

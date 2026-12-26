@@ -218,6 +218,9 @@ type Settings struct {
 	// AwaySummaryEnabled recaps for a person who was away (aside.go).
 	PromptSuggestionEnabled *bool `json:"promptSuggestionEnabled,omitempty"`
 	AwaySummaryEnabled      *bool `json:"awaySummaryEnabled,omitempty"`
+	// AutoContinueAtUsageLimit goes on with a turn when the rate limit that
+	// stopped it ends (on by default).
+	AutoContinueAtUsageLimit *bool `json:"autoContinueAtUsageLimit,omitempty"`
 	// SyntaxHighlightingDisabled changes nothing: code is never coloured by
 	// language here.
 	SyntaxHighlightingDisabled *bool `json:"syntaxHighlightingDisabled,omitempty"`
@@ -958,6 +961,7 @@ func (s *Settings) merge(o *Settings) {
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
+		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit},
 		{&s.Ultracode, &o.Ultracode}, {&s.WorkflowKeywordTriggerEnabled, &o.WorkflowKeywordTriggerEnabled},
 	} {
 		if *b[1] != nil {
@@ -1467,6 +1471,9 @@ type WorktreeSettings struct {
 	SymlinkDirectories []string `json:"symlinkDirectories,omitempty"`
 	// SparsePaths are the only folders that a new worktree has.
 	SparsePaths []string `json:"sparsePaths,omitempty"`
+	// BgIsolation is "none" when a copy made with /fork edits the checkout
+	// itself; without it the copy makes a worktree of its own first.
+	BgIsolation string `json:"bgIsolation,omitempty"`
 }
 
 // with is w and what the next file adds: the lists of all files count.
@@ -1477,6 +1484,9 @@ func (w *WorktreeSettings) with(o *WorktreeSettings) *WorktreeSettings {
 	}
 	if o.BaseRef != "" {
 		sum.BaseRef = o.BaseRef
+	}
+	if o.BgIsolation != "" {
+		sum.BgIsolation = o.BgIsolation
 	}
 	add := func(to, more []string) []string {
 		to = slices.Clone(to)
@@ -1503,6 +1513,10 @@ func (w *WorktreeSettings) startOnly() *WorktreeSettings {
 const (
 	WorktreeFresh = "fresh"
 	WorktreeHead  = "head"
+
+	// Those of worktree.bgIsolation.
+	IsolateWorktree = "worktree"
+	IsolateNone     = "none"
 )
 
 // Worktrees is the setting worktree for a project, of all its files.

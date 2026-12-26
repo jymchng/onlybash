@@ -1,0 +1,44 @@
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-1964-gbf379eeb-dirty · standin-1
+/data/workspace/wt/tmp-431/d1/proj
+
+❯ report 300000
+
+● files - report (MCP)(characters: 300000)
+  ⎿  Running in the background (↓ to manage)
+Thought for 0s, used 1 tool
+
+● The command said: {"background":true,"message":"The call takes longer than 500ms and goes on in
+  the background with ID: sh_44781_1. Its result arrives as a task notification: do not wait for it
+  or call the tool again f
+
+✻ Brewed for 0s · 240 tokens · 1 MCP call still running
+
+● MCP call "files - report" completed
+Thought for 0s
+
+● I was sent 2358 characters. The end of the report is not among them. A file is named: it has
+  300000 characters and the end.
+
+  They begin:
+
+  ```
+  MCP call "files - report" (sh_44781_1) ended. Its result:
+  All 300000 characters are in
+  /data/workspace/wt/tmp-431/d1/home/.onlybash/sessions/ses_my3oigltfbfdc37c24bac62a/tool-output/sh_
+  44781_1.log; read it with offset/limit or search it. It begins:
+  Row 000000 of the report
+  Row 000001 of the report
+  Row 000002 of the report
+  Row 00
+  ```
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

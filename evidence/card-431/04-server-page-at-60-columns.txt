@@ -1,0 +1,32 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-1964-gbf379eeb…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-431/d1/pr…
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  docs
+  MCP server
+
+  Status:        ✔ connected
+  Scope:         user
+  Command:       python3 /data/workspace/wt/tmp-43…
+  Server:        reports 1
+  Protocol:      MCP 2025-11-25
+  Capabilities:  2 tools
+
+  Warning: not set: DOCS_REGION. The text ${DOCS_REGION}
+  is used as written; set the variable, or give a default:
+  ${DOCS_REGION:-value}
+
+  ❯ View tools
+    Reconnect
+    Disable
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

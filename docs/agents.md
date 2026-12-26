@@ -201,8 +201,8 @@ OAuth has to be in the MCP configuration, with only its name in the file.
 
 ## Notes of its own
 
-With `memory` an agent has notes that stay from one conversation to the next, in
-`MEMORY.md` in the folder Claude Code uses:
+With `memory` an agent has notes that stay from one conversation to the next: an index, `MEMORY.md`,
+and a file for each note, in the folder Claude Code uses:
 
 | Value | Folder |
 | --- | --- |
@@ -210,8 +210,8 @@ With `memory` an agent has notes that stay from one conversation to the next, in
 | `project` | `.claude/agent-memory/NAME/`, to commit |
 | `local` | `.claude/agent-memory-local/NAME/`, not to commit |
 
-It reads them at the start and changes them with the tool `auto_memory`; the project's
-own notes it does not get. At most 8 KB. In a worktree the folder is still that of the main
+It starts with the index and reads and changes the notes with the tool `auto_memory`; the project's
+own notes it does not get. The limits are those of the [project's notes](configuration.md#learned-notes). In a worktree the folder is still that of the main
 checkout. A read-only agent (`permissionMode: plan`) reads its notes and cannot change
 them. With auto memory [off](configuration.md) there are none. An agent file
 of a repository gets `memory: user` only when you trust the repository, and a link in the

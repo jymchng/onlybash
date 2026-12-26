@@ -11,6 +11,24 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.192] - 2026-12-26
+
+### Added
+- **`/tasks` shows everything that waits or goes on.** Reminders, a `/loop`, the goal and the copies you made with `/fork` now have rows beside shells, workflows and subagents. Enter opens one, and `x` stops it after a question. (card #427)
+- **Several skills in one message.** `/write-tests /fix-issue 123` loads both, each with `123` as its arguments. Up to six load. This works at the prompt in the terminal; with `-p` only the first one loads, as before. (card #426)
+- **`/skill-doctor`** shows what each of your skills costs in every request and how often it ran, the unused and dearest first, and `Enter` leads to where you turn one off. It is the new Stats tab of `/plugin`; `onlybash -p /skill-doctor` prints it as text. Only counts are kept, in `~/.onlybash/skill-uses.json` on your computer: no prompts and no projects. (card #426)
+- **A subagent's model for one call.** Ask for "a cheap model" or name one, and the agent can start a subagent on it: `haiku`, `sonnet`, `opus`, `fable`, or a model from `/model`. Without that, the agent file's model counts, then `ONLYBASH_SUBAGENT_MODEL`, then the conversation's. `/tasks` and the agent's page name the model. `ONLYBASH_SUBAGENT_MODEL_FORCE=1` runs every subagent, teammate and workflow agent on `ONLYBASH_SUBAGENT_MODEL`. (card #425)
+- Permission rules such as `Agent(model:opus)` work under `deny` and `ask`. (card #425)
+- The agent can stop a subagent that it started itself, with everything that one started: ask it to. It cannot stop anybody else's, nor your `/subtask`. (card #427)
+
+### Changed
+- At most 64 subagents of a conversation run at once, 32 on a computer with 4 GB of memory or less. `ONLYBASH_MAX_CONCURRENT_SUBAGENTS` changes it. Workflows and teammates do not count. (card #425)
+- `model: inherit` in an agent file now means the conversation's model also when `ONLYBASH_SUBAGENT_MODEL` is set, as in Claude Code. (card #425)
+- A workflow agent whose script names an entry of your `agentModels` setting runs on the provider that the entry names. (card #425)
+
+### Fixed
+- **A final ChatGPT error is reported at once.** A bad request, a refused sign-in, a used-up plan limit or a prompt that is too long was sent again and again when its message happened to contain words such as "timed out", and a plan limit was always tried up to ten times. The error's own code or status now decides. Real time-outs, server errors and ordinary rate limits are still tried again. The same holds for providers with OpenAI's chat API. (card #428)
+
 ## [0.8.191] - 2026-12-25
 
 ### Fixed

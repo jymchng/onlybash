@@ -1,0 +1,32 @@
+$ onlybash mcp list
+docs   user  python3 /data/workspace/wt/tmp-431/d1/mcpsrv.py                      ✘ failed: unset en
+vironment variable(s): DOCS_REGION
+files  user  python3 /data/workspace/wt/tmp-431/d1/mcpsrv.py ${FILES_ROOT:-/srv}  ✔ connected · 2 to
+ols
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

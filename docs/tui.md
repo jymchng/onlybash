@@ -58,7 +58,7 @@ the same command again restores the rest. See "File snapshots" in
 [configuration.md](configuration.md#file-snapshots) for what is covered.
 `/resume` opens a picker of the project's other conversations; `/resume <n>`
 (1 is the newest), an ID or an exact title switches at once, and other text
-opens the picker with it as the search (see
+opens the picker with it as the search; `Ctrl+E` there archives one (see
 [Reopening a conversation](#reopening-a-conversation)). `/diff` lists the changed files, see [The changes](#the-changes-diff); `/init` asks for an AGENTS.md.
 `/permissions` opens Claude Code's permissions dialog: tabs Recently blocked,
 Allow, Ask, Deny and Workspace (←/→; it opens on Allow). Typing searches the
@@ -89,7 +89,7 @@ settings) and `remove` deletes one.
 category (estimated from sizes, scaled to the provider's total). Below it says what would
 help when an instruction file, the tools of MCP servers or one tool result takes 5% or more, or when
 80% is in use. `/context all` lists every instruction file, the MCP servers and the ten largest tool results.
-The start and `/status` say it when the notes of auto memory are longer than the 8 KB that are read.
+The start and `/status` say it when the index of auto memory is longer than the 200 lines or 25 KB that are read.
 `/effort LEVEL` sets the reasoning effort of the next turns and saves it for the
 model in use, so new sessions start with it. `/effort LEVEL --session` and
 `/effort max` are for this session only, `/effort auto` removes the saved level,
@@ -568,6 +568,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `emojiCompletionEnabled` | `false`: `:heart:` in the prompt stays as it is, see [Emoji](#emoji) |
 | `promptSuggestionEnabled` | `true`: suggests a [next prompt](#suggested-next-prompt) after an answer |
 | `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
+| `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
 | `syntaxHighlightingDisabled` | accepted; OnlyBash does not colour code by language |
 
 ## Interaction
@@ -781,6 +782,35 @@ It is on; **Session recap** in `/config`, `"awaySummaryEnabled": false` or
 writes one. `/recap` gives you one at any time.
 
 What both cost is in `/usage`, in the sums of the conversation and of the project.
+
+### When a rate limit stops the turn
+
+A short limit is waited for within the turn. When the provider names an end that is
+farther away (more than five minutes, or the limit of a ChatGPT plan is used up), the turn stops, and two lines above
+the prompt say when it goes on:
+
+```
+  Rate limit reached · it ends 15:45
+  Continuing automatically at 15:45 · esc to cancel
+```
+
+Leave the window open. When the limit ends, the conversation says
+`Rate limit ended · Continuing automatically` and the agent takes the task up where
+it stopped; a goal goes on as well. Permissions are asked for as always. If the
+computer slept for more than 30 minutes and the limit ended meanwhile, it waits for
+Enter instead.
+
+- Esc on an empty prompt or Ctrl+C cancels the wait. It does not start again for
+  the same limit.
+- A prompt you send, another model chosen with `/model`, `/clear`, `/rewind` and
+  leaving OnlyBash end it too.
+- After three times in a row without a message from you it stops.
+- There is no wait when the provider names no time (nothing is guessed), when the end
+  is more than 24 hours away, in a goal-max, with `-p`, and in a second window
+  on the same conversation.
+
+**Continue automatically at usage limit** in `/config`, or
+`"autoContinueAtUsageLimit": false`, turns it off.
 
 ## Notifications
 
@@ -1031,9 +1061,29 @@ conversation's last one, so the provider's prompt cache covers it. Its cost
 counts here, and a `defaultSessionBudgetUsd` ends it too. A rule that denies
 `Agent(fork)` refuses it.
 
-Both work in the project folder itself, beside you, not in a worktree. A copy
-that waits for its first prompt keeps the model and the permission mode;
+A copy that waits for its first prompt keeps the model and the permission mode;
 `--add-dir` and other flags of this start are only sent with a prompt.
+
+**Where they work.** A subtask works in the project folder itself, beside you. A
+copy starts there too, but makes a [worktree](reference.md#worktrees) of its own
+before it changes files, so that two conversations do not change the same ones:
+the agent is told to call `enter_worktree`, and until then an edit is refused in the
+folder, and so is a command that plainly writes a file there (`echo x > a.txt`,
+`sed -i`, `rm`). What a program such as `make` writes is not seen: this stops
+mistakes, and is no sandbox. The worktree starts from your current commit unless
+`worktree.baseRef` says otherwise: what you have not committed is not in it.
+
+| Here | The copy | The reply adds |
+| --- | --- | --- |
+| a git repository | makes its worktree when it is to change files | |
+| the conversation went into a worktree with `enter_worktree` | starts in the folder it came from, stays out of yours, and is told your branch | `It runs in the origin tree, FOLDER.` |
+| you started in a linked worktree (`--worktree`, `git worktree add`) | starts in the main checkout | the same |
+| one of a bare repository, which has no main checkout | edits the worktree you are in | `It edits this checkout.` |
+| `"worktree": {"bgIsolation": "none"}` in the settings | edits the files you have open | `It edits this checkout.` |
+| no git repository, or one without a commit | edits the files you have open; with a `WorktreeCreate` [hook](configuration.md#hooks) it makes a worktree | |
+
+The copy's worktree stays until you or the agent remove it, and with work in it only
+[after a question](reference.md#worktrees).
 `/branch` copies the conversation and takes you into the copy.
 
 ### `/tasks`
@@ -1072,7 +1122,7 @@ others are described [at the top](#starting-a-conversation).
 | --- | --- |
 | `/help` | Browse General, Commands and Custom commands. Left and Right switch tabs, Up and Down select a command, and Esc returns to the composer. |
 | `/model` | Choose a provider and model for the conversation on screen (a session opened from the agents hub included, not the launch agent): every provider from `GET /v1/models` with its models underneath, the running servers of this computer first ([Local models](configuration.md#local-models)), then the ready providers, the current model marked and selected; type to filter, ↑/↓ to select. Enter applies the choice and saves it as the default for new sessions (`provider` and `model` in user settings); Tab toggles the scope so Enter applies to this session only, and ctrl+s applies to this session only at once. The result is a short notification above the prompt, not a transcript line. Esc clears the filter then closes. Providers that need a key or sign-in are collapsed to one line saying what they need. The command menu and the help sheet name the current model in the description (`Choose a Provider and Model (currently gpt-6-luna)`), as Claude Code's `Switch model (currently …)` does. |
-| `/memory` | On the per-user daemon, view user and project instruction files and the project's `MEMORY.md`, each followed by what it [imports](configuration.md#importing-files) (`from CLAUDE.md`, or `not loaded:` and why), with a note on a file that is large, cut or left out, then the scoped instruction files under **For some files (load when one is used)** with the paths they cover ("not listed in the prompt" when it has no room for them). Use ↑/↓ to select, Enter to view or edit in your editor, and Esc to close. Tab focuses Auto-memory and Space toggles learned notes for the project. The folder action opens the notes directory. |
+| `/memory` | On the per-user daemon, view user and project instruction files and the project's `MEMORY.md`, each followed by what it [imports](configuration.md#importing-files) (`from CLAUDE.md`, or `not loaded:` and why), with a note on a file that is large, cut or left out, then the scoped instruction files under **For some files (load when one is used)** with the paths they cover ("not listed in the prompt" when it has no room for them). The [learned notes](configuration.md#learned-notes) are below `MEMORY.md`, with kind, time and what they are about; `d` twice deletes one. Use ↑/↓ to select, Enter to view or edit in your editor, and Esc to close. Tab focuses Auto-memory and Space toggles learned notes for the project. The folder action opens the notes directory. |
 | `/compact [instructions]` | Summarise the conversation so the next turn starts from the summary (`POST /v1/sessions/{id}/compact`); text after the command steers the summary. Refused while a turn runs. |
 | `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. `auto` removes the saved window (default 400k). Compaction starts 33,000 tokens before it is full ([Compaction](configuration.md#context-output-cap-prompt-caching-compaction)). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |
 | `/goal [condition\|clear]` | Set, inspect or clear a goal. See [Working with a goal](#working-with-a-goal) for status and retry behavior. |
@@ -1271,6 +1321,8 @@ How Claude Code's screen looked when this one was made is in
 ### Reopening a conversation
 
 Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or starts the search. Typing finds a conversation by its title, ID or newest prompt at once, and then by any prompt or answer in it: matches from the messages are added below as the server reads them, newest conversation first, each with the line that matched. Typing again starts over, Esc stops a running search and otherwise closes the picker. The phrase must be in one line; tool output is not searched, nor what a compaction replaced by its summary. The picker shows conversations started in this folder and says so. The client restores the server transcript and sends the next turn to the same agent and session. The daemon keeps its list of conversations across restarts. A shared `onlybash server` does so only with PostgreSQL.
+
+**Archiving.** In the picker, `Ctrl+E` archives the highlighted conversation and `Ctrl+S` shows or hides the archived ones, marked `archived`; `Ctrl+E` on one of those brings it back. An archived conversation is not listed, `/resume <n>` does not count it and `--continue` skips it, until you bring it back or send it a message. Nothing is deleted: its ID and its exact title still open it, and work that goes on in it goes on. [`cleanupPeriodDays`](configuration.md) deletes it for its age like any other.
 
 A resumed conversation keeps its permission mode, as in Claude Code, unless `--permission-mode` or `--dangerously-skip-permissions` names another:
 

@@ -91,7 +91,7 @@ func TestPostgresListFiltersMatchMemory(t *testing.T) {
 
 	for _, sess := range []*core.Session{
 		{ID: "ses_1", Workspace: "/p", CreatedAt: base.Add(1 * time.Second)},
-		{ID: "ses_2", Title: "named", Workspace: "/p/x", CreatedAt: base.Add(2 * time.Second)},
+		{ID: "ses_2", Title: "named", Workspace: "/p/x", Archived: true, CreatedAt: base.Add(2 * time.Second)},
 		{ID: "ses_3", Workspace: "/project2", CreatedAt: base.Add(3 * time.Second)},
 		{ID: "ses_4", CreatedAt: base.Add(4 * time.Second)},
 	} {
@@ -108,6 +108,7 @@ func TestPostgresListFiltersMatchMemory(t *testing.T) {
 		{ProjectDir: "/p"},
 		{ProjectDir: "/p", Limit: 1},
 		{Named: true},
+		{Archived: true},
 		{ProjectDir: "/p", Descending: true},
 		{Page: sesPage},
 		{Page: sesPage, Descending: true},

@@ -56,7 +56,7 @@ var flagUses = map[string]flagUse{
 	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "copyFullResponse": flagClient, "fileSuggestion": flagClient,
 	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "showTurnDuration": flagClient,
 	"timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "emojiCompletionEnabled": flagClient,
-	"syntaxHighlightingDisabled": flagClient, "promptSuggestionEnabled": flagClient, "awaySummaryEnabled": flagClient,
+	"syntaxHighlightingDisabled": flagClient, "promptSuggestionEnabled": flagClient, "awaySummaryEnabled": flagClient, "autoContinueAtUsageLimit": flagClient,
 	"ultracode": flagClient, "workflowKeywordTriggerEnabled": flagClient,
 
 	"server": flagDaemon, "apiToken": flagDaemon, "providers": flagDaemon, "apiAddr": flagDaemon,

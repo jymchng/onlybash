@@ -89,6 +89,7 @@ settings:
   attribution.pr
   autoCompact
   autoCompactTokens
+  autoContinueAtUsageLimit
   autoMemoryDirectory
   autoMemoryEnabled
   autoMode.allow[]
@@ -387,6 +388,7 @@ settings:
   workflowKeywordTriggerEnabled
   workflowSizeGuideline
   worktree.baseRef
+  worktree.bgIsolation
   worktree.sparsePaths[]
   worktree.sparsePaths[].
   worktree.symlinkDirectories[]

@@ -13,13 +13,16 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/worktree"
 )
 
 // forkedMsg reports /fork.
 type forkedMsg struct {
 	command, id, title string
 	prompted           bool
+	where              string // the copy does not simply go into a worktree of its own here
 	err                error
 }
 
@@ -44,10 +47,12 @@ func (m *model) forkCommand(args string) tea.Cmd {
 		title = titleFromPrompt(prompt)
 	}
 	ws, _ := os.Getwd()
+	moved := m.opts.InWorktree != nil
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		out := forkedMsg{command: command, title: title, prompted: prompt != ""}
+		ws, out.where = forkFolder(ctx, ws, moved, meta)
 		if out.id, out.err = copySession(ctx, c, agentID, ws, from); out.err != nil {
 			return out
 		}
@@ -66,14 +71,36 @@ func (m *model) forkCommand(args string) tea.Cmd {
 	}
 }
 
+// forkFolder is where a copy of a conversation in ws starts, and what the
+// person is told about it: the main checkout when ws is in a linked worktree,
+// which is the original's.
+func forkFolder(ctx context.Context, ws string, moved bool, meta map[string]string) (dir, where string) {
+	main, linked := worktree.Main(ctx, ws)
+	flag, _ := config.ParseTaskFlag(meta["settings"], false)
+	switch {
+	case main != "":
+		meta[projectDirKey] = main
+		return main, "It runs in the origin tree, " + main + "."
+	case !linked && moved:
+		return ws, "It runs in the origin tree, " + ws + "."
+	case linked || config.Worktrees(ws, flag).BgIsolation == config.IsolateNone:
+		return ws, "It edits this checkout."
+	}
+	return ws, ""
+}
+
 func (m *model) forked(msg *forkedMsg) tea.Cmd {
+	where := ""
+	if msg.where != "" {
+		where = " " + msg.where
+	}
 	switch {
 	case msg.err != nil:
 		m.sessionReply(msg.command, "Could not fork. "+m.errText(msg.err, msg.command), true)
 	case msg.prompted:
-		m.sessionReply(msg.command, fmt.Sprintf("Copy running in the background: %s (%s). You stay here; onlybash attach %s opens it.", msg.title, msg.id, msg.id), false)
+		m.sessionReply(msg.command, fmt.Sprintf("Copy running in the background: %s (%s). You stay here; onlybash attach %s opens it.%s", msg.title, msg.id, msg.id, where), false)
 	default:
-		m.sessionReply(msg.command, fmt.Sprintf("Copy waiting in the background: %s (%s). You stay here; onlybash attach %s opens it for its first prompt.", msg.title, msg.id, msg.id), false)
+		m.sessionReply(msg.command, fmt.Sprintf("Copy waiting in the background: %s (%s). You stay here; onlybash attach %s opens it for its first prompt.%s", msg.title, msg.id, msg.id, where), false)
 	}
 	return m.loadHub(true)
 }

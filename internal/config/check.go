@@ -58,6 +58,7 @@ func (s *Settings) Check() []error {
 	}
 	if s.Worktree != nil {
 		oneOf("worktree.baseRef", s.Worktree.BaseRef, false, WorktreeFresh, WorktreeHead)
+		oneOf("worktree.bgIsolation", s.Worktree.BgIsolation, false, IsolateWorktree, IsolateNone)
 	}
 	if s.CompactKeepTokens != nil && *s.CompactKeepTokens < 0 {
 		bad("compactKeepTokens", fmt.Sprint(*s.CompactKeepTokens), "0 (keep none) or a number of tokens")

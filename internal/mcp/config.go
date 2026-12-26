@@ -200,64 +200,6 @@ func (c ServerConfig) Validate() error {
 	return nil
 }
 
-// Expanded returns c with ${VAR} and ${VAR:-default} expanded from lookup
-// in the command, args, cwd, env values, URL and headers, as Claude Code expands
-// .mcp.json. A variable with no value and no default is an error, so a
-// missing token is reported rather than sent empty.
-func (c ServerConfig) Expanded(lookup func(string) (string, bool)) (ServerConfig, error) {
-	var missing []string
-	exp := func(s string) string {
-		return varRE.ReplaceAllStringFunc(s, func(m string) string {
-			sub := varRE.FindStringSubmatch(m)
-			if v, ok := lookup(sub[1]); ok && v != "" {
-				return v
-			}
-			if sub[2] != "" {
-				return sub[3]
-			}
-			missing = append(missing, sub[1])
-			return ""
-		})
-	}
-	out := c
-	out.Command, out.URL, out.Cwd = exp(c.Command), exp(c.URL), exp(c.Cwd)
-	out.Args = make([]string, len(c.Args))
-	for i, a := range c.Args {
-		out.Args[i] = exp(a)
-	}
-	out.Env = expandMap(c.Env, exp)
-	out.Headers = expandMap(c.Headers, exp)
-	if len(missing) > 0 {
-		return out, errs.Errorf("unset environment variable(s): %s", strings.Join(dedupe(missing), ", "))
-	}
-	return out, nil
-}
-
-var varRE = lazyregexp.New(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
-
-func expandMap(m map[string]string, exp func(string) string) map[string]string {
-	if m == nil {
-		return nil
-	}
-	out := make(map[string]string, len(m))
-	for k, v := range m {
-		out[k] = exp(v)
-	}
-	return out
-}
-
-func dedupe(in []string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, s := range in {
-		if !seen[s] {
-			seen[s] = true
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
 // Hash identifies a config, so a changed entry gets a fresh connection.
 func (c ServerConfig) Hash() string {
 	b, _ := json.Marshal(c)

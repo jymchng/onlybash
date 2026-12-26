@@ -3,12 +3,14 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/model"
 )
@@ -141,5 +143,66 @@ func TestModelRetryEvent(t *testing.T) {
 				t.Fatalf("event %+v", ev.Data)
 			}
 		}
+	}
+}
+
+// The last event of a turn that a rate limit stopped says when that ends, if
+// the provider did.
+func TestLimitEndsIsInTheEvent(t *testing.T) {
+	t.Parallel()
+	at := time.Now().Add(2 * time.Hour).Truncate(time.Second)
+	token := func(context.Context) (string, string, error) { return "token", "account", nil }
+	for _, c := range []struct {
+		name   string
+		wire   model.Wire
+		status int
+		header string
+		body   string
+		ends   bool
+	}{
+		{"Retry-After", model.WireOpenAI, 429, "7200", `{"error":{"message":"slow down"}}`, true},
+		{"Retry-After, Anthropic", model.WireAnthropic, 429, "7200", `{"error":{"type":"rate_limit_error","message":"slow down"}}`, true},
+		{"plan, in seconds", model.WireCodex, 429, "", `{"error":{"type":"usage_limit_reached","message":"used up","resets_in_seconds":7200}}`, true},
+		{"plan, at", model.WireCodex, 429, "", fmt.Sprintf(`{"error":{"type":"usage_limit_reached","message":"used up","resets_at":%d}}`, at.Unix()), true},
+		{"plan, in the stream", model.WireCodex, 200, "", fmt.Sprintf(`{"type":"response.failed","response":{"error":{"code":"usage_limit_reached","resets_at":%d}}}`, at.Unix()), true},
+		{"plan, no time", model.WireCodex, 429, "", `{"error":{"type":"usage_limit_reached","message":"used up"}}`, false},
+		{"plan, over", model.WireCodex, 429, "", `{"error":{"type":"usage_limit_reached","message":"used up","resets_at":1700000000}}`, false},
+		{"a server's failure", model.WireOpenAI, 503, "7200", `{"error":{"message":"maintenance"}}`, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if c.header != "" {
+					w.Header().Set("Retry-After", c.header)
+				}
+				w.WriteHeader(c.status)
+				if c.status == http.StatusOK {
+					_, _ = w.Write([]byte("data: "))
+				}
+				_, _ = w.Write([]byte(c.body + "\n\n"))
+			}))
+			defer srv.Close()
+			p, err := model.NewFromConfig(model.ProviderConfig{Name: "p", Wire: c.wire, BaseURL: srv.URL, Model: "m", APIKey: "k", TokenSource: token})
+			if err != nil {
+				t.Fatal(err)
+			}
+			run := newTestRun(t)
+			run.cfg.Provider = p
+			if _, err := run.engine.Run(context.Background(), run.cfg); err == nil {
+				t.Fatal("no error")
+			}
+			for _, ev := range run.events {
+				if ev.Type != "task.failed" {
+					continue
+				}
+				text, said := ev.Data["retry_at"].(string)
+				got, _ := time.Parse(time.RFC3339, text)
+				if said != c.ends || said && got.Sub(at).Abs() > time.Minute {
+					t.Errorf("retry_at %q, want it: %v", text, c.ends)
+				}
+				return
+			}
+			t.Error("no task.failed")
+		})
 	}
 }

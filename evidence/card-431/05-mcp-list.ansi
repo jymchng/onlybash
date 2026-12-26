@@ -1,0 +1,32 @@
+$ onlybash mcp list
+docs   user  python3 /data/workspace/wt/tmp-431/d1/mcpsrv.py                      ✔ connected · 2 to
+ols
+files  user  python3 /data/workspace/wt/tmp-431/d1/mcpsrv.py ${FILES_ROOT:-/srv}  ✔ connected · 2 to
+ols
+Warning: docs: not set: DOCS_REGION. The text ${DOCS_REGION} is used as written; set the variable, o
+r give a default: ${DOCS_REGION:-value}
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

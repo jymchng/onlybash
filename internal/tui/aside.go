@@ -23,11 +23,12 @@ const (
 	asideWait = time.Minute
 )
 
-// asides is the state of both, shared by the model's copies.
+// asides is the state of both, and of rate limits, shared by the model's copies.
 type asides struct {
 	suggestion string
 	cancel     context.CancelFunc // the suggestion's request, nil without one
 	endedAt    time.Time          // when a turn last ended well, zero while one runs
+	limits     limits             // the wait for a rate limit to end (limit_wait.go)
 	recapped   int                // the turn after which the last recap came, -1 for none
 }
 

@@ -1030,6 +1030,9 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 			prompt += "\n" + ap + "\n"
 		}
 	}
+	if cfg.OwnTree != "" {
+		prompt += "\n" + cfg.OwnTree + "\n"
+	}
 	if cfg.Agent != nil && cfg.Agent.SystemPrompt != "" {
 		prompt = cfg.Agent.SystemPrompt + "\n\n" + prompt
 	}
@@ -1239,6 +1242,9 @@ func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	data := endPayload(st, "error", err.Error())
 	data["reason"] = failReason(st, err)
+	if at := model.LimitEnds(err); !at.IsZero() && rateLimited(err) {
+		data["retry_at"] = at.UTC().Format(time.RFC3339)
+	}
 	e.emit(st.cfg, "task.failed", data)
 }
 

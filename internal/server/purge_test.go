@@ -398,6 +398,33 @@ func TestPurgeSaysWhatStays(t *testing.T) {
 	}
 }
 
+// The notes of a worktree are those of its repository, which keeps them.
+func TestPurgeOfAWorktreeKeepsTheNotes(t *testing.T) {
+	p := newPurger(t)
+	main, tree := filepath.Join(p.base, "repo"), filepath.Join(p.base, "tree")
+	admin := filepath.Join(main, ".git", "worktrees", "tree")
+	p.must(os.MkdirAll(admin, 0o755))
+	p.must(os.MkdirAll(tree, 0o755))
+	for path, text := range map[string]string{
+		filepath.Join(main, ".git", "HEAD"): "ref: refs/heads/main\n", filepath.Join(admin, "HEAD"): "ref: refs/heads/x\n",
+		filepath.Join(admin, "gitdir"): filepath.Join(tree, ".git") + "\n", filepath.Join(tree, ".git"): "gitdir: " + admin + "\n",
+	} {
+		p.must(os.WriteFile(path, []byte(text), 0o600))
+	}
+	p.answers(main)
+	notes := filepath.Join(p.home, "projects", memory.Version(main))
+	plan, err := p.Purge(context.Background(), tree, nil)
+	p.must(err)
+	if !strings.Contains(strings.Join(plan.Stays, "\n"), notes) {
+		t.Errorf("%+v", plan)
+	}
+	_, err = p.Purge(context.Background(), tree, itemIDs(plan.Items))
+	p.must(err)
+	if !exists(notes) {
+		t.Error("the repository's notes are gone")
+	}
+}
+
 func TestPurgeRefusesOtherFolders(t *testing.T) {
 	p := newPurger(t)
 	home := files(t, p.home)

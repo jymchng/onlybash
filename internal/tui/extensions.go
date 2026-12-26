@@ -429,6 +429,9 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 			}
 		}
 		b.WriteString("  " + name + "  " + st.dim.Render(fmt.Sprintf("%-7s", s.Scope)) + "  " + state + "\n")
+		if len(s.Unset) > 0 {
+			b.WriteString("    " + st.yellow.Render("not set: "+strings.Join(s.Unset, ", ")) + "\n")
+		}
 	}
 	return b.String() + "\n"
 }

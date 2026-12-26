@@ -628,12 +628,12 @@ func TestWorktreeSettingsOfARepository(t *testing.T) {
 	h := newStyleHome(t)
 	shared, _ := projectSettingsPaths(h.project)
 	h.write(`{"worktree":{"sparsePaths":["mine"]}}`, SettingsPath())
-	h.write(`{"worktree":{"baseRef":"head","symlinkDirectories":["node_modules"],"sparsePaths":["api","mine"]}}`, shared)
-	if w := Worktrees(h.project); w.BaseRef != "head" || len(w.SymlinkDirectories) != 0 || len(w.SparsePaths) != 1 {
+	h.write(`{"worktree":{"baseRef":"head","bgIsolation":"none","symlinkDirectories":["node_modules"],"sparsePaths":["api","mine"]}}`, shared)
+	if w := Worktrees(h.project); w.BaseRef != "head" || w.BgIsolation != "" || len(w.SymlinkDirectories) != 0 || len(w.SparsePaths) != 1 {
 		t.Errorf("not trusted: %+v", w)
 	}
 	h.git(true)
-	if w := Worktrees(h.project); w.BaseRef != "head" || len(w.SymlinkDirectories) != 1 || len(w.SparsePaths) != 2 {
+	if w := Worktrees(h.project); w.BaseRef != "head" || w.BgIsolation != IsolateNone || len(w.SymlinkDirectories) != 1 || len(w.SparsePaths) != 2 {
 		t.Errorf("trusted: %+v", w)
 	}
 }

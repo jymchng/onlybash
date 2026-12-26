@@ -1,0 +1,30 @@
+
+● Auto Memory
+  ⎿  Completed
+Thought for 0s, used 1 tool
+
+● The tool said:
+  {"ok":true,"version":"01889f240e5d3c6b35109aaed274b1e23ef857a583d0898658900ffdb7953e58"}
+
+✻ Noodled for 0s · 240 tokens
+
+❯ note: {"name":"user_role","kind":"user","description":"Who they are","content":"Works on the
+  API."}
+
+● Auto Memory
+  ⎿  Completed
+Thought for 0s, used 1 tool
+
+● The tool said:
+  {"ok":true,"version":"eb04a9bd4e49b074e9a65a6cccb0cf40b9ac03279b620ff74130b76ea88dae4f","warning":
+  "MEMORY.md is over its limit, and its end is lost to new sessions: 223 lines and 2.4 KB, and only
+  the first 200 lines or 25 KB are read at the start. Rewrite it now to under 140 lines: one line
+  for each note, details in the notes, lines that say the same or are out of date merged or
+  dropped."}
+
+✻ Brewed for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
