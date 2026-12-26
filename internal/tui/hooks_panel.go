@@ -290,6 +290,12 @@ func (m *model) applyHookEvent(ev *core.Event) {
 	case ev.Type == "hook.finished" && str("message") != "":
 		m.hookNote(str("event") + " hook: " + str("message"))
 		return
+	case ev.Type == "skill.command" && str("not_run") != "":
+		m.hookNote("Not run in /" + str("skill") + ": " + str("command") + " (blocked by hook: " + str("not_run") + ")")
+		return
+	case ev.Type == "skill.command" && str("hook_failed") != "":
+		m.hookNote("Ran anyway in /" + str("skill") + ": " + str("command") + " (" + str("hook_failed") + ")")
+		return
 	}
 	if note != "" {
 		m.flushAnswer()

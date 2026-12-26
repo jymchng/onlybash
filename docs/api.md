@@ -954,7 +954,7 @@ and `rules_left_out` those that did not fit; `reused` is what counts from an ear
 review without changes sends no such event: the task completes with a sentence
 as its output and no model call.
 
-`skill.command` (`skill`, `command`, `exit_code`, `duration_ms`) says that a command
+`skill.command` (`skill`, `command`, `exit_code`, `duration_ms`; `not_run` in place of the last two when a hook refused it, `hook_failed` when a hook gave no answer) says that a command
 in a skill ran while the skill was loaded
 ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)).
 

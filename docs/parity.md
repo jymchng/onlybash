@@ -252,7 +252,8 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ConfigChange` | partly | a block is told, but cannot keep the old settings (`internal/server/hook_watch_test.go`) |
 | `WorktreeCreate` | same | `--worktree`, subagents, background sessions (`internal/server/hook_watch_test.go`, `internal/hooks/more_events_test.go`) |
 | `WorktreeRemove` | partly | with `exit_worktree` and when you quit; worktrees of subagents and background sessions that a hook made are never removed (`internal/server/session_worktree_test.go`) |
-| `PreSkillShellCommand`, `MessageDisplay`, `TeammateIdle`, `DirectoryAdded`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported |
+| `PreSkillShellCommand` | partly | `tool_name` is always `Bash`; the built-in reviews run fixed git commands without it (`internal/runtime/skill_hooks_test.go`, `internal/hooks/skill_event_test.go`) |
+| `MessageDisplay`, `TeammateIdle`, `DirectoryAdded`, `Elicitation`, `ElicitationResult` | missing | listed as unsupported |
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
