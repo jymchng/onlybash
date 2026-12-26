@@ -387,6 +387,7 @@ settings:
   workflowKeywordTriggerEnabled
   workflowSizeGuideline
   worktree.baseRef
+  worktree.bgIsolation
   worktree.sparsePaths[]
   worktree.sparsePaths[].
   worktree.symlinkDirectories[]
