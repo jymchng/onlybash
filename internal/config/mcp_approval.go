@@ -269,7 +269,7 @@ func checkMCPApprovals(projectDir string, entries []mcp.Entry, approval mcp.Appr
 // ApprovalHash a person was shown, it approves only that.
 func ApproveProjectMCP(projectDir, name string, approve bool, hash string) error {
 	if approve {
-		entries, err := MCPEntries(projectDir)
+		entries, err := MCPList(projectDir)
 		if err != nil {
 			return err
 		}
@@ -295,6 +295,9 @@ func ApproveProjectMCP(projectDir, name string, approve bool, hash string) error
 		}
 	}); err != nil {
 		return err
+	}
+	if ofAgent(name) { // the settings do not count for it
+		return nil
 	}
 	return nameProjectMCP(projectDir, name, approve)
 }

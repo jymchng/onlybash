@@ -217,7 +217,7 @@ func modelCandidates() []string {
 // from the settings files (no server is started).
 func mcpServerNames() []string {
 	wd, _ := os.Getwd()
-	entries, err := config.MCPEntries(wd)
+	entries, err := config.MCPList(wd)
 	if err != nil {
 		return nil
 	}

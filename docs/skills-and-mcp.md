@@ -511,6 +511,9 @@ or one in a folder [you have not trusted](configuration.md#trusting-a-folder).
 NAME` in the TUI) writes the approval to the project's `settings.local.json`. A command
 of the agent [cannot approve](configuration.md#what-only-you-can-do).
 
+A server written out in a project's [agent file](agents.md#servers-of-its-own) needs an approval of its own, under the
+name `agent:AGENT:SERVER`. None of the settings above gives it.
+
 **An approval covers what the server is, not just its name.** When a commit
 changes its command, arguments, `env`, `cwd`, URL, headers or `headersHelper`, or a script of the
 project that these command lines name, the server stops starting and shows
@@ -871,7 +874,7 @@ used on the next run (a changed entry gets a fresh connection).
 
 `mcp get`, `mcp list` and `/mcp` show `***` for the value of every header, of variables and arguments whose names
 look like credentials, and of logins in an address. `${NAME}` stays as it is. A project's server that waits for your
-approval is shown whole, so that you see what you approve.
+approval is shown whole, so that you see what you approve; its page in `/mcp` has all of its entry.
 
 ### Importing servers from Claude Desktop
 

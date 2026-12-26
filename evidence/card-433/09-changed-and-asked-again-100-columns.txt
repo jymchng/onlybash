@@ -1,0 +1,30 @@
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  agent:dev:db
+  MCP server
+
+  Status:        ⚠ needs-approval
+  Scope:         project
+  Config:        /tmp/ob433w/proj/.claude/agents/dev.md
+  Command:       python3 tools/server.py /tmp/ob433.log --more
+  Capabilities:  needs approval
+
+  You would approve:
+    {
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "tools/server.py",
+        "/tmp/ob433.log",
+        "--more"
+      ],
+      "alwaysLoad": true
+    }
+
+  Error: it is not what was approved under this name
+
+  ❯ Approve in this project
+    Deny in this project
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

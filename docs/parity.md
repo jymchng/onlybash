@@ -392,9 +392,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | files in `.claude/agents`, `~/.claude/agents`, plugins | same | [agents.md](agents.md) |
 | `name`, `description`, `tools`, `disallowedTools`, `permissionMode`, `model`, `effort`, `isolation` | partly | they only narrow; `sonnet` and the like are the newest of that family that the provider lists; `disallowedTools: Edit, Write` does not stop `bash` (**P58**, use `permissionMode: plan`) |
 | `maxTurns`, `skills`, `omitClaudeMd`, `color` | same | [agents.md](agents.md#fields); `color` in the panel, not in the transcript |
-| `mcpServers` | partly | names only; a server written out is not started |
+| `mcpServers` | partly | a server written out in a project's file waits for an approval of what it is, not for the trust in the folder; none with OAuth ([Servers of its own](agents.md#servers-of-its-own), `internal/server/agent_mcp_test.go`) |
 | `memory` | partly | at most 8 KB, through the tool `auto_memory`; `user` in a repository's file needs its trust |
-| `background` | missing | accepted without an effect: agents are always in the background |
+| `background` | same | agents are always in the background, so `true` changes nothing (`internal/runtime/tools_task.go`) |
 | `hooks` | partly | after an approval; not from `--agents` ([Hooks](configuration.md#hooks)) |
 | `initialPrompt` | same | for `--agent` and the setting `agent`; not with `--input-format stream-json` |
 | `autoCompactWindow`, `experimental` | missing | named in a warning |

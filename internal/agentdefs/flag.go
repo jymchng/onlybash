@@ -127,6 +127,9 @@ func fromJSON(name string, fields map[string]any) (Definition, error) {
 	body := meta["prompt"]
 	delete(meta, "prompt")
 	def, err := define(name, meta, body)
+	if err == nil && writtenOut(meta["mcpServers"]) {
+		def.readServers(json.Marshal(fields["mcpServers"]))
+	}
 	if _, given := meta["hooks"]; given && err == nil {
 		def.Warnings = append(def.Warnings, "the field \"hooks\" has no effect here; --settings takes hooks for one conversation")
 	}
