@@ -86,7 +86,7 @@ func TestPlainAnswerStaysRaw(t *testing.T) {
 	}
 }
 
-const mdSample = "\n# A *title* of the answer that is long enough to take two rows\n\nSome **bold text that wraps** and `code with | bar`, https://x.dev/a_b see [the docs](https://x.dev/docs).\n" +
+const mdSample = "\n# A *title* of the answer that is long enough to take two rows\n\nSome **bold text that wraps** and `code with | bar`, https://x.dev/a_b see [the docs](https://x.dev/docs).\nowner/repo#12 and (a/b-html_x#3), *c/d#4*.\n" +
 	"an **open mark and *another\n\n- one\n  1. two is a longer item with **bold**\n\n     more\n\n> quote **b**\n> ```\n> in quote\n> ```\nafter\n\n" +
 	"| Name | What it is | N |\n|---|:-:|--:|\n| a | short | 1 |\n| `b` | rather a long cell with **bold** text in it | 22 |\n| 苹果 | 🍎 | 3 |\ntext\n\nx | y\n--|--\n1 | 2\n\n" +
 	"```go\nfunc a() {\n\tx := \"a long line of code that has to be cut 苹果 somewhere\"\n}\n```\n---\n\n    indented\n\n    more\n\n* * *\nlast ~~gone~~ \\* line\x1b[2J with\x1b]0;t\x07 more a|b\n"
@@ -95,7 +95,7 @@ const mdSample = "\n# A *title* of the answer that is long enough to take two ro
 // at once, whatever the pieces; finished ones never change, and there are
 // never fewer of them while the shape of a table stands.
 func TestMarkdownStreams(t *testing.T) {
-	soup := []string{"*", "**", "_", "`", "```", "\n", "\n\n", "|", "|--|", "[", "](", ")", "a", "word ", "  ", "# ", "- ", "> ", "~~", "\\", "h", "https://", "\t", "é", "🍎", "\x1b[1m", "1. ", "-", strings.Repeat("x", 30), strings.Repeat("ab ", 400)}
+	soup := []string{"*", "**", "_", "`", "```", "\n", "\n\n", "|", "|--|", "[", "](", ")", "a", "word ", "  ", "# ", "- ", "> ", "~~", "\\", "h", "https://", "\t", "é", "🍎", "\x1b[1m", "1. ", "-", "a/b#12", "#", "/", "3", strings.Repeat("x", 30), strings.Repeat("ab ", 400)}
 	for seed := range int64(60) {
 		r := rand.New(rand.NewSource(seed))
 		text := mdSample
@@ -172,7 +172,7 @@ func TestMarkdownFitsAndIsSafe(t *testing.T) {
 			if w := ansi.StringWidth(l); w > width {
 				t.Errorf("width %d: %d cells: %q", width, w, l)
 			}
-			for _, r := range l {
+			for _, r := range strings.ReplaceAll(strings.ReplaceAll(l, mdRefPen, ""), "\x1b[0m", "") { // no colours: only a reference has a mark
 				if r < ' ' || r >= 0x7f && r < 0xa0 {
 					t.Fatalf("width %d: %q in %q", width, r, l)
 				}

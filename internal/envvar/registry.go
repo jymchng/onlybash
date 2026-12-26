@@ -169,7 +169,7 @@ var Vars = []Var{
 	{"DO_NOT_TRACK", "DO_NOT_TRACK", "same as DISABLE_TELEMETRY"},
 	{"DISABLE_ERROR_REPORTING", "DISABLE_ERROR_REPORTING", "no error reporting (OnlyBash sends none; accepted)"},
 	{"ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "do not ask gh for the branch's pull request (the footer and --from-pr)"},
-	{"FORCE_HYPERLINK", "FORCE_HYPERLINK", "`0` shows the pull request in the footer without a link"},
+	{"FORCE_HYPERLINK", "FORCE_HYPERLINK", "`1`: owner/repo#123 in an answer is a link in any terminal; `0`: no links, also not the pull request in the footer; unset: links where the terminal is known to show them"},
 	{"DISABLE_COST_WARNINGS", "DISABLE_COST_WARNINGS", "no cost warnings (OnlyBash shows none; accepted)"},
 
 	// OnlyBash's own.

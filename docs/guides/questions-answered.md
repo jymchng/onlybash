@@ -52,6 +52,7 @@ says what to do with the version it names. For every setting see
 * [How do I use my local models (Ollama, LM Studio)?](#how-do-i-use-my-local-models-ollama-lm-studio)
 * [My skill comes from Claude Code. Does it work here?](#my-skill-comes-from-claude-code-does-it-work-here)
 * [Why does a web search say "No good result"?](#why-does-a-web-search-say-no-good-result)
+* [Why does `owner/repo#123` not open the issue?](#why-does-ownerrepo123-not-open-the-issue)
 * [Can I use OnlyBash with a screen reader?](#can-i-use-onlybash-with-a-screen-reader)
 
 <a id="localhost-4000"></a>
@@ -542,6 +543,13 @@ On the screen answers are drawn: headings, lists, tables and code without their
 marks. `/copy` copies the last answer with them, `/export notes.md` saves the
 whole conversation, and `Ctrl+O` shows it that way. Start with `NO_COLOR=1` to
 see the marks all the time. See [Elements](../tui.md#elements).
+
+## Why does `owner/repo#123` not open the issue?
+
+It is a link where the terminal is known to show links and the folder's git
+remote is on GitHub, a GitHub Enterprise or gitlab.com. Inside tmux, or in
+another terminal that shows links, start with `FORCE_HYPERLINK=1`. A bare `#123` and
+references in code are never links. See [Elements](../tui.md#elements).
 
 ## Can I use OnlyBash with a screen reader?
 

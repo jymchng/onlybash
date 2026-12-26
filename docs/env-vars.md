@@ -121,7 +121,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `DO_NOT_TRACK` | same name | same as DISABLE_TELEMETRY |
 | `DISABLE_ERROR_REPORTING` | same name | no error reporting (OnlyBash sends none; accepted) |
 | `ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC` | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | do not ask gh for the branch's pull request (the footer and --from-pr) |
-| `FORCE_HYPERLINK` | same name | `0` shows the pull request in the footer without a link |
+| `FORCE_HYPERLINK` | same name | `1`: owner/repo#123 in an answer is a link in any terminal; `0`: no links, also not the pull request in the footer; unset: links where the terminal is known to show them |
 | `DISABLE_COST_WARNINGS` | same name | no cost warnings (OnlyBash shows none; accepted) |
 | `ONLYBASH_HOME` | (OnlyBash's own) | per-user directory (default ~/.onlybash) |
 | `ONLYBASH_PROVIDER` | (OnlyBash's own) | active provider (a key of providers, or an alias) |
@@ -536,7 +536,7 @@ OnlyBash does with it.
 | `ENABLE_PROMPT_CACHING_1H_BEDROCK` | — deprecated in Claude Code |
 | `ENABLE_TOOL_SEARCH` | ✅ read as is: when only the names of MCP tools are sent until one is used: `true` (default) always, `false` never, `auto` or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `FORCE_AUTOUPDATE_PLUGINS` | — plugins never update by themselves |
-| `FORCE_HYPERLINK` | ✅ read as is: `0` shows the pull request in the footer without a link |
+| `FORCE_HYPERLINK` | ✅ read as is: `1`: owner/repo#123 in an answer is a link in any terminal; `0`: no links, also not the pull request in the footer; unset: links where the terminal is known to show them |
 | `FORCE_PROMPT_CACHING_5M` | ✅ read as is: force the 5-minute cache lifetime (wins over the others) |
 | `HTTP_PROXY` | ✅ read as is: proxy for requests to http:// addresses, and to https:// ones when HTTPS_PROXY is not set (docs/network.md) |
 | `HTTPS_PROXY` | ✅ read as is: proxy for requests to https:// addresses: http://HOST:PORT or http://USER:PASSWORD@HOST:PORT; lower case works too |
