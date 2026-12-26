@@ -40,6 +40,8 @@ type Shell struct {
 	PendingNotice bool   `json:"pending_notice,omitempty"`
 	// MCP marks a call to an MCP server that went to the background.
 	MCP bool `json:"mcp,omitempty"`
+	// Monitor is the plugin whose monitor this is.
+	Monitor string `json:"monitor,omitempty"`
 	// Workflow is set for the run of a workflow script (PRD-081).
 	Workflow *WorkflowRun `json:"workflow,omitempty"`
 }
@@ -183,6 +185,7 @@ func (c *Client) BackgroundTask(ctx context.Context, taskID string) (int, error)
 // GoalCheck is a /goal verdict.
 type GoalCheck struct {
 	Met    bool   `json:"met"`
+	Limit  bool   `json:"limit,omitempty"` // only a limit in the goal's own words ended it
 	Reason string `json:"reason"`
 	Tokens int64  `json:"tokens"`
 	// CostUSD is nil when the model has no known price.

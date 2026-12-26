@@ -11,6 +11,23 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.195] - 2026-12-26
+
+### Added
+- **Code in answers and in `/diff` is coloured**: comments, strings, numbers and keywords, for Go, Python, JavaScript and TypeScript, JSON, YAML, shell, Rust, C-like languages, SQL, HTML and CSS; `diff` blocks show added and removed lines. `"syntaxHighlightingDisabled": true` turns it off. (card #441)
+- Questions that nobody answers can go on by themselves: `"askUserQuestionTimeout": "60s"` (or `5m`, `10m`; `never` is the default). The last 20 seconds are counted down, and any key starts the time again. Permission questions always wait.
+- `/goal` takes 8,000 characters and says when only a limit of its own, such as "or stop after 20 turns", ended it.
+- `/cd` lists matching folders while you type; Tab takes one.
+- `keybindings.json` works in dialogs too: questions, lists, tabs, `/diff`, `/model`, `/effort`, the transcript view and others.
+- `/theme` opens a list that shows each theme as you move; Ctrl+T switches the colours of code. `ONLYBASH_SYNTAX_HIGHLIGHT=false` takes them out of `/diff`.
+- Notification hooks also run when an MCP server asks something (`elicitation_dialog`, `elicitation_url_dialog`) and when a wait for a rate limit ends (`quota_auto_resume_fired`, `_stale`, `_disabled`). (all card #444)
+
+### Changed
+- The program is about 365 KB smaller, with the same features and speed. A search in `/plugin` lists its results with less work. (card #439)
+
+### Fixed
+- Auto mode less often blocks a change that you asked for. When the agent changes a file that you named by writing all of it anew, OnlyBash now compares the new text with the file and tells the judge when nothing in it is lost. Harmful changes were not let through more often in our measurements. The judge is still a model and lets some harmful changes through, so commit before you let auto mode work. `scripts/judge-cases.sh` measures it with fixed cases. (card #442)
+
 ## [0.8.194] - 2026-12-26
 
 ### Added

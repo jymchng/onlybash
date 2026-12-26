@@ -157,7 +157,7 @@ func (m *model) sendRecap(msg recapDueMsg) tea.Cmd {
 
 // followFocus has the terminal say when the person leaves.
 func (m *model) followFocus() tea.Cmd {
-	if !m.opts.Recap || m.opts.Plain {
+	if !m.opts.Recap && questionLimit(&m.opts) == 0 || m.opts.Plain {
 		return nil
 	}
 	return tea.EnableReportFocus

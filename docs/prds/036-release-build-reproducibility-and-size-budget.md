@@ -253,7 +253,7 @@ back.
 | `CHANGELOG.md` as plain text | `/changelog` | `internal/changelog/releases.md.gz`, written by `scripts/changelog-cut.sh` | 98,304 B |
 | `sync.OnceValue` inlined into every `lazyregexp.New`: three functions for each of 109 patterns, and code that builds them at start | the lazy patterns | a plain struct literal, which the linker finds in the data | 163,840 B |
 | `slices.SortFunc` for a type of our own: its own copy of the whole sort, 8 to 22 KB for each type | three sorted lists | `sort.Slice`, one copy for all | 57,344 B |
-| `slices.SortFunc` and `SortStableFunc` for nine more types of our own (card #439) | newer code | `sort.Slice` and `sort.SliceStable`; a split into two lists for the search in `/plugin` | 118,784 B |
+| `slices.SortFunc` and `SortStableFunc` for nine more types of our own (card #439; #445 did the last three and `internal/calls` has a test) | newer code | `sort.Slice` and `sort.SliceStable`; a split into two lists for the search in `/plugin` | 118,784 B |
 | more copies of the TUI's `model`: every `return m, cmd` of `update`, `handleEvent` and `updateFlow` made one, and `layout` and others took one | value receivers of methods that change the model | they change the model of their caller, which is `Update`'s or `View`'s own copy | 86,016 B |
 | copies of the TUI's `Options` (968 B) at every call of 34 functions that only read them (card #343) | value parameters | `o *Options`; `TestOptionsAreNotCopied` | 28,672 B |
 | `fmt.Errorf` with `errors.New` at each of some 1,150 calls: Go 1.26 inlines both, about 110 B a call (card #396) | Go 1.26 | `errs.Errorf`, the same function not inlined; `TestErrorfIsUsed` names a call of the other | 131,072 B |

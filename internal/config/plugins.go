@@ -374,6 +374,10 @@ func DirPlugins(ctx context.Context, dirs []string, projectDir string) (list []*
 		if err := p.EnsureData(); err != nil {
 			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: err})
 		}
+		if len(p.Monitors)+len(p.Programs) > 0 { // nothing pins what would run
+			p.Monitors, p.Programs = nil, nil
+			problems = append(problems, PluginProblem{Plugin: id, Path: d, error: errs.Errorf("--plugin-dir %s: its monitors and the programs in bin/ are not used; install the plugin to approve them", d)})
+		}
 		list = append(list, p)
 	}
 	return list, problems
@@ -424,6 +428,9 @@ type PluginHooks struct {
 	// Sources are its hooks. The person saw them when they approved the
 	// plugin, so they take no second approval.
 	Sources []plugins.HookSource
+	// Monitors were approved in the same way. They are no guards, so they
+	// follow Enabled, which a project's file can switch off.
+	Monitors []plugins.Monitor
 	// Err says why they cannot run; Sources is then empty.
 	Err error
 	// Verify checks the installed copy again, for use just before a run.
@@ -464,7 +471,10 @@ func PluginHookSources(projectDir string, user, project bool) ([]PluginHooks, er
 			out = append(out, h)
 			continue
 		}
-		if len(p.Hooks) == 0 {
+		if on, _ := set.enabled(id, r); on {
+			h.Monitors = p.Monitors
+		}
+		if len(p.Hooks)+len(h.Monitors) == 0 {
 			continue
 		}
 		_ = p.EnsureData() // a hook that needs the folder says so itself
@@ -498,11 +508,35 @@ type PluginStatus struct {
 	Themes []string `json:"themes,omitempty"`
 	// Workflows are its workflow scripts, by file.
 	Workflows []string `json:"workflows,omitempty"`
+	Monitors  []string `json:"monitors,omitempty"`
+	// Programs are those in its bin/.
+	Programs []string `json:"programs,omitempty"`
 	// Options are what the plugin asks for, a sensitive value not shown.
 	Options  []PluginOption `json:"options,omitempty"`
 	Hooks    int            `json:"hooks,omitempty"`
 	HooksOn  bool           `json:"hooks_on,omitempty"`
 	Problems []string       `json:"problems,omitempty"`
+}
+
+// PluginStamp changes when a file changes that says which plugins there are and
+// which are on in a project. It costs a look at each, not the reading.
+func PluginStamp(projectDir string) string {
+	root := PluginStore().Root
+	files := []string{filepath.Join(root, "installed.json"), filepath.Join(root, "options.json"), SettingsPath(), ManagedSettingsPath()}
+	if projectDir != "" {
+		for _, d := range []string{projectDir, projectKey(projectDir)} {
+			shared, local := projectSettingsPaths(d)
+			files = append(files, shared, local)
+		}
+	}
+	stamp := ""
+	for _, f := range files {
+		if st, err := os.Stat(f); err == nil {
+			stamp += fmt.Sprint(st.Size(), st.ModTime().UnixNano())
+		}
+		stamp += ";"
+	}
+	return stamp
 }
 
 // PluginList reports every installed plugin and those the project's
@@ -551,6 +585,12 @@ func PluginList(projectDir string) (list []PluginStatus, suggested map[string]st
 			}
 			for _, f := range p.Workflows {
 				s.Workflows = append(s.Workflows, plugins.Clean(f))
+			}
+			for _, m := range p.Monitors {
+				s.Monitors = append(s.Monitors, plugins.Clean(m.Name))
+			}
+			for _, f := range p.Programs {
+				s.Programs = append(s.Programs, plugins.Clean(f))
 			}
 			for _, o := range p.Options {
 				s.Options = append(s.Options, PluginOption{Name: o.Key, Value: o.Shown(), Set: o.Saved, Missing: o.Missing()})

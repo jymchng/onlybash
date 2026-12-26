@@ -27,7 +27,8 @@ flag that answers for you, so install and update need a terminal.
 
 In the TUI, `/plugin` opens the tabs Discover, Installed, Marketplaces, Errors and Stats
 (see [the TUI guide](tui.md)), and `/plugin install SOURCE` installs one.
-After a change made in another terminal, `/reload-plugins` says what is different.
+A plugin that you install, update or switch in another terminal is loaded with the next
+prompt of an open conversation, which says so. `/reload-plugins` looks at once.
 
 ### Plugins it needs
 
@@ -97,6 +98,8 @@ Everything is named after the plugin:
 | `workflows/audit.js` | the [workflow](workflows.md) `/tools:audit`, by the `name` in its `meta` |
 | `themes/night.json` | the [theme](tui.md#themes) `tools:night`, as `custom:tools:night` in the settings |
 | `hooks/hooks.json` | hooks, in `/hooks` and `onlybash hooks list` as `plugin tools@…` |
+| `bin/lint` | the command `lint`, for the [agent's commands](#programs-for-the-agents-commands) |
+| `monitors/monitors.json` | [monitors](#monitors), beside each conversation |
 | server `db` in `.mcp.json` | `plugin:tools:db` in `/mcp`; its tools match the rule `mcp__plugin_tools_db__*` |
 
 A running session has the change from its next turn.
@@ -147,8 +150,9 @@ follows that project's settings, hooks included.
 A plugin approved by an OnlyBash that did not run a type of hook yet keeps its
 other hooks. For those, `onlybash plugin update NAME` shows the plugin again and asks.
 
-Hooks of a `--plugin-dir` folder do not run, because nothing pins their content.
-A run reports them as withheld, and `--require-hooks` fails.
+Hooks, [monitors](#monitors) and [programs in `bin/`](#programs-for-the-agents-commands) of a
+`--plugin-dir` folder do not run, because nothing pins their content. A run reports its
+hooks as withheld, and `--require-hooks` fails.
 
 ## Update
 
@@ -221,6 +225,61 @@ you have looked at it with `plugin update`.
 Commands in a plugin's skills and command files (`` !`command` ``) run as in your
 own: see [Commands in a skill](skills-and-mcp.md#commands-in-a-skill).
 
+## Programs for the agent's commands
+
+The files right in `bin/` of a plugin that is on can be called by their name in the
+agent's `bash` commands, as in Claude Code, also by a subagent. The folder comes last in
+the `PATH`, so a plugin cannot put its own `git` or `ls` in the place of yours.
+
+- They run as every command of the agent does: with its permission rules and in the
+  [sandbox](configuration.md#command-sandbox), if it is on. A program of a plugin is
+  asked about even where a program of that name only reads and is let through.
+- `CLAUDE_PLUGIN_ROOT` and the like are not set there.
+- Not in your own `!` commands, hooks, or a container (`--executor docker`), and not in a git
+  repository that you have not trusted.
+
+## Monitors
+
+A monitor is a program that runs beside a conversation and tells the agent what
+happens: a log, a build, a queue. Each line it prints goes to the agent, and starts a
+turn if the agent is idle. `monitors/monitors.json`, or `experimental.monitors` in the
+manifest, is a list:
+
+```json
+[{"name": "errors", "description": "Errors in the app's log",
+  "command": "tail -n 0 -F ./logs/app.log | grep --line-buffered ERROR"},
+ {"name": "deploy", "description": "State of the deployment",
+  "command": "\"${CLAUDE_PLUGIN_ROOT}/watch.sh\"", "when": "on-skill-invoke:deploy"}]
+```
+
+`name`, `description` and `command` are required and another key is an error. `when` is
+`always`, from the first prompt of a conversation (the default), or
+`on-skill-invoke:SKILL`, from the first use of that skill of the plugin.
+
+- **It is code of somebody else that runs for hours, outside the sandbox and with your
+  rights.** The review before an installation shows each command, and what stops the
+  plugin's [hooks](#hooks) stops its monitors: `disableAllHooks`, `allowManagedHooksOnly`,
+  `--setting-sources`, `--bare`. A project's settings can switch them off with the plugin.
+- None starts in a git repository that you have not trusted, in a run without a terminal
+  (`-p`), or from a `--plugin-dir` folder.
+- It ends with the conversation, a minute after its last terminal is gone without a word,
+  when the plugin is changed or switched off (at the next prompt), after 24 hours, and
+  with the daemon, also one that is killed. A conversation that you sent to the
+  background keeps its monitors. One that ended by itself is not started again.
+- The agent hears of at most 30 lines in a minute, 1 KiB of each; it is told how many
+  there were more. Escape sequences and invisible characters are taken out, and the lines
+  are marked as the output of a plugin's program: data, not instructions. How many turns
+  may start without you is `backgroundWakeLimit` in the [settings](configuration.md), 10 in a row.
+- The footer counts them (`1 monitor`). `/tasks` shows what they print, and `x` stops one.
+- The command runs in the conversation's folder, in a POSIX shell; on Windows this needs
+  Git for Windows. The shell knows `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` and
+  `${CLAUDE_PROJECT_DIR}` as its own variables, not inside single quotes; the program does
+  not get them, nor your keys. `${user_config.KEY}` is refused.
+
+A plugin that you approved before OnlyBash had monitors and `bin/` keeps its other parts.
+For these, `onlybash plugin update NAME` shows it again and asks; so does every change of
+the plugin. A file that somebody adds to the installed `bin/` withholds the whole plugin.
+
 ## Language servers
 
 A plugin can name the language server of a language, in `.lsp.json` or as `lspServers`
@@ -251,7 +310,7 @@ it calls, what a file declares, and names in the whole project.
 ## Not supported yet
 
 - `.mcpb` bundles; options in a `headersHelper`.
-- Monitors, `bin/`, `--plugin-url` and `.zip` files.
+- `--plugin-url` and `.zip` files.
 - Marketplace entries of type `npm` and `archive`: OnlyBash fetches with git or from
   a folder only. Type `command` runs a command before you have seen the plugin.
 - Looking for an older version of a dependency that would fit: only the version the

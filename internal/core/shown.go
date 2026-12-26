@@ -49,6 +49,18 @@ func ShellNotice(title string, killed bool, exit *int) Notice {
 	return Notice{Text: fmt.Sprintf("Background command %q failed (exit code %d)", title, *exit), State: "failed"}
 }
 
+// MonitorNotice is the row for the end of a plugin's monitor.
+func MonitorNotice(title string, killed bool, exit *int) Notice {
+	switch name := fmt.Sprintf("Monitor %q", title); {
+	case killed:
+		return Notice{Text: name + " was stopped by the user", State: "stopped"}
+	case exit == nil:
+		return Notice{Text: name + " failed to run", State: "failed"}
+	default:
+		return Notice{Text: fmt.Sprintf("%s ended (exit code %d)", name, *exit)}
+	}
+}
+
 // CallNotice is the row for the end of a call to an MCP server that went to
 // the background; exit is 0 unless it failed.
 func CallNotice(title string, killed bool, exit *int) Notice {

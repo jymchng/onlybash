@@ -23,7 +23,7 @@ func (p *Plugin) Runs() []string {
 	for _, h := range p.Hooks {
 		out = append(out, hookLines(h.Hooks)...)
 	}
-	return out
+	return append(out, p.programLines()...)
 }
 
 func quoted(words ...string) string {
@@ -188,10 +188,13 @@ func Review(p *Plugin, t *Tree) []string {
 			out = append(out, "  "+r)
 		}
 	} else {
-		out = append(out, "It starts nothing by itself: no MCP servers and no hooks.")
+		out = append(out, "It starts nothing by itself: no MCP servers, hooks or monitors.")
 	}
 	if len(p.Hooks) > 0 {
 		out = append(out, "  (hooks run by themselves at these points, outside any sandbox; approving the plugin approves them)")
+	}
+	if len(p.Monitors) > 0 {
+		out = append(out, "  (monitors run by themselves until the conversation ends, outside any sandbox; the agent is told what they print)")
 	}
 	add := func(label, v string) {
 		if v != "" {

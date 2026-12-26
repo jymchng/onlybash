@@ -1,0 +1,30 @@
+[38;5;245m  from this prompt on:[39m
+[38;5;245m  + logs@local installed (on)[39m
+
+[38;5;245m  Monitor "Errors in app.log" of the plugin logs@local[39m
+[38;5;245m  started · /tasks shows it[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello again
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: count-notes; ls app.log [49m
+
+[38;5;205m● [39mBash[38;5;245m(count-notes; ls app.log)[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [1mNot checked by auto mode[0m
+
+  count-notes; ls app.log
+
+  Auto mode's check gave no answer: its answer was not a
+  clear yes or no.
+
+  Do you want to proceed?
+
+  [38;5;37m❯[39m [38;5;245m1. [38;5;37mYes, this once[39m
+    [38;5;245m2. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;245menter to submit · tab to add a comment · esc to cancel[39m
+

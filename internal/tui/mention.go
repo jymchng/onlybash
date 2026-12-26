@@ -26,7 +26,7 @@ type mention struct {
 	// "@onlybash" or "@github".
 	Token       string
 	Description string
-	// Kind is "agent", "file", "repository" or "mcp".
+	// Kind is "agent", "file", "repository", "mcp", "emoji" or "cd".
 	Kind string
 }
 
@@ -37,6 +37,9 @@ type mention struct {
 func (m *model) mentionTargets(filter string) []mention {
 	if strings.HasPrefix(filter, ":") {
 		return m.emojiTargets(filter)
+	}
+	if typed, ok := strings.CutPrefix(filter, cdPrefix); ok {
+		return m.cdTargets(typed)
 	}
 	f := strings.ToLower(strings.TrimPrefix(filter, "@"))
 	var out []mention
@@ -449,6 +452,9 @@ func repoMentionName(root string, roots []string) string {
 // activeMention reports whether the input currently ends in an @token being
 // typed, and returns that token.
 func activeMention(input string) (string, bool) {
+	if strings.HasPrefix(input, cdPrefix) {
+		return input, true
+	}
 	if token, ok := emojiToken(input); ok {
 		return token, true
 	}
@@ -470,6 +476,9 @@ func activeMention(input string) (string, bool) {
 // applyMention replaces the in-progress @token in the input with the chosen
 // token plus a trailing space.
 func applyMention(input, chosen string) string {
+	if strings.HasPrefix(input, cdPrefix) {
+		return cdPrefix + chosen
+	}
 	if token, ok := emojiToken(input); ok {
 		return strings.TrimSuffix(input, token) + chosen
 	}

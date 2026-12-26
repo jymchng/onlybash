@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	goruntime "runtime"
 	"strings"
+	"sync"
 
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	hostshell "github.com/jymchng/onlybash/internal/shell"
@@ -99,7 +100,7 @@ func leadsToProgram(word, root string) bool {
 		return true
 	}
 	found, ok := findProgram(name, root)
-	if !ok || found != "" && inFolder(found, root) {
+	if !ok || found != "" && inFolder(found, root) || found == "" && ofPlugin(name) {
 		return false
 	}
 	if word == name {
@@ -113,13 +114,29 @@ func leadsToProgram(word, root string) bool {
 	return errA == nil && errB == nil && os.SameFile(a, b)
 }
 
+// pluginBins are the folders of plugins that a run has put on the PATH of its
+// commands, of every conversation. A program there is no program of the system,
+// however it is called.
+var pluginBins sync.Map
+
+func notePluginBins(dirs []string) {
+	for _, d := range dirs {
+		pluginBins.Store(d, true)
+	}
+}
+
+func ofPlugin(name string) (is bool) {
+	pluginBins.Range(func(dir, _ any) bool {
+		is = programIn(dir.(string), name) != ""
+		return !is
+	})
+	return is
+}
+
 // findProgram is where the PATH commands get leads for name, or "". It is
 // not ok when a folder relative to the current one comes first.
 func findProgram(name, root string) (path string, ok bool) {
-	dirs, exts := filepath.SplitList(os.Getenv("PATH")), []string{""}
-	if goruntime.GOOS == "windows" {
-		exts = []string{"", ".exe", ".com", ".bat", ".cmd"}
-	}
+	dirs := filepath.SplitList(os.Getenv("PATH"))
 	if hostshell.IsCmd(hostshell.Path()) { // cmd.exe looks in the current folder first
 		dirs = append([]string{root}, dirs...)
 	}
@@ -127,14 +144,26 @@ func findProgram(name, root string) (path string, ok bool) {
 		if !filepath.IsAbs(d) {
 			return "", false
 		}
-		for _, x := range exts {
-			p := filepath.Join(d, name+x)
-			if st, err := os.Stat(p); err == nil && !st.IsDir() && (goruntime.GOOS == "windows" || st.Mode()&0o111 != 0) {
-				return p, true
-			}
+		if p := programIn(d, name); p != "" {
+			return p, true
 		}
 	}
 	return "", true
+}
+
+// programIn is the program that name leads to in one folder, or "".
+func programIn(dir, name string) string {
+	exts := []string{""}
+	if goruntime.GOOS == "windows" {
+		exts = []string{"", ".exe", ".com", ".bat", ".cmd"}
+	}
+	for _, x := range exts {
+		p := filepath.Join(dir, name+x)
+		if st, err := os.Stat(p); err == nil && !st.IsDir() && (goruntime.GOOS == "windows" || st.Mode()&0o111 != 0) {
+			return p
+		}
+	}
+	return ""
 }
 
 // inFolder reports whether a file is in folder, by its path as written or by
