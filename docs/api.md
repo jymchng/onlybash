@@ -243,7 +243,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
-| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title. |
+| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&archived=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title; `archived=true` those that are archived. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). `skill_hooks` are the skills in use whose hooks run, and their `once` hooks that ran. `skill_folders` are the folders below the start folder whose skills it has. `pull_requests` are the addresses of the last 20 pull requests its commands opened or worked on, the latest last. `copy_of` is the session that `/fork` copied it from. |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; `model` names the model that wrote it; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too, and the hooks of the skills in use there go on in the copy. |
@@ -415,6 +415,10 @@ have.
 
 `{"pinned": true}` keeps a session on top of the agents hub and from being
 deleted for its age.
+
+`{"archived": true}` hides a session in the list of `--resume` and from
+`--continue`, and `false` shows it again, as does a task submitted to it. Nothing
+is deleted. Sessions carry `archived` when it is set.
 
 `PATCH /v1/sessions/{session_id}` with `{"title":"tests run"}` renames a
 session (the hub's ctrl+r); `""` clears it. Sessions carry `title` when set.

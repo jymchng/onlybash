@@ -137,8 +137,8 @@ func cleanupDeletes(t *testing.T, st store.Store) {
 	c := newCleaner(t, st)
 	ctx := context.Background()
 	c.session("ses_new", 6*day, nil)
-	c.session("ses_edge", 8*day, nil)
-	c.session("ses_read", 30*day, nil) // read in a terminal, without a prompt, two days ago
+	c.session("ses_edge", 8*day, func(s *core.Session, _ *core.Task) { s.Archived = true }) // no reason to keep it
+	c.session("ses_read", 30*day, nil)                                                      // read in a terminal, without a prompt, two days ago
 	c.must(os.Chtimes(c.folder("ses_read"), c.now.Add(-2*day), c.now.Add(-2*day)))
 	c.session("ses_goon", 30*day, nil) // an old conversation with a new turn
 	c.must(c.Store.CreateTask(ctx, &core.Task{ID: "tsk_more", SessionID: "ses_goon", State: core.TaskCompleted, Version: 1, CreatedAt: c.now.Add(-day)}))

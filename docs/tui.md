@@ -58,7 +58,7 @@ the same command again restores the rest. See "File snapshots" in
 [configuration.md](configuration.md#file-snapshots) for what is covered.
 `/resume` opens a picker of the project's other conversations; `/resume <n>`
 (1 is the newest), an ID or an exact title switches at once, and other text
-opens the picker with it as the search (see
+opens the picker with it as the search; `Ctrl+E` there archives one (see
 [Reopening a conversation](#reopening-a-conversation)). `/diff` lists the changed files, see [The changes](#the-changes-diff); `/init` asks for an AGENTS.md.
 `/permissions` opens Claude Code's permissions dialog: tabs Recently blocked,
 Allow, Ask, Deny and Workspace (←/→; it opens on Allow). Typing searches the
@@ -1031,9 +1031,29 @@ conversation's last one, so the provider's prompt cache covers it. Its cost
 counts here, and a `defaultSessionBudgetUsd` ends it too. A rule that denies
 `Agent(fork)` refuses it.
 
-Both work in the project folder itself, beside you, not in a worktree. A copy
-that waits for its first prompt keeps the model and the permission mode;
+A copy that waits for its first prompt keeps the model and the permission mode;
 `--add-dir` and other flags of this start are only sent with a prompt.
+
+**Where they work.** A subtask works in the project folder itself, beside you. A
+copy starts there too, but makes a [worktree](reference.md#worktrees) of its own
+before it changes files, so that two conversations do not change the same ones:
+the agent is told to call `enter_worktree`, and until then an edit is refused in the
+folder, and so is a command that plainly writes a file there (`echo x > a.txt`,
+`sed -i`, `rm`). What a program such as `make` writes is not seen: this stops
+mistakes, and is no sandbox. The worktree starts from your current commit unless
+`worktree.baseRef` says otherwise: what you have not committed is not in it.
+
+| Here | The copy | The reply adds |
+| --- | --- | --- |
+| a git repository | makes its worktree when it is to change files | |
+| the conversation went into a worktree with `enter_worktree` | starts in the folder it came from, stays out of yours, and is told your branch | `It runs in the origin tree, FOLDER.` |
+| you started in a linked worktree (`--worktree`, `git worktree add`) | starts in the main checkout | the same |
+| one of a bare repository, which has no main checkout | edits the worktree you are in | `It edits this checkout.` |
+| `"worktree": {"bgIsolation": "none"}` in the settings | edits the files you have open | `It edits this checkout.` |
+| no git repository, or one without a commit | edits the files you have open; with a `WorktreeCreate` [hook](configuration.md#hooks) it makes a worktree | |
+
+The copy's worktree stays until you or the agent remove it, and with work in it only
+[after a question](reference.md#worktrees).
 `/branch` copies the conversation and takes you into the copy.
 
 ### `/tasks`
@@ -1271,6 +1291,8 @@ How Claude Code's screen looked when this one was made is in
 ### Reopening a conversation
 
 Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or starts the search. Typing finds a conversation by its title, ID or newest prompt at once, and then by any prompt or answer in it: matches from the messages are added below as the server reads them, newest conversation first, each with the line that matched. Typing again starts over, Esc stops a running search and otherwise closes the picker. The phrase must be in one line; tool output is not searched, nor what a compaction replaced by its summary. The picker shows conversations started in this folder and says so. The client restores the server transcript and sends the next turn to the same agent and session. The daemon keeps its list of conversations across restarts. A shared `onlybash server` does so only with PostgreSQL.
+
+**Archiving.** In the picker, `Ctrl+E` archives the highlighted conversation and `Ctrl+S` shows or hides the archived ones, marked `archived`; `Ctrl+E` on one of those brings it back. An archived conversation is not listed, `/resume <n>` does not count it and `--continue` skips it, until you bring it back or send it a message. Nothing is deleted: its ID and its exact title still open it, and work that goes on in it goes on. [`cleanupPeriodDays`](configuration.md) deletes it for its age like any other.
 
 A resumed conversation keeps its permission mode, as in Claude Code, unless `--permission-mode` or `--dangerously-skip-permissions` names another:
 

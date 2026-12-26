@@ -38,7 +38,7 @@ func fillPostgres(tb testing.TB, db *sql.DB, n pgDataset) {
 		 SELECT id, agent, machine, status, lease, at, jsonb_strip_nulls(jsonb_build_object(
 		        'session_id', id, 'agent_id', agent, 'machine_id', machine, 'status', status,
 		        'lease_expiry', lease, 'created_at', at, 'workspace', '/home/dev/p' || i % 200,
-		        'memory_ref', repeat('m', 500), 'title', CASE WHEN i % 10 = 0 THEN 'name ' || i END, 'spawned_by',
+		        'memory_ref', repeat('m', 500), 'title', CASE WHEN i % 10 = 0 THEN 'name ' || i END, 'archived', CASE WHEN i % 20 = 3 THEN true END, 'spawned_by',
 		        CASE WHEN i % 10 = 0 THEN jsonb_build_object('session_id', 'ses_' || i - 1) END))
 		 FROM (SELECT i, 'ses_' || i AS id, 'agt_' || i AS agent, 'machine-' || i % 40 AS machine,
 		              CASE WHEN i > {S} - 20 THEN 'running' ELSE 'offline' END AS status,
@@ -214,6 +214,7 @@ func pgListCases(n pgDataset) []pgListCase {
 		{"sessions/all", sessions(SessionFilter{}), ""},
 		{"sessions/newest_100", sessions(SessionFilter{Descending: true, Limit: 100}), "sessions_created_idx"},
 		{"sessions/named", sessions(SessionFilter{Named: true}), "sessions_named_idx"},
+		{"sessions/archived", sessions(SessionFilter{Archived: true}), "sessions_archived_idx"},
 		{"sessions/project", sessions(SessionFilter{ProjectDir: dir}), "sessions_workspace_idx"},
 		{"sessions/alive", sessions(SessionFilter{AliveOnly: true}), "sessions_lease_idx"},
 		{"sessions/agent", sessions(SessionFilter{AgentID: "agt_77"}), "sessions_agent_idx"},
@@ -378,12 +379,12 @@ func TestPostgresListIndexesUpgrade(t *testing.T) {
 	}
 }
 
-// listIndexes are the indexes cards #110 and #138 added.
+// listIndexes are the indexes cards #110, #138 and #432 added.
 var listIndexes = []string{
 	"tasks_created_idx", "tasks_session_latest_idx", "sessions_status_idx", "sessions_machine_idx",
 	"agents_created_idx", "agents_manual_idx", "agents_name_idx", "agents_labels_idx",
 	"approvals_requested_idx", "workflow_runs_session_idx",
-	"sessions_named_idx", "checkpoints_task_idx",
+	"sessions_named_idx", "sessions_archived_idx", "checkpoints_task_idx",
 }
 
 // TestPostgresListEventsPages: a task with more events than one query reads is

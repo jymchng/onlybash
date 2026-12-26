@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -149,6 +150,11 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	archived, err := queryBool(r, "archived", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
 	count, err := queryBool(r, "count", false)
 	if err != nil {
 		respondError(w, r, err)
@@ -172,6 +178,7 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		ProjectDir: queryString(r, "project_dir"),
 		AliveOnly:  alive,
 		Named:      named,
+		Archived:   archived,
 		Descending: q.desc,
 		Page:       q.page,
 		Limit:      limit,
@@ -815,6 +822,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		Model          *string              `json:"model"`
 		Provider       *string              `json:"provider"`
 		Pinned         *bool                `json:"pinned"`
+		Archived       *bool                `json:"archived"`
 		CopyOf         string               `json:"copy_of"` // with Background
 		// Source and Confirmed go with Model, for the hooks around a switch.
 		Source    string `json:"source"`
@@ -825,8 +833,8 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	if in.Title == nil && in.Background == nil && in.Pinned == nil && in.PermissionMode == nil && in.Model == nil && in.Provider == nil {
-		respondError(w, r, errBadRequest("title, background, pinned, permission_mode, model or provider is required"))
+	if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Archived == nil && in.PermissionMode == nil && in.Model == nil && in.Provider == nil {
+		respondError(w, r, errBadRequest("title, background, pinned, archived, permission_mode, model or provider is required"))
 		return
 	}
 	if in.Model != nil {
@@ -887,7 +895,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			respondError(w, r, err)
 			return
 		}
-		if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Model == nil && in.Provider == nil {
+		if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Archived == nil && in.Model == nil && in.Provider == nil {
 			if err := s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode); err != nil {
 				respondError(w, r, err)
 				return
@@ -908,6 +916,9 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Pinned != nil {
 			sess.Pinned = *in.Pinned
+		}
+		if in.Archived != nil {
+			sess.Archived = *in.Archived
 		}
 		if in.Model != nil {
 			sess.Model = *in.Model
@@ -933,6 +944,23 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		}
 		if !errors.Is(err, store.ErrConflict) || attempt >= 3 {
 			respondError(w, r, err)
+			return
+		}
+	}
+}
+
+// unarchive brings an archived session back, since a message was sent to it.
+func (s *Server) unarchive(ctx context.Context, id string) {
+	for range 4 { // a heartbeat may change it meanwhile
+		sess, err := s.deps.Store.GetSession(ctx, id)
+		if err != nil || !sess.Archived {
+			return
+		}
+		sess.Archived = false
+		if err = s.deps.Store.UpdateSession(ctx, sess, sess.Version); !errors.Is(err, store.ErrConflict) {
+			if err != nil {
+				slog.Warn("bring an archived session back", "session_id", id, "err", err)
+			}
 			return
 		}
 	}

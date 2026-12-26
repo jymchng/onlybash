@@ -113,6 +113,8 @@ type SessionFilter struct {
 	AliveOnly bool
 	// Named keeps the sessions that have a title.
 	Named bool
+	// Archived keeps those that are archived.
+	Archived bool
 	// ProjectDir keeps sessions whose workspace is that folder or below it.
 	ProjectDir string
 	// Descending reverses the (created_at, id) order; Page is compared

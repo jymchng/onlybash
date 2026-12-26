@@ -195,6 +195,9 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusAccepted, taskRef{TaskID: existing.ID, State: existing.State, SessionID: existing.SessionID})
 		return
 	}
+	if in.SessionID != "" {
+		s.unarchive(r.Context(), task.SessionID)
+	}
 	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})
 
 	if s.Exec != nil {
