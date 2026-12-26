@@ -25,3 +25,13 @@ segment, `**` crosses them, a `/**` at the end is also the folder itself, and
 `**/x` is looked for below the current folder.
 
 OnlyBash keeps the `/sandbox` choice in the user's own folder, outside the project.
+
+Read on 26 December 2026 for card #432 (`sessions`, `agent-view`, `worktrees`):
+
+| Subject | What the documentation says |
+| --- | --- |
+| Archive | in the session picker `Ctrl+E` archives or unarchives the highlighted session, `Ctrl+S` shows or hides the archived ones; `--continue` skips an archived session until it is brought back or gets a message; the retention cleanup still deletes it |
+| `/fork` and files | the copy "moves into its own worktree before editing files". When the original moved into a worktree, the copy starts where it was before and is told to base its branch on that one's if its task builds on it; when the original was launched in a linked worktree, it starts in the main working tree: `runs in the origin tree` |
+| In place | `worktree.bgIsolation: "none"`, a folder without git and without a `WorktreeCreate` hook, a linked worktree, a write outside the folder; `edits this checkout` |
+| At the end | the copy commits, and pushes when there is a remote, unless the instructions leave git to the person. OnlyBash has it commit only |
+| Where the worktree starts | as `--worktree`: the remote's default branch. OnlyBash takes the current commit when `baseRef` is not set, as for subagents: nobody asked for this worktree, so it must have what is not pushed |

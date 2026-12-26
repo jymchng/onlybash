@@ -311,7 +311,7 @@ next turn on.
 
 ## Why does a turn look stuck when the provider has failed?
 
-Read the error block for the provider's reason. A ChatGPT `usage_limit_reached` or `insufficient_quota` means quota is exhausted: check your provider limits, wait for the reset, or choose another available provider/model with `/model`. Sending the same request immediately does not restore quota, so OnlyBash reports a plan limit at once, as it does a bad request, a refused sign-in or a prompt that is too long. A temporary rate limit, a time-out or a server error is tried again by itself first.
+Read the error block for the provider's reason. A ChatGPT `usage_limit_reached` or `insufficient_quota` means quota is exhausted: check your provider limits, wait for the reset, or choose another available provider/model with `/model`. Sending the same request immediately does not restore quota, so OnlyBash reports a plan limit at once (and goes on by itself when it ends, if ChatGPT says when), as it does a bad request, a refused sign-in or a prompt that is too long. A temporary rate limit, a time-out or a server error is tried again by itself first.
 
 If the event stream disconnects before a terminal event, OnlyBash reconnects from the last event it received and keeps the turn running; a "Reconnecting…" row shows while it retries. After three failed reconnects in a row it reports the disconnect rather than success. Reattach to check the task's state; the task may still be running on the daemon. Partial response text remains above the error.
 
@@ -441,8 +441,9 @@ are asked again only when those settings change or the folder moves. See
 ## What happens when the provider is overloaded or limits the rate?
 
 OnlyBash sends the request again, up to ten times, and shows what it waits for.
-A rate limit keeps your model: when it lasts, the turn ends, and you send the message
-again later or choose another model with `/model`. For a provider that is overloaded or
+A rate limit keeps your model. When it lasts longer than five minutes, the turn ends; if the
+provider said when the limit ends, the open window [goes on by itself](../tui.md#when-a-rate-limit-stops-the-turn)
+then. Otherwise send the message again later, or choose another model with `/model`. For a provider that is overloaded or
 down, name other models to go on with after that in your settings:
 
 ```json
@@ -541,6 +542,13 @@ with results that belong to another question. OnlyBash leaves those out. For a
 search that works, set `BRAVE_API_KEY` (Brave's search service), or, when you
 use Anthropic's API, run `onlybash config set webSearch provider`. See
 [web tools](../web-tools.md).
+
+## How do I get an answer's Markdown, as the model wrote it?
+
+On the screen answers are drawn: headings, lists, tables and code without their
+marks. `/copy` copies the last answer with them, `/export notes.md` saves the
+whole conversation, and `Ctrl+O` shows it that way. Start with `NO_COLOR=1` to
+see the marks all the time. See [Elements](../tui.md#elements).
 
 ## Can I use OnlyBash with a screen reader?
 

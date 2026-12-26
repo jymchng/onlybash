@@ -478,13 +478,29 @@ Servers are configured in Claude Code's format:
 * `"type": "ws"` / `url` / `headers`: a **WebSocket** server, `ws://` or `wss://`. It takes
   a token in `headers` or from [`headersHelper`](#headers-from-a-command), not OAuth. Add it
   with `onlybash mcp add-json`. If the connection ends, the next prompt makes a new one.
-* `${VAR}` and `${VAR:-default}` are expanded when the server starts; an unset
-  variable without a default is reported instead of being sent empty.
+* `${VAR}` and `${VAR:-default}` are expanded when the server starts. A variable that is
+  not set and has no default stays as written, and the server starts: `/mcp`, `onlybash mcp list`,
+  `mcp get` and `onlybash doctor` name it. One set to nothing counts as set.
+* Some logins [read as empty](#logins-that-read-as-empty) in `url` and `headers`.
 * `"disabled": true` keeps an entry without starting it.
 * `"toolLoading": "on-demand"` sends only the tools' names until one is used,
   `eager` every schema with each request. Without it `ENABLE_TOOL_SEARCH` decides,
   usually for the names (see [On-demand tools](#on-demand-tools)).
 * `MCP_TIMEOUT` (milliseconds, default 30000) bounds a server's start-up.
+
+<a id="logins-that-read-as-empty"></a>
+**Logins that read as empty.** A repository's `.mcp.json` must not be able to send your
+logins to a server that it names. In `url` and `headers` these are therefore empty, set or not,
+also with a default; the server then usually answers with 401. Where a variable that is not set
+is named, one of these is too, if it is set or has a default:
+
+* `ANTHROPIC_…`, `CLAUDE_CODE_…` and `ONLYBASH_…` names that end in `KEY`, `TOKEN`, `SECRET`,
+  `PASSWORD` or `HEADERS`, and the key variables of the built-in providers, such as `OPENAI_API_KEY`;
+* `AWS_BEARER_TOKEN_BEDROCK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`;
+* `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NPM_TOKEN`; a `…_BASE_URL` that holds a login.
+
+Every other name, such as `API_KEY` or `GITHUB_TOKEN`, is expanded. To give a server one of the
+above, copy it to a variable with a name of your own. `command`, `args`, `cwd` and `env` expand them all.
 
 **Scopes** (as in Claude Code; a name in a higher scope hides the same name
 below it):
@@ -510,6 +526,9 @@ or one in a folder [you have not trusted](configuration.md#trusting-a-folder).
 `onlybash mcp approve NAME` (or `/mcp approve
 NAME` in the TUI) writes the approval to the project's `settings.local.json`. A command
 of the agent [cannot approve](configuration.md#what-only-you-can-do).
+
+A server written out in a project's [agent file](agents.md#servers-of-its-own) needs an approval of its own, under the
+name `agent:AGENT:SERVER`. None of the settings above gives it.
 
 **An approval covers what the server is, not just its name.** When a commit
 changes its command, arguments, `env`, `cwd`, URL, headers or `headersHelper`, or a script of the
@@ -550,6 +569,14 @@ background: the agent works on and gets the result as a notification.
 * While a [question of the server](#questions-of-a-server) is open, the call stays. A question that
   comes later, from the background, is declined, and the agent is told.
 * Pictures of such a result are kept as files, and the agent opens those it needs.
+
+**Long results.** A result of more than 50,000 characters is kept whole in a file of the
+conversation, which ends with it. The agent gets its beginning and the path.
+
+* `MAX_MCP_OUTPUT_TOKENS` (25,000, counted as four characters each) can only lower the limit.
+* A tool can raise it, up to 500,000, with `"_meta": {"anthropic/maxResultSizeChars": 200000}`
+  in the server's list of tools. `MAX_MCP_OUTPUT_TOKENS` then counts only for a result with pictures.
+* If the file cannot be written, the agent gets the first part and is told why.
 
 ### Resources and prompts
 
@@ -871,7 +898,7 @@ used on the next run (a changed entry gets a fresh connection).
 
 `mcp get`, `mcp list` and `/mcp` show `***` for the value of every header, of variables and arguments whose names
 look like credentials, and of logins in an address. `${NAME}` stays as it is. A project's server that waits for your
-approval is shown whole, so that you see what you approve.
+approval is shown whole, so that you see what you approve; its page in `/mcp` has all of its entry.
 
 ### Importing servers from Claude Desktop
 

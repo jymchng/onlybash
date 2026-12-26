@@ -531,7 +531,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			md = map[string]string{"strict_mcp_config": "true"}
 		}
 		var servers []mcp.Status
-		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+		if task.Metadata[agentServersKey] != "" {
+			defer s.ext.mcp.Leave(task.ID)
+		}
+		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
 		if !custom {
 			runSkills = nil
 		}
@@ -544,12 +547,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		live, connected = liveServers(servers), connections(servers)
 		if custom && task.Metadata[core.MetaReminder] == "" {
 			skillsAgain = func(ctx context.Context) []skills.Skill {
-				found, _, _ := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+				found, _, _ := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
 				return found
 			}
 		}
 		again = func(ctx context.Context) ([]runtime.ExternalTool, []*mcp.Live) {
-			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
 			return tools, liveServers(servers)
 		}
 		if task.Metadata[core.MetaDescribe] == "true" {
@@ -835,6 +838,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		in := &sessionTrees{e: e, task: task, session: session, agent: agent, cfg: &cfg, engine: engine}
 		defer in.close()
 		cfg.Worktrees = in
+		cfg.OwnTree = e.ownTree(ctx, task, session)
 	}
 
 	// The runtime owns strategy but not persistence: it annotates the task

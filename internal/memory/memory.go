@@ -3,10 +3,7 @@
 package memory
 
 import (
-	"context"
-	"crypto/sha256"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -14,13 +11,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
 const (
-	NoteFile      = "MEMORY.md"
-	MaxNotesBytes = 8 * 1024
 	// MaxPromptBytes bounds all instructions together: about 50,000 tokens, a
 	// quarter of a 200,000 token window. One file may take all of it.
 	MaxPromptBytes = 200_000
@@ -28,8 +22,6 @@ const (
 	// LargeFileChars is where a file is called large, as in Claude Code.
 	LargeFileChars = 40_000
 )
-
-var ErrConflict = errors.New("memory changed; read it again before saving")
 
 var errNotRegular = errors.New("not a regular file")
 
@@ -158,6 +150,11 @@ func ReadRegular(root *os.Root, name string, limit int) (text string, truncated 
 
 // readIn reads the start of a regular file; no link leads out of root.
 func readIn(root *os.Root, name string, limit int) (string, fs.FileInfo, bool, error) {
+	data, info, truncated, err := readBytes(root, name, limit)
+	return strings.ToValidUTF8(data, "\uFFFD"), info, truncated, err
+}
+
+func readBytes(root *os.Root, name string, limit int) (string, fs.FileInfo, bool, error) {
 	info, err := root.Stat(name)
 	if err != nil {
 		return "", nil, false, err
@@ -192,77 +189,5 @@ func readIn(root *os.Root, name string, limit int) (string, fs.FileInfo, bool, e
 			data = data[:end]
 		}
 	}
-	return strings.ToValidUTF8(string(data), "\uFFFD"), info, truncated, nil
-}
-
-// Notes is one project's editable, size-limited memory document.
-type Notes struct {
-	Dir string
-	// Agent is the subagent whose notes they are; "" for the project's.
-	Agent string
-}
-
-func (n Notes) File() File { return File{Root: n.Dir, Name: NoteFile, Scope: "Auto memory"} }
-
-func Version(text string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(text))) }
-
-func (n Notes) Read() (text string, truncated bool, err error) {
-	text, truncated, err = read(n.Dir, NoteFile, MaxNotesBytes)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", false, nil
-	}
-	return text, truncated, err
-}
-
-// Save replaces the document if it still has the supplied version. An exact
-// replay succeeds without a write. The lock coordinates independent runs and
-// processes using this notes directory.
-func (n Notes) Save(ctx context.Context, version, text string) (bool, error) {
-	if err := ctx.Err(); err != nil {
-		return false, err
-	}
-	if len(text) > MaxNotesBytes || !utf8.ValidString(text) {
-		return false, errs.Errorf("memory must be UTF-8 and at most %d bytes", MaxNotesBytes)
-	}
-	if err := os.MkdirAll(n.Dir, 0o700); err != nil {
-		return false, err
-	}
-	unlock, err := LockFile(ctx, filepath.Join(n.Dir, ".lock"))
-	if err != nil {
-		return false, err
-	}
-	defer unlock()
-	if err := ctx.Err(); err != nil {
-		return false, err
-	}
-	current, truncated, err := n.Read()
-	if err != nil {
-		return false, err
-	}
-	if truncated {
-		return false, errs.Errorf("edit %s to bring it under %d bytes before saving", NoteFile, MaxNotesBytes)
-	}
-	if current == text {
-		return false, nil
-	}
-	if Version(current) != version {
-		return false, ErrConflict
-	}
-	temp, err := os.CreateTemp(n.Dir, ".memory-*")
-	if err != nil {
-		return false, err
-	}
-	defer os.Remove(temp.Name())
-	_, writeErr := temp.WriteString(text)
-	closeErr := temp.Close()
-	if err := errors.Join(writeErr, closeErr); err != nil {
-		return false, err
-	}
-	if err := ctx.Err(); err != nil {
-		return false, err
-	}
-	if err := disk.Rename(temp.Name(), n.File().Path()); err != nil {
-		return false, err
-	}
-	return true, nil
+	return string(data), info, truncated, nil
 }

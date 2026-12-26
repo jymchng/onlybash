@@ -94,6 +94,7 @@ func (m *model) configRows() ([]configRow, error) {
 	add(configRow{label: "Thinking", now: m.thinkingState(), values: switchValues, here: true})
 	onOff("promptSuggestionEnabled", "Prompt suggestions", is(m.opts.Suggestions), false, true)
 	onOff("awaySummaryEnabled", "Session recap", is(m.opts.Recap), true, true)
+	onOff("autoContinueAtUsageLimit", "Continue automatically at usage limit", s.AutoContinueAtUsageLimit, true, true)
 	onOff("fileSnapshots", "Rewind code (snapshots)", s.FileSnapshots, true, false)
 	add(configRow{key: "permissions.defaultMode", label: "Default permission mode", now: or(perm, "auto"), values: []string{"auto", "default", "acceptEdits", "plan", "dontAsk"}})
 	modelNow := "the provider's default"

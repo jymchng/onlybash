@@ -31,7 +31,7 @@ func init() {
 	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins
 	allowedProviders 
 	alwaysThinkingEnabled askUserQuestionTimeout appendPlugins
-	attributionProject attributionProjectPolicy autoConnectIde autoContinueAtUsageLimit autoInstallIdeExtension
+	attributionProject attributionProjectPolicy autoConnectIde autoInstallIdeExtension
 	autoScrollEnabled autoUpdatesChannel availableModelsMatch
 	awsAuthRefresh awsCredentialExport bashEditDiffEnabled
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled

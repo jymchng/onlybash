@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -45,7 +47,11 @@ type ResumePicker struct {
 	client *client.Client
 	scope  string // the folder whose conversations these are
 	rows   []resumeRow
-	st     *styles
+	// archived are hidden unless all is set.
+	archived map[string]bool
+	all      bool
+	note     string // why ctrl+e did not work
+	st       *styles
 
 	query string
 	shown []resumeHit
@@ -84,6 +90,14 @@ type resumeSearchMsg struct {
 	err    error
 }
 
+// resumeArchiveMsg says how ctrl+e went.
+type resumeArchiveMsg struct {
+	picker *ResumePicker
+	id     string
+	on     bool
+	err    error
+}
+
 // resumeSearch is a running request.
 type resumeSearch struct {
 	lines chan core.SearchLine
@@ -110,9 +124,15 @@ func NewResumePicker(c *client.Client, dir string, tasks []*core.Task, titles ma
 }
 
 func newResumePicker(c *client.Client, dir string, rows []resumeRow, st *styles, errText func(error, string) string) *ResumePicker {
-	p := &ResumePicker{client: c, scope: dir, rows: rows, st: st, errText: errText}
+	p := &ResumePicker{client: c, scope: dir, rows: rows, archived: map[string]bool{}, st: st, errText: errText}
 	p.SetQuery("")
 	return p
+}
+
+// Hide leaves out the archived conversations until ctrl+s.
+func (p *ResumePicker) Hide(archived map[string]bool) {
+	maps.Copy(p.archived, archived)
+	p.SetQuery(p.query)
 }
 
 // Query is what was typed.
@@ -149,17 +169,22 @@ func (p *ResumePicker) Close() {
 // SetQuery filters by q. The command it returns searches the messages.
 func (p *ResumePicker) SetQuery(q string) tea.Cmd {
 	p.Close()
-	p.query, p.sel, p.shown, p.rest = q, 0, nil, nil
+	p.query, p.sel, p.shown, p.rest, p.note = q, 0, nil, nil, ""
 	p.state, p.searched, p.damaged, p.absent, p.err = resumeIdle, 0, 0, 0, nil
 	phrase := strings.ToLower(strings.TrimSpace(q))
 	if phrase == "" {
 		for _, r := range p.rows {
-			p.shown = append(p.shown, resumeHit{resumeRow: r})
+			if p.visible(r.id) {
+				p.shown = append(p.shown, resumeHit{resumeRow: r})
+			}
 		}
 		return nil
 	}
 	var prompts []resumeHit
 	for _, r := range p.rows {
+		if !p.visible(r.id) {
+			continue
+		}
 		if strings.Contains(strings.ToLower(r.title+"\n"+r.id), phrase) {
 			p.shown = append(p.shown, resumeHit{resumeRow: r})
 		} else if line := lineWith(r.prompt, phrase); line != "" {
@@ -193,6 +218,8 @@ func (p *ResumePicker) Update(msg tea.Msg) (tea.Cmd, ResumeAction) {
 	switch msg := msg.(type) {
 	case resumeSearchMsg:
 		return p.onSearch(msg), ResumeStay
+	case resumeArchiveMsg:
+		p.onArchived(msg)
 	case tea.KeyMsg:
 		return p.onKey(msg)
 	}
@@ -231,6 +258,14 @@ func (p *ResumePicker) onKey(key tea.KeyMsg) (tea.Cmd, ResumeAction) {
 		}
 	case "ctrl+u":
 		return p.SetQuery(""), ResumeStay
+	case "ctrl+e":
+		return p.archive(), ResumeStay
+	case "ctrl+s":
+		p.all = !p.all
+		id := p.Selected()
+		cmd := p.SetQuery(p.query)
+		p.sel = max(0, slices.Index(p.Shown(), id))
+		return cmd, ResumeStay
 	default:
 		if key.Alt {
 			break
@@ -246,6 +281,46 @@ func (p *ResumePicker) onKey(key tea.KeyMsg) (tea.Cmd, ResumeAction) {
 		}
 	}
 	return nil, ResumeStay
+}
+
+func (p *ResumePicker) visible(id string) bool { return p.all || !p.archived[id] }
+
+// archive has the server archive the conversation under the cursor, or bring
+// it back. Nothing is deleted.
+func (p *ResumePicker) archive() tea.Cmd {
+	msg := resumeArchiveMsg{picker: p, id: p.Selected()}
+	if msg.id == "" || p.client == nil {
+		return nil
+	}
+	msg.on = !p.archived[msg.id]
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		msg.err = p.client.Archive(ctx, msg.id, msg.on)
+		return msg
+	}
+}
+
+func (p *ResumePicker) onArchived(msg resumeArchiveMsg) {
+	if msg.picker != p {
+		return
+	}
+	if p.note = ""; msg.err != nil {
+		p.note = "Could not archive it. "
+		if !msg.on {
+			p.note = "Could not bring it back. "
+		}
+		p.note += safeLine(p.errText(msg.err, "ctrl+e"))
+		return
+	}
+	p.archived[msg.id] = msg.on
+	if i := slices.Index(p.Shown(), msg.id); i >= 0 && !p.visible(msg.id) {
+		p.shown = slices.Delete(p.shown, i, i+1)
+		if i < p.sel {
+			p.sel--
+		}
+		p.sel = max(0, min(p.sel, len(p.shown)-1))
+	}
 }
 
 func (p *ResumePicker) onSearch(msg resumeSearchMsg) tea.Cmd {
@@ -365,13 +440,32 @@ func (p *ResumePicker) View(width, height int) string {
 	if p.state == resumeSearching {
 		esc = "esc stop searching"
 	}
-	line(p.st.dim.Render("↑/↓ select · enter resume · " + esc))
+	put, see := "ctrl+e archive", "ctrl+s show archived"
+	if p.archived[p.Selected()] {
+		put = "ctrl+e bring back"
+	}
+	if p.all {
+		see = "ctrl+s hide archived"
+	}
+	hint := "↑/↓ select"
+	for _, key := range []string{"enter resume", put, see, esc} {
+		if ansi.StringWidth(hint+" · "+key) >= width {
+			line(p.st.dim.Render(hint))
+			hint = key
+		} else {
+			hint += " · " + key
+		}
+	}
+	line(p.st.dim.Render(hint))
 	return b.String()
 }
 
 // row draws a conversation. The ID, then the age, make room for the title.
 func (p *ResumePicker) row(line func(string), h resumeHit, selected bool, width int) {
 	age := " · " + agoLabel(h.when)
+	if p.archived[h.id] {
+		age = " · archived" + age
+	}
 	meta := age + " · " + safeLine(h.id)
 	const title = 30
 	if width-2-ansi.StringWidth(meta) < title {
@@ -420,8 +514,13 @@ func (p *ResumePicker) around(text string, width int) string {
 // notes says how the search stands.
 func (p *ResumePicker) notes() []string {
 	var out []string
+	if p.note != "" {
+		out = append(out, p.note)
+	}
 	all := len(p.rest)
 	switch {
+	case len(p.shown) == 0 && p.query == "" && len(p.rows) > 0:
+		out = append(out, "Every conversation here is archived.")
 	case p.state == resumeSearching:
 		out = append(out, fmt.Sprintf("Searching messages… %d of %d", p.searched, all))
 	case p.state == resumeStopped:

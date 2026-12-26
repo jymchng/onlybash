@@ -157,7 +157,7 @@ func mcpApprovalHash(projectDir string, c mcp.ServerConfig) (string, error) {
 	h := sha256.New()
 	fmt.Fprintf(h, "onlybash-mcp-v1\n%s\n", def)
 
-	real, _ := c.Expanded(os.LookupEnv) // an unset variable is reported at the start
+	real, _ := c.Expanded(os.LookupEnv) // an unset variable is named in the status
 	words := []string{real.Command}
 	for _, a := range append(slices.Clone(real.Args), real.HeadersHelper) {
 		words = append(append(words, a), pin.Words(a)...)
@@ -269,7 +269,7 @@ func checkMCPApprovals(projectDir string, entries []mcp.Entry, approval mcp.Appr
 // ApprovalHash a person was shown, it approves only that.
 func ApproveProjectMCP(projectDir, name string, approve bool, hash string) error {
 	if approve {
-		entries, err := MCPEntries(projectDir)
+		entries, err := MCPList(projectDir)
 		if err != nil {
 			return err
 		}
@@ -295,6 +295,9 @@ func ApproveProjectMCP(projectDir, name string, approve bool, hash string) error
 		}
 	}); err != nil {
 		return err
+	}
+	if ofAgent(name) { // the settings do not count for it
+		return nil
 	}
 	return nameProjectMCP(projectDir, name, approve)
 }

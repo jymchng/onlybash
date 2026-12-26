@@ -229,7 +229,7 @@ func (s *Settings) narrowed() *Settings {
 		WebTools: off(s.WebTools), ProjectWorkspace: off(s.ProjectWorkspace), SpawnSessions: off(s.SpawnSessions),
 		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), LocalModelDetection: off(s.LocalModelDetection), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
 		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers, DisabledMcpServers: s.DisabledMcpServers,
-		PromptSuggestionEnabled: off(s.PromptSuggestionEnabled), AwaySummaryEnabled: off(s.AwaySummaryEnabled),
+		PromptSuggestionEnabled: off(s.PromptSuggestionEnabled), AwaySummaryEnabled: off(s.AwaySummaryEnabled), AutoContinueAtUsageLimit: off(s.AutoContinueAtUsageLimit),
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		DisableWorkflows:           on(s.DisableWorkflows),
 		// What a repository may not do is spend more (PRD-081).

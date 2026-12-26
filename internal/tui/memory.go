@@ -26,6 +26,9 @@ type memorySheet struct {
 	shown         int            // how many of indexed the model sees
 	about         map[int]string // for an import, by its place in files: who imports it, or why it is not loaded
 	notes         *memory.Notes
+	kept          []*memory.Note // the files after MEMORY.md, from place keptAt
+	keptAt        int
+	deleting      int // the row whose note d deletes when typed again
 	selected      int // 1-based file row, followed by the optional folder action
 	toggleFocused bool
 	problem       string
@@ -67,6 +70,7 @@ func (m *model) openMemory() {
 	}
 	if notes != nil {
 		p.files = append(p.files, notes.File())
+		p.addNotes()
 	}
 	if indexErr != nil && p.problem == "" {
 		p.problem, p.unread = m.errText(indexErr, ""), true
@@ -115,6 +119,9 @@ func (p *memorySheet) addImports(loaded []memory.Loaded, f memory.File) {
 
 func (m *model) handleMemoryKey(msg tea.KeyMsg) tea.Cmd {
 	p := m.memoryPanel
+	if p.deleteKey(m, msg.String()) {
+		return nil
+	}
 	switch msg.String() {
 	case "esc", "ctrl+c":
 		m.memoryPanel = nil
@@ -200,7 +207,7 @@ func editMemoryFile(file memory.File, notes *memory.Notes) (tea.Cmd, error) {
 		return nil, errs.Errorf("the editor %s was not found: set EDITOR to one that is installed, then start onlybash again", editor[0])
 	}
 	path := file.Path()
-	if notes == nil || file != notes.File() {
+	if notes == nil || file.Root != notes.Dir {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return nil, err
 		}
@@ -210,12 +217,12 @@ func editMemoryFile(file memory.File, notes *memory.Notes) (tea.Cmd, error) {
 	}
 
 	// Lock only at save time. The editor can stay open while runs use memory.
-	before, truncated, err := notes.Read()
+	before, truncated, err := notes.ReadFile(file.Name)
 	if err != nil {
 		return nil, err
 	}
 	if truncated {
-		return nil, errs.Errorf("edit %s directly to trim it to %d bytes", path, memory.MaxNotesBytes)
+		return nil, errs.Errorf("edit %s directly to trim it to %d KB", path, memory.MaxNotesBytes/1024)
 	}
 	temp, err := os.CreateTemp("", "onlybash-memory-*.md")
 	if err != nil {
@@ -233,10 +240,10 @@ func editMemoryFile(file memory.File, notes *memory.Notes) (tea.Cmd, error) {
 			text, truncated, readErr := draft.Read()
 			err = readErr
 			if err == nil && truncated {
-				err = errs.Errorf("auto memory is limited to %d bytes", memory.MaxNotesBytes)
+				err = errs.Errorf("a file of auto memory is limited to %d KB", memory.MaxNotesBytes/1024)
 			}
 			if err == nil && text != before {
-				_, err = notes.Save(context.Background(), memory.Version(before), text)
+				_, err = notes.SaveFile(context.Background(), file.Name, memory.Version(before), text)
 			}
 		}
 		if err != nil {
@@ -335,6 +342,9 @@ func (m *model) renderMemorySheet(width int) string {
 	hint := "↑/↓ choose file · enter open · tab auto-memory · esc close"
 	if p.toggleFocused {
 		hint = "space toggle · tab files · esc close"
+	}
+	if h := p.noteHint(); h != "" {
+		hint = h
 	}
 	if p.unread {
 		hint = retryHint

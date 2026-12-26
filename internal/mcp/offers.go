@@ -151,7 +151,7 @@ func (l *Live) Read(ctx context.Context, uri string) (string, error) {
 			parts[i] = fmt.Sprintf("[%s: %s, %d base64 bytes, not shown]", c.URI, c.MimeType, len(c.Blob))
 		}
 	}
-	return capOutput(strings.Join(parts, "\n")), nil
+	return CapOutput(strings.Join(parts, "\n")), nil
 }
 
 // Prompt returns the text of a prompt; words is what follows its command.

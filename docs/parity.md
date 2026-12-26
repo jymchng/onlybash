@@ -66,7 +66,7 @@ Cards and the names P11 to P39 are explained under
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
 | `/fewer-permission-prompts` | partly | rules for exactly what ran, in `settings.local.json`, because a repository's own rules allow nothing here ([Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/focus` | missing | P24 |
-| `/fork` | partly | the copy works in this folder, not in a worktree of its own; the name in the confirmation cannot be clicked ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
+| `/fork` | partly | the copy makes a worktree of its own before it changes files, from the current commit unless `baseRef` is set; it commits there, but does not push unasked; the name in the confirmation cannot be clicked ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
 | `/goal` | same | [Working with a goal](tui.md#working-with-a-goal); `/goal-max` is OnlyBash's own |
 | `/help` | same | |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
@@ -91,7 +91,7 @@ Cards and the names P11 to P39 are explained under
 | `/reload-skills` | same | |
 | `/rename` | same | |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
-| `/resume`, `/continue` | partly | with the picker; no archive |
+| `/resume`, `/continue` | partly | with the picker, `Ctrl+E` archives and `Ctrl+S` shows the archived ([Reopening a conversation](tui.md#reopening-a-conversation); `internal/tui/resume_archive_test.go`); the picker lists only this project |
 | `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; the prompts are a numbered list, and `/rewind n` opens the menu for one (`internal/tui/rewind_menu.go`) |
 | `/run`, `/verify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings); the model cannot start them |
 | `/run-skill-generator` | missing | `/verify` writes down the steps that worked |
@@ -317,11 +317,13 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `useAutoModeDuringPlan` | missing | |
 | `showThinkingSummaries`, `alwaysThinkingEnabled` | missing | reasoning is set by effort and provider; `Alt+T` turns it off for a session |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | same | the first is off by default, as in Claude Code with other providers; from a committed file only `false` counts (`internal/config/aside_test.go`) |
+| `autoContinueAtUsageLimit` | partly | with any provider that names the end of its limit, not only a subscription; no `/rate-limit-options` to start a wait by hand; `/model` ends the wait and does not go on by itself ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn), `internal/tui/limit_wait_test.go`) |
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |
 | `timeFormat`, `timeZone` | partly | the times in the transcript view; without a format, 24 hours |
+| Markdown in answers | partly | headings, lists, quotes, links, code and tables ([Elements](tui.md#elements)); code is not coloured by language, and `Ctrl+O` shows the marks; `internal/tui/markdown.go` |
 | `syntaxHighlightingDisabled`, `copyOnSelect` | on purpose | nothing to turn off: code is not coloured by language, and text is selected with the terminal |
 | `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
-| `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). No `bgIsolation` |
+| `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |
 | `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` | same | a repository may only switch the first two off; [workflows.md](workflows.md#ultracode) |
 | `enableWorkflows`, `teammateMode` | missing | P22 |
@@ -368,7 +370,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | stdio, HTTP, SSE, WebSocket | same | [MCP servers](skills-and-mcp.md#mcp-servers), `internal/mcp/transport_ws_test.go` |
 | calls that take long go to the background | same | but for `CLAUDE_AUTO_BACKGROUND_TASKS` with `-p` ([MCP servers](skills-and-mcp.md#mcp-servers)) |
-| scopes, `.mcp.json`, `${VAR:-default}` | partly | an unset variable is an error, not empty |
+| long results go to a file, `anthropic/maxResultSizeChars` | same | also failures, which Claude Code cuts to 10,000 characters, and results with pictures ([Long results](skills-and-mcp.md#mcp-servers), `internal/runtime/mcp_long_result_internal_test.go`) |
+| scopes, `.mcp.json`, `${VAR:-default}` | same | `doctor` names an unset variable too; one that reads as empty is named, there without a warning; [logins that read as empty](skills-and-mcp.md#logins-that-read-as-empty) are also the keys of the other providers; `internal/mcp/unset_test.go` |
 | approval of a project's servers | same | also bound to the content |
 | packages without a version | on purpose | a warning (**npx**) |
 | OAuth, also without a browser | same | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"`; asked also during a call |
@@ -392,9 +395,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | files in `.claude/agents`, `~/.claude/agents`, plugins | same | [agents.md](agents.md) |
 | `name`, `description`, `tools`, `disallowedTools`, `permissionMode`, `model`, `effort`, `isolation` | partly | they only narrow; `sonnet` and the like are the newest of that family that the provider lists; `disallowedTools: Edit, Write` does not stop `bash` (**P58**, use `permissionMode: plan`) |
 | `maxTurns`, `skills`, `omitClaudeMd`, `color` | same | [agents.md](agents.md#fields); `color` in the panel, not in the transcript |
-| `mcpServers` | partly | names only; a server written out is not started |
-| `memory` | partly | at most 8 KB, through the tool `auto_memory`; `user` in a repository's file needs its trust |
-| `background` | missing | accepted without an effect: agents are always in the background |
+| `mcpServers` | partly | a server written out in a project's file waits for an approval of what it is, not for the trust in the folder; none with OAuth ([Servers of its own](agents.md#servers-of-its-own), `internal/server/agent_mcp_test.go`) |
+| `memory` | partly | through the tool `auto_memory`, not with file tools; `user` in a repository's file needs its trust |
+| `background` | same | agents are always in the background, so `true` changes nothing (`internal/runtime/tools_task.go`) |
 | `hooks` | partly | after an approval; not from `--agents` ([Hooks](configuration.md#hooks)) |
 | `initialPrompt` | same | for `--agent` and the setting `agent`; not with `--input-format stream-json` |
 | `autoCompactWindow`, `experimental` | missing | named in a warning |
@@ -450,7 +453,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `.claude/rules` | same | run |
 | rules with `paths`, `CLAUDE.md` in folders below | same | they load with the first command that names a file they are for ([Scoped instructions](configuration.md#scoped-instructions), `internal/runtime/scoped_test.go`) |
 | an organisation's `CLAUDE.md` | same | beside the managed settings ([Project memory](configuration.md#project-memory)) |
-| auto memory | partly | one `MEMORY.md` for a project, no files by topic ([Learned notes](configuration.md#learned-notes)) |
+| auto memory | partly | index and files as there, but read and saved with the tool `auto_memory`; one file has at most 25 KB; the worktree of a pull request has notes of its own; `autoMemoryDirectory` is the parent of the projects' folders ([Learned notes](configuration.md#learned-notes), `internal/config/memory_move_test.go`) |
 
 ## Conversations and checkpoints
 

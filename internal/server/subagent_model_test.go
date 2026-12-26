@@ -123,6 +123,64 @@ func TestSubagentModelOfTheCall(t *testing.T) {
 	}
 }
 
+// A workflow's agent runs at another provider only when the person named that
+// model in agentModels; an id in the script stays with the conversation's.
+func TestScriptModelAndProvider(t *testing.T) {
+	for name, c := range map[string]struct{ call, provider, want string }{
+		"an entry of agentModels":        {"cheap", "other", "small"},
+		"a plain id":                     {"claude-haiku-5", "gw", "claude-haiku-5"},
+		"an id that only the other has":  {"small", "gw", "claude-opus-4-7"},
+		"the other's name in the script": {"other/small", "gw", "claude-opus-4-7"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var mu sync.Mutex
+			var asked []string
+			serve := func(provider string) string {
+				api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					var req struct{ Model string }
+					_ = json.NewDecoder(r.Body).Decode(&req)
+					mu.Lock()
+					asked = append(asked, provider+" "+req.Model)
+					mu.Unlock()
+					w.Header().Set("Content-Type", "text/event-stream")
+					_, _ = io.WriteString(w, `data: {"choices":[{"index":0,"delta":{"role":"assistant","content":"done"},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n")
+				}))
+				t.Cleanup(api.Close)
+				return `"` + provider + `":{"api":"openai","auth":"none","discoverModels":false,"baseUrl":"` + api.URL + `/v1","models":`
+			}
+			h := newDefsHarness(t)
+			h.settings(`{"provider":"gw","agentModels":{"cheap":"other/small"},"providers":{` +
+				serve("gw") + `["claude-opus-4-7","claude-haiku-5"]},` + serve("other") + `["small"]}}}`)
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg.DataDir = t.TempDir()
+			if h.srv, err = New(context.Background(), cfg, Options{Version: "test", LocalProjects: true}); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = h.srv.Close() }()
+			seedAgentAndTask(t, h.srv, "go")
+			ctx := context.Background()
+			parent, err := h.srv.Store.GetAgent(ctx, h.parent.AgentID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parent.Model, parent.Provider = "claude-opus-4-7", "gw"
+			if err := h.srv.Store.UpdateAgent(ctx, parent, parent.Version); err != nil {
+				t.Fatal(err)
+			}
+			d := &delegator{exec: h.srv.executor, parent: h.parent}
+			_, err = d.Delegate(runtime.WithDelegationOptions(ctx, runtime.DelegationOptions{Model: c.call, Script: "w"}), "new", "work")
+			mu.Lock()
+			defer mu.Unlock()
+			if len(asked) != 1 || asked[0] != c.provider+" "+c.want {
+				t.Errorf("asked %q, want %s %s (%v)", asked, c.provider, c.want, err)
+			}
+		})
+	}
+}
+
 // A subagent of a subagent runs on that one's model.
 func TestModelOfTheCallIsHandedDown(t *testing.T) {
 	h := newDefsHarness(t, model.FakeTurn{Text: "done"}, model.FakeTurn{Text: "done"})

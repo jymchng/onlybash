@@ -317,7 +317,10 @@ func (p retryPolicy) delay(n int, asked, left time.Duration) time.Duration {
 
 // errRetryWait reports that the provider asked for a longer wait than the
 // retry budget allows.
-type errRetryWait struct{ wait time.Duration }
+type errRetryWait struct {
+	wait time.Duration
+	plan bool // a used-up plan, whose error says enough
+}
 
 func (e errRetryWait) Error() string {
 	return fmt.Sprintf("the provider asked to retry after %s, more than ONLYBASH_MAX_RETRY_WAIT_MS allows", e.wait.Round(time.Second))
@@ -353,8 +356,11 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 			}
 		} else if isRetryableStatus(resp.StatusCode) {
 			info.Status = resp.StatusCode
-			info.RetryAfter = retryAfter(resp.StatusCode, resp.Header, time.Now())
 			head, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+			info.RetryAfter = retryAfter(resp.StatusCode, resp.Header, time.Now())
+			if resp.StatusCode == http.StatusTooManyRequests {
+				info.RetryAfter = max(info.RetryAfter, bodyReset(head, time.Now()))
+			}
 			info.Reason = refusalReason(resp.StatusCode, head)
 			resp.Body = struct {
 				io.Reader
@@ -363,8 +369,10 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 			if unsupportedImageInput(string(head)) {
 				return resp, nil, nil // no wait gives the model eyes (PRD-073)
 			}
-			if code, msg := refusal(resp.StatusCode, head); outOfCredit(resp.StatusCode, code, msg) || code == "usage_limit_reached" {
-				return resp, nil, nil // waiting does not pay a bill, and a plan's limit lasts for hours
+			if code, msg := refusal(resp.StatusCode, head); outOfCredit(resp.StatusCode, code, msg) {
+				return resp, nil, nil // waiting does not pay a bill
+			} else if code == "usage_limit_reached" { // lasts for hours
+				return resp, errRetryWait{info.RetryAfter, true}, nil
 			}
 		} else {
 			return resp, nil, nil
@@ -381,7 +389,7 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 				return nil, nil, err
 			}
 			if info.RetryAfter > 0 {
-				gaveUp = errRetryWait{info.RetryAfter}
+				gaveUp = errRetryWait{wait: info.RetryAfter}
 			}
 			return resp, gaveUp, nil
 		}
@@ -585,5 +593,65 @@ func withGaveUp(err, gaveUp error) error {
 	if err == nil || gaveUp == nil {
 		return err
 	}
-	return errs.Errorf("%w (%s)", err, gaveUp.Error())
+	w, ok := gaveUp.(errRetryWait)
+	if !ok || !w.plan {
+		err = errs.Errorf("%w (%s)", err, gaveUp.Error())
+	}
+	if ok {
+		err = limitedUntil(err, w.wait)
+	}
+	return err
+}
+
+// limitError is a refusal whose end the provider named.
+type limitError struct {
+	error
+	ends time.Time
+}
+
+func (e *limitError) Unwrap() error { return e.error }
+
+func limitedUntil(err error, wait time.Duration) error {
+	if wait <= 0 {
+		return err
+	}
+	// To the next full second: earlier is too early.
+	return &limitError{err, time.Now().Add(wait + time.Second - 1).Truncate(time.Second)}
+}
+
+// LimitEnds is when the limit behind err ends, zero when the provider did not
+// say.
+func LimitEnds(err error) time.Time {
+	var l *limitError
+	if errors.As(err, &l) {
+		return l.ends
+	}
+	return time.Time{}
+}
+
+// bodyReset reads when a limit ends from an error body or event, as ChatGPT
+// names it: resets_in_seconds, or resets_at in Unix time. 0: not named.
+func bodyReset(body []byte, now time.Time) time.Duration {
+	type reset struct {
+		At float64 `json:"resets_at"`
+		In float64 `json:"resets_in_seconds"`
+	}
+	var b struct {
+		reset
+		Error    reset `json:"error"`
+		Response struct {
+			Error reset `json:"error"`
+		} `json:"response"`
+	}
+	_ = json.Unmarshal(body, &b) // a field of another type stays empty
+	for _, r := range []reset{b.Error, b.Response.Error, b.reset} {
+		in := r.In
+		if in <= 0 && r.At > 0 {
+			in = r.At - float64(now.UnixMilli())/1000
+		}
+		if in > 0 && in < 1e8 { // three years; more is another unit
+			return time.Duration(in * float64(time.Second))
+		}
+	}
+	return 0
 }

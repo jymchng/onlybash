@@ -185,13 +185,14 @@ func serverDir(projectDir string) string {
 
 // forRun returns the skills and MCP tools for a run. Failures never stop
 // the run: a broken skill or server is simply absent, and the statuses say why.
-func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]string) ([]skills.Skill, []runtime.ExternalTool, []mcp.Status) {
+// own are the servers of the run's agent.
+func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]string, own ...mcp.Entry) ([]skills.Skill, []runtime.ExternalTool, []mcp.Status) {
 	dir := x.projectDir(rawDir)
 	flag := taskFlag(&core.Task{Metadata: md})
 	found, _ := x.skills(dir, flag)
 	entries := runEntries(dir, md)
 	found, entries = x.withPluginDirs(ctx, dir, md, found, entries)
-	if len(entries) == 0 {
+	if entries = withOwn(entries, own); len(entries) == 0 {
 		return found, nil, nil
 	}
 	if flag != nil && len(flag.Env) > 0 {
@@ -219,7 +220,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		}
 		tools = append(tools, runtime.ExternalTool{
 			Schema: model.ToolSchema{Name: b.Name, Description: desc + " (MCP server " + b.Server + ")", Parameters: params},
-			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous,
+			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous, MaxResult: b.Tool.MaxResultSize(),
 			Call: func(ctx context.Context, args json.RawMessage) (string, bool, error) {
 				res, err := b.Call(ctx, args)
 				if err != nil {
@@ -292,14 +293,12 @@ func withEnv(entries []mcp.Entry, env map[string]string) []mcp.Entry {
 	out := slices.Clone(entries)
 	for i := range out {
 		c := &out[i].Config
-		if full, err := c.Expanded(func(name string) (string, bool) {
+		*c, _ = c.Expanded(func(name string) (string, bool) {
 			if v, ok := env[name]; ok {
 				return v, true
 			}
 			return os.LookupEnv(name)
-		}); err == nil {
-			*c = full
-		}
+		})
 		all := maps.Clone(env)
 		maps.Copy(all, c.Env)
 		c.Env = all
@@ -388,7 +387,7 @@ func (x *extensions) Skills(ctx context.Context, rawDir, session string, pluginD
 // states are live.
 func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string, pluginDirs []string) api.MCPList {
 	dir := x.projectDir(rawDir)
-	entries, err := config.MCPEntries(dir)
+	entries, err := config.MCPList(dir)
 	if err != nil {
 		return api.MCPList{Servers: []mcp.Status{}, Error: err.Error()}
 	}

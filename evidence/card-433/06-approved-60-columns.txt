@@ -1,0 +1,40 @@
+
+❯ ask dev
+
+● Agent(Greet Ada)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● I started dev.
+
+✻ Brewed for 0s · 360 tokens
+
+Thought for 0s
+
+● dev answered: I have no tool mcp__db__greet.
+
+✻ Pondered for 0s · 120 tokens
+
+! cat /tmp/ob433.log
+  ⎿  cat: /tmp/ob433.log: No such file or directory
+
+Thought for 0s
+
+● Noted.
+
+✻ Noodled for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  agent:dev:db
+  MCP server
+
+  Status:        ✔ approved, starts …
+  Scope:         project
+  Config:        /tmp/ob433w/proj/.claude/agents/d…
+  Command:       python3 tools/server.py /tmp/ob43…
+  Capabilities:  starts with its agent
+
+  ❯ Disable in this project
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

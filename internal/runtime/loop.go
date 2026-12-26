@@ -1030,6 +1030,9 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 			prompt += "\n" + ap + "\n"
 		}
 	}
+	if cfg.OwnTree != "" {
+		prompt += "\n" + cfg.OwnTree + "\n"
+	}
 	if cfg.Agent != nil && cfg.Agent.SystemPrompt != "" {
 		prompt = cfg.Agent.SystemPrompt + "\n\n" + prompt
 	}
@@ -1239,6 +1242,9 @@ func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	data := endPayload(st, "error", err.Error())
 	data["reason"] = failReason(st, err)
+	if at := model.LimitEnds(err); !at.IsZero() && rateLimited(err) {
+		data["retry_at"] = at.UTC().Format(time.RFC3339)
+	}
 	e.emit(st.cfg, "task.failed", data)
 }
 
@@ -1884,7 +1890,10 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	if call.Name == "bash" && cfg.BashOutput > 0 {
 		most = 2*cfg.BashOutput + 4096 // its output is cut already; here it is JSON
 	}
-	payload := capToolPayload(out.encode(), most)
+	payload := out.encode()
+	if !out.fitted {
+		payload = capToolPayload(payload, most)
+	}
 	own := payload // what follows it is not the tool's
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)

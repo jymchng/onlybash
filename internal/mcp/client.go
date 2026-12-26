@@ -58,7 +58,8 @@ type CallResult struct {
 }
 
 // Text renders the result for the model: text items verbatim, other items
-// summarised, structured content when there is no text.
+// summarised, structured content when there is no text. Its length is the
+// caller's to limit (CapOutput).
 func (r CallResult) Text() string {
 	var parts []string
 	for _, c := range r.Content {
@@ -86,18 +87,22 @@ func (r CallResult) Text() string {
 	if len(parts) == 0 && len(r.StructuredContent) > 0 {
 		out = string(r.StructuredContent)
 	}
-	return capOutput(out)
+	return out
 }
 
-// capOutput applies MAX_MCP_OUTPUT_TOKENS (Claude Code's variable, default
-// 25000 tokens), counting about four characters a token.
-func capOutput(s string) string {
-	limit := 25000
+// OutputLimit is MAX_MCP_OUTPUT_TOKENS (Claude Code's variable, default
+// 25000 tokens) in characters, about four a token.
+func OutputLimit() int {
 	if n, err := strconv.Atoi(os.Getenv("MAX_MCP_OUTPUT_TOKENS")); err == nil && n > 0 {
-		limit = n
+		return n * 4
 	}
-	if max := limit * 4; len(s) > max {
-		return s[:max] + fmt.Sprintf("\n[output truncated: over %d tokens (MAX_MCP_OUTPUT_TOKENS)]", limit)
+	return 100_000
+}
+
+// CapOutput cuts s at OutputLimit.
+func CapOutput(s string) string {
+	if limit := OutputLimit(); len(s) > limit {
+		return s[:limit] + fmt.Sprintf("\n[output truncated: over %d tokens (MAX_MCP_OUTPUT_TOKENS)]", limit/4)
 	}
 	return s
 }

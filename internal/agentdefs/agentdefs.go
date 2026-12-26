@@ -24,6 +24,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/rulecheck"
@@ -136,6 +137,9 @@ type Definition struct {
 	Skills []string `json:"skills,omitempty"`
 	// MCPServers are names of configured servers.
 	MCPServers []string `json:"mcp_servers,omitempty"`
+	// Servers are written out in the file, for this agent alone. Those of a
+	// project's file wait for an approval (config.CheckAgentServers).
+	Servers map[string]mcp.ServerConfig `json:"-"`
 	// Memory says where the notes of its own are: user, project or local.
 	Memory string `json:"memory,omitempty"`
 	// Agents are the subagents it may start when it is the main
@@ -286,6 +290,10 @@ func (r Root) add(set *Set, seen map[string]bool, root *os.Root, file string) {
 	}
 	if r.Scope == ScopePlugin {
 		def.InitialPrompt = "" // as in Claude Code
+		if len(def.Servers) > 0 {
+			def.Servers = nil
+			def.Warnings = append(def.Warnings, "a server written out in \"mcpServers\" has no effect in a plugin's agent; a plugin has its servers in .mcp.json")
+		}
 	}
 	if r.Expand != nil {
 		def.Prompt = r.Expand.Replace(def.Prompt)
@@ -326,6 +334,9 @@ func Parse(text string) (Definition, error) {
 	}
 	if def.Hooks, err = frontmatter.Nested(text, "hooks"); err != nil {
 		def.HooksError = "hooks: " + err.Error()
+	}
+	if writtenOut(meta["mcpServers"]) {
+		def.readServers(frontmatter.Nested(text, "mcpServers"))
 	}
 	return def, nil
 }
@@ -376,9 +387,7 @@ func define(name string, meta map[string]string, body string) (def Definition, e
 		}
 	}
 	def.Skills = names(meta["skills"])
-	if raw := meta["mcpServers"]; writtenOut(raw) {
-		warn("mcpServers: a server written out here is not started: put it into the MCP configuration, and only its name here")
-	} else {
+	if raw := meta["mcpServers"]; !writtenOut(raw) { // else see readServers
 		def.MCPServers = names(raw)
 	}
 	switch v := strings.ToLower(meta["memory"]); v {

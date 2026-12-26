@@ -1,0 +1,30 @@
+
+! cat /tmp/ob433.log
+  ⎿  cat: /tmp/ob433.log: No such file or directory
+
+Thought for 0s
+
+● Noted.
+
+✻ Noodled for 0s · 120 tokens
+
+❯ ask dev
+
+● Agent(Greet Ada)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● I started dev.
+
+✻ Brewed for 0s · 360 tokens
+
+Thought for 0s
+
+● dev answered: The server said: hello Ada
+
+✻ Marinating for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

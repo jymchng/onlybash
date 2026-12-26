@@ -95,12 +95,15 @@ func TestNotesOverLimit(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for size, over := range map[int]bool{memory.MaxNotesBytes: false, memory.MaxNotesBytes + 2000: true} {
-		if err := os.WriteFile(path, []byte(strings.Repeat("a", size)), 0o600); err != nil {
+	for text, over := range map[string]bool{
+		strings.Repeat("a", memory.MaxNotesBytes): false, strings.Repeat("a", memory.MaxNotesBytes+2000): true,
+		strings.Repeat("a\n", memory.MaxNotesLines): false, strings.Repeat("a\n", memory.MaxNotesLines+1): true,
+	} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if got := NotesOverLimit(dir); (got != "") != over {
-			t.Errorf("%d bytes: %q", size, got)
+			t.Errorf("%d bytes: %q", len(text), got)
 		}
 	}
 }

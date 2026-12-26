@@ -682,7 +682,7 @@ func (m *Memory) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Ses
 		if f.AliveOnly && !s.IsAlive(now) {
 			continue
 		}
-		if f.Named && s.Title == "" {
+		if f.Named && s.Title == "" || f.Archived && !s.Archived {
 			continue
 		}
 		if !pathWithin(s.Workspace, f.ProjectDir) {

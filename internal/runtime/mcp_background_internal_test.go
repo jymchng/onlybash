@@ -20,6 +20,7 @@ import (
 type slowServer struct {
 	started, end chan struct{}
 	stopped      chan error // the call was given up
+	max          int        // the tool's own limit of a result
 	answer       func(ctx context.Context) (string, bool, error)
 }
 
@@ -28,7 +29,7 @@ func newSlowServer(answer func(ctx context.Context) (string, bool, error)) *slow
 }
 
 func (s *slowServer) tool() ExternalTool {
-	return ExternalTool{Schema: model.ToolSchema{Name: "mcp__web__shot"}, Server: "web", Tool: "shot",
+	return ExternalTool{Schema: model.ToolSchema{Name: "mcp__web__shot"}, Server: "web", Tool: "shot", MaxResult: s.max,
 		Call: func(ctx context.Context, _ json.RawMessage) (string, bool, error) {
 			close(s.started)
 			select {

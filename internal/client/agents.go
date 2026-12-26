@@ -264,6 +264,27 @@ func (c *Client) Conversations(ctx context.Context, dir string) ([]*core.Task, m
 	return tasks, titles, nil
 }
 
+// Archived tells which sessions are archived. A server that does not know the
+// filter sends them all.
+func (c *Client) Archived(ctx context.Context) (map[string]bool, error) {
+	sessions, err := c.ListSessions(ctx, map[string]string{"archived": "true", "slim": "true"})
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, s := range sessions {
+		if s.Archived {
+			out[s.ID] = true
+		}
+	}
+	return out, nil
+}
+
+// Archive hides a session in the list of --resume, or shows it again.
+func (c *Client) Archive(ctx context.Context, id string, on bool) error {
+	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]any{"archived": on}, nil)
+}
+
 // RecentConversationTasks calls visit with the tasks of dir's conversations,
 // newest first and a page at a time, until visit returns false.
 func (c *Client) RecentConversationTasks(ctx context.Context, dir string, visit func([]*core.Task) bool) error {
