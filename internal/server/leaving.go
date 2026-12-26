@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"path/filepath"
-	"slices"
 	"sync"
 	"time"
 
@@ -15,9 +14,7 @@ import (
 
 // watched are the conversations of which look must know who has them open.
 func (l *leaving) watched() []string {
-	ids := append(l.srv.shells.RunningScripts(), l.srv.executor.monitored()...)
-	slices.Sort(ids)
-	return slices.Compact(ids)
+	return l.srv.executor.monitored(l.srv.shells.RunningScripts())
 }
 
 // leaving ends the workflow scripts (PRD-081) and the monitors of a conversation

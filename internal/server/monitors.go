@@ -18,10 +18,12 @@ import (
 // monitorTurn starts what a conversation's turn may start and ends what may
 // not run any more. It returns used, extended by the monitors that wait for a
 // skill.
-func (e *Executor) monitorTurn(ctx context.Context, task *core.Task, session *core.Session, workdir string, list []hooks.Monitor, used func(string)) func(string) {
-	e.endMonitors(session.ID, func(key string) bool {
-		return slices.ContainsFunc(list, func(m hooks.Monitor) bool { return m.Key() == key })
-	})
+func (e *Executor) monitorTurn(ctx context.Context, task *core.Task, session *core.Session, workdir string, list []*hooks.Monitor, used func(string)) func(string) {
+	keep := map[string]bool{}
+	for _, m := range list {
+		keep[m.Key()] = true
+	}
+	e.endMonitors(session.ID, keep)
 	if len(list) == 0 || task.Metadata[InteractiveKey] != "true" {
 		return used
 	}
@@ -39,7 +41,7 @@ func (e *Executor) monitorTurn(ctx context.Context, task *core.Task, session *co
 // startMonitors starts those of the skill ("" for the conversation's own) that
 // this conversation has not started yet. One that ended by itself, or that the
 // person stopped, stays so.
-func (e *Executor) startMonitors(ctx context.Context, task *core.Task, session *core.Session, workdir string, list []hooks.Monitor, skill string) {
+func (e *Executor) startMonitors(ctx context.Context, task *core.Task, session *core.Session, workdir string, list []*hooks.Monitor, skill string) {
 	var env map[string]string
 	if flag := taskFlag(task); flag != nil {
 		env = flag.Env
@@ -75,13 +77,13 @@ func (e *Executor) startMonitors(ctx context.Context, task *core.Task, session *
 	}
 }
 
-// endMonitors ends a conversation's monitors, but for those that keep wants
-// (nil: none), and waits for their end.
-func (e *Executor) endMonitors(session string, keep func(key string) bool) {
+// endMonitors ends a conversation's monitors, but for those with a key in keep,
+// and waits for their end.
+func (e *Executor) endMonitors(session string, keep map[string]bool) {
 	e.monitorsMu.Lock()
 	defer e.monitorsMu.Unlock()
 	for key, id := range e.monitors[session] {
-		if keep == nil || !keep(key) {
+		if !keep[key] {
 			e.srv.shells.EndMonitor(id)
 			delete(e.monitors[session], key)
 		}
@@ -91,12 +93,14 @@ func (e *Executor) endMonitors(session string, keep func(key string) bool) {
 	}
 }
 
-// monitored are the conversations that have monitors.
-func (e *Executor) monitored() (ids []string) {
+// monitored adds the conversations that have monitors to ids.
+func (e *Executor) monitored(ids []string) []string {
 	e.monitorsMu.Lock()
 	defer e.monitorsMu.Unlock()
 	for id := range e.monitors {
-		ids = append(ids, id)
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
 	}
 	return ids
 }

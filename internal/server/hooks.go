@@ -51,7 +51,7 @@ func settingSources(task *core.Task) []string {
 // known are the skills the run has. Their hooks begin when the returned
 // function is told that one is used. The monitors are the plugins' that the
 // same rules let run.
-func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.Session, workdir string, depth int, known []skills.Skill) (_ runtime.HookRunner, use func(skill string), monitors []hooks.Monitor, _ error) {
+func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.Session, workdir string, depth int, known []skills.Skill) (_ runtime.HookRunner, use func(skill string), monitors []*hooks.Monitor, _ error) {
 	require := task.Metadata[RequireHooksKey] == "true"
 	x := e.srv.ext
 	switch {

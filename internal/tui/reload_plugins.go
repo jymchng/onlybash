@@ -107,8 +107,8 @@ func (m *model) applyPluginsElsewhere(msg pluginsReloadedMsg) tea.Cmd {
 	if before == nil || len(lines) == 0 {
 		return nil // the first look, or another setting
 	}
-	for _, p := range msg.list {
-		if before[p.ID] != now[p.ID] {
+	for i := range msg.list {
+		if p := &msg.list[i]; before[p.ID] != now[p.ID] {
 			lines = append(lines, pluginProblems(p)...)
 		}
 	}
@@ -125,13 +125,13 @@ func pluginChanges(before, now map[string]seenPlugin, list []config.PluginStatus
 	if len(lines) == 0 && before != nil {
 		lines = append(lines, "Nothing changed.")
 	}
-	for _, p := range list {
-		lines = append(lines, pluginProblems(p)...)
+	for i := range list {
+		lines = append(lines, pluginProblems(&list[i])...)
 	}
 	return strings.TrimSpace(strings.Join(append([]string{fmt.Sprintf("Reloaded: %s, %d on. Changes count from the next prompt.", plural(len(now), "plugin", "plugins"), on)}, lines...), "\n"))
 }
 
-func pluginProblems(p config.PluginStatus) (lines []string) {
+func pluginProblems(p *config.PluginStatus) (lines []string) {
 	for _, x := range p.Problems {
 		lines = append(lines, "⚠ "+plugins.Clean(p.ID)+": "+x)
 	}

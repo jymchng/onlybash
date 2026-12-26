@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 )
 
@@ -66,8 +65,13 @@ func (l *loader) monitors(raw json.RawMessage) {
 		l.problem("%s: want a list of monitors: %v", where, err)
 		return
 	}
+	names := map[string]bool{}
 	for i, x := range list {
-		var m struct{ Name, Command, Description, When string }
+		var m struct {
+			_ [0]func() // no code to compare two
+
+			Name, Command, Description, When string
+		}
 		d := json.NewDecoder(bytes.NewReader(x))
 		d.DisallowUnknownFields()
 		err, why := d.Decode(&m), ""
@@ -85,13 +89,14 @@ func (l *loader) monitors(raw json.RawMessage) {
 			why = "when is \"always\" or \"" + onSkill + "SKILL\", not \"" + m.When + "\""
 		case leftoverRE.MatchString(m.Command):
 			why = "its command names an option; a shell would read the value as code"
-		case slices.ContainsFunc(l.p.Monitors, func(o Monitor) bool { return o.Name == m.Name }):
+		case names[m.Name]:
 			why = "the name is there twice"
 		}
 		if why != "" {
 			l.problem("%s: monitor %d %q is not started: %s", where, i+1, m.Name, why)
 			continue
 		}
+		names[m.Name] = true
 		if !waits {
 			skill = ""
 		} else {

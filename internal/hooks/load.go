@@ -103,7 +103,7 @@ type Set struct {
 	// Problems are mistakes outside a single hook.
 	Problems []string `json:"problems,omitempty"`
 	// Monitors are the plugins' that may run here (monitors.go).
-	Monitors []Monitor `json:"-"`
+	Monitors []*Monitor `json:"-"`
 
 	dir string // the settings folder
 	// For AddFiles: the switches, the setting sources and the http limits.
