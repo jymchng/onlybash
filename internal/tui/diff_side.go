@@ -428,7 +428,7 @@ func (m *model) beside(left string) string {
 		if strings.Contains(l, "\x1b[?7l") {
 			b.WriteString(column) // its width is not sure: termtext.NoWrap
 		}
-		b.WriteString(edge + termtext.NoWrap(rows[i].text))
+		b.WriteString(edge + termtext.NoWrap(termtext.Filter(rows[i].text)))
 	}
 	return b.String()
 }

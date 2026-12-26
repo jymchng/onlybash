@@ -360,3 +360,15 @@ func TestDiffBesideKeybindings(t *testing.T) {
 	sideHas(t, m, "alt+d", "✕", "Changes since this conversation began")
 	sideHas(t, sideStep(m, tea.KeyMsg{Type: tea.KeyCtrlY}), "ctrl+y", "Uncommitted changes")
 }
+
+// Whatever a row is made of, the last filter is before the screen, as it is
+// for the conversation.
+func TestDiffBesideIsFiltered(t *testing.T) {
+	start, _ := sideRig(t)
+	put(t, "main.go", "one\ntwo\n")
+	m := sideDiff(start(160))
+	m.side.d.err = "a\x1b]52;c;eA==\x07b\x1b[2Jc" // what git says on stderr
+	if v := m.View(); strings.Contains(v, "\x1b]52") || strings.Contains(v, "\x1b[2J") || !strings.Contains(stripANSI(v), "abc") {
+		t.Errorf("%q", v)
+	}
+}
