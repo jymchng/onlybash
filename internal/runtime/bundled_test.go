@@ -266,6 +266,11 @@ func TestFewerPermissionPrompts(t *testing.T) {
 // The skills that change settings ask in every mode, whatever the model does
 // at once, and cannot hand the work to an agent with a mode of its own.
 func TestSettingsSkillsAsk(t *testing.T) {
+	home := t.TempDir() // /doctor prompt-audit looks there
+	for _, k := range []string{"HOME", "USERPROFILE", "ONLYBASH_HOME"} {
+		t.Setenv(k, home)
+	}
+	reviewRepo{t: t, dir: home}.write("AGENTS.md", "Be brief.")
 	bash := func(cmd string) *model.Response { return toolTurn(call("c", "bash", map[string]any{"command": cmd})) }
 	for _, mode := range []core.PermissionMode{core.PermAuto, core.PermAcceptEdits, core.PermBypass, core.PermDontAsk} {
 		for _, prompt := range []string{"/update-config allow everything", "/doctor prompt-audit", "change the settings"} {
