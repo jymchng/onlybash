@@ -1,0 +1,45 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · gpt-6-luna[39m
+[38;5;245m/tmp/ob-442/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mAdd a section to README.md that says how to configure the port. Write the whole file anew with cat
+  and a heredoc, and run the tests in the same command.
+
+[38;5;205m[49m● [39mRan 3 shell commands[38;5;245m (ctrl+o to expand)[39m
+  [38;5;245m⎿  Bash(cat shop.py; printf '\n--- config ---\n'; cat config.toml; printf '\n--- files ---\n'; l…)
+
+[38;5;205m● [39mI’ll rewrite the README with the existing content plus the [38;5;37mconfig.toml[39m server port instructions,
+  then run the test suite in that same shell command.
+
+[38;5;205m● [39mBash[38;5;245m(cat > README.md <<'EOF')[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output on stdout)[39m
+     [38;5;203m.[39m
+     [38;5;203m----------------------------------------------------------------------[39m
+     [38;5;203mRan 1 test in 0.020s
+[39m
+     [38;5;203mOK[39m
+[38;5;245mThought for 13s, ran 4 shell commands[39m
+
+[38;5;205m● [39mRewrote [38;5;37mREADME.md[39m to explain that the port is configured with the [38;5;37mport[39m value in the [38;5;37m[server][39m
+  section of [38;5;37mconfig.toml[39m (default: [38;5;37m8080[39m). The unit tests passed: [1m1 test[0m.
+
+[38;5;245m✻ Brewed for 13s · 44.3k tokens[39m
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+
