@@ -319,8 +319,7 @@ type model struct {
 	statusRequests int               // answers of the model, for the status line
 	background     chan bool         // the terminal's answers: a light background
 	notify         *notifier         // terminal notifications (PRD-072)
-	aside          *asides           // suggested prompt and recap (aside.go)
-	limits         *limits           // the wait for a rate limit to end (limit_wait.go)
+	aside          *asides           // suggested prompt, recap (aside.go) and rate limits
 	outChars       int               // model output this turn, for the working line's ↓ tokens
 	keymap         map[string]string // keybindings.json (keyFile.keys)
 	chordKey       string            // the first key of a chord bound there
@@ -459,7 +458,6 @@ func (m *model) setUp(o *Options) {
 	m.plain = plain
 	m.turn = -1
 	m.aside = &asides{recapped: -1}
-	m.limits = &limits{}
 	m.reconnectRow = -1
 	m.agentNames = map[string]string{}
 	m.stopRequested = map[string]bool{}
@@ -1440,7 +1438,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, m.lookAtLimit(msg.w, time.Now())
 
 	case turnStartedMsg:
-		m.taskID, m.limits.task = msg.taskID, msg.taskID
+		m.taskID, m.aside.limits.task = msg.taskID, msg.taskID
 		if m.startedAs = m.startSource; m.startedAs == "" {
 			m.startedAs = "startup"
 		}
@@ -1743,7 +1741,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		mainTarget := msg.target == "" || msg.target == m.sessionID
 		if mainTarget {
 			m.opts.Model, m.provider = msg.model, msg.provider
-			m.limits.wait = nil // another model may answer now
+			m.aside.limits.wait = nil // another model may answer now
 			if msg.target == "" {
 				m.modelFrom = "" // chosen for the conversation to come
 			}
@@ -2018,7 +2016,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if len(msg.entries) > 0 {
 				m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, msg.entries, flowWidth))
 			}
-			m.rewound, m.limits.wait = msg.target, nil
+			m.rewound, m.aside.limits.wait = msg.target, nil
 			if strings.HasSuffix(msg.command, " both") {
 				m.restoredIn = msg.target.session
 			}
@@ -2364,7 +2362,7 @@ func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", 
 // may open the pictures it names, and it carries those pasted into it and the
 // files it mentions.
 func (m *model) submitTyped(text string) tea.Cmd {
-	m.limits.runs = 0
+	m.aside.limits.runs = 0
 	return m.submitWith(text, m.namedFiles(text), strings.Join(m.fileMentions(text), "\n"), m.picturesIn(text))
 }
 

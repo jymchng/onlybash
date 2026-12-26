@@ -38,13 +38,13 @@ func (r *notifyRig) shows(text string) bool { return strings.Contains(stripANSI(
 
 // look lets the clock stand at the end of the limit plus after.
 func (r *notifyRig) look(after time.Duration) tea.Cmd {
-	w := r.m.limits.wait
+	w := r.m.aside.limits.wait
 	return r.m.lookAtLimit(w, w.ends.Add(after))
 }
 
 func TestGoesOnWhenTheLimitEnds(t *testing.T) {
 	r := limited(t, 2*time.Hour)
-	at := r.m.opts.clock(r.m.limits.wait.ends)
+	at := r.m.opts.clock(r.m.aside.limits.wait.ends)
 	for _, width := range []int{100, 60} {
 		r.m.width = width
 		if !r.shows("Rate limit reached · it ends "+at) || !r.shows("Continuing automatically at "+at+" · esc to cancel") {
@@ -54,7 +54,7 @@ func TestGoesOnWhenTheLimitEnds(t *testing.T) {
 	if r.shows("quota exhausted") {
 		t.Error("also told to come back by hand")
 	}
-	r.m.limits.wait.seen = r.m.limits.wait.ends.Add(-limitLook)
+	r.m.aside.limits.wait.seen = r.m.aside.limits.wait.ends.Add(-limitLook)
 	if r.look(-time.Second); r.m.running {
 		t.Fatal("too early")
 	}
@@ -80,11 +80,11 @@ func TestGoesOnWhenTheLimitEnds(t *testing.T) {
 	}
 	// Three times without a word from the person, then no more.
 	for i := range limitRepeats {
-		if r.limit("tsk_x", time.Hour); (r.m.limits.wait != nil) != (i < limitRepeats-1) {
-			t.Fatalf("wait %d: %v", i+2, r.m.limits.wait)
+		if r.limit("tsk_x", time.Hour); (r.m.aside.limits.wait != nil) != (i < limitRepeats-1) {
+			t.Fatalf("wait %d: %v", i+2, r.m.aside.limits.wait)
 		}
-		if r.m.limits.wait != nil {
-			r.m.limits.wait.seen = r.m.limits.wait.ends
+		if r.m.aside.limits.wait != nil {
+			r.m.aside.limits.wait.seen = r.m.aside.limits.wait.ends
 			r.look(limitSpare)
 		}
 	}
@@ -93,7 +93,7 @@ func TestGoesOnWhenTheLimitEnds(t *testing.T) {
 	}
 	r.m.startTurn()
 	r.m.submitTyped("go on")
-	if r.limit("tsk_y", time.Hour); r.m.limits.wait == nil {
+	if r.limit("tsk_y", time.Hour); r.m.aside.limits.wait == nil {
 		t.Error("the person's message did not start the count anew")
 	}
 }
@@ -114,7 +114,7 @@ func TestAfterALongSleepEnterGoesOn(t *testing.T) {
 	}
 	r = limited(t, 2*time.Hour)
 	r.look(-time.Hour) // awake again before the end
-	r.m.limits.wait.seen = r.m.limits.wait.ends
+	r.m.aside.limits.wait.seen = r.m.aside.limits.wait.ends
 	if r.look(limitSpare); !r.m.running {
 		t.Fatal("asked although the sleep was over before the end")
 	}
@@ -137,7 +137,7 @@ func TestWhatEndsTheWaitForALimit(t *testing.T) {
 		},
 	} {
 		r := limited(t, time.Hour)
-		w := r.m.limits.wait
+		w := r.m.aside.limits.wait
 		end(r)
 		if r.shows("Continuing automatically") {
 			t.Errorf("%s: still waiting:\n%s", name, stripANSI(r.m.View()))
@@ -151,7 +151,7 @@ func TestWhatEndsTheWaitForALimit(t *testing.T) {
 				t.Error("the cancel is not said")
 			}
 			r.m.startTurn()
-			if r.limit("tsk_2", time.Hour); r.m.limits.wait != nil {
+			if r.limit("tsk_2", time.Hour); r.m.aside.limits.wait != nil {
 				t.Error("waits again for the end that was cancelled")
 			}
 		}
@@ -159,17 +159,17 @@ func TestWhatEndsTheWaitForALimit(t *testing.T) {
 }
 
 func TestNoWaitForALimit(t *testing.T) {
-	if r := limited(t, 25*time.Hour); r.m.limits.wait != nil {
+	if r := limited(t, 25*time.Hour); r.m.aside.limits.wait != nil {
 		t.Error("waits longer than a day")
 	}
-	if r := limited(t, -time.Minute); r.m.limits.wait != nil {
+	if r := limited(t, -time.Minute); r.m.aside.limits.wait != nil {
 		t.Error("waits for what is over")
 	}
 	r := newNotifyRig(t, focusHere)
 	off := false
 	r.m.opts.Screen = &config.Settings{AutoContinueAtUsageLimit: &off}
 	r.m.startTurn()
-	if r.limit("tsk_1", time.Hour); r.m.limits.wait != nil {
+	if r.limit("tsk_1", time.Hour); r.m.aside.limits.wait != nil {
 		t.Error("waits although it is turned off")
 	}
 	// Without a time, and for a turn that another window sent.
@@ -177,13 +177,13 @@ func TestNoWaitForALimit(t *testing.T) {
 	r.m.startTurn()
 	r.update(turnStartedMsg{taskID: "tsk_1"})
 	r.m.handleEvent(&core.Event{Type: "task.failed", Data: map[string]any{"error": "HTTP 429"}})
-	if r.m.limits.wait != nil {
+	if r.m.aside.limits.wait != nil {
 		t.Error("guessed a time")
 	}
 	r.m.startTurn()
 	r.m.taskID = "tsk_2"
 	r.m.handleEvent(&core.Event{Type: "task.failed", Data: map[string]any{"error": "HTTP 429", "retry_at": time.Now().Add(time.Hour).Format(time.RFC3339)}})
-	if r.m.limits.wait != nil {
+	if r.m.aside.limits.wait != nil {
 		t.Error("two windows would go on")
 	}
 }
@@ -196,7 +196,7 @@ func TestGoalGoesOnAfterTheLimit(t *testing.T) {
 	if !r.m.goal.paused {
 		t.Fatal("the goal goes on during the wait")
 	}
-	r.m.limits.wait.seen = r.m.limits.wait.ends
+	r.m.aside.limits.wait.seen = r.m.aside.limits.wait.ends
 	if r.look(limitSpare); r.m.goal.paused || !r.m.running {
 		t.Error("the goal does not go on")
 	}
