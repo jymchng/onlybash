@@ -19,6 +19,10 @@ import (
 // not run any more. It returns used, extended by the monitors that wait for a
 // skill.
 func (e *Executor) monitorTurn(ctx context.Context, task *core.Task, session *core.Session, workdir string, list []*hooks.Monitor, used func(string)) func(string) {
+	typed := task.Metadata[InteractiveKey] == "true" && !daemonTurn(task)
+	if typed {
+		e.srv.leaving.back(session.ID, task.CreatedAt)
+	}
 	keep := map[string]bool{}
 	for _, m := range list {
 		keep[m.Key()] = true
@@ -27,7 +31,7 @@ func (e *Executor) monitorTurn(ctx context.Context, task *core.Task, session *co
 	if len(list) == 0 || task.Metadata[InteractiveKey] != "true" {
 		return used
 	}
-	if !daemonTurn(task) { // somebody is there
+	if typed { // somebody is there
 		e.startMonitors(ctx, task, session, workdir, list, "")
 	}
 	return func(skill string) {
