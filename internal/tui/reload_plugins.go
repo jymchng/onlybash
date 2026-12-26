@@ -17,6 +17,20 @@ type seenPlugin struct {
 	version, hash, options string
 }
 
+// seenPlugins are the plugins as they were read last, and the stamp of their
+// files from just before that.
+type seenPlugins struct {
+	stamp string
+	byID  map[string]seenPlugin
+}
+
+func (s *seenPlugins) plugins() map[string]seenPlugin {
+	if s == nil {
+		return nil
+	}
+	return s.byID
+}
+
 func seePlugins(list []config.PluginStatus) map[string]seenPlugin {
 	out := map[string]seenPlugin{}
 	for _, p := range list {
@@ -53,7 +67,10 @@ func (m *model) pluginsElsewhere() tea.Cmd {
 	if m.opts.SafeMode || m.opts.Bare {
 		return nil
 	}
-	dir, was := projectDir(&m.opts), m.pluginStamp
+	dir, was := projectDir(&m.opts), ""
+	if m.pluginsSeen != nil {
+		was = m.pluginsSeen.stamp
+	}
 	return func() tea.Msg {
 		stamp := config.PluginStamp(dir)
 		if stamp == was {
@@ -65,7 +82,6 @@ func (m *model) pluginsElsewhere() tea.Cmd {
 }
 
 func (m *model) applyPluginsReloaded(msg pluginsReloadedMsg) tea.Cmd {
-	m.pluginStamp = msg.stamp
 	if msg.elsewhere {
 		return m.applyPluginsElsewhere(msg)
 	}
@@ -74,18 +90,19 @@ func (m *model) applyPluginsReloaded(msg pluginsReloadedMsg) tea.Cmd {
 		return nil
 	}
 	now := seePlugins(msg.list)
-	m.sessionReply("/reload-plugins", pluginChanges(m.pluginsSeen, now, msg.list), false)
-	m.pluginsSeen = now
+	m.sessionReply("/reload-plugins", pluginChanges(m.pluginsSeen.plugins(), now, msg.list), false)
+	m.pluginsSeen = &seenPlugins{msg.stamp, now}
 	return tea.Batch(m.loadSkills(false), m.loadMCP(false, false))
 }
 
 func (m *model) applyPluginsElsewhere(msg pluginsReloadedMsg) tea.Cmd {
 	if msg.err != nil {
+		m.pluginsSeen = &seenPlugins{msg.stamp, m.pluginsSeen.plugins()} // said once
 		m.hookNote("The plugins could not be read. " + m.errText(msg.err, "/reload-plugins"))
 		return nil
 	}
-	before, now := m.pluginsSeen, seePlugins(msg.list)
-	m.pluginsSeen = now
+	before, now := m.pluginsSeen.plugins(), seePlugins(msg.list)
+	m.pluginsSeen = &seenPlugins{msg.stamp, now}
 	lines, _ := pluginDiff(before, now)
 	if before == nil || len(lines) == 0 {
 		return nil // the first look, or another setting

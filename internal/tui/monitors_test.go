@@ -81,6 +81,12 @@ func TestPluginInstalledElsewhere(t *testing.T) {
 	if got := prompt(); !strings.Contains(got, "demo@local switched off") {
 		t.Errorf("after it was switched off: %q", got)
 	}
+	if err := os.WriteFile(filepath.Join(config.PluginStore().Root, "installed.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if first, second := prompt(), prompt(); !strings.Contains(first, "could not be read") || second != "" {
+		t.Errorf("an unreadable list: %q, then %q", first, second)
+	}
 	m.opts.SafeMode = true
 	if m.pluginsElsewhere() != nil {
 		t.Error("it looks in safe mode, which uses none")
