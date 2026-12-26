@@ -83,5 +83,5 @@ func (m *model) animationVisible() bool {
 	if e := m.viewedEntry(); e != nil {
 		return e.live()
 	}
-	return m.running
+	return m.running || m.compacting
 }

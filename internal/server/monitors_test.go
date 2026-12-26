@@ -273,3 +273,36 @@ func TestProgramsOfPlugins(t *testing.T) {
 		t.Errorf("a repository that nobody trusts: %s", got)
 	}
 }
+
+// Who left and came back is there: the old goodbye, and the time when nobody
+// was seen, end nothing that a new turn started. A goodbye after it does.
+func TestComingBackKeepsMonitors(t *testing.T) {
+	r := newMonitorRig(t, nil, nil)
+	l, sid := r.srv.leaving, r.turn("")
+	_ = l.close() // the test looks itself
+	leave := func() {
+		if _, err := r.srv.executor.SessionHook(context.Background(), sid, api.SessionHookRequest{Event: hooks.SessionEnd, Kind: "exit"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l.look([]string{sid}, time.Now().Add(-2*leavingGone)) // nobody seen, long ago
+	leave()
+	if r.running(sid) != 0 {
+		t.Fatal("runs after the end")
+	}
+	r.turn(sid)
+	now := time.Now()
+	l.look([]string{sid}, now)
+	if r.running(sid) != 1 {
+		t.Fatal("ended by a goodbye from before the turn")
+	}
+	l.look([]string{sid}, now.Add(leavingGone/2))
+	if r.running(sid) != 1 {
+		t.Error("ended before the terminal was gone for long")
+	}
+	l.left(sid) // as when the hooks still wait for a turn
+	l.look([]string{sid}, time.Now())
+	if r.running(sid) != 0 {
+		t.Error("runs on after the terminal said goodbye")
+	}
+}

@@ -18,6 +18,8 @@ const maxConversationDepth = 16
 // the task being run in sessionID (nil for a session-level call such as
 // compaction). Model requests send this id, so everything under one
 // conversation shares it, also a turn sent to a teammate from the agents hub.
+//
+//go:noinline
 func conversationID(ctx context.Context, st store.Store, sessionID string, task *core.Task) string {
 	id, _ := conversationPath(ctx, st, sessionID, task)
 	return id

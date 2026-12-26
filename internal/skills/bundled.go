@@ -1,6 +1,9 @@
 package skills
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // ScopeBundled is a skill that comes with OnlyBash. The runtime builds its
 // prompt (review.go and bundled.go in internal/runtime), so there is no file to read. Only a
@@ -20,7 +23,22 @@ const (
 	Loop           = "loop"
 	StatusLine     = "statusline"
 	Doctor         = "doctor"
+	Ship           = "ship"
+	Steward        = "steward"
 )
+
+// WatchPrompt begins the prompt of a check-in of a watch, which only the
+// daemon sends; the pull request follows.
+const WatchPrompt = "/" + Steward + " --tend "
+
+// Ships reports whether the prompt is /ship or /steward.
+func Ships(prompt string) bool {
+	word, _ := CutCommand(prompt)
+	return word == "/"+Ship || word == "/"+Steward
+}
+
+// shipSkill is Claude Code's name of /ship in skillOverrides.
+const shipSkill = "ship-local"
 
 const (
 	reviewTarget = "[pr|branch|commit|range|path]"
@@ -39,6 +57,8 @@ var bundled = []Skill{
 	{Name: Loop, Description: "Repeat a Prompt While This Conversation Is Open", ArgumentHint: "[interval] [prompt]"},
 	{Name: StatusLine, Description: "Write a Status Line in Your Own Words", ArgumentHint: "[what to show]"},
 	{Name: Doctor, Description: "Check the Installation and Offer to Repair It", ArgumentHint: "[fix|prompt-audit [path]]"},
+	{Name: Ship, Description: "Open a Pull Request, Review It and Watch It Until You Merge", ArgumentHint: "[low|medium|high|xhigh|max] [pr] [+bot] | stop | terms"},
+	{Name: Steward, Description: "Watch This Branch's Pull Request Until You Merge", ArgumentHint: "[pr] [+bot] | stop | terms"},
 }
 
 // WithBundled adds the bundled skills to found. A skill of the person's own
@@ -46,12 +66,15 @@ var bundled = []Skill{
 // alias /review then still runs the bundled review. overrides are the
 // settings' skillOverrides; switching code-review off covers the alias.
 func WithBundled(found []Skill, overrides map[string]string) []Skill {
+	// As in Claude Code, a repository's skill steward is what a watch follows
+	// there, not another command.
+	found = slices.DeleteFunc(slices.Clone(found), func(s Skill) bool { return s.Name == Steward && s.Scope == ScopeProject })
 	for _, s := range bundled {
 		if _, own := Find(found, s.Name); own {
 			continue
 		}
 		s.Scope, s.UserInvocable = ScopeBundled, true
-		if overrides[s.Name] == ModeOff || s.Name == Review && overrides[CodeReview] == ModeOff {
+		if overrides[s.Name] == ModeOff || s.Name == Review && overrides[CodeReview] == ModeOff || s.Name == Ship && overrides[shipSkill] == ModeOff {
 			s.Mode = ModeOff
 		}
 		found = append(found, s)

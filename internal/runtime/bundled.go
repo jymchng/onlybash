@@ -66,6 +66,8 @@ func (e *EngineImpl) bundledPrompt(ctx context.Context, cfg *Config, dir, name, 
 		cfg.useSkill(skills.Skill{Name: name, DisallowedTools: []string{"Agent", "spawn_session", "send_message", "reminder"}})
 	}
 	switch name {
+	case skills.Ship, skills.Steward:
+		return e.shipPrompt(ctx, cfg, dir, name, line)
 	case skills.Run:
 		return runText + wish("What to do in it", line) + "Answer with how you started it, what you did and what you saw.\n", "", nil
 	case skills.Verify:

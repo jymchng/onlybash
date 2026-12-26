@@ -50,6 +50,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `ONLYBASH_DISABLE_MOUSE` | `CLAUDE_CODE_DISABLE_MOUSE` | `1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll |
 | `ONLYBASH_DISABLE_MOUSE_CLICKS` | `CLAUDE_CODE_DISABLE_MOUSE_CLICKS` | `1` takes only the mouse wheel: no clicks and no selecting |
+| `ONLYBASH_DISABLE_SHIP` | `CLAUDE_CODE_DISABLE_SHIP` | set to 1 to turn off /ship and /steward; a watch that runs ends |
 | `ONLYBASH_DISABLE_CRON` | `CLAUDE_CODE_DISABLE_CRON` | set to 1 to turn off /loop and the tool reminder; reminders that are set do not come |
 | `ONLYBASH_DISABLE_GOAL_FLOW` | (OnlyBash's own) | set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable) |
 | `ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS` | (OnlyBash's own) | goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts |
@@ -324,7 +325,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_REPLAYED_THINKING_PROBE` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_RESPONSE_COMPRESSION` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_SHELL_HEAD_START` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
-| `CLAUDE_CODE_DISABLE_SHIP` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_SHIP` | ✅ `ONLYBASH_DISABLE_SHIP`: set to 1 to turn off /ship and /steward; a watch that runs ends |
 | `CLAUDE_CODE_DISABLE_STREAM_DAMAGE_CHECK` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_STRUCTURED_OUTPUTS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_SUBSTITUTION_RM_PROMPT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -593,4 +594,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-90 of Claude Code's 420 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+91 of Claude Code's 420 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

@@ -244,7 +244,7 @@ type model struct {
 	openTool    string
 	heldNotices []string
 	lastPlan    string          // the agent's latest plan (exit_plan_mode), for /plan
-	askCalls    map[string]bool // ask_user_question and exit_plan_mode call ids (no tool row: the dialog and its answer show instead)
+	askCalls    map[string]bool // call ids of ask_user_question, exit_plan_mode and todo_write (no tool row: the dialog and its answer, or the list, show instead)
 	provider    string          // the agent's provider, as /model shows it
 	queued      []string
 	// Consecutive tool calls fold into groups (tool_groups.go); ctrl+o
@@ -2597,8 +2597,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 				m.fgShell = callID // ctrl+b can move it to the background
 			}
 		}
-		if name == "ask_user_question" || name == "exit_plan_mode" {
-			// No tool row: the dialog and its answered block stand for it.
+		if name == "ask_user_question" || name == "exit_plan_mode" || name == "todo_write" {
+			// No tool row: the dialog and its answered block, or the list, stand for it.
 			if m.askCalls == nil {
 				m.askCalls = map[string]bool{}
 			}
@@ -2940,6 +2940,9 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		m.sessTools[a.Name]++
 	}
 	summary := TurnSummary(m.toolActs)
+	if m.groupSaysAll() {
+		summary = ""
+	}
 	if done, total := m.todoCounts(); total > 0 {
 		if summary != "" {
 			summary += " · "
@@ -3337,7 +3340,7 @@ func (m *model) liveView() string {
 	} else if m.hooksOf != "" {
 		tip = "Running the " + m.hooksOf + " hooks…"
 	}
-	if tip == m.tip && turnedOff(m.opts.screen().SpinnerTipsEnabled) {
+	if tip == m.tip && (m.compacting || turnedOff(m.opts.screen().SpinnerTipsEnabled)) {
 		tip = ""
 	}
 	if m.plain {

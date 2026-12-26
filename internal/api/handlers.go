@@ -63,10 +63,12 @@ func errNotFound(what string) *apiError {
 	return &apiError{Status: http.StatusNotFound, Code: "not_found", Message: what + " not found"}
 }
 
+//go:noinline
 func errConflict(msg string) *apiError {
 	return &apiError{Status: http.StatusConflict, Code: "conflict", Message: msg}
 }
 
+//go:noinline
 func errUnprocessable(msg string) *apiError {
 	return &apiError{Status: http.StatusUnprocessableEntity, Code: "unprocessable", Message: msg}
 }

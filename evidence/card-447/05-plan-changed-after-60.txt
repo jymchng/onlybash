@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-2049-geb6c4ae8
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  gpt-6-luna
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo…
+
+❯ Make a plan for a command ledger top N: the N largest
+  entries. Show it to me for approval.
+
+● Ran 2 shell commands (ctrl+o to expand)
+  ⎿  Bash(cat -n ledger/cli.py && cat -n ledger/model.py &…)
+
+● User rejected OnlyBash's plan
+
+❯ I pressed the wrong key. Show me the plan again.
+
+● Answered OnlyBash's plan:
+  ⎿  Leave the README alone, and N is 5 when I leave it out
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✢ Brewing… (15s)
+  ⎿  Tip: Press esc to interrupt the current turn
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ plan mode on · esc to interrupt · ← for agents
+

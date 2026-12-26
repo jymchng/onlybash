@@ -1,0 +1,40 @@
+❯ Do add the rename-category command, as described.
+
+● Ran 3 shell commands · 1 failed (ctrl+o to expand)
+  ⎿  Bash(cat ledger/store.py)
+
+✻ Compacting conversation…
+
+✻ Conversation compacted · 7.1k → 2.7k tokens
+
+● Bash(git status --short && git diff --stat && git diff --check && python3 -m unittest -v)
+  ⎿   M README.md
+      M ledger/cli.py
+      M ledger/store.py
+      M tests/test_ledger.py
+     ?? ledger/__pycache__/
+     ?? ledger/budget.py
+     ?? tests/__pycache__/
+      README.md            |  5 ++++
+      ledger/cli.py        | 80 ++++++++++++++++++++++++++++++++++++++++++++++++++--
+      ledger/store.py      |  6 ++++
+      tests/test_ledger.py | 51 ++++++++++++++++++++++++++++++++-
+      4 files changed, 139 insertions(+), 3 deletions(-)
+     test_add_and_total (tests.test_ledger.LedgerTest.test_add_and_total) ... ok
+     test_amounts (tests.test_ledger.LedgerTest.test_amounts) ... ok
+     … +9 lines
+Thought for 1m 2s, ran 4 shell commands · 1 failed
+
+● Implemented ledger rename-category OLD NEW with --merge support. Without --merge, it refuses when
+  NEW is already used; when merging, entries and budgets are combined without silently overwriting
+  an existing destination budget.
+
+  Added rename tests and a README example. All 6 tests pass, and git diff --check passes. Untracked
+  Python cache directories remain in the workspace.
+
+✻ Marinating for 1m 2s · 69.5k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · Context left until auto-compact: 3% · ← for agents
+

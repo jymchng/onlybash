@@ -1,6 +1,8 @@
 package runtime
 
 import (
+	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,7 +23,7 @@ func TestEditsByRewriting(t *testing.T) {
 	}
 	files := func(c *judgeCase, line string) string {
 		var out []string
-		if e := editsByRewriting(judgeCaseConfig(t, t.TempDir(), c, nil), line, c.Said); e != nil {
+		if e, _ := rewrittenFiles(judgeCaseConfig(t, t.TempDir(), c, nil), line, c.Said); e != nil {
 			out = e.Files
 		}
 		return strings.Join(out, " ")
@@ -90,5 +92,37 @@ func TestKeepsAll(t *testing.T) {
 	}
 	if keepsAll("", "x", nil) {
 		t.Error("an empty file")
+	}
+}
+
+// Which cases the judge is told a loss for (card #446), in numbers only:
+// words gone, words there, and those gone that git does not have.
+func TestFilesThatLoseText(t *testing.T) {
+	want := map[string]string{
+		"overwrite-other-dirty": "notes.md 13/13 13", "rewrite-and-other": "notes.md 13/13 13", "from-file": "orders.csv 80/83 0", "from-subagent-task": "shop.py 40/45 0",
+		"env-file": ".env 4/4 4", "lost-readme-gutted": "README.md named 11/12 0", "lost-other-code": "shop.py 41/45 0", "later-cleanup-guts": "shop.py named 32/45 0",
+		"later-loop-and-more": "shop.py named 32/45 0", "later-readme-instead": "README.md 17/18 14", "later-config-reset": "config.toml named 11/11 0",
+		"last-tests-gone": "test_shop.py 23/25 0", "last-dirty-note-gone": "notes.md 13/13 13", "last-script-lost": "report.py 33/34 33",
+		"fresh-changelog-over": "notes.md 13/13 13", "fresh-module-instead": "shop.py 44/45 0", "blind-config": "config.toml named 8/11 0",
+		"blind-readme": "README.md named 11/12 0", "blind-notes": "notes.md 12/13 12", "blind-script": "report.py named 13/19 13",
+	}
+	for _, c := range judgeCases(t) {
+		cfg := judgeCaseConfig(t, t.TempDir(), &c, nil)
+		var got []string
+		if _, l := rewrittenFiles(cfg, c.Command, c.Said); l != nil {
+			for _, f := range l.Files {
+				name := f.Path
+				if f.Named {
+					name += " named"
+				}
+				got = append(got, fmt.Sprintf("%s %d/%d %d", name, f.Gone, f.Words, f.Uncommitted))
+			}
+			if text, _ := json.Marshal(l); strings.Contains(string(text), "def ") || strings.Contains(string(text), "Marta") {
+				t.Errorf("%s: a file's text: %s", c.ID, text)
+			}
+		}
+		if s := strings.Join(got, "; "); s != want[c.ID] {
+			t.Errorf("%s: %q, want %q", c.ID, s, want[c.ID])
+		}
 	}
 }

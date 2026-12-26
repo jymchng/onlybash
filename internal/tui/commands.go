@@ -236,7 +236,11 @@ func (m *model) compactCommand(args string) tea.Cmd {
 	m.compacting = true
 	c, sessionID := m.opts.Client, m.sessionID
 	m.commandStart = time.Now()
-	m.history = append(m.history, m.styles.dim.Render("✻ Compacting conversation…")+"\n")
+	if m.opts.ScreenReader != "" {
+		m.history = append(m.history, "✻ Compacting conversation…\n")
+	}
+	// The working line shows how long it takes: it can be a minute.
+	m.started, m.verb, m.outChars, m.retry = m.commandStart, "Compacting conversation", 0, nil
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()

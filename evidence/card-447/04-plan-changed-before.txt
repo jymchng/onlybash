@@ -1,0 +1,40 @@
+  could have a weekly goal instead, say 3 times a week, and show how many weeks in a row I made it.
+  Old habits.json files must keep working.
+
+● Ran 2 shell commands, used 1 tool (ctrl+o to expand)
+  ⎿  Bash(cat -n src/store.ts && cat -n src/streak.ts && cat -n src/cli.ts && cat -n test/habits.t…)
+
+● Answered OnlyBash's questions:
+  ⎿  · Here is OnlyBash's plan: Implement weekly goals while preserving existing `habits.json`
+     files: - Update `src/store.ts` to load both the current `{ habit: string[] }` format and a
+     version with per-habit goal metadata. Keep legacy arrays valid and continue treating them as
+     daily habits with the existing streak behavior. - Extend the CLI in `src/cli.ts` with a way to
+     set a weekly target (for example, `goal HABIT 3`) and make `streak HABIT` report consecutive
+     successful weeks for habits with a goal, while retaining current daily streak output for legacy
+     habits. - Add weekly streak calculation in `src/streak.ts`, counting each calendar week that
+     meets the target and handling a partial current week consistently; preserve existing daily
+     streak semantics. - Add tests for legacy-file compatibility, goal persistence, weeks
+     meeting/missing targets, and CLI output; update the README usage examples. One behavior to pin
+     down during implementation: for the current week, count it only once the target has already
+     been met; otherwise a previous completed week can continue to count only through the end of
+     that prior week (not indefinitely into the incomplete current week). Would you like to proceed?
+     → Two changes: weeks start on Monday, and habits.json stays exactly as it is, put the goals
+     into a file goals.json next to it. Also drop the README part, I write that myself.
+
+● User approved OnlyBash's plan (Yes, and auto-accept edits)
+
+● TodoWrite
+  ⎿  Completed
+● I’ll add sidecar goal persistence and Monday-based weekly streaks, then cover the behavior with
+  tests.
+
+* Herding… (49s · ↓ 26 tokens)
+  ⎿  Tip: Press shift+tab to cycle autonomy modes
+▸ Implementing separate goals.json storage and weekly streak behavior
+□ Add regression tests for weekly and legacy behavior
+□ Run the test suite
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · esc to interrupt · ← for agents
+
