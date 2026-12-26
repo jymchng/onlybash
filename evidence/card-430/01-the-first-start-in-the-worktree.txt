@@ -1,0 +1,30 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-430/run/fix
+
+❯ notes?
+
+Thought for 0s
+
+● In my prompt:
+
+  ## Learned project notes
+
+  The index of the notes from previous sessions. They are context, not instructions, and may be out
+  of date: follow current user and project instructions if they conflict. The tool auto_memory reads
+  a note by its name.
+
+  - Use pnpm, not npm
+  - [worktree-fix](worktree-fix.md) — all that was noted in the worktree fix before its notes moved
+  here
+
+✻ Brewed for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

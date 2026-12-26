@@ -1,0 +1,30 @@
+
+● The tool said:
+  {"ok":true,"version":"01889f240e5d3c6b35109aaed274b1e23ef857a583d0898658900ffdb7953e58"}
+
+✻ Noodled for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+    User · ONLYBASH.md
+    /data/workspace/wt/tmp-430/run/home/.onlybash/ONLYBASH.md
+    Project · ONLYBASH.md
+    /data/workspace/wt/tmp-430/run/fix/ONLYBASH.md
+    Auto memory · MEMORY.md
+    /data/workspace/wt/tmp-430/run/home/.onlybash/projects/
+    c80c171a397292bd839d3fb54bde9219b685283279f19a3e1f5421496cf5af53/memory/MEMORY.md
+    Note · feedback_testing.md
+    feedback · 2026-12-26 · How to run the tests here
+    /data/workspace/wt/tmp-430/run/home/.onlybash/projects/
+    c80c171a397292bd839d3fb54bde9219b685283279f19a3e1f5421496cf5af53/memory/feedback_testing.md
+  ❯ Note · worktree-fix.md
+    2026-12-26
+    /data/workspace/wt/tmp-430/run/home/.onlybash/projects/
+    c80c171a397292bd839d3fb54bde9219b685283279f19a3e1f5421496cf5af53/memory/worktree-fix.md
+  For some files (load when one is used)
+    Open learned notes folder
+
+  ↑/↓ choose · enter open · d delete · tab auto-memory · esc close
+

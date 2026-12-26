@@ -1,0 +1,30 @@
+Thought for 0s, used 1 tool
+
+● The tool said:
+  {"ok":true,"version":"01889f240e5d3c6b35109aaed274b1e23ef857a583d0898658900ffdb7953e58"}
+
+✻ Noodled for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       ses_my3objm3c49bbca49f61ab71
+  Session kind:     interactive
+  cwd:              /data/workspace/wt/tmp-430/run/fix
+  Server:           http://127.0.0.1:38693
+  Control socket:   uds:/tmp/onlybash-socks-1000/ses_my3objm3c49bbca49f61ab71.sock
+  Login:            not signed in (optional) · /login
+  Agent:            agt_my3obideac69cb5a8166704d
+  Model:            standin-1
+  Effort:           auto (the provider's default)
+  Mode:             autonomous
+  Output style:     default
+  MCP servers:      none · /mcp
+  Skills:           0 · /skills
+  Setting sources:  User settings
+  Auto memory:      The index of auto memory, MEMORY.md, is too long: 222 lines and 2.3 KB, and
+                    only the first 200 lines or 25 KB are read at the start. Shorten it in /
+                    memory, or ask the agent to.
+
+  ←/→ to switch · esc to close
+
