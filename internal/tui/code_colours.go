@@ -14,11 +14,17 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // codeOff is the setting syntaxHighlightingDisabled.
 var codeOff atomic.Bool
+
+func syntaxOff(o *Options) bool {
+	off := o.screen().SyntaxHighlightingDisabled
+	return off != nil && *off
+}
 
 // codeLang is a language. Its lists have a space around each word.
 type codeLang struct {
@@ -325,7 +331,7 @@ type diffCode struct {
 func (f *diffFile) scan() {
 	f.code = nil
 	lang := codeLangOf(path.Ext(f.path))
-	if lang == 0 || lang == codeDiff {
+	if lang == 0 || lang == codeDiff || envvar.Falsy(envvar.SyntaxHighlight) {
 		return
 	}
 	f.code = &diffCode{lang: lang, starts: make([]byte, len(f.lines))}

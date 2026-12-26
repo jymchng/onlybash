@@ -311,14 +311,14 @@ func (m *model) advanceViewGoal(tasks []replayTask) tea.Cmd {
 		return nil
 	}
 	g.checking = true
-	sid, cond, me, acked := g.session, g.cond, m.clientID, g.acked
+	sid, cond, ask, me, acked := g.session, g.cond, g.asked(), m.clientID, g.acked
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		if !stillOurs(ctx, c, sid, me, cond, acked) {
 			return goalCheckedMsg{goal: g, cleared: true}
 		}
-		res, err := c.CheckGoal(ctx, sid, cond)
+		res, err := c.CheckGoal(ctx, sid, ask)
 		return goalCheckedMsg{goal: g, res: res, err: err}
 	}
 }
@@ -339,8 +339,7 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	}
 	g.tokens += msg.res.Tokens
 	if msg.res.Met {
-		m.goalViewNote(m.styles.green.Render("✔") + " Goal achieved " + m.styles.dim.Render(fmt.Sprintf("(%s · %s · %s tokens)",
-			shortDuration(time.Since(g.set).Round(time.Second)), plural(g.turns, "turn", "turns"), humanTokens(g.tokens))) + "\n\n")
+		m.goalViewNote(m.goalEnded(g, msg.res))
 		m.viewDrive = nil
 		return nil
 	}
