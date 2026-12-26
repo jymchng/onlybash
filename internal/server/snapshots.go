@@ -320,7 +320,7 @@ func (r *rewinder) Rewind(ctx context.Context, sessionID string, req api.RewindR
 		if req.DryRun {
 			return nil
 		}
-		return tr.Replace(entries[:at])
+		return runtime.CutTranscript(tr, at)
 	}
 	if req.Scope == api.RewindConversation {
 		return out, cut()
