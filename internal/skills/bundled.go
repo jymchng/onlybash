@@ -56,7 +56,7 @@ var bundled = []Skill{
 	{Name: UpdateConfig, Description: "Change the Settings in Your Own Words", ArgumentHint: "[request]"},
 	{Name: Loop, Description: "Repeat a Prompt While This Conversation Is Open", ArgumentHint: "[interval] [prompt]"},
 	{Name: StatusLine, Description: "Write a Status Line in Your Own Words", ArgumentHint: "[what to show]"},
-	{Name: Doctor, Description: "Check the Installation and Offer to Repair It", ArgumentHint: "[fix]"},
+	{Name: Doctor, Description: "Check the Installation and Offer to Repair It", ArgumentHint: "[fix|prompt-audit [path]]"},
 	{Name: Ship, Description: "Open a Pull Request, Review It and Watch It Until You Merge", ArgumentHint: "[low|medium|high|xhigh|max] [pr] [+bot] | stop | terms"},
 	{Name: Steward, Description: "Watch This Branch's Pull Request Until You Merge", ArgumentHint: "[pr] [+bot] | stop | terms"},
 }

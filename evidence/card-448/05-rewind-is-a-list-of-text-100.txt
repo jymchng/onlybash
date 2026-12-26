@@ -1,0 +1,30 @@
+  Line 66 of a long answer.
+  Line 67 of a long answer.
+  Line 68 of a long answer.
+  Line 69 of a long answer.
+  Line 70 of a long answer.
+  Line 71 of a long answer.
+  Line 72 of a long answer.
+  Line 73 of a long answer.
+  Line 74 of a long answer.
+  Line 75 of a long answer.
+  Line 76 of a long answer.
+  Line 77 of a long answer.
+  Line 78 of a long answer.
+  Line 79 of a long answer.
+
+✻ Marinating for 0s · 3.0k tokens
+
+❯ /rewind
+  ⎿  Choose a prompt with /rewind <n>: go back to before it, with or without the files, or have the
+     messages from it on, or before it, summarized:
+      1. hello
+      2. slow please
+      3. queued one
+      4. queued two
+      5. long
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

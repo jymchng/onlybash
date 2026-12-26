@@ -31,6 +31,7 @@ background work. `/reload-skills` refetches skills. `/doctor` runs
 `onlybash doctor` and prints its report under the command, without a model. `/doctor fix`
 has the agent go through what it found: it shows each change and asks about it, one question
 for one change. Sign-ins, keys and restarts it leaves to you.
+`/doctor prompt-audit` looks for [stale or contradicting instructions](skills-and-mcp.md#doctor-prompt-audit).
 `/import` lists what you set up for Codex, Gemini CLI or Cursor, to mark with Space and
 [bring over](skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor) with Enter.
 `/changelog` (also `/release-notes`) lists the releases

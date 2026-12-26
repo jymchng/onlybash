@@ -83,6 +83,10 @@ func (e *EngineImpl) bundledPrompt(ctx context.Context, cfg *Config, dir, name, 
 	case skills.StatusLine:
 		return statusLinePrompt(line), "", nil
 	case skills.Doctor:
+		if word, path, _ := strings.Cut(line, " "); word == "prompt-audit" {
+			prompt, err = auditPrompt(cfg, dir, strings.TrimSpace(path))
+			return prompt, "", err
+		}
 		return doctorPrompt(line), "", nil
 	}
 	return e.reviewPrompt(ctx, cfg, dir, name, line)
