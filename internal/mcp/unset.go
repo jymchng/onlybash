@@ -13,9 +13,7 @@ var varRE = lazyregexp.New(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
 // heldBackRE are the logins that no remote server gets by naming them: those
 // of this program and its model providers, of a cloud provider, of a proxy
 // and of npm. API_KEY or GITHUB_TOKEN is the user's to give.
-var heldBackRE = lazyregexp.New(`(?i)^((ANTHROPIC|CLAUDE_CODE|ONLYBASH)_(\w+_)?(KEY|TOKEN|SECRET|PASSWORD|HEADERS)` +
-	`|((AZURE_)?OPENAI|OPENCODE|COMMANDCODE|GEMINI|GOOGLE|XAI|MISTRAL|DEEPSEEK|GROQ|OPENROUTER|TOGETHER|FIREWORKS|CEREBRAS|MOONSHOT|VLLM)_API_KEY` +
-	`|AWS_(BEARER_TOKEN_BEDROCK|ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)|(HTTPS?|ALL)_PROXY|NPM_TOKEN)$`)
+var heldBackRE = lazyregexp.New(`(?i)^((ANTHROPIC|CLAUDE_CODE|ONLYBASH)_(\w+_)?(KEY|TOKEN|SECRET|PASSWORD|HEADERS)|((AZURE_)?OPENAI|OPENCODE|COMMANDCODE|GEMINI|GOOGLE|XAI|MISTRAL|DEEPSEEK|GROQ|OPENROUTER|TOGETHER|FIREWORKS|CEREBRAS|MOONSHOT|VLLM)_API_KEY|AWS_(BEARER_TOKEN_BEDROCK|ACCESS_KEY_ID|SECRET_ACCESS_KEY|SESSION_TOKEN)|(HTTPS?|ALL)_PROXY|NPM_TOKEN)$`)
 
 // HeldBack reports whether the variable reads as empty in the address and the
 // headers of a remote server, set or not, as in Claude Code. A provider's
