@@ -63,6 +63,10 @@ type bgSheet struct {
 	single  bool   // opened straight on the only shell's page
 	output  *client.Shell
 	err     string // why the page or the list is not up to date
+	copies  []bgOther
+	other   *bgOther // whose page or question is open
+	ask     bool     // the question
+	yes     bool     // its marked answer
 }
 
 // shellPollEvery is how often running shells are polled.
@@ -269,9 +273,9 @@ func (m *model) openBackground() tea.Cmd {
 			return m.openRuns(running[0].ID)
 		}
 		m.bg.detail, m.bg.single = running[0].ID, true
-		return tea.Batch(m.loadShellDetail(running[0].ID), m.scheduleShellPoll())
+		return tea.Batch(m.loadShellDetail(running[0].ID), m.scheduleShellPoll(), m.loadOthers())
 	}
-	return m.scheduleShellPoll()
+	return tea.Batch(m.scheduleShellPoll(), m.loadOthers())
 }
 
 // loadShellDetail fetches the open shell page. Once the page holds output
@@ -342,10 +346,11 @@ func (m *model) killShell(id string) tea.Cmd {
 	}
 }
 
-// bgRow is a row of the list; one with neither is "Earlier in this session".
+// bgRow is a row of the list; one with none of them is "Earlier in this session".
 type bgRow struct {
 	shell *client.Shell
 	agent *subagentEntry
+	other *bgOther
 }
 
 // bgRows is the list: what runs, the "Earlier" row and, when that is open,
@@ -372,6 +377,13 @@ func (m *model) bgRows() (rows []bgRow, running, ended int) {
 			earlier = append(earlier, bgRow{agent: a})
 		}
 	}
+	for _, o := range m.otherRows() {
+		if o.ended {
+			earlier = append(earlier, bgRow{other: &o})
+		} else {
+			rows = append(rows, bgRow{other: &o})
+		}
+	}
 	running, ended = len(rows), len(earlier)
 	rows = append(rows, bgRow{})
 	if m.bg != nil && m.bg.earlier {
@@ -387,6 +399,8 @@ func (m *model) openRow(r bgRow) tea.Cmd {
 	case r.agent != nil:
 		m.bg = nil
 		return m.viewAgent(*r.agent)
+	case r.other != nil:
+		return m.openOther(r.other)
 	case r.shell == nil:
 		m.bg.earlier = !m.bg.earlier
 		return nil
@@ -406,6 +420,9 @@ func bgRowText(r bgRow, now time.Time) (name, about string) {
 			about += " · " + shortDuration(now.Sub(a.Started))
 		}
 		return firstNonEmptyStr(a.Name, a.AgentID) + ": " + oneLine(a.Brief), "agent · " + about
+	}
+	if o := r.other; o != nil {
+		return oneLine(o.name), o.kind + " · " + o.about
 	}
 	s := r.shell
 	about = s.State
@@ -427,6 +444,9 @@ func bgRowText(r bgRow, now time.Time) (name, about string) {
 func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 	b := m.bg
 	key := msg.String()
+	if b.other != nil {
+		return m.otherKey(key)
+	}
 	if b.detail != "" {
 		switch key {
 		case "left":
@@ -477,6 +497,8 @@ func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 			return m.killShell(r.shell.ID)
 		case r.agent != nil && r.agent.live():
 			return m.stopAgent(*r.agent)
+		case r.other != nil && !r.other.ended:
+			b.other, b.ask, b.yes = r.other, true, false
 		}
 	case "esc", "ctrl+c":
 		m.bg = nil
@@ -496,6 +518,10 @@ func (m *model) renderBackgroundSheet(width int) string {
 	b, st := m.bg, m.styles
 	var out textBuilder
 	out.WriteString(st.dim.Render(strings.Repeat("─", max(1, width))) + "\n")
+	if b.other != nil {
+		m.renderOther(&out, width)
+		return out.String()
+	}
 	if b.detail != "" {
 		s := b.output
 		if s == nil {

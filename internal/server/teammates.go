@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -382,20 +381,7 @@ func (e *Executor) endTeam(ctx context.Context, lead string) {
 			}
 		}
 		e.asyncHooks.End(m.session)
-		tasks, err := api.SessionTaskTree(ctx, e.srv.Store, m.session)
-		if err != nil {
-			slog.Warn("end a teammate", "name", m.name, "err", err)
-		}
-		for _, t := range tasks {
-			if !t.State.Terminal() {
-				e.Cancel(t.ID)
-			}
-			for _, sh := range e.srv.shells.List(cmp.Or(t.SessionID, m.session)) {
-				if sh.State == runtime.ShellRunning {
-					e.srv.shells.Kill(sh.ID)
-				}
-			}
-		}
+		e.stopTree(ctx, m.session)
 	}
 }
 

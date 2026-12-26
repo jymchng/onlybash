@@ -66,7 +66,7 @@ func TestForkStaysHere(t *testing.T) {
 	if entries, _ := got["PUT /v1/sessions/ses_2/transcript"]["entries"].([]any); len(entries) != 2 {
 		t.Errorf("copied %v", entries)
 	}
-	if p := got["PATCH /v1/sessions/ses_2"]; p["background"] != true || p["permission_mode"] != "acceptEdits" {
+	if p := got["PATCH /v1/sessions/ses_2"]; p["background"] != true || p["permission_mode"] != "acceptEdits" || p["copy_of"] != "ses_1" {
 		t.Errorf("session %v", p)
 	}
 	task := got["POST /v1/agents/agt_1/tasks"]

@@ -928,6 +928,12 @@ func (c *Client) SetSessionBackground(ctx context.Context, id string, background
 	return c.do(ctx, "PATCH", "/v1/sessions/"+id, body, nil)
 }
 
+// MarkCopy says which session a background session is a copy of. A server
+// before it had the field refuses it.
+func (c *Client) MarkCopy(ctx context.Context, id, from string) error {
+	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]any{"background": true, "copy_of": from}, nil)
+}
+
 // SetPermissionMode changes a session's permission mode (auto, manual,
 // acceptEdits, plan, bypassPermissions), effective at its next tool call.
 func (c *Client) SetPermissionMode(ctx context.Context, id, mode string) error {

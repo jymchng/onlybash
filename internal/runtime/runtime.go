@@ -233,6 +233,9 @@ type Config struct {
 	Team *Team
 	// Messenger delivers send_message (nil: the tool is not offered).
 	Messenger Messenger
+	// StopAgent lets kill_shell stop a subagent that the run's conversation
+	// started, and returns what it is called.
+	StopAgent func(ctx context.Context, ref string) (string, error)
 	// Spawner starts and follows sessions for spawn_session and
 	// session_status (nil: neither tool is offered).
 	Spawner SessionSpawner
