@@ -330,7 +330,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Markdown in answers | partly | headings, lists, quotes, links, code and tables ([Elements](tui.md#elements)); code is coloured for the languages met most, not for all that Claude Code knows, and `Ctrl+O` shows the marks; `internal/tui/markdown.go`, `internal/tui/code_colours_test.go` |
 | `owner/repo#123` as a link, `FORCE_HYPERLINK` | same | in answers, on the host of the git remote ([Elements](tui.md#elements)); which terminals count as known is OnlyBash's own list; `internal/tui/issue_links_test.go` |
 | `syntaxHighlightingDisabled` | same | code blocks and `/diff` ([Screen settings](tui.md#screen-settings)), `Ctrl+T` in `/theme`; the lines shown under a finished edit are always dim |
-| `copyOnSelect` | missing | OnlyBash takes the mouse for the wheel and the lists, so dragging selects nothing (run); hold the terminal's key for it, mostly `Shift` |
+| `copyOnSelect` | same | `internal/tui/selection.go` |
 | `respondToBashCommands`, `showClearContextOnPlanAccept`, `idleCompaction`, `precomputeCompactionEnabled`, `bashEditDiffEnabled`, `maxProseWidth`, `footerLinksRegexes`, `spellcheck`, `externalEditorContext` | missing | named as without effect (`internal/config/claudecode.go`) |
 | `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
@@ -487,7 +487,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Ctrl+D` | partly | one press on an empty prompt leaves; Claude Code asks for a second one within 800 ms (run) |
 | `Ctrl+R` | partly | one match on one line, `Ctrl+R` for the next older; Claude Code's full screen has a list with a preview (run) |
 | `↑` | partly | takes back the last queued message; Claude Code takes back all of them, one on each line (run) |
-| the mouse | partly | the wheel, the rows of the agent panel and the diff panel; no selecting, no click into the prompt, on an option, on a cut result or on a path; `CLAUDE_CODE_DISABLE_MOUSE` has no counterpart (`internal/tui/agents_panel.go`, run) |
+| the mouse | partly | selecting and copying, the wheel, the rows of the agent panel and the diff panel, `ONLYBASH_DISABLE_MOUSE` and `…_CLICKS`; no selecting in the prompt line, no `Ctrl+Shift+C` (the terminal does not send it), no click into the prompt, on an option, on a cut result or on a path (`internal/tui/selection_test.go`, `internal/tui/agents_panel.go`) |
 | scrolling | partly | `PgUp` goes a screen less two lines, there half a screen; no `Ctrl+Home` and `Ctrl+End`, no row with the prompt above. What you send goes to the end (`internal/tui/question_typed_test.go`) |
 | title of the terminal | partly | only a name given with `/rename` or `--name`; no title made from the conversation and no sign of its state (`internal/tui/session_cmds.go`) |
 | `Ctrl+O`, `Ctrl+T`, `Alt+P`, `Alt+T`, `Shift+↑` and `Shift+↓`, `Ctrl+X Ctrl+E`, `Ctrl+_`, `Ctrl+Y`, `Alt+Y`, `Alt+D` | same | `internal/tui/prompt_keys_test.go` |

@@ -38,7 +38,7 @@ var flagSamples = map[string]string{
 	"skillOverrides": `{"deploy":"off"}`, "availableModels": `["small-*"]`, "fallbackModel": `["small-1"]`, "disableAllHooks": `true`,
 	"defaultSessionBudgetUsd": `2.5`, "outputStyle": `"Concise"`, "agent": `"reviewer"`,
 	"language": `"Welsh"`, "attribution": `{"commit":"Made-With: x"}`, "includeCoAuthoredBy": `false`, "claudeMdExcludes": `["**/CLAUDE.md"]`, "claudeMd": `"rule"`,
-	"companyAnnouncements": `["hello"]`, "respectGitignore": `false`, "copyFullResponse": `true`, "fileSuggestion": `{"type":"command","command":"ls"}`, "bashOutputMaxChars": `9000`,
+	"companyAnnouncements": `["hello"]`, "respectGitignore": `false`, "copyFullResponse": `true`, "copyOnSelect": `false`, "fileSuggestion": `{"type":"command","command":"ls"}`, "bashOutputMaxChars": `9000`,
 
 	"server": `"http://127.0.0.1:1"`, "apiToken": `"x"`, "env": `{"A_B":"c"}`, "providers": `{"p":{"api":"openai","baseUrl":"http://127.0.0.1:1"}}`,
 	"apiAddr": `"127.0.0.1:1"`, "dataDir": `"/tmp/d"`, "executor": `"docker"`, "sandboxImage": `"img"`,

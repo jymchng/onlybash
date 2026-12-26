@@ -181,7 +181,7 @@ func (m *model) agentViewLines() (lines []string, ok bool) {
 // viewTail is what follows the viewed conversation: the prompts it has not
 // read and the notes of commands run here.
 func (m *model) viewTail() string {
-	return m.renderAgentPending() + layoutText(m.viewNoteText(), m.contentWidth())
+	return m.renderAgentPending() + layoutText(m.viewNoteText(), m.flowCells())
 }
 
 // agentViewOrigin is the agent view's first line: where the conversation

@@ -120,7 +120,7 @@ func (m *model) transcriptLines() []string {
 	if !t.loaded {
 		return full.displayLines()
 	}
-	width := m.contentWidth()
+	width := m.flowCells()
 	if t.lines == nil || t.width != width || t.errs != m.errNext {
 		t.width, t.errs = width, m.errNext
 		t.lay(full)
