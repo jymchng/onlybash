@@ -21,7 +21,8 @@ type simpleCommand struct {
 	text   string // from its first word on, without wrappers
 	words  []shellWord
 	redirs []redirection
-	nested bool // inside a substitution
+	docs   []int // its here-documents, in commandReader.texts
+	nested bool  // inside a substitution
 	// prefixed is set when an assignment or a wrapper stood before the
 	// program; loaded when that can change what runs (LD_PRELOAD=, xargs).
 	prefixed, loaded bool
@@ -39,6 +40,7 @@ type shellWord struct {
 
 type redirection struct {
 	read, write bool
+	adds        bool // >>
 	target      shellWord
 }
 
@@ -48,6 +50,9 @@ const maxNesting = 50
 type commandReader struct {
 	s    string
 	cmds []simpleCommand
+	// texts are the here-documents that reach their command as they stand,
+	// with a quoted delimiter; nil for others.
+	texts []*string
 	// odd is set where shells differ or this reader may be wrong. It does
 	// not matter to a refusal, but such a line is not approved for what is
 	// read here.
@@ -120,6 +125,7 @@ func oddVariable(s string) bool {
 type hereDoc struct {
 	end          string
 	tabs, quoted bool
+	text         int // in commandReader.texts
 }
 
 // list reads commands from i up to the closing character of a substitution
@@ -153,14 +159,16 @@ func (r *commandReader) list(i int, closing byte, depth int) int {
 				break // ((x << 2))
 			}
 			r.odd = r.odd || w.open || parens > 0
-			docs = append(docs, hereDoc{end: w.text, tabs: op == "<<-", quoted: w.quoted})
+			docs = append(docs, hereDoc{end: w.text, tabs: op == "<<-", quoted: w.quoted, text: len(r.texts)})
+			cmd.docs = append(cmd.docs, len(r.texts))
+			r.texts = append(r.texts, nil)
 		case "<<<":
 		case "<&", ">&":
 			if strings.Trim(w.text, "0123456789-") != "" { // not a descriptor
 				cmd.redirs = append(cmd.redirs, redirection{write: op == ">&", read: op == "<&", target: w})
 			}
 		default:
-			cmd.redirs = append(cmd.redirs, redirection{read: op[0] == '<', write: strings.Contains(op, ">"), target: w})
+			cmd.redirs = append(cmd.redirs, redirection{read: op[0] == '<', write: strings.Contains(op, ">"), adds: strings.Contains(op, ">>"), target: w})
 		}
 		redir = ""
 	}
@@ -329,6 +337,10 @@ func (r *commandReader) bodies(i int, docs []hereDoc, depth int) int {
 				end = at
 				break
 			}
+		}
+		if d.quoted && !d.tabs {
+			text := r.s[start:end]
+			r.texts[d.text] = &text
 		}
 		if !d.quoted && depth < maxNesting {
 			// A line that ends in \ hides the delimiter after it.
