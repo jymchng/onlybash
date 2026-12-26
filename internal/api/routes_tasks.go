@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -57,8 +58,12 @@ func (s *Server) SetPersonCheck(fn func(*http.Request) string) { s.notAPerson = 
 // personal refuses the keys of --settings that only a person can give, when
 // the request comes from somewhere else. Everything else that starts a run
 // (a schedule, a tool of the agent, another computer) has no way to send
-// settings: it gets those of the conversation it belongs to, or none.
-func (s *Server) personal(r *http.Request, meta map[string]string) error {
+// settings: it gets those of the conversation it belongs to, or none. It
+// refuses /ship and /steward too, when a command of an agent sends them.
+func (s *Server) personal(r *http.Request, prompt string, meta map[string]string) error {
+	if skills.Ships(prompt) && s.notAPerson != nil && s.notAPerson(r) == FromCommand {
+		return errUnprocessable("Nothing started. /ship and /steward start only from a line that a person types, and " + FromCommand)
+	}
 	keys := config.PersonalKeys(meta["settings"])
 	if len(keys) == 0 || s.notAPerson == nil {
 		return nil
@@ -89,11 +94,10 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errBadRequest("input is required"))
 		return
 	}
-	if err := s.personal(r, in.Metadata); err != nil {
+	if err := s.personal(r, in.Input, in.Metadata); err != nil {
 		respondError(w, r, err)
 		return
 	}
-
 	execution := agent.Execution
 	if in.Execution != nil {
 		m, ok := core.ParsePermissionMode(string(in.Execution.PermissionMode))

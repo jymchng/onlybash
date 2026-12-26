@@ -152,6 +152,7 @@ func scratchpad(transcript string) string {
 	return dir
 }
 
+//go:noinline
 func isSubagent(cfg *Config) bool { return cfg.Task != nil && cfg.Task.ParentTaskID != "" }
 
 //go:noinline
@@ -465,6 +466,7 @@ func hookText(ws *Workspace, s string) string {
 	return short + "\n[cut]"
 }
 
+//go:noinline
 func truncateRunes(s string, n int) string {
 	if len(s) <= n {
 		return s

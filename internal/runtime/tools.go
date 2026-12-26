@@ -120,6 +120,7 @@ type toolResult struct {
 	hosts []string
 }
 
+//go:noinline
 func newResult() toolResult { return toolResult{Data: map[string]any{}} }
 
 // errorResult is the result of a call that failed or was refused. Not inlined:
@@ -354,7 +355,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		e.registerTeam(r, cfg, ws)
 	}
 	if cfg.Remind != nil {
-		r.register(reminderTool(cfg))
+		r.register(e.reminderTool(cfg, ws))
 	}
 	if cfg.AutoMemory != nil {
 		r.register(e.autoMemoryTool(cfg))

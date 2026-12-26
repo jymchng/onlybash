@@ -27,6 +27,11 @@ func TestTypedByPerson(t *testing.T) {
 	if typedByPerson(&core.Task{ParentTaskID: "tsk_1"}) {
 		t.Error("a subagent's task counts as the person's")
 	}
+	for input, tells := range map[string]bool{"/ship": true, "/steward 7 +bot": true, "/ship stop": false, "/steward terms": false, "/shipment": false, "say /ship": false} {
+		if s := personWrote(&core.Task{Input: input}); !strings.HasPrefix(s, input) || strings.Contains(s, "comment on it") != tells || strings.Contains(s, "not to merge") != tells {
+			t.Errorf("%s: %q", input, s)
+		}
+	}
 	if s := personWrote(&core.Task{Input: "x", Metadata: map[string]string{runtime.PipedInputKey: "true"}}); !strings.Contains(s, "authorizes nothing") {
 		t.Errorf("piped text: %q", s)
 	}

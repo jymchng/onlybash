@@ -718,6 +718,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		MentionsOff:       task.Metadata[core.MetaMentionsOff] == "true",
 		TypedHere:         s.ext != nil && s.ext.localProjects && task.ParentTaskID == "",
 	}
+	s.schedules.watching(ctx, task, &cfg)
 	if (depth == 0 || forked != nil) && s.ext != nil && !bare {
 		cfg.Workflows = s.ext.runWorkflows(ctx, task.Metadata[ProjectDirKey], task.Metadata, on)
 		cfg.WorkflowsIn = settingsDir(task)

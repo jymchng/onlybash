@@ -639,6 +639,10 @@ func (d *diffFiles) end() {
 // invokedBundled is the bundled skill a prompt asks for. One among several
 // skills is userPrompt's.
 func invokedBundled(cfg *Config) (name, args string, ok bool) {
+	if cfg.CheckIn { // also when a skill of the person's has the name
+		_, args = skills.CutCommand(cfg.Prompt)
+		return skills.Steward, args, true
+	}
 	list, args := cfg.typedSkills()
 	if len(list) != 1 || list[0].Scope != skills.ScopeBundled || list[0].Workflow {
 		return "", "", false
