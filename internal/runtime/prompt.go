@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 	goruntime "runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -98,6 +99,10 @@ func BuildSystemPrompt(p PromptContext) string {
 	}
 	b.WriteString(promptCare)
 	b.WriteString(promptToolUse)
+	if slices.ContainsFunc(p.Tools, func(t model.ToolSchema) bool { return t.Name == "spawn_session" }) &&
+		slices.ContainsFunc(p.Tools, func(t model.ToolSchema) bool { return t.Name == "task" }) {
+		b.WriteString(promptSessions)
+	}
 	b.WriteString(promptTone)
 	if p.Style != nil && p.Style.Prompt != "" {
 		b.WriteString("\n## Output style\n" + styleText(p.Style))
