@@ -272,6 +272,9 @@ type Config struct {
 	Worktrees Worktrees
 	// Apart is set for a run in a worktree.
 	Apart *Apart
+	// OwnTree has the run make a worktree of its own (enter_worktree) before it
+	// edits files here, and is what the model is told about it.
+	OwnTree string
 	// WatchPaths takes the files a SessionStart hook wants FileChanged for.
 	WatchPaths func([]string)
 	// SetTitle names the session, as a SessionStart hook may.

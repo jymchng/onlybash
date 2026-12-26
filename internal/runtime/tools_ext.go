@@ -23,7 +23,6 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/errs"
-	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -45,7 +44,7 @@ type ExternalTool struct {
 	// Ambiguous marks a tool whose Schema.Name another tool also has, which
 	// is therefore not offered.
 	Ambiguous bool
-	// MaxResult is the tool's own limit for a result in the background, in
+	// MaxResult is the tool's own limit for a result in the conversation, in
 	// characters; 0 for the usual one.
 	MaxResult int
 	// Call runs the tool. text is the result for the model; isError marks
@@ -209,14 +208,14 @@ func (e *EngineImpl) externalTool(cfg *Config, ws *Workspace, x ExternalTool) to
 				}
 				return r
 			}
-			content, dropped := truncateOutput(mcp.CapOutput(c.text), e.toolOutputBudget(cfg), "content")
+			content := c.fitted(c.text)
 			res := newResult()
 			if c.isError {
 				res = errorResult("%s", content)
 			} else {
 				res.Data["content"] = content
 			}
-			res.Data["server"] = x.Server
+			res.Data["server"], res.fitted = x.Server, true
 			var shown []string
 			for _, data := range c.pictures[:min(len(c.pictures), maxSentImages)] {
 				ref, err := keepPicture(ws, data)
@@ -231,9 +230,6 @@ func (e *EngineImpl) externalTool(cfg *Config, ws *Workspace, x ExternalTool) to
 			}
 			if c.asker.said != "" {
 				res.Data["question"] = c.asker.said
-			}
-			if dropped > 0 {
-				res.Data["truncated_bytes"] = dropped
 			}
 			return res
 		},

@@ -1,0 +1,40 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-435/d1/proj[39m
+
+[38;5;245m  1 MCP server failed · /mcp[39m
+
+[38;5;205m[48;5;236m❯ [39mreport 300000 [49m
+
+[38;5;205m● [39mfiles - report (MCP)[38;5;245m(characters: 300000)[39m
+  [38;5;245m⎿ [39m [38;5;245mRow 000000 of the report[39m
+[38;5;245mThought for 0s, used 1 tool[39m
+
+[38;5;205m● [39mI was sent 32979 characters. The end of the report is not among them. No file is named.
+
+  They begin:
+
+  ```
+  tool result exceeded the output cap: {"content":"Row 000000 of the report\nRow 000001 of the
+  report\nRow 000002 of the report\nRow 000003 of the report\nRow 000004 of the report\nRow 000005
+  of the report\nRow 000006 of the report\
+  ```
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

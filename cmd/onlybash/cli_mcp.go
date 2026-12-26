@@ -50,7 +50,8 @@ Flags for add (before or after NAME; everything after COMMAND or -- belongs to t
 
 Values may use ${VAR} and ${VAR:-default}; they are expanded when the server starts.
 Project servers start only after "onlybash mcp approve NAME" (or enableAllProjectMcpServers),
-and need it again when the repository changes what they run.
+and need it again when the repository changes what they run. One written out in a project's
+agent file is called agent:AGENT:SERVER, and only "mcp approve" lets it start.
 
 Examples:
   onlybash mcp add files npx -y @modelcontextprotocol/server-filesystem .
@@ -103,7 +104,7 @@ func runMCP(args []string, stdout, stderr io.Writer) int {
 		}
 		// What is approved is printed, and nothing else gets approved.
 		shown, unpinned := "", ""
-		if entries, err := config.MCPEntries(wd); err == nil && args[0] == "approve" {
+		if entries, err := config.MCPList(wd); err == nil && args[0] == "approve" {
 			for _, e := range entries {
 				if e.Name == args[1] && e.Scope == mcp.ScopeProject {
 					cfg, _ := json.MarshalIndent(e.Shown(), "  ", "  ")
@@ -154,7 +155,7 @@ func runMCP(args []string, stdout, stderr io.Writer) int {
 }
 
 func mcpStatuses(wd string) ([]mcp.Status, error) {
-	entries, err := config.MCPEntries(wd)
+	entries, err := config.MCPList(wd)
 	if err != nil {
 		return nil, err
 	}
@@ -185,8 +186,10 @@ func mcpList(wd string, stdout, stderr io.Writer) int {
 	}
 	_ = tw.Flush()
 	for _, s := range st {
-		if note := mcp.UnsetNote(s.Unset); note != "" {
-			fmt.Fprintf(stdout, "Warning: %s: %s\n", s.Name, note)
+		for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack)} {
+			if note != "" {
+				fmt.Fprintf(stdout, "Warning: %s: %s\n", s.Name, note)
+			}
 		}
 	}
 	return exitOK
@@ -217,6 +220,8 @@ func describeState(s mcp.Status) string {
 		return "needs approval (onlybash mcp approve " + s.Name + ")"
 	case mcp.StateDisabled:
 		return "disabled"
+	case mcp.StateIdle:
+		return "approved, starts with its agent"
 	case mcp.StateBlocked:
 		return "✘ " + s.Error
 	}
@@ -227,7 +232,7 @@ func describeState(s mcp.Status) string {
 }
 
 func mcpGet(wd, name string, stdout, stderr io.Writer) int {
-	entries, err := config.MCPEntries(wd)
+	entries, err := config.MCPList(wd)
 	if err != nil {
 		fmt.Fprintln(stderr, "onlybash mcp:", err)
 		return exitError
@@ -242,7 +247,7 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 		for _, s := range st {
 			if s.Name == name {
 				fmt.Fprintf(stdout, "  Status: %s\n", describeState(s))
-				for _, note := range []string{mcp.UnpinnedNote(s.Unpinned), mcp.UnsetNote(s.Unset)} {
+				for _, note := range []string{mcp.UnpinnedNote(s.Unpinned), mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack)} {
 					if note != "" {
 						fmt.Fprintf(stdout, "  Warning: %s\n", note)
 					}

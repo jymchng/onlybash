@@ -47,7 +47,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash stop [ID]` | Stop a session's work, or the daemon with no id | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash respawn ID\|--all` | Restart a session, running or stopped, from its saved conversation; `--all`: every one that is working | [tui.md](tui.md#standalone-agent-hub) |
 | `onlybash kill ID` | Stop a session and keep its conversation | [OPERATIONS.md](OPERATIONS.md) |
-| `onlybash doctor` | Check the installation: version, settings files (each parsed), daemon, the provider in use (asks it for its models with your key, so a wrong key, address, proxy or certificate shows; credit and limits do not), variables of MCP servers that are not set; exits 1 when it finds issues | — |
+| `onlybash doctor` | Check the installation: version, settings files (each parsed), daemon, the provider in use (asks it for its models with your key, so a wrong key, address, proxy or certificate shows; credit and limits do not), variables of MCP servers that are not set or held back; exits 1 when it finds issues | — |
 | `onlybash rm ID\|NAME` | Take a finished background session off the `agents` list; the conversation is kept for `--resume`. A session still working is refused | — |
 | `onlybash logs [ID\|NAME]` | A session's recent conversation (by id or part of its name), or the daemon log with no session | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash update [--check] [--force]` | Install the latest release; `--force` also when you have it | [README](../README.md) |
@@ -324,9 +324,9 @@ note that nothing was run for it.
 | `/rewind n conversation` | Drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
 | `/rewind undo` | Bring back the files the last restore replaced, or the messages of the last summary |
-| `/resume [n\|id\|title]` (`/continue`) | Pick another conversation of this project, or switch to one; other text searches in what was said |
+| `/resume [n\|id\|title]` (`/continue`) | Pick another conversation of this project, or switch to one; other text searches in what was said; `Ctrl+E` in the list archives one |
 | `/branch [name]` | Copy the conversation to a new session and continue there; the original stays |
-| `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one |
+| `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one, and changes files in a worktree of its own |
 | `/subtask <task>` | Give a task to a [subagent that has this conversation](tui.md#fork-and-subtask); its answer comes back here |
 | `/output-style [style]` | List the [output styles](output-styles.md), or switch to one from the next message on; saved as `outputStyle` in the project's `settings.local.json`. Also with `-p` |
 | `/diff` | The changed files with their counts; `enter` opens one, `ctrl+x b` changes what they are compared with. See [The changes](tui.md#the-changes-diff) |
@@ -430,7 +430,7 @@ signal or a closed terminal. Files that git ignores, such as `.env`, do not coun
 
 `worktree.baseRef` in the [settings](configuration.md):
 
-| Value | `--worktree`, `enter_worktree` | Subagents and background sessions |
+| Value | `--worktree`, `enter_worktree` | Subagents, background sessions and copies of [`/fork`](tui.md#fork-and-subtask) |
 | --- | --- | --- |
 | not set | the remote's default branch | your current commit, so they see what you have not pushed |
 | `"fresh"` | the remote's default branch | the same |

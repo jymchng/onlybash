@@ -58,7 +58,7 @@ the same command again restores the rest. See "File snapshots" in
 [configuration.md](configuration.md#file-snapshots) for what is covered.
 `/resume` opens a picker of the project's other conversations; `/resume <n>`
 (1 is the newest), an ID or an exact title switches at once, and other text
-opens the picker with it as the search (see
+opens the picker with it as the search; `Ctrl+E` there archives one (see
 [Reopening a conversation](#reopening-a-conversation)). `/diff` lists the changed files, see [The changes](#the-changes-diff); `/init` asks for an AGENTS.md.
 `/permissions` opens Claude Code's permissions dialog: tabs Recently blocked,
 Allow, Ask, Deny and Workspace (←/→; it opens on Allow). Typing searches the
@@ -264,6 +264,32 @@ ran, used) with the latest call under it (`⎿  Bash(ls /nope)`). The row grows
 in place as calls arrive. The [transcript view](#transcript-view) (`ctrl+o`)
 shows every call with its output. A single call stays a normal row.
 
+**Answers are drawn as Markdown.** This is so while an answer streams, in a
+conversation you reopen, in an agent's view, for `/btw` and for the final
+answer of `/goal-max`:
+
+| In the answer | On the screen |
+| --- | --- |
+| `# Heading` | bold, the first level also underlined |
+| `**bold**`, `*italic*`, `~~struck~~`, `` `code` `` | drawn so, without the marks |
+| lists | `-` or the number; a long item goes on under its text |
+| `> quote`, `---` | a dim bar at the side; a line |
+| `[text](address)` | the text, then the address in brackets, so you see where it leads |
+| a code block | its lines indented by two, every character as written; a tab is drawn as spaces to the next fourth column; a line that is too long goes on in the next row |
+| a table | with a frame and aligned columns. Long cells wrap; where a column would be too narrow for its words, each row is a list of `Header: value` lines |
+
+A half-written table shows its finished rows, and its columns only get wider.
+A mark that opens `**bold**` or `` `code` `` is hidden before its end arrives.
+Bold and the like must end on the line they start on; HTML and formulas stay as
+they are, and code is not coloured by language. Escape sequences and control
+characters from the model are left out.
+
+The text itself does not change: `/copy`, `/export` and the
+[transcript view](#transcript-view) (`Ctrl+O`) give the Markdown as the model
+wrote it. With `NO_COLOR`, in a pipe and with `-p` the answer stays as
+written, and [screen reader mode](#screen-reader-mode) reads it as plain text.
+The drawing is in `internal/tui/markdown.go`.
+
 **Errors.** A failure starts a block at column 0 with a red `✗ ` and is
 wrapped with a two-space hanging indent. Short messages show whole; a long
 one (over 10 wrapped rows, as in Claude Code) is cut at 10 rows and ends in
@@ -368,7 +394,7 @@ descriptions, `t` sorts by tokens, `esc` closes and saves the changes to
 `skillOverrides` in `.onlybash/settings.local.json` (`⎿  Updated 1 skill in
 this project`, or `No changes`). `/mcp` lists the MCP
 servers (`✔ connected · N tools`, with `· on-demand` for such a server, `✘ failed: …`, `needs approval · /mcp approve
-NAME`); `/mcp approve|deny NAME` records the decision for a project server;
+NAME`, `approved · starts with its agent` for one of an [agent file](agents.md#servers-of-its-own)); `/mcp approve|deny NAME` records the decision for a project server;
 `/mcp reconnect|enable|disable NAME` (or `all`) acts on [any server](skills-and-mcp.md#reconnect-enable-disable). At
 start-up a dim line such as `1 MCP server failed · /mcp` points at servers that
 need attention, and `2 project hooks need approval · /hooks` at hooks waiting
@@ -615,7 +641,8 @@ These have Claude Code's names and may stand in any settings file. They count fr
 
 `Ctrl+O` shows the conversation in full: each command and its whole output, the
 arguments of other tools, what the model thought where the provider sends it, and
-for each answer the time and the model. It is read from the stored conversation
+for each answer the time and the model. Answers are shown as the model wrote them,
+with their Markdown marks. It is read from the stored conversation
 and follows a turn that runs. Your draft and the place in the conversation stay.
 
 | Key | |
@@ -1061,9 +1088,29 @@ conversation's last one, so the provider's prompt cache covers it. Its cost
 counts here, and a `defaultSessionBudgetUsd` ends it too. A rule that denies
 `Agent(fork)` refuses it.
 
-Both work in the project folder itself, beside you, not in a worktree. A copy
-that waits for its first prompt keeps the model and the permission mode;
+A copy that waits for its first prompt keeps the model and the permission mode;
 `--add-dir` and other flags of this start are only sent with a prompt.
+
+**Where they work.** A subtask works in the project folder itself, beside you. A
+copy starts there too, but makes a [worktree](reference.md#worktrees) of its own
+before it changes files, so that two conversations do not change the same ones:
+the agent is told to call `enter_worktree`, and until then an edit is refused in the
+folder, and so is a command that plainly writes a file there (`echo x > a.txt`,
+`sed -i`, `rm`). What a program such as `make` writes is not seen: this stops
+mistakes, and is no sandbox. The worktree starts from your current commit unless
+`worktree.baseRef` says otherwise: what you have not committed is not in it.
+
+| Here | The copy | The reply adds |
+| --- | --- | --- |
+| a git repository | makes its worktree when it is to change files | |
+| the conversation went into a worktree with `enter_worktree` | starts in the folder it came from, stays out of yours, and is told your branch | `It runs in the origin tree, FOLDER.` |
+| you started in a linked worktree (`--worktree`, `git worktree add`) | starts in the main checkout | the same |
+| one of a bare repository, which has no main checkout | edits the worktree you are in | `It edits this checkout.` |
+| `"worktree": {"bgIsolation": "none"}` in the settings | edits the files you have open | `It edits this checkout.` |
+| no git repository, or one without a commit | edits the files you have open; with a `WorktreeCreate` [hook](configuration.md#hooks) it makes a worktree | |
+
+The copy's worktree stays until you or the agent remove it, and with work in it only
+[after a question](reference.md#worktrees).
 `/branch` copies the conversation and takes you into the copy.
 
 ### `/tasks`
@@ -1301,6 +1348,8 @@ How Claude Code's screen looked when this one was made is in
 ### Reopening a conversation
 
 Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or starts the search. Typing finds a conversation by its title, ID or newest prompt at once, and then by any prompt or answer in it: matches from the messages are added below as the server reads them, newest conversation first, each with the line that matched. Typing again starts over, Esc stops a running search and otherwise closes the picker. The phrase must be in one line; tool output is not searched, nor what a compaction replaced by its summary. The picker shows conversations started in this folder and says so. The client restores the server transcript and sends the next turn to the same agent and session. The daemon keeps its list of conversations across restarts. A shared `onlybash server` does so only with PostgreSQL.
+
+**Archiving.** In the picker, `Ctrl+E` archives the highlighted conversation and `Ctrl+S` shows or hides the archived ones, marked `archived`; `Ctrl+E` on one of those brings it back. An archived conversation is not listed, `/resume <n>` does not count it and `--continue` skips it, until you bring it back or send it a message. Nothing is deleted: its ID and its exact title still open it, and work that goes on in it goes on. [`cleanupPeriodDays`](configuration.md) deletes it for its age like any other.
 
 A resumed conversation keeps its permission mode, as in Claude Code, unless `--permission-mode` or `--dangerously-skip-permissions` names another:
 

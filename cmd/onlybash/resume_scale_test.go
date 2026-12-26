@@ -289,6 +289,20 @@ func TestResumeReadsOneFolder(t *testing.T) {
 		t.Errorf("--continue read %d tasks and %d sessions, want one page of 20 tasks", tasks, sessions)
 	}
 
+	// It skips an archived one until a message brings it back (card #432).
+	if err := c.Archive(ctx, "ses_187", true); err != nil {
+		t.Fatal(err)
+	}
+	if s, _, _, err = selectConversation(ctx, c, ws, true, false, nil, io.Discard); err != nil || s.ID == "ses_187" {
+		t.Fatalf("--continue took the archived %v (%v)", s, err)
+	}
+	if s, _, _, err = selectConversation(ctx, c, ws, false, false, []string{"ses_187"}, io.Discard); err != nil || !s.Archived {
+		t.Fatalf("--resume ID of an archived one: %v (%v)", s, err)
+	}
+	if err := c.Archive(ctx, "ses_187", false); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := c.RenameSession(ctx, "ses_7", "The oldest one"); err != nil {
 		t.Fatal(err)
 	}

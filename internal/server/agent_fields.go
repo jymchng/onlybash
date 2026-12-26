@@ -23,15 +23,16 @@ import (
 // follow-up turns too, not for the agents it starts. agent_skills is only for
 // the first turn: their text is then in the conversation.
 const (
-	agentTurnsKey  = "agent_max_turns"
-	agentMemoryKey = "agent_memory" // user, project or local
-	agentOmitKey   = "omit_instructions"
-	agentColorKey  = "color"
-	agentHooksKey  = "agent_hooks"  // the file whose header has hooks
-	agentSkillsKey = "agent_skills" // names, a line each
+	agentTurnsKey   = "agent_max_turns"
+	agentMemoryKey  = "agent_memory" // user, project or local
+	agentOmitKey    = "omit_instructions"
+	agentColorKey   = "color"
+	agentHooksKey   = "agent_hooks"   // the file whose header has hooks
+	agentServersKey = "agent_servers" // the file that writes out MCP servers
+	agentSkillsKey  = "agent_skills"  // names, a line each
 )
 
-var agentFieldKeys = []string{agentTurnsKey, agentMemoryKey, agentOmitKey, agentColorKey, agentHooksKey}
+var agentFieldKeys = []string{agentTurnsKey, agentMemoryKey, agentOmitKey, agentColorKey, agentHooksKey, agentServersKey}
 
 // maxAgentSkills is how many skills an agent starts with, as in Claude Code.
 const maxAgentSkills = 32
@@ -69,12 +70,18 @@ func (d *delegator) fields(file *agentdefs.Definition) (meta map[string]string, 
 		meta[agentSkillsKey] = strings.Join(names, "\n")
 		warnings = append(warnings, more...)
 	}
+	var servers []string
 	if len(file.MCPServers) > 0 {
 		names, more := d.agentServers(x, file.MCPServers)
-		for _, n := range names {
-			tools = append(tools, "mcp__"+mcp.SafeName(n))
-		}
-		warnings = append(warnings, more...)
+		servers, warnings = names, append(warnings, more...)
+	}
+	if len(file.Servers) > 0 {
+		meta[agentServersKey] = file.Path
+		names, more := d.ownServers(x, file)
+		servers, warnings = append(servers, names...), append(warnings, more...)
+	}
+	for _, n := range servers {
+		tools = append(tools, "mcp__"+mcp.SafeName(n))
 	}
 	return meta, tools, warnings
 }
@@ -102,8 +109,8 @@ func (d *delegator) agentSkills(x *extensions, want []string) (names, warnings [
 	return names, warnings
 }
 
-// agentServers are the servers of mcpServers that a run may use. A definition
-// starts none: it only names what is configured and approved.
+// agentServers are the servers that mcpServers names, as far as a run may use
+// them: those that are configured and approved.
 func (d *delegator) agentServers(x *extensions, want []string) (names, warnings []string) {
 	md := d.parent.Metadata
 	if md[safeModeKey] == "true" {
@@ -116,14 +123,7 @@ func (d *delegator) agentServers(x *extensions, want []string) (names, warnings 
 	for _, name := range want {
 		why := "is not configured"
 		if i := slices.IndexFunc(entries, func(e mcp.Entry) bool { return e.Name == name }); i >= 0 {
-			switch {
-			case entries[i].Blocked != "":
-				why = "is " + entries[i].Blocked
-			case entries[i].Config.Disabled:
-				why = "is off"
-			case entries[i].NeedsApproval:
-				why = "waits for your approval (/mcp)"
-			default:
+			if why = notNow(&entries[i]); why == "" {
 				names = append(names, name)
 				continue
 			}

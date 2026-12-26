@@ -50,13 +50,19 @@ func textWidth(text string) int {
 // layoutText breaks text's lines at width, at spaces where it can. The rows
 // of a line hang under its text, past a row marker. What fits stays as it is.
 func layoutText(text string, width int) string {
-	if width <= 0 || !strings.ContainsAny(text, clipMark+sideMark) && textWidth(text) <= width {
+	if width <= 0 || !strings.ContainsAny(text, clipMark+sideMark+mdMark) && textWidth(text) <= width {
 		return text
 	}
 	lines := strings.Split(text, "\n")
 	out := make([]string, 0, len(lines)+len(lines)/2)
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
+		if strings.HasSuffix(line, mdMark) {
+			var n int
+			out, n = appendMarkdown(out, lines[i:], width)
+			i += n - 1
+			continue
+		}
 		if rest, ok := strings.CutPrefix(line, clipMark); ok {
 			out = append(out, clipTo(rest, width))
 			continue
@@ -498,8 +504,8 @@ func (rc *renderCache) layout(i int) bool {
 
 // wideOf is the width from which on an entry is drawn as it is.
 func wideOf(raw string) int {
-	if strings.ContainsAny(raw, clipMark+sideMark) {
-		return math.MaxInt // the mark has to go in any case
+	if strings.ContainsAny(raw, clipMark+sideMark+mdMark) {
+		return math.MaxInt // the mark has to go in any case, and a table may fit now
 	}
 	return textWidth(raw)
 }

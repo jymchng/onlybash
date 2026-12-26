@@ -1,9 +1,12 @@
 package tui
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -77,6 +80,48 @@ func TestForkStaysHere(t *testing.T) {
 	m.sessionID = ""
 	if cmd := m.forkCommand(""); cmd != nil {
 		t.Error("a copy of nothing")
+	}
+}
+
+// A copy never starts in the worktree of the conversation it came from, and
+// the person reads where it works when that is not a worktree of its own
+// (card #432).
+func TestForkFolder(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	ctx := context.Background()
+	top := t.TempDir()
+	tree := filepath.Join(top, ".onlybash", "worktrees", "try")
+	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "--allow-empty", "-m", "x"}, {"worktree", "add", "-q", tree}} {
+		if out, err := exec.Command("git", append([]string{"-C", top}, args...)...).CombinedOutput(); err != nil {
+			t.Fatal(string(out))
+		}
+	}
+	none := map[string]string{"settings": `{"worktree":{"bgIsolation":"none"}}`}
+	for name, c := range map[string]struct {
+		dir   string
+		moved bool
+		meta  map[string]string
+		home  bool // it goes to the main checkout
+		where string
+	}{
+		"in the project":            {top, false, map[string]string{}, false, ""},
+		"isolation is off":          {top, false, none, false, "It edits this checkout."},
+		"the original moved":        {top, true, map[string]string{}, false, "It runs in the origin tree"},
+		"launched in a worktree":    {tree, false, map[string]string{}, true, "It runs in the origin tree"},
+		"not a repository, as ever": {t.TempDir(), false, map[string]string{}, false, ""},
+	} {
+		dir, where := forkFolder(ctx, c.dir, c.moved, c.meta)
+		if c.home {
+			if a, _ := filepath.EvalSymlinks(top); a == "" || filepath.Base(dir) != filepath.Base(a) || c.meta[projectDirKey] != dir {
+				t.Errorf("%s: it starts in %s (%v)", name, dir, c.meta)
+			}
+		} else if dir != c.dir {
+			t.Errorf("%s: it starts in %s", name, dir)
+		}
+		if where != c.where && (c.where == "" || !strings.HasPrefix(where, c.where)) {
+			t.Errorf("%s: %q", name, where)
+		}
 	}
 }
 

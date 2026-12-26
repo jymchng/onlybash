@@ -1961,6 +1961,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		n := len(m.history)
 		m.sessionReply(msg.command, text, failed)
+		if !failed && !m.opts.Plain && m.opts.ScreenReader == "" && strings.HasPrefix(msg.command, "/btw") {
+			m.history[len(m.history)-1] = RenderAssistant(&m.opts, text, flowWidth) + "\n"
+		}
 		if msg.at >= 0 && msg.at+2 <= n && strings.Contains(stripANSI(m.history[msg.at]), strings.Fields(msg.command)[0]) {
 			// Put the answer where "asking aside…" was.
 			m.history = append(append(m.history[:msg.at:msg.at], m.history[n:]...), m.history[msg.at+2:n]...)
@@ -2039,7 +2042,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case resumeListMsg:
 		return m, m.openResumePicker(msg)
-	case resumeSearchMsg:
+	case resumeSearchMsg, resumeArchiveMsg:
 		return m, m.updateResumePicker(msg)
 	case resumedMsg:
 		if msg.err != nil {

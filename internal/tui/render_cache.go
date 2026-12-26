@@ -57,7 +57,7 @@ type renderCache struct {
 	// body caches the joined flat lines; it is dropped whenever flat changes.
 	body      string
 	bodyValid bool
-	answer    answerLayout // the streamed answer's lines
+	answer    mdLayout // the streamed answer's lines
 	// width is what the entries are laid out for. After a resize the ones
 	// from next on down to the first follow in pieces: behind says so,
 	// touched is the first one done since the last frame, laid counts them.
@@ -393,7 +393,15 @@ func (m *model) appendTail(body string) string {
 
 // streamedAnswer is the answer so far, laid out for the window.
 func (m *model) streamedAnswer() string {
-	return layoutText(RenderAssistant(&m.opts, m.answer, flowWidth), m.contentWidth())
+	width := m.contentWidth()
+	if m.opts.Plain || m.opts.ScreenReader != "" {
+		return layoutText(RenderAssistant(&m.opts, m.answer, flowWidth), width)
+	}
+	if m.transcript != nil {
+		return layoutText(answerSource(&m.opts, m.answer), width)
+	}
+	var a mdLayout
+	return strings.Join(a.appendTo(nil, m.answer, width-len(answerIndent), answerMark(&m.opts), themedStyles(), false, true), "\n") + "\n"
 }
 
 // appendLive appends what stands before a streamed answer: the running
@@ -471,14 +479,15 @@ func (m *model) withTail(flat []string, endsNL, spaced bool, extra string) []str
 	})
 	if m.running && m.answer != "" {
 		if width := m.contentWidth() - len(answerIndent); width > 0 && (nl || len(lines) == 0) {
-			lines, nl = rc.answer.appendTo(lines, m.answer, width, answerMark(&m.opts), spaced), true
+			st := newStyles(m.opts.Plain || m.opts.ScreenReader != "")
+			lines, nl = rc.answer.appendTo(lines, m.answer, width, answerMark(&m.opts), st, spaced, true), true
 		} else {
 			lines, nl = extendLines(lines, nl, func(end string) string {
 				return join(end, m.streamedAnswer())
 			})
 		}
 	} else {
-		rc.answer = answerLayout{}
+		rc.answer = mdLayout{}
 	}
 	lines, _ = extendLines(lines, nl, func(end string) string {
 		return join(end, m.appendQueue(end)[len(end):]+extra)

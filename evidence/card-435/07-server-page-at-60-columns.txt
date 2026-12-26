@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-1978-g04ee2fde…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-435/d1/pr…
+
+  1 MCP server failed · /mcp
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  web
+  MCP server
+
+  Status:        ✘ failed
+  Scope:         user
+  URL:           http://127.0.0.1:23906/mcp
+  Capabilities:  failed
+
+  Warning: held back: NPM_TOKEN. The server gets nothing
+  for it, as it is the name of a login; to send it, copy
+  it to a variable with a name of your own
+
+  Error: initialize: HTTP 401 unauthorized: set the
+  server's credentials in "headers" or "auth": "oauth" ()
+  Correct the server's entry or start what it needs, then
+  Reconnect.
+
+  ❯ Reconnect
+    Disable
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

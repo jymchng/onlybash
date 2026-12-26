@@ -423,6 +423,9 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 		now := time.Now().UTC()
 		r.mu.Lock()
 		sh.result, sh.err = res, err
+		if sh.call != nil {
+			spilled = sh.call.kept
+		}
 		sh.info.OutputPath = spilled
 		sh.info.EndedAt = &now
 		r.ends++

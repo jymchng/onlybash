@@ -1,0 +1,40 @@
+! cat /tmp/ob433.log
+  ⎿  server started
+     greet called
+     server ended
+
+Thought for 0s
+
+● Noted.
+
+✻ Simmering for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  agent:dev:db
+  MCP server
+
+  Status:        ⚠ needs-approval
+  Scope:         project
+  Config:        /tmp/ob433w/proj/.claude/agents/d…
+  Command:       python3 tools/server.py /tmp/ob43…
+  Capabilities:  needs approval
+
+  You would approve:
+    {
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "tools/server.py",
+        "/tmp/ob433.log",
+        "--more"
+      ],
+      "alwaysLoad": true
+    }
+
+  Error: it is not what was approved under this name
+
+  ❯ Approve in this project
+    Deny in this project
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

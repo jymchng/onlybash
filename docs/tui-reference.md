@@ -37,7 +37,8 @@ Observations from Claude Code v2.1.339 running in tmux against
   `Thought for Ns, <what it did>`. Blank line after.
 * **Assistant**: `●` accent glyph at column 0, first line flush; continuation
   lines get a two-space hanging indent. Markdown renders inline (headings,
-  bullets, code); long text rewraps on resize.
+  bullets, code); long text rewraps on resize. How OnlyBash draws it:
+  [Elements](tui.md#elements).
 * **Cost line**: `✻ <verb> for Ns` dim; the verb rotates per turn
   (Brewed, Pondered, Worked, Noodled, Marinating, Simmering, Cogitating...).
   Additional facts separated by `·`.
