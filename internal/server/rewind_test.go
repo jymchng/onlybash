@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -51,9 +52,15 @@ func newRewindRig(t *testing.T, commands ...string) *rewindRig {
 			script = append(script, model.FakeTurn{Err: fmt.Errorf("model broke")})
 			continue
 		}
-		args, _ := json.Marshal(map[string]string{"command": c, "description": "run"})
+		name, args := "bash", ""
+		if list, ok := strings.CutPrefix(c, "TODO "); ok {
+			name, args = "todo_write", `{"todos":[{"content":"`+list+`","status":"completed"}]}`
+		} else {
+			b, _ := json.Marshal(map[string]string{"command": c, "description": "run"})
+			args = string(b)
+		}
 		script = append(script,
-			model.FakeTurn{ToolCalls: []model.ToolCall{{ID: fmt.Sprint("c", i), Name: "bash", Arguments: string(args)}}},
+			model.FakeTurn{ToolCalls: []model.ToolCall{{ID: fmt.Sprint("c", i), Name: name, Arguments: args}}},
 			model.FakeTurn{Text: "done"})
 	}
 	srv, _ := executorHarness(t, script)
@@ -226,6 +233,48 @@ func TestRewindBothAndUndo(t *testing.T) {
 	}
 	r.want("first.txt", "absent")
 	r.want("a.txt", "a\n")
+}
+
+// Card #447: after a rewind the todo list still said that the undone work was
+// completed, and the model reported it as done.
+func TestRewindTodos(t *testing.T) {
+	r := newRewindRig(t, "TODO first", "echo x > x.txt", "TODO rename", "echo y > y.txt", "TODO again")
+	ses := r.turn("", "one").SessionID
+	second, third := r.turn(ses, "two").ID, r.turn(ses, "three").ID
+	root, err := r.srv.DataDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := filepath.Join(root, "sessions", ses, "memory", "todo.json")
+	want := func(text string) {
+		t.Helper()
+		if b, _ := os.ReadFile(list); !strings.Contains(string(b), text) {
+			t.Fatalf("the list is %s, want %q", b, text)
+		}
+	}
+	want("rename")
+	for _, task := range []string{third, second} { // the second turn wrote no list
+		if code, out := r.call("POST", ses, map[string]any{"task_id": task, "scope": "conversation"}); code != 200 || out["conversation"] != "cut" {
+			t.Fatalf("%d %v", code, out)
+		}
+		want("first")
+	}
+	// What the list was before a summary is not known.
+	r.turn(ses, "two again")
+	fourth := r.turn(ses, "three again").ID
+	tr, err := (&rewinder{r.srv}).transcript(ses)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.Replace(slices.DeleteFunc(tr.Entries(), func(e runtime.TranscriptEntry) bool {
+		return e.TaskID != fourth && len(e.ToolCalls) > 0 && strings.Contains(e.ToolCalls[0].Arguments, "first")
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := r.call("POST", ses, map[string]any{"task_id": fourth, "scope": "conversation"}); code != 200 {
+		t.Fatalf("%d %v", code, out)
+	}
+	want("null")
 }
 
 // S59-11: with a conflict, "both" leaves the transcript and the files.

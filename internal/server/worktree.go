@@ -163,6 +163,7 @@ func (e *Executor) makeWorktree(ctx context.Context, task *core.Task, session *c
 // not go on in the shared folder then.
 var errHookedWorktree = errors.New("")
 
+//go:noinline
 func git(ctx context.Context, dir string, args ...string) (string, error) {
 	return trees.Git(ctx, dir, args...)
 }

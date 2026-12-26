@@ -1,0 +1,40 @@
+  │               │ 12.50 "weekly │                    │ groceries 1.234 prints ledger add: error: │
+  │               │ shop"         │                    │ argument amount: not an amount: '1.234'.  │
+  ├───────────────┼───────────────┼────────────────────┼───────────────────────────────────────────┤
+  │ list          │ python3 -m    │ Prints entries     │ Invalid arguments print argparse          │
+  │               │ ledger list   │ sorted by date;    │ usage/error on stderr. A malformed CSV    │
+  │               │               │ prints nothing if  │ file can instead raise an uncaught        │
+  │               │               │ there are none.    │ parsing exception.                        │
+  ├───────────────┼───────────────┼────────────────────┼───────────────────────────────────────────┤
+  │ remove NUMBER │ python3 -m    │ Prints nothing;    │ A non-integer or missing number gets      │
+  │               │ ledger remove │ removes the entry  │ argparse’s usage/error. An out-of-range   │
+  │               │ 2             │ at that 1-based    │ number raises an uncaught IndexError:     │
+  │               │               │ position in        │ entry number out of range.                │
+  │               │               │ date-sorted list   │                                           │
+  │               │               │ order.             │                                           │
+  ├───────────────┼───────────────┼────────────────────┼───────────────────────────────────────────┤
+  │ rename OLD    │ python3 -m    │ Prints nothing;    │ Missing/extra arguments print argparse    │
+  │ NEW           │ ledger rename │ changes matching   │ usage/error. A malformed ledger file can  │
+  │               │ groceries     │ categories.        │ raise an uncaught parsing exception.      │
+  │               │ Haushalt      │                    │                                           │
+  ├───────────────┼───────────────┼────────────────────┼───────────────────────────────────────────┤
+  │ total         │ python3 -m    │ Prints that        │ Invalid arguments print argparse          │
+  │ [--category   │ ledger total  │ category’s total   │ usage/error. A malformed ledger file can  │
+  │ CATEGORY]     │ --category    │ (e.g. 12.50);      │ raise an uncaught parsing exception.      │
+  │               │ groceries     │ without            │                                           │
+  │               │               │ --category, prints │                                           │
+  │               │               │ totals by category │                                           │
+  │               │               │ and a grand total. │                                           │
+  └───────────────┴───────────────┴────────────────────┴───────────────────────────────────────────┘
+
+  With no command or an unknown command, argparse prints usage and an error on stderr. Argument
+  errors exit with status 2; uncaught file/data errors show a traceback.
+
+✻ Brewed for 17s · 38.5k tokens
+
+✻ Compacting conversation… (11s)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

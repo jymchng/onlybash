@@ -48,7 +48,7 @@ mind before you press Enter, a number chooses a row at once, and Esc ends a
 summary that is being made. From there, the prompt is back in the input. What it
 costs is in `/usage`. `/rewind <n> conversation` cuts the conversation back to
 before prompt n without the menu, putting it back in the input; files are left
-as they are. `/rewind <n> files` puts back
+as they are. The todo list goes back with the conversation; one from before a summary is emptied. `/rewind <n> files` puts back
 the files the turns since prompt n changed, and `/rewind <n> both` does both.
 Either opens a sheet in place of the prompt box that lists the files it would
 restore and delete; Enter applies, Esc leaves. Files that changed since (your
@@ -273,9 +273,11 @@ The live input box reuses the same glyph.
 tense, elapsed time, and what was done, with a verb per kind of tool call —
 e.g. `Thought for 8s, listed 1 directory, ran 3 shell commands · 1 failed`.
 A shell command whose first real step is `ls`, `find`, `tree` or `fd` counts
-as listing a directory. With no tool calls the line is just `Thought for 8s`.
+as listing a directory. With no tool calls the line is just `Thought for 8s`, and so it is when the row
+right above it already counts all calls of the turn.
 
-**Shell tool rows.** `● Bash(<command>)` clipped to the window with `…`, then
+**Shell tool rows.** `● Bash(<command>)` clipped to the window with `…` (of a command with several lines the first one,
+and what the model says it does: `● Bash(python3 - <<'PY' … · Add the edit tests)`), then
 a `⎿` block with the command's real output: the first stdout line, up to 12
 more (`… +N lines` past that), stderr in red; `(No output)` for silence and
 `Error: Exit code N` for a failure.
@@ -402,7 +404,8 @@ An event stream ending before a terminal task event is a disconnect, not a succe
 
 **Compaction rows.** `✻ Compacting conversation…` and `✻ Conversation
 compacted · N → M tokens` are block openers like the turn summary: at column
-0, never indented under a tool row.
+0, never indented under a tool row. While `/compact` works, the working line says so with its time:
+`✽ Compacting conversation… (24s)`.
 
 **Todo list.** When the agent calls `todo_write`, the checklist is drawn above
 the composer (below the working spinner) and updates in place with one row per item (no redundant `Todos (3/7)` label) — `■` completed (dim), `▸` in progress (accent, showing
@@ -410,7 +413,7 @@ the item's `activeForm`), `□` pending — with `… +N more` past six rows
 (keeping the in-progress item in view). The turn summary line gains
 `· 3/7 todos` when a list exists. The list is working memory, carried into
 the next turn's system prompt and the session's `todo.json`, never part of
-the transcript. With [agent teams](agents.md#agent-teams) on, the list shared
+the transcript, so `todo_write` has no row there. With [agent teams](agents.md#agent-teams) on, the list shared
 with the subagents stands here instead: `▸ 2. Test the parser (explorer-3f9a)`,
 `□ 3. Release · waits for 1, 2`. It stays between turns until all is completed.
 
@@ -1252,6 +1255,7 @@ others are described [at the top](#starting-a-conversation).
 | `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
 | `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open. See [Repeating a prompt](#repeating-a-prompt). |
+| `/ship [level] [pr] [+bot]`, `/steward [pr] [+bot]` | Open a pull request for your change, review it and look after it until you merge it; `/steward` only looks after it. `stop` ends the watch. See [skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward). The footer says `watch 10:21`: when it looks again. `Esc` on an empty prompt ends the watch too. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | Exit OnlyBash. |
