@@ -51,6 +51,7 @@ type diffFile struct {
 	lines    []string // from the first @@ on
 	head     []string // before it
 	before   bool     // changed before the conversation began
+	code     *diffCode
 }
 
 // text is the file's part of the patch.

@@ -253,6 +253,7 @@ back.
 | `CHANGELOG.md` as plain text | `/changelog` | `internal/changelog/releases.md.gz`, written by `scripts/changelog-cut.sh` | 98,304 B |
 | `sync.OnceValue` inlined into every `lazyregexp.New`: three functions for each of 109 patterns, and code that builds them at start | the lazy patterns | a plain struct literal, which the linker finds in the data | 163,840 B |
 | `slices.SortFunc` for a type of our own: its own copy of the whole sort, 8 to 22 KB for each type | three sorted lists | `sort.Slice`, one copy for all | 57,344 B |
+| `slices.SortFunc` and `SortStableFunc` for nine more types of our own (card #439) | newer code | `sort.Slice` and `sort.SliceStable`; a split into two lists for the search in `/plugin` | 118,784 B |
 | more copies of the TUI's `model`: every `return m, cmd` of `update`, `handleEvent` and `updateFlow` made one, and `layout` and others took one | value receivers of methods that change the model | they change the model of their caller, which is `Update`'s or `View`'s own copy | 86,016 B |
 | copies of the TUI's `Options` (968 B) at every call of 34 functions that only read them (card #343) | value parameters | `o *Options`; `TestOptionsAreNotCopied` | 28,672 B |
 | `fmt.Errorf` with `errors.New` at each of some 1,150 calls: Go 1.26 inlines both, about 110 B a call (card #396) | Go 1.26 | `errs.Errorf`, the same function not inlined; `TestErrorfIsUsed` names a call of the other | 131,072 B |
@@ -333,6 +334,25 @@ regular expressions). 225,280 B less, 30,650,530 to 30,425,250 B on dev a1e9c00e
 Counted by the processor: drawing and reading a streamed answer take as many
 instructions as before (0.1 % more at most), a start 6.84 million instead of 6.78.
 The table on top is older; the Makefile has the list.
+
+Card #439 added ten patterns of the standard library: the keys and signatures of a
+new connection (`crypto/ecdh`, `ecdsa`, `ed25519`, `elliptic`, `rsa`, `cryptobyte`),
+`log/...`, `html`, `math/big`, `os/exec` and `os/signal`. 245,760 B less. Counted by the
+processor in alternating runs against a local server: a request over TLS 0.1 % more
+instructions, which is within the noise, a new TLS connection 0.6 % more; drawing,
+typing, a streamed answer and a turn of the server as before; a start about 1 % more.
+
+Measured and left out:
+
+| Not done | Saves | Why |
+| --- | ---: | --- |
+| no inlining in `crypto/tls` | about 74,000 B | a request takes 2.6 % (HTTP/1) and 7.3 % (HTTP/2) more instructions |
+| `-funcalign=8`, `4`, `1` | 139,264, 192,512, 245,760 B | as many instructions, but the cycles are not clear: with 1 a stream of the model takes 3 % more, with 8 it takes 3 % fewer, and two equal programs already differ by 1 to 2 % |
+| no inlining in `internal/mcp` | 53,248 B | works during a turn; speed not measured |
+| `compress/...`, `net/netip`, the vendored `x/net` and `x/text`, eight small modules | 8,192 to 12,288 B each | too little; unpacking an answer is a hot loop |
+| `sort.SliceStable` in `LoggedEvents` | not measured alone | reading 2,000 logged events takes about 10 % more instructions |
+| `-d=maxshapelen=1`, `-d=noopendefer=1` | nothing | the file grows |
+
 
 ### What a build is made of (card #396)
 

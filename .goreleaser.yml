@@ -55,20 +55,31 @@ builds:
       - -gcflags=github.com/klauspost/...=-l
       - -gcflags=github.com/lib/pq/...=-l
       - -gcflags=archive/tar=-l
+      - -gcflags=crypto/ecdh=-l
+      - -gcflags=crypto/ecdsa=-l
+      - -gcflags=crypto/ed25519=-l
+      - -gcflags=crypto/elliptic=-l
       - -gcflags=crypto/hpke=-l
+      - -gcflags=crypto/rsa=-l
       - -gcflags=crypto/x509/...=-l
       - -gcflags=database/sql=-l
       - -gcflags=encoding/asn1=-l
       - -gcflags=encoding/gob=-l
       - -gcflags=encoding/pem=-l
       - -gcflags=flag=-l
+      - -gcflags=html=-l
       - -gcflags=image/...=-l
+      - -gcflags=log/...=-l
+      - -gcflags=math/big=-l
       - -gcflags=mime/...=-l
       - -gcflags=net/http/httputil=-l
+      - -gcflags=os/exec=-l
+      - -gcflags=os/signal=-l
       - -gcflags=os/user=-l
       - -gcflags=regexp/syntax=-l
       - -gcflags=text/tabwriter=-l
       - -gcflags=text/template/...=-l
+      - -gcflags=vendor/golang.org/x/crypto/cryptobyte/...=-l
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     ldflags:
