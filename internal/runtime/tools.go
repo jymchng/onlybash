@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -565,8 +566,47 @@ func requiresApproval(policy string, sensitive bool) bool {
 
 var destructivePatterns = []string{
 	"rm -rf", "rm -fr", "rm --recursive", "mkfs", "dd if=", "dd of=",
-	":(){", "chmod -r 777 /", "chown -r", "shutdown", "reboot", "halt",
-	"> /dev/sd", "sudo", "doas ",
+	":(){", "chmod -r 777 /", "chown -r", "> /dev/sd",
+}
+
+// destructiveWord are programs that no command may start by itself. As a part
+// of another word they mean nothing: Haushalt, pseudo, srv.Shutdown(ctx).
+// destructiveStart is for the text of a here-document or a commit message, which
+// is source code or prose: there they count where a command can start, not in "graceful shutdown".
+var (
+	destructiveWord  = lazyregexp.New(`(?i)(?:^|[^\pL\d_.-])(?:(?:vi)?sudo(?:edit)?|doas|shutdown|reboot|halt)(?:$|[^\pL\d_(-])`)
+	destructiveStart = lazyregexp.New("(?i)(?:^|[\n;&|(\"'`{!]|\\b(?:then|do|else|exec|nohup|env|xargs|command)[ \t])[ \t]*(?:/[^\\s]*/)?(?:(?:vi)?sudo(?:edit)?|doas|shutdown|reboot|halt)(?:$|[\\s;&|)\"'`])")
+)
+
+// startsDestructive reports whether a line names a program that no
+// command may start by itself.
+func startsDestructive(cmd string) bool {
+	r := newCommandReader(cmd)
+	texts := r.texts
+	if r.odd {
+		r.cmds, texts = nil, nil
+	}
+	for i := range r.cmds {
+		words := r.cmds[i].words
+		if len(words) == 0 || words[0].text != "git" && words[0].text != "gh" {
+			continue
+		}
+		for j := range words { // a commit message, most often
+			if w := &words[j]; w.quoted && !w.open && strings.Contains(w.text, " ") {
+				texts = append(texts, &w.text)
+			}
+		}
+	}
+	for _, text := range texts {
+		if text == nil {
+			continue
+		}
+		if destructiveStart.MatchString(*text) {
+			return true
+		}
+		cmd = strings.Replace(cmd, *text, "", 1)
+	}
+	return destructiveWord.MatchString(cmd)
 }
 
 // capToolPayload keeps a tool result valid JSON. Tools truncate their own
@@ -626,7 +666,7 @@ func commandDangerous(cmd, root string) bool {
 			return true
 		}
 	}
-	return goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd, root)
+	return startsDestructive(cmd) || goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd, root)
 }
 
 // gate consults the approval gate. A nil gate allows everything; a nil error
