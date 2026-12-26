@@ -84,20 +84,16 @@ func (m *model) settleQuestion() (hold tea.Cmd) {
 // and the question then waits for that like for any draft.
 func (m *model) questionKey(msg tea.KeyMsg) (cmd tea.Cmd, done bool) {
 	s := m.question
-	if msg.Type == tea.KeyPgUp || msg.Type == tea.KeyPgDown { // reading answers nothing
-		by := m.page()
-		if s.page > 0 {
-			by = s.page
-		}
+	if s.page > 0 && (msg.Type == tea.KeyPgUp || msg.Type == tea.KeyPgDown) { // more of a script or command
+		by := s.page
 		if msg.Type == tea.KeyPgDown {
 			by = -by
 		}
-		if s.page > 0 { // more of a script or command
-			s.scroll -= by
-			return nil, true
-		}
-		m.scrollBy(by)
-		return m.maybeLoadEarlier(), true
+		s.scroll -= by
+		return nil, true
+	}
+	if cmd, done := m.scrollKey(msg); done { // reading answers nothing
+		return cmd, true
 	}
 	text := msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace
 	early := time.Now().Before(s.pauseEnds)

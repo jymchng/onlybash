@@ -132,11 +132,11 @@ func (m *model) prepareCache() *renderCache {
 		if ce.raw == raw && (ce.dynamic || raw == "" || ce.lines != nil) {
 			continue
 		}
-		*ce = newCachedEntry(raw, markerEntry(raw), m.contentWidth())
+		*ce = newCachedEntry(raw, markerEntry(raw), m.flowCells())
 		rc.laid++
 		rc.dirty = min(rc.dirty, i)
 	}
-	if width := m.contentWidth(); rc.width != width {
+	if width := m.flowCells(); rc.width != width {
 		// A width that did not come through resizeConversation.
 		rc.width, rc.behind = width, false
 		for i := range rc.entries {
@@ -320,7 +320,7 @@ func legacyHistoryBody(m *model) string {
 	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(&m.opts, m.contentWidth()), 1)
 	body = m.expandToolGroups(m.expandAgentRows(body))
 	body, _ = m.expandErrors(body)
-	return spaceBlocks(layoutText(body, m.contentWidth()))
+	return spaceBlocks(layoutText(body, m.flowCells()))
 }
 
 // cachedHistoryBody is the history part of conversationBody (everything up to
@@ -393,7 +393,7 @@ func (m *model) appendTail(body string) string {
 
 // streamedAnswer is the answer so far, laid out for the window.
 func (m *model) streamedAnswer() string {
-	width := m.contentWidth()
+	width := m.flowCells()
 	if m.opts.Plain || m.opts.ScreenReader != "" {
 		return layoutText(RenderAssistant(&m.opts, m.answer, flowWidth), width)
 	}
@@ -478,7 +478,7 @@ func (m *model) withTail(flat []string, endsNL, spaced bool, extra string) []str
 		return join(end, m.appendLive(""))
 	})
 	if m.running && m.answer != "" {
-		if width := m.contentWidth() - len(answerIndent); width > 0 && (nl || len(lines) == 0) {
+		if width := m.flowCells() - len(answerIndent); width > 0 && (nl || len(lines) == 0) {
 			st := newStyles(m.opts.Plain || m.opts.ScreenReader != "")
 			lines, nl = rc.answer.appendTo(lines, m.answer, width, answerMark(&m.opts), st, spaced, true), true
 		} else {

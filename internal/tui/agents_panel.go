@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
 )
 
 // Panel
@@ -432,7 +433,17 @@ func shiftSpans(spans []footerSpan, by int) []footerSpan {
 // handleMouse routes clicks: a panel row views that agent, the `← N agents`
 // segment opens the agent hub.
 func (m *model) handleMouse(msg tea.MouseMsg) (*model, tea.Cmd) {
+	if !tea.MouseEvent(msg).IsWheel() && envvar.Truthy(envvar.DisableMouseClicks) {
+		return m, nil
+	}
+	if m.sel != nil && m.sel.dragging { // also over the panel beside it
+		cmd, _ := m.selectMouse(msg)
+		return m, cmd
+	}
 	if cmd, ok := m.sideMouse(msg); ok {
+		return m, cmd
+	}
+	if cmd, ok := m.selectMouse(msg); ok {
 		return m, cmd
 	}
 	// The TUI owns the screen (alternate screen, mouse reporting), so the
