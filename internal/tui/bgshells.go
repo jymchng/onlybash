@@ -27,6 +27,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
@@ -86,16 +87,19 @@ func (m *model) backgroundShells() []client.Shell {
 }
 
 // shellsLabel is the footer's count: "1 shell", "2 shells", "1 workflow",
-// "1 MCP call", or, with different ones, "3 background tasks". shells counts
-// workflows and calls too.
-func shellsLabel(shells, agents, workflows, calls int) string {
+// "1 MCP call", "1 monitor", or, with different ones, "3 background tasks".
+// shells counts all of them.
+func shellsLabel(shells, agents, workflows, calls, monitors int) string {
+	if monitors > 0 && monitors == shells && agents == 0 {
+		return plural(shells, "monitor", "monitors")
+	}
 	if calls > 0 && calls == shells && agents == 0 {
 		return plural(shells, "MCP call", "MCP calls")
 	}
 	if workflows > 0 && workflows == shells && agents == 0 {
 		return plural(shells, "workflow", "workflows")
 	}
-	if agents > 0 || workflows > 0 || calls > 0 {
+	if agents+workflows+calls+monitors > 0 {
 		return plural(shells+agents, "background task", "background tasks")
 	}
 	return plural(shells, "shell", "shells")
@@ -201,13 +205,15 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 		notice := core.ShellNotice
 		if s.MCP {
 			notice = core.CallNotice
+		} else if s.Monitor != "" {
+			notice = core.MonitorNotice
 		}
 		row := noticeRow(&m.opts, notice(s.Title(), s.State == "killed", s.ExitCode))
 		if s.WakeHeld {
 			row = strings.TrimSuffix(row, "\n") + m.styles.dim.Render(" · the agent will hear of it with your next message") + "\n"
 		}
 		m.history = append(m.history, row)
-		if !s.Notified {
+		if !s.Notified && s.Monitor == "" {
 			wake = true
 		}
 	}
@@ -440,6 +446,8 @@ func bgRowText(r bgRow, now time.Time) (name, about string) {
 		return shownText(runLine(s, now)), "workflow · " + s.State
 	case s.MCP:
 		return oneLine(s.Title()), "MCP call · " + about
+	case s.Monitor != "":
+		return oneLine(s.Title()), "monitor of " + s.Monitor + " · " + about
 	}
 	return oneLine(firstNonEmptyStr(s.Description, s.Command)), "shell · " + about
 }
@@ -548,6 +556,8 @@ func (m *model) renderBackgroundSheet(width int) string {
 		kind := "shell"
 		if s.MCP {
 			kind = "MCP call"
+		} else if s.Monitor != "" {
+			kind = "monitor of " + termtext.Printable(s.Monitor)
 		}
 		out.WriteString("  " + st.dim.Render(kind+outsideNote(s.Unsandboxed, " · ")) + "\n\n")
 		end := time.Now()
@@ -580,7 +590,10 @@ func (m *model) renderBackgroundSheet(width int) string {
 			inner := max(10, width-6)
 			out.WriteString("  " + st.dim.Render("╭"+strings.Repeat("─", inner+2)+"╮") + "\n")
 			for _, l := range lines {
-				l = truncate(strings.ReplaceAll(l, "\t", "    "), inner)
+				if l = strings.ReplaceAll(l, "\t", "    "); s.Monitor != "" {
+					l = termtext.Printable(ansi.Strip(l))
+				}
+				l = truncate(l, inner)
 				out.WriteString("  " + st.dim.Render("│") + " " + l + strings.Repeat(" ", max(0, inner-lipgloss.Width(l))) + " " + st.dim.Render("│") + "\n")
 			}
 			out.WriteString("  " + st.dim.Render("╰"+strings.Repeat("─", inner+2)+"╯") + "\n")
@@ -601,7 +614,7 @@ func (m *model) renderBackgroundSheet(width int) string {
 	shells := len(m.backgroundShells())
 	out.WriteString("  " + st.bold.Render("Background") + "\n")
 	if running > 0 {
-		out.WriteString("  " + st.dim.Render(shellsLabel(shells, running-shells, m.runningRuns(), m.runningCalls())) + "\n")
+		out.WriteString("  " + st.dim.Render(shellsLabel(shells, running-shells, m.runningRuns(), m.runningCalls(), shells-m.stillRunning())) + "\n")
 	}
 	out.WriteString("\n")
 	if b.err != "" {

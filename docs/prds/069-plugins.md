@@ -25,7 +25,7 @@ marketplace. A person sees everything it would run before it can, and again when
 
 ## Non-goals
 
-- LSP servers, monitors, output styles, themes, workflows, `bin/`, channels, `.mcpb` bundles.
+- LSP servers, output styles, themes, workflows (all added later), channels, `.mcpb` bundles.
 - `npm`, `archive` and `command` sources; automatic updates; installing dependencies.
 - A sandbox. An approved plugin's server runs with the person's rights, as any MCP server does.
 
@@ -116,6 +116,21 @@ the project's plugins. The repository must name the worktree back, or a folder c
 - `--plugin-dir` hooks never run. Agents from such a folder do, because they only narrow.
 - Agent files go to `agentdefs` as roots with a fixed list of files, after the person's and the project's.
 - The store is in OnlyBash's home, which the command sandbox (PRD-060) never makes writable.
+
+### 7. Programs and monitors (card #445)
+
+- `bin/` goes to the end of the `PATH` of the agent's commands (`ExecRequest.Path`). The check that lets a
+  read-only command through knows these folders: a plugin's `rg` is not the system's. Added files count as a
+  change of the plugin, as they would be found by name.
+- A monitor is loaded, switched off and verified by the code for hooks (`hooks.Set.Monitors`), and kept by the
+  registry of background commands, whose filter for the lines of `notify_on` it uses. An approval from before
+  has `hook_version` below 17 and does not cover either; a plugin with hooks only is not asked about again.
+- **No monitor outlives its daemon.** Its input is a pipe that the daemon holds. A helper in the monitor's own
+  process group reads it and, at its end, kills the group; the monitor itself reads `/dev/null`. This works for
+  a daemon that is killed, on every system with a POSIX shell. A program that leaves its process group on
+  purpose (`setsid`) escapes, as it does from every command's end.
+- The plugin's variables are set in the shell, not written into the command line: a folder called `$(x)` is no
+  code.
 
 ## Alternatives
 

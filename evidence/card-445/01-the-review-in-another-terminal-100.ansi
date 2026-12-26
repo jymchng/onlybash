@@ -1,0 +1,30 @@
+logs@local 1.0
+From /data/workspace/wt/tmp-445/cap/run/logs
+Content sha256:30a3c840e50c048d89d89caa55810c25017e46061066d99086390d3d6c0b7981
+
+Watches the log of the app
+
+It would run or connect to, with your rights:
+  monitor errors, from the start of a conversation: runs tail -n 0 -F "${CLAUDE_PROJECT_DIR}/app.log
+" 2>/dev/null
+  program for the agent's commands: count-notes
+  (monitors run by themselves until the conversation ends, outside any sandbox; the agent is told wh
+at they print)
+
+Programs in the package: bin/count-notes
+3 files, 1 KiB
+
+Install logs@local? It runs with your rights. [y/N]
+
+
+
+
+
+
+
+
+
+
+
+
+

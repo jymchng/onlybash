@@ -399,7 +399,7 @@ child's last three tool calls (`+N more tool uses`), then
 - **Stats** (`/skill-doctor`) shows what each skill costs and how often it ran; `Enter` leads to where it is turned off. See [Finding unused skills](skills-and-mcp.md#finding-unused-skills).
 
 `/plugin install NAME` goes straight to the review; a bare name is looked up in your marketplaces. `/plugin marketplace add|update|remove` do the same as the tab. A plugin with options asks for them one by one; sensitive ones show as dots, `esc` leaves the rest as it is.
-`/reload-plugins` says what changed since the plugins were last read. See `docs/plugins.md`.
+`/reload-plugins` says what changed since the plugins were last read; an open conversation also looks with each prompt. See `docs/plugins.md`.
 
 **Skills and MCP.** `/skills` opens Claude Code's skills panel in the prompt
 box's place (`Skills` / `N skills` / `⌕ Search skills…`, then rows such as
@@ -454,7 +454,8 @@ hides and `1 shell` is drawn bold in reverse video, with `enter to view
 tasks` after it. Enter then opens the Background dialog:
 the list (`● command   running`, `Earlier in this session (N)`; `x` stops
 one) or, for a single shell, its page (Status, Runtime, Command, the last ten
-lines of Output in a box). When a shell ends the transcript shows `●
+lines of Output in a box). A plugin's [monitor](plugins.md#monitors) is counted as
+`1 monitor` and is not in the turn summary. When a shell ends the transcript shows `●
 Background command "…" completed (exit code 0)` (or `● Task "…" was stopped
 by the user`), and, if no turn is running, a turn starts so the agent can
 react, with the notice in its prompt. The daemon starts that turn (PRD-065),

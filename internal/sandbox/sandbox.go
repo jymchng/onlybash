@@ -40,6 +40,11 @@ type ExecRequest struct {
 	// ReadOnly confines the command to a read-only sandbox without network,
 	// whatever the executor's own mode. Without a sandbox it is an error.
 	ReadOnly bool
+	// Path are folders for the end of the PATH. Local only.
+	Path []string
+	// Bound ends the command with this process too, also when that is killed.
+	// It takes no Stdin and needs a POSIX shell. Local only.
+	Bound bool
 }
 
 // ExecResult is the outcome of a command.

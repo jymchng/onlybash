@@ -239,7 +239,7 @@ func (s *sessionTrees) moveTo(ctx context.Context, dir string, wt *core.SessionW
 		return nil, err
 	}
 	s.opened = append(s.opened, ex)
-	run, _, err := e.hooksFor(ctx, &next, s.session, dir, 1, s.cfg.Skills)
+	run, _, _, err := e.hooksFor(ctx, &next, s.session, dir, 1, s.cfg.Skills)
 	if err != nil {
 		return nil, err
 	}

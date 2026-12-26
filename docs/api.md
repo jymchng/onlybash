@@ -569,7 +569,7 @@ and the server drops its log.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/sessions/{session_id}/shells` | `{"shells":[{"id":"sh_…","session_id":…,"task_id":…,"tool_call_id":…,"command":…,"description":…,"state":"running\|completed\|failed\|killed","background":true,"exit_code":0,"started_at":…,"ended_at":…,"notified":false,"wake_held":true}]}` With `notify_on` (PRD-065) a shell also has `notify_on`, `matches` and `pending_notice`. `mcp`: a call to an MCP server that went on in the background. `wake_held`: the agent hears of this end with the session's next prompt only; no turn starts for it. |
+| `GET` | `/v1/sessions/{session_id}/shells` | `{"shells":[{"id":"sh_…","session_id":…,"task_id":…,"tool_call_id":…,"command":…,"description":…,"state":"running\|completed\|failed\|killed","background":true,"exit_code":0,"started_at":…,"ended_at":…,"notified":false,"wake_held":true}]}` With `notify_on` (PRD-065) a shell also has `notify_on`, `matches` and `pending_notice`. `mcp`: a call to an MCP server that went on in the background. `monitor`: the plugin whose monitor it is. `wake_held`: the agent hears of this end with the session's next prompt only; no turn starts for it. |
 | `GET` | `/v1/sessions/{session_id}/team-tasks` | The task list the conversation shares with its agents: `{"tasks":[{"id":"1","subject":…,"status":"pending\|in_progress\|completed","owner":…,"blocked_by":["2"]}]}`; `blocked_by` has only unfinished tasks. Empty while agent teams are off. The notice `team.tasks` says that it changed. |
 | `GET` | `/v1/shells/{shell_id}` | One shell, with `output` (stdout and stderr interleaved, last 1 MiB), `output_bytes` (written so far) and `output_path` (complete output, when it outgrew the result). `?offset=N[&max_bytes=M]` returns only the output written since byte N, with `next_offset` and `gap` (output before it was dropped from the 1 MiB log). |
 | `POST` | `/v1/shells/{shell_id}/kill` | Stop it; the next turn hears "stopped by the user". |
@@ -824,7 +824,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
-`hook.started`, `hook.finished`, `hooks.withheld`, `session.titled` (`title`, given by a hook), `session.worktree` (`folder` it works in now, `worktree` when that is one, `message`), `settings.switches_off`.
+`hook.started`, `hook.finished`, `hooks.withheld`, `monitor.started`, `session.titled` (`title`, given by a hook), `session.worktree` (`folder` it works in now, `worktree` when that is one, `message`), `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
 before any command runs when the sandbox cannot be enforced, or when its agent
@@ -876,6 +876,9 @@ check it again before you write it. The rest of a hook's output is not in the ev
 not run: one per file as a run starts (for a skill's file when it is first used, with `kind`
 and `how`, the command that changes it), and one with `command` when a script
 changed during the run. A denied or disabled file is not reported.
+
+`monitor.started` (`plugin`, `name`, `description`, `shell_id`) says that a plugin's
+[monitor](plugins.md#monitors) runs beside the conversation; with `error` it does not.
 
 `settings.switches_off` (`message`) says that switches such as `webTools` are off
 because a settings file cannot be read. It comes once in a session for each

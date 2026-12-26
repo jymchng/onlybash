@@ -31,8 +31,12 @@ type Store struct {
 }
 
 // HookVersion counts the times OnlyBash learned to run more hooks
-// (internal/hooks, Handler.version).
-const HookVersion = 16
+// (internal/hooks, Handler.version), and 17 its monitors and programs.
+const (
+	HookVersion     = 17
+	hookKinds       = 16 // the newest that is about hooks
+	programsVersion = 17
+)
 
 // Record is one approved plugin.
 type Record struct {
@@ -202,7 +206,7 @@ func (s Store) Load(id string, r Record, projectDir string, values Values) (*Plu
 	if err != nil {
 		return nil, errs.Errorf("plugin %s is not loaded: %w since you approved it; reinstall it with: onlybash plugin update %s", id, err, id)
 	}
-	return load(t, loadOptions{id: id, data: DataDir(s.Root, id), projectDir: projectDir, entry: r.Entry, unseen: !r.Helpers, noLanguages: !r.Languages, values: values})
+	return load(t, loadOptions{id: id, data: DataDir(s.Root, id), projectDir: projectDir, entry: r.Entry, unseen: !r.Helpers, noLanguages: !r.Languages, noPrograms: r.HookVersion < programsVersion, values: values})
 }
 
 // Staged is a fetched plugin waiting for a person's decision.
@@ -390,16 +394,22 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 		terr = oldTree.verify()
 	}
 	g.Unchanged = terr == nil && old.Hash == g.rec.Hash && sameJSON(old.Entry, entry) && (old.Helpers || !p.helpers) && (old.Languages || len(p.Languages) == 0)
-	if g.Unchanged && len(p.Hooks) > 0 && old.HookVersion < HookVersion {
+	more := ""
+	if len(p.Hooks) > 0 && old.HookVersion < hookKinds {
+		more = "runs more kinds of hooks than when you approved it"
+	} else if len(p.Monitors)+len(p.Programs) > 0 && old.HookVersion < programsVersion {
+		more = "now uses its monitors and the programs in its bin/"
+	}
+	if g.Unchanged && more != "" {
 		g.Unchanged = false
-		g.changes = []string{"The plugin is the same, but OnlyBash runs more kinds of hooks than when you approved it. Read all of it:"}
+		g.changes = []string{"The plugin is the same, but OnlyBash " + more + ". Read all of it:"}
 		return g, nil
 	}
 	if g.Unchanged {
 		return g, nil
 	}
 	if terr == nil {
-		if oldP, err := load(oldTree, loadOptions{id: id, data: p.Data, entry: old.Entry, unseen: !old.Helpers, noLanguages: !old.Languages}); err == nil {
+		if oldP, err := load(oldTree, loadOptions{id: id, data: p.Data, entry: old.Entry, unseen: !old.Helpers, noLanguages: !old.Languages, noPrograms: old.HookVersion < programsVersion}); err == nil {
 			g.changes = Changes(oldP, p, oldTree, t)
 			return g, nil
 		}

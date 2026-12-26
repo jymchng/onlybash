@@ -147,7 +147,7 @@ func (e *Executor) sessionHooks(ctx context.Context, session *core.Session, task
 		dir := e.srv.ext.projectDir(t.Metadata[ProjectDirKey])
 		known, _ = e.srv.ext.skills(dir, taskFlag(&t))
 	}
-	run, _, err := e.hooksFor(ctx, &t, session, workdir, 1, known) // 1: reports nothing on the finished task
+	run, _, _, err := e.hooksFor(ctx, &t, session, workdir, 1, known) // 1: reports nothing on the finished task
 	if err != nil || run == nil {
 		return nil, nil, err
 	}
@@ -307,6 +307,7 @@ func (e *Executor) turnOver(ctx context.Context, sessionID string) {
 // when another caller took it.
 func (e *Executor) runSessionEnd(ctx context.Context, sessionID string) *sessionEnd {
 	last := newestTopLevelTask(ctx, e.srv.Store, sessionID)
+	e.endMonitors(sessionID, nil)
 	e.mu.Lock()
 	end, before := e.endDue[sessionID], e.ended[sessionID]
 	if end == nil {

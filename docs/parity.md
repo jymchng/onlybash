@@ -443,10 +443,13 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | automatic installation and updates | on purpose | only when you ask |
 | `userConfig`, output styles, themes | same | [Options](plugins.md#options), `internal/config/plugin_options_test.go` |
 | dependencies | partly | installed after one question; no search for an older version that fits (`internal/plugins/options_test.go`) |
-| `bin/`, `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
+| `bin/` | same | last in the `PATH`; not in a repository you do not trust ([Programs](plugins.md#programs-for-the-agents-commands), `internal/server/monitors_test.go`) |
+| `.mcpb` | missing | [Not supported yet](plugins.md#not-supported-yet) |
 | language servers | partly | only in a git repository you trust ([Language servers](plugins.md#language-servers)) |
 | workflows | same | [workflows.md](workflows.md) |
-| monitors, mods | missing | P22 |
+| monitors | partly | from the first prompt, at most 30 lines a minute; they stop with the plugin and when no terminal is left; plugin variables are the shell's own, so not inside single quotes ([Monitors](plugins.md#monitors), `internal/server/monitors_test.go`) |
+| a plugin installed in another terminal | same | loaded with the next prompt, without `/reload-plugins` (`internal/tui/monitors_test.go`) |
+| mods | missing | P22 |
 
 ## Memory
 
@@ -507,7 +510,7 @@ What each card asks for is with the maintainers; this is the order.
 
 | Card | What |
 | --- | --- |
-| P22 | monitors, mods |
+| P22 | mods |
 | P23 | `/ide` and `--ide` |
 | P28 | skills of folders below load by themselves |
 | P29 | pictures that are too large are made smaller |

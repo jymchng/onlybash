@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -194,7 +195,7 @@ func readRepository(ctx context.Context, root, base string) (files []diffFile, n
 		}
 		files = append(files, newDiffFile(root, name))
 	}
-	slices.SortStableFunc(files, func(a, b diffFile) int { return cmp.Compare(a.path, b.path) })
+	sort.SliceStable(files, func(i, j int) bool { return files[i].path < files[j].path })
 	return files, note, cut, nil
 }
 

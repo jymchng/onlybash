@@ -1,0 +1,30 @@
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-445/cap/r…
+
+❯ hello there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · 120 tokens
+
+❯ hello again
+
+  Plugins changed outside this conversation. It has them
+  from this prompt on:
+  + logs@local installed (on)
+
+  Monitor "Errors in app.log" of the plugin logs@local
+  started · /tasks shows it
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello again
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · 1 monitor · ← for agents · ↓ to manage
+

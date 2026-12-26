@@ -35,6 +35,7 @@ func (set *Set) addPlugins(projectDir string, user, project, off bool) {
 			set.Sources = append(set.Sources, base)
 		}
 		set.addPlugin(base, p.Sources)
+		set.addMonitors(p, off)
 	}
 }
 

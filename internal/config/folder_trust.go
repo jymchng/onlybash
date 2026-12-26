@@ -425,6 +425,12 @@ func TrustedRepository(dir string) bool {
 	return err == nil && store.trustsRepository(repositoryOf(dir))
 }
 
+// UntrustedRepository reports whether dir is in a git repository that the
+// person has not trusted, which TrustedRepository also says of a folder in none.
+func UntrustedRepository(dir string) bool {
+	return dir != "" && repositoryOf(dir).folder != "" && !TrustedRepository(dir)
+}
+
 // ForgetFolder removes the answers about a folder and the repository it is in.
 func ForgetFolder(projectDir string) error {
 	forget := func(f *folderTrust) { f.Hashes, f.Refused, f.Repository, f.OutsideImports = nil, "", false, nil }

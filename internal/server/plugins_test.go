@@ -93,13 +93,13 @@ func TestRunGetsLanguageServers(t *testing.T) {
 	x := newExtensions("t", true)
 	defer x.close()
 	ctx := context.Background()
-	if l := x.languages(ctx, project, map[string]string{"plugin_dirs": src}); len(l.Servers) != 1 || l.Servers[0].Command != "gopls" {
+	if l, _ := x.pluginParts(ctx, project, map[string]string{"plugin_dirs": src}); len(l.Servers) != 1 || l.Servers[0].Command != "gopls" {
 		t.Errorf("%+v", l)
 	}
-	if l := x.languages(ctx, project, nil); len(l.Servers) != 0 {
+	if l, _ := x.pluginParts(ctx, project, nil); len(l.Servers) != 0 {
 		t.Errorf("without the plugin: %+v", l.Servers)
 	}
-	if l := x.languages(ctx, project, map[string]string{"plugin_dirs": src, "bare": "true"}); l != nil {
+	if l, _ := x.pluginParts(ctx, project, map[string]string{"plugin_dirs": src, "bare": "true"}); l != nil {
 		t.Errorf("--bare: %+v", l.Servers)
 	}
 }

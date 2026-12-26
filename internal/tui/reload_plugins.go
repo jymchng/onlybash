@@ -27,10 +27,12 @@ func seePlugins(list []config.PluginStatus) map[string]seenPlugin {
 	return out
 }
 
-// pluginsReloadedMsg carries what /reload-plugins read.
+// pluginsReloadedMsg carries what /reload-plugins read, or pluginsElsewhere.
 type pluginsReloadedMsg struct {
-	list []config.PluginStatus
-	err  error
+	list      []config.PluginStatus
+	err       error
+	stamp     string
+	elsewhere bool
 }
 
 // reloadPluginsCommand runs /reload-plugins. The daemon reads the plugins for
@@ -38,12 +40,35 @@ type pluginsReloadedMsg struct {
 func (m *model) reloadPluginsCommand() tea.Cmd {
 	dir := projectDir(&m.opts)
 	return func() tea.Msg {
+		stamp := config.PluginStamp(dir)
 		list, _, err := config.PluginList(dir)
-		return pluginsReloadedMsg{list: list, err: err}
+		return pluginsReloadedMsg{list: list, err: err, stamp: stamp}
+	}
+}
+
+// pluginsElsewhere looks, with each prompt, whether another terminal or an
+// editor changed the plugins. The turn has them already: the terminal says so,
+// and loads their skills and servers for its menus.
+func (m *model) pluginsElsewhere() tea.Cmd {
+	if m.opts.SafeMode || m.opts.Bare {
+		return nil
+	}
+	dir, was := projectDir(&m.opts), m.pluginStamp
+	return func() tea.Msg {
+		stamp := config.PluginStamp(dir)
+		if stamp == was {
+			return nil
+		}
+		list, _, err := config.PluginList(dir)
+		return pluginsReloadedMsg{list: list, err: err, stamp: stamp, elsewhere: true}
 	}
 }
 
 func (m *model) applyPluginsReloaded(msg pluginsReloadedMsg) tea.Cmd {
+	m.pluginStamp = msg.stamp
+	if msg.elsewhere {
+		return m.applyPluginsElsewhere(msg)
+	}
 	if msg.err != nil {
 		m.sessionReply("/reload-plugins", m.errText(msg.err, "/reload-plugins"), true)
 		return nil
@@ -54,11 +79,50 @@ func (m *model) applyPluginsReloaded(msg pluginsReloadedMsg) tea.Cmd {
 	return tea.Batch(m.loadSkills(false), m.loadMCP(false, false))
 }
 
+func (m *model) applyPluginsElsewhere(msg pluginsReloadedMsg) tea.Cmd {
+	if msg.err != nil {
+		m.hookNote("The plugins could not be read. " + m.errText(msg.err, "/reload-plugins"))
+		return nil
+	}
+	before, now := m.pluginsSeen, seePlugins(msg.list)
+	m.pluginsSeen = now
+	lines, _ := pluginDiff(before, now)
+	if before == nil || len(lines) == 0 {
+		return nil // the first look, or another setting
+	}
+	for _, p := range msg.list {
+		if before[p.ID] != now[p.ID] {
+			lines = append(lines, pluginProblems(p)...)
+		}
+	}
+	m.flushAnswer()
+	text := wrapPrompt("Plugins changed outside this conversation. It has them from this prompt on:\n"+strings.Join(lines, "\n"), m.contentWidth()-2)
+	m.history = append(m.history, m.styles.dim.Render("  "+text)+"\n\n")
+	return tea.Batch(m.loadSkills(false), m.loadMCP(false, false))
+}
+
 // pluginChanges says what is different, and what is wrong; before is nil when
 // nothing was read yet.
 func pluginChanges(before, now map[string]seenPlugin, list []config.PluginStatus) string {
-	var lines []string
-	on := 0
+	lines, on := pluginDiff(before, now)
+	if len(lines) == 0 && before != nil {
+		lines = append(lines, "Nothing changed.")
+	}
+	for _, p := range list {
+		lines = append(lines, pluginProblems(p)...)
+	}
+	return strings.TrimSpace(strings.Join(append([]string{fmt.Sprintf("Reloaded: %s, %d on. Changes count from the next prompt.", plural(len(now), "plugin", "plugins"), on)}, lines...), "\n"))
+}
+
+func pluginProblems(p config.PluginStatus) (lines []string) {
+	for _, x := range p.Problems {
+		lines = append(lines, "⚠ "+plugins.Clean(p.ID)+": "+x)
+	}
+	return lines
+}
+
+// pluginDiff says what is different, and how many plugins are on now.
+func pluginDiff(before, now map[string]seenPlugin) (lines []string, on int) {
 	for id, p := range now {
 		name, old := plugins.Clean(id), before[id]
 		_, had := before[id]
@@ -97,15 +161,7 @@ func pluginChanges(before, now map[string]seenPlugin, list []config.PluginStatus
 		}
 	}
 	sort.Strings(lines)
-	if len(lines) == 0 && before != nil {
-		lines = append(lines, "Nothing changed.")
-	}
-	for _, p := range list {
-		for _, x := range p.Problems {
-			lines = append(lines, "⚠ "+plugins.Clean(p.ID)+": "+x)
-		}
-	}
-	return strings.TrimSpace(strings.Join(append([]string{fmt.Sprintf("Reloaded: %s, %d on. Changes count from the next prompt.", plural(len(now), "plugin", "plugins"), on)}, lines...), "\n"))
+	return lines, on
 }
 
 func orNone(v string) string {

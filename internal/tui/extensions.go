@@ -192,6 +192,7 @@ type skillsLoadedMsg struct {
 	show   bool // render the list (/skills)
 	// plugins is set when they were not read before (/reload-plugins).
 	plugins map[string]seenPlugin
+	stamp   string // of the plugins, before they were read
 }
 
 // mcpLoadedMsg carries GET /v1/mcp.
@@ -216,6 +217,7 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 		list, err := c.ListSkills(ctx, dir, session, plugged...)
 		msg := skillsLoadedMsg{list: list, err: err, show: show}
 		if unseen {
+			msg.stamp = config.PluginStamp(dir)
 			if on, _, perr := config.PluginList(dir); perr == nil {
 				msg.plugins = seePlugins(on)
 			}
@@ -305,8 +307,8 @@ func (m *model) setCommands() {
 
 // applySkills records a skills fetch.
 func (m *model) applySkills(msg skillsLoadedMsg) {
-	if m.pluginsSeen == nil {
-		m.pluginsSeen = msg.plugins
+	if m.pluginsSeen == nil && msg.plugins != nil {
+		m.pluginsSeen, m.pluginStamp = msg.plugins, msg.stamp
 	}
 	if msg.err != nil {
 		if s := m.skillsPanel; msg.show && s != nil {

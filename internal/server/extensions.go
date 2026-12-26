@@ -241,17 +241,22 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 	return found, tools, statuses
 }
 
-// languages are the language servers of the plugins a run has.
-func (x *extensions) languages(ctx context.Context, rawDir string, md map[string]string) *runtime.Languages {
+// pluginParts are the language servers of the plugins a run has, and the folders
+// of their programs: none in a repository that is not trusted.
+func (x *extensions) pluginParts(ctx context.Context, rawDir string, md map[string]string) (out *runtime.Languages, bins []string) {
 	dir := x.projectDir(rawDir)
 	if dir == "" || md["bare"] == "true" || md[safeModeKey] == "true" {
-		return nil
+		return nil, nil
 	}
-	out := &runtime.Languages{Manager: x.lsp}
+	out = &runtime.Languages{Manager: x.lsp}
+	trusted := !config.UntrustedRepository(dir)
 	for _, p := range x.pluginsOf(ctx, dir, md) {
 		out.Servers = append(out.Servers, p.Languages...)
+		if trusted && len(p.Programs) > 0 {
+			bins = append(bins, p.Bin())
+		}
 	}
-	return out
+	return out, bins
 }
 
 // pluginsOf are the plugins that are on for a run, those of --plugin-dir in

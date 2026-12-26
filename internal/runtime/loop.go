@@ -233,6 +233,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	// create one engine per session.
 	e.runSerial.Lock()
 	defer e.runSerial.Unlock()
+	notePluginBins(cfg.PluginBins)
 	now := func() time.Time { return e.now(&cfg) }
 	startedAt, watch := now(), e.stopwatch(&cfg)
 
