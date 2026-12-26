@@ -144,6 +144,7 @@ func TestCommandColoursStay(t *testing.T) {
 
 func TestWindowTitle(t *testing.T) {
 	m := newModel(Options{Out: &bytes.Buffer{}, SessionTitle: hostile})
+	m.tab = new(tabTitle)
 	found := false
 	var walk func(tea.Msg)
 	walk = func(msg tea.Msg) {

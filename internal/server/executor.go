@@ -813,6 +813,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		return
 	}
 	if depth == 0 && conversation == session.ID {
+		e.giveTitle(ctx, task, session, agent, provider)
 		cfg.SkillUsed = e.monitorTurn(ctx, task, session, workdir, monitors, cfg.SkillUsed)
 	}
 	cfg.SkillUsed = s.ext.countSkills(cfg.SkillUsed)

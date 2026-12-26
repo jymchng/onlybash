@@ -55,7 +55,7 @@ var flagUses = map[string]flagUse{
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
 	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "copyFullResponse": flagClient, "fileSuggestion": flagClient,
 	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "showTurnDuration": flagClient,
-	"timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "emojiCompletionEnabled": flagClient,
+	"timeFormat": flagClient, "timeZone": flagClient, "terminalProgressBarEnabled": flagClient, "terminalTitleFromRename": flagClient, "emojiCompletionEnabled": flagClient,
 	"syntaxHighlightingDisabled": flagClient, "promptSuggestionEnabled": flagClient, "awaySummaryEnabled": flagClient, "autoContinueAtUsageLimit": flagClient,
 	"ultracode": flagClient, "workflowKeywordTriggerEnabled": flagClient,
 

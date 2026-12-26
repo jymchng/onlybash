@@ -411,9 +411,10 @@ type model struct {
 	teamList          bool   // todos is the list shared with the agents (team_tasks.go)
 	idleOpen          bool   // the panel shows every idle teammate
 	stashedShell      bool
-	titleAuto         bool // the title is not one the person gave
-	stray             bool // text was typed that a question or panel does not take: the next Enter is no answer
-	progressBar       bool // the terminal shows progress; progressOn is what it shows
+	titleAuto         bool      // the title is not one the person gave
+	tab               *tabTitle // tab_title.go
+	stray             bool      // text was typed that a question or panel does not take: the next Enter is no answer
+	progressBar       bool      // the terminal shows progress; progressOn is what it shows
 	progressOn        bool
 	moving            bool            // /cd asks, or is about to leave: nothing is sent
 	keywordOff        bool            // the word ultracode in the prompt asks for nothing
@@ -563,11 +564,7 @@ func (m *model) begin() tea.Cmd {
 	if m.animScheduled {
 		frame = m.animTick()
 	}
-	var title tea.Cmd
-	if m.opts.SessionTitle != "" {
-		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
-	}
-	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
+	return tea.Batch(m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
@@ -778,6 +775,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if show := m.showProgress(); show != nil {
 		cmd = tea.Batch(cmd, show)
+	}
+	if title := m.showTitle(); title != nil {
+		cmd = tea.Batch(cmd, title)
 	}
 	if due := m.prDue(was); due != nil {
 		cmd = tea.Batch(cmd, due)
@@ -2410,6 +2410,9 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	// Someone is watching: the agent may ask questions (ask_user_question).
 	metadata["interactive"] = "true"
 	m.keywordMetadata(text, metadata)
+	if m.pendingTitle == "" {
+		m.askTitle(text, metadata)
+	}
 	if named != "" {
 		metadata[core.MetaNamedFiles] = named
 	}
@@ -2712,7 +2715,6 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "session.titled": // a SessionStart hook named it
 		if t, _ := ev.Data["title"].(string); t != "" {
 			m.opts.SessionTitle, m.titleAuto, m.pendingTitle = termtext.Printable(t), false, ""
-			return m, tea.Batch(m.readEvent(), tea.SetWindowTitle(m.opts.SessionTitle))
 		}
 	case "hook.started":
 		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact {
@@ -3185,6 +3187,9 @@ func (m *model) layout() (string, []footerSpan) {
 			}
 		}
 		title := m.opts.SessionTitle
+		if m.titleAuto && !m.opts.Attached { // as in Claude Code: names that you gave
+			title = ""
+		}
 		if viewed != nil {
 			title = viewed.Brief
 		}
@@ -3408,6 +3413,9 @@ func Run(ctx context.Context, opts Options) error {
 	m := new(model)
 	m.setUp(&opts)
 	m.background = background
+	if m.tab = newTabTitle(); m.tab != nil {
+		_, _ = io.WriteString(opts.Out, keepTitle)
+	}
 	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
 	if m.notify.channel != "" || movingTheme() || opts.Recap || questionLimit(&opts) > 0 {
 		programOpts = append(programOpts, tea.WithReportFocus())
@@ -3429,6 +3437,9 @@ func Run(ctx context.Context, opts Options) error {
 		if fm != nil && fm.progressOn {
 			_, _ = io.WriteString(opts.Out, progressOff)
 		}
+	}
+	if m.tab != nil {
+		_, _ = io.WriteString(opts.Out, backTitle)
 	}
 	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
 	if ended {

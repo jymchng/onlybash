@@ -908,7 +908,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if in.Title != nil {
-			sess.Title = *in.Title
+			sess.Title, sess.TitleAuto = *in.Title, false
 		}
 		if in.Background != nil {
 			sess.Background = *in.Background

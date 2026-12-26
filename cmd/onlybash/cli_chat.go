@@ -859,6 +859,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				entered = sess.Worktree
 			}
 			mainAgent = sess.MainAgent
+			if sess.Title != "" && attachedHost == "" && !forkSession {
+				attachedName, titleAuto = sess.Title, sess.TitleAuto
+			}
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
 			if !flagVisited(fs, "permission-mode") && !*skipPerms && mv.from == nil {

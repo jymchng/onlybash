@@ -341,7 +341,10 @@ type Session struct {
 	Pinned     bool   `json:"pinned,omitempty"`     // on top of the hub, and never deleted for its age
 	// Title names the session in the hub (ctrl+r renames it); empty uses
 	// the agent's name.
-	Title     string `json:"title,omitempty"`
+	Title string `json:"title,omitempty"`
+	// TitleAuto says that Title was made from the first prompt: no name that
+	// a person or a hook gave.
+	TitleAuto bool   `json:"title_auto,omitempty"`
 	MachineID string `json:"machine_id"`
 	RuntimeID string `json:"runtime_id,omitempty"`
 	Runtime   string `json:"runtime"`
