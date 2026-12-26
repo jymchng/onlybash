@@ -1,0 +1,32 @@
+MCP servers
+- docs: not set: DOCS_REGION. The text ${DOCS_REGION} is use
+d as written; set the variable, or give a default: ${DOCS_RE
+GION:-value}
+
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -58,7 +58,8 @@ type CallResult struct {
 }
 
 // Text renders the result for the model: text items verbatim, other items
-// summarised, structured content when there is no text.
+// summarised, structured content when there is no text. Its length is the
+// caller's to limit (CapOutput).
 func (r CallResult) Text() string {
 	var parts []string
 	for _, c := range r.Content {
@@ -86,12 +87,12 @@ func (r CallResult) Text() string {
 	if len(parts) == 0 && len(r.StructuredContent) > 0 {
 		out = string(r.StructuredContent)
 	}
-	return capOutput(out)
+	return out
 }
 
-// capOutput applies MAX_MCP_OUTPUT_TOKENS (Claude Code's variable, default
+// CapOutput applies MAX_MCP_OUTPUT_TOKENS (Claude Code's variable, default
 // 25000 tokens), counting about four characters a token.
-func capOutput(s string) string {
+func CapOutput(s string) string {
 	limit := 25000
 	if n, err := strconv.Atoi(os.Getenv("MAX_MCP_OUTPUT_TOKENS")); err == nil && n > 0 {
 		limit = n

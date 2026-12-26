@@ -183,7 +183,7 @@ func TestStatesAndFailures(t *testing.T) {
 		{Name: "off", Config: ServerConfig{Command: "x", Disabled: true}},
 		{Name: "repo", Scope: ScopeProject, Config: ServerConfig{Command: "x"}, NeedsApproval: true},
 		{Name: "missing", Config: ServerConfig{Command: "/definitely/not/here"}},
-		{Name: "unset", Config: ServerConfig{URL: "https://x/${ONLYBASH_TEST_UNSET_VAR}"}},
+		{Name: "unset", Config: ServerConfig{Command: "/definitely/not/${ONLYBASH_TEST_UNSET_VAR}"}},
 	}
 	tools, st := m.Tools(context.Background(), entries, "")
 	if len(tools) != 0 {
@@ -195,8 +195,8 @@ func TestStatesAndFailures(t *testing.T) {
 			t.Fatalf("%s: state %q want %q (%s)", st[i].Name, st[i].State, w, st[i].Error)
 		}
 	}
-	if !strings.Contains(st[3].Error, "ONLYBASH_TEST_UNSET_VAR") {
-		t.Fatalf("unset var error %q", st[3].Error)
+	if !strings.Contains(st[3].Error, "${ONLYBASH_TEST_UNSET_VAR}") || len(st[3].Unset) != 1 {
+		t.Fatalf("it was not started as written: %+v", st[3])
 	}
 }
 
