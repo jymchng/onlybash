@@ -473,9 +473,19 @@ answers review comments. When the pull request is merged or closed, no model is 
 - **They never merge.** In these turns commands that merge, approve, turn on auto-merge,
   force-push, delete a branch or push to the base branch are refused, in every permission mode
   and also when a rule allows them. So are subagents, workflows, other sessions and MCP tools.
-  OnlyBash reads the command, not what a program does by itself: your tests or a script can do
-  what they like. An auto-merge that is on already stays on. A message that you type
-  during a watch is an ordinary turn without these limits.
+  An auto-merge that is on already stays on. A message that you type during a watch is an
+  ordinary turn without these limits.
+- **`gh` has a short list in these turns:** `pr view`, `checks`, `diff`, `list`, `status`,
+  `create`, `comment`, `edit` (not `--base`) and `ready`; `run view`, `list`, `watch` and
+  `rerun`; `repo view`; `issue view`, `list` and `status`; `auth status` without the token; and
+  `gh api` to read, to answer a review comment and to resolve a thread. Everything else is
+  refused. A push is `git push -u origin BRANCH`: no refspec, no tags. Refused as well are
+  settings of git that change what a push or a hook does, other programs that call
+  `api.github.com`, and a shell that gets its program through a pipe.
+- **This is no wall.** OnlyBash reads command lines. A script, your tests or any other program
+  can still do whatever your account may do. The real barrier is
+  [branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+  on GitHub: require a review, so that nothing on this computer can merge without one.
 - **Your permission rules hold for each step.** Commits, pushes and calls of `gh` ask, run or
   are refused as always. A deny rule for `git push` or `git commit` means that nothing is
   pushed and no watch starts. What OnlyBash itself reads with `gh` follows your deny and ask

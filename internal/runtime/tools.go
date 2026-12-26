@@ -120,6 +120,7 @@ type toolResult struct {
 	hosts []string
 }
 
+//go:noinline
 func newResult() toolResult { return toolResult{Data: map[string]any{}} }
 
 // errorResult is the result of a call that failed or was refused. Not inlined:

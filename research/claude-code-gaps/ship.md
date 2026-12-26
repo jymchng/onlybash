@@ -14,7 +14,7 @@ Nothing else was looked at.
 | ends at merged or closed, after seven days, on Esc, another branch, `/loop`, plan mode, no next check-in | the same |
 | ends when git's settings or a file that the watch relies on changed, or on a label of PR Steward | no |
 | no watch in bypassPermissions mode, in the background, with a deny rule on `git push` | the same |
-| in check-ins `gh` and `git` are cut to a short list; merging, approving, auto-merge and force-push are blocked; no connectors, WebFetch, WebSearch | these commands are refused from the first turn on, also in `/ship`'s own; there is no short list of what else may run |
+| in check-ins `gh` and `git` are cut to a short list; merging, approving, auto-merge and force-push are blocked; no connectors, WebFetch, WebSearch | the same from the first turn on, also in `/ship`'s own: a short list for `gh` and one form of `git push`; other `git` commands run except those that change what a push does |
 | git hooks do not run for the watch's commits and pushes | they run |
 | comments of the person, of people with write access, and of `+bot` | the same, told to the model |
 | `.claude/skills/steward/SKILL.md` | the same, in a trusted repository |

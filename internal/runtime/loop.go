@@ -1568,6 +1568,8 @@ func resultPreview(tool, rawArgs string, out toolResult) []string {
 const maxPreviewLines = 8
 
 // pluralWord picks the singular or plural form for n.
+//
+//go:noinline
 func pluralWord(n int, one, many string) string {
 	if n == 1 {
 		return one

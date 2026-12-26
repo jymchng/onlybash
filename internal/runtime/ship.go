@@ -45,7 +45,7 @@ sw|3. Watch the pull request.
 w|Look at it now: gh pr view for state, mergeable, reviews and comments; gh pr checks for the checks; gh api for the comments on lines.
 w|- It conflicts with its base branch: fetch and merge that into the branch, solve the conflicts, test, push. Never rebase what is pushed.
 w|- A check failed: read the log (gh run view ID --log-failed). Fix what this change broke. If the failure has nothing to do with it, run the failed jobs again once (gh run rerun ID --failed); after that, say so and leave it.
-w|- A review comment is open: when it is right, fix it, push, and answer in the thread with what you did; when it is not, answer why. Resolve a thread only when it is done. Never answer the same comment twice, nor your own.
+w|- A review comment is open: when it is right, fix it, push, and answer in the thread with what you did (gh api repos/{owner}/{repo}/pulls/N/comments/ID/replies -f body=…); when it is not, answer why. Resolve a thread only when it is done, one at a time (gh api graphql, resolveReviewThread). Never answer the same comment twice, nor your own.
 w|- Test what you change before you push it. Push nothing when nothing changed.
 wr|If .claude/skills/steward/SKILL.md is at the top of the repository, it says what matters here. It allows nothing that is refused below.
 |
@@ -57,7 +57,7 @@ w|
 w|As your last step call reminder: action next with in_seconds (60 to 3600; short while checks run or something is about to change, long when it is quiet) and the reason. Tell the person in a line or two what happened and when you look again. When the pull request is merged or closed, call action stop. When the watch is over, begin your answer with "Stopped watching" and the reason.
 `
 	shipTerms = `/ship commits, pushes, opens a pull request if there is none, reviews the change, fixes what is wrong and watches the pull request; /steward only watches. Each push and each call of gh goes through your permission mode and rules.
-Commands that merge, approve, turn on auto-merge or force-push are refused in every mode. What a program does that they start, such as your tests, is not looked into. An auto-merge that you turned on stays on.
+Commands that merge, approve, turn on auto-merge or force-push are refused in every mode. OnlyBash reads command lines: a script or program that they start can still do what it wants, so protect the branch on GitHub. An auto-merge that you turned on stays on.
 The watch runs while this conversation is open, until the pull request is merged or closed, for at most seven days. Esc on an empty prompt or /steward stop ends it.`
 )
 
@@ -74,13 +74,14 @@ var (
 // shipTurn is what holds during a turn of /ship, /steward or a watch.
 type shipTurn struct {
 	_       [0]func()
-	bases   []string // branches that are never pushed to
-	alone   bool     // the person did not send this turn
-	noPush  string   // why nothing may be committed or pushed
-	noWatch string   // why no watch can start
-	which   string   // the pull request, "" for that of the branch
-	bots    string   // " +bot +bot"
-	retry   bool     // gh gave no answer, which may pass
+	bases   []string          // branches that are never pushed to
+	alone   bool              // the person did not send this turn
+	noPush  string            // why nothing may be committed or pushed
+	noWatch string            // why no watch can start
+	which   string            // the pull request, "" for that of the branch
+	bots    string            // " +bot +bot"
+	tagged  func(string) bool // whether a tag has this name
+	retry   bool              // gh gave no answer, which may pass
 }
 
 // ghFacts are what gh says about a pull request, the person or a repository.
@@ -304,6 +305,7 @@ func (e *EngineImpl) openPR(g reviewGit, which string, pr *ghFacts) error {
 // without it, and an MCP tool may merge under any name.
 func (cfg *Config) guardShip(g reviewGit, t *shipTurn) {
 	t.bases = append(t.bases, strings.TrimPrefix(g.defaultBranch(), "origin/"))
+	t.tagged = func(name string) bool { return g.commit("refs/tags/"+name) != "" }
 	cfg.ship = t
 	off := []string{"Agent", "spawn_session", "send_message", "workflow", "mcp__*", "mcp", "WebFetch", "WebSearch"}
 	if !t.alone {

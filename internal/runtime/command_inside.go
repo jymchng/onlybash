@@ -157,12 +157,15 @@ func runsInside(out []simpleCommand, c simpleCommand, depth int) []simpleCommand
 			return out
 		}
 		next := c.from(rest, 0)
+		next.fed = next.fed || name == "xargs"
 		c = next
 		if unwrap(&c); len(c.words) == 0 {
 			return out
 		}
 		if len(c.words) < len(next.words) { // a rule may name the wrapper too
+			fed, sets := c.fed, c.sets
 			out, c = append(out, next), next.from(c.words, 0)
+			c.fed, c.sets = fed, sets
 		}
 	}
 }
@@ -175,7 +178,7 @@ func (c simpleCommand) from(words []shellWord, end int) simpleCommand {
 		text = text[:min(end-base, len(text))]
 	}
 	text = strings.TrimSpace(text[min(words[0].start-base, len(text)):])
-	return simpleCommand{text: text, words: words, nested: c.nested, prefixed: true, loaded: true}
+	return simpleCommand{text: text, words: words, nested: c.nested, prefixed: true, loaded: true, fed: c.fed, sets: c.sets, input: c.input}
 }
 
 func joinWordTexts(words []shellWord) string {
@@ -188,7 +191,15 @@ func joinWordTexts(words []shellWord) string {
 
 // shellScript is the script in the arguments of a shell, after -c.
 func shellScript(args []shellWord) string {
-	found := false
+	if w, script := shellOperand(args); script && w != nil {
+		return w.text
+	}
+	return ""
+}
+
+// shellOperand is what a shell runs: a script after -c, or a file. It is nil
+// when the shell reads its input.
+func shellOperand(args []shellWord) (w *shellWord, script bool) {
 	for i := 0; i < len(args); i++ {
 		opt := args[i].text
 		switch {
@@ -200,17 +211,18 @@ func shellScript(args []shellWord) string {
 				}
 				continue
 			}
-			found = found || opt[0] == '-' && strings.Contains(opt, "c")
+			script = script || opt[0] == '-' && strings.Contains(opt, "c")
+			if !script && opt[0] == '-' && strings.Contains(opt, "s") {
+				return nil, false
+			}
 			if last := opt[len(opt)-1]; last == 'o' || last == 'O' {
 				i++
 			}
-		case found:
-			return opt
 		default:
-			return "" // a file
+			return &args[i], script
 		}
 	}
-	return ""
+	return nil, script
 }
 
 // commandOption is the value of -c, which may stand after an operand.

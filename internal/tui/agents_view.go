@@ -516,6 +516,7 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 
 func str(v any) string { s, _ := v.(string); return s }
 
+//go:noinline
 func pluralWord(n int, one, many string) string {
 	if n == 1 {
 		return one

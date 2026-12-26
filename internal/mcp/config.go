@@ -395,6 +395,7 @@ var unsafeRE = lazyregexp.New(`[^A-Za-z0-9_-]`)
 // in ToolName.
 func SafeName(s string) string { return sanitize(s) }
 
+//go:noinline
 func sanitize(s string) string { return unsafeRE.ReplaceAllString(s, "_") }
 
 // ValidName reports whether name is usable as a server name.

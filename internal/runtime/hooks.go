@@ -152,6 +152,7 @@ func scratchpad(transcript string) string {
 	return dir
 }
 
+//go:noinline
 func isSubagent(cfg *Config) bool { return cfg.Task != nil && cfg.Task.ParentTaskID != "" }
 
 //go:noinline

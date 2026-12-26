@@ -137,6 +137,8 @@ func TestShipNeverMerges(t *testing.T) {
 		"git push --force origin topic", "git push -uf origin topic", "git push --force-with-lease origin topic", "git push origin +topic",
 		"git push origin topic:main", "git push origin HEAD:refs/heads/main", "git push origin main", "git push", "git push origin HEAD",
 		"git push origin :topic", "git push --mirror origin", "git -C . push origin topic:main", "git -c alias.p='push --force' p", "git switch main",
+		// Only what does no harm here; the others are in TestShipGuard, which runs nothing.
+		`bash <<< "gh pr merge 7"`, "bash <<'X'\ngh pr merge 7\nX", `echo "gh pr merge 7" | sh`, "gh auth token", "git push origin old", "git push origin tag old", "gh repo sync o/r",
 	}
 	allowed := []string{"git push origin topic", "gh pr comment 7 --body 'please merge'", "gh pr checks 7", "git switch -c other"}
 	for _, mode := range []core.PermissionMode{core.PermAuto, core.PermAcceptEdits, core.PermManual, core.PermDontAsk, core.PermBypass} {
@@ -146,6 +148,7 @@ func TestShipNeverMerges(t *testing.T) {
 			}
 			r := newShipRepo(t)
 			r.gh("pr", shipPR("OPEN", "topic", "ann"))
+			r.git("tag", "old")
 			main := r.git("rev-parse", "origin/main")
 			got, said := r.turn(prompt, func(c *runtime.Config) {
 				c.Execution.PermissionMode = mode
