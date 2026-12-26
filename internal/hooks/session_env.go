@@ -1,7 +1,6 @@
 package hooks
 
 import (
-	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
@@ -9,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -96,10 +96,10 @@ func (r *Runner) SessionEnv() string {
 		parts := strings.Split(strings.TrimSuffix(f.Name(), ".sh"), "-")
 		return parts[0], order[strings.Join(parts[:min(3, len(parts))], "-")]
 	}
-	slices.SortStableFunc(files, func(a, b os.DirEntry) int { // a hook's own files stay sorted by name
-		ae, an := place(a)
-		be, bn := place(b)
-		return cmp.Or(cmp.Compare(ae, be), cmp.Compare(an, bn))
+	sort.SliceStable(files, func(i, j int) bool { // a hook's own files stay sorted by name
+		ae, an := place(files[i])
+		be, bn := place(files[j])
+		return ae < be || ae == be && an < bn
 	})
 	var code strings.Builder
 	for _, f := range files {

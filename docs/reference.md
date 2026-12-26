@@ -307,7 +307,7 @@ note that nothing was run for it.
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |
 | `/workflows` | The [workflows](workflows.md) of this session: phases, agents, stopping |
 | `/tasks` (`/bashes`) | This session's background shells, MCP calls, workflows, subagents, reminders, goal and copies made with `/fork`: open or stop one |
-| `/reload-plugins` | Say which plugins were added, removed, updated or switched since they were last read, and load them |
+| `/reload-plugins` | Say which plugins were added, removed, updated or switched since they were last read, and load them. An open conversation also does so with your next prompt |
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/stop` | Stop this session's work and leave; the conversation is kept |
 | `/list-agents` (`/peers`) | This session, its subagents and your other sessions, which the agent can write to |

@@ -324,16 +324,16 @@ type model struct {
 	themes         *themePicker
 	chordKey       string // the first key of a chord bound there
 	chordKeyAt     time.Time
-	backgrounded   *BackgroundedError    // set by /background; Run returns it
-	moved          *MovedError           // set by /cd; Run returns it
-	pluginsSeen    map[string]seenPlugin // for /reload-plugins; nil: not read
-	skillList      []skills.Skill        // this project's skills (extensions.go)
-	skillsAt       string                // the skill that /skills opens on (skill_doctor.go)
-	toldReplaced   map[string]bool       // builtins whose replacement by the project was said (runSkill)
-	skillCmds      []slashCommand        // their slash-menu rows
-	mcpStatus      []mcp.Status          // MCP servers, as last fetched
-	shellCancel    context.CancelFunc    // stops it
-	ctxPercent     int                   // context used, as a share of the auto-compact threshold
+	backgrounded   *BackgroundedError // set by /background; Run returns it
+	moved          *MovedError        // set by /cd; Run returns it
+	pluginsSeen    *seenPlugins       // for /reload-plugins; nil: not read
+	skillList      []skills.Skill     // this project's skills (extensions.go)
+	skillsAt       string             // the skill that /skills opens on (skill_doctor.go)
+	toldReplaced   map[string]bool    // builtins whose replacement by the project was said (runSkill)
+	skillCmds      []slashCommand     // their slash-menu rows
+	mcpStatus      []mcp.Status       // MCP servers, as last fetched
+	shellCancel    context.CancelFunc // stops it
+	ctxPercent     int                // context used, as a share of the auto-compact threshold
 	// promptIn, promptCacheRead and promptCacheWrite sum the prompt tokens
 	// of this session's requests by how the provider billed them (PRD-044).
 	promptIn, promptCacheRead, promptCacheWrite int64
@@ -1460,7 +1460,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.startSource, m.used = "", true
 		m.rootTasks = append(m.rootTasks, msg.taskID)
 		// Capture the session id so later turns continue this conversation.
-		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending())
+		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending(), m.pluginsElsewhere())
 
 	case notifyOpenedMsg:
 		if msg.off {
@@ -2704,6 +2704,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact {
 			m.hooksOf = name
 		}
+	case "monitor.started":
+		m.monitorStarted(ev)
+		cmds = append(cmds, m.pollShells())
 	case "hooks.withheld", "hook.finished", "skill.command":
 		m.hooksOf = ""
 		m.applyHookEvent(ev)
@@ -2925,7 +2928,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	m.history = append(m.history,
 		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+
 			RenderAssistant(&m.opts, output, flowWidth)+
-			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells()), m.runningRuns(), m.runningCalls()))
+			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, m.stillRunning(), m.runningRuns(), m.runningCalls()))
 }
 
 func (m *model) closeStream() {
@@ -3135,6 +3138,7 @@ func (m *model) layout() (string, []footerSpan) {
 			Workflows:  m.runningRuns(),
 			LargeRun:   m.largeRun(),
 			Calls:      m.runningCalls(),
+			Monitors:   len(m.backgroundShells()) - m.stillRunning(),
 			Ultracode:  m.opts.ultracodeOn(),
 			BgFocus:    m.bgFocus,
 			Status:     m.statusRows(),

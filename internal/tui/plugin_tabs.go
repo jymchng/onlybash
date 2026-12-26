@@ -721,6 +721,8 @@ func (m *model) renderPluginPage(b *textBuilder, s *pluginSheet, width int) {
 		field("Output styles", own(p.Styles))
 		field("Themes", own(p.Themes))
 		field("Workflows", strings.Join(p.Workflows, ", "))
+		field("Monitors", strings.Join(p.Monitors, ", "))
+		field("Programs (bin/)", strings.Join(p.Programs, ", "))
 		if p.Hooks > 0 {
 			field("Hooks", plural(p.Hooks, "file", "files"))
 		}
