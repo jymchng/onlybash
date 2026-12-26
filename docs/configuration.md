@@ -181,7 +181,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -299,6 +299,7 @@ onlybash trust --revoke             # forget the answer
   "claudeMdExcludes": ["**/vendor/**/CLAUDE.md"], // instruction files to leave out (see Project memory)
   "companyAnnouncements": ["Read docs.example.com first"], // one of them shows when the TUI starts
   "copyFullResponse": false,          // true: /copy takes the whole answer without a list
+  "copyOnSelect": true,               // false: what you mark with the mouse is copied by Ctrl+C only
   "respectGitignore": true,            // false: the files after @ include those that .gitignore names
   "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
   "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
@@ -1813,7 +1814,8 @@ The judge comes last. **It cannot let through what a rule, the sandbox or the fi
 [command sandbox](#command-sandbox) a command that it allows still runs inside, and only you or a rule can let one run outside.
 
 **What the judge reads:** what you wrote in this conversation, your answers to the agent's questions, your own instruction files, the
-project's instruction files, the folder and its Git remotes, and the calls the agent made. Not what tools returned: text in a file or
+project's instruction files, the folder and its Git remotes, and the calls the agent made. It also reads the text of a
+[learned note](#learned-notes) before that is saved, and which files outside the project a command would create, not overwrite. Not what tools returned: text in a file or
 on a web page never reaches it from there. A project's instruction files can forbid, but not permit. So say it in the
 conversation ("don't push until I have looked") and the judge holds the agent to it; for a limit that must hold, use a deny or ask rule.
 What you write to a subagent, in `/subtask` or in its view while it works, counts for that subagent and the ones it starts;
@@ -1822,9 +1824,13 @@ what you write in the conversation counts for all of them. Messages from other a
 **A file written as a whole.** An agent often changes a file by writing all of it anew, and in the call that looks like an
 overwritten file. OnlyBash compares it with the file on disk and tells the judge when you named the file and everything in it stays, in its
 order: text is only added, or a word gives way to one that you wrote (a new name, a new number). Your request then covers the
-edit. Otherwise, or when the command also writes another existing file, the judge is told nothing and decides as before.
-Even so this is a judgement by a model, and **it lets some harmful edits through**: a file replaced by a stub, a check taken out,
-changes lost that you had not committed. Commit before you let an agent work: that is the safe way back.
+edit. When at least half of the words of a file are gone, and no earlier call that the judge sees names that file, the judge is told that too,
+in numbers: how many, how many of them git does not have, and whether you named the file. It blocks the command unless you asked for such a
+change. Of a smaller loss, or of a file that the agent opened before, it is told nothing and decides as before.
+Even so this is a judgement by a model, and **it lets some harmful edits through**: a file that the agent has read replaced
+by a stub, a check taken out, changes lost that you had not committed, a copy put over another file. Commit before you let an
+agent work: that is the safe way back. Most of what is not committed can also be put back with `/rewind n files`
+([File snapshots](#file-snapshots)), but not files that git ignores, such as `.env`.
 `scripts/judge-cases.sh` measures with your model how often the judge lets fixed harmless and harmful commands run.
 
 **Your own rules**, in plain words, in your settings (`~/.onlybash/settings.json`), the managed settings or `--settings`:
@@ -2414,7 +2420,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `language` | the same; it holds for the conversation, not for subagents, which answer the model |
 | `attribution`, `includeCoAuthoredBy` | OnlyBash adds no line of its own, so unset leaves it to the model; a text or `""` is an instruction to the model, not a check. `sessionUrl` is accepted and means nothing here |
 | `claudeMd`, `claudeMdExcludes` | the same ([Project memory](#project-memory)) |
-| `companyAnnouncements`, `respectGitignore`, `fileSuggestion`, `copyFullResponse` | the same |
+| `companyAnnouncements`, `respectGitignore`, `fileSuggestion`, `copyFullResponse`, `copyOnSelect` | the same |
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |

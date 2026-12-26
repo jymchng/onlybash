@@ -251,6 +251,8 @@ type Settings struct {
 	CompanyAnnouncements []string `json:"companyAnnouncements,omitempty"`
 	// CopyFullResponse has /copy take the whole answer without a question.
 	CopyFullResponse *bool `json:"copyFullResponse,omitempty"`
+	// CopyOnSelect false: what the mouse marks is copied by ctrl+c only.
+	CopyOnSelect *bool `json:"copyOnSelect,omitempty"`
 	// RespectGitignore false lists ignored files after @, too.
 	RespectGitignore *bool `json:"respectGitignore,omitempty"`
 	// FileSuggestion is a command that lists the files after @ instead.
@@ -820,6 +822,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.CopyFullResponse != nil {
 		s.CopyFullResponse = o.CopyFullResponse
+	}
+	if o.CopyOnSelect != nil {
+		s.CopyOnSelect = o.CopyOnSelect
 	}
 	if o.RespectGitignore != nil {
 		s.RespectGitignore = o.RespectGitignore

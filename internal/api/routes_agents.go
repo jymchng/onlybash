@@ -281,6 +281,7 @@ func (s *Server) deleteAgent(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+//go:noinline
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if v != "" {

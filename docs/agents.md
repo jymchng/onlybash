@@ -263,6 +263,9 @@ with `Concurrent subagent limit reached`, and the model can start it when anothe
 never refused. The agents of [workflows](workflows.md), which have a limit of their own, and
 [teammates](#agent-teams) do not count.
 
+A subagent that fails or is stopped leaves what it changed in its worktree, and the conversation is
+told where. For a large change in many parts there is [`/batch`](skills-and-mcp.md#batch).
+
 ## Effort
 
 A subagent's reasoning effort is the first of:

@@ -66,6 +66,8 @@ func (e *EngineImpl) bundledPrompt(ctx context.Context, cfg *Config, dir, name, 
 		cfg.useSkill(skills.Skill{Name: name, DisallowedTools: []string{"Agent", "spawn_session", "send_message", "reminder"}})
 	}
 	switch name {
+	case skills.Ship, skills.Steward:
+		return e.shipPrompt(ctx, cfg, dir, name, line)
 	case skills.Run:
 		return runText + wish("What to do in it", line) + "Answer with how you started it, what you did and what you saw.\n", "", nil
 	case skills.Verify:
@@ -80,6 +82,9 @@ func (e *EngineImpl) bundledPrompt(ctx context.Context, cfg *Config, dir, name, 
 		return fewerPrompts(ctx, cfg)
 	case skills.StatusLine:
 		return statusLinePrompt(line), "", nil
+	case skills.Batch:
+		prompt, err = cfg.batchPrompt(&reviewGit{ctx: ctx, cfg: cfg, dir: dir}, line)
+		return prompt, "", err
 	case skills.Doctor:
 		if word, path, _ := strings.Cut(line, " "); word == "prompt-audit" {
 			prompt, err = auditPrompt(cfg, dir, strings.TrimSpace(path))

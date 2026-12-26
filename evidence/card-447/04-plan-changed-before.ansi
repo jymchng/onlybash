@@ -1,0 +1,40 @@
+[48;5;236m  could have a weekly goal instead, say 3 times a week, and show how many weeks in a row I made it.
+  Old habits.json files must keep working.
+
+[38;5;205m[49m● [39mRan 2 shell commands, used 1 tool[38;5;245m (ctrl+o to expand)[39m
+  [38;5;245m⎿  Bash(cat -n src/store.ts && cat -n src/streak.ts && cat -n src/cli.ts && cat -n test/habits.t…)
+
+[38;5;205m●[39m Answered OnlyBash's questions:
+  [38;5;245m⎿ [39m [38;5;245m· Here is OnlyBash's plan: Implement weekly goals while preserving existing `habits.json`[39m
+     [38;5;245mfiles: - Update `src/store.ts` to load both the current `{ habit: string[] }` format and a[39m
+     [38;5;245mversion with per-habit goal metadata. Keep legacy arrays valid and continue treating them as[39m
+     [38;5;245mdaily habits with the existing streak behavior. - Extend the CLI in `src/cli.ts` with a way to[39m
+     [38;5;245mset a weekly target (for example, `goal HABIT 3`) and make `streak HABIT` report consecutive[39m
+     [38;5;245msuccessful weeks for habits with a goal, while retaining current daily streak output for legacy
+[39m     [38;5;245mhabits. - Add weekly streak calculation in `src/streak.ts`, counting each calendar week that[39m
+     [38;5;245mmeets the target and handling a partial current week consistently; preserve existing daily[39m
+     [38;5;245mstreak semantics. - Add tests for legacy-file compatibility, goal persistence, weeks[39m
+     [38;5;245mmeeting/missing targets, and CLI output; update the README usage examples. One behavior to pin[39m
+     [38;5;245mdown during implementation: for the current week, count it only once the target has already[39m
+     [38;5;245mbeen met; otherwise a previous completed week can continue to count only through the end of[39m
+     [38;5;245mthat prior week (not indefinitely into the incomplete current week). Would you like to proceed?
+[39m     [38;5;245m→ Two changes: weeks start on Monday, and habits.json stays exactly as it is, put the goals[39m
+     [38;5;245minto a file goals.json next to it. Also drop the README part, I write that myself.[39m
+
+[38;5;205m●[39m User approved OnlyBash's plan [38;5;245m(Yes, and auto-accept edits)[39m
+
+[38;5;205m● [39mTodoWrite
+  [38;5;245m⎿ [39m [38;5;245mCompleted[39m
+[38;5;205m● [39mI’ll add sidecar goal persistence and Monday-based weekly streaks, then cover the behavior with
+  tests.
+
+[38;5;205m✢[38;5;245m Herding… (49s · ↓ 26 tokens)[39m
+[38;5;245m  ⎿  Tip: Press shift+tab to cycle autonomy modes[39m
+[38;5;205m▸ Implementing separate goals.json storage and weekly streak behavior[39m
+[38;5;245m□ Add regression tests for weekly and legacy behavior[39m
+[38;5;245m□ Run the test suite[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;205m⏵⏵ accept edits on[38;5;245m (shift+tab to cycle) · esc to interrupt · ← for agents[39m
+

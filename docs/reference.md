@@ -335,6 +335,7 @@ note that nothing was run for it.
 | `/search [text]` | Search the conversation |
 | `/code-review [level] [--fix] [--comment] [--include-nits] [--include-pre-existing] [--max-findings N] [--stack] [target]` (`/review`) | Review the branch's changes, a pull request, branch, commit, range or path for bugs ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/security-review [target]` | The same for security holes ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |
+| `/batch <what to change>` | Make a large change in 5 to 30 parts, each by an agent in a worktree of its own, after you agreed to the plan ([skills-and-mcp.md](skills-and-mcp.md#batch)) |
 | `/simplify [target]` | Clean up a change without changing what it does ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/verify [what]`, `/run [what]` | Start the app to see that a change works, or just to use it ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/fewer-permission-prompts` | Allow the harmless commands this project uses most; asks before it writes ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
@@ -342,6 +343,8 @@ note that nothing was run for it.
 | `/init` | Ask the agent to write or improve the project's AGENTS.md |
 | `/context [all]` | What would help with the largest parts, and a grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages, and the files that instruction files imported. `all` lists every instruction file, MCP server and the largest tool results |
 | `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open, a bundled [skill](skills-and-mcp.md#skills): [Repeating a prompt](tui.md#repeating-a-prompt) |
+| `/ship [level] [pr] [+bot]`, `/ship stop`, `/ship terms` | Commit, push and open a pull request, review it, and look after it until you merge it: [`/ship` and `/steward`](skills-and-mcp.md#bundled-ship-and-steward) |
+| `/steward [pr] [+bot]`, `/steward stop` | Look after the open pull request of this branch, without a review ([skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward)) |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
 | `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh. `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level, or with `status`, it says the level and where it comes from |
 | `/add-dir <path>` | Let the file tools use another folder from the next turn |
@@ -372,7 +375,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation`; `name` with [agent teams](agents.md#agent-teams) on | Start a subagent and get its answer; with `name`, a teammate that stays |
 | `spawn_session` | `prompt*`, `name`, `project_dir`, `model`, `effort`, `permission_mode`, `isolation`, `notify`, `host`, `workspace` | Start another session, here or on a [remote host](configuration.md#remote-hosts); it goes on by itself (off with `spawnSessions: false`) |
 | `session_status` | `action` (`status`, `output`, `stop`, `list`, `hosts`), `session_id`, `limit` | Look at a session it started, or stop it with its background commands; list the hosts |
-| `reminder` | `action*` (`create`, `list`, `delete`, `next`, `stop`), `prompt`, `in_seconds`, `every_seconds`, `at`, `daily`, `weekly`, `id`, `reason` | Come back to something later while the conversation is open; `/loop` uses it ([tui.md](tui.md#repeating-a-prompt)) |
+| `reminder` | `action*` (`create`, `list`, `delete`, `next`, `stop`), `prompt`, `in_seconds`, `every_seconds`, `at`, `daily`, `weekly`, `id`, `reason` | Come back to something later while the conversation is open; `/loop`, `/ship` and `/steward` use it ([tui.md](tui.md#repeating-a-prompt)) |
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
 | `workflow` | `name`, `script` or `scriptPath`; `args`, `resumeFromRunId` | Run a [workflow](workflows.md): a script that starts agents. Not offered to subagents |
 | `ask_user_question` | `questions*` (1–4, each with `question`, `header`, `options`, `multiSelect`) | Ask the user multiple-choice questions (interactive sessions) |

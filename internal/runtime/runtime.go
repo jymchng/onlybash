@@ -7,6 +7,7 @@ package runtime
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -95,6 +96,10 @@ type Config struct {
 	// careful asks about everything that may change something, whatever the
 	// mode and the rules: the run is about the person's own settings.
 	careful bool
+	// batch is set in a turn of /batch: no agent starts until the person agreed
+	// to the plan, and then it is true.
+	batch *atomic.Bool
+	said  *Transcript // of this run
 	// effort replaces the task's for this run (/code-review high).
 	effort string
 	// Crashes keeps the stack of a tool that panicked. Optional.
@@ -231,6 +236,12 @@ type Config struct {
 	StateDir string
 	// Remind offers the tool reminder and /loop (nil: neither).
 	Remind func(ctx context.Context, r *Reminder) (map[string]any, error)
+	// ShipTyped says that a person typed the prompt at a terminal: only that
+	// starts /ship and /steward. CheckIn is a check-in of their watch. Watched
+	// is a turn that nobody typed while a watch is on, such as after a command
+	// in the background: what a watch may not do holds there too.
+	ShipTyped, CheckIn, Watched bool
+	ship                        *shipTurn
 	// Team offers the shared task list (nil: todo_write instead).
 	Team *Team
 	// Messenger delivers send_message (nil: the tool is not offered).

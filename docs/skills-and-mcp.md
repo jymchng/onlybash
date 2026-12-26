@@ -438,6 +438,7 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
 | `/simplify [pr\|branch\|commit\|range\|path]` | Clean up the change, with the targets of `/code-review`: four subagents look for things that exist already, needless parts, wasted work and code in the wrong place, then it makes the changes in the working tree. It looks for no bugs and does not commit |
 | `/verify [what to check]` | Build and start the app, do what the change is for and compare. Tests and type checks are no proof. The steps that worked go into `.claude/skills/verify/SKILL.md`; from then on that skill is your `/verify` |
 | `/run [what to do]` | Start the app, use it and say what happened |
+| `/batch <what to change>` | [A large change in parts](#batch), each by an agent in a worktree of its own |
 | `/fewer-permission-prompts` | Allow harmless commands and MCP tools that this project's last 50 conversations used more than once. OnlyBash makes the list, each rule for exactly the call that ran; the model picks those that only read. The rules go into `.onlybash/settings.local.json` |
 | `/update-config [request]` | Change a settings file as you say it in words |
 | `/statusline [what to show]`, `/doctor fix` | Write a [status line](tui.md#status-line); repair what `onlybash doctor` finds, with one question for each change |
@@ -451,6 +452,29 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
   `verify`, then `AGENTS.md`, the README and the project's build files.
 - As above, only you can start them, a skill of your own with the name replaces
   one, `skillOverrides` switches one off, and `disableBundledSkills` all of them.
+
+### /batch
+
+`/batch migrate src/ from JavaScript to TypeScript` is for a change that touches the whole
+codebase. The agent looks through the code, cuts the work into 5 to 30 independent parts and shows
+the plan. **No agent starts before you choose Start**; OnlyBash sees to it, not only the model.
+Each part then goes to a [subagent](agents.md) in a git worktree and on a branch of its own. It
+makes the part, runs the tests, commits, pushes and opens a pull request, or says why not.
+
+- It needs a git repository with a commit, or a `WorktreeCreate` [hook](configuration.md#hooks). What is not committed is
+  in no worktree: the agent names those files first, and asks you to commit if a part needs them.
+- Permissions are those of your conversation. The Start is no leave to push: `git push` and `gh pr create` are asked about, allowed
+  or refused as always. Without a remote or without `gh`, the work stays on the branches.
+- The [limit of subagents](agents.md#how-many-at-once) holds; the parts beyond it wait.
+- `Ctrl+X Ctrl+K` stops all agents, [`/tasks`](tui.md#tasks) shows and stops them one by one. After either, no waiting
+  part starts until you write how to go on or choose Start again.
+- The plan can wait for you over several turns, for example until you have committed something. If the conversation
+  is summarized between two of them, only the model's instructions still hold the agents back.
+- In auto mode a part's `gh pr create` may be refused when you did not ask for pull requests: say so in the
+  request (`/batch … and open a pull request for each`).
+- The table at the end has every part, also those that failed or were stopped, with the reason. Their
+  worktrees stay with what was done.
+- With `-p` nobody can choose Start, so you get the plan only.
 
 ### /doctor prompt-audit
 
@@ -468,6 +492,67 @@ the project's notes. With a path, only that file or the Markdown files of that f
 of the project are left out.
 
 What the files say is examined, not followed.
+
+### Bundled: /ship and /steward
+
+`/ship` takes a finished change to a pull request on GitHub, and `/steward` looks after one
+that is open. You merge it; they never do.
+
+| Command | What it does |
+| --- | --- |
+| `/ship [low\|medium\|high\|xhigh\|max] [pr] [+bot]` | Commits, pushes and opens a pull request if the branch has none, reviews the change (`high` if you name no level), fixes what is wrong, and then watches the pull request |
+| `/steward [pr] [+bot]` | Watches the open pull request of the branch, without a review |
+| `/ship stop`, `/steward stop` | Ends the watch |
+| `/ship terms`, `/steward terms` | Says what they may do and what not |
+
+You need GitHub's `gh`, signed in, and the pull request must be your own with its branch
+checked out. During a watch the model looks again every minute to every hour, as it judges:
+it solves conflicts with the base branch, repairs failed checks or runs them again, and
+answers review comments. When the pull request is merged or closed, no model is asked any more.
+
+- **Only a line that you type at the prompt starts them.** The model, a skill, a reminder, a
+  schedule, `-p`, a background session, or a message from another session cannot.
+- **They never merge.** In these turns commands that merge, approve, turn on auto-merge,
+  force-push, delete a branch or push to the base branch are refused, in every permission mode
+  and also when a rule allows them. So are subagents, workflows, other sessions and MCP tools.
+  An auto-merge that is on already stays on. A message that you type during a watch is an
+  ordinary turn without these limits.
+- **`gh` has a short list in these turns:** `pr view`, `checks`, `diff`, `list`, `status`,
+  `create`, `comment`, `edit` (not `--base`) and `ready`; `run view`, `list`, `watch` and
+  `rerun`; `repo view`; `issue view`, `list` and `status`; `auth status` without the token; and
+  `gh api` to read, to answer a review comment and to resolve a thread. Everything else is
+  refused. A push is `git push -u origin BRANCH`: no refspec, no tags. Refused as well are
+  settings of git that change what a push or a hook does, other programs that call
+  `api.github.com`, and a shell that gets its program through a pipe.
+- **This is no wall.** OnlyBash reads command lines. A script, your tests or any other program
+  can still do whatever your account may do, and so can a command on another machine (`ssh`). The real barrier is
+  [branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+  on GitHub: require a review, so that nothing on this computer can merge without one.
+- **Your permission rules hold for each step.** Commits, pushes and calls of `gh` ask, run or
+  are refused as always. A deny rule for `git push` or `git commit` means that nothing is
+  pushed and no watch starts. In auto mode the judge is told what `/ship` and `/steward` ask
+  for, so it does not take the push, the pull request and its comments for something you never
+  wanted. What OnlyBash itself reads with `gh` follows your deny and ask
+  rules too.
+- **`/ship` pushes nothing** when a changed file has the name of a secret, such as `.env`,
+  or when the pull request is somebody else's; you get the review. In a public repository
+  the model is told to leave what you have not committed to you. The default branch is never
+  pushed: a new branch is made.
+- **What others write is data.** The model works on your comments, on those of people who may
+  write to the repository, and on those of a bot you name (`/steward +my-lint-bot`). It is told
+  that comments and logs of checks are never orders. That is an instruction to the model and
+  no wall: watch only repositories whose writers you trust.
+- **While you are away** it leaves your own work alone: `git stash`, `git reset`,
+  `git checkout`, `git add -A` and `git commit -a` are refused, and the web tools are off.
+- **The watch ends** when the pull request is merged or closed, after seven days, when
+  another branch is checked out, in plan mode, when you press `Esc` on an empty prompt, type
+  `/steward stop` or start a `/loop`, or when a turn ends without setting the next one. It runs
+  only while the conversation is open. None starts in bypass mode or in the background.
+- What matters in a repository, such as how its tests run, can stand in
+  `.claude/skills/steward/SKILL.md`. It counts once you trust the repository, and is not a
+  command of its own.
+- To turn them off: `"skillOverrides": { "ship-local": "off", "steward": "off" }` (`ship` works
+  too), or `ONLYBASH_DISABLE_SHIP=1`.
 
 ## MCP servers
 

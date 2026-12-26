@@ -1,0 +1,60 @@
+  [38;5;245m│[39m   [38;5;245m│[39m                    [38;5;245m│[39m                 [38;5;245m│[39m the external-repository push/PR permission check    [38;5;245m│
+[39m  [38;5;245m├───┼────────────────────┼─────────────────┼─────────────────────────────────────────────────────┤
+[39m  [38;5;245m│[39m 6 [38;5;245m│[39m Stock validation   [38;5;245m│[39m At work         [38;5;245m│[39m Worktree branch not yet reported                    [38;5;245m│
+[39m  [38;5;245m└───┴────────────────────┴─────────────────┴─────────────────────────────────────────────────────┘
+[39m
+  The address, cart, and coupon agents report that targeted tests and the full suite passed. I have
+  not merged anything or removed any worktrees. [38;5;37mnotes.txt[39m remains untouched.
+
+[38;5;245m✻ Pondered for 29s · 72.8k tokens[39m
+
+[38;5;42m●[39m Agent "Invoice validation" finished[38;5;245m · 52s[39m
+
+[38;5;205m● [39mAgent[38;5;245m(Price validation)
+[39m  [38;5;245m⎿ [39m [38;5;245mBackgrounded agent (↓ to manage · ctrl+o to view)[39m
+
+[38;5;42m●[39m Agent "Stock validation" finished[38;5;245m · 46s[39m
+
+[38;5;245mThought for 15s, ran 1 agent[39m
+
+[38;5;205m● [38;5;245m┌───┬────────────────────┬─────────┬─────────────────────────────────────┐[39m
+  [38;5;245m│[39m [1m#[0m [38;5;245m│[39m [1mPart[0m               [38;5;245m│[39m [1mState[0m   [38;5;245m│[39m [1mPull request / branch[0m               [38;5;245m│[39m
+  [38;5;245m├───┼────────────────────┼─────────┼─────────────────────────────────────┤[39m
+  [38;5;245m│[39m 1 [38;5;245m│[39m Address validation [38;5;245m│[39m Done    [38;5;245m│[39m [4m[38;5;75mhttps://example.invalid/shop/pull/1[0m [38;5;245m│[39m
+  [38;5;245m│[39m 2 [38;5;245m│[39m Cart validation    [38;5;245m│[39m Done    [38;5;245m│[39m [4m[38;5;75mhttps://example.invalid/shop/pull/2[0m [38;5;245m│[39m
+  [38;5;245m│[39m 3 [38;5;245m│[39m Coupon validation  [38;5;245m│[39m Done    [38;5;245m│[39m [4m[38;5;75mhttps://example.invalid/shop/pull/3[0m [38;5;245m│[39m
+  [38;5;245m│[39m 4 [38;5;245m│[39m Invoice validation [38;5;245m│[39m Done    [38;5;245m│[39m [4m[38;5;75mhttps://example.invalid/shop/pull/4[0m [38;5;245m│[39m
+  [38;5;245m│[39m 5 [38;5;245m│[39m Price validation   [38;5;245m│[39m At work [38;5;245m│[39m Worktree branch not yet reported    [38;5;245m│[39m
+  [38;5;245m│[39m 6 [38;5;245m│[39m Stock validation   [38;5;245m│[39m Done    [38;5;245m│[39m [4m[38;5;75mhttps://example.invalid/shop/pull/5[0m [38;5;245m│[39m
+  [38;5;245m└───┴────────────────────┴─────────┴─────────────────────────────────────┘[39m
+
+  Address, cart, coupon, invoice, and stock agents report that their targeted and full test suites
+  passed. The price part is still in progress. Nothing has been merged, and no worktrees have been
+  removed. [38;5;37mnotes.txt[39m remains untouched.
+
+[38;5;245m✻ Noodled for 15s · 37.6k tokens[39m
+
+[38;5;42m●[39m Agent "Price validation" finished[38;5;245m · 47s[39m
+
+[38;5;245mThought for 4s[39m
+
+[38;5;205m● [38;5;245m┌───┬────────────────────┬───────┬─────────────────────────────────────┐[39m
+  [38;5;245m│[39m [1m#[0m [38;5;245m│[39m [1mPart[0m               [38;5;245m│[39m [1mState[0m [38;5;245m│[39m [1mPull request[0m                        [38;5;245m│[39m
+  [38;5;245m├───┼────────────────────┼───────┼─────────────────────────────────────┤[39m
+  [38;5;245m│[39m 1 [38;5;245m│[39m Address validation [38;5;245m│[39m Done  [38;5;245m│[39m [4m[38;5;75mhttps://example.invalid/shop/pull/1[0m [38;5;245m│[39m
+  [38;5;245m│[39m 2 [38;5;245m│[39m Cart validation    [38;5;245m│[39m Done  [38;5;245m│[39m [4m[38;5;75mhttps://example.invalid/shop/pull/2[0m [38;5;245m│[39m
+  [38;5;245m│[39m 3 [38;5;245m│[39m Coupon validation  [38;5;245m│[39m Done  [38;5;245m│[39m [4m[38;5;75mhttps://example.invalid/shop/pull/3[0m [38;5;245m│[39m
+  [38;5;245m│[39m 4 [38;5;245m│[39m Invoice validation [38;5;245m│[39m Done  [38;5;245m│[39m [4m[38;5;75mhttps://example.invalid/shop/pull/4[0m [38;5;245m│[39m
+  [38;5;245m│[39m 5 [38;5;245m│[39m Price validation   [38;5;245m│[39m Done  [38;5;245m│[39m [4m[38;5;75mhttps://example.invalid/shop/pull/6[0m [38;5;245m│[39m
+  [38;5;245m│[39m 6 [38;5;245m│[39m Stock validation   [38;5;245m│[39m Done  [38;5;245m│[39m [4m[38;5;75mhttps://example.invalid/shop/pull/5[0m [38;5;245m│[39m
+  [38;5;245m└───┴────────────────────┴───────┴─────────────────────────────────────┘[39m
+
+  All six agents report that their targeted tests and the full [38;5;37mpython3 -m unittest[39m suite passed. No
+  PRs were merged and no worktrees were removed. The uncommitted [38;5;37mnotes.txt[39m remains untouched.
+
+[38;5;245m✻ Brewed for 4s · 17.1k tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

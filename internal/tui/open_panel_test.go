@@ -171,7 +171,7 @@ func TestPagesScrollBehindAQuestion(t *testing.T) {
 	m = arriving(t, m, "tsk_1")
 	_ = m.View() // a page is what was last drawn
 	m = pressKeys(t, m, tea.KeyMsg{Type: tea.KeyPgUp})
-	if m.scroll == 0 || !strings.Contains(m.View(), "PgDn or scroll down to follow") {
+	if m.scroll == 0 || !strings.Contains(m.View(), "ctrl+end to follow") {
 		t.Fatalf("scroll %d:\n%s", m.scroll, m.View())
 	}
 	if m = pressKeys(t, m, tea.KeyMsg{Type: tea.KeyPgDown}); m.scroll != 0 || m.question == nil {
@@ -179,7 +179,7 @@ func TestPagesScrollBehindAQuestion(t *testing.T) {
 	}
 	m.scroll = 20
 	m.openInfo("Usage")
-	if v := m.View(); strings.Contains(v, "PgDn") || !strings.Contains(v, "scroll down to follow") {
+	if v := m.View(); strings.Contains(v, "ctrl+end") || !strings.Contains(v, "scroll down to follow") {
 		t.Fatalf("a panel has the keys:\n%s", v)
 	}
 }

@@ -637,6 +637,16 @@ func (n notices) entry(at time.Time) TranscriptEntry {
 	return TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(n.texts), Timestamp: at, Shown: &core.Shown{Notices: n.rows}}
 }
 
+// waitingNotices are the rows of what was not taken yet, but for commands.
+func (r *Shells) waitingNotices(sessionID string) (rows []core.Notice) {
+	r.mu.Lock()
+	if n := r.notes[sessionID]; n != nil {
+		rows = append(rows, n.rows...)
+	}
+	r.mu.Unlock()
+	return rows
+}
+
 // takeNotices takes them for turn, "" for none in particular.
 func (r *Shells) takeNotices(sessionID, turn string, matches bool) notices {
 	r.mu.Lock()

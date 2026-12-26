@@ -639,6 +639,10 @@ func (d *diffFiles) end() {
 // invokedBundled is the bundled skill a prompt asks for. One among several
 // skills is userPrompt's.
 func invokedBundled(cfg *Config) (name, args string, ok bool) {
+	if cfg.CheckIn { // also when a skill of the person's has the name
+		_, args = skills.CutCommand(cfg.Prompt)
+		return skills.Steward, args, true
+	}
 	list, args := cfg.typedSkills()
 	if len(list) != 1 || list[0].Scope != skills.ScopeBundled || list[0].Workflow {
 		return "", "", false
@@ -793,7 +797,9 @@ func (a *reviewArgs) severities(b *calls.Builder) {
 
 // report asks for the findings, and for what is to be done with them.
 func (a *reviewArgs) report(b *calls.Builder, s *reviewScope, name string) {
-	b.WriteString("Check each finding against the code around it before you report it, and follow the project's own rules.\n\n")
+	// Card #447: without the first sentence a model found about two of six bugs
+	// that two functions had, with it between three and four.
+	b.WriteString("Go through every changed function to its end, and do not stop at its first bug: report each one that you can prove. Check each finding against the code around it before you report it, and follow the project's own rules.\n\n")
 
 	b.WriteString("Answer with the findings, the most severe first. For each: the file and line as `path:line`, what goes wrong, and when it happens (which input or state). When there is none, say plainly that you found no problem, and what you looked at.\n\n")
 	if name != skills.SecurityReview {

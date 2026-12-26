@@ -222,6 +222,9 @@ func (r *agentReplay) event(t replayTask, ev *core.Event) {
 func (r *agentReplay) view(main *model) *model {
 	rm := &model{}
 	*rm = r.m
+	if main.joins {
+		rm.joins, rm.rc = true, nil
+	}
 	rm.width, rm.height = main.width, main.height
 	rm.animFrame, rm.tip, rm.tipStart = main.animFrame, main.tip, main.tipStart
 	return rm

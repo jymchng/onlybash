@@ -1,0 +1,30 @@
+
+❯ Write a long answer please
+
+Thought for 0s
+
+● Line 0 of a long answer.
+  Line 1 of a long answer.
+  Line 2 of a long answer.
+  Line 3 of a long answer.
+  Line 4 of a long answer.
+  Line 5 of a long answer.
+  Line 6 of a long answer.
+  Line 7 of a long answer.
+  Line 8 of a long answer.
+  Line 9 of a long answer.
+  Line 10 of a long answer.
+  Line 11 of a long answer.
+  Line 12 of a long answer.
+  Line 13 of a long answer.
+  Line 14 of a long answer.
+  Line 15 of a long answer.
+  Line 16 of a long answer.
+  Line 17 of a long answer.
+  Line 18 of a long answer.
+  ↓ 1 new message · ctrl+end to follow
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -163,6 +163,7 @@ func (e *Executor) makeWorktree(ctx context.Context, task *core.Task, session *c
 // not go on in the shared folder then.
 var errHookedWorktree = errors.New("")
 
+//go:noinline
 func git(ctx context.Context, dir string, args ...string) (string, error) {
 	return trees.Git(ctx, dir, args...)
 }
@@ -178,6 +179,16 @@ func addWorktree(ctx context.Context, dir, name string, o trees.Options) (*workt
 		return nil, err
 	}
 	return &worktree{Path: t.Path, Dir: t.Dir, Branch: t.Branch, Base: t.Base, repo: t.Repo, notes: t.Notes}, nil
+}
+
+// keep is finish for a subagent that ended with err: the error then says where
+// its changes are.
+func (w *worktree) keep(ctx context.Context, err error) error {
+	note := w.finish(ctx)
+	if note == "" {
+		note = "It had changed nothing, so its worktree is gone."
+	}
+	return errs.Errorf("%w\n\n%s", err, note)
 }
 
 // finish removes the worktree and its branch when the subagent changed

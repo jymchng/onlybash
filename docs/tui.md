@@ -48,7 +48,7 @@ mind before you press Enter, a number chooses a row at once, and Esc ends a
 summary that is being made. From there, the prompt is back in the input. What it
 costs is in `/usage`. `/rewind <n> conversation` cuts the conversation back to
 before prompt n without the menu, putting it back in the input; files are left
-as they are. `/rewind <n> files` puts back
+as they are. The todo list goes back with the conversation; one from before a summary is emptied. `/rewind <n> files` puts back
 the files the turns since prompt n changed, and `/rewind <n> both` does both.
 Either opens a sheet in place of the prompt box that lists the files it would
 restore and delete; Enter applies, Esc leaves. Files that changed since (your
@@ -111,6 +111,25 @@ true`, copies everything from then on without the list.
 
 `onlybash --disable-slash-commands` turns the command menu, slash commands
 and skills off: text starting with `/` is sent to the model as typed.
+
+### Select and copy
+
+Drag over the conversation to mark text. When you let go, it is copied: through
+the system clipboard tool, tmux, and OSC 52, like `/copy`. The text comes
+as it was said. Lines that were only wrapped are joined, and glyphs, margins and
+colours are left out. At the top or bottom edge the view scrolls on.
+
+- A second click marks the word, path or address, a third the line.
+- `Shift` with the arrow keys, `Home` or `End` makes the marked part longer or
+  shorter, and so does a click with `Shift`, where the terminal passes it on.
+- `Ctrl+C` copies what is marked, and does not interrupt. `Esc` and the keys that scroll
+  leave it marked; any other key takes the mark away.
+- `"copyOnSelect": false` (or `/config`) copies with `Ctrl+C` only.
+
+For the terminal's own selection hold `Shift` while you drag (iTerm2: `Option`,
+Terminal.app: `Fn`). The first copy says so. `ONLYBASH_DISABLE_MOUSE=1` leaves
+the mouse to the terminal for good; then the wheel does not scroll here, but `PgUp` and `PgDn`
+do. `ONLYBASH_DISABLE_MOUSE_CLICKS=1` takes only the wheel.
 
 ### A change that costs
 
@@ -254,9 +273,11 @@ The live input box reuses the same glyph.
 tense, elapsed time, and what was done, with a verb per kind of tool call —
 e.g. `Thought for 8s, listed 1 directory, ran 3 shell commands · 1 failed`.
 A shell command whose first real step is `ls`, `find`, `tree` or `fd` counts
-as listing a directory. With no tool calls the line is just `Thought for 8s`.
+as listing a directory. With no tool calls the line is just `Thought for 8s`, and so it is when the row
+right above it already counts all calls of the turn.
 
-**Shell tool rows.** `● Bash(<command>)` clipped to the window with `…`, then
+**Shell tool rows.** `● Bash(<command>)` clipped to the window with `…` (of a command with several lines the first one,
+and what the model says it does: `● Bash(python3 - <<'PY' … · Add the edit tests)`), then
 a `⎿` block with the command's real output: the first stdout line, up to 12
 more (`… +N lines` past that), stderr in red; `(No output)` for silence and
 `Error: Exit code N` for a failure.
@@ -383,7 +404,8 @@ An event stream ending before a terminal task event is a disconnect, not a succe
 
 **Compaction rows.** `✻ Compacting conversation…` and `✻ Conversation
 compacted · N → M tokens` are block openers like the turn summary: at column
-0, never indented under a tool row.
+0, never indented under a tool row. While `/compact` works, the working line says so with its time:
+`✽ Compacting conversation… (24s)`.
 
 **Todo list.** When the agent calls `todo_write`, the checklist is drawn above
 the composer (below the working spinner) and updates in place with one row per item (no redundant `Todos (3/7)` label) — `■` completed (dim), `▸` in progress (accent, showing
@@ -391,7 +413,7 @@ the item's `activeForm`), `□` pending — with `… +N more` past six rows
 (keeping the in-progress item in view). The turn summary line gains
 `· 3/7 todos` when a list exists. The list is working memory, carried into
 the next turn's system prompt and the session's `todo.json`, never part of
-the transcript. With [agent teams](agents.md#agent-teams) on, the list shared
+the transcript, so `todo_write` has no row there. With [agent teams](agents.md#agent-teams) on, the list shared
 with the subagents stands here instead: `▸ 2. Test the parser (explorer-3f9a)`,
 `□ 3. Release · waits for 1, 2`. It stays between turns until all is completed.
 
@@ -588,7 +610,7 @@ It is the same while anything else has the keys: a panel (`/usage`, `/export`,
 `/permissions` and all others), a picker, a menu, a search, the agents hub or
 the agent list. It stays as it is and says `A question is waiting · close this
 to answer`. The question comes when it is closed, and then not even Esc counts
-for the first 0.7 seconds. PgUp and PgDn scroll the conversation while a
+for the first 0.7 seconds. The keys that scroll the conversation work while a
 question is open.
 
 ## Colour
@@ -659,7 +681,8 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far and what a stopped command had printed stay, on the screen and for the model, and after reopening the conversation shows where it was stopped); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
-| Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. What you send (a prompt, a command, a `!` line) goes to the end again. |
+| Mouse wheel, `PgUp` / `PgDn`, `Ctrl+Home` / `Ctrl+End` | Scroll the conversation: 3 lines a notch, half a screen, to the start, to the end. `Ctrl+PgUp` / `Ctrl+PgDn` go a whole screen and `Ctrl+Shift+↑` / `Ctrl+Shift+↓` a line. All of them can be bound (`scroll:*`). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. Then the first row names the newest prompt above the view, and the last one says how many lines are below, or `3 new messages` when something came since; a click on either goes there. What you send (a prompt, a command, a `!` line) goes to the end again. |
+| Drag with the mouse | Marks text in the conversation and, when you let go, copies it ([Select and copy](#select-and-copy)). |
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
 | `←` (empty prompt) | Open the agent hub (sessions grouped Needs input / Working / Completed). Every session in this directory is listed — including named ones (`ctrl+r`, `--name`, `onlybash attach <name>`) and background ones whose turn ran elsewhere — so any conversation can be opened from the hub. There, as in Claude Code: `ctrl+r` renames the selected session in place (enter to save, esc to cancel; stored as the session's `title`), `space` opens a reply box under the list (the session's latest line, `waiting 2s`, `❯ reply`; enter sends the reply as that session's next turn without leaving the hub, space or esc closes it; while it is open the cursor is only in the reply box, not in the hub's own input bar), `ctrl+x` stops a running session and arms `ctrl+x again to remove`; the second `ctrl+x` deletes the session on the daemon (`DELETE /v1/sessions/{id}`: tasks, events, subagents, folder), whatever its state, so it is gone after a restart too; enter opens. |
 | `Ctrl+F` | Search the conversation: type to filter case-insensitively, `enter` jumps to the first match from the top of the screen, `n`/`N` (or `ctrl+n`/`ctrl+p`) walk the matches, `esc` closes and restores the view. See [Searching the transcript](#searching-the-transcript). |
@@ -1232,6 +1255,7 @@ others are described [at the top](#starting-a-conversation).
 | `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
 | `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open. See [Repeating a prompt](#repeating-a-prompt). |
+| `/ship [level] [pr] [+bot]`, `/steward [pr] [+bot]` | Open a pull request for your change, review it and look after it until you merge it; `/steward` only looks after it. `stop` ends the watch. See [skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward). The footer says `watch 10:21`: when it looks again. `Esc` on an empty prompt ends the watch too. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | [Leave](#leaving-a-conversation). |

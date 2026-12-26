@@ -68,6 +68,10 @@ func newReviewRepo(t *testing.T) reviewRepo {
 	return r
 }
 
+func (r reviewRepo) executor() *sandbox.Local {
+	return sandbox.NewLocal(sandbox.Policy{Workspace: r.dir})
+}
+
 type reviewed struct {
 	prompt string // what the model was sent; "" when it was not asked
 	output string
@@ -116,7 +120,7 @@ func TestReviewTargets(t *testing.T) {
 		cmd       string
 		has, lack []string
 	}{
-		{"/code-review", []string{committed, uncommitted, untracked, "the changes since main, uncommitted ones included", "do not change, create or delete files", "`path:line`"}, []string{"Then fix"}},
+		{"/code-review", []string{committed, uncommitted, untracked, "the changes since main, uncommitted ones included", "do not change, create or delete files", "`path:line`", "do not stop at its first bug"}, []string{"Then fix"}},
 		{"/review", []string{committed, uncommitted}, nil},
 		{"/security-review", []string{committed, uncommitted, "security holes", "do not change"}, nil},
 		{"/code-review HEAD", []string{uncommitted, untracked}, []string{committed}},
