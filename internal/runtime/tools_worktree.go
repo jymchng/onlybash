@@ -152,6 +152,9 @@ var gitFolder = lazyregexp.New(`\bGIT_(?:DIR|WORK_TREE)=("[^"]*"|'[^']*'|[^\s;&|
 // in it with a command, point git at it, or change one of its files. What
 // cannot be told from the text is not refused.
 func (cfg *Config) apart(class permClass, detail string) *toolResult {
+	if r := cfg.ship.refuse(class, detail); r != nil {
+		return r
+	}
 	if r := cfg.outside(class, detail); r != nil {
 		return r
 	}

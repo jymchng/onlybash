@@ -92,6 +92,7 @@ type vimCmd struct {
 	char  string // the argument of f, F, t, T and r
 }
 
+//go:noinline
 func (c vimCmd) n() int { return max(1, c.count) }
 
 func newVimEditor(split func(string) []string) *vimEditor {
@@ -360,6 +361,7 @@ func (v *vimEditor) key(k string) (vimCmd, vimParse) {
 	return c, st
 }
 
+//go:noinline
 func (v *vimEditor) visual() bool { return v.mode == vimVisual || v.mode == vimVisualLine }
 
 // run runs one command, and keeps it for undo and dot when it changed the

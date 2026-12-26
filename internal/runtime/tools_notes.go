@@ -100,7 +100,11 @@ func (e *EngineImpl) autoMemoryTool(cfg *Config) tool {
 			if permissionMode(cfg) == core.PermPlan {
 				return errorResult("Plan mode is on: auto memory is read-only.")
 			}
-			if r := e.permit(ctx, cfg, permEdit, name, n.At(file).Path(), false); r != nil {
+			about := "delete it"
+			if !args.Delete {
+				about = args.Description + "\n" + *args.Content
+			}
+			if r := e.permit(context.WithValue(ctx, judgedText{}, about), cfg, permEdit, name, n.At(file).Path(), false); r != nil {
 				return *r
 			}
 			res := newResult()
