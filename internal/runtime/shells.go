@@ -135,6 +135,8 @@ type Shells struct {
 	// those of notes that came from AgentEnded.
 	onNotice   func(sessionID string)
 	agentNotes map[string]int
+	// asides are from Aside.
+	asides map[string]string
 	// sessionNotes are the sessions with notes from NotifyWake.
 	sessionNotes map[string]bool
 	// messages are what other agents wrote to a session and no turn has read;
@@ -423,6 +425,9 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 		now := time.Now().UTC()
 		r.mu.Lock()
 		sh.result, sh.err = res, err
+		if sh.call != nil {
+			spilled = sh.call.kept
+		}
 		sh.info.OutputPath = spilled
 		sh.info.EndedAt = &now
 		r.ends++
@@ -665,6 +670,10 @@ func (r *Shells) takeNotices(sessionID, turn string, matches bool) notices {
 	if n := r.notes[sessionID]; n != nil {
 		out.texts, out.rows = append(out.texts, n.texts...), append(out.rows, n.rows...)
 	}
+	if aside := r.asides[sessionID]; matches && aside != "" { // else the turn is about to end, and these keep none going
+		out.texts = append(out.texts, aside)
+		delete(r.asides, sessionID)
+	}
 	r.readMessages(sessionID, turn, &out)
 	delete(r.notes, sessionID)
 	delete(r.agentNotes, sessionID)
@@ -710,6 +719,19 @@ func (r *Shells) NotifyWake(sessionID, notice string, row ...core.Notice) {
 	r.sessionNotes[sessionID] = r.notes[sessionID] != nil // else a turn has read it
 	r.mu.Unlock()
 	r.noticed(sessionID)
+}
+
+// Aside is Notify for what is worth no turn, not even one more step of this
+// one: it goes with the session's next request. The person sees no row of it.
+func (r *Shells) Aside(sessionID, text string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.asides == nil {
+		r.asides = map[string]string{}
+	}
+	if have := r.asides[sessionID]; len(have) < maxAsides {
+		r.asides[sessionID] = strings.TrimPrefix(have+"\n"+text, "\n")
+	}
 }
 
 // AgentStarted records a background agent working for a session.

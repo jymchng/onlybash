@@ -121,10 +121,10 @@ the file is used and OnlyBash tells you the other's id.
 | `skills` | names of skills whose text the agent starts with, at most 32. Not those with `disable-model-invocation`. It can load others itself |
 | `omitClaudeMd` | `true`: it starts without your and the project's instruction files. The list of [nested ones](configuration.md) stays |
 | `memory` | `user`, `project` or `local`: [notes of its own](#notes-of-its-own) |
-| `mcpServers` | names of [MCP servers](skills-and-mcp.md) that are configured and approved: the agent has them also when `tools` does not name them |
+| `mcpServers` | names of [MCP servers](skills-and-mcp.md) that are configured and approved: the agent has them also when `tools` does not name them. Or [servers written out](#servers-of-its-own), for this agent only |
 | `color` | `red`, `blue`, `green`, `yellow`, `purple`, `orange`, `pink` or `cyan`: its mark and name in the agent panel |
 | `initialPrompt` | the first prompt of a [conversation that runs as the agent](#a-whole-conversation-as-an-agent); not for a plugin's agent |
-| `background` | accepted, no effect |
+| `background` | `true`: the conversation never waits for it. Every agent works so here, with the field or without; only a [skill](skills-and-mcp.md#a-skill-in-a-subagent) can wait for its agent |
 | any other | accepted with a warning |
 
 For a subagent the body is placed before the normal system prompt (at most 32 KiB). `Agent(a, b)` in its `tools` counts as `Agent`. A `tools`,
@@ -132,12 +132,8 @@ For a subagent the body is placed before the normal system prompt (at most 32 Ki
 invalid. A name in `disallowedTools` that no tool has refuses nothing; OnlyBash
 [says so](configuration.md#permissions) with the likely right spelling.
 
-**Servers written out.** Claude Code also starts a server that `mcpServers` describes.
-OnlyBash does not, and says so: a file of a project would start a command. Put the server
-into the MCP configuration, and its name here.
-
-**Only narrower.** An agent file cannot give a tool its parent lacks, widen a rule or start an MCP
-server. Its [hooks](configuration.md#hooks) run only when you approved the file. Its limits also bind the agent's own subagents, and such an
+**Only narrower.** An agent file cannot give a tool its parent lacks or widen a rule. The one thing it
+can add is a [server of its own](#servers-of-its-own). Its [hooks](configuration.md#hooks) run only when you approved the file. Its limits also bind the agent's own subagents, and such an
 agent is not offered `spawn_session`, which starts sessions with their own
 permissions.
 
@@ -156,6 +152,52 @@ include `Read`, `Grep`, `Glob` or `LS` but not `Bash`, `Edit` or `Write` gets
 `bash` limited to read-only commands; `Read` also gives it `view_image`. One with `Edit` or `Write` but no `Bash`
 cannot start: add `Bash`. `disallowedTools: Edit, Write` alone does not stop
 `bash` from changing files; use `permissionMode: plan`.
+
+### Servers of its own
+
+`mcpServers` can describe a server, as in `.mcp.json`, beside the names of configured ones:
+
+```markdown
+---
+name: browser-tester
+description: Tests a page in a real browser
+mcpServers:
+  - playwright:
+      type: stdio
+      command: npx
+      args: ["-y", "@playwright/mcp@0.0.41"]
+  - github
+---
+```
+
+`playwright` starts with this agent and has its tools as `mcp__playwright__…`; your conversation and
+other agents do not get them. It ends with the last agent that uses it. In a [conversation that
+runs as the agent](#a-whole-conversation-as-an-agent) it stays, like a configured server. It takes
+the place of a configured server of the same name. When the parent may use only some tools,
+the agent does not get those of the server either.
+
+| The file is | Its servers |
+| --- | --- |
+| your own (`~/.onlybash/agents`, `~/.claude/agents`), or `--agents` | start |
+| the project's | start once you approved them |
+| a plugin's | never start; a plugin has its servers in `.mcp.json` |
+
+**Approving one.** A server in a project's file is listed as `agent:AGENT:SERVER` in `/mcp` and
+`onlybash mcp list`, and its agent works without it until you approve it, and is told what it waits for:
+
+```sh
+onlybash mcp get agent:browser-tester:playwright      # what it would run
+onlybash mcp approve agent:browser-tester:playwright  # deny takes it back
+```
+
+The approval is for this agent and for what the server is now, like that of a [project
+server](skills-and-mcp.md#mcp-servers): after a change you are asked again. The settings that approve servers of
+`.mcp.json`, `enabledMcpjsonServers` and `enableAllProjectMcpServers`, do not count here.
+
+`allowedMcpServers` and `deniedMcpServers` hold for these servers too, by the name in the file. With
+`--strict-mcp-config` only those of `--agents` start. One that cannot be read or may
+not start is named in a warning, and the agent works without it. A server that signs in with
+OAuth has to be in the MCP configuration, with only its name in the file.
 
 ## Notes of its own
 
@@ -287,8 +329,9 @@ A teammate can start plain subagents, but no teammates. With `-p`, or with
 Two limits are OnlyBash's own: a team has at most 32 teammates, and its agents
 can send 200 messages before you write to the lead again.
 
-Not there yet: split panes (`teammateMode`), plans that the lead approves, and
-the hooks `TeammateIdle`, `TaskCreated` and `TaskCompleted`. There is no
+The [hooks](configuration.md#hooks) `TaskCreated`, `TaskCompleted` and `TeammateIdle` can keep a teammate working.
+
+Not there yet: split panes (`teammateMode`) and plans that the lead approves. There is no
 `teams/…/config.json`: `send_message` without a name lists the members. A lead in
 `dontAsk` mode has teammates in `dontAsk` mode, not in Manual.
 

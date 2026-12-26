@@ -49,9 +49,10 @@ func (cfg *Config) skillVars() []string {
 
 // skillText is a skill's instructions for one use, by the person or by the
 // model: the arguments filled in, and each of its commands replaced by what
-// it printed. All are checked before the first one runs. Nothing is asked:
-// a command that may not run, or that fails, stops the skill.
-func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry, sk skills.Skill, args string) (string, error) {
+// it printed. All are checked before the first one runs, and the hooks have
+// answered about them. Nothing is asked: a command that may not run, or that
+// fails, stops the skill; one that a hook refuses is left out. by is who uses it.
+func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry, sk skills.Skill, args, by string) (string, error) {
 	if sk.Remote != nil { // an agent file names it
 		return "", errs.Errorf("it is a skill of the MCP server %s: load it with the skill tool", sk.Source)
 	}
@@ -64,7 +65,8 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 	}
 	judged := map[string]bool{} // what auto mode's judge let run
 	off := cfg.NoSkillCommands && sk.Scope != skills.ScopeBundled
-	for _, p := range parts {
+	may := map[int]bool{}
+	for i, p := range parts {
 		if p.Command == "" || off {
 			continue
 		}
@@ -83,21 +85,43 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 		case hidden:
 			return "", none("the bash tool does not accept one of them: it contains control characters. They are shown as � here; remove them from the skill, or from its arguments: %s", shown)
 		}
-		if _, _, err := e.skillCommand(ctx, cfg, ws, sk, p, judged); err != nil {
+		if may[i], _, err = e.skillCommand(ctx, cfg, ws, sk, p, judged); err != nil {
 			return "", err
 		}
 	}
 	piped, text := taskFlag(cfg, PipedInputKey) && !skills.PlainWord(args), ""
-	for _, p := range parts {
+	hooked := map[int]skillHook{}
+	ask := func(i int) (err error) {
+		if _, done := hooked[i]; !done {
+			hooked[i], err = e.skillCommandHook(ctx, cfg, ws, &sk, parts[i].Command, by)
+		}
+		return err
+	}
+	for i, p := range parts {
+		if may[i] && !(piped && p.HasArgs) {
+			if err := ask(i); err != nil {
+				return "", err
+			}
+		}
+	}
+	for i, p := range parts {
 		out := p.Text
 		if p.Command != "" && off {
 			out = skillCommandsOff
 		} else if p.Command != "" {
 			// Again, as a command before this one may have changed a file.
 			run, readOnly, err := e.skillCommand(ctx, cfg, ws, sk, p, judged)
-			if err == nil && run && !(piped && p.HasArgs) {
-				out, err = e.runSkillCommand(ctx, cfg, ws, sk.Name, p, readOnly)
-			} else {
+			run = run && !(piped && p.HasArgs)
+			if err == nil && run {
+				err = ask(i) // unless it was: the first look may have left it to the model
+			}
+			switch h := hooked[i]; {
+			case err != nil:
+			case h.refused != "":
+				out = h.refused
+			case run:
+				out, err = e.runSkillCommand(ctx, cfg, ws, sk.Name, p, readOnly, h.failed)
+			default:
 				out = "(This command has not been run. Run it with the bash tool before anything else and use its output here:\n" + p.Command + "\n)"
 			}
 			if err != nil {
@@ -195,7 +219,7 @@ func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspac
 }
 
 // runSkillCommand runs a command that may run, as the bash tool does.
-func (e *EngineImpl) runSkillCommand(ctx context.Context, cfg *Config, ws *Workspace, skill string, p skills.Part, readOnly bool) (string, error) {
+func (e *EngineImpl) runSkillCommand(ctx context.Context, cfg *Config, ws *Workspace, skill string, p skills.Part, readOnly bool, hookFailed string) (string, error) {
 	started := e.now(cfg)
 	req := e.commandRequest(cfg, ws, p.Command, defaultTimeout(cfg))
 	req.ReadOnly = readOnly
@@ -208,7 +232,11 @@ func (e *EngineImpl) runSkillCommand(ctx context.Context, cfg *Config, ws *Works
 		return "", err
 	}
 	code, _ := res.Data["exit_code"].(int)
-	e.emit(cfg, "skill.command", map[string]any{"skill": skill, "command": p.Command, "exit_code": code, "duration_ms": e.now(cfg).Sub(started).Milliseconds()})
+	data := map[string]any{"skill": skill, "command": p.Command, "exit_code": code, "duration_ms": e.now(cfg).Sub(started).Milliseconds()}
+	if hookFailed != "" {
+		data["hook_failed"] = hookFailed
+	}
+	e.emit(cfg, "skill.command", data)
 	text := func(key string) string { s, _ := res.Data[key].(string); return strings.TrimRight(s, "\n") }
 	out := text("stdout")
 	if more := text("stderr"); more != "" {

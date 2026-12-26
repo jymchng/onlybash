@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"path/filepath"
 	"slices"
 
 	"github.com/jymchng/onlybash/internal/hooks"
@@ -10,12 +11,13 @@ import (
 
 // SessionHookRequest is the POST /v1/sessions/{session_id}/hooks body: what
 // happened to a session, for the hooks a person approved. It names no
-// command and no folder.
+// command, and a folder only as what a hook is told.
 type SessionHookRequest struct {
-	Event string `json:"event"` // SessionEnd or Notification
-	// Kind is SessionEnd's reason or Notification's type.
+	Event string `json:"event"` // SessionEnd, Notification or DirectoryAdded
+	// Kind is SessionEnd's reason or Notification's type, or how the folder was
+	// added.
 	Kind    string `json:"kind"`
-	Message string `json:"message,omitempty"` // Notification
+	Message string `json:"message,omitempty"` // Notification; DirectoryAdded: the folder
 }
 
 // SessionHookResult is what SessionEnd hooks had to say to the person.
@@ -23,6 +25,8 @@ type SessionHookResult struct {
 	Messages []string `json:"messages,omitempty"`
 	// Later: the hooks run when the turn that still works has ended.
 	Later bool `json:"later,omitempty"`
+	// TerminalSequence is from Notification hooks, checked (hooks.TerminalSequence).
+	TerminalSequence string `json:"terminal_sequence,omitempty"`
 }
 
 // SetSessionHooks installs the handler for POST /v1/sessions/{id}/hooks.
@@ -31,8 +35,9 @@ func (s *Server) SetSessionHooks(fn func(ctx context.Context, sessionID string, 
 }
 
 var sessionHookKinds = map[string][]string{
-	hooks.SessionEnd:   {"clear", "resume", "prompt_input_exit", "other"},
-	hooks.Notification: {"permission_prompt", "idle_prompt", "agent_needs_input", "agent_completed"},
+	hooks.SessionEnd:     {"clear", "resume", "prompt_input_exit", "other"},
+	hooks.Notification:   {"permission_prompt", "idle_prompt", "agent_needs_input", "agent_completed"},
+	hooks.DirectoryAdded: {"slash_command"},
 }
 
 func (s *Server) sessionHook(w http.ResponseWriter, r *http.Request) {
@@ -45,10 +50,13 @@ func (s *Server) sessionHook(w http.ResponseWriter, r *http.Request) {
 	kinds, ok := sessionHookKinds[in.Event]
 	switch {
 	case !ok:
-		respondError(w, r, errBadRequest("event must be SessionEnd or Notification"))
+		respondError(w, r, errBadRequest("event must be SessionEnd, Notification or DirectoryAdded"))
 		return
 	case !slices.Contains(kinds, in.Kind):
 		respondError(w, r, errBadRequest("unknown kind for "+in.Event))
+		return
+	case in.Event == hooks.DirectoryAdded && !filepath.IsAbs(in.Message):
+		respondError(w, r, errBadRequest("message must be the full path of the folder"))
 		return
 	case len(in.Message) > 4000:
 		respondError(w, r, errBadRequest("message must be at most 4000 bytes"))

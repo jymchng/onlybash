@@ -55,6 +55,8 @@ type statusState struct {
 	pr                 map[string]any
 	prAt               time.Time
 	prHint             string             // what is missing to know the pull request
+	host               string             // where a reference to an issue leads, "" for no links
+	still              bool               // the system asks for less motion
 	last               map[string]float64 // the last answer's tokens
 }
 
@@ -287,6 +289,9 @@ func (m *model) statusMessage(msg tea.Msg) tea.Cmd {
 		if msg.timer == m.status.timer {
 			return tea.Batch(m.refreshStatusLine(), m.statusTimer())
 		}
+	case surroundingsMsg:
+		m.status.host, m.status.still = msg.host, msg.still
+		m.followMotion()
 	case statusPRMsg:
 		same := reflect.DeepEqual(m.status.pr, msg.pr)
 		if m.status.pr, m.status.prHint = msg.pr, msg.hint; !same {

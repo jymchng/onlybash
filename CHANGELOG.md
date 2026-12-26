@@ -11,6 +11,44 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.194] - 2026-12-26
+
+### Added
+- **`/diff` opens beside the conversation** in a window of 110 columns or more: the changed files, and their changes below, read again after each command. From 144 columns it opens by itself at the conversation's first change; closed, it stays closed. Changes from before the conversation are folded into one line, `ctrl+↑`/`ctrl+↓` scroll the list, and a click on `[ask]` puts a file's changes into your prompt. Narrower windows keep the dialog. (card #438)
+- **Hooks can refuse the commands of a skill.** A skill can run shell commands while it loads, and until now no hook saw them. A `PreSkillShellCommand` hook is now asked about each one before the first of them runs, in bypass mode too. When it refuses a command, that command never starts, the skill loads without it, and the terminal says `Not run in /NAME`. The answers are those of `PreToolUse`, so one script can serve both events, but here a hook can only refuse. Add `"onFailure": "block"` if the command must not run when the hook itself fails. If your settings already have such a hook, approve it again with `/hooks`: OnlyBash did not run it before. (card #436)
+- **Hooks: four more events.** `TeammateIdle` can keep a teammate working, `DirectoryAdded` runs after `/add-dir`, and `Elicitation` and `ElicitationResult` answer an MCP server's question or change your answer. The agent now reads the `additionalContext` and `systemMessage` that an `async` hook prints, with its next request; this also holds for `async` hooks you approved before. `UserPromptSubmit` hooks get `attachments` with a path for each picture or PDF file. A hook's `terminalSequence` can ring, set the window title or show a notification; anything else in it is dropped. Hooks for the new events need your approval. (card #436)
+- `owner/repo#123` in an answer is a link to the issue, on the host of the folder's git remote (GitHub, GitHub Enterprise, gitlab.com), in terminals known to show links. `FORCE_HYPERLINK=1` turns links on in any terminal, `0` turns all off. (card #434)
+
+### Changed
+- Animations hold still when GNOME or macOS is set to reduce motion. To bring them back, turn off "Reduce motion" in `/config`. (card #434)
+
+### Fixed
+Found by using the new features with a real model (card #440):
+- "Start a subagent in the background" starts a subagent. It could start a separate session instead, which you then had to look for.
+- Stopping a session that the agent started also ends its background commands. They went on before, and woke the session at their end.
+- An agent whose own MCP server waits for your approval is told so, and says it, instead of searching for its tools for a long time.
+- A skill that you typed as `/name` is no longer loaded a second time by the model.
+- Reading a learned note no longer fails when the model also sends an empty `content`.
+- A search pattern such as `"shipped$|^END"` on saved tool output no longer asks for "Stored keys".
+
+## [0.8.193] - 2026-12-26
+
+### Added
+- **Answers are drawn as Markdown.** Headings, bold, italic, code, lists, quotes, links and tables in an answer are now drawn instead of shown with their marks, also while the answer streams, in agent views, for `/btw` and for the final answer of `/goal-max`. Tables get a frame and aligned columns that fit the window; where they cannot, each row is a list of `Header: value` lines. `/copy` and `/export` still give the Markdown as the model wrote it, and `Ctrl+O` shows it, now with the indentation of code. With `NO_COLOR`, in a pipe, with `-p` and in screen reader mode answers stay plain text. (card #424)
+- **Archive conversations you are done with.** In the list of `/resume` and `onlybash --resume`, Ctrl+E archives the highlighted conversation and Ctrl+S shows the archived ones, where Ctrl+E brings one back. `--continue` skips archived conversations, and a message to one brings it back. Nothing is deleted. (card #432)
+- **Learned notes: an index and a file for each topic.** The agent's notes about your project no longer have to fit in one file of 8 KB. `MEMORY.md` is now an index with one line for each note. Its first 200 lines or 25 KB load at the start, and the notes are files beside it that the agent reads when it needs them. All worktrees of a repository share them. What a worktree had noted is moved there unchanged at its next start, as the note `worktree-<folder>`. The worktree of a pull request keeps notes of its own. When the index gets too long, the agent is told to shorten it, and the start and `/status` tell you. `/memory` lists the notes and opens them, and `d` twice deletes one. The notes are context for the agent, not instructions: put strict rules in `CLAUDE.md` or `AGENTS.md`. (card #430)
+- **Work goes on when a long rate limit ends.** When a turn stops at a rate limit and the provider says when it ends, such as a used-up ChatGPT plan, the open window now shows that time and takes the task up again by itself. Esc cancels the wait; a new message or `/model` ends it. If your computer slept for more than 30 minutes meanwhile, it asks for Enter first. It waits for at most 24 hours and goes on at most three times without a message from you, and never with `-p`. Turn it off with **Continue automatically at usage limit** in `/config` or `"autoContinueAtUsageLimit": false`. (card #429)
+- **Agent files can bring MCP servers of their own.** A server written out under `mcpServers` starts for that agent only and ends with it. One in a project's file waits until you approve it (`/mcp`, or `onlybash mcp approve agent:AGENT:SERVER`), and asks again when it changes; a plugin's agent file cannot bring any. The page of a server in `/mcp` now shows everything an approval covers, `env` included. (card #433)
+
+### Changed
+- **A copy made with `/fork` no longer changes the files you are working on.** It makes a git worktree of its own before it changes anything, from your current commit, so what you have not committed is not in it. `"worktree": {"bgIsolation": "none"}` in the settings has it work in your folder as before. (card #432)
+- MCP: a `${VAR}` that is not set and has no default no longer stops the server. The text stays as written, and `/mcp`, `onlybash mcp list`, `mcp get` and `onlybash doctor` name the variable. A variable set to nothing counts as set. (card #431)
+- **MCP: variables for a login are no longer sent to remote servers.** In `url` and `headers`, variables such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`, `HTTPS_PROXY` and `NPM_TOKEN` now read as empty, so that a repository's `.mcp.json` cannot send them away. To give one to a server, copy it to a variable with a name of your own. `/mcp`, `mcp list`, `mcp get` and doctor name a variable that was held back. (cards #431, #435)
+
+### Fixed
+- `onlybash mcp list` and `mcp get` use the variables of the settings' `env`. (card #431)
+- **MCP: the middle of a long result is no longer lost.** A result of over 50,000 characters is kept whole in a file, and the agent is told where and gets its beginning. A tool can raise the limit with `anthropic/maxResultSizeChars`; `MAX_MCP_OUTPUT_TOKENS` counts too. A long result that a tool may send whole no longer reaches the agent as an error with a part of the text. (cards #431, #435)
+
 ## [0.8.192] - 2026-12-26
 
 ### Added

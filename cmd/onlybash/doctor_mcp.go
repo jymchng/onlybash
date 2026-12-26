@@ -10,16 +10,21 @@ import (
 )
 
 // printUnsetMCP names the variables that MCP servers refer to and that are
-// not set. It is no issue: the servers start.
+// not set or held back. It is no issue: the servers start.
 func printUnsetMCP(w io.Writer, dir string) {
 	entries, _ := config.MCPEntries(dir)
 	head := "\nMCP servers\n"
 	for i := range entries {
 		e := &entries[i]
+		if e.Config.Disabled {
+			continue
+		}
 		_, unset := e.Config.Expanded(os.LookupEnv)
-		if note := mcp.UnsetNote(unset); note != "" && !e.Config.Disabled {
-			fmt.Fprintf(w, "%s- %s: %s\n", head, e.Name, note)
-			head = ""
+		for _, note := range []string{mcp.UnsetNote(unset), mcp.HeldBackNote(e.Config.HeldBack(os.LookupEnv))} {
+			if note != "" {
+				fmt.Fprintf(w, "%s- %s: %s\n", head, e.Name, note)
+				head = ""
+			}
 		}
 	}
 }

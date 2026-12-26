@@ -343,7 +343,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		add, blocked, by := "", "", errPromptBlocked
 		if !cfg.NoPrompt {
-			add, blocked = e.promptHook(runCtx, &cfg, st, cfg.Prompt)
+			add, blocked = e.promptHook(runCtx, &cfg, st, cfg.Prompt, cfg.Images)
 		}
 		if blocked == "" {
 			start += add
@@ -1893,7 +1893,10 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	if call.Name == "bash" && cfg.BashOutput > 0 {
 		most = 2*cfg.BashOutput + 4096 // its output is cut already; here it is JSON
 	}
-	payload := capToolPayload(out.encode(), most)
+	payload := out.encode()
+	if !out.fitted {
+		payload = capToolPayload(payload, most)
+	}
 	own := payload // what follows it is not the tool's
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)
@@ -2097,7 +2100,7 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 	kept := make([]UserMessage, 0, len(msgs))
 	add := ""
 	for _, m := range msgs {
-		more, blocked := e.promptHook(ctx, cfg, st, m.Text)
+		more, blocked := e.promptHook(ctx, cfg, st, m.Text, nil)
 		if blocked != "" && ctx.Err() == nil {
 			e.emit(cfg, "user.message", map[string]any{"ids": []string{m.ID}, "texts": []string{m.Text}, "blocked": true, "reason": blocked})
 			continue

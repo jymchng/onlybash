@@ -1,0 +1,45 @@
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · gpt-6-luna[39m
+[38;5;245m/tmp/ob-440/fx/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mStart a new session of its own that counts slowly to 300 with a pause of one second between [49m
+[48;5;236m  numbers. It should run the count as a background command.                                   [49m
+
+[38;5;205m● [39mSession[38;5;245m(slow-count-to-300)[39m
+  [38;5;245m⎿ [39m [38;5;245mStarted "slow-count-to-300" (ses_my3t2693944803816b20cc68) · onlybash attach slow-count-to-300[39m
+[38;5;245mThought for 4s, used 1 tool[39m
+
+[38;5;205m● [39mStarted a separate session named [38;5;37mslow-count-to-300[39m. It will run the 1–300 count as a background
+  command, one number per second.
+
+  Attach with [38;5;37monlybash attach slow-count-to-300[39m to inspect it.
+
+[38;5;245m✻ Brewed for 4s · 16.7k tokens[39m
+
+[38;5;205m● [39mSession "slow-count-to-300" finished: completed
+  [38;5;245m⎿ [39m [38;5;245mBackground counter started and left running. Its shell ID is `sh_52422_5`. Inspect its output[39m
+     [38;5;245mwith `shell_output` using that ID; it prints one number per second through 300.[39m
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mThe background counter is running; its shell ID is [38;5;37msh_52422_5[39m. The separate session reported it
+  will count through 300, printing one number per second.
+
+[38;5;245m✻ Pondered for 1s · 8.6k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mI do not need the counting any more, please end it. [49m
+
+[38;5;205m● [39mUsed 2 tools[38;5;245m (ctrl+o to expand)[39m
+  [38;5;245m⎿  SessionStatus(stop ses_my3t2693944803816b20cc68)[39m
+
+[38;5;205m● [39mSession "slow-count-to-300" finished: cancelled
+[38;5;245mThought for 6s, used 2 tools[39m
+
+[38;5;205m● [39mStopped the [38;5;37mslow-count-to-300[39m session. Its background counter has been cancelled.
+
+[38;5;245m✻ Noodled for 6s · 26.6k tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

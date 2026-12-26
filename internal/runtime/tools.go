@@ -109,6 +109,9 @@ type toolResult struct {
 	// refused marks a call that a rule, the person or a hook did not let
 	// run, so no hook hears that it failed.
 	refused bool
+	// fitted: the text is within a limit of its own, longer perhaps than
+	// that of other results, and is not cut again.
+	fitted bool
 	// found says for the person how much a language server found wrong.
 	found string
 	// instructions are the files added to the result (scoped.go).

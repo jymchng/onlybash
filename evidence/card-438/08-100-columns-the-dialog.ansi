@@ -1,0 +1,30 @@
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":15,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hello 👩‍💻
+  world\n","timed_out":false}
+
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: seq 60 > numbers.txt; echo x > a_test.go [49m
+
+[38;5;205m● [39mBash[38;5;245m(seq 60 > numbers.txt; echo x > a_test.go)[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output)[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":3,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_o
+  ut":false}
+
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mUncommitted changes[0m
+  [38;5;245msource [39mCurrent
+
+  4 files changed  [38;5;42m+64[39m [38;5;203m-1[39m
+  ❯ [38;5;42m   +2[39m [38;5;203m-0   [39m [1mmain.go[0m
+    [38;5;42m   +1[39m [38;5;203m-1   [39m notes.txt
+    [38;5;42m  +60[39m [38;5;203m-0   [39m numbers.txt[38;5;245m · new[39m
+    [38;5;245m1 file of tests or generated · enter to show[39m
+
+  [38;5;245menter to open · tab for a turn · ctrl+x b to compare · esc to close[39m
+

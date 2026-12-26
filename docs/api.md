@@ -171,7 +171,7 @@ compactions and `web_fetch` answers included.
 | `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. `&plugin_dir=FOLDER` (repeatable) adds the plugins of `--plugin-dir`, for the per-user daemon only. There `uses` says how often each skill ran: `{"since":"<time>","count":{"<name>":3}}`. |
 | `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`, `&plugin_dir=` as above): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
 | `POST` | `/v1/agent-definitions/main` | Looks up the agent a new conversation is to run as: `{"name","metadata","model","provider","permission_mode"}`, with the metadata of its tasks and what it would run with otherwise. The answer has `name`, `path` and, where the agent says so, `model`, `provider`, `effort`, `permission_mode`, `initial_prompt` and `warnings`; 400 says why there is none. The first task then has the metadata `main_agent`, and the session keeps it. A server that can do this has `main_agent` in the `capabilities` of `GET /v1/runtime/info`. |
-| `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`, `&plugin_dir=` as above); connects each startable server. `unset` names the variables of a server's entry that have no value and no default. |
+| `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`, `&plugin_dir=` as above); connects each startable server. `unset` names the variables of a server's entry that have no value and no default, `held_back` those that a remote server does not get. |
 | `POST` | `/v1/mcp/{server}/reconnect` | The same after connecting again to that server; `all`: to those not connected. |
 | `GET` | `/v1/hooks` | Command hooks configured for a folder and what was decided about them (`?project_dir=`). Read-only: approving is done on the daemon's machine with `onlybash hooks approve` or `/hooks`. |
 
@@ -210,7 +210,8 @@ person can mention as `@name:uri`, and `prompts` (`name`, `description`, `argume
 `name` and `required`), which run as `/name:prompt`; at most 1,000 of each. Its
 `skills` are as in `GET /v1/skills` with `"scope":"mcp"`, and `skill_problems` says why
 others are left out.
-`state` is `connected`, `failed`, `needs-approval`, `disabled` or `blocked` (by the settings; `error` says which). A project
+`state` is `connected`, `failed`, `needs-approval`, `disabled`, `blocked` (by the settings; `error` says which) or
+`idle` (approved, in an [agent file](agents.md#servers-of-its-own): it starts with that agent). `whole` is the entry of a server that waits for an approval. A project
 server has an `approval_hash`, what an approval of it covers; one that changed
 after its approval is `needs-approval` with the reason in `error`. A connected
 server's tools reach the model as `mcp__<server>__<tool>`; the `skill` tool
@@ -249,7 +250,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too, and the hooks of the skills in use there go on in the copy. |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. With `"part": "from"` or `"up_to"` and `"prompt": n`, `"task_id"` (both as [`GET …/rewind`](#rewind) gives them) only the messages from that prompt on, or those before it; the others stay, and a rewind with `undo` and scope `summary` brings the summarised ones back. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
 | `POST` | `/v1/sessions/{session_id}/subtasks` | Start a subagent with a copy of the conversation: body `{"task": "…", "description": "…"}`, the description being its name on screen. Works while a turn runs. `202` with `task_id`, `parent_task_id` and `agent_id`; the answer reaches the session as a task notification. `409` before the first prompt. |
-| `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`). The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
+| `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`) or `{"event":"DirectoryAdded","kind":"slash_command","message":"/full/path"}`. The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones and `terminal_sequence` of `Notification` hooks, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `GET` | `/v1/sessions/{session_id}/diff` | What the session, or one turn, changed, as a git patch. See [Rewind](#rewind) |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
@@ -869,7 +870,8 @@ adds `duration_ms`, `exit_code`, `message` (the hook's `systemMessage`, or why a
 session event's or an http hook failed, with `failed: true` for the latter) and
 `outcome`: `ok`, `async`, `block`, `allow`, `ask`, `error`, `timeout`, `bad_output`,
 `invalid`, `cancelled`, or `cap_reached` when a `Stop` hook kept the run going
-too often. The rest of a hook's output is not in the events.
+too often. `terminal_sequence` is a checked `terminalSequence`, for the terminal that shows the conversation;
+check it again before you write it. The rest of a hook's output is not in the events.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
 not run: one per file as a run starts (for a skill's file when it is first used, with `kind`
 and `how`, the command that changes it), and one with `command` when a script
@@ -958,7 +960,7 @@ and `rules_left_out` those that did not fit; `reused` is what counts from an ear
 review without changes sends no such event: the task completes with a sentence
 as its output and no model call.
 
-`skill.command` (`skill`, `command`, `exit_code`, `duration_ms`) says that a command
+`skill.command` (`skill`, `command`, `exit_code`, `duration_ms`; `not_run` in place of the last two when a hook refused it, `hook_failed` when a hook gave no answer) says that a command
 in a skill ran while the skill was loaded
 ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)).
 
@@ -1519,7 +1521,8 @@ status: running|idle|stopped|failed, current_task, last_task_state, turns,
 tokens, cost_usd, started_at, updated_at, spawned_by}` from the store, with
 no model call. `output` adds the last `limit` (default 20, at most 200)
 transcript entries, each cut to 2000 bytes, and `last_result` /
-`last_error`. `stop` cancels the session's running turns (the session stays;
+`last_error`. `stop` cancels the session's running turns and its background commands, also
+when no turn runs; `stopped_commands` says how many commands (the session stays;
 `DELETE /v1/sessions/{id}` deletes it). `list` returns `sessions[]` and `count`.
 `hosts` returns the remote hosts with `{name, description, status,
 allow_spawn, max_sessions, running}` (no URL, no token). A session on a

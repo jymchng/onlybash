@@ -1,0 +1,30 @@
+
+● Agent(Greet Ada)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent
+
+● I started dev.
+
+✻ Brewed for 0s · 360 tokens
+
+Thought for 0s
+
+● dev answered: The server said: hello Ada
+
+✻ Marinating for 0s · 120 tokens
+
+! cat /tmp/ob433.log
+  ⎿  server started
+     greet called
+     server ended
+
+Thought for 0s
+
+● Noted.
+
+✻ Simmering for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

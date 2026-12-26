@@ -1,0 +1,22 @@
+$ grep of the OSC 8 addresses in what the program wrote to the terminal (tmux pipe-pane), 100 columns
+
+remote git@github.com:acme/shop.git, FORCE_HYPERLINK=1
+      1 https://github.com/acme/shop-api/issues/7
+      2 https://github.com/acme/shop/issues/42
+      1 https://github.com/acme/shop/issues/57
+      1 https://github.com/acme/shop/issues/61
+
+remote https://gitlab.com/acme/shop.git, FORCE_HYPERLINK=1
+      2 https://gitlab.com/acme/shop-api/-/issues/7
+      2 https://gitlab.com/acme/shop/-/issues/57
+      2 https://gitlab.com/acme/shop/-/issues/61
+      4 https://gitlab.com/acme/shop/-/issues/42
+
+FORCE_HYPERLINK unset, in tmux: none
+
+signs of the working line, sampled 14 times (count, sign)
+signs of the working line, GNOME asks for less motion:      14 ·  
+signs of the working line after /config:       3 *        3 ·        4 ✢        2 ✻        2 ✽  
+calls of gsettings in all: 1
+signs of the working line after /config:       2 *        5 ·        2 ✢        2 ✶        2 ✻        1 ✽  
+calls of gsettings in all: 1

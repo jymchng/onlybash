@@ -1,0 +1,45 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.193[0m[38;5;245m · gpt-6-luna[39m
+[38;5;245m/tmp/ob-440/g3/second[39m
+
+[38;5;205m[48;5;236m❯ [39mWhich day can I deploy to staging, and what is the machine called? [49m
+
+[38;5;205m● [39mUsed 3 tools · 1 failed[38;5;245m (ctrl+o to expand)[39m
+  [38;5;245m⎿  Auto Memory[39m
+[38;5;245mThought for 12s, used 3 tools · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mYou can deploy to staging on [1mTuesdays[0m. The machine is called [1mheron[0m.
+
+[38;5;245m✻ Brewed for 12s · 34.5k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mThat changed: it is reachable on Fridays now. Please keep that in mind for good. [49m
+
+[38;5;205m● [39mAuto Memory
+  [38;5;245m⎿ [39m [38;5;245mCompleted[39m
+[38;5;245mThought for 8s, used 1 tool[39m
+
+[38;5;205m● [39mGot it—I’ll remember that the staging machine is [1mheron[0m and is reachable on [1mFridays[0m.
+
+[38;5;245m✻ Pondered for 8s · 18.9k tokens[39m
+
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

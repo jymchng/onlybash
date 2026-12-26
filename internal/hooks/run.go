@@ -82,6 +82,9 @@ type Request struct {
 	// CallTool calls a tool of a connected MCP server.
 	CallTool func(ctx context.Context, server, tool string, args json.RawMessage) (text string, isError bool, err error)
 	Message  string // Notification
+	// Known reports whether the conversation has a text already: an async hook
+	// does not say it again.
+	Known func(text string) bool
 }
 
 // Decision is what the hooks of one event decided together.
@@ -109,6 +112,8 @@ type Outcome struct {
 	// "continue": false when a teammate is about to stop with an open task.
 	Stop       bool
 	StopReason string
+	// Failed names a hook that gave no answer, where that refuses nothing.
+	Failed string
 	// Context is text for the model.
 	Context []string
 	// Title is the name a SessionStart hook gives the session.
@@ -122,6 +127,10 @@ type Outcome struct {
 	Watch *[]string
 	// Worktree is where a WorktreeCreate hook made one.
 	Worktree string
+	// Action is an elicitation hook's: accept, with Content, or cancel. Block is
+	// its decline.
+	Action  string
+	Content map[string]any
 }
 
 // Emit records an event of the run (hook.started, hook.finished,
@@ -150,6 +159,8 @@ type Runner struct {
 	// Rewake tells the conversation what an asyncRewake hook found.
 	Rewake func(event, text string)
 	Alone  bool // alone.go
+	// Tell has the conversation read what an async hook said with its next request.
+	Tell func(event, text string)
 
 	mu       sync.Mutex
 	reported map[string]bool // sources already reported as changed
@@ -238,12 +249,15 @@ type result struct {
 	retry    bool
 	stop     bool
 	stopWhy  string
+	failed   string
 	context  string
 	title    string
 	first    string
 	reload   bool
 	watch    *[]string
 	worktree string
+	action   string
+	content  map[string]any
 }
 
 // Run runs the event's hooks, at most eight at once, and combines them:
@@ -290,6 +304,7 @@ func combine(results []result) Outcome {
 			out.Output = res.output
 		}
 		out.Retry = out.Retry || res.retry
+		out.Failed = firstOf(out.Failed, res.failed)
 		if res.stop {
 			out.Stop, out.StopReason = true, firstOf(out.StopReason, res.stopWhy)
 		}
@@ -311,6 +326,9 @@ func combine(results []result) Outcome {
 		}
 		if res.worktree != "" {
 			out.Worktree = res.worktree
+		}
+		if res.action != "" {
+			out.Action, out.Content = res.action, res.content
 		}
 	}
 	if rewriter >= 0 {
@@ -378,7 +396,7 @@ func (r *Runner) document(req Request) json.RawMessage {
 		doc["trigger"], doc["compact_summary"] = req.Kind, req.Summary
 	case InstructionsLoaded:
 		doc["load_reason"] = req.Kind
-	case ConfigChange:
+	case ConfigChange, DirectoryAdded:
 		doc["source"] = req.Kind
 	case Interrupt:
 		doc["source"], doc["reason"] = req.Kind, req.Reason
@@ -448,7 +466,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		if h.failsClosed() {
 			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q %s, and it is set to block on failure", h.Event, h.name(), what)}
 		}
-		return result{}
+		return result{failed: fmt.Sprintf("the hook %q %s", h.name(), what)}
 	}
 	noAnswer := func(what string) result { // it did not run, or not to its end
 		if r.Alone && h.Event == PreToolUse {
@@ -458,11 +476,11 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	}
 	// What went wrong with a session event's hook is said to the person: no
 	// tool call or prompt shows it.
-	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch || h.Event == FileChanged || h.Event == ConfigChange || h.Event == CwdChanged
+	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart || h.Event == PostModelSwitch || h.Event == FileChanged || h.Event == ConfigChange || h.Event == CwdChanged || h.Event == DirectoryAdded
 	broke := "could not be started"
 	away := h.Type == typeHTTP || h.Type == typeMCP || h.Type == typePrompt
 	if away { // the person cannot see that a server is away
-		told, broke = !silent(h.Event), "got no usable answer"
+		told, broke = !silent(h.Event) && h.Event != PreSkillShellCommand, "got no usable answer"
 	}
 	id := ""
 	if r.Show != nil && r.Show(h.Event) {
@@ -508,6 +526,9 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 			}
 			if err == nil && res.ExitCode == 0 && !res.TimedOut {
 				r.ranWell(j)
+				if said := shown(asyncSaid(h.Event, res.Stdout)); said != "" && ctx.Err() == nil && r.Tell != nil && (req.Known == nil || !req.Known(said)) {
+					r.Tell(h.Event, said)
+				}
 			}
 			if h.AsyncRewake && h.Event != SessionEnd && err == nil && res.ExitCode == 2 && !res.TimedOut && ctx.Err() == nil && r.Rewake != nil {
 				said := firstOf(strings.TrimSpace(res.Stderr), strings.TrimSpace(res.Stdout))
@@ -581,6 +602,11 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return noAnswer(fmt.Sprintf("took longer than %s", j.limit))
 	}
 	d["exit_code"] = res.ExitCode
+	if h.Type != typePrompt && (h.Event != WorktreeCreate || h.Type == typeHTTP) {
+		if seq := sequenceIn(res.Stdout); seq != "" {
+			d["terminal_sequence"] = seq
+		}
+	}
 	if id != "" {
 		d["stdout"], d["stderr"] = shown(res.Stdout), shown(res.Stderr)
 	}
@@ -627,10 +653,13 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return fail("answered with JSON that cannot be used")
 	}
 	r.ranWell(j)
+	if d["terminal_sequence"] != nil {
+		ans.ignored = slices.DeleteFunc(ans.ignored, func(k string) bool { return k == "terminalSequence" })
+	}
 	if len(ans.ignored) > 0 {
 		d["ignored_fields"] = ans.ignored
 	}
-	if ans.message != "" && h.Event != PreCompact { // as in Claude Code
+	if ans.message != "" && h.Event != PreCompact && !eliciting(h.Event) { // as in Claude Code
 		d["message"] = ans.message
 	}
 	if ans.decision != None {
@@ -674,7 +703,7 @@ func (h Handler) name() string {
 // inBackground bounds the async hooks that run at once; more of them wait.
 var inBackground = make(chan struct{}, 2*maxParallel)
 
-// Async holds the async hooks that run. Nobody reads what they say.
+// Async holds the async hooks that run.
 type Async struct {
 	mu     sync.Mutex
 	closed bool
@@ -862,10 +891,10 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		take(top, "continue", &goOn)
 		take(top, "stopReason", &stopReason)
 	}
-	if event == TaskCompleted {
+	if event == TaskCompleted || event == PreSkillShellCommand || event == TeammateIdle {
 		take(top, "continue", &goOn)
 		take(top, "stopReason", &a.stopWhy)
-		a.stop, goOn = !goOn, true // no decision about the task
+		a.stop, goOn = !goOn, true // no decision about the task or the command
 	}
 	take(specific, "hookEventName", &hookEvent)
 	switch event {
@@ -874,6 +903,15 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		take(specific, "permissionDecisionReason", &permissionReason)
 		take(specific, "updatedInput", &updated)
 		take(specific, "additionalContext", &extra)
+	case PreSkillShellCommand:
+		take(specific, "permissionDecision", &permission)
+		take(specific, "permissionDecisionReason", &permissionReason)
+		take(specific, "updatedInput", &updated)
+		// It can only refuse: what asks for more does so, too.
+		if permission == "ask" || permission == "defer" || updated != nil {
+			permission, updated = "deny", nil
+			permissionReason = firstOf(permissionReason, "the hook wants to ask you or to change the command, and can only refuse it here")
+		}
 	case PreModelSwitch:
 		take(specific, "permissionDecision", &permission)
 		take(specific, "permissionDecisionReason", &permissionReason)
@@ -896,11 +934,14 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		take(specific, "watchPaths", &a.watch)
 	case WorktreeCreate:
 		take(specific, "worktreePath", &a.worktree)
+	case Elicitation, ElicitationResult:
+		take(specific, "action", &a.action)
+		take(specific, "content", &a.content)
 	}
 	if firstErr != nil {
 		return a, firstErr
 	}
-	if hookEvent != "" && hookEvent != event {
+	if hookEvent != "" && hookEvent != event && !(event == PreSkillShellCommand && hookEvent == PreToolUse) {
 		return a, errs.Errorf("hookSpecificOutput is for %s", hookEvent)
 	}
 	a.context = strings.TrimSpace(extra)
@@ -913,7 +954,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	switch decision {
 	case "":
 	case "block":
-		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch && event != FileChanged && event != CwdChanged && event != WorktreeCreate { // nothing to block
+		if event != SessionStart && event != SubagentStart && event != PermissionDenied && event != PostModelSwitch && event != FileChanged && event != CwdChanged && event != WorktreeCreate && event != DirectoryAdded { // nothing to block
 			set(Block, reason)
 		}
 	case "approve": // Claude Code's older name for allow
@@ -936,6 +977,13 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		set(Block, permissionReason)
 	default:
 		return a, errs.Errorf("permissionDecision %q is not known", permission)
+	}
+	switch a.action {
+	case "", "accept", "cancel":
+	case "decline":
+		set(Block, "")
+	default:
+		return a, errs.Errorf("action %q is not known", a.action)
 	}
 	if updated != nil {
 		in, ok := ownInput(tool, updated)

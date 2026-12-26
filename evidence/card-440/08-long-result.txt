@@ -1,0 +1,45 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/tmp/ob-440/m2/proj
+
+❯ Look at the orders of this month in the shop: who checked the export, what is the grand total, and
+  is there an order with a problem?
+
+● Ran 2 shell commands, used 2 tools (ctrl+o to expand)
+  ⎿  Bash(grep -inE 'problem|error|issue|failed|hold|cancel|damaged|missing|exception' /tmp/ob-440…)
+Thought for 16s, ran 2 shell commands, used 2 tools
+
+● The export was checked by Marta. The grand total is €624,871.55. I don’t see any order marked with
+  a problem; the listed orders are all marked shipped.
+
+✻ Brewed for 16s · 46.8k tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

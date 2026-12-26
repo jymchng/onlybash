@@ -154,13 +154,18 @@ func (n notifier) sequence(text string) string {
 		return ""
 	}
 	if n.tmux {
-		// tmux hands this on when allow-passthrough is on, else drops it.
-		osc = "\x1bPtmux;" + strings.ReplaceAll(osc, "\x1b", "\x1b\x1b") + "\x1b\\"
+		osc = throughTmux(osc)
 	}
 	if n.channel == "iterm2_with_bell" {
 		osc += bel
 	}
 	return osc
+}
+
+// throughTmux has tmux hand osc on, when allow-passthrough is on; else it
+// drops it.
+func throughTmux(osc string) string {
+	return "\x1bPtmux;" + strings.ReplaceAll(osc, "\x1b", "\x1b\x1b") + "\x1b\\"
 }
 
 // here records that the person is at the terminal, which ends an absence.

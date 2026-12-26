@@ -53,6 +53,16 @@ const (
 	WorktreeRemove  = "WorktreeRemove"
 	// CwdChanged is about /cd: every command starts in the project's folder.
 	CwdChanged = "CwdChanged"
+	// PreSkillShellCommand is about a command that runs while a skill loads.
+	PreSkillShellCommand = "PreSkillShellCommand"
+
+	TeammateIdle = "TeammateIdle"
+	// DirectoryAdded is about /add-dir.
+	DirectoryAdded = "DirectoryAdded"
+	// Elicitation can answer the question of an MCP server, and
+	// ElicitationResult change the person's answer.
+	Elicitation       = "Elicitation"
+	ElicitationResult = "ElicitationResult"
 )
 
 var supportedEvents = map[string]bool{
@@ -62,7 +72,8 @@ var supportedEvents = map[string]bool{
 	SubagentStart: true, PostCompact: true, PermissionDenied: true, InstructionsLoaded: true, UserPromptExpansion: true,
 	PostToolBatch: true, Interrupt: true, PreModelSwitch: true, PostModelSwitch: true, TaskCreated: true, TaskCompleted: true,
 	FileChanged: true, ConfigChange: true, WorktreeCreate: true, WorktreeRemove: true,
-	Setup: true, CwdChanged: true,
+	Setup: true, CwdChanged: true, PreSkillShellCommand: true,
+	TeammateIdle: true, DirectoryAdded: true, Elicitation: true, ElicitationResult: true,
 }
 
 const powerShell = "powershell" // Handler.Shell
@@ -71,6 +82,9 @@ const powerShell = "powershell" // Handler.Shell
 // approval from then does not cover them. plugins.HookVersion is the newest.
 func (h Handler) version() int {
 	v := eventVersion(h.Event)
+	if v > 14 {
+		return v
+	}
 	if h.OnFailure == "continue" {
 		return 13
 	}
@@ -92,6 +106,8 @@ func (h Handler) version() int {
 // newKind names what version is about.
 func (h Handler) newKind() string {
 	switch {
+	case eventVersion(h.Event) > 14:
+		return h.Event
 	case h.OnFailure == "continue":
 		return "\"onFailure\": \"continue\""
 	case h.Type == typeMCP || h.Type == typePrompt:
@@ -116,6 +132,10 @@ func (h Handler) newKind() string {
 // (contentHash): an older approval does not cover them.
 func eventVersion(event string) int {
 	switch {
+	case event == TeammateIdle || event == DirectoryAdded || eliciting(event):
+		return 16
+	case event == PreSkillShellCommand:
+		return 15
 	case event == CwdChanged:
 		return 14
 	case event == WorktreeRemove:
@@ -141,7 +161,7 @@ func eventVersion(event string) int {
 // PreCompact can stop anything.
 func sessionEvent(event string) bool {
 	switch event {
-	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure, SubagentStart, PostCompact, InstructionsLoaded, Interrupt, PostModelSwitch, Setup, FileChanged:
+	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure, SubagentStart, PostCompact, InstructionsLoaded, Interrupt, PostModelSwitch, Setup, FileChanged, DirectoryAdded:
 		return true
 	}
 	return false
@@ -149,12 +169,14 @@ func sessionEvent(event string) bool {
 
 // kindEvent reports whether the matcher is tested against Request.Kind.
 func kindEvent(event string) bool {
-	return sessionEvent(event) || event == SubagentStop || event == UserPromptExpansion || event == PreModelSwitch || event == ConfigChange
+	return sessionEvent(event) || event == SubagentStop || event == UserPromptExpansion || event == PreModelSwitch || event == ConfigChange || eliciting(event)
 }
+
+func eliciting(event string) bool { return event == Elicitation || event == ElicitationResult }
 
 func toolEvent(event string) bool {
 	switch event {
-	case PreToolUse, PermissionRequest, PostToolUse, PostToolUseFailure, PermissionDenied:
+	case PreToolUse, PermissionRequest, PostToolUse, PostToolUseFailure, PermissionDenied, PreSkillShellCommand:
 		return true
 	}
 	return false
@@ -163,7 +185,7 @@ func toolEvent(event string) bool {
 // blockingEvent reports whether onFailure applies to the event.
 func blockingEvent(event string) bool {
 	switch event {
-	case PreToolUse, PermissionRequest, UserPromptSubmit, PreCompact, UserPromptExpansion, PreModelSwitch, PostToolBatch, TaskCreated, TaskCompleted:
+	case PreToolUse, PermissionRequest, UserPromptSubmit, PreCompact, UserPromptExpansion, PreModelSwitch, PostToolBatch, TaskCreated, TaskCompleted, PreSkillShellCommand, Elicitation, ElicitationResult:
 		return true
 	}
 	return false
@@ -270,6 +292,9 @@ func (h Handler) timeout() time.Duration {
 
 // failsClosed reports whether a failure of this handler refuses the action.
 func (h Handler) failsClosed() bool {
+	if h.Event == PreSkillShellCommand && (h.Type == typePrompt || h.Type == "agent") {
+		return true // as documented: a guard that cannot run
+	}
 	return h.Event == WorktreeCreate || h.Event == WorktreeRemove || h.OnFailure == "block" && blockingEvent(h.Event) && !h.Async && h.Type != typePrompt
 }
 
@@ -400,6 +425,8 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 		set(StateInvalid, "OnlyBash waits for a %s hook, so it cannot be async", event)
 	case !supportedEvents[event]:
 		set(StateUnsupported, "OnlyBash has no %s event", event)
+	case event == PreSkillShellCommand && (h.Type == typePrompt || h.Type == "agent"):
+		set(StateInvalid, "%s takes no %q hooks, so the commands it is for do not run", event, h.Type)
 	case h.Type == "agent":
 		set(StateUnsupported, "\"agent\" hooks do not run; use a \"prompt\" or a \"command\" hook")
 	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP && h.Type != typeMCP && h.Type != typePrompt:

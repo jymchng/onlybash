@@ -1,0 +1,30 @@
+
+✻ Brewed for 0s · 360 tokens
+
+● Agent "Greet Ada" finished · 0s
+
+Thought for 0s
+
+● dev answered: I have no tool mcp__db__greet.
+
+✻ Pondered for 0s · 120 tokens
+
+! cat /tmp/ob433.log
+  ⎿  cat: /tmp/ob433.log: No such file or directory
+
+Thought for 0s
+
+● Noted.
+
+✻ Noodled for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  MCP servers
+  1 server
+
+    Project MCPs (.mcp.json, agent files)
+  ❯ ⚠ agent:dev:db   needs approval
+
+  Learn more: docs/skills-and-mcp.md
+
+  ↑/↓ to navigate · enter to view · esc to close
+

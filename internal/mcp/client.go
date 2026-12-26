@@ -90,15 +90,19 @@ func (r CallResult) Text() string {
 	return out
 }
 
-// CapOutput applies MAX_MCP_OUTPUT_TOKENS (Claude Code's variable, default
-// 25000 tokens), counting about four characters a token.
-func CapOutput(s string) string {
-	limit := 25000
+// OutputLimit is MAX_MCP_OUTPUT_TOKENS (Claude Code's variable, default
+// 25000 tokens) in characters, about four a token.
+func OutputLimit() int {
 	if n, err := strconv.Atoi(os.Getenv("MAX_MCP_OUTPUT_TOKENS")); err == nil && n > 0 {
-		limit = n
+		return n * 4
 	}
-	if max := limit * 4; len(s) > max {
-		return s[:max] + fmt.Sprintf("\n[output truncated: over %d tokens (MAX_MCP_OUTPUT_TOKENS)]", limit)
+	return 100_000
+}
+
+// CapOutput cuts s at OutputLimit.
+func CapOutput(s string) string {
+	if limit := OutputLimit(); len(s) > limit {
+		return s[:limit] + fmt.Sprintf("\n[output truncated: over %d tokens (MAX_MCP_OUTPUT_TOKENS)]", limit/4)
 	}
 	return s
 }

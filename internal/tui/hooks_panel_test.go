@@ -132,8 +132,12 @@ func TestHookEventsInTheConversation(t *testing.T) {
 	m.applyUserMessage(&core.Event{Type: "user.message", Data: map[string]any{"ids": []any{"m1"}, "texts": []any{"my password"}, "blocked": true, "reason": "secret found"}})
 	m.applyHookEvent(&core.Event{Type: "hook.finished", Data: map[string]any{"event": "Stop", "outcome": "ok", "message": "all good"}})
 	m.applyHookEvent(&core.Event{Type: "hook.finished", Data: map[string]any{"event": "Stop", "outcome": "ok"}})
+	m.applyHookEvent(&core.Event{Type: "skill.command", Data: map[string]any{"skill": "pr", "command": "make", "exit_code": 0.0}})
+	m.applyHookEvent(&core.Event{Type: "skill.command", Data: map[string]any{"skill": "pr", "command": "rm x", "not_run": "no rm"}})
+	m.applyHookEvent(&core.Event{Type: "skill.command", Data: map[string]any{"skill": "pr", "command": "ls", "hook_failed": "it broke"}})
 	v := m.View()
-	if !strings.Contains(v, "a hook blocked this message: secret found") || strings.Count(v, "Stop hook") != 1 || !strings.Contains(v, "all good") || len(m.posted) != 0 {
+	if !strings.Contains(v, "a hook blocked this message: secret found") || strings.Count(v, "Stop hook") != 1 || !strings.Contains(v, "all good") ||
+		!strings.Contains(v, "Not run in /pr: rm x (blocked by hook: no rm)") || !strings.Contains(v, "Ran anyway in /pr: ls (it broke)") || strings.Contains(v, "make") || len(m.posted) != 0 {
 		t.Fatalf("history:\n%s", v)
 	}
 }

@@ -1,0 +1,30 @@
+[38;5;205m[48;5;236m❯ [39m/config prefersReducedMotion=false [49m
+[38;5;245m  ⎿  Set prefersReducedMotion to false in ~/.onlybash/settings.json.[39m
+
+[38;5;205m[48;5;236m❯ [39mslow again [49m
+
+[38;5;245mThought for 6s[39m
+
+[38;5;205m● [39mThe crash is [1macme/shop#42[0m, reported again in acme/shop#57 and (acme/shop-api#7).
+
+  - fixed by acme/shop#61
+  - not a link: #42, group/sub/shop#42, [38;5;37macme/shop#42[39m
+
+  [38;5;245m┌──────────────┬───────┐[39m
+  [38;5;245m│[39m [1mIssue[0m        [38;5;245m│[39m [1mState[0m [38;5;245m│[39m
+  [38;5;245m├──────────────┼───────┤[39m
+  [38;5;245m│[39m acme/shop#42 [38;5;245m│[39m open  [38;5;245m│[39m
+  [38;5;245m└──────────────┴───────┘[39m
+
+    git log --grep acme/shop#42
+
+[38;5;245m✻ Pondered for 6s · 120 tokens[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m   Status  [1;7m Config [0m  Usage   Stats
+
+  [38;5;245mSearch: [39mmotion▏
+
+  [38;5;37m❯[39m [38;5;37mReduce motion:[39m                      off
+
+  [38;5;245menter to change · esc to end the search[39m
+

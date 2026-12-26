@@ -1,0 +1,34 @@
+[38;5;205m● [39mgit - known (MCP)
+  [38;5;245m⎿ [39m [38;5;245mthe server got {"action": "accept", "content":[39m
+     [38;5;245m{"project_key": "DOCS"}}[39m
+[38;5;245mThought for 0s, used 1 tool[39m
+
+[38;5;205m● [39mI read this:
+  [38;5;37m{"content":"the server got {\"action\": \"accept\",[39m
+  [38;5;37m\"content\": {\"project_key\":[39m
+  [38;5;37m\"DOCS\"}}","ok":true,"server":"git"}[39m
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mcall: ask [49m
+
+[38;5;205m● [39mgit - ask (MCP)
+
+[38;5;205m●[39m Answered the MCP server git:
+  [38;5;245m⎿ [39m [38;5;245m· Which branch? branch → main[39m
+
+  [38;5;245m⎿ [39m [38;5;245mthe server got {"action": "accept", "content":[39m
+     [38;5;245m{"branch": "team/main"}}[39m
+[38;5;245mThought for 1s, used 1 tool[39m
+
+[38;5;205m● [39mI read this:
+  [38;5;37m{"content":"the server got {\"action\": \"accept\",[39m
+  [38;5;37m\"content\": {\"branch\":[39m
+  [38;5;37m\"team/main\"}}","ok":true,"server":"git"}[39m
+
+[38;5;245m✻ Marinating for 1s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

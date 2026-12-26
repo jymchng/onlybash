@@ -242,9 +242,6 @@ func TestParseMoreFields(t *testing.T) {
 		"memory: everywhere\n":    "memory",
 		"omitClaudeMd: perhaps\n": "omitClaudeMd",
 		"color: mauve\n":          "color",
-		"mcpServers:\n  - gh:\n      type: stdio\n      command: x\n  - slack\n": "written out",
-		"mcpServers:\n  gh:\n    command: x\n":                                   "written out",
-		"mcpServers:\n  - {gh: {command: x}}\n":                                  "written out",
 	} {
 		d, err := Parse(file("x", front))
 		if err != nil || len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], want) || len(d.MCPServers) > 0 {
@@ -262,8 +259,5 @@ func TestParseMoreFields(t *testing.T) {
 	}
 	if d := set.Definitions[0]; d.MaxTurns != 4 || len(d.Skills) != 1 || len(d.MCPServers) != 1 || d.Memory != "user" || !d.OmitClaudeMd || len(d.Warnings) > 0 {
 		t.Errorf("%+v", d)
-	}
-	if set := ParseJSON(`{"x":{"description":"d","mcpServers":["s",{"gh":{"command":"x"}}]}}`); len(set.Definitions) != 1 || len(set.Definitions[0].MCPServers) > 0 || len(set.Definitions[0].Warnings) != 1 {
-		t.Errorf("%+v", set)
 	}
 }

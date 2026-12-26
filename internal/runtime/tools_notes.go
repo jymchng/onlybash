@@ -87,7 +87,8 @@ func (e *EngineImpl) autoMemoryTool(cfg *Config) tool {
 				}
 				file = note + ".md"
 			}
-			if args.Content == nil && !args.Delete {
+			// Some models send every field: an empty note is no note to save.
+			if !args.Delete && (args.Content == nil || args.Version == "" && strings.TrimSpace(*args.Content) == "") {
 				return readNotes(n, note)
 			}
 			if note == "" && args.Delete {

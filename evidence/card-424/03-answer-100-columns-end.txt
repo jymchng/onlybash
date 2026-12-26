@@ -1,0 +1,30 @@
+  Table
+
+  ┌─────────┬────────┬───────────────────────────────────────────────┐
+  │ Fruit   │ Colour │                                          Note │
+  ├─────────┼────────┼───────────────────────────────────────────────┤
+  │ Apple   │  Red   │                                         crisp │
+  │ Banana  │ Yellow │ soft and sweet, good for bread and for shakes │
+  │ 苹果 🍎 │  Red   │                                          wide │
+  └─────────┴────────┴───────────────────────────────────────────────┘
+
+  1. First
+     - nested one that is long enough to go on in a second row of the window when it is narrow
+     - nested two
+  2. Second
+
+  ▎ A quote with bold text.
+
+    func main() {
+        fmt.Println("**not bold**")  // | kept |
+    }
+
+  ──────────────────────────────────────────────────────────────────────────────────────────────────
+  Done.
+
+✻ Brewed for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
