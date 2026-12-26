@@ -289,7 +289,7 @@ onlybash trust --revoke             # forget the answer
   "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // its output under the footer (tui.md#status-line)
   "axScreenReader": false,             // true: the TUI as plain lines for a screen reader; user settings only (docs/tui.md, Accessibility)
-  "prefersReducedMotion": false,       // true: nothing in the TUI moves
+  "prefersReducedMotion": false,       // true: nothing in the TUI moves; unset: as the system asks (GNOME, macOS)
   "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
   "vimInsertModeRemaps": {"jj": "<Esc>"}, // two keys that leave vim's INSERT mode; user settings only
   "agent": "reviewer",                // new conversations run as this agent file (docs/agents.md); --agent wins
@@ -2458,6 +2458,7 @@ at a point in a turn or a session; it can refuse, allow or change what happens, 
 | Event | When | What exit 2 (or `"decision": "block"`) does |
 | --- | --- | --- |
 | `PreToolUse` | before a tool call | refuses the call; stderr is the reason |
+| `PreSkillShellCommand` | before a [command that a skill runs](skills-and-mcp.md#commands-in-a-skill) while it loads | the command does not run; the skill loads without it, and the model reads the reason |
 | `PermissionRequest` | before a permission prompt, also in `-p` | denies it; with `"interrupt": true` beside `"behavior": "deny"` the turn ends, too |
 | `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
 | `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
@@ -2611,6 +2612,12 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 
 - `PostToolBatch` gets `tool_calls`: `tool_name`, `tool_input`, `tool_use_id` and, as
   text, the `tool_response` that the model reads. `"continue": false` ends the turn, too.
+- `PreSkillShellCommand` comes after the rules, in bypass mode too, and only for commands that would run. It gets the input of `PreToolUse`
+  (`tool_name` is `Bash`) and `command_name`, `command_source` (`userSettings`, `projectSettings`, `plugin`) and
+  `invoked_by`: `user`, `claude`, or `other`, such as an agent's `skills`. It can only refuse: `allow` changes nothing, and `ask`, `defer` and
+  `updatedInput` refuse, too. `hookEventName` may be `PreToolUse`, so one script serves both events. `"continue": false` stops the skill before
+  its first command. A `prompt` or `agent` hook cannot run here and refuses each command it matches. When a hook fails, the command runs unless it has `"onFailure": "block"`; a
+  line in the terminal says `Ran anyway in /NAME`, as `Not run in /NAME` does for one that was refused.
 - `PreModelSwitch` answers as `PreToolUse` does, with `permissionDecision` `deny`, `ask`
   (you confirm it in the terminal; any other client is refused) or `allow`. It has 30
   seconds; without an answer by then the model stays. Both events get `from_model`,

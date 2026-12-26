@@ -417,6 +417,8 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 			}
 		case mcp.StateDisabled:
 			state = st.dim.Render("disabled")
+		case mcp.StateIdle:
+			state = st.green.Render("approved") + st.dim.Render(" · starts with its agent")
 		case mcp.StateBlocked:
 			state = st.red.Render(truncate("✘ "+s.Error, max(10, width-nameW-20)))
 		default:
@@ -429,6 +431,9 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 		b.WriteString("  " + name + "  " + st.dim.Render(fmt.Sprintf("%-7s", s.Scope)) + "  " + state + "\n")
 		if len(s.Unset) > 0 {
 			b.WriteString("    " + st.yellow.Render("not set: "+strings.Join(s.Unset, ", ")) + "\n")
+		}
+		if len(s.HeldBack) > 0 {
+			b.WriteString("    " + st.yellow.Render("held back: "+strings.Join(s.HeldBack, ", ")) + "\n")
 		}
 	}
 	return b.String() + "\n"

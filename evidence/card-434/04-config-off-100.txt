@@ -1,0 +1,30 @@
+❯ /config prefersReducedMotion=false
+  ⎿  Set prefersReducedMotion to false in ~/.onlybash/settings.json.
+
+❯ slow again
+
+Thought for 6s
+
+● The crash is acme/shop#42, reported again in acme/shop#57 and (acme/shop-api#7).
+
+  - fixed by acme/shop#61
+  - not a link: #42, group/sub/shop#42, acme/shop#42
+
+  ┌──────────────┬───────┐
+  │ Issue        │ State │
+  ├──────────────┼───────┤
+  │ acme/shop#42 │ open  │
+  └──────────────┴───────┘
+
+    git log --grep acme/shop#42
+
+✻ Pondered for 6s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Search: motion▏
+
+  ❯ Reduce motion:                      off
+
+  enter to change · esc to end the search
+

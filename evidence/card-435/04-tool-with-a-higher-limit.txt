@@ -1,0 +1,40 @@
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.107-1978-g04ee2fde-dirty · standin-1
+/data/workspace/wt/tmp-435/d1/proj
+
+  1 MCP server failed · /mcp
+
+❯ big_report 150000
+
+● files - big_report (MCP)(characters: 150000)
+  ⎿  Row 000000 of the report
+Thought for 0s, used 1 tool
+
+● I was sent 150000 characters. The end of the report is among them. No file is named.
+
+  They begin:
+
+  ```
+  Row 000000 of the report
+  Row 000001 of the report
+  Row 000002 of the report
+  Row 000003 of the report
+  Row 000004 of the report
+  Row 000005 of the report
+  Row 000006 of the report
+  Row 000007 of the report
+  Row 000008 of the report
+  Row 0
+  ```
+
+✻ Brewed for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

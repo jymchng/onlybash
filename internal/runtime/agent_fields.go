@@ -35,7 +35,7 @@ func (e *EngineImpl) preloaded(ctx context.Context, cfg *Config, ws *Workspace, 
 		if !ok || !sk.ModelInvocable || !sk.Enabled() {
 			continue
 		}
-		text, err := e.skillText(ctx, cfg, ws, tools, sk, "")
+		text, err := e.skillText(ctx, cfg, ws, tools, sk, "", byOther)
 		if err != nil {
 			fmt.Fprintf(&b, "The skill %q is not loaded: %v\n\n", sk.Name, err)
 			continue

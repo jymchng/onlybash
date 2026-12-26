@@ -22,7 +22,7 @@ const (
 // mcpEvent reports whether the event happens inside a run, which has the
 // conversation's MCP servers.
 func mcpEvent(event string) bool {
-	return promptEvent(event) || slices.Contains([]string{SessionStart, StopFailure, SubagentStart, InstructionsLoaded}, event)
+	return promptEvent(event) || slices.Contains([]string{SessionStart, StopFailure, SubagentStart, InstructionsLoaded, PreSkillShellCommand}, event)
 }
 
 // promptEvent reports whether Claude Code documents prompt hooks for the event.

@@ -284,6 +284,23 @@ Bold and the like must end on the line they start on; HTML and formulas stay as
 they are, and code is not coloured by language. Escape sequences and control
 characters from the model are left out.
 
+**`owner/repo#123` is a link** to that issue or pull request, on the host of the
+folder's git remote `origin`:
+
+| Remote on | Opens |
+| --- | --- |
+| github.com, a GitHub Enterprise | `https://HOST/owner/repo/issues/123` |
+| gitlab.com | `https://gitlab.com/owner/repo/-/issues/123` |
+| bitbucket.org, codeberg.org, gitea.com, a host without a dot (a name from `~/.ssh/config`) | no link |
+
+A bare `#123`, a path of three parts such as `group/sub/project#123`, code, and a
+reference that does not fit in one row stay text, and so does everything in an answer of
+more than 1,000 lines or 100,000 characters. There are links in kitty, Ghostty, iTerm2,
+WezTerm, Alacritty, Warp, Zed, VS Code, Windows Terminal and the terminals built on VTE,
+such as GNOME's; inside tmux and in others only with `FORCE_HYPERLINK=1`, and with
+`FORCE_HYPERLINK=0` in none. Git is asked once at the start, and only in a repository you
+trust. A client of a server on another machine has no links.
+
 The text itself does not change: `/copy`, `/export` and the
 [transcript view](#transcript-view) (`Ctrl+O`) give the Markdown as the model
 wrote it. With `NO_COLOR`, in a pipe and with `-p` the answer stays as
@@ -394,7 +411,7 @@ descriptions, `t` sorts by tokens, `esc` closes and saves the changes to
 `skillOverrides` in `.onlybash/settings.local.json` (`⎿  Updated 1 skill in
 this project`, or `No changes`). `/mcp` lists the MCP
 servers (`✔ connected · N tools`, with `· on-demand` for such a server, `✘ failed: …`, `needs approval · /mcp approve
-NAME`); `/mcp approve|deny NAME` records the decision for a project server;
+NAME`, `approved · starts with its agent` for one of an [agent file](agents.md#servers-of-its-own)); `/mcp approve|deny NAME` records the decision for a project server;
 `/mcp reconnect|enable|disable NAME` (or `all`) acts on [any server](skills-and-mcp.md#reconnect-enable-disable). At
 start-up a dim line such as `1 MCP server failed · /mcp` points at servers that
 need attention, and `2 project hooks need approval · /hooks` at hooks waiting
@@ -870,7 +887,7 @@ A setting changed while the client runs counts from its next start.
 | You use | Set |
 | --- | --- |
 | a screen reader | `onlybash --ax-screen-reader`, or for good `"axScreenReader": true` in `~/.onlybash/settings.json` |
-| reduced motion | `"prefersReducedMotion": true` in any settings file: the sign of the working line stands still, its tip does not change, and its time counts once a second |
+| reduced motion | `"prefersReducedMotion": true` in any settings file: the sign of the working line stands still, its tip does not change, and its time counts once a second. Without the setting OnlyBash follows the system, asked once at the start: GNOME's "Reduce Animation" and the Mac's "Reduce motion". `"prefersReducedMotion": false`, or "Reduce motion" off in `/config`, brings the animations back |
 | another choice of colours | `/theme`: the two `-daltonized` themes tell states apart by blue and orange, the two `-ansi` themes use your terminal's own 16 colours |
 | no colours | `NO_COLOR=1` |
 | only a keyboard | nothing: each sheet says its keys, and what can be clicked has a key (`←` the agents, `↓` then Enter one agent) |
@@ -987,7 +1004,7 @@ while it waits for a review, red when changes are requested, grey for a draft. A
   most. Only in repositories you trust: `gh` reads their git configuration.
 - Without `gh`, or without a login, the footer says `install gh for PR status` or `gh auth login for PR status` in a
   repository on github.com.
-- `FORCE_HYPERLINK=0` leaves the text without the link. `ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC=1` asks for nothing.
+- `FORCE_HYPERLINK=0` leaves the text without the link, as in [answers](#elements). `ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC=1` asks for nothing.
 - GitLab merge requests are not shown.
 
 A conversation is linked to the pull requests it opens or works on: those that the output of `gh pr create`, `edit`,

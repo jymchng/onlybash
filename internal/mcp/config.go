@@ -312,6 +312,11 @@ type Entry struct {
 	// Secrets are values in Config that nobody is to see: a plugin's
 	// sensitive options.
 	Secrets []string `json:"-"`
+	// Agent is the agent whose file has it, in a list to look at: such a
+	// server starts with the agent, not for the list.
+	Agent string `json:"-"`
+	// Holder is the run that an agent's own server is for (Manager.Leave).
+	Holder string `json:"-"`
 }
 
 // Shown is Config for a person to read, without the secrets.

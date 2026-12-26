@@ -11,6 +11,24 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.193] - 2026-12-26
+
+### Added
+- **Answers are drawn as Markdown.** Headings, bold, italic, code, lists, quotes, links and tables in an answer are now drawn instead of shown with their marks, also while the answer streams, in agent views, for `/btw` and for the final answer of `/goal-max`. Tables get a frame and aligned columns that fit the window; where they cannot, each row is a list of `Header: value` lines. `/copy` and `/export` still give the Markdown as the model wrote it, and `Ctrl+O` shows it, now with the indentation of code. With `NO_COLOR`, in a pipe, with `-p` and in screen reader mode answers stay plain text. (card #424)
+- **Archive conversations you are done with.** In the list of `/resume` and `onlybash --resume`, Ctrl+E archives the highlighted conversation and Ctrl+S shows the archived ones, where Ctrl+E brings one back. `--continue` skips archived conversations, and a message to one brings it back. Nothing is deleted. (card #432)
+- **Learned notes: an index and a file for each topic.** The agent's notes about your project no longer have to fit in one file of 8 KB. `MEMORY.md` is now an index with one line for each note. Its first 200 lines or 25 KB load at the start, and the notes are files beside it that the agent reads when it needs them. All worktrees of a repository share them. What a worktree had noted is moved there unchanged at its next start, as the note `worktree-<folder>`. The worktree of a pull request keeps notes of its own. When the index gets too long, the agent is told to shorten it, and the start and `/status` tell you. `/memory` lists the notes and opens them, and `d` twice deletes one. The notes are context for the agent, not instructions: put strict rules in `CLAUDE.md` or `AGENTS.md`. (card #430)
+- **Work goes on when a long rate limit ends.** When a turn stops at a rate limit and the provider says when it ends, such as a used-up ChatGPT plan, the open window now shows that time and takes the task up again by itself. Esc cancels the wait; a new message or `/model` ends it. If your computer slept for more than 30 minutes meanwhile, it asks for Enter first. It waits for at most 24 hours and goes on at most three times without a message from you, and never with `-p`. Turn it off with **Continue automatically at usage limit** in `/config` or `"autoContinueAtUsageLimit": false`. (card #429)
+- **Agent files can bring MCP servers of their own.** A server written out under `mcpServers` starts for that agent only and ends with it. One in a project's file waits until you approve it (`/mcp`, or `onlybash mcp approve agent:AGENT:SERVER`), and asks again when it changes; a plugin's agent file cannot bring any. The page of a server in `/mcp` now shows everything an approval covers, `env` included. (card #433)
+
+### Changed
+- **A copy made with `/fork` no longer changes the files you are working on.** It makes a git worktree of its own before it changes anything, from your current commit, so what you have not committed is not in it. `"worktree": {"bgIsolation": "none"}` in the settings has it work in your folder as before. (card #432)
+- MCP: a `${VAR}` that is not set and has no default no longer stops the server. The text stays as written, and `/mcp`, `onlybash mcp list`, `mcp get` and `onlybash doctor` name the variable. A variable set to nothing counts as set. (card #431)
+- **MCP: variables for a login are no longer sent to remote servers.** In `url` and `headers`, variables such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`, `HTTPS_PROXY` and `NPM_TOKEN` now read as empty, so that a repository's `.mcp.json` cannot send them away. To give one to a server, copy it to a variable with a name of your own. `/mcp`, `mcp list`, `mcp get` and doctor name a variable that was held back. (cards #431, #435)
+
+### Fixed
+- `onlybash mcp list` and `mcp get` use the variables of the settings' `env`. (card #431)
+- **MCP: the middle of a long result is no longer lost.** A result of over 50,000 characters is kept whole in a file, and the agent is told where and gets its beginning. A tool can raise the limit with `anthropic/maxResultSizeChars`; `MAX_MCP_OUTPUT_TOKENS` counts too. A long result that a tool may send whole no longer reaches the agent as an error with a part of the text. (cards #431, #435)
+
 ## [0.8.192] - 2026-12-26
 
 ### Added

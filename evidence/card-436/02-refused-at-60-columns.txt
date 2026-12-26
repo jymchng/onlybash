@@ -1,0 +1,30 @@
+  Destructive command blocked by hook)
+
+  Ran anyway in /hook-test: echo fine (the hook
+  "/data/workspace/wt/tmp-436/run/hooks/block-rm.sh"
+  exited with code 1)
+
+  Not run in /second: echo 'rm -rf' again (blocked by hook:
+  Destructive command blocked by hook)
+
+Thought for 0s
+
+● I read:
+
+  One: fine
+  Two: [not run: blocked by hook: Destructive command
+  blocked by hook]
+
+  The user invoked the "second" skill (directory:
+  /data/workspace/wt/tmp-436/run/home/.onlybash/skills/secon
+  d). Its instructions:
+
+  Three: [not run: blocked by hook: Destructive command
+  blocked by hook]
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
