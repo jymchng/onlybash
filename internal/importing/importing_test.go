@@ -192,7 +192,7 @@ func TestGemini(t *testing.T) {
 		"app/AGENTS.md":                         "There already.\n",
 	})
 	text := w.all("gemini").Text
-	w.want("own/AGENTS.md", "@"+w.path("home/.gemini/more.md"), "!app's rules")
+	w.want("own/AGENTS.md", "@"+filepath.ToSlash(w.path("home/.gemini/more.md")), "!app's rules")
 	w.want("app/AGENTS.md", "There already.\n", "The app's rules.")
 	w.want("own/commands/git/commit.md", "for $ARGUMENTS:", "\n!`git diff --staged`", "@docs/a.md", `\$1 each`)
 	w.want("own/skills/a/SKILL.md", "description: A")

@@ -314,7 +314,7 @@ note that nothing was run for it.
 | `/stats` | What this session used: the Stats tab of `/usage` |
 | `/debug [what is wrong]` | Turn on the debug log and let the model look for the cause |
 | `/login`, `/logout` | Sign in to your OnlyBash account in the browser, and out ([account.md](account.md)) |
-| `/import [codex\|gemini\|cursor] [--dry-run] [--yes]` | Mark what to [bring over](skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor) from Codex, Gemini CLI or Cursor. With `-p` it only lists |
+| `/import [codex\|gemini\|cursor] [--dry-run] [--yes]` | Mark what to bring over from Codex, Gemini CLI or Cursor ([how](tui.md)). With `-p` it only lists |
 | `/doctor [fix]` | Run `onlybash doctor` and show its report. With `fix` the agent repairs what it can and asks before each change |
 | `/restart-daemon` | Restart the background daemon on this build |
 | `/color [name\|default]` | The prompt bar's colour for this session (red, blue, green, yellow, purple, orange, pink, cyan; none: random) |

@@ -251,7 +251,12 @@ func TestSwitchMCP(t *testing.T) {
 		}
 	}
 	r.write(filepath.Join(r.home, "settings.json"), `{"mcpServers":{"db":{"command":"a","disabled":true}}}`)
+	// The person's word also counts for the person's own entry (card #443).
+	if err := SwitchMCP(r.dir, "db", true); err != nil || r.entry(r.dir).Config.Disabled {
+		t.Error("its entry still has it off", err)
+	}
+	r.write(filepath.Join(r.home, "settings.json"), `{"disabledMcpServers":["db"],"mcpServers":{"db":{"command":"a"}}}`)
 	if err := SwitchMCP(r.dir, "db", true); err == nil {
-		t.Error("said to be on, but its entry has it off")
+		t.Error("said to be on, but the settings for every project have it off")
 	}
 }
