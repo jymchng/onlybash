@@ -300,8 +300,9 @@ program knows that. `\$1` stays `$1`, for `awk '{print \$1}'`.
 (two minutes) and output limit, errors included in the output. A command that
 fails or is stopped by the time limit stops the skill, with its output in the
 message; exit code 1 of `grep`, `rg`, `find`, `diff`, `test`, `git diff` and `git
-grep` is a result. Write `|| true` after others that may fail. Hooks on the tool
-calls (`PreToolUse`) do not see these commands.
+grep` is a result. Write `|| true` after others that may fail. `PreToolUse` hooks do
+not see these commands; a [`PreSkillShellCommand` hook](configuration.md#hooks) does and can
+refuse one. The skill then loads with `[not run: blocked by hook: REASON]` in its place.
 
 **With `-p`** a skill that stops makes `onlybash -p` end with exit code 1. When the
 prompt has text from standard input, commands that take arguments are left to the
@@ -315,8 +316,7 @@ the [managed settings](configuration.md).
 **Differences from Claude Code:** its documentation says nothing about quoting
 arguments; there they are part of the command as typed. It asks about trust in
 every folder. It moves a command that runs too long to the background, where
-OnlyBash stops it. `shell` and `PreSkillShellCommand` hooks
-are not supported.
+OnlyBash stops it. `shell` is not supported.
 
 ### Turning skills down
 
@@ -727,6 +727,8 @@ gives OnlyBash a permission, whatever the text says; do not enter passwords.
   ends by itself meanwhile, the question closes.
 * With `-p`, in a background session and wherever nobody can answer, a question is
   declined at once, and the agent is told so.
+* Your own [hooks](configuration.md#hooks) can answer first (`Elicitation`), there too, or change
+  your answer (`ElicitationResult`). A form that OnlyBash refuses, such as one that is too long, does not reach them.
 * A field can take several choices: `space` marks them, `Next` goes on.
 * A server can ask you to open a **link**, for example to sign in at another service.
   You see the whole address, its host and the server's name. Nothing is opened, or

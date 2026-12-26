@@ -11,6 +11,26 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.194] - 2026-12-26
+
+### Added
+- **`/diff` opens beside the conversation** in a window of 110 columns or more: the changed files, and their changes below, read again after each command. From 144 columns it opens by itself at the conversation's first change; closed, it stays closed. Changes from before the conversation are folded into one line, `ctrl+↑`/`ctrl+↓` scroll the list, and a click on `[ask]` puts a file's changes into your prompt. Narrower windows keep the dialog. (card #438)
+- **Hooks can refuse the commands of a skill.** A skill can run shell commands while it loads, and until now no hook saw them. A `PreSkillShellCommand` hook is now asked about each one before the first of them runs, in bypass mode too. When it refuses a command, that command never starts, the skill loads without it, and the terminal says `Not run in /NAME`. The answers are those of `PreToolUse`, so one script can serve both events, but here a hook can only refuse. Add `"onFailure": "block"` if the command must not run when the hook itself fails. If your settings already have such a hook, approve it again with `/hooks`: OnlyBash did not run it before. (card #436)
+- **Hooks: four more events.** `TeammateIdle` can keep a teammate working, `DirectoryAdded` runs after `/add-dir`, and `Elicitation` and `ElicitationResult` answer an MCP server's question or change your answer. The agent now reads the `additionalContext` and `systemMessage` that an `async` hook prints, with its next request; this also holds for `async` hooks you approved before. `UserPromptSubmit` hooks get `attachments` with a path for each picture or PDF file. A hook's `terminalSequence` can ring, set the window title or show a notification; anything else in it is dropped. Hooks for the new events need your approval. (card #436)
+- `owner/repo#123` in an answer is a link to the issue, on the host of the folder's git remote (GitHub, GitHub Enterprise, gitlab.com), in terminals known to show links. `FORCE_HYPERLINK=1` turns links on in any terminal, `0` turns all off. (card #434)
+
+### Changed
+- Animations hold still when GNOME or macOS is set to reduce motion. To bring them back, turn off "Reduce motion" in `/config`. (card #434)
+
+### Fixed
+Found by using the new features with a real model (card #440):
+- "Start a subagent in the background" starts a subagent. It could start a separate session instead, which you then had to look for.
+- Stopping a session that the agent started also ends its background commands. They went on before, and woke the session at their end.
+- An agent whose own MCP server waits for your approval is told so, and says it, instead of searching for its tools for a long time.
+- A skill that you typed as `/name` is no longer loaded a second time by the model.
+- Reading a learned note no longer fails when the model also sends an empty `content`.
+- A search pattern such as `"shipped$|^END"` on saved tool output no longer asks for "Stored keys".
+
 ## [0.8.193] - 2026-12-26
 
 ### Added

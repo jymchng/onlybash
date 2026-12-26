@@ -88,7 +88,7 @@ func TestSlashSkillPromptExpands(t *testing.T) {
 	}
 	msgs := tr.script.requests[0].Messages
 	got := msgs[len(msgs)-1].Content
-	if !strings.Contains(got, "<command-name>/deploy</command-name>") || !strings.Contains(got, "Deploy staging carefully.") {
+	if !strings.Contains(got, "<command-name>/deploy</command-name>") || !strings.Contains(got, "It is loaded, do not load it again.") || !strings.Contains(got, "Deploy staging carefully.") {
 		t.Fatalf("expanded prompt:\n%s", got)
 	}
 

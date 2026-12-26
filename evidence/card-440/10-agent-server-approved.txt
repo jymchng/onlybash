@@ -1,0 +1,45 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/tmp/ob-440/ag/proj
+
+❯ How many red mugs do we have in the warehouse?
+
+● Agent(Check red mug stock)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 5s, ran 1 agent
+
+● I’m checking the warehouse stock now.
+
+✻ Brewed for 5s · 17.8k tokens
+
+● Agent "Check red mug stock" finished · 7s
+
+Thought for 1s
+
+● There are 37 red mugs in the warehouse, on shelf B4.
+
+✻ Pondered for 1s · 8.2k tokens
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

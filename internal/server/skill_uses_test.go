@@ -20,7 +20,7 @@ func TestSkillUsesAndDoctor(t *testing.T) {
 	var reqs []model.Request
 	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
 		reqs = append(reqs, req)
-		if last := req.Messages[len(req.Messages)-1]; last.Role == model.RoleUser && strings.Contains(last.Content, "load it") {
+		if last := req.Messages[len(req.Messages)-1]; last.Role == model.RoleUser && strings.Contains(last.Content, "use beta now") {
 			return answer("", model.ToolCall{ID: "c1", Name: "skill", Arguments: `{"name":"beta"}`}), nil
 		}
 		return answer("ok"), nil
@@ -52,7 +52,7 @@ func TestSkillUsesAndDoctor(t *testing.T) {
 	}
 	run("/alpha /beta a secret word", InteractiveKey)
 	run("/alpha /beta x") // only the first: nobody is at a prompt
-	run("load it")
+	run("use beta now")
 	if u := config.SkillUses(); u.Count["alpha"] != 2 || u.Count["beta"] != 2 || len(u.Count) != 2 || u.Since.IsZero() {
 		t.Errorf("%+v", u)
 	}

@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗                               │ Changes since this conversation began                        ✕
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║                               │ /diff to close · ctrl+x b to compare
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║                               │ source Current ▾
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║                               │ 1 file changed  +2 -0
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║                               │    +2 -0    main.go
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝                               │   1 file from before this conversation · click to show
+                                                                                                │ ──────────────────────────────────────────────────────────────
+                ── THE BASH-POWERED WORKSPACE ──                                                │ main.go  +2 -0                                           [ask]
+                                                                                                │ @@ -1 +1,3 @@
+OnlyBash v0.8.107-1986-g2658b26f-dirty · standin-1                                              │  package main
+/tmp/proj                                                              │ +
+                                                                                                │ +func main() {}
+❯ run: echo nothing                                                                             │
+                                                                                                │
+● Bash(echo nothing)                                                                            │
+  ⎿  nothing                                                                                    │
+Thought for 0s, ran 1 shell command                                                             │
+                                                                                                │
+● The command said:                                                                             │
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"nothin│
+  g\n","timed_out":false}                                                                       │
+                                                                                                │
+✻ Brewed for 0s · 240 tokens                                                                    │
+                                                                                                │
+❯ run: printf "package main\n\nfunc main() {}\n" > main.go; echo "hello 👩‍💻 world"               │
+                                                                                                │
+● Bash(printf "package main\n\nfunc main() {}\n" > main.go; echo "hello 👩‍💻 world")              │
+  ⎿  hello 👩‍💻 world                                                                             │
+Thought for 0s, ran 1 shell command                                                             │
+                                                                                                │
+● The command said:                                                                             │
+  {"duration_ms":15,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hello│
+  👩‍💻 world\n","timed_out":false}                                                                │
+                                                                                                │
+✻ Pondered for 0s · 240 tokens                                                                  │
+────────────────────────────────────────────────────────────────────────────────────────────────│
+❯ Try "how does <filepath> work?"                                                               │
+────────────────────────────────────────────────────────────────────────────────────────────────│
+  ⏸ manual mode on · ? for shortcuts · ← for agents                                             │
+                                                                                                │

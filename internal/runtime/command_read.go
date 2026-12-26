@@ -300,7 +300,8 @@ func (r *commandReader) double(i int, closing byte, depth int, word *shellWord, 
 			word.open, word.subst = true, true
 			i = r.list(i+1, '`', depth+1)
 		default:
-			if c == '$' {
+			// A $ before one of these names nothing: "end$", "a$|b".
+			if c == '$' && next != 0 && next != closing && strings.IndexByte("|) ", next) < 0 {
 				word.open = true
 				r.odd = r.odd || oddVariable(r.s[i:])
 			}

@@ -228,10 +228,10 @@ func TestPluginHookOptions(t *testing.T) {
 	// An approval from before OnlyBash had options (10) does not cover it.
 	path := filepath.Join(config.PluginStore().Root, "installed.json")
 	data, err := os.ReadFile(path)
-	if err != nil || !strings.Contains(string(data), `"hook_version": 14`) {
+	if err != nil || !strings.Contains(string(data), `"hook_version": 16`) {
 		t.Fatalf("%v %s", err, data)
 	}
-	w.write(path, strings.Replace(string(data), `"hook_version": 14`, `"hook_version": 10`, 1))
+	w.write(path, strings.Replace(string(data), `"hook_version": 16`, `"hook_version": 10`, 1))
 	if h := first(); h.State != StateUnapproved || !strings.Contains(h.Problem, "onlybash plugin update "+guardID) {
 		t.Fatalf("%+v", h)
 	}
@@ -274,6 +274,7 @@ func TestVersionOfAHookIsItsNewest(t *testing.T) {
 		{Handler{Event: Setup, Async: true}, 7, Setup},
 		{Handler{Event: Stop, Type: typePrompt}, 12, "prompt"},
 		{Handler{Event: Stop, AsyncRewake: true, Async: true, Args: option}, 12, "asyncRewake"},
+		{Handler{Event: PreSkillShellCommand, Type: typeMCP, OnFailure: "continue"}, 15, PreSkillShellCommand},
 		{Handler{Event: Stop, Type: typePrompt, OnFailure: "continue"}, 13, `"onFailure": "continue"`},
 	} {
 		if v, kind := c.h.version(), c.h.newKind(); v != c.want || kind != c.kind {

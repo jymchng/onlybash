@@ -1,0 +1,30 @@
+                                                                  [38;5;245m│[39m [1mUncommitted changes[0m                      ✕
+[38;5;205m[48;5;236m❯ [39mrun: printf "package main\n\nfunc main() {}\n" > main.go; echo [49m [38;5;245m│[39m [38;5;245m/diff to close · ctrl+x b to compare[39m
+[48;5;236m  "hello 👩‍💻 world"                                               [49m [38;5;245m│[39m [38;5;245msource [39mCurrent[38;5;245m ▾[39m
+                                                                  [38;5;245m│[39m 4 files changed  [38;5;42m+64[39m [38;5;203m-1[39m
+[38;5;205m● [39mBash[38;5;245m(printf "package main\n\nfunc main() {}\n" > main.go; echo…)│[39m [38;5;42m   +2[39m [38;5;203m-0   [39m main.go
+  [38;5;245m⎿ [39m [38;5;245mhello 👩‍💻 world[39m                                               [38;5;245m│[39m [38;5;42m   +1[39m [38;5;203m-1   [39m notes.txt
+[38;5;245mThought for 0s, ran 1 shell command[39m                               [38;5;245m│[39m [38;5;42m  +60[39m [38;5;203m-0   [39m numbers.txt[38;5;245m · new[39m
+                                                                  [38;5;245m│[39m   [38;5;245m1 file of tests or generated · click to…
+[38;5;205m● [39mThe command said:                                               [38;5;245m│[39m [38;5;245m──────────────────────────────────────────
+[39m  {"duration_ms":15,"exit_code":0,"ok":true,"output_truncated":fal[38;5;245m│[39m [1mmain.go[0m  [38;5;42m+2[39m [38;5;203m-0[39m                       [ask]
+  se,"stderr":"","stdout":"hello 👩‍💻 world\n","timed_out":false}   [38;5;245m│[39m [38;5;245m@@ -1 +1,3 @@[39m
+                                                                  [38;5;245m│[39m  package main
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m                                    [38;5;245m│[39m [38;5;42m+[39m
+                                                                  [38;5;245m│[39m [38;5;42m+func main() {}[39m
+[38;5;205m[48;5;236m❯ [39mrun: seq 60 > numbers.txt; echo x > a_test.go [49m                  [38;5;245m│[39m
+                                                                  [38;5;245m│[39m [1mnotes.txt[0m  [38;5;42m+1[39m [38;5;203m-1[39m                     [ask]
+[38;5;205m● [39mBash[38;5;245m(seq 60 > numbers.txt; echo x > a_test.go)[39m                  [38;5;245m│[39m [38;5;245m@@ -1 +1 @@[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output)[39m                                                  [38;5;245m│[39m [38;5;203m-one[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m                               [38;5;245m│[39m [38;5;42m+two[39m
+                                                                  [38;5;245m│[39m
+[38;5;205m● [39mThe command said:                                               [38;5;245m│[39m [1mnumbers.txt[0m  [38;5;42m+60[39m [38;5;203m-0[39m                  [ask]
+  {"duration_ms":3,"exit_code":0,"ok":true,"output_truncated":fals[38;5;245m│[39m [38;5;245m@@ -0,0 +1,60 @@[39m
+  e,"stderr":"","stdout":"","timed_out":false}                    [38;5;245m│[39m [38;5;42m+1[39m
+                                                                  [38;5;245m│[39m [38;5;42m+2[39m
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m                                     [38;5;245m│[39m [38;5;42m+3[39m
+[38;5;245m──────────────────────────────────────────────────────────────────│[39m [38;5;42m+4[39m
+❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m                                 [38;5;245m│[39m [38;5;42m+5[39m
+[38;5;245m──────────────────────────────────────────────────────────────────│[39m [38;5;42m+6[39m
+  [38;5;245m⏸ manual mode on · ? for shortcuts · ← for agents[39m               [38;5;245m│[39m [38;5;42m+7[39m
+                                                                  [38;5;245m│[39m [38;5;42m+8[39m

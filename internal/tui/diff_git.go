@@ -50,6 +50,7 @@ type diffFile struct {
 	add, del int
 	lines    []string // from the first @@ on
 	head     []string // before it
+	before   bool     // changed before the conversation began
 }
 
 // text is the file's part of the patch.
@@ -355,26 +356,29 @@ func readDiffBases() map[string]string {
 	return kept
 }
 
-func diffBaseOf(root string) string {
+// diffBaseOf is the base last chosen for a repository, or else the dialog's
+// or the panel's own first one.
+func diffBaseOf(root string, side bool) string {
 	if b := readDiffBases()[root]; slices.Contains(diffBases, b) {
 		return b
+	}
+	if side {
+		return diffSession
 	}
 	return diffUncommitted
 }
 
 func keepDiffBase(root, base string) error {
 	kept := readDiffBases()
-	if base == diffUncommitted {
-		delete(kept, root)
-	} else {
-		for k := range kept { // any of them: the file must not grow for ever
-			if len(kept) < diffBasesKept {
-				break
-			}
+	for k := range kept { // any of them: the file must not grow for ever
+		if len(kept) < diffBasesKept {
+			break
+		}
+		if k != diffPanelKept {
 			delete(kept, k)
 		}
-		kept[root] = base
 	}
+	kept[root] = base
 	data, err := json.Marshal(kept)
 	if err == nil {
 		err = disk.Replace(diffBasesPath(), data, 0o600)

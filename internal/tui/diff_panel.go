@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -47,6 +48,8 @@ type diffPanel struct {
 	note  string
 	cut   bool
 	noise bool // test and generated files are listed
+	// Beside the conversation: changes from before it are listed.
+	before bool
 
 	focus  int
 	sel    int
@@ -55,6 +58,11 @@ type diffPanel struct {
 	chord  bool // ctrl+x came before
 	asked  string
 }
+
+const (
+	notInGit    = "Not a git repository: nothing to diff."
+	diffCutNote = "Too much to show: the last files are missing."
+)
 
 // diffReadMsg is what one read of the panel found.
 type diffReadMsg struct {
@@ -67,26 +75,42 @@ type diffReadMsg struct {
 	note  string
 	cut   bool
 	err   error
+
+	side bool // for the panel beside the conversation (diff_side.go)
+	skip bool // nothing was read
+	shut bool // it was closed for good
+	took time.Duration
 }
 
 func (m *model) diffCommand() tea.Cmd {
+	if cmd, ok := m.toggleSide(); ok {
+		return cmd
+	}
 	m.diff = &diffPanel{turn: -1}
 	m.panelFocus = false
 	return m.readDiff()
 }
 
-// readDiff reads what the panel is set to show.
+// readDiff reads what the dialog is set to show.
 func (m *model) readDiff() tea.Cmd {
-	d := m.diff
-	m.diffSeq++
-	d.seq, d.loading, d.err = m.diffSeq, true, ""
+	m.diff.loading, m.diff.err = true, ""
+	read := m.diffReader(m.diff, false, false)
+	return func() tea.Msg { return *read() }
+}
+
+// diffReader reads what d is set to show. The panel beside the conversation
+// follows it, and by itself (auto) keeps still while git is in the middle of
+// something.
+func (m *model) diffReader(d *diffPanel, side, auto bool) func() *diffReadMsg {
+	m.side.seq++
+	d.seq = m.side.seq
 	seq, repos, tab, base, turn := d.seq, d.repos, d.tab, d.base, d.turn
 	turns, added := d.turns, slices.Clone(m.opts.AddDirs)
 	c, session := m.opts.Client, m.sessionID
-	return func() tea.Msg {
+	return func() *diffReadMsg {
 		ctx, cancel := context.WithTimeout(context.Background(), diffTimeout)
 		defer cancel()
-		out := diffReadMsg{seq: seq, repos: repos, base: base, turns: turns}
+		out := &diffReadMsg{seq: seq, repos: repos, base: base, turns: turns, side: side}
 		if repos == nil {
 			dir, err := os.Getwd()
 			if err != nil {
@@ -94,23 +118,32 @@ func (m *model) readDiff() tea.Cmd {
 				return out
 			}
 			out.repos = diffRepositories(ctx, dir, added)
-			out.turns = diffTurns(ctx, c, session)
 		}
 		if len(out.repos) == 0 {
 			return out
 		}
+		root := out.repos[tab]
+		if out.skip = auto && gitUnfinished(ctx, root); out.skip {
+			return out
+		}
+		if repos == nil || side {
+			out.turns = diffTurns(ctx, c, session)
+		}
 		if out.base == "" {
-			out.base = diffBaseOf(out.repos[tab])
+			out.base = diffBaseOf(root, side)
 		}
 		switch {
 		case turn >= 0:
 			out.fromSession(ctx, c, session, turns[turn].task)
+		case out.base == diffSession && side:
+			out.files, out.note, out.cut, out.err = readRepository(ctx, root, diffUncommitted)
+			out.markBefore(ctx, c, session, root, tab == 0)
 		case out.base == diffSession && tab == 0:
 			out.fromSession(ctx, c, session, "")
 		case out.base == diffSession:
 			out.note = "Only the conversation's own project has snapshots of its files."
 		default:
-			out.files, out.note, out.cut, out.err = readRepository(ctx, out.repos[tab], out.base)
+			out.files, out.note, out.cut, out.err = readRepository(ctx, root, out.base)
 		}
 		return out
 	}
@@ -151,42 +184,63 @@ func diffTurns(ctx context.Context, c *client.Client, session string) (turns []d
 }
 
 // diffRead takes over what was read.
-func (m *model) diffRead(msg diffReadMsg) {
+func (m *model) diffRead(msg diffReadMsg) tea.Cmd {
+	if msg.side {
+		return m.sideRead(&msg)
+	}
 	d := m.diff
 	if d == nil || d.seq != msg.seq {
-		return
+		return nil
 	}
 	if msg.err == nil && len(msg.repos) == 0 {
 		m.diff = nil
-		m.sessionReply("/diff", "Not a git repository: nothing to diff.", false)
-		return
+		m.sessionReply("/diff", notInGit, false)
+		return nil
 	}
+	m.takeDiff(d, &msg)
+	d.sel, d.scroll = 0, 0
+	return nil
+}
+
+func (m *model) takeDiff(d *diffPanel, msg *diffReadMsg) {
 	d.loading, d.repos, d.base, d.turns = false, msg.repos, msg.base, msg.turns
 	d.files, d.note, d.cut = msg.files, msg.note, msg.cut
-	d.sel, d.scroll = 0, 0
-	if msg.err != nil {
+	if d.err = ""; msg.err != nil {
 		d.err = m.errText(msg.err, "/diff")
 	}
 }
 
-// rows are the files the list shows, as places in files; the last row of a
-// folded list, -1, stands for the hidden ones.
+// Rows of the list that stand for files folded away.
+const (
+	diffNoiseRow  = -1
+	diffBeforeRow = -2
+)
+
+// rows are the files the list shows, as places in files, and the lines that
+// stand for the others.
 func (d *diffPanel) rows() []int {
-	var shown, hidden []int
+	var shown, noise, before []int
 	for i := range d.files {
-		if diffNoise(d.files[i].path) {
-			hidden = append(hidden, i)
-		} else {
+		switch f := &d.files[i]; {
+		case f.before:
+			before = append(before, i)
+		case diffNoise(f.path):
+			noise = append(noise, i)
+		default:
 			shown = append(shown, i)
 		}
 	}
-	switch {
-	case len(hidden) == 0:
-		return shown
-	case d.noise:
-		return append(append(shown, -1), hidden...)
+	fold := func(row int, open bool, files []int) {
+		if len(files) > 0 {
+			shown = append(shown, row)
+		}
+		if open {
+			shown = append(shown, files...)
+		}
 	}
-	return append(shown, -1)
+	fold(diffNoiseRow, d.noise, noise)
+	fold(diffBeforeRow, d.before, before)
+	return shown
 }
 
 func (d *diffPanel) file() *diffFile {
@@ -212,11 +266,7 @@ func (m *model) handleDiffKey(msg tea.KeyMsg) tea.Cmd {
 		if d.turn >= 0 || len(d.repos) == 0 {
 			return nil // a turn is compared with nothing else
 		}
-		d.base = diffBases[(slices.Index(diffBases, d.base)+1)%len(diffBases)]
-		d.focus = diffOnList
-		if err := keepDiffBase(d.repos[d.tab], d.base); err != nil {
-			m.say("Not kept for this repository: " + err.Error())
-		}
+		m.nextDiffBase(d)
 		return m.readDiff()
 	}
 	switch d.focus {
@@ -268,8 +318,24 @@ func (m *model) handleDiffKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// nextDiffBase compares with something else, and keeps that.
+func (m *model) nextDiffBase(d *diffPanel) {
+	d.base = diffBases[(slices.Index(diffBases, d.base)+1)%len(diffBases)]
+	d.focus = diffOnList
+	if err := keepDiffBase(d.repos[d.tab], d.base); err != nil {
+		m.say("Not kept for this repository: " + err.Error())
+	}
+}
+
 func (m *model) diffSourceKey(key string) tea.Cmd {
-	d := m.diff
+	m.sourceKey(m.diff, key)
+	if key == "enter" {
+		return m.readDiff()
+	}
+	return nil
+}
+
+func (m *model) sourceKey(d *diffPanel, key string) {
 	switch key {
 	case "esc", "tab":
 		d.focus = diffOnList
@@ -282,9 +348,7 @@ func (m *model) diffSourceKey(key string) tea.Cmd {
 		if d.turn >= 0 && d.tab != 0 { // the turns' snapshots are of the first
 			d.tab, d.base = 0, ""
 		}
-		return m.readDiff()
 	}
-	return nil
 }
 
 func (m *model) diffFileKey(key string) {
@@ -319,7 +383,7 @@ func (m *model) diffFileKey(key string) {
 		}
 	case "enter":
 		if d.focus == diffOnAsk {
-			m.askAboutDiff(f)
+			m.askAboutDiff(d, f)
 			d.focus = diffOnFile
 		}
 	}
@@ -327,13 +391,12 @@ func (m *model) diffFileKey(key string) {
 
 // askAboutDiff puts a file's changes into the prompt, as a pasted text that
 // can be seen and deleted there. It replaces another file's.
-func (m *model) askAboutDiff(f *diffFile) {
-	d := m.diff
-	if d.asked == f.path {
+func (m *model) askAboutDiff(d *diffPanel, f *diffFile) {
+	if m.askedAbout(d, f) {
 		return
 	}
 	text := "Changes of " + f.path + " in " + d.repos[d.tab] + ":\n" + f.text()
-	if old := m.diffPaste; old > 0 && m.pasteIDs()[old] {
+	if old := m.side.paste; old > 0 && m.pasteIDs()[old] {
 		token := pasteToken(old, m.pastes[old])
 		m.pastes[old] = text
 		s := m.draftState()
@@ -346,12 +409,26 @@ func (m *model) askAboutDiff(f *diffFile) {
 			m.pastes = map[int]string{}
 		}
 		m.pasteSeq++
-		m.pastes[m.pasteSeq], m.diffPaste = text, m.pasteSeq
+		m.pastes[m.pasteSeq], m.side.paste = text, m.pasteSeq
 		rs := []rune(m.input.Value())
 		cur := min(m.input.Position(), len(rs))
 		m.setLiveLine(string(rs[:cur])+pasteToken(m.pasteSeq, text)+" ", string(rs[cur:]))
 	}
-	d.asked = f.path
+	d.asked = f.in(d)
+}
+
+func (f *diffFile) in(d *diffPanel) string { return d.repos[d.tab] + "\x00" + f.path }
+
+// askedAbout: the prompt being written has the file's changes.
+func (m *model) askedAbout(d *diffPanel, f *diffFile) bool {
+	return d.asked != "" && d.asked == f.in(d) && m.pasteIDs()[m.side.paste]
+}
+
+func (m *model) askLabel(d *diffPanel, f *diffFile) string {
+	if m.askedAbout(d, f) {
+		return "asked ✓"
+	}
+	return "ask"
 }
 
 func (d *diffPanel) title() string {
@@ -377,20 +454,9 @@ func (m *model) renderDiffPanel(width int) string {
 	var b textBuilder
 	line := cutLines(&b, "  ", max(10, width-4))
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
-	title := st.bold.Render(d.title())
-	if d.note != "" && len(d.files) > 0 {
-		title += st.dim.Render(" · " + termtext.Printable(d.note))
-	}
-	line(title)
+	line(m.diffTitle(d))
 	if len(d.repos) > 1 {
-		names := make([]string, len(d.repos))
-		for i, r := range d.repos {
-			names[i] = " " + showPath(filepath.Base(r)) + " "
-			if i == d.tab {
-				names[i] = st.bold.Render("[" + showPath(filepath.Base(r)) + "]")
-			}
-		}
-		line(strings.Join(names, " "))
+		line(m.diffRepos(d))
 	}
 	if len(d.turns) > 0 {
 		m.renderDiffSource(line)
@@ -399,19 +465,11 @@ func (m *model) renderDiffPanel(width int) string {
 	f := d.file()
 	open := d.focus == diffOnFile || d.focus == diffOnAsk
 	switch {
-	case d.loading:
-		line(st.dim.Render("Reading the changes…"))
-	case d.err != "":
-		line(st.red.Render(d.err))
-	case d.focus == diffOnSource:
+	case d.focus == diffOnSource && !d.loading && d.err == "":
+	case m.diffInstead(d) != "":
+		line(m.diffInstead(d))
 	case open && f != nil:
 		m.renderDiffFile(line, f, max(10, width-4))
-	case len(d.files) == 0:
-		text := d.note
-		if !strings.HasSuffix(text, ".") && !strings.HasPrefix(text, "Not known") {
-			text = "No changes."
-		}
-		line(termtext.Printable(text))
 	default:
 		m.renderDiffList(line)
 	}
@@ -420,6 +478,40 @@ func (m *model) renderDiffPanel(width int) string {
 		line(st.dim.Render(strings.TrimSpace(l)))
 	}
 	return b.String()
+}
+
+func (m *model) diffTitle(d *diffPanel) string {
+	title := m.styles.bold.Render(d.title())
+	if d.note != "" && len(d.files) > 0 {
+		title += m.styles.dim.Render(" · " + termtext.Printable(d.note))
+	}
+	return title
+}
+
+func (m *model) diffRepos(d *diffPanel) string {
+	names := make([]string, len(d.repos))
+	for i, r := range d.repos {
+		names[i] = " " + showPath(filepath.Base(r)) + " "
+		if i == d.tab {
+			names[i] = m.styles.bold.Render("[" + showPath(filepath.Base(r)) + "]")
+		}
+	}
+	return strings.Join(names, " ")
+}
+
+// diffInstead is what stands in place of the files, "" when they do.
+func (m *model) diffInstead(d *diffPanel) string {
+	switch {
+	case d.loading:
+		return m.styles.dim.Render("Reading the changes…")
+	case d.err != "":
+		return m.styles.red.Render(d.err)
+	case len(d.files) > 0:
+		return ""
+	case strings.HasSuffix(d.note, "."), strings.HasPrefix(d.note, "Not known"):
+		return termtext.Printable(d.note)
+	}
+	return "No changes."
 }
 
 func (d *diffPanel) hint() string {
@@ -447,26 +539,31 @@ func (d *diffPanel) hint() string {
 	return hint + " · esc to close"
 }
 
+func (d *diffPanel) turnName(i int) string {
+	if i < 0 || i >= len(d.turns) {
+		return "Current"
+	}
+	return fmt.Sprintf("T%d %s", i+1, termtext.Printable(d.turns[i].text))
+}
+
+// turnRow is row i of the open picker.
+func (m *model) turnRow(d *diffPanel, i int) string {
+	if i == d.source {
+		return "❯ " + m.styles.bold.Render(d.turnName(i-1))
+	}
+	return "  " + d.turnName(i-1)
+}
+
 func (m *model) renderDiffSource(line func(string)) {
 	st, d := m.styles, m.diff
-	name := func(i int) string {
-		if i < 0 {
-			return "Current"
-		}
-		return fmt.Sprintf("T%d %s", i+1, termtext.Printable(d.turns[i].text))
-	}
 	if d.focus != diffOnSource {
-		line(st.dim.Render("source ") + name(d.turn))
+		line(st.dim.Render("source ") + d.turnName(d.turn))
 		return
 	}
 	line(st.dim.Render("source"))
 	from, to := window(d.source, len(d.turns)+1, m.diffRoom())
 	for i := from; i < to; i++ {
-		mark, text := "  ", name(i-1)
-		if i == d.source {
-			mark, text = "❯ ", st.bold.Render(text)
-		}
-		line(mark + text)
+		line(m.turnRow(d, i))
 	}
 }
 
@@ -476,64 +573,109 @@ func window(sel, n, room int) (from, to int) {
 	return from, min(n, from+room)
 }
 
+func (m *model) diffCounts(d *diffPanel) string {
+	add, del := 0, 0
+	for i := range d.files {
+		if f := &d.files[i]; !f.before {
+			add, del = add+f.add, del+f.del
+		}
+	}
+	return countFiles(len(d.files)-d.folded(diffBeforeRow)) + " changed  " + m.styles.green.Render(fmt.Sprintf("+%d", add)) + " " + m.styles.red.Render(fmt.Sprintf("-%d", del))
+}
+
+// folded is how many files a line stands for.
+func (d *diffPanel) folded(row int) (n int) {
+	for i := range d.files {
+		if f := &d.files[i]; f.before && row == diffBeforeRow || !f.before && row == diffNoiseRow && diffNoise(f.path) {
+			n++
+		}
+	}
+	return n
+}
+
+// diffFold is that line.
+func (m *model) diffFold(d *diffPanel, row int, how string) string {
+	what, title, open := " of tests or generated", "Tests and generated files", d.noise
+	if row == diffBeforeRow {
+		what, title, open = " from before this conversation", "From before this conversation", d.before
+	}
+	if open {
+		return m.styles.dim.Render(title + " · " + how + " to hide")
+	}
+	return m.styles.dim.Render(countFiles(d.folded(row)) + what + " · " + how + " to show")
+}
+
+func (m *model) diffFileRow(f *diffFile, chosen bool) string {
+	st := m.styles
+	name := showPath(f.path)
+	if chosen {
+		name = st.bold.Render(name)
+	}
+	text := fmt.Sprintf("%s %s %s", st.green.Render(fmt.Sprintf("%5s", fmt.Sprintf("+%d", f.add))), st.red.Render(fmt.Sprintf("%-5s", fmt.Sprintf("-%d", f.del))), name)
+	if f.was != "" {
+		text += st.dim.Render(" · was " + showPath(f.was))
+	} else if f.state != "" {
+		text += st.dim.Render(" · " + f.state)
+	}
+	return text
+}
+
 func (m *model) renderDiffList(line func(string)) {
 	st, d := m.styles, m.diff
 	rows := d.rows()
-	add, del, hidden := 0, 0, 0
-	for _, f := range d.files {
-		add, del = add+f.add, del+f.del
-		if diffNoise(f.path) {
-			hidden++
-		}
-	}
-	line(countFiles(len(d.files)) + " changed  " + st.green.Render(fmt.Sprintf("+%d", add)) + " " + st.red.Render(fmt.Sprintf("-%d", del)))
+	line(m.diffCounts(d))
 	from, to := window(d.sel, len(rows), m.diffRoom())
 	if from > 0 {
 		line(st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
 	}
 	for i := from; i < to; i++ {
-		text := ""
-		if rows[i] < 0 {
-			text = st.dim.Render(fmt.Sprintf("%s of tests or generated · enter to show", countFiles(hidden)))
-			if d.noise {
-				text = st.dim.Render("Tests and generated files · enter to hide")
-			}
-		} else {
-			f := &d.files[rows[i]]
-			text = fmt.Sprintf("%s %s", st.green.Render(fmt.Sprintf("%5s", fmt.Sprintf("+%d", f.add))), st.red.Render(fmt.Sprintf("%-5s", fmt.Sprintf("-%d", f.del))))
-			name := showPath(f.path)
-			if i == d.sel {
-				name = st.bold.Render(name)
-			}
-			text += " " + name
-			if f.was != "" {
-				text += st.dim.Render(" · was " + showPath(f.was))
-			} else if f.state != "" {
-				text += st.dim.Render(" · " + f.state)
-			}
-		}
 		mark := "  "
 		if i == d.sel {
 			mark = "❯ "
 		}
-		line(mark + text)
+		if rows[i] < 0 {
+			line(mark + m.diffFold(d, rows[i], "enter"))
+		} else {
+			line(mark + m.diffFileRow(&d.files[rows[i]], i == d.sel))
+		}
 	}
 	if to < len(rows) {
 		line(st.dim.Render(fmt.Sprintf("  ↓ %d more", len(rows)-to)))
 	}
 	if d.cut {
-		line(st.yellow.Render("Too much to show: the last files are missing."))
+		line(st.yellow.Render(diffCutNote))
 	}
+}
+
+func (m *model) diffHead(f *diffFile) string {
+	return m.styles.bold.Render(showPath(f.path)) + "  " + m.styles.green.Render(fmt.Sprintf("+%d", f.add)) + " " + m.styles.red.Render(fmt.Sprintf("-%d", f.del))
+}
+
+// noText says why a changed file has no lines.
+func (f *diffFile) noText() string {
+	return "No text to show" + strings.TrimSuffix(" ("+f.state+")", " ()") + "."
+}
+
+// diffLine draws one line of a patch.
+func (m *model) diffLine(l string) string {
+	st := m.styles
+	l = termtext.Printable(strings.ReplaceAll(strings.TrimSuffix(l, "\r"), "\t", "    "))
+	switch {
+	case strings.HasPrefix(l, "+"):
+		return st.green.Render(l)
+	case strings.HasPrefix(l, "-"):
+		return st.red.Render(l)
+	case strings.HasPrefix(l, "@@"), strings.HasPrefix(l, `\`):
+		return st.dim.Render(l)
+	}
+	return l
 }
 
 func (m *model) renderDiffFile(line func(string), f *diffFile, width int) {
 	st, d := m.styles, m.diff
-	head := st.bold.Render(showPath(f.path)) + "  " + st.green.Render(fmt.Sprintf("+%d", f.add)) + " " + st.red.Render(fmt.Sprintf("-%d", f.del))
+	head := m.diffHead(f)
 	if d.turn < 0 {
-		ask := "ask"
-		if d.asked == f.path {
-			ask = "asked ✓"
-		}
+		ask := m.askLabel(d, f)
 		if d.focus == diffOnAsk {
 			ask = st.bold.Render("❯ [" + ask + "]")
 		} else {
@@ -543,21 +685,12 @@ func (m *model) renderDiffFile(line func(string), f *diffFile, width int) {
 	}
 	line(head)
 	if len(f.lines) == 0 {
-		line(st.dim.Render("No text to show" + strings.TrimSuffix(" ("+f.state+")", " ()") + "."))
+		line(st.dim.Render(f.noText()))
 		return
 	}
 	to := min(len(f.lines), d.scroll+m.diffRoom())
 	for _, l := range f.lines[min(d.scroll, to):to] {
-		l = termtext.Printable(strings.ReplaceAll(strings.TrimSuffix(l, "\r"), "\t", "    "))
-		switch {
-		case strings.HasPrefix(l, "+"):
-			l = st.green.Render(l)
-		case strings.HasPrefix(l, "-"):
-			l = st.red.Render(l)
-		case strings.HasPrefix(l, "@@"), strings.HasPrefix(l, `\`):
-			l = st.dim.Render(l)
-		}
-		line(l)
+		line(m.diffLine(l))
 	}
 	if n := len(f.lines) - to; n > 0 {
 		line(st.dim.Render(fmt.Sprintf("↓ %d more lines", n)))

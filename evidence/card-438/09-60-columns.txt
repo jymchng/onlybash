@@ -1,0 +1,30 @@
+❯ run: printf "package main\n\nfunc main() {}\n" > main.go;
+  echo "hello 👩‍💻 world"
+
+● Bash(printf "package main\n\nfunc main() {}\n" > main.go…)
+  ⎿  hello 👩‍💻 world
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":15,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"hello 👩‍💻
+  world\n","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ run: seq 60 > numbers.txt; echo x > a_test.go
+
+● Bash(seq 60 > numbers.txt; echo x > a_test.go)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":3,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Noodled for 0s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

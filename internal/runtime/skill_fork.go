@@ -26,7 +26,11 @@ func forksSkill(tools *toolRegistry, sk skills.Skill) bool { return sk.Fork && t
 func (e *EngineImpl) runForked(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry, sk skills.Skill, args string) (answer string, err error) {
 	before := cfg.effort
 	cfg.skillEffort(sk) // for ${CLAUDE_EFFORT}
-	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
+	by := typedBy(cfg)
+	if toolCallIDFrom(ctx) != "" {
+		by = byModel
+	}
+	text, err := e.skillText(ctx, cfg, ws, tools, sk, args, by)
 	cfg.effort = before
 	if err != nil {
 		return "", err

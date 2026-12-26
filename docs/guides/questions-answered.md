@@ -52,6 +52,7 @@ says what to do with the version it names. For every setting see
 * [How do I use my local models (Ollama, LM Studio)?](#how-do-i-use-my-local-models-ollama-lm-studio)
 * [My skill comes from Claude Code. Does it work here?](#my-skill-comes-from-claude-code-does-it-work-here)
 * [Why does a web search say "No good result"?](#why-does-a-web-search-say-no-good-result)
+* [Why does `owner/repo#123` not open the issue?](#why-does-ownerrepo123-not-open-the-issue)
 * [Can I use OnlyBash with a screen reader?](#can-i-use-onlybash-with-a-screen-reader)
 
 <a id="localhost-4000"></a>
@@ -550,6 +551,13 @@ marks. `/copy` copies the last answer with them, `/export notes.md` saves the
 whole conversation, and `Ctrl+O` shows it that way. Start with `NO_COLOR=1` to
 see the marks all the time. See [Elements](../tui.md#elements).
 
+## Why does `owner/repo#123` not open the issue?
+
+It is a link where the terminal is known to show links and the folder's git
+remote is on GitHub, a GitHub Enterprise or gitlab.com. Inside tmux, or in
+another terminal that shows links, start with `FORCE_HYPERLINK=1`. A bare `#123` and
+references in code are never links. See [Elements](../tui.md#elements).
+
 ## Can I use OnlyBash with a screen reader?
 
 Yes: start it with `onlybash --ax-screen-reader`, or put
@@ -557,3 +565,10 @@ Yes: start it with `onlybash --ax-screen-reader`, or put
 plain text with a label at the start of the line, and questions are answered
 by number. Reduced motion, contrast and the rest are under
 [Accessibility](../tui.md#accessibility).
+
+## How do I close the panel with the changed files, or see it all the time?
+
+`/diff` closes it, or a click on its `✕`. It then stays closed in later
+conversations too. Another `/diff` opens it again, and from then on it opens at
+the first change in every window of 110 columns or more. See
+[Beside the conversation](../tui.md#beside-the-conversation).
