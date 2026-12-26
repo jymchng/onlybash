@@ -659,12 +659,36 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `timeFormat` | times in the [transcript view](#transcript-view) and of the next [reminder](#repeating-a-prompt): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
 | `timeZone` | the zone of those times, such as `Europe/Dublin` |
 | `terminalProgressBarEnabled` | `false`: does not tell ConEmu, Ghostty 1.2 or iTerm2 3.6.6 (and later) that a turn is running; not told in tmux |
+| `terminalTitleFromRename` | `false`: a name that you give does not change the [title of the terminal](#titles) |
 | `emojiCompletionEnabled` | `false`: `:heart:` in the prompt stays as it is, see [Emoji](#emoji) |
 | `promptSuggestionEnabled` | `true`: suggests a [next prompt](#suggested-next-prompt) after an answer |
 | `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
 | `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
 | `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs. `ONLYBASH_SYNTAX_HIGHLIGHT=false` in the environment does so in `/diff` only |
 | `askUserQuestionTimeout` | `60s`, `5m` or `10m`: how long the model's questions wait, see [Questions that nobody answers](#questions-that-nobody-answers) |
+
+### Titles
+
+The tab or window of the terminal shows the title of the conversation, with a sign before it: `●` OnlyBash works, `?` it waits
+for your answer, `✓` it is done. Without a title it says `onlybash`. When you leave, terminals that can keep a title show the
+old one again.
+
+A conversation gets its title after the first prompt that you type. `/resume`, `onlybash --resume` and the agents hub show it
+too, and `onlybash --resume "Login button bug"` opens it. A name that you give with `/rename`, `Ctrl+R` or `--name` replaces it
+and is never replaced itself.
+
+**When a request is sent for it.** Only for a conversation with a Claude model whose provider lists a Claude Haiku that your
+settings allow: one short request to that Haiku, with the first 2,000 characters of the prompt. It goes to the provider of the
+conversation and to no other. Its cost is in `/usage`. With any other model, a local one too, the title is the first six words
+of the prompt, and nothing is sent. They are also the title when the request fails.
+
+- `ONLYBASH_TITLE_MODEL=ID` names another model of the conversation's provider, also for models that are no Claude.
+  `ONLYBASH_TITLE_MODEL=none` never sends a request. The daemon reads it: set it in `env` of your own `settings.json`, or
+  restart the daemon.
+- `ONLYBASH_DISABLE_TERMINAL_TITLE=1` (or `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`) leaves the terminal's title alone. New
+  conversations get no title then, and no request is sent.
+
+`onlybash -p` makes no title.
 
 ## Interaction
 
@@ -1243,7 +1267,7 @@ others are described [at the top](#starting-a-conversation).
 | `/code-review`, `/review`, `/security-review` | Review a change and report the findings; see [skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review). A line `✻ Reviewing <what> · N files` says what is looked at; `⚠ The diff is too large…` names the files left out of the prompt. As with every command, the first Enter in the menu fills the name in and the second runs it. |
 | `/clear [name]` (also `/reset`, `/new`) | Start a new conversation with an empty context; the one before stays in `/resume`. See [Starting a new conversation](#starting-a-new-conversation). |
 | `/search [text]` | Search the conversation, as `ctrl+f`: the query can be given at once, and the prompt stays open for editing. |
-| `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the terminal title. Without a name, one is made from the first prompt. |
+| `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the [terminal title](#titles). Without a name, one is made from the first prompt. |
 | `/export [--all] [file]` | Save the conversation to a file, or without a name choose the clipboard or a file. See [Exporting a conversation](#exporting-a-conversation). |
 | `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. With a prompt that is given to it first: to the turn that runs, else as the next one. |
 | `/stop` | Stop this session's work, take it off the background list and leave; its conversation is kept (`onlybash --resume <id>`). In a session opened from the agents hub it returns to the hub. `/exit` leaves without stopping. |

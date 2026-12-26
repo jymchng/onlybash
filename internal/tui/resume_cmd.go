@@ -107,8 +107,8 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 			return resumedMsg{command: command, err: err}
 		}
 		title, auto := pick.title, pick.auto
-		if title == "" {
-			title, auto = s.Title, s.Title == ""
+		if title == "" || s.TitleAuto {
+			title, auto = s.Title, s.Title == "" || s.TitleAuto
 		}
 		return resumedMsg{command: command, id: pick.id, title: title, auto: auto, entries: entries, earlier: earlier, mode: s.PermissionMode, tree: s.Worktree, mainAgent: s.MainAgent}
 	}

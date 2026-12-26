@@ -325,14 +325,14 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `showThinkingSummaries`, `alwaysThinkingEnabled` | missing | reasoning is set by effort and provider; `Alt+T` turns it off for a session |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | same | the first is off by default, as in Claude Code with other providers; from a committed file only `false` counts (`internal/config/aside_test.go`) |
 | `autoContinueAtUsageLimit` | partly | with any provider that names the end of its limit, not only a subscription; no `/rate-limit-options` to start a wait by hand; `/model` ends the wait and does not go on by itself ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn), `internal/tui/limit_wait_test.go`) |
-| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |
+| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |
 | `timeFormat`, `timeZone` | partly | the times in the transcript view; without a format, 24 hours |
 | Markdown in answers | partly | headings, lists, quotes, links, code and tables ([Elements](tui.md#elements)); code is coloured for the languages met most, not for all that Claude Code knows, and `Ctrl+O` shows the marks; `internal/tui/markdown.go`, `internal/tui/code_colours_test.go` |
 | `owner/repo#123` as a link, `FORCE_HYPERLINK` | same | in answers, on the host of the git remote ([Elements](tui.md#elements)); which terminals count as known is OnlyBash's own list; `internal/tui/issue_links_test.go` |
 | `syntaxHighlightingDisabled` | same | code blocks and `/diff` ([Screen settings](tui.md#screen-settings)), `Ctrl+T` in `/theme`; the lines shown under a finished edit are always dim |
 | `copyOnSelect` | same | `internal/tui/selection.go` |
 | `respondToBashCommands`, `showClearContextOnPlanAccept`, `idleCompaction`, `precomputeCompactionEnabled`, `bashEditDiffEnabled`, `maxProseWidth`, `footerLinksRegexes`, `spellcheck`, `externalEditorContext` | missing | named as without effect (`internal/config/claudecode.go`) |
-| `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
+| `spinnerTipsOverride`, voice and wheel settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |
 | `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` | same | a repository may only switch the first two off; [workflows.md](workflows.md#ultracode) |
@@ -489,7 +489,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `↑` | partly | takes back the last queued message; Claude Code takes back all of them, one on each line (run) |
 | the mouse | partly | selecting and copying, the wheel, the rows of the agent panel and the diff panel, `ONLYBASH_DISABLE_MOUSE` and `…_CLICKS`; no selecting in the prompt line, no `Ctrl+Shift+C` (the terminal does not send it), no click into the prompt, on an option, on a cut result or on a path (`internal/tui/selection_test.go`, `internal/tui/agents_panel.go`) |
 | scrolling | same | `PgUp`, `Ctrl+Home`, `Ctrl+End`, the prompt above the view, `3 new messages`, `scroll:*`; not `autoScrollEnabled` (`internal/tui/scrolling_test.go`) |
-| title of the terminal | partly | only a name given with `/rename` or `--name`; no title made from the conversation and no sign of its state (`internal/tui/session_cmds.go`) |
+| title of the terminal | partly | same: made from the first prompt by a small Claude model, shown with a sign for working, waiting and done, `terminalTitleFromRename`, `CLAUDE_CODE_DISABLE_TERMINAL_TITLE`. With other models it is the first words of the prompt, without a request, unless you name one. No new title when a plan is accepted; terminals with a status protocol of their own (OSC 7501) get the sign, not the status ([Titles](tui.md#titles), `internal/tui/tab_title_test.go`, `internal/server/title_test.go`) |
 | `Ctrl+O`, `Ctrl+T`, `Alt+P`, `Alt+T`, `Shift+↑` and `Shift+↓`, `Ctrl+X Ctrl+E`, `Ctrl+_`, `Ctrl+Y`, `Alt+Y`, `Alt+D` | same | `internal/tui/prompt_keys_test.go` |
 | `Esc Esc` | partly | clears a draft as there; else it runs `/rewind`, which prints a numbered list instead of a menu (run) |
 | `Alt+O` | not for OnlyBash | fast mode |

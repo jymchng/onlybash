@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash[0m [38;5;245mv0.1.0-dev[39m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mNew sessions: plain-1 · /work/shop[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m1 awaiting input[39m
+
+  [38;5;245mYour session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit[39m
+
+  [1mNeeds input[0m
+[38;5;75m❯[39m [38;5;214m✻[39m [1m[38;5;75mcount the files in this folder[0m  [38;5;245mcount the files in this folder and then list them[39m             [38;5;245m3s
+
+[39m  [1mCompleted[0m
+  [38;5;42m✔[39m [1monlybash-cli[0m  [38;5;245msay hello[39m                                                                       [38;5;245m3s
+[39m  [38;5;42m✔[39m [1mshop phones[0m  [38;5;245mrun: ls[39m                                                                          [38;5;245m6s
+[39m  [38;5;42m✔[39m [1mLogin button bug[0m  [38;5;245mrun: touch x[39m                                                                [38;5;245m4s
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ [7m[39md[0m[38;5;245mescribe a task for a new session[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;245mplain-1 · enter to open · space to reply · ctrl+x to stop/remove · ? for shortcuts[39m
+

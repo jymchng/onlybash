@@ -59,7 +59,7 @@ func init() {
 	spellcheck spinnerTipsOverride sshConfigs sshHostAllowlist sshHostCommands
 	strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
-	teammateMode terminalTitleFromRename tui
+	teammateMode tui
 	useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
 	wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true

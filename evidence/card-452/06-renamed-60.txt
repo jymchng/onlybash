@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  claude-opus-5-5
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/s…
+
+❯ run: ls
+
+● Bash(ls)
+  ⎿  README.md
+
+● The command said:
+  {"duration_ms":75,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"README.md\n","timed_out":fa
+  lse}
+
+❯ /rename shop phones
+  ⎿  Session renamed to: shop phones
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────── shop phones ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

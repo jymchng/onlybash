@@ -213,7 +213,9 @@ type Settings struct {
 	TimeFormat                 string `json:"timeFormat,omitempty"`
 	TimeZone                   string `json:"timeZone,omitempty"`
 	TerminalProgressBarEnabled *bool  `json:"terminalProgressBarEnabled,omitempty"`
-	EmojiCompletionEnabled     *bool  `json:"emojiCompletionEnabled,omitempty"`
+	// TerminalTitleFromRename shows a name that the person gave in the title.
+	TerminalTitleFromRename *bool `json:"terminalTitleFromRename,omitempty"`
+	EmojiCompletionEnabled  *bool `json:"emojiCompletionEnabled,omitempty"`
 	// PromptSuggestionEnabled suggests a next prompt after an answer, and
 	// AwaySummaryEnabled recaps for a person who was away (aside.go).
 	PromptSuggestionEnabled *bool `json:"promptSuggestionEnabled,omitempty"`
@@ -749,6 +751,10 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 					delete(s.Env, k)
 					s.drop(p, "only your own settings choose the model that checks calls in auto mode", "env."+k)
 				}
+				if strings.EqualFold(k, envvar.TitleModel) {
+					delete(s.Env, k)
+					s.drop(p, "only your own settings choose the model that makes titles", "env."+k)
+				}
 				if strings.EqualFold(k, envvar.ScreenReader) || strings.EqualFold(k, envvar.ScreenReaderCC) {
 					delete(s.Env, k)
 					s.drop(p, noScreenReader, "env."+k)
@@ -968,7 +974,7 @@ func (s *Settings) merge(o *Settings) {
 	}
 	for _, b := range [][2]**bool{
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
-		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
+		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
 		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit},
 		{&s.Ultracode, &o.Ultracode}, {&s.WorkflowKeywordTriggerEnabled, &o.WorkflowKeywordTriggerEnabled},

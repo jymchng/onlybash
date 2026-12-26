@@ -82,7 +82,7 @@ func (e *Executor) setTitle(ctx context.Context, task *core.Task, session *core.
 		title = string(r[:len(r)-1])
 	}
 	ctx = context.WithoutCancel(ctx)
-	if e.changeSession(ctx, session.ID, func(s *core.Session) { s.Title = title }) {
+	if e.changeSession(ctx, session.ID, func(s *core.Session) { s.Title, s.TitleAuto = title, false }) {
 		e.recordEvent(ctx, task, session, core.Event{Type: "session.titled", Data: map[string]any{"title": title}})
 	}
 }

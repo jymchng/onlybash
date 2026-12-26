@@ -24,6 +24,9 @@ const MetaDescribe = "describe"
 // conversation (POST /v1/sessions/{id}/aside).
 const MetaAside = "aside"
 
+// MetaTitle ("true") asks for a title of the conversation if it has none.
+const MetaTitle = "title"
+
 // MaxFileMentions is how many mentions of one prompt count, as in Claude Code.
 const MaxFileMentions = 100
 

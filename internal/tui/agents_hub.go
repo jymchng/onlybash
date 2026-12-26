@@ -850,6 +850,10 @@ func (m *model) startHubSession(text string) tea.Cmd {
 		return nil
 	}
 	agentID, execution, meta := m.opts.AgentID, m.opts.turnExecution(), taskMetadata(&m.opts)
+	if meta == nil {
+		meta = map[string]string{}
+	}
+	m.askTitle("", meta)
 	delete(meta, "skip_critical_rm") // a session in the background asks (PRD-075)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1137,26 +1141,24 @@ func (m *model) handleHubRename(msg tea.KeyMsg, flat []int) tea.Cmd {
 		}
 		h.Title = title // shown at once; the reload confirms it
 		c, id := m.opts.Client, h.SessionID
-		var setTitle tea.Cmd
 		if h.Current { // the input rule and the terminal follow, as with /rename
 			m.opts.SessionTitle, m.titleAuto = title, false
-			setTitle = tea.SetWindowTitle(firstNonEmptyStr(termtext.Printable(title), "onlybash"))
 			if id == "" || c == nil {
 				m.pendingTitle = title // applied once the session exists
-				return setTitle
+				return nil
 			}
 		}
 		if c == nil {
 			return nil
 		}
-		return tea.Batch(setTitle, func() tea.Msg {
+		return func() tea.Msg {
 			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 			defer cancel()
 			if err := c.RenameSession(ctx, id, title); err != nil {
 				return agentActionMsg{key: id, what: "rename", err: err}
 			}
 			return hubRefreshMsg{}
-		})
+		}
 	case "backspace":
 		if r := []rune(o.renameText); len(r) > 0 {
 			o.renameText = string(r[:len(r)-1])
