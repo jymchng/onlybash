@@ -567,11 +567,22 @@ Its last line says how to answer: `Send, clear or stash your draft (ctrl+s) to
 answer`. Enter sends the draft as at any time, which queues it while a turn
 runs; Ctrl+C clears it without stopping the turn (↑ brings it back); Ctrl+S
 stashes it. Esc on a draft still stops the turn, which closes its prompt, and
-the draft stays. For the first 0.7 seconds that a prompt takes keys, only Esc
+the draft stays.
+
+You can also begin to write while a question is open. The first letter, or a
+paste, starts a draft below the question, and Enter sends that draft: it is no
+answer, however long you stopped to think. The next Enter is. On the free-text
+row and in the comment field text stays where it is. A digit alone picks its row,
+so paste a text that starts with a digit, or put a letter first. What the prompt line would not show (a space at the start, letters in vim's
+NORMAL mode) is dropped; then the hint is `Enter once more to answer`, and the first
+Enter does nothing.
+
+For the first 0.7 seconds that a prompt takes keys, only Esc
 counts, and `Tab`, which opens the comment field and keeps what you type there,
-so a key already on its way answers nothing. Typed text that is no
-answer starts that pause again, and pasted text never picks a row. All of this
-holds for subagents' and goals' questions too.
+so a key already on its way answers nothing. Pasted text never picks a row. All of this
+holds for subagents' and goals' questions too. Where a panel asks or approves (the
+cost of another model, hooks, MCP servers, a plugin before it is installed), text
+does nothing, and the first Enter after it does nothing either.
 
 It is the same while anything else has the keys: a panel (`/usage`, `/export`,
 `/permissions` and all others), a picker, a menu, a search, the agents hub or
@@ -648,7 +659,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far and what a stopped command had printed stay, on the screen and for the model, and after reopening the conversation shows where it was stopped); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
-| Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. |
+| Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. What you send (a prompt, a command, a `!` line) goes to the end again. |
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
 | `←` (empty prompt) | Open the agent hub (sessions grouped Needs input / Working / Completed). Every session in this directory is listed — including named ones (`ctrl+r`, `--name`, `onlybash attach <name>`) and background ones whose turn ran elsewhere — so any conversation can be opened from the hub. There, as in Claude Code: `ctrl+r` renames the selected session in place (enter to save, esc to cancel; stored as the session's `title`), `space` opens a reply box under the list (the session's latest line, `waiting 2s`, `❯ reply`; enter sends the reply as that session's next turn without leaving the hub, space or esc closes it; while it is open the cursor is only in the reply box, not in the hub's own input bar), `ctrl+x` stops a running session and arms `ctrl+x again to remove`; the second `ctrl+x` deletes the session on the daemon (`DELETE /v1/sessions/{id}`: tasks, events, subagents, folder), whatever its state, so it is gone after a restart too; enter opens. |
 | `Ctrl+F` | Search the conversation: type to filter case-insensitively, `enter` jumps to the first match from the top of the screen, `n`/`N` (or `ctrl+n`/`ctrl+p`) walk the matches, `esc` closes and restores the view. See [Searching the transcript](#searching-the-transcript). |

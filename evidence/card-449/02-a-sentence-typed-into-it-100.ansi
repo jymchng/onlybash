@@ -1,0 +1,30 @@
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-449/run/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: touch a.txt && sleep 6 [49m
+
+[38;5;205m● [39mBash[38;5;245m(touch a.txt && sleep 6)[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [1mBash command[0m
+
+  touch a.txt && sleep 6
+
+  Do you want to proceed?
+
+    [38;5;245m1. [38;5;37mYes[39m
+    [38;5;245m2. [39mYes, and don't ask again for `touch` and `sleep` commands this session
+    [38;5;245m3. [39mYes, and don't ask again in this project
+       [38;5;245msaves Bash(touch a.txt && sleep 6) in .onlybash/settings.local.json[39m
+    [38;5;245m4. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;214mSend, clear or stash your draft (ctrl+s) to answer[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ also add 2 tests[7m [0m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;245m⏸ manual mode on · ? for shortcuts · esc to interrupt · ← for agents[39m
+

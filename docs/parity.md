@@ -371,6 +371,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Cd(…)` | same | `internal/runtime/cd_rules.go`; [permissions](configuration.md#where-cd-may-go) |
 | dangerous removals | same | [Dangerous removals](configuration.md#dangerous-removals) |
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
+| text typed while a question is open | on purpose | it becomes a draft, and its Enter is no answer; Claude Code's pages do not say what happens there (`internal/tui/question_typed_test.go`) |
 | approving, trusting, configuring a plugin and deleting conversations from a command of the agent | on purpose | refused in every mode ([What only you can do](configuration.md#what-only-you-can-do)). In Claude Code bypass mode runs commands without asking, with the few exceptions it lists, and `claude …` commands are not among them |
 | trusting a folder | partly | asked only in a git repository, as a line in the shell (`[y/n]`, anything else starts nothing) before the screen opens; it does not name the settings files that count (run) ([Trusting a folder](configuration.md#trusting-a-folder)) |
 
@@ -487,7 +488,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Ctrl+R` | partly | one match on one line, `Ctrl+R` for the next older; Claude Code's full screen has a list with a preview (run) |
 | `↑` | partly | takes back the last queued message; Claude Code takes back all of them, one on each line (run) |
 | the mouse | partly | the wheel, the rows of the agent panel and the diff panel; no selecting, no click into the prompt, on an option, on a cut result or on a path; `CLAUDE_CODE_DISABLE_MOUSE` has no counterpart (`internal/tui/agents_panel.go`, run) |
-| scrolling | partly | `PgUp` goes a screen less two lines, there half a screen; no `Ctrl+Home` and `Ctrl+End`, no row with the prompt above. The answer of a command does not scroll into view when you have scrolled up (run) |
+| scrolling | partly | `PgUp` goes a screen less two lines, there half a screen; no `Ctrl+Home` and `Ctrl+End`, no row with the prompt above. What you send goes to the end (`internal/tui/question_typed_test.go`) |
 | title of the terminal | partly | only a name given with `/rename` or `--name`; no title made from the conversation and no sign of its state (`internal/tui/session_cmds.go`) |
 | `Ctrl+O`, `Ctrl+T`, `Alt+P`, `Alt+T`, `Shift+↑` and `Shift+↓`, `Ctrl+X Ctrl+E`, `Ctrl+_`, `Ctrl+Y`, `Alt+Y`, `Alt+D` | same | `internal/tui/prompt_keys_test.go` |
 | `Esc Esc` | partly | clears a draft as there; else it runs `/rewind`, which prints a numbered list instead of a menu (run) |

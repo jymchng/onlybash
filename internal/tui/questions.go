@@ -59,6 +59,7 @@ type questionSheet struct {
 	waited    bool          // something else had the keys when it came
 	ready     bool          // it takes keys (question_wait.go)
 	pauseEnds time.Time     // until then only esc counts
+	early     string        // digits typed until then: text may follow
 	scroll    int           // the first line shown of a workflow's script
 	page      int           // how far pgdown goes there; 0: all of it is shown
 	idle      time.Duration // askUserQuestionTimeout, 0: it waits for ever
@@ -679,6 +680,8 @@ func (m *model) questionHint(keys string) string {
 		}
 	}
 	switch {
+	case !m.questionWaits() && m.stray:
+		return "  " + m.styles.yellow.Render("Enter once more to answer · esc to cancel") + "\n"
 	case !m.questionWaits():
 		return "  " + m.styles.dim.Render(keys) + "\n"
 	case m.searching():

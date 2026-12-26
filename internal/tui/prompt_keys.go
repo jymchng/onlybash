@@ -204,6 +204,7 @@ func (m *model) escAgain(both bool) tea.Cmd {
 		m.clearDraft()
 		return nil
 	}
+	m.scroll = 0 // its answer is seen
 	return m.rewindCommand("")
 }
 
