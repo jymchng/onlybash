@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -57,11 +58,13 @@ func TestEditsByRewriting(t *testing.T) {
 }
 
 func TestNamesFile(t *testing.T) {
+	abs := filepath.Join(t.TempDir(), "src", "shop.py")
 	for said, want := range map[string]bool{
 		"Fix shop.py.": true, "see `src/shop.py`:": true, "@src/shop.py please": true, "src/shop.py:12 is wrong": true, "in ./src/shop.py?": true,
 		"fix the shop": false, "lib/shop.py": false, "myshop.py": false, "shop.pyc": false, "": false,
+		"look at " + abs + ":12.": true, abs + "c": false,
 	} {
-		if namesFile([]string{said}, "src/shop.py", "/w/src/shop.py") != want {
+		if namesFile([]string{said}, filepath.FromSlash("src/shop.py"), abs) != want {
 			t.Errorf("%q: want %v", said, want)
 		}
 	}

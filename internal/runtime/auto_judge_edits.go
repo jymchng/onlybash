@@ -166,7 +166,10 @@ func wordsAndSigns(s string) (out []string) {
 func namesFile(said []string, rel, abs string) bool {
 	for _, s := range said {
 		for _, w := range strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("\"'`,;()[]<>", r) }) {
-			w, _, _ = strings.Cut(strings.TrimPrefix(w, "@"), ":")
+			w = strings.TrimPrefix(w, "@")
+			drive := len(filepath.VolumeName(w)) // C: has the colon of a line number
+			name, _, _ := strings.Cut(w[drive:], ":")
+			w = w[:drive] + name
 			w = filepath.FromSlash(strings.TrimPrefix(strings.TrimRight(w, ".!?"), "./"))
 			if w != "" && (w == rel || w == abs || w == filepath.Base(rel)) {
 				return true
