@@ -574,8 +574,8 @@ var destructivePatterns = []string{
 // destructiveStart is for the text of a here-document or a commit message, which
 // is source code or prose: there they count where a command can start, not in "graceful shutdown".
 var (
-	destructiveWord  = lazyregexp.New(`(?i)(?:^|[^\pL\d_.-])(?:(?:vi)?sudo(?:edit)?|doas|shutdown|reboot|halt)(?:$|[^\pL\d_(-])`)
-	destructiveStart = lazyregexp.New("(?i)(?:^|[\n;&|(\"'`{!]|\\b(?:then|do|else|exec|nohup|env|xargs|command)[ \t])[ \t]*(?:/[^\\s]*/)?(?:(?:vi)?sudo(?:edit)?|doas|shutdown|reboot|halt)(?:$|[\\s;&|)\"'`])")
+	destructiveWord  = lazyregexp.New(`(?i)(?:^|[^\pL\d_.-])(?:(?:vi|g|gk|kde)?sudo(?:edit|-rs)?|doas|shutdown|reboot|halt)(?:$|[^\pL\d_(-])`)
+	destructiveStart = lazyregexp.New("(?i)(?:^|[\n;&|(\"'`{!]|\\b(?:then|do|else|exec|nohup|env|xargs|command|nice|time|timeout)(?:[ \t]+[-\\d]\\S*)*[ \t])[ \t]*(?:/[^\\s]*/)?(?:(?:vi|g|gk|kde)?sudo(?:edit|-rs)?|doas|shutdown|reboot|halt)(?:$|[\\s;&|)\"'`])")
 )
 
 // startsDestructive reports whether a line names a program that no
@@ -583,22 +583,23 @@ var (
 func startsDestructive(cmd string) bool {
 	r := newCommandReader(cmd)
 	texts := r.texts
-	if r.odd {
-		r.cmds, texts = nil, nil
-	}
 	for i := range r.cmds {
 		words := r.cmds[i].words
-		if len(words) == 0 || words[0].text != "git" && words[0].text != "gh" {
-			continue
-		}
-		for j := range words { // a commit message, most often
-			if w := &words[j]; w.quoted && !w.open && strings.Contains(w.text, " ") {
+		for j := range words {
+			w := &words[j]
+			if j == 0 && (strings.Contains(w.text, "/") || w.open) || runsText[w.text[strings.LastIndex(w.text, "/")+1:]] {
+				r.odd = true // what is written here may run as commands
+			}
+			if j > 0 && (words[0].text == "git" || words[0].text == "gh") && w.quoted && !w.open && takesMessage[words[j-1].text] {
 				texts = append(texts, &w.text)
 			}
 		}
 	}
+	if r.odd {
+		texts = nil
+	}
 	for _, text := range texts {
-		if text == nil {
+		if text == nil || *text == "" {
 			continue
 		}
 		if destructiveStart.MatchString(*text) {
@@ -608,6 +609,14 @@ func startsDestructive(cmd string) bool {
 	}
 	return destructiveWord.MatchString(cmd)
 }
+
+// runsText are programs that take commands from their input, an argument or a
+// file; takesMessage are the options of git and gh with prose after them.
+var (
+	runsText = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "fish": true, "busybox": true,
+		"ssh": true, "source": true, ".": true, "eval": true, "parallel": true, "at": true, "batch": true, "crontab": true, "make": true}
+	takesMessage = map[string]bool{"-m": true, "-am": true, "--message": true, "--body": true, "--title": true, "-b": true, "-t": true}
+)
 
 // capToolPayload keeps a tool result valid JSON. Tools truncate their own
 // content fields; this is a last-resort guard for pathological escaping, where

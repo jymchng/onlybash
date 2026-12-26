@@ -17,6 +17,23 @@ func TestDestructiveWords(t *testing.T) {
 		doc("python3 -", "s = s.replace(' groceries ', ' Haushalt ')"):                                   false,
 		doc("cat > a.py", "def halt(self):\n    self.halted = True  # halt here"):                        false,
 
+		"gh pr create --title 'Halt, no sudo' --body 'Say no sudo needed'": false,
+		"gh pr create --body 'no sudo needed'":                             false,
+		"git commit -am 'no sudo needed'":                                  false,
+
+		// Quoted text of git that runs, and here-documents that do.
+		"git rebase -x 'timeout 5 reboot' HEAD~2":            true,
+		"git bisect run sh -c 'nice sudo make'":              true,
+		"git submodule foreach 'time sudo ls'":               true,
+		doc("sh", "timeout 5 reboot"):                        true,
+		doc("bash -s", "watch sudo rm x"):                    true,
+		"cat <<'EOF' | sh\nwatch reboot\nEOF":                true,
+		doc("cat > a.sh", "watch reboot") + "\nsh a.sh":      true,
+		doc("cat > a", "watch reboot") + "\nchmod +x a; ./a": true,
+		doc("python3 -", "os.system('timeout 5 reboot')"):    true,
+		doc("python3 -", "os.system('nice -n 5 sudo rm x')"): true,
+		"sudo-rs ls":                    true,
+		"gsudo ls":                      true,
 		"halt":                          true,
 		"sudo ls":                       true,
 		"/sbin/shutdown -h now":         true,
