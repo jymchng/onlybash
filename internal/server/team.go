@@ -15,6 +15,8 @@ import (
 
 // teamsOn reports whether agent teams are on (card #416): off by default, and
 // only where one daemon has the person's sessions for itself.
+//
+//go:noinline
 func (s *Server) teamsOn() bool {
 	return s.ext != nil && s.ext.localProjects && envvar.Truthy("ONLYBASH_EXPERIMENTAL_AGENT_TEAMS")
 }

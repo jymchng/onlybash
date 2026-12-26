@@ -84,6 +84,8 @@ func findTheme(name string) *styles {
 }
 
 // themeName is the active theme's name.
+//
+//go:noinline
 func themeName() string {
 	if c := activeTheme.Load(); c != nil {
 		return c.name

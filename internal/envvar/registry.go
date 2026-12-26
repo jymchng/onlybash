@@ -38,6 +38,9 @@ const (
 // DisableCron turns /loop and reminders off.
 const DisableCron = "ONLYBASH_DISABLE_CRON"
 
+// DisableShip turns /ship and /steward off.
+const DisableShip = "ONLYBASH_DISABLE_SHIP"
+
 // AutoModeModel is the model of auto mode's judge. A project's settings cannot
 // set it.
 const AutoModeModel = "ONLYBASH_AUTO_MODE_MODEL"
@@ -101,6 +104,7 @@ var Vars = []Var{
 	{SyntaxHighlight, "CLAUDE_CODE_SYNTAX_HIGHLIGHT", "`false` shows [`/diff`](tui.md#the-changes-diff) without the colours of code; the setting `syntaxHighlightingDisabled` does so in answers too"},
 	{"API_TIMEOUT_MS", "API_TIMEOUT_MS", "timeout of one model request in ms (default 300000)"},
 	{"ONLYBASH_MAX_RETRIES", "CLAUDE_CODE_MAX_RETRIES", "retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4)"},
+	{DisableShip, "CLAUDE_CODE_DISABLE_SHIP", "set to 1 to turn off /ship and /steward; a watch that runs ends"},
 	{DisableCron, "CLAUDE_CODE_DISABLE_CRON", "set to 1 to turn off /loop and the tool reminder; reminders that are set do not come"},
 	{"ONLYBASH_DISABLE_GOAL_FLOW", "", "set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable)"},
 	{"ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS", "", "goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts"},

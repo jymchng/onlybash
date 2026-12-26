@@ -1,0 +1,40 @@
+[1mOnlyBash v0.8.107-2043-g048ab26b[0m[38;5;245m · gpt-6-luna[39m
+[38;5;245m/tmp/demo/notes[39m
+
+[38;5;205m[48;5;236m❯ [39m/code-review [49m
+
+[38;5;245m✻ Reviewing the uncommitted changes · 2 files[39m
+
+[38;5;205m● [39mBash[38;5;245m(git status --short && sed -n '1,180p' main.go && sed -n '1,140p' internal/store/store.go)[39m
+  [38;5;245m⎿ [39m [38;5;245m M internal/store/store.go[39m
+     [38;5;245m M main.go[39m
+     [38;5;245m// notes keeps short notes: notes add TEXT [#tag…], notes list[39m
+     [38;5;245mpackage main[39m
+
+     [38;5;245mimport ([39m
+     [38;5;245m    "fmt"[39m
+     [38;5;245m    "os"[39m
+     [38;5;245m    "strconv"[39m
+     [38;5;245m    "strings"[39m
+
+     [38;5;245m    "example.com/notes/internal/store"[39m
+     [38;5;245m)[39m
+     [38;5;245m… +133 lines[39m
+[38;5;245mThought for 9s, ran 1 shell command[39m
+
+[38;5;205m● [39m- [1mImportant:[0m [38;5;37mmain.go:71[39m — [38;5;37mrecent[39m can panic when fewer notes exist than the requested count. For
+    example, with 3 notes and the default count of 5, the loop eventually indexes [38;5;37mnotes[-1][39m; with an
+    empty store it panics immediately. Stop the loop at index 0 or clamp the count to the number of
+    notes.
+  - [1mImportant:[0m [38;5;37minternal/store/store.go:57[39m — editing never updates the stored note because [38;5;37mn[39m is a
+    copy of each slice element. When an ID matches, the function changes only that copy, then writes
+    the unchanged notes back to disk.
+  - [1mImportant:[0m [38;5;37mmain.go:76[39m — [38;5;37medit[39m indexes [38;5;37margs[1][39m without checking the argument count. Running [38;5;37medit[39m
+    without an ID panics instead of returning an error.
+
+[38;5;245m✻ Brewed for 9s · 19.2k tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

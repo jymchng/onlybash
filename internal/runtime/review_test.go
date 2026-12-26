@@ -120,7 +120,7 @@ func TestReviewTargets(t *testing.T) {
 		cmd       string
 		has, lack []string
 	}{
-		{"/code-review", []string{committed, uncommitted, untracked, "the changes since main, uncommitted ones included", "do not change, create or delete files", "`path:line`"}, []string{"Then fix"}},
+		{"/code-review", []string{committed, uncommitted, untracked, "the changes since main, uncommitted ones included", "do not change, create or delete files", "`path:line`", "do not stop at its first bug"}, []string{"Then fix"}},
 		{"/review", []string{committed, uncommitted}, nil},
 		{"/security-review", []string{committed, uncommitted, "security holes", "do not change"}, nil},
 		{"/code-review HEAD", []string{uncommitted, untracked}, []string{committed}},

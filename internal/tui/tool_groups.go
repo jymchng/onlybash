@@ -154,3 +154,21 @@ func capitalize(s string) string {
 	}
 	return string(unicode.ToUpper(r)) + s[n:]
 }
+
+// groupSaysAll reports whether the turn ends in a group row with all its
+// calls: "Thought for …" right below it would only say the same again.
+func (m *model) groupSaysAll() bool {
+	g := m.toolGroups[m.toolRun.group]
+	return g != nil && len(m.history) == m.toolRun.end && len(g.acts) == len(m.toolActs)
+}
+
+// scriptPurpose is what the model says that a command of several lines does.
+//
+//go:noinline
+func scriptPurpose(data map[string]any) string {
+	about, _ := decodeArgsMap(data["arguments"])["description"].(string)
+	if about = previewOneLine(about); about == "" {
+		return ""
+	}
+	return " … · " + about
+}

@@ -377,6 +377,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if state, _ := cfg.batchState(); state == batchPlan {
 		cfg.holdAgents()
 	}
+	if cfg.Watched {
+		cfg.guardShip(reviewGit{ctx: runCtx, cfg: &cfg, dir: ws.Workspace}, &shipTurn{alone: true, noWatch: "nobody typed this turn"})
+	}
 	var prompt string
 	if args, ok := invokedLoop(&cfg); ok {
 		if !st.tools.has("reminder") {
@@ -1573,6 +1576,8 @@ func resultPreview(tool, rawArgs string, out toolResult) []string {
 const maxPreviewLines = 8
 
 // pluralWord picks the singular or plural form for n.
+//
+//go:noinline
 func pluralWord(n int, one, many string) string {
 	if n == 1 {
 		return one
