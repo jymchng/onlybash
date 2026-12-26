@@ -145,6 +145,9 @@ func (m *model) diffReader(d *diffPanel, side, auto bool) func() *diffReadMsg {
 		default:
 			out.files, out.note, out.cut, out.err = readRepository(ctx, root, out.base)
 		}
+		for i := range out.files {
+			out.files[i].scan()
+		}
 		return out
 	}
 }
@@ -656,21 +659,6 @@ func (f *diffFile) noText() string {
 	return "No text to show" + strings.TrimSuffix(" ("+f.state+")", " ()") + "."
 }
 
-// diffLine draws one line of a patch.
-func (m *model) diffLine(l string) string {
-	st := m.styles
-	l = termtext.Printable(strings.ReplaceAll(strings.TrimSuffix(l, "\r"), "\t", "    "))
-	switch {
-	case strings.HasPrefix(l, "+"):
-		return st.green.Render(l)
-	case strings.HasPrefix(l, "-"):
-		return st.red.Render(l)
-	case strings.HasPrefix(l, "@@"), strings.HasPrefix(l, `\`):
-		return st.dim.Render(l)
-	}
-	return l
-}
-
 func (m *model) renderDiffFile(line func(string), f *diffFile, width int) {
 	st, d := m.styles, m.diff
 	head := m.diffHead(f)
@@ -689,8 +677,8 @@ func (m *model) renderDiffFile(line func(string), f *diffFile, width int) {
 		return
 	}
 	to := min(len(f.lines), d.scroll+m.diffRoom())
-	for _, l := range f.lines[min(d.scroll, to):to] {
-		line(m.diffLine(l))
+	for i := min(d.scroll, to); i < to; i++ {
+		line(m.diffLine(f, i))
 	}
 	if n := len(f.lines) - to; n > 0 {
 		line(st.dim.Render(fmt.Sprintf("↓ %d more lines", n)))

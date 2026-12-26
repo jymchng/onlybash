@@ -281,8 +281,16 @@ answer of `/goal-max`:
 A half-written table shows its finished rows, and its columns only get wider.
 A mark that opens `**bold**` or `` `code` `` is hidden before its end arrives.
 Bold and the like must end on the line they start on; HTML and formulas stay as
-they are, and code is not coloured by language. Escape sequences and control
-characters from the model are left out.
+they are. Escape sequences and control characters from the model are left out.
+
+**Code is coloured** when the ` ``` ` names its language: comments dim, strings, numbers and
+keywords in colours of the theme. OnlyBash knows Go, Python, JavaScript and TypeScript, JSON,
+YAML, shell, Rust, SQL, HTML and XML, CSS, and with one common list of keywords C, C++, Java, C#,
+Kotlin, Swift, Scala and Dart; in a `diff` block the added and removed lines have the
+theme's colours for them. Without a language, or with another one, nothing is guessed. It is a small
+scanner, not a parser: in rare places, such as a regular expression with a quote in it, a colour
+is wrong, but never a character. `/diff` colours code by the end of the file's name. To turn it off, set
+[`syntaxHighlightingDisabled`](#screen-settings).
 
 **`owner/repo#123` is a link** to that issue or pull request, on the host of the
 folder's git remote `origin`:
@@ -305,7 +313,8 @@ The text itself does not change: `/copy`, `/export` and the
 [transcript view](#transcript-view) (`Ctrl+O`) give the Markdown as the model
 wrote it. With `NO_COLOR`, in a pipe and with `-p` the answer stays as
 written, and [screen reader mode](#screen-reader-mode) reads it as plain text.
-The drawing is in `internal/tui/markdown.go`.
+The drawing is in `internal/tui/markdown.go`, the colours of code in
+`internal/tui/code_colours.go`.
 
 **Errors.** A failure starts a block at column 0 with a red `✗ ` and is
 wrapped with a two-space hanging indent. Short messages show whole; a long
@@ -612,7 +621,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `promptSuggestionEnabled` | `true`: suggests a [next prompt](#suggested-next-prompt) after an answer |
 | `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
 | `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
-| `syntaxHighlightingDisabled` | accepted; OnlyBash does not colour code by language |
+| `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs |
 
 ## Interaction
 
@@ -1251,6 +1260,10 @@ or the conversation changed comes from the snapshots of [`/rewind`](configuratio
 So it has what commands changed, too, but also what you or another conversation changed while a turn
 ran, and nothing of a turn that still runs. A submodule is one entry, when its commit changed.
 No diff program or filter that the repository names is run.
+
+Added and removed lines keep their `+` and `-`, in bold and in the theme's colour for them; the code
+after it is coloured by its language ([Elements](#elements)), and what has no colour of its own takes that
+of the line. The themes for people who cannot tell red from green have orange and blue here.
 
 #### Beside the conversation
 
