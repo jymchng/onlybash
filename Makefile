@@ -28,12 +28,16 @@ NOT_INLINED := cmd/onlybash internal/account internal/agentdefs \
 # The JavaScript of workflow scripts, which runs in a process of its own
 # (PRD-081), and what waits for a server on the network: NATS and Postgres.
 # Then packages of the standard library that read settings, certificates and
-# files, or prepare a pattern before its first use.
+# files, or prepare a pattern before its first use, and the keys and signatures
+# of a new connection: the arithmetic below them (crypto/internal/...) and what
+# runs for each request (crypto/tls) stay as the compiler wants them.
 NOT_INLINED_MODULES := github.com/dop251/goja/... github.com/dlclark/regexp2/v2/... \
 	golang.org/x/text/... github.com/nats-io/... github.com/klauspost/... \
-	github.com/lib/pq/... archive/tar crypto/hpke crypto/x509/... database/sql \
-	encoding/asn1 encoding/gob encoding/pem flag image/... mime/... net/http/httputil \
-	os/user regexp/syntax text/tabwriter text/template/...
+	github.com/lib/pq/... archive/tar crypto/ecdh crypto/ecdsa crypto/ed25519 \
+	crypto/elliptic crypto/hpke crypto/rsa crypto/x509/... database/sql encoding/asn1 \
+	encoding/gob encoding/pem flag html image/... log/... math/big mime/... \
+	net/http/httputil os/exec os/signal os/user regexp/syntax text/tabwriter \
+	text/template/... vendor/golang.org/x/crypto/cryptobyte/...
 GOFLAGS_BUILD := -trimpath $(foreach p,$(NOT_INLINED),-gcflags=github.com/jymchng/onlybash/$(p)=-l) $(foreach p,$(NOT_INLINED_MODULES),-gcflags=$(p)=-l)
 CGO_ENABLED ?= 0
 

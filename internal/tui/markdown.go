@@ -82,7 +82,7 @@ func appendMarkdown(dst, lines []string, width int) ([]string, int) {
 }
 
 // mdAttr says how a piece of text is drawn.
-type mdAttr uint8
+type mdAttr uint16
 
 const (
 	mdBold mdAttr = 1 << iota
@@ -93,6 +93,9 @@ const (
 	mdURL
 	mdDim
 	mdRef // owner/repo#123, see issue_links.go
+	mdYellow
+	mdGreen
+	mdRed
 )
 
 // mdPens are the sequences that turn the attributes on, "" without colours.
@@ -100,7 +103,7 @@ type mdPens struct {
 	_       [0]func()
 	st      *styles
 	profile termenv.Profile
-	on      [8]string
+	on      [11]string
 	bare    *mdPens // the same without marks for references
 }
 
@@ -112,7 +115,7 @@ func pensOf(st *styles) *mdPens {
 		return p
 	}
 	p := &mdPens{st: st, profile: profile}
-	for i, s := range []style{st.bold, {}, {}, {}, st.cyan, st.goal, st.dim} {
+	for i, s := range []style{st.bold, {}, {}, {}, st.cyan, st.goal, st.dim, {}, st.yellow, st.green, st.red} {
 		if s.of != nil {
 			p.on[i], _, _ = strings.Cut(s.Render("x"), "x")
 		}
@@ -161,9 +164,13 @@ type mdInline struct {
 	unsure bool
 	at     int
 	raw    bool   // a line of code: every character counts
-	column int    // raw: the one at stands in
+	lang   uint8  // raw: 0, or the code's language, see code_colours.go
+	in     byte   // what the code is inside of at until
 	attr   mdAttr // of the whole line
-	label  int    // the text before it is bold
+	pen    mdAttr // of the code up to until
+	until  int
+	column int // raw: the one at stands in
+	label  int // the text before it is bold
 	// Where what is on now ends, 0 for off.
 	bold, italic, strike, code, link int
 	codeN                            int
@@ -467,6 +474,17 @@ func (p *mdInline) text(t *mdToken, i int) {
 			t.attr |= [...]mdAttr{mdBold, mdItalic, mdStrike, mdUnder, mdCode, mdBold}[k]
 		}
 	}
+	if p.lang > 0 {
+		if i >= p.until {
+			p.token(i)
+		}
+		for s[i] >= 0x80 && p.until < stop && ansi.StringWidth(s[i:p.until]) == 0 {
+			p.token(p.until) // what combines, after a control character: not by itself
+		}
+		if stop = min(stop, p.until); p.pen != 0 {
+			t.attr = p.pen
+		}
+	}
 	url := false
 	j := i
 	if !p.raw && p.code == 0 && p.link == 0 {
@@ -641,6 +659,12 @@ func (p *mdInline) fold(pens *mdPens, width int, emit func(row string, next *mdI
 			next := p.from(t.at)
 			if b := p.s[max(0, t.at-1)]; p.raw {
 				next.column -= cellsOf(t.text)
+				if p.until == len(p.s) && p.in != 0 && p.in != inTag {
+					next.until = 0 // the string or comment is read on from here
+				}
+				if p.unsure {
+					next = nil
+				}
 			} else if p.unsure || t.attr&mdURL != 0 || b == '\\' || b == t.text[0] && mdIn("*_~`", b) {
 				next = nil // an address, an escape or a run of marks is read from its start
 			}
@@ -685,6 +709,8 @@ type mdLayout struct {
 	fence       string // the marks that opened the code block, "" outside one
 	fenceIndent int
 	fenceDepth  int
+	code        uint8 // its language
+	in          byte  // what its next line starts inside of
 	table       *mdTable
 }
 
@@ -825,7 +851,10 @@ func (a *mdLayout) draw(line string, next int, whole bool) int {
 				at++
 			}
 			a.hang = bars + blanks(min(a.fenceIndent, a.width/3)+2)
-			p.at, p.raw = at, true
+			p.at, p.raw, p.lang, p.in = at, true, a.code, a.in
+			if a.code == codeDiff {
+				p.lang, p.attr = 0, diffPen(line[at:])
+			}
 			return a.inline(&p, line, a.hang, next, whole, false)
 		}
 	}
@@ -870,6 +899,7 @@ func (a *mdLayout) draw(line string, next int, whole bool) int {
 			return a.hold()
 		}
 		a.fence, a.fenceIndent, a.fenceDepth = bare[:r], indent, depth
+		a.code, a.in = codeLangOf(bare[r:]), 0
 		return next
 	case (c == '-' || c == '*' || c == '_') && short && mdOnly(bare, bare[:1]+" ") && (!whole || strings.Count(bare, bare[:1]) >= 3):
 		if !whole {
@@ -948,6 +978,7 @@ func (a *mdLayout) inline(p *mdInline, line, first string, next int, whole, wait
 	case !whole:
 		return -1
 	}
+	a.in = p.ends()
 	return next
 }
 
