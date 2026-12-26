@@ -321,7 +321,8 @@ type model struct {
 	aside          *asides           // suggested prompt, recap (aside.go) and rate limits
 	outChars       int               // model output this turn, for the working line's ↓ tokens
 	keymap         map[string]string // keybindings.json (keyFile.keys)
-	chordKey       string            // the first key of a chord bound there
+	themes         *themePicker
+	chordKey       string // the first key of a chord bound there
 	chordKeyAt     time.Time
 	backgrounded   *BackgroundedError    // set by /background; Run returns it
 	moved          *MovedError           // set by /cd; Run returns it
@@ -459,8 +460,7 @@ func (m *model) setUp(o *Options) {
 	m.turn = -1
 	m.aside = &asides{recapped: -1}
 	m.side = &diffSide{}
-	off := o.screen().SyntaxHighlightingDisabled
-	codeOff.Store(off != nil && *off)
+	codeOff.Store(syntaxOff(o))
 	m.reconnectRow = -1
 	m.agentNames = map[string]string{}
 	m.stopRequested = map[string]bool{}
@@ -748,7 +748,7 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		queuedCmd := m.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
 	}
-	if !m.counting && m.question.counting() {
+	if !m.counting && m.question.ticks() {
 		m.counting = true
 		cmd = tea.Batch(cmd, tea.Tick(time.Second, func(time.Time) tea.Msg { return countdownMsg{} }))
 	}
@@ -1027,7 +1027,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				if token, ok := m.selectedMention(); ok {
 					m.input.SetValue(applyMention(m.input.Value(), token))
 					m.input.CursorEnd()
-					m.mentionOpen = false
+					m.mentionOpen = strings.HasPrefix(m.input.Value(), cdPrefix) // on to the folders in it
 					m.mentionSel = 0
 					return m, nil
 				}
@@ -1201,6 +1201,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			m.scrollBy(-1)
 		case "enter":
+			if m.mentionOpen && strings.HasPrefix(m.input.Value(), cdPrefix) {
+				m.mentionOpen = false // Enter goes there; Tab completes
+			}
 			if m.mentionOpen {
 				if token, ok := m.selectedMention(); ok {
 					m.input.SetValue(applyMention(m.input.Value(), token))
@@ -1428,7 +1431,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, m.applyApproved(msg)
 	case countdownMsg:
 		m.counting = false // finishUpdate starts the next second
-		return m, nil
+		return m, m.leaveQuestion()
 
 	case animTickMsg:
 		m.animScheduled = false
@@ -2232,7 +2235,7 @@ func (m *model) syncMenus() {
 	// the prompt (/goal /st in the middle of a goal, hi /st in a sentence), as
 	// Claude Code completes commands mid-prompt. A slash inside a path or URL
 	// does not open it.
-	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.opts.DisableSlashCommands && !m.shellMode {
+	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.mentionOpen && !m.opts.DisableSlashCommands && !m.shellMode {
 		if !m.menuOpen {
 			m.menuSel = 0
 		}
@@ -3385,7 +3388,7 @@ func Run(ctx context.Context, opts Options) error {
 	m.setUp(&opts)
 	m.background = background
 	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
-	if m.notify.channel != "" || movingTheme() || opts.Recap {
+	if m.notify.channel != "" || movingTheme() || opts.Recap || questionLimit(&opts) > 0 {
 		programOpts = append(programOpts, tea.WithReportFocus())
 	}
 	run, signalled, hungUp, stop := watchSignals(ctx)

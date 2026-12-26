@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
 )
 
 const (
@@ -60,7 +61,7 @@ func (m *model) waitForLimit(ev *core.Event, now time.Time) tea.Cmd {
 	}
 	if m.aside.limits.runs >= limitRepeats {
 		m.history = append(m.history, m.noticeLine("Automatic continue stopped after repeated rate limits. Send a message to go on."))
-		return nil
+		return m.limitHook("disabled", "OnlyBash does not continue after repeated rate limits")
 	}
 	m.aside.limits.wait = &limitWait{ends: ends, seen: now.Round(0), turn: m.turn, session: m.sessionID, goal: m.goal != nil && !m.goal.paused}
 	return m.aside.limits.wait.tick(now)
@@ -94,7 +95,7 @@ func (m *model) lookAtLimit(w *limitWait, now time.Time) tea.Cmd {
 	}
 	if slept {
 		w.asks = true
-		return nil
+		return m.limitHook("stale", "The rate limit has ended. Press Enter to continue")
 	}
 	if m.running || m.moving || m.compacting || m.shellRunning || m.question != nil {
 		return w.tick(now)
@@ -110,7 +111,17 @@ func (m *model) goOnAfterLimit(w *limitWait) tea.Cmd {
 	m.aside.limits.wait = nil
 	m.aside.limits.runs++
 	m.startTurn()
-	return m.submit(limitContinue)
+	return tea.Batch(m.limitHook("fired", "The rate limit has ended. OnlyBash continues"), m.submit(limitContinue))
+}
+
+// limitHook runs the Notification hooks for the end of a wait.
+//
+//go:noinline
+func (m *model) limitHook(kind, text string) tea.Cmd {
+	if m.opts.Client == nil || m.sessionID == "" {
+		return nil
+	}
+	return m.runSessionHook(m.sessionID, hooks.Notification, "quota_auto_resume_"+kind, text)
 }
 
 // leaveLimit is Esc or Ctrl+C during the wait.

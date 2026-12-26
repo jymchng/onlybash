@@ -85,6 +85,7 @@ settings:
   apiAddr
   apiKeyHelper
   apiToken
+  askUserQuestionTimeout
   attribution.commit
   attribution.pr
   autoCompact

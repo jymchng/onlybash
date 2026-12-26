@@ -56,8 +56,10 @@ func TestThemeFiles(t *testing.T) {
 	check("suggestion, not a string", st.cyan, "23")
 
 	m.themeCommand("")
-	list := stripANSI(strings.Join(m.history, ""))
-	for _, want := range []string{"✔ custom:Dracula", "My Dracula", "custom:broken", "auto"} {
+	m.height = 60
+	list := stripANSI(m.View())
+	m.themes = nil
+	for _, want := range []string{"❯ custom:Dracula", "My Dracula", "custom:broken", "auto"} {
 		if !strings.Contains(list, want) {
 			t.Errorf("no %q in the list:\n%s", want, list)
 		}

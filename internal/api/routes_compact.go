@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
@@ -145,8 +146,8 @@ func (s *Server) checkGoal(w http.ResponseWriter, r *http.Request) {
 }
 
 // maxGoalCondition bounds a /goal condition (it is sent to the model on
-// every check).
-const maxGoalCondition = 4000
+// every check), in characters.
+const maxGoalCondition = 8000
 
 // decodeGoal reads and validates a goal body.
 func decodeGoal(w http.ResponseWriter, r *http.Request) (*core.SessionGoal, error) {
@@ -158,8 +159,8 @@ func decodeGoal(w http.ResponseWriter, r *http.Request) (*core.SessionGoal, erro
 	switch {
 	case in.Condition == "":
 		return nil, errBadRequest("condition is required")
-	case len(in.Condition) > maxGoalCondition:
-		return nil, errBadRequest(fmt.Sprintf("condition must be at most %d bytes", maxGoalCondition))
+	case utf8.RuneCountInString(in.Condition) > maxGoalCondition:
+		return nil, errBadRequest(fmt.Sprintf("condition must be at most %d characters", maxGoalCondition))
 	case in.Turns < 0 || in.Tokens < 0:
 		return nil, errBadRequest("turns and tokens must not be negative")
 	}

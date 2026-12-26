@@ -51,7 +51,7 @@ var flagUses = map[string]flagUse{
 	"env": flagTask, "hooks": flagTask, // see PersonalKeys
 
 	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient,
-	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient,
+	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient, "askUserQuestionTimeout": flagClient,
 	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
 	"localModelDetection": flagClient, "companyAnnouncements": flagClient, "respectGitignore": flagClient, "copyFullResponse": flagClient, "fileSuggestion": flagClient,
 	"spinnerVerbs": flagClient, "spinnerTipsEnabled": flagClient, "showTurnDuration": flagClient,

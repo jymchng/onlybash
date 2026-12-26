@@ -1,0 +1,30 @@
+
+❯ /goal the tests pass, or stop after 1 turn
+  ⎿  Goal set: the tests pass, or stop after 1 turn
+
+Thought for 0s
+
+● Hello from the stand-in. You said: nd stop when it is met:
+  the tests pass, or stop after 1 turn
+
+✻ Brewed for 0s · 120 tokens
+
+◎ Goal ended by its own stop rule (1s · 1 turn · 240 tokens)
+Two tests still fail.
+
+❯ which db
+────────────────────────────────────────────────────────────
+  Ask · Database
+
+  Which database?
+
+  ❯ 1. [✔] Postgres
+           A server
+    2. [ ] SQLite
+           A file
+    3. [ ] Type something else
+       Next
+
+  OnlyBash goes on without an answer in 0:16 · any key to
+  wait
+

@@ -183,6 +183,7 @@ func (c *Client) BackgroundTask(ctx context.Context, taskID string) (int, error)
 // GoalCheck is a /goal verdict.
 type GoalCheck struct {
 	Met    bool   `json:"met"`
+	Limit  bool   `json:"limit,omitempty"` // only a limit in the goal's own words ended it
 	Reason string `json:"reason"`
 	Tokens int64  `json:"tokens"`
 	// CostUSD is nil when the model has no known price.

@@ -24,14 +24,17 @@ func TestEditorMode(t *testing.T) {
 	if st, err := LoadSettings(); err != nil || st.EditorMode != "" {
 		t.Fatalf("default %q %v", st.EditorMode, err)
 	}
-	write(SettingsPath(), `{"editorMode":"vim","vimInsertModeRemaps":{"jj":"<Esc>"},"statusLine":{"command":"x","hideVimModeIndicator":true}}`)
-	write(filepath.Join(project, ".onlybash", "settings.json"), `{"editorMode":"normal","vimInsertModeRemaps":{"kk":"<Esc>"}}`)
+	write(SettingsPath(), `{"editorMode":"vim","askUserQuestionTimeout":"5m","vimInsertModeRemaps":{"jj":"<Esc>"},"statusLine":{"command":"x","hideVimModeIndicator":true}}`)
+	write(filepath.Join(project, ".onlybash", "settings.json"), `{"editorMode":"normal","askUserQuestionTimeout":"60s","vimInsertModeRemaps":{"kk":"<Esc>"}}`)
 	st, err := LoadSettings()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if st.EditorMode != "normal" || len(st.VimInsertModeRemaps) != 1 || st.VimInsertModeRemaps["jj"] != "<Esc>" || !st.StatusLine.HideVimModeIndicator {
 		t.Fatalf("mode %q, remaps %v, status line %+v", st.EditorMode, st.VimInsertModeRemaps, st.StatusLine)
+	}
+	if st.AskUserQuestionTimeout != "5m" {
+		t.Errorf("a repository sets how long questions wait: %q", st.AskUserQuestionTimeout)
 	}
 	if len(IgnoredKeys()) != 0 {
 		t.Fatalf("ignored %v", IgnoredKeys())

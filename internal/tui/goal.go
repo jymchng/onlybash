@@ -156,16 +156,38 @@ func (m *model) afterTurnGoal(err error) tea.Cmd {
 		return nil
 	}
 	g.checking = true
-	cond, turn, me, acked := g.cond, m.turn, m.clientID, g.acked
+	cond, ask, turn, me, acked := g.cond, g.asked(), m.turn, m.clientID, g.acked
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		if !stillOurs(ctx, c, sid, me, cond, acked) {
 			return goalCheckedMsg{goal: g, turn: turn, cleared: true}
 		}
-		res, err := c.CheckGoal(ctx, sid, cond)
+		res, err := c.CheckGoal(ctx, sid, ask)
 		return goalCheckedMsg{goal: g, turn: turn, res: res, err: err}
 	}
+}
+
+// spent is the time and the turns that went into the goal.
+//
+//go:noinline
+func (g *goalState) spent() string {
+	return shortDuration(time.Since(g.set).Round(time.Second)) + " · " + plural(g.turns, "turn", "turns")
+}
+
+// asked is the goal for the check, with what a limit in it is measured by.
+func (g *goalState) asked() string {
+	return g.cond + "\n(Spent on it so far: " + g.spent() + ")"
+}
+
+// goalEnded says that the check ended the goal, and how.
+func (m *model) goalEnded(g *goalState, res *client.GoalCheck) string {
+	st, mark, how, why := m.styles.green, "✔", " Goal achieved ", ""
+	if res.Limit {
+		st, mark, how = m.styles.yellow, "◎", " Goal ended by its own stop rule "
+		why = "\n" + wrapPrompt(res.Reason, flowWidth)
+	}
+	return st.Render(mark) + how + m.styles.dim.Render("("+g.spent()+" · "+humanTokens(g.tokens)+" tokens)"+why) + "\n\n"
 }
 
 // applyGoalCheck ends the goal or starts the next turn.
@@ -193,8 +215,7 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	}
 	g.tokens += msg.res.Tokens
 	if msg.res.Met {
-		m.history = append(m.history, m.styles.green.Render("✔")+" Goal achieved "+m.styles.dim.Render(fmt.Sprintf("(%s · %s · %s tokens)",
-			shortDuration(time.Since(g.set).Round(time.Second)), plural(g.turns, "turn", "turns"), humanTokens(g.tokens)))+"\n\n")
+		m.history = append(m.history, m.goalEnded(g, msg.res))
 		m.goal = nil
 		return nil
 	}

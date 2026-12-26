@@ -15,6 +15,8 @@ import (
 type GoalCheck struct {
 	Met    bool   `json:"met"`
 	Reason string `json:"reason"`
+	// Limit: only a limit in the goal's own words ended it.
+	Limit bool `json:"limit,omitempty"`
 	// Tokens is what the check itself cost.
 	Tokens int64 `json:"tokens"`
 	// CostUSD is nil when the price is not known.
@@ -28,7 +30,9 @@ const goalPrompt = `You check whether a goal the user set has been met. Judge on
 
 Goal: %s
 
-Reply with a JSON object and nothing else: {"met": true|false, "reason": "<one sentence: what shows it is met, or what is still missing>"}`
+A goal may name a limit of its own, such as "or stop after 20 turns". When only that limit is reached, reply with "met": true and "limit": true, and let the reason say what is still missing.
+
+Reply with a JSON object and nothing else: {"met": true|false, "limit": true|false, "reason": "<one sentence: what shows it is met, or what is still missing>"}`
 
 // CheckGoal asks the model whether the session's transcript shows the goal
 // met. The transcript is read, never changed.

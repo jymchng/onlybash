@@ -250,7 +250,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too, and the hooks of the skills in use there go on in the copy. |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. With `"part": "from"` or `"up_to"` and `"prompt": n`, `"task_id"` (both as [`GET …/rewind`](#rewind) gives them) only the messages from that prompt on, or those before it; the others stay, and a rewind with `undo` and scope `summary` brings the summarised ones back. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
 | `POST` | `/v1/sessions/{session_id}/subtasks` | Start a subagent with a copy of the conversation: body `{"task": "…", "description": "…"}`, the description being its name on screen. Works while a turn runs. `202` with `task_id`, `parent_task_id` and `agent_id`; the answer reaches the session as a task notification. `409` before the first prompt. |
-| `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`) or `{"event":"DirectoryAdded","kind":"slash_command","message":"/full/path"}`. The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones and `terminal_sequence` of `Notification` hooks, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
+| `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`, `elicitation_dialog`, `elicitation_url_dialog`, `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`) or `{"event":"DirectoryAdded","kind":"slash_command","message":"/full/path"}`. The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones and `terminal_sequence` of `Notification` hooks, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `GET` | `/v1/sessions/{session_id}/diff` | What the session, or one turn, changed, as a git patch. See [Rewind](#rewind) |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
@@ -477,7 +477,7 @@ it. `GET /v1/sessions/{session_id}` returns it as `goal` (absent when none):
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `PUT` | `/v1/sessions/{session_id}/goal` | Set or replace the goal. `condition` is required (at most 4000 bytes, trimmed); `status` defaults to `active`; `set_at` defaults to now. `200` with the stored goal. |
+| `PUT` | `/v1/sessions/{session_id}/goal` | Set or replace the goal. `condition` is required (at most 8000 characters, trimmed); `status` defaults to `active`; `set_at` defaults to now. `200` with the stored goal. |
 | `PATCH` | `/v1/sessions/{session_id}/goal` | Update the progress (`status`, `turns`, `tokens`) of the stored goal. `409 conflict` when there is none or its `condition` or `driver` differs: it was cleared or replaced, and the caller stops. It never recreates a goal. |
 | `DELETE` | `/v1/sessions/{session_id}/goal` | Clear the goal. `204`, also when none was set. |
 
@@ -692,7 +692,9 @@ question.answered  {"approval_id":"apr_…","answers":{"Which library?":"React"}
 
 `POST /v1/approvals/{id}/answer` answers every question (an answer may be an
 option's label, several labels joined with ", ", or the user's own words);
-a missing answer is `400`, an approval already decided `409`. Declining is the
+a missing answer is `400`, an approval already decided `409`. With `"by": "timeout"`
+a client answers for a person who is away: answers may then be missing, and the model
+reads that the user did not answer in time. Declining is the
 `denied` decision. The model reads `User has answered your questions:
 "Which library?"="React". You can now continue with the user's answers in
 mind.`, or a "declined" error.

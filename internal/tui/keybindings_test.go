@@ -72,9 +72,9 @@ func TestClaudeKeybindings(t *testing.T) {
  "ctrl+x ctrl+k":null,"meta+g":"command:help","K":"chat:undo","ctrl+k ctrl+l":"command:compact"}},
 {"context":"Autocomplete","bindings":{"ctrl+n":"autocomplete:next"}},
 {"context":"HistorySearch","bindings":{"ctrl+t":"historySearch:next"}},
-{"context":"Select","bindings":{"q":"select:cancel","x":"select:accept"}},
+{"context":"Pane","bindings":{"q":"pane:exit","x":"select:accept"}},
 {"context":"Chat","bindings":{"ctrl+c":"chat:cancel","ctl+k":"chat:undo","meta+w":"chat:fastMode","cmd+k":"chat:clearScreen","a b c":"chat:undo","ctrl+ k":"chat:undo"}}]}`)
-	for _, want := range []string{"context Select (2 bindings)", "Chat ctrl+c: it always interrupts", `Chat ctl+k: "ctl" is not a modifier`, "Chat meta+w: OnlyBash has no action chat:fastMode there",
+	for _, want := range []string{"context Pane (2 bindings)", "Chat ctrl+c: it always interrupts", `Chat ctl+k: "ctl" is not a modifier`, "Chat meta+w: OnlyBash has no action chat:fastMode there",
 		"Chat cmd+k: the terminal does not send cmd", "Chat a b c: a binding is one key or two", "Chat ctrl+ k: "} {
 		if !strings.Contains(strings.Join(f.not, "\n"), want) {
 			t.Errorf("no %q in:\n%s", want, strings.Join(f.not, "\n"))

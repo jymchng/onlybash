@@ -194,13 +194,16 @@ func (m *model) presence(msg tea.Msg) (cmd tea.Cmd, done bool) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg, tea.MouseMsg:
 		m.notify.here()
+		m.question.wait()
 	case tea.FocusMsg:
 		m.notify.here()
+		m.question.wait()
 		m.notify.focus = focusHere
 		m.reloadTheme()
 		return m.askBackground(), true
 	case tea.BlurMsg:
 		m.notify.focus = focusAway
+		m.question.wait()
 		return m.planRecap(), true
 	case noticeMsg:
 		return m.sendNotice(msg), true
