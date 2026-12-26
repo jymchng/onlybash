@@ -804,6 +804,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
+	cfg.SkillUsed = s.ext.countSkills(cfg.SkillUsed)
 	if depth == 0 {
 		e.watchFiles(ctx, task, session, cfg.Hooks)
 		cfg.WatchPaths = func(paths []string) { e.watchPaths(session.ID, paths) }

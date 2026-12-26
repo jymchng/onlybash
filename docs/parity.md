@@ -99,7 +99,7 @@ Cards and the names P11 to P39 are explained under
 | `/schedule` | on purpose | prompts on this machine, not in Anthropic's cloud (PRD-063) |
 | `/security-review` | same | |
 | `/simplify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
-| `/skill-doctor` | missing | P24 |
+| `/skill-doctor` | partly | on the Stats tab of `/plugin`, as text with `-p`; no plugins that were not used recently, as only counts are kept ([Finding unused skills](skills-and-mcp.md#finding-unused-skills), `internal/server/skill_uses_test.go`) |
 | `/skills` | same | search, sort, switch |
 | `/stats` | same | the Stats page of `/usage` |
 | `/status` | same | |
@@ -421,6 +421,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `shell` | partly | bash runs the commands, as in Claude Code without its PowerShell tool |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
 | `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | same | a variable inside an argument stays text |
+| several skills in one message | partly | of the bundled ones only `/run` and `/verify` ([Several skills](skills-and-mcp.md#several-skills-in-one-message), `internal/runtime/stacked_skills_test.go`) |
 | `` !`command` `` | on purpose | arguments are quoted; a project's skill needs a trusted repository ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)) |
 | skills from MCP servers | partly | "don't ask again" for a version ends with the conversation; no `disableDirectMcpSkills`; also with `-p` ([Skills of a server](skills-and-mcp.md#skills-of-a-server), `internal/server/mcp_skills_test.go`) |
 

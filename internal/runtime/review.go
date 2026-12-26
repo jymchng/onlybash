@@ -636,13 +636,14 @@ func (d *diffFiles) end() {
 	d.flush()
 }
 
-// invokedBundled is the bundled skill a prompt asks for.
+// invokedBundled is the bundled skill a prompt asks for. One among several
+// skills is userPrompt's.
 func invokedBundled(cfg *Config) (name, args string, ok bool) {
-	sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt)
-	if !ok || sk.Scope != skills.ScopeBundled || sk.Workflow {
+	list, args := cfg.typedSkills()
+	if len(list) != 1 || list[0].Scope != skills.ScopeBundled || list[0].Workflow {
 		return "", "", false
 	}
-	return sk.Name, args, true
+	return list[0].Name, args, true
 }
 
 // reviewPrompt is the request for a review. said is the answer when there is

@@ -59,7 +59,8 @@ func (m *model) openSkillsSheet(list []skills.Skill, problems []string) {
 	for _, k := range s.all {
 		s.start[k.Name] = k.Mode
 	}
-	m.skillsPanel = s
+	s.cursor = max(0, slices.IndexFunc(own, func(k skills.Skill) bool { return k.Name == m.skillsAt }))
+	m.skillsPanel, m.skillsAt = s, ""
 	m.menuOpen, m.mentionOpen = false, false
 }
 

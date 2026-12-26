@@ -1,9 +1,9 @@
 package tui
 
 // The tabs of the /plugin panel, laid out as Claude Code's: Discover,
-// Installed, Marketplaces and Errors, with a details page behind each row.
+// Installed, Marketplaces, Errors and Stats, with a details page behind each row.
 //
-//	  Plugins   Discover   Installed   Marketplaces   Errors
+//	  Plugins   Discover   Installed   Marketplaces   Errors   Stats
 //
 //	  ╭──────────────────────────────────────╮
 //	  │ ⌕ Search…                            │
@@ -31,14 +31,15 @@ const (
 	tabInstalled
 	tabMarkets
 	tabErrors
+	tabStats
 	pluginTabCount
 )
 
-var pluginTabNames = [pluginTabCount]string{"Discover", "Installed", "Marketplaces", "Errors"}
+var pluginTabNames = [pluginTabCount]string{"Discover", "Installed", "Marketplaces", "Errors", "Stats"}
 
 // pluginRow is one thing the cursor can stand on in a list.
 type pluginRow struct {
-	kind  string // "offer", "plugin", "off" (the folded disabled ones), "add", "market", "suggested", "error"
+	kind  string // "offer", "plugin", "off" (the folded disabled ones), "add", "market", "suggested", "error", "skill"
 	id    string
 	title string
 	mark  string // the state after the title, styled
@@ -174,6 +175,9 @@ func (s *pluginSheet) rows(st *styles) (out []pluginRow) {
 			}
 		}
 	}
+	if s.tab == tabStats {
+		out = s.costRows(st)
+	}
 	if query != "" { // a hit in the name before one in the description
 		slices.SortStableFunc(out, func(a, b pluginRow) int {
 			rank := func(r pluginRow) int {
@@ -289,6 +293,8 @@ func (m *model) pluginTabKey(s *pluginSheet, msg tea.KeyMsg) tea.Cmd {
 				s.goTab(tabInstalled)
 				s.page = row.id
 			}
+		case "skill":
+			return m.openCostlySkill(s, row.id)
 		}
 		return nil
 	case " ":
@@ -469,7 +475,7 @@ func (s *pluginSheet) problems() (n int) {
 	return n
 }
 
-func (m *model) renderPluginTabBar(b *textBuilder, s *pluginSheet) {
+func (m *model) renderPluginTabBar(b *textBuilder, s *pluginSheet, width int) {
 	st := m.styles
 	bar := "  " + st.accent.Render("Plugins") + "  "
 	for i, name := range pluginTabNames {
@@ -477,6 +483,9 @@ func (m *model) renderPluginTabBar(b *textBuilder, s *pluginSheet) {
 			name = fmt.Sprintf("%s (%d)", name, n)
 		}
 		bar += tabLabel(st, name, i == s.tab) + " "
+	}
+	if lipgloss.Width(bar) > width { // no room for the title
+		bar = " " + strings.TrimPrefix(bar, "  "+st.accent.Render("Plugins")+"  ")
 	}
 	b.WriteString(bar + "\n\n")
 }
@@ -517,6 +526,12 @@ func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) strin
 	at := min(s.cursor, max(0, len(rows)-1))
 	if s.tab == tabDiscover || s.tab == tabInstalled {
 		renderPluginSearch(b, st, s.query, width, m.height >= 24)
+	}
+	if s.tab == tabStats && s.summary != "" {
+		for _, l := range wrapText(s.summary, max(20, width-4)) {
+			b.WriteString("  " + st.dim.Render(l) + "\n")
+		}
+		b.WriteString("\n")
 	}
 	if len(rows) == 0 && !s.unread {
 		b.WriteString("  " + st.dim.Render(truncate(s.empty(), max(20, width-4))) + "\n")
@@ -571,6 +586,8 @@ func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) strin
 		return "Enter to show or hide · Tab for the next tab · Esc to close"
 	case "market":
 		return "Enter to select · u to update · r to remove · Esc to close"
+	case "skill":
+		return "Enter to turn it off · Tab for the next tab · Esc to close"
 	case "add", "suggested":
 		return "Enter to add · Tab for the next tab · Esc to close"
 	}
@@ -589,6 +606,15 @@ func (s *pluginSheet) empty() string {
 		return "Every plugin of your marketplaces is installed"
 	case tabInstalled:
 		return "No plugins. /plugin install ./folder, owner/repo or name@marketplace"
+	}
+	if s.tab == tabStats {
+		switch {
+		case s.costs == nil && s.summary != "":
+			return ""
+		case s.costs == nil:
+			return "Reading…"
+		}
+		return "No skills of your own, so there is nothing to turn off."
 	}
 	return "No plugin errors"
 }

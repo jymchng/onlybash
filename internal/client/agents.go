@@ -783,6 +783,7 @@ func (c *Client) SessionHook(ctx context.Context, sessionID, event, kind, messag
 type SkillList struct {
 	Skills   []skills.Skill `json:"skills"`
 	Problems []string       `json:"problems,omitempty"`
+	Uses     *skills.Uses   `json:"uses,omitempty"`
 }
 
 // HookList is the GET /v1/hooks response.

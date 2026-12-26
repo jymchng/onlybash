@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-426/run/p…
+
+❯ /reload-skills
+  ⎿  Reloaded skills: 3 skills available (none added or
+     removed).
+
+❯ /write-tests /fix-issue 123
+
+Thought for 0s
+
+● I was given: WRITE-TESTS for 123 and FIX-ISSUE 123
+
+✻ Brewed for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  3 skills
+
+  ⌕ Search skills…
+
+    ✔ fix-issue     user · < 20 tokens
+  ❯ ✔ pdf-tools     user · ~40 tokens
+    ✔ write-tests   user · < 20 tokens
+
+  from ~/.onlybash/skills/pdf-tools/SKILL.md
+
+  ↑/↓ to navigate · space to change · / to search · t to
+  sort · esc to close
+
