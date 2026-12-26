@@ -5,8 +5,10 @@ up to date: a change that closes a gap changes its row in the same pull request.
 
 - Checked on 24 December 2026 at commit `bb8273e7` and again on 25 December on `dev`
   after v0.8.177, in the source and with the built program against a stand-in
-  model. Later work is not in here.
-- Claude Code: its public documentation of the same day
+  model. On 26 December, after v0.8.195, every name under "missing" was looked for
+  again in the source, and the keys, the screen and twenty common moments were walked
+  again in tmux ([evidence](../evidence/card-448/README.md)).
+- Claude Code: its public documentation and changelog up to 2.1.358
   (<https://code.claude.com/docs>), nothing else.
 
 | Status | Meaning |
@@ -31,7 +33,7 @@ such names are defined does not have it: slash commands `internal/tui/slash.go`,
 `cmd/onlybash/cli_chat.go`, tools `internal/runtime/tools*.go`, settings
 `cmd/onlybash/testdata/inventory.golden` and `internal/config/claudecode.go`, hook
 events `internal/hooks/config.go`, environment variables `internal/envvar/registry.go`.
-Cards and the names P11 to P39 are explained under
+Cards and names such as P19 are explained under
 [Gaps in order of use](#gaps-in-order-of-use).
 
 ## Slash commands
@@ -61,7 +63,7 @@ Cards and the names P11 to P39 are explained under
 | `/diff` | same | the panel beside the conversation from 110 columns, else the dialog: files with counts, one turn, three comparison bases, repositories, `ask`. A turn also shows what its commands changed ([The changes](tui.md#the-changes-diff), `internal/tui/diff_side_test.go`) |
 | `/doctor` | partly | `/doctor` checks without a model; `/doctor fix` has the agent repair, with a question for each change; no `prompt-audit` |
 | `/effort` | same | `status`, `auto` and `ultracode` too; ultracode works with every model and does not lift the [limit of subagents at once](agents.md#how-many-at-once) (`internal/tui/effort.go`) |
-| `/exit`, `/quit` | same | |
+| `/exit`, `/quit` | partly | says nothing on the way out: not how to come back to the conversation, and no question while a command still runs in the background (run) |
 | `/export` | same | also Markdown and `--all`; keeps a file that exists ([Exporting](tui.md#exporting-a-conversation)) |
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
 | `/fewer-permission-prompts` | partly | rules for exactly what ran, in `settings.local.json`, because a repository's own rules allow nothing here ([Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
@@ -89,9 +91,9 @@ Cards and the names P11 to P39 are explained under
 | `/recap` | same | on demand, and by itself after an absence while the prompt cache is warm ([Recap](tui.md#recap), `internal/tui/aside_test.go`) |
 | `/reload-plugins` | same | changes count from the next prompt, so there is no `--force` (`internal/tui/plugin_panel_test.go`) |
 | `/reload-skills` | same | |
-| `/rename` | same | |
+| `/rename` | same | without a name it is made from the first prompt, not by a model |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
-| `/resume`, `/continue` | partly | with the picker, `Ctrl+E` archives and `Ctrl+S` shows the archived ([Reopening a conversation](tui.md#reopening-a-conversation); `internal/tui/resume_archive_test.go`); the picker lists only this project |
+| `/resume`, `/continue` | partly | with the picker, `Ctrl+E` archives and `Ctrl+S` shows the archived ([Reopening a conversation](tui.md#reopening-a-conversation); `internal/tui/resume_archive_test.go`); the picker lists only this project, has no preview, and cannot rename (`internal/tui/resume_picker.go`) |
 | `/rewind`, `/undo`, `/checkpoint` | partly | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; the prompts are a numbered list, and `/rewind n` opens the menu for one (`internal/tui/rewind_menu.go`) |
 | `/run`, `/verify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings); the model cannot start them |
 | `/run-skill-generator` | missing | `/verify` writes down the steps that worked |
@@ -328,7 +330,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Markdown in answers | partly | headings, lists, quotes, links, code and tables ([Elements](tui.md#elements)); code is coloured for the languages met most, not for all that Claude Code knows, and `Ctrl+O` shows the marks; `internal/tui/markdown.go`, `internal/tui/code_colours_test.go` |
 | `owner/repo#123` as a link, `FORCE_HYPERLINK` | same | in answers, on the host of the git remote ([Elements](tui.md#elements)); which terminals count as known is OnlyBash's own list; `internal/tui/issue_links_test.go` |
 | `syntaxHighlightingDisabled` | same | code blocks and `/diff` ([Screen settings](tui.md#screen-settings)), `Ctrl+T` in `/theme`; the lines shown under a finished edit are always dim |
-| `copyOnSelect` | on purpose | nothing to turn off: text is selected with the terminal |
+| `copyOnSelect` | missing | OnlyBash takes the mouse for the wheel and the lists, so dragging selects nothing (run); hold the terminal's key for it, mostly `Shift` |
+| `respondToBashCommands`, `showClearContextOnPlanAccept`, `idleCompaction`, `precomputeCompactionEnabled`, `bashEditDiffEnabled`, `maxProseWidth`, `footerLinksRegexes`, `spellcheck`, `externalEditorContext` | missing | named as without effect (`internal/config/claudecode.go`) |
 | `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |
@@ -369,7 +372,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | dangerous removals | same | [Dangerous removals](configuration.md#dangerous-removals) |
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
 | approving, trusting, configuring a plugin and deleting conversations from a command of the agent | on purpose | refused in every mode ([What only you can do](configuration.md#what-only-you-can-do)). In Claude Code bypass mode runs commands without asking, with the few exceptions it lists, and `claude …` commands are not among them |
-| trusting a folder | partly | asked only in a git repository ([Trusting a folder](configuration.md#trusting-a-folder)) |
+| trusting a folder | partly | asked only in a git repository, as a line in the shell (`[y/n]`, anything else starts nothing) before the screen opens; it does not name the settings files that count (run) ([Trusting a folder](configuration.md#trusting-a-folder)) |
 
 ## MCP
 
@@ -479,8 +482,15 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Key or part | Status | Difference, and proof |
 | --- | --- | --- |
-| `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+D`, `Ctrl+L`, `Ctrl+R`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Shift+Tab`, `Tab`, `↑`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` |
-| `Ctrl+O`, `Ctrl+T`, `Alt+P`, `Alt+T`, `Shift+↑` and `Shift+↓`, `Esc Esc`, `Ctrl+X Ctrl+E`, `Ctrl+_`, `Ctrl+Y`, `Alt+Y`, `Alt+D` | same | `internal/tui/prompt_keys_test.go`; `Esc Esc` runs `/rewind`, which is a list here |
+| `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+L`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Shift+Tab`, `Tab`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` |
+| `Ctrl+D` | partly | one press on an empty prompt leaves; Claude Code asks for a second one within 800 ms (run) |
+| `Ctrl+R` | partly | one match on one line, `Ctrl+R` for the next older; Claude Code's full screen has a list with a preview (run) |
+| `↑` | partly | takes back the last queued message; Claude Code takes back all of them, one on each line (run) |
+| the mouse | partly | the wheel, the rows of the agent panel and the diff panel; no selecting, no click into the prompt, on an option, on a cut result or on a path; `CLAUDE_CODE_DISABLE_MOUSE` has no counterpart (`internal/tui/agents_panel.go`, run) |
+| scrolling | partly | `PgUp` goes a screen less two lines, there half a screen; no `Ctrl+Home` and `Ctrl+End`, no row with the prompt above. The answer of a command does not scroll into view when you have scrolled up (run) |
+| title of the terminal | partly | only a name given with `/rename` or `--name`; no title made from the conversation and no sign of its state (`internal/tui/session_cmds.go`) |
+| `Ctrl+O`, `Ctrl+T`, `Alt+P`, `Alt+T`, `Shift+↑` and `Shift+↓`, `Ctrl+X Ctrl+E`, `Ctrl+_`, `Ctrl+Y`, `Alt+Y`, `Alt+D` | same | `internal/tui/prompt_keys_test.go` |
+| `Esc Esc` | partly | clears a draft as there; else it runs `/rewind`, which prints a numbered list instead of a menu (run) |
 | `Alt+O` | not for OnlyBash | fast mode |
 | `:name:` for emoji | same | [Emoji](tui.md#emoji), about 320 names |
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
@@ -514,8 +524,6 @@ What each card asks for is with the maintainers; this is the order.
 | --- | --- |
 | P22 | mods |
 | P23 | `/ide` and `--ide` |
-| P28 | skills of folders below load by themselves |
-| P29 | pictures that are too large are made smaller |
-| P31 | long MCP calls go to the background |
+| P96 to P114 | how it feels: mouse, scrolling, `/rewind`, `/resume`, leaving, titles and others of the rows marked *run* |
 | P19 | bundled skills: `/batch`, `/ship`, `/steward` |
 | P24 | the rest, for few people |
