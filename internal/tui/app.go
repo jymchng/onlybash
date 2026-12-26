@@ -1359,6 +1359,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.setReminders(msg)
 		return m, nil
 
+	case bgMsg:
+		return m, msg(m)
+
 	case loopEndedMsg:
 		return m, m.loopEnded(msg)
 

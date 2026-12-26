@@ -147,11 +147,12 @@ func (m *model) applySkillsReloaded(msg skillsReloadedMsg) {
 }
 
 // tasksCommand runs /tasks: this session's background work, the shells, MCP
-// calls, workflows and subagents, as the Background dialog's list.
+// calls, workflows, subagents, reminders, goal and copies, as the Background
+// dialog's list.
 func (m *model) tasksCommand() tea.Cmd {
 	m.bgFocus, m.bg = false, &bgSheet{}
 	m.menuOpen, m.mentionOpen = false, false
-	return tea.Batch(m.pollShells(), m.scheduleShellPoll())
+	return tea.Batch(m.pollShells(), m.scheduleShellPoll(), m.loadOthers())
 }
 
 // doctorCommand runs /doctor: onlybash doctor's checks, shown under the

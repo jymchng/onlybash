@@ -107,7 +107,7 @@ Cards and the names P11 to P39 are explained under
 | `/stop` | partly | also in a session that is not in the background; not as a reply in the hub (`internal/tui/session_stop.go`) |
 | `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) |
 | `/ship`, `/steward` | missing | P19 |
-| `/tasks`, `/bashes` | partly | shells, MCP calls, workflows and subagents with their model; not scheduled tasks, the goal and forks (`internal/tui/bgshells.go`) |
+| `/tasks`, `/bashes` | same | names a subagent's model; also the goal and the copies made with `/fork`; asks before it removes a reminder or stops either of these ([`/tasks`](tui.md#tasks); `internal/tui/bgtasks_test.go`) |
 | `/team-onboarding` | missing | P24 |
 | `/terminal-setup` | missing | Shift+Enter needs a terminal that sends it; `Ctrl+J` always works; P24 |
 | `/theme` | partly | [Themes](tui.md#themes): `auto`, files, nine of the tokens; no editor; a changed file counts on the next focus (`internal/tui/theme_file_test.go`) |
@@ -222,7 +222,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `Skill` | same | also reads one of the skill's files |
 | `SubagentHandback` | missing | the last answer of a subagent is its report |
 | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | partly | `task_create` and so on while [agent teams](agents.md#agent-teams) are on; else one tool `todo_write`, as Claude Code's older `TodoWrite` |
-| `TaskStop` | partly | tool `kill_shell`, for shells only |
+| `TaskStop` | partly | tool `kill_shell`: shells, MCP calls, workflow runs, and the subagents and teammates that the agent started itself, by name, description or id; Claude Code also names those that another agent started (`internal/server/stop_agent_test.go`) |
 | `ToolSearch` | partly | one tool, `mcp`, lists, describes and runs them by server and name; no search by words ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
 | `WebSearch` | partly | Anthropic's own search with `"webSearch": "provider"` (test); without it Bing, whose unrelated results are left out and reported as "no good result" (test, [measured](../research/web-search-results.md)); no limit of searches per session |

@@ -244,7 +244,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
 | `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title. |
-| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). `skill_hooks` are the skills in use whose hooks run, and their `once` hooks that ran. `skill_folders` are the folders below the start folder whose skills it has. `pull_requests` are the addresses of the last 20 pull requests its commands opened or worked on, the latest last. |
+| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). `skill_hooks` are the skills in use whose hooks run, and their `once` hooks that ran. `skill_folders` are the folders below the start folder whose skills it has. `pull_requests` are the addresses of the last 20 pull requests its commands opened or worked on, the latest last. `copy_of` is the session that `/fork` copied it from. |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; `model` names the model that wrote it; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too, and the hooks of the skills in use there go on in the copy. |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. With `"part": "from"` or `"up_to"` and `"prompt": n`, `"task_id"` (both as [`GET …/rewind`](#rewind) gives them) only the messages from that prompt on, or those before it; the others stay, and a rewind with `undo` and scope `summary` brings the summarised ones back. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
@@ -411,7 +411,7 @@ have.
 
 ## Session titles
 
-`PATCH /v1/sessions/{session_id}` accepts an optional boolean `background`. A true value keeps the session visible in the agents hub between tasks. Clients can set its title in the same request.
+`PATCH /v1/sessions/{session_id}` accepts an optional boolean `background`. A true value keeps the session visible in the agents hub between tasks. Clients can set its title in the same request, and `copy_of`, the session that this one is a copy of: `/tasks` there lists it.
 
 `{"pinned": true}` keeps a session on top of the agents hub and from being
 deleted for its age.
@@ -554,7 +554,8 @@ The `bash` tool takes Claude Code's `description` (5-10 words) and
 `run_in_background` (`background` is still accepted). A background command
 returns at once with a `shell_id` and keeps running after the turn; the agent
 reads it with `shell_output` (`shell_id`, optional `block` + `timeout_seconds`
-to wait for the end) and stops it with `kill_shell`. A foreground command can
+to wait for the end) and stops it with `kill_shell`, which also stops a running subagent that the same
+conversation started, with what that one started, and refuses any other. A foreground command can
 be moved to the background while the turn waits on it. When a background shell
 ends, the session's next turn starts with a `<task-notification>` naming it.
 Shells live in the server, per session, and stop when it does. A foreground
