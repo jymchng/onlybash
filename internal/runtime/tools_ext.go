@@ -215,7 +215,7 @@ func (e *EngineImpl) externalTool(cfg *Config, ws *Workspace, x ExternalTool) to
 			} else {
 				res.Data["content"] = content
 			}
-			res.Data["server"] = x.Server
+			res.Data["server"], res.fitted = x.Server, true
 			var shown []string
 			for _, data := range c.pictures[:min(len(c.pictures), maxSentImages)] {
 				ref, err := keepPicture(ws, data)

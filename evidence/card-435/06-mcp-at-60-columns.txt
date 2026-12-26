@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-1978-g04ee2fde…
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-435/d1/pr…
+
+  1 MCP server failed · /mcp
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  MCP servers
+  2 servers
+
+    User MCPs
+  ❯ ✔ files   2 tools
+    ✘ web     failed · enter shows why · held back:
+    NPM_TOKEN
+
+  Learn more: docs/skills-and-mcp.md
+
+  ↑/↓ to navigate · enter to view · esc to close
+

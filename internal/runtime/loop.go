@@ -1887,7 +1887,10 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	if call.Name == "bash" && cfg.BashOutput > 0 {
 		most = 2*cfg.BashOutput + 4096 // its output is cut already; here it is JSON
 	}
-	payload := capToolPayload(out.encode(), most)
+	payload := out.encode()
+	if !out.fitted {
+		payload = capToolPayload(payload, most)
+	}
 	own := payload // what follows it is not the tool's
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)
