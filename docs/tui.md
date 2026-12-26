@@ -122,7 +122,7 @@ colours are left out. At the top or bottom edge the view scrolls on.
 - A second click marks the word, path or address, a third the line.
 - `Shift` with the arrow keys, `Home` or `End` makes the marked part longer or
   shorter, and so does a click with `Shift`, where the terminal passes it on.
-- `Ctrl+C` copies what is marked, and does not interrupt. `Esc` and `PgUp`/`PgDn`
+- `Ctrl+C` copies what is marked, and does not interrupt. `Esc` and the keys that scroll
   leave it marked; any other key takes the mark away.
 - `"copyOnSelect": false` (or `/config`) copies with `Ctrl+C` only.
 
@@ -607,7 +607,7 @@ It is the same while anything else has the keys: a panel (`/usage`, `/export`,
 `/permissions` and all others), a picker, a menu, a search, the agents hub or
 the agent list. It stays as it is and says `A question is waiting · close this
 to answer`. The question comes when it is closed, and then not even Esc counts
-for the first 0.7 seconds. PgUp and PgDn scroll the conversation while a
+for the first 0.7 seconds. The keys that scroll the conversation work while a
 question is open.
 
 ## Colour
@@ -678,7 +678,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far and what a stopped command had printed stay, on the screen and for the model, and after reopening the conversation shows where it was stopped); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
-| Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. What you send (a prompt, a command, a `!` line) goes to the end again. |
+| Mouse wheel, `PgUp` / `PgDn`, `Ctrl+Home` / `Ctrl+End` | Scroll the conversation: 3 lines a notch, half a screen, to the start, to the end. `Ctrl+PgUp` / `Ctrl+PgDn` go a whole screen and `Ctrl+Shift+↑` / `Ctrl+Shift+↓` a line. All of them can be bound (`scroll:*`). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. Then the first row names the newest prompt above the view, and the last one says how many lines are below, or `3 new messages` when something came since; a click on either goes there. What you send (a prompt, a command, a `!` line) goes to the end again. |
 | Drag with the mouse | Marks text in the conversation and, when you let go, copies it ([Select and copy](#select-and-copy)). |
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
 | `←` (empty prompt) | Open the agent hub (sessions grouped Needs input / Working / Completed). Every session in this directory is listed — including named ones (`ctrl+r`, `--name`, `onlybash attach <name>`) and background ones whose turn ran elsewhere — so any conversation can be opened from the hub. There, as in Claude Code: `ctrl+r` renames the selected session in place (enter to save, esc to cancel; stored as the session's `title`), `space` opens a reply box under the list (the session's latest line, `waiting 2s`, `❯ reply`; enter sends the reply as that session's next turn without leaving the hub, space or esc closes it; while it is open the cursor is only in the reply box, not in the hub's own input bar), `ctrl+x` stops a running session and arms `ctrl+x again to remove`; the second `ctrl+x` deletes the session on the daemon (`DELETE /v1/sessions/{id}`: tasks, events, subagents, folder), whatever its state, so it is gone after a restart too; enter opens. |

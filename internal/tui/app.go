@@ -754,6 +754,7 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if ask := m.suggestFiles(); ask != nil {
 		cmd = tea.Batch(cmd, ask)
 	}
+	m.noteAway()
 	m.keepSelection()
 	m.reclaimPosted()
 	if m.canDrainQueue() {
@@ -1175,12 +1176,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if cmd := m.maybeLoadEarlier(); cmd != nil {
 				return m, cmd
 			}
-		case "pgup":
-			m.scrollBy(m.page())
-			return m, m.maybeLoadEarlier()
-		case "pgdown":
-			m.scrollBy(-m.page())
-			return m, nil
+		case "pgup", "pgdown", "ctrl+pgup", "ctrl+pgdown", "ctrl+home", "ctrl+end", "ctrl+shift+up", "ctrl+shift+down":
+			cmd, _ := m.scrollKey(msg)
+			return m, cmd
 		case "down":
 			// ↓ moves down a line of a prompt of several lines first.
 			if !m.menuOpen && !m.mentionOpen && m.rowDown() {
@@ -3317,21 +3315,7 @@ func (m *model) bodyView(avail int, _ string) string {
 	start, end := viewRange(len(lines), avail, m.scroll)
 	shown := lines[start:end]
 	shown = m.highlightSelection(m.highlightSearch(shown, start), start)
-	var visible string
-	if m.scroll > 0 && end < len(lines) && len(shown) > 1 {
-		// Scrolled up: say so, and how to follow the conversation again.
-		// Replace the last visible line in place rather than copying the
-		// whole transcript slice.
-		below := len(lines) - end
-		how := "PgDn or scroll down"
-		if _, open := m.openPanel(); open {
-			how = "scroll down" // the panel has the keys
-		}
-		notice := clipTo(m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · %s to follow", below, plural1(below, "line", "lines"), how)), m.contentWidth())
-		visible = strings.Join(shown[:len(shown)-1], "\n") + "\n" + notice
-	} else {
-		visible = strings.Join(shown, "\n")
-	}
+	visible := strings.Join(m.scrolledRows(lines, shown, start), "\n")
 	if n := len(shown); n < avail {
 		visible += strings.Repeat("\n", avail-n)
 	}
@@ -3850,11 +3834,6 @@ func (m *model) workingStatus(elapsed time.Duration) string {
 // so the timer also appears after this long.
 const workingQuiet = 10 * time.Second
 
-type viewMetrics struct {
-	avail   int
-	updates int // Update calls on this model and its copies (tests, diagnostics)
-}
-
 // scrollLines is how far one mouse-wheel notch scrolls.
 const scrollLines = 3
 
@@ -3874,11 +3853,6 @@ func (m *model) bodyLines() int { return len(m.displayLines()) }
 // maxScroll is the offset that shows the transcript's first line at the top.
 func (m *model) maxScroll() int {
 	return max(0, m.bodyLines()-m.viewportHeight())
-}
-
-// page is a PgUp/PgDn step: the visible height less two lines of overlap.
-func (m *model) page() int {
-	return max(1, m.viewportHeight()-2)
 }
 
 // flushAnswer moves the text streamed so far into the transcript as its own

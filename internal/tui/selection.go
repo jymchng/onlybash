@@ -66,6 +66,10 @@ func (m *model) selectMouse(msg tea.MouseMsg) (tea.Cmd, bool) {
 			s = &selection{}
 			m.sel = s
 		}
+		if !msg.Shift && m.clickEdge(msg.Y) {
+			s.on = false
+			return nil, true
+		}
 		lines := m.displayLines()
 		at := m.spotAt(lines, msg.X, msg.Y)
 		s.dragging, s.x, s.y = true, msg.X, msg.Y
@@ -590,7 +594,7 @@ func (m *model) selectionKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		at.col = margin(lines, at.line)
 	case "shift+end":
 		at.col = end
-	case "esc", "pgup", "pgdown", "ctrl+home", "ctrl+end", "alt+up", "alt+down", "alt+left", "alt+right":
+	case "esc", "pgup", "pgdown", "ctrl+pgup", "ctrl+pgdown", "ctrl+home", "ctrl+end", "ctrl+shift+up", "ctrl+shift+down", "alt+up", "alt+down", "alt+left", "alt+right":
 		return nil, false
 	default:
 		s.on = false

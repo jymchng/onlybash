@@ -488,7 +488,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Ctrl+R` | partly | one match on one line, `Ctrl+R` for the next older; Claude Code's full screen has a list with a preview (run) |
 | `↑` | partly | takes back the last queued message; Claude Code takes back all of them, one on each line (run) |
 | the mouse | partly | selecting and copying, the wheel, the rows of the agent panel and the diff panel, `ONLYBASH_DISABLE_MOUSE` and `…_CLICKS`; no selecting in the prompt line, no `Ctrl+Shift+C` (the terminal does not send it), no click into the prompt, on an option, on a cut result or on a path (`internal/tui/selection_test.go`, `internal/tui/agents_panel.go`) |
-| scrolling | partly | `PgUp` goes a screen less two lines, there half a screen; no `Ctrl+Home` and `Ctrl+End`, no row with the prompt above. What you send goes to the end (`internal/tui/question_typed_test.go`) |
+| scrolling | same | `PgUp`, `Ctrl+Home`, `Ctrl+End`, the prompt above the view, `3 new messages`, `scroll:*`; not `autoScrollEnabled` (`internal/tui/scrolling_test.go`) |
 | title of the terminal | partly | only a name given with `/rename` or `--name`; no title made from the conversation and no sign of its state (`internal/tui/session_cmds.go`) |
 | `Ctrl+O`, `Ctrl+T`, `Alt+P`, `Alt+T`, `Shift+↑` and `Shift+↓`, `Ctrl+X Ctrl+E`, `Ctrl+_`, `Ctrl+Y`, `Alt+Y`, `Alt+D` | same | `internal/tui/prompt_keys_test.go` |
 | `Esc Esc` | partly | clears a draft as there; else it runs `/rewind`, which prints a numbered list instead of a menu (run) |

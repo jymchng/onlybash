@@ -368,7 +368,7 @@ func (m *model) handleTranscriptKey(msg tea.KeyMsg) tea.Cmd {
 		cmd, _ := m.handleSearchKey(msg)
 		return cmd
 	}
-	page := m.page()
+	page := m.fullPage()
 	switch key {
 	case "esc", "q", "ctrl+c", "ctrl+o":
 		return m.closeTranscript()
