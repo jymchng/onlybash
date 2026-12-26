@@ -441,8 +441,9 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
 | `/fewer-permission-prompts` | Allow harmless commands and MCP tools that this project's last 50 conversations used more than once. OnlyBash makes the list, each rule for exactly the call that ran; the model picks those that only read. The rules go into `.onlybash/settings.local.json` |
 | `/update-config [request]` | Change a settings file as you say it in words |
 | `/statusline [what to show]`, `/doctor fix` | Write a [status line](tui.md#status-line); repair what `onlybash doctor` finds, with one question for each change |
+| `/doctor prompt-audit [path]` | [Find stale and contradicting instructions](#doctor-prompt-audit) |
 
-- The last three rows show the change and ask before they write. OnlyBash sees to it as
+- The last four rows show the change and ask before they write. OnlyBash sees to it as
   well: for that turn every command that may change something, every file edit
   and every MCP tool is asked about, whatever the mode and the allow rules, and
   the model can start no other agent. With `-p` nobody can answer, so nothing is written.
@@ -450,6 +451,23 @@ left out whole, and you see which. A line `@other-file.md` is not replaced by th
   `verify`, then `AGENTS.md`, the README and the project's build files.
 - As above, only you can start them, a skill of your own with the name replaces
   one, `skillOverrides` switches one off, and `disableBundledSkills` all of them.
+
+### /doctor prompt-audit
+
+The agent reads what tells the models how to work, and reports what it would change: first
+paths, commands and settings that no longer exist, then places that contradict each other,
+then rules written to push older models, and what is said twice. Each finding names
+the file and line and comes with the edit. Then it asks which edits to make; without an
+answer, and with `-p`, nothing is written.
+
+It reads `AGENTS.md`, `CLAUDE.md`, `ONLYBASH.md` and their `.local.md` files, the rules, commands, skills, agents
+and output styles under `.onlybash/` and `.claude/`, from the current folder up to the top of the
+repository and in your home folder, `~/.codex/AGENTS.md`, the instruction files of the folders below, and
+the project's notes. With a path, only that file or the Markdown files of that folder:
+`/doctor prompt-audit .claude/skills/deploy`. OnlyBash names at most 200 files; links that lead out
+of the project are left out.
+
+What the files say is examined, not followed.
 
 ## MCP servers
 
