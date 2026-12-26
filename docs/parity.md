@@ -58,7 +58,7 @@ Cards and the names P11 to P39 are explained under
 | `/dataviz` | missing | a skill of Claude Code; P19 |
 | `/deep-research` | same | a [workflow](workflows.md) of our own making; `internal/workflow/script/deep_research_test.go` |
 | `/debug` | same | the prompt has the end of the logs, with keys and headers hidden, instead of the file's name (`internal/tui/debug_cmd.go`) |
-| `/diff` | partly | the dialog: files with counts, one turn, three comparison bases, repositories, `ask`; not the panel beside the conversation. A turn also shows what its commands changed |
+| `/diff` | same | the panel beside the conversation from 110 columns, else the dialog: files with counts, one turn, three comparison bases, repositories, `ask`. A turn also shows what its commands changed ([The changes](tui.md#the-changes-diff), `internal/tui/diff_side_test.go`) |
 | `/doctor` | partly | `/doctor` checks without a model; `/doctor fix` has the agent repair, with a question for each change; no `prompt-audit` |
 | `/effort` | same | `status`, `auto` and `ultracode` too; ultracode works with every model and does not lift the [limit of subagents at once](agents.md#how-many-at-once) (`internal/tui/effort.go`) |
 | `/exit`, `/quit` | same | |
@@ -325,6 +325,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `terminalProgressBarEnabled`, `emojiCompletionEnabled` | same | [Screen settings](tui.md#screen-settings), `internal/tui/screen_settings_test.go` |
 | `timeFormat`, `timeZone` | partly | the times in the transcript view; without a format, 24 hours |
 | Markdown in answers | partly | headings, lists, quotes, links, code and tables ([Elements](tui.md#elements)); code is not coloured by language, and `Ctrl+O` shows the marks; `internal/tui/markdown.go` |
+| `owner/repo#123` as a link, `FORCE_HYPERLINK` | same | in answers, on the host of the git remote ([Elements](tui.md#elements)); which terminals count as known is OnlyBash's own list; `internal/tui/issue_links_test.go` |
 | `syntaxHighlightingDisabled`, `copyOnSelect` | on purpose | nothing to turn off: code is not coloured by language, and text is selected with the terminal |
 | `spinnerTipsOverride`, voice, wheel and title settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
@@ -479,9 +480,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `:name:` for emoji | same | [Emoji](tui.md#emoji), about 320 names |
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
-| `keybindings.json` | partly | the contexts Global, Chat, Autocomplete and HistorySearch, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
+| `keybindings.json` | partly | the contexts Global, Chat, Autocomplete, HistorySearch and DiffPanel, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
 | status line | partly | no `rate_limits`, `agent`, GitLab merge requests or counts of cache misses; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
-| screen reader, reduced motion, colours | same | [Accessibility](tui.md#accessibility) |
+| screen reader, reduced motion (also as GNOME or macOS asks), colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
 | pull request in the footer | partly | [Pull requests](tui.md#pull-requests); no GitLab merge requests (`internal/tui/pull_request_test.go`) |
 | editor extensions | missing | they are Claude Code's own and speak to it alone |

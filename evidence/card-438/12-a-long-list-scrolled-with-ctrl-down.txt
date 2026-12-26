@@ -1,0 +1,40 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║                               │ Uncommitted changes                                          ✕
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝                               │ /diff to close · ctrl+x b to compare
+                                                                                                │ source Current ▾
+                ── THE BASH-POWERED WORKSPACE ──                                                │ 37 files changed  +97 -1  6-16 of 37 · ctrl+↑/↓
+                                                                                                │    +1 -0    file15.txt · new
+OnlyBash v0.8.107-1986-g2658b26f-dirty · standin-1                                              │    +1 -0    file16.txt · new
+/tmp/proj                                                              │    +1 -0    file17.txt · new
+                                                                                                │    +1 -0    file18.txt · new
+❯ /clear                                                                                        │    +1 -0    file19.txt · new
+  ⎿  New conversation, with an empty context. The earlier one is kept; to go back to it:        │    +1 -0    file20.txt · new
+     /resume ses_my3rednaf1ca67b948dacfe4                                                       │    +1 -0    file21.txt · new
+                                                                                                │    +1 -0    file22.txt · new
+❯ run: echo y > later2.txt                                                                      │    +1 -0    file23.txt · new
+                                                                                                │    +1 -0    file24.txt · new
+● Bash(echo y > later2.txt)                                                                     │    +1 -0    file25.txt · new
+  ⎿  (No output)                                                                                │ ──────────────────────────────────────────────────────────────
+Thought for 0s, ran 1 shell command                                                             │ file10.txt  +1 -0                                        [ask]
+                                                                                                │ @@ -0,0 +1,1 @@
+● The command said:                                                                             │ +10
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","ti│
+  med_out":false}                                                                               │ file11.txt  +1 -0                                        [ask]
+                                                                                                │ @@ -0,0 +1,1 @@
+✻ Simmering for 0s · 240 tokens                                                                 │ +11
+                                                                                                │
+❯ run: for i in $(seq 10 40); do echo $i > file$i.txt; done                                     │ file12.txt  +1 -0                                        [ask]
+                                                                                                │ @@ -0,0 +1,1 @@
+● Bash(for i in $(seq 10 40); do echo $i > file$i.txt; done)                                    │ +12
+  ⎿  (No output)                                                                                │
+Thought for 0s, ran 1 shell command                                                             │ file13.txt  +1 -0                                        [ask]
+                                                                                                │ @@ -0,0 +1,1 @@
+● The command said:                                                                             │ +13
+  {"duration_ms":44,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","ti│
+  med_out":false}                                                                               │ file14.txt  +1 -0                                        [ask]
+                                                                                                │ @@ -0,0 +1,1 @@
+✻ Cogitating for 0s · 240 tokens                                                                │ +14
+────────────────────────────────────────────────────────────────────────────────────────────────│
+❯ Try "how does <filepath> work?"                                                               │ file15.txt  +1 -0                                        [ask]
+────────────────────────────────────────────────────────────────────────────────────────────────│ @@ -0,0 +1,1 @@
+  ⏸ manual mode on · ? for shortcuts · ← for agents                                             │ +15
+                                                                                                │

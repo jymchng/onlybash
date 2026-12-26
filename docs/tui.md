@@ -284,6 +284,23 @@ Bold and the like must end on the line they start on; HTML and formulas stay as
 they are, and code is not coloured by language. Escape sequences and control
 characters from the model are left out.
 
+**`owner/repo#123` is a link** to that issue or pull request, on the host of the
+folder's git remote `origin`:
+
+| Remote on | Opens |
+| --- | --- |
+| github.com, a GitHub Enterprise | `https://HOST/owner/repo/issues/123` |
+| gitlab.com | `https://gitlab.com/owner/repo/-/issues/123` |
+| bitbucket.org, codeberg.org, gitea.com, a host without a dot (a name from `~/.ssh/config`) | no link |
+
+A bare `#123`, a path of three parts such as `group/sub/project#123`, code, and a
+reference that does not fit in one row stay text, and so does everything in an answer of
+more than 1,000 lines or 100,000 characters. There are links in kitty, Ghostty, iTerm2,
+WezTerm, Alacritty, Warp, Zed, VS Code, Windows Terminal and the terminals built on VTE,
+such as GNOME's; inside tmux and in others only with `FORCE_HYPERLINK=1`, and with
+`FORCE_HYPERLINK=0` in none. Git is asked once at the start, and only in a repository you
+trust. A client of a server on another machine has no links.
+
 The text itself does not change: `/copy`, `/export` and the
 [transcript view](#transcript-view) (`Ctrl+O`) give the Markdown as the model
 wrote it. With `NO_COLOR`, in a pipe and with `-p` the answer stays as
@@ -676,8 +693,8 @@ so a copy of its file works:
 ]}
 ```
 
-* Contexts are `Global`, `Chat`, `Autocomplete` (the menus of `/` and `@`) and
-  `HistorySearch` (`Ctrl+R`). `/keybindings` lists the actions of each.
+* Contexts are `Global`, `Chat`, `Autocomplete` (the menus of `/` and `@`),
+  `HistorySearch` (`Ctrl+R`) and `DiffPanel` (`/diff` beside the conversation). `/keybindings` lists the actions of each.
 * A binding adds a key; the default one works too until `null` unbinds it.
   Two keys with a space between them are a chord: the second within 3 seconds.
 * `command:NAME` runs `/NAME`, after the turn if it cannot run during one.
@@ -870,7 +887,7 @@ A setting changed while the client runs counts from its next start.
 | You use | Set |
 | --- | --- |
 | a screen reader | `onlybash --ax-screen-reader`, or for good `"axScreenReader": true` in `~/.onlybash/settings.json` |
-| reduced motion | `"prefersReducedMotion": true` in any settings file: the sign of the working line stands still, its tip does not change, and its time counts once a second |
+| reduced motion | `"prefersReducedMotion": true` in any settings file: the sign of the working line stands still, its tip does not change, and its time counts once a second. Without the setting OnlyBash follows the system, asked once at the start: GNOME's "Reduce Animation" and the Mac's "Reduce motion". `"prefersReducedMotion": false`, or "Reduce motion" off in `/config`, brings the animations back |
 | another choice of colours | `/theme`: the two `-daltonized` themes tell states apart by blue and orange, the two `-ansi` themes use your terminal's own 16 colours |
 | no colours | `NO_COLOR=1` |
 | only a keyboard | nothing: each sheet says its keys, and what can be clicked has a key (`←` the agents, `↓` then Enter one agent) |
@@ -987,7 +1004,7 @@ while it waits for a review, red when changes are requested, grey for a draft. A
   most. Only in repositories you trust: `gh` reads their git configuration.
 - Without `gh`, or without a login, the footer says `install gh for PR status` or `gh auth login for PR status` in a
   repository on github.com.
-- `FORCE_HYPERLINK=0` leaves the text without the link. `ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC=1` asks for nothing.
+- `FORCE_HYPERLINK=0` leaves the text without the link, as in [answers](#elements). `ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC=1` asks for nothing.
 - GitLab merge requests are not shown.
 
 A conversation is linked to the pull requests it opens or works on: those that the output of `gh pr create`, `edit`,
@@ -1215,15 +1232,16 @@ For work that should run without an open conversation, use `/schedule`.
 
 ### The changes (`/diff`)
 
-`/diff` lists the changed files with their added and removed lines in place of the prompt box, also
-while the agent works. It reads them when it opens.
+`/diff` lists the changed files with their added and removed lines, also while the agent works. From
+110 columns it opens [beside the conversation](#beside-the-conversation); in a narrower window, and
+for a screen reader, it takes the prompt box's place. There it reads the files when it opens:
 
 | Key | |
 | --- | --- |
 | `↑`/`↓`, `pgup`/`pgdn`, `home`/`end` | choose a file, or scroll the open one |
 | `enter` | open the file |
 | `esc` | back to the list, then close |
-| `ctrl+x b` | compare with: the last commit (at first), where the branch left the default branch, the files as this conversation found them. Kept for each repository, in `~/.onlybash/diff-bases.json` |
+| `ctrl+x b` | compare with: the last commit (at first), where the branch left the default branch, the files as this conversation found them. Kept for each repository, in `~/.onlybash/diff-bases.json`, for the panel too |
 | `tab` in the list | show what one turn changed (`T1`, `T2`, …), or `Current` again |
 | `tab` in a file, then `enter` | `ask`: put the file's changes into your prompt, as a pasted text. Another file's replace them |
 | `←`/`→` | another repository: those of `/add-dir`, or those directly in a folder that is none itself |
@@ -1233,6 +1251,29 @@ or the conversation changed comes from the snapshots of [`/rewind`](configuratio
 So it has what commands changed, too, but also what you or another conversation changed while a turn
 ran, and nothing of a turn that still runs. A submodule is one entry, when its commit changed.
 No diff program or filter that the repository names is run.
+
+#### Beside the conversation
+
+The panel has the list on top and the changes of its files, one after the other, below. The prompt
+keeps the keys.
+
+* `/diff` again, or a click on `✕`, closes it. In a window that gets narrower than 110 columns it is
+  hidden until there is room again.
+* It is read again after each command of the agent, each `!` command and each turn: one read at a
+  time, beside the screen, and with a pause as long as the last read took (5 seconds at most). During an
+  unfinished merge, rebase, cherry-pick or revert it stays as it was; the first read after that is
+  the next of these.
+* It opens by itself when the conversation first changes a file and the window has 144 columns; after a
+  `/diff` of your own, in this or an earlier conversation, 110 are enough. Closed, it stays closed, in
+  later conversations too, until the next `/diff`. It does not open by itself when the daemon is on
+  another machine.
+* Click a file to go to its changes, `[ask]` to put them into your prompt, `source` for one turn's
+  changes (`↑`/`↓` and `enter`, or a click), and the line of tests and generated files to list them.
+  The mouse wheel scrolls the changes. `ctrl+↑`/`ctrl+↓`, or `alt+↑`/`alt+↓`, scroll a list that is too long.
+* At first it shows the uncommitted changes of this conversation. Those from before fold into one
+  line: files that no finished turn changed and that were last written before the conversation began.
+  A program that keeps a file's old date, such as `cp -p`, can put it there until the turn ends.
+  `ctrl+x b` goes on to all uncommitted changes, then to those of the branch.
 
 ### Starting a new conversation
 
