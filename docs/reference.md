@@ -366,10 +366,10 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `transcript` | `action*` (`view`, `append`, `replace`, `prune`), `content`, `role`, `entries`, `max_bytes` | Read or change the run's working memory |
 | `todo_write` | `todos*` (1–100, each with `content*`, `status*`, `activeForm`) | Record or update the task list (the plan of record); the TUI shows it in place |
 | `task_create`, `task_get`, `task_list`, `task_update` | `subject*`, `description`, `blocked_by`; `task_id*`; none; `task_id*`, `status`, `owner`, `subject`, `description`, `blocked_by`, `unblock` | With [agent teams](agents.md#agent-teams) on, in place of `todo_write`: the task list shared with the subagents |
-| `auto_memory` | `name`, `kind`, `description`, `content`, `version`, `delete` | Read, save or delete [learned notes](configuration.md#learned-notes) for this project; without `name` their index |
+| `auto_memory` | `name`, `kind`, `description`, `content`, `version`, `delete` | Read, save or delete [learned notes](configuration.md#learned-notes) for this project; without `name` their index, and with an empty `content` and no `version` it reads too |
 | `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation`; `name` with [agent teams](agents.md#agent-teams) on | Start a subagent and get its answer; with `name`, a teammate that stays |
 | `spawn_session` | `prompt*`, `name`, `project_dir`, `model`, `effort`, `permission_mode`, `isolation`, `notify`, `host`, `workspace` | Start another session, here or on a [remote host](configuration.md#remote-hosts); it goes on by itself (off with `spawnSessions: false`) |
-| `session_status` | `action` (`status`, `output`, `stop`, `list`, `hosts`), `session_id`, `limit` | Look at or stop a session it started; list the hosts |
+| `session_status` | `action` (`status`, `output`, `stop`, `list`, `hosts`), `session_id`, `limit` | Look at a session it started, or stop it with its background commands; list the hosts |
 | `reminder` | `action*` (`create`, `list`, `delete`, `next`, `stop`), `prompt`, `in_seconds`, `every_seconds`, `at`, `daily`, `weekly`, `id`, `reason` | Come back to something later while the conversation is open; `/loop` uses it ([tui.md](tui.md#repeating-a-prompt)) |
 | `send_message` | `to`, `message` | Message a subagent, the parent agent or another session on this machine |
 | `workflow` | `name`, `script` or `scriptPath`; `args`, `resumeFromRunId` | Run a [workflow](workflows.md): a script that starts agents. Not offered to subagents |

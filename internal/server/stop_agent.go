@@ -74,9 +74,9 @@ func (m *messenger) stopAgent(ctx context.Context, ref string) (string, error) {
 	return names[slices.Index(all, t)], nil
 }
 
-// stopTree stops every task of a subagent's session and of those it started,
-// and their commands in the background.
-func (e *Executor) stopTree(ctx context.Context, session string) {
+// stopTree stops every task of a session and of the subagents it started, and
+// their commands in the background, and returns how many commands those were.
+func (e *Executor) stopTree(ctx context.Context, session string) (commands int) {
 	tasks, err := api.SessionTaskTree(ctx, e.srv.Store, session)
 	if err != nil {
 		slog.Warn("stop a subagent", "session_id", session, "err", err)
@@ -87,8 +87,11 @@ func (e *Executor) stopTree(ctx context.Context, session string) {
 		}
 		for _, sh := range e.srv.shells.List(cmp.Or(t.SessionID, session)) {
 			if sh.State == runtime.ShellRunning {
-				e.srv.shells.Kill(sh.ID)
+				if _, was := e.srv.shells.Kill(sh.ID); was {
+					commands++
+				}
 			}
 		}
 	}
+	return commands
 }

@@ -258,6 +258,40 @@ func TestSessionStatusActions(t *testing.T) {
 	}
 }
 
+// Card #440: stop ends a session's background commands too, also when its turn
+// is over. The model took "end it" for done while the command went on, and the
+// session woke up again when that ended.
+func TestStopEndsBackgroundCommands(t *testing.T) {
+	srv, _, sp, _ := spawnHarness(t, []model.FakeTurn{
+		{ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"sleep 60","run_in_background":true}`}}}, {Text: "it runs"}, {Text: "woken"},
+	})
+	ctx := context.Background()
+	a, err := sp.Spawn(ctx, runtime.SpawnRequest{Prompt: "count", Name: "alpha"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitTask(t, srv, a.TaskID)
+	if n := len(srv.shells.List(a.SessionID)); n != 1 {
+		t.Fatalf("%d commands", n)
+	}
+	st, err := sp.Stop(ctx, "alpha")
+	if err != nil || st.StoppedCommands != 1 || st.Status != "stopped" {
+		t.Errorf("%+v %v", st, err)
+	}
+	for _, sh := range srv.shells.List(a.SessionID) {
+		if sh.State == runtime.ShellRunning {
+			t.Error("the command goes on")
+		}
+	}
+	time.Sleep(200 * time.Millisecond)
+	if tasks := sp.topTasks(ctx, a.SessionID); len(tasks) != 1 {
+		t.Errorf("the stopped session woke up: %d turns", len(tasks))
+	}
+	if st, err = sp.Stop(ctx, "alpha"); err != nil || st.StoppedCommands != 0 || st.Status != "idle" {
+		t.Errorf("a second stop: %+v %v", st, err)
+	}
+}
+
 // TestSpawnSessionToolFromATurn drives the tool through a real turn: the
 // model calls spawn_session and gets the new session back.
 func TestSpawnSessionToolFromATurn(t *testing.T) {

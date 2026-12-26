@@ -1,0 +1,45 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.193 · gpt-6-luna
+/tmp/ob-440/g1/proj
+
+❯ Compare SQLite, PostgreSQL and DuckDB for a small web shop. Give me headings, a list with
+  sub-points, a table with five columns, and a short SQL example.
+
+Thought for 11s
+
+● Quick comparison
+
+  - SQLite
+    - Best for a simple shop on one application server, prototypes, or low traffic.
+    - Stores the database in a local file; little setup or maintenance.
+    - Handles ordinary transactions well, but concurrent writes can become a bottleneck.
+    - Use when simplicity matters more than scaling across multiple app servers.
+
+  - PostgreSQL
+    - Best general-purpose choice for a growing web shop or a team expecting more traffic.
+    - A client/server database with strong transactions, constraints, and broad tooling.
+    - Supports many concurrent users and can run as a managed cloud service.
+    - Requires more setup and operational care than SQLite.
+
+  - DuckDB
+    - Best for analytics, reports, and exploring shop data—not usually the primary database behind a
+      live shop.
+    - Runs in-process and is optimized for analytical queries over larger datasets.
+    - Convenient for importing and querying data locally.
+    - Its workload and deployment model are less suited to a multi-user, write-heavy web
+      application.
+
+  At a glance
+
+  ┌────────────┬────────────────────┬────────────────────┬────────────────────┬────────────────────┐
+  │ Database   │ Typical fit        │ Deployment         │ Concurrent shop    │ Main trade-off     │
+  ↓ 38 more lines below · PgDn or scroll down to follow
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

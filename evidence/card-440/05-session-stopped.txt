@@ -1,0 +1,45 @@
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/tmp/ob-440/fx/proj
+
+❯ Start a new session of its own that counts slowly to 300 with a pause of one second between
+  numbers. It should run the count as a background command.
+
+● Session(slow-count-to-300)
+  ⎿  Started "slow-count-to-300" (ses_my3t2693944803816b20cc68) · onlybash attach slow-count-to-300
+Thought for 4s, used 1 tool
+
+● Started a separate session named slow-count-to-300. It will run the 1–300 count as a background
+  command, one number per second.
+
+  Attach with onlybash attach slow-count-to-300 to inspect it.
+
+✻ Brewed for 4s · 16.7k tokens
+
+● Session "slow-count-to-300" finished: completed
+  ⎿  Background counter started and left running. Its shell ID is `sh_52422_5`. Inspect its output
+     with `shell_output` using that ID; it prints one number per second through 300.
+Thought for 1s
+
+● The background counter is running; its shell ID is sh_52422_5. The separate session reported it
+  will count through 300, printing one number per second.
+
+✻ Pondered for 1s · 8.6k tokens
+
+❯ I do not need the counting any more, please end it.
+
+● Used 2 tools (ctrl+o to expand)
+  ⎿  SessionStatus(stop ses_my3t2693944803816b20cc68)
+
+● Session "slow-count-to-300" finished: cancelled
+Thought for 6s, used 2 tools
+
+● Stopped the slow-count-to-300 session. Its background counter has been cancelled.
+
+✻ Noodled for 6s · 26.6k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

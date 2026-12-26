@@ -45,6 +45,30 @@ func TestAutoMemoryInPlanMode(t *testing.T) {
 	}
 }
 
+// Card #440: a model that wants to read a note sends every field, with an empty
+// content. That reads; it neither asks nor saves.
+func TestAutoMemoryEmptyContentReads(t *testing.T) {
+	t.Parallel()
+	notes := &memory.Notes{Dir: t.TempDir()}
+	if _, err := notes.Put(t.Context(), &memory.Note{Name: "staging", Kind: "project", About: "where", Text: "heron"}); err != nil {
+		t.Fatal(err)
+	}
+	tool := NewEngine(Options{}).autoMemoryTool(&Config{AutoMemory: notes, Execution: core.ExecutionConfig{PermissionMode: core.PermPlan}})
+	for args, want := range map[string]string{
+		`{"name":"staging","kind":"reference","description":"d","content":""}`: "heron",
+		`{"name":"staging","content":" \n","version":""}`:                      "heron",
+		`{"content":""}`:                "staging.md",
+		`{"name":"other","content":""}`: "there is no note other",
+	} {
+		if got := tool.exec(t.Context(), json.RawMessage(args)).encode(); !strings.Contains(got, want) {
+			t.Errorf("%s: %s", args, got)
+		}
+	}
+	if x, err := notes.Note("staging"); err != nil || strings.TrimSpace(x.Text) != "heron" {
+		t.Errorf("%+v %v", x, err)
+	}
+}
+
 // promptOf runs one turn and returns its system prompt.
 func promptOf(t *testing.T, cfg Config) string {
 	t.Helper()
