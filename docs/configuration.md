@@ -1813,7 +1813,8 @@ The judge comes last. **It cannot let through what a rule, the sandbox or the fi
 [command sandbox](#command-sandbox) a command that it allows still runs inside, and only you or a rule can let one run outside.
 
 **What the judge reads:** what you wrote in this conversation, your answers to the agent's questions, your own instruction files, the
-project's instruction files, the folder and its Git remotes, and the calls the agent made. Not what tools returned: text in a file or
+project's instruction files, the folder and its Git remotes, and the calls the agent made. It also reads the text of a
+[learned note](#learned-notes) before that is saved, and which files outside the project a command would create, not overwrite. Not what tools returned: text in a file or
 on a web page never reaches it from there. A project's instruction files can forbid, but not permit. So say it in the
 conversation ("don't push until I have looked") and the judge holds the agent to it; for a limit that must hold, use a deny or ask rule.
 What you write to a subagent, in `/subtask` or in its view while it works, counts for that subagent and the ones it starts;
