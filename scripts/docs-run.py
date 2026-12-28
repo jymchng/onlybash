@@ -308,7 +308,8 @@ def shown(text):
 class Run:
     def __init__(self, program, pages):
         self.program, self.pages, self.bad, self.left = os.path.abspath(program), pages, [], []
-        self.used, self.ran, self.top = set(), 0, os.path.realpath(tempfile.mkdtemp(prefix="docs-run."))
+        # Not in /tmp: the command sandbox lets commands write there.
+        self.used, self.ran, self.top = set(), 0, os.path.realpath(tempfile.mkdtemp(prefix="docs-run.", dir=os.environ.get("TMPDIR", "/var/tmp")))
         self.model = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Model)
         self.model.daemon_threads = True
         threading.Thread(target=self.model.serve_forever, daemon=True).start()
