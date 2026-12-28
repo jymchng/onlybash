@@ -114,8 +114,9 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 			return cmd
 		}
 	}
-	onUsage := !s.help && s.tabs[s.tab] == "Usage"
-	if days, key := spendingKeys[msg.String()], msg.String(); onUsage && (days != 0 || key == "r" || key == "p") {
+	spending := func() bool { return !s.help && (s.tabs[s.tab] == "Usage" || s.tabs[s.tab] == "Stats") }
+	onSpending := spending()
+	if days, key := spendingKeys[msg.String()], msg.String(); onSpending && (days != 0 || key == "r" || key == "p") {
 		return m.loadSpending(days, key == "p")
 	}
 	if s.tabs[s.tab] == "Config" {
@@ -147,7 +148,7 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 			s.scroll--
 		}
 	}
-	if !onUsage && m.info != nil && s.tabs[s.tab] == "Usage" {
+	if m.info != nil && spending() && (!onSpending || m.spending == nil) {
 		return m.loadSpending(0, false)
 	}
 	return nil
@@ -190,7 +191,7 @@ func (m *model) renderInfoSheet(width int) string {
 	case "Usage":
 		lines = m.usageTab(width)
 	case "Stats":
-		lines = m.statsTab()
+		lines = append(m.activityLines(max(10, width-4)), m.statsTab()...)
 	case "Effort":
 		lines = m.effortTab(max(10, width-4))
 	case "Side question":
@@ -228,7 +229,7 @@ func (m *model) renderInfoSheet(width int) string {
 	if s.tabs[s.tab] == "Config" {
 		hint = s.config.hint()
 	}
-	if s.tabs[s.tab] == "Usage" && m.spending != nil { // here, as the list is longer than the window
+	if (s.tabs[s.tab] == "Usage" || s.tabs[s.tab] == "Stats") && m.spending != nil { // here, as the list is longer than the window
 		hint = spendingHint + " · " + hint
 	}
 	if len(s.tabs) == 1 {

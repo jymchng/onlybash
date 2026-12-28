@@ -1,0 +1,40 @@
+
+● Done.
+
+✻ Noodled for 0s · 360 tokens
+
+  ⎿  Approved 1 blocked command for one retry
+
+❯ I allowed what auto mode had blocked, once and exactly as
+  written. Retry it if it is still needed:
+
+  make tidy
+
+Thought for 0s
+
+● Done.
+
+✻ Brewed for 0s · 120 tokens
+
+❯ run: make tidy
+
+● Bash(make tidy)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● Done.
+
+✻ Marinating for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind to prompt 5
+  “run: make tidy”
+
+  ❯ 1. Restore files and conversation
+    2. Restore conversation
+    3. Restore files
+    4. Summarize from here · add context (optional)
+    5. Summarize up to here · add context (optional)
+    6. Never mind
+
+  ↑/↓ or a number · enter to apply · esc to go back
+

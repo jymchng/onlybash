@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.190 · standin-1
+/tmp/demo/proj
+
+❯ run: ls
+
+● Bash(ls)
+  ⎿  Makefile
+     notes.txt
+Thought for 0s, listed 1 directory
+
+● Done.
+
+✻ Brewed for 0s · 240 tokens
+
+❯ /branch
+  ⎿  Branched conversation. You're now in the new one (ses_my7gpt9k352cd411fb466c5b). Back to the
+     original: onlybash --resume ses_my7gpqxk848af1a0a3cd66c4 in a new terminal.
+
+❯ /subtask run: ls -a
+  ⎿  Could not start it. there is no conversation yet
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────── try ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+

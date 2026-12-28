@@ -308,7 +308,7 @@ func (e *EngineImpl) now(cfg *Config) time.Time {
 	if cfg != nil && cfg.Clock != nil {
 		return cfg.Clock().UTC()
 	}
-	return time.Now().UTC()
+	return core.Now()
 }
 
 // stopwatch measures from now on. The times of now() have no monotonic

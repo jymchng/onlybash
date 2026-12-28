@@ -1,0 +1,32 @@
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Brewed for 0s · 0 tokens
+
+❯ second on a full disk
+
+⚠ this conversation cannot be saved: the disk is full. It goes on in memory. Please free some space;
+  it is then saved by itself. Until then, do not stop OnlyBash or this computer.
+⚠ /rewind cannot put this turn's files back: the disk is full
+Thought for 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Pondered for 0s · 0 tokens
+
+❯ /restart-daemon
+  ⎿  Restarting the daemon…
+
+✗ Not restarted: the daemon goes on: conversations are in its memory only, because the disk is full.
+  Please free some space; they are saved within seconds, then restart again. `onlybash restart
+  --force` does it now, and what is not saved is lost
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

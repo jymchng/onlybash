@@ -1,0 +1,49 @@
+state 1563835
+start bin-489 0 daemon http://127.0.0.1:40261 (pid 695930, 0.8.203) 0.8.203
+BEFORE
+    mention None  bypassPermissions tasks ['@red.png say: look']
+    files None  bypassPermissions tasks ['tool: bash {"command":', 'tool: bash {"command":']
+    image None  bypassPermissions tasks ['tool: view_image {"pat']
+    subagent None  bypassPermissions tasks ['tool: task {"descripti']
+    ? None  bypassPermissions tasks ['say: child here']
+    defined None  bypassPermissions tasks ['tool: task {"descripti']
+    ? None  bypassPermissions tasks ['say: child here']
+    compact None  manual tasks ['say: FACT-0 is kept xx', 'say: FACT-1 is kept xx', 'say: FACT-2 is kept xx', '/compact', 'say: later on']
+    todo None  manual tasks ['tool: todo_write {"tod']
+    ? 'bgjob'  manual tasks ['say: in the background']
+    schedules [('weekly', 'active'), ('later', 'active')]
+rename 200 archive 200
+schedule rm 204
+mode of defined 200
+  files: {'state.json': 1502745, 'state.json.journal': 9841}
+AT THE CRASH
+    mention 'renamed'  bypassPermissions tasks ['@red.png say: look']
+    files None  manual tasks ['tool: bash {"command":', 'tool: bash {"command":', 'tool: bash {"command":']
+    image None  bypassPermissions tasks ['tool: view_image {"pat']
+    subagent None archived bypassPermissions tasks ['tool: task {"descripti']
+    ? None  bypassPermissions tasks ['say: child here']
+    defined None  manual tasks ['tool: task {"descripti']
+    ? None  bypassPermissions tasks ['say: child here']
+    compact None  manual tasks ['say: FACT-0 is kept xx', 'say: FACT-1 is kept xx', 'say: FACT-2 is kept xx', '/compact', 'say: later on']
+    todo None  manual tasks ['tool: todo_write {"tod']
+    ? 'bgjob'  manual tasks ['say: in the background']
+    BORN None  manual tasks ['say: born in the journ']
+    schedules [('later', 'active')]
+start bin-489 0 daemon http://127.0.0.1:46689 (pid 696635, 0.8.203) 0.8.203
+  files: {'state.json': 1502745, 'state.json.journal': 9841}
+NEW AGAIN
+    mention None  bypassPermissions tasks ['@red.png say: look']
+    files None  bypassPermissions tasks ['tool: bash {"command":', 'tool: bash {"command":']
+    image None  bypassPermissions tasks ['tool: view_image {"pat']
+    subagent None  bypassPermissions tasks ['tool: task {"descripti']
+    ? None  bypassPermissions tasks ['say: child here']
+    defined None  bypassPermissions tasks ['tool: task {"descripti']
+    ? None  bypassPermissions tasks ['say: child here']
+    compact None  manual tasks ['say: FACT-0 is kept xx', 'say: FACT-1 is kept xx', 'say: FACT-2 is kept xx', '/compact', 'say: later on']
+    todo None  manual tasks ['tool: todo_write {"tod']
+    ? 'bgjob'  manual tasks ['say: in the background']
+    BORN None  manual tasks ['say: born in the journ']
+    schedules [('weekly', 'active'), ('later', 'active')]
+   context of files: [' unlimited wall time.\n</system-reminder>', 'ash {"command":"printf changed > a.txt"}', ' unlimited wall time.\n</system-reminder>', 'say: go on']
+doctor ['- The last daemon to end unexpectedly: 2026-12-28 16:30:34, version 0.8.203', '  The OnlyBash daemon ended without warning: it was killed, or the computer stopped or ran out of memory. Log: /work/box/home/.onlybash/daemon.log', '- the running daemon makes the requests, with:']
+log []

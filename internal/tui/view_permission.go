@@ -84,6 +84,7 @@ func (m *model) choosePermission(mode core.PermissionMode) tea.Cmd {
 	if len(m.permOut) == 0 {
 		m.permWas = m.opts.Permission
 	}
+	m.opts.DontAskPlan = mode == core.PermPlan && (m.opts.Permission == core.PermDontAsk || m.opts.Permission == core.PermPlan && m.opts.DontAskPlan)
 	m.opts.Permission = mode
 	return m.pushPermission()
 }

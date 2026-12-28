@@ -26,6 +26,7 @@ type runFlags struct {
 	prompts       string
 	subagents     string
 	subagentsFile string
+	apart         bool
 
 	init, initOnly, maintenance bool
 	hookEvents, forward         bool
@@ -37,6 +38,7 @@ func (r *runFlags) define(fs *flag.FlagSet) {
 	fs.StringVar(&r.prompts, "permission-prompts", "host", "with --print: who answers permission prompts: host (--permission-prompt-tool) or none, which refuses what would ask")
 	fs.StringVar(&r.subagents, "append-subagent-system-prompt", "", "with --print: add text to the end of every subagent's system prompt")
 	fs.StringVar(&r.subagentsFile, "append-subagent-system-prompt-file", "", "the same, with the text from a file")
+	fs.BoolVar(&r.apart, "exclude-dynamic-system-prompt-sections", false, "put what belongs to you, the folder and the computer into the first message instead of the system prompt, so that runs of many people share one; not with --system-prompt")
 	fs.BoolVar(&r.init, "init", false, "with --print: run the Setup hooks (matcher init) first")
 	fs.BoolVar(&r.initOnly, "init-only", false, "run the Setup hooks (matcher init) and the SessionStart hooks, then exit")
 	fs.BoolVar(&r.maintenance, "maintenance", false, "with --print: run the Setup hooks (matcher maintenance) first")
@@ -83,6 +85,7 @@ func (r *runFlags) check(printing bool, format string) (err error) {
 // options puts them on a run.
 func (r *runFlags) options(o *tui.Options) {
 	o.SafeMode, o.Betas, o.AppendSubagentPrompt = r.safe, r.betas, r.subagents
+	o.ExcludeDynamicSections = r.apart
 	if r.prompts == "none" { // the tool is not asked either
 		o.RefusePrompts, o.PermissionPromptTool = true, ""
 	}

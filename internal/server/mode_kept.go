@@ -104,4 +104,7 @@ func (e *Executor) adoptTurnMode(task *core.Task, session *core.Session) {
 	if err := e.srv.modes.Set(session.ID, m); err != nil {
 		slog.Warn("store the permission mode", "session_id", session.ID, "err", err)
 	}
+	if task.Metadata[runtime.DontAskPlanKey] == "true" {
+		e.srv.modes.PlanWithoutQuestions(session.ID)
+	}
 }

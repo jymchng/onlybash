@@ -25,15 +25,18 @@ func callsTool(name, args string) *model.Response {
 		ToolCalls: []model.ToolCall{{ID: core.NewID("call_"), Name: name, Arguments: args}}}}
 }
 
-// allEnded waits until no task of the store runs, and returns all.
+// allEnded waits until no task of the store runs, and returns all. A subagent
+// in the background counts before it has a task there: the turn that started it
+// can be over by then.
 func allEnded(t *testing.T, srv *Server) (tasks []*core.Task) {
 	t.Helper()
 	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		seen, starting := len(tasks), slices.ContainsFunc(tasks, func(k *core.Task) bool { return srv.shells.RunningAgents(k.SessionID) > 0 })
 		var err error
 		if tasks, err = srv.Store.ListTasks(context.Background(), store.TaskFilter{}); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.ContainsFunc(tasks, func(k *core.Task) bool { return !k.State.Terminal() || srv.executor.active(k.ID) }) {
+		if len(tasks) == seen && !starting && !slices.ContainsFunc(tasks, func(k *core.Task) bool { return !k.State.Terminal() || srv.executor.active(k.ID) }) {
 			return tasks
 		}
 	}

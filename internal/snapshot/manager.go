@@ -136,7 +136,16 @@ func (m *Manager) load(session string) (*recordFile, error) {
 		return nil, errs.Errorf("read snapshot records: %w", err)
 	}
 	if err := json.Unmarshal(b, f); err != nil {
-		return nil, errs.Errorf("read snapshot records: %w", err)
+		// Damaged, as by a power cut: the turns it still names can be put back,
+		// and those to come.
+		path := m.recordsPath(session)
+		if err := disk.Rename(path, path+".bak"); err != nil {
+			return nil, errs.Errorf("put the damaged snapshot records aside: %w", err)
+		}
+		*f = recordFile{Version: 1, Records: disk.Salvage[*Record](b, "records")}
+		if err := m.save(session, f); err != nil {
+			return nil, err
+		}
 	}
 	f.Records = slices.DeleteFunc(f.Records, func(r *Record) bool { return r == nil })
 	return f, nil
@@ -223,6 +232,9 @@ func (m *Manager) Problem(t *Turn) string {
 	var pe *fs.PathError
 	if errors.As(err, &ge) || errors.As(err, &pe) {
 		kind = "" // a full disk names another file every time
+		if why := m.unwritable(err); why != "" {
+			err, kind = errors.New(why), why
+		}
 	}
 	key := t.dir + "\x00" + kind
 	m.mu.Lock()
@@ -232,6 +244,25 @@ func (m *Manager) Problem(t *Turn) string {
 	}
 	m.told[key] = true
 	return err.Error()
+}
+
+// unwritable says in plain words that the place of the snapshots cannot be written
+// to, when that is so: git's own words name its lock files.
+func (m *Manager) unwritable(err error) string {
+	reason, _ := disk.Why(err)
+	if reason != "" {
+		return reason
+	}
+	if strings.Contains(err.Error(), "No space left on device") {
+		return "the disk is full"
+	}
+	f, err := os.CreateTemp(filepath.Join(m.dir, "snapshots"), "room-*.tmp")
+	if err == nil {
+		_, err = f.Write(make([]byte, 8<<10))
+		err = errors.Join(err, f.Close(), os.Remove(f.Name()))
+	}
+	reason, _ = disk.Why(err)
+	return reason
 }
 
 // dyingWait bounds the wait for a stopped turn to let go of the files.
