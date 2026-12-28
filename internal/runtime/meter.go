@@ -25,8 +25,8 @@ type BudgetMeter struct {
 	scriptTokens int64
 	agentCost    float64 // of the subagents it started (addAgent)
 	session      *SessionBudget
-	within       *BudgetMeter // of the run that started this one, when that has a budget
-	warned       bool         // warn has said it
+	within       *BudgetMeter    // of the run that started this one, when that has a budget
+	warned       map[string]bool // the limits that news was asked about
 	// Both nil outside a run: tell sends an event of it, and unpriced says that
 	// a model's replies are not measured.
 	tell     func(kind string, data map[string]any)
@@ -55,6 +55,33 @@ func (m *BudgetMeter) budget() (used, limit float64) {
 		used, limit = m.Cost()+m.session.Earlier(), m.session.LimitUSD
 	}
 	return used, limit
+}
+
+// news reports whether what, a limit, is asked about for the first time.
+func (m *BudgetMeter) news(what string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.warned[what] {
+		return false
+	}
+	if m.warned == nil {
+		m.warned = map[string]bool{}
+	}
+	m.warned[what] = true
+	return true
+}
+
+// warnLimits is warn for the run's own tokens and its time.
+func (m *BudgetMeter) warnLimits(now time.Time) {
+	near := func(what string, used, limit int64, data map[string]any) {
+		if limit > 0 && float64(used) >= 0.8*float64(limit) && m.news(what) && m.tell != nil {
+			m.tell("budget.warning", data)
+		}
+	}
+	tokens := m.Usage().Total()
+	near("tokens", tokens, m.exec.MaxTokens, map[string]any{"used_tokens": tokens, "max_tokens": m.exec.MaxTokens})
+	elapsed := int64(now.Sub(m.startedAt) / time.Second)
+	near("runtime", elapsed, int64(m.exec.MaxRuntimeSec), map[string]any{"elapsed_sec": elapsed, "max_runtime": m.exec.MaxRuntimeSec})
 }
 
 // NewMeter returns a meter for one run. A zero startedAt means "now".

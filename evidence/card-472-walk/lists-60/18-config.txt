@@ -1,0 +1,36 @@
+
+❯ first talk about squares
+
+● You said: first talk about squares
+
+❯ /resume ses_my77onoo28a5221b86da140f
+  ⎿  Resumed "first talk about squares new"
+     (ses_my77onoo28a5221b86da140f).
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  ❯ Auto-compact:
+      on
+    Auto-compact window:
+      auto (default)
+    Show tips:
+      on
+    Reduce motion:
+      off
+    Thinking:
+      on
+    Prompt suggestions:
+      off
+    Session recap:
+      on
+    Continue automatically at usage limit:
+      on
+    Question auto-continue timeout:
+      ‹ never (default) ›
+    Rewind code (snapshots):
+      on
+    ↓ 26 more
+
+  enter to change · type to search · tab to switch · esc to
+  close
+

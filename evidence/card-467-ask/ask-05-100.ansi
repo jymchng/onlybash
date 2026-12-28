@@ -1,0 +1,30 @@
+[38;5;245mThought for 2s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":196,"exit_code":2,"ok":true,"output_truncated":false,"paths_closed":{"note":"The
+  settings close these paths to commands until the user allows them. Do not look for another way
+  there. Go
+
+[38;5;245m✻ Brewed for 2s · 360 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: cat dist/a [49m
+
+[38;5;205m● [39mBash[38;5;245m(cat dist/a)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: Exit code 1[39m
+     [38;5;203mcat: dist/a: Permission denied[39m
+[38;5;245mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":192,"exit_code":1,"ok":true,"output_truncated":false,"paths_closed":{"note":"The
+  settings close these paths to commands until the user allows them. Do not look for another way
+  there. Go
+
+[38;5;245m✻ Marinating for 0s · 240 tokens[39m
+  [38;5;214mThe settings close this path to commands[39m
+    /data/workspace/wt/tmp-467/runA/proj/dist
+  [38;5;245mctrl+x o to allow it in this session · ctrl+x y to always allow it[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

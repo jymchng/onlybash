@@ -75,6 +75,40 @@ func pathParts(ref string) (name string, line int) {
 	return f[1], line
 }
 
+// linkedCall is RenderTool with marks before the paths in the preview.
+func linkedCall(o *Options, name, preview string) string {
+	st := stylesFor(o)
+	if o.ScreenReader != "" || o.Plain || preview == "" {
+		return RenderTool(o, name, preview)
+	}
+	return st.accent.Render("● ") + toolDisplayName(name) + dimPaths(st, "("+preview+")") + "\n"
+}
+
+// dimPaths draws a text in one row dimmed, with a mark before each path.
+func dimPaths(st *styles, text string) string {
+	var b textBuilder
+	from := 0
+	for i := 0; i < len(text) && !st.plain; {
+		end := pathRef(text, i, false)
+		if end == 0 {
+			i++
+			continue
+		}
+		if !strings.Contains(text[i:min(len(text), end+len("…"))], "…") { // cut: that is another name
+			if from < i {
+				b.WriteString(st.dim.Render(text[from:i]))
+			}
+			b.WriteString(mdPathPen + strings.TrimSuffix(st.dim.Render(text[i:end]), "\x1b[0m") + "\x1b[0m")
+			from = end
+		}
+		i = end
+	}
+	if from < len(text) {
+		b.WriteString(st.dim.Render(text[from:]))
+	}
+	return b.String()
+}
+
 // pathHit is what a path was found to be a moment ago.
 type pathHit struct {
 	file string // "" for no file of the project
@@ -278,6 +312,10 @@ func (m *model) nextPath() tea.Cmd {
 	if !m.showsFiles() {
 		if m.side.window < sideFits {
 			m.say(fmt.Sprintf("A file opens beside the conversation from %d columns", sideFits))
+		} else if m.opts.RemoteServer {
+			m.say("The files are on the server's machine")
+		} else {
+			m.say("No file opens beside the conversation in this mode")
 		}
 		return nil
 	}

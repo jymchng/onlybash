@@ -31,6 +31,7 @@ type File struct {
 	Name  string
 	Scope string
 	Text  string // in place of a file: a text from the settings
+	Above bool   // of a folder above the project
 }
 
 // ScopeManaged marks the administrator's instructions, which nothing leaves out.
@@ -100,16 +101,19 @@ func isGitProject(dir string) bool {
 
 // Files returns instruction candidates in scope order, including a default
 // OnlyBash file in each scope so the operator can create it from /memory, and
-// the rules that are not for some paths only (see Index for those).
-func Files(home, userHome string, dirs []string) []File {
+// the rules that are not for some paths only (see Index for those). above are
+// the folders above the project that count, outermost first.
+func Files(home, userHome string, above, dirs []string) []File {
 	var files []File
 	seen := map[string]bool{}
-	add := func(root, name, scope string) {
-		f := File{Root: root, Name: filepath.FromSlash(name), Scope: scope}
+	put := func(f File) {
 		if !seen[f.Path()] {
 			seen[f.Path()] = true
 			files = append(files, f)
 		}
+	}
+	add := func(root, name, scope string) {
+		put(File{Root: root, Name: filepath.FromSlash(name), Scope: scope})
 	}
 	if userHome != "" {
 		add(userHome, ".claude/CLAUDE.md", "User")
@@ -123,9 +127,12 @@ func Files(home, userHome string, dirs []string) []File {
 			add(home, name, "User")
 		}
 	}
+	for _, f := range aboveFiles(userHome, above) {
+		put(f)
+	}
 	for _, dir := range dirs {
 		for _, f := range folderFiles(dir) {
-			add(f.Root, f.Name, f.Scope)
+			put(f)
 		}
 	}
 	return files

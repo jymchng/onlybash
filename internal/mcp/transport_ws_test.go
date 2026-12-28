@@ -143,7 +143,8 @@ func TestWebSocketServer(t *testing.T) {
 			t.Fatalf("%d bytes: %v", size, err)
 		}
 	}
-	// The server ends the connection after this one; the next run dials again.
+	// The server ends the connection after this one; the next call dials again,
+	// since it never left.
 	if res, err := tools[1].Call(context.Background(), nil); err != nil || !res.IsError {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -153,8 +154,11 @@ func TestWebSocketServer(t *testing.T) {
 	}
 	m.mu.Unlock()
 	<-c.client.t.(*stdioTransport).done
-	if _, err := tools[0].Call(context.Background(), nil); err == nil || !strings.Contains(err.Error(), "going away") {
+	if _, err := c.client.CallTool(context.Background(), "echo", nil); err == nil || !strings.Contains(err.Error(), "going away") {
 		t.Fatalf("a call on the ended connection: %v", err)
+	}
+	if _, err := tools[0].Call(context.Background(), mustJSON(map[string]string{"text": "b"})); err != nil {
+		t.Fatalf("over a new connection: %v", err)
 	}
 	if _, st = m.Tools(context.Background(), []Entry{entry}, ""); st[0].State != StateConnected || dials.Load() != 2 {
 		t.Fatalf("%+v after %d connections", st, dials.Load())

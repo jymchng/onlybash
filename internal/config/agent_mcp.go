@@ -2,7 +2,6 @@ package config
 
 import (
 	"errors"
-	"os"
 	"slices"
 	"strings"
 
@@ -41,8 +40,7 @@ func agentServers(projectDir string) (out []mcp.Entry) {
 	if projectDir == "" {
 		return nil
 	}
-	home, _ := os.UserHomeDir()
-	for _, d := range agentdefs.Discover(agentdefs.Roots(Home(), home, projectDir)).Definitions {
+	for _, d := range agentdefs.Discover(AgentRoots(projectDir)).Definitions {
 		if d.Scope != agentdefs.ScopeProject || len(d.Servers) == 0 {
 			continue
 		}

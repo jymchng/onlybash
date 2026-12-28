@@ -162,7 +162,7 @@ func watchAnswer(ctx context.Context, req *http.Request, again bool) (*http.Requ
 	}
 	trace := &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) {
 		s.mu.Lock()
-		s.limit = streamIdleTimeout
+		s.limit = answerTimeout
 		s.last.Store(int64(time.Since(s.began)))
 		s.mu.Unlock()
 		s.wake()

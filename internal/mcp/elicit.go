@@ -136,34 +136,6 @@ func WithAsker(ctx context.Context, ask Asker) context.Context {
 	return context.WithValue(ctx, askerKey{}, ask)
 }
 
-// callWithin is call with a limit whose clock stands still while a question is
-// open.
-func (b *BoundTool) callWithin(ctx context.Context, args json.RawMessage, limit time.Duration) (*CallResult, error) {
-	ctx, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
-	left, started := limit, time.Now()
-	clock := time.AfterFunc(limit, func() { cancel(context.DeadlineExceeded) })
-	defer clock.Stop()
-	if ask, _ := ctx.Value(askerKey{}).(Asker); ask != nil {
-		// One question is open at a time, so only one goroutine is in here.
-		ctx = WithAsker(ctx, func(ctx context.Context, f *Form) (map[string]any, bool) {
-			if clock.Stop() {
-				left -= time.Since(started)
-				defer func() {
-					started = time.Now()
-					clock.Reset(left)
-				}()
-			}
-			return ask(ctx, f)
-		})
-	}
-	res, err := b.call(ctx, args)
-	if err != nil && context.Cause(ctx) == context.DeadlineExceeded {
-		err = errs.Errorf("no answer within %s (MCP_TOOL_TIMEOUT): %w", limit, context.DeadlineExceeded)
-	}
-	return res, err
-}
-
 // Value is what the person wrote for the field, as the server wants it.
 func (f *Field) Value(s string) (any, error) {
 	if f.Type == "array" {
@@ -377,6 +349,31 @@ func keysInOrder(raw json.RawMessage) (names []string, err error) {
 	return names, nil
 }
 
+type conversationKey struct{}
+
+// InConversation says whose call one made with ctx is. A server's question
+// that could be from any of several calls is shown when all are of the same
+// conversation.
+func InConversation(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, conversationKey{}, id)
+}
+
+// sideBySide reports whether several calls may ask now, all of one
+// conversation.
+func (c *Client) sideBySide() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	first := ""
+	for call := range c.asking {
+		id, _ := (*call).Value(conversationKey{}).(string)
+		if id == "" || first != "" && id != first {
+			return false
+		}
+		first = id
+	}
+	return len(c.asking) > 1
+}
+
 // answer is the reply to a request of the server. ctx is that of the call it
 // came with, or has no asker when the transport cannot tell: then the only
 // call that may ask is taken, so that no conversation gets another's question.
@@ -399,8 +396,11 @@ func (c *Client) result(ctx context.Context, m *message) (map[string]any, *rpcEr
 	if m.Method != "elicitation/create" {
 		return nil, &rpcError{Code: -32601, Message: "method not supported by client: " + m.Method}
 	}
-	if !c.busy.CompareAndSwap(false, true) {
-		return nil, &rpcError{Code: -32600, Message: "another question is open"}
+	for !c.busy.CompareAndSwap(false, true) {
+		if !c.sideBySide() {
+			return nil, &rpcError{Code: -32600, Message: "another question is open"}
+		}
+		time.Sleep(50 * time.Millisecond) // the person answers one after the other
 	}
 	defer c.busy.Store(false)
 	raw, _ := json.Marshal(m.Params)
@@ -410,8 +410,9 @@ func (c *Client) result(ctx context.Context, m *message) (map[string]any, *rpcEr
 	}
 	ask, _ := ctx.Value(askerKey{}).(Asker)
 	if ask == nil {
+		together := c.sideBySide()
 		c.mu.Lock()
-		if len(c.asking) == 1 {
+		if len(c.asking) == 1 || together {
 			for call := range c.asking {
 				ctx = *call
 			}
@@ -446,6 +447,8 @@ func (c *Client) inbound(ctx context.Context, m *message, send func(*message)) b
 		}
 	case len(m.ID) > 0:
 		go func() { send(c.answer(ctx, m)) }() // the call goes on meanwhile
+	case m.Method == "notifications/progress":
+		c.progress(m.Params)
 	case strings.HasSuffix(m.Method, "/list_changed"):
 		c.changed.Store(true)
 	case m.Method == "notifications/elicitation/complete":

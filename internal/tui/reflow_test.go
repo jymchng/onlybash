@@ -495,7 +495,7 @@ func TestSettingsValuesAreWhole(t *testing.T) {
 	} {
 		for _, width := range captureWidths {
 			m := newModel(plainOpts())
-			m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 80})
+			m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 90})
 			m.sessionID, m.sockets = "ses_1", map[string]string{"ses_1": ""}
 			m.sessTokens = 5
 			m.openInfo(tab)

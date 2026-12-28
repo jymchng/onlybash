@@ -1,0 +1,30 @@
+[38;5;205m[48;5;236m❯ [39mdb: query=die [49m
+
+[38;5;205m● [39mdb - query (MCP)[38;5;245m(q: "die")[39m
+  [38;5;245m⎿ [39m [38;5;245mquery die done[39m
+[38;5;245mThought for 2s, used 1 tool[39m
+
+[38;5;205m● [39mThe command said: {"content":"query die
+  done","ok":true,"server":"db"}
+
+[38;5;245m✻ Pondered for 2s · 240 tokens
+
+[38;5;205m[48;5;236m❯ [39mdb: write=die [49m
+
+[38;5;205m● [39mdb - write (MCP)[38;5;245m(q: "die")[39m
+  [38;5;245m⎿ [39m [38;5;203mError: mcp__db__write: server closed its output. The[39m
+     [38;5;203mconnection was lost during the call, and the call may[39m
+     [38;5;203mhave been done: look…[39m
+[38;5;245mThought for 0s, used 1 tool · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"error":"mcp__db__write: server closed
+  its output. The connection was lost during the call, and
+  the call may have been done: look before you make it
+  again","ok":false}
+
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;245m⏸ manual mode on · ? for shortcuts · ← for agents[39m
+

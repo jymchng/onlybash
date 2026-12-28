@@ -37,7 +37,19 @@ func (m *model) searching() bool { return m.histSearch != nil || m.find != nil }
 
 // listFocused reports that the keys move in a list around the prompt line.
 func (m *model) listFocused() bool {
-	return m.menuOpen || m.mentionOpen || m.panelFocus || m.bgFocus
+	return m.menuOpen || m.mentionOpen || m.panelFocus || m.bgFocus || m.sideFocused()
+}
+
+// sideFocused reports that what is beside the conversation has ↑, ↓ and esc:
+// a file that is read, or the list of turns.
+func (m *model) sideFocused() bool {
+	if m.side == nil || !m.sideShown() {
+		return false
+	}
+	if f := m.side.file; f != nil {
+		return f.focus
+	}
+	return m.side.d.focus == diffOnSource
 }
 
 // confirming reports that the next line answers a (y/n) of a command.

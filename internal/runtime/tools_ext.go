@@ -33,6 +33,9 @@ type ExternalTool struct {
 	Schema model.ToolSchema
 	// Server names its provider (e.g. the MCP server), for events.
 	Server string
+	// Source is where the definition of the server came from: a scope, "plugin",
+	// "managed" or "agent".
+	Source string
 	// Tool is the server's own name for the tool, before it was made safe
 	// for Schema.Name.
 	Tool string
@@ -49,6 +52,9 @@ type ExternalTool struct {
 	MaxResult int
 	// NeedsPerson asks a person about every call, in every mode.
 	NeedsPerson bool
+	// ReadOnly is the server's word that the tool only reads: its calls may
+	// run side by side. It permits nothing.
+	ReadOnly bool
 	// Call runs the tool. text is the result for the model; isError marks
 	// a failure the tool reported. err is a transport failure.
 	Call func(ctx context.Context, args json.RawMessage) (text string, isError bool, err error)
@@ -172,6 +178,7 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 			if cfg.SkillUsed != nil {
 				cfg.SkillUsed(sk.Name)
 			}
+			cfg.allowSkill(&sk)
 			if len(sk.DisallowedTools) > 0 {
 				res.Data["disallowed_tools"] = sk.DisallowedTools
 				cfg.useSkill(sk)
@@ -194,7 +201,7 @@ func ShowPicture(ctx context.Context, data []byte) {
 // externalTool adapts an ExternalTool to the registry.
 func (e *EngineImpl) externalTool(cfg *Config, ws *Workspace, x ExternalTool) tool {
 	return tool{
-		schema: x.Schema,
+		schema: x.Schema, reads: x.ReadOnly && !x.NeedsPerson,
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var r *toolResult
 			if x.NeedsPerson {
@@ -305,6 +312,7 @@ func (e *EngineImpl) typedSkill(ctx context.Context, cfg *Config, ws *Workspace,
 	if err != nil {
 		return "", errs.Errorf("/%s: %w", sk.Name, err)
 	}
+	cfg.allowSkill(&sk)
 	cfg.useSkill(sk)
 	if cfg.SkillUsed != nil {
 		cfg.SkillUsed(sk.Name)

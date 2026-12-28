@@ -43,11 +43,18 @@ An agent file or `--agents` entry named `Explore` or `Plan` takes its place, wit
 `*.md`, up to 3 folders deep, in this order. The first file of a name wins, so a
 repository cannot replace your own agent. (Claude Code puts the project first.)
 
-1. `~/.onlybash/agents/`
-2. `~/.claude/agents/`
-3. `<project>/.onlybash/agents/`
-4. `<project>/.claude/agents/`
-5. `agents/` of each [plugin](plugins.md) that is on, named `plugin:name`
+1. `.onlybash/agents/` and `.claude/agents/` in the folder of the managed settings: [the administrator's](skills-and-mcp.md#from-the-administrator)
+2. `~/.onlybash/agents/`
+3. `~/.claude/agents/`
+4. `<project>/.onlybash/agents/`
+5. `<project>/.claude/agents/`
+6. the same two in each folder above, up to the top of its repository: the nearest first
+7. the same two in each folder of `--add-dir` and `/add-dir`, under [these conditions](skills-and-mcp.md#skills-of-added-folders)
+8. `agents/` of each [plugin](plugins.md) that is on, named `plugin:name`
+
+So a conversation that starts in `apps/web` has the agents of the whole repository. A
+folder above counts under the same conditions as [its skills](skills-and-mcp.md): never beyond the
+repository, and in a home folder that is kept in git only the starting folder.
 
 At most 200 files of 64 KiB per folder; links may not lead out of the folder
 (for a project: out of the project). A bad file is skipped, and starting an
@@ -57,7 +64,16 @@ for a run; the file itself is read when the agent starts.
 
 Agent files are not read with `--bare`, by a shared server, or with
 `"agentDefinitions": false` in your settings. `--setting-sources` limits them to
-your folders (`user`) or the project's (`project`).
+your folders (`user`) or the project's (`project`); the administrator's always count.
+
+### What the list costs
+
+The model gets the name and the description of every agent with every request: that is
+how it knows when to use one. 40 agents with descriptions of 500 characters are 20 KB,
+about 5,100 tokens; a provider with prompt caching reads them from the cache after the
+first request. Up to 60,000 bytes (about 15,000 tokens) every description is sent. The agents after that
+are sent by name only, and `onlybash doctor` tells you so. Keep descriptions
+short, and put details below the header: that part is read only when the agent runs.
 
 ## From the command line
 
@@ -109,8 +125,8 @@ the file is used and OnlyBash tells you the other's id.
 
 | Field | Effect |
 | --- | --- |
-| `name` | required: letters, digits, `-`, `_`; at most 64 |
-| `description` | required; shown to the model, at most 300 characters |
+| `name` | required: letters, digits, `-`, `_`; at most 256 |
+| `description` | required; shown to the model, up to 1,536 characters. See [What the list costs](#what-the-list-costs) |
 | `tools` | the only tools it gets, of those its parent has. `mcp__server`, `mcp__server__tool` and a trailing `*` work. Leave it out for all of the parent's. |
 | `disallowedTools` | tools or rules such as `Bash(git push *)` to refuse, or a glob for tool names (`Web*`, `mcp__*`); `BashUnsandboxed` for commands outside the sandbox only |
 | `permissionMode` | a limit, never a grant: the stricter of this and the parent's mode |

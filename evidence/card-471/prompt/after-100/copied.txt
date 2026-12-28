@@ -1,0 +1,5 @@
+Why does it stop?
+
+def total(rows):
+    for row in rows:
+        print(row["n"])

@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/pin"
@@ -156,11 +157,9 @@ func repositoryOf(dir string) (r repository) {
 	}
 	r.folder, r.whole = r.root, true
 	gitFile := filepath.Join(r.root, ".git")
-	if fi, err := os.Stat(gitFile); err == nil && fi.Mode().IsRegular() {
-		if data, err := os.ReadFile(gitFile); err == nil {
-			if main := mainCheckout(r.root, string(data)); main != "" {
-				r.folder = main
-			}
+	if data, err := disk.ReadRegular(gitFile, maxGitPointer); err == nil {
+		if main := mainCheckout(r.root, string(data)); main != "" {
+			r.folder = main
 		}
 	}
 	if isHomeFolder(r.folder) {
@@ -197,6 +196,11 @@ func ProjectFolders(dir string) []string {
 	return folders
 }
 
+// InFolders reports whether dir is one of these folders, by whatever name.
+func InFolders(folders []string, dir string) bool {
+	return slices.ContainsFunc(folders, func(f string) bool { return samePath(f, dir) || pin.Resolved(f) == pin.Resolved(dir) })
+}
+
 func isHomeFolder(dir string) bool {
 	home, err := os.UserHomeDir()
 	return err == nil && filepath.IsAbs(home) && samePath(dir, home)
@@ -226,6 +230,7 @@ func (s *Settings) risky() map[string]any {
 	t := *s
 	t.RemoteHosts, t.Fabric, t.Sandbox, t.AgentDefinitions, t.AgentModels = nil, nil, nil, nil, nil
 	t.VimInsertModeRemaps, t.BudgetExceededCommand = nil, ""
+	t.FooterLinksRegexes, t.ExternalEditorContext, t.SpinnerTipsOverride = nil, nil, t.SpinnerTipsOverride.texts()
 	safe := t.narrowed()
 	safe.MCPServers, safe.AvailableModels, safe.SkillOverrides = nil, nil, nil
 	if autonomy(t.Mode) > 0 {

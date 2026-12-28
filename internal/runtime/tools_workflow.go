@@ -329,7 +329,7 @@ func (e *EngineImpl) permitWorkflow(ctx context.Context, cfg *Config, w saved.Wo
 		return refuse("Starting a workflow needs permission and the session is in dontAsk mode, so it was refused. %sAn allow rule Workflow(%s) in the settings can permit it; tell the user what you needed.", hc.asked, w.Name)
 	}
 	if !theirs {
-		if r, done := e.permissionHook(ctx, cfg, ruled); done {
+		if r, done := e.permissionHook(ctx, cfg, ruled, ""); done {
 			return r
 		}
 		if name := promptToolName(cfg); name != "" {

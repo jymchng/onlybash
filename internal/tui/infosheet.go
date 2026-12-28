@@ -21,6 +21,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -43,7 +44,8 @@ type infoSheet struct {
 	side    bool           // the sheet of /btw
 	config  *configView    // the Config tab, once shown
 	cut     []string       // instruction files the model gets in part, or large ones
-	notes   string         // that auto memory is over its limit
+	retries *client.Retries
+	notes   string // that auto memory is over its limit
 }
 
 // openInfo opens the sheet on a tab: one of settingsTabs, or "Goal".
@@ -377,6 +379,7 @@ func (m *model) statusTab() []string {
 		{"Skills", fmt.Sprintf("%d · /skills", len(ownSkills(m.skillList)))},
 		{"Setting sources", strings.Join(sources, ", ")},
 	}
+	rows = append(rows, m.policyRows()...)
 	if o.MainAgent != "" && m.viewedEntry() == nil {
 		rows = append(rows, [2]string{"Runs as", "@" + o.MainAgent})
 	}
@@ -519,13 +522,13 @@ func (m *model) statusSession() string {
 }
 
 // fetchControlSocket asks the daemon for the shown session's control-socket
-// address (GET /v1/sessions/{id} → control_socket).
+// address (GET /v1/sessions/{id} → control_socket), and for the retries.
 func (m *model) fetchControlSocket() tea.Cmd {
 	id, c := m.statusSession(), m.opts.Client
 	if id == "" || c == nil {
-		return nil
+		return m.fetchRetries()
 	}
-	return func() tea.Msg {
+	return tea.Batch(m.fetchRetries(), func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		sess, err := c.GetSession(ctx, id)
@@ -536,7 +539,7 @@ func (m *model) fetchControlSocket() tea.Cmd {
 			return sessionSocketMsg{session: id, addr: "unavailable: " + sess.ControlSocketError}
 		}
 		return sessionSocketMsg{session: id, addr: sess.ControlSocket}
-	}
+	})
 }
 
 // controlSocketLabel is the /status row: the uds: address other agents

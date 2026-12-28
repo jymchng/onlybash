@@ -108,6 +108,9 @@ daemon. Either mount the socket, grant the server user access, or switch to
 - A request that was cut off is not sent again, because it may have arrived.
 - A daemon that you stopped (`onlybash stop`) stays stopped: open clients say
   so. `/restart-daemon` or `onlybash restart` starts it.
+- Background commands end with the daemon, however it ended. With the next prompt
+  the model is told which of them did not finish, so that it neither waits for
+  one nor reports a result that never came.
 - A daemon that cannot start says why at once, with the path of `daemon.log`.
 - A damaged `daemon/state.json` stays as it is and the daemon does not start.
   `onlybash daemon new-state` keeps the file as `state.json.bad-TIME`; the next

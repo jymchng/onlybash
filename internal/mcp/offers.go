@@ -114,11 +114,11 @@ func CommandNames(server, prompt string) (shown, other string) {
 }
 
 func (l *Live) call(ctx context.Context, method string, params, out any) error {
-	ctx, cancel := context.WithTimeout(ctx, l.timeout)
-	defer cancel()
-	err := l.client.call(ctx, method, params, out)
-	l.lost(ctx, err)
-	return err
+	return withinLimit(ctx, method, l.timeout, func(ctx context.Context) error {
+		err := l.client.call(ctx, method, params, out)
+		l.lost(ctx, err)
+		return err
+	})
 }
 
 // Changed reports that the server said one of its lists changed, which counts
@@ -126,11 +126,12 @@ func (l *Live) call(ctx context.Context, method string, params, out any) error {
 func (l *Live) Changed() bool { return l.client.changed.Load() }
 
 // List asks the server for its resources as they are now.
-func (l *Live) List(ctx context.Context) ([]Resource, error) {
-	ctx, cancel := context.WithTimeout(ctx, l.timeout)
-	defer cancel()
-	list, err := l.client.listResources(ctx)
-	l.lost(ctx, err)
+func (l *Live) List(ctx context.Context) (list []Resource, err error) {
+	err = withinLimit(ctx, "resources/list", l.timeout, func(ctx context.Context) (err error) {
+		list, err = l.client.listResources(ctx)
+		l.lost(ctx, err)
+		return err
+	})
 	return list, err
 }
 

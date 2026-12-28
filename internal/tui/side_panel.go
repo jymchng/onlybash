@@ -202,6 +202,8 @@ func (m *model) sideTab() []string {
 func (m *model) sideHint(width int) string {
 	a := m.aside
 	switch {
+	case strings.HasPrefix(m.notice(), "Copied "):
+		return m.notice() // notices are above the prompt, which is not here
 	case !a.asked[a.at].done():
 		return sideAsking
 	case len(a.asked) < 2:

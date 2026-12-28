@@ -13,7 +13,7 @@ func loadedRules(t *testing.T, home, dir string) []string {
 	t.Helper()
 	_, dirs := Project(dir)
 	var got []string
-	for _, l := range Load(t.Context(), Files("", home, dirs), Imports{Dir: dirs[len(dirs)-1]}) {
+	for _, l := range Load(t.Context(), Files("", home, nil, dirs), Imports{Dir: dirs[len(dirs)-1]}) {
 		if l.Why != "" {
 			got = append(got, filepath.ToSlash(l.File.Name)+": "+l.Problem())
 			continue

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"math/rand/v2"
 	"net"
 	"net/http"
@@ -143,16 +144,24 @@ func (cfg ProviderConfig) setAuth(r *http.Request, defHeader string, bearer bool
 	}
 }
 
-// DefaultRequestTimeout bounds a single completion request. Without it a stalled
+// DefaultRequestTimeout bounds the wait for an answer to begin, as in Claude
+// Code, and an answer that is not streamed as a whole. Without it a stalled
 // provider would silently consume the whole run budget; a model turn should
 // either finish or fail in minutes, not hang.
-const DefaultRequestTimeout = 5 * time.Minute
+const DefaultRequestTimeout = 10 * time.Minute
+
+// noTimeout stands for API_TIMEOUT_MS=0, and is the most it can be.
+const noTimeout = math.MaxInt32 * time.Millisecond
 
 // defaultHTTPClient is used when the caller supplies none. It has a bounded
 // timeout so a hung provider fails the turn instead of blocking until the run
 // deadline.
 var defaultHTTPClient = sync.OnceValue(func() *http.Client {
-	return &http.Client{Timeout: requestTimeout(), Transport: modelTransport}
+	limit := requestTimeout()
+	if limit == noTimeout {
+		limit = 5 * time.Minute // as in Claude Code: a whole answer always has a limit
+	}
+	return &http.Client{Timeout: limit, Transport: modelTransport}
 })
 
 // idleConnsPerHost is how many connections to one provider wait for the next
@@ -186,8 +195,11 @@ func readToEnd(body io.Reader, stop context.CancelFunc) {
 // requestTimeout is API_TIMEOUT_MS (Claude Code's variable), else
 // DefaultRequestTimeout.
 func requestTimeout() time.Duration {
-	if d, ok := envvar.Millis("API_TIMEOUT_MS"); ok && d > 0 {
-		return d
+	if d, ok := envvar.Millis("API_TIMEOUT_MS"); ok {
+		if d == 0 {
+			return noTimeout
+		}
+		return min(d, noTimeout)
 	}
 	return DefaultRequestTimeout
 }
@@ -293,6 +305,12 @@ func RetryLimits() string {
 	return fmt.Sprintf("at most %d attempts (ONLYBASH_MAX_RETRIES) and %s of waiting (ONLYBASH_MAX_RETRY_WAIT_MS)", p.attempts, p.maxWait)
 }
 
+// Retries is how often a request is sent again here, for a person to see.
+func Retries() map[string]any {
+	p := currentRetry()
+	return map[string]any{"requests": p.attempts - 1, "streams": streamRetryAttempts() - 1, "max_wait_ms": p.maxWait.Milliseconds()}
+}
+
 func retryAttempts() int {
 	if n, ok := envvar.Int("ONLYBASH_MAX_RETRIES"); ok {
 		return max(1, n+1)
@@ -377,11 +395,11 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 			}
 			if silentAnswer(err) {
 				times, again := hush.add()
-				err = &silentError{streamIdleTimeout, times}
+				err = &silentError{answerTimeout, times}
 				if !again {
 					return nil, nil, err
 				}
-				info.Waited, info.MaxAttempts = streamIdleTimeout, min(attempt+1, p.attempts)
+				info.Waited, info.MaxAttempts = answerTimeout, min(attempt+1, p.attempts)
 			}
 			info.Reason = err.Error()
 			if p, ok := connectionProblem(ProviderConfig{Name: "the provider"}, err).(*Problem); ok {

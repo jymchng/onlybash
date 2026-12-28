@@ -596,7 +596,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.hostRefused(ctx, task, session))
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.asksPerson(ctx, task, session))
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -711,6 +711,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
 		HookTools:         runTools,
+		HookFields:        e.hookFields(task, session, conversation),
 		HookModel:         e.hookModel(task, agent, depth),
 		MCP:               live,
 		MCPAgain:          again,
@@ -817,6 +818,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
+	}
+	if allows := task.Metadata[forkedAllowsKey]; allows != "" {
+		cfg.Rules.Grant(workdir, strings.Split(allows, "\n"))
 	}
 	var monitors []*hooks.Monitor
 	if cfg.Hooks, cfg.SkillUsed, monitors, err = e.hooksFor(ctx, task, session, workdir, depth, runSkills); err != nil {
@@ -1355,9 +1359,9 @@ func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, sessio
 // network value in force. With the settings' sandbox on, local commands are
 // confined or the run does not start; chosenIn are the folders whose /sandbox
 // counts; the permission mode, --bare and
-// --setting-sources do not change that. asked answers for hosts that the
-// settings do not name.
-func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings, asked askHost) (sandbox.Executor, bool, error) {
+// --setting-sources do not change that. ask answers for hosts that the
+// settings do not name, and for paths that they close.
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings, ask asked) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
@@ -1385,9 +1389,12 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	if !st.On() {
 		return sandbox.NewLocal(policy), policy.Network, nil
 	}
+	if err := st.Close(ask.dir, ask.paths, flag); err != nil {
+		return nil, false, err
+	}
 	unconfined := policy
 	network := e.sandboxNetwork(agent, flag, st)
-	policy.Network, policy.Hosts = network, sandboxHosts(st, network, flag, asked)
+	policy.Network, policy.Hosts = network, sandboxHosts(st, network, flag, ask.host)
 	if policy.Hosts != nil {
 		policy.Network = false // not as a whole
 	}
@@ -1504,6 +1511,8 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Instructions:      in.Instructions,
 		Part:              in.Part,
 		At:                at,
+		Memory:            s.instructionFiles(ctx, last),
+		Running:           s.shells.StillRunning(session.ID),
 		KeepTokens:        config.CompactKeepTokens(flag),
 		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},

@@ -1,0 +1,40 @@
+Opening the browser to sign in to "own"…
+onlybash mcp: the sign-in's answer comes to port 8123 (oauth
+.callbackPort), which cannot be opened here: end the program
+ that uses it, then sign in again: listen tcp 127.0.0.1:8123
+: bind: address already in use
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

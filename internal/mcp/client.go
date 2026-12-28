@@ -38,6 +38,7 @@ type Tool struct {
 	Description string          `json:"description,omitempty"`
 	InputSchema map[string]any  `json:"inputSchema,omitempty"`
 	Meta        json.RawMessage `json:"_meta,omitempty"`
+	Hints       Hints           `json:"annotations,omitzero"`
 }
 
 // Content is one item of a tool result.
@@ -94,7 +95,7 @@ func (r CallResult) Text() string {
 // OutputLimit is MAX_MCP_OUTPUT_TOKENS (Claude Code's variable, default
 // 25000 tokens) in characters, about four a token.
 func OutputLimit() int {
-	if n, err := strconv.Atoi(os.Getenv("MAX_MCP_OUTPUT_TOKENS")); err == nil && n > 0 {
+	if n, ok := envvar.Int("MAX_MCP_OUTPUT_TOKENS"); ok && n > 0 {
 		return n * 4
 	}
 	return 100_000
@@ -143,6 +144,7 @@ type receiver func(ctx context.Context, m *message, send func(*message)) bool
 type Client struct {
 	t      transport
 	nextID atomic.Int64
+	tokens atomic.Int64 // of the calls that are followed
 	// ServerName and ServerVersion come from the initialize result.
 	ServerName    string
 	ServerVersion string
@@ -161,12 +163,14 @@ type Client struct {
 	questions  chan struct{}       // holds one while a modern server asks
 	mirrored   map[string][]mirror // by tool, guarded by mu
 
-	changed atomic.Bool // a list, since it was read
-	busy    atomic.Bool // with a question
-	mu      sync.Mutex
-	asking  map[*context.Context]bool // calls whose person can be asked
-	links   map[string]chan struct{}  // being opened, closed when finished
-	roots   []string
+	changed  atomic.Bool // a list, since it was read
+	busy     atomic.Bool // with a question
+	mu       sync.Mutex
+	asking   map[*context.Context]bool // calls whose person can be asked
+	followed map[string]func()         // calls whose progress counts, by their token
+	leftOut  []string                  // tools of the last list, each with the reason
+	links    map[string]chan struct{}  // being opened, closed when finished
+	roots    []string
 }
 
 // Connect starts or dials a server and performs the initialize handshake.
@@ -359,16 +363,31 @@ func (c *Client) call(ctx context.Context, method string, params, out any) error
 // ListTools returns every tool, following pagination.
 func (c *Client) ListTools(ctx context.Context) ([]Tool, error) {
 	var all []Tool
+	var leftOut []string
 	err := c.listAll(ctx, "tools/list", "tools", func(raw json.RawMessage) (bool, error) {
-		var t Tool
-		err := json.Unmarshal(raw, &t)
-		all = append(all, t)
-		return true, err
+		if t, problem := readTool(raw); problem != "" {
+			leftOut = append(leftOut, problem)
+		} else {
+			all = append(all, t)
+		}
+		return true, nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return c.usable(all), nil
+	kept, wrong := c.usable(all)
+	c.mu.Lock()
+	c.leftOut = append(leftOut, wrong...)
+	c.mu.Unlock()
+	return kept, nil
+}
+
+// LeftOut names the tools that the last list had and ListTools did not
+// return, with the reasons.
+func (c *Client) LeftOut() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.leftOut
 }
 
 // CallTool invokes a tool.
@@ -388,6 +407,7 @@ func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage
 	}
 	var res CallResult
 	params := map[string]any{"name": name, "arguments": args}
+	defer c.follow(ctx, params)()
 	err := c.call(ctx, "tools/call", params, &res)
 	var refusal *rpcError
 	if errors.As(err, &refusal) && refusal.Code == linkNeeded {
@@ -530,7 +550,7 @@ func (t *stdioTransport) roundTrip(ctx context.Context, id int64, method string,
 	if t.err != nil {
 		err := t.err
 		t.mu.Unlock()
-		return nil, err
+		return nil, unsentError{err}
 	}
 	t.pending[key] = ch
 	t.mu.Unlock()

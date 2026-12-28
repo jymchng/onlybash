@@ -41,6 +41,7 @@ type Entry struct {
 	ToolCallID string `json:"tool_call_id"`
 	ToolCalls  []Call `json:"tool_calls"`
 	Stopped    bool   `json:"stopped"` // the turn was stopped after it
+	Notice     string `json:"notice"`  // said before it: another model, an answer that broke off
 
 	Shown        *core.Shown `json:"shown"`
 	MentionBytes *int        `json:"mention_bytes"`
@@ -97,6 +98,9 @@ func (w *Writer) Add(e Entry) error {
 		for _, n := range e.Shown.Notices {
 			w.block("Notice", "※ Notice\n", strings.TrimSpace(clean(n.Text+"\n"+n.Detail)))
 		}
+	}
+	if e.Notice != "" && e.Role != "system" {
+		w.block("Notice", "※ Notice\n", strings.TrimSpace(clean(e.Notice)))
 	}
 	switch {
 	case e.Role == "system" || text == "" && len(e.ToolCalls) == 0:

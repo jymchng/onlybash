@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-467/runA/…
+
+❯ run: cat ~/Notes/a.txt
+
+● Bash(cat ~/Notes/a.txt)
+  ⎿  Error: Exit code 1
+     cat: /data/workspace/wt/tmp-467/runA/home/Notes/a.txt:
+     Permission denied
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said:
+  {"duration_ms":305,"exit_code":1,"ok":true,"output_truncat
+  ed":false,"paths_closed":{"note":"The settings close these
+  paths to commands until the user allows them. Do not look
+  for another way there. Go
+
+✻ Brewed for 0s · 240 tokens
+
+
+  The settings close this path to commands
+    /data/workspace/wt/tmp-467/runA/home/Notes
+  ctrl+x o to allow it in this session · ctrl+x y to always
+  allow it
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

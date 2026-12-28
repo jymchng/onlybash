@@ -123,10 +123,10 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 				if next != core.PermAcceptEdits {
 					told = "Plan mode is off; the permission mode is again the one from before."
 				}
-				return toolResult{Data: map[string]any{"approved": true, "mode": string(next), "message": "The user approved your plan. " + told + edited + " Carry out the plan now."}}
+				return toolResult{Data: map[string]any{"approved": true, "mode": string(next), "message": "The user approved your plan. " + told + edited + carryOutPlan}}
 			case planManual:
 				e.setPermissionMode(cfg, core.PermManual)
-				return toolResult{Data: map[string]any{"approved": true, "mode": string(core.PermManual), "message": "The user approved your plan. Plan mode is off; each edit asks the user first." + edited + " Carry out the plan now."}}
+				return toolResult{Data: map[string]any{"approved": true, "mode": string(core.PermManual), "message": "The user approved your plan. Plan mode is off; each edit asks the user first." + edited + carryOutPlan}}
 			case planKeep, "":
 				r := errorResult("The user wants to keep planning. Stay in plan mode and wait for their feedback.%s", edited)
 				r.stop = true
@@ -148,7 +148,19 @@ func changedPlan(plan, own string) string {
 	if plan == "" || plan == strings.TrimSpace(own) {
 		return ""
 	}
-	return "\nThe user changed the plan before answering. This version replaces yours:\n\n" + plan + "\n\n"
+	return changedPlanHead + plan + "\n\n"
+}
+
+const (
+	changedPlanHead = "\nThe user changed the plan before answering. This version replaces yours:\n\n"
+	carryOutPlan    = " Carry out the plan now."
+)
+
+// planIn is the person's version of the plan in what the model was told, "" when
+// it is the model's own.
+func planIn(message string) string {
+	_, plan, _ := strings.Cut(message, changedPlanHead)
+	return strings.TrimSpace(strings.TrimSuffix(plan, carryOutPlan))
 }
 
 // planReminder tells the model it is in plan mode.

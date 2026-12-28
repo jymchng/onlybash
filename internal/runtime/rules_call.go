@@ -10,6 +10,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/workflow/script"
 )
 
@@ -56,8 +57,8 @@ func (r *PermissionRules) decideCall(tool, named string, args map[string]any) (r
 	if deny := r.denies(); slices.ContainsFunc(deny, matches) {
 		return ruleDeny, deny[slices.IndexFunc(deny, matches)]
 	}
-	if i := slices.IndexFunc(r.Ask, matches); i >= 0 {
-		return ruleAsk, r.Ask[i]
+	if ask := r.askRules(); slices.ContainsFunc(ask, matches) {
+		return ruleAsk, ask[slices.IndexFunc(ask, matches)]
 	}
 	return ruleNone, ""
 }
@@ -169,7 +170,7 @@ func valueMatches(want string, v any) bool {
 // asksParam reports whether an ask rule for one parameter names this call of
 // an MCP tool.
 func (r *PermissionRules) asksParam(tool, input string) bool {
-	return r != nil && slices.ContainsFunc(r.Ask, func(rule string) bool {
+	return r != nil && slices.ContainsFunc(r.askRules(), func(rule string) bool {
 		name, spec, _ := strings.Cut(strings.TrimSpace(rule), "(")
 		spec = strings.TrimSpace(strings.TrimSuffix(spec, ")"))
 		return spec != "" && spec != "*" && strings.HasPrefix(name, "mcp__") && ruleMatches(rule, tool, input, "", ruleAsk)
@@ -224,7 +225,7 @@ func (r *PermissionRules) asksToRead(part, root string) (ask, byPath bool) {
 		return false, false
 	}
 	files := &PermissionRules{}
-	for _, rule := range r.Ask {
+	for _, rule := range r.askRules() {
 		if strings.HasPrefix(rule, "Read") {
 			files.Ask = append(files.Ask, rule)
 		}
@@ -238,7 +239,7 @@ func (r *PermissionRules) asksToRead(part, root string) (ask, byPath bool) {
 func (r *PermissionRules) asksInside(line, root string) bool {
 	inside := &commandLine{line: line, root: root}
 	seen := &commandLine{line: line, root: root, read: true, cmds: readCommands(line)}
-	return slices.ContainsFunc(r.Ask, func(rule string) bool {
+	return slices.ContainsFunc(r.askRules(), func(rule string) bool {
 		return inside.matches(rule, "bash") && !seen.matches(rule, "bash") && !ruleMatches(rule, "bash", line, root, ruleAsk)
 	})
 }
@@ -304,7 +305,7 @@ func (r *PermissionRules) askedKeys(line, root string, keys []string, scope stri
 // decideCall, and so runs alone.
 func asksAboutCall(cfg *Config, call model.ToolCall) bool {
 	args := callArgs(call)
-	d, _ := cfg.Rules.decideCall(call.Name, calledName(call.Name, args), args)
+	d, _ := cfg.decideCall(call.Name, calledName(call.Name, args), args)
 	return d == ruleAsk
 }
 
@@ -313,7 +314,7 @@ func asksAboutCall(cfg *Config, call model.ToolCall) bool {
 func (e *EngineImpl) permitCall(ctx context.Context, cfg *Config, call model.ToolCall) (context.Context, *toolResult) {
 	args := callArgs(call)
 	named := calledName(call.Name, args)
-	d, rule := cfg.Rules.decideCall(call.Name, named, args)
+	d, rule := cfg.decideCall(call.Name, named, args)
 	asked := cfg.Rules.asks(ctx, d, rule)
 	byName := call.Name == "skill" || call.Name == "task" || call.Name == workflowToolName
 	if byName {
@@ -354,4 +355,26 @@ func asksItself(tool string) bool {
 		return true
 	}
 	return false
+}
+
+// decideCall is that of the rules, and applies also what they say about the
+// second name of a bundled skill: as in Claude Code, Skill(review) is about
+// /code-review too.
+func (cfg *Config) decideCall(tool, named string, args map[string]any) (ruleDecision, string) {
+	d, rule := cfg.Rules.decideCall(tool, named, args)
+	other := map[string]string{skills.CodeReview: skills.Review, skills.Review: skills.CodeReview}[strings.ToLower(named)]
+	if tool != "skill" || other == "" || d == ruleDeny {
+		return d, rule
+	}
+	sk, ok := skills.Find(cfg.Skills, named)
+	if !ok {
+		sk, _ = skills.Find(cfg.Skills, strings.ToLower(named))
+	}
+	if sk.Scope != skills.ScopeBundled {
+		return d, rule
+	}
+	if more, its := cfg.Rules.decideCall(tool, other, map[string]any{"name": other}); more == ruleDeny || d == ruleNone {
+		return more, its
+	}
+	return d, rule
 }

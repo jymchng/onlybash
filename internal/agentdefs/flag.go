@@ -60,7 +60,7 @@ func fromJSON(name string, fields map[string]any) (Definition, error) {
 	case strings.HasPrefix(name, "-"):
 		return Definition{}, errs.Errorf("agent names must not start with '-'")
 	case !nameRE.MatchString(name):
-		return Definition{}, errs.Errorf("a name has letters, digits, - and _, at most 64")
+		return Definition{}, errs.Errorf("a name has letters, digits, - and _, at most 256")
 	}
 	meta := map[string]string{}
 	for _, k := range slices.Sorted(maps.Keys(fields)) {

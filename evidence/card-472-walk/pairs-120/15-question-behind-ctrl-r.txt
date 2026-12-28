@@ -1,0 +1,36 @@
+✻ Pondered for 1s · 360 tokens
+
+❯ slow ask me
+Search prompts · this project
+Search: ▏
+❯ slow ask me · just now
+  /focus · just now
+  run: echo one >> odd.txt; seq 40 · just now
+  /diff · just now
+  /btw hm · just now
+  look at the files · just now
+  1 of 6
+  slow ask me
+
+
+
+
+
+↑/↓ select · enter put in the prompt · ctrl+s all projects · esc cancel
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour?
+
+    1. Red
+       a warm one
+    2. Blue
+       a cold one
+    3. Type something else
+
+  Close the search to answer
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← for agents
+

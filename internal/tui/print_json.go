@@ -151,6 +151,9 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		switch {
 		case !isError:
 			obj["terminal_reason"] = "completed"
+			if data["deferred_tool_use"] != nil {
+				obj["terminal_reason"] = "tool_deferred"
+			}
 		case reason == "cancelled" || ctx.Err() != nil:
 			obj["terminal_reason"] = "aborted_streaming"
 			for _, c := range calls {
@@ -217,7 +220,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		}
 		forward.see(ev)
 		switch ev.Type {
-		case "task.started", "model.delta", "tool.start", "tool.end", "model.retry", "task.completed", "task.failed", "task.cancelled":
+		case "task.started", "model.delta", "tool.start", "tool.end", "model.retry", "context.compacted", "task.completed", "task.failed", "task.cancelled":
 			if a, ok := ev.Data["about"].(map[string]any); ok {
 				about = a
 			}
@@ -230,6 +233,9 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			if !streaming {
 				printLimit(os.Stderr, ev)
 			}
+		case "context.compacted":
+			flush()
+			system(compactLine(ev.Data))
 		case "instructions.imports":
 			fmt.Fprint(termtext.Terminal(os.Stderr), ImportsLeftOut(ev.Data))
 		case "prompt.files":

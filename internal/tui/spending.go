@@ -234,13 +234,24 @@ func Dollars(usd float64) string {
 
 // BudgetWarning words the budget.warning event.
 func BudgetWarning(data map[string]any) string {
-	used, _ := data["used_cost"].(float64)
-	limit, _ := data["max_cost"].(float64)
-	whose, then := "this turn's", "The turn ends when it is used up"
+	num := func(key string) float64 { return eventNumber(data[key]) }
+	const ends = "The turn ends when it is used up"
+	percent := func(used, limit float64) int { return int(100*used/limit + 0.5) }
+	if limit := num("max_tokens"); limit > 0 {
+		used := num("used_tokens")
+		return fmt.Sprintf("%s of this turn's %s tokens are used (%d%%). %s", humanTokens(int64(used)), humanTokens(int64(limit)), percent(used, limit), ends)
+	}
+	if limit := num("max_runtime"); limit > 0 {
+		used := num("elapsed_sec")
+		of := func(sec float64) string { return shortDuration(time.Duration(sec) * time.Second) }
+		return fmt.Sprintf("%s of this turn's %s are over (%d%%). %s", of(used), of(limit), percent(used, limit), ends)
+	}
+	used, limit := num("used_cost"), num("max_cost")
+	whose, then := "this turn's", ends
 	if data["session"] == true {
 		whose, then = "this conversation's", "It ends there; the setting defaultSessionBudgetUsd raises it"
 	}
-	return fmt.Sprintf("%s of %s %s budget is spent (%d%%). %s", Dollars(used), whose, runtime.LimitText(limit), int(100*used/limit+0.5), then)
+	return fmt.Sprintf("%s of %s %s budget is spent (%d%%). %s", Dollars(used), whose, runtime.LimitText(limit), percent(used, limit), then)
 }
 
 // addLostTurn counts a turn that failed or was stopped for the session: its

@@ -24,6 +24,7 @@ type skillUse struct {
 	front    string // more frontmatter
 	body     string
 	args     string
+	then     string // a command the agent runs after it
 	mode     core.PermissionMode
 	set      func(*runtime.Config)
 	byModel  bool
@@ -64,6 +65,9 @@ func useSkill(t *testing.T, u skillUse) (seen skillSeen) {
 		t.Fatal(found, problems)
 	}
 	turns := []*model.Response{textTurn("done", model.Usage{})}
+	if u.then != "" {
+		turns = append([]*model.Response{toolTurn(call("c2", "bash", map[string]string{"command": u.then}))}, turns...)
+	}
 	if u.byModel {
 		turns = append([]*model.Response{toolTurn(call("c1", "skill", map[string]string{"name": "probe", "args": u.args}))}, turns...)
 	}

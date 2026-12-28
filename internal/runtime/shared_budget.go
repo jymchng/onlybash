@@ -76,11 +76,7 @@ func (m *BudgetMeter) warn(used, limit float64) {
 	if limit <= 0 || used < 0.8*limit {
 		return
 	}
-	m.mu.Lock()
-	news := !m.warned
-	m.warned = true
-	m.mu.Unlock()
-	if news && m.tell != nil {
+	if m.news("cost") && m.tell != nil {
 		m.tell("budget.warning", map[string]any{"used_cost": used, "max_cost": limit, "session": m.session != nil})
 	}
 }
@@ -94,9 +90,7 @@ func (m *BudgetMeter) warnEarlier() {
 		return
 	}
 	if used >= limit || m.session.Told == nil || m.session.Told() {
-		m.mu.Lock()
-		m.warned = true
-		m.mu.Unlock()
+		m.news("cost")
 		return
 	}
 	m.warn(used, limit)

@@ -1,0 +1,8 @@
+The hook of type http in ~/.onlybash/settings.json, approved with: onlybash hooks approve --user
+
+typed: run: touch made ... the server was sent, 6 s after the question (it answers 200):
+POST /onlybash application/json
+{"cwd":"/data/workspace/wt/tmp-464/w-n/repo/web","hook_event_name":"Notification","message":"OnlyBash needs your permission","model":"standin-1","notification_type":"permission_prompt","permission_mode":"default","prompt_id":"tsk_my78rv9k115328d4b881428c","scratchpad_dir":"/data/workspace/wt/tmp-464/w-n/ob/sessions/ses_my78rv9k24c6137e4725d4a9/workspace","session_id":"ses_my78rv9k24c6137e4725d4a9","transcript_path":"/data/workspace/wt/tmp-464/w-n/ob/sessions/ses_my78rv9k24c6137e4725d4a9/memory/transcript.json"}
+
+the same with a server that answers 403; the turn went on, and the daemon's log says:
+{"time":"2026-12-28T12:29:19.960486131Z","level":"WARN","msg":"Notification hook","source":"/data/workspace/wt/tmp-464/w-o/ob/settings.json","err":"the server answered 403 Forbidden"}

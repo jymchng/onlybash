@@ -1,0 +1,30 @@
+
+  Do you trust this folder?
+
+  /data/workspace/wt/tmp-467/run/proj
+
+  It is a git repository you have not trusted yet.
+  OnlyBash works with its files and runs git there, and a
+  repository's own git configuration can start programs.
+
+  Settings files that count after a yes:
+    .onlybash/settings.local.json   ⚠ cannot be read
+
+  Its local settings turn on, unless git tracks the file:
+  │ /data/workspace/wt/tmp-467/run/proj/.onlybash/settings
+  │ .local.json cannot be read
+
+  ❯ No, exit
+    Yes, I trust this folder
+
+  ↑/↓ to choose · enter to confirm · esc to leave
+
+
+
+
+
+
+
+
+
+

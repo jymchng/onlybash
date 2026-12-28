@@ -1,0 +1,44 @@
+OnlyBash doctor
+
+Running: dev
+Commit: none
+Platform: linux-amd64
+Path: /var/tmp/ob-round/bin-467/onlybash
+Home: /data/workspace/wt/tmp-467/runV/home/.onlybash
+
+Account
+- Not signed in, which is optional (onlybash login)
+
+Settings
+- /data/workspace/wt/tmp-467/runV/home/.onlybash/settings.js
+on: OK
+
+Daemon
+- running: pid 3901544, dev, http://127.0.0.1:42451
+
+Commands
+- Sandbox: off
+- Network: not restricted (local executor)
+
+Proxy and certificates
+- the running daemon makes the requests, with:
+  no proxy, the system's certificate authorities
+
+Provider
+- standin (openai API) · model standin-1
+- credentials: not required
+- a refused request: at most 10 attempts (ONLYBASH_MAX_RETRI
+ES) and 5m0s of waiting (ONLYBASH_MAX_RETRY_WAIT_MS)
+- http://127.0.0.1:20691/v1: answered HTTP 200 in -11 ms
+
+2 issue(s) found:
+- MCP_TIMEOUT is not a number that can be read, so it counts
+ as not set (write it as 64000, 64_000 or 64e3)
+- ONLYBASH_MAX_OUTPUT_TOKENS is not a number that can be rea
+d, so it counts as not set (write it as 64000, 64_000 or 64e
+3)
+
+
+
+
+

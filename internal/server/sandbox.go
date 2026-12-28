@@ -77,6 +77,9 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 			*l.to = append(*l.to, abs)
 		}
 	}
+	for _, p := range st.Filesystem.Closed {
+		c.Ask = append(c.Ask, sandbox.AskPath{Path: p.Path, Write: p.Write, Lenient: p.Project, Reason: p.Reason, File: p.File, Session: p.Session})
+	}
 	if st.HidesLogins() {
 		if h, err := os.UserHomeDir(); err == nil {
 			c.Logins = sandbox.Logins(h)
@@ -123,6 +126,9 @@ func SandboxInfo(ex sandbox.Executor, dirs []string, flag ...*config.Settings) *
 	info := &runtime.SandboxInfo{Mode: want.Mode, Network: want.Network, Hosts: want.Hosts != nil,
 		Writable:     append(append([]string{}, want.ExtraDirs...), want.AllowWrite...),
 		ReadOnlyRepo: want.ReadOnlyRepository(), LoginsHidden: len(want.Logins) > 0 && want.Backend != sandbox.BackendLandlock}
+	for _, p := range want.Ask {
+		info.Closed = append(info.Closed, config.ClosedPath{Path: p.Path, Write: p.Write, Project: p.Lenient, Reason: p.Reason, File: p.File, Session: p.Session})
+	}
 	if st, err := config.SandboxSettingIn(dirs, flag...); err == nil && st.On() {
 		info.AllowUnsandboxed = st.UnsandboxedAllowed()
 		info.AutoAllow = st.AutoAllowed() && want.Backend != sandbox.BackendLandlock

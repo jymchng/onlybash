@@ -22,6 +22,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"time"
 
@@ -212,10 +213,16 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// maxToolProblems is how many a server's page shows.
+const maxToolProblems = 5
+
 func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 	switch s.State {
 	case mcp.StateConnected:
 		label := plural(len(s.Tools), "tool", "tools")
+		if n := len(s.ToolProblems); n > 0 {
+			label += " · " + plural(n, "tool problem", "tool problems")
+		}
 		if s.OAuth {
 			label += " · oauth"
 		}
@@ -371,13 +378,25 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	for _, l := range m.kv(rows) {
 		b.WriteString("  " + truncate(l, max(10, width-4)) + "\n")
 	}
-	for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack)} {
+	for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack), s.TimeoutNote} {
 		if note == "" {
 			continue
 		}
 		b.WriteString("\n")
 		for _, l := range wrapText("Warning: "+note, max(20, width-4)) {
 			b.WriteString("  " + st.yellow.Render(l) + "\n")
+		}
+	}
+	if len(s.ToolProblems) > 0 {
+		b.WriteString("\n")
+		for i, p := range s.ToolProblems {
+			if i == maxToolProblems {
+				b.WriteString("  " + st.yellow.Render(fmt.Sprintf("and %d more: onlybash mcp get %s", len(s.ToolProblems)-i, s.Name)) + "\n")
+				break
+			}
+			for _, l := range wrapText("Tool "+p, max(20, width-4)) {
+				b.WriteString("  " + st.yellow.Render(l) + "\n")
+			}
 		}
 	}
 	title, text := "Runs for its headers:", s.HeadersHelper
@@ -425,6 +444,7 @@ type mcpAuthMsg struct {
 	name   string
 	signIn bool
 	scope  string
+	secret bool // the client secret went too
 	err    error
 }
 
@@ -438,10 +458,7 @@ func (m *model) mcpSignIn(s mcp.Status) tea.Cmd {
 		return nil
 	}
 	home := config.Home()
-	var oauthCfg mcp.OAuthConfig
-	if cfg.OAuth != nil {
-		oauthCfg = *cfg.OAuth
-	}
+	oauthCfg := cfg.SignIn(home, s.Name)
 	serverURL := cfg.URL
 	m.mcpPanel.loading, m.mcpPanel.busy, m.mcpPanel.err = true, "Waiting for you to sign in in the browser…", ""
 	return func() tea.Msg {
@@ -455,9 +472,11 @@ func (m *model) mcpSignIn(s mcp.Status) tea.Cmd {
 // mcpSignOut forgets a server's stored OAuth token and reloads its state.
 func (m *model) mcpSignOut(s mcp.Status) tea.Cmd {
 	home := config.Home()
+	cfg, _ := config.MCPEntry(projectDir(&m.opts), s.Name)
 	return func() tea.Msg {
+		secret := mcp.HasClientSecret(home, s.Name, &cfg)
 		_, err := mcp.Logout(home, s.Name)
-		return mcpAuthMsg{name: s.Name, signIn: false, err: err}
+		return mcpAuthMsg{name: s.Name, signIn: false, secret: secret, err: err}
 	}
 }
 

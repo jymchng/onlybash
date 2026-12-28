@@ -402,15 +402,6 @@ func versionLabel(v string) string {
 }
 
 // RenderUserTurn renders a submitted prompt.
-// wrapPrompt wraps a prompt to width with the reference's two-space hanging
-// indent under the ❯ glyph.
-func wrapPrompt(text string, width int) string {
-	if width <= 4 {
-		return text
-	}
-	return strings.ReplaceAll(wrap(text, width-2), "\n", "\n  ")
-}
-
 func RenderUserTurn(o *Options, text string) string { return renderUserTurn(o, text, false) }
 
 // renderUserTurn draws one that the model has not started on in gray.

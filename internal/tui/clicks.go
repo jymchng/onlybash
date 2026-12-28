@@ -25,6 +25,7 @@ const (
 	hitSpace             // or Space, where Enter takes the whole list
 	hitMove              // only goes there
 	hitPrompt            // puts the cursor there
+	hitTab               // presses Tab
 )
 
 // hit marks a row of a list: i is its place, on says that the list's cursor
@@ -57,6 +58,29 @@ func hitIn(row string) (h rowHit, ok bool) {
 	h.i, _ = strconv.Atoi(f[2])
 	h.at, _ = strconv.Atoi(f[3])
 	return h, true
+}
+
+// hitAt is the mark that a click at column x is on. A row with several, a
+// slider's, has each mark before its text; strict leaves out a place before
+// the first.
+func hitAt(row string, x int, strict bool) (h rowHit, ok bool) {
+	at := 0
+	for {
+		loc := hitRE.FindStringIndex(row)
+		if loc == nil {
+			return h, ok
+		}
+		if at += ansi.StringWidth(row[:loc[0]]); x < at && (ok || strict) {
+			return h, ok
+		}
+		h, ok = hitIn(row[loc[0]:])
+		row = row[loc[1]:]
+	}
+}
+
+// sliding reports an open slider: its cursor goes left and right.
+func (m *model) sliding() bool {
+	return m.overlay == nil && (m.autocompact != nil || m.info != nil && m.info.effort != nil)
 }
 
 // marked is a copy of the model that draws the marks.
@@ -108,11 +132,29 @@ func (m *model) clickBelow(rows []string, msg tea.MouseMsg) tea.Cmd {
 	c := m.clicked()
 	armed := c.armed
 	c.armed = 0
-	if m.overlay != nil || msg.Y < 0 || msg.Y >= len(rows) || msg.Shift || msg.Alt || msg.Ctrl {
+	if f := m.side.file; f != nil && f.focus {
+		if f.focus = false; m.question != nil {
+			return nil // it takes the keys from now on, after its pause
+		}
+	}
+	if msg.Y < 0 || msg.Y >= len(rows) || msg.Shift || msg.Alt || msg.Ctrl {
 		return nil
 	}
 	row := rows[msg.Y]
-	h, ok := hitIn(row)
+	h, ok := hitAt(row, msg.X, m.sliding())
+	if m.sliding() && !ok && msg.Y+1 < len(rows) { // the line above the names
+		if h, ok = hitAt(rows[msg.Y+1], msg.X, true); h.kind != hitMove {
+			return nil
+		}
+	}
+	if o := m.overlay; ok && o != nil {
+		if o.renaming || o.replying {
+			return nil // Enter there is for what is typed
+		}
+		if o.input != "" && !o.searching {
+			h.kind = hitMove // Enter would start a session with it
+		}
+	}
 	switch {
 	case !ok:
 		return nil
@@ -139,6 +181,9 @@ func (m *model) clickBelow(rows []string, msg tea.MouseMsg) tea.Cmd {
 
 func (m *model) clickRow(h rowHit, armed int, msg tea.MouseMsg) tea.Cmd {
 	c, q := m.clicked(), m.question
+	if h.kind == hitTab {
+		return m.press(tea.KeyMsg{Type: tea.KeyTab})
+	}
 	approves := m.approves()
 	cmd, there := m.clickCursor(h.i)
 	if !there || h.kind == hitMove {
@@ -152,8 +197,11 @@ func (m *model) clickRow(h rowHit, armed int, msg tea.MouseMsg) tea.Cmd {
 	}
 	c.chose, c.x, c.y = time.Now(), msg.X, msg.Y
 	key := tea.KeyMsg{Type: tea.KeyEnter}
-	if h.kind == hitSpace {
+	switch {
+	case h.kind == hitSpace:
 		key = tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
+	case m.pathsListed():
+		key.Type = tea.KeyTab // Enter runs the line as it stands
 	}
 	return tea.Batch(cmd, m.press(key))
 }
@@ -173,6 +221,10 @@ func (m *model) approves() bool {
 // reports whether it is there.
 func (m *model) clickCursor(i int) (tea.Cmd, bool) {
 	var cmds []tea.Cmd
+	back, on := tea.KeyUp, tea.KeyDown
+	if m.sliding() {
+		back, on = tea.KeyLeft, tea.KeyRight
+	}
 	if s := m.permPanel; s != nil && s.form == nil && s.confirm == nil && !s.focus && s.search == "" {
 		cmds = append(cmds, m.press(tea.KeyMsg{Type: tea.KeyDown})) // into the list
 	}
@@ -181,9 +233,9 @@ func (m *model) clickCursor(i int) (tea.Cmd, bool) {
 		if at == i {
 			return tea.Batch(cmds...), true
 		}
-		key, n := tea.KeyMsg{Type: tea.KeyDown}, i-at
+		key, n := tea.KeyMsg{Type: on}, i-at
 		if n < 0 {
-			key, n = tea.KeyMsg{Type: tea.KeyUp}, -n
+			key, n = tea.KeyMsg{Type: back}, -n
 		}
 		if m.memoryPanel != nil && at*i == 0 && at >= 0 {
 			key, n = tea.KeyMsg{Type: tea.KeyTab}, 1 // to and from the switch
@@ -199,8 +251,11 @@ func (m *model) clickCursor(i int) (tea.Cmd, bool) {
 func (m *model) listCursor() int {
 	rows, _ := m.hitRows()
 	for _, row := range rows {
-		if h, ok := hitIn(row); ok && h.kind != hitPrompt && h.at == 1 {
-			return h.i
+		for loc := hitRE.FindStringIndex(row); loc != nil; loc = hitRE.FindStringIndex(row) {
+			if h, ok := hitIn(row[loc[0]:]); ok && h.kind != hitPrompt && h.at == 1 {
+				return h.i
+			}
+			row = row[loc[1]:]
 		}
 	}
 	return -1
@@ -217,9 +272,18 @@ func (m *model) press(key tea.KeyMsg) tea.Cmd {
 	return cmd
 }
 
-// wheelList moves the cursor of the list under the mouse.
+// pathsListed reports that the list above a "!" line has the arrow keys.
+func (m *model) pathsListed() bool {
+	_, open := m.openPanel()
+	return !open && !m.questionReady() && m.histSearch == nil && m.shellMode && m.shellAid.open()
+}
+
+// wheelList moves the cursor of the list under the mouse, or the text of a
+// sheet that has no list.
 func (m *model) wheelList(msg tea.MouseMsg) (tea.Cmd, bool) {
-	if _, open := m.openPanel(); !open && !m.questionReady() && !m.menuOpen && !m.mentionOpen || msg.Y < m.viewportHeight() {
+	_, open := m.openPanel()
+	open = open || m.overlay != nil
+	if !open && !m.questionReady() && !m.menuOpen && !m.mentionOpen && m.histSearch == nil && !m.pathsListed() || m.overlay == nil && msg.Y < m.viewportHeight() {
 		return nil, false
 	}
 	rows, _ := m.hitRows()
@@ -227,7 +291,10 @@ func (m *model) wheelList(msg tea.MouseMsg) (tea.Cmd, bool) {
 		return nil, false
 	}
 	if h, ok := hitIn(rows[msg.Y]); !ok || h.kind == hitPrompt {
-		return nil, false
+		return m.wheelText(msg)
+	}
+	if m.sliding() {
+		return nil, true
 	}
 	key := tea.KeyMsg{Type: tea.KeyDown}
 	if msg.Button == tea.MouseButtonWheelUp {
@@ -237,6 +304,23 @@ func (m *model) wheelList(msg tea.MouseMsg) (tea.Cmd, bool) {
 		}
 	}
 	return m.press(key), true
+}
+
+// wheelText scrolls the sheet under the mouse when it is a text: that of /btw,
+// /status and the like, and the preview of /resume.
+func (m *model) wheelText(msg tea.MouseMsg) (tea.Cmd, bool) {
+	if m.info == nil && (m.resumePanel == nil || m.resumePanel.look.preview == nil) || m.listCursor() >= 0 {
+		return nil, false
+	}
+	key := tea.KeyMsg{Type: tea.KeyDown}
+	if msg.Button == tea.MouseButtonWheelUp {
+		key.Type = tea.KeyUp
+	}
+	cmds := make([]tea.Cmd, scrollLines)
+	for i := range cmds {
+		cmds[i] = m.press(key)
+	}
+	return tea.Batch(cmds...), true
 }
 
 // promptUsable is how many cells a row of the prompt holds.

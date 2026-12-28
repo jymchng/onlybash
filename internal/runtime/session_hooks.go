@@ -99,7 +99,7 @@ func (e *EngineImpl) sessionStart(ctx context.Context, cfg *Config, st *runState
 		cfg.Skills = cfg.SkillsAgain(ctx)
 		st.tools = e.buildTools(cfg, st.ws, st.tr)
 	}
-	if first := strings.TrimSpace(out.FirstMessage); first != "" && cfg.Reply == "" && !cfg.SetupOnly && taskFlag(cfg, "await_background_agents") {
+	if first := strings.TrimSpace(out.FirstMessage); first != "" && cfg.Reply == "" && !cfg.SetupOnly && !cfg.resumesCall && taskFlag(cfg, "await_background_agents") {
 		if !cfg.NoPrompt {
 			cfg.next = &nextPrompt{text: cfg.Prompt, mentions: cfg.FileMentions, named: cfg.NamedFiles, images: cfg.Images}
 		}
