@@ -4,6 +4,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 
@@ -162,7 +163,7 @@ func (s *Settings) EnvOverShell() (list []EnvOverShell) {
 			list = append(list, d)
 		}
 	}
-	slices.SortFunc(list, func(a, b EnvOverShell) int { return strings.Compare(a.Name, b.Name) })
+	sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
 	return list
 }
 
