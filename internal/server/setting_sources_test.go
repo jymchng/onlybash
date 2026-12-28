@@ -74,7 +74,7 @@ func TestSettingSourcesSkills(t *testing.T) {
 		check("the lists", names)
 
 		md := map[string]string{ProjectDirKey: h.project, "setting_sources": sources}
-		found, _, _ := h.srv.ext.forRun(context.Background(), h.project, md)
+		found, _, _, _ := h.srv.ext.forRun(context.Background(), h.project, md)
 		names = nil
 		for _, sk := range found {
 			names = append(names, sk.Name)
