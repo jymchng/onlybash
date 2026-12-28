@@ -234,7 +234,7 @@ func (m *model) typeInTheme(e *themeEditor, msg tea.KeyMsg) {
 	}
 }
 
-const colourForms = "Write #rrggbb, #rgb, rgb(r,g,b), ansi256(n) or ansi:name"
+const colourForms = "Write #rrggbb, rgb(r,g,b), ansi256(n) or ansi:name"
 
 // closeThemeEditor goes back to the list, on the theme that was edited.
 func (m *model) closeThemeEditor() {
@@ -257,9 +257,11 @@ func (m *model) renderThemeEditor(width int) string {
 	line := cutLines(&b, "  ", max(10, width-4))
 	end := func(keys string) string {
 		if e.problem != "" {
-			line("\n  " + st.red.Render(e.problem))
+			b.WriteString("\n")
+			line("  " + st.red.Render(e.problem))
 		}
-		line("\n  " + st.dim.Render(keys))
+		b.WriteString("\n")
+		line("  " + st.dim.Render(keys))
 		return b.String()
 	}
 	switch {
@@ -306,7 +308,9 @@ func (m *model) renderThemeEditor(width int) string {
 	}
 	switch {
 	case e.typing:
-		return end(colourForms + " · enter to keep · esc to leave it")
+		b.WriteString("\n")
+		line("  " + st.dim.Render(colourForms))
+		return end("enter to keep · esc to leave it")
 	case e.sel == 0:
 		return end("←/→ to choose · ↑/↓ to move · esc to go back")
 	}
