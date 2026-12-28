@@ -85,8 +85,11 @@ func planCommands(cfg *Config) bool {
 	if !isSubagent(cfg) {
 		return basePermissionMode(cfg) == core.PermPlan
 	}
-	m, _ := cfg.Modes.Get(planConversation(cfg))
-	return m == core.PermPlan
+	if m, ok := cfg.Modes.Get(planConversation(cfg)); ok && m != "" {
+		return m == core.PermPlan
+	}
+	// The mode the conversation was started in is nowhere but in its tasks.
+	return cfg.ConversationPlans != nil && cfg.ConversationPlans()
 }
 
 // allowsNarrowly reports whether an allow rule names the command, not just a

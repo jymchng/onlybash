@@ -87,6 +87,13 @@ func TestPlanModeAsksWithoutTheJudge(t *testing.T) {
 			c.Task.ParentTaskID, c.Judge.Conversation = "tsk_p", "ses_p"
 			_ = c.Modes.Set("ses_p", core.PermPlan)
 		}, "No", cmd, true, 1, 0},
+		"a subagent of a conversation started in plan mode": {func(c *runtime.Config) {
+			c.Task.ParentTaskID, c.Judge.Conversation, c.ConversationPlans = "tsk_p", "ses_p", func() bool { return true }
+		}, "No", cmd, true, 1, 0},
+		"a subagent of one that left plan mode": {func(c *runtime.Config) {
+			c.Task.ParentTaskID, c.Judge.Conversation, c.ConversationPlans = "tsk_p", "ses_p", func() bool { return true }
+			_ = c.Modes.Set("ses_p", core.PermAuto)
+		}, "Yes", cmd, false, 0, 0},
 		"a subagent, nobody is planning": {func(c *runtime.Config) {
 			c.Task.ParentTaskID, c.Judge.Conversation = "tsk_p", "ses_p"
 			_ = c.Modes.Set("ses_p", core.PermAuto)

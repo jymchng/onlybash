@@ -724,6 +724,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
 		OnlyReads:         task.Metadata[onlyReadsKey] == "true",
+		ConversationPlans: e.conversationPlans(ctx, task, conversation),
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
 		NetworkOff:        !network && config.SandboxNetworkOff(taskFlag(task)),
