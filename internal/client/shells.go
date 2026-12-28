@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/jymchng/onlybash/internal/core"
 	"net/url"
 	"strconv"
@@ -24,6 +25,7 @@ type Shell struct {
 	ExitCode    *int       `json:"exit_code,omitempty"`
 	StartedAt   time.Time  `json:"started_at"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
+	ElapsedMS   *int64     `json:"elapsed_ms,omitempty"` // Ran reads it
 	Notified    bool       `json:"notified"`
 	WakeHeld    bool       `json:"wake_held,omitempty"` // told with the next prompt only (PRD-065)
 	Output      string     `json:"output,omitempty"`
@@ -44,6 +46,8 @@ type Shell struct {
 	Monitor string `json:"monitor,omitempty"`
 	// Workflow is set for the run of a workflow script (PRD-081).
 	Workflow *WorkflowRun `json:"workflow,omitempty"`
+
+	read time.Time
 }
 
 // WorkflowRun is what a workflow script's run did so far. GetShell alone has
@@ -89,11 +93,14 @@ type WorkflowAgent struct {
 	Tokens    int64      `json:"tokens,omitempty"`
 	StartedAt *time.Time `json:"started_at,omitempty"`
 	EndedAt   *time.Time `json:"ended_at,omitempty"`
+	ElapsedMS *int64     `json:"elapsed_ms,omitempty"`
 	Prompt    string     `json:"prompt,omitempty"`
 	Result    string     `json:"result,omitempty"`
 	// Saved: its answer is from the run before. Tries: how often it began.
 	Saved bool `json:"saved,omitempty"`
 	Tries int  `json:"tries,omitempty"`
+
+	read time.Time
 }
 
 // Title is the description, else the command.
@@ -102,6 +109,45 @@ func (s Shell) Title() string {
 		return s.Description
 	}
 	return s.Command
+}
+
+// UnmarshalJSON notes when the answer was read, for Ran.
+func (s *Shell) UnmarshalJSON(b []byte) error {
+	type plain Shell
+	s.read = time.Now()
+	return json.Unmarshal(b, (*plain)(s))
+}
+
+func (a *WorkflowAgent) UnmarshalJSON(b []byte) error {
+	type plain WorkflowAgent
+	a.read = time.Now()
+	return json.Unmarshal(b, (*plain)(a))
+}
+
+// Ran is how long the shell ran, or runs so far. It is right when the
+// computer's clock was set in between, or the shell is on a host with another
+// time; a daemon of an older version says only the times.
+func (s *Shell) Ran(now time.Time) time.Duration {
+	return ran(now, &s.StartedAt, s.EndedAt, s.ElapsedMS, s.read)
+}
+
+// Ran is as a shell's.
+func (a *WorkflowAgent) Ran(now time.Time) time.Duration {
+	return ran(now, a.StartedAt, a.EndedAt, a.ElapsedMS, a.read)
+}
+
+func ran(now time.Time, started, ended *time.Time, elapsed *int64, read time.Time) time.Duration {
+	switch {
+	case elapsed != nil && ended != nil:
+		return time.Duration(*elapsed) * time.Millisecond
+	case elapsed != nil && !read.IsZero():
+		return time.Duration(*elapsed)*time.Millisecond + max(0, now.Sub(read))
+	case started == nil || started.IsZero():
+		return 0
+	case ended != nil:
+		now = *ended
+	}
+	return max(0, now.Sub(*started))
 }
 
 // ListShells returns a session's shells, oldest first.
