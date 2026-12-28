@@ -281,10 +281,17 @@ func (m *Memory) Close() error {
 		m.mu.Lock()
 		m.saved = "" // save even what the fingerprint cannot see
 		m.mu.Unlock()
-		m.save.Lock()
-		m.journal.base = "" // one file, which older versions read too
-		m.save.Unlock()
 		err = m.Save() // keep the sessions for the next daemon
+		m.save.Lock()
+		again := m.journal.base != ""
+		m.journal.base, m.journal.closing = "", true
+		m.save.Unlock()
+		if err == nil && again { // one file, which older versions read too
+			m.mu.Lock()
+			m.saved = ""
+			m.mu.Unlock()
+			err = m.Save()
+		}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()

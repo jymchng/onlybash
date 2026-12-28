@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"os"
 	"os/exec"
@@ -289,6 +290,34 @@ func (m Manager) tryStartLock() (func(), bool) {
 	_, _ = fmt.Fprintf(f, "%d\n", os.Getpid())
 	_ = f.Close()
 	return func() { _ = disk.Remove(p) }, true
+}
+
+// WhileStopped calls f when no daemon runs, and keeps one from starting
+// meanwhile. With one running it does nothing.
+func (m Manager) WhileStopped(ctx context.Context, f func() error) error {
+	if _, err := os.Stat(m.dir()); errors.Is(err, fs.ErrNotExist) {
+		return nil // there never was one
+	}
+	for deadline := time.Now().Add(20 * time.Second); ; {
+		if release, ok := m.tryStartLock(); ok {
+			defer release()
+			if m.Status(ctx).Lock != nil {
+				return nil
+			}
+			return f()
+		}
+		if m.Status(ctx).Running {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return errs.Errorf("a daemon is starting and does not get ready (%s)", m.startLockPath())
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(150 * time.Millisecond):
+		}
+	}
 }
 
 func holderDied(path string) bool {

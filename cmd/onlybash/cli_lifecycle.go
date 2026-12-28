@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -15,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/tui"
 	"github.com/jymchng/onlybash/internal/update"
 )
@@ -250,6 +252,9 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "Downloading %s…\n", update.ArchiveName(rel.Tag))
+	if err := foldState(ctx, daemonManager(), stdout); err != nil {
+		return fail(stderr, errs.Errorf("nothing was installed: %w", err))
+	}
 	if err := update.Install(ctx, rel, exe); err != nil {
 		return fail(stderr, err)
 	}
@@ -261,6 +266,26 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 		switchDaemon(m, st, rel.Tag, stdout, stderr)
 	}
 	return exitOK
+}
+
+// foldState puts what a daemon that was killed left in the journal of its state
+// file into the file, which another version may not read otherwise. A daemon
+// that runs does so itself when it ends.
+func foldState(ctx context.Context, m daemon.Manager, stdout io.Writer) error {
+	state := filepath.Join(m.Home, "daemon", "state.json")
+	if !store.HasJournal(state) {
+		return nil
+	}
+	return m.WhileStopped(ctx, func() error {
+		folded, kept, err := store.FoldJournal(state)
+		if folded {
+			fmt.Fprintln(stdout, "Saved the last changes of a daemon that did not end by itself.")
+		}
+		if kept != "" {
+			fmt.Fprintf(stdout, "A journal that belonged to another list of conversations is kept as %s.\n", kept)
+		}
+		return err
+	})
 }
 
 // switchDaemon makes the running daemon give way to m.Exe, just installed.

@@ -47,6 +47,7 @@ type encoded struct {
 type memorySnapshot struct {
 	Version     int                `json:"version"`
 	SavedAt     time.Time          `json:"saved_at"`
+	Folded      *time.Time         `json:"folded,omitempty"` // state_journal.go
 	Agents      []*core.Agent      `json:"agents"`
 	Sessions    []*core.Session    `json:"sessions"`
 	Tasks       []*core.Task       `json:"tasks"`
@@ -98,13 +99,18 @@ func openMemoryFile(path string) (*Memory, error) {
 	m := NewMemory()
 	m.path = path
 	m.saved = m.fingerprintLocked() // nothing to save until something changes
-	snap, err := readSnapshot(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return m, nil
-	}
-	if err != nil {
+	snap, found, err := readSnapshot(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
+	if m.journal.kept, err = found.settle(path); err != nil {
+		return nil, err
+	}
+	m.journal.left = found.left()
+	if snap == nil {
+		return m, nil
+	}
+	m.journal.stamped = snap.SavedAt
 	m.restore(snap)
 	return m, nil
 }
@@ -113,32 +119,41 @@ func openMemoryFile(path string) (*Memory, error) {
 // version can read.
 var ErrDamaged = errors.New("damaged")
 
-func readSnapshot(path string) (*memorySnapshot, error) {
+// readSnapshot changes nothing. It also says what the journal beside the file is.
+func readSnapshot(path string) (*memorySnapshot, foundJournal, error) {
+	found, journalErr := readJournal(journalPath(path))
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, fs.ErrNotExist) && journalErr != nil {
+			err = journalProblem(path, journalErr)
+		}
+		return nil, found, err
 	}
 	var snap memorySnapshot
 	err = json.Unmarshal(data, &snap)
-	if snap.Version > snapshotVersion { // also when its records do not decode
-		return nil, errs.Errorf("%s was written by a newer onlybash (format %d, this one reads %d); nothing was changed: install that version again, or a newer one", path, snap.Version, snapshotVersion)
+	if snap.Version > journaledVersion { // also when its records do not decode
+		return nil, found, newerFormat(path, snap.Version, journaledVersion)
 	}
-	if err != nil || snap.Version != snapshotVersion {
+	if err != nil || snap.Version != snapshotVersion && snap.Version != journaledVersion {
 		if err == nil {
 			err = errs.Errorf("format %d", snap.Version)
 		}
-		return nil, errs.Errorf("the list of conversations, %s, is %w (%v); nothing was changed. To go on without it run `onlybash daemon new-state`: it keeps this file under another name and starts with an empty list", path, ErrDamaged, err)
+		return nil, found, errs.Errorf("the list of conversations, %s, is %w (%v); nothing was changed. To go on without it run `onlybash daemon new-state`: it keeps this file under another name and starts with an empty list", path, ErrDamaged, err)
 	}
-	if err := snap.replayJournal(journalPath(path)); err != nil {
-		return nil, errs.Errorf("the list of conversations, %s, is %w (%v); nothing was changed. To go on without it run `onlybash daemon new-state`: it keeps the files under other names and starts with an empty list", path, ErrDamaged, err)
+	if journalErr != nil {
+		return nil, found, journalProblem(path, journalErr)
 	}
-	return &snap, nil
+	found.compare(&snap)
+	if found.kind == journalGoesOn {
+		snap.replay(found.lines)
+	}
+	return &snap, found, nil
 }
 
 // SetDamagedAside renames a damaged state file, so that the next daemon starts
 // with an empty one, and returns its new name. Any other file stays.
 func SetDamagedAside(path string) (string, error) {
-	_, err := readSnapshot(path)
+	_, _, err := readSnapshot(path)
 	switch {
 	case err == nil:
 		return "", errs.Errorf("%s is not damaged; nothing was changed", path)
@@ -148,7 +163,7 @@ func SetDamagedAside(path string) (string, error) {
 		return "", err
 	}
 	aside := path + ".bad-" + time.Now().UTC().Format("20060102T150405")
-	if err := disk.Rename(path, aside); err != nil {
+	if err := disk.Rename(path, aside); err != nil && !errors.Is(err, fs.ErrNotExist) { // only the journal may be left
 		return aside, err
 	}
 	return aside, journalAside(path, aside)
@@ -481,11 +496,14 @@ func (m *Memory) saveState() error {
 	}
 	buf := bytes.NewBuffer(m.encBuf[:0])
 	buf.WriteString(`{"version":1,"saved_at":`)
-	savedAt, err := json.Marshal(time.Now().UTC())
+	savedAt, err := m.journal.stamp()
 	if err != nil {
 		return err
 	}
 	buf.Write(savedAt)
+	if m.journal.left != "" {
+		buf.WriteString(`,"folded":` + m.journal.left)
+	}
 	writeArray := func(name string, raws []json.RawMessage) {
 		if journal {
 			return
@@ -602,10 +620,14 @@ func (m *Memory) saveState() error {
 	} else {
 		clear(cache) // lets go of the records replaced or deleted since
 		m.encodeSpare = cache
-		if err := writeFileAtomic(m.path, data); err != nil {
+		begins := m.logs != nil && len(data) >= journalFrom && !m.journal.closing
+		if _, err := writeWhole(m.path, data, begins); err != nil {
 			return err
 		}
-		if m.startJournal(savedAt, len(data), eventSeq, schedules) {
+		if _, err := os.Lstat(journalPath(m.path)); errors.Is(err, fs.ErrNotExist) {
+			m.journal.left = ""
+		}
+		if begins && m.startJournal(savedAt, len(data), eventSeq, schedules) {
 			m.encodeSpare, m.encBuf = nil, nil
 			for key, e := range m.encodeCache {
 				m.encodeCache[key] = encoded{rec: e.rec}
@@ -653,7 +675,8 @@ func (m *Memory) StartAutosave(ctx context.Context, interval time.Duration, repo
 	}()
 }
 
-func writeFileAtomic(path string, data []byte) error {
+// writeFileAtomic replaces a file. sync has its content on the disk before.
+func writeFileAtomic(path string, data []byte, sync bool) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -669,6 +692,12 @@ func writeFileAtomic(path string, data []byte) error {
 	if err := tmp.Chmod(0o600); err != nil {
 		tmp.Close()
 		return err
+	}
+	if sync {
+		if err := tmp.Sync(); err != nil {
+			tmp.Close()
+			return err
+		}
 	}
 	if err := tmp.Close(); err != nil {
 		return err
