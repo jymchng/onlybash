@@ -185,7 +185,7 @@ func toolEvent(event string) bool {
 // blockingEvent reports whether onFailure applies to the event.
 func blockingEvent(event string) bool {
 	switch event {
-	case PreToolUse, PermissionRequest, UserPromptSubmit, PreCompact, UserPromptExpansion, PreModelSwitch, PostToolBatch, TaskCreated, TaskCompleted, PreSkillShellCommand, Elicitation, ElicitationResult:
+	case PreToolUse, PermissionRequest, UserPromptSubmit, PreCompact, UserPromptExpansion, PreModelSwitch, PostToolBatch, TaskCreated, PreSkillShellCommand, Elicitation, ElicitationResult:
 		return true
 	}
 	return false

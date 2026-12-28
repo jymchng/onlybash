@@ -317,6 +317,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 		}
 		token = NewTokenSource(cctx, m.home(), e.Name, oauthCfg, cfg.URL)
 	}
+	cfg.Env = projectEnv(cfg.Env, dir)
 	client, err := ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)
 	for wait := firstWait; wait <= 4*firstWait && passing(err) && pause(cctx, wait); wait *= 2 {
 		client, err = ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)

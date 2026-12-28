@@ -235,7 +235,9 @@ price.
 `prompt_too_long`, `api_error`, `hook_stopped`, `turn_setup_failed`,
 `aborted_tools` or `aborted_streaming` (stopped while a tool ran, or not), and
 `null` when it is not known. `subtype` is `success`, `error_max_turns`,
-`error_max_budget_usd` or `error_during_execution`.
+`error_max_budget_usd` or `error_during_execution`. When the provider broke off
+in the middle of the last answer each time, `partial_output` has the longest part
+that came; the text format prints it before the error, which goes to stderr.
 
 `contextWindow` in `modelUsage` is there when the provider's list of models, or
 Claude's own, says how large it is.

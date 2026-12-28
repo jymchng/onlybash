@@ -23,7 +23,7 @@ func commented(t *testing.T, subagent bool, option int, comment string) (tr *tes
 	tr.cfg.Modes = runtime.NewModes()
 	ask := func(_ context.Context, qs []core.Question) (map[string]string, error) {
 		asked = qs[0]
-		return map[string]string{asked.Question: asked.Options[option].Label, core.CommentAnswer: comment}, nil
+		return map[string]string{asked.Question: asked.Options[(option+len(asked.Options))%len(asked.Options)].Label, core.CommentAnswer: comment}, nil
 	}
 	if tr.cfg.Ask = ask; subagent {
 		tr.cfg.Ask, tr.cfg.PermissionAsk = nil, ask
@@ -38,7 +38,7 @@ func commented(t *testing.T, subagent bool, option int, comment string) (tr *tes
 func TestCommentWithAnAnswer(t *testing.T) {
 	for _, subagent := range []bool{false, true} {
 		tr, out, asked := commented(t, subagent, 0, "use tabs next time")
-		if !asked.Options[0].Comment || asked.Options[1].Comment || !asked.Options[2].Comment {
+		if !asked.Options[0].Comment || asked.Options[1].Comment || !asked.Options[len(asked.Options)-1].Comment {
 			t.Fatalf("which rows take a comment: %+v", asked.Options)
 		}
 		if out.Output != "went on" || !exists(tr, "b.txt") {
@@ -48,7 +48,7 @@ func TestCommentWithAnAnswer(t *testing.T) {
 			t.Fatalf("yes: the model got %s", got)
 		}
 
-		tr, out, _ = commented(t, subagent, 2, "write c.txt instead")
+		tr, out, _ = commented(t, subagent, -1, "write c.txt instead")
 		if exists(tr, "b.txt") || out.Output != "went on" {
 			t.Fatalf("no with a reason: ran %v, ended with %q", exists(tr, "b.txt"), out.Output)
 		}
@@ -56,7 +56,7 @@ func TestCommentWithAnAnswer(t *testing.T) {
 			t.Fatalf("no: the model got %s", got)
 		}
 
-		tr, _, _ = commented(t, subagent, 2, " ")
+		tr, _, _ = commented(t, subagent, -1, " ")
 		if n := len(tr.script.requests); n != 1 || exists(tr, "b.txt") {
 			t.Fatalf("no without a word: %d model calls", n)
 		}

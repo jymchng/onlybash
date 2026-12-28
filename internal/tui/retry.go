@@ -2,7 +2,7 @@ package tui
 
 // Model retries (PRD-045): while a refused model request waits to be sent
 // again, the working line's tip is replaced by what is happening, counting
-// down with the animation tick: "Rate limited · retrying in 8s (3/10)".
+// down with the animation tick: "Rate limited · retrying in 8s · attempt 3/10".
 
 import (
 	"fmt"
@@ -21,6 +21,7 @@ type retryWait struct {
 	max     int
 	status  int
 	reason  string
+	host    string // the server that refused
 }
 
 // readRetry records a model.retry event.
@@ -29,12 +30,14 @@ func (m *model) readRetry(ev *core.Event, now time.Time) { m.retry = newRetryWai
 func newRetryWait(ev *core.Event, now time.Time) *retryWait {
 	num := func(k string) int { v, _ := ev.Data[k].(float64); return int(v) }
 	reason, _ := ev.Data["reason"].(string)
+	host, _ := ev.Data["host"].(string)
 	return &retryWait{
 		until:   now.Add(time.Duration(num("delay_ms")) * time.Millisecond),
 		attempt: num("attempt"),
 		max:     num("max_attempts"),
 		status:  num("status"),
 		reason:  reason,
+		host:    host,
 	}
 }
 
@@ -49,8 +52,15 @@ func (m *model) retryLine(now time.Time) string {
 }
 
 // limitHint is the line on how to end the wait for a rate limit, which no
-// fallback model does.
+// fallback model does, or on whom to ask about an overloaded server.
 func (m *model) limitHint(dim style) string {
+	if m.retry != nil && m.retry.host != "" && m.retry.overloaded() {
+		ask := "ask whoever runs it"
+		if m.retry.host == "api.anthropic.com" {
+			ask = "see status.claude.com"
+		}
+		return "     " + dim.Render(fitWidth("Overloaded: "+plainLine(m.retry.host)+" · "+ask, max(10, m.width-6))) + "\n"
+	}
 	if m.retry == nil || m.retry.status != 429 {
 		return ""
 	}
@@ -65,12 +75,16 @@ func printLimit(w io.Writer, ev *core.Event) {
 	}
 }
 
+func (r *retryWait) overloaded() bool {
+	return r.status == 529 || r.status != 429 && strings.Contains(strings.ToLower(r.reason), "overloaded")
+}
+
 func (r *retryWait) line(now time.Time) string {
 	what, why := "Model request failed", ""
 	switch {
 	case r.status == 429:
 		what = "Rate limited"
-	case r.status == 529 || strings.Contains(strings.ToLower(r.reason), "overloaded"):
+	case r.overloaded():
 		what = "Provider overloaded"
 	case r.status >= 500:
 		what = fmt.Sprintf("Provider error %d", r.status)
@@ -89,5 +103,5 @@ func (r *retryWait) line(now time.Time) string {
 			when = "retrying in 1s"
 		}
 	}
-	return fmt.Sprintf("%s · %s (%d/%d)%s", what, when, r.attempt+1, r.max, why)
+	return fmt.Sprintf("%s · %s · attempt %d/%d%s", what, when, r.attempt+1, r.max, why)
 }

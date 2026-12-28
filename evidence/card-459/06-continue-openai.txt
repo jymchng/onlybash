@@ -1,0 +1,32 @@
+
+● The command said:
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 2s · 0 tokens
+
+❯ cut always please
+
+● The first paragraph is whole. It has two sentences.
+
+  The second par
+
+✗ The provider's answer broke off: connection reset by peer (5 tries). Check the network, or pick
+  another model with /model. The answer above may be incomplete: send “continue” to go on.
+
+❯ continue
+
+Thought for 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Brewed for 0s · 0 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
