@@ -1,0 +1,30 @@
+  panic: runtime error: index out of range
+  main.go:14
+  exit status 2
+
+
+Thought for 0s
+
+● Hello from the stand-in. You said: : runtime error: index out of range
+  main.go:14
+  exit status 2
+
+✻ Noodled for 0s · 120 tokens
+Search prompts · this project
+Search: ▏
+  [Pasted text #1 +5 lines] · just now
+  write a release note for the gateway · just now
+❯ fix the login button on phones · just now
+  3 of 3
+  fix the login button on phones
+
+
+
+
+
+↑/↓ select · enter put in the prompt · ctrl+s all projects · esc cancel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ a draft that stays
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

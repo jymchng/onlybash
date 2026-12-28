@@ -221,3 +221,30 @@ func TestOverflow(t *testing.T) {
 		}
 	}
 }
+
+// A silent provider is not the end of the run's own time, and the advice is
+// said once however many models were silent.
+func TestFallbackAdviceIsSaidOnce(t *testing.T) {
+	t.Parallel()
+	run, _ := resilient(t, "medium", func(int, model.Request) (*model.Response, error) {
+		return nil, &model.Problem{What: "The provider sent nothing for 5m", Do: "Check the network."}
+	})
+	_, err := run.engine.Run(context.Background(), run.cfg)
+	if err == nil || strings.Count(err.Error(), "Check the network") != 1 {
+		t.Fatal(err)
+	}
+}
+
+// Each model is told whether another one can take over (card #464).
+func TestFallbackLeftIsSaid(t *testing.T) {
+	t.Parallel()
+	var got []string
+	run, _ := resilient(t, "big medium big small", func(_ int, req model.Request) (*model.Response, error) {
+		got = append(got, fmt.Sprintf("%s %v", req.Model, req.HasFallback))
+		return nil, down
+	})
+	_, _ = run.engine.Run(context.Background(), run.cfg)
+	if s := strings.Join(got, ", "); !strings.HasPrefix(s, "big true, medium true, ") || !strings.HasSuffix(s, "small false") {
+		t.Fatal(s)
+	}
+}

@@ -242,7 +242,7 @@ func (m *model) promptRows(edited []string, cursorRow int, glyph string, limit i
 		top--
 		line := m.pasteHead[top]
 		at -= utf8.RuneCountInString(line) + 1
-		above := wrap(line, at)
+		above := m.promptHits(wrap(line, at), top, line)
 		if top == 0 {
 			above[0] = glyph + above[0]
 		}
@@ -250,11 +250,11 @@ func (m *model) promptRows(edited []string, cursorRow int, glyph string, limit i
 		cursorRow += len(above)
 	}
 	off += utf8.RuneCountInString(m.input.Value()) + 1
-	for _, line := range m.pasteTail {
+	for i, line := range m.pasteTail {
 		if len(rows) >= cursorRow+limit {
 			break
 		}
-		rows = append(rows, wrap(line, off)...)
+		rows = append(rows, m.promptHits(wrap(line, off), len(m.pasteHead)+1+i, line)...)
 		off += utf8.RuneCountInString(line) + 1
 	}
 	shown := windowRows(rows, cursorRow, limit)

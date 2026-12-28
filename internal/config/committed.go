@@ -219,7 +219,8 @@ func (s *Settings) narrowed() *Settings {
 		CompactMethod: s.CompactMethod, CompactKeepTokens: s.CompactKeepTokens, PreferredNotifChannel: s.PreferredNotifChannel,
 		PrefersReducedMotion: s.PrefersReducedMotion, RespectGitignore: s.RespectGitignore, CopyFullResponse: s.CopyFullResponse, CopyOnSelect: s.CopyOnSelect, BashOutputMaxChars: s.BashOutputMaxChars,
 		SpinnerVerbs: s.SpinnerVerbs, SpinnerTipsEnabled: s.SpinnerTipsEnabled, ShowTurnDuration: s.ShowTurnDuration, TimeFormat: s.TimeFormat, TimeZone: s.TimeZone,
-		TerminalProgressBarEnabled: s.TerminalProgressBarEnabled, TerminalTitleFromRename: s.TerminalTitleFromRename, EmojiCompletionEnabled: s.EmojiCompletionEnabled, SyntaxHighlightingDisabled: s.SyntaxHighlightingDisabled,
+		TerminalProgressBarEnabled: s.TerminalProgressBarEnabled, TerminalTitleFromRename: s.TerminalTitleFromRename, EmojiCompletionEnabled: s.EmojiCompletionEnabled, ShowClearContextOnPlanAccept: s.ShowClearContextOnPlanAccept, SyntaxHighlightingDisabled: s.SyntaxHighlightingDisabled,
+		ViewMode: s.ViewMode, Verbose: s.Verbose, AutoScrollEnabled: s.AutoScrollEnabled, MaxProseWidth: s.MaxProseWidth,
 		EffortLevel: s.EffortLevel, ModelSettings: s.ModelSettings,
 		// Compared with the person's by narrowTo.
 		Mode: s.Mode, SkillOverrides: s.SkillOverrides,
@@ -230,6 +231,8 @@ func (s *Settings) narrowed() *Settings {
 		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), LocalModelDetection: off(s.LocalModelDetection), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
 		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers, DisabledMcpServers: s.DisabledMcpServers,
 		PromptSuggestionEnabled: off(s.PromptSuggestionEnabled), AwaySummaryEnabled: off(s.AwaySummaryEnabled), AutoContinueAtUsageLimit: off(s.AutoContinueAtUsageLimit),
+		// A "!" command that is answered costs a turn.
+		RespondToBashCommands:      off(s.RespondToBashCommands),
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		DisableWorkflows:           on(s.DisableWorkflows),
 		// What a repository may not do is spend more (PRD-081).

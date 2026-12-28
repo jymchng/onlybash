@@ -177,7 +177,7 @@ func (r *Shells) TeammateIdle(lead, name, answer string, err error) {
 		state = core.Notice{Text: fmt.Sprintf("Teammate %q failed", name), State: "failed"}
 		text = state.Text + ": " + err.Error()
 	default:
-		capped, _ := truncateOutput(answer, maxDelegationBytes, "answer")
+		capped, _ := agentReport(answer)
 		text += capped
 	}
 	r.agentEnded(lead, text+fmt.Sprintf("\n\nIt keeps its context: send_message to=%q gives it more work.", name), state)

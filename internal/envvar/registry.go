@@ -1,6 +1,7 @@
 package envvar
 
 import (
+	"slices"
 	"sort"
 	"strings"
 )
@@ -53,6 +54,25 @@ const (
 	DisableTerminalTitle   = "ONLYBASH_DISABLE_TERMINAL_TITLE"
 	DisableTerminalTitleCC = "CLAUDE_CODE_DISABLE_TERMINAL_TITLE"
 )
+
+// EnableTelemetry turns the export of usage metrics on.
+const EnableTelemetry = "ONLYBASH_ENABLE_TELEMETRY"
+
+// Telemetry reports whether name is a variable of the OpenTelemetry export. A
+// project's settings cannot set one, and programs that OnlyBash starts do not
+// get them: the headers hold a key.
+func Telemetry(name string) bool {
+	up := strings.ToUpper(name)
+	return strings.HasPrefix(up, "OTEL_") || strings.HasPrefix(up, "ONLYBASH_OTEL_") || up == EnableTelemetry
+}
+
+// WithoutTelemetry is environ without those variables.
+func WithoutTelemetry(environ []string) []string {
+	return slices.DeleteFunc(environ, func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		return Telemetry(name)
+	})
+}
 
 // TitleModel is the model that makes titles of conversations, or "none". A
 // project's settings cannot set it.
@@ -110,7 +130,7 @@ var Vars = []Var{
 	{"ANTHROPIC_CUSTOM_HEADERS", "ANTHROPIC_CUSTOM_HEADERS", "extra headers for the anthropic provider, one \"Name: value\" per line"},
 	{"ANTHROPIC_BETAS", "ANTHROPIC_BETAS", "anthropic-beta header value for the anthropic provider"},
 	{"ANTHROPIC_MODEL", "ANTHROPIC_MODEL", "model for the anthropic provider (the default model when it is active)"},
-	{"ANTHROPIC_DEFAULT_MODEL", "ANTHROPIC_DEFAULT_MODEL", "same as ANTHROPIC_MODEL, which wins"},
+	{"ANTHROPIC_DEFAULT_MODEL", "ANTHROPIC_DEFAULT_MODEL", "the model when no setting, no `/model` you saved and no `ANTHROPIC_MODEL` chooses one"},
 	{"ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "anthropic provider: the model that \"haiku\" means in an agent or skill file"},
 	{"ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "anthropic provider: the model that \"sonnet\" means in an agent or skill file"},
 	{"ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "anthropic provider: the model that \"opus\" means in an agent or skill file"},
@@ -210,8 +230,36 @@ var Vars = []Var{
 	{"DEBUG", "DEBUG", "debug logging (when ONLYBASH_LOG_LEVEL is unset)"},
 	{"DISABLE_AUTOUPDATER", "DISABLE_AUTOUPDATER", "no automatic updates (OnlyBash never updates by itself; accepted)"},
 	{"DISABLE_UPDATES", "DISABLE_UPDATES", "onlybash update refuses to install (--check still works)"},
-	{"DISABLE_TELEMETRY", "DISABLE_TELEMETRY", "no telemetry (OnlyBash sends none; accepted)"},
+	{"DISABLE_TELEMETRY", "DISABLE_TELEMETRY", "accepted: OnlyBash sends its makers nothing. It does not stop an [export to your own collector](monitoring.md), as in Claude Code"},
 	{"DO_NOT_TRACK", "DO_NOT_TRACK", "same as DISABLE_TELEMETRY"},
+	{EnableTelemetry, "CLAUDE_CODE_ENABLE_TELEMETRY", "`1` turns on the [export of usage metrics and events](monitoring.md) to a collector of your own (OpenTelemetry); without it none of the `OTEL_*` variables does anything"},
+	{"OTEL_METRICS_EXPORTER", "OTEL_METRICS_EXPORTER", "`otlp` sends metrics, `none` or unset does not; `prometheus` and `console` do not exist here"},
+	{"OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_ENDPOINT", "the collector's address for OTLP over HTTP; `/v1/metrics` and `/v1/logs` are added (default `http://localhost:4318`)"},
+	{"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "the whole address for metrics; nothing is added"},
+	{"OTEL_EXPORTER_OTLP_PROTOCOL", "OTEL_EXPORTER_OTLP_PROTOCOL", "`http/protobuf` (default) or `http/json`; with `grpc` nothing is sent"},
+	{"OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "OTEL_EXPORTER_OTLP_METRICS_PROTOCOL", "the same for metrics only"},
+	{"OTEL_EXPORTER_OTLP_HEADERS", "OTEL_EXPORTER_OTLP_HEADERS", "headers for the collector, `name=value,name=value`, such as `Authorization=Bearer KEY`; never shown and not given to commands, hooks and MCP servers"},
+	{"OTEL_EXPORTER_OTLP_METRICS_HEADERS", "OTEL_EXPORTER_OTLP_METRICS_HEADERS", "more headers, for metrics only"},
+	{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_EXPORTER_OTLP_TIMEOUT", "how long one export may take, in ms (default 10000); `OTEL_EXPORTER_OTLP_METRICS_TIMEOUT` for metrics only"},
+	{"OTEL_EXPORTER_OTLP_COMPRESSION", "OTEL_EXPORTER_OTLP_COMPRESSION", "`gzip` compresses what is sent (default `none`); `OTEL_EXPORTER_OTLP_METRICS_COMPRESSION` for metrics only"},
+	{"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE", "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE", "`delta` (default) sends what is new since the last export, `cumulative` totals since the daemon started"},
+	{"OTEL_METRIC_EXPORT_INTERVAL", "OTEL_METRIC_EXPORT_INTERVAL", "ms between two exports of metrics (default 60000)"},
+	{"ONLYBASH_OTEL_SHUTDOWN_TIMEOUT_MS", "CLAUDE_CODE_OTEL_SHUTDOWN_TIMEOUT_MS", "how long the end of the daemon may wait for the last export, in ms (default 2000)"},
+	{"OTEL_SERVICE_NAME", "OTEL_SERVICE_NAME", "`service.name` of what is sent (default `onlybash`)"},
+	{"OTEL_RESOURCE_ATTRIBUTES", "OTEL_RESOURCE_ATTRIBUTES", "attributes of your own, `team=core,cost_center=eng-1`"},
+	{"OTEL_LOG_TOOL_DETAILS", "OTEL_LOG_TOOL_DETAILS", "`1` sends commands, tool arguments, errors and the names of your MCP servers, their tools and your own subagents in the export"},
+	{"OTEL_LOGS_EXPORTER", "OTEL_LOGS_EXPORTER", "`otlp` sends events, `none` or unset does not"},
+	{"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "the whole address for events; nothing is added"},
+	{"OTEL_EXPORTER_OTLP_LOGS_PROTOCOL", "OTEL_EXPORTER_OTLP_LOGS_PROTOCOL", "`OTEL_EXPORTER_OTLP_PROTOCOL` for events only"},
+	{"OTEL_EXPORTER_OTLP_LOGS_HEADERS", "OTEL_EXPORTER_OTLP_LOGS_HEADERS", "more headers, for events only"},
+	{"OTEL_LOGS_EXPORT_INTERVAL", "OTEL_LOGS_EXPORT_INTERVAL", "ms between two exports of events (default 5000)"},
+	{"OTEL_LOG_USER_PROMPTS", "OTEL_LOG_USER_PROMPTS", "`1` sends the text of your prompts, and of the answers unless the next one says no"},
+	{"OTEL_LOG_ASSISTANT_RESPONSES", "OTEL_LOG_ASSISTANT_RESPONSES", "`1` sends the text of answers, `0` does not even with `OTEL_LOG_USER_PROMPTS`"},
+	{"ONLYBASH_OTEL_CONTENT_MAX_LENGTH", "CLAUDE_CODE_OTEL_CONTENT_MAX_LENGTH", "the longest text in an event, in UTF-16 units (default 61440)"},
+	{"OTEL_METRICS_INCLUDE_SESSION_ID", "OTEL_METRICS_INCLUDE_SESSION_ID", "`false` leaves out `session.id`"},
+	{"OTEL_METRICS_INCLUDE_VERSION", "OTEL_METRICS_INCLUDE_VERSION", "`true` adds `app.version`"},
+	{"OTEL_METRICS_INCLUDE_ENTRYPOINT", "OTEL_METRICS_INCLUDE_ENTRYPOINT", "`true` adds `app.entrypoint`: `cli`, or `sdk-cli` for `-p` and the API"},
+	{"OTEL_METRICS_INCLUDE_RESOURCE_ATTRIBUTES", "OTEL_METRICS_INCLUDE_RESOURCE_ATTRIBUTES", "`false` keeps `OTEL_RESOURCE_ATTRIBUTES` off the single numbers"},
 	{"DISABLE_ERROR_REPORTING", "DISABLE_ERROR_REPORTING", "no error reporting (OnlyBash sends none; accepted)"},
 	{"ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "do not ask gh for the branch's pull request (the footer and --from-pr)"},
 	{"FORCE_HYPERLINK", "FORCE_HYPERLINK", "`1`: owner/repo#123 in an answer is a link in any terminal; `0`: no links, also not the pull request in the footer; unset: links where the terminal is known to show them"},
@@ -284,11 +332,10 @@ var notApplicable = map[string]string{
 	"ANTHROPIC_ORGANIZATION":             "claude.ai organisation sign-in is not used",
 	"ANTHROPIC_WORKSPACE":                "claude.ai organisation sign-in is not used",
 	"ANTHROPIC_PROFILE":                  "claude.ai organisation sign-in is not used",
-	"OTEL_":                              "OnlyBash has no OpenTelemetry export",
-	"CLAUDE_CODE_OTEL":                   "OnlyBash has no OpenTelemetry export",
-	"CLAUDE_CODE_ENABLE_TELEMETRY":       "OnlyBash has no OpenTelemetry export",
-	"BETA_TRACING":                       "OnlyBash has no OpenTelemetry export",
-	"ENABLE_BETA_TRACING":                "OnlyBash has no OpenTelemetry export",
+	"OTEL_":                              "not part of OnlyBash's [OpenTelemetry export](monitoring.md)",
+	"CLAUDE_CODE_OTEL":                   "not part of OnlyBash's [OpenTelemetry export](monitoring.md)",
+	"BETA_TRACING":                       "OnlyBash exports no traces",
+	"ENABLE_BETA_TRACING":                "OnlyBash exports no traces",
 	"CLAUDE_CODE_PLUGIN":                 "plugins live under ONLYBASH_HOME/plugins and update only when you ask (docs/plugins.md)",
 	"FORCE_AUTOUPDATE_PLUGINS":           "plugins never update by themselves",
 	"CLAUDE_CODE_SYNC_PLUGIN":            "plugins are never installed without a person",

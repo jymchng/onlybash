@@ -1,0 +1,32 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-464/w-d/repo[39m
+
+[38;5;205m[48;5;236m❯ [39mnothing always please [49m
+
+[38;5;214m⚠ Switched to standin-2 because standin-1 is not available. Your next message tries standin-1 first.
+
+[38;5;203m✗ The provider sent nothing for 30s. Check the network, or pick another model with /model. If a[39m
+[38;5;203m  gateway holds an answer back until it is whole, or a model takes long to load, raise[39m
+[38;5;203m  API_TIMEOUT_MS. · The fallback models did not answer either: standin-2 (The provider sent nothing[39m
+[38;5;203m  for 30s, twice)[39m
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

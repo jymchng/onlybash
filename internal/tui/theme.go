@@ -123,6 +123,7 @@ func buildThemedStyles(p palette) *styles {
 		bold:      styleOf(lipgloss.NewStyle().Bold(true)),
 		user:      coloured("", p.userBg),
 		userFg:    coloured(p.accent, p.userBg),
+		userSent:  coloured(p.dim, p.userBg),
 		find:      coloured(p.onAccent, p.accent),
 		findOther: coloured("", p.userBg),
 	}

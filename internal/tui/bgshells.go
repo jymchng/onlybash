@@ -625,7 +625,7 @@ func (m *model) renderBackgroundSheet(width int) string {
 	line := cutLines(&out, "  ", max(10, width-4))
 	from, to := window(b.cursor, len(rows), m.bgRoom())
 	if from > 0 {
-		line(st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
+		line(st.hit(hitMove, 0, false) + st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
 	}
 	now := time.Now()
 	for i := from; i < to; i++ {
@@ -646,10 +646,10 @@ func (m *model) renderBackgroundSheet(width int) string {
 		if i == running {
 			dot = "  "
 		}
-		line(mark + dot + name + about)
+		line(st.hit(hitEnter, i, i == b.cursor) + mark + dot + name + about)
 	}
 	if to < len(rows) {
-		line(st.dim.Render(fmt.Sprintf("  ↓ %d more", len(rows)-to)))
+		line(st.hit(hitMove, len(rows)-1, false) + st.dim.Render(fmt.Sprintf("  ↓ %d more", len(rows)-to)))
 	}
 	hint := "↑/↓ to navigate · enter to view · esc to close"
 	if b.cursor < running {

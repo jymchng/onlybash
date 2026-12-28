@@ -1,0 +1,32 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-464/w-c/r…
+
+❯ headers always please
+
+✗ The provider sent nothing for 30s, twice. Check the
+  network, or pick another model with /model. If a gateway
+  holds an answer back until it is whole, or a model takes
+  long to load, raise API_TIMEOUT_MS.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+

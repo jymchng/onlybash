@@ -140,6 +140,13 @@ func pickConversation(ctx context.Context, c *client.Client, ws string, latest, 
 				if picker.chosen == "" {
 					return nil, nil, 0, nil
 				}
+				switch dir, place := picker.list.Place(); place {
+				case tui.PlaceTree:
+					return nil, nil, 0, &tui.MovedError{Dir: dir, SessionID: picker.chosen, Resumed: true}
+				case tui.PlaceElsewhere:
+					say(out, "%s\n", tui.CopyResume(dir, picker.chosen))
+					return nil, nil, 0, nil
+				}
 			}
 			id = picker.chosen
 		}
@@ -213,7 +220,9 @@ func (p *conversationPicker) filtered() []*core.Task {
 	return rows
 }
 
-func (p *conversationPicker) Init() tea.Cmd { return p.picker().SetQuery(p.query) }
+func (p *conversationPicker) Init() tea.Cmd {
+	return tea.Batch(p.picker().SetQuery(p.query), p.picker().Start())
+}
 
 func (p *conversationPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if size, ok := msg.(tea.WindowSizeMsg); ok {

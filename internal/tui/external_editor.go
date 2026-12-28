@@ -36,10 +36,12 @@ func editorCommand() []string {
 	return []string{"vi"}
 }
 
-// onTerminal gives an editor the terminal itself: in screen reader mode the
-// program's own output is not (mutedFile).
+// onTerminal gives an editor the terminal itself. In screen reader mode the
+// program's own output is not (mutedFile), and its input is not either where it
+// is read through escapeReader: the editor would get a pipe, and nothing would
+// go on after it until a key was pressed.
 func onTerminal(c *exec.Cmd) *exec.Cmd {
-	c.Stdout = os.Stdout
+	c.Stdin, c.Stdout = os.Stdin, os.Stdout
 	return c
 }
 

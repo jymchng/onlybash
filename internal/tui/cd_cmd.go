@@ -40,6 +40,7 @@ type MovedError struct {
 	DebugLog     string
 	Done         func() // ends a trust that is for one session
 	Problem      string // why it did not start in Dir: this is the way back
+	Resumed      bool   // by /resume or --resume: SessionID is another conversation than the one before
 
 	from *model
 }
@@ -57,6 +58,7 @@ func (e *MovedError) Error() string { return "the conversation goes on in " + e.
 
 type cdAnswerMsg struct {
 	command, dir string
+	resume       string // the conversation to open there; "" is this one
 	ok           bool
 	done         func()
 	err          error
@@ -109,6 +111,23 @@ func (m *model) cdCommand(args string) tea.Cmd {
 		m.sessionReply(command, "The conversation is in "+termtext.Printable(cwd)+" already.", false)
 		return nil
 	}
+	return m.moveTo(command, dir, "")
+}
+
+// moveTo leaves for dir, with the conversation resume or with this one, when
+// the rules and the person allow it.
+func (m *model) moveTo(command, dir, resume string) tea.Cmd {
+	say := func(text string) tea.Cmd {
+		m.sessionReply(command, text, true)
+		return nil
+	}
+	cwd, err := os.Getwd()
+	if resume != "" && m.running {
+		return say("Wait for the turn to finish before switching conversations.")
+	}
+	if err != nil || m.opts.AskToMove == nil {
+		return say(CopyResume(dir, resume))
+	}
 	rules, err := config.ReadTaskPermissions(cwd, m.ruleSources())
 	if err != nil {
 		return say("Not moved: the rules for Cd cannot be read. " + m.errText(err, command))
@@ -121,7 +140,7 @@ func (m *model) cdCommand(args string) tea.Cmd {
 		return say("Not moved to " + termtext.Printable(dir) + ": " + termtext.Printable(why) + ".")
 	}
 	m.moving = true // what is queued waits for the new folder, or for a no
-	msg := &cdAnswerMsg{command: command, dir: dir}
+	msg := &cdAnswerMsg{command: command, dir: dir, resume: resume}
 	if msg.ok, msg.done, msg.err = m.opts.AskToMove(dir, nil, io.Discard); msg.ok || msg.err != nil {
 		return m.applyCd(msg)
 	}
@@ -210,6 +229,10 @@ func (m *model) applyCd(msg *cdAnswerMsg) tea.Cmd {
 	m.moved = &MovedError{Dir: msg.dir, SessionID: m.sessionID, Attached: o.Attached, NewSession: o.NewSession && !m.used, Title: firstNonEmptyStr(o.SessionTitle, m.pendingTitle),
 		TitleAuto: m.titleAuto, Permission: o.Permission, Effort: o.Effort, AddDirs: o.AddDirs, AllowedTools: o.AllowedTools,
 		Denied: o.DisallowedTools, DebugLog: o.DebugLog, Done: msg.done}
+	if msg.resume != "" {
+		e := m.moved
+		e.SessionID, e.Attached, e.NewSession, e.Title, e.TitleAuto, e.Resumed = msg.resume, false, false, "", false, true
+	}
 	return tea.Quit
 }
 
@@ -220,13 +243,19 @@ func (m *model) arrive(e *MovedError) {
 	if e.Problem != "" {
 		text = "Not moved: " + e.Problem
 	}
-	m.sessionReply("/cd "+termtext.Printable(e.Dir), text, e.Problem != "")
+	command := "/cd "
+	if e.Resumed {
+		command = "/resume in "
+	}
+	m.sessionReply(command+termtext.Printable(e.Dir), text, e.Problem != "")
 	old := e.from
-	if old == nil {
-		return
+	if old == nil || e.Resumed {
+		return // another conversation, with a draft of its own
 	}
 	m.queued, m.used, m.startSource, m.pendingTitle = old.queued, old.used, old.startSource, old.pendingTitle
 	m.pastes, m.pasteSeq, m.pictures, m.pictureSeq = old.pastes, old.pasteSeq, old.pictures, old.pictureSeq
+	m.typed = &typedHistory{conv: m.conv, entries: old.typedHere().entries}
+	m.loadPrompts() // with the numbers of these pastes
 	m.pasteHead, m.pasteTail = old.pasteHead, old.pasteTail
 	m.input.SetValue(old.input.Value())
 	m.input.SetCursor(old.input.Position())

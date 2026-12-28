@@ -28,6 +28,8 @@ type toolAct struct {
 	Name    string
 	Command string
 	Failed  bool
+	// The lines it adds and removes, for the focus view.
+	Added, Removed int
 }
 
 // TurnSummary describes what a turn's tool calls did, Claude Code style:

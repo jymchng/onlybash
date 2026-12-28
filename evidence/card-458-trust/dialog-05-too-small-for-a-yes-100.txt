@@ -1,0 +1,8 @@
+  ❯ No, exit
+    Yes, I trust this folder
+
+  Make the window larger to say yes · esc to leave
+
+
+
+

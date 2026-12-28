@@ -34,13 +34,15 @@ const (
 type diffSide struct {
 	_       [0]func()
 	d       *diffPanel // nil: closed
-	window  int        // the terminal's width
-	seq     int        // of the last read, the dialog's too
-	paste   int        // the paste that holds a file's changes
-	reading bool       // one at a time
-	stale   bool       // something ended since the last read began
-	shut    bool       // does not open by itself
-	tell    bool       // /diff opened it: keep that for later conversations
+	file    *fileView  // a file in its place
+	paths   map[string]pathHit
+	window  int  // the terminal's width
+	seq     int  // of the last read, the dialog's too
+	paste   int  // the paste that holds a file's changes
+	reading bool // one at a time
+	stale   bool // something ended since the last read began
+	shut    bool // does not open by itself
+	tell    bool // /diff opened it: keep that for later conversations
 	took    time.Duration
 	list    []int // rows of the files
 	top     int   // the first of them on the screen
@@ -93,10 +95,12 @@ func (p *sidePage) spread(left, right string, do, at int) {
 	p.add(left+strings.Repeat(" ", max(1, p.width-ansi.StringWidth(left)-ansi.StringWidth(right)))+right, do, at)
 }
 
-func (s *diffSide) fits() bool { return s.d != nil && s.window >= sideFits }
+func (s *diffSide) fits() bool { return (s.d != nil || s.file != nil) && s.window >= sideFits }
 
 // sideShown reports a panel beside the conversation.
-func (m *model) sideShown() bool { return m.side.d != nil && m.width < m.side.window }
+func (m *model) sideShown() bool {
+	return (m.side.d != nil || m.side.file != nil) && m.width < m.side.window
+}
 
 // screenWidth is the width of the whole window.
 func (m *model) screenWidth() int { return max(m.contentWidth(), m.side.window) }
@@ -119,6 +123,10 @@ func (m *model) toggleSide() (tea.Cmd, bool) {
 	s := m.side
 	if s.window < sideFits || m.opts.ScreenReader != "" {
 		return nil, false
+	}
+	behind := s.file != nil && s.d != nil // the file goes, and the changes are there
+	if s.file = nil; behind {
+		return nil, true
 	}
 	if s.d != nil {
 		s.d, s.shut, s.stale = nil, true, false
@@ -318,6 +326,12 @@ func gitUnfinished(ctx context.Context, root string) bool {
 // sideKey runs the few keys that are the panel's while the prompt has the
 // others: all of them only while a turn is chosen.
 func (m *model) sideKey(key string, chord bool) (tea.Cmd, bool) {
+	if m.side.file != nil {
+		if chord {
+			return nil, false
+		}
+		return m.fileKey(key)
+	}
 	s, d := m.side, m.side.d
 	if d.focus == diffOnSource {
 		switch key {
@@ -355,6 +369,9 @@ func (m *model) sideMouse(msg tea.MouseMsg) (tea.Cmd, bool) {
 	}
 	if msg.Action != tea.MouseActionPress {
 		return nil, true
+	}
+	if m.side.file != nil {
+		return m.fileMouse(msg), true
 	}
 	s, d, rows := m.side, m.side.d, m.sideRows()
 	switch msg.Button {
@@ -436,7 +453,11 @@ func (m *model) beside(left string) string {
 // sideRows draws the panel: a row for each of the window.
 func (m *model) sideRows() []sideRow {
 	p := sidePage{width: max(1, m.side.window-m.width-2), height: max(0, m.height)}
-	m.drawSide(&p)
+	if m.side.file != nil {
+		m.drawFile(&p)
+	} else {
+		m.drawSide(&p)
+	}
 	for len(p.rows) < p.height {
 		p.rows = append(p.rows, sideRow{})
 	}

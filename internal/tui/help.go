@@ -71,7 +71,7 @@ func (m *model) renderHelpSheet(width int) string {
 			}
 			nameWidth := min(26, max(8, width/3))
 			line := fmt.Sprintf("%-*s  %s", nameWidth, fitWidth(cmd.Name, nameWidth), cmd.Description)
-			b.WriteString(prefix + fitWidth(line, max(1, width-4)) + "\n")
+			b.WriteString(st.hit(hitMove, i, i == sel) + prefix + fitWidth(line, max(1, width-4)) + "\n")
 		}
 		if end < len(commands) {
 			fmt.Fprintf(&b, "    ↓ %d more\n", len(commands)-end)
