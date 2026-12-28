@@ -110,6 +110,9 @@ type toolResult struct {
 	// refused marks a call that a rule, the person or a hook did not let
 	// run, so no hook hears that it failed.
 	refused bool
+	// redo are the arguments with which a PermissionRequest hook wants the call
+	// started again (hook_updates.go).
+	redo json.RawMessage
 	// fitted: the text is within a limit of its own, longer perhaps than
 	// that of other results, and is not cut again.
 	fitted bool

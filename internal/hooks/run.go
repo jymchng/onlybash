@@ -105,6 +105,9 @@ type Outcome struct {
 	Reason   string
 	// Input replaces the call's arguments (OnlyBash's names); nil keeps them.
 	Input json.RawMessage
+	// Updates are the changes to the permissions that go with an Allow of
+	// PermissionRequest.
+	Updates []Update
 	// Output replaces what the model reads of a PostToolUse call; nil keeps it.
 	Output json.RawMessage
 	// Retry tells the model that it may try a call again that auto mode denied.
@@ -117,7 +120,7 @@ type Outcome struct {
 	Failed string
 	// Context is text for the model.
 	Context []string
-	// Title is the name a SessionStart hook gives the session.
+	// Title is the name a SessionStart or UserPromptSubmit hook gives the session.
 	Title string
 	// FirstMessage is the user message with which a SessionStart hook has a
 	// print-mode conversation begin; ReloadSkills has the skills read again.
@@ -246,6 +249,7 @@ type result struct {
 	decision Decision
 	reason   string
 	input    json.RawMessage
+	updates  []Update
 	output   json.RawMessage
 	retry    bool
 	stop     bool
@@ -349,6 +353,11 @@ func combine(results []result) Outcome {
 		}
 	}
 	out.Reason = strings.Join(reasons, "\n")
+	if out.Decision == Allow {
+		for _, res := range results {
+			out.Updates = append(out.Updates, res.updates...)
+		}
+	}
 	return out
 }
 
@@ -941,7 +950,18 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	case PostToolUse:
 		take(specific, "additionalContext", &extra)
 		take(specific, "updatedToolOutput", &a.output)
-	case PostToolUseFailure, Stop, SubagentStop, UserPromptSubmit, UserPromptExpansion, SubagentStart, PostToolBatch, PostModelSwitch:
+		if strings.HasPrefix(tool, "mcp__") {
+			var older json.RawMessage // Claude Code's, for these tools only
+			if take(specific, "updatedMCPToolOutput", &older); a.output == nil {
+				a.output = older
+			}
+		}
+	case UserPromptSubmit:
+		take(specific, "additionalContext", &extra)
+		take(specific, "sessionTitle", &a.title)
+		var hide bool // the message about a blocked prompt never repeats it here
+		take(specific, "suppressOriginalPrompt", &hide)
+	case PostToolUseFailure, Stop, SubagentStop, UserPromptExpansion, SubagentStart, PostToolBatch, PostModelSwitch:
 		take(specific, "additionalContext", &extra)
 	case PermissionDenied:
 		take(specific, "retry", &a.retry)
@@ -1028,6 +1048,12 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		case "allow":
 			set(Allow, message)
 			a.stop = !goOn // interrupt is for deny
+			var input, updates json.RawMessage
+			take(verdict, "updatedInput", &input)
+			take(verdict, "updatedPermissions", &updates)
+			if err := a.allowed(tool, input, updates); err != nil {
+				return a, err
+			}
 		case "deny":
 			set(Block, message)
 		default:

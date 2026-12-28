@@ -240,6 +240,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	notePluginBins(cfg.PluginBins)
 	now := func() time.Time { return e.now(&cfg) }
 	startedAt, watch := now(), e.stopwatch(&cfg)
+	cfg.useHookRules()
 
 	// A pause requested before Run begins holds the first turn until Resume,
 	// and a Cancel requested before the run starts is honoured by the loop
@@ -1947,20 +1948,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	e.emit(cfg, "tool.start", startData)
 	watch := e.stopwatch(cfg)
-	var out toolResult
 	ctx, comments := withComments(ctx)
 	byHook := refused != nil
-	if !byHook {
-		if refused = cfg.Rules.refusesCall(call.Name); refused == nil {
-			ctx, refused = e.permitCall(ctx, cfg, call)
-		}
-	}
-	if refused != nil {
-		out = *refused
-		out.refused = true
-	} else {
-		out = safeDispatch(ctx, cfg, st, call)
-	}
+	ctx, out := e.decidedCall(ctx, cfg, &call, refused, func(ctx context.Context) toolResult { return safeDispatch(ctx, cfg, st, call) })
 	took := watch().Milliseconds()
 	cfg.Telemetry.Working()
 	countCall(cfg, call, out)

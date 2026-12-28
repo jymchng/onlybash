@@ -18,6 +18,9 @@ type HookFields struct {
 	Waiting func(context.Context) map[string]any
 	// MainTranscript is the main conversation's transcript, in a subagent.
 	MainTranscript string
+	// Conversation is the id of the main conversation: rules that hooks make
+	// for the session hold in all of it.
+	Conversation string
 }
 
 // toolHook is hookRequest for an event about a tool call. For a tool of an MCP

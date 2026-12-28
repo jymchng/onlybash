@@ -2779,6 +2779,19 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
   or a list is put in `output`. Pictures of the call are left out. You still see the
   original, and what the call did stays done. With two such hooks the last one in
   the settings counts.
+  For a tool of an MCP server the older name `updatedMCPToolOutput` works, too.
+- A `PermissionRequest` hook that allows (`"decision": {"behavior": "allow"}`) can send with it, beside `behavior`:
+  - `updatedInput`, the arguments with which the call runs instead. The new call passes your deny and ask rules, plan mode
+    and the checks of critical commands again; the hook is not asked a second time. You see the old and the new call.
+  - `updatedPermissions`, a list of changes, one of which can be the hook's `permission_suggestions` as they came.
+    `addRules`, `removeRules` and `replaceRules` change the rules for one `behavior` (`allow`, `ask`, `deny`): with
+    `"destination": "session"` for this conversation until the daemon stops, its subagents too; with `localSettings` or
+    `userSettings` in your own settings, where they stay. `setMode` changes the permission mode of this conversation.
+    A line says what was changed, and what was not. A hook cannot write `projectSettings`, turn on bypass mode, take a `deny` or
+    `ask` rule out of a file, replace the rules of a file, allow approvals of hooks or commands outside the sandbox, or add folders (`/add-dir`
+    does). Nothing is changed when another hook refuses.
+- `sessionTitle` (`UserPromptSubmit`, `SessionStart`) names the conversation. `suppressOriginalPrompt` is taken and changes
+  nothing: the message about a prompt that a hook blocked never repeats the prompt.
 - `"retry": true` (`PermissionDenied`) tells the model that it may try the call
   again. It is checked again, and nothing is allowed by it.
 
