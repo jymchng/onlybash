@@ -96,6 +96,8 @@ type CompactOptions struct {
 	// Memory is the instruction files; what they say about summaries counts
 	// for every one (compact_section.go).
 	Memory []memory.Loaded
+	// Running are lines about what still runs in the background.
+	Running []string
 	// KeepTokens keeps about this many tokens of the newest entries word for
 	// word after the summary; 0 keeps none. An overflow compaction ignores it.
 	KeepTokens int
@@ -209,6 +211,11 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	case n > 1:
 		prompt += fmt.Sprintf("\n\nThe last %d messages of the conversation stay in place after the summary, word for word; do not repeat them.", n)
 	}
+	var stays []carried
+	if opts.Part == "" {
+		stays = carriedFrom(older)
+		prompt += carriedNote(stays)
+	}
 	summary := ""
 	if opts.warm != nil {
 		summary, err = warmSummary(ctx, complete, *opts.warm, prompt, res)
@@ -230,13 +237,14 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 		content = partPreamble + "The messages themselves are in " + summarizedPath(tr) + ".\n\n"
 	}
 	content += "Summary:\n" + summary
+	content, marks := withCarried(content, stays, opts.Running, min(maxCarried, sizeBefore/4))
 	switch {
 	case unanswered:
 		content += answerDirective
 	case opts.Trigger != CompactManual:
 		content += continueDirective
 	}
-	compacted := append(append([]TranscriptEntry{}, entries[:from]...), TranscriptEntry{Role: model.RoleUser, Content: content, Timestamp: time.Now().UTC()})
+	compacted := append(append([]TranscriptEntry{}, entries[:from]...), TranscriptEntry{Role: model.RoleUser, Content: content, Carried: marks, Timestamp: time.Now().UTC()})
 	compacted = append(compacted, kept...)
 	if encodedSize(compacted)+imageBytes(compacted) >= sizeBefore {
 		return nil, errs.Errorf("compact: %w", ErrNotSmaller)
@@ -355,7 +363,7 @@ func renderForSummary(entries []TranscriptEntry) string {
 		if IsSummary(e.Content) {
 			room = maxSummaryChars // all that is left of what came before
 		}
-		b.WriteString(clipMiddle(strings.TrimPrefix(e.Content, planReminder+"\n\n"), room))
+		b.WriteString(clipMiddle(strings.TrimPrefix(withoutCarried(&e), planReminder+"\n\n"), room))
 		for _, c := range e.ToolCalls {
 			b.WriteString(fmt.Sprintf("\n-> %s(%s)", c.Name, clipMiddle(c.Arguments, maxCompactEntryChars/4)))
 		}
