@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -116,12 +117,17 @@ type Manager struct {
 
 	mu    sync.Mutex
 	conns map[string]*conn
+	late  map[string]bool // see Soon
+	over  bool            // closed
 	// signIns are the questions to sign in, by the server's name.
 	signIns map[string]*signIn
 }
 
 type conn struct {
+	stop     atomic.Pointer[context.CancelFunc] // ends the attempt to connect, which holds mu
+	began    atomic.Pointer[time.Time]          // and its start
 	mu       sync.Mutex
+	closed   bool
 	client   *Client
 	tools    []Tool
 	live     Live // without lost
@@ -151,6 +157,11 @@ func (m *Manager) lookup(k string) (string, bool) {
 // tools plus a status per entry. dir is the project directory stdio servers
 // run in. A server that fails is reported, never fatal.
 func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]BoundTool, []Status) {
+	return m.tools(ctx, entries, dir, func(int) bool { return false })
+}
+
+// tools is Tools without waiting for the entries that are late.
+func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late func(int) bool) ([]BoundTool, []Status) {
 	statuses := make([]Status, len(entries))
 	bound := make([][]BoundTool, len(entries))
 	var wg sync.WaitGroup
@@ -187,6 +198,8 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 			st.State, st.Error = StateNeedsApproval, e.Reason
 		case e.Agent != "":
 			st.State = StateIdle
+		case late(i):
+			st.State = StateStarting
 		}
 		st.Invalid = e.Config.Validate() != nil
 		statuses[i] = st
@@ -290,6 +303,10 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	cfg, _ := e.Config.Expanded(m.lookup)
 	key := e.key(cfg, dir)
 	m.mu.Lock()
+	if m.over {
+		m.mu.Unlock()
+		return nil, key, errOver
+	}
 	if m.conns == nil {
 		m.conns = map[string]*conn{}
 	}
@@ -301,8 +318,16 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	c.hold(e.Holder)
 	m.mu.Unlock()
 
-	c.mu.Lock()
+	if err := c.lock(ctx); err != nil {
+		return nil, key, err
+	}
 	defer c.mu.Unlock()
+	if c.closed { // while this one waited for it
+		if e.Holder == "" {
+			return m.connect(ctx, e, dir)
+		}
+		return nil, key, errOver // whom it was for has left
+	}
 	if c.client != nil && c.client.gone() {
 		c.client = nil
 	}
@@ -312,8 +337,14 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	if c.err != nil && time.Since(c.failedAt) < retryAfter {
 		return nil, key, c.err
 	}
-	cctx, cancel := context.WithTimeout(ctx, m.timeout())
+	sctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	c.starts(cancel)
+	cctx, ready := context.WithTimeout(sctx, m.timeout())
+	defer ready()
+	if m.dropped(key, c) { // before it could be stopped
+		return nil, key, errOver
+	}
 	cfg, err := e.withHelper(cctx, cfg, dir, m.home())
 	if err != nil {
 		c.err, c.failedAt = err, time.Now()
@@ -331,7 +362,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	if err == nil {
 		var tools []Tool
 		limit := m.requestLimit(&cfg)
-		err = withinLimit(ctx, "tools/list", limit, func(ctx context.Context) (err error) {
+		err = withinLimit(sctx, "tools/list", limit, func(ctx context.Context) (err error) {
 			tools, err = client.ListTools(ctx)
 			return err
 		})
@@ -339,19 +370,23 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 			_ = client.Close()
 		} else {
 			c.client, c.tools, c.err = client, tools, nil
-			c.live = m.live(ctx, e.Name, client, limit)
+			c.live = m.live(sctx, e.Name, client, limit)
+			m.setLate(key, false)
 			return c, key, nil
 		}
 	}
 	why := reason(err)
 	if errors.Is(err, context.DeadlineExceeded) && !errors.As(err, new(reasonedError)) {
 		err = errors.New("timed out starting the server (raise MCP_TIMEOUT, in ms)")
+		m.setLate(key, true)
 	}
 	if errors.Is(err, ErrSignInAgain) {
 		err = errs.Errorf("needs sign-in: run `onlybash mcp login %s` (or /mcp → Sign in)", e.Name)
 	}
 	err = reasonedError{err, why}
-	c.err, c.failedAt = err, time.Now()
+	if ctx.Err() == nil { // else it was interrupted, which says nothing of the server
+		c.err, c.failedAt = err, time.Now()
+	}
 	return nil, key, err
 }
 
@@ -369,6 +404,9 @@ func (m *Manager) reread(ctx context.Context, e *Entry, c *conn) error {
 	if c.client == nil || !c.client.changed.Swap(false) {
 		return nil
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	c.starts(cancel)
 	var tools []Tool
 	limit := m.requestLimit(&e.Config)
 	err := withinLimit(ctx, "tools/list", limit, func(ctx context.Context) (err error) {
@@ -418,9 +456,11 @@ func (m *Manager) forget(e *Entry, dir string, failed bool) {
 	if c == nil {
 		return
 	}
-	c.mu.Lock()
-	keep := failed && c.client != nil
-	c.mu.Unlock()
+	keep := false
+	if c.mu.TryLock() { // else it is connecting: begin again
+		keep = failed && c.client != nil
+		c.mu.Unlock()
+	}
 	if !keep {
 		m.drop(key, c)
 	}
@@ -432,6 +472,13 @@ func (e *Entry) key(cfg ServerConfig, dir string) string {
 		key += "\x00agent"
 	}
 	return key
+}
+
+// dropped reports whether c is no longer the connection of key.
+func (m *Manager) dropped(key string, c *conn) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.conns[key] != c
 }
 
 // drop forgets a broken connection.
@@ -448,7 +495,7 @@ func (m *Manager) drop(key string, c *conn) {
 func (m *Manager) Close() error {
 	m.mu.Lock()
 	conns := m.conns
-	m.conns = nil
+	m.conns, m.over = nil, true
 	m.mu.Unlock()
 	var wg sync.WaitGroup
 	for _, c := range conns {

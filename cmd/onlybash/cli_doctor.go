@@ -147,7 +147,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	for _, kept := range store.KeptJournals(filepath.Join(mgr.Home, "daemon", "state.json")) {
-		issues = append(issues, "a journal that belonged to another list of conversations is kept as "+kept+": changes that were made last before may be missing. Delete it when nothing is")
+		issues = append(issues, "a journal that belonged to another list of conversations is kept as "+kept+": the last changes before that may be missing. When you miss nothing, delete it")
 	}
 
 	executor := firstNonEmptyStr(os.Getenv("ONLYBASH_EXECUTOR"), st.Executor)

@@ -98,6 +98,9 @@ type CompactOptions struct {
 	Memory []memory.Loaded
 	// Running are lines about what still runs in the background.
 	Running []string
+	// Folder is where the conversation works; files that changed there are
+	// named after the summary. "" names none.
+	Folder string
 	// KeepTokens keeps about this many tokens of the newest entries word for
 	// word after the summary; 0 keeps none. An overflow compaction ignores it.
 	KeepTokens int
@@ -212,7 +215,9 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 		prompt += fmt.Sprintf("\n\nThe last %d messages of the conversation stay in place after the summary, word for word; do not repeat them.", n)
 	}
 	var stays []carried
+	var changed []string
 	if opts.Part == "" {
+		changed = changedFiles(older, opts.Folder)
 		stays = carriedFrom(older)
 		prompt += carriedNote(stays)
 	}
@@ -237,7 +242,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 		content = partPreamble + "The messages themselves are in " + summarizedPath(tr) + ".\n\n"
 	}
 	content += "Summary:\n" + summary
-	content, marks := withCarried(content, stays, opts.Running, min(maxCarried, sizeBefore/4))
+	content, marks := withCarried(content, stays, changed, opts.Running, min(maxCarried, sizeBefore/4))
 	switch {
 	case unanswered:
 		content += answerDirective

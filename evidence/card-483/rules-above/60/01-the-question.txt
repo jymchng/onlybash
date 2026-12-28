@@ -1,0 +1,40 @@
+
+  Load files from outside this folder?
+
+  /tmp/demo/proj
+
+  Instructions from outside the folder, as imports of this
+  project's files or as rules of a folder above it. Yes
+  sends them to the model with every task here, with what
+  they import and whatever such files the project names
+  later. No leaves them out. You are asked once.
+
+  │ /tmp/demo/.claude/rules/go.md
+  │   a rule of /tmp/demo
+
+  ❯ No, leave them out
+    Yes, load them
+
+  ↑/↓ to choose · enter to confirm · esc to decide later
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

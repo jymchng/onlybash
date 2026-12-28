@@ -1,0 +1,24 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.199
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-471/tm/pr…
+
+❯ What is in main.go?
+
+
+
+
+
+
+
+
+
+
+
+
+* Brewing…
+  ⎿  Tip: Press shift+tab to cycle autonomy modes
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents
+

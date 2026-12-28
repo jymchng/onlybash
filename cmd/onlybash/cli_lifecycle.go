@@ -225,7 +225,7 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 	check := fs.Bool("check", false, "only report whether an update is available")
 	force := fs.Bool("force", false, "reinstall even when already up to date")
 	if err := fs.Parse(args); err != nil {
-		return exitUsage
+		return flagExit(err)
 	}
 	if !*check && envvar.Truthy("DISABLE_UPDATES") {
 		// Claude Code's variable: no installs, even by hand.

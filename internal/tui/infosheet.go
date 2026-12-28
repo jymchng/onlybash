@@ -432,6 +432,9 @@ func mcpSummary(st []mcp.Status) string {
 	if n := counts[string(mcp.StateConnected)]; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d connected", n))
 	}
+	if n := counts[string(mcp.StateStarting)]; n > 0 {
+		parts = append(parts, fmt.Sprintf("%d starting", n))
+	}
 	if n := counts[string(mcp.StateFailed)]; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d failed", n))
 	}
@@ -469,7 +472,7 @@ func (m *model) usageTab(width int) []string {
 		{"Total duration (wall)", shortDuration(wall)},
 		{"Turns", fmt.Sprint(m.sessTurns)},
 		{"Usage", humanTokens(m.sessTokens) + " tokens"},
-		{"Prompt cache", promptCacheText(m.promptIn, m.promptCacheRead, m.promptCacheWrite)},
+		{"Prompt cache", m.cacheText()},
 	})...)
 	if m.spending != nil {
 		out = append(append(out, ""), m.spendingTab(width-4)...)

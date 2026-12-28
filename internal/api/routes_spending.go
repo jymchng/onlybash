@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -95,7 +96,8 @@ func (s *Server) dearConversations(ctx context.Context, from, project string) ([
 	return out, nil
 }
 
-// reportSpending adds rows up per day (or month), project and model.
+// reportSpending adds rows up per day (or month), project, and model of a
+// provider.
 func reportSpending(rows []core.Spending, months bool) *core.SpendingReport {
 	var total core.Spending
 	days, projects, models := map[string]*core.Spending{}, map[string]*core.Spending{}, map[string]*core.Spending{}
@@ -107,9 +109,13 @@ func reportSpending(rows []core.Spending, months bool) *core.SpendingReport {
 		}
 		add(days, day, row)
 		add(projects, row.Project, row)
-		add(models, row.Model, row)
+		add(models, row.Model+"\x00"+row.Provider, row)
 	}
 	out := &core.SpendingReport{Total: total.Group(""), ByDay: spendingGroups(days), ByProject: spendingGroups(projects), ByModel: spendingGroups(models)}
+	for i := range out.ByModel {
+		g := &out.ByModel[i]
+		g.Name, g.Provider, _ = strings.Cut(g.Name, "\x00")
+	}
 	sort.Slice(out.ByDay, func(i, j int) bool { return out.ByDay[i].Name > out.ByDay[j].Name })
 	return out
 }

@@ -28,7 +28,7 @@ type Memory struct {
 	newTask chan struct{}
 	// interrupted holds the tasks that restore found running, until
 	// FinishInterrupted.
-	interrupted []string
+	interrupted []cutTask
 	// Indexes: eventsByTask is per-task ordered by Seq, tasksBySession and
 	// tasksByParent narrow ListTasks, taskByKey answers idempotent replay in
 	// O(1), sessionsByAgent narrows ListSessions.

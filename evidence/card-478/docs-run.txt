@@ -1,0 +1,63 @@
+docs/AGENT_LIFECYCLE.md 4s
+docs/ARCHITECTURE.md 0s
+docs/BRANCHING.md 0s
+docs/DECISIONS.md 0s
+docs/DEPLOYMENT.md 0s
+docs/EXTENDING.md 1s
+docs/IMPLEMENTATION.md 0s
+docs/OPERATIONS.md 9s
+docs/README.md 0s
+docs/account.md 1s
+README.md 15s
+docs/agents.md 10s
+docs/api.md 13s
+docs/config-guide.md 19s
+docs/control-socket.md 12s
+docs/env-vars.md 0s
+docs/github-action.md 0s
+docs/configuration.md 39s
+docs/monitoring.md 7s
+docs/network.md 3s
+docs/output-styles.md 0s
+docs/parity.md 0s
+docs/guides/questions-answered.md 24s
+docs/prompts.md 0s
+docs/protocol.md 0s
+docs/reference.md 19s
+docs/plugins.md 27s
+docs/tui-reference.md 0s
+docs/skills-and-mcp.md 20s
+docs/web-tools.md 0s
+docs/workflows.md 0s
+docs/tui.md 22s
+143 commands ran, 29 did not; 539 other checks; 0 wrong
+Not run here:
+  README.md:63: curl -fsSL https://onlybash.uvwx.ai/install.sh | sh  (downloads a release)
+  README.md:73: go install github.com/OWNER/onlybash/cmd/onlybash@latest  (downloads the source)
+  README.md:79: onlybash auth login codex      # your ChatGPT plan, or: onlybash auth login anthropic  (signs in at OpenAI)
+  docs/BRANCHING.md:114: ONLYBASH_E2E_BINARY=$PWD/bin/onlybash go test -tags e2e -count=10 -run TestTerminalScroll ./test/e2e  (CI runs the tests)
+  docs/BRANCHING.md:114: go test -tags e2e -count=1 -v -run TestTerminal ./test/e2e  (CI runs the tests)
+  docs/BRANCHING.md:31: git commit -am "docs: changelog for vA.B.C"  (makes a release of this repository)
+  docs/BRANCHING.md:31: git switch -c release-vA.B.C origin/dev  (makes a release of this repository)
+  docs/BRANCHING.md:31: scripts/changelog-cut.sh        # moves the Unreleased entries under the next version  (makes a release of this repository)
+  docs/BRANCHING.md:91: make lint test e2e gate  (CI runs the same)
+  docs/DEPLOYMENT.md:22: docker build -f deploy/Dockerfile -t onlybash:dev .  (downloads an image)
+  docs/DEPLOYMENT.md:22: docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD/data:/data" \  (needs the image of the line above)
+  docs/DEPLOYMENT.md:35: cd deploy && docker compose up --build  (downloads images)
+  docs/DEPLOYMENT.md:5: ONLYBASH_API_TOKEN="$TOKEN" ONLYBASH_API_ADDR=:8080 ./onlybash server  (needs the program that the line above builds)
+  docs/DEPLOYMENT.md:5: go build -o onlybash ./cmd/onlybash  (CI builds the program itself)
+  docs/config-guide.md:102: onlybash auth login codex         # opens the browser (or a device code); the token goes to ~/.onlybash/auth.json  (signs in at OpenAI)
+  docs/configuration.md:1102: onlybash update            # downloads the latest release, verifies checksums.txt, replaces the binary, switches the daemon  (downloads a release)
+  docs/configuration.md:1102: onlybash update --check  (downloads a release)
+  docs/configuration.md:1109: curl -fsSL https://onlybash.uvwx.ai/install.sh | sh  (downloads a release)
+  docs/configuration.md:1145: curl -fsSL https://onlybash.uvwx.ai/install.sh | ONLYBASH_VERSION=v0.8.155 sh  (downloads a release)
+  docs/configuration.md:2933: direnv export bash >> "$CLAUDE_ENV_FILE"  (needs direnv)
+  docs/configuration.md:878: onlybash auth login codex                # ChatGPT subscription via OAuth  (signs in at OpenAI)
+  docs/configuration.md:878: onlybash auth login codex --device-auth  # always use a device code  (signs in at OpenAI)
+  docs/configuration.md:920: onlybash remote login box        # the host's API token → ~/.onlybash/auth.json (0600)  (needs another machine)
+  docs/configuration.md:920: onlybash remote test box         # ✓ box: ready · version · machine · api 1, and whether a provider is ready there  (needs another machine)
+  docs/configuration.md:944: onlybash remote add lab --ssh me@lab --ssh-option Port=2222 --install  (installs over ssh)
+  docs/configuration.md:944: onlybash remote test gpu  (needs another machine)
+  docs/github-action.md:22: gh api repos/OWNER/onlybash/commits/v0.8.168 --jq .sha  (asks GitHub)
+  docs/guides/questions-answered.md:93: onlybash auth login codex  (signs in at OpenAI)
+  docs/skills-and-mcp.md:1044: onlybash mcp login github   # OAuth sign-in (--paste for a headless machine)  (signs in at a server)

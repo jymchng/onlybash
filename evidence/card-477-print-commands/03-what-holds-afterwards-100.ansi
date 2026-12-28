@@ -1,0 +1,30 @@
+{
+  "modelSettings": {
+    "standin-2": {
+      "effortLevel": "high"
+    }
+  },
+  "provider": "standin",
+  "providers": {
+    "standin": {
+      "api": "openai",
+      "auth": "none",
+      "baseUrl": "http://127.0.0.1:29314/v1",
+      "discoverModels": true,
+      "model": "standin-1"
+    }
+  },
+  "timeFormat": "24h",
+  "verbose": true
+}
+Hello from the stand-in. You said: hi
+standin-2
+Model set to standin-2 (standin) for this conversation. Go on with it: onlybash --resume ses_my7dvy8
+w942a5ad1f8285667
+$
+
+
+
+
+
+

@@ -1,0 +1,40 @@
+[38;5;245m/tmp/demo/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mhello [49m
+
+[38;5;203m✗ standin refused the request (HTTP 400). standin says: Invalid schema for function[39m
+[38;5;203m  'mcp__odd__broken': schema must have type 'object' and not have[39m
+[38;5;203m  'oneOf'/'anyOf'/'allOf'/'enum'/'not' at the top level.[39m
+
+[38;5;205m[48;5;236m❯ [39mcall: mcp__odd__find {"id":7,"title":"x"} [49m
+
+[38;5;203m✗ standin refused the request (HTTP 400). standin says: Invalid schema for function[39m
+[38;5;203m  'mcp__odd__broken': schema must have type 'object' and not have[39m
+[38;5;203m  'oneOf'/'anyOf'/'allOf'/'enum'/'not' at the top level.[39m
+
+[38;5;205m[48;5;236m❯ [39mcall: mcp__odd__tags {"names":["a"]} [49m
+
+[38;5;203m✗ standin refused the request (HTTP 400). standin says: Invalid schema for function[39m
+[38;5;203m  'mcp__odd__broken': schema must have type 'object' and not have[39m
+[38;5;203m  'oneOf'/'anyOf'/'allOf'/'enum'/'not' at the top level.[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1modd[0m
+  [38;5;245mMCP server[39m
+
+  [1mStatus:[0m        [38;5;42m✔[39m connected
+  [1mScope:[0m         user
+  [1mCommand:[0m       python3 -I /tmp/demo/proj/odd.py
+  [1mServer:[0m        odd 1
+  [1mProtocol:[0m      MCP 2025-11-25
+  [1mCapabilities:[0m  5 tools · 1 tool problem
+
+  [38;5;214mTool broken: not offered to models of the Anthropic API: its input schema is of the type[39m
+  [38;5;214m"string", not object[39m
+
+  [38;5;37m❯ View tools[39m
+    Reconnect
+    Disable
+    Back
+
+  [38;5;245m↑/↓ to navigate · enter to select · esc to go back[39m
+

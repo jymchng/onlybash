@@ -1,7 +1,7 @@
 package store
 
 // What was spent (PRD-078), kept apart from tasks: a deleted conversation has
-// still been paid for. Rows are sums per day, project and model, so reading
+// still been paid for. Rows are sums per day, project, model and provider, so reading
 // them does not depend on how many tasks there are.
 
 import (
@@ -25,10 +25,11 @@ import (
 
 // SpendingStore adds up what model replies cost.
 type SpendingStore interface {
-	// AddSpending adds one reply to the sums of its day, project and model.
+	// AddSpending adds one reply to the sums of its day, project, model and
+	// provider.
 	AddSpending(ctx context.Context, s core.Spending) error
 	// ListSpending returns the sums from day since on ("" = all), ordered by
-	// day, project and model.
+	// day, project, model and provider.
 	ListSpending(ctx context.Context, since string) ([]core.Spending, error)
 	// ListConversationSpending returns what the most expensive conversations
 	// cost from day since on, in all or in one project, at most limit of them.
@@ -41,7 +42,7 @@ type SpendingStore interface {
 // from the conversations that are still stored.
 const SpendingFile = "spending.jsonl"
 
-type spendingKey struct{ day, project, model, session string }
+type spendingKey struct{ day, project, model, provider, session string }
 
 // spendingBook is the file store's sums, and its file unless path is "".
 type spendingBook struct {
@@ -60,13 +61,13 @@ type spendingRows struct {
 }
 
 func (r *spendingRows) add(s core.Spending) {
-	k := spendingKey{s.Day, s.Project, s.Model, s.Session}
+	k := spendingKey{s.Day, s.Project, s.Model, s.Provider, s.Session}
 	sum := r.at[k]
 	if sum == nil {
 		if r.at == nil {
 			r.at = map[spendingKey]*core.Spending{}
 		}
-		sum = &core.Spending{Day: s.Day, Project: s.Project, Model: s.Model, Session: s.Session}
+		sum = &core.Spending{Day: s.Day, Project: s.Project, Model: s.Model, Provider: s.Provider, Session: s.Session}
 		r.at[k], r.list = sum, append(r.list, sum)
 	}
 	sum.Add(s)
@@ -90,6 +91,9 @@ func (r *spendingRows) since(day string) []core.Spending {
 		}
 		if a.Model != b.Model {
 			return a.Model < b.Model
+		}
+		if a.Provider != b.Provider {
+			return a.Provider < b.Provider
 		}
 		return a.Session < b.Session
 	})
@@ -321,10 +325,10 @@ func (m *Memory) earlierSpending() []core.Spending {
 			s.Project = t.Metadata["project_dir"]
 		}
 		if ses := m.sessions[t.SessionID]; ses != nil {
-			s.Model = ses.Model
+			s.Model, s.Provider = ses.Model, ses.Provider
 		}
 		if a := m.agents[t.AgentID]; a != nil && s.Model == "" {
-			s.Model = a.Model
+			s.Model, s.Provider = a.Model, a.Provider
 		}
 		if s.CostUSD == 0 {
 			s.UnpricedTokens = s.Tokens()
@@ -379,6 +383,22 @@ const spendingSessionsSchema = `CREATE TABLE spending_sessions (
 	PRIMARY KEY (day, project, model, session)
 )`
 
+// spendingProvidersSchema has the sums for each provider, for the same reason in
+// a table of its own. What the first table has more is of no known provider.
+const spendingProvidersSchema = `CREATE TABLE spending_providers (
+	day         text NOT NULL,
+	project     text NOT NULL,
+	model       text NOT NULL,
+	provider    text NOT NULL,
+	input       bigint NOT NULL,
+	output      bigint NOT NULL,
+	cache_read  bigint NOT NULL,
+	cache_write bigint NOT NULL,
+	usd         double precision NOT NULL,
+	unpriced    bigint NOT NULL,
+	PRIMARY KEY (day, project, model, provider)
+)`
+
 // earlierSpendingSQL is earlierSpending in SQL; $1 is the server's offset
 // from UTC in seconds.
 const earlierSpendingSQL = `INSERT INTO spending
@@ -405,11 +425,12 @@ GROUP BY day, project, model`
 func (p *Postgres) migrateSpending(ctx context.Context) error {
 	exists := func(q interface {
 		QueryRowContext(context.Context, string, ...any) *sql.Row
-	}) (first, second bool, err error) {
-		err = q.QueryRowContext(ctx, `SELECT to_regclass('spending') IS NOT NULL, to_regclass('spending_sessions') IS NOT NULL`).Scan(&first, &second)
-		return first, second, err
+	}) (first, second, third bool, err error) {
+		err = q.QueryRowContext(ctx, `SELECT to_regclass('spending') IS NOT NULL, to_regclass('spending_sessions') IS NOT NULL,
+			to_regclass('spending_providers') IS NOT NULL`).Scan(&first, &second, &third)
+		return first, second, third, err
 	}
-	if first, second, err := exists(p.db); err != nil || first && second {
+	if first, second, third, err := exists(p.db); err != nil || first && second && third {
 		return err
 	}
 	tx, err := p.db.BeginTx(ctx, nil)
@@ -420,7 +441,7 @@ func (p *Postgres) migrateSpending(ctx context.Context) error {
 	if _, err := tx.ExecContext(ctx, `LOCK TABLE events IN SHARE ROW EXCLUSIVE MODE`); err != nil {
 		return err
 	}
-	first, second, err := exists(tx)
+	first, second, third, err := exists(tx)
 	if err != nil {
 		return err
 	}
@@ -438,6 +459,11 @@ func (p *Postgres) migrateSpending(ctx context.Context) error {
 			return err
 		}
 	}
+	if !third {
+		if _, err := tx.ExecContext(ctx, spendingProvidersSchema); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
 }
 
@@ -449,12 +475,15 @@ func (p *Postgres) AddSpending(ctx context.Context, s core.Spending) error {
 	const more = ` DO UPDATE SET input = o.input + EXCLUDED.input, output = o.output + EXCLUDED.output,
 		cache_read = o.cache_read + EXCLUDED.cache_read, cache_write = o.cache_write + EXCLUDED.cache_write,
 		usd = o.usd + EXCLUDED.usd, unpriced = o.unpriced + EXCLUDED.unpriced`
-	// One statement: both tables get the reply, or none does.
+	// One statement: all tables get the reply, or none does.
 	_, err := p.db.ExecContext(ctx, `WITH per_session AS (INSERT INTO spending_sessions AS o
 		SELECT $1::text,$2::text,$3::text,$4::text,$5::bigint,$6::bigint,$7::bigint,$8::bigint,$9::double precision,$10::bigint WHERE $4::text <> ''
-		ON CONFLICT (day, project, model, session)`+more+`)
+		ON CONFLICT (day, project, model, session)`+more+`),
+		per_provider AS (INSERT INTO spending_providers AS o
+		SELECT $1::text,$2::text,$3::text,$11::text,$5::bigint,$6::bigint,$7::bigint,$8::bigint,$9::double precision,$10::bigint WHERE $11::text <> ''
+		ON CONFLICT (day, project, model, provider)`+more+`)
 		INSERT INTO spending AS o VALUES ($1,$2,$3,$5,$6,$7,$8,$9,$10) ON CONFLICT (day, project, model)`+more,
-		s.Day, s.Project, s.Model, s.Session, s.InputTokens, s.OutputTokens, s.CacheReadTokens, s.CacheWriteTokens, s.CostUSD, s.UnpricedTokens)
+		s.Day, s.Project, s.Model, s.Session, s.InputTokens, s.OutputTokens, s.CacheReadTokens, s.CacheWriteTokens, s.CostUSD, s.UnpricedTokens, s.Provider)
 	if err != nil {
 		return errs.Errorf("spending: %w", err)
 	}
@@ -463,8 +492,16 @@ func (p *Postgres) AddSpending(ctx context.Context, s core.Spending) error {
 
 // ListSpending implements SpendingStore.
 func (p *Postgres) ListSpending(ctx context.Context, since string) ([]core.Spending, error) {
-	rows, err := p.db.QueryContext(ctx, `SELECT day, project, model, input, output, cache_read, cache_write, usd, unpriced
-		FROM spending WHERE day >= $1 ORDER BY day COLLATE "C", project COLLATE "C", model COLLATE "C"`, since)
+	rows, err := p.db.QueryContext(ctx, `WITH known AS (SELECT * FROM spending_providers WHERE day >= $1),
+		sums AS (SELECT day, project, model, sum(input)::bigint AS input, sum(output)::bigint AS output, sum(cache_read)::bigint AS cache_read,
+			sum(cache_write)::bigint AS cache_write, sum(usd) AS usd, sum(unpriced)::bigint AS unpriced FROM known GROUP BY day, project, model),
+		rest AS (SELECT s.day, s.project, s.model, '' AS provider, s.input - COALESCE(k.input, 0) AS input, s.output - COALESCE(k.output, 0) AS output,
+			s.cache_read - COALESCE(k.cache_read, 0) AS cache_read, s.cache_write - COALESCE(k.cache_write, 0) AS cache_write,
+			s.usd - COALESCE(k.usd, 0) AS usd, s.unpriced - COALESCE(k.unpriced, 0) AS unpriced
+			FROM spending s LEFT JOIN sums k USING (day, project, model) WHERE s.day >= $1)
+		SELECT day, project, model, provider, input, output, cache_read, cache_write, usd, unpriced FROM (
+			SELECT * FROM known UNION ALL SELECT * FROM rest WHERE input + output + cache_read + cache_write > 0 OR usd > 1e-9) r
+		ORDER BY day COLLATE "C", project COLLATE "C", model COLLATE "C", provider COLLATE "C"`, since)
 	if err != nil {
 		return nil, errs.Errorf("spending: %w", err)
 	}
@@ -472,7 +509,7 @@ func (p *Postgres) ListSpending(ctx context.Context, since string) ([]core.Spend
 	out := []core.Spending{}
 	for rows.Next() {
 		var s core.Spending
-		if err := rows.Scan(&s.Day, &s.Project, &s.Model, &s.InputTokens, &s.OutputTokens, &s.CacheReadTokens, &s.CacheWriteTokens, &s.CostUSD, &s.UnpricedTokens); err != nil {
+		if err := rows.Scan(&s.Day, &s.Project, &s.Model, &s.Provider, &s.InputTokens, &s.OutputTokens, &s.CacheReadTokens, &s.CacheWriteTokens, &s.CostUSD, &s.UnpricedTokens); err != nil {
 			return nil, errs.Errorf("spending: %w", err)
 		}
 		out = append(out, s)

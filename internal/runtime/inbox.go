@@ -40,6 +40,16 @@ type UserMessage struct {
 type inbox struct {
 	taskID string
 	msgs   []UserMessage
+	read   []string // the ids of the Shell messages that the turn has taken
+}
+
+// took notes which outputs of commands the turn has now. r.mu is held.
+func (b *inbox) took(msgs []UserMessage) {
+	for _, m := range msgs {
+		if m.Shell && m.ID != "" {
+			b.read = append(b.read, m.ID)
+		}
+	}
 }
 
 // inboxAt is the index of the task's inbox in the session, -1 for none.
@@ -90,8 +100,37 @@ func (r *Shells) PostUserMessage(sessionID string, m UserMessage) bool {
 		return false
 	}
 	b := r.inboxes[sessionID][i]
+	if m.Shell && m.ID != "" && (slices.Contains(b.read, m.ID) || slices.ContainsFunc(b.msgs, func(o UserMessage) bool { return o.ID == m.ID })) {
+		return true // KeepShellOutput was faster
+	}
 	b.msgs = append(b.msgs, m)
 	return true
+}
+
+// KeepShellOutput is PostUserMessage for the output of a command whose client
+// goes away (Keep). One that was posted before with the same id is not there
+// twice: it only stays now, should the turn end before it reads it.
+func (r *Shells) KeepShellOutput(sessionID string, m UserMessage) bool {
+	m.Shell, m.Keep, m.NotTyped = true, true, true
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	for _, b := range r.inboxes[sessionID] {
+		if m.ID != "" && slices.Contains(b.read, m.ID) {
+			r.mu.Unlock()
+			return true
+		}
+		for i := range b.msgs {
+			if m.ID != "" && b.msgs[i].ID == m.ID {
+				b.msgs[i].Keep = true
+				r.mu.Unlock()
+				return true
+			}
+		}
+	}
+	r.mu.Unlock()
+	return r.PostUserMessage(sessionID, m)
 }
 
 // WithdrawUserMessages takes back messages that no turn has read yet: they are
@@ -130,6 +169,7 @@ func (r *Shells) TakeUserMessages(sessionID, taskID string) []UserMessage {
 	b := r.inboxes[sessionID][i]
 	out := b.msgs
 	b.msgs = nil
+	b.took(out)
 	return out
 }
 
@@ -160,6 +200,7 @@ func (r *Shells) closeInbox(sessionID, taskID string, always bool) []UserMessage
 	b := r.inboxes[sessionID][i]
 	out := b.msgs
 	b.msgs = nil
+	b.took(out)
 	if always || len(out) == 0 {
 		r.removeInbox(sessionID, i)
 	}

@@ -37,9 +37,14 @@ func (r *PermissionRules) add(rule string) {
 }
 
 func (r *PermissionRules) allows() []string {
+	return append(r.ownAllows(), r.byHooks.list("allow")...)
+}
+
+// ownAllows are allows without those that a hook made.
+func (r *PermissionRules) ownAllows() []string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return append(append(slices.Clone(r.Allow), r.saved...), r.byHooks.list("allow")...)
+	return append(slices.Clone(r.Allow), r.saved...)
 }
 
 // projectRule is the rule offered for this call, or "" when none can be

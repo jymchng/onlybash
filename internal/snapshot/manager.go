@@ -36,6 +36,7 @@ type Manager struct {
 	changed   chan struct{}          // closed when active or restoring shrinks
 	sessions  map[string]*sync.Mutex // guards one session's records
 	told      map[string]bool        // problems a person was told about
+	looks     map[*look]struct{}     // commands that are being looked at
 
 	bg     context.Context // of work outside a turn
 	stopBG context.CancelFunc

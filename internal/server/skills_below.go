@@ -29,9 +29,9 @@ type skillsBelow struct {
 }
 
 // skillsBelow reads the skills of these folders; nil in a repository that the
-// person does not trust.
-func (x *extensions) skillsBelow(dir string, known []skills.Skill, flag *config.Settings, folders []string) *skillsBelow {
-	if dir == "" || !config.TrustedRepository(dir) {
+// person does not trust, and without the source "project".
+func (x *extensions) skillsBelow(dir, sources string, known []skills.Skill, flag *config.Settings, folders []string) *skillsBelow {
+	if dir == "" || !sourceCounts(sources, config.SourceProject) || !config.TrustedRepository(dir) {
 		return nil
 	}
 	overrides, err := config.SkillOverrides(dir, flag)

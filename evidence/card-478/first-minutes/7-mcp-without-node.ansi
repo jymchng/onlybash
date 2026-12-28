@@ -1,0 +1,6 @@
+~/app # onlybash mcp add files npx -y @modelcontextprotocol/server-filesystem .   # this server needs Node.js
+Added stdio MCP server "files" (local scope)
+~/app # onlybash mcp list
+files  local  npx -y @modelcontextprotocol/server-filesystem .  ✘ failed: start npx: exec: "npx": executable f
+ile not found in $PATH
+~/app #

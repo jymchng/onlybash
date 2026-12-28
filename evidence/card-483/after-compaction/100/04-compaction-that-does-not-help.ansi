@@ -1,0 +1,40 @@
+     [38;5;245m5[39m
+     [38;5;245m6[39m
+     [38;5;245m7[39m
+     [38;5;245m8[39m
+     [38;5;245m9[39m
+     [38;5;245m10[39m
+     [38;5;245m11[39m
+     [38;5;245m12[39m
+     [38;5;245m13[39m
+     [38;5;245m… +8987 lines[39m
+
+[38;5;245m✻ Compacting conversation…[39m
+
+[38;5;245m✻ Conversation compacted · 99.0k → 199 tokens[39m
+
+[38;5;205m● [39mBash[38;5;245m(cat big.log)[39m
+  [38;5;245m⎿ [39m [38;5;245m1[39m
+     [38;5;245m2[39m
+     [38;5;245m3[39m
+     [38;5;245m4[39m
+     [38;5;245m5[39m
+     [38;5;245m6[39m
+     [38;5;245m7[39m
+     [38;5;245m8[39m
+     [38;5;245m9[39m
+     [38;5;245m10[39m
+     [38;5;245m11[39m
+     [38;5;245m12[39m
+     [38;5;245m13[39m
+     [38;5;245m… +8987 lines[39m
+
+[38;5;203m✗ The conversation was summarised 3 times in a row and was full again right after each time, so the[39m
+[38;5;203m  turn was stopped. What loads at the start (instructions, tools) takes the most, about 83201[39m
+[38;5;203m  tokens: /context lists it, and CLAUDE.md and MCP servers can be made smaller. /compact with what[39m
+[38;5;203m  to keep makes room, /clear begins anew, and /autocompact sets a higher limit.[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m · Context left until auto-compact: 0% · ← for agents[39m
+

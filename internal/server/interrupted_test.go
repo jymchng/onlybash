@@ -221,6 +221,11 @@ func TestCrashedRunIsReported(t *testing.T) {
 				t.Fatalf("task record: %v", err)
 			}
 			got := crashTurn(t, srv, p, "tsk_next")
+			if saved { // told in its place, before the prompt
+				msgs := p.Requests()[0].Messages
+				wantIn(t, msgs[len(msgs)-3].Content, "deploying")
+				got = msgs[len(msgs)-2].Content + "\n\n" + got
+			}
 			wantIn(t, got, "<task-notification>\n"+lostNoticeHead+"tsk_crash, ",
 				"- bash `echo first-output`: finished, result lost.",
 				"- bash `: deploy; echo ", "`: outcome unknown. It may not have started, may have finished, or may still be running.",
