@@ -32,6 +32,7 @@ type SandboxSettings struct {
 	// FailIfUnavailable: true stops the start where there is no sandbox,
 	// false lets commands run without one. Unset, no command runs there.
 	FailIfUnavailable *bool `json:"failIfUnavailable,omitempty"`
+	implied           bool  // nobody wrote this false: "enabled" stands for it
 	// Filesystem adds paths, absolute or starting with ~/.
 	Filesystem SandboxFilesystem `json:"filesystem,omitzero"`
 	// Credentials is Claude Code's key of that name.
@@ -175,7 +176,7 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 			*own = managed
 		}
 	}
-	out.FailIfUnavailable = requiredBy(s, m)
+	out.requiredBy(s, m)
 	stricter(&out.AllowUnsandboxed, m.AllowUnsandboxed)
 	stricter(&out.AutoAllow, m.AutoAllow)
 	if len(m.Filesystem.AllowWrite) > 0 {
@@ -206,8 +207,13 @@ func (s *SandboxSettings) opens(a, over *SandboxSettings) {
 	}
 }
 
-// requiredBy is the stricter FailIfUnavailable of the two that are on: true,
-// then unset, then false.
+// requiredBy takes the stricter FailIfUnavailable of the two that are on: true,
+// then unset, then false. A false is implied when it is in one of them.
+func (s *SandboxSettings) requiredBy(a, b *SandboxSettings) {
+	s.FailIfUnavailable = requiredBy(a, b)
+	s.implied = a.On() && a.implied || b.On() && b.implied
+}
+
 func requiredBy(a, b *SandboxSettings) *bool {
 	if !a.On() {
 		return b.FailIfUnavailable
@@ -222,9 +228,11 @@ func requiredBy(a, b *SandboxSettings) *bool {
 }
 
 // MayBeMissing reports that commands run without the sandbox where there is
-// none.
+// none. Without one every host is open: where the settings close the hosts, only a
+// false that was written allows that. It is asked of the merged settings, as
+// the hosts may be closed in another file than the one that turns the sandbox on.
 func (s *SandboxSettings) MayBeMissing() bool {
-	return s.On() && s.FailIfUnavailable != nil && !*s.FailIfUnavailable
+	return s.On() && s.FailIfUnavailable != nil && !*s.FailIfUnavailable && !(s.implied && s.Network.Closed())
 }
 
 func modeRank(mode string) int {

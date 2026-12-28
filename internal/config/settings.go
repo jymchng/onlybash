@@ -799,6 +799,9 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 		if s.DefaultSessionBudgetUSD < 0 {
 			return nil, errs.Errorf("settings %s: defaultSessionBudgetUsd must not be negative", p)
 		}
+		if s.Sandbox != nil && p != ManagedSettingsPath() {
+			s.Sandbox.Network.AllowManagedDomainsOnly = false // no other file counts
+		}
 		own := merged.Sandbox
 		merged.noteEnv(p, s)
 		merged.merge(s)

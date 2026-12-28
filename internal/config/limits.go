@@ -79,27 +79,27 @@ func restricts(v json.RawMessage) bool {
 
 // ownSandbox turns Claude Code's sandbox object, when it is enabled, into
 // OnlyBash's; nil when it is not. As there, commands run without a sandbox
-// where there is none, unless failIfUnavailable is set or only listed hosts may
-// be reached. Of one that is not enabled the keys of the network stay when
+// where there is none, unless failIfUnavailable is set; implied says that this is
+// all their leave to do so rests on (see MayBeMissing). Of one that is not enabled the keys of the network stay when
 // they close it: they count when the sandbox is turned on elsewhere.
-func ownSandbox(v json.RawMessage) json.RawMessage {
+func ownSandbox(v json.RawMessage) (own json.RawMessage, implied bool) {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal(v, &obj) != nil {
-		return nil
+		return nil, false
 	}
 	var network struct{ StrictAllowlist, AllowManagedDomainsOnly bool }
 	_ = json.Unmarshal(obj["network"], &network)
-	closed := network.StrictAllowlist || network.AllowManagedDomainsOnly
 	if string(obj["enabled"]) != "true" {
-		if !closed {
-			return nil
+		if !network.StrictAllowlist && !network.AllowManagedDomainsOnly {
+			return nil, false
 		}
 		out, _ := json.Marshal(map[string]any{"mode": sandboxOff, "network": obj["network"]})
-		return out
+		return out, false
 	}
 	delete(obj, "enabled")
 	obj["mode"] = json.RawMessage(`"` + sandboxWorkspaceWrite + `"`)
-	if obj["failIfUnavailable"] == nil && !closed {
+	if v := obj["failIfUnavailable"]; v == nil || string(v) == "null" {
+		implied = true
 		obj["failIfUnavailable"] = json.RawMessage("false")
 	}
 	for _, n := range [][2]string{{"allowUnsandboxedCommands", "allowUnsandboxed"}, {"autoAllowBashIfSandboxed", "autoAllow"}} {
@@ -109,7 +109,24 @@ func ownSandbox(v json.RawMessage) json.RawMessage {
 		}
 	}
 	out, _ := json.Marshal(obj)
-	return out
+	return out, implied
+}
+
+// asEnabled is s in the words that ownSandbox reads, for a sandbox that has
+// an implied FailIfUnavailable: written as false it would be the person's.
+func (s *SandboxSettings) asEnabled() (map[string]json.RawMessage, error) {
+	data, err := json.Marshal(s)
+	if err != nil {
+		return nil, err
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(data, &obj); err != nil {
+		return nil, err
+	}
+	delete(obj, "mode")
+	delete(obj, "failIfUnavailable")
+	obj["enabled"] = json.RawMessage("true")
+	return obj, nil
 }
 
 // fit makes Claude Code's paths ones this sandbox takes, and returns those

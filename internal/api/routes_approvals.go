@@ -60,11 +60,26 @@ type blockApproval struct {
 	Always bool `json:"always"`
 }
 
+const cannotApprove = "this action cannot be approved here: its text does not say all it does"
+
 // approveBlock lets an action auto mode blocked run (PRD-076).
 func (s *Server) approveBlock(w http.ResponseWriter, r *http.Request) {
 	var in blockApproval
 	if err := decodeJSON(w, r, &in); err != nil {
 		respondError(w, r, err)
+		return
+	}
+	// Before anything is written: a run may have closed the hosts with its own
+	// --settings, which are not known here.
+	for _, b := range s.modes.AutoBlocks(pathID(r, "session_id")) {
+		if b.ID != pathID(r, "block_id") || b.Approvable {
+			continue
+		}
+		if b.Tool == runtime.ToolNetwork {
+			respondError(w, r, errConflict(b.Reason))
+		} else {
+			respondError(w, r, errConflict(cannotApprove))
+		}
 		return
 	}
 	if host := s.modes.BlockedHost(pathID(r, "session_id"), pathID(r, "block_id")); host != "" {
@@ -95,7 +110,7 @@ func (s *Server) approveBlock(w http.ResponseWriter, r *http.Request) {
 	case !found:
 		respondError(w, r, errNotFound("blocked action"))
 	case !ok:
-		respondError(w, r, errConflict("this action cannot be approved here: its text does not say all it does"))
+		respondError(w, r, errConflict(cannotApprove))
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}

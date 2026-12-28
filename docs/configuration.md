@@ -2542,6 +2542,9 @@ earlier in the conversation no longer counts.
 * In a project's settings both do nothing, and the start names them.
 * They go before `sandboxNetwork: true` and an agent's `sandbox.network`. With `"backend":
   "landlock"`, where hosts cannot be told apart, commands have no network at all.
+* Where there is no sandbox no command runs, also when `"enabled": true` is in one file and the
+  key in another. Only a written `"failIfUnavailable": false` lets commands run there, with every host open.
+* A change of these settings counts from the next turn on; the turn that runs keeps what it began with.
 * They are about commands in the sandbox. `WebFetch` follows its own permission rules. A
   command that [leaves the sandbox](#leaving-the-sandbox) reaches every host: an administrator who wants
   no way out sets `allowUnsandboxed: false`, `failIfUnavailable: true` and a `mode` too.
