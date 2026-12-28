@@ -42,6 +42,8 @@ type Server struct {
 	// depend on runtime internals.
 	Exec   TaskExecutor
 	starts sync.WaitGroup // the submitted tasks that Exec starts now
+	// shellOutput has the outputs that clients leave behind written one by one.
+	shellOutput sync.Mutex
 	// CancelTask stops an in-flight task. Optional.
 	CancelTask func(taskID string)
 	// TaskActive reports whether a task (a subagent's too) still runs in

@@ -345,9 +345,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `viewMode`, `autoScrollEnabled`, `maxProseWidth` | same | [Screen settings](tui.md#screen-settings), `internal/tui/focus_test.go` |
 | `verbose`, `--verbose` without `-p` | partly | tool calls are unfolded, but long output is still cut; `Ctrl+O` has all of it |
 | `copyOnSelect` | same | `internal/tui/selection.go` |
-| `respondToBashCommands` | same | [Shell mode](tui.md#elements), `internal/tui/shell_complete_test.go`; output that waits for the next prompt is lost if you leave first |
+| `respondToBashCommands` | same | [Shell mode](tui.md#elements), `internal/tui/shell_complete_test.go`; output that waits for the next prompt goes into its conversation when you leave it, `internal/tui/shell_output_test.go` |
 | `idleCompaction`, `precomputeCompactionEnabled`, `bashEditDiffEnabled`, `maxProseWidth`, `footerLinksRegexes`, `spellcheck`, `externalEditorContext` | missing | named as without effect (`internal/config/claudecode.go`) |
-| `respondToBashCommands`, `showClearContextOnPlanAccept`, `idleCompaction`, `precomputeCompactionEnabled`, `bashEditDiffEnabled`, `footerLinksRegexes`, `spellcheck`, `externalEditorContext` | missing | named as without effect (`internal/config/claudecode.go`) |
+| `showClearContextOnPlanAccept`, `idleCompaction`, `precomputeCompactionEnabled`, `bashEditDiffEnabled`, `footerLinksRegexes`, `spellcheck`, `externalEditorContext` | missing | named as without effect (`internal/config/claudecode.go`) |
 | `spinnerTipsOverride`, voice and wheel settings, `tui`, `diffTool` and other matters of the screen | missing | |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |

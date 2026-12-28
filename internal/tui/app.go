@@ -780,6 +780,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if move := m.movePlan(); move != nil {
 		cmd = tea.Batch(cmd, move)
 	}
+	if pass := m.passShellOutput(); pass != nil {
+		cmd = tea.Batch(cmd, pass)
+	}
 	if m.canDrainQueue() {
 		queuedCmd := m.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
@@ -1509,6 +1512,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case limitTickMsg:
 		return m, m.lookAtLimit(msg.w, time.Now())
+
+	case shellNotKeptMsg:
+		m.history = append(m.history, m.errorLine(msg.say(m)))
+		return m, nil
 
 	case shellPathsMsg:
 		m.shellAid.listed(msg)
@@ -3514,6 +3521,7 @@ func Run(ctx context.Context, opts Options) error {
 		pauseGoalsOnExit(ctx, fm)
 	}
 	if fm != nil {
+		keepShellOnExit(ctx, fm, hungUp.Load())
 		endOnExit(ctx, fm, signalled.Load() || err != nil, hungUp.Load())
 	}
 	if fm != nil && err == nil && fm.backgrounded != nil {

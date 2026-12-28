@@ -590,6 +590,29 @@ func (c *Client) PostTyped(ctx context.Context, sessionID, taskID, id, text stri
 	return c.post(ctx, path, body)
 }
 
+// PostShellOutput is PostMessage for a "!" command with its output: nobody
+// typed it, so it authorizes nothing.
+func (c *Client) PostShellOutput(ctx context.Context, sessionID, taskID, id, text string) (bool, error) {
+	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&shell_output=true&task_id="+url.QueryEscape(taskID), map[string]any{"id": id, "text": text})
+}
+
+// KeepShellOutput puts a "!" command with its output into a conversation that
+// the person leaves. While a turn starts or ends there it tries again, as long
+// as ctx lasts.
+func (c *Client) KeepShellOutput(ctx context.Context, sessionID, text string) error {
+	for {
+		err := c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/shell-output", map[string]any{"text": text}, nil)
+		if !IsConflict(err) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
 // WithdrawMessages takes back messages posted to a running turn and returns the
 // IDs of those that it had not read, and now will not.
 func (c *Client) WithdrawMessages(ctx context.Context, sessionID string, ids []string) ([]string, error) {
