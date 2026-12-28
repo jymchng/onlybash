@@ -249,7 +249,13 @@ func (e *EngineImpl) permissionHook(ctx context.Context, cfg *Config, ruled bool
 	if s := suggestions(rule); s != nil {
 		req.More = withMore(req.More, "permission_suggestions", s)
 	}
-	switch out := e.runHooks(ctx, cfg, req); {
+	out := e.runHooks(ctx, cfg, req)
+	if out.Decision == hooks.Allow && !ruled {
+		if changed := e.hookChanges(cfg, &hc, &out); changed != nil {
+			return changed, true
+		}
+	}
+	switch {
 	case out.Decision == hooks.Block:
 		reason := truncateRunes(out.Reason, hookTextMax)
 		r := errorResult("A PermissionRequest hook refused this action. Its reason: %s", reason)
@@ -258,14 +264,6 @@ func (e *EngineImpl) permissionHook(ctx context.Context, cfg *Config, ruled bool
 		}
 		return &r, true
 	case out.Decision == hooks.Allow && !ruled:
-		for _, said := range e.hookUpdates(cfg, out.Updates) {
-			e.hookDid(cfg, hooks.PermissionRequest, hc.id, said)
-		}
-		if out.Input != nil {
-			if input := hooks.NormalizeInput(hc.tool, out.Input); string(input) != string(hc.input) {
-				return changedByHook(input), true
-			}
-		}
 		return nil, true
 	}
 	return nil, false

@@ -182,6 +182,20 @@ func (e *EngineImpl) hookDid(cfg *Config, event, id, what string) {
 	e.emit(cfg, "hook.finished", data)
 }
 
+// hookChanges does what goes with the yes of a PermissionRequest hook. The
+// result is not nil when the hook changed the call.
+func (e *EngineImpl) hookChanges(cfg *Config, hc *hookedCall, out *hooks.Outcome) *toolResult {
+	for _, said := range e.hookUpdates(cfg, out.Updates) {
+		e.hookDid(cfg, hooks.PermissionRequest, hc.id, said)
+	}
+	if out.Input != nil {
+		if input := hooks.NormalizeInput(hc.tool, out.Input); string(input) != string(hc.input) {
+			return changedByHook(input)
+		}
+	}
+	return nil
+}
+
 // changedByHook is the result of a permission check in which a
 // PermissionRequest hook allowed the call with other arguments: they are
 // checked again from the start (decidedCall).
