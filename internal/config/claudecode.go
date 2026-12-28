@@ -53,7 +53,7 @@ func init() {
 	permissionExplainerEnabled plansDirectory pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled prependPlugins
 	processWrapper prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
-	requiredMaximumVersion respondToBashCommands
+	requiredMaximumVersion
 	showClearContextOnPlanAccept showThinkingSummaries skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
 	spellcheck spinnerTipsOverride sshConfigs sshHostAllowlist sshHostCommands

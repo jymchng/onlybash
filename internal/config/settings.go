@@ -216,6 +216,9 @@ type Settings struct {
 	// TerminalTitleFromRename shows a name that the person gave in the title.
 	TerminalTitleFromRename *bool `json:"terminalTitleFromRename,omitempty"`
 	EmojiCompletionEnabled  *bool `json:"emojiCompletionEnabled,omitempty"`
+	// RespondToBashCommands false: the output of a "!" command only joins the
+	// conversation, and the model reads it with the next prompt.
+	RespondToBashCommands *bool `json:"respondToBashCommands,omitempty"`
 	// PromptSuggestionEnabled suggests a next prompt after an answer, and
 	// AwaySummaryEnabled recaps for a person who was away (aside.go).
 	PromptSuggestionEnabled *bool `json:"promptSuggestionEnabled,omitempty"`
@@ -974,6 +977,7 @@ func (s *Settings) merge(o *Settings) {
 	}
 	for _, b := range [][2]**bool{
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
+		{&s.RespondToBashCommands, &o.RespondToBashCommands},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
 		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit},

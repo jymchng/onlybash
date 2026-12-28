@@ -230,6 +230,8 @@ func (s *Settings) narrowed() *Settings {
 		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), LocalModelDetection: off(s.LocalModelDetection), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
 		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers, DisabledMcpServers: s.DisabledMcpServers,
 		PromptSuggestionEnabled: off(s.PromptSuggestionEnabled), AwaySummaryEnabled: off(s.AwaySummaryEnabled), AutoContinueAtUsageLimit: off(s.AutoContinueAtUsageLimit),
+		// A "!" command that is answered costs a turn.
+		RespondToBashCommands:      off(s.RespondToBashCommands),
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		DisableWorkflows:           on(s.DisableWorkflows),
 		// What a repository may not do is spend more (PRD-081).

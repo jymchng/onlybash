@@ -288,6 +288,15 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	cfg.meter = st.meter
 	styleNotice := st.openStyle()
+	if len(cfg.ShellOutput) > 0 {
+		// Saved at once: a turn that ends before its prompt keeps them too.
+		for _, ran := range cfg.ShellOutput {
+			tr.Append(TranscriptEntry{Role: model.RoleUser, Content: ran, Timestamp: now()})
+		}
+		if err := tr.Save(); err != nil {
+			return nil, errs.Errorf("runtime: save transcript: %w", err)
+		}
+	}
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
 		st.meter.nearBudget() // an earlier turn has said so

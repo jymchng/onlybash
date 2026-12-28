@@ -510,6 +510,21 @@ to the model as the next turn in `<bash-input>` / `<bash-stdout>` /
 `<bash-stderr>` tags. `Esc` or `Ctrl+C` stops a running command. A line
 pasted as `!cmd` runs the same way.
 
+`Tab` completes what you typed from the earlier `!` lines of the project, newest
+first; `Tab` again shows an older one that begins the same way. When the last
+word has a slash (`./src/`, `~/`), a list shows the files and folders it can
+become: `↑`/`↓` choose, `Tab` takes one and goes on into a folder, `Esc` closes
+the list, and `Enter` runs the line as it stands. Names with spaces are escaped,
+or left as they are inside quotes; hidden files show once you type their dot.
+Use forward slashes on Windows too.
+
+With `respondToBashCommands: false` in the settings a command starts no answer.
+Its output is shown, and the model reads it with your next prompt, so you can
+run several commands and ask about them together. Until that prompt it is only
+in this window: `/clear`, switching to another conversation or leaving OnlyBash
+drops it. When more than 400 KB wait, the output of the oldest commands is left
+out, and the model is told so.
+
 **Assistant message.** A filled accent bullet `●` at column 0, message text
 wrapped to the terminal width with a two-space hanging indent. It grows as the
 model writes.
@@ -665,6 +680,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
 | `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
 | `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs. `ONLYBASH_SYNTAX_HIGHLIGHT=false` in the environment does so in `/diff` only |
+| `respondToBashCommands` | `false`: a `!` command starts no answer; the model reads its output with your next prompt, see [Shell mode](#elements) |
 | `askUserQuestionTimeout` | `60s`, `5m` or `10m`: how long the model's questions wait, see [Questions that nobody answers](#questions-that-nobody-answers) |
 
 ### Titles
@@ -727,7 +743,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), their [resources](skills-and-mcp.md#resources-and-prompts) as `@server:uri`, and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. When nothing matches, `Enter` sends the prompt. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
-| `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model. |
+| `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model; `Tab` completes earlier lines and paths. |
 | `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
 | `?` | Toggle the shortcut guide below the composer. Typing closes it and keeps the text as your draft. |
 

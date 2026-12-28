@@ -113,15 +113,20 @@ func (m *model) startShell(command string) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.shellCancel = cancel
 	m.shellRunning = true
-	dir := ""
+	return runShell(ctx, command, m.shellDir())
+}
+
+// shellDir is where "!" commands run; "" is the client's own folder.
+func (m *model) shellDir() string {
 	if m.opts.Attached && !m.opts.RemoteServer {
-		dir = projectDir(&m.opts)
+		return projectDir(&m.opts)
 	}
-	return runShell(ctx, command, dir)
+	return ""
 }
 
 // finishShell renders a command's output and, unless it was interrupted,
-// hands it to the model.
+// hands it to the model, which answers it. With respondToBashCommands false
+// it waits for the next prompt instead.
 func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	interrupted := !m.shellRunning
 	m.shellRunning = false
@@ -133,6 +138,10 @@ func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 		return nil
 	}
 	m.history = append(m.history, RenderShellOutput(&m.opts, msg, flowWidth))
+	if turnedOff(m.opts.screen().RespondToBashCommands) {
+		m.shellAid.hold(msg)
+		return nil
+	}
 	if m.running || m.opts.Client == nil {
 		return nil
 	}
@@ -302,6 +311,9 @@ func shellTurnInput(d shellDoneMsg) string {
 // handleShellKey enters shell mode on "!" at an empty prompt and leaves it
 // on backspace at an empty prompt or esc. ok reports the key was consumed.
 func (m *model) handleShellKey(key string) (tea.Cmd, bool) {
+	if m.shellCompleteKey(key) {
+		return nil, true
+	}
 	empty := m.input.Value() == "" && len(m.pasteHead) == 0 && len(m.pasteTail) == 0
 	switch {
 	case key == "!" && empty && !m.shellMode && m.viewKey == "":
