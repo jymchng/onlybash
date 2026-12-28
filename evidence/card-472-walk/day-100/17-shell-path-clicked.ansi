@@ -1,0 +1,36 @@
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/var/tmp/ob-round/w472-day-100/home/shapes[39m
+
+[38;5;205m[48;5;236m❯ [39mhello there, this is the first prompt [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mYou said: hello there, this is the first prompt
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mlook at the files [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mLook at [38;5;37minternal/shapes/area.go:42[39m, then at odd.txt. [38;5;37mnone.go[39m is not there.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mask me [49m
+
+[38;5;205m●[39m Answered OnlyBash's questions:
+  [38;5;245m⎿ [39m [38;5;245m· Which colour? → Blue[39m
+
+[38;5;245mThought for 1s[39m
+
+[38;5;205m● [39mDone. It said: {"answers":{"Which colour?":"Blue"},"content":"User has answered your questions:
+  "Which colour?"="Blue". You can now
+
+[38;5;245m✻ Noodled for 1s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[38;5;205m! [39mcat ./odd.txt [7m [0m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+  [38;5;205m! for shell mode[39m
+

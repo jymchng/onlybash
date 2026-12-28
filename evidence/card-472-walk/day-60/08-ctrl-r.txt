@@ -1,0 +1,36 @@
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/ob-round/w472-day-60/ho…
+
+❯ hello there, this is the first prompt
+
+Thought for 0s
+
+● You said: hello there, this is the first prompt
+
+✻ Brewed for 0s · 120 tokens
+
+❯ look at the files
+
+Thought for 0s
+
+● Look at internal/shapes/area.go:42, then at odd.txt.
+  none.go is not there.
+
+✻ Pondered for 0s · 120 tokens
+Search prompts · this project
+Search: ▏
+❯ look at the files · just now
+  hello there, this is the first prompt · just now
+  1 of 2
+  look at the files
+
+
+
+
+
+↑/↓ select · enter put in the prompt · ctrl+s all projects
+esc cancel
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

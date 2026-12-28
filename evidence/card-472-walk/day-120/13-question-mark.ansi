@@ -1,0 +1,36 @@
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/var/tmp/ob-round/w472-day-120/home/shapes[39m
+
+[38;5;205m[48;5;236m❯ [39mhello there, this is the first prompt [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mYou said: hello there, this is the first prompt
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mlook at the files [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mLook at [4m[38;5;37minternal/shapes/area.go:42[0m, then at [4modd.txt[0m. [38;5;37mnone.go[39m is not there.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ! for shell mode                       ctrl+s to stash prompt                 ctrl+_ to undo[39m
+[38;5;245m  / for commands                         ctrl+o for the transcript              esc esc to clear or /rewind[39m
+[38;5;245m  ctrl+f to search                       ctrl+x a to view latest agent          esc to interrupt[39m
+[38;5;245m  ctrl+r to search history               ctrl+x f to open a path                ctrl+x ctrl+s to send queued input[39m
+[38;5;245m  ctrl+g to edit in $EDITOR              ctrl+t to toggle tasks                 ctrl+x enter to send after the turn[39m
+[38;5;245m  ctrl+v to paste images                 alt+p or /model for models             ? to toggle shortcuts[39m
+[38;5;245m  ← for agents                           alt+t or /config for thinking[39m
+[38;5;245m  shift+tab to cycle modes               shift+↑/↓ or /effort for effort[39m
+

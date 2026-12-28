@@ -1,0 +1,36 @@
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mlook at the files [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mLook at [38;5;37minternal/shapes/area.go:42[39m, then at odd.txt.
+  [38;5;37mnone.go[39m is not there.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+  ! for shell mode[39m
+[38;5;245m  / for commands[39m
+[38;5;245m  ctrl+f to search[39m
+[38;5;245m  ctrl+r to search history[39m
+[38;5;245m  ctrl+g to edit in $EDITOR[39m
+[38;5;245m  ctrl+v to paste images[39m
+[38;5;245m  ← for agents[39m
+[38;5;245m  shift+tab to cycle modes[39m
+[38;5;245m  ctrl+s to stash prompt[39m
+[38;5;245m  ctrl+o for the transcript[39m
+[38;5;245m  ctrl+x a to view latest agent[39m
+[38;5;245m  ctrl+x f to open a path[39m
+[38;5;245m  ctrl+t to toggle tasks[39m
+[38;5;245m  alt+p or /model for models[39m
+[38;5;245m  alt+t or /config for thinking[39m
+[38;5;245m  shift+↑/↓ or /effort for effort[39m
+[38;5;245m  ctrl+_ to undo[39m
+[38;5;245m  esc esc to clear or /rewind[39m
+[38;5;245m  esc to interrupt[39m
+[38;5;245m  ctrl+x ctrl+s to send queued input[39m
+[38;5;245m  ctrl+x enter to send after the turn[39m
+[38;5;245m  ? to toggle shortcuts[39m
+

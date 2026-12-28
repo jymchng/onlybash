@@ -110,3 +110,21 @@ func TestQuestionWhileAFileIsRead(t *testing.T) {
 		t.Error("the click on the question")
 	}
 }
+
+// Ctrl+X F says why nothing opens, also where the window is wide enough.
+func TestNoFileBesideInThisMode(t *testing.T) {
+	u := aReader(t, 120, "See `internal/long_one.go`.")
+	ctrlXF := func() string {
+		u.m.toast = ""
+		u.key(tea.KeyMsg{Type: tea.KeyCtrlX}, keyRunes("f"))
+		return u.m.toast
+	}
+	u.m.opts.RemoteServer = true
+	if got := ctrlXF(); !strings.Contains(got, "server's machine") || u.m.side.file != nil {
+		t.Errorf("%q", got)
+	}
+	u.m.opts.RemoteServer, u.m.opts.ScreenReader = false, "env"
+	if got := ctrlXF(); !strings.Contains(got, "in this mode") || u.m.side.file != nil {
+		t.Errorf("%q", got)
+	}
+}

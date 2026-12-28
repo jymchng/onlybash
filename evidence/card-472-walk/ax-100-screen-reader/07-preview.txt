@@ -1,0 +1,36 @@
+Thought for 0s
+onlybash: You said: hello
+Brewed for 0s · 120 tokens
+you: /clear
+  New conversation, with an empty context. The earlier one is kept; to go back to it:
+  /resume ses_my7883os501befe6bb4d37d3
+you: look at the files
+OnlyBash is working…
+Thought for 0s
+onlybash: Look at `internal/shapes/area.go:42`, then at odd.txt. `none.go` is not there.
+Pondered for 0s · 120 tokens
+Search prompts, this project
+Search:
+selected: look at the files, just now
+/clear, just now
+hello, just now
+1 of 3
+look at the files
+↑/↓ select, enter put in the prompt, ctrl+s all projects, esc cancel
+selected: /clear, just now
+2 of 3
+/clear
+Resume conversation, this project (/var/tmp/ob-round/w472-ax-100-ONLYBASH_AX_SCREEN_READER_1/home/sh
+apes)
+Search:
+selected: hello, just now, ses_my7883os501befe6bb4d37d3
+↑/↓ select, enter resume, esc cancel, space preview, ctrl+r rename, ctrl+a all projects, ctrl+e arch
+ive, ctrl+s show archived
+↑/↓ select, enter resume, esc cancel, space preview, ctrl+r rename, ctrl+a all projects, ctrl+w all
+worktrees, ctrl+b this branch, ctrl+e archive, ctrl+s show archived
+selected: hello, just now, main, 341 B, ses_my7883os501befe6bb4d37d3
+Reading the conversation…
+↑/↓ scroll, enter resume, space back
+selected: hello
+You said: hello
+Arrow keys move, Enter chooses, Escape closes:
