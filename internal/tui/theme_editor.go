@@ -258,10 +258,10 @@ func (m *model) renderThemeEditor(width int) string {
 	end := func(keys string) string {
 		if e.problem != "" {
 			b.WriteString("\n")
-			line("  " + st.red.Render(e.problem))
+			line(st.red.Render(e.problem))
 		}
 		b.WriteString("\n")
-		line("  " + st.dim.Render(keys))
+		line(st.dim.Render(keys))
 		return b.String()
 	}
 	switch {
@@ -309,7 +309,7 @@ func (m *model) renderThemeEditor(width int) string {
 	switch {
 	case e.typing:
 		b.WriteString("\n")
-		line("  " + st.dim.Render(colourForms))
+		line(st.dim.Render(colourForms))
 		return end("enter to keep · esc to leave it")
 	case e.sel == 0:
 		return end("←/→ to choose · ↑/↓ to move · esc to go back")
