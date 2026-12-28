@@ -22,6 +22,7 @@ type resumeRow struct {
 	prompt    string // the newest one
 	auto      bool   // title is the first prompt
 	when      time.Time
+	dir       string // where it was started
 }
 
 // resumeListMsg lists this project's conversations for the /resume picker.
@@ -31,6 +32,8 @@ type resumeListMsg struct {
 	query   string
 	rows    []resumeRow
 	hidden  map[string]bool // the archived ones
+	there   *resumeRow      // the one that was named: it opens in its worktree
+	trees   bool            // list those of all worktrees
 	err     error
 }
 
@@ -62,7 +65,7 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 		m.sessionReply(command, "Wait for the turn to finish before switching conversations.", true)
 		return nil
 	}
-	sel, current := strings.TrimSpace(args), m.sessionID
+	sel, current, remote := strings.TrimSpace(args), m.sessionID, m.opts.RemoteServer
 	ws, _ := os.Getwd()
 	ws, _ = filepath.Abs(ws)
 	return func() tea.Msg {
@@ -88,7 +91,7 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 			}
 		}
 		for i := range rows {
-			if pick == nil && (rows[i].id == sel || strings.EqualFold(rows[i].title, sel)) {
+			if pick == nil && rows[i].id == sel {
 				pick = &rows[i]
 			}
 		}
@@ -96,7 +99,16 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 			pick = &resumeRow{id: sel}
 		}
 		if pick == nil {
-			return resumeListMsg{command: command, dir: ws, query: sel, rows: rows, hidden: hidden}
+			var several, trees bool
+			pick, several, trees, err = named(ctx, c, ws, sel, current, rows, hidden, remote)
+			switch {
+			case err != nil:
+				return resumeListMsg{command: command, err: err}
+			case pick != nil && trees && OpensThere(pick.dir):
+				return resumeListMsg{command: command, there: pick}
+			case pick == nil:
+				return resumeListMsg{command: command, dir: ws, query: sel, rows: rows, hidden: hidden, trees: several && trees}
+			}
 		}
 		entries, earlier, err := ResumeEntries(ctx, c, pick.id)
 		if err != nil && !client.IsNotFound(err) {
@@ -121,11 +133,18 @@ func projectConversations(ctx context.Context, c *client.Client, ws, current str
 	if err != nil {
 		return nil, err
 	}
+	return conversationRows(tasks, titles, current, func(dir string) bool { return dir == ws }), nil
+}
+
+// conversationRows are the conversations of tasks, newest first, without the current
+// one and those of folders that are not in.
+func conversationRows(tasks []*core.Task, titles map[string]string, current string, in func(dir string) bool) []resumeRow {
 	sort.SliceStable(tasks, func(i, j int) bool { return tasks[i].CreatedAt.After(tasks[j].CreatedAt) })
 	var rows []resumeRow
 	seen := map[string]bool{current: true}
 	for _, t := range tasks {
-		if t.ParentTaskID != "" || t.SessionID == "" || seen[t.SessionID] || t.Metadata["project_dir"] != ws {
+		dir := t.Metadata["project_dir"]
+		if t.ParentTaskID != "" || t.SessionID == "" || seen[t.SessionID] || t.Metadata["no_session_persistence"] == "true" || !in(dir) {
 			continue
 		}
 		seen[t.SessionID] = true
@@ -133,9 +152,9 @@ func projectConversations(ctx context.Context, c *client.Client, ws, current str
 		if title == "" {
 			title = firstLine(typedPrompt(t.Input))
 		}
-		rows = append(rows, resumeRow{id: t.SessionID, title: title, auto: titles[t.SessionID] == "", prompt: typedPrompt(t.Input), when: t.CreatedAt})
+		rows = append(rows, resumeRow{id: t.SessionID, title: title, auto: titles[t.SessionID] == "", prompt: typedPrompt(t.Input), when: t.CreatedAt, dir: dir})
 	}
-	return rows, nil
+	return rows
 }
 
 func firstLine(s string) string {
@@ -166,19 +185,23 @@ func agoLabel(t time.Time) string {
 	return unit(int(d.Hours()/24), "day")
 }
 
-// openResumePicker shows the conversations, or says that there are none.
+// openResumePicker shows the conversations; also when this folder has none,
+// for those of the other folders.
 func (m *model) openResumePicker(msg resumeListMsg) tea.Cmd {
 	switch {
 	case msg.err != nil:
 		m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
-	case len(msg.rows) == 0:
-		m.sessionReply(msg.command, "No other conversations in this project.", false)
 	case m.running:
 		m.sessionReply(msg.command, "Wait for the turn to finish before switching conversations.", true)
+	case msg.there != nil:
+		return m.moveTo(msg.command, msg.there.dir, msg.there.id)
 	default:
 		m.resumePanel, m.panelFocus = newResumePicker(m.opts.Client, msg.dir, msg.rows, m.styles, m.errTextLater()), false
-		m.resumePanel.Hide(msg.hidden)
-		return m.resumePanel.SetQuery(safeLine(msg.query))
+		p := m.resumePanel
+		p.look.remote, p.look.current, p.look.typing = m.opts.RemoteServer, m.sessionID, msg.query != ""
+		p.look.trees = msg.trees
+		p.Hide(msg.hidden)
+		return tea.Batch(p.SetQuery(safeLine(msg.query)), p.Start())
 	}
 	return nil
 }
@@ -193,6 +216,13 @@ func (m *model) updateResumePicker(msg tea.Msg) tea.Cmd {
 	switch action {
 	case ResumeChosen:
 		m.resumePanel = nil
+		switch dir, place := p.Place(); place {
+		case PlaceTree:
+			return m.moveTo("/resume "+p.Selected(), dir, p.Selected())
+		case PlaceElsewhere:
+			m.sessionReply("/resume", CopyResume(dir, p.Selected()), false)
+			return nil
+		}
 		return m.execCommandArgs("/resume", p.Selected()) // esc leaves it while it loads
 	case ResumeClosed:
 		m.resumePanel = nil

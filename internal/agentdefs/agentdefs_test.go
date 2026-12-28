@@ -222,11 +222,71 @@ func TestList(t *testing.T) {
 	}
 	var many []Definition
 	for i := range 100 {
-		many = append(many, Definition{Name: fmt.Sprint(i), Description: strings.Repeat("é", 400)})
+		many = append(many, Definition{Name: fmt.Sprint("a", i), Description: "It says when: " + strings.Repeat("é", 500) + " END"})
 	}
+	// The whole description goes to the model (card #466).
+	if got := List(many[:40]); strings.Count(got, " END") != 40 {
+		t.Errorf("40 agents: %d whole descriptions", strings.Count(got, " END"))
+	}
+	if n := ListTokens(many[:40]); n < 10_000 || n > 10_500 {
+		t.Errorf("40 agents: %d tokens", n)
+	}
+	// A long list ends in names.
 	got := List(many)
-	if len(got) > maxListBytes+40 || !strings.HasSuffix(got, "more not shown)") || !strings.Contains(got, "é…\n") {
+	if len(got) > maxListBytes+1000 || !strings.HasSuffix(got, "\n- a98\n- a99") || ListTokens(many) <= AdviceTokens {
 		t.Errorf("%d bytes, ends %q", len(got), got[len(got)-40:])
+	}
+	for i := range many {
+		many[i].Name = strings.Repeat("n", 250)
+	}
+	if got := List(slices.Repeat(many, 10)); len(got) > 2*maxListBytes+40 || !strings.HasSuffix(got, "more not shown)") {
+		t.Errorf("%d bytes, ends %q", len(got), got[len(got)-40:])
+	}
+	if got := List([]Definition{{Name: "x", Description: strings.Repeat("é", 2000)}}); len([]rune(got)) != len("- x: ")+maxDescription || !strings.HasSuffix(got, "é…") {
+		t.Errorf("a long one has %d characters", len([]rune(got)))
+	}
+}
+
+func TestLongNameAndDescription(t *testing.T) {
+	t.Parallel()
+	if _, err := Parse(file(strings.Repeat("n", 256), "")); err != nil {
+		t.Error(err)
+	}
+	if _, err := Parse(file(strings.Repeat("n", 257), "")); err == nil {
+		t.Error("257 characters")
+	}
+	d, err := Parse("---\nname: x\ndescription: " + strings.Repeat("d", 1537) + "\n---\n")
+	if err != nil || len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], "1537 characters") {
+		t.Errorf("%q %v", d.Warnings, err)
+	}
+}
+
+// The folders of a repository from the start folder up count, the nearest
+// first, after the person's (card #466).
+func TestDiscoverFoldersAbove(t *testing.T) {
+	t.Parallel()
+	user, top := t.TempDir(), t.TempDir()
+	web := filepath.Join(top, "apps", "web")
+	write(t, filepath.Join(user, ".claude", "agents", "a.md"), file("mine", "effort: low\n"))
+	for dir, names := range map[string][]string{web: {"near", "mine"}, filepath.Dir(web): {"near", "middle"}, top: {"near", "middle", "far"}} {
+		for _, n := range names {
+			write(t, filepath.Join(dir, ".claude", "agents", n+".md"), file(n, ""))
+		}
+	}
+	set := Discover(Roots("", user, web, filepath.Dir(web), top))
+	got := ""
+	for _, d := range set.Definitions {
+		rel, err := filepath.Rel(top, d.Path)
+		if d.Scope == ScopeUser {
+			rel, err = "user", nil
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		got += d.Name + " " + filepath.ToSlash(rel) + "\n"
+	}
+	if want := "far .claude/agents/far.md\nmiddle apps/.claude/agents/middle.md\nmine user\nnear apps/web/.claude/agents/near.md\n"; got != want {
+		t.Errorf("%s\nwant\n%s", got, want)
 	}
 }
 

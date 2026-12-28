@@ -109,14 +109,9 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		entries, prompts, err := transcriptPrompts(ctx, c, id)
+		entries, prompts, info, err := rewindPrompts(ctx, c, id)
 		if err != nil {
 			return rewoundMsg{command: command, err: err}
-		}
-		// What the turns changed; an older server does not know.
-		info, ierr := c.RewindInfo(ctx, id)
-		if ierr != nil || len(info.Prompts) != len(prompts) {
-			info = nil
 		}
 		if sel == "" {
 			var list []rewindPrompt
@@ -158,8 +153,7 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 			// Nothing of the conversation is left: go on in a new session.
 			return msg
 		}
-		msg.entries = entries[:cut]
-		if err := c.PutTranscript(ctx, id, map[string]any{"entries": msg.entries}); err != nil {
+		if msg.entries, err = cutBefore(ctx, c, id, info, n, entries[:cut]); err != nil {
 			return rewoundMsg{command: command, err: err}
 		}
 		return msg
@@ -178,6 +172,11 @@ func transcriptPrompts(ctx context.Context, c *client.Client, id string) (entrie
 		return nil, nil, err
 	}
 	raw, _ := tr["entries"].([]any)
+	entries, prompts = promptsOf(raw)
+	return entries, prompts, nil
+}
+
+func promptsOf(raw []any) (entries []map[string]any, prompts []int) {
 	for _, v := range raw {
 		e, ok := v.(map[string]any)
 		if !ok {
@@ -190,7 +189,7 @@ func transcriptPrompts(ctx context.Context, c *client.Client, id string) (entrie
 		}
 		entries = append(entries, e)
 	}
-	return entries, prompts, nil
+	return entries, prompts
 }
 
 //go:noinline
@@ -219,7 +218,7 @@ func (m *model) previewRewind(command, sel, scope string) tea.Cmd {
 		var info *client.RewindInfo
 		count := 0
 		if id != "" {
-			if info, err = c.RewindInfo(ctx, id); err != nil {
+			if info, err = c.WholeRewind(ctx, id); err != nil {
 				if client.IsNotFound(err) {
 					err = errors.New("this server cannot restore files; restart it to run the current version")
 				}
@@ -237,7 +236,7 @@ func (m *model) previewRewind(command, sel, scope string) tea.Cmd {
 			if scope == "both" {
 				// The whole prompt goes back in the input, not the list's
 				// shortened one.
-				entries, prompts, err := transcriptPrompts(ctx, c, id)
+				entries, prompts, _, err := rewindPrompts(ctx, c, id)
 				if err != nil {
 					return fail(err)
 				}

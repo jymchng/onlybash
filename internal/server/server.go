@@ -27,6 +27,7 @@ import (
 	"github.com/jymchng/onlybash/internal/snapshot"
 	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/teamtask"
+	"github.com/jymchng/onlybash/internal/telemetry"
 	"github.com/jymchng/onlybash/internal/workflow"
 )
 
@@ -66,6 +67,10 @@ type Server struct {
 
 	// ended keeps the last request of the newest conversations.
 	ended endedTurns
+
+	// telemetry sends usage to the person's own collector; nil while off.
+	telemetry *telemetry.Exporter
+	exports   string // what it sends where
 
 	// ledger gathers what is spent (PRD-078).
 	ledger *ledger
@@ -133,6 +138,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		s.Logger = slog.Default()
 	}
 	s.disk.log = s.Logger
+	s.startTelemetry(opts.Version)
 	s.transcripts = &runtime.Unsaved{Report: s.disk.failed}
 	s.closers = append(s.closers, func() error { // after everything that saves
 		if err := s.transcripts.Retry(); err != nil {

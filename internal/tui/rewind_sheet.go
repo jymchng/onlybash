@@ -337,7 +337,7 @@ func (m *model) renderRewindSheet(width int) string {
 		if i == s.sel {
 			mark, text = "❯ ", st.bold.Render(c.label)
 		}
-		line(mark + text)
+		line(st.hit(hitEnter, i, i == s.sel) + mark + text)
 	}
 	b.WriteString("\n")
 	line(st.dim.Render("↑/↓ to choose · enter to apply · esc to " + s.escWord()))

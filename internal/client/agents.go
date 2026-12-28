@@ -138,6 +138,15 @@ type RuntimeInfo struct {
 	// ActiveSchedules and NextScheduleAt describe its schedules (PRD-063).
 	ActiveSchedules int        `json:"active_schedules,omitempty"`
 	NextScheduleAt  *time.Time `json:"next_schedule_at,omitempty"`
+	// Retries is nil from an older server.
+	Retries *Retries `json:"retries,omitempty"`
+}
+
+// Retries is how often a server sends a model request again.
+type Retries struct {
+	Requests  int   `json:"requests"`    // refused, or the connection failed
+	Streams   int   `json:"streams"`     // the answer broke off
+	MaxWaitMS int64 `json:"max_wait_ms"` // in all, between the tries of one request
 }
 
 // Handover asks the per-user daemon to exit once nothing runs, so the next
@@ -262,6 +271,34 @@ func (c *Client) Conversations(ctx context.Context, dir string) ([]*core.Task, m
 		titles[s.ID] = s.Title
 	}
 	return tasks, titles, nil
+}
+
+// AllConversations is Conversations for every folder. A conversation that went
+// into a worktree is one of the folder it came from.
+func (c *Client) AllConversations(ctx context.Context) ([]*core.Task, error) {
+	tasks, err := c.ListTasks(ctx, map[string]string{"latest_per_session": "true", "resumable": "true", "slim": "true"})
+	for _, t := range tasks {
+		if from := t.Metadata["worktree_from"]; from != "" {
+			t.Metadata["project_dir"] = from
+		}
+	}
+	return tasks, err
+}
+
+// SessionDetails tells what a list shows beside the titles of ids. A server
+// from before it says that the path is not there (IsNotFound).
+func (c *Client) SessionDetails(ctx context.Context, ids []string) (map[string]core.SessionDetails, error) {
+	var in struct {
+		Sessions []core.SessionDetails `json:"sessions"`
+	}
+	if err := c.do(ctx, "POST", "/v1/sessions/details", map[string]any{"session_ids": ids}, &in); err != nil {
+		return nil, err
+	}
+	out := make(map[string]core.SessionDetails, len(in.Sessions))
+	for _, d := range in.Sessions {
+		out[d.SessionID] = d
+	}
+	return out, nil
 }
 
 // Archived tells which sessions are archived. A server that does not know the
@@ -402,6 +439,20 @@ func (c *Client) AnswerQuestions(ctx context.Context, id string, answers map[str
 	return c.do(ctx, "POST", "/v1/approvals/"+id+"/answer", in, nil)
 }
 
+// AnswerPlan answers the question about a plan (exit_plan_mode): plan is the
+// plan as the person changed it, "" for unchanged, and clear says that the
+// caller carries it out in a new conversation.
+func (c *Client) AnswerPlan(ctx context.Context, id, question, answer, plan string, clear bool) error {
+	in := map[string]any{"answers": map[string]string{question: answer}, "by": "user"}
+	if plan != "" { // an older daemon refuses the fields
+		in["plan"] = plan
+	}
+	if clear {
+		in["clear_context"] = true
+	}
+	return c.do(ctx, "POST", "/v1/approvals/"+id+"/answer", in, nil)
+}
+
 // HoldQuestion lifts the time limit of a question that has one.
 func (c *Client) HoldQuestion(ctx context.Context, id string) error {
 	return c.do(ctx, "POST", "/v1/approvals/"+id+"/hold", map[string]any{}, nil)
@@ -537,6 +588,16 @@ func (c *Client) PostTyped(ctx context.Context, sessionID, taskID, id, text stri
 		body["file_mentions"], body["named_files"] = mentions, named
 	}
 	return c.post(ctx, path, body)
+}
+
+// WithdrawMessages takes back messages posted to a running turn and returns the
+// IDs of those that it had not read, and now will not.
+func (c *Client) WithdrawMessages(ctx context.Context, sessionID string, ids []string) ([]string, error) {
+	var out struct {
+		Withdrawn []string `json:"withdrawn"`
+	}
+	err := c.do(ctx, "DELETE", "/v1/sessions/"+sessionID+"/messages?"+url.Values{"id": ids}.Encode(), nil, &out)
+	return out.Withdrawn, err
 }
 
 func (c *Client) post(ctx context.Context, path string, body map[string]any) (bool, error) {

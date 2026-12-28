@@ -227,8 +227,10 @@ func (m *model) promptRows(edited []string, cursorRow int, glyph string, limit i
 		usable = m.contentWidth() - 4 // the size is not known yet
 	}
 	wrap := func(line string, off int) []string {
-		// A tab is one space, as in the edited line.
-		rows, _, _ := wrapWithCursor(strings.ReplaceAll(line, "\t", " "), 0, usable)
+		if m.vimSelecting() {
+			line = strings.ReplaceAll(line, "\t", " ") // a cell for each character marked
+		}
+		rows, _, _ := wrapWithCursor(spacedTabs(line), 0, usable)
 		if m.vimSelecting() {
 			for i, row := range rows {
 				rows[i] = m.vimPaint(row, off, line == "", -1)
@@ -242,7 +244,7 @@ func (m *model) promptRows(edited []string, cursorRow int, glyph string, limit i
 		top--
 		line := m.pasteHead[top]
 		at -= utf8.RuneCountInString(line) + 1
-		above := wrap(line, at)
+		above := m.promptHits(wrap(line, at), top, line)
 		if top == 0 {
 			above[0] = glyph + above[0]
 		}
@@ -250,11 +252,11 @@ func (m *model) promptRows(edited []string, cursorRow int, glyph string, limit i
 		cursorRow += len(above)
 	}
 	off += utf8.RuneCountInString(m.input.Value()) + 1
-	for _, line := range m.pasteTail {
+	for i, line := range m.pasteTail {
 		if len(rows) >= cursorRow+limit {
 			break
 		}
-		rows = append(rows, wrap(line, off)...)
+		rows = append(rows, m.promptHits(wrap(line, off), len(m.pasteHead)+1+i, line)...)
 		off += utf8.RuneCountInString(line) + 1
 	}
 	shown := windowRows(rows, cursorRow, limit)

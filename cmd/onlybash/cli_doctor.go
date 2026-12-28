@@ -56,7 +56,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 
 	fmt.Fprintln(stdout, "\nSettings")
 	for _, p := range append([]string{config.ManagedSettingsPath()}, config.SettingsPaths()...) {
-		data, err := os.ReadFile(p)
+		data, err := config.ReadSettingsFile(p)
 		switch {
 		case os.IsNotExist(err):
 			continue
@@ -85,10 +85,13 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		home, _ := os.UserHomeDir()
 		wd, _ := os.Getwd()
 		pluginsOn, _ := config.Plugins(wd)
-		set := agentdefs.Discover(append(agentdefs.Roots(config.Home(), home, wd), agentdefs.PluginRoots(pluginsOn)...))
+		set := agentdefs.Discover(append(agentdefs.Roots(config.Home(), home, config.ProjectFolders(wd)...), agentdefs.PluginRoots(pluginsOn)...))
 		if len(set.Definitions)+len(set.Problems) > 0 {
 			fmt.Fprintln(stdout, "\nAgent files")
 			fmt.Fprintf(stdout, "- %d usable, %d not\n", len(set.Definitions), len(set.Problems))
+			if n := agentdefs.ListTokens(set.Definitions); n > agentdefs.AdviceTokens {
+				issues = append(issues, fmt.Sprintf("the descriptions of the agents take about %d tokens of every request, more than %d: the last ones are sent by name only. Shorten them, and move details below the header, which is read only when the agent runs", n, agentdefs.AdviceTokens))
+			}
 		}
 		for _, d := range set.Definitions {
 			for _, w := range d.Warnings {
@@ -168,6 +171,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 
 	cfg, err := config.Load() // sets the variables of the settings' "env" too
 	issues = append(issues, printNetwork(stdout, ds.Lock)...)
+	issues = append(issues, printTelemetry(stdout, ds.Lock)...)
 	printUnsetMCP(stdout, wd)
 
 	fmt.Fprintln(stdout, "\nProvider")

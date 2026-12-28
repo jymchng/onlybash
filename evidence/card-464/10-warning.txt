@@ -1,0 +1,32 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-464/w-f/repo
+
+❯ slow run: echo hi
+
+⚠ the $5.00 budget cannot be enforced: no price for standin-1 (set modelPricing)
+⚠ 26s of this turn's 30s are over (87%). The turn ends when it is used up
+
+● I run it.
+
+● Bash(echo hi)
+  ⎿  hi
+● The command said:
+  {"duration_ms":111,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hi\n","t
+  imed_out":false}
+
+* Mulling… (27s · ↓ 36 tokens)
+  ⎿  Tip: Ask for a plan first in guided mode to steer smaller models
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents
+

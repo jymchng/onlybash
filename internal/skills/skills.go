@@ -31,6 +31,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -264,8 +265,8 @@ func load(dir, top string) (*Skill, error) {
 	if sk.Name == "" {
 		sk.Name = filepath.Base(dir)
 	}
-	if !validName(sk.Name) {
-		return nil, errs.Errorf("%s: invalid skill name %q (lowercase letters, digits and hyphens, at most %d)", path, sk.Name, MaxNameLen)
+	if strings.Contains(sk.Name, ":") || !ValidCommandName(sk.Name) { // as a command's file
+		return nil, errs.Errorf("%s: invalid skill name %q (letters, digits, \".\", \"_\" and \"-\", at most %d)", path, sk.Name, MaxNameLen)
 	}
 	return sk, nil
 }
@@ -283,7 +284,7 @@ func readSkill(path, top string) (*Skill, error) {
 	if !fi.Mode().IsRegular() || fi.Size() > maxDocument {
 		return nil, errs.Errorf("%s: not a file of at most %d KiB", path, maxDocument>>10)
 	}
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadRegular(path, maxDocument)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +348,7 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 			}
 		}
 	}
-	sk.Description = oneLine(sk.Description, MaxDescriptionLen)
+	sk.Description = oneLine(sk.Description, MaxListed)
 	sk.AllowedTools, sk.DisallowedTools = toolRules(meta["allowed-tools"]), toolRules(meta["disallowed-tools"])
 	sk.WhenToUse = oneLine(meta["when_to_use"], MaxListed-len([]rune(sk.Description)))
 	sk.Paths = oneLine(strings.Join(frontmatter.List(meta["paths"]), ", "), maxPaths)
@@ -461,7 +462,7 @@ func (s Skill) document() (string, error) {
 		if path == "" {
 			path = filepath.Join(s.Dir, FileName)
 		}
-		data, err := os.ReadFile(path)
+		data, err := disk.ReadRegular(path, maxDocument)
 		if err != nil {
 			return "", err
 		}
@@ -522,7 +523,7 @@ func (s Skill) ReadFile(rel string) (string, error) {
 	if r, err := filepath.Rel(root, full); err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
 		return "", errs.Errorf("%q is outside the skill directory", rel)
 	}
-	data, err := os.ReadFile(full)
+	data, err := disk.ReadRegular(full, 64<<20)
 	if err != nil {
 		return "", err
 	}
@@ -535,9 +536,7 @@ func (s Skill) ReadFile(rel string) (string, error) {
 var nameRE = lazyregexp.New(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // ValidName reports a name as the Agent Skills specification has it.
-func ValidName(n string) bool { return validName(n) }
-
-func validName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchString(n) }
+func ValidName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchString(n) }
 
 // Find returns the skill named name.
 //

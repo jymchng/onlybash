@@ -4,6 +4,8 @@ import (
 	"crypto/rand"
 	"fmt"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // The lines of -p --output-format json and stream-json that report on the
@@ -110,8 +112,22 @@ func retryLine(data map[string]any) map[string]any {
 	}
 	line := map[string]any{"subtype": "api_retry", "attempt": num("attempt"),
 		"max_retries": max(0, num("max_attempts")-1), "retry_delay_ms": num("delay_ms"), "error_status": nil, "error": kind}
+	if waited := num("waited_ms"); waited > 0 {
+		line["no_response"] = map[string]any{"waited_ms": waited, "retry_wait_ms": waited}
+	}
 	if status > 0 {
 		line["error_status"] = status
 	}
 	return line
+}
+
+// compactLine is Claude Code's line for a conversation that was summarised.
+// Its trigger knows two words: a request that was too long is "auto".
+func compactLine(data map[string]any) map[string]any {
+	trigger := "auto"
+	if data["trigger"] == string(runtime.CompactManual) {
+		trigger = "manual"
+	}
+	return map[string]any{"subtype": "compact_boundary", "compact_metadata": map[string]any{
+		"trigger": trigger, "pre_tokens": data["tokens_before"], "post_tokens": data["tokens_after"]}}
 }

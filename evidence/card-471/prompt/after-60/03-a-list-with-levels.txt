@@ -1,0 +1,34 @@
+❯ Why does it stop?
+
+  def total(rows):
+      for row in rows:
+          print(row["n"])
+
+Thought for 0s
+
+● Hello from the stand-in. You said: ef total(rows):
+      for row in rows:
+          print(row["n"])
+
+✻ Brewed for 0s · 120 tokens
+
+❯ 1. Measure
+     - the start
+     - the first key
+  2. Make faster
+     - a line of this list that takes more room than sixty
+     columns and goes on below
+      and a tab
+
+Thought for 0s
+
+● Hello from the stand-in. You said: es more room than sixty
+  columns and goes on below
+      and a tab
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

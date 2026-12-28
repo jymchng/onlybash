@@ -94,7 +94,7 @@ func (m *model) projectInstructions(dir string) (loaded []memory.Loaded, index m
 }
 
 func loadedAt(loaded []memory.Loaded, f memory.File) int {
-	return slices.IndexFunc(loaded, func(l memory.Loaded) bool { return l.From == "" && l.File == f })
+	return slices.IndexFunc(loaded, func(l memory.Loaded) bool { return (l.From == "" || f.Above) && l.File == f })
 }
 
 // addImports lists what f and the files it imports name, below f.
@@ -106,6 +106,9 @@ func (p *memorySheet) addImports(loaded []memory.Loaded, f memory.File) {
 	for _, l := range loaded[i+1:] {
 		if l.From == "" {
 			return
+		}
+		if l.File.Above { // a rule, which is listed itself
+			continue
 		}
 		about := "from " + filepath.Base(l.From)
 		if problem := l.Problem(); problem != "" {
@@ -275,10 +278,12 @@ func (m *model) renderMemorySheet(width int) string {
 	}
 	row := func(i int, line string) string {
 		cursor := "  "
-		if (p.toggleFocused && i == 0) || (!p.toggleFocused && p.selected == i) {
+		on := (p.toggleFocused && i == 0) || (!p.toggleFocused && p.selected == i)
+		if on {
 			cursor = st.accent.Render("❯ ")
 		}
-		return "  " + cursor + strings.Join(pathRows(line, width-4), "\n      ") + "\n"
+		hit := st.hit(hitEnter, i, on)
+		return hit + "  " + cursor + strings.Join(pathRows(line, width-4), "\n"+hit+"      ") + "\n"
 	}
 	b.WriteString(row(0, "Auto-memory  "+state) + "\n")
 	file := func(i int) string {

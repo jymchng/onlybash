@@ -1,0 +1,36 @@
+DeepSeek  deepseek  ○ needs $DEEPSEEK_API_KEY
+Fireworks AI  fireworks  ○ needs $FIREWORKS_API_KEY
+Google Gemini  gemini  ○ needs $GEMINI_API_KEY
+Groq  groq  ○ needs $GROQ_API_KEY
+Mistral  mistral  ○ needs $MISTRAL_API_KEY
+Moonshot AI  moonshot  ○ needs $MOONSHOT_API_KEY
+↓ 6 more
+Effort: auto, ←/→ to adjust
+Scope: default for new sessions, tab to change
+↑/↓ to select, enter to apply, ctrl+s this session only, type to filter, esc to close
+llama.cpp server  llamacpp  ○ not running: another program has its address
+LM Studio  lmstudio  ○ not running, start: lms server start
+Ollama  ollama  ○ not running, start: ollama serve
+vLLM  vllm  ○ not running, start: vllm serve MODEL
+Effort: high, ←/→ to adjust
+you: /btw hm
+  asking aside…
+  You said: hm
+you: /focus
+  The focus view needs the full screen; in screen reader mode every line is printed once.
+Reading the prompts…
+Rewind to before a prompt
+/resume ses_my7883os501befe6bb4d37d3 (previous session)
+selected: look at the files, no code changes
+↑/↓ to choose, enter to go on, esc to leave
+you: ask me
+OnlyBash is working…
+Ask · Colour
+Which colour?
+  1. Red
+  a warm one
+  2. Blue
+  a cold one
+  3. Type something else
+enter to submit · esc to cancel
+Select with numbers 1 to 3, then Enter, or Escape to cancel:

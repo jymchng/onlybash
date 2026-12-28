@@ -147,9 +147,10 @@ func approvalProject(projectDir string) string { return pin.MainCheckout(pin.Res
 
 // mcpApprovalHash covers what a project server runs or talks to, as the
 // repository wrote it (a ${TOKEN} may change), and the project's own scripts
-// its command line names. How its tools are loaded is not part of it.
+// its command line names. How its tools are loaded and how long a call may take
+// is not part of it.
 func mcpApprovalHash(projectDir string, c mcp.ServerConfig) (string, error) {
-	c.Disabled, c.ToolLoading, c.AlwaysLoad = false, "", nil
+	c.Disabled, c.ToolLoading, c.AlwaysLoad, c.Timeout = false, "", nil, nil
 	def, err := json.Marshal(c)
 	if err != nil {
 		return "", err
@@ -201,7 +202,7 @@ func runnable(path string) bool {
 	if st, err := os.Stat(path); err == nil && st.Mode()&0o111 != 0 {
 		return true
 	}
-	f, err := os.Open(path)
+	f, err := disk.OpenRegular(path)
 	if err != nil {
 		return true // cannot tell: HashFile reports it
 	}

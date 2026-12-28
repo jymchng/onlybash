@@ -1,0 +1,30 @@
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-460/run2/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mplan it [49m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [1mPlan[0m
+
+  Here is OnlyBash's plan:
+
+  1. Edit a.txt
+  2. Run the tests
+
+  Would you like to proceed?
+
+  [38;5;37m❯[39m [38;5;245m1. [38;5;37mYes, clear context and auto-accept edits[39m
+       [38;5;245mStart a new conversation with nothing but the plan[39m
+    [38;5;245m2. [39mYes, and auto-accept edits
+       [38;5;245mLeave plan mode; file edits run without asking[39m
+    [38;5;245m3. [39mYes, and manually approve edits
+       [38;5;245mLeave plan mode; each edit asks first[39m
+    [38;5;245m4. [39mNo, keep planning
+       [38;5;245mStay in plan mode[39m
+    [38;5;245m5. [39mType something else
+
+  [38;5;245m↑/↓ to navigate · enter to submit · ctrl+g to edit the plan · esc to cancel[39m
+

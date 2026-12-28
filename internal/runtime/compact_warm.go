@@ -12,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/telemetry"
 )
 
 // warmDirective ends the prompt of a warm compaction: the request offers the
@@ -146,8 +147,9 @@ func (st *runState) autoCompactDue() bool {
 	return th > 0 && st.contextTokens >= max(th, st.compactRetryAt)
 }
 
-// compactRun compacts the run's transcript and reports it as events.
-func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger CompactTrigger) error {
+// compactRun compacts the run's transcript and reports it as events. focus is
+// what a person wrote after /compact.
+func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger CompactTrigger, focus string) error {
 	cfg := st.cfg
 	e.emit(cfg, "context.compacting", map[string]any{"trigger": string(trigger), "context_tokens": st.contextTokens})
 	var used model.Usage
@@ -171,16 +173,25 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		}
 		return resp, err
 	}
-	res, err := CompactWith(ctx, complete, agentModel(cfg), st.tr, CompactOptions{
+	var running []string
+	if cfg.Session != nil {
+		running = cfg.Shells.StillRunning(cfg.Session.ID)
+	}
+	began, before := e.now(cfg), st.contextTokens
+	res, err := CompactWith(telemetry.For(ctx, "compact"), complete, agentModel(cfg), st.tr, CompactOptions{
 		Trigger:           trigger,
+		Instructions:      focus,
 		KeepTokens:        cfg.CompactKeepTokens,
 		AutoCompactTokens: cfg.AutoCompactTokens,
+		Memory:            st.memory,
+		Running:           running,
 		warm:              e.warmRequest(st, trigger),
 		Hooks: &CompactHooks{Hooks: cfg.Hooks, WS: st.ws, Agent: isSubagent(cfg),
 			Request: func(event string) hooks.Request { return e.hookRequest(cfg, event) },
 			Emit:    func(kind string, data map[string]any) { e.emit(cfg, kind, data) }},
 	})
 	if err != nil {
+		cfg.Telemetry.Compacted(true, true, e.now(cfg).Sub(began), before, 0)
 		if trigger == CompactAuto {
 			// Each attempt is paid for: wait until there is more to gain.
 			st.compactRetryAt = st.contextTokens + max(1, cfg.AutoCompactTokens/10)
@@ -211,5 +222,6 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		data["cost_usd"] = cost
 	}
 	e.emit(cfg, "context.compacted", data)
+	cfg.Telemetry.Compacted(true, false, e.now(cfg).Sub(began), res.TokensBefore, res.TokensAfter)
 	return nil
 }

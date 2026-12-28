@@ -360,6 +360,9 @@ func (m *model) shown() *model {
 	if m.viewKey != "" && m.view != nil && m.view.replay != nil {
 		return m.view.replay.view(m)
 	}
+	if f := m.focusModel(); f != nil {
+		return f
+	}
 	return m
 }
 

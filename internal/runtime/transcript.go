@@ -52,6 +52,9 @@ type TranscriptEntry struct {
 	Instructions []string `json:"instructions,omitempty"`
 	// Style marks the entry that told the model of another output style.
 	Style string `json:"style,omitempty"`
+	// Carried says where a summary has the parts that stay after it word for
+	// word (compact_carry.go).
+	Carried []CarriedPart `json:"carried,omitempty"`
 	// MentionBytes is how much at the end of Content was added for mentioned
 	// files, CommandBytes how much at its start names a command. Only read:
 	// entries written before there was Shown may have them.

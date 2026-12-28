@@ -24,26 +24,6 @@ func splitLines(s string) []string {
 	return strings.Split(s, "\n")
 }
 
-// composedInput returns the full prompt: the completed pasted lines followed by
-// the text currently in the input field.
-func (m *model) composedInput() string {
-	var parts []string
-	for _, line := range m.pasteHead {
-		if strings.TrimSpace(line) != "" {
-			parts = append(parts, line)
-		}
-	}
-	if tail := strings.TrimSpace(m.input.Value()); tail != "" {
-		parts = append(parts, tail)
-	}
-	for _, line := range m.pasteTail {
-		if strings.TrimSpace(line) != "" {
-			parts = append(parts, line)
-		}
-	}
-	return strings.Join(parts, "\n")
-}
-
 // inputLines returns the visible input rows for the frame: the stacked paste
 // lines plus the live input line.
 //
@@ -142,8 +122,8 @@ func (m *model) handlePaste(raw string) bool {
 func (m *model) setLiveLine(before, after string) {
 	lines := strings.Split(before, "\n")
 	m.pasteHead = append(m.pasteHead, lines[:len(lines)-1]...)
-	last := lines[len(lines)-1]
-	m.input.SetValue(last + after)
+	last := spacedTabs(lines[len(lines)-1])
+	m.input.SetValue(last + spacedTabs(after))
 	m.input.SetCursor(utf8.RuneCountInString(last))
 }
 
@@ -209,14 +189,7 @@ func (m *model) pasteIDs() map[int]bool {
 // expandPastes swaps each paste token for its text: what is sent. A token
 // typed by hand, with no paste behind it, stays as typed.
 func (m *model) expandPastes(s string) string {
-	return pasteTokenRE.ReplaceAllStringFunc(s, func(tok string) string {
-		sub := pasteTokenRE.FindStringSubmatch(tok)
-		id, _ := strconv.Atoi(sub[1])
-		if c, ok := m.pastes[id]; ok {
-			return c
-		}
-		return tok
-	})
+	return expandTokens(s, m.pastes)
 }
 
 // pasteTokenKey makes a paste or image token act as one character, as in Claude
@@ -300,6 +273,7 @@ func (m *model) popHead() string {
 // end when shorter). The row is set with the width limit lifted, so a line
 // that came from a paste is never cut.
 func (m *model) editRow(line string, col int) {
+	line = spacedTabs(line)
 	if n := utf8.RuneCountInString(line); n > m.input.CharLimit && m.input.CharLimit > 0 {
 		m.input.CharLimit = n
 	}

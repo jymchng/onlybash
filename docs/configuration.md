@@ -14,6 +14,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon/last-ending.json` | When and how the last daemon ended unexpectedly; `onlybash doctor` shows it. |
 | `daemon/stderr` | What Go prints as a daemon dies. The next start moves the safe part into `crashes/` and empties it. |
 | `sessions/` | Session workspaces (the default `dataDir`). |
+| `telemetry-id` | A random id for [monitoring.md](monitoring.md), made only when you turn the export on. |
 | `snapshots/` | File snapshots, one private git repository per project (mode 0700); see [File snapshots](#file-snapshots). |
 
 The design follows Claude Code's `~/.claude` (settings hierarchy, `env`,
@@ -68,7 +69,8 @@ has no use for are accepted and listed by `onlybash config`. Any other
 unknown key is reported with the file's name and, for a typo, the likely right
 one: in your own or the managed file as an error when a command starts, in a
 [committed file](#what-a-committed-file-may-set) as a warning, since that file
-may be meant for a newer OnlyBash.
+may be meant for a newer OnlyBash. A settings file or `.mcp.json` is a regular file of at
+most 4 MiB, or a link to one: anything else, such as a pipe, is reported and not read.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
 
@@ -142,6 +144,8 @@ onlybash config check     # in the project's folder: every file, and what is wro
   `/permissions list` name the key. A misspelled `"dney"` is such a key, so its
   rules do not apply; look at the warning. Only an unknown key inside `sandbox`
   stops turns, since it may have been a restriction.
+* A permission rule that is neither `Tool` nor `Tool(content)`, such as `Bash(rm *) now`, is
+  about no call. `config check` names it; look there when a `deny` rule does nothing.
 * A missing file is fine. So is one that is just being saved: OnlyBash looks
   again for a quarter of a second first.
 * **Managed settings always apply**: their permission rules, sandbox and
@@ -181,7 +185,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `verbose`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` (only `false`), `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -192,17 +196,26 @@ yours.
 ### Trusting a folder
 
 OnlyBash asks `Do you trust this folder?` before it works in one, as Claude Code
-does.
+does. The question has a screen of its own, with the folder, the settings files that
+count after a yes, a `⚠` at those that can run commands with the names of these
+settings, and what the local ones set (`PgUp` and `PgDn` move through a long list).
+
+* It starts on the no: Enter says no, `↓` and Enter say yes, Esc leaves it open and
+  you are asked next time. Ctrl+C ends OnlyBash.
+* Nothing else answers. Text that you typed before the question came up, or type or
+  paste into it, is dropped, and so is the Enter behind it.
+* In a window that is too small to show the question, only no is possible.
+* In screen reader mode (`axScreenReader` in your own settings, or the variable) and with `TERM=dumb`
+  it is a line in the shell instead: `y` or `n`, then Enter.
 
 **In a git checkout** the question comes once per repository, before the terminal
 client opens or `--bg` starts a session, and before git runs there: the
-repository's own git configuration can start programs. It lists what the local
-settings would turn on.
+repository's own git configuration can start programs.
 
 * Yes covers the whole repository and its worktrees, and is not asked again when
   settings change. A repository nested in it, or a submodule, is asked about on
   its own.
-* No, or Enter alone, starts nothing, and you are asked next time.
+* No starts nothing, and you are asked next time.
 * `--bg` with no terminal to ask on, as in a script, does not start and names the
   command to run. So does the client when its input is a pipe.
 * `-p` never asks: it uses your untracked `settings.local.json`, so look at a
@@ -216,7 +229,7 @@ folder, and only when it sets something risky. The same goes for a folder inside
 home folder kept in git.
 
 * Yes uses the file in full. No ignores what a committed file could not set
-  either, and also its `mcpServers`. Enter alone decides nothing, and you are asked
+  either, and also its `mcpServers`. Esc decides nothing: they are ignored for now, and you are asked
   next time.
 * **With nobody to ask** (`-p`, the daemon, scripts) those keys are ignored, the
   rest applies, and a warning names them and the command to run. `--bg` does not
@@ -304,7 +317,7 @@ onlybash trust --revoke             # forget the answer
   "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
   "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
-  "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // these nine: tui.md#screen-settings
+  "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // this and those down to maxProseWidth: tui.md#screen-settings
   "spinnerTipsEnabled": true,
   "showTurnDuration": true,
   "timeFormat": "24-hour",
@@ -313,6 +326,12 @@ onlybash trust --revoke             # forget the answer
   "terminalTitleFromRename": true,
   "emojiCompletionEnabled": true,
   "syntaxHighlightingDisabled": false,
+  "respondToBashCommands": true,       // false: a "!" command starts no answer (tui.md#screen-settings)
+  "showClearContextOnPlanAccept": false, // true: a plan can start a new conversation (tui.md#screen-settings)
+  "viewMode": "default",               // or verbose, focus: the view a conversation starts in (tui.md#the-focus-view)
+  "verbose": false,
+  "autoScrollEnabled": true,           // false: the view stays while output arrives
+  "maxProseWidth": 100,                // text of answers wraps there, from 40; not set: the window's width
   "promptSuggestionEnabled": false,    // true: a suggested next prompt after an answer, one more request each (tui.md#suggested-next-prompt)
   "awaySummaryEnabled": true,          // a recap when you come back (tui.md#recap)
   "autoContinueAtUsageLimit": true,    // go on when a rate limit ends (tui.md#when-a-rate-limit-stops-the-turn)
@@ -819,13 +838,18 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 | limits the rate (429) | ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
 | fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
 | cannot be reached | ends the turn: the other models would meet the same |
-| breaks off in the middle of an answer, or falls silent for 5 minutes (`API_TIMEOUT_MS`), five times | ends the turn and keeps the longest part of the answer, on the screen and in the conversation: send `continue` to go on |
+| sends nothing for 5 minutes (`API_TIMEOUT_MS`), before its answer or in it | asks the next model of the list at once. Without one it asks the same model once more, then ends the turn and says so; a part of the answer is kept as below |
+| breaks off in the middle of an answer, five times | ends the turn and keeps the longest part of the answer, on the screen and in the conversation: send `continue` to go on |
 | refuses the key or the request | ends the turn at once, without retries |
 | finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |
 
 * An answer that breaks off is asked for again as a whole, and the new one takes
   its place. A command never runs twice for that: commands run only once the whole
   answer has come. An answer that was whole and lost only its end marker counts.
+* These rules are the same at a terminal, with `-p` and in the background. A silent
+  provider costs the whole 5 minutes each time, so an unattended run gains
+  nothing from more tries. If your gateway holds an answer back until it is
+  whole, or a model takes long to load, raise `API_TIMEOUT_MS`.
 * The turn stays on the model that answered. Your next message tries your own
   model first.
 * At most three models count. `"default"` is the default model, and models
@@ -1113,7 +1137,8 @@ the CHANGELOG.md of your build and needs no network.
 
 `~/.onlybash/last-version.json` holds the version whose terminal app ran last
 and the one before. Without it, or when it is damaged, nothing is said and it
-is written again.
+is written again. `~/.onlybash/view.json` holds whether [`/focus`](tui.md#the-focus-view)
+is on.
 
 ### Going back one version
 
@@ -1227,8 +1252,9 @@ When you use the per-user daemon, OnlyBash loads Markdown instructions into
 the model's system prompt at the start of each task. User instructions come
 from `$ONLYBASH_HOME/{AGENTS,CLAUDE,ONLYBASH}.md` (default
 `~/.onlybash`), `~/.claude/CLAUDE.md`, and `~/.codex/AGENTS.md`.
-Project instructions come from the Git checkout root through the starting
-directory, or just the starting directory outside Git. OnlyBash looks for
+Project instructions come from every folder from the one below the root of the disk
+down to the starting directory, in Git or not, the nearest last ([Folders above the
+project](#folders-above-the-project)). OnlyBash looks for
 `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `ONLYBASH.md`,
 `.onlybash/ONLYBASH.md`, `CLAUDE.local.md`, and `ONLYBASH.local.md`.
 Rules for every task are loaded too: the `.md` files in `~/.claude/rules`, after your own
@@ -1267,6 +1293,25 @@ A file that is there twice, as a link or a hard link, is loaded once. HTML
 comments that start a line (`<!-- for maintainers -->`) are left out, unless they
 are in a code block.
 
+### Folders above the project
+
+A `~/work/CLAUDE.md` counts for every project in `~/work`, as in Claude Code. `/memory`
+lists these files, `/context` counts them, and [`claudeMdExcludes`](#project-memory)
+leaves them out, for example `["**/work/CLAUDE.md"]`. Only instructions come from there.
+Settings, skills, agents, hooks and `.mcp.json` are found where they were.
+
+* **Imports and rules:** what such a file imports with `@path`, and the rules in
+  `.claude/rules` or `.onlybash/rules` beside it, are outside the project. They load only
+  after your yes ([Files from outside the folder](#importing-files)). Rules with `paths` do not
+  load from there.
+* **Outside your home folder:** a file counts only when nobody else can change it: it and its
+  folders belong to you or to root, and no other person or shared group may write there. So a
+  `/tmp/CLAUDE.md` is never read. `/memory` and the first message say which files were left out. On Windows
+  nothing outside your home folder is read, since new folders on a disk are open to every
+  user there.
+* **Worktrees inside their repository** (`.onlybash/worktrees`, `.claude/worktrees`): the
+  files of the main checkout do not count besides the worktree's own copies.
+
 ### Importing files
 
 As in Claude Code, `@path` in an instruction file loads that file with it:
@@ -1293,8 +1338,9 @@ See @README.md for an overview.
 **Files from outside the folder.** Someone who can change a project's `CLAUDE.md`
 could name any file you can read. So when a project's file imports one from outside
 the folder you start in, also through a link, you are asked once for that project,
-before the terminal client or `--bg` starts. The question lists the files. Starting in
-a subfolder, the rest of the repository is outside too. A yes also covers imports the
+before the terminal client or `--bg` starts. The question lists the files and is a dialog
+like the one about [trusting a folder](#trusting-a-folder): it starts on "No, leave them
+out", `↓` and `Enter` say yes, `Esc` decides later. Starting in a subfolder, the rest of the repository is outside too. A yes also covers imports the
 project adds later. Without an answer, and after a no, they are left out; `-p` and
 the daemon never ask, and `-p` says on stderr what it left out. `onlybash trust` asks
 again after a no, `onlybash trust --revoke` forgets the answer. Your own files
@@ -1411,6 +1457,9 @@ settings files count, so a repository can opt out.
   files that cannot be read, permissions other than the executable bit,
   hard links, empty folders, and anything outside the project folder. It is
   not a backup.
+- **What tools make is not counted either**, also where no `.gitignore` names it: `__pycache__`, `*.pyc`,
+  `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `node_modules`, `.DS_Store` and `Thumbs.db`. Files of such a
+  name that git tracks are covered as any other, and `!node_modules/` in `.gitignore` brings a rule back.
 - **No snapshot is taken** without git, for `/`, your home folder or a folder
   that contains the data directory, for a project of more than 100,000 files,
   and when more than 10,000 files or 100 MB changed at once (a first snapshot
@@ -1481,7 +1530,8 @@ cache; `"24h"` asks OpenAI and the Responses API for extended retention
 environment. Cache reads and writes are reported in usage and priced with
 the model's `cacheRead` / `cacheWrite` prices.
 
-**Compaction.** `/compact [instructions]` summarises the conversation now;
+**Compaction.** `/compact [instructions]` summarises the conversation now, also
+as `onlybash -c -p "/compact"`;
 `/autocompact [on|off|<tokens>]` toggles automatic compaction at
 `autoCompactTokens` (Claude Code's `autoCompactWindow`;
 `ONLYBASH_AUTOCOMPACT_TOKENS`, `off` disables). Claude Code's variables
@@ -1517,6 +1567,37 @@ fails; both attempts are then paid for.
 keeps about that much of the newest conversation word for word after the
 summary, at most half of `autoCompactTokens`. A tool result is only kept with
 its call. A request that was too long keeps nothing.
+
+A prompt of yours that has no answer yet stays word for word when the
+conversation before it is summarised for it, unless the prompt itself is what
+takes the room. An earlier summary is read whole by the next one. A summary has
+room for 20,000 tokens; one that is cut off at the output limit is asked for once
+more, shorter, and if that is cut off too it ends with a line that says so.
+
+What a summary must not leave out can stand in an instruction file, as in Claude
+Code: a section `# Compact instructions` of `CLAUDE.md` or `AGENTS.md` goes with
+every request for a summary, up to the next heading of its level.
+
+After the summary these stand word for word, and go on through later summaries:
+
+* the plan you approved last, with its first 20,000 characters;
+* the instructions of the skills and commands that were used, the newest text
+  of each, 20,000 characters of one at most. Together with the plan they take at
+  most 100,000, and a quarter of the conversation that was summarised; the skills
+  used longest ago are left out first;
+* a line for each background command, agent and workflow that still runs, so
+  that none is started a second time.
+
+`CLAUDE.md`, rules, the task list and the skills on offer are no part of the
+conversation and are always there. Not carried over are files that were read:
+the summary names them.
+
+A request that the provider refuses as too long is summarised and sent once
+more, in the terminal, with `-p`, in a subagent and on a
+[fallback model](#when-the-model-is-not-available-fallbackmodel) that reads less
+than your own. The summary is made by the model that refused, from the
+conversation as text, half of it if that is too long as well. When the
+request is still too long, the turn ends and says the limit.
 
 A summary that would not make the conversation smaller is refused and the
 conversation stays as it is. After a failed automatic compaction the run tries
@@ -1569,7 +1650,8 @@ turns, also failed ones, with their subagents, `/compact` and goal checks. With
 `--max-budget-usd` and an agent's budget the CLI sends the lower one. A session
 that an agent started with `spawn_session` is a conversation of its own.
 
-At 80% you see one warning; the model is not told of it. Beyond the limit the turn
+At 80% you see one warning, also for a turn's `max_tokens` and `max_runtime`; the
+model is not told of it. `/status` shows the budget of conversations. Beyond the limit the turn
 fails with `budget exceeded`, and so does the next one in that conversation, until
 you raise the setting or start another. The check follows each reply, so the last
 one can go beyond the limit; a subagent that is at work is not stopped, but its
@@ -1639,7 +1721,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Bash output kept | Per-tool cap; `bashOutputMaxChars` in the settings goes before `BASH_MAX_OUTPUT_LENGTH`, and that before the cap |
 | Background shell lifetime / live log | `24 h` / `1 MiB` |
 | Model request timeout | `5 minutes` (`API_TIMEOUT_MS`) |
-| Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`); at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`). An error that its code or HTTP status calls final (bad request, sign-in, plan limit, no credit, prompt too long) is not sent again, whatever its text says |
+| Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`), `1` when nothing came for the request timeout, none then with a fallback model; at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`). An error that its code or HTTP status calls final (bad request, sign-in, plan limit, no credit, prompt too long) is not sent again, whatever its text says |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
 | Auto-compaction threshold | `367000` tokens, which is 33,000 before the window of `400000` or the model's own, if that is smaller (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
 | Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; the index of auto memory `25 KiB` or 200 lines (`memory.MaxNotesBytes`, `memory.MaxNotesLines`) |
@@ -1652,7 +1734,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | `todo_write` list | At most 100 items |
 | Structured-output nudges | `2` reminders before a structured-output run fails |
 | Web fetch | `10 MiB` read, `100 KiB` text to the model, `10` redirects, `30 s` timeout, `15 min` cache |
-| MCP startup timeout / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / unbounded unless `MCP_TOOL_TIMEOUT` / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
+| MCP startup timeout / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / unbounded unless `MCP_TOOL_TIMEOUT` or the server's `timeout`; [5 or 30 minutes without a sign of life](skills-and-mcp.md#how-long-a-server-may-take) / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
 | MCP JSON-RPC message | `32 MiB` |
 | Skill listing | `16000` characters |
 
@@ -2034,6 +2116,7 @@ call, in every conversation and its subagents:
 | Rule | Matches |
 | --- | --- |
 | `Skill(deploy)`, `Skill(deploy *)` | the skill `deploy`, with any arguments; also `plugin:deploy`. You can still type `/deploy` |
+| `Skill(review)`, `Skill(code-review)` | the review that comes with OnlyBash, by both of its names |
 | `Skill(plugin:*)` | every skill of that plugin |
 | `Skill(docs:pdf)`, `Skill(mcp__docs__*)` | a skill, or every skill, of the MCP server `docs` ([more](skills-and-mcp.md#skills-of-a-server)); a deny rule stops the typed command too |
 | `Agent(Explore)`, `Task(Explore)` | that subagent, by name in any case |
@@ -2434,7 +2517,8 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
-| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled` | the same ([Screen settings](tui.md#screen-settings)) |
+| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
+| `verbose` | the same, except that long output is still cut ([Screen settings](tui.md#screen-settings)) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
 | `askUserQuestionTimeout` | the same ([Questions that nobody answers](tui.md#questions-that-nobody-answers)) |
@@ -2446,7 +2530,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `$schema` | ignored, as in Claude Code |
 
 The rest belong to Claude Code features OnlyBash does not have
-(OpenTelemetry, cloud and claude.ai options…).
+(cloud and claude.ai options, `otelHeadersHelper`…).
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).
@@ -2917,7 +3001,7 @@ Claude Code takes out when `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is set:
   (`postgres://me:pw@db`, `sk-…`, a private key). `PIP_INDEX_URL` and
   `NPM_CONFIG_REGISTRY` lose only the password. **`GITHUB_TOKEN`, `GH_TOKEN` and
   the proxies' passwords stay**, as in Claude Code, unless `apiKeyEnv` names them;
-* `OTEL_*`; what changes how a shell reads a command (`CDPATH`, `BASH_ENV`,
+* `OTEL_*`, also for MCP servers, the status line and `!` commands ([monitoring.md](monitoring.md)); what changes how a shell reads a command (`CDPATH`, `BASH_ENV`,
   `SHELLOPTS`, exported functions); `GIT_DIR` and the like.
 
 A secret that looks like none stays. An agent's `allowed_env` (API) hands

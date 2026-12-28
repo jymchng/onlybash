@@ -1,0 +1,60 @@
+$ export OTEL_LOG_USER_PROMPTS=1 OTEL_LOG_TOOL_DETAILS=1; onlybash restart; onlybash -p 'run: true'
+--permission-mode bypassPermissions; onlybash doctor 2>&1 | grep -A2 -i opentel; echo DONE
+✓ daemon restarted (pid 3551048, dev, http://127.0.0.1:41871)
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","std
+out":"","timed_out":false}
+OpenTelemetry export
+- the running daemon sends metrics and events (with the text of prompts, answers, commands and tool
+arguments) to http://127.0.0.1:35023
+
+DONE
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -198,12 +198,14 @@ func endOnExit(ctx context.Context, m *model, signalled, hungUp bool) {
 		waitEnded(ectx, m.ending)
 		cancel()
 	}
-	if !m.used || m.opts.Attached || m.backgrounded != nil || m.moved != nil {
+	if !m.used || m.opts.Attached || m.backgrounded != nil || m.moved != nil && !m.moved.Resumed {
 		return
 	}
 	reason := "prompt_input_exit"
 	if signalled {
 		reason = "other"
+	} else if m.moved != nil {
+		reason = "resume"
 	}
 	EndSession(ctx, m.opts.Client, m.sessionID, m.taskOf(), reason, wait, m.opts.Err)
 }

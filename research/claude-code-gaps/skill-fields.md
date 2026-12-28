@@ -35,3 +35,19 @@ Nothing is said about a path with blanks in an injected command.
   costs the provider's cache. Rules with `paths` are treated the same way.
 - A field without effect is named in `/skills`.
 - A variable inside an argument stays text: an argument is data.
+
+## What `allowed-tools` allows (read again 2026-12-28, for card #468)
+
+- "When you or Claude invoke a skill, its `allowed-tools` field lets Claude use the listed tools
+  without prompting you for approval." It is for the agent's own calls, not only for the injected
+  commands, which is all OnlyBash did.
+- "The grant clears when you send a message after the turn that invokes the skill ends." Here it
+  ends with the turn.
+- "The classifier can block a Bash or PowerShell command listed in `allowed-tools`": auto mode.
+- "Claude Code applies a project skill's `allowed-tools` even in a `-p` run in a folder you've
+  never trusted." Not here: a repository's files only restrict before it is trusted.
+- "When the closest repository at or above the working directory looks bare, Claude Code ignores
+  `allowed-tools` for a Bash command that contains `git` or that Claude Code can't parse."
+- "Claude Code ignores `allowed-tools` in a skill from an MCP server", and with
+  `allowManagedPermissionRulesOnly`.
+- "An alias: `Skill(review)`: the bundled `/code-review`, through its `/review` alias."

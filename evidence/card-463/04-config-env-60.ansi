@@ -1,0 +1,60 @@
+$ onlybash config env | grep -E 'OTEL|TELEMETRY' | sed -E 's
+, (same|CLAUDE_CODE[A-Z_]*) +, ,' | cut -c1-$((COLUMNS-1));
+echo DONE
+DISABLE_TELEMETRY                                  -
+DO_NOT_TRACK                                       -
+ONLYBASH_ENABLE_TELEMETRY                          1
+OTEL_METRICS_EXPORTER                              otlp
+OTEL_EXPORTER_OTLP_ENDPOINT                        yes (hid
+OTEL_EXPORTER_OTLP_METRICS_ENDPOINT                -
+OTEL_EXPORTER_OTLP_PROTOCOL                        http/jso
+OTEL_EXPORTER_OTLP_METRICS_PROTOCOL                -
+OTEL_EXPORTER_OTLP_HEADERS                         yes (hid
+OTEL_EXPORTER_OTLP_METRICS_HEADERS                 -
+OTEL_EXPORTER_OTLP_TIMEOUT                         -
+OTEL_EXPORTER_OTLP_COMPRESSION                     -
+OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE  -
+OTEL_METRIC_EXPORT_INTERVAL                        -
+ONLYBASH_OTEL_SHUTDOWN_TIMEOUT_MS                  -
+OTEL_SERVICE_NAME                                  -
+OTEL_RESOURCE_ATTRIBUTES                           -
+OTEL_LOG_TOOL_DETAILS                              -
+OTEL_METRICS_INCLUDE_SESSION_ID                    -
+OTEL_METRICS_INCLUDE_VERSION                       -
+OTEL_METRICS_INCLUDE_ENTRYPOINT                    -
+OTEL_METRICS_INCLUDE_RESOURCE_ATTRIBUTES           -
+DONE
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

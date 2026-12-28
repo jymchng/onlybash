@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/h…
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+  ❯ User · CLAUDE.md
+    /work/home/.claude/CLAUDE.md
+    User · ONLYBASH.md
+    /work/home/.onlybash/
+    ONLYBASH.md
+    Project · CLAUDE.md
+    /work/home/work/CLAUDE.md
+    Import · house-style.md
+    from CLAUDE.md
+    /work/home/work/house-style.md
+    Project · tickets.md
+    /work/home/work/.claude/rules/
+    tickets.md
+    Project · CLAUDE.md
+    /work/home/work/shop/CLAUDE.md
+
+  ↑/↓ choose file · enter open · tab auto-memory · esc close
+

@@ -119,7 +119,7 @@ func (m *model) nearTop() bool {
 
 // maybeLoadEarlier loads the next window when the view nears the top.
 func (m *model) maybeLoadEarlier() tea.Cmd {
-	if m.earlier == nil || m.transcript != nil || !m.nearTop() {
+	if m.earlier == nil || m.transcript != nil || m.focused() || !m.nearTop() {
 		return nil
 	}
 	return m.loadEarlier(false)
@@ -195,7 +195,7 @@ func (m *model) applyEarlier(msg earlierLoadedMsg) tea.Cmd {
 // between it and history entry at: they stay when a new width moves the line
 // breaks. It is -1 when there is nothing to keep in place.
 func (m *model) anchor(at int) int {
-	if m.scroll == 0 || m.viewKey != "" {
+	if m.scroll == 0 || m.viewKey != "" || m.focused() {
 		return -1
 	}
 	lines, ok := m.conversationLines()

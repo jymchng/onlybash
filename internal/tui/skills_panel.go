@@ -268,7 +268,7 @@ func (m *model) renderSkillsSheet(width int) string {
 			meta = append(meta, l)
 		}
 		meta = append(meta, string(k.Scope), skills.TokensLabel(k.Tokens()))
-		b.WriteString(prefix + mark + " " + name + "   " + st.dim.Render(strings.Join(meta, " · ")) + "\n")
+		b.WriteString(st.hit(hitEnter, i, on) + prefix + mark + " " + name + "   " + st.dim.Render(strings.Join(meta, " · ")) + "\n")
 	}
 	if s.cursor < len(vis) {
 		b.WriteString("\n  " + st.dim.Render(truncate("from "+skillOrigin(vis[s.cursor], projectDir(&m.opts)), max(10, width-4))) + "\n")

@@ -70,6 +70,12 @@ func TestMovedArgs(t *testing.T) {
 	if _, _, id := conversationArgs(got, args); id != "ses_1" {
 		t.Errorf("session %q", id)
 	}
+	// --resume NAME with a prompt, of another worktree (card #466).
+	e = &tui.MovedError{SessionID: "ses_1", Resumed: true, Prompt: "--now go on"}
+	args = movedArgs(fs, e, movedFlags{})
+	if _, prompt, id := conversationArgs(got, args); id != "ses_1" || prompt != "--now go on" || !flagVisited(parse(args), "goal-max") {
+		t.Errorf("session %q, prompt %q, %q", id, prompt, args)
+	}
 }
 
 func TestAskToMove(t *testing.T) {

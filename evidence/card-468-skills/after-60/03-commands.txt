@@ -1,0 +1,8 @@
+$ onlybash config check
+✗ DIR/home/.onlybash/settings.json
+    permissions.deny: "Bash(rm *) now" is not valid (want Tool or Tool(content), with nothing after the closing ")")
+Correct the file. For an example with every key: onlybash config init
+✓ provider standin (api openai, http://127.0.0.1:22674/v1) ready
+$ head -c 11000000 /dev/zero | onlybash -p "sum up"
+onlybash: more than 10 MB came on stdin: write it to a file and name the file in the prompt
+exit 1

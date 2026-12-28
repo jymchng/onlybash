@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"os/signal"
 	"path/filepath"
 	"slices"
@@ -98,30 +99,52 @@ func pickConversation(ctx context.Context, c *client.Client, ws string, latest, 
 		if err != nil {
 			return nil, nil, 0, err
 		}
-		if len(rows) == 0 {
+		// Without one here the list still leads to those of other folders.
+		if len(rows) == 0 && (latest || printing && len(args) == 0 || len(args) == 0 && !(onTerminal(out) && terminalFile(os.Stdin))) {
 			if skipped {
 				return nil, nil, 0, errs.Errorf("every conversation in %s is archived (choose one with --resume and ctrl+s)", ws)
 			}
 			return nil, nil, 0, errs.Errorf("no conversations in %s", ws)
 		}
-		id = rows[0].SessionID
-		if !latest {
+		if latest {
+			id = rows[0].SessionID
+		} else {
 			picker := &conversationPicker{rows: rows, titles: titles, archived: archived}
 			picker.client, picker.dir, picker.out = c, ws, out
 			if len(args) == 1 {
 				picker.query = args[0]
-				for _, row := range rows {
-					if strings.EqualFold(titles[row.SessionID], picker.query) {
-						picker.chosen = row.SessionID
-						break
-					}
+				fits, trees, err := namedConversations(ctx, c, ws, args[0], rows, titles, archived, !c.Reconnects())
+				if err != nil {
+					return nil, nil, 0, err
 				}
+				switch {
+				case len(fits) == 1:
+					id = fits[0].SessionID
+					dir := fits[0].Metadata["project_dir"]
+					if !trees || !tui.OpensThere(dir) {
+						picker.chosen = id
+					} else if printing {
+						return nil, nil, 0, errs.Errorf("the conversation %q belongs to %s: run it there", args[0], dir)
+					} else {
+						return nil, nil, 0, &tui.MovedError{Dir: dir, SessionID: id, Resumed: true, Named: true}
+					}
+				case len(fits) > 1 && printing:
+					ids := make([]string, len(fits))
+					for i, t := range fits {
+						ids[i] = t.SessionID
+					}
+					return nil, nil, 0, errs.Errorf("%d conversations have the title %q: name one by its id (%s)", len(fits), args[0], strings.Join(ids, ", "))
+				}
+				picker.trees = trees
 			}
 			if picker.chosen == "" && printing {
 				if picker.query == "" {
 					return nil, nil, 0, errors.New("with -p, --resume needs a session id or a conversation's title (--continue takes the newest)")
 				}
 				return nil, nil, 0, errs.Errorf("no conversation in %s has the title %q", ws, picker.query)
+			}
+			if picker.chosen == "" && len(rows) == 0 && !picker.trees && !(onTerminal(out) && terminalFile(os.Stdin)) {
+				return nil, nil, 0, errs.Errorf("no conversations in %s", ws)
 			}
 			if picker.chosen == "" {
 				if f, ok := termtext.File(out); ok {
@@ -140,6 +163,13 @@ func pickConversation(ctx context.Context, c *client.Client, ws string, latest, 
 				if picker.chosen == "" {
 					return nil, nil, 0, nil
 				}
+				switch dir, place := picker.list.Place(); place {
+				case tui.PlaceTree:
+					return nil, nil, 0, &tui.MovedError{Dir: dir, SessionID: picker.chosen, Resumed: true}
+				case tui.PlaceElsewhere:
+					say(out, "%s\n", tui.CopyResume(dir, picker.chosen))
+					return nil, nil, 0, nil
+				}
 			}
 			id = picker.chosen
 		}
@@ -156,6 +186,29 @@ func pickConversation(ctx context.Context, c *client.Client, ws string, latest, 
 		return nil, nil, 0, err
 	}
 	return session, entries, earlier, nil
+}
+
+// namedConversations are those called name among rows and in the other
+// worktrees of the repository; trees says that one of them is in another
+// worktree. Archived ones count only when no other is called so.
+func namedConversations(ctx context.Context, c *client.Client, ws, name string, rows []*core.Task, titles map[string]string, archived map[string]bool, remote bool) (fits []*core.Task, trees bool, err error) {
+	for _, t := range rows {
+		if strings.EqualFold(titles[t.SessionID], name) {
+			fits = append(fits, t)
+		}
+	}
+	others, err := tui.NamedInTrees(ctx, c, ws, name, titles, remote)
+	if err != nil {
+		return nil, false, err
+	}
+	fits = append(fits, conversationTasks(others, func(string) bool { return true })...)
+	if shown := slices.DeleteFunc(slices.Clone(fits), func(t *core.Task) bool { return archived[t.SessionID] }); len(shown) > 0 {
+		fits = shown
+	}
+	for _, t := range fits {
+		trees = trees || t.Metadata["project_dir"] != ws
+	}
+	return fits, trees, nil
 }
 
 // fullTranscript fetches every entry of a session's transcript.
@@ -182,6 +235,7 @@ type conversationPicker struct {
 	chosen string
 
 	archived map[string]bool
+	trees    bool // list those of all worktrees
 
 	client        *client.Client // searches the messages (PRD-077)
 	dir           string
@@ -197,6 +251,9 @@ func (p *conversationPicker) picker() *tui.ResumePicker {
 	if p.list == nil {
 		p.list = tui.NewResumePicker(p.client, p.dir, p.rows, p.titles, p.out)
 		p.list.Hide(p.archived)
+		if p.trees {
+			p.list.WithTrees()
+		}
 	}
 	return p.list
 }
@@ -213,7 +270,9 @@ func (p *conversationPicker) filtered() []*core.Task {
 	return rows
 }
 
-func (p *conversationPicker) Init() tea.Cmd { return p.picker().SetQuery(p.query) }
+func (p *conversationPicker) Init() tea.Cmd {
+	return tea.Batch(p.picker().SetQuery(p.query), p.picker().Start())
+}
 
 func (p *conversationPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if size, ok := msg.(tea.WindowSizeMsg); ok {

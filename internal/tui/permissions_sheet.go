@@ -105,7 +105,7 @@ func (m *model) openPermissions() tea.Cmd {
 func unreadSettings() []string {
 	var out []string
 	for _, p := range config.SettingsPaths() {
-		data, err := os.ReadFile(p)
+		data, err := config.ReadSettingsFile(p)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
@@ -619,12 +619,13 @@ func (m *model) renderPermissionsSheet(width int) string {
 		for i, sc := range permScopes(f.list) {
 			name, where := scopeOption(sc)
 			text := fmt.Sprintf("%s%-26s %s", st.dim.Render(fmt.Sprintf("%d. ", i+1)), name, st.dim.Render(where))
+			hit := st.hit(hitEnter, i, i == f.choice)
 			if i == f.choice {
 				text = st.accent.Render("❯ ") + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + st.accent.Render(fmt.Sprintf("%-26s", name)) + " " + st.dim.Render(where)
-				line(text)
+				line(hit + text)
 				continue
 			}
-			line("  " + text)
+			line(hit + "  " + text)
 		}
 		if f.err != "" {
 			line(st.red.Render(f.err))
@@ -731,14 +732,17 @@ func (m *model) renderPermissionsSheet(width int) string {
 	return b.String()
 }
 
-// pointedRows marks the chosen row of a list.
+// pointedRows marks the chosen row of a list, whose rows are all drawn, in
+// their order.
 //
 //go:noinline
 func pointedRows(st *styles) func(on bool, text string) string {
+	i := -1
 	return func(on bool, text string) string {
+		i++
 		if on {
-			return st.accent.Render("❯ " + text)
+			return st.hit(hitEnter, i, true) + st.accent.Render("❯ "+text)
 		}
-		return "  " + text
+		return st.hit(hitEnter, i, false) + "  " + text
 	}
 }

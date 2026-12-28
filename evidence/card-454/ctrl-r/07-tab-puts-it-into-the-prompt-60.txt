@@ -1,0 +1,30 @@
+
+❯ write a release note for the gateway
+
+Thought for 0s
+
+● Hello from the stand-in. You said: write a release note
+  for the gateway
+
+✻ Pondered for 0s · 120 tokens
+
+❯ why does this happen?
+  goroutine 1 [running]:
+  panic: runtime error: index out of range
+  main.go:14
+  exit status 2
+
+
+Thought for 0s
+
+● Hello from the stand-in. You said: : runtime error: index
+  out of range
+  main.go:14
+  exit status 2
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ fix the login button on phones
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

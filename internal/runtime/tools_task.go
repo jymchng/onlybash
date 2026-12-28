@@ -261,7 +261,7 @@ func (e *EngineImpl) taskTool(cfg *Config) tool {
 			if err != nil {
 				return errorResult("delegation to %s failed: %v", args.AgentID, err)
 			}
-			capped, omitted := truncateOutput(answer, maxDelegationBytes, "answer")
+			capped, omitted := agentReport(answer)
 			data := map[string]any{
 				"agent_id": args.AgentID,
 				"status":   "completed",
@@ -413,6 +413,6 @@ func agentNotice(desc, agentID, answer string, err error) string {
 	if err != nil {
 		return AgentFailedHead(desc, agentID) + err.Error()
 	}
-	capped, _ := truncateOutput(answer, maxDelegationBytes, "answer")
+	capped, _ := agentReport(answer)
 	return fmt.Sprintf("Background agent %q (%s) finished. Its answer:\n%s", name, agentID, capped)
 }

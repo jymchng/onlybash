@@ -91,3 +91,27 @@ func TestInboxKeepsTurnGoing(t *testing.T) {
 		t.Fatalf("output %q", res.Output)
 	}
 }
+
+// A message is taken back or read, never both, and one that no person typed
+// stays.
+func TestWithdrawUserMessages(t *testing.T) {
+	t.Parallel()
+	shells := runtime.NewShells()
+	defer shells.Close()
+	shells.OpenInbox("ses_a", "tsk_1")
+	for _, m := range []runtime.UserMessage{{ID: "one", Text: "1"}, {ID: "two", Text: "2"}, {ID: "agent", Text: "3", NotTyped: true}} {
+		shells.PostUserMessage("ses_a", m)
+	}
+	if got := shells.WithdrawUserMessages("ses_b", []string{"one"}); len(got) != 0 {
+		t.Errorf("another session took back %v", got)
+	}
+	if got := shells.WithdrawUserMessages("ses_a", []string{"one", "agent", "none"}); len(got) != 1 || got[0] != "one" {
+		t.Errorf("took back %v", got)
+	}
+	if got := shells.TakeUserMessages("ses_a", "tsk_1"); len(got) != 2 || got[0].ID != "two" || got[1].ID != "agent" {
+		t.Errorf("the turn reads %v", got)
+	}
+	if got := shells.WithdrawUserMessages("ses_a", []string{"two"}); len(got) != 0 {
+		t.Errorf("took back %v after it was read", got)
+	}
+}

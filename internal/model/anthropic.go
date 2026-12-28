@@ -195,6 +195,7 @@ func (a *Anthropic) CompleteStream(ctx context.Context, req Request, h StreamHan
 }
 
 func (a *Anthropic) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
+	ctx = countSilences(ctx, req)
 	body := a.buildRequest(req)
 	if body.Model == "" {
 		return nil, errNoModel(a.cfg.Name)
@@ -311,6 +312,12 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 		}}
 	}
 	for _, t := range req.Tools {
+		if s := t.Strict; s != nil {
+			if s.Refused {
+				continue
+			}
+			t.Description, t.Parameters = s.Description, s.Parameters
+		}
 		schema := t.Parameters
 		if len(schema) == 0 {
 			schema = map[string]any{"type": "object", "properties": map[string]any{}}

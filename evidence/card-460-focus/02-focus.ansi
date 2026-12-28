@@ -1,0 +1,40 @@
+[38;5;205m[48;5;236m❯ [39mchange the list [49m
+
+[38;5;205m●[39m Ran 3 shell commands [38;5;42m+5[38;5;245m (ctrl+o for the details)[39m
+
+[38;5;205m● [39mThe list has a new second line, and another after it. This sentence is here so that the paragraph
+  is long enough to be wrapped somewhere before the edge of the window.
+
+  [38;5;245m┌──────┬──────────────────────────────────────────────────────┐[39m
+  [38;5;245m│[39m [1mLine[0m [38;5;245m│[39m [1mWhat it says, in a table that is wider than the text[0m [38;5;245m│[39m
+  [38;5;245m├──────┼──────────────────────────────────────────────────────┤[39m
+  [38;5;245m│[39m 2    [38;5;245m│[39m the number instead of the word, which was asked for  [38;5;245m│[39m
+  [38;5;245m└──────┴──────────────────────────────────────────────────────┘[39m
+
+    cat list.txt | while read -r line; do echo "$line"; done # code goes on
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                              [38;5;245mFocus view on · /focus to turn it off[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;205m⏵⏵ accept edits on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

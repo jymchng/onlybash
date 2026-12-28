@@ -22,6 +22,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"time"
 
@@ -212,10 +213,16 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// maxToolProblems is how many a server's page shows.
+const maxToolProblems = 5
+
 func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 	switch s.State {
 	case mcp.StateConnected:
 		label := plural(len(s.Tools), "tool", "tools")
+		if n := len(s.ToolProblems); n > 0 {
+			label += " · " + plural(n, "tool problem", "tool problems")
+		}
 		if s.OAuth {
 			label += " · oauth"
 		}
@@ -295,7 +302,7 @@ func (m *model) renderMCPSheet(width int) string {
 		if len(s.HeldBack) > 0 {
 			text += " · held back: " + strings.Join(s.HeldBack, ", ")
 		}
-		b.WriteString(prefix + glyph + " " + name + "   " + st.dim.Render(text) + "\n")
+		b.WriteString(st.hit(hitEnter, i, on) + prefix + glyph + " " + name + "   " + st.dim.Render(text) + "\n")
 	}
 	b.WriteString("\n  " + st.dim.Render("Learn more: docs/skills-and-mcp.md") + "\n")
 	hint := "↑/↓ to navigate · enter to view · esc to close"
@@ -371,13 +378,25 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	for _, l := range m.kv(rows) {
 		b.WriteString("  " + truncate(l, max(10, width-4)) + "\n")
 	}
-	for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack)} {
+	for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack), s.TimeoutNote} {
 		if note == "" {
 			continue
 		}
 		b.WriteString("\n")
 		for _, l := range wrapText("Warning: "+note, max(20, width-4)) {
 			b.WriteString("  " + st.yellow.Render(l) + "\n")
+		}
+	}
+	if len(s.ToolProblems) > 0 {
+		b.WriteString("\n")
+		for i, p := range s.ToolProblems {
+			if i == maxToolProblems {
+				b.WriteString("  " + st.yellow.Render(fmt.Sprintf("and %d more: onlybash mcp get %s", len(s.ToolProblems)-i, s.Name)) + "\n")
+				break
+			}
+			for _, l := range wrapText("Tool "+p, max(20, width-4)) {
+				b.WriteString("  " + st.yellow.Render(l) + "\n")
+			}
 		}
 	}
 	title, text := "Runs for its headers:", s.HeadersHelper
@@ -409,6 +428,7 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	}
 	b.WriteString("\n")
 	for i, a := range mcpActions(s) {
+		b.WriteString(st.hit(hitEnter, i, i == p.action))
 		if i == p.action {
 			b.WriteString("  " + st.cyan.Render("❯ "+a) + "\n")
 		} else {

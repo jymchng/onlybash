@@ -1,0 +1,36 @@
+/var/tmp/ob-round/w472-lists-100/home/shapes
+
+❯ first talk about squares
+
+● You said: first talk about squares
+
+❯ /resume ses_my77su7wc8af8332567bb079
+  ⎿  Resumed "first talk about squares new" (ses_my77su7wc8af8332567bb079).
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  ❯ Auto-compact:                           on
+    Auto-compact window:                    auto (default)
+    Show tips:                              on
+    Reduce motion:                          off
+    Thinking:                               on
+    Prompt suggestions:                     off
+    Session recap:                          on
+    Continue automatically at usage limit:  on
+    Question auto-continue timeout:         ‹ never (default) ›
+    Rewind code (snapshots):                on
+    Default permission mode:                ‹ auto (default) ›
+    Model:                                  standin-2
+    Output style:                           default
+    Theme:                                  ‹ light ›
+    Editor mode:                            normal
+    Local notifications:                    ‹ auto (default) ›
+    Terminal progress bar:                  on
+    Show turn duration:                     on
+    Auto-scroll:                            on
+    Verbose output:                         off
+    Respect .gitignore in file picker:      on
+    ↓ 15 more
+
+  enter to change · type to search · tab to switch · esc to close
+

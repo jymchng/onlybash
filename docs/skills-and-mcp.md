@@ -30,11 +30,11 @@ See template.md for the format.
 
 | Field | |
 | --- | --- |
-| `name` | lowercase letters, digits, hyphens; at most 64 |
-| `description`, `when_to_use` | what the model reads to decide |
+| `name` | letters, digits, `-`, `_` and `.`; at most 64 |
+| `description`, `when_to_use` | what the model reads to decide, 1,536 characters together |
 | `argument-hint` | shown dim after `/release-notes ` when the name is complete |
 | `arguments` | names for `$version` and so on |
-| `allowed-tools` | rules that allow the skill's own commands |
+| `allowed-tools` | not asked about from here to the end of the turn ([more](#what-allowed-tools-allows)) |
 | `disallowed-tools` | refused from here to the end of the turn |
 | `model` | for the turn, when you type `/release-notes` |
 | `effort` | for the rest of the turn, also when the model loads the skill |
@@ -91,7 +91,7 @@ Research $ARGUMENTS in this project. Name the files.
   `general-purpose`. [`Explore` and `Plan`](agents.md#built-in) are built in.
 - It works in the background and its answer comes back as a notification. With
   `background: false`, with `-p` and in a subagent the turn waits for the answer instead.
-- `effort`, `model` and `disallowed-tools` of the skill are the subagent's, not the
+- `effort`, `model`, `allowed-tools` and `disallowed-tools` of the skill are the subagent's, not the
   conversation's. The permission mode, the sandbox and the deny rules are the conversation's.
 - It works in the project folder, uncommitted changes included, unless the agent file
   says `isolation: worktree`.
@@ -99,6 +99,25 @@ Research $ARGUMENTS in this project. Name the files.
   it reads the skill itself.
 - The skill's own commands run before it starts, under the
   [usual conditions](#commands-in-a-skill).
+
+### What `allowed-tools` allows
+
+`allowed-tools: Bash(git add *) Bash(git commit *)` lets the agent run these commands
+without asking you, from the moment you or the model uses the skill until the turn
+ends. The same rules cover the [commands in the skill](#commands-in-a-skill). They are
+allow rules as in `permissions.allow`, with these limits:
+
+- A `deny` or `ask` rule of yours goes first, and what is
+  [always asked about](configuration.md#dangerous-removals) stays so.
+- [Auto mode's judge](configuration.md#auto-mode) still reads each command, and may block it.
+- A project's skill allows nothing before you have
+  [trusted](configuration.md#trusting-a-folder) the repository.
+- No skill allows what approves hooks, servers or folders.
+- When the closest repository is a folder that only looks like one (`HEAD` beside `refs`
+  or `commondir`), no skill allows a command with `git` in it: such a folder can name
+  programs that git runs.
+- Where [only the administrator's rules](configuration.md#only-the-administrators-rules)
+  count, only the skills that come with OnlyBash keep theirs. A skill of an MCP server has none.
 
 **Variables.** In the text, in its [commands](#commands-in-a-skill) and in the rules of
 `allowed-tools`:
@@ -160,8 +179,7 @@ it gets only the folder you start in.
 
 A file that cannot be used hides no other: `/skills` and `onlybash skills` name
 it and say why. That is a header that does not end, an empty file, a name with
-other characters than letters, digits, `.`, `_` and `-` (skills: lowercase
-letters, digits and hyphens), or a link that leads out of the project to a file
+other characters than letters, digits, `.`, `_` and `-`, or a link that leads out of the project to a file
 without a `description`.
 
 #### Skills of folders below
@@ -375,7 +393,11 @@ for `/code-review`.
 | `main...topic internal/server` | the commits, only this file or folder |
 | other text | the default, with the text as a wish: `/code-review look at the locking` |
 
-- A level sets the reasoning effort for this one turn. The level and the
+- A level sets the reasoning effort for this one turn and what the review is asked to do, so it
+  also counts for a model without effort levels. `low` reports only what is certain; `medium` is the
+  review you get without a level; `high` also reads whole files, callers and tests, goes over the diff
+  twice and reports likely bugs, marked as not certain; `xhigh` also thinks through odd input for each
+  function; `max` also runs code where it helps, until nothing new turns up. The level and the
   `--max-findings` you typed last count for later reviews too, also in other
   conversations; the first lines of the review say so. `/code-review default` ends that
   for the level, `--max-findings default` for the limit. What a `-p` run is given is not
@@ -590,7 +612,8 @@ Servers are configured in Claude Code's format:
 * `"toolLoading": "on-demand"` sends only the tools' names until one is used,
   `eager` every schema with each request. Without it `ENABLE_TOOL_SEARCH` decides,
   usually for the names (see [On-demand tools](#on-demand-tools)).
-* `MCP_TIMEOUT` (milliseconds, default 30000) bounds a server's start-up.
+* `"timeout"` is the longest a call to this server may take, in milliseconds
+  (see [How long a server may take](#how-long-a-server-may-take)).
 
 <a id="logins-that-read-as-empty"></a>
 **Logins that read as empty.** A repository's `.mcp.json` must not be able to send your
@@ -661,6 +684,21 @@ server is the consent.
 Pictures in a tool's answer, such as a screenshot, are shown to the model, at most 20
 of one call. One that is too large is [made smaller first](guides/questions-answered.md#how-do-i-show-the-agent-a-picture).
 
+<a id="how-long-a-server-may-take"></a>
+**How long a server may take.** Times are in milliseconds.
+
+| For | Limit | Set by |
+| --- | --- | --- |
+| the start of a server | 30000 | `MCP_TIMEOUT` |
+| a call without an answer or a progress message | 300000 (5 minutes) for a server with a `url`, 1800000 (30 minutes) for one on this machine | `ONLYBASH_MCP_TOOL_IDLE_TIMEOUT`; `0` turns it off, and less than 1000 counts as 1000 |
+| a call as a whole, also with progress | none | `"timeout"` in the server's entry or `mcp add --timeout`, else `MCP_TOOL_TIMEOUT` |
+| any other request, such as the list of tools | 60000 | `MCP_TIMEOUT` or the entry's `"timeout"`, if longer |
+
+* The agent is told which server was given up, and after what time, also for a call in the background.
+* A server with a longer `"timeout"` may also be silent that long. One of less than 1000 is ignored: `/mcp`, `mcp list` and `mcp get` say so.
+* A server that does not send its list of tools in time is shown as failed, with this reason.
+* While a [question of the server](#questions-of-a-server) is open, the time of a call stands still.
+
 **Calls that take long.** A call that takes longer than two minutes goes on in the
 background: the agent works on and gets the result as a notification.
 
@@ -680,6 +718,21 @@ in its list of tools. Then you are asked about each call, in every permission mo
 * There is no "don't ask again". Allow rules and hooks do not answer for you; deny rules and a hook's refusal count.
 * Where nobody can be asked the call is refused: with `-p`, in don't ask mode, in the background, with
   `denyInsteadOfPrompting`. A `--permission-prompt-tool` cannot allow it.
+
+**Tools that a provider would refuse.** The Anthropic API refuses a whole request for one tool that it does not
+take. So one odd tool does not stop the others, when tools are [sent whole](#on-demand-tools) to it:
+
+* An input schema with `anyOf`, `oneOf` or `allOf` at its root is sent as one object with the properties of all
+  branches. Required is what every branch requires; with `allOf`, what any of them does. A sentence before the
+  tool's description says which parameters belong together. The server gets what the model wrote and checks it itself.
+* A tool is left out if its schema is not valid JSON Schema (draft 2020-12, unless `$schema` names another), is not
+  of an object, or has a property name with other characters than `A-Z a-z 0-9 _ . -` or of more than 64.
+* `/mcp`, `onlybash mcp list` and `mcp get` name each such tool and the reason.
+* Tools that are loaded on demand, the usual way, are not concerned: they work with the server's own schema.
+  Other providers get the server's schema too.
+
+A tool without a name, or whose entry in the server's list cannot be read, is left out everywhere and named in the
+same places. A long name is shortened to 64 characters, so none is too long for a provider.
 
 **Long results.** A result of more than 50,000 characters is kept whole in a file of the
 conversation, which ends with it. The agent gets its beginning and the path.
@@ -835,7 +888,7 @@ gives OnlyBash a permission, whatever the text says; do not enter passwords.
 
 * `esc` declines, and the turn goes on: the server decides what it does without an
   answer. A value of the wrong kind is asked for again.
-* Take your time: `MCP_TOOL_TIMEOUT` does not run while a question is open. If the call
+* Take your time: the [limits of a call](#how-long-a-server-may-take) do not run while a question is open. If the call
   ends by itself meanwhile, the question closes.
 * With `-p`, in a background session and wherever nobody can answer, a question is
   declined at once, and the agent is told so.

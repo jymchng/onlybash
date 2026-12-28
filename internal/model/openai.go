@@ -232,6 +232,7 @@ func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandle
 }
 
 func (o *OpenAI) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
+	ctx = countSilences(ctx, req)
 	body := o.buildRequest(req)
 	if body.Model == "" {
 		return nil, errNoModel(o.cfg.Name)

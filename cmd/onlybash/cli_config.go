@@ -262,7 +262,7 @@ func configEnv(args []string, stdout, stderr io.Writer) int {
 }
 
 func secretVar(name string) bool {
-	for _, w := range []string{"KEY", "TOKEN", "SECRET", "PASSWORD", "URL", "HEADERS", "BODY"} {
+	for _, w := range []string{"KEY", "TOKEN", "SECRET", "PASSWORD", "URL", "ENDPOINT", "RESOURCE_ATTRIBUTES", "HEADERS", "BODY"} {
 		if strings.Contains(name, w) {
 			return true
 		}
@@ -479,7 +479,7 @@ func configCheck(stdout, stderr io.Writer) int {
 	}
 	home, _ := os.UserHomeDir()
 	_, unread := skills.Discover(skills.Roots(config.Home(), home, config.ProjectFolders(wd)...))
-	for _, p := range agentdefs.Discover(agentdefs.Roots(config.Home(), home, wd)).Problems {
+	for _, p := range agentdefs.Discover(agentdefs.Roots(config.Home(), home, config.ProjectFolders(wd)...)).Problems {
 		unread = append(unread, errors.New(p.String()))
 	}
 	for _, p := range unread {

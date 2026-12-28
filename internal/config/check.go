@@ -43,6 +43,15 @@ func (s *Settings) Check() []error {
 			bad("permissions.defaultMode", s.Permissions.DefaultMode, "auto, default, acceptEdits, plan, dontAsk or bypassPermissions")
 		}
 	}
+	if p := s.Permissions; p != nil {
+		for key, rules := range map[string][]string{"allow": p.Allow, "ask": p.Ask, "deny": p.Deny} {
+			for _, rule := range rules {
+				if badRule(rule) {
+					bad("permissions."+key, rule, "Tool or Tool(content), with nothing after the closing \")\"")
+				}
+			}
+		}
+	}
 	oneOf("executor", s.Executor, false, "local", "docker", "none")
 	oneOf("transport", s.Transport, false, "memory", "nats")
 	oneOf("logLevel", s.LogLevel, false, "debug", "info", "warn", "error")
@@ -127,4 +136,12 @@ func (s *Settings) Check() []error {
 		}
 	}
 	return found
+}
+
+// badRule reports a permission rule that is neither Tool nor Tool(content),
+// and so is about no call at all.
+func badRule(rule string) bool {
+	rule = strings.TrimSpace(rule)
+	open := strings.IndexByte(rule, '(')
+	return rule == "" || open == 0 || open > 0 != strings.HasSuffix(rule, ")")
 }

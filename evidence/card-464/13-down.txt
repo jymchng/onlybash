@@ -1,0 +1,32 @@
+● An answer of standin-1. It has some more words. It has some more words. It has some more words. It
+  has some more words. It has some more words. It has some more words. It has some more words. It
+  has some more words.
+
+✻ Pondered for 0s · 120 tokens
+
+❯ case limited
+
+Thought for 6s
+
+● An answer of standin-1. It has some more words. It has some more words. It has some more words. It
+  has some more words. It has some more words. It has some more words. It has some more words. It
+  has some more words.
+
+✻ Noodled for 6s · 120 tokens
+
+❯ case down
+
+⚠ Switched to standin-2 because standin-1 is not available. Your next message tries standin-1 first.
+
+Thought for 2s
+
+● An answer of standin-2. It has some more words. It has some more words. It has some more words. It
+  has some more words. It has some more words. It has some more words. It has some more words. It
+  has some more words.
+
+✻ Brewed for 2s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

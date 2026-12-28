@@ -1,0 +1,32 @@
+  has some more words. It has some more words. It has some more words. It has some more words. It
+  has some more words.
+
+[38;5;245m✻ Brewed for 2s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mcase overflow [49m
+
+[38;5;245m✻ Compacting conversation…[39m
+
+[38;5;245m✻ Conversation compacted · 100 → 124 tokens[39m
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mAn answer of standin-1. It has some more words. It has some more words. It has some more words. It
+  has some more words. It has some more words. It has some more words. It has some more words. It
+  has some more words.
+
+[38;5;245m✻ Marinating for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mcase toolong [49m
+
+[38;5;245m✻ Compacting conversation…[39m
+
+[38;5;245m✻ Conversation compacted · 100 → 124 tokens[39m
+
+[38;5;203m✗ The conversation is still too long for standin-1 after it was summarised to about 124 tokens.[39m
+[38;5;203m  Start a new one with /clear, or pick a model that reads more with /model. standin says: This[39m
+[38;5;203m  model's maximum context length is 8192 tokens. Your messages resulted in 9000 tokens.[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

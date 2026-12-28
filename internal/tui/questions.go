@@ -65,6 +65,7 @@ type questionSheet struct {
 	idle      time.Duration // askUserQuestionTimeout, 0: it waits for ever
 	idleSince time.Time     // the last sign of the person
 	away      bool          // it was up
+	plan      *planSheet    // of a question about a plan (plan_question.go)
 }
 
 // questionAnsweredMsg reports the server's reply to an answer or decline.
@@ -99,10 +100,7 @@ func (m *model) openQuestions(ev *core.Event) {
 		}
 		s.deadline = asked.Add(time.Duration(n) * time.Second)
 	}
-	if len(qs) == 1 && qs[0].Kind == core.QuestionPlan {
-		plan := strings.TrimPrefix(qs[0].Question, "Here is OnlyBash's plan:\n\n")
-		m.lastPlan = strings.TrimSuffix(plan, "\n\nWould you like to proceed?")
-	}
+	m.openPlan(s)
 	s.idle, s.idleSince = m.questionIdle(qs), time.Now()
 	m.question = s
 	if !m.questionWaits() {
@@ -204,6 +202,9 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 		// Keep the footer's permission cycle reachable while a goal-max
 		// phase waits on a question.
 		return m.cyclePermission()
+	}
+	if key == "ctrl+g" && s.plan != nil {
+		return m.editPlan()
 	}
 	if m.vimOtherKey(msg) {
 		return nil
@@ -360,6 +361,9 @@ func (m *model) submitAnswers() tea.Cmd {
 	m.question = nil
 	m.history = append(m.history, renderAnswered(m.styles, s.questions, s.answers(), flowWidth))
 	m.markAnswered(s)
+	if s.plan != nil {
+		return m.submitPlan(s)
+	}
 	if s.questions[0].Action == actionAutoBlock {
 		m.turnBlocked = false // they have just decided: do not offer it again
 	}
@@ -503,6 +507,12 @@ func (m *model) renderQuestionSheet(width int) string {
 		}
 		return "    "
 	}
+	hit := func(kind, i int, on bool) string {
+		if waits {
+			return ""
+		}
+		return st.hit(kind, i, on)
+	}
 	if s.tab == len(s.questions) { // review
 		w := 0
 		for _, q := range s.questions {
@@ -518,7 +528,7 @@ func (m *model) renderQuestionSheet(width int) string {
 		}
 		b.WriteString("\n")
 		for i, l := range []string{"Submit answers", "Cancel"} {
-			b.WriteString(cursor(s.reviewSel == i) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + selected(s.reviewSel == i, l) + "\n")
+			b.WriteString(hit(hitEnter, i, s.reviewSel == i) + cursor(s.reviewSel == i) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + selected(s.reviewSel == i, l) + "\n")
 		}
 		b.WriteString("\n" + m.questionHint("↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"))
 		return b.String()
@@ -564,7 +574,7 @@ func (m *model) renderQuestionSheet(width int) string {
 	s.page = 0
 	if (q.Action == actionWorkflow || q.Kind == core.QuestionPermission && q.Action == "") && m.height > 0 && len(text) > room {
 		text = s.scriptWindow(st, text, room)
-	} else if (q.Action != "" || q.URL != "") && m.height > 0 && len(text) > room {
+	} else if (q.Action != "" || q.URL != "" || s.plan != nil) && m.height > 0 && len(text) > room {
 		// The command pages; the reason and the question under it stay, if they are short (PRD-061).
 		end := len(text)
 		for i, n := len(text)-1, 0; i >= len(text)-min(8, room-5) && n < 2; i-- {
@@ -597,7 +607,7 @@ func (m *model) renderQuestionSheet(width int) string {
 		}
 		head := cursor(on) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + box(i)
 		for _, line := range wrapExact(label, max(10, width-lipgloss.Width(head))) {
-			b.WriteString(head + selected(on, line) + "\n")
+			b.WriteString(hit(hitEnter, i, on) + head + selected(on, line) + "\n")
 			head = strings.Repeat(" ", lipgloss.Width(head))
 		}
 		if o.Description != "" {
@@ -607,7 +617,7 @@ func (m *model) renderQuestionSheet(width int) string {
 				lines = wrapExact(desc, max(10, width-len(descIndent)-2))
 			}
 			for _, l := range lines {
-				b.WriteString(descIndent + st.dim.Render(l) + "\n")
+				b.WriteString(hit(hitEnter, i, on) + descIndent + st.dim.Render(l) + "\n")
 			}
 		}
 		if on {
@@ -634,14 +644,14 @@ func (m *model) renderQuestionSheet(width int) string {
 		otherText += "█"
 	}
 	if otherRow >= 0 {
-		b.WriteString(cursor(cur == otherRow) + st.dim.Render(fmt.Sprintf("%d. ", otherRow+1)) + box(otherRow) + otherText + "\n")
+		b.WriteString(hit(hitMove, otherRow, cur == otherRow) + cursor(cur == otherRow) + st.dim.Render(fmt.Sprintf("%d. ", otherRow+1)) + box(otherRow) + otherText + "\n")
 	}
 	if q.MultiSelect {
 		number := "   "
 		if m.opts.ScreenReader != "" {
 			number = fmt.Sprintf("%d. ", s.nextRow()+1) // chosen by it (screen_reader.go)
 		}
-		b.WriteString(cursor(cur == s.nextRow()) + number + selected(cur == s.nextRow(), "Next") + "\n")
+		b.WriteString(hit(hitEnter, s.nextRow(), cur == s.nextRow()) + cursor(cur == s.nextRow()) + number + selected(cur == s.nextRow(), "Next") + "\n")
 	}
 	if s.counting() {
 		b.WriteString("\n")
@@ -661,7 +671,7 @@ func (m *model) renderQuestionSheet(width int) string {
 	default:
 		hint += "enter to select · "
 	}
-	hint += esc
+	hint += s.planHint() + esc
 	if s.takesComment() {
 		hint = s.commentHint(width)
 	} else if s.noComment {
@@ -680,6 +690,8 @@ func (m *model) questionHint(keys string) string {
 		}
 	}
 	switch {
+	case !m.questionWaits() && m.clickWaits(m.question):
+		return "  " + m.styles.yellow.Render("Click it once more, or press Enter, to answer") + "\n"
 	case !m.questionWaits() && m.stray:
 		return "  " + m.styles.yellow.Render("Enter once more to answer · esc to cancel") + "\n"
 	case !m.questionWaits():

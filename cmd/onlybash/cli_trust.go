@@ -9,6 +9,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/term"
+
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -45,21 +48,17 @@ func runTrust(args []string, stdout, stderr io.Writer) int {
 // trustCommand is runTrust with the person's answer from in; nil when there
 // is no terminal to ask on.
 func trustCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
-	var lines *bufio.Reader
-	if in != nil {
-		lines = bufio.NewReader(in)
-		in = lines
-	}
-	dir, code := trustFolder(args, in, stdout, stderr)
-	if dir != "" && code == exitOK && lines != nil {
-		askAboutImports(dir, true, lines, stdout, stderr)
+	p := personAt(in, "No")
+	dir, code := trustFolder(args, p, stdout, stderr)
+	if dir != "" && code == exitOK && p != nil {
+		askAboutImports(dir, true, p, stdout, stderr)
 	}
 	return code
 }
 
 // trustFolder is trustCommand without the question about imports, which
 // comes next when dir is returned.
-func trustFolder(args []string, in io.Reader, stdout, stderr io.Writer) (folder string, code int) {
+func trustFolder(args []string, in *person, stdout, stderr io.Writer) (folder string, code int) {
 	if wantsHelp(args) {
 		fmt.Fprintln(stdout, trustUsage)
 		return "", exitOK
@@ -111,7 +110,10 @@ func trustFolder(args []string, in io.Reader, stdout, stderr io.Writer) (folder 
 		fmt.Fprintln(stderr, "onlybash trust: nothing to keep.", howToTrust(q))
 		return "", exitError
 	}
-	showFolder(q, stdout)
+	dialog := in.dialog(stdout) && *hash == "" && !q.Trusted
+	if !dialog {
+		showFolder(q, stdout)
+	}
 	switch {
 	case *hash != "":
 		if *hash != q.Hash {
@@ -125,7 +127,7 @@ func trustFolder(args []string, in io.Reader, stdout, stderr io.Writer) (folder 
 		fmt.Fprintf(stderr, "onlybash trust: not trusted: there is no terminal to ask on; to trust exactly these settings, add --hash %s\n", q.Hash)
 		return "", exitError
 	default:
-		if !askFolder(q, in, stdout, stderr) {
+		if askFolder(q, in, stdout, stderr) != folderYes {
 			return "", exitError
 		}
 		fmt.Fprintln(stdout, "A daemon that is already running takes them over with: onlybash restart")
@@ -162,9 +164,77 @@ func showFolder(q *config.FolderQuestion, w io.Writer) {
 	}
 }
 
-// askFolder asks the question showFolder introduced and records a yes or a
-// no. Anything else decides nothing: it is asked again next time.
-func askFolder(q *config.FolderQuestion, in io.Reader, w, stderr io.Writer) bool {
+// person is who answers, on a terminal or, in tests, from a text.
+type person struct {
+	*bufio.Reader
+	tty io.Reader // the terminal, nil without one
+	no  string    // what a no is called in the dialog, "" for the usual words
+}
+
+// personAt is the person at in, nil when that is nil.
+func personAt(in io.Reader, no string) *person {
+	if in == nil {
+		return nil
+	}
+	p := &person{Reader: bufio.NewReader(in), no: no}
+	if f, ok := in.(term.File); ok && term.IsTerminal(f.Fd()) {
+		p.tty = in
+	}
+	return p
+}
+
+// dialog reports whether p is asked with the dialog, drawn on w.
+func (p *person) dialog(w io.Writer) bool {
+	f, ok := termtext.File(w)
+	return p != nil && p.tty != nil && ok && terminalFile(f) && canAskOnScreen(f)
+}
+
+// askFolder asks about a folder and records a yes or a no: with the dialog,
+// or where that cannot be shown with a line under what showFolder wrote.
+// Anything else decides nothing: it is asked again next time.
+func askFolder(q *config.FolderQuestion, in *person, w, stderr io.Writer) folderAnswer {
+	var answer folderAnswer
+	quiet := false // a start goes on with the client's screen
+	if in.dialog(w) {
+		quiet = in.no == ""
+		f, _ := termtext.File(w)
+		var err error
+		if answer, err = newTrustDialog(q, in.no, lipgloss.NewRenderer(f)).ask(in.tty, f); err != nil {
+			fmt.Fprintln(stderr, "onlybash:", err)
+			return folderLeave
+		}
+	} else {
+		answer = askOnLine(q, in, w)
+	}
+	switch answer {
+	case folderLeave:
+		return answer
+	case folderLater:
+		if q.Repository {
+			fmt.Fprintln(w, "Not decided, so nothing was started.")
+		} else {
+			fmt.Fprintln(w, "Not decided. These settings are ignored for now.")
+		}
+		return answer
+	}
+	if err := q.Answer(answer == folderYes); err != nil {
+		fmt.Fprintln(stderr, "onlybash:", err)
+		return folderLeave
+	}
+	switch {
+	case answer == folderYes && quiet:
+	case answer == folderYes:
+		fmt.Fprintln(w, "Trusted.")
+	case q.Repository:
+		fmt.Fprintln(w, "Not trusted, so nothing was started.")
+	default:
+		fmt.Fprintf(w, "These settings are ignored. To change that: %s\n", config.TrustCommand(q.Folder))
+	}
+	return answer
+}
+
+// askOnLine is the question where no dialog can be shown.
+func askOnLine(q *config.FolderQuestion, in *person, w io.Writer) folderAnswer {
 	does := "Yes uses these settings, no ignores them."
 	if q.Repository {
 		does = "Yes works here and does not ask again, no starts nothing."
@@ -173,32 +243,15 @@ func askFolder(q *config.FolderQuestion, in io.Reader, w, stderr io.Writer) bool
 		does = strings.Replace(does, "and does not ask again", "for this session", 1)
 	}
 	say(w, "\n%s\nDo you trust this folder? [y/n] ", does)
-	line, _ := bufio.NewReader(in).ReadString('\n')
-	yes := false
+	line, _ := in.ReadString('\n')
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":
-		yes = true
+		return folderYes
 	case "n", "no":
-	default:
-		if q.Repository {
-			fmt.Fprintln(w, "\nNot decided, so nothing was started.")
-			return false
-		}
-		fmt.Fprintln(w, "\nNot decided. These settings are ignored for now.")
-		return false
+		return folderNo
 	}
-	if err := q.Answer(yes); err != nil {
-		fmt.Fprintln(stderr, "onlybash:", err)
-		return false
-	}
-	if yes {
-		fmt.Fprintln(w, "Trusted.")
-	} else if q.Repository {
-		fmt.Fprintln(w, "Not trusted, so nothing was started.")
-	} else {
-		fmt.Fprintf(w, "These settings are ignored. To change that: %s\n", config.TrustCommand(q.Folder))
-	}
-	return yes
+	fmt.Fprintln(w)
+	return folderLater
 }
 
 // startKind is how a command line starts a session in this folder.
@@ -273,18 +326,18 @@ func askAbout(dir string, background bool, stdout, stderr io.Writer) (ok bool, d
 // mayStart is askAbout with the person's answer from in; nil when nobody can
 // be asked.
 func mayStart(dir string, background bool, in io.Reader, w io.Writer) (ok bool, done func()) {
-	if in == nil {
-		return mayStartIn(dir, background, nil, w)
-	}
-	lines := bufio.NewReader(in)
-	if ok, done = mayStartIn(dir, background, lines, w); ok {
-		askAboutImports(dir, false, lines, w, w)
+	p := personAt(in, "")
+	if ok, done = mayStartIn(dir, background, p, w); ok && p != nil {
+		if !askAboutImports(dir, false, p, w, w) {
+			done()
+			return false, func() {}
+		}
 	}
 	return ok, done
 }
 
 // mayStartIn is mayStart without the question about imports.
-func mayStartIn(dir string, background bool, in io.Reader, w io.Writer) (ok bool, done func()) {
+func mayStartIn(dir string, background bool, in *person, w io.Writer) (ok bool, done func()) {
 	done = func() {}
 	q, err := config.AskAboutFolder(dir)
 	switch {
@@ -303,12 +356,14 @@ func mayStartIn(dir string, background bool, in io.Reader, w io.Writer) (ok bool
 		say(w, "onlybash: not started: you have not trusted %q, and there is no terminal to ask on. %s\n", q.Folder, howToTrust(q))
 		return false, done
 	}
-	showFolder(q, w)
-	yes := askFolder(q, in, w, w)
-	if q.Repository && !yes {
+	if !in.dialog(w) {
+		showFolder(q, w)
+	}
+	answer := askFolder(q, in, w, w)
+	if answer == folderLeave || q.Repository && answer != folderYes {
 		return false, done
 	}
-	if yes && q.Session && !q.Repository {
+	if answer == folderYes && q.Session && !q.Repository {
 		done = func() {
 			if err := config.ForgetFolder(dir); err != nil {
 				fmt.Fprintln(w, "onlybash:", err)

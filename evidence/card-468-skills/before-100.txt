@@ -1,0 +1,67 @@
+──── typed skill
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+DIR/proj
+
+❯ /release
+
+● Bash(touch released.txt)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  touch released.txt
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `touch` commands this session
+    3. Yes, and don't ask again in this project
+       saves Bash(touch released.txt) in .onlybash/settings.local.json
+    4. Yes, and switch to auto mode
+    5. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel
+──── next turn asks
+
+❯ /release
+
+● Bash(touch released.txt)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 5s, ran 1 shell command · 1 failed
+
+● Stopped: you declined a permission prompt. What should OnlyBash do instead?
+
+✻ Brewed for 5s · 120 tokens
+
+❯ run: touch later.txt
+
+● Bash(touch later.txt)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  touch later.txt
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `touch` commands this session
+    3. Yes, and don't ask again in this project
+       saves Bash(touch later.txt) in .onlybash/settings.local.json
+    4. Yes, and switch to auto mode
+    5. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel
+$ onlybash config check
+✓ DIR/home/.onlybash/settings.json
+✓ provider standin (api openai, http://127.0.0.1:21264/v1) ready
+To test the provider itself: onlybash doctor
+$ head -c 11000000 /dev/zero | onlybash -p "sum up"
+onlybash: invalid_request: invalid JSON: http: request body too large (status 400)
+exit 1

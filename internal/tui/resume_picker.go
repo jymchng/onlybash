@@ -50,7 +50,8 @@ type ResumePicker struct {
 	// archived are hidden unless all is set.
 	archived map[string]bool
 	all      bool
-	note     string // why ctrl+e did not work
+	note     string // why a key did not work
+	look     resumeLook
 	st       *styles
 
 	query string
@@ -113,18 +114,21 @@ func NewResumePicker(c *client.Client, dir string, tasks []*core.Task, titles ma
 		if title == "" {
 			title = typedPrompt(t.Input)
 		}
-		rows[i] = resumeRow{id: t.SessionID, title: title, prompt: typedPrompt(t.Input), when: t.CreatedAt}
+		rows[i] = resumeRow{id: t.SessionID, title: title, prompt: typedPrompt(t.Input), when: t.CreatedAt, dir: t.Metadata["project_dir"]}
 	}
 	// On its own it is a program in a shell, where slash commands do not work:
 	// errText says that as it does for the hub.
 	m := new(model)
 	m.overlay = &overlayState{}
 	m.opts.Client, m.opts.RemoteServer = c, c != nil && !c.Reconnects()
-	return newResumePicker(c, dir, rows, newStyles(plainForced(out)), m.errText)
+	p := newResumePicker(c, dir, rows, newStyles(plainForced(out)), m.errText)
+	p.look.remote = m.opts.RemoteServer
+	return p
 }
 
 func newResumePicker(c *client.Client, dir string, rows []resumeRow, st *styles, errText func(error, string) string) *ResumePicker {
 	p := &ResumePicker{client: c, scope: dir, rows: rows, archived: map[string]bool{}, st: st, errText: errText}
+	p.look.home, p.look.info = rows, map[string]core.SessionDetails{}
 	p.SetQuery("")
 	return p
 }
@@ -185,7 +189,7 @@ func (p *ResumePicker) SetQuery(q string) tea.Cmd {
 		if !p.visible(r.id) {
 			continue
 		}
-		if strings.Contains(strings.ToLower(r.title+"\n"+r.id), phrase) {
+		if strings.Contains(strings.ToLower(p.titleOf(r)+"\n"+r.id), phrase) {
 			p.shown = append(p.shown, resumeHit{resumeRow: r})
 		} else if line := lineWith(r.prompt, phrase); line != "" {
 			prompts = append(prompts, resumeHit{resumeRow: r, role: "user", line: line})
@@ -220,6 +224,10 @@ func (p *ResumePicker) Update(msg tea.Msg) (tea.Cmd, ResumeAction) {
 		return p.onSearch(msg), ResumeStay
 	case resumeArchiveMsg:
 		p.onArchived(msg)
+	case resumeNewsMsg:
+		if msg.picker == p {
+			return msg.apply(p), ResumeStay
+		}
 	case tea.KeyMsg:
 		return p.onKey(msg)
 	}
@@ -227,6 +235,26 @@ func (p *ResumePicker) Update(msg tea.Msg) (tea.Cmd, ResumeAction) {
 }
 
 func (p *ResumePicker) onKey(key tea.KeyMsg) (tea.Cmd, ResumeAction) {
+	k := &p.look
+	if k.preview != nil {
+		return nil, p.previewKey(key)
+	}
+	if k.name != nil && key.String() != "ctrl+c" {
+		return p.rename(key), ResumeStay
+	}
+	if !k.typing { // these are text in a search
+		switch key.String() {
+		case " ":
+			return p.openPreview(), ResumeStay
+		case "j":
+			key = tea.KeyMsg{Type: tea.KeyDown}
+		case "k":
+			key = tea.KeyMsg{Type: tea.KeyUp}
+		case "/":
+			k.typing = true
+			return nil, ResumeStay
+		}
+	}
 	switch key.String() {
 	case "up", "ctrl+p":
 		p.sel = max(0, p.sel-1)
@@ -243,6 +271,10 @@ func (p *ResumePicker) onKey(key tea.KeyMsg) (tea.Cmd, ResumeAction) {
 			p.state = resumeStopped
 			return nil, ResumeStay
 		}
+		if k.typing { // what was found stays
+			k.typing = false
+			return nil, ResumeStay
+		}
 		p.Close()
 		return nil, ResumeClosed
 	case "ctrl+c":
@@ -256,34 +288,39 @@ func (p *ResumePicker) onKey(key tea.KeyMsg) (tea.Cmd, ResumeAction) {
 		if p.err != nil {
 			return p.SetQuery(p.query), ResumeStay
 		}
+		if r := p.row1(p.Selected()); r.id != "" {
+			name := cleanTitle(p.titleOf(r))
+			k.name, p.note = &name, ""
+		}
+	case "ctrl+v":
+		return p.openPreview(), ResumeStay
+	case "ctrl+a":
+		return p.widen(reachAll), ResumeStay
+	case "ctrl+w":
+		if len(k.tops) > 1 {
+			return p.widen(reachTrees), ResumeStay
+		}
+	case "ctrl+b":
+		return p.showBranch(), ResumeStay
 	case "ctrl+u":
 		return p.SetQuery(""), ResumeStay
 	case "ctrl+e":
 		return p.archive(), ResumeStay
 	case "ctrl+s":
 		p.all = !p.all
-		id := p.Selected()
-		cmd := p.SetQuery(p.query)
-		p.sel = max(0, slices.Index(p.Shown(), id))
-		return cmd, ResumeStay
+		return p.refresh(), ResumeStay
 	default:
-		if key.Alt {
-			break
-		}
-		text := string(key.Runes)
-		if key.Type == tea.KeySpace {
-			text = " "
-		} else if key.Type != tea.KeyRunes {
-			break
-		}
-		if text = safeLine(text); text != "" {
+		if text := typedText(key); text != "" {
+			k.typing = true
 			return p.SetQuery(p.query + text), ResumeStay
 		}
 	}
 	return nil, ResumeStay
 }
 
-func (p *ResumePicker) visible(id string) bool { return p.all || !p.archived[id] }
+func (p *ResumePicker) visible(id string) bool {
+	return (p.all || !p.archived[id]) && (!p.look.onBranch || p.look.info[id].Branch == p.look.branch)
+}
 
 // archive has the server archive the conversation under the cursor, or bring
 // it back. Nothing is deleted.
@@ -404,9 +441,12 @@ func (p *ResumePicker) View(width, height int) string {
 	if height <= 0 {
 		height = 24
 	}
+	if p.look.preview != nil {
+		return p.drawPreview(width, height)
+	}
 	var b textBuilder
 	line := cutLines(&b, "", width-1)
-	line(p.st.bold.Render("Resume conversation") + p.st.dim.Render(" · this project ("+safeLine(p.scope)+")"))
+	line(p.st.bold.Render("Resume conversation") + p.st.dim.Render(" · "+p.where()))
 	typed := []rune(p.query)
 	for ansi.StringWidth(string(typed)) > max(1, width-11) {
 		typed = typed[1:] // the end is where the typing goes on
@@ -414,19 +454,28 @@ func (p *ResumePicker) View(width, height int) string {
 	line("Search: " + string(typed) + "▏")
 	b.WriteString("\n")
 
+	// The keys come last, but the rows get what they leave.
+	var keys textBuilder
+	left, budget := cutLines(&keys, "", width-1), max(3, height/5)
+	hints(func(l string) {
+		if budget--; budget >= 0 {
+			left(l)
+		}
+	}, p.st, width, p.keys()...)
 	per := 1
 	for _, h := range p.shown {
 		if h.line != "" {
 			per = 2
 		}
 	}
-	fit := min(8, max(1, (height-9)/per))
+	fit := min(8, max(1, (height-8-strings.Count(keys.String(), "\n"))/per))
 	start := max(0, p.sel-fit+1)
 	for i := start; i < min(start+fit, len(p.shown)); i++ {
-		p.row(line, p.shown[i], i == p.sel, width-1)
+		hit := p.st.hit(hitEnter, i, i == p.sel)
+		p.row(func(text string) { line(hit + text) }, p.shown[i], i == p.sel, width-1)
 	}
 	if more := len(p.shown) - start - fit; more > 0 {
-		line(p.st.dim.Render(fmt.Sprintf("  … %d more", more)))
+		line(p.st.hit(hitMove, len(p.shown)-1, false) + p.st.dim.Render(fmt.Sprintf("  … %d more", more)))
 	}
 	if len(p.shown) > 0 {
 		b.WriteString("\n")
@@ -436,49 +485,35 @@ func (p *ResumePicker) View(width, height int) string {
 			line(p.st.dim.Render(l))
 		}
 	}
-	esc := "esc cancel"
-	if p.state == resumeSearching {
-		esc = "esc stop searching"
-	}
-	put, see := "ctrl+e archive", "ctrl+s show archived"
-	if p.archived[p.Selected()] {
-		put = "ctrl+e bring back"
-	}
-	if p.all {
-		see = "ctrl+s hide archived"
-	}
-	hint := "↑/↓ select"
-	for _, key := range []string{"enter resume", put, see, esc} {
-		if ansi.StringWidth(hint+" · "+key) >= width {
-			line(p.st.dim.Render(hint))
-			hint = key
-		} else {
-			hint += " · " + key
-		}
-	}
-	line(p.st.dim.Render(hint))
+	b.WriteString(keys.String())
 	return b.String()
 }
 
-// row draws a conversation. The ID, then the age, make room for the title.
+// row draws a conversation. What is told of it makes room for the title, the
+// ID first and the age last.
 func (p *ResumePicker) row(line func(string), h resumeHit, selected bool, width int) {
-	age := " · " + agoLabel(h.when)
-	if p.archived[h.id] {
-		age = " · archived" + age
-	}
-	meta := age + " · " + safeLine(h.id)
+	about := p.about(h.resumeRow)
+	meta := func() string { return strings.Join(append([]string{""}, about...), " · ") }
 	const title = 30
-	if width-2-ansi.StringWidth(meta) < title {
-		meta = age
+	for len(about) > 1 && width-2-ansi.StringWidth(meta()) < title {
+		about = about[:len(about)-1]
 	}
-	if width-2-ansi.StringWidth(meta) < title/2 {
-		meta = ""
+	if width-2-ansi.StringWidth(meta()) < title/2 {
+		about = nil
 	}
-	name := ansi.Truncate(firstNonEmptyStr(termtext.Printable(strings.Join(strings.Fields(h.title), " ")), "(untitled)"), min(60, width-2-ansi.StringWidth(meta)), "…")
+	if selected && p.look.name != nil {
+		typed := []rune(*p.look.name)
+		for ansi.StringWidth(string(typed)) > max(1, width-10) {
+			typed = typed[1:]
+		}
+		line("❯ " + p.st.dim.Render("Name: ") + string(typed) + "▏")
+		return
+	}
+	name := ansi.Truncate(firstNonEmptyStr(termtext.Printable(strings.Join(strings.Fields(p.titleOf(h.resumeRow)), " ")), "(untitled)"), min(60, width-2-ansi.StringWidth(meta())), "…")
 	if selected {
-		line("❯ " + p.st.bold.Render(name) + p.st.dim.Render(meta))
+		line("❯ " + p.st.bold.Render(name) + p.st.dim.Render(meta()))
 	} else {
-		line("  " + name + p.st.dim.Render(meta))
+		line("  " + name + p.st.dim.Render(meta()))
 	}
 	if h.line == "" {
 		return
@@ -519,7 +554,13 @@ func (p *ResumePicker) notes() []string {
 	}
 	all := len(p.rest)
 	switch {
-	case len(p.shown) == 0 && p.query == "" && len(p.rows) > 0:
+	case p.look.reading:
+		out = append(out, "Reading the conversations of the other folders…")
+	case len(p.rows) == 0 && p.query == "":
+		out = append(out, p.none())
+	case len(p.shown) == 0 && p.query == "" && p.look.onBranch:
+		out = append(out, "No conversation was last used on this branch. Those from before this version have none.")
+	case len(p.shown) == 0 && p.query == "":
 		out = append(out, "Every conversation here is archived.")
 	case p.state == resumeSearching:
 		out = append(out, fmt.Sprintf("Searching messages… %d of %d", p.searched, all))

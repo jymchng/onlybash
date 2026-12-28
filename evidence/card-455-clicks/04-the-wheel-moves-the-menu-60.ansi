@@ -1,0 +1,34 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-455/tm60/…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  /compact      Summarise the Conversation to Free Conte…[39m
+[38;5;245m  /usage        Show Context and Session Usage (also /co…[39m
+[38;5;205m❯ [39m/config       Show the Effective Settings, or Save One…
+[38;5;245m  /autocompact  Set How Full the Context Gets Before Aut…[39m
+[38;5;245m  /context      Show What Fills the Context and What Wou…[39m
+[38;5;245m  /color        Set the Prompt Bar Colour for This Sessi…[39m
+[38;5;245m  /resume       Resume Another Conversation From This Pr…[39m
+[38;5;245m  /copy         Copy the Last Response to the Clipboard …[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ /co[7m [0m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

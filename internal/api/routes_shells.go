@@ -59,6 +59,16 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		}
 		writeJSON(w, http.StatusAccepted, map[string]string{"id": body.ID, "status": "queued"})
 	})
+	// Takes back messages that the turn has not read yet; ?id= for each. The
+	// answer names those that it will not read.
+	r.Delete("/sessions/{session_id}/messages", func(w http.ResponseWriter, r *http.Request) {
+		ids := r.URL.Query()["id"]
+		if len(ids) == 0 {
+			respondError(w, r, errBadRequest("id is required"))
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string][]string{"withdrawn": s.shells.WithdrawUserMessages(chi.URLParam(r, "session_id"), ids)})
+	})
 	r.Get("/sessions/{session_id}/team-tasks", s.getTeamTasks)
 	r.Get("/sessions/{session_id}/shells", func(w http.ResponseWriter, r *http.Request) {
 		out := ShellList{Shells: []runtime.ShellInfo{}}

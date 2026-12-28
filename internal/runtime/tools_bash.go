@@ -96,6 +96,7 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			watch := cfg.watchFiles(args.Command)
 			r := e.runCommand(ctx, cfg, ws, req, args.Description, notify, limitsFor(cfg, req.Timeout, time.Duration(args.TimeoutSeconds)*time.Second))
 			linkPR(ctx, cfg, ws, args.Command, &r)
+			countCommand(cfg, args.Command, &r)
 			if watch != nil && !req.Background && ctx.Err() == nil {
 				noteDiagnostics(ctx, watch, &r)
 			}

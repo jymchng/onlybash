@@ -335,7 +335,7 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 			summary = "Declined"
 		}
 		if summary != "" {
-			b.WriteString(RenderToolBlock(o, fitWidth(summary, room), fitLines(detail, room), fitLines(errs, room), more, failed))
+			b.WriteString(cutBlock(o, str(en["tool_call_id"]), RenderToolBlock(o, fitWidth(summary, room), fitLines(detail, room), fitLines(errs, room), more, failed), more))
 		}
 		if comment != "" {
 			b.WriteString(commentLine(o, comment))
@@ -517,6 +517,21 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 		}
 	case "edit":
 		return "Updated " + str(obj["path"]), nil, nil, 0, false
+	case "agent", "task", "delegate":
+		if obj["status"] == "dispatched" {
+			return "Backgrounded agent (↓ to manage · ctrl+o to view)", nil, nil, 0, false
+		}
+	case "killshell", "kill_shell":
+		if s := str(obj["message"]); s != "" {
+			return previewOneLine(s), nil, nil, 0, false
+		}
+	case "skill":
+		if f := str(obj["file"]); f != "" {
+			return "Read " + f, nil, nil, 0, false
+		}
+		if str(obj["instructions"]) != "" {
+			return "Successfully loaded skill", nil, nil, 0, false
+		}
 	}
 	return previewOneLine(toolContentPreview(content)), nil, nil, 0, false
 }

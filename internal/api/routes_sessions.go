@@ -51,6 +51,7 @@ func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Post("/agents/{agent_id}/sessions", s.createSession)
 	r.Get("/sessions", s.listSessions)
 	r.Post("/sessions/search", s.searchSessions)
+	r.Post("/sessions/details", s.sessionDetails)
 	r.Get("/sessions/{session_id}", s.getSession)
 	r.Patch("/sessions/{session_id}", s.patchSession)
 	r.Get("/sessions/{session_id}/transcript", s.getTranscript)

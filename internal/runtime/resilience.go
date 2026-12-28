@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,6 +28,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 	compacted, from := false, req.Model
 	for {
 		sentAt = e.now(cfg)
+		req.HasFallback = st.fallbackLeft()
 		resp, err = completeCapped(ctx, cfg.Provider, req, deltas)
 		if err == nil {
 			if first != nil {
@@ -37,6 +39,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 		if ctx.Err() != nil {
 			return nil, sentAt, err
 		}
+		cfg.Telemetry.RequestFailed(req.Model, taskEffort(cfg), "", err, e.now(cfg).Sub(sentAt))
 		if model.ImageTooLarge(err) && st.tr.refuseImages() {
 			st.notice = "A picture was taken out of the conversation: the provider refused its size."
 			*req = e.turnRequest(cfg, st, e.systemPrompt(cfg, st, e.now(cfg)))
@@ -48,7 +51,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 			what := fmt.Sprintf("The conversation is still too long for %s after it was summarised to about %d tokens", req.Model, st.contextTokens)
 			if !compacted {
 				compacted = true
-				cerr := e.compactRun(ctx, st, CompactOverflow)
+				cerr := e.compactRun(ctx, st, CompactOverflow, "")
 				if berr := budgetBreach(st.meter, e.now(cfg)); berr != nil {
 					return nil, sentAt, berr
 				}
@@ -61,7 +64,11 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 		if !again {
 			switch {
 			case first != nil:
-				others = append(others, req.Model+" ("+truncateBytes(err.Error(), 200)+")")
+				what := err.Error()
+				if p := (*model.Problem)(nil); errors.As(err, &p) {
+					what = strings.TrimSuffix(p.What, ".") // the advice is said with the first
+				}
+				others = append(others, req.Model+" ("+truncateBytes(what, 200)+")")
 			case errors.Is(err, model.ErrUnavailable):
 				first = err
 			default:
@@ -95,6 +102,12 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 // server, which some clients count as both, is not available.
 func rateLimited(err error) bool {
 	return errors.Is(err, model.ErrRateLimited) && !errors.Is(err, model.ErrUnavailable)
+}
+
+// fallbackLeft reports whether nextModel has one.
+func (st *runState) fallbackLeft() bool {
+	return slices.ContainsFunc(st.cfg.FallbackModels[min(st.fellBack, len(st.cfg.FallbackModels)):],
+		func(m string) bool { return m != agentModel(st.cfg) })
 }
 
 // nextModel takes the next model of the chain, "" when there is none.

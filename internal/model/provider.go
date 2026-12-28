@@ -237,6 +237,7 @@ type RetryInfo struct {
 	Reason      string        // the provider's error type and message, or the connection error
 	RetryAfter  time.Duration // what the provider asked for, 0 when it said nothing
 	Host        string        // the server that was asked, "" when a stream broke
+	Waited      time.Duration // how long the attempt got no answer at all; 0 for another failure
 }
 
 // RetryNotifier receives each wait. It must not block.
@@ -290,6 +291,12 @@ func currentRetry() retryPolicy {
 func RetryLimits() string {
 	p := currentRetry()
 	return fmt.Sprintf("at most %d attempts (ONLYBASH_MAX_RETRIES) and %s of waiting (ONLYBASH_MAX_RETRY_WAIT_MS)", p.attempts, p.maxWait)
+}
+
+// Retries is how often a request is sent again here, for a person to see.
+func Retries() map[string]any {
+	p := currentRetry()
+	return map[string]any{"requests": p.attempts - 1, "streams": streamRetryAttempts() - 1, "max_wait_ms": p.maxWait.Milliseconds()}
 }
 
 func retryAttempts() int {
@@ -356,6 +363,7 @@ func waitWords(d time.Duration) string {
 func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.Request, error)) (resp *http.Response, gaveUp error, err error) {
 	p := currentRetry()
 	notify := retryNotifier(ctx)
+	hush := silencesOf(ctx)
 	var waited time.Duration
 	for attempt := 1; ; attempt++ {
 		if err := ctx.Err(); err != nil {
@@ -365,13 +373,21 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 		if err != nil {
 			return nil, nil, err
 		}
-		req, quiet := watchAnswer(ctx, req, attempt < p.attempts)
+		req, quiet := watchAnswer(ctx, req, attempt < p.attempts && hush.again())
 		resp, err = client.Do(req)
 		quiet.stop()
 		info := RetryInfo{Attempt: attempt, MaxAttempts: p.attempts, Host: req.URL.Host}
 		if err != nil {
 			if staysBroken(err) {
 				return nil, nil, err // say so now
+			}
+			if silentAnswer(err) {
+				times, again := hush.add()
+				err = &silentError{streamIdleTimeout, times}
+				if !again {
+					return nil, nil, err
+				}
+				info.Waited, info.MaxAttempts = streamIdleTimeout, min(attempt+1, p.attempts)
 			}
 			info.Reason = err.Error()
 			if p, ok := connectionProblem(ProviderConfig{Name: "the provider"}, err).(*Problem); ok {
@@ -549,16 +565,30 @@ var streamBackoff = func(n int) int { return 500 * (1 << min(n-1, 4)) }
 // answer is there. The last error is returned when attempts run out.
 func retryTransient(ctx context.Context, st *streamState, attempt func() (*Response, error)) (*Response, error) {
 	attempts := streamRetryAttempts()
+	hush := silencesOf(ctx)
 	for n := 1; ; n++ {
-		st.last = n >= attempts
+		st.last = n >= attempts || !hush.again()
 		resp, err := attempt()
-		if err == nil || !errors.Is(err, ErrTransient) || n >= attempts || ctx.Err() != nil {
+		most, again := attempts, true
+		silent := (*silentError)(nil)
+		if errors.As(err, &silent) {
+			if silent.times == 0 { // in the stream; before it, doWithRetry counts
+				silent.times, again = hush.add()
+			} else {
+				again = false
+			}
+			most = min(n+1, attempts)
+		}
+		if err == nil || !errors.Is(err, ErrTransient) || !again || n >= attempts || ctx.Err() != nil {
+			if silent != nil && ctx.Err() == nil {
+				return nil, silent.problem()
+			}
 			return resp, brokeOffProblem(err, n)
 		}
 		// Streams one gateway cut off together do not come back together.
 		delay := time.Duration(float64(streamBackoff(n)) * retryJitter() * float64(time.Millisecond))
 		if notify := retryNotifier(ctx); notify != nil {
-			notify(RetryInfo{Attempt: n, MaxAttempts: attempts, Delay: delay, Reason: "response stream interrupted: " + err.Error()})
+			notify(RetryInfo{Attempt: n, MaxAttempts: most, Delay: delay, Reason: "response stream interrupted: " + err.Error()})
 		}
 		sleepFor(ctx, delay)
 		if ctx.Err() != nil {

@@ -1,0 +1,30 @@
+● The function:
+
+  ```python
+  def area(r):
+  if r < 0:
+  raise ValueError("negative")
+
+  return 3.14 * r * r # about
+  ```
+
+  Done.
+
+✻ Brewed for 0s · 120 tokens
+
+bash-5.2$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
