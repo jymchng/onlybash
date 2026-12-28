@@ -1,0 +1,73 @@
+== -p /thing a b
+Hello from the stand-in. You said: oad it again. Its instructions:
+
+Do the thing with b and a b
+'Do the thing with' in the request: True
+-- hooks: SessionStart, UserPromptSubmit input
+Approved. They run from the next turn on.
+== -p run: echo FROMHOOK=$FROMHOOK
+The command said: {"duration_ms":107,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"FROMHOOK=yes\n","timed_out":false}
+'FROMSTART' in the request: True
+SessionStart ['cwd', 'hook_event_name', 'model', 'permission_mode', 'prompt_id', 'scratchpad_dir', 'session_id', 'source', 'transcript_path']
+Stop ['cwd', 'hook_event_name', 'last_assistant_message', 'model', 'permission_mode', 'prompt_id', 'scratchpad_dir', 'session_id', 'stop_hook_active', 'transcript_path']
+SessionEnd ['cwd', 'hook_event_name', 'model', 'permission_mode', 'prompt_id', 'reason', 'scratchpad_dir', 'session_id', 'transcript_path']
+== -p call: ask_user_question {}
+The command said: {"error":"unknown tool \"ask_user_question\" (available: auto_memory, bash, enter_worktree, exit_worktree, kill_shell, send_message, session_status, shell_output, skill, spawn_session, task, todo_writ
+== -p run: seq 200
+The command said: {"error":"Auto mode could not check this action, so it was not run: its answer was not a clear yes or no. It needs the user's approval, and nobody can be asked here. This says nothing about the action
+== -p hi
+Hello from the stand-in. You said: sionStart hook the user configured:
+FROMSTART
+</hook-output>
+['attribution\\nAlways answer in French, whatever language the user w']
+== -p hi
+Hello from the stand-in. You said: sionStart hook the user configured:
+FROMSTART
+</hook-output>
+['Output style\\nThe user chose the output style \\"Concise\\". It says how t']
+== -p hi
+Hello from the stand-in. You said: sionStart hook the user configured:
+FROMSTART
+</hook-output>
+"max_bytes": 
+"max_completion_tokens": 1234
+-- env
+The command said: {"error":"Auto mode could not check this action, so it was not run: its answer was not a clear yes or no. It needs the user's approval, and nobody can be asked here. This says nothing about the action
+The command said: {"error":"Auto mode could not check this action, so it was not run: its answer was not a clear yes or no. It needs the user's approval, and nobody can be asked here. This says nothing about the action
+-- permissions
+== -p --permission-mode dontAsk run: touch ok1
+The command said: {"duration_ms":107,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+== -p --permission-mode bypassPermissions run: touch ok1
+The command said: {"duration_ms":19,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+== -p --permission-mode dontAsk run: touch askme
+The command said: {"error":"This action needs permission and the session is in dontAsk mode, so it was refused. The rule \"Bash(touch askme)\" in the settings asks the user first. An allow rule in the settings (permiss
+== -p --permission-mode bypassPermissions run: touch askme
+The command said: {"error":"This action needs the user's permission (bypass permissions mode), and nobody can be asked here. The rule \"Bash(touch askme)\" in the settings asks the user first. Report what you need to d
+== -p --permission-mode dontAsk run: touch denied
+The command said: {"error":"Permission to use bash has been denied by the rule \"Bash(touch denied)\" in DIR/home/.onlybash/settings.json. Do not try to get the same effect another way; tell th
+== -p --permission-mode bypassPermissions run: touch denied
+The command said: {"error":"Permission to use bash has been denied by the rule \"Bash(touch denied)\" in DIR/home/.onlybash/settings.json. Do not try to get the same effect another way; tell th
+== -p --permission-mode dontAsk run: cat .env
+The command said: {"error":"Permission to use bash has been denied by the rule \"Read(./.env)\" in DIR/home/.onlybash/settings.json. Do not try to get the same effect another way; tell the user
+== -p --permission-mode bypassPermissions run: cat .env
+The command said: {"error":"Permission to use bash has been denied by the rule \"Read(./.env)\" in DIR/home/.onlybash/settings.json. Do not try to get the same effect another way; tell the user
+== -p --permission-mode dontAsk run: cat .env.example
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"E=1\n","timed_out":false}
+== -p --permission-mode bypassPermissions run: cat .env.example
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"E=1\n","timed_out":false}
+== -p --permission-mode dontAsk run: ls secret
+The command said: {"error":"This action needs permission and the session is in dontAsk mode, so it was refused. The rule \"Bash(ls secret*)\" in the settings asks the user first. An allow rule in the settings (permissi
+== -p --permission-mode bypassPermissions run: ls secret
+The command said: {"error":"This action needs the user's permission (bypass permissions mode), and nobody can be asked here. The rule \"Bash(ls secret*)\" in the settings asks the user first. Report what you need to do
+== -p --permission-mode plan run: touch planned
+The command said: {"error":"Plan mode is on: only read-only commands run (this one may change something). Finish researching, then present your plan with exit_plan_mode.","ok":false}
+== -p --permission-mode plan run: ls
+The command said: {"duration_ms":85,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"main.go\nok1\nsub\n","timed_out":false}
+-- agents
+== -p --agent smith hello
+⚠ skills: "greet" is not there or is off
+Hello from the stand-in. You said: BEGINWITH
+
+hello
+system starts: 'You are SMITH.\n' len 15
+'BEGINWITH' in the request: True

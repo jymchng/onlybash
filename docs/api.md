@@ -250,7 +250,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; `model` names the model that wrote it; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too, and the hooks of the skills in use there go on in the copy. |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. With `"part": "from"` or `"up_to"` and `"prompt": n`, `"task_id"` (both as [`GET …/rewind`](#rewind) gives them) only the messages from that prompt on, or those before it; the others stay, and a rewind with `undo` and scope `summary` brings the summarised ones back. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
-| `POST` | `/v1/sessions/{session_id}/subtasks` | Start a subagent with a copy of the conversation: body `{"task": "…", "description": "…"}`, the description being its name on screen. Works while a turn runs. `202` with `task_id`, `parent_task_id` and `agent_id`; the answer reaches the session as a task notification. `409` before the first prompt. |
+| `POST` | `/v1/sessions/{session_id}/subtasks` | Start a subagent with a copy of the conversation: body `{"task": "…", "description": "…"}`, the description being its name on screen. Works while a turn runs. `202` with `task_id`, `parent_task_id` and `agent_id`; the answer reaches the session as a task notification. In a copy without a prompt of its own (`copy_of`) it has what the last prompt of the original was sent with. `409` when there is no conversation. |
 | `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`, `elicitation_dialog`, `elicitation_url_dialog`, `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`) or `{"event":"DirectoryAdded","kind":"slash_command","message":"/full/path"}`. The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones and `terminal_sequence` of `Notification` hooks, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `GET` | `/v1/sessions/{session_id}/diff` | What the session, or one turn, changed, as a git patch. See [Rewind](#rewind) |
@@ -423,7 +423,7 @@ have.
 
 ## Session titles
 
-`PATCH /v1/sessions/{session_id}` accepts an optional boolean `background`. A true value keeps the session visible in the agents hub between tasks. Clients can set its title in the same request, and `copy_of`, the session that this one is a copy of: `/tasks` there lists it.
+`PATCH /v1/sessions/{session_id}` accepts an optional boolean `background`. A true value keeps the session visible in the agents hub between tasks. Clients can set its title in the same request, and `copy_of`, the session that this one is a copy of: `/tasks` there lists it. `copy_of` without `background` is for a copy that the person goes on in (`/branch`, `--fork-session`): the session then also has `"branched": true`, and `/tasks` does not list it.
 
 `{"pinned": true}` keeps a session on top of the agents hub and from being
 deleted for its age.
@@ -620,7 +620,8 @@ server that the daemon started gets 422 (seen on Linux). See
 3660, today included, by the server's calendar), deleted ones included (PRD-078):
 with `days=all` since the first day, where `from` is empty, `days` is 0 and `by_day`
 has months. `project` counts one project alone, named by a folder in it; the answer
-then has `project`. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
+then has `project`. With `activity=1` it has `activity` too: every day with a reply since the first one, oldest first, each
+with `day` and `tokens`, whatever `days` says. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
 and `by_model` (most expensive first; one entry for each model of each `provider`,
 which is absent for what was spent before it was kept), and `by_conversation`: the ten most expensive,
 each with `session_id`, `project`, its title as `name` (or else the first words of its first prompt) and, when it is
@@ -767,7 +768,7 @@ A change sends `session.changed` on `GET /v1/events/stream`.
 | `auto` | run | risky ones refused with a reason, repeated ones asked (the approval policy still applies) | run |
 | `manual` | ask | ask unless read-only (`ls`, `git status`, `grep` …) | ask |
 | `acceptEdits` | run | ask unless read-only or `mkdir`/`touch`/`cp`/`mv` | ask |
-| `plan` | refused | read-only only | web runs, MCP asks |
+| `plan` | refused | read-only ones run, known changes are refused, others go to auto mode's judge or are asked ([Plan mode](configuration.md#plan-mode)) | web runs, MCP asks |
 | `dontAsk` | refused | refused unless read-only (and no `ask` rule names it) | refused |
 | `bypassPermissions` | run | run | run (`ask` rules still prompt) |
 
@@ -803,7 +804,8 @@ for commands it covers the program (and subcommand, e.g. `git push`), but not
 options that may run a program or write a file, or exactly the line when it
 has one ([more](configuration.md#permissions)); for web fetches the host. Where nobody can answer (no interactive client, a
 subagent) the approval gate decides, or the action is refused. In `plan`
-the agent gets `exit_plan_mode`; approving the plan switches the session to
+the metadata `dont_ask_plan: "true"` says that the person was in `dontAsk` mode before, so nobody is asked.
+The agent gets `exit_plan_mode`; approving the plan switches the session to
 `acceptEdits` or `manual`, or back to `auto` or `bypassPermissions` when the agent came from
 there with `enter_plan_mode`, and emits `permission.mode {"mode":"…"}`.
 Subagents inherit the parent session's mode.
@@ -833,7 +835,7 @@ interactive client it is an approval with that action when the task has a queue.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
-| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts; `retries`, how often a failed model request is sent again (`requests`, `streams`, `max_wait_ms`). Capability `session_wake` (PRD-065): the server itself starts a turn when an idle interactive session's background work ends (a task with metadata `wake` = `shell`, `output`, `agent` or `session`), so clients must not; a wake input an older client still submits becomes that task, or answers with the session's newest task. The per-user daemon adds `build_id` (a hash of its binary), `running_tasks` and `background_shells`, and with active schedules `active_schedules` and `next_schedule_at`. |
+| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts; `retries`, how often a failed model request is sent again (`requests`, `streams`, `max_wait_ms`). Capability `session_wake` (PRD-065): the server itself starts a turn when an idle interactive session's background work ends (a task with metadata `wake` = `shell`, `output`, `agent` or `session`), so clients must not; a wake input an older client still submits becomes that task, or answers with the session's newest task. The per-user daemon adds `unsaved` (`reason`, `remedy`: a conversation is in memory only and would be lost with the daemon), `build_id` (a hash of its binary), `running_tasks` and `background_shells`, and with active schedules `active_schedules` and `next_schedule_at`. |
 | `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. While it drains and no background shell runs, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`; everything else keeps working. `ONLYBASH_HANDOVER_MAX_WAIT` (default 30m, `0` none) bounds the drain: past it a daemon running only background shells exits, and one with running tasks stops draining. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a
@@ -1296,7 +1298,8 @@ one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 `api_error`, `turn_setup_failed`; it is absent when the run could not begin.
 When a rate limit stopped the turn and the provider said when that ends, `retry_at`
 is the time (RFC 3339, UTC). When the last answer broke off and no retry brought it
-whole, `partial_output` is the longest part that came; it is in the transcript too.
+whole, or the output limit or a content filter cut it short, `partial_output` is
+the longest part that came; it is in the transcript too.
 
 With the task metadata `describe` = `true`, which `onlybash -p` sets for JSON
 output, `task.started` has `about`: `tools`, `mcp_servers`, `mcp_server_errors`,

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/cloud"
 	"github.com/jymchng/onlybash/internal/envvar"

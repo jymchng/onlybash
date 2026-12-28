@@ -88,11 +88,19 @@ func WithReconnect(fn func(ctx context.Context) (string, error)) Option {
 	return func(c *Client) { c.reconnect = fn }
 }
 
+// InsideTurn says that a turn of the server waits for this client: a
+// daemon_handover refusal is returned at once, as the server hands over only
+// after that turn.
+func InsideTurn() Option { return func(c *Client) { c.insideTurn = true } }
+
 // HandoverRetryLimit bounds how long a request waits out a handover.
 var HandoverRetryLimit = 35 * time.Minute
 
-// WithHTTPClient overrides the underlying HTTP client.
-func WithHTTPClient(hc *http.Client) Option { return func(c *Client) { c.http = hc } }
+// WithHTTPClient overrides the underlying HTTP client. Its Timeout holds for
+// every request, whatever the caller's context says.
+func WithHTTPClient(hc *http.Client) Option {
+	return func(c *Client) { c.http, c.strict = hc, true }
+}
 
 // Client talks to an OnlyBash server.
 type Client struct {
@@ -101,8 +109,11 @@ type Client struct {
 	prefix    string
 	token     string
 	http      *http.Client
+	strict    bool // http is the caller's: its limit is no default
 	reconnect func(ctx context.Context) (string, error)
 	terminal  string
+
+	insideTurn bool
 }
 
 // AsTerminal is a copy of the client whose requests name the terminal they
@@ -204,6 +215,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	deadline := time.Now().Add(HandoverRetryLimit)
 	for {
 		err := c.doOnce(ctx, method, path, raw, body != nil, out)
+		if c.insideTurn && IsDaemonHandover(err) {
+			return errs.Errorf("the daemon starts nothing new until its running turns have ended, because another version of OnlyBash takes over then. This command is part of a turn, so waiting would hold up both: run it again after the turn: %w", err)
+		}
 		if c.reconnect == nil || !IsDaemonHandover(err) || time.Now().After(deadline) {
 			return err
 		}
@@ -220,6 +234,18 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		}
 		_ = c.Reconnect(ctx)
 	}
+}
+
+// patient is the HTTP client for a request. Its own limit is for callers that
+// name none: one that gives a request longer, as for a summary of the
+// conversation, waits as long as it said.
+func (c *Client) patient(ctx context.Context) *http.Client {
+	if until, ok := ctx.Deadline(); !ok || c.strict || c.http.Timeout <= 0 || time.Until(until) <= c.http.Timeout {
+		return c.http
+	}
+	hc := *c.http
+	hc.Timeout = 0
+	return &hc
 }
 
 func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, hasBody bool, out any) error {
@@ -241,7 +267,7 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
 	start := time.Now()
-	resp, err := roundTrip(c.http, req)
+	resp, err := roundTrip(c.patient(ctx), req)
 	if err != nil {
 		debugf("api", "%s %s: %v", method, path, err)
 		return err

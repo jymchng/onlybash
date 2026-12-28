@@ -362,7 +362,7 @@ func asksItself(tool string) bool {
 // /code-review too.
 func (cfg *Config) decideCall(tool, named string, args map[string]any) (ruleDecision, string) {
 	d, rule := cfg.Rules.decideCall(tool, named, args)
-	other := map[string]string{skills.CodeReview: skills.Review, skills.Review: skills.CodeReview}[strings.ToLower(named)]
+	other := skills.OtherName(strings.ToLower(named))
 	if tool != "skill" || other == "" || d == ruleDeny {
 		return d, rule
 	}

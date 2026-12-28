@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.190
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+❯ run: ls
+
+● Bash(ls)
+  ⎿  Makefile
+     notes.txt
+Thought for 0s, listed 1 directory
+
+● Done.
+
+✻ Brewed for 0s · 240 tokens
+
+❯ /branch
+  ⎿  Branched conversation. You're now in the new one
+     (ses_my7h97kc4fb9936fcf7aed5d). Back to the original:
+     onlybash --resume ses_my7h94bgbca069b145adf8ac in a new
+     terminal.
+
+❯ /subtask run: ls -a
+  ⎿  Could not start it. there is no conversation yet
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────── try ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+

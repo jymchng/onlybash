@@ -1,0 +1,43 @@
+$ NEW daemon ensure   (exit 0)
+  daemon http://127.0.0.1:39911 (pid 923177, dev)
+$ NEW stop   (exit 0)
+  ✓ daemon stopped
+-- files after a stop: state.json 1604410 bytes, begins {"version":1
+$ NEW daemon ensure   (exit 0)
+  daemon http://127.0.0.1:33823 (pid 923371, dev)
+-- before the changes: 1 conversations, new one there: True; first one on bypassPermissions; active schedules: ['nightly']
+-- after the changes: 2 conversations, new one there: True; first one on manual; active schedules: []
+-- files while the daemon runs: state.json 1604357 bytes, begins {"version":2; state.json.journal 3256 bytes, begins {"version":1
+-- daemon killed (SIGKILL)
+-- files after the kill: state.json 1604357 bytes, begins {"version":2; state.json.journal 3256 bytes, begins {"version":1
+$ v0.8.201 daemon ensure   (exit 1)
+  onlybash: the OnlyBash daemon did not start: session state: ~/ob/daemon/state.json was written by a newer onlybash (format 2, this one reads 1); nothing was changed: install that version again, or a newer one. Log: ~/ob/daemon.log
+$ v0.8.201 stop   (exit 0)
+  daemon was not running
+-- files unchanged by v0.8.201: True
+$ NEW daemon ensure   (exit 0)
+  daemon http://127.0.0.1:34335 (pid 924015, dev)
+-- back on the new version: 2 conversations, new one there: True; first one on manual; active schedules: []
+$ NEW stop   (exit 0)
+  ✓ daemon stopped
+-- files after a stop: state.json 1605935 bytes, begins {"version":1
+$ v0.8.201 daemon ensure   (exit 0)
+  daemon http://127.0.0.1:39953 (pid 924074, 0.8.201)
+-- v0.8.201 after a clean stop: 2 conversations, new one there: True; first one on manual; active schedules: []
+$ v0.8.201 stop   (exit 0)
+  ✓ daemon stopped
+== a first line that cannot be read, and a journal of another file
+$ NEW daemon ensure   (exit 0)
+  daemon http://127.0.0.1:39639 (pid 924138, dev)
+-- daemon killed (SIGKILL)
+$ NEW daemon ensure   (exit 1)
+  onlybash: the OnlyBash daemon did not start: session state: the list of conversations, ~/ob/daemon/state.json, is damaged (line 1 of ~/ob/daemon/state.json.journal: invalid character 'o' looking for beginning of object key string); nothing was changed. To go on without it run `onlybash daemon new-state`: it keeps the files under other names and starts with an empty list. Log: ~/ob/daemon.log
+-- files unchanged: True
+$ NEW daemon ensure   (exit 0)
+  daemon http://127.0.0.1:38119 (pid 924797, dev)
+-- files after a start with the journal of another file: state.json 1605942 bytes, begins {"version":2; state.json.journal.other-20261228T221706.484079881 618 bytes, begins {"version":1
+$ NEW doctor
+  - a journal that belonged to another list of conversations is kept as ~/ob/daemon/state.json.journal.other-20261228T221706.484079881: changes that were made last before may be missing. Delete it when nothing is
+-- daemon.log: {"time":"2026-12-28T22:17:06.484079881Z","level":"WARN","msg":"the journal beside the list of conversations belonged to another one: newest changes may be missing","kept as":"~/ob/daemon/state.json.journal.other-20261228T221706.484079881"}
+$ NEW stop   (exit 0)
+  ✓ daemon stopped

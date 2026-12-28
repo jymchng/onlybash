@@ -341,7 +341,7 @@ answer of `/goal-max`:
 | `> quote`, `---` | a dim bar at the side; a line |
 | `[text](address)` | the text, then the address in brackets, so you see where it leads |
 | a code block | its lines indented by two, every character as written; a tab is drawn as spaces to the next fourth column; a line that is too long goes on in the next row |
-| a table | with a frame and aligned columns. Long cells wrap; where a column would be too narrow for its words, each row is a list of `Header: value` lines |
+| a table | with a frame and aligned columns. Long cells wrap; where a column would be too narrow for its words, each row is a list of `Header: value` lines. With the mouse, [wide tables](#wide-tables) go sideways instead |
 
 A half-written table shows its finished rows, and its columns only get wider.
 A mark that opens `**bold**` or `` `code` `` is hidden before its end arrives.
@@ -483,7 +483,7 @@ child's last three tool calls (`+N more tool uses`), then
 **Skills and MCP.** `/skills` opens Claude Code's skills panel in the prompt
 box's place (`Skills` / `N skills` / `⌕ Search skills…`, then rows such as
 `❯ ✔ hello   name-only · project · < 20 tokens`), and under them the file the
-selected one comes from. `↑/↓` move, `space` cycles a
+selected one comes from. The bundled skills are a closed group at the end (`→` opens it, `←` closes it). `↑/↓` move, `space` cycles a
 skill on → `name-only` (the model sees the name, not the description) →
 `user-only` (only `/<name>` runs it) → off (`◯`), `/` searches names and
 descriptions, `t` sorts by tokens, `esc` closes and saves the changes to
@@ -701,6 +701,22 @@ to answer`. The question comes when it is closed, and then not even Esc counts
 for the first 0.7 seconds. The keys that scroll the conversation work while a
 question is open.
 
+### Wide tables
+
+A table of three columns or more keeps its width when the window would leave a cell fewer than 12
+columns. Its first column stays, and `Shift` and the wheel, or the wheel sideways, moves the others;
+a `‹` or a `›` at the edge says that there is more on that side:
+
+```
+  │ City   │‹to none │ third in line │ fourth estate │ fift›
+```
+
+Each table moves on its own. A column is then at most 40 columns wide and wraps longer text; the first
+one takes at most a third of the window. Marking and copying take whole cells, also what is not on
+the screen. Everything else wraps as before: code, `Ctrl+O`, `/export`, `-p`, a
+[screen reader](#screen-reader-mode), a window under 38 columns, `ONLYBASH_DISABLE_MOUSE=1`, and all
+tables with `ONLYBASH_HORIZONTAL_SCROLL=0`. Some terminals keep `Shift` and the wheel for themselves.
+
 ## Colour
 
 | Role | Colour |
@@ -865,7 +881,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Ctrl+D` | On an empty prompt: `ctrl+d again to exit`; a second one within 800 ms [leaves](#leaving-a-conversation). With text in the prompt it deletes the character after the cursor. |
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far and what a stopped command had printed stay, on the screen and for the model, and after reopening the conversation shows where it was stopped); while viewing a live agent, stop it (otherwise return to main). |
-| `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
+| `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input `↑` takes back the messages that the turn has not read, ahead of your draft, and records them in the history. A queued command comes back alone, into an empty prompt, and what waits before it stays: joined with a message it would take that as its arguments. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
 | Mouse wheel, `PgUp` / `PgDn`, `Ctrl+Home` / `Ctrl+End` | Scroll the conversation: 3 lines a notch, half a screen, to the start, to the end. `Ctrl+PgUp` / `Ctrl+PgDn` go a whole screen and `Ctrl+Shift+↑` / `Ctrl+Shift+↓` a line. All of them can be bound (`scroll:*`). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. Then the first row names the newest prompt above the view, and the last one says how many lines are below, or `3 new messages` when something came since; a click on either goes there. What you send (a prompt, a command, a `!` line) goes to the end again. |
 | Drag with the mouse | Marks text in the conversation and, when you let go, copies it ([Select and copy](#select-and-copy)). |
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
@@ -1326,7 +1342,7 @@ Resuming a long conversation (`--resume`, `--continue`, `/resume`) draws its new
 
 An entry of 256 KB and more, such as an answer of 100,000 lines, is laid out for the new width beside the program: keys are answered meanwhile, the entry stands as it was until then, and many sizes in a row cost one or two layouts (`internal/tui/big_layout.go`).
 
-**Strange text.** What commands, files, branches, models and other programs give is brought into a form whose width is known before a line is measured (`internal/tui/sound.go`): a tab is four columns, broken bytes are `�`, and control sequences other than colours are left out, also unfinished ones. A line break in a place of one row (the note under the prompt, an agent's activity, a todo) is a space. What goes to the terminal passes `termtext.Filter` once more. How wide an emoji with joiners is, terminals do not agree on: such a row is drawn without wrapping, so at the right edge a terminal that counts more cells than OnlyBash may show a piece of the last one.
+**Strange text.** What commands, files, branches, models and other programs give is brought into a form whose width is known before a line is measured (`internal/tui/sound.go`): a tab is four columns, broken bytes are `�`, and control sequences other than colours are left out, also unfinished ones. A line break in a place of one row (the note under the prompt, an agent's activity, a todo) is a space. What goes to the terminal passes `termtext.Filter` once more. The marks that a click finds its row by end in a number drawn at the start, so no text can bring one along. How wide an emoji with joiners is, terminals do not agree on: such a row is drawn without wrapping, so at the right edge a terminal that counts more cells than OnlyBash may show a piece of the last one.
 
 **Small windows.** The screen never has more rows than the window. When the notes, the prompt and the footer do not fit, the rows from the prompt on stay and the ones above it go, down to a window of 20 by 5; in a question the marked row stays.
 
@@ -1438,7 +1454,9 @@ mistakes, and is no sandbox. The worktree starts from your current commit unless
 
 The copy's worktree stays until you or the agent remove it, and with work in it only
 [after a question](reference.md#worktrees).
-`/branch` copies the conversation and takes you into the copy.
+`/branch` copies the conversation and takes you into the copy. `/subtask` works there at once,
+as it does after `--fork-session`: before your first prompt in the copy the subagent has the flags,
+rules and folders that the last prompt of the original was sent with, and its answer comes to the copy.
 
 ### `/tasks`
 
@@ -1515,11 +1533,11 @@ others are described [at the top](#starting-a-conversation).
 | `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
 | `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |
 | `/tasks` (`/bashes`) | The Background dialog's list: this session's background work, reminders, goal and copies. See [`/tasks`](#tasks). |
-| `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
+| `/stats` | The Settings sheet on Stats: on which days you were active, and what this session's tool calls were. See [Your activity](#your-activity). |
 | `/cd <path>` | Go on with this conversation in another folder. While you type the path, the folders that match are listed: `Tab` takes the marked one, `Enter` goes to what is typed. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables that the old folder's settings set get back their values of your shell. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
 | `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
-| `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open. See [Repeating a prompt](#repeating-a-prompt). |
+| `/loop [interval] [prompt]`, `/proactive` | Repeat a prompt in this conversation while it is open. See [Repeating a prompt](#repeating-a-prompt). |
 | `/ship [level] [pr] [+bot]`, `/steward [pr] [+bot]` | Open a pull request for your change, review it and look after it until you merge it; `/steward` only looks after it. `stop` ends the watch. See [skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward). The footer says `watch 10:21`: when it looks again. `Esc` on an empty prompt ends the watch too. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
@@ -1528,7 +1546,7 @@ others are described [at the top](#starting-a-conversation).
 ### Repeating a prompt
 
 `/loop 5m check whether CI is done` gives the prompt now and then every five
-minutes, as Claude Code does. The interval is a number with `s`, `m`, `h` or `d`,
+minutes, as Claude Code does; `/proactive` is another name of the command. The interval is a number with `s`, `m`, `h` or `d`,
 rounded up to whole minutes, or words at the end, as in `every 2 hours`.
 
 - **Without an interval** the model says after each turn when it goes on, a minute to
@@ -1684,6 +1702,22 @@ in the same conversation with less context, use `/compact`.
 There is no command that only empties the screen. `Ctrl+L` draws it again.
 `/clear` runs the `SessionEnd` [hooks](configuration.md#hooks) with reason
 `clear`, and `SessionStart` with source `clear` before the next prompt.
+
+### Your activity
+
+`/stats` shows a map of the last weeks, a column for each week with its days from Monday to
+Sunday: a fuller square is a day with more tokens, a dot one without any. Below it are the
+active days, the longest streak of days in a row and the current one, the most active day, the
+favourite model (the one with the most tokens), the tokens of each model, and the tool calls of
+this conversation.
+
+* The keys are those of `/usage`, which has the costs: `d` today, `w` 7 days, `m` 30 days, `a` all,
+  `p` this project or all, `r` reload. The map and the streaks always go over all days.
+* A day is active when a model replied, to a subagent or a workflow too. It counts from what
+  was spent, not from conversations, so deleted ones count and those with
+  `--no-session-persistence` do not. Days are those of this computer's time zone.
+* A streak goes on until the end of the next day: today without activity does not end it yet.
+* With a [screen reader](#screen-reader-mode) or without colours the map is a line for each week, in words.
 
 ### Exporting a conversation
 

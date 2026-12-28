@@ -81,6 +81,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_TITLE_MODEL` | (OnlyBash's own) | full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings) |
 | `ONLYBASH_DISABLE_MOUSE` | `CLAUDE_CODE_DISABLE_MOUSE` | `1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll |
 | `ONLYBASH_DISABLE_MOUSE_CLICKS` | `CLAUDE_CODE_DISABLE_MOUSE_CLICKS` | `1` takes only the mouse wheel: no clicks and no selecting |
+| `ONLYBASH_HORIZONTAL_SCROLL` | (OnlyBash's own) | `0` makes [wide tables](tui.md#wide-tables) fit the window; else they go sideways with the mouse. Claude Code's changelog names `CLAUDE_CODE_HORIZONTAL_SCROLL` |
 | `ONLYBASH_DISABLE_SHIP` | `CLAUDE_CODE_DISABLE_SHIP` | set to 1 to turn off /ship and /steward; a watch that runs ends |
 | `ONLYBASH_DISABLE_CRON` | `CLAUDE_CODE_DISABLE_CRON` | set to 1 to turn off /loop and the tool reminder; reminders that are set do not come |
 | `ONLYBASH_DISABLE_GOAL_FLOW` | (OnlyBash's own) | set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable) |

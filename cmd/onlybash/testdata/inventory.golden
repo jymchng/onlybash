@@ -418,6 +418,7 @@ settings:
   timeZone
   transport
   ultracode
+  useAutoModeDuringPlan
   verbose
   viewMode
   vimInsertModeRemaps{}
