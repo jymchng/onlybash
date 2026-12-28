@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -106,7 +107,7 @@ func unzip(archive, cache string) (string, error) {
 		if err := os.MkdirAll(top, 0o700); err != nil {
 			return "", err
 		}
-		if err := os.Rename(filepath.Join(tmp, name), dir); err != nil {
+		if err := disk.Rename(filepath.Join(tmp, name), dir); err != nil {
 			if _, there := os.Stat(dir); there != nil {
 				return "", err
 			}
