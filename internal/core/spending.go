@@ -1,11 +1,14 @@
 package core
 
 // Spending is what replies of one model cost in one project on one day
-// (PRD-078). It names no task or conversation, and outlives them.
+// (PRD-078). It outlives the conversation it was spent in.
 type Spending struct {
-	Day              string  `json:"day"`     // 2026-12-23, where the server runs
-	Project          string  `json:"project"` // a folder; "" when there was none
-	Model            string  `json:"model"`
+	Day     string `json:"day"`     // 2026-12-23, where the server runs
+	Project string `json:"project"` // a folder; "" when there was none
+	Model   string `json:"model"`
+	// Session is the conversation, subagents' replies included; "" in a sum
+	// over all of them, and for what was spent before this was kept.
+	Session          string  `json:"session,omitempty"`
 	InputTokens      int64   `json:"in,omitempty"` // not from the provider's cache
 	OutputTokens     int64   `json:"out,omitempty"`
 	CacheReadTokens  int64   `json:"cache_read,omitempty"`
@@ -62,6 +65,22 @@ type SpendingReport struct {
 	ByDay     []SpendingGroup `json:"by_day"`     // newest first; months for all days
 	ByProject []SpendingGroup `json:"by_project"` // most expensive first
 	ByModel   []SpendingGroup `json:"by_model"`
+	// Project is the only one counted; "" for all.
+	Project string `json:"project,omitempty"`
+	// ByConversation has the most expensive ones, MaxConversations at most.
+	ByConversation []ConversationSpending `json:"by_conversation"`
+}
+
+// MaxConversations is how many conversations a report lists.
+const MaxConversations = 10
+
+// ConversationSpending is one conversation in a report. Its Name is the title,
+// or else the first words of its first prompt.
+type ConversationSpending struct {
+	SessionID string `json:"session_id"`
+	Project   string `json:"project"`
+	Deleted   bool   `json:"deleted,omitempty"`
+	SpendingGroup
 }
 
 // SpendingGroup is one line of a report.

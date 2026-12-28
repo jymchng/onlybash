@@ -1,0 +1,44 @@
+[38;5;205m[48;5;236m❯ [39mmessage number 2 [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: message number 2
+
+[38;5;245m✻ Pondered for 0s · 120 tokens · $1.00[39m
+
+[38;5;205m[48;5;236m❯ [39mmessage number 3 [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: message number 3
+
+[38;5;245m✻ Noodled for 0s · 120 tokens · $1.00[39m
+
+[38;5;205m[48;5;236m❯ [39mmessage number 4 [49m
+
+[38;5;214m⚠ $4.00 of this conversation's $5.00 budget is spent (80%). It ends there; the setting[39m
+  [38;5;214mdefaultSessionBudgetUsd raises it[39m
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: message number 4
+
+[38;5;245m✻ Brewed for 0s · 120 tokens · $1.00[39m
+
+[38;5;205m[48;5;236m❯ [39mmessage number 5 [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: message number 5
+
+[38;5;245m✻ Marinating for 0s · 120 tokens · $1.00[39m
+
+[38;5;205m[48;5;236m❯ [39mmessage number 6 [49m
+
+[38;5;203m✗ budget exceeded: this conversation cost $5.0000 of its $5.00 (setting defaultSessionBudgetUsd). To
+  go on, raise it with “onlybash config set defaultSessionBudgetUsd AMOUNT”, or start a new[39m
+[38;5;203m  conversation[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

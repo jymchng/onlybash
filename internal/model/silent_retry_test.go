@@ -17,9 +17,9 @@ import (
 // came at all, only headers, or a part of the answer; and not again when
 // another model can take over. Another failure has its ten tries as before.
 func TestSilentProviderIsAskedOnceMore(t *testing.T) {
-	old, oldBase := streamIdleTimeout, retryBase
-	streamIdleTimeout, retryBase = 300*time.Millisecond, time.Millisecond
-	t.Cleanup(func() { streamIdleTimeout, retryBase = old, oldBase })
+	old, oldAnswer, oldBase := streamIdleTimeout, answerTimeout, retryBase
+	streamIdleTimeout, answerTimeout, retryBase = 300*time.Millisecond, 300*time.Millisecond, time.Millisecond
+	t.Cleanup(func() { streamIdleTimeout, answerTimeout, retryBase = old, oldAnswer, oldBase })
 	fastStreamRetries(t)
 	text := map[Wire]string{WireAnthropic: anthropicText, WireOpenAI: openAIText, WireCodex: codexText}
 	whole := map[Wire]string{WireAnthropic: anthropicOK, WireOpenAI: openAIFinished, WireCodex: codexFinished}
@@ -69,7 +69,7 @@ func TestSilentProviderIsAskedOnceMore(t *testing.T) {
 				}))
 				defer srv.Close()
 				p, err := NewFromConfig(ProviderConfig{Name: "p", Wire: wire, APIKey: "k", Model: "m", BaseURL: srv.URL,
-					HTTPClient:  &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: streamIdleTimeout}},
+					HTTPClient:  &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: answerTimeout}},
 					TokenSource: func(context.Context) (string, string, error) { return "token", "account", nil }})
 				if err != nil {
 					t.Fatal(err)

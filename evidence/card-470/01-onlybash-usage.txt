@@ -1,0 +1,44 @@
+$ onlybash usage --days 1
+All conversations, today
+  Total                   $4.00  480 tokens
+
+By day
+  2026-12-28              $4.00  480 tokens
+
+By project
+  ~/shop                  $3.00  360 tokens
+  ~/notes                 $1.00  120 tokens
+
+By model
+  standin-1               $4.00  480 tokens
+
+Most expensive conversations
+  run: echo one           $2.00  240 tokens
+  Fix the login page      $1.00  120 tokens
+  Sort the notes by date  $1.00  120 tokens
+
+Estimated from token counts and the prices in effect at the time.
+Deleted conversations count.
+Runs with --no-session-persistence do not.
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

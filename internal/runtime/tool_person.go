@@ -33,7 +33,7 @@ func (e *EngineImpl) askPerson(ctx context.Context, cfg *Config, tool, detail st
 		return no("don't ask mode never asks")
 	}
 	// A PermissionRequest hook may refuse, never approve.
-	if r, done := e.permissionHook(ctx, cfg, true); done && r != nil {
+	if r, done := e.permissionHook(ctx, cfg, true, ""); done && r != nil {
 		return r
 	}
 	switch {

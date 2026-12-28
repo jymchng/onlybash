@@ -115,9 +115,16 @@ func (b *box) plan(ctx context.Context, readOnly bool) (*Plan, error) {
 	return p, nil
 }
 
+// forFiles is c for the file tools, which ask by the permission rules and not
+// by filesystem.ask.
+func (c Confinement) forFiles() Confinement {
+	c.Ask = nil
+	return c
+}
+
 // CheckHostFile reports whether the policy lets a file tool use path.
 func (c *Confined) CheckHostFile(path string, write bool) error {
-	p, err := c.box.want.Plan()
+	p, err := c.box.want.forFiles().Plan()
 	if err != nil {
 		return err
 	}
@@ -143,7 +150,7 @@ func (p *Plan) checkFile(path string, write bool) (string, error) {
 // ReadHostFile reads path if the policy allows it. The check cannot be
 // outrun by a command that swaps in a symbolic link meanwhile.
 func (c *Confined) ReadHostFile(path string) ([]byte, error) {
-	p, err := c.box.want.Plan()
+	p, err := c.box.want.forFiles().Plan()
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +164,7 @@ func (c *Confined) ReadHostFile(path string) ([]byte, error) {
 // WriteHostFile writes path, creating missing folders, if the policy allows
 // it; like ReadHostFile it never follows a link that appears after the check.
 func (c *Confined) WriteHostFile(path string, data []byte) error {
-	p, err := c.box.want.Plan()
+	p, err := c.box.want.forFiles().Plan()
 	if err != nil {
 		return err
 	}

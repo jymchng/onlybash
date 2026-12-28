@@ -47,7 +47,7 @@ func (e *Executor) mainAgent(task *core.Task, name string) (*agentdefs.Definitio
 		return nil, errs.Errorf("there is no agent %q. There are: %s", name, strings.Join(definitionNames(set.Definitions), ", "))
 	}
 	if x := e.srv.ext; def.Scope == agentdefs.ScopeProject && x != nil {
-		if dir := x.projectDir(settingsDir(task)); !config.TrustedRepository(dir) {
+		if dir := folderOf(def.Added, x.projectDir(settingsDir(task))); !config.TrustedRepository(dir) {
 			return nil, errs.Errorf("the agent %s is a file of this project, and that takes a git repository you trust. To look at it and trust it, run: %s", def.Name, config.TrustCommand(dir))
 		}
 	}

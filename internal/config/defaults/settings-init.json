@@ -38,7 +38,7 @@
     "  maxOutputTokens     cap on one model reply",
     "  availableModels     [\"prefix*\", \"id\"]: limit what /model offers",
     "  daemonIdleMinutes   how long an idle daemon stays up (default 60)",
-    "  theme               dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi",
+    "  theme               dark, light, dark-daltonized, light-daltonized, dark-contrast, light-contrast, dark-ansi, light-ansi",
     "  statusLine          {\"type\": \"command\", \"command\": \"~/bin/status.sh\"}",
     "  mcpServers          MCP servers; see `onlybash mcp help`",
     "  apiKeyHelper        a command printing the active provider's key",

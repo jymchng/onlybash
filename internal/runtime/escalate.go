@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/jymchng/onlybash/internal/calls"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -34,6 +35,9 @@ type SandboxInfo struct {
 	AllowUnsandboxed bool
 	// AutoAllow lets commands that stay inside run without a prompt.
 	AutoAllow bool
+	// Closed are the paths of sandbox.filesystem.ask that the person has not
+	// allowed.
+	Closed []config.ClosedPath
 }
 
 // unsandboxedAction names the action in rules' matching, approvals and
@@ -185,7 +189,7 @@ func (e *EngineImpl) permitUnsandboxed(ctx context.Context, cfg *Config, command
 		return no("policy", "%s, and nobody is asked in the background.", critical)
 	}
 	// A PermissionRequest hook may refuse, never approve.
-	if r, done := e.permissionHook(ctx, cfg, true); done && r != nil {
+	if r, done := e.permissionHook(ctx, cfg, true, ""); done && r != nil {
 		return refuse("hook", *r)
 	}
 	text := visibleCommand(command) + "\n\nThe agent says: " + justification

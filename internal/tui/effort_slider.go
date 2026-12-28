@@ -101,6 +101,7 @@ func (m *model) effortTab(width int) []string {
 			names += gap
 			at += len(gap)
 		}
+		names += st.hit(hitMove, i, i == v.sel)
 		if i == v.sel {
 			mark := at + (len(l)-1)/2
 			bar = strings.Repeat("─", mark) + "▲"
@@ -117,7 +118,8 @@ func (m *model) effortTab(width int) []string {
 	if v.ultra {
 		state = st.green.Render("on")
 	}
-	side, wide := "Ultracode  "+state, full
+	toggles := st.hit(hitTab, 0, false)
+	side, wide := toggles+"Ultracode  "+state, full
 	const toggle = "Tab to toggle"
 	beside := v.withUltracode && full+6+len(toggle)+1 <= width
 	if beside {
@@ -127,7 +129,7 @@ func (m *model) effortTab(width int) []string {
 	out := []string{pad + ends, pad + bar, pad + names}
 	if beside {
 		out[1] += "      " + side
-		out[2] += "      " + st.dim.Render(toggle)
+		out[2] += "      " + toggles + st.dim.Render(toggle)
 	} else if v.withUltracode {
 		out = append(out, "", pad+side+st.dim.Render(" · "+toggle))
 	}
