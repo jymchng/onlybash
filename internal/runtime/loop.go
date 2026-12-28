@@ -172,6 +172,7 @@ type runState struct {
 	// earlier are the answers after which background work that ended had the
 	// run go on.
 	earlier   []string
+	stopped   []string             // background work that ran past the wait for it (print_wait.go)
 	startedAt time.Time            // when the run began
 	watch     func() time.Duration // since then, for the completion's elapsed_ms
 	clock     func() time.Time
@@ -753,7 +754,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				continue
 			}
 		}
-		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.waitAgents(runCtx, &cfg) {
+		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.waitAgents(runCtx, &cfg, st) {
 			// A run nobody wakes later (print mode, a subagent answering
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
@@ -1663,6 +1664,9 @@ func completionPayload(st *runState, output string) map[string]any {
 	if len(st.earlier) > 0 {
 		data["earlier_results"] = st.earlier
 	}
+	if len(st.stopped) > 0 {
+		data["stopped_background_tasks"] = st.stopped
+	}
 	if st.endedByTool != "" {
 		data["ended_by_tool"] = st.endedByTool
 	}
@@ -2141,7 +2145,7 @@ const waitingAfter = 5 * time.Second
 
 // waitAgents is Shells.WaitAgents, and tells a print-mode client of a wait
 // that takes long.
-func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config) bool {
+func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config, st *runState) bool {
 	if cfg.Task.ParentTaskID == "" {
 		told := time.AfterFunc(waitingAfter, func() {
 			if n := cfg.Shells.Awaited(cfg.Session.ID); n > 0 {
@@ -2150,7 +2154,7 @@ func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config) bool {
 		})
 		defer told.Stop()
 	}
-	return cfg.Shells.WaitAgents(ctx, cfg.Session.ID)
+	return e.waitWithin(ctx, cfg, st)
 }
 
 // answered keeps an answer that is not the run's last.

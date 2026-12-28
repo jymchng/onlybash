@@ -273,6 +273,12 @@ After five seconds of such a wait, a line on stderr names the work: `Waiting for
 background work to finish: Read the logs`. It is there only when stderr is a
 terminal, and with `json` and `stream-json` only when stdout is none.
 
+Ten minutes after the latest answer the run stops subagents and workflows that still work, and ends with the answer it has:
+the exit code stays that of the answer, stderr has a line that begins with `Background tasks still running` and names them, and
+the JSON result has the names in `stopped_background_tasks`. The time begins again with every answer. `ONLYBASH_PRINT_BG_WAIT_CEILING_MS`
+sets it in milliseconds, `0` for no limit. A command that went on in the background at its time limit is waited for longer, until
+it ends; one that the agent started in the background is not waited for. A subagent's own waits and a run in the terminal have no such limit.
+
 ## Slash commands
 
 Type `/` in the TUI to filter them; skills and your own commands
