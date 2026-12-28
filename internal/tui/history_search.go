@@ -7,10 +7,10 @@ package tui
 // everything as it was, and ctrl+s goes through the scopes.
 
 import (
-	"cmp"
 	"fmt"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -76,7 +76,7 @@ func (m *model) loadSearchEntries() {
 			all = append(all, e)
 		}
 	}
-	slices.SortStableFunc(all, func(a, b historyEntry) int { return cmp.Compare(b.Timestamp, a.Timestamp) })
+	sort.SliceStable(all, func(i, j int) bool { return all[i].Timestamp > all[j].Timestamp })
 	if hs.scope != scopeConversation {
 		for i := len(m.inputHistory) - 1; i >= 0; i-- { // also without a file
 			all = append(all, historyEntry{Display: m.inputHistory[i], Project: project, Pastes: m.pastesOf(m.inputHistory[i])})
