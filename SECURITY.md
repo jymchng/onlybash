@@ -84,6 +84,8 @@ text can ask for anything. These do not give a yes:
   message of another agent, no summary; piped input is marked as text that may not be
   yours. It is a model all the same and can be wrong: use a `deny` rule or the sandbox
   for what must never happen.
+  One limit for now: a prompt that reaches OnlyBash from a program the agent started
+  is not yet told apart from one that you typed.
 
 A stored client secret of an MCP server belongs to the address and the sign-in settings
 it was stored with; another entry of the same name does not get it. It is sent over
