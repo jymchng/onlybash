@@ -739,7 +739,8 @@ type mdLayout struct {
 }
 
 // appendTo draws text and appends its lines to dst. spaced puts a blank line
-// before the first where spaceBlocks does. open says that more text can come.
+// before the first where spaceBlocks does. open says that more text can come; it
+// gets that line always, else it would jump down when it is whole.
 // With plain styles it only breaks the lines.
 func (a *mdLayout) appendTo(dst []string, text string, width int, mark string, st *styles, spaced, open bool) []string {
 	pens := pensOf(st)
@@ -775,7 +776,7 @@ func (a *mdLayout) appendTo(dst []string, text string, width int, mark string, s
 	if len(a.lines) == 0 {
 		a.add("")
 	}
-	if spaced && len(dst) > 0 && needsGap(dst[len(dst)-1], a.lines[0]) {
+	if (spaced || open) && len(dst) > 0 && needsGap(dst[len(dst)-1], a.lines[0]) {
 		dst = push(dst, "")
 	}
 	dst = push(dst, a.lines...)
