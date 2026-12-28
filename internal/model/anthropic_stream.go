@@ -6,13 +6,25 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // streamIdleTimeout ends a stream that has sent nothing for this long. A
 // whole-request timeout would cut off long replies that are still arriving.
-var streamIdleTimeout = requestTimeout()
+// API_TIMEOUT_MS sets it too.
+var streamIdleTimeout = func() time.Duration {
+	if d, ok := envvar.Millis("API_TIMEOUT_MS"); ok && d > 0 {
+		return requestTimeout()
+	}
+	return 5 * time.Minute
+}()
+
+// answerTimeout is how long a request on an open connection waits for its
+// answer to begin.
+var answerTimeout = requestTimeout()
 
 // streamHTTPClient has no overall timeout: it bounds the wait for response
 // headers, and readers bound the gaps between events.

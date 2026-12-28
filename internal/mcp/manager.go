@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -134,7 +134,7 @@ func (m *Manager) timeout() time.Duration {
 	if m.Timeout > 0 {
 		return m.Timeout
 	}
-	if ms, err := strconv.Atoi(os.Getenv("MCP_TIMEOUT")); err == nil && ms > 0 {
+	if ms, ok := envvar.Int("MCP_TIMEOUT"); ok && ms > 0 {
 		return time.Duration(ms) * time.Millisecond
 	}
 	return 30 * time.Second
