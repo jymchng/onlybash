@@ -469,16 +469,17 @@ func (c *Client) setHeaders(h http.Header, m *message) {
 
 // usable keeps the marks of the tools for setHeaders and leaves out the tools
 // with a wrong one, which only counts over HTTP.
-func (c *Client) usable(tools []Tool) []Tool {
+func (c *Client) usable(tools []Tool) (kept []Tool, wrong []string) {
 	if _, ok := c.t.(*httpTransport); !ok || !c.modern.Load() {
-		return tools
+		return tools, nil
 	}
-	kept := tools[:0]
+	kept = tools[:0]
 	all := map[string][]mirror{}
 	for _, t := range tools {
 		list, err := mirrors(t.InputSchema)
 		if err != nil {
 			slog.Warn("an MCP tool is left out: its x-mcp-header is wrong", "server", oneLine(c.ServerName), "tool", oneLine(t.Name), "err", err)
+			wrong = append(wrong, toolProblem(&t, "its x-mcp-header is wrong: "+oneLine(err.Error())))
 			continue
 		}
 		if kept = append(kept, t); len(list) > 0 {
@@ -488,5 +489,5 @@ func (c *Client) usable(tools []Tool) []Tool {
 	c.mu.Lock()
 	c.mirrored = all
 	c.mu.Unlock()
-	return kept
+	return kept, wrong
 }

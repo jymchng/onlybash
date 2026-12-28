@@ -681,6 +681,21 @@ in its list of tools. Then you are asked about each call, in every permission mo
 * Where nobody can be asked the call is refused: with `-p`, in don't ask mode, in the background, with
   `denyInsteadOfPrompting`. A `--permission-prompt-tool` cannot allow it.
 
+**Tools that a provider would refuse.** The Anthropic API refuses a whole request for one tool that it does not
+take. So one odd tool does not stop the others, when tools are [sent whole](#on-demand-tools) to it:
+
+* An input schema with `anyOf`, `oneOf` or `allOf` at its root is sent as one object with the properties of all
+  branches. Required is what every branch requires; with `allOf`, what any of them does. A sentence before the
+  tool's description says which parameters belong together. The server gets what the model wrote and checks it itself.
+* A tool is left out if its schema is not valid JSON Schema (draft 2020-12, unless `$schema` names another), is not
+  of an object, or has a property name with other characters than `A-Z a-z 0-9 _ . -` or of more than 64.
+* `/mcp`, `onlybash mcp list` and `mcp get` name each such tool and the reason.
+* Tools that are loaded on demand, the usual way, are not concerned: they work with the server's own schema.
+  Other providers get the server's schema too.
+
+A tool without a name, or whose entry in the server's list cannot be read, is left out everywhere and named in the
+same places. A long name is shortened to 64 characters, so none is too long for a provider.
+
 **Long results.** A result of more than 50,000 characters is kept whole in a file of the
 conversation, which ends with it. The agent gets its beginning and the path.
 

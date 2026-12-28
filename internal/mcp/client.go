@@ -164,6 +164,7 @@ type Client struct {
 	busy    atomic.Bool // with a question
 	mu      sync.Mutex
 	asking  map[*context.Context]bool // calls whose person can be asked
+	leftOut []string                  // tools of the last list, each with the reason
 	links   map[string]chan struct{}  // being opened, closed when finished
 	roots   []string
 }
@@ -358,16 +359,31 @@ func (c *Client) call(ctx context.Context, method string, params, out any) error
 // ListTools returns every tool, following pagination.
 func (c *Client) ListTools(ctx context.Context) ([]Tool, error) {
 	var all []Tool
+	var leftOut []string
 	err := c.listAll(ctx, "tools/list", "tools", func(raw json.RawMessage) (bool, error) {
-		var t Tool
-		err := json.Unmarshal(raw, &t)
-		all = append(all, t)
-		return true, err
+		if t, problem := readTool(raw); problem != "" {
+			leftOut = append(leftOut, problem)
+		} else {
+			all = append(all, t)
+		}
+		return true, nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return c.usable(all), nil
+	kept, wrong := c.usable(all)
+	c.mu.Lock()
+	c.leftOut = append(leftOut, wrong...)
+	c.mu.Unlock()
+	return kept, nil
+}
+
+// LeftOut names the tools that the last list had and ListTools did not
+// return, with the reasons.
+func (c *Client) LeftOut() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.leftOut
 }
 
 // CallTool invokes a tool.

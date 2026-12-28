@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  claude-standin
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-465/w/proj
+
+❯ hello
+
+Thought for 0s
+
+● Done: hello.
+
+✻ Brewed for 0s · 18 tokens
+
+❯ find it
+
+● odd - find (MCP)(id: 7, title: "x")
+  ⎿  got {"id": 7, "title": "x"}
+Thought for 0s, used 1 tool
+
+● Done: the server answered.
+
+✻ Pondered for 0s · 36 tokens
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  MCP servers
+  1 server
+
+    User MCPs
+  ❯ ✔ odd   3 tools · 1 tool problem
+
+  Learn more: docs/skills-and-mcp.md
+
+  ↑/↓ to navigate · enter to view · esc to close
+

@@ -311,6 +311,12 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 		}}
 	}
 	for _, t := range req.Tools {
+		if s := t.Strict; s != nil {
+			if s.Refused {
+				continue
+			}
+			t.Description, t.Parameters = s.Description, s.Parameters
+		}
 		schema := t.Parameters
 		if len(schema) == 0 {
 			schema = map[string]any{"type": "object", "properties": map[string]any{}}
