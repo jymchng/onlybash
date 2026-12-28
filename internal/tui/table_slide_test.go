@@ -27,6 +27,7 @@ func tableModel(t *testing.T, text string, width int) *model {
 	o := plainOpts()
 	o.Plain = false
 	m := newModel(o)
+	m.styles, m.plain = newStyles(false), false // the output is no terminal
 	m.width, m.height = width, 40
 	m.history = []string{RenderAssistant(&m.opts, text, flowWidth)}
 	return &m
