@@ -2051,6 +2051,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				}
 				m.mcpPanel.err = ""
 				m.mcpPanel.page = ""
+				if msg.secret { // the toast is behind the panel
+					m.history = append(m.history, "  "+m.styles.dim.Render("Signed out of "+shownText(msg.name)+". Its client secret is deleted too: to sign in again, remove the server and add it with --client-secret.")+"\n\n")
+				}
 				m.toast, m.toastUntil = verb+" "+msg.name, time.Now().Add(4*time.Second)
 			}
 		}

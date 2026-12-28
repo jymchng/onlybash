@@ -170,7 +170,8 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 		}
 		if e.Config.OAuthEnabled() {
 			st.OAuth = true
-			st.SignedIn = serverHasToken(m.home(), e.Name)
+			full, _ := e.Config.Expanded(m.lookup)
+			st.SignedIn = m.signedInAt(e.Name, e.Config.URL, full.URL)
 		}
 		if e.NeedsApproval { // also one that is off: it can be approved
 			st.Whole = whole(e.Readable())
@@ -320,11 +321,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	var token TokenSource
 	if cfg.OAuthEnabled() {
-		var oauthCfg OAuthConfig
-		if cfg.OAuth != nil {
-			oauthCfg = *cfg.OAuth
-		}
-		token = NewTokenSource(cctx, m.home(), e.Name, oauthCfg, cfg.URL)
+		token = NewTokenSource(cctx, m.home(), e.Name, e.Config.SignIn(m.home(), e.Name), cfg.URL)
 	}
 	cfg.Env = projectEnv(cfg.Env, dir)
 	client, err := ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)
