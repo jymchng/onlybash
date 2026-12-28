@@ -276,7 +276,7 @@ func (t *sseTransport) roundTrip(ctx context.Context, id int64, method string, p
 	if t.err != nil {
 		err := t.err
 		t.mu.Unlock()
-		return nil, err
+		return nil, unsentError{err}
 	}
 	t.pending[key] = ch
 	t.mu.Unlock()

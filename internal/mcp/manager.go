@@ -233,9 +233,6 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				bound[i] = append(bound[i], BoundTool{
 					Name: ToolName(e.Name, t.Name), Server: e.Name, Tool: t, Loading: e.loading(&t),
 					call: func(ctx context.Context, args json.RawMessage) (*CallResult, error) {
-						if e.Config.HeadersHelper != "" {
-							return m.callHelped(ctx, &e, dir, t.Name, args)
-						}
 						call := func() (*CallResult, error) {
 							res, err := client.CallTool(ctx, t.Name, args)
 							live.lost(ctx, err)
@@ -243,11 +240,15 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 						}
 						var res *CallResult
 						var err error
-						if e.Config.OAuthEnabled() {
+						switch {
+						case e.Config.HeadersHelper != "":
+							res, err = m.callHelped(ctx, &e, dir, t.Name, args)
+						case e.Config.OAuthEnabled():
 							res, err = m.callSigned(ctx, &e, dir, t.Name, args, call)
-						} else {
+						default:
 							res, err = call()
 						}
+						res, err = m.again(ctx, &e, dir, &t, args, res, err)
 						if err != nil && len(e.Secrets) > 0 { // it can name the address
 							err = shownError{err, plainText(e.hide(err.Error()))}
 						}

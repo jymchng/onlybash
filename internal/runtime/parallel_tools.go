@@ -76,6 +76,17 @@ func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolC
 	return false
 }
 
+// hintedRead reports whether a call is to an MCP tool that only reads, as its
+// server says, and nobody is asked about it.
+func (e *EngineImpl) hintedRead(cfg *Config, tools *toolRegistry, call model.ToolCall) bool {
+	call, _ = tools.resolveMCP(call)
+	t, ok := tools.tools[call.Name]
+	if !ok {
+		t, ok = tools.deferred(call.Name)
+	}
+	return ok && t.reads && !hookConcerns(cfg, call) && !asksAboutCall(cfg, call) && !e.wouldAsk(cfg, permExternal, call.Name, call.Arguments, false)
+}
+
 // wouldAsk mirrors permit's decision without acting on it: true when the
 // call would go to a person (or an approval gate) before running. It errs
 // towards true, which only costs concurrency.
@@ -117,7 +128,7 @@ func (e *EngineImpl) startGroup(ctx context.Context, cfg *Config, st *runState, 
 		return
 	}
 	j := i
-	for j < len(calls) && pending[calls[j].ID] == nil && e.concurrentSafe(cfg, st.ws, calls[j]) {
+	for j < len(calls) && pending[calls[j].ID] == nil && (e.concurrentSafe(cfg, st.ws, calls[j]) || e.hintedRead(cfg, st.tools, calls[j])) {
 		j++
 	}
 	if j-i < 2 {

@@ -404,7 +404,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | packages without a version | on purpose | a warning (**npx**) |
 | OAuth, also without a browser | partly | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"`; asked also during a call; no `callbackPort`, `authServerMetadataUrl` and client secret (P120) |
 | `headersHelper`, `cwd` | same | a server that still refuses is shown as failed, not as needing sign-in |
-| tools | partly | names, output limit; a schema that the provider refuses is not mended (P115); `readOnlyHint` and `idempotentHint` do nothing (P125) |
+| tools | partly | names, output limit; a schema that the provider refuses is not mended (P115); `readOnlyHint` and `idempotentHint` as there, but a call that somebody or auto mode's judge decides on runs alone (`internal/runtime/mcp_reads_test.go`, `internal/mcp/hints_test.go`) |
 | `anthropic/requiresUserInteraction` | same | asked for every call, in every mode ([MCP servers](skills-and-mcp.md#mcp-servers), `internal/runtime/tool_person_test.go`) |
 | `timeout` of a server, limits of a silent one | missing | `MCP_TIMEOUT` and `MCP_TOOL_TIMEOUT` count for all (P119) |
 | `alwaysLoad`, `anthropic/alwaysLoad` | same | [On-demand tools](skills-and-mcp.md#on-demand-tools) |

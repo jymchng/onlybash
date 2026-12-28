@@ -158,6 +158,7 @@ func (r toolResult) encode() string {
 type tool struct {
 	schema model.ToolSchema
 	exec   func(ctx context.Context, raw json.RawMessage) toolResult
+	reads  bool // an MCP server says that the tool only reads
 }
 
 // toolRegistry dispatches JSON tool calls by name.

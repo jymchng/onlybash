@@ -123,6 +123,7 @@ One PR in `internal/runtime` (plus the MCP `annotations` field in
 - Tests: `TestReadOnlyCallsRunTogether` (six 150 ms reads finish in < 600 ms,
   results in call order), `TestWritesAreBarriers`, `TestToolConcurrencyOne`,
   `TestGroupCancelGivesEachCallAResult`, all under `-race`.
-- Differences: MCP tools are never concurrent yet (annotations are not
-  parsed); `wouldAsk` errs towards "asks", so a call allowed by an earlier
+- MCP tools with `readOnlyHint` since card #468 (`hintedRead`), from any server
+  that may start, since the hint decides on the order alone.
+- Differences: `wouldAsk` errs towards "asks", so a call allowed by an earlier
   "don't ask again" still runs alone.
