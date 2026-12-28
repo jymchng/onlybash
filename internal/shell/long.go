@@ -13,7 +13,8 @@ import (
 const longLine = 120_000
 
 // Args are the arguments that have the shell at path run line. A long one, a
-// file written with a heredoc, goes in parts that the shell puts together.
+// file written with a heredoc, goes in parts that the shell puts together. That does
+// not help on Windows, where the whole command line has 32,767 characters.
 func Args(path, line string) []string {
 	base := strings.TrimSuffix(strings.ToLower(filepath.Base(path)), ".exe")
 	if len(line) <= longLine || !slices.Contains([]string{"sh", "bash", "dash", "zsh", "ksh"}, base) {

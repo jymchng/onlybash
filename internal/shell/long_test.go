@@ -3,6 +3,7 @@ package shell
 import (
 	"context"
 	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -10,6 +11,9 @@ import (
 // Linux takes 128 KiB for an argument: a long file written with a heredoc is
 // more than that.
 func TestLongLine(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows takes 32,767 characters for the whole command line, in parts or not")
+	}
 	text := strings.Repeat("a \"line\" with $1, `x`, ünï and \\ in it\n", 9000) // 370 KB
 	line := "cat > \"$HOME/out\" <<'EOF'\n" + text + "EOF\nset -- $# \"$0\"; echo \"$@\"; cat \"$HOME/out\"; exit 3"
 	ran := 0
