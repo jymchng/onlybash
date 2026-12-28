@@ -1407,6 +1407,9 @@ settings files count, so a repository can opt out.
   files that cannot be read, permissions other than the executable bit,
   hard links, empty folders, and anything outside the project folder. It is
   not a backup.
+- **What tools make is not counted either**, also where no `.gitignore` names it: `__pycache__`, `*.pyc`,
+  `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `node_modules`, `.DS_Store` and `Thumbs.db`. Files of such a
+  name that git tracks are covered as any other, and `!node_modules/` in `.gitignore` brings a rule back.
 - **No snapshot is taken** without git, for `/`, your home folder or a folder
   that contains the data directory, for a project of more than 100,000 files,
   and when more than 10,000 files or 100 MB changed at once (a first snapshot
