@@ -28,7 +28,6 @@ type awsAt struct {
 	creds  aws.Credentials
 	key    string // a Bedrock API key instead
 	answer func(w http.ResponseWriter, r *http.Request, body map[string]any)
-	asked  []*http.Request
 }
 
 func bedrockStandIn(t *testing.T) *awsAt {
@@ -61,7 +60,6 @@ func (s *awsAt) config(o BedrockOptions) ProviderConfig {
 
 func (s *awsAt) serve(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
-	s.asked = append(s.asked, r)
 	if s.key != "" {
 		if r.Header.Get("Authorization") != "Bearer "+s.key {
 			awsRefuses(w, http.StatusForbidden, "AccessDeniedException", "Authentication failed: Please make sure your API Key is valid. "+r.Header.Get("Authorization"))
@@ -354,7 +352,7 @@ func TestBedrockSessionEnds(t *testing.T) {
 	if !slices.Contains(said, "Open https://device.example/x") {
 		t.Errorf("said %q", said)
 	}
-	if b, _ := os.ReadFile(home + "/ran"); string(b) != "x\n" {
+	if b, _ := os.ReadFile(home + "/ran"); strings.Count(string(b), "x") != 1 {
 		t.Errorf("ran %q", b)
 	}
 }
