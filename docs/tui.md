@@ -1619,7 +1619,8 @@ loaded on screen: prompts, answers, and each tool call with its result, in
 order. A name ending in `.md` gives Markdown, any other plain text; a name
 without an extension gets `.txt`. Relative names start in the current folder,
 and `~` and quoted names work. A stopped turn ends with
-`Interrupted`. A file that is already there is kept.
+`Interrupted`. A notice stands before an answer that broke off, and before one of
+another model, as in the conversation. A file that is already there is kept.
 `/export` alone offers the clipboard or a file, and there asks before it
 replaces one. From a shell, `onlybash session export ID|NAME [FILE]` does the
 same for any stored session, with `--force` to replace a file.

@@ -381,3 +381,24 @@ func TestStoppedTurn(t *testing.T) {
 		t.Errorf("%v\n%s", err, b.String())
 	}
 }
+
+// Card #464: an answer that broke off does not look whole in the file, and a
+// model that took over is named, as in the conversation.
+func TestNoticeOfAnAnswer(t *testing.T) {
+	for _, md := range []bool{false, true} {
+		var out bytes.Buffer
+		w := New(&out, Options{Markdown: md, Time: when})
+		for _, e := range []Entry{{Role: "user", Content: "why?"}, {Role: "assistant", Content: "Because of", Notice: "This answer broke off\x1b[31m."}} {
+			if err := w.Add(e); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		notice, answer := strings.Index(out.String(), "This answer broke off."), strings.Index(out.String(), "Because of")
+		if notice < 0 || answer < notice || !strings.Contains(out.String(), "Notice") {
+			t.Errorf("markdown %v:\n%s", md, out.String())
+		}
+	}
+}
