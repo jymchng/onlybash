@@ -409,7 +409,7 @@ func (f *sessionLog) compactLocked(task string) error {
 	out = append(out, data[from:]...)
 	f.outputs = nil // the lines move
 	f.places.moved(0)
-	if err := writeFileAtomic(f.path, out); err != nil {
+	if err := writeFileAtomic(f.path, out, false); err != nil {
 		return err
 	}
 	if first == 0 {
@@ -561,7 +561,7 @@ func (l *SessionLogs) dropTasks(sessionID string, tasks map[string]bool) error {
 		buf = append(append(buf, line...), '\n')
 	}
 	if len(buf) > 0 {
-		if err := writeFileAtomic(f.path, buf); err != nil {
+		if err := writeFileAtomic(f.path, buf, false); err != nil {
 			return err
 		}
 		f.pending, f.outputs, f.cut = nil, nil, -1

@@ -1,0 +1,34 @@
+
+  1 project MCP server needs approval · /mcp
+
+❯ say: before the update
+
+Thought for 0s
+
+● ok: If the task needs them, tell the user, who finds more in /mcp.
+
+  Budget
+  Remaining: unlimited tokens, unlimited spend, unlimited wall time.
+  </system-reminder>
+
+✻ Brewed for 0s · 120 tokens
+
+❯ tool: bash {"command":"sleep 14; echo done"}
+
+● Bash(sleep 14; echo done)
+  ⎿  done
+Thought for 14s, ran 1 shell command
+
+● ok:
+  {"duration_ms":14179,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"done\n","timed_out":false}
+
+✻ Pondered for 14s · 240 tokens
+
+  ↻ the daemon is switching to the newer build…
+
+  ↻ daemon switched to the newer build · http://127.0.0.1:46731
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

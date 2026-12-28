@@ -22,9 +22,9 @@ func TestBudgetWarningOfTokensAndTime(t *testing.T) {
 	run := newTestRun(t, append(turns, textTurn("done", model.Usage{InputTokens: 5}))...)
 	run.cfg.Execution.MaxTokens = 590
 	run.cfg.Execution.MaxRuntimeSec = 1000
-	start, asked := time.Now(), new(atomic.Bool)
+	start, asked := time.Now(), new(atomic.Int32)
 	run.cfg.Clock = func() time.Time {
-		if asked.Swap(true) {
+		if asked.Add(1) > 2 { // twice as the run begins: its time and its stopwatch
 			return start.Add(850 * time.Second)
 		}
 		return start

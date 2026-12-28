@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.107-2455-ga9c1535e
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+❯ run: python3 a.py
+
+● Bash(python3 a.py)
+  ⎿  a is done
+Thought for 2s, ran 1 shell command
+
+● Done.
+
+✻ Brewed for 2s · 240 tokens
+
+❯ run: python3 b.py
+
+● Bash(python3 b.py)
+  ⎿  b is done
+Thought for 6s, ran 1 shell command
+
+● Done.
+
+✻ Pondered for 6s · 240 tokens
+
+❯ run: python3 b.py
+
+● Bash(python3 b.py)
+  ⎿  b is done
+Thought for 0s, ran 1 shell command
+
+● Done.
+
+✻ Noodled for 0s · 240 tokens
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

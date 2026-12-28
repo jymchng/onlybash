@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -59,5 +60,23 @@ func TestRestartDaemonConfirmsAndRebinds(t *testing.T) {
 	p := newModel(plainOpts())
 	if p.execCommandArgs("/restart-daemon", "") != nil || !strings.Contains(strings.Join(p.history, ""), "does not use the per-user daemon") {
 		t.Fatal("named server")
+	}
+}
+
+// Card #479: with conversations in memory only, the restart is refused with the
+// reason; what waits to be saved is not counted as a running task.
+func TestRestartDaemonWithUnsavedConversations(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"version":"old","running_tasks":1,"unsaved":{"reason":"the disk is full","remedy":"free some space"}}`)
+	}))
+	defer s.Close()
+	o := plainOpts()
+	o.Client = client.New(s.URL)
+	o.RestartDaemon = func(context.Context) error { return errors.New("the daemon goes on: the disk is full") }
+	m := newModel(o)
+	m.width, m.height = 100, 30
+	m = runCmds(t, m, m.execCommandArgs("/restart-daemon", ""))
+	if h := fmt.Sprint(m.errTexts); m.confirmRestart || !strings.Contains(h, "Not restarted: the daemon goes on: the disk is full") {
+		t.Fatal(h, m.history)
 	}
 }
