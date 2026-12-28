@@ -305,13 +305,16 @@ func (r *approvalReader) enter(args []shellWord) {
 	}
 }
 
-// Programs whose arguments are words, or files that they read.
-var (
-	onlyWords = set(`echo printf : true false test [ basename dirname export local declare typeset readonly unset set shift return exit read wait sleep`)
+// Programs whose arguments are words, or files that they read. Lists of
+// words, not sets, which would be made at each start.
+const (
+	onlyWords = `echo printf : true false test [ basename dirname export local declare typeset readonly unset set shift return exit read wait sleep`
 	// gitWords are the commands of git that run nothing that is in their arguments.
-	gitWords = set(`add commit tag log show diff status notes merge branch push fetch blame grep describe rev-parse rev-list ls-files shortlog reflog cherry-pick revert remote`)
-	ghWords  = set(`pr issue release repo search label gist project api run workflow auth browse status`)
+	gitWords = `add commit tag log show diff status notes merge branch push fetch blame grep describe rev-parse rev-list ls-files shortlog reflog cherry-pick revert remote`
+	ghWords  = `pr issue release repo search label gist project api run workflow auth browse status`
 )
+
+func hasWord(words, w string) bool { return slices.Contains(strings.Fields(words), w) }
 
 // changes looks at one command.
 func (r *approvalReader) changes(c simpleCommand) bool {
@@ -345,7 +348,7 @@ func (r *approvalReader) changes(c simpleCommand) bool {
 	_, wraps := wrappers[name]
 	_, runs := runnersInside[name]
 	use := filePrograms[name]
-	if c.fed && !readOnlyPrograms[name] && !onlyWords[name] && (r.home || saysHere(r.line)) {
+	if c.fed && !readOnlyPrograms[name] && !hasWord(onlyWords, name) && (r.home || saysHere(r.line)) {
 		return true // xargs brings the names
 	}
 	switch {
@@ -354,7 +357,7 @@ func (r *approvalReader) changes(c simpleCommand) bool {
 	case name == "cd", name == "pushd":
 		r.enter(args)
 		return false
-	case onlyWords[name]:
+	case hasWord(onlyWords, name):
 		return false
 	case shellPrograms[name]:
 		w, script := shellOperand(args)
@@ -374,7 +377,7 @@ func (r *approvalReader) changes(c simpleCommand) bool {
 		return r.finds(args)
 	case name == "git":
 		return r.git(c, text)
-	case name == "gh" && len(args) > 0 && ghWords[args[0].text], name == "docker", name == "podman":
+	case name == "gh" && len(args) > 0 && hasWord(ghWords, args[0].text), name == "docker", name == "podman":
 		return slices.ContainsFunc(args, r.touches)
 	case (readOnlyPrograms[name] || noContents[name]) && name != "go" && name != "fd":
 		return slices.ContainsFunc(outputFiles(c), r.record)
@@ -506,7 +509,7 @@ func (r *approvalReader) git(c simpleCommand, text string) bool {
 	if len(args) == 0 {
 		return false
 	}
-	if !gitWords[args[0].text] && saysHere(text) || slices.ContainsFunc(outputFiles(c), r.record) {
+	if !hasWord(gitWords, args[0].text) && saysHere(text) || slices.ContainsFunc(outputFiles(c), r.record) {
 		return true
 	}
 	// Those that put other files in the place of those there.
