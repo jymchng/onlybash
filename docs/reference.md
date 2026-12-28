@@ -10,7 +10,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | Command | What it does | Guide |
 |---|---|---|
 | `onlybash [options] [prompt]` | Open the terminal UI; a prompt starts the conversation | [tui.md](tui.md) |
-| `onlybash -p [prompt]` | Print the response and exit; piped stdin is added to the prompt (if nothing arrives in 3 s, a warning is printed and the prompt runs without it, as in Claude Code) | [README](../README.md#quick-start) |
+| `onlybash -p [prompt]` | Print the response and exit; piped stdin is added to the prompt (at most 10 MB; if nothing arrives in 3 s, a warning is printed and the prompt runs without it, as in Claude Code) | [README](../README.md#quick-start) |
 | `onlybash --bg [-n name] [prompt]` | Start a session in the background | [tui.md](tui.md) |
 | `onlybash --goal-max "<intent>" [-p\|--bg]` | Start a goal-max run: in the TUI, to the end without it (`-p`), or in the background (`--bg`) | [tui.md](tui.md#goal-max-goal-max) |
 | `onlybash goal-max list\|show\|goals\|pause\|resume\|cancel\|add\|skip\|postpone\|delete\|first\|check\|logs` | Goal-max runs without the TUI (`goal-flow` too); below | [tui.md](tui.md#goal-max-goal-max) |

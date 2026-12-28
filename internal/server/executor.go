@@ -810,6 +810,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
 	}
+	if allows := task.Metadata[forkedAllowsKey]; allows != "" {
+		cfg.Rules.Grant(workdir, strings.Split(allows, "\n"))
+	}
 	var monitors []*hooks.Monitor
 	if cfg.Hooks, cfg.SkillUsed, monitors, err = e.hooksFor(ctx, task, session, workdir, depth, runSkills); err != nil {
 		e.fail(ctx, task, err)

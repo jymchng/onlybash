@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"time"
 )
@@ -10,6 +11,11 @@ import (
 // A caller that holds stdin open without writing (a harness, `sleep | …`)
 // would otherwise block the prompt forever.
 var stdinWait = 3 * time.Second
+
+// maxPiped is how much print mode takes from stdin, as Claude Code does.
+const maxPiped = 10 << 20
+
+var errPiped = errors.New("more than 10 MB came on stdin: write it to a file and name the file in the prompt")
 
 // readPipedStdin reads r to EOF once its first byte arrives within wait.
 // waited reports that nothing arrived in time; the pending read is abandoned.
@@ -38,9 +44,12 @@ func readPipedStdin(r io.Reader, wait time.Duration) (data []byte, waited bool, 
 	if c.err != nil {
 		return nil, false, c.err
 	}
-	rest, err := io.ReadAll(r)
+	rest, err := io.ReadAll(io.LimitReader(r, maxPiped+1))
 	if err != nil {
 		return nil, false, err
+	}
+	if len(c.b)+len(rest) > maxPiped {
+		return nil, false, errPiped
 	}
 	return append(c.b, rest...), false, nil
 }

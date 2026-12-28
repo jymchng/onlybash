@@ -312,7 +312,7 @@ func whyNotWrite(cfg *Config, mode core.PermissionMode, p string) string {
 // allowsLine reports whether an allow rule is for exactly this command line,
 // or for every command.
 func (r *PermissionRules) allowsLine(line string) bool {
-	return r != nil && slices.ContainsFunc(r.allows(), func(rule string) bool {
+	return r != nil && slices.ContainsFunc(r.allowsNow(line), func(rule string) bool {
 		name, spec, _ := strings.Cut(strings.TrimSpace(rule), "(")
 		spec = strings.TrimSuffix(spec, ")")
 		return strings.TrimSpace(name) == "Bash" && (spec == "" || spec == "*" || !strings.Contains(spec, "*") && spec == strings.TrimSpace(line))

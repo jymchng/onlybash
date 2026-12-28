@@ -34,7 +34,7 @@ See template.md for the format.
 | `description`, `when_to_use` | what the model reads to decide, 1,536 characters together |
 | `argument-hint` | shown dim after `/release-notes ` when the name is complete |
 | `arguments` | names for `$version` and so on |
-| `allowed-tools` | rules that allow the skill's own commands |
+| `allowed-tools` | not asked about from here to the end of the turn ([more](#what-allowed-tools-allows)) |
 | `disallowed-tools` | refused from here to the end of the turn |
 | `model` | for the turn, when you type `/release-notes` |
 | `effort` | for the rest of the turn, also when the model loads the skill |
@@ -91,7 +91,7 @@ Research $ARGUMENTS in this project. Name the files.
   `general-purpose`. [`Explore` and `Plan`](agents.md#built-in) are built in.
 - It works in the background and its answer comes back as a notification. With
   `background: false`, with `-p` and in a subagent the turn waits for the answer instead.
-- `effort`, `model` and `disallowed-tools` of the skill are the subagent's, not the
+- `effort`, `model`, `allowed-tools` and `disallowed-tools` of the skill are the subagent's, not the
   conversation's. The permission mode, the sandbox and the deny rules are the conversation's.
 - It works in the project folder, uncommitted changes included, unless the agent file
   says `isolation: worktree`.
@@ -99,6 +99,25 @@ Research $ARGUMENTS in this project. Name the files.
   it reads the skill itself.
 - The skill's own commands run before it starts, under the
   [usual conditions](#commands-in-a-skill).
+
+### What `allowed-tools` allows
+
+`allowed-tools: Bash(git add *) Bash(git commit *)` lets the agent run these commands
+without asking you, from the moment you or the model uses the skill until the turn
+ends. The same rules cover the [commands in the skill](#commands-in-a-skill). They are
+allow rules as in `permissions.allow`, with these limits:
+
+- A `deny` or `ask` rule of yours goes first, and what is
+  [always asked about](configuration.md#dangerous-removals) stays so.
+- [Auto mode's judge](configuration.md#auto-mode) still reads each command, and may block it.
+- A project's skill allows nothing before you have
+  [trusted](configuration.md#trusting-a-folder) the repository.
+- No skill allows what approves hooks, servers or folders.
+- When the closest repository is a folder that only looks like one (`HEAD` beside `refs`
+  or `commondir`), no skill allows a command with `git` in it: such a folder can name
+  programs that git runs.
+- Where [only the administrator's rules](configuration.md#only-the-administrators-rules)
+  count, only the skills that come with OnlyBash keep theirs. A skill of an MCP server has none.
 
 **Variables.** In the text, in its [commands](#commands-in-a-skill) and in the rules of
 `allowed-tools`:

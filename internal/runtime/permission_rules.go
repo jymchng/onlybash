@@ -59,6 +59,7 @@ type PermissionRules struct {
 	// names the last of them.
 	denied   []string
 	deniedBy string
+	granted  *skillGrant // skill_allows.go
 }
 
 // source is where a deny rule comes from, for a refusal.
@@ -164,7 +165,7 @@ func (r *PermissionRules) decide(tool, detail, root string) (ruleDecision, strin
 	for _, list := range []struct {
 		rules []string
 		d     ruleDecision
-	}{{denies, ruleDeny}, {r.Ask, ruleAsk}, {r.allows(), ruleAllow}} {
+	}{{denies, ruleDeny}, {r.Ask, ruleAsk}, {r.allowsNow(detail), ruleAllow}} {
 		for _, rule := range list.rules {
 			matched := func(detail string) bool { return ruleMatches(rule, tool, detail, root, list.d) }
 			if list.d == ruleAllow {

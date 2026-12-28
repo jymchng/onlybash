@@ -39,6 +39,7 @@ func (e *EngineImpl) runForked(ctx context.Context, cfg *Config, ws *Workspace, 
 		cfg.SkillUsed(sk.Name)
 	}
 	input := skillPrompt(sk, "Do what the %q skill says (directory: %s). Your last message is the result. Its instructions:\n\n", text)
+	sk.AllowedTools = cfg.skillAllows(&sk) // for the subagent's calls
 	agent := cmp.Or(sk.Agent, forkSkillAgent)
 	started, failed := make(chan struct{}, 1), make(chan error, 1)
 	opts := DelegationOptions{

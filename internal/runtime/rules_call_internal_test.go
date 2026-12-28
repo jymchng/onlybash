@@ -66,6 +66,35 @@ func TestRulesAboutACall(t *testing.T) {
 	}
 }
 
+// "Skill(review)" blocks the bundled /code-review through its alias:
+// code.claude.com, skills, read 2026-12-28. A person's own skill has one name.
+func TestRulesAboutABundledSkillsOtherName(t *testing.T) {
+	own := []skills.Skill{{Name: skills.CodeReview, Scope: skills.ScopeUser}}
+	for _, c := range []struct {
+		rule, name string
+		have       []skills.Skill
+		want       bool
+	}{
+		{"Skill(review)", "code-review", nil, true},
+		{"Skill(skill:review)", "code-review", nil, true},
+		{"Skill(code-review)", "/Review", nil, true},
+		{"Skill(review)", "code-review", own, false},
+		{"Skill(security-review)", "code-review", nil, false},
+	} {
+		args := map[string]any{"name": c.name}
+		for list, r := range map[ruleDecision]*PermissionRules{ruleDeny: {Deny: []string{c.rule}}, ruleAsk: {Ask: []string{c.rule}}} {
+			cfg := &Config{Rules: r, Skills: skills.WithBundled(c.have, nil)}
+			if got, _ := cfg.decideCall("skill", calledName("skill", args), args); (got == list) != c.want {
+				t.Errorf("%v %s on %s: %v", list, c.rule, c.name, got)
+			}
+		}
+	}
+	both := &Config{Rules: &PermissionRules{Deny: []string{"Skill(review)"}, Ask: []string{"Skill(code-review)"}}, Skills: skills.WithBundled(nil, nil)}
+	if got, _ := both.decideCall("skill", "code-review", nil); got != ruleDeny {
+		t.Errorf("deny goes before ask: %v", got)
+	}
+}
+
 // Some providers refuse a request in which one tool's schema is incomplete.
 func TestToolSchemasAreComplete(t *testing.T) {
 	seen := map[string]bool{}
