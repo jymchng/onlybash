@@ -82,7 +82,7 @@ Cards and names such as P19 are explained under
 | `/keybindings` | same | [Keybindings](tui.md#keybindings) |
 | `/list-agents`, `/peers` | same | `internal/tui/list_agents.go` |
 | `/login`, `/logout` | partly | for the OnlyBash account ([account.md](account.md)); a model provider is `onlybash auth login` in a shell. `/logout` does not leave the program |
-| `/loop` | same | with an interval, at the model's own pace, or without a prompt (`loop.md` or the built-in one). `/schedule add` is for prompts that run in a new session |
+| `/loop`, `/proactive` | same | with an interval, at the model's own pace, or without a prompt (`loop.md` or the built-in one). `/schedule add` is for prompts that run in a new session |
 | `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does |
 | `/memory` | same | also shows imports, sizes and what was left out |
 | `/model` | partly | saves for new sessions, `Tab` or `Ctrl+S` for this one, as letters filter the list; `←`/`→` choose the effort (`internal/tui/picker_effort.go`) |

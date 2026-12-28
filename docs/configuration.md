@@ -2054,6 +2054,9 @@ Auto mode refuses a command that its fixed rules or the judge find risky, and te
   shown; no rule is saved.
 * **After the turn**: when the agent stops without the command, a note above the
   prompt offers it: `ctrl+x o` allows it once, `ctrl+x y` for this session.
+  `ctrl+x d` takes the note away and shows the one before it from this turn, if there is one:
+  nothing is allowed or saved, and `/permissions` still lists the command. `keybindings.json` has it as
+  `permissionPrompt:dismissBlocked`.
 * **Repeated blocks**: the third in a row, or the 20th in a session, is a question.
   After three in a row you have two minutes; ↑ or ↓ stops the clock, and so does a draft
   in the prompt line or an open panel. Without an
