@@ -1,0 +1,36 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-453/proj
+
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_my72k4cgb897e1dad0960686
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind to before a prompt
+
+  ❯ /resume ses_my72k4cgb897e1dad0960686 (previous sessi…
+
+  ↑/↓ to choose · enter to go on · esc to leave
+

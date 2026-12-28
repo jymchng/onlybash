@@ -122,12 +122,12 @@ func (m *model) pickRewind(row rewindRow) tea.Cmd {
 	s := m.rewindPanel
 	switch {
 	case row.does == "":
-		m.rewindPanel = nil
-		m.sessionReply(s.command, "Nothing was changed.", false)
+		m.leaveRewind()
 		return nil
 	case !row.summary():
+		step := m.rewindStep(m.rewindCommand(strconv.Itoa(s.n) + " " + row.does))
 		m.rewindPanel = nil
-		return m.rewindCommand(strconv.Itoa(s.n) + " " + row.does)
+		return step
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), summaryTimeout)
 	s.busy, s.menu.stop = true, cancel
@@ -188,7 +188,7 @@ func (m *model) renderRewindMenu(b *textBuilder, line func(string)) {
 		line(mark + text)
 	}
 	b.WriteString("\n")
-	line(st.dim.Render("↑/↓ or a number · enter to apply · esc to leave"))
+	line(st.dim.Render("↑/↓ or a number · enter to apply · esc to " + s.escWord()))
 }
 
 // countSummary adds what a summary cost, also one that failed.

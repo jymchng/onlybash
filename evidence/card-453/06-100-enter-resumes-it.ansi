@@ -1,0 +1,36 @@
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/tmp/ob-453/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: echo one > a.txt [49m
+
+[38;5;205m● [39mBash[38;5;245m(echo one > a.txt)[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output)[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+[38;5;205m[48;5;236m❯ [39msay hello [49m
+
+[38;5;205m● [39mHello from the stand-in. You said: say hello
+
+[38;5;205m[48;5;236m❯ [39mrun: seq 40 > b.txt; echo two >> a.txt [49m
+
+[38;5;205m● [39mBash[38;5;245m(seq 40 > b.txt; echo two >> a.txt)[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output)[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":203,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+[38;5;205m[48;5;236m❯ [39m/resume ses_my72j8pr912ca7efcca83d3a [49m
+[38;5;245m  ⎿  Resumed "run: echo one > a.txt" (ses_my72j8pr912ca7efcca83d3a).[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

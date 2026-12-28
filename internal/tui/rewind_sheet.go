@@ -30,9 +30,11 @@ type rewindSheet struct {
 	undo    bool
 	plan    *snapshot.Result
 	sel     int
-	note    string      // why the preview is shown again
-	busy    bool        // applying
-	menu    *rewindMenu // rewind_menu.go; nil for a preview
+	note    string       // why the preview is shown again
+	busy    bool         // applying
+	menu    *rewindMenu  // rewind_menu.go; nil for a preview
+	list    *rewindList  // rewind_list.go; nil once a prompt is chosen
+	back    *rewindSheet // what Esc goes back to; nil leaves
 }
 
 type rewindPreviewMsg struct{ sheet *rewindSheet }
@@ -210,6 +212,9 @@ func showPath(p string) string {
 // handleRewindKey drives the sheet.
 func (m *model) handleRewindKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.rewindPanel
+	if s.list != nil {
+		return m.handleRewindListKey(msg)
+	}
 	if s.menu != nil {
 		return m.handleRewindMenuKey(msg)
 	}
@@ -218,8 +223,7 @@ func (m *model) handleRewindKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	choices := s.choices()
 	leave := func() tea.Cmd {
-		m.rewindPanel = nil
-		m.sessionReply(s.command, "Nothing was changed.", false)
+		m.leaveRewind()
 		return nil
 	}
 	switch msg.String() {
@@ -263,7 +267,9 @@ func (m *model) renderRewindSheet(width int) string {
 	}
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
 	title := fmt.Sprintf("Restore files to before prompt %d", s.n)
-	if s.menu != nil {
+	if s.list != nil {
+		title = "Rewind to before a prompt"
+	} else if s.menu != nil {
 		title = fmt.Sprintf("Rewind to prompt %d", s.n)
 	} else if s.undo {
 		title = "Undo the last restore"
@@ -278,6 +284,10 @@ func (m *model) renderRewindSheet(width int) string {
 		para(st.yellow.Render(s.note))
 	}
 	b.WriteString("\n")
+	if s.list != nil {
+		m.renderRewindList(&b, line, max(10, width-4))
+		return b.String()
+	}
 	if s.menu != nil {
 		m.renderRewindMenu(&b, line)
 		return b.String()
@@ -330,7 +340,7 @@ func (m *model) renderRewindSheet(width int) string {
 		line(mark + text)
 	}
 	b.WriteString("\n")
-	line(st.dim.Render("↑/↓ to choose · enter to apply · esc to leave"))
+	line(st.dim.Render("↑/↓ to choose · enter to apply · esc to " + s.escWord()))
 	return b.String()
 }
 
