@@ -1062,6 +1062,10 @@ onlybash stop
 onlybash logs
 ```
 
+After `sudo onlybash`, files in `~/.onlybash` can belong to root. A daemon that
+cannot use them does not start; the message names the file and the `chown` that
+gives it back.
+
 The daemon reads the settings files again for each turn: a provider added,
 changed or removed there counts from the next turn on, and a running turn keeps
 the one it has. While a file cannot be read, the last good settings go on.
@@ -1076,16 +1080,21 @@ sessions, tasks, events) in `~/.onlybash/daemon/state.json` (mode 0600),
 saved within seconds of a change and on exit, so they survive `restart`,
 `update` and the idle exit. A turn that was running when the daemon stopped
 is marked failed with the reason; resume the conversation to go on. A
-file that is damaged, that a newer OnlyBash than yours wrote, or that cannot be
-read is left as it is: the daemon does not start and the command says why. To
-go on without a damaged one, run `onlybash daemon new-state`: it keeps the file
+conversation's own file that is damaged, as by a power cut, is mended when it is
+opened: what can be read stays, the prompts and answers after it come from the list
+above, and a line says that commands and their results may be missing. The damaged
+file stays beside it as `transcript.json.bak`. A list that is damaged, that a newer
+OnlyBash than yours wrote, or that cannot be read is left as it is: the daemon does
+not start and the command says why. To go on without a damaged one, run `onlybash daemon new-state`: it keeps the file
 as `state.json.bad-<time>`, and the next start has an empty list of
 conversations. With `dbUrl` set, Postgres holds them instead.
 
 When the disk is full, over quota or read-only, a conversation goes on in
 memory, says so once, and is saved by itself when there is room again; no
-restart is needed. Until then the daemon does not exit by itself, but what is
-in memory only is lost if you stop it or the computer. A setting, a permission
+restart is needed. Until then the daemon does not exit by itself, `onlybash status`
+says so, and `onlybash stop`, `onlybash restart` and `/restart-daemon` refuse: with
+`--force` the two commands do it, and what is in memory only is lost, as when the
+computer stops. A setting, a permission
 rule, an approval or a trust answer that cannot be saved is an error, and the
 file keeps what it had.
 

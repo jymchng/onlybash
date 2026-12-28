@@ -197,6 +197,7 @@ func runDaemon() error {
 	srv.API.SetDaemonControl(&api.DaemonControl{
 		BuildID:  buildID,
 		Activity: srv.Activity,
+		Unsaved:  srv.Unsaved,
 		Draining: func() bool {
 			drainMu.Lock()
 			defer drainMu.Unlock()

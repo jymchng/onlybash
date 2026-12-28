@@ -139,7 +139,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	}
 	s.disk.log = s.Logger
 	s.startTelemetry(opts.Version)
-	s.transcripts = &runtime.Unsaved{Report: s.disk.failed}
+	s.transcripts = &runtime.Unsaved{Report: s.disk.failed, Rebuild: s.mendTranscript}
 	s.closers = append(s.closers, func() error { // after everything that saves
 		if err := s.transcripts.Retry(); err != nil {
 			return errs.Errorf("%d conversations could not be saved: %w", s.transcripts.Len(), err)

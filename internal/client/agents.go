@@ -135,6 +135,9 @@ type RuntimeInfo struct {
 	BuildID          string `json:"build_id,omitempty"`
 	RunningTasks     int    `json:"running_tasks,omitempty"`
 	BackgroundShells int    `json:"background_shells,omitempty"`
+	// Unsaved is why something is in the daemon's memory only, nil when all is
+	// saved.
+	Unsaved *struct{ Reason, Remedy string } `json:"unsaved,omitempty"`
 	// ActiveSchedules and NextScheduleAt describe its schedules (PRD-063).
 	ActiveSchedules int        `json:"active_schedules,omitempty"`
 	NextScheduleAt  *time.Time `json:"next_schedule_at,omitempty"`

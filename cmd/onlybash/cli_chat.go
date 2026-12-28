@@ -1245,6 +1245,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	if cf.server == "" {
 		// /restart-daemon (PRD-052): restart, then the client rebinds.
 		opts.RestartDaemon = func(ctx context.Context) error {
+			if err := refuseUnsaved(ctx, "restart", unsavedWait); err != nil {
+				return err
+			}
 			_, err := daemonManager().Restart(ctx, "onlybash")
 			return err
 		}

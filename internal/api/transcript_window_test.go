@@ -43,7 +43,8 @@ func windowContents(t *testing.T, body []byte) (w TranscriptWindow, contents []s
 }
 
 // PRD-049 S49-1: the transcript is sent as stored, with an ETag; a
-// matching If-None-Match is a 304; a corrupt file is still a 400.
+// matching If-None-Match is a 304; a corrupt file is mended, and
+// kept beside it (card #479).
 func TestTranscriptBytesAndETag(t *testing.T) {
 	t.Parallel()
 	srv, _ := newTestAPI(t)
@@ -63,10 +64,14 @@ func TestTranscriptBytesAndETag(t *testing.T) {
 		t.Fatalf("If-None-Match: %d", rec.Code)
 	}
 	_ = os.WriteFile(filepath.Join(dir, "transcript.json"), []byte(`{"entries": [`), 0o600)
-	if rec := doReq(t, h, "GET", "/v1/sessions/"+id+"/transcript", nil, nil); rec.Code != http.StatusBadRequest {
+	if rec := doReq(t, h, "GET", "/v1/sessions/"+id+"/transcript", nil, nil); rec.Code != http.StatusOK {
 		t.Fatalf("corrupt: %d", rec.Code)
 	}
-	if rec := doReq(t, h, "GET", "/v1/sessions/"+id+"/transcript?tail=2", nil, nil); rec.Code != http.StatusBadRequest {
+	if kept, _ := os.ReadFile(filepath.Join(dir, "transcript.json.bak")); string(kept) != `{"entries": [` {
+		t.Fatalf("kept: %q", kept)
+	}
+	_ = os.WriteFile(filepath.Join(dir, "transcript.json"), []byte(`{"entries": [`), 0o600)
+	if rec := doReq(t, h, "GET", "/v1/sessions/"+id+"/transcript?tail=2", nil, nil); rec.Code != http.StatusOK {
 		t.Fatalf("corrupt window: %d", rec.Code)
 	}
 }

@@ -105,6 +105,7 @@ type Transcript struct {
 	writeMu        sync.Mutex // serialises writes for this transcript
 
 	unsaved *Unsaved // takes what cannot be written; may be nil
+	mended  bool     // the file was damaged when it was loaded
 
 	// Other turns of the same conversation (transcript_shared.go), guarded
 	// by mu.
@@ -126,7 +127,8 @@ func (t *Transcript) Path() string { return t.path }
 
 // Load reads the transcript from disk. A missing file leaves the transcript
 // empty. A corrupt file is preserved as "<path>.bak" and the transcript starts
-// empty, so a bad edit by the model cannot wedge the next run.
+// with what could be read of it, so a bad edit by the model cannot wedge the next
+// run.
 func (t *Transcript) Load() error {
 	if t.path == "" {
 		return nil
@@ -157,7 +159,16 @@ func (t *Transcript) Load() error {
 		if disk.Replace(t.path+".bak", data, 0o600) != nil {
 			_ = disk.Rename(t.path, t.path+".bak") // needs no room
 		}
-		t.resetCacheLocked(nil)
+		if json.Valid(data) { // written by hand in another form
+			t.resetCacheLocked(nil)
+			return nil
+		}
+		entries = disk.Salvage[TranscriptEntry](data, "entries")
+		if t.unsaved != nil && t.unsaved.Rebuild != nil {
+			entries = t.unsaved.Rebuild(t.path, entries)
+		}
+		t.mended = true
+		t.resetCacheLocked(entries)
 		return nil
 	}
 	if enc := splitEntries(data, len(entries)); enc != nil {

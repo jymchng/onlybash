@@ -157,6 +157,10 @@ exit.
 * **A damaged state file** stays as it is and the daemon does not start. To go
   on without it, run `onlybash daemon new-state`: the file is kept under
   another name and the list of conversations starts empty.
+* **A damaged conversation** is mended when you open it, and a line in it says so.
+  Prompts and answers come back; commands and their results may be missing.
+* **A full disk**: what cannot be saved goes on in memory, and `onlybash stop` and
+  `restart` refuse until there is room, unless you add `--force`.
 * **An update waits for running work**: the daemon switches to the new version
   when its turns and background shells end. You can also go back one version:
   see [Updating](../configuration.md#going-back-one-version).
@@ -304,6 +308,8 @@ The message says what is wrong and which command gets further;
 | `… does not have the model` | `/model`, or `onlybash --model ID` |
 | `There is no openai API at …` | `onlybash config set providers.NAME.baseUrl URL` (an OpenAI-style address ends in `/v1`) |
 | `The certificate of … is not trusted` | Behind a company proxy: set `NODE_EXTRA_CA_CERTS` to its CA file, then `onlybash restart`. See [Company network](../network.md) |
+| `… belongs to root, as after sudo onlybash` | The command that it prints, once: `sudo chown -R` on `~/.onlybash`. OnlyBash never needs `sudo` |
+| `… is damaged (…)` | What it says after that. Nothing was changed |
 | `The proxy …` | Correct `HTTPS_PROXY`, then `onlybash restart`. See [Company network](../network.md) |
 
 The daemon reads the environment when it starts, so a variable set later needs
