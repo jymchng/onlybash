@@ -375,7 +375,11 @@ for `/code-review`.
 | `main...topic internal/server` | the commits, only this file or folder |
 | other text | the default, with the text as a wish: `/code-review look at the locking` |
 
-- A level sets the reasoning effort for this one turn. The level and the
+- A level sets the reasoning effort for this one turn and what the review is asked to do, so it
+  also counts for a model without effort levels. `low` reports only what is certain; `medium` is the
+  review you get without a level; `high` also reads whole files, callers and tests, goes over the diff
+  twice and reports likely bugs, marked as not certain; `xhigh` also thinks through odd input for each
+  function; `max` also runs code where it helps, until nothing new turns up. The level and the
   `--max-findings` you typed last count for later reviews too, also in other
   conversations; the first lines of the review say so. `/code-review default` ends that
   for the level, `--max-findings default` for the limit. What a `-p` run is given is not
