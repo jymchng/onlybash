@@ -174,6 +174,7 @@ type runState struct {
 	// earlier are the answers after which background work that ended had the
 	// run go on.
 	earlier   []string
+	stopped   []string             // background work that ran past the wait for it (print_wait.go)
 	startedAt time.Time            // when the run began
 	watch     func() time.Duration // since then, for the completion's elapsed_ms
 	clock     func() time.Time
@@ -213,6 +214,9 @@ type runState struct {
 	// compactRetryAt is the context size at which automatic compaction is
 	// tried again after it failed (PRD-057).
 	compactRetryAt int
+	// compactedAt is the turn before which the conversation was summarised
+	// last, and refills how often in a row it was full again right after.
+	compactedAt, refills int
 	// fellBack counts the fallback models taken; notice says it before the
 	// next reply.
 	fellBack int
@@ -590,9 +594,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		st.turn = st.meter.Turns()
 		st.lastStep = fmt.Sprintf("turn-%d", st.turn)
-		if cfg.MCPAgain != nil && slices.ContainsFunc(cfg.MCP, (*mcp.Live).Changed) {
-			cfg.ExternalTools, cfg.MCP = cfg.MCPAgain(runCtx)
-			cfg.HookTools = cfg.ExternalTools
+		if cfg.MCPAgain != nil && (slices.ContainsFunc(cfg.MCP, (*mcp.Live).Changed) || cfg.MCPArrived != nil && cfg.MCPArrived()) {
+			cfg.takeMCP(cfg.MCPAgain(runCtx))
 			st.tools = e.buildTools(&cfg, ws, tr)
 		}
 
@@ -631,7 +634,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if st.autoCompactDue() {
 			// A failed compaction is reported and the turn goes ahead: the
 			// provider may still accept the request.
-			_ = e.compactRun(modelCtx, st, CompactAuto, "")
+			if err := e.compactRun(modelCtx, st, CompactAuto, ""); errors.Is(err, errRefilled) {
+				e.failRun(st, err, "failed")
+				return finalize(err)
+			}
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
 			}
@@ -783,7 +789,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				continue
 			}
 		}
-		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.waitAgents(runCtx, &cfg) {
+		if len(resp.Message.ToolCalls) == 0 && awaitsAgents(&cfg) && e.waitAgents(runCtx, &cfg, st) {
 			// A run nobody wakes later (print mode, a subagent answering
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
@@ -906,6 +912,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Timestamp:  now(),
 
 				Instructions: out.instructions,
+				Changes:      shownChanges(out.changes),
 			})
 			if batched {
 				batch = append(batch, hooks.BatchCall(call.Name, call.ID, callInput(call), payload))
@@ -946,7 +953,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		for _, call := range resp.Message.ToolCalls {
 			if p := parallel[call.ID]; p != nil {
 				<-p.done
-				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now(), Instructions: p.out.instructions})
+				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now(), Instructions: p.out.instructions, Changes: shownChanges(p.out.changes)})
 			}
 		}
 		if st.deferred != nil && stopErr == nil {
@@ -1700,6 +1707,9 @@ func completionPayload(st *runState, output string) map[string]any {
 	if len(st.earlier) > 0 {
 		data["earlier_results"] = st.earlier
 	}
+	if len(st.stopped) > 0 {
+		data["stopped_background_tasks"] = st.stopped
+	}
 	if st.endedByTool != "" {
 		data["ended_by_tool"] = st.endedByTool
 	}
@@ -1959,6 +1969,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	// mcp__server__tool with the inner arguments (PRD-068). The transcript
 	// keeps the call as the model wrote it.
 	call, via := st.tools.resolveMCP(call)
+	if cfg.FilesSaved != nil { // before its hooks, which can change files too
+		cfg.FilesSaved()
+	}
 	decider, mode := "", core.PermissionMode("")
 	if cfg.Telemetry != nil {
 		ctx, mode = context.WithValue(ctx, deciderKey{}, &decider), effectiveMode(cfg)
@@ -1987,8 +2000,8 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	cfg.Telemetry.Working()
 	countCall(cfg, call, out)
 	most := e.toolOutputBudget(cfg)
-	if call.Name == "bash" && cfg.BashOutput > 0 {
-		most = 2*cfg.BashOutput + 4096 // its output is cut already; here it is JSON
+	if call.Name == "bash" {
+		most = 2*e.bashOutputBudget(cfg) + 4096 // its output is cut already; here it is JSON
 	}
 	payload := out.encode()
 	if !out.fitted {
@@ -2046,6 +2059,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	if comment != "" {
 		endData["comment"] = comment
+	}
+	if shown := shownChanges(out.changes); shown != nil {
+		endData["changes"] = shown
 	}
 	add := e.scopedFor(ctx, cfg, st, call, out)
 	if len(add.notes) > 0 {
@@ -2170,7 +2186,7 @@ const waitingAfter = 5 * time.Second
 
 // waitAgents is Shells.WaitAgents, and tells a print-mode client of a wait
 // that takes long.
-func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config) bool {
+func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config, st *runState) bool {
 	if cfg.Task.ParentTaskID == "" {
 		told := time.AfterFunc(waitingAfter, func() {
 			if n := cfg.Shells.Awaited(cfg.Session.ID); n > 0 {
@@ -2179,7 +2195,7 @@ func (e *EngineImpl) waitAgents(ctx context.Context, cfg *Config) bool {
 		})
 		defer told.Stop()
 	}
-	return cfg.Shells.WaitAgents(ctx, cfg.Session.ID)
+	return e.waitWithin(ctx, cfg, st)
 }
 
 // answered keeps an answer that is not the run's last.

@@ -390,7 +390,7 @@ func fitWidth(s string, w int) string {
 	if w <= 0 {
 		return ""
 	}
-	if lipgloss.Width(s) <= w {
+	if s = flatRow(s); lipgloss.Width(s) <= w {
 		return s
 	}
 	var b textBuilder

@@ -55,7 +55,8 @@ Settings are layered like Claude Code's. From **highest** precedence to lowest:
    [asks](#trusting-a-folder) whether you trust the folder first).
 5. `./.onlybash/settings.json`: shared project settings (commit it).
    A committed project file only narrows: see [What a committed file may set](#what-a-committed-file-may-set).
-   `--setting-sources user,project,local` picks which files apply.
+   `--setting-sources user,project,local` picks which files apply, and whose skills,
+   commands, agents and workflows.
 6. `~/.onlybash/settings.json`: user settings.
 7. **Built-in provider definitions**:
    [`internal/config/defaults/providers.json`](../internal/config/defaults/providers.json),
@@ -179,7 +180,7 @@ your user settings instead.
 | `providers.NAME` | Only `model`, `models`, `discoverModels`, `hidden` and `disabled`, for a provider you have. Never `baseUrl`, `headers`, or anything about keys. |
 | `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
-| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection`, `promptSuggestionEnabled`, `awaySummaryEnabled`, `autoContinueAtUsageLimit` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection`, `promptSuggestionEnabled`, `awaySummaryEnabled`, `autoContinueAtUsageLimit`, `bashEditDiffEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution`, `disableWorkflows` | Only `true`. |
 | `ultracode`, `workflowKeywordTriggerEnabled` | Only `false`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
@@ -315,6 +316,7 @@ onlybash trust --revoke             # forget the answer
   "copyOnSelect": true,               // false: what you mark with the mouse is copied by Ctrl+C only
   "respectGitignore": true,            // false: the files after @ include those that .gitignore names
   "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
+  "bashEditDiffEnabled": true,         // show which files a command changed in every permission mode (tui.md#what-a-command-changed)
   "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-contrast, light-contrast, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
   "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // this and those down to maxProseWidth: tui.md#screen-settings
@@ -760,7 +762,7 @@ turns; the TUI adds them to the session's cost.
 #### What was spent
 
 `onlybash usage [--days N | --all] [--project DIR]` and `/usage` add up tokens and
-estimated cost per day, project and model, over all conversations of the server, and
+estimated cost per day, project and model of each provider, over all conversations of the server, and
 list the ten conversations that cost most. The default is 7
 days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days, or `a` for all, which is shown by
 month. `p` counts this project alone, and all again (`--project .` on the command line). The bars compare the
@@ -772,14 +774,16 @@ days, or months, by cost. `--json` prints the same figures.
   prompt at the start, the others mostly none before the end. A git worktree counts as its main checkout.
 - **Deleted conversations still count. Runs with `--no-session-persistence`, and
   their subagents, are not counted.** What is kept is the day, the project's path,
-  the model, the conversation's id, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the
-  tables `spending` and `spending_sessions`); no title and no text. To start again, stop the daemon and delete the file: it then starts from the
+  the model and its provider, the conversation's id, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the
+  tables `spending`, `spending_sessions` and `spending_providers`); no title and no text. To start again, stop the daemon and delete the file: it then starts from the
   conversations still stored.
 - What was spent is written about four times a second, so a crash can lose the
   last moment. Each task also keeps what it cost (`spent` in `GET /v1/tasks/{id}`).
 - A conversation counts with its subagents, `/compact`, title and goal checks. One
   without a title is listed by its first words. What was spent before the version that keeps
   the id is in the sums, but not in the list.
+- A model at two providers is two lines, `MODEL · PROVIDER`. What was spent before
+  the version that keeps the provider has a line without one.
 - A model without a price is `price unknown`, never 0. The price is the one in effect
   when the request was sent: setting `modelPricing` later changes nothing before.
 - Days before you upgraded come from the finished runs still stored. They have no
@@ -1330,11 +1334,13 @@ Settings, skills, agents, hooks and `.mcp.json` are found where they were.
 
 * **Imports and rules:** what such a file imports with `@path`, and the rules in
   `.claude/rules` or `.onlybash/rules` beside it, are outside the project. They load only
-  after your yes ([Files from outside the folder](#importing-files)). Rules with `paths` do not
-  load from there.
+  after your yes ([Files from outside the folder](#importing-files)). A rule with `paths` loads
+  with [the first file it is for](#scoped-instructions); its `paths` count from the folder that
+  it stands in. `/memory` lists it. The list in the system prompt does not.
 * **Outside your home folder:** a file counts only when nobody else can change it: it and its
   folders belong to you or to root, and no other person or shared group may write there. So a
-  `/tmp/CLAUDE.md` is never read. `/memory` and the first message say which files were left out. On Windows
+  `/tmp/CLAUDE.md` is never read. `/memory` and the first message say which files were left out, but do not name rules with `paths` in
+  such a folder, which is not looked into. On Windows
   nothing outside your home folder is read, since new folders on a disk are open to every
   user there.
 * **Worktrees inside their repository** (`.onlybash/worktrees`, `.claude/worktrees`): the
@@ -1387,7 +1393,7 @@ Instruction files that concern only part of a project load by themselves when a
 | Files | Load with |
 | --- | --- |
 | `CLAUDE.md`, `AGENTS.md`, `ONLYBASH.md`, their `.local` forms, those in `.claude` and `.onlybash`, and rules, in folders below the starting directory | another file in that folder or below it |
-| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md` with `paths` in their frontmatter, from the checkout root down, and those of `~/.claude/rules` | a file that these `paths` match |
+| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md` with `paths` in their frontmatter, from the checkout root down, those of `~/.claude/rules`, and after your yes those of [folders above the project](#folders-above-the-project) | a file that these `paths` match |
 
 ```markdown
 ---
@@ -1613,12 +1619,14 @@ After the summary these stand word for word, and go on through later summaries:
   of each, 20,000 characters of one at most. Together with the plan they take at
   most 100,000, and a quarter of the conversation that was summarised; the skills
   used longest ago are left out first;
+* the names of the five files that changed last, of those that commands in the
+  conversation named: what is in them has to be read again;
 * a line for each background command, agent and workflow that still runs, so
   that none is started a second time.
 
 `CLAUDE.md`, rules, the task list and the skills on offer are no part of the
-conversation and are always there. Not carried over are files that were read:
-the summary names them.
+conversation and are always there. Not carried over is the content of files that were
+read.
 
 A request that the provider refuses as too long is summarised and sent once
 more, in the terminal, with `-p`, in a subagent and on a
@@ -1628,7 +1636,9 @@ conversation as text, half of it if that is too long as well. When the
 request is still too long, the turn ends and says the limit.
 
 A summary that would not make the conversation smaller is refused and the
-conversation stays as it is. After a failed automatic compaction the run tries
+conversation stays as it is. When the context is full again within two requests
+of a summary, three times in a row, the turn ends and says what takes the room:
+each round costs a summary, and none would help. After a failed automatic compaction the run tries
 again once the context has grown by a tenth of `autoCompactTokens`.
 
 ## Limits: execution, workflow and safety bounds
@@ -1748,7 +1758,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 
 | Bound | Value / override |
 | --- | --- |
-| Per-tool result payload | Default `64 KiB` (`execution.max_tool_output`) |
+| Per-tool result payload | Default `64 KiB` (`execution.max_tool_output`); of a command, its stdout and its stderr, each |
 | Local sandbox command timeout | Default `30 s` when none is given (`defaultTimeout`) |
 | Runtime bash default timeout | `120 s`; `BASH_DEFAULT_TIMEOUT_MS` overrides; `BASH_MAX_TIMEOUT_MS` caps a requested timeout. The command then goes on in the background |
 | Background command in a run that nobody attends (`-p`, scheduled, the API without `interactive`) | `30 min`, `10 min` with `-p "prompt"`, or the call's `timeout_seconds` up to `2 h`; `BASH_DEFAULT_TIMEOUT_MS` and `BASH_MAX_TIMEOUT_MS` raise them |
@@ -1768,7 +1778,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | `todo_write` list | At most 100 items |
 | Structured-output nudges | `2` reminders before a structured-output run fails |
 | Web fetch | `10 MiB` read, `100 KiB` text to the model, `10` redirects, `30 s` timeout, `15 min` cache |
-| MCP startup timeout / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / unbounded unless `MCP_TOOL_TIMEOUT` or the server's `timeout`; [5 or 30 minutes without a sign of life](skills-and-mcp.md#how-long-a-server-may-take) / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
+| MCP startup timeout / a prompt's wait for it / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / `5 s` (`MCP_CONNECT_TIMEOUT_MS`) / unbounded unless `MCP_TOOL_TIMEOUT` or the server's `timeout`; [5 or 30 minutes without a sign of life](skills-and-mcp.md#how-long-a-server-may-take) / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
 | MCP JSON-RPC message | `32 MiB` |
 | Skill listing | `16000` characters |
 
@@ -2394,10 +2404,16 @@ onlybash doctor                             # backend, Landlock ABI and whether 
 `filesystem.ask` closes paths to sandboxed commands until you allow them, as in Claude Code:
 
 ```jsonc
-"ask": [
-  "~/Notes",
-  {"path": "~/Reports", "access": "write", "reason": "The customer reads them", "yesLasts": "session"}
-]
+{
+  "sandbox": {
+    "filesystem": {
+      "ask": [
+        "~/Notes",
+        {"path": "~/Reports", "access": "write", "reason": "The customer reads them", "yesLasts": "session"}
+      ]
+    }
+  }
+}
 ```
 
 * A command that needs such a path fails. When its error names the path, a note above
@@ -2585,6 +2601,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `attribution`, `includeCoAuthoredBy` | OnlyBash adds no line of its own, so unset leaves it to the model; a text or `""` is an instruction to the model, not a check. `sessionUrl` is accepted and means nothing here |
 | `claudeMd`, `claudeMdExcludes` | the same ([Project memory](#project-memory)) |
 | `companyAnnouncements`, `respectGitignore`, `fileSuggestion`, `copyFullResponse`, `copyOnSelect` | the same |
+| `bashEditDiffEnabled` | the same, from the [file snapshots](tui.md#what-a-command-changed): also outside Git, and only in the folder OnlyBash was started in |
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
@@ -2682,7 +2699,8 @@ onlybash hooks list                 # what applies here, and its state
 onlybash hooks approve              # .onlybash/settings.json: shows it, then asks
 onlybash hooks approve --user       # ~/.onlybash/settings.json
 onlybash hooks approve --file settings.json --hash sha256:…   # CI: only if unchanged
-onlybash hooks deny | revoke        # refuse, or forget the decision
+onlybash hooks deny                 # refuse
+onlybash hooks revoke               # forget the decision
 ```
 
 Decisions are in `~/.onlybash/hook-approvals.json`, shared by a repository's
@@ -2818,12 +2836,13 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
   original, and what the call did stays done. With two such hooks the last one in
   the settings counts.
   For a tool of an MCP server the older name `updatedMCPToolOutput` works, too.
+- A hook's yes does not count for a call that changes what you approved (hooks, MCP servers, trusted folders): it is decided as if the hook had said nothing.
 - A `PermissionRequest` hook that allows (`"decision": {"behavior": "allow"}`) can send with it, beside `behavior`:
   - `updatedInput`, the arguments with which the call runs instead. The new call passes your deny and ask rules, plan mode
     and the checks of critical commands again; the hook is not asked a second time. You see the old and the new call.
   - `updatedPermissions`, a list of changes, one of which can be the hook's `permission_suggestions` as they came.
     `addRules`, `removeRules` and `replaceRules` change the rules for one `behavior` (`allow`, `ask`, `deny`): with
-    `"destination": "session"` for this conversation until the daemon stops, its subagents too; with `localSettings` or
+    `"destination": "session"` for this conversation until the daemon stops, its subagents too (`allow` only until it goes on in another folder); with `localSettings` or
     `userSettings` in your own settings, where they stay. `setMode` changes the permission mode of this conversation.
     A line says what was changed, and what was not. A hook cannot write `projectSettings`, turn on bypass mode, take a `deny` or
     `ask` rule out of a file, replace the rules of a file, allow approvals of hooks or commands outside the sandbox, or add folders (`/add-dir`
@@ -2838,6 +2857,10 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
   `--permission-mode` again.
 - `sessionTitle` (`UserPromptSubmit`, `SessionStart`) names the conversation. `suppressOriginalPrompt` is taken and changes
   nothing: the message about a prompt that a hook blocked never repeats the prompt.
+- `PostToolUse` of a command that changed files gets `bashEditDiff` in `tool_response`, when
+  [that is on](tui.md#what-a-command-changed): `changedFiles` (full paths, at most 200), `createdFiles`,
+  `deletedFiles`, `files` (at most five, with `filePath` and `hunks`), `moreFiles`, and `shared`, `skipped` or
+  `unavailable` when they are `true`. Use it to find what to look at, not to enforce something.
 - `"retry": true` (`PermissionDenied`) tells the model that it may try the call
   again. It is checked again, and nothing is allowed by it.
 

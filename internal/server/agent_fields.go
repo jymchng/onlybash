@@ -91,7 +91,7 @@ func (d *delegator) agentSkills(x *extensions, want []string) (names, warnings [
 	var found []skills.Skill
 	if customized(d.parent) && d.parent.Metadata["disable_skills"] != "true" {
 		dir := x.projectDir(settingsDir(d.parent))
-		found, _ = x.skills(dir, taskFlag(d.parent), x.added(dir, d.parent.Metadata))
+		found, _ = x.skills(dir, taskFlag(d.parent), d.parent.Metadata)
 	}
 	for _, name := range want {
 		sk, ok := skills.Find(found, strings.TrimPrefix(name, "/"))

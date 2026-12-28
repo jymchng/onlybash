@@ -57,6 +57,7 @@ func textWidth(text string) int {
 // layoutText breaks text's lines at width, at spaces where it can. The rows
 // of a line hang under its text, past a row marker. What fits stays as it is.
 func layoutText(text string, width int) string {
+	text = settled(text)
 	if width <= 0 || !strings.ContainsAny(text, clipMark+sideMark+mdMark) && textWidth(text) <= width&^joinBit {
 		return text
 	}
@@ -425,22 +426,26 @@ func (m *model) resizeConversation(width, height int) tea.Cmd {
 	if held {
 		m.scrollToPlace(p)
 	}
-	return m.reflowRest()
+	return tea.Batch(m.reflowRest(), m.layoutBig())
 }
 
 // behindCache is a cache that still has entries to lay out: first the one on
 // the screen, then the one behind it.
 func (m *model) behindCache() *renderCache {
-	caches := []*renderCache{m.shown().rc, m.rc}
-	if m.view != nil && m.view.replay != nil {
-		caches = append(caches, m.view.replay.m.rc)
-	}
-	for _, rc := range caches {
+	for _, rc := range m.caches() {
 		if rc != nil && rc.behind {
 			return rc
 		}
 	}
 	return nil
+}
+
+func (m *model) caches() []*renderCache {
+	caches := []*renderCache{m.shown().rc, m.rc}
+	if m.view != nil && m.view.replay != nil {
+		caches = append(caches, m.view.replay.m.rc)
+	}
+	return caches
 }
 
 // reflowRest asks for the next piece while there is one.
@@ -505,6 +510,9 @@ func (rc *renderCache) layout(i int) bool {
 		ce.width = 0 // drawn again with the next frame
 	} else {
 		fits := ce.wide <= min(ce.width, rc.width)
+		if !fits && rc.behind && ce.waits() {
+			return false // layoutBig
+		}
 		ce.width = rc.width
 		if fits {
 			return false

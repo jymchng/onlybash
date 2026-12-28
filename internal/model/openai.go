@@ -378,7 +378,7 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 	if req.System != "" {
 		out.Messages = append(out.Messages, openAIMessage{Role: RoleSystem, Content: req.System})
 	}
-	for _, t := range req.Tools {
+	for _, t := range forOpenAI(req.Tools, o.cfg.BaseURL) {
 		var tool openAITool
 		tool.Type = "function"
 		tool.Function.Name = t.Name

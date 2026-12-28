@@ -1,0 +1,30 @@
+$ onlybash -c -p '/model nosuch'; echo end $?
+onlybash: standin has no model nosuch, nor has another provider that is set up. /model in the
+terminal lists them
+end 1
+$ onlybash -c -p '/effort huge'; echo end $?
+onlybash: Unknown effort level "huge". Usage: /effort LEVEL [--session]. LEVEL is low, medium, high,
+xhigh, max auto, or ultracode [on|off].
+end 1
+$ onlybash -c -p '/effort max'; echo end $?
+onlybash: this holds for one run only, and this run ends here: start the run it is for with --effort
+max
+end 1
+$ onlybash -c -p '/theme dark'; echo end $?
+onlybash: /theme is a command of the terminal: it does nothing with -p. These work there: /model,
+/effort, /rename, /mcp, /config key=value, /init, /compact, /output-style, /skill-doctor, /import
+and skills
+end 1
+$ onlybash -c -p '/config permissions.defaultMode=bypassPermissions'; echo end $?
+onlybash: permissions.defaultMode is not set with -p, and nothing was saved. Use /config in the
+terminal, or onlybash config set
+end 1
+$
+
+
+
+
+
+
+
+
