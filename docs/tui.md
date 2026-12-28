@@ -1515,7 +1515,7 @@ others are described [at the top](#starting-a-conversation).
 | `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
 | `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |
 | `/tasks` (`/bashes`) | The Background dialog's list: this session's background work, reminders, goal and copies. See [`/tasks`](#tasks). |
-| `/stats` | The Settings sheet on Stats: the session's tool calls by tool. |
+| `/stats` | The Settings sheet on Stats: on which days you were active, and what this session's tool calls were. See [Your activity](#your-activity). |
 | `/cd <path>` | Go on with this conversation in another folder. While you type the path, the folders that match are listed: `Tab` takes the marked one, `Enter` goes to what is typed. If you have not trusted it, you are asked as at a start there, and a no stays where you are. Then the settings, permission rules, hooks, MCP servers, instructions, skills and agents of the new folder apply, and no longer those of the old one, its deny rules included. The permission mode, the flags you started with, `--add-dir` and `/add-dir` folders and prompts that wait stay; what you allowed "for this session" ends, and so does bypass mode where the new settings disable it. Environment variables that the old folder's settings set get back their values of your shell. During a turn it waits for the end. From its first message there, `--resume` in the new folder lists the conversation. [`Cd(…)` rules](configuration.md#where-cd-may-go) limit where it may go. |
 | `/sandbox [auto-allow\|regular\|off]` | Choose whether this project's commands run in the [command sandbox](configuration.md#command-sandbox). It cannot loosen what the settings ask for, and says so. |
 | `/debug [what is wrong]` | Turn on the debug log for this session (`~/.onlybash/debug/`), unless `--debug` did, and give the model the end of it and this session's lines of the daemon's log, with keys, tokens and headers hidden. It says what the likely cause is. The log begins with the command: when the problem comes again, `/debug` shows more. |
@@ -1684,6 +1684,22 @@ in the same conversation with less context, use `/compact`.
 There is no command that only empties the screen. `Ctrl+L` draws it again.
 `/clear` runs the `SessionEnd` [hooks](configuration.md#hooks) with reason
 `clear`, and `SessionStart` with source `clear` before the next prompt.
+
+### Your activity
+
+`/stats` shows a map of the last weeks, a column for each week with its days from Monday to
+Sunday: a fuller square is a day with more tokens, a dot one without any. Below it are the
+active days, the longest streak of days in a row and the current one, the most active day, the
+favourite model (the one with the most tokens), the tokens of each model, and the tool calls of
+this conversation.
+
+* The keys are those of `/usage`, which has the costs: `d` today, `w` 7 days, `m` 30 days, `a` all,
+  `p` this project or all, `r` reload. The map and the streaks always go over all days.
+* A day is active when a model replied, to a subagent or a workflow too. It counts from what
+  was spent, not from conversations, so deleted ones count and those with
+  `--no-session-persistence` do not. Days are those of this computer's time zone.
+* A streak goes on until the end of the next day: today without activity does not end it yet.
+* With a [screen reader](#screen-reader-mode) or without colours the map is a line for each week, in words.
 
 ### Exporting a conversation
 
