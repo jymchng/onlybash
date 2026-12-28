@@ -311,6 +311,7 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 		}
 		out.Filesystem.DenyWrite = appendNew(slices.Clone(f.Filesystem.DenyWrite), s.Filesystem.DenyWrite...)
 		out.Filesystem.DenyRead = appendNew(slices.Clone(f.Filesystem.DenyRead), s.Filesystem.DenyRead...)
+		out.hides(f, s)
 		out.opens(f, s)
 		out.Network.AllowedDomains = appendNew(slices.Clone(f.Network.AllowedDomains), s.Network.AllowedDomains...)
 		out.Network.DeniedDomains = appendNew(slices.Clone(f.Network.DeniedDomains), s.Network.DeniedDomains...)
@@ -334,6 +335,7 @@ func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
 	out.Filesystem.DenyWrite = appendNew(slices.Clone(s.Filesystem.DenyWrite), f.Filesystem.DenyWrite...)
 	out.Filesystem.DenyRead = appendNew(slices.Clone(s.Filesystem.DenyRead), f.Filesystem.DenyRead...)
 	out.Network.DeniedDomains = appendNew(slices.Clone(s.Network.DeniedDomains), f.Network.DeniedDomains...)
+	out.hides(s, f)
 	if f.Credentials.Preset == presetStandard {
 		out.Credentials.Preset = presetStandard
 	}

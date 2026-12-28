@@ -44,6 +44,7 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 	if policy.Workspace, err = filepath.Abs(policy.Workspace); err != nil {
 		return nil, errs.Errorf("sandbox: %w", err)
 	}
+	policy.HiddenEnv = st.HiddenVars()
 	c := sandbox.Confinement{
 		Mode: st.Mode, Backend: st.Backend, ProtectGit: st.ProtectGit,
 		Network:   policy.Network,
@@ -66,7 +67,7 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 	}{
 		{st.Filesystem.AllowWrite, &c.AllowWrite},
 		{st.Filesystem.DenyWrite, &c.DenyWrite},
-		{st.Filesystem.DenyRead, &c.DenyRead},
+		{st.HiddenPaths(), &c.DenyRead},
 		{st.Filesystem.AllowRead, &c.AllowRead},
 	} {
 		for _, p := range l.from {

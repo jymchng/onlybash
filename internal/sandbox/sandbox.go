@@ -90,5 +90,6 @@ type Policy struct {
 	// otherwise they get AllowedEnv only. The docker executor never does.
 	Inherit   bool
 	SecretEnv []string // variables that hold a secret, whatever their name
+	HiddenEnv []string // variables that no command gets, whoever names them
 	Config    core.SandboxConfig
 }

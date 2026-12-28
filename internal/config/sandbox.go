@@ -57,6 +57,9 @@ type SandboxFilesystem struct {
 type SandboxCredentials struct {
 	// Preset is standard (default: sandbox.Logins are hidden) or none.
 	Preset string `json:"preset,omitempty"`
+	// Files and EnvVars are hidden besides: see sandbox_credentials.go.
+	Files   []HiddenFile `json:"files,omitempty"`
+	EnvVars []HiddenVar  `json:"envVars,omitempty"`
 }
 
 const (
@@ -127,6 +130,7 @@ func (s *SandboxSettings) check() []error {
 	if s.Credentials.Preset != "" {
 		oneOf("credentials.preset", s.Credentials.Preset, presetStandard, presetNone)
 	}
+	found = append(found, s.Credentials.check()...)
 	for key, list := range map[string][]string{"allowedDomains": s.Network.AllowedDomains, "deniedDomains": s.Network.DeniedDomains} {
 		for _, e := range list {
 			if _, _, _, ok := hostEntry(e); !ok {
@@ -183,6 +187,7 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 	}
 	out.Filesystem.DenyWrite = appendNew(append([]string{}, s.Filesystem.DenyWrite...), m.Filesystem.DenyWrite...)
 	out.Filesystem.DenyRead = appendNew(append([]string{}, s.Filesystem.DenyRead...), m.Filesystem.DenyRead...)
+	out.hides(s, m)
 	out.opens(s, m)
 	out.Network.AllowedDomains = appendNew(slices.Clone(s.Network.AllowedDomains), m.Network.AllowedDomains...)
 	out.Network.DeniedDomains = appendNew(slices.Clone(s.Network.DeniedDomains), m.Network.DeniedDomains...)
@@ -193,7 +198,7 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 // although it is hidden. Where over hides something itself, only it opens.
 func (s *SandboxSettings) opens(a, over *SandboxSettings) {
 	s.Filesystem.AllowRead = over.Filesystem.AllowRead
-	if len(over.Filesystem.DenyRead) == 0 {
+	if len(over.HiddenPaths()) == 0 {
 		s.Filesystem.AllowRead = appendNew(slices.Clone(a.Filesystem.AllowRead), over.Filesystem.AllowRead...)
 	}
 	s.Credentials.Preset = a.Credentials.Preset

@@ -101,10 +101,7 @@ func (s *SandboxSettings) fit() (not []string) {
 	for i, list := range []*[]string{&f.AllowWrite, &f.DenyWrite, &f.DenyRead, &f.AllowRead} {
 		var keep []string
 		for _, p := range *list {
-			p = strings.TrimSuffix(p, "/**")
-			if strings.HasPrefix(p, "//") {
-				p = p[1:]
-			}
+			p = fitPath(p)
 			if p != "~" && !strings.HasPrefix(p, "~/") && !filepath.IsAbs(p) || strings.ContainsAny(p, "*?[") || i == 0 && filepath.Clean(p) == "/" {
 				not = append(not, "sandbox.filesystem "+p)
 			} else {
@@ -122,7 +119,7 @@ func (s *SandboxSettings) fit() (not []string) {
 			return !ok
 		})
 	}
-	return not
+	return append(not, s.Credentials.fit()...)
 }
 
 // Limits says, for each settings file that counts, which restrictions in it
@@ -160,7 +157,11 @@ func Limits(files bool, sources []string) (out []string) {
 			advice := limitAdvice[k]
 			switch {
 			case strings.HasPrefix(k, "sandbox.credentials."):
-				advice = "Name files in sandbox.filesystem.denyRead; variables that hold a secret are taken out by themselves"
+				if strings.HasSuffix(k, ": mask") {
+					out = append(out, strings.TrimSuffix(k, ": mask")+" in "+path+" is hidden, not masked: OnlyBash has no proxy that puts the real value into requests")
+					continue
+				}
+				advice = "An entry has a path that is absolute or starts with ~/, or the name of a variable, and the mode deny"
 			case strings.HasPrefix(k, "sandbox."):
 				advice = "Hosts go in sandbox.network.allowedDomains, as example.com or *.example.com; paths are absolute or start with ~/"
 			case strings.HasSuffix(k, "axEffortLevel"):

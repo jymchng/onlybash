@@ -350,6 +350,12 @@ settings:
   sandbox.allowUnsandboxed
   sandbox.autoAllow
   sandbox.backend
+  sandbox.credentials.envVars[]
+  sandbox.credentials.envVars[]..mode
+  sandbox.credentials.envVars[]..name
+  sandbox.credentials.files[]
+  sandbox.credentials.files[]..mode
+  sandbox.credentials.files[]..path
   sandbox.credentials.preset
   sandbox.failIfUnavailable
   sandbox.filesystem.allowRead[]

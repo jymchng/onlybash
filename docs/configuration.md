@@ -2370,7 +2370,11 @@ executor writes and reaches (PRD-060). It is off by default.
     "allowRead": ["~/.aws"],          // opens a login that is hidden by default
     "ask": ["~/Notes"]                // closed until you allow it
   },
-  "credentials": {"preset": "standard"}, // standard: hide the usual logins | none
+  "credentials": {
+    "preset": "standard",             // standard: hide the usual logins | none
+    "files": [{"path": "~/.pgpass", "mode": "deny"}],
+    "envVars": [{"name": "GITHUB_TOKEN", "mode": "deny"}]
+  },
   "network": {                        // hosts, while sandboxNetwork is not set
     "allowedDomains": ["github.com", "*.npmjs.org"],
     "deniedDomains": []
@@ -2414,10 +2418,16 @@ executor writes and reaches (PRD-060). It is off by default.
   mode, bypass included. Docker, MCP servers and commands you type yourself are not affected.
 * Claude Code's `sandbox` object, which has no `mode`, counts when it says
   `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`,
-  `denyRead` and `allowRead`, `credentials.preset`, `network.allowedDomains` and
+  `denyRead` and `allowRead`, `credentials.preset`, `files` and `envVars`, `network.allowedDomains` and
   `network.deniedDomains` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
   and `autoAllowBashIfSandboxed` are `allowUnsandboxed` and `autoAllow` (off unless
-  set). What it has besides, such as `network.strictAllowlist` and `credentials.files`, is named at the start.
+  set). What it has besides, such as `network.strictAllowlist`, is named at the start.
+* **`credentials.files`** hides a file or a folder like `denyRead`, and `allowRead` opens it again.
+  **`credentials.envVars`** takes a variable out of what sandboxed commands get, also one that
+  is kept otherwise, such as `GITHUB_TOKEN`, or that the settings' `env` sets. The entries of all
+  the files that count are added up. OnlyBash has no proxy that puts a real value into requests, so
+  an entry with `"mode": "mask"` is hidden like one with `deny`; in Claude Code's object the start says so.
+  Commands that you let run outside the sandbox can read the files.
 * `failIfUnavailable` says what happens where there is no sandbox. `true`: OnlyBash
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
   Code: commands run without one, and the start says so. With `mode` and without the
