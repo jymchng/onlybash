@@ -1,0 +1,40 @@
+     [38;5;42m   1 + new c[39m
+     [38;5;245m   2   x[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mDone.
+
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: sed -i s/old/new/ d.go e.go f.go g.go [49m
+
+[38;5;205m● [39mBash[38;5;245m(sed -i s/old/new/ d.go e.go f.go g.go)[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output)[39m
+     [38;5;245mChanged d.go (+1 -1)[39m
+     [38;5;203m   1 - old d[39m
+     [38;5;42m   1 + new d[39m
+     [38;5;245m   2   x[39m
+     [38;5;245mChanged e.go (+1 -1)[39m
+     [38;5;203m   1 - old e[39m
+     [38;5;42m   1 + new e[39m
+     [38;5;245m   2   x[39m
+     [38;5;245mChanged f.go (+1 -1)
+[39m     [38;5;203m   1 - old f[39m
+     [38;5;42m   1 + new f[39m
+     [38;5;245m   2   x[39m
+     [38;5;245mChanged g.go (+1 -1)[39m
+     [38;5;203m   1 - old g[39m
+     [38;5;42m   1 + new g[39m
+     [38;5;245m   2   x[39m
+[38;5;245mThought for 1s, ran 1 shell command[39m
+
+[38;5;205m● [39mDone.
+
+[38;5;245m✻ Noodled for 1s · 240 tokens[39m
+
+[38;5;245m✻ Conversation compacted · 100 → 92 tokens · the next turn starts from the summary[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

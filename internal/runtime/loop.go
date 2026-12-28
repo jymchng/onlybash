@@ -213,6 +213,9 @@ type runState struct {
 	// compactRetryAt is the context size at which automatic compaction is
 	// tried again after it failed (PRD-057).
 	compactRetryAt int
+	// compactedAt is the turn before which the conversation was summarised
+	// last, and refills how often in a row it was full again right after.
+	compactedAt, refills int
 	// fellBack counts the fallback models taken; notice says it before the
 	// next reply.
 	fellBack int
@@ -630,7 +633,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if st.autoCompactDue() {
 			// A failed compaction is reported and the turn goes ahead: the
 			// provider may still accept the request.
-			_ = e.compactRun(modelCtx, st, CompactAuto, "")
+			if err := e.compactRun(modelCtx, st, CompactAuto, ""); errors.Is(err, errRefilled) {
+				e.failRun(st, err, "failed")
+				return finalize(err)
+			}
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
 			}
