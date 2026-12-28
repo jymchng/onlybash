@@ -47,7 +47,8 @@ func TestChangesOfACommand(t *testing.T) {
 				t.Fatalf("%d looks, %d hooks: %s", looks, len(h.reqs), result)
 			}
 			diff := ""
-			if d, ok := h.reqs[0].Response["bashEditDiff"]; ok {
+			response, _ := h.reqs[0].Response.(map[string]any)
+			if d, ok := response["bashEditDiff"]; ok {
 				b, _ := json.Marshal(d)
 				diff = string(b)
 			}
