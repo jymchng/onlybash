@@ -1029,6 +1029,10 @@ along: `@shot.png`, `@paper.pdf`, `@analysis.ipynb`.
 | PDF, more pages | a picture of each page the agent asks for: `pages` is `"3"` or `"1-5"`, at most 20 in a call. `@` only says how many pages there are |
 | `.ipynb` | the cells with their outputs and pictures. If that is too much for one call, the agent asks for some of them: `offset` and `limit` count cells |
 
+* A damaged PNG file, such as one that was not downloaded to its end, is not
+  sent: the provider would refuse the conversation with it. When a provider
+  refuses a picture all the same, the pictures of the newest message that has
+  some are taken out and the turn goes on.
 * `pdftoppm` draws the pages. It is part of poppler: `apt-get install
   poppler-utils`, `brew install poppler`, or on Windows a build whose folder is in
   `PATH`. It runs as the agent's commands do, in the [sandbox](configuration.md#command-sandbox)
@@ -1530,7 +1534,7 @@ others are described [at the top](#starting-a-conversation).
 | `/export [--all] [file]` | Save the conversation to a file, or without a name choose the clipboard or a file. See [Exporting a conversation](#exporting-a-conversation). |
 | `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. With a prompt that is given to it first: to the turn that runs, else as the next one. |
 | `/stop` | Stop this session's work, take it off the background list and leave; its conversation is kept (`onlybash --resume <id>`). In a session opened from the agents hub it returns to the hub. `/exit` leaves without stopping. |
-| `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
+| `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. One without a name shows what was asked last. Conversations of `-p` that ended are among them: a message goes on with them. |
 | `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |
 | `/tasks` (`/bashes`) | The Background dialog's list: this session's background work, reminders, goal and copies. See [`/tasks`](#tasks). |
 | `/stats` | The Settings sheet on Stats: on which days you were active, and what this session's tool calls were. See [Your activity](#your-activity). |
