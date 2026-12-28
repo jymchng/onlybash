@@ -140,13 +140,14 @@ func TestTerminalScroll(t *testing.T) {
 	p.say("count to 80")
 	p.wait("This is line 80.", ready)
 	p.waitGone("This is line 40.")
+	p.waitStill() // a line that comes later would move what the keys reach
 	p.keys("PageUp", "PageUp")
-	p.wait("This is line 40.", "ctrl+end to follow") // after "more lines below", or "1 new message" when the turn ended just now
+	p.wait("This is line 40.", "more lines below")
 	p.waitGone("This is line 80.")
 	p.wholeWords()
 	p.keys("PageDown", "PageDown")
 	p.wait("This is line 80.")
-	p.waitGone("ctrl+end to follow")
+	p.waitGone("more lines below")
 }
 
 // Two terminals in one conversation: the second shows what was said in the
