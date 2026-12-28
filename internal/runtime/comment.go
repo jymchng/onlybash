@@ -37,6 +37,7 @@ func askPermission(ctx context.Context, ask AskFunc, q core.Question) (answer, c
 	yes, no := &q.Options[0], &q.Options[len(q.Options)-1]
 	yes.Comment, no.Comment = true, true
 	answers, err := ask(ctx, []core.Question{q})
+	decidedBy(ctx, answeredBy(q, answers[q.Question], err))
 	if err != nil {
 		return "", "", err
 	}

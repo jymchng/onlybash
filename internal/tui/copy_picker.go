@@ -157,7 +157,7 @@ func (m *model) copyTab(width, room int) []string {
 		if i == v.sel {
 			mark, name = st.cyan.Render("❯")+" ", st.cyan.Render(name)
 		}
-		out = append(out, ansi.Truncate(mark+name+"  "+st.dim.Render(termtext.Printable(about)), width, "…"))
+		out = append(out, st.hit(hitEnter, i, i == v.sel)+ansi.Truncate(mark+name+"  "+st.dim.Render(termtext.Printable(about)), width, "…"))
 	}
 	return out
 }

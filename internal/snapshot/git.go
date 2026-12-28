@@ -181,7 +181,7 @@ type project struct {
 	objects  string // the project's object store ("" without git)
 	format   string // its object format
 	head     string // tree of HEAD ("" with no commit)
-	excludes []byte // the person's core.excludesFile, then info/exclude
+	excludes []byte // madeByTools, the person's core.excludesFile, then info/exclude
 }
 
 // maxExcludes bounds the ignore files read from outside the project.
@@ -218,7 +218,7 @@ func (m *Manager) lookUp(ctx context.Context, dir string) (*project, error) {
 		var ge *gitError
 		if errors.As(err, &ge) && strings.Contains(ge.stderr, "not a git repository") {
 			p.Key = storeKey(p.Root)
-			p.excludes = m.personExcludes(ctx, real)
+			p.excludes = m.ignoreRules(ctx, real)
 			return p, nil
 		}
 		// A repository git refuses to read (its owner is someone else, say)
@@ -244,7 +244,7 @@ func (m *Manager) lookUp(ctx context.Context, dir string) (*project, error) {
 	p.objects = abs(lines[2])
 	p.format = lines[4]
 	p.Key = storeKey(p.Root)
-	p.excludes = m.personExcludes(ctx, real)
+	p.excludes = m.ignoreRules(ctx, real)
 	if info := readLimited(abs(lines[3])); len(info) > 0 {
 		if len(p.excludes) > 0 {
 			p.excludes = append(p.excludes, '\n')
@@ -257,6 +257,13 @@ func (m *Manager) lookUp(ctx context.Context, dir string) (*project, error) {
 		return nil, err
 	}
 	return p, nil
+}
+
+// ignoreRules are the rules that count besides .gitignore: ours for what
+// tools make, then the person's own. Git goes by the last that matches, so
+// the person's, and every .gitignore, can take one of ours back.
+func (m *Manager) ignoreRules(ctx context.Context, dir string) []byte {
+	return append([]byte(madeByTools), m.personExcludes(ctx, dir)...)
 }
 
 // personExcludes reads the person's own ignore file: core.excludesFile, or

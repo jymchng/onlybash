@@ -41,7 +41,13 @@ func TestSilentProviderLine(t *testing.T) {
 	}
 	// The end of a silence does not take away the wait that follows it.
 	m := newModel(plainOpts())
-	next, _ := m.handleEvent(waiting(true, false))
+	other := waiting(false, false)
+	other.Data["another_model"] = true
+	next, _ := m.handleEvent(other)
+	if got := next.retryLine(time.Now()); !strings.Contains(got, "will ask another model in 4m 40s") {
+		t.Errorf("with a fallback model: %q", got)
+	}
+	next, _ = m.handleEvent(waiting(true, false))
 	next, _ = next.handleEvent(&core.Event{Type: "model.retry", Data: map[string]any{"delay_ms": 8000.0, "attempt": 1.0, "max_attempts": 5.0}})
 	next, _ = next.handleEvent(&core.Event{Type: "model.waiting", Data: map[string]any{"over": true}})
 	if next.retry == nil {

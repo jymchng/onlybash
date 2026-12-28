@@ -1,0 +1,30 @@
+Resume conversation · all worktrees of this repository
+Search: ▏
+
+❯ look after the images of the shop · bg · just now · shop
+  add a cart to the shop · just now · shop · cart
+  Login button · just now · shop · main
+  make the menu fit on phones · just now · shop-phones
+
+↑/↓ select · enter resume · esc cancel · space preview
+ctrl+r rename · ctrl+a all projects · ctrl+w this worktree
+ctrl+b this branch · ctrl+e archive · ctrl+s show archived
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

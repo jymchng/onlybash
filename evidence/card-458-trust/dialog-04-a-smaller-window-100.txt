@@ -1,0 +1,18 @@
+
+  Do you trust this folder?
+
+  /data/workspace/wt/tmp-458/runC/proj
+
+  It is a git repository you have not trusted yet. OnlyBash works with its
+  files and runs git there, and a repository's own git configuration can start
+  programs.
+
+  Settings files that count after a yes:
+    .onlybash/settings.json   ⚠ can run commands: hooks
+    .onlybash/settings.local.json   ⚠ can run commands: apiKeyHelper, env
+  pgup/pgdn for all 12 lines
+
+    No, exit
+  ❯ Yes, I trust this folder
+
+  ↑/↓ to choose · enter to confirm · esc to leave

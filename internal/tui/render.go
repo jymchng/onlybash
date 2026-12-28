@@ -209,6 +209,7 @@ func (s style) Render(text ...string) string { return s.lipgloss().Render(text..
 
 // styles holds the colour palette from docs/tui.md.
 type styles struct {
+	clean  *styles // set in a copy that marks the rows a click can choose (clicks.go)
 	plain  bool
 	goal   style
 	accent style
@@ -221,7 +222,7 @@ type styles struct {
 	bold   style
 	// user is the background band behind the person's messages; userFg
 	// the ❯ glyph on it.
-	user, userFg style
+	user, userFg, userSent style
 	// find marks search matches in the transcript: the current match with
 	// the accent background, the others subtly.
 	find, findOther style
@@ -400,8 +401,15 @@ func versionLabel(v string) string {
 }
 
 // RenderUserTurn renders a submitted prompt.
-func RenderUserTurn(o *Options, text string) string {
+func RenderUserTurn(o *Options, text string) string { return renderUserTurn(o, text, false) }
+
+// renderUserTurn draws one that the model has not started on in gray.
+func renderUserTurn(o *Options, text string, gray bool) string {
 	st := stylesFor(o)
+	body, mark := st.user, st.userFg
+	if gray {
+		body, mark = st.userSent, st.userSent
+	}
 	if o.Plain {
 		return "❯ " + text + "\n\n"
 	}
@@ -423,9 +431,9 @@ func RenderUserTurn(o *Options, text string) string {
 	for i, l := range lines {
 		pad := strings.Repeat(" ", w-cells(i)+1)
 		if i == 0 {
-			b.WriteString(st.userFg.Render("❯ ") + st.user.Render(l+pad))
+			b.WriteString(mark.Render("❯ ") + body.Render(l+pad))
 		} else {
-			b.WriteString(st.user.Render(l + pad))
+			b.WriteString(body.Render(l + pad))
 		}
 		b.WriteString("\n")
 	}
@@ -761,7 +769,7 @@ func renderInputFrame(o *Options, lines []string, width int, fs footerState, tit
 	b.WriteString(rs.Render(titledRule(o, width, title)) + "\n")
 	for i, line := range lines {
 		if o.Plain {
-			line = stripANSI(line)
+			line = hitRE.FindString(line) + stripANSI(line)
 		}
 		if i > 0 {
 			// Continuation rows align under the prompt glyph in both modes.

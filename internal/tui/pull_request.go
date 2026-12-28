@@ -36,7 +36,7 @@ func (m *model) askPR() tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, "gh", "pr", "view", "--json", "number,url,state,isDraft,reviewDecision")
-		cmd.Dir, cmd.Env = dir, append(os.Environ(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "GIT_TERMINAL_PROMPT=0")
+		cmd.Dir, cmd.Env = dir, append(envvar.WithoutTelemetry(os.Environ()), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "GIT_TERMINAL_PROMPT=0")
 		sandbox.KillAll(cmd)
 		out, err := cmd.Output()
 		if err == nil {

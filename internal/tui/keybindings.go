@@ -81,7 +81,7 @@ var claudeActions = map[string]map[string]string{
 		"autocomplete:accept": "tab", "autocomplete:dismiss": "esc", "autocomplete:previous": "up", "autocomplete:next": "down",
 	},
 	"HistorySearch": {
-		"historySearch:next": "ctrl+r", "historySearch:accept": "enter", "historySearch:cancel": "ctrl+c", "historySearch:cycleScope": "tab",
+		"historySearch:next": "ctrl+r", "historySearch:accept": "enter", "historySearch:cancel": "ctrl+c", "historySearch:cycleScope": "ctrl+s",
 	},
 }
 
@@ -354,7 +354,7 @@ func (m *model) keyContexts() (names string, dialog, field bool) {
 		return "Confirmation Select Global", true, s.comment || s.tab < len(s.questions) && s.cursor[s.tab] == s.otherRow(s.tab)
 	case m.histSearch != nil:
 		return "HistorySearch Global", true, true
-	case m.menuOpen || m.mentionOpen:
+	case m.menuOpen || m.mentionOpen || m.shellAid.open():
 		return "Autocomplete Chat Global", false, false
 	case m.showHelp:
 		return "Help Chat Global", false, false

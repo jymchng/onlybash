@@ -36,9 +36,9 @@ func TestQueuedCommandAndMessage(t *testing.T) {
 	m.startTurn()
 	m.taskID, m.sessionID = "tsk_original", "ses_original"
 	m.history = append(m.history, "● earlier answer\n")
-	// /compact rewrites the conversation, so it waits for the turn; the prompt
+	// A shell line waits for the turn; the prompt
 	// after it is edited from the queue and posted to the running turn.
-	m.queued = []string{"/compact", "follow up"}
+	m.queued = []string{"!make", "follow up"}
 	next, _ := m.Update(keyMsg("up"))
 	m = next.(model)
 	if m.input.Value() != "follow up" || len(m.queued) != 1 {
@@ -49,7 +49,7 @@ func TestQueuedCommandAndMessage(t *testing.T) {
 	if cmd != nil {
 		m = run(t, m, cmd)
 	}
-	if len(m.posted) != 1 || m.posted[0].text != "follow up" || len(m.queued) != 1 || m.queued[0] != "/compact" {
+	if len(m.posted) != 1 || m.posted[0].text != "follow up" || len(m.queued) != 1 || m.queued[0] != "!make" {
 		t.Fatalf("posted %v queued %q", m.posted, m.queued)
 	}
 	select {

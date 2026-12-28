@@ -515,7 +515,13 @@ func (m *model) renderModelPicker(width, height int) string {
 		}
 		end := min(len(rows), start+maxRows)
 		if start > 0 {
-			pickerLine(&b, st.dim.Render(fmt.Sprintf("↑ %d more", start)))
+			pickerLine(&b, st.hit(hitMove, 0, false)+st.dim.Render(fmt.Sprintf("↑ %d more", start)))
+		}
+		at := -1 // of the rows that can be chosen
+		for _, r := range rows[:start] {
+			if r.model != "" {
+				at++
+			}
 		}
 		for _, r := range rows[start:end] {
 			if r.model == "" {
@@ -527,6 +533,8 @@ func (m *model) renderModelPicker(width, height int) string {
 				mark = st.green.Render(" ✔")
 			}
 			label := fitWidth(r.model, width-8)
+			at++
+			b.WriteString(st.hit(hitEnter, at, at == p.sel))
 			if r.provider == selRow.provider && r.model == selRow.model {
 				pickerLine(&b, st.accent.Render("❯ "+label)+mark)
 			} else if !r.provider.Configured {
@@ -536,7 +544,7 @@ func (m *model) renderModelPicker(width, height int) string {
 			}
 		}
 		if end < len(rows) {
-			pickerLine(&b, st.dim.Render(fmt.Sprintf("↓ %d more", len(rows)-end)))
+			pickerLine(&b, st.hit(hitMove, len(sel)-1, false)+st.dim.Render(fmt.Sprintf("↓ %d more", len(rows)-end)))
 		}
 		if len(rows) == 0 {
 			pickerLine(&b, st.dim.Render("No provider or model matches"))

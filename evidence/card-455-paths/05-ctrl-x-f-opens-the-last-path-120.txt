@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗       │ odd.txt                                      ✕
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║       │ ↑/↓ pgup/pgdn to scroll · esc to close
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║       │   1 a title \u001b]0;gone\u0007 and more
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║       │
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║       │
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝       │
+                                                                        │
+                ── THE BASH-POWERED WORKSPACE ──                        │
+                                                                        │
+OnlyBash v0.1.0-dev · standin-1                                         │
+/data/workspace/wt/tmp-455/tm120/proj                                   │
+                                                                        │
+❯ see `internal/shapes/area.go:42`, odd.txt and `none.go`               │
+                                                                        │
+Thought for 0s                                                          │
+                                                                        │
+● Hello from the stand-in. You said: see internal/shapes/area.go:42,    │
+  odd.txt and none.go                                                   │
+                                                                        │
+✻ Brewed for 0s · 120 tokens                                            │
+                                                                        │
+                                                                        │
+                                                                        │
+                                                                        │
+                                                                        │
+                                                                        │
+                                                                        │
+                                                                        │
+                                                                        │
+────────────────────────────────────────────────────────────────────────│
+❯ and                                                                   │
+────────────────────────────────────────────────────────────────────────│
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents                   │
+                                                                        │

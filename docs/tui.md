@@ -54,7 +54,10 @@ mind before you press Enter, a number chooses a row at once, and Esc ends a
 summary that is being made. From there, the prompt is back in the input. What it
 costs is in `/usage`. `/rewind <n> conversation` cuts the conversation back to
 before prompt n without the menu, putting it back in the input; files are left
-as they are. The todo list goes back with the conversation; one from before a summary is emptied. `/rewind <n> files` puts back
+as they are. The todo list goes back with the conversation; one from before a summary whose messages are gone is emptied.
+Prompts from before a summary (`/compact`, a full context or this menu) are in the list too: going back to one
+brings the messages before it back and drops the summary. A prompt that is summarized cannot be summarized again.
+`/rewind <n> files` puts back
 the files the turns since prompt n changed, and `/rewind <n> both` does both.
 Either opens a sheet in place of the prompt box that lists the files it would
 restore and delete; Enter applies, Esc leaves. Files that changed since (your
@@ -136,6 +139,30 @@ For the terminal's own selection hold `Shift` while you drag (iTerm2: `Option`,
 Terminal.app: `Fn`). The first copy says so. `ONLYBASH_DISABLE_MOUSE=1` leaves
 the mouse to the terminal for good; then the wheel does not scroll here, but `PgUp` and `PgDn`
 do. `ONLYBASH_DISABLE_MOUSE_CLICKS=1` takes only the wheel.
+
+### Click
+
+Every click has a key that does the same.
+
+| Click on | What it does | Key |
+| --- | --- | --- |
+| the prompt | puts the cursor there, also in a wrapped line or another line of the prompt | `←` `→` `↑` `↓` |
+| a row of the `/` or `@` menu | takes it | `↑` `↓` `Enter` |
+| an option of a question, a row of a list (`/model`, `/resume`, `/permissions`, …) | chooses it. A box is marked or cleared, `Next` goes on, and the row for your own text waits for it | `↑` `↓` `Enter` |
+| a setting in `/config` | the next value, or the list it is chosen from | `Enter` |
+| `↑ 3 more`, `↓ 3 more` in a list | goes to that end and chooses nothing | `↑` `↓` |
+| an underlined path in an answer | shows the file [beside the conversation](#a-file-beside-the-conversation) | `Ctrl+X` `F` |
+| a result that is cut (`… +7 lines`), its call, or what a `!` command wrote | opens it in place, and closes it again | [`Ctrl+O`](#transcript-view) shows everything |
+| `Ran 3 shell commands (ctrl+o to expand)`, a long error | opens it; a group closes with a click on its first row | `Ctrl+O` |
+
+The wheel over a list moves its cursor; elsewhere it scrolls the conversation.
+
+A click approves nothing by accident. A question that has just come up takes no click for
+0.7 seconds, like no key, and the second click of a double click chooses nothing. Nor does the
+click that only brings the window to the front, where the terminal says when that happens.
+Where it does not (tmux without `focus-events on`, for one), the first click on an option that
+lets something run (a command, a plan, a hook, a server, a plugin) only goes to it, and the next
+one chooses.
 
 ### A change that costs
 
@@ -323,6 +350,9 @@ theme's colours for them. Without a language, or with another one, nothing is gu
 scanner, not a parser: in rare places, such as a regular expression with a quote in it, a colour
 is wrong, but never a character. `/diff` colours code by the end of the file's name. To turn it off, set
 [`syntaxHighlightingDisabled`](#screen-settings).
+
+**A path is a link** when it names a file of the project: it is underlined, and a click shows the
+file [beside the conversation](#a-file-beside-the-conversation).
 
 **`owner/repo#123` is a link** to that issue or pull request, on the host of the
 folder's git remote `origin`:
@@ -517,6 +547,21 @@ to the model as the next turn in `<bash-input>` / `<bash-stdout>` /
 `<bash-stderr>` tags. `Esc` or `Ctrl+C` stops a running command. A line
 pasted as `!cmd` runs the same way.
 
+`Tab` completes what you typed from the earlier `!` lines of the project, newest
+first; `Tab` again shows an older one that begins the same way. When the last
+word has a slash (`./src/`, `~/`), a list shows the files and folders it can
+become: `↑`/`↓` choose, `Tab` takes one and goes on into a folder, `Esc` closes
+the list, and `Enter` runs the line as it stands. Names with spaces are escaped,
+or left as they are inside quotes; hidden files show once you type their dot.
+Use forward slashes on Windows too.
+
+With `respondToBashCommands: false` in the settings a command starts no answer.
+Its output is shown, and the model reads it with your next prompt, so you can
+run several commands and ask about them together. Until that prompt it is only
+in this window: `/clear`, switching to another conversation or leaving OnlyBash
+drops it. When more than 400 KB wait, the output of the oldest commands is left
+out, and the model is told so.
+
 **Assistant message.** A filled accent bullet `●` at column 0, message text
 wrapped to the terminal width with a two-space hanging indent. It grows as the
 model writes.
@@ -585,7 +630,20 @@ wants the question (auto mode would ask too), and in the question of a subagent,
 `Dangerous removal`, says why it is asked and offers only `Yes, this once` and
 `No`. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The agent can turn plan mode on by
-itself before a larger change; when it did so in auto mode, the first answer goes back there. The first ctrl+c on an idle prompt replaces it with
+itself before a larger change; when it did so in auto mode, the first answer goes back there.
+
+`Ctrl+G` at that question opens the plan in `$VISUAL` or `$EDITOR`. What you save
+takes the plan's place in the box, so you see it again before you answer, and that
+version is what you approve; the agent gets it with your answer, also when you ask
+for changes. Saving nothing new, or an empty file, leaves the plan as it was. A plan
+longer than the box pages with `PgUp`/`PgDn`. With `showClearContextOnPlanAccept: true`
+in the settings the first answer is `Yes, clear context (42% used) and auto-accept edits`:
+it approves the plan and carries it out in a new conversation that starts with nothing
+but the plan, in the permission mode the answer names. The conversation before is
+kept, as after `/clear`, and `/resume` goes back to it. It is not offered while a
+`/goal` or `/goal-max` is on, which belong to their conversation.
+
+The first ctrl+c on an idle prompt replaces it with
 `ctrl+c again to exit` for two seconds; a second ctrl+c in that time exits.
 As in Claude Code, if the idle prompt holds text, that first ctrl+c also
 clears it (pasted rows too), and `↑` brings the text back from history.
@@ -679,7 +737,27 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
 | `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
 | `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs. `ONLYBASH_SYNTAX_HIGHLIGHT=false` in the environment does so in `/diff` only |
+| `respondToBashCommands` | `false`: a `!` command starts no answer; the model reads its output with your next prompt, see [Shell mode](#elements) |
+| `showClearContextOnPlanAccept` | `true`: a first answer to a [plan](#elements) carries it out in a new conversation |
+| `viewMode` | the view a conversation starts in: `default`, `verbose` (the tool calls are unfolded) or `focus`, see [The focus view](#the-focus-view). It goes before `verbose` and the last `/focus`; `--verbose` goes before it, once |
+| `verbose` | `true`: tool calls are shown one by one with their output, as if unfolded; long output is still cut, `Ctrl+O` has all of it |
+| `autoScrollEnabled` | `false`: the view stays where it is while output arrives, also after you sent a prompt or scrolled to the end. The last row counts what is below, and `Ctrl+End` goes there. Permission prompts and questions still appear below |
+| `maxProseWidth` | a whole number from 40: the text of answers (paragraphs, headings, lists, quotes) wraps there in a wider window; tables and code use all of it. Other values are ignored |
 | `askUserQuestionTimeout` | `60s`, `5m` or `10m`: how long the model's questions wait, see [Questions that nobody answers](#questions-that-nobody-answers) |
+
+### The focus view
+
+`/focus` leaves only your last prompt, one line for the tool calls since, with the
+lines they added and removed, such as `● Edited 2 files, ran 1 shell command +12 -3`,
+and the answer. Errors, notes and what commands reply stay, too. `/focus` again shows
+everything, and `Ctrl+O` does at any time; nothing is lost. It works while a turn runs,
+and the next conversation starts as you left it, unless `viewMode` is set.
+
+Once a turn is over the lines are counted in the files themselves, so what shell commands
+change counts too. While it runs, and where there are no [file snapshots](configuration.md#file-snapshots),
+they come from what the agent passed to its edit and write tools: a file that is written anew
+then counts whole.
+Screen reader mode has no focus view, as it prints each line once.
 
 ### Titles
 
@@ -726,11 +804,12 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Ctrl+F` | Search the conversation: type to filter case-insensitively, `enter` jumps to the first match from the top of the screen, `n`/`N` (or `ctrl+n`/`ctrl+p`) walk the matches, `esc` closes and restores the view. See [Searching the transcript](#searching-the-transcript). |
 | `Ctrl+O` | Open and close the [transcript view](#transcript-view). |
 | `Ctrl+X A` | View the most recently spawned subagent. |
+| `Ctrl+X F` | Open the last file whose path is on the screen [beside the conversation](#a-file-beside-the-conversation); again, the one before it. |
 | `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs, and a list shared with subagents also between turns while something in it is left. |
 | `Alt+P` | Open the model picker (`/model`); your draft stays. |
 | `Alt+T` | Turn the model's thinking off or on for this session. **Thinking** in `/config` does the same. A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
 | `Shift+↑` / `Shift+↓`, or `Ctrl+X` then `=` / `-` | The next higher or lower effort level that the model takes, for this session. `/effort` keeps one for later sessions too. |
-| `Ctrl+G`, `Ctrl+X Ctrl+E` | Edit the prompt in `$VISUAL` or `$EDITOR`. |
+| `Ctrl+G`, `Ctrl+X Ctrl+E` | Edit the prompt in `$VISUAL` or `$EDITOR`; `Ctrl+G` at the question about a plan edits the plan. |
 | `Ctrl+_` | Take back the last edit of the prompt, a typed word at a time. |
 | `Ctrl+K`, `Ctrl+U`, `Ctrl+W`, `Alt+D`; `Ctrl+Y`, `Alt+Y` | Delete to the end or the start of the line, the text back to a space, the word ahead (letters and digits). `Ctrl+Y` puts the deleted text back at the cursor; `Alt+Y` right after it changes it for what was deleted before. |
 | `Esc Esc` | Within a second, with nothing running: clear the draft (`↑` brings it back; not with vim keys), or on an empty prompt open the list of `/rewind`. |
@@ -741,7 +820,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), their [resources](skills-and-mcp.md#resources-and-prompts) as `@server:uri`, and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. When nothing matches, `Enter` sends the prompt. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
-| `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model. |
+| `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model; `Tab` completes earlier lines and paths. |
 | `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
 | `?` | Toggle the shortcut guide below the composer. Typing closes it and keeps the text as your draft. |
 
@@ -1116,7 +1195,24 @@ address works as a search in the `/resume` list as well.
 
 ## Searching the transcript
 
-`ctrl+r` searches what you typed before, as in a shell: `(reverse-i-search)'query': match` above the prompt, newest match first, case ignored. Typing narrows, `ctrl+r` (or `↑`) steps to an older match, `enter` puts the match in the input without sending it, `esc` or `ctrl+g` restores your draft, `tab` switches between this project's history and every project's. `ctrl+g` (outside a search) opens the prompt in `$VISUAL`, else `$EDITOR`, else `vi`; the saved text replaces the input, and an editor that fails or a file left empty keeps it. Both keys can be remapped in `keybindings.json` as `history-search` and `external-editor`. The history file (`~/.onlybash/history.jsonl`) is read from its end, so start-up does not slow down as it grows, and is compacted once it passes `ONLYBASH_HISTORY_MAX_BYTES` (default 4 MiB) to the newest 1,000 entries of each project and 10,000 overall. With `cleanupPeriodDays` set, prompts older than that many days leave it too.
+### Searching your prompts
+
+`Ctrl+R` opens a list of what you typed before, newest first, above the prompt. Below the list is the start of the
+chosen prompt, with what you had pasted into it.
+
+| Key | What it does |
+| --- | --- |
+| typing | keeps the prompts that have every word you type, in any order and case, and marks the words; words of a pasted text count too |
+| `↑`, `↓` | move; `Ctrl+R` goes to the next older one, `PgUp` and `PgDn` go eight at a time |
+| `Enter`, `Tab` | put the chosen prompt into the input. It is not sent |
+| `Ctrl+S` | this project → all projects → this conversation |
+| `Esc` | closes the list; your draft is as it was |
+
+What you paste is kept in `~/.onlybash/history.jsonl` with the prompt, up to 256 KB for each, so a prompt that you
+recall here or with `↑` in another terminal is sent whole. Prompts from before this version have neither their pasted
+text nor their conversation: they are not found under "this conversation".
+
+`ctrl+g` (outside a search) opens the prompt in `$VISUAL`, else `$EDITOR`, else `vi`; the saved text replaces the input, and an editor that fails or a file left empty keeps it. `Ctrl+R` and `Ctrl+G` can be remapped in `keybindings.json` as `history-search` and `external-editor`. The history file (`~/.onlybash/history.jsonl`) is read from its end, so start-up does not slow down as it grows, and is compacted once it passes `ONLYBASH_HISTORY_MAX_BYTES` (default 4 MiB) to the newest 1,000 entries of each project and 10,000 overall; pasted texts that do not fit in half of that size go, the oldest first. With `cleanupPeriodDays` set, prompts older than that many days leave it too.
 
 Resuming a long conversation (`--resume`, `--continue`, `/resume`) draws its newest 200 entries straight away under a dim `… N earlier messages (scroll up to load)` row. Scrolling within a page of the top (PgUp, ↑, the wheel) loads the 200 before them, in place, keeping the lines in view where they are, until the row goes; `ctrl+f` loads all the rest in one request first, so it searches the whole conversation (PRD-049). A saved agent transcript is rendered once per width rather than on every redraw.
 
@@ -1401,6 +1497,26 @@ keeps the keys.
   A program that keeps a file's old date, such as `cp -p`, can put it there until the turn ends.
   `ctrl+x b` goes on to all uncommitted changes, then to those of the branch.
 
+### A file beside the conversation
+
+In a window of at least 110 columns a path in an answer is underlined when it names a file of the
+project, and a click shows that file at the right, where [`/diff`](#the-changes-diff) is else.
+`internal/tui/app.go:120`, `app.go:120-140` and `app.go#L120` open it at that line, which has a `❯`.
+
+| Key | What it does |
+| --- | --- |
+| `↑` `↓` `PgUp` `PgDn` `Home` `End` | scroll the file, until you type something else; a click on the file gives them back |
+| `Ctrl+↑` `Ctrl+↓`, `Alt+↑` `Alt+↓` | scroll it by a line at any time, as does the wheel over it |
+| `Esc`, a click on `✕` | close it. The changes of `/diff` come back when they were there |
+
+* A path counts from the folder of the conversation, else from the top of the repository. A file
+  outside the project, also behind a symbolic link, is no link; nor is a folder, a path of another machine
+  (`\\server\share`), or anything when the daemon runs on another machine.
+* It is read when you click, up to 2 MB, and shown by OnlyBash itself: no other program is started, and
+  the terminal gets no address to open. Control and invisible characters are written out, `\u001b`.
+* Not in [plain or screen reader mode](#screen-reader-mode), nor when clicks are turned off. In a block
+  of code nothing is a link.
+
 ### Starting a new conversation
 
 `/clear` (also `/reset` and `/new`) starts a new conversation, as in Claude
@@ -1471,7 +1587,7 @@ Measured in tmux with Claude Code 2.1.346:
   prints the same as `↻ <reason> · retrying in 8s · attempt 3/10` on stderr.
 * A provider that sends nothing for 20 s (`model.waiting`) is said in the same
   place: `⎿  Waiting for the provider · will retry in 4m 40s · check your network`.
-  After the last try it says `will give up in`. For a provider on this computer the
+  After the last try it says `will give up in`, with a fallback model `will ask another model in`. For a provider on this computer the
   end is `the model may still be loading`. In a narrow window the end has a row of
   its own. It goes when a part of the answer comes; a keep-alive signal starts the
   time anew and leaves it there. The time is `API_TIMEOUT_MS` (5 minutes), or
@@ -1546,7 +1662,32 @@ Options that the conversation keeps itself (`--model`, `--provider`, `--agent`, 
 
 ### Reopening a conversation
 
-Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or starts the search. Typing finds a conversation by its title, ID or newest prompt at once, and then by any prompt or answer in it: matches from the messages are added below as the server reads them, newest conversation first, each with the line that matched. Typing again starts over, Esc stops a running search and otherwise closes the picker. The phrase must be in one line; tool output is not searched, nor what a compaction replaced by its summary. The picker shows conversations started in this folder and says so. The client restores the server transcript and sends the next turn to the same agent and session. The daemon keeps its list of conversations across restarts. A shared `onlybash server` does so only with PostgreSQL.
+Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or starts the search. Typing finds a conversation by its title, ID or newest prompt at once, and then by any prompt or answer in it: matches from the messages are added below as the server reads them, newest conversation first, each with the line that matched. Typing again starts over. Esc stops a running search, then ends the typing (what was found stays), then closes the picker. The phrase must be in one line; tool output is not searched, nor what a compaction replaced by its summary. The picker shows conversations started in this folder and says so; see [the keys of the picker](#the-keys-of-the-picker) for the others. The client restores the server transcript and sends the next turn to the same agent and session. The daemon keeps its list of conversations across restarts. A shared `onlybash server` does so only with PostgreSQL.
+
+#### The keys of the picker
+
+The same picker opens with `/resume`. A row has the title, `bg` for a conversation of the background, the age, the git
+branch, the size of the conversation and its ID. A narrow window leaves out the last ones first, never the title.
+
+| Key | What it does |
+| --- | --- |
+| `↑`, `↓`, or `k`, `j` | move |
+| `Enter` | open the conversation |
+| `Space` | show the end of the conversation (its last 60 messages); `↑`/`↓` scroll, `Space` goes back, `Enter` opens it. While you type a search, `Ctrl+V` does this |
+| `Ctrl+R` | give it another name |
+| `/`, or any other letter | search. A pull request's address finds the conversations that worked on it |
+| `Ctrl+A` | the conversations of all projects, or of this folder again |
+| `Ctrl+W` | those of all worktrees of this repository; only where there is more than one |
+| `Ctrl+B` | only those of the branch you are on, or all again |
+| `Ctrl+E`, `Ctrl+S` | archive, show the archived ones (below) |
+
+Which folder a conversation opens in:
+
+- In another worktree of the same repository: there, in this terminal. If you have not trusted that folder, you are asked.
+- In another project: it is not opened. The command for it (`cd … && onlybash --resume …`) is on your clipboard and on the screen.
+- Its folder is gone: here.
+
+The branch is the one at the end of the last turn. Conversations from before this version have none until their next turn.
 
 **Archiving.** In the picker, `Ctrl+E` archives the highlighted conversation and `Ctrl+S` shows or hides the archived ones, marked `archived`; `Ctrl+E` on one of those brings it back. An archived conversation is not listed, `/resume <n>` does not count it and `--continue` skips it, until you bring it back or send it a message. Nothing is deleted: its ID and its exact title still open it, and work that goes on in it goes on. [`cleanupPeriodDays`](configuration.md) deletes it for its age like any other.
 
@@ -1599,7 +1740,7 @@ A background agent's permission prompt opens in place of the prompt box, titled 
 
 Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+x a to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 
-Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/stats`, `/context`, `/list-agents`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/skill-doctor`, `/plugin`, `/tasks`, `/doctor`, `/import`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, `/stop`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
+Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/stats`, `/context`, `/list-agents`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/skill-doctor`, `/plugin`, `/tasks`, `/doctor`, `/import`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, `/stop`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up from the first row of the prompt takes back all queued messages and commands, one on each line, ahead of what you had typed; Enter queues the text again as one entry, and each of them is in the input history. A message that the running turn has read already stays in the conversation, and nothing of the queue goes out until the daemon has said which ones those are. `!` lines come back only when nothing else waits and the prompt is empty (it then switches to shell mode); otherwise they stay queued and run after the turn. Messages you sent, queued or not, are gray until the model starts on them. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
 
 `Ctrl+X Enter` queues what is typed for the end of the turn: a message then does not go into the running turn at its next step, and a command such as `/status` waits too. It does not mind an open menu. With no turn running it sends.
 

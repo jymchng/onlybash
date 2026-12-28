@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/telemetry"
 )
 
 // modelCatalogTTL bounds how long a provider's live model list is reused.
@@ -481,7 +482,8 @@ func (s *Server) pricesOf(ctx context.Context, provider string) func(string) mod
 func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, modelID, sessionID string) (complete runtime.CompleteFunc, cost func() *float64) {
 	price := s.pricingFor(ctx, provider, modelID)
 	var usd float64
-	spent := s.spentBy(s.latestTask(ctx, sessionID), nil, sessionID)
+	last := s.latestTask(ctx, sessionID)
+	spent, counted := s.spentBy(last, nil, sessionID), s.outside(sessionID, last)
 	complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
 		sentAt := time.Now()
 		resp, err := p.Complete(ctx, req)
@@ -489,6 +491,9 @@ func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, mod
 			c := model.UsageCost(resp.Usage, price.At(sentAt))
 			usd += c
 			spent(modelID, sentAt, resp.Usage, c, price.HasPrice())
+			counted.Reply(telemetry.Reply{Model: modelID, Usage: resp.Usage, USD: c, Query: telemetry.MadeFor(ctx), Took: time.Since(sentAt)})
+		} else if ctx.Err() == nil {
+			counted.RequestFailed(modelID, "", telemetry.MadeFor(ctx), err, time.Since(sentAt))
 		}
 		return resp, err
 	}

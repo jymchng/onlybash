@@ -756,7 +756,7 @@ func (e *Executor) tellTurnEnded(ctx context.Context, to, fallback, taskID strin
 	var b calls.Builder
 	fmt.Fprintf(&b, "Session %q (%s) finished its turn: %s.\n", name, session.ID, outcome)
 	if text = strings.TrimSpace(text); text != "" {
-		b.WriteString(capText(text, noticeAnswerMax))
+		b.WriteString(runtime.ScanReport(capText(text, noticeAnswerMax)))
 		b.WriteString("\n")
 	}
 	// Information, not a request: a notice that asks for a reply makes the
