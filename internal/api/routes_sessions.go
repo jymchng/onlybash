@@ -578,34 +578,48 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := filepath.Join(dir, "transcript.json")
+	if s.sendTranscript(w, r, path) {
+		return
+	}
+	// Damaged, as by a power cut: opening it mends what can be mended.
+	if _, err := s.deps.Unsaved.Open(path); err != nil {
+		respondError(w, r, err)
+		return
+	}
+	if !s.sendTranscript(w, r, path) {
+		respondError(w, r, errBadRequest("transcript is not valid JSON"))
+	}
+}
+
+// sendTranscript answers with the transcript at path, or reports false, with no
+// answer, when it is not valid JSON.
+func (s *Server) sendTranscript(w http.ResponseWriter, r *http.Request, path string) bool {
 	q := r.URL.Query()
 	if b, ok := s.deps.Unsaved.Get(path); ok { // the file is behind
 		if q.Has("tail") || q.Has("offset") || q.Has("limit") {
-			s.transcriptWindow(w, r, bytes.NewReader(b), q)
-			return
+			return s.transcriptWindow(w, r, bytes.NewReader(b), q)
 		}
 		calls.SetHeader(w.Header(), "Content-Type", "application/json")
 		_, _ = w.Write(b)
-		return
+		return true
 	}
 	f, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			respondError(w, r, errNotFound("transcript"))
-			return
+			return true
 		}
 		respondError(w, r, err)
-		return
+		return true
 	}
 	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil {
 		respondError(w, r, err)
-		return
+		return true
 	}
 	if q.Has("tail") || q.Has("offset") || q.Has("limit") {
-		s.transcriptWindow(w, r, f, q)
-		return
+		return s.transcriptWindow(w, r, f, q)
 	}
 	// The file is already the document (PRD-049): check it and send its
 	// bytes, with an ETag so an unchanged transcript costs a 304.
@@ -613,24 +627,24 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 	if match := r.Header.Get("If-None-Match"); match != "" && match == etag {
 		calls.SetHeader(w.Header(), "ETag", etag)
 		w.WriteHeader(http.StatusNotModified)
-		return
+		return true
 	}
 	// One buffer of the right size: growing one would hold several copies.
 	var buf bytes.Buffer
 	buf.Grow(int(fi.Size()) + bytes.MinRead)
 	if _, err := buf.ReadFrom(f); err != nil {
 		respondError(w, r, err)
-		return
+		return true
 	}
 	data := buf.Bytes()
 	if !json.Valid(data) || bytes.TrimSpace(data)[0] != '{' {
-		respondError(w, r, errBadRequest("transcript is not valid JSON"))
-		return
+		return false
 	}
 	calls.SetHeader(w.Header(), "Content-Type", "application/json")
 	calls.SetHeader(w.Header(), "ETag", etag)
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)
+	return true
 }
 
 // TranscriptWindow is GET …/transcript?tail=N or ?offset=O&limit=L: some of
@@ -643,8 +657,9 @@ type TranscriptWindow struct {
 }
 
 // transcriptWindow streams the entries array, keeping only the requested
-// ones, so memory follows the window, not the file.
-func (s *Server) transcriptWindow(w http.ResponseWriter, r *http.Request, f io.Reader, q url.Values) {
+// ones, so memory follows the window, not the file. It reports false, with no answer,
+// when the file is not valid JSON.
+func (s *Server) transcriptWindow(w http.ResponseWriter, r *http.Request, f io.Reader, q url.Values) bool {
 	num := func(k string) (int, bool) {
 		v := q.Get(k)
 		if v == "" {
@@ -658,39 +673,37 @@ func (s *Server) transcriptWindow(w http.ResponseWriter, r *http.Request, f io.R
 	limit, ok3 := num("limit")
 	if !ok1 || !ok2 || !ok3 {
 		respondError(w, r, errBadRequest("tail, offset and limit must be non-negative integers"))
-		return
+		return true
 	}
 	out := TranscriptWindow{Entries: []json.RawMessage{}}
 	dec := json.NewDecoder(f)
-	bad := func() { respondError(w, r, errBadRequest("transcript is not valid JSON")) }
 	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
-		bad()
-		return
+		return false
 	}
 	for dec.More() {
 		t, err := dec.Token()
 		if err != nil {
-			bad()
-			return
+			return false
 		}
 		switch t {
 		case "version":
 			if err := dec.Decode(&out.Version); err != nil {
-				bad()
-				return
+				return false
 			}
 		case "entries":
-			if t, err := dec.Token(); err != nil || t != json.Delim('[') {
-				bad()
-				return
+			t, err := dec.Token()
+			if err == nil && t == nil {
+				continue // null: no entries
+			}
+			if err != nil || t != json.Delim('[') {
+				return false
 			}
 			var ring []json.RawMessage // the last tail entries, circular
 			next := 0
 			for i := 0; dec.More(); i++ {
 				var raw json.RawMessage
 				if err := dec.Decode(&raw); err != nil {
-					bad()
-					return
+					return false
 				}
 				switch {
 				case q.Has("tail"):
@@ -709,8 +722,7 @@ func (s *Server) transcriptWindow(w http.ResponseWriter, r *http.Request, f io.R
 				out.Total = i + 1
 			}
 			if _, err := dec.Token(); err != nil {
-				bad()
-				return
+				return false
 			}
 			if q.Has("tail") {
 				out.Entries = append(append(out.Entries, ring[next:]...), ring[:next]...)
@@ -721,12 +733,12 @@ func (s *Server) transcriptWindow(w http.ResponseWriter, r *http.Request, f io.R
 		default:
 			var skip json.RawMessage
 			if err := dec.Decode(&skip); err != nil {
-				bad()
-				return
+				return false
 			}
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
+	return true
 }
 
 func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {

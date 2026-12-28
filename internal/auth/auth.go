@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
-	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/memory"
 )
 
@@ -112,7 +111,7 @@ func (s *Store) read() (fileShape, error) {
 		_ = os.Chmod(s.path, 0o600)
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
-		return f, errs.Errorf("%s: %w", s.path, err)
+		return f, disk.Damaged(s.path, err, "Correct it, or delete it and give the keys again with `onlybash auth login`")
 	}
 	if f.Credentials == nil {
 		f.Credentials = map[string]Credential{}

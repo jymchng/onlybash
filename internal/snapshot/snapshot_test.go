@@ -3,6 +3,7 @@ package snapshot
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -467,6 +468,62 @@ func TestSlowFirstSnapshotIsTakenInTheBackground(t *testing.T) {
 	e.want("a", "a")
 }
 
+// Card #479: git names its lock file when it may not write; a person is told why.
+func TestAStoreThatCannotBeWrittenIsNamedPlainly(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs folders that refuse")
+	}
+	e := newEnv(t)
+	e.repo(map[string]string{"a": "a"})
+	e.turn("ses_a", "tsk_0", nil)
+	stores := filepath.Join(e.data, "snapshots")
+	mode := func(m os.FileMode) {
+		_ = filepath.WalkDir(stores, func(p string, d fs.DirEntry, _ error) error {
+			if d != nil && d.IsDir() {
+				_ = os.Chmod(p, m)
+			}
+			return nil
+		})
+	}
+	defer mode(0o700)
+	mode(0o500)
+	e.write("a", "b")
+	turn := e.m.Begin(context.Background(), "ses_a", "tsk_1", e.dir, true)
+	why := e.m.Problem(turn)
+	e.m.End(context.Background(), turn)
+	if why != "access was refused" {
+		t.Errorf("told %q", why)
+	}
+}
+
+// Card #479: a damaged list of snapshots costs the turns that cannot be read from
+// it, not those to come.
+func TestDamagedRecordsAreMended(t *testing.T) {
+	e := newEnv(t)
+	e.repo(map[string]string{"a": "0"})
+	for i := range 3 {
+		e.turn("ses_a", fmt.Sprint("tsk_", i), func() { e.write("a", fmt.Sprint(i+1)) })
+	}
+	path := e.m.recordsPath("ses_a")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b[:strings.Index(string(b), `"tsk_2"`)], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e.turn("ses_a", "tsk_3", func() { e.write("a", "4") })
+	f, err := e.m.load("ses_a")
+	if err != nil || len(f.Records) != 3 {
+		t.Fatalf("%+v %v", f, err)
+	}
+	e.restore(Request{Session: "ses_a", TaskID: "tsk_3"})
+	e.want("a", "3")
+	if _, err := os.Stat(path + ".bak"); err != nil {
+		t.Error(err)
+	}
+}
+
 // A snapshot that cannot be written (a full disk) leaves the turn alone, and
 // the person is told once.
 func TestFailedSnapshotIsReportedOnce(t *testing.T) {
@@ -485,7 +542,7 @@ func TestFailedSnapshotIsReportedOnce(t *testing.T) {
 			told = append(told, why)
 		}
 	}
-	if len(told) != 1 || !strings.Contains(told[0], "No space left on device") {
+	if len(told) != 1 || told[0] != "the disk is full" {
 		t.Fatalf("told %q", told)
 	}
 	if rec := e.record("ses_a", "tsk_2"); !strings.Contains(rec.Error, "No space left") {

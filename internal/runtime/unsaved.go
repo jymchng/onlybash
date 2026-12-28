@@ -17,18 +17,25 @@ type Unsaved struct {
 	// Report hears of every save that failed. It runs on the goroutine that
 	// saves, so it must not save itself.
 	Report func(error)
+	// Rebuild completes what could be read of a damaged transcript. Optional.
+	Rebuild func(path string, read []TranscriptEntry) []TranscriptEntry
 
 	mu    sync.Mutex
 	files map[string][]byte // path: what belongs there
 }
 
-// Open is NewTranscript and Load, of the unsaved state when there is one.
+// Open is NewTranscript and Load, of the unsaved state when there is one. A
+// damaged file is written again with what could be mended.
 //
 //go:noinline
 func (u *Unsaved) Open(path string) (*Transcript, error) {
 	t := NewTranscript(path)
 	t.unsaved = u
-	return t, t.Load()
+	err := t.Load()
+	if err == nil && t.mended {
+		err = t.Save()
+	}
+	return t, err
 }
 
 // Get is what could not be written to path yet.
