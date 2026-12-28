@@ -7,7 +7,8 @@ import (
 
 // Card #483: the transcript view names what the conversation does not have.
 func TestTranscriptNamesWhatWasLeftOut(t *testing.T) {
-	o := plainOpts()
+	opts := plainOpts()
+	o := &opts
 	for name, tc := range map[string]struct{ tool, content, want string }{
 		"a command": {"bash", `{"ok":true,"exit_code":0,"stdout":"one\ntwo\n","stdout_bytes_omitted":70000,"output_path":"/tmp/out.log"}`,
 			"[Not in the conversation: 70.0 KB of stdout, from the middle. The whole output was written to /tmp/out.log.]"},
