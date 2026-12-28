@@ -2417,10 +2417,13 @@ executor writes and reaches (PRD-060). It is off by default.
   `denyRead` and `allowRead`, `credentials.preset`, `network.allowedDomains` and
   `network.deniedDomains` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
   and `autoAllowBashIfSandboxed` are `allowUnsandboxed` and `autoAllow` (off unless
-  set). What it has besides, such as `network.strictAllowlist` and `credentials.files`, is named at the start.
+  set), and [`network.strictAllowlist` and `network.allowManagedDomainsOnly`](#only-listed-hosts)
+  count also in an object that is not enabled, once the sandbox is on. What it has
+  besides, such as `credentials.files`, is named at the start.
 * `failIfUnavailable` says what happens where there is no sandbox. `true`: OnlyBash
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
-  Code: commands run without one, and the start says so. With `mode` and without the
+  Code: commands run without one, and the start says so. Not so with
+  [`strictAllowlist`](#only-listed-hosts), which would then close nothing. With `mode` and without the
   key, commands are refused.
 * **`/sandbox`** turns it on for one project, from the next turn on: with
   auto-allow, or with the usual questions. The choice is kept in
@@ -2582,6 +2585,38 @@ that names the setting.
 * Not with `"backend": "landlock"`, where the network is on or off, nor for a command in
   a read-only sandbox in plan mode, which has none.
 
+### Only listed hosts
+
+Two keys of `sandbox.network` close every host that is not listed. Nobody is asked: no
+note offers the host, `/permissions` lists it with the reason, and what you allowed
+earlier in the conversation no longer counts.
+
+```json
+{
+  "sandbox": {
+    "mode": "workspace-write",
+    "network": { "strictAllowlist": true, "allowedDomains": ["github.com"] }
+  }
+}
+```
+
+* **`strictAllowlist`** counts in your own settings, the managed ones and `--settings`.
+  `true` in one of them stays, whatever the others say. The hosts are those in the
+  `allowedDomains` of your settings and the managed ones.
+* **`allowManagedDomainsOnly`** counts in the managed settings only. The hosts are then the
+  `allowedDomains` there and the `WebFetch(domain:…)` rules in their
+  `permissions.allow`; yours do not count. `deniedDomains` count from everywhere.
+* In a project's settings both do nothing, and the start names them.
+* They go before `sandboxNetwork: true` and an agent's `sandbox.network`. With `"backend":
+  "landlock"`, where hosts cannot be told apart, commands have no network at all.
+* Where there is no sandbox no command runs, also when `"enabled": true` is in one file and the
+  key in another. Only a written `"failIfUnavailable": false` lets commands run there, with every host open.
+* A change of these settings counts from the next turn on; the turn that runs keeps what it began with.
+* They are about commands in the sandbox. `WebFetch` follows its own permission rules. A
+  command that [leaves the sandbox](#leaving-the-sandbox) reaches every host: an administrator who wants
+  no way out sets `allowUnsandboxed: false`, `failIfUnavailable: true` and a `mode` too.
+  Docker, MCP servers, hooks and commands you type yourself are not covered.
+
 ### Leaving the sandbox
 
 While the sandbox is on, the agent can ask to run one command outside it, with
@@ -2643,6 +2678,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `disableBundledSkills` | the same: none of the [skills that come with OnlyBash](skills-and-mcp.md#bundled-code-review-and-security-review) |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
 | `sandbox.network.allowedDomains`, `deniedDomains` | the same, from your settings and the managed ones ([Allowed hosts](#allowed-hosts)) |
+| `sandbox.network.strictAllowlist`, `allowManagedDomainsOnly` | the same ([Only listed hosts](#only-listed-hosts)) |
 | `sandbox.filesystem.allowRead`, `sandbox.credentials.preset` | the same, from your settings and the managed ones ([Hidden logins](#hidden-logins)) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
