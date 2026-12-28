@@ -151,6 +151,7 @@ Every click has a key that does the same.
 | an option of a question, a row of a list (`/model`, `/resume`, `/permissions`, …) | chooses it. A box is marked or cleared, `Next` goes on, and the row for your own text waits for it | `↑` `↓` `Enter` |
 | a setting in `/config` | the next value, or the list it is chosen from | `Enter` |
 | `↑ 3 more`, `↓ 3 more` in a list | goes to that end and chooses nothing | `↑` `↓` |
+| an underlined path in an answer | shows the file [beside the conversation](#a-file-beside-the-conversation) | `Ctrl+X` `F` |
 | a result that is cut (`… +7 lines`), its call, or what a `!` command wrote | opens it in place, and closes it again | [`Ctrl+O`](#transcript-view) shows everything |
 | `Ran 3 shell commands (ctrl+o to expand)`, a long error | opens it; a group closes with a click on its first row | `Ctrl+O` |
 
@@ -349,6 +350,9 @@ theme's colours for them. Without a language, or with another one, nothing is gu
 scanner, not a parser: in rare places, such as a regular expression with a quote in it, a colour
 is wrong, but never a character. `/diff` colours code by the end of the file's name. To turn it off, set
 [`syntaxHighlightingDisabled`](#screen-settings).
+
+**A path is a link** when it names a file of the project: it is underlined, and a click shows the
+file [beside the conversation](#a-file-beside-the-conversation).
 
 **`owner/repo#123` is a link** to that issue or pull request, on the host of the
 folder's git remote `origin`:
@@ -797,6 +801,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Ctrl+F` | Search the conversation: type to filter case-insensitively, `enter` jumps to the first match from the top of the screen, `n`/`N` (or `ctrl+n`/`ctrl+p`) walk the matches, `esc` closes and restores the view. See [Searching the transcript](#searching-the-transcript). |
 | `Ctrl+O` | Open and close the [transcript view](#transcript-view). |
 | `Ctrl+X A` | View the most recently spawned subagent. |
+| `Ctrl+X F` | Open the last file whose path is on the screen [beside the conversation](#a-file-beside-the-conversation); again, the one before it. |
 | `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs, and a list shared with subagents also between turns while something in it is left. |
 | `Alt+P` | Open the model picker (`/model`); your draft stays. |
 | `Alt+T` | Turn the model's thinking off or on for this session. **Thinking** in `/config` does the same. A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
@@ -1488,6 +1493,26 @@ keeps the keys.
   line: files that no finished turn changed and that were last written before the conversation began.
   A program that keeps a file's old date, such as `cp -p`, can put it there until the turn ends.
   `ctrl+x b` goes on to all uncommitted changes, then to those of the branch.
+
+### A file beside the conversation
+
+In a window of at least 110 columns a path in an answer is underlined when it names a file of the
+project, and a click shows that file at the right, where [`/diff`](#the-changes-diff) is else.
+`internal/tui/app.go:120`, `app.go:120-140` and `app.go#L120` open it at that line, which has a `❯`.
+
+| Key | What it does |
+| --- | --- |
+| `↑` `↓` `PgUp` `PgDn` `Home` `End` | scroll the file, until you type something else; a click on the file gives them back |
+| `Ctrl+↑` `Ctrl+↓`, `Alt+↑` `Alt+↓` | scroll it by a line at any time, as does the wheel over it |
+| `Esc`, a click on `✕` | close it. The changes of `/diff` come back when they were there |
+
+* A path counts from the folder of the conversation, else from the top of the repository. A file
+  outside the project, also behind a symbolic link, is no link; nor is a folder, a path of another machine
+  (`\\server\share`), or anything when the daemon runs on another machine.
+* It is read when you click, up to 2 MB, and shown by OnlyBash itself: no other program is started, and
+  the terminal gets no address to open. Control and invisible characters are written out, `\u001b`.
+* Not in [plain or screen reader mode](#screen-reader-mode), nor when clicks are turned off. In a block
+  of code nothing is a link.
 
 ### Starting a new conversation
 

@@ -51,6 +51,8 @@ func (m *model) promptKey(key string, chord bool) (tea.Cmd, bool) {
 			}
 			m.say("No subagent in this conversation yet")
 			return nil, true
+		case "f":
+			return m.nextPath(), true
 		}
 	}
 	switch key {

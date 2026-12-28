@@ -1423,6 +1423,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.setReminders(msg)
 		return m, nil
 
+	case fileReadMsg:
+		m.fileRead(msg)
+		return m, nil
 	case bgMsg:
 		return m, msg(m)
 
@@ -3053,7 +3056,7 @@ func (m model) View() string {
 		return m.renderTranscriptBar(m.contentWidth())
 	}
 	out, _ := m.layout()
-	out = m.linkPR(m.linkIssues(termtext.NoWrap(termtext.Filter(out))))
+	out = m.linkPR(m.linkPaths(m.linkIssues(termtext.NoWrap(termtext.Filter(out)))))
 	if m.overlay == nil && m.sideShown() {
 		return m.beside(out)
 	}

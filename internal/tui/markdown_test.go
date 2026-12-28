@@ -68,7 +68,7 @@ func TestMarkdownColours(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.ANSI256)
 	o := styledOpts()
 	got := layoutText(RenderAssistant(&o, "**a b** `c` *d*", flowWidth), 80)
-	if want := answerMark(&o) + "\x1b[1ma b\x1b[0m \x1b[38;5;37mc\x1b[0m \x1b[3md\x1b[0m\n"; got != want {
+	if want := answerMark(&o) + "\x1b[1ma b\x1b[0m \x1b[38;5;37m" + mdPathPen + "c\x1b[0m \x1b[3md\x1b[0m\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
@@ -172,7 +172,7 @@ func TestMarkdownFitsAndIsSafe(t *testing.T) {
 			if w := ansi.StringWidth(l); w > width {
 				t.Errorf("width %d: %d cells: %q", width, w, l)
 			}
-			for _, r := range strings.ReplaceAll(strings.ReplaceAll(l, mdRefPen, ""), "\x1b[0m", "") { // no colours: only a reference has a mark
+			for _, r := range strings.NewReplacer(mdRefPen, "", mdPathPen, "", "\x1b[0m", "").Replace(l) { // no colours: only references and paths have a mark
 				if r < ' ' || r >= 0x7f && r < 0xa0 {
 					t.Fatalf("width %d: %q in %q", width, r, l)
 				}

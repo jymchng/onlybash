@@ -107,6 +107,9 @@ func (m *model) clickText(at spot) tea.Cmd {
 	if at.line >= len(lines) {
 		return nil
 	}
+	if cmd, ok := m.clickPath(lines, at); ok {
+		return cmd
+	}
 	if id, ok := cutAt(lines, at.line); ok {
 		return m.toggleCut(id, at.line)
 	}
