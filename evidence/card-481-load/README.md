@@ -13,6 +13,8 @@ branch before the changes, "all" has #743, #752, #761 and #781 together, "-start
   "connection reset by peer"; before the change it did not end within the ten minutes that a job
   may take here. 1,000 did not end within them after the change; before, it was not tried.
 - `start-of-a-turn.txt`: 100 conversations, four pairs, #752 alone.
+- `api.txt`: requests to an otherwise idle daemon with 1,000 conversations of 100 events each
+  (`test/load`, times in ms).
 - `fair-*.txt`: 8 conversations alone, and beside one with 60 subagents that write all the time.
 - `day-before.txt`, `day-after.txt`: thousands of turns one after the other, 64 at once. "Written"
   is to files and connections. Before: ten parts of 1,000 turns, ended by the limit after 7,000.

@@ -367,6 +367,17 @@ at 450 MB and 2,300 files. Afterwards the control sockets of the newest conversa
 (780 to 950 files in all, which does not grow any more). When 1,000 conversations start in the same moment
 the wait is for the processor: their turns queue, nothing fails.
 
+The API of an otherwise idle daemon with 1,000 conversations of 100 events each, requests a second
+and p50 / p95 / p99 in ms (`test/load`, the same machine; an empty `net/http` server reached 3,100 /
+3,900 / 6,400 there):
+
+| Request | 1 client | 100 clients | 1,000 clients |
+| --- | --- | --- | --- |
+| one conversation | 1,003, 0 / 0 / 20 | 2,452, 7 / 195 / 208 | 2,495, 204 / 803 / 894 |
+| the list of conversations | 447, 0 / 1 / 88 | 641, 105 / 412 / 500 | 467, 2,380 / 3,080 / 3,100 |
+| the events of a turn | 293, 0 / 0 / 92 | 393, 211 / 608 / 701 | 302, 2,228 / 2,892 / 2,912 |
+| a mix, with new conversations and prompts | 498, 0 / 0 / 92 | 516, 204 / 384 / 928 | 795, 997 / 1,896 / 2,014 |
+
 One conversation with 60 subagents that write all the time does not hold up others: p95 of what
 is added to the turns of 8 other conversations was 0.86 s without and 0.40 s beside them (state file), 2.0 s and 1.6 s
 (PostgreSQL; 2.5 s and 7.3 s before card #481). CI runs both tests with generous limits
