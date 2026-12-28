@@ -2039,14 +2039,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		case msg.err != nil:
 			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
 		case msg.command == "/rewind": // no number: the list
-			text := rewindListText(msg.list)
-			if m.previous != "" {
-				text = "/resume " + m.previous + " (previous session) goes back to before /clear.\n" + text
-			}
-			if msg.filesNo != "" && len(msg.list) > 0 {
-				text += "\nFiles cannot be restored: " + msg.filesNo + "."
-			}
-			m.sessionReply(msg.command, text, false)
+			m.openRewindList(msg.list, msg.filesNo)
 		default:
 			if msg.fresh {
 				m.sessionID = ""

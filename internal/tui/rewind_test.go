@@ -117,14 +117,15 @@ func screen(m model) string { return stripANSI(strings.Join(m.history, "")) }
 
 func TestRewindListShowsChanges(t *testing.T) {
 	m, s := rewindModel(t)
-	m = do(t, m, m.rewindCommand(""))
-	if out := screen(m); !strings.Contains(strings.Join(strings.Fields(out), " "), "3 files +42 -17") || strings.Contains(out, "first ·") {
-		t.Fatalf("list:\n%s", out)
-	}
 	s.info["files_off"] = "git is not installed"
 	m = do(t, m, m.rewindCommand(""))
-	if out := screen(m); !strings.Contains(out, "Files cannot be restored: git is not installed.") {
-		t.Fatalf("reason missing:\n%s", out)
+	if out := stripANSI(m.View()); !strings.Contains(out, "· 3 files +42 -17") || !strings.Contains(out, "first · no code changes") || !strings.Contains(out, "Files cannot be restored: git is not installed") || strings.Contains(screen(m), "rewind") {
+		t.Fatalf("list:\n%s", out)
+	}
+	s.old = true // a server that does not know
+	m = do(t, m, m.rewindCommand(""))
+	if out := stripANSI(m.View()); strings.Count(out, "code changes unknown") != 2 {
+		t.Fatalf("old server:\n%s", out)
 	}
 }
 
@@ -316,5 +317,86 @@ func TestRewindMenu(t *testing.T) {
 	u := do(t, m, m.rewindCommand("undo"))
 	if last := s.posts[len(s.posts)-1]; !last.Undo || last.Scope != "summary" || u.input.Value() != "draft" || !strings.Contains(screen(u), "are back") {
 		t.Errorf("%+v %q\n%s", last, u.input.Value(), screen(u))
+	}
+}
+
+// Card #451: /rewind and Esc Esc open a list to choose from.
+func TestRewindListIsAMenu(t *testing.T) {
+	m, s := rewindModel(t)
+	s.info["prompts"].([]map[string]any)[0]["can_restore_files"] = false
+	m.previous = "ses_before"
+	m = do(t, m, m.rewindCommand(""))
+	if m.rewindPanel == nil {
+		t.Fatalf("no list:\n%s", screen(m))
+	}
+	said := len(m.history)
+	view := func() string { return stripANSI(m.renderRewindSheet(60)) }
+	out := view()
+	at := -1
+	for _, want := range []string{"  /resume ses_before (previous session)", "  first · code changes unknown", "❯ second word", "… · 3 files +42 -17", "esc to leave"} {
+		i := strings.Index(out, want)
+		if i <= at {
+			t.Errorf("%q is not there, or not in its place:\n%s", want, out)
+		}
+		at = max(i, at)
+	}
+	// Enter opens today's menu, Esc goes back a step at a time.
+	m = pressKey(t, m, tea.KeyEnter)
+	if m.rewindPanel.menu == nil || m.rewindPanel.n != 2 {
+		t.Fatalf("no menu for prompt 2:\n%s", view())
+	}
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("3")}) // Restore files: the preview
+	if m = do(t, next.(model), cmd); m.rewindPanel == nil || m.rewindPanel.plan == nil {
+		t.Fatalf("no preview:\n%s", screen(m))
+	}
+	if m = pressKey(t, m, tea.KeyEsc); m.rewindPanel == nil || m.rewindPanel.menu == nil {
+		t.Fatal("esc in the preview does not go back to the menu")
+	}
+	if m = pressKey(t, m, tea.KeyEsc); m.rewindPanel == nil || !strings.Contains(view(), "❯ second word") {
+		t.Fatal("esc in the menu does not go back to the list")
+	}
+	m = pressKey(t, m, tea.KeyUp)
+	if one := pressKey(t, m, tea.KeyEnter); one.rewindPanel.menu == nil || one.rewindPanel.n != 1 {
+		t.Error("the row before is not prompt 1")
+	}
+	// What is typed goes on in the prompt.
+	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
+	if typed := do(t, next.(model), cmd); typed.rewindPanel != nil || typed.input.Value() != "n" {
+		t.Errorf("typed %q, open %v", typed.input.Value(), typed.rewindPanel != nil)
+	}
+	if m = pressKey(t, m, tea.KeyEsc); m.rewindPanel != nil || len(m.history) != said || s.puts+len(s.summaries) != 0 {
+		t.Errorf("esc left something:\n%s", screen(m))
+	}
+
+	// Right after /clear there is that row alone.
+	m.sessionID = ""
+	m = do(t, m, m.rewindCommand(""))
+	if out := view(); !strings.Contains(out, "❯ /resume ses_before (previous session)") || len(m.history) != said {
+		t.Errorf("after /clear:\n%s", out)
+	}
+	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if next.(model).rewindPanel != nil || cmd == nil {
+		t.Error("enter does not resume it")
+	}
+}
+
+func TestRewindListScrolls(t *testing.T) {
+	m, s := rewindModel(t)
+	s.old, s.entries = true, nil
+	for i := range 30 {
+		s.entries = append(s.entries, map[string]any{"role": "user", "content": fmt.Sprintf("prompt %02d", i+1)})
+	}
+	m.width, m.height = 60, 20
+	m = do(t, m, m.rewindCommand(""))
+	if m.rewindPanel == nil {
+		t.Fatal("no list")
+	}
+	view := func() string { return stripANSI(m.renderRewindSheet(60)) }
+	if out := view(); !strings.Contains(out, "❯ prompt 30") || !strings.Contains(out, "↑ 24 more") || strings.Contains(out, "prompt 24") {
+		t.Errorf("newest:\n%s", out)
+	}
+	m = pressKey(t, m, tea.KeyHome)
+	if out := view(); !strings.Contains(out, "❯ prompt 01") || !strings.Contains(out, "↓ 24 more") {
+		t.Errorf("home:\n%s", out)
 	}
 }
