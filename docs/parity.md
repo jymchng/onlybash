@@ -488,7 +488,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `AGENTS.md` | partly | loaded besides `CLAUDE.md` (run); Claude Code reads it only when there is no `CLAUDE.md`, unless you choose both |
 | `@path` imports | same | [Importing files](configuration.md#importing-files) |
 | `.claude/rules` | same | run |
-| rules with `paths`, `CLAUDE.md` in folders below | same | they load with the first command that names a file they are for ([Scoped instructions](configuration.md#scoped-instructions), `internal/runtime/scoped_test.go`) |
+| rules with `paths`, also of folders above, `CLAUDE.md` in folders below | same | they load with the first command that names a file they are for; those above after your yes to files from outside ([Scoped instructions](configuration.md#scoped-instructions), `internal/runtime/scoped_test.go`) |
 | an organisation's `CLAUDE.md` | same | beside the managed settings ([Project memory](configuration.md#project-memory)) |
 | auto memory | partly | index and files as there, but read and saved with the tool `auto_memory`; one file has at most 25 KB; the worktree of a pull request has notes of its own; `autoMemoryDirectory` is the parent of the projects' folders ([Learned notes](configuration.md#learned-notes), `internal/config/memory_move_test.go`) |
 

@@ -75,6 +75,13 @@ func (m *model) openMemory() {
 	if indexErr != nil && p.problem == "" {
 		p.problem, p.unread = m.errText(indexErr, ""), true
 	}
+	for _, l := range runtime.RulesAbove(context.Background(), dir, index) {
+		p.about[len(p.files)] = "with the files it is for"
+		if problem := l.Problem(); problem != "" {
+			p.about[len(p.files)] = problem
+		}
+		p.files = append(p.files, l.File)
+	}
 	p.indexed, p.shown = index.Entries, index.Shown(memory.MaxIndexBytes)
 	for _, e := range p.indexed {
 		p.files = append(p.files, e.File)
