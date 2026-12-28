@@ -1,0 +1,36 @@
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ say hello
+
+Thought for 0s
+
+● Hello from the stand-in. You said: say hello
+
+✻ Pondered for 0s · 120 tokens
+
+❯ run: seq 40 > b.txt; echo two >> a.txt
+
+● Bash(seq 40 > b.txt; echo two >> a.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":203,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed
+  _out":false}
+
+✻ Noodled for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind to prompt 1
+  “run: echo one > a.txt”
+
+  ❯ 1. Restore files and conversation
+    2. Restore conversation
+    3. Restore files
+    4. Summarize from here · add context (optional)
+    5. Never mind
+
+  ↑/↓ or a number · enter to apply · esc to go back
+
