@@ -67,6 +67,7 @@ type Options struct {
 	Announcements                 []string // companyAnnouncements
 	Betas                         string   // --betas: beta features for the model requests
 	AppendSubagentPrompt          string   // --append-subagent-system-prompt
+	ExcludeDynamicSections        bool     // --exclude-dynamic-system-prompt-sections
 	Setup                         string   // --init, --maintenance: the trigger of the Setup hooks
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	Settings                      string   // --settings, as config.TaskFlag writes it

@@ -14,10 +14,11 @@ const disallowedFromKey = "disallowed_tools_from"
 // the deny rules of --disallowedTools, the tool list of --tools, --bare, and
 // which settings files, MCP servers and skills a run may use. What a run was
 // granted (allowed_tools, add_dirs, …) is not among them. --betas and
-// --append-subagent-system-prompt go the same way.
+// --append-subagent-system-prompt go the same way, and so does
+// --exclude-dynamic-system-prompt-sections.
 var restrictionKeys = []string{"disallowed_tools", disallowedFromKey, "tools", "bare", "disable_skills",
 	"setting_sources", flagKey, "mcp_config", "strict_mcp_config", runtime.AgentToolsKey, agentDefinitionKey, agentsKey, RequireHooksKey, NoSpendingKey,
-	safeModeKey, betasKey, promptsKey, runtime.SubagentPromptKey, sandboxDirsKey}
+	safeModeKey, betasKey, promptsKey, runtime.SubagentPromptKey, runtime.MovedSectionsKey, sandboxDirsKey}
 
 // flagKey is task metadata: the --settings layer of the conversation, as
 // config.TaskFlag writes it. A subagent has it like the settings files.

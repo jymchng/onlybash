@@ -140,7 +140,8 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--agents` | partly | fields without effect in [agent files](agents.md#fields) have none here; also checked with `--resume` |
 | `--append-system-prompt-file`, `--system-prompt-file` | same | `prompt_files.go` |
 | `--append-subagent-system-prompt`, `…-file` | same | `internal/server/run_flags_test.go` |
-| `--system-prompt-snapshot`, `--exclude-dynamic-system-prompt-sections` | missing | |
+| `--exclude-dynamic-system-prompt-sections` | same | the instruction files move too (`internal/runtime/moved_sections.go`) |
+| `--system-prompt-snapshot` | missing | |
 | `--allowedTools`, `--disallowedTools` | same | a rule that can match nothing is named (`TestCLIDeadRules`) |
 | `--allow-dangerously-skip-permissions`, `--dangerously-skip-permissions`, `--permission-mode` | same | an unknown mode is refused (run) |
 | `--autocompact` | partly | the managed settings go before it; `auto` is 400,000 tokens, or the model's window if that is smaller; less than 100,000 is accepted |
