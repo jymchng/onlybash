@@ -69,7 +69,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.out == nil {
-		out, err := s.sendOnce(r.Context(), session, "web_"+deviceOf(r).ID+"_"+in.ID, in.Text)
+		out, err := s.sendOnce(r.Context(), session, deviceOf(r).ID, in.ID, in.Text)
 		if err != nil {
 			return err
 		}
@@ -79,7 +79,9 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (s *Server) sendOnce(ctx context.Context, session, id, text string) (*sent, error) {
+// sendOnce gives the running turn the browser's own id, by which the page knows
+// its message again in the event "user.message".
+func (s *Server) sendOnce(ctx context.Context, session, device, id, text string) (*sent, error) {
 	sess, err := s.api.GetSession(ctx, session)
 	if err != nil {
 		return nil, err
@@ -103,7 +105,7 @@ func (s *Server) sendOnce(ctx context.Context, session, id, text string) (*sent,
 	}
 	agent, exec, meta, _ := server.BrowserTurn(tasks)
 	exec.PermissionMode = mode // the one that was looked at, whatever it becomes meanwhile
-	ref, err := s.api.SubmitTask(ctx, agent, client.TaskSubmit{Input: text, SessionID: session, Execution: &exec, Metadata: meta}, id)
+	ref, err := s.api.SubmitTask(ctx, agent, client.TaskSubmit{Input: text, SessionID: session, Execution: &exec, Metadata: meta}, "web_"+device+"_"+id)
 	if err != nil {
 		return nil, err
 	}

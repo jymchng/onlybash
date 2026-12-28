@@ -105,17 +105,30 @@ await step('a question', async () => {
   await page.sees('The tool said');
   await until('the terminal to go on', () => screen().includes('Blue'));
 });
+await step('an MCP server asks', async () => {
+  await type(0, 'open the door');
+  const yes = async () => { await sleep(700); await page.press('Yes'); await page.sees('Let it run?'); await page.press('Yes'); };
+  await page.sees('Do you want to proceed?'); await yes();
+  await page.sees('Which door?'); await sleep(700);
+  await shot('mcp-question');
+  await page.getByText('front', { exact: true }).first().click();
+  await page.press('Send the answer');
+  await sleep(500); await shot('mcp-second-tap');
+  if (await page.locator('.ask').count()) await page.press(/Send|Yes/);
+  await until('the answer in the terminal', () => /front/.test(screen()) && !screen().includes('Which door?'));
+});
 await step('a message from the page is a turn in the terminal', async () => {
   await page.say('hello from the page');
   await shows('You said: hello from the page');
   await page.sees('You said: hello from the page');
+  assert.equal(await page.locator('.you', { hasText: 'hello from the page' }).count(), 1);
 });
 await step('a message to a turn that runs', async () => {
   await type(0, 'slow 16');
   await page.sees('word3');
   await page.say('and this');
-  await page.sees('You said: and this', 20000);
-  assert.equal(await page.getByText('and this', { exact: true }).count(), 1);
+  await page.sees('otherwise answer it once', 20000); // OnlyBash says so to the model, which repeats it
+  assert.equal(await page.locator('.you', { hasText: 'and this' }).count(), 1);
 });
 await step('stop', async () => {
   await type(0, 'slow 200');
@@ -135,7 +148,8 @@ await step('two pages and a terminal: one answer', async () => {
   await sleep(700);
   await Promise.all([page.press('Yes'), other.press('Yes')]);
   await Promise.all([page.sees('Let it run?'), other.sees('Let it run?')]);
-  await Promise.all([page.press('Yes'), other.press('Yes')]);
+  const tap = (p) => p.getByRole('button', { name: 'Yes' }).first().click({ timeout: 1500 }).catch(() => {}); // the other one can be faster
+  await Promise.all([tap(page), tap(other)]);
   await until('the turn to end', () => screen().includes('The tool said'));
   await Promise.all([page, other].map((p) => p.locator('.ask').waitFor({ state: 'detached' })));
   await shot('other-page', other);
@@ -165,9 +179,7 @@ await step('hostile text is text', async () => {
 });
 await step('a line of one megabyte', async () => {
   await type(0, `run: head -c 1000000 /dev/zero | tr '\\0' 'x'`);
-  await page.sees('Do you want to proceed?'); await sleep(700);
-  await page.press('Yes'); await page.sees('Let it run?'); await page.press('Yes');
-  await page.sees('The tool said', 20000);
+  await page.sees('output cap', 20000);
   const begun = Date.now();
   await page.locator('details > summary').last().click();
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));

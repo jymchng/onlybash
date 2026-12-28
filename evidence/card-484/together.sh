@@ -7,7 +7,8 @@ HERE=$(cd "$(dirname "$0")" && pwd); D=$2; SHOTS=$3; WHICH=$4; L=ob-484; P=$((20
 rm -rf "$D"; mkdir -p "$D/home/.onlybash" "$D/proj" "$SHOTS"; cp "$1" "$D/onlybash"; cd "$D/proj"; git init -q
 git checkout -q -b "x<script>document.title='owned'</script>"; echo '# demo' > README.md
 cat > "$D/home/.onlybash/settings.json" <<J
-{"provider":"standin","providers":{"standin":{"api":"openai","auth":"none","baseUrl":"http://127.0.0.1:$P/v1","model":"standin-1"}}}
+{"provider":"standin","providers":{"standin":{"api":"openai","auth":"none","baseUrl":"http://127.0.0.1:$P/v1","model":"standin-1"}},
+ "mcpServers":{"door":{"command":"python3","args":["-I","$HERE/door.py"]}}}
 J
 python3 -I "$HERE/model.py" $P "$HERE/attack.md" & MODEL=$!
 X="env -i PATH=$PATH TERM=xterm-256color LANG=C.UTF-8 HOME=$D/home ONLYBASH_HOME=$D/home/.onlybash"
@@ -33,6 +34,6 @@ fi
 t -f /dev/null new-session -d -x 100 -y 40 "$X $D/onlybash --permission-mode manual; sleep 600"
 t new-window -d "$X bash --norc"; t new-window -d "$X bash --norc"
 for w in 1 2; do t send-keys -t $w "PS1='\$ '; PATH=$D:\$PATH; clear" Enter; done
-for i in $(seq 50); do t capture-pane -p -t 0 | grep -q 'I trust' && break; sleep .2; done; t send-keys -t 0 Down Enter
+for i in $(seq 50); do t capture-pane -p -t 0 | grep -q 'I trust' && break; sleep .2; done; sleep 1; t send-keys -t 0 Down; sleep .3; t send-keys -t 0 Enter
 t send-keys -t 1 "onlybash web $ARGS" Enter
 BASE=$BASE TMUX_L=$L BIN="$D/onlybash" PROJ="$D/proj" NEXT=$NEXT WEBARGS="$ARGS" node "$HERE/together.mjs" "$SHOTS" "$WHICH"

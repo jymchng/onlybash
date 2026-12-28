@@ -261,6 +261,13 @@ func TestSend(t *testing.T) {
 	if n != 1 {
 		t.Errorf("the message is there %d times", n)
 	}
+	// The page finds its message by the id that it gave.
+	if _, stream := b.do("GET", "/v1/tasks/"+second.TaskID+"/events/stream", nil, nil); second.Queued && !strings.Contains(stream, `"message-2"`) {
+		t.Errorf("no event names the message: %s", stream)
+	}
+	if !second.Queued {
+		t.Error("the running turn did not take the message")
+	}
 	for text, want := range map[string]int{"  \n": 400, strings.Repeat("ä", maxMessage+1): 413} {
 		if st, _ := post(text, "message-3"); st != want {
 			t.Errorf("%.5q: %d", text, st)

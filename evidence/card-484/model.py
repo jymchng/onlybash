@@ -13,6 +13,7 @@ class H(http.server.BaseHTTPRequestHandler):
         t=re.sub(r'<system-reminder>.*?</system-reminder>','',c,flags=re.S).strip(); parts=[]; call=None
         if last['role']=='user' and 'run: ' in t: call=('bash',{"command":t.split('run: ',1)[1].split('\n')[0]})
         elif last['role']=='user' and 'ask:' in t: call=('ask_user_question',QUESTION)
+        elif last['role']=='user' and 'door' in t: call=('mcp__door__open',{})
         elif last['role']=='tool': parts=['The tool said: ',t[:120]]
         elif t.startswith('slow '): parts=['word%d '%i for i in range(int(t.split()[1]))]
         elif 'attack' in t: parts=[ATTACK]
