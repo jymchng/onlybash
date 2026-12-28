@@ -273,7 +273,7 @@ func switchDaemon(m daemon.Manager, st daemon.Status, to string, stdout, stderr 
 		c := client.New(st.Lock.URL, client.WithToken(key))
 		info, err := c.RuntimeInfo(ctx)
 		if err == nil && info.RunningTasks+info.BackgroundShells > 0 {
-			if info.BackgroundShells == 0 { // else a later start switches; see upgradeDaemon
+			if info.BackgroundShells == 0 && !inAgentsCommand() { // else a later start switches; see upgradeDaemon
 				_ = c.Handover(ctx)
 			}
 			fmt.Fprintf(stdout, "The daemon stays on %s while %d %s and %d %s run, and switches to %s afterwards. `onlybash restart` switches now and stops them.\n",

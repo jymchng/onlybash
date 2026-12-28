@@ -1072,11 +1072,13 @@ talk to **one daemon per user**, as Claude Code's do:
   `onlybash` does it) and prints `⚠ the daemon runs A (this is B) with …
   running; it will switch when idle`. `daemonAutoUpgrade: "prompt"` only
   prints the notice; `"off"` does neither. `onlybash restart`, or
-  `/restart-daemon` in the TUI, switches at once.
+  `/restart-daemon` in the TUI, switches at once. An `onlybash` that a turn runs
+  (a command of the agent, a hook) never switches the daemon: it uses the one that runs.
 - While a handover drains and no background shell runs, the daemon refuses new
   tasks and goal-max runs with `503 daemon_handover`; daemon clients wait, reconnect (starting the
   newer daemon once the old one has exited) and retry, so a prompt typed
-  meanwhile is sent to the new daemon. While a background shell runs it goes on
+  meanwhile is sent to the new daemon. An `onlybash` that a turn runs does not wait, since
+  the daemon waits for that turn: it ends with an error that says so. While a background shell runs it goes on
   taking prompts. `ONLYBASH_HANDOVER_MAX_WAIT`
   (default `30m`, `0` for none) bounds the drain: past it, a daemon running
   only background shells exits anyway, and one with running tasks stops
