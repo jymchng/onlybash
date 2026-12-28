@@ -81,7 +81,7 @@ var claudeActions = map[string]map[string]string{
 		"autocomplete:accept": "tab", "autocomplete:dismiss": "esc", "autocomplete:previous": "up", "autocomplete:next": "down",
 	},
 	"HistorySearch": {
-		"historySearch:next": "ctrl+r", "historySearch:accept": "enter", "historySearch:cancel": "ctrl+c", "historySearch:cycleScope": "tab",
+		"historySearch:next": "ctrl+r", "historySearch:accept": "enter", "historySearch:cancel": "ctrl+c", "historySearch:cycleScope": "ctrl+s",
 	},
 }
 
