@@ -326,6 +326,7 @@ onlybash trust --revoke             # forget the answer
   "showTurnDuration": true,
   "timeFormat": "24-hour",
   "timeZone": "Europe/Dublin",
+  "showNotificationPreviews": true,   // false: a notification names the folder, nothing of the conversation
   "terminalProgressBarEnabled": true,
   "terminalTitleFromRename": true,
   "emojiCompletionEnabled": true,
@@ -2551,7 +2552,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `spinnerTipsOverride`, `footerLinksRegexes`, `externalEditorContext`, `idleCompaction` | the same ([Screen settings](tui.md#screen-settings)); `externalEditorContext` stands in `settings.json` here |
-| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
+| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `showNotificationPreviews`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
 | `verbose` | the same, except that long output is still cut ([Screen settings](tui.md#screen-settings)) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |

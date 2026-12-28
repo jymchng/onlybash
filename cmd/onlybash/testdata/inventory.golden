@@ -367,6 +367,7 @@ settings:
   sandboxNetwork
   server
   showClearContextOnPlanAccept
+  showNotificationPreviews
   showTurnDuration
   skillOverrides{}
   skillOverrides{}.

@@ -1106,8 +1106,11 @@ Enter instead.
 
 When you are in another window, your terminal tells you once that OnlyBash
 finished, stopped with an error, or needs an answer (a permission prompt, a
-question or a plan). The text names the project folder and nothing of the
-conversation. A goal or goal-max counts as finished when all of it is done or
+question or a plan). The text names the project folder and the conversation, and
+begins the answer or the question: `OnlyBash finished in web · Fix the login: All
+tests pass now.` Notifications may show on a locked screen:
+`"showNotificationPreviews": false`, or "Show previews in local notifications" off
+in `/config`, leaves only `OnlyBash finished in web`. A goal or goal-max counts as finished when all of it is done or
 paused, not after each turn.
 
 `preferredNotifChannel` in `settings.json` says how:
@@ -1126,7 +1129,40 @@ needs `set -g focus-events on`) counts as left after 30 seconds without a key.
 set. `terminal_bell` needs no setting there: tmux marks the window. GNU screen
 only knows the bell.
 
-A setting changed while the client runs counts from its next start.
+A change of `preferredNotifChannel` while the client runs counts from its next start.
+
+**Another terminal, a sound, a message elsewhere.** `Notification` hooks run
+[when OnlyBash waits for you](configuration.md#hooks), whatever the terminal and
+`preferredNotifChannel`. OnlyBash starts no program for a notification by itself. In
+`~/.onlybash/settings.json` (then `onlybash hooks approve --user`):
+
+```json
+{ "hooks": { "Notification": [ { "hooks": [
+  { "type": "command", "command": "jq -r .message | xargs -0 notify-send OnlyBash" },
+  { "type": "http", "url": "https://hooks.example.com/onlybash", "timeout": 10 }
+] } ] } }
+```
+
+| For | Hook |
+| --- | --- |
+| Linux desktop | the command above |
+| the Mac | `"command": "osascript -e 'display notification \"OnlyBash waits for you\" with title \"OnlyBash\"'"` |
+| a server of yours | `"type": "http"`, as above: it gets the hook's JSON as a POST, with `session_id`, `cwd`, `notification_type` and `message` |
+| Slack, or another service with JSON of its own | `"command": "jq '{text: .message}' \| curl -sS -m 10 -H 'Content-Type: application/json' -d @- https://hooks.example.com/…"` |
+
+A `matcher` chooses the kind, such as `idle_prompt` (60 seconds after the work ended)
+or `permission_prompt`. What fails there stops nothing;
+the daemon's log (`onlybash logs`) says why. A project's hooks run
+only after you approved them, so a repository cannot send your notifications to a
+server of its own.
+
+**Terminals with a status display.** A terminal that knows the
+[Program Status Protocol](https://control-codes.page/proposals/osc-7501/) (OSC 7501)
+is told whether the session works, waits for a permission or an answer, is done,
+failed or is idle, and nothing of the conversation. The title then has no sign.
+OnlyBash asks the terminal at the start; there is nothing to turn on. In tmux it is
+tmux that would have to know it. `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` turns it off with
+the title.
 
 ## Accessibility
 

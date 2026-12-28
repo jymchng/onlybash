@@ -224,6 +224,8 @@ type Settings struct {
 	TimeFormat                 string `json:"timeFormat,omitempty"`
 	TimeZone                   string `json:"timeZone,omitempty"`
 	TerminalProgressBarEnabled *bool  `json:"terminalProgressBarEnabled,omitempty"`
+	// ShowNotificationPreviews false: a notification names the folder only.
+	ShowNotificationPreviews *bool `json:"showNotificationPreviews,omitempty"`
 	// TerminalTitleFromRename shows a name that the person gave in the title.
 	TerminalTitleFromRename *bool `json:"terminalTitleFromRename,omitempty"`
 	EmojiCompletionEnabled  *bool `json:"emojiCompletionEnabled,omitempty"`
@@ -1029,7 +1031,7 @@ func (s *Settings) merge(o *Settings) {
 		{&s.RespondToBashCommands, &o.RespondToBashCommands},
 		{&s.ShowClearContextOnPlanAccept, &o.ShowClearContextOnPlanAccept},
 		{&s.Verbose, &o.Verbose}, {&s.AutoScrollEnabled, &o.AutoScrollEnabled},
-		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
+		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.ShowNotificationPreviews, &o.ShowNotificationPreviews}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
 		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit},
 		{&s.Ultracode, &o.Ultracode}, {&s.WorkflowKeywordTriggerEnabled, &o.WorkflowKeywordTriggerEnabled},

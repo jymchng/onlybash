@@ -234,6 +234,7 @@ func (s *Settings) narrowed() *Settings {
 		IdleCompaction: off(s.IdleCompaction), // it is a request
 		// A "!" command that is answered costs a turn.
 		RespondToBashCommands:      off(s.RespondToBashCommands),
+		ShowNotificationPreviews:   off(s.ShowNotificationPreviews),
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		DisableWorkflows:           on(s.DisableWorkflows),
 		// What a repository may not do is spend more (PRD-081).

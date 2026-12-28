@@ -115,6 +115,7 @@ func (m *model) configRows() ([]configRow, error) {
 	rows.add("editorMode", "Editor mode", m.editorMode(), "", []string{"normal", "vim"}, true)
 	rows.onOff("externalEditorContext", "Show last response in external editor", s.ExternalEditorContext, false, true)
 	rows.add("preferredNotifChannel", "Local notifications", shownOr(s.PreferredNotifChannel, "auto"), "", config.NotifChannels, true)
+	rows.onOff("showNotificationPreviews", "Show previews in local notifications", s.ShowNotificationPreviews, true, true)
 	rows.onOff("terminalProgressBarEnabled", "Terminal progress bar", s.TerminalProgressBarEnabled, true, true)
 	rows.onOff("showTurnDuration", "Show turn duration", s.ShowTurnDuration, true, true)
 	rows.onOff("autoScrollEnabled", "Auto-scroll", s.AutoScrollEnabled, true, true)
