@@ -907,6 +907,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				return m, cmd
 			}
 		}
+		if msg.Type == tea.KeyEnter && msg.Alt { // also Shift+Enter
+			msg = tea.KeyMsg{Type: tea.KeyCtrlJ}
+		}
 		if cmd, ok := m.selectionKey(msg); ok {
 			return m, cmd
 		}
@@ -3530,6 +3533,10 @@ func Run(ctx context.Context, opts Options) error {
 		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
+		if file, tty := termtext.File(opts.Out); tty && opts.ScreenReader == "" {
+			on, off := moreKeys(os.Getenv)
+			programOpts = append(programOpts, tea.WithOutput(&keyboardFile{File: file, on: on, off: off}))
+		}
 	}
 	m := new(model)
 	m.setUp(&opts)

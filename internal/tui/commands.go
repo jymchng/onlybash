@@ -148,6 +148,9 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/changelog":
 		m.openChangelog()
 		return nil
+	case "/terminal-setup":
+		m.terminalSetup()
+		return nil
 	case "/keybindings":
 		m.keybindingsCommand()
 		return nil
