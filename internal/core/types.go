@@ -695,6 +695,14 @@ const CommentAnswer = "comment"
 // the answers are what was selected until then, and some may be missing.
 const AwayAnswer = " away"
 
+// PlanAnswer and PlanClearAnswer are the keys of Approval.Answers with the
+// plan as the person changed it before answering, and with "true" when the
+// approved plan goes on in a new conversation, which the client starts.
+const (
+	PlanAnswer      = " plan"
+	PlanClearAnswer = " clear"
+)
+
 // Approval states.
 const (
 	ApprovalPending  = "pending"

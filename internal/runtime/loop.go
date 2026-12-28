@@ -913,7 +913,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
-		if stopErr == nil && !finished && cfg.Shells != nil && cfg.Session != nil {
+		if stopErr == nil && !finished && hookStop != planMoved && cfg.Shells != nil && cfg.Session != nil {
 			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, true); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 			}
@@ -939,7 +939,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			if hookStop != "" {
 				source, result.Output = "system", hookStop
 			}
-			e.interruptHook(runCtx, &cfg, source)
+			if hookStop != planMoved {
+				e.interruptHook(runCtx, &cfg, source)
+			}
 		}
 		if doneAt != 0 {
 			st.stopRow = 0 // it worked before it said it was done

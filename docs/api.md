@@ -715,6 +715,12 @@ approvals, marked by the question's `kind`: `"permission"` (options `Yes`,
 (esc)`) and `"plan"` (from `exit_plan_mode`). Questions the agent asks have no
 `kind`.
 
+The answer to a `"plan"` question may have `plan`, the plan as the person changed it,
+which is then the one approved or commented on, and, with the first option, `clear_context`:
+`{"answers":{…},"plan":"1. …","clear_context":true}`. `clear_context` ends the turn: the client
+starts a new session with the plan as its prompt. Both are `400` with other questions.
+`question.answered` has them as `answers[" plan"]` and `answers[" clear"]`.
+
 An option of a permission prompt with `"comment":true` (the first, which allows
 this one action, and the last, which refuses it) takes a comment with the
 answer: `{"answers":{…},"comment":"use tabs"}`. With any other answer a comment

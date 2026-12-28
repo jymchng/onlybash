@@ -356,6 +356,7 @@ settings:
   sandboxImage
   sandboxNetwork
   server
+  showClearContextOnPlanAccept
   showTurnDuration
   skillOverrides{}
   skillOverrides{}.

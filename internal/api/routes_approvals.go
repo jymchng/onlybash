@@ -84,6 +84,11 @@ type approvalAnswer struct {
 	// Comment goes with the answer to a permission prompt, where the option
 	// that was picked takes one.
 	Comment string `json:"comment"`
+	// Plan is the plan as the person changed it, with the answer to the
+	// question of exit_plan_mode. ClearContext, with the answer that approves
+	// it, ends the turn: the client starts a new conversation with the plan.
+	Plan         string `json:"plan"`
+	ClearContext bool   `json:"clear_context"`
 }
 
 // answerApproval answers a question approval (the ask_user_question tool).
@@ -130,6 +135,19 @@ func (s *Server) answerApproval(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		answers[core.CommentAnswer] = comment
+	}
+	if plan := strings.TrimSpace(in.Plan); plan != "" || in.ClearContext {
+		q := &existing.Questions[0]
+		if q.Kind != core.QuestionPlan || in.ClearContext && (len(q.Options) == 0 || answers[q.Question] != q.Options[0].Label) {
+			respondError(w, r, errBadRequest("plan goes with the answer to a plan, clear_context with its first option"))
+			return
+		}
+		if plan != "" {
+			answers[core.PlanAnswer] = plan
+		}
+		if in.ClearContext {
+			answers[core.PlanClearAnswer] = "true"
+		}
 	}
 	if in.By == "" {
 		in.By = "user"
