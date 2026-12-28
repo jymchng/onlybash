@@ -278,6 +278,10 @@ func (m *model) nextPath() tea.Cmd {
 	if !m.showsFiles() {
 		if m.side.window < sideFits {
 			m.say(fmt.Sprintf("A file opens beside the conversation from %d columns", sideFits))
+		} else if m.opts.RemoteServer {
+			m.say("The files are on the server's machine")
+		} else {
+			m.say("No file opens beside the conversation in this mode")
 		}
 		return nil
 	}

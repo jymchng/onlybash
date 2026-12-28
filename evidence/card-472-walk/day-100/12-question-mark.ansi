@@ -1,0 +1,36 @@
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/var/tmp/ob-round/w472-day-100/home/shapes[39m
+
+[38;5;205m[48;5;236m❯ [39mhello there, this is the first prompt [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mYou said: hello there, this is the first prompt
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mlook at the files [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mLook at [38;5;37minternal/shapes/area.go:42[39m, then at odd.txt. [38;5;37mnone.go[39m is not there.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+  ! for shell mode                                 ctrl+x f to open a path[39m
+[38;5;245m  / for commands                                   ctrl+t to toggle tasks[39m
+[38;5;245m  ctrl+f to search                                 alt+p or /model for models[39m
+[38;5;245m  ctrl+r to search history                         alt+t or /config for thinking[39m
+[38;5;245m  ctrl+g to edit in $EDITOR                        shift+↑/↓ or /effort for effort[39m
+[38;5;245m  ctrl+v to paste images                           ctrl+_ to undo[39m
+[38;5;245m  ← for agents                                     esc esc to clear or /rewind[39m
+[38;5;245m  shift+tab to cycle modes                         esc to interrupt[39m
+[38;5;245m  ctrl+s to stash prompt                           ctrl+x ctrl+s to send queued input[39m
+[38;5;245m  ctrl+o for the transcript                        ctrl+x enter to send after the turn[39m
+[38;5;245m  ctrl+x a to view latest agent                    ? to toggle shortcuts[39m
+

@@ -1,0 +1,36 @@
+❯ look at the files                                                     │ internal/shapes/area.go:42                   ✕
+                                                                        │ ctrl+↑/↓ to scroll · click it for ↑/↓ and esc
+● Look at internal/shapes/area.go:42, then at odd.txt. none.go is not   │    31
+  there.                                                                │    32 func Area8(n int) int {
+                                                                        │    33     return n * n * 8 // "8"
+                                                                        │    34 }
+                                                                        │    35
+                                                                        │    36 func Area9(n int) int {
+                                                                        │    37     return n * n * 9 // "9"
+                                                                        │    38 }
+                                                                        │    39
+                                                                        │    40 func Area10(n int) int {
+                                                                        │    41     return n * n * 10 // "10"
+                                                                        │ ❯  42 }
+                                                                        │    43
+                                                                        │    44 func Area11(n int) int {
+                                                                        │    45     return n * n * 11 // "11"
+                                                                        │    46 }
+Search prompts · this project                                           │    47
+Search: ▏                                                               │    48 func Area12(n int) int {
+❯ /focus · just now                                                     │    49     return n * n * 12 // "12"
+  look at the files · just now                                          │    50 }
+  1 of 2                                                                │    51
+  /focus                                                                │    52 func Area13(n int) int {
+                                                                        │    53     return n * n * 13 // "13"
+                                                                        │    54 }
+                                                                        │    55
+                                                                        │    56 func Area14(n int) int {
+                                                                        │    57     return n * n * 14 // "14"
+↑/↓ select · enter put in the prompt · ctrl+s all projects · esc cancel │    58 }
+                                  Focus view on · /focus to turn it off │    59
+────────────────────────────────────────────────────────────────────────│    60 func Area15(n int) int {
+❯ Try "how does <filepath> work?"                                       │    61     return n * n * 15 // "15"
+────────────────────────────────────────────────────────────────────────│    62 }
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents                   │    63
+                                                                        │    64 func Area16(n int) int {
