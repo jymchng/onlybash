@@ -112,6 +112,8 @@ notes about the daemon and the network on stderr), and for the installer
 | `ENABLE_TOOL_SEARCH` | same name | when only the names of MCP tools are sent until one is used: `true` (default) always, `false` never, `auto` or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `MCP_PROTOCOL_NEGOTIATION` | same name | legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer |
 | `MCP_SDK_GENERATION` | same name | v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay) |
+| `MCP_CLIENT_SECRET` | same name | the client secret for `onlybash mcp add --client-secret`, instead of asking for it |
+| `MCP_OAUTH_CALLBACK_PORT` | same name | the port for `onlybash mcp add --client-id` without `--callback-port` |
 | `MAX_MCP_OUTPUT_TOKENS` | same name | MCP tool output cap in tokens (default 25000) |
 | `ONLYBASH_MAX_TURNS` | `CLAUDE_CODE_MAX_TURNS` | cap on model turns per task |
 | `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | subagent nesting allowed (default 4) |
@@ -553,14 +555,14 @@ OnlyBash does with it.
 | `MAX_MCP_OUTPUT_TOKENS` | ✅ read as is: MCP tool output cap in tokens (default 25000) |
 | `MAX_STRUCTURED_OUTPUT_RETRIES` | — the number of reminders for --json-schema output is fixed |
 | `MAX_THINKING_TOKENS` | — use the effort level (ONLYBASH_EFFORT_LEVEL) |
-| `MCP_CLIENT_SECRET` | — MCP connection batching, caching and OAuth of Claude Code's client |
+| `MCP_CLIENT_SECRET` | ✅ read as is: the client secret for `onlybash mcp add --client-secret`, instead of asking for it |
 | `MCP_CONNECTION_NONBLOCKING` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_CONNECT_TIMEOUT_MS` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE_MAX_STALE_S` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE_STRIKES` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE_TTL_S` | — MCP connection batching, caching and OAuth of Claude Code's client |
-| `MCP_OAUTH_CALLBACK_PORT` | — MCP connection batching, caching and OAuth of Claude Code's client |
+| `MCP_OAUTH_CALLBACK_PORT` | ✅ read as is: the port for `onlybash mcp add --client-id` without `--callback-port` |
 | `MCP_PROTOCOL_NEGOTIATION` | ✅ read as is: legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer |
 | `MCP_REMOTE_SERVER_CONNECTION_BATCH_SIZE` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_SDK_GENERATION` | ✅ read as is: v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay) |
@@ -597,4 +599,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-93 of Claude Code's 420 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+95 of Claude Code's 420 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

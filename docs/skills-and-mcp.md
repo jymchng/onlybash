@@ -950,7 +950,8 @@ scope if one of them objects.
 
 Remote servers that need a user's consent (GitHub's hosted MCP, Linear, Sentry,
 …) authenticate with OAuth 2.1 + PKCE. Set `"auth": "oauth"` on the entry
-instead of a static `Authorization` header:
+instead of a static `Authorization` header. An `"oauth"` object does it too, unless the
+entry has an `Authorization` header or a `headersHelper`:
 
 ```json
 {"mcpServers": {
@@ -970,10 +971,32 @@ refreshes on its own but cannot open a browser, so a fresh sign-in runs in your
 terminal or the TUI. Tokens are never logged, printed by `onlybash mcp get`, or
 shown by `/mcp`.
 
-Optional fields under `auth`-adjacent `"oauth"`: `"clientId"` (skip
-registration), `"scopes": "read write"` (a list works too), and `"authorizeUrl"`,
-`"tokenUrl"`, `"registrationUrl"` to override discovery for a server whose
-metadata is missing.
+Optional fields under `auth`-adjacent `"oauth"`:
+
+| Field | For |
+| --- | --- |
+| `"clientId"` | a client that you registered with the server; OnlyBash then registers none |
+| `"callbackPort"` | the port of `http://localhost:PORT/callback`, where the browser brings the answer. Without it any free port is taken. If another program has the port, the sign-in ends with an error that names it |
+| `"scopes"` | what to ask for: `"read write"`, or a list |
+| `"authServerMetadataUrl"` | the `https` address of the authorization server's metadata, in place of looking for it; its scopes are asked for unless you set some |
+| `"authorizeUrl"`, `"tokenUrl"`, `"registrationUrl"` | single addresses, for a server whose metadata is missing |
+
+<a id="a-client-of-your-own"></a>
+**A client of your own.** Some servers take only a client that you registered with them, often
+with `http://localhost:8080/callback` as its address and with a secret:
+
+```sh
+onlybash mcp add --transport http --client-id YOUR-ID --client-secret --callback-port 8080 my-server https://mcp.example.com/mcp
+onlybash mcp add-json my-server '{"type":"http","url":"https://mcp.example.com/mcp","oauth":{"clientId":"YOUR-ID","callbackPort":8080}}' --client-secret
+```
+
+* `--client-secret` takes no value: it asks for the secret without showing it, or takes it from `MCP_CLIENT_SECRET`.
+  `MCP_OAUTH_CALLBACK_PORT` stands in for `--callback-port` when there is a `--client-id`.
+* The secret is kept with the tokens in `mcp-auth.json`, never in the settings. `mcp get` says only that there is one.
+* It is sent to the server's token address only, over `https` or to this machine, and no redirect is followed. It belongs
+  to the server's address, the client's id and the addresses in `"oauth"`: when one of them changes, or a project has a server of
+  the same name elsewhere, it is not used.
+* `onlybash mcp remove` and signing out delete it. To set another, remove the server and add it again.
 
 **During a call.** When a server refuses a call because the sign-in has ended, the
 conversation in your terminal asks you: it names the server and its address. Only after

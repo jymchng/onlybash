@@ -424,6 +424,7 @@ type mcpAuthMsg struct {
 	name   string
 	signIn bool
 	scope  string
+	secret bool // the client secret went too
 	err    error
 }
 
@@ -437,10 +438,7 @@ func (m *model) mcpSignIn(s mcp.Status) tea.Cmd {
 		return nil
 	}
 	home := config.Home()
-	var oauthCfg mcp.OAuthConfig
-	if cfg.OAuth != nil {
-		oauthCfg = *cfg.OAuth
-	}
+	oauthCfg := cfg.SignIn(home, s.Name)
 	serverURL := cfg.URL
 	m.mcpPanel.loading, m.mcpPanel.busy, m.mcpPanel.err = true, "Waiting for you to sign in in the browser…", ""
 	return func() tea.Msg {
@@ -454,9 +452,11 @@ func (m *model) mcpSignIn(s mcp.Status) tea.Cmd {
 // mcpSignOut forgets a server's stored OAuth token and reloads its state.
 func (m *model) mcpSignOut(s mcp.Status) tea.Cmd {
 	home := config.Home()
+	cfg, _ := config.MCPEntry(projectDir(&m.opts), s.Name)
 	return func() tea.Msg {
+		secret := mcp.HasClientSecret(home, s.Name, &cfg)
 		_, err := mcp.Logout(home, s.Name)
-		return mcpAuthMsg{name: s.Name, signIn: false, err: err}
+		return mcpAuthMsg{name: s.Name, signIn: false, secret: secret, err: err}
 	}
 }
 

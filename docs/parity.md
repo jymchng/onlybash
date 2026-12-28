@@ -396,7 +396,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | scopes, `.mcp.json`, `${VAR:-default}` | same | `doctor` names an unset variable too; one that reads as empty is named, there without a warning; [logins that read as empty](skills-and-mcp.md#logins-that-read-as-empty) are also the keys of the other providers; `internal/mcp/unset_test.go` |
 | approval of a project's servers | same | also bound to the content |
 | packages without a version | on purpose | a warning (**npx**) |
-| OAuth, also without a browser | partly | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"`; asked also during a call; no `callbackPort`, `authServerMetadataUrl` and client secret (P120) |
+| OAuth, also without a browser | partly | [Signing in](skills-and-mcp.md#signing-in-with-oauth); `"auth": "oauth"` or an `"oauth"` object is needed; asked also during a call; [a client of your own](skills-and-mcp.md#a-client-of-your-own) with port, secret and metadata address, but signing out deletes the secret too, there is no keychain, and no Client ID Metadata Document; `internal/mcp/client_secret_test.go` |
 | `headersHelper`, `cwd` | same | a server that still refuses is shown as failed, not as needing sign-in |
 | tools | partly | names, output limit; a schema that the provider refuses is not mended (P115); `readOnlyHint` and `idempotentHint` do nothing (P125) |
 | `anthropic/requiresUserInteraction` | same | asked for every call, in every mode ([MCP servers](skills-and-mcp.md#mcp-servers), `internal/runtime/tool_person_test.go`) |

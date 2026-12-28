@@ -192,6 +192,8 @@ var Vars = []Var{
 	{"ENABLE_TOOL_SEARCH", "ENABLE_TOOL_SEARCH", "when only the names of MCP tools are sent until one is used: `true` (default) always, `false` never, `auto` or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools))"},
 	{"MCP_PROTOCOL_NEGOTIATION", "MCP_PROTOCOL_NEGOTIATION", "legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer"},
 	{"MCP_SDK_GENERATION", "MCP_SDK_GENERATION", "v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay)"},
+	{"MCP_CLIENT_SECRET", "MCP_CLIENT_SECRET", "the client secret for `onlybash mcp add --client-secret`, instead of asking for it"},
+	{"MCP_OAUTH_CALLBACK_PORT", "MCP_OAUTH_CALLBACK_PORT", "the port for `onlybash mcp add --client-id` without `--callback-port`"},
 	{"MAX_MCP_OUTPUT_TOKENS", "MAX_MCP_OUTPUT_TOKENS", "MCP tool output cap in tokens (default 25000)"},
 
 	// Agents.

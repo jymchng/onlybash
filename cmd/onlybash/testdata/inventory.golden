@@ -210,6 +210,8 @@ settings:
   mcpServers{}..oauth.Scopes[]
   mcpServers{}..oauth.Scopes[].
   mcpServers{}..oauth.TokenURL
+  mcpServers{}..oauth.authServerMetadataUrl
+  mcpServers{}..oauth.callbackPort
   mcpServers{}..toolLoading
   mcpServers{}..type
   mcpServers{}..url

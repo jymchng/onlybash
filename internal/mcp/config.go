@@ -151,9 +151,18 @@ func (e *Entry) loading(t *Tool) string {
 // OnDemand reports whether the server's tools are always loaded on demand.
 func (c ServerConfig) OnDemand() bool { return c.ToolLoading == LoadOnDemand }
 
-// OAuthEnabled reports whether the server uses OAuth.
+// OAuthEnabled reports whether the server uses OAuth: "auth" says so, or there
+// is an "oauth", as Claude Code writes it, and no other login.
 func (c ServerConfig) OAuthEnabled() bool {
-	return strings.EqualFold(strings.TrimSpace(c.Auth), "oauth")
+	if c.Auth != "" || c.OAuth == nil || c.HeadersHelper != "" || c.Transport() != TypeHTTP && c.Transport() != TypeSSE {
+		return strings.EqualFold(strings.TrimSpace(c.Auth), "oauth")
+	}
+	for name := range c.Headers {
+		if strings.EqualFold(name, "Authorization") {
+			return false
+		}
+	}
+	return true
 }
 
 // Transport resolves Type.
@@ -186,6 +195,9 @@ func (c ServerConfig) Validate() error {
 	case TypeHTTP, TypeSSE:
 		if c.URL == "" {
 			return errs.Errorf("%s server needs a url", c.Transport())
+		}
+		if c.OAuth != nil {
+			return c.OAuth.check()
 		}
 	case TypeWS:
 		switch {
@@ -253,7 +265,7 @@ func WriteProjectFile(dir, name string, cfg *ServerConfig) error {
 		}
 		delete(servers, name)
 	} else {
-		servers[name] = cfg
+		servers[name] = cfg.Written()
 	}
 	doc["mcpServers"] = servers
 	data, err := json.MarshalIndent(doc, "", "  ")
