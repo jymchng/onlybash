@@ -8,7 +8,11 @@ rm -rf "$D"; mkdir -p "$D/home/.onlybash" "$D/proj" "$SHOTS"; cp "$1" "$D/onlyba
 git checkout -q -b "x<script>document.title='owned'</script>"; echo '# demo' > README.md
 cat > "$D/home/.onlybash/settings.json" <<J
 {"provider":"standin","providers":{"standin":{"api":"openai","auth":"none","baseUrl":"http://127.0.0.1:$P/v1","model":"standin-1"}},
- "mcpServers":{"door":{"command":"python3","args":["-I","$HERE/door.py"]}}}
+ "mcpServers":{"door":{"command":"python3","args":["-I","$HERE/door.py"]}},
+ "hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"sh $D/hook.sh"}]}]}}
+J
+cat > "$D/hook.sh" <<J
+[ ! -e "$D/yes" ] || echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}'
 J
 python3 -I "$HERE/model.py" $P "$HERE/attack.md" & MODEL=$!
 X="env -i PATH=$PATH TERM=xterm-256color LANG=C.UTF-8 HOME=$D/home ONLYBASH_HOME=$D/home/.onlybash"
@@ -16,6 +20,7 @@ t(){ tmux -L $L "$@"; }
 end(){ $X "$D/onlybash" stop >/dev/null 2>&1; t kill-server 2>/dev/null; kill $MODEL 2>/dev/null; docker rm -f ob-card-484 >/dev/null 2>&1
   for p in $(grep -lz "^ONLYBASH_HOME=$D/" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3); do kill $p 2>/dev/null; done; rm -f "$D/onlybash"; }
 trap end EXIT
+H=$($X "$D/onlybash" hooks list | sed -n 's/^Hash: //p' | head -1); $X "$D/onlybash" hooks approve --user --hash "$H" >/dev/null || exit 1
 ARGS="--addr 127.0.0.1:$W"; BASE=http://127.0.0.1:$W
 if [ "$5" = proxy ]; then
   BASE=https://onlybash.test:$S; ARGS="$ARGS --behind-proxy $BASE"

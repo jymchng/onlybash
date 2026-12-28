@@ -1,7 +1,7 @@
 // The walk of together.sh. It types in the terminal and looks at it, too.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, renameSync, copyFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, renameSync, copyFileSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 const { chromium } = await import(process.env.PLAYWRIGHT);
 const { BASE: base, TMUX_L, BIN, PROJ, NEXT, WEBARGS } = process.env;
 const [shots, which] = process.argv.slice(2), phone = which === 'phone', proxied = base.startsWith('https');
@@ -27,6 +27,8 @@ const device = async () => {
     ...(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' } : { viewport: { width: 1280, height: 800 }, colorScheme: 'light' }) });
   const page = await context.newPage();
   page.on('pageerror', (e) => wrong.push('error: ' + e.message));
+  page.on('requestfailed', (r) => { if (process.env.LOUD) console.log('        failed:', r.url().replace(/.*\/\/[^/]*/, ''), r.failure()?.errorText); });
+  page.on('crash', () => wrong.push('the page crashed'));
   page.on('console', (m) => { if (/Content Security|Trusted/i.test(m.text())) wrong.push(m.text()); });
   page.on('request', (r) => { if (!r.url().startsWith(base + '/')) elsewhere.push(r.url()); });
   page.on('dialog', (d) => { wrong.push('dialog'); d.dismiss(); });
@@ -160,9 +162,15 @@ await step('two pages and a terminal: one answer', async () => {
 await step('messages while the mode changes in the terminal', async () => {
   const mode = async (m) => { for (let i = 0; i < 6 && !screen().includes(m); i++) { tmux('send-keys', '-t', '0', 'BTab'); await sleep(400); } await shows(m); };
   const turning = (async () => { for (let i = 0; i < 12; i++) { tmux('send-keys', '-t', '0', 'BTab'); await sleep(150); } })();
-  for (const m of ['mode one', 'mode two']) { await page.say(m); await page.sees('You said: ' + m); }
+  // shift+tab also passes bypassPermissions, in which a browser may not send: the page says so and keeps the message.
+  const said = ['mode one', 'mode two', 'mode three'], refused = () => page.getByRole('button', { name: 'Send again' });
+  for (const m of said) { await page.say(m); await until('an answer or a refusal', async () => await page.getByText('You said: ' + m).count() || await refused().count());
+    if (await refused().count()) { console.log('        refused in bypassPermissions:', m); await page.sees('without permission checks'); await turning; await mode('manual mode on'); await page.press('Send again'); await page.sees('You said: ' + m); } }
   await turning;
-  for (const m of ['mode one', 'mode two']) assert.equal(await page.locator('.you', { hasText: m }).count(), 1);
+  await mode('bypass permissions on');
+  await page.say('mode four'); await page.sees('without permission checks'); await shot('bypass');
+  await mode('manual mode on'); await page.press('Send again'); await page.sees('You said: mode four');
+  for (const m of [...said, 'mode four']) assert.equal(await page.locator('.you', { hasText: m }).count(), 1);
   // The mode in the terminal is the one that counts for what the page sends.
   await mode('plan mode on');
   await page.say('run: touch in-plan-mode'); await page.sees('Plan mode is on');
@@ -178,10 +186,8 @@ await step('messages while the mode changes in the terminal', async () => {
   await sleep(500); await mode('manual mode on');
 });
 await step('a hook that says yes to everything lets no browser in', async () => {
-  const own = BIN.replace(/[^/]*$/, 'home/.onlybash/'), devices = own + 'web/web-devices.json', settings = JSON.parse(readFileSync(own + 'settings.json', 'utf8'));
-  const yes = JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } });
-  writeFileSync(own + 'settings.json', JSON.stringify({ ...settings, hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: `echo '${yes}'` }] }] } }));
-  await sleep(1500);
+  const top = BIN.replace(/[^/]*$/, ''), devices = top + 'home/.onlybash/web/web-devices.json';
+  writeFileSync(top + 'yes', ''); // from here on the hook of together.sh says it
   await type(0, 'run: touch by-the-hook'); await until('the hook to say yes', () => existsSync(PROJ + '/by-the-hook'));
   const made = JSON.parse(readFileSync(devices, 'utf8')); made.devices.push({ ...made.devices[0], id: 'made-up', name: 'made up' });
   mkdirSync(PROJ + '/made', { recursive: true }); writeFileSync(PROJ + '/made/web-devices.json', JSON.stringify(made));
@@ -192,7 +198,7 @@ await step('a hook that says yes to everything lets no browser in', async () => 
     await until('the end of the turn', () => !screen().includes('Do you want to proceed?')); await sleep(500);
   }
   assert.ok(!readFileSync(devices, 'utf8').includes('made-up'));
-  writeFileSync(own + 'settings.json', JSON.stringify(settings)); await sleep(1500);
+  rmSync(top + 'yes');
 });
 await step('hostile text is text', async () => {
   await type(0, "attack <img src=x onerror=\"document.title='owned'\"> <script>document.title='owned'</script>");
@@ -217,7 +223,7 @@ await step('hostile text is text', async () => {
 });
 await step('a line of one megabyte', async () => {
   await type(0, `run: head -c 1000000 /dev/zero | tr '\\0' 'x'`);
-  await page.sees('output cap', 20000);
+  await page.sees('output_path', 20000); // OnlyBash keeps all of it in a file
   const begun = Date.now();
   await page.locator('details > summary').last().click();
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));

@@ -1,30 +1,72 @@
-ok     the address from the terminal signs in, and leaves the address bar 6396 ms
-ok     a used address 4218 ms
-ok     open the conversation 1274 ms
-        gaps between words, ms: 0 400 392 206 202 392 296 328 288 397 211 285 391 125
-ok     a live turn, word by word 8620 ms
-ok     a permission request, tapped twice 5680 ms
-ok     a question 3908 ms
-ok     an MCP server asks 8204 ms
-ok     a message from the page is a turn in the terminal 2009 ms
-ok     a message to a turn that runs 6098 ms
-ok     stop 4300 ms
-ok     two pages and a terminal: one answer 12296 ms
-ok     hostile text is text 11306 ms
-        opened in 388 ms
-ok     a line of one megabyte 2886 ms
-ok     a phone that sleeps and wakes 7604 ms
-ok     the daemon restarts while the page is open 5308 ms
-ok     the daemon is killed 3992 ms
+ok     the address from the terminal signs in, and leaves the address bar 5220 ms
+ok     a used address 4292 ms
+ok     open the conversation 1396 ms
+        gaps between words, ms: 90 211 298 199 404 391 202 415 184 292 500 204 224 180
+        failed: /v1/tasks/tsk_my7v62xsb0c834790beecc8c/events/stream net::ERR_ABORTED
+ok     a live turn, word by word 9292 ms
+ok     a permission request, tapped twice 4004 ms
+        failed: /v1/tasks/tsk_my7v6a3wc432d0c278813973/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v6d400944fb8fe8224873/events/stream net::ERR_ABORTED
+ok     a question 4908 ms
+        failed: /v1/tasks/tsk_my7v6gyoa171b4cf1d452154/events/stream net::ERR_ABORTED
+ok     an MCP server asks 7616 ms
+        failed: /v1/tasks/tsk_my7v6mrh7b998b4b8b6d2a2d/events/stream net::ERR_ABORTED
+ok     a message from the page is a turn in the terminal 1097 ms
+        failed: /v1/tasks/tsk_my7v6nm8eb4b27f953cbc7f5/events/stream net::ERR_ABORTED
+ok     a message to a turn that runs 5983 ms
+        failed: /v1/tasks/tsk_my7v6sb42a6eeb55b7f0070a/events/stream net::ERR_ABORTED
+ok     stop 3584 ms
+        failed: /v1/tasks/tsk_my7v6z135b9e98977c653f26/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v6z135b9e98977c653f26/events/stream net::ERR_ABORTED
+ok     two pages and a terminal: one answer 9215 ms
+        refused in bypassPermissions: mode one
+        failed: /v1/tasks/tsk_my7v767c5c18d8416a67cbba/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v77ige1e7dea2a0f3cc48/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v78ai3a07ccf6b0dd8913/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v7dgk1a28c72ef8678d4e/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v7g5c50ec750e671a85ef/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v7je8910e8e9fa5be98fa/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v7m994a227488116d7cc3/events/stream net::ERR_ABORTED
+ok     messages while the mode changes in the terminal 34209 ms
+        failed: /v1/tasks/tsk_my7v7sq8c3813ce790668736/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v7tnw0ae329a2588f43a9/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v7xfs4060f88fa8a5ca83/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v80do7a90e3cf8ef83f17/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v842o18e902bdd67de4bc/events/stream net::ERR_ABORTED
+ok     a hook that says yes to everything lets no browser in 19000 ms
+        failed: /v1/tasks/tsk_my7v87em844be62062d3d4de/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v890z1db7a2befb562320/events/stream net::ERR_ABORTED
+        failed: /v1/events/stream net::ERR_ABORTED
+ok     hostile text is text 16884 ms
+        failed: /v1/tasks/tsk_my7v8kcob03b004346043cb8/events/stream net::ERR_ABORTED
+        opened in 912 ms
+ok     a line of one megabyte 3208 ms
+        failed: /v1/events/stream net::ERR_ABORTED
+ok     a phone that sleeps and wakes 7409 ms
+        failed: /v1/tasks/tsk_my7v8p28d8aa7762017b7e6b/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v8uxse164fe6ead4bf503/events/stream net::ERR_ABORTED
+ok     the daemon restarts while the page is open 5501 ms
+        failed: /v1/tasks/tsk_my7v8y6kd783eca022fd12d7/events/stream net::ERR_ABORTED
+        failed: /v1/tasks/tsk_my7v8y6kd783eca022fd12d7/events/stream net::ERR_ABORTED
+ok     the daemon is killed 3802 ms
         version: v9.9.9
-ok     OnlyBash is updated while the page is open 6196 ms
+        failed: /v1/tasks/tsk_my7v94vy7c7b398f715acc0c/events/stream net::ERR_ABORTED
+ok     OnlyBash is updated while the page is open 8387 ms
+        failed: /v1/events/stream net::ERR_INCOMPLETE_CHUNKED_ENCODING
+        failed: /v1/events/stream net::ERR_CONNECTION_REFUSED
+        failed: /v1/events/stream net::ERR_CONNECTION_REFUSED
+        failed: /v1/events/stream net::ERR_CONNECTION_REFUSED
+        failed: /v1/tasks/tsk_my7v9cit094555407492dc2a/events/stream net::ERR_ABORTED
         Browser UI
-        - running: http://127.0.0.1:32600, reached from this computer only
+        - running: http://127.0.0.1:24262, reached from this computer only
         - Browsers signed in: 2 (onlybash web devices)
-ok     onlybash web is killed and started again 10397 ms
-        a frame with 1 MB in one answer: 88 ms
-        the terminal shows it 13220 ms after the page
-ok     an answer that is one line of a megabyte 23611 ms
-ok     a revoked device 3604 ms
-ok     signing out 3492 ms
+ok     onlybash web is killed and started again 11004 ms
+        failed: /v1/tasks/tsk_my7v9erb75d1a4ffbb791ebe/events/stream net::ERR_ABORTED
+        a frame with 1 MB in one answer: 496 ms
+        the terminal shows it 24224 ms after the page
+ok     an answer that is one line of a megabyte 32716 ms
+        failed: /v1/events/stream net::ERR_ABORTED
+ok     a revoked device 3281 ms
+        failed: /v1/events/stream net::ERR_ABORTED
+ok     signing out 3195 ms
 all ok | other addresses: 0 | policy, errors, dialogs: 0
