@@ -68,7 +68,7 @@ func TestSpendingIsRecorded(t *testing.T) {
 			}
 			var sum core.Spending
 			for _, r := range rows {
-				if r.Project != project || r.Model != "fake-1" {
+				if r.Project != project || r.Model != "fake-1" || r.Provider != "fake" {
 					t.Errorf("row %+v", r)
 				}
 				sum.Add(r)
@@ -514,7 +514,7 @@ func BenchmarkRecordSpending(b *testing.B) {
 		b.SetParallelism(max(1, 64/goruntime.GOMAXPROCS(0)))
 		b.ResetTimer()
 		b.RunParallel(func(pb *testing.PB) {
-			spent := srv.spentBy(&core.Task{Metadata: map[string]string{ProjectDirKey: "/work"}}, &runTally{}, "ses_1", "")
+			spent := srv.spentBy(&core.Task{Metadata: map[string]string{ProjectDirKey: "/work"}}, &runTally{}, "fake", "ses_1", "")
 			for pb.Next() {
 				spent("fake-1", time.Now(), model.Usage{InputTokens: 10}, 1, true)
 			}

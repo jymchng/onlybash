@@ -173,6 +173,7 @@ func cloneRequest(r Request) Request {
 			Description: t.Description,
 			Parameters:  cloneParams(t.Parameters),
 			Strict:      t.Strict,
+			OpenAI:      t.OpenAI,
 		}
 	}
 	c.Stop = append([]string(nil), r.Stop...)

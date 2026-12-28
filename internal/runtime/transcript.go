@@ -50,6 +50,9 @@ type TranscriptEntry struct {
 	// Instructions are the instruction files that a tool result brought, by
 	// their real paths.
 	Instructions []string `json:"instructions,omitempty"`
+	// Changes are the files that a command changed, for the person. They are
+	// not sent to providers.
+	Changes *FileChanges `json:"changes,omitempty"`
 	// Style marks the entry that told the model of another output style.
 	Style string `json:"style,omitempty"`
 	// Carried says where a summary has the parts that stay after it word for
@@ -246,9 +249,20 @@ func (t *Transcript) Append(e TranscriptEntry) {
 // turn stopped before its prompt was recorded leaves nothing.
 func (t *Transcript) markStopped() {
 	t.mu.Lock()
+	began := len(t.own) > 0
+	t.mu.Unlock()
+	if began {
+		t.StopLast()
+	}
+}
+
+// StopLast notes on the newest entry, whoever wrote it, that its turn was
+// stopped there.
+func (t *Transcript) StopLast() {
+	t.mu.Lock()
 	defer t.mu.Unlock()
 	i := len(t.entries) - 1
-	if i < 0 || len(t.own) == 0 || t.entries[i].Stopped {
+	if i < 0 || t.entries[i].Stopped {
 		return
 	}
 	t.entries[i].Stopped = true

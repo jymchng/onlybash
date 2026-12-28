@@ -96,16 +96,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 			return
 		}
 		initSent = true
-		line := map[string]any{"type": "system", "subtype": "init", "session_id": sessionID,
-			"cwd": opts.Workspace, "model": opts.Model, "permissionMode": string(opts.Permission),
-			"output_style": "default", "onlybash_version": opts.Version}
-		maps.Copy(line, about)
-		for _, k := range []string{"tools", "mcp_servers", "slash_commands", "agents", "skills", "plugins"} {
-			if line[k] == nil { // none, or the turn failed before it had any
-				line[k] = []any{}
-			}
-		}
-		emit(line)
+		emit(initLine(opts, sessionID, about))
 	}
 	replayed := false
 	sendReplay := func() {
@@ -172,7 +163,7 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 				obj["partial_output"] = part
 			}
 		} else {
-			for _, k := range []string{"ttft_ms", "earlier_results"} {
+			for _, k := range []string{"ttft_ms", "earlier_results", "stopped_background_tasks"} {
 				if v := data[k]; v != nil {
 					obj[k] = v
 				}

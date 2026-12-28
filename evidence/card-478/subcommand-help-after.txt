@@ -1,0 +1,20 @@
+$ onlybash mcp approve --help 2>&1 | head -6
+Usage (as Claude Code's "claude mcp"):
+  onlybash mcp list                          Servers, their scope and health (connects to each)
+  onlybash mcp get NAME                      One server's configuration and tools
+  onlybash mcp add [flags] NAME [--] COMMAND [ARGS...]   Add a stdio server
+  onlybash mcp add [flags] -t http NAME URL         Add a Streamable HTTP server
+  onlybash mcp add-json [-s SCOPE] NAME JSON        Add a server from its JSON entry (-: read it from standard
+ input)
+$ onlybash config unset --help 2>&1 | head -6
+Usage:
+  onlybash config                    Show the effective configuration and where it comes from
+  onlybash config init [--print]     Write an annotated starter ~/.onlybash/settings.json; if one exists,
+                                     write the annotated example to ~/.onlybash/settings.example.json instead
+  onlybash config providers          List known providers and whether a key is available
+  onlybash config add-provider NAME --api openai|anthropic --base-url URL [--auth none]
+$ onlybash completion --help
+usage: onlybash completion bash|zsh|fish|powershell
+
+Print a script that completes commands, flags and session names in that shell.
+$

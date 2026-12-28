@@ -11,7 +11,7 @@ import (
 
 // What stays after a summary word for word, as Claude Code documents it for a
 // compaction: the approved plan, the skills that were used, and what still
-// runs in the background.
+// runs in the background. The files changed last: compact_changed.go.
 
 // The kinds of a CarriedPart.
 const (
@@ -119,8 +119,8 @@ func (e *TranscriptEntry) carriedText(p CarriedPart) string {
 
 // withCarried adds the parts to a summary's text, within room bytes: the plan
 // first, then the skills from the newest to the oldest. running are lines about
-// what still runs.
-func withCarried(content string, parts []carried, running []string, room int) (string, []CarriedPart) {
+// what still runs, changed the files that changed last.
+func withCarried(content string, parts []carried, changed, running []string, room int) (string, []CarriedPart) {
 	var kept []carried
 	for _, p := range slices.Backward(parts) {
 		if p.kind == carriedPlan {
@@ -165,14 +165,19 @@ func withCarried(content string, parts []carried, running []string, room int) (s
 			b.WriteString("\n</used-skill>")
 		}
 	}
-	if len(running) > 0 {
-		b.WriteString("\n\nStill running in the background when the summary was made. You will be told when each ends; do not start it again.")
+	list := func(kind, head string, lines []string) {
+		if len(lines) == 0 {
+			return
+		}
+		b.WriteString("\n\n" + head)
 		at := b.Len()
-		for _, line := range running {
+		for _, line := range lines {
 			b.WriteString("\n- " + line)
 		}
-		marks = append(marks, CarriedPart{Kind: carriedRunning, At: at, Bytes: b.Len() - at})
+		marks = append(marks, CarriedPart{Kind: kind, At: at, Bytes: b.Len() - at})
 	}
+	list(carriedChanged, "The files changed last, the newest at the end. Only their names are here: read what you need of them again.", changed)
+	list(carriedRunning, "Still running in the background when the summary was made. You will be told when each ends; do not start it again.", running)
 	return b.String(), marks
 }
 
@@ -185,7 +190,7 @@ func withoutCarried(e *TranscriptEntry) string {
 			continue
 		}
 		what := "[stays after the summary]"
-		if p.Kind == carriedRunning {
+		if p.Kind == carriedRunning || p.Kind == carriedChanged {
 			what = "" // it is said anew
 		}
 		text = text[:p.At] + what + text[p.At+p.Bytes:]

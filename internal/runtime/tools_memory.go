@@ -61,6 +61,18 @@ func ProjectInstructions(ctx context.Context, dir string, sources []string, inde
 	return loaded, nil
 }
 
+// RulesAbove are the rules with paths of the folders above dir, and why one
+// does not load with the files it is for: for /memory and the question about
+// files from outside.
+func RulesAbove(ctx context.Context, dir string, index memory.Index) []memory.Loaded {
+	files := make([]memory.File, len(index.Above))
+	for i := range files {
+		files[i] = index.Above[i].File
+		files[i].Scope = "Project"
+	}
+	return slices.DeleteFunc(memory.Load(ctx, files, config.InstructionImports(dir)), func(l memory.Loaded) bool { return !l.File.Above })
+}
+
 // placeInstructions is the prompt's part with the instruction files and the
 // index, in at most limit bytes less the room for learned notes. What is left
 // out or cut is marked in files.

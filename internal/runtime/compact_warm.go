@@ -151,6 +151,9 @@ func (st *runState) autoCompactDue() bool {
 // what a person wrote after /compact.
 func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger CompactTrigger, focus string) error {
 	cfg := st.cfg
+	if err := st.refilled(trigger); err != nil {
+		return err
+	}
 	e.emit(cfg, "context.compacting", map[string]any{"trigger": string(trigger), "context_tokens": st.contextTokens})
 	var used model.Usage
 	var cost float64
@@ -185,6 +188,7 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		AutoCompactTokens: cfg.AutoCompactTokens,
 		Memory:            st.memory,
 		Running:           running,
+		Folder:            cfg.Workspace,
 		warm:              e.warmRequest(st, trigger),
 		Hooks: &CompactHooks{Hooks: cfg.Hooks, WS: st.ws, Agent: isSubagent(cfg),
 			Request: func(event string) hooks.Request { return e.hookRequest(cfg, event) },
@@ -199,7 +203,7 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		e.emit(cfg, "context.compact_failed", map[string]any{"trigger": string(trigger), "error": err.Error()})
 		return err
 	}
-	st.compactRetryAt = 0
+	st.compactRetryAt, st.compactedAt = 0, st.turn
 	st.notes = nil // given again: the entries have moved
 	if cfg.OutputStyle != nil {
 		st.setStyle(cfg.OutputStyle) // the cache starts anew, and the notice may be gone

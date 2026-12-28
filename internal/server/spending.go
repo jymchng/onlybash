@@ -49,12 +49,13 @@ func (l *ledger) add(s core.Spending) {
 	l.rows = addSpending(l.rows, s)
 }
 
-// addSpending adds s to the row of its day, project, model and conversation.
+// addSpending adds s to the row of its day, project, model, provider and
+// conversation.
 //
 //go:noinline
 func addSpending(rows []core.Spending, s core.Spending) []core.Spending {
 	for i := range rows {
-		if r := &rows[i]; r.Model == s.Model && r.Project == s.Project && r.Day == s.Day && r.Session == s.Session {
+		if r := &rows[i]; r.Model == s.Model && r.Provider == s.Provider && r.Project == s.Project && r.Day == s.Day && r.Session == s.Session {
 			r.Add(s)
 			return rows
 		}
@@ -157,9 +158,9 @@ func (s *Server) spendingProject(dir string) string {
 // spentBy adds each reply of a run, or of a call made for its conversation,
 // to what its project and the conversation session spent (PRD-078). Subagents are runs of their own, so
 // they are counted there and nowhere else; a run that leaves nothing behind is
-// not counted. tally, when set, gets each reply too, and so does the
+// not counted. provider is whose models answer. tally, when set, gets each reply too, and so does the
 // conversation of, unless that is "".
-func (s *Server) spentBy(task *core.Task, tally *runTally, session, of string) func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
+func (s *Server) spentBy(task *core.Task, tally *runTally, provider, session, of string) func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
 	counted := task == nil || task.Metadata[NoSpendingKey] != "true"
 	project := ""
 	if counted {
@@ -167,7 +168,7 @@ func (s *Server) spentBy(task *core.Task, tally *runTally, session, of string) f
 	}
 	return func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
 		sp := core.Spending{
-			Day: sentAt.Local().Format(time.DateOnly), Project: project, Model: modelID, Session: session, CostUSD: usd,
+			Day: sentAt.Local().Format(time.DateOnly), Project: project, Model: modelID, Provider: provider, Session: session, CostUSD: usd,
 			InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CacheReadTokens: u.CacheRead, CacheWriteTokens: u.CacheWrite,
 		}
 		if !priced {

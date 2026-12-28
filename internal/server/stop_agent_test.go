@@ -106,3 +106,41 @@ func TestAnAgentStopsOnlyItsOwn(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// Card #P128: a print-mode run ends the wait for all that its conversation
+// has at work, and touches no other conversation.
+func TestStopWhatARunWaitsFor(t *testing.T) {
+	h := newTeamHarness(t, bashTurn("touch began; sleep 60"))
+	ctx, st, exec := context.Background(), h.srv.Store, h.srv.executor
+	ended := make(chan error, 1)
+	go func() {
+		_, err := (&delegator{exec: exec, parent: h.sp.task}).Delegate(runtime.WithDelegationOptions(ctx,
+			runtime.DelegationOptions{Description: "read the parser", Isolation: "none", Background: true}), "explorer", "begin")
+		ended <- err
+	}()
+	h.began()
+	stopped := false
+	other := &core.Task{ID: "tsk_theirs", AgentID: h.sp.task.AgentID, SessionID: "ses_theirs", ParentTaskID: "tsk_other", State: core.TaskRunning, CreatedAt: core.Now(), Version: 1}
+	if err := st.CreateSession(ctx, &core.Session{ID: "ses_theirs", AgentID: h.sp.task.AgentID, CreatedAt: core.Now(), Version: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CreateTask(ctx, other); err != nil {
+		t.Fatal(err)
+	}
+	exec.mu.Lock()
+	exec.children["tsk_theirs"] = func() { stopped = true }
+	exec.mu.Unlock()
+	main := &messenger{exec: exec, task: h.sp.task, session: h.sp.session}
+	if names := main.stopWaiting(ctx); len(names) != 1 || names[0] != "read the parser" {
+		t.Errorf("stopped %q", names)
+	}
+	if err := <-ended; err == nil {
+		t.Error("it ended well")
+	}
+	if stopped {
+		t.Error("another conversation's subagent was stopped")
+	}
+	if names := main.stopWaiting(ctx); len(names) != 0 {
+		t.Errorf("again: %q", names)
+	}
+}

@@ -12,7 +12,7 @@ import (
 // folders are those whose skills and agents a conversation has beside its
 // project's.
 func (o *Options) folders() client.Folders {
-	return client.Folders{Plugins: o.PluginDirs, Added: slices.Clone(o.AddDirs)}
+	return client.Folders{Plugins: o.PluginDirs, Added: slices.Clone(o.AddDirs), Sources: o.SettingSources}
 }
 
 // fromAdded says in a menu which folder of --add-dir something is from; ""
