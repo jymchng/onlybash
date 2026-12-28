@@ -227,8 +227,10 @@ func (m *model) promptRows(edited []string, cursorRow int, glyph string, limit i
 		usable = m.contentWidth() - 4 // the size is not known yet
 	}
 	wrap := func(line string, off int) []string {
-		// A tab is one space, as in the edited line.
-		rows, _, _ := wrapWithCursor(strings.ReplaceAll(line, "\t", " "), 0, usable)
+		if m.vimSelecting() {
+			line = strings.ReplaceAll(line, "\t", " ") // a cell for each character marked
+		}
+		rows, _, _ := wrapWithCursor(spacedTabs(line), 0, usable)
 		if m.vimSelecting() {
 			for i, row := range rows {
 				rows[i] = m.vimPaint(row, off, line == "", -1)

@@ -33,12 +33,12 @@ func TestComposedInputJoinsPasteAndTail(t *testing.T) {
 	}
 }
 
-func TestComposedInputDropsBlankRows(t *testing.T) {
+func TestComposedInputKeepsBlankRowsWithin(t *testing.T) {
 	t.Parallel()
 	m := newModel(plainOpts())
 	m.pasteHead = []string{"a", "", "b"}
 	m.input.SetValue("  ")
-	if got := m.composedInput(); got != "a\nb" {
+	if got := m.composedInput(); got != "a\n\nb" {
 		t.Fatalf("got %q", got)
 	}
 }
