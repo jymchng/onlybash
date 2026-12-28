@@ -304,8 +304,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
-		st.meter.nearBudget() // an earlier turn has said so
 	}
+	st.meter.within = cfg.Within
+	st.meter.tell = func(kind string, data map[string]any) { e.emit(&cfg, kind, data) }
+	st.meter.unpriced = func(modelName string) { e.unpriced(&cfg, st, modelName) }
+	runCtx = withBudget(runCtx, st.meter)
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
@@ -333,6 +336,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		started["about"] = cfg.About
 	}
 	e.emit(&cfg, "task.started", started)
+	st.meter.warnEarlier()
 	e.reportImports(&cfg, instructions)
 
 	hookAdd := ""
@@ -1345,16 +1349,15 @@ func (e *EngineImpl) answerAlone(st *runState, text string) (*Result, error) {
 // budgetBreach reports an exhausted budget before a turn starts.
 func budgetBreach(m *BudgetMeter, now time.Time) error {
 	snap := m.Snapshot(now)
-	tokens, cost, runtime := snap.Remaining(now)
+	tokens, _, runtime := snap.Remaining(now)
 	var breaches []string
 	if snap.MaxTokens > 0 && tokens <= 0 {
 		breaches = append(breaches, fmt.Sprintf("tokens exhausted (%d)", tokens))
 	}
-	if snap.MaxCost > 0 && cost <= 0 {
-		breaches = append(breaches, fmt.Sprintf("cost exhausted ($%.4f)", cost))
-	}
-	if used, limit := m.budget(); m.session != nil && used >= limit {
-		breaches = append(breaches, sessionSpent(used, limit))
+	if used, limit := m.budget(); limit > 0 && used >= limit {
+		breaches = append(breaches, m.usedUp(used, limit))
+	} else if text := m.exhausted(); text != "" {
+		breaches = append(breaches, text)
 	}
 	if snap.MaxRuntime > 0 && runtime <= 0 {
 		breaches = append(breaches, "wall time exhausted")
@@ -1362,7 +1365,7 @@ func budgetBreach(m *BudgetMeter, now time.Time) error {
 	if len(breaches) == 0 {
 		return nil
 	}
-	return errs.Errorf("%w: %s", ErrBudgetExceeded, strings.Join(breaches, ", "))
+	return limitReached(breaches)
 }
 
 // effectiveExecution merges the run, task and agent execution configs, with

@@ -73,6 +73,9 @@ type Config struct {
 	// SessionBudget limits the whole conversation when the run has no dollar
 	// budget of its own. The model is not told of it.
 	SessionBudget *SessionBudget
+	// Within is the budget of the run that started this one, which this one
+	// spends from too (BudgetOf); nil for none.
+	Within *BudgetMeter
 	// Workflows are the saved workflow scripts, NoWorkflows switches them off,
 	// and WorkflowsIn is the folder an answer about one is kept for.
 	Workflows   []saved.Workflow

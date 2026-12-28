@@ -71,17 +71,11 @@ func (s *spending) anyUnpriced() bool {
 
 // charge adds a reply's usage to the run's meter at the price modelName had
 // when the request was sent, and returns the budget breach that causes, if
-// any. With a dollar budget and no price it says once that nothing is
-// counted. query is what asked for a reply that is no turn of the loop, else empty.
+// any. query is what asked for a reply that is no turn of the loop, else empty.
 func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt time.Time, resp *model.Response, query string) error {
-	u := resp.Usage
-	p := st.spending.price(cfg, modelName)
 	st.spending.mu.Lock()
 	st.spending.asked += max(0, e.now(cfg).Sub(sentAt))
 	st.spending.mu.Unlock()
-	if _, limit := st.meter.budget(); limit > 0 && !p.HasPrice() && st.spending.addUnpriced(modelName) {
-		e.emit(cfg, "budget.unpriced", map[string]any{"model": modelName, "max_cost": limit})
-	}
 	effort, text := "", ""
 	if query == "" {
 		text = resp.Message.Content
@@ -89,16 +83,50 @@ func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt 
 			effort = taskEffort(cfg)
 		}
 	}
-	cfg.Telemetry.Reply(telemetry.Reply{Model: modelName, Effort: effort, Usage: u, USD: model.UsageCost(u, p.At(sentAt)), Query: query, Text: text, Took: e.now(cfg).Sub(sentAt)})
-	if cfg.Spent != nil {
-		cfg.Spent(modelName, sentAt, u, model.UsageCost(u, p.At(sentAt)), p.HasPrice())
+	return e.count(cfg, st, sentAt, telemetry.Reply{Model: modelName, Effort: effort, Usage: resp.Usage, Query: query, Text: text, Took: e.now(cfg).Sub(sentAt)})
+}
+
+// count adds what a reply used to every sum there is: telemetry, what was
+// spent, the run's meter and the budgets it works within.
+func (e *EngineImpl) count(cfg *Config, st *runState, sentAt time.Time, r telemetry.Reply) error {
+	p := st.spending.price(cfg, r.Model)
+	r.USD = model.UsageCost(r.Usage, p.At(sentAt))
+	if !p.HasPrice() {
+		for m := st.meter; m != nil; m = m.within {
+			if m.unpriced != nil {
+				m.unpriced(r.Model)
+			}
+		}
 	}
-	err := st.meter.Add(u, p.At(sentAt), e.now(cfg))
-	if used, limit, news := st.meter.nearBudget(); news && err == nil {
-		// For the person: nothing puts it into the conversation.
-		e.emit(cfg, "budget.warning", map[string]any{"used_cost": used, "max_cost": limit, "session": st.meter.session != nil})
+	cfg.Telemetry.Reply(r)
+	if cfg.Spent != nil {
+		cfg.Spent(r.Model, sentAt, r.Usage, r.USD, p.HasPrice())
+	}
+	err := st.meter.Add(r.Usage, p.At(sentAt), e.now(cfg))
+	if err == nil {
+		st.meter.warn(st.meter.budget())
+	}
+	if above := st.meter.within.addAgent(r.USD); err == nil {
+		err = above
 	}
 	return err
+}
+
+// unpriced says once, with a dollar budget, that a model's replies are not
+// measured.
+func (e *EngineImpl) unpriced(cfg *Config, st *runState, modelName string) {
+	if _, limit := st.meter.budget(); limit > 0 && st.spending.addUnpriced(modelName) {
+		e.emit(cfg, "budget.unpriced", map[string]any{"model": modelName, "max_cost": limit})
+	}
+}
+
+// countLost counts the answers to a request that did not come to their end:
+// the provider bills them. A budget that this exceeds ends the run before its
+// next request, as with meteredComplete.
+func (e *EngineImpl) countLost(ctx context.Context, cfg *Config, st *runState, modelName, query string, sentAt time.Time) context.Context {
+	return model.WithLostUsage(ctx, func(u model.Usage) {
+		_ = e.count(cfg, st, sentAt, telemetry.Reply{Model: modelName, Usage: u, Query: query, Lost: true})
+	})
 }
 
 // meteredComplete makes a model call that is not a turn of the loop (a
@@ -107,7 +135,7 @@ func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt 
 // run before its next request (budgetBreach).
 func (e *EngineImpl) meteredComplete(ctx context.Context, cfg *Config, st *runState, req model.Request) (*model.Response, error) {
 	sentAt := e.now(cfg)
-	resp, err := cfg.Provider.Complete(ctx, req)
+	resp, err := cfg.Provider.Complete(e.countLost(ctx, cfg, st, req.Model, telemetry.MadeFor(ctx), sentAt), req)
 	if err == nil && resp != nil {
 		_ = e.charge(cfg, st, req.Model, sentAt, resp, telemetry.MadeFor(ctx))
 	} else if ctx.Err() == nil {

@@ -60,11 +60,12 @@ const maxStreamBlocks = 10000
 
 // readAnthropicStream folds a Messages API event stream into the response
 // the non-streaming endpoint would have returned.
-func readAnthropicStream(ctx context.Context, resp *http.Response, st *streamState) (*anthropicResponse, error) {
+func readAnthropicStream(ctx context.Context, resp *http.Response, st *streamState) (whole *anthropicResponse, err error) {
 	quiet := watchStream(ctx, resp, st)
 	defer quiet.stop()
 
 	out := &anthropicResponse{}
+	defer func() { lostUsage(ctx, err, out.usage()) }()
 	var blocks []anthropicPart
 	var inputs, texts []*strings.Builder // pointers: a Builder must not move once written
 	var kept *blockKeeper                // this attempt's; nil unless reasoning is kept

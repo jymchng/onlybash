@@ -627,14 +627,21 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	of := ""
 	var budget *runtime.SessionBudget
-	team := false // it spends from the budget of the lead's conversation
+	team := false // it spends from the budget of the conversation above it
 	if depth > 0 {
 		of = conversation // a subagent's cost counts there
 		team = task.Metadata[teammateKey] != ""
 	} else if s.teams.of(session.ID) != nil { // the person wrote to a teammate
 		of, team = conversation, true
+	} else if len(below) > 0 { // a subagent that goes on
+		of, team = conversation, true
+	}
+	var within *runtime.BudgetMeter
+	if depth > 0 && runtime.SpentInScript(ctx) == nil { // a workflow counts its agents itself
+		within = runtime.BudgetOf(ctx)
 	}
 	switch {
+	case within != nil: // it spends from the budget of the turn that started it
 	case team:
 		budget = s.teamBudget(ctx, conversation, tally, on.SessionBudgetUSD)
 	case depth == 0 || forked != nil: // other subagents have none (childExecution)
@@ -665,6 +672,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
 		Spent:          spent,
 		SessionBudget:  budget,
+		Within:         within,
 		Telemetry:      e.telemetry(ctx, task, conversation, depth > 0 || conversation != session.ID),
 		RepeatNotice:   config.RepeatCallNotice(flag),
 		DefaultTimeout: 120 * time.Second,

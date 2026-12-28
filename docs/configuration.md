@@ -744,7 +744,9 @@ month. `p` counts this project alone, and all again (`--project .` on the comman
 days, or months, by cost. `--json` prints the same figures.
 
 - Subagents, compactions, goal checks, and runs that failed or were cancelled
-  count, each once. A git worktree counts as its main checkout.
+  count, each once. So does an answer that broke off or that you stopped, with the
+  tokens the provider had named by then: the Anthropic protocol names those of the
+  prompt at the start, the others mostly none before the end. A git worktree counts as its main checkout.
 - **Deleted conversations still count. Runs with `--no-session-persistence`, and
   their subagents, are not counted.** What is kept is the day, the project's path,
   the model, the conversation's id, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the
@@ -1595,16 +1597,22 @@ when nothing else does. The first of these that is set holds, alone:
 2. the agent's `execution.max_budget`,
 3. `defaultSessionBudgetUsd`.
 
-The first two limit one turn. The default is for the whole conversation: all its
-turns, also failed ones, with their subagents, `/compact` and goal checks. With
+The first two limit one turn, with its subagents and workflows at any depth, also
+when these work on after it; a turn that the daemon starts because one of them has
+ended has the budget again. With several messages on stdin (`--input-format
+stream-json`) `--max-budget-usd` is for all of them together. The default is for the
+whole conversation: all its
+turns, also failed ones, with their subagents, workflows, `/compact` and goal checks. With
 `--max-budget-usd` and an agent's budget the CLI sends the lower one. A session
 that an agent started with `spawn_session` is a conversation of its own.
 
 At 80% you see one warning; the model is not told of it. Beyond the limit the turn
-fails with `budget exceeded`, and so does the next one in that conversation, until
-you raise the setting or start another. The check follows each reply, so the last
-one can go beyond the limit; a subagent that is at work is not stopped, but its
-cost counts at once. A model without a price costs nothing here, and you are told.
+fails with `budget exceeded` and says how to go on: `continue` is a new turn with the
+turn's budget again, and a conversation at its limit goes on when you raise the setting.
+The check follows each reply, so the last one can go beyond the limit. Subagents of
+the turn, in the background too, stop at their next reply, and no new one asks the
+model; a command that one runs is not stopped for it, as it costs nothing. A model
+without a price costs nothing here, and you are told.
 Turns from before this version do not count.
 
 A project's settings file can lower the default, not raise or lift it, and cannot

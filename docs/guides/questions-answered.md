@@ -472,7 +472,8 @@ onlybash config set defaultSessionBudgetUsd 5
 
 It holds from the next turn, for every conversation without a budget of its own.
 At 80% you see a warning. Beyond the limit the turn ends, and the conversation goes
-on only when you raise the setting. The models you use need a price
+on only when you raise the setting. Subagents and workflows count and stop with it. For
+one run in a script, use `onlybash -p --max-budget-usd 2`, and `onlybash -c -p continue` to go on. The models you use need a price
 (`modelPricing`, or one the provider publishes). See
 [configuration.md](../configuration.md#budgets).
 

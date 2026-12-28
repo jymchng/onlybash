@@ -75,7 +75,7 @@ a killed server's subagents are not told of; those of one that stops cleanly are
 - If the log cannot be read, the daemon logs a warning and the turn runs
   without a notice.
 
-**Task fails with `budget exceeded`.** Check `max_budget`, `max_tokens`,
+**Task fails with `budget exceeded`.** The message says which limit, and how to go on. Check `max_budget`, `max_tokens`,
 `max_runtime` and `max_turns` in the agent definition. Omitted or `0` limits
 are unlimited; only explicitly configured limits or `ONLYBASH_MAX_TURNS`
 cap a run. See "Limits" in `docs/configuration.md` for every limit and

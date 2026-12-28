@@ -385,8 +385,9 @@ func (e *Executor) endTeam(ctx context.Context, lead string) {
 	}
 }
 
-// teamBudget is the lead's budget for a turn of its teammate: what the
-// whole conversation cost, with every agent in it, counts.
+// teamBudget is the lead's budget for a turn of its teammate, or of a subagent
+// that goes on after its parent's turn: what the whole conversation cost, with
+// every agent in it, counts.
 func (s *Server) teamBudget(ctx context.Context, lead string, tally *runTally, limit float64) *runtime.SessionBudget {
 	roots := func() []*core.Task {
 		tasks, err := s.Store.ListTasks(ctx, store.TaskFilter{SessionID: lead, Roots: true})

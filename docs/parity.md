@@ -160,7 +160,7 @@ An unknown flag ends with a message that names it and the nearest one there is (
 | `--init`, `--init-only`, `--maintenance` | same | `--init-only` needs a provider that is set up (`evidence/card-p18`) |
 | `--include-partial-messages`, `--input-format`, `--output-format`, `--replay-user-messages`, `--verbose` | same | `internal/tui/print_json_test.go`; the fields differ, see [Input and output of -p](#input-and-output-of--p) |
 | `--json-schema` | same | |
-| `--max-budget-usd` | partly | works with a known price; without one a warning says that it cannot (run) |
+| `--max-budget-usd` | partly | subagents and all messages of a run count, as there; works with a known price, without one a warning says that it cannot (run). Subagents end at their next reply instead of at once |
 | `--max-turns` | same | |
 | `--mcp-config`, `--strict-mcp-config` | same | |
 | `--model` | partly | any provider's model; one that `availableModels` leaves out is replaced and that is said (run); the aliases, but not `[1m]` behind them ([Short names](configuration.md#short-names-opus-best-opusplan)) |

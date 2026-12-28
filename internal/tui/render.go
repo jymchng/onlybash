@@ -100,6 +100,7 @@ type Options struct {
 	outputLost   context.CancelCauseFunc // stream-json: a line could not be written
 	JSONSchema   string                  // with PrintResult: the result's JSON Schema (--json-schema)
 	MaxCost      float64
+	spentUSD     float64 // by the messages that print mode has sent
 	SessionTitle string
 	SessionStart string // how the conversation opened goes on: resume, fork; "" for a new one
 	ResumeTask   string

@@ -460,14 +460,8 @@ func fromAnthropicResponse(in *anthropicResponse) *Response {
 		}
 	}
 	out := &Response{
-		Message: msg,
-		Usage: Usage{
-			InputTokens:  in.Usage.InputTokens,
-			OutputTokens: in.Usage.OutputTokens,
-			CacheRead:    in.Usage.CacheReadTokens,
-			CacheWrite:   in.Usage.CacheCreationToken,
-			WebSearches:  in.Usage.ServerTools.WebSearches,
-		},
+		Message:    msg,
+		Usage:      in.usage(),
 		StopReason: stop,
 		Model:      in.Model,
 	}
@@ -491,4 +485,14 @@ func truncateForError(s string) string {
 		return s[:max] + "..."
 	}
 	return s
+}
+
+func (in *anthropicResponse) usage() Usage {
+	return Usage{
+		InputTokens:  in.Usage.InputTokens,
+		OutputTokens: in.Usage.OutputTokens,
+		CacheRead:    in.Usage.CacheReadTokens,
+		CacheWrite:   in.Usage.CacheCreationToken,
+		WebSearches:  in.Usage.ServerTools.WebSearches,
+	}
 }
