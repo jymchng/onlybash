@@ -123,7 +123,7 @@ func (c *Config) cloud(ps ProviderSettings, baseURL string) model.Cloud {
 // asked: a machine in the cloud that gets its credentials from there counts
 // once the person chose the provider.
 func (c *Config) cloudReady(name string, ps ProviderSettings) bool {
-	chosen := name == c.Provider && !c.unchosen || hostedByEnv() == name
+	chosen := name == c.Provider && !c.unchosen
 	if ps.signsIn(AuthGoogle) {
 		project, _ := google.Project()
 		return project != "" && (chosen || model.CloudSwitch("SKIP_VERTEX_AUTH") || google.Found())

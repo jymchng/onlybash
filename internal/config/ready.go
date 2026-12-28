@@ -13,11 +13,11 @@ import (
 // `onlybash auth login` stored, else the only one whose key variable is set.
 // With several there is no guess: c.withKey lists them. No key helper runs.
 func (c *Config) chooseProvider() {
-	c.unchosen = true
 	if p := hostedByEnv(); p != "" {
-		c.Provider = p
+		c.Provider, c.unchosen = p, false
 		return
 	}
+	c.unchosen = true
 	st := c.Settings()
 	if os.Getenv("ONLYBASH_API_KEY") != "" || os.Getenv("ONLYBASH_BASE_URL") != "" || st.APIKeyHelper != "" {
 		return // they describe the default provider
