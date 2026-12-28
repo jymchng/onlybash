@@ -1276,7 +1276,8 @@ one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 `api_error`, `turn_setup_failed`; it is absent when the run could not begin.
 When a rate limit stopped the turn and the provider said when that ends, `retry_at`
 is the time (RFC 3339, UTC). When the last answer broke off and no retry brought it
-whole, `partial_output` is the longest part that came; it is in the transcript too.
+whole, or the output limit or a content filter cut it short, `partial_output` is
+the longest part that came; it is in the transcript too.
 
 With the task metadata `describe` = `true`, which `onlybash -p` sets for JSON
 output, `task.started` has `about`: `tools`, `mcp_servers`, `mcp_server_errors`,

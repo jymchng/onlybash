@@ -14,6 +14,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/shell"
 )
 
 // DefaultDockerImage is used when the policy does not name an image.
@@ -195,7 +196,7 @@ func (d *Docker) runArgs(workdir string, req ExecRequest) []string {
 	for name, value := range d.policy.Env {
 		args = append(args, "-e", name+"="+value)
 	}
-	args = append(args, d.image, "/bin/sh", "-c", req.Prelude+req.Command)
+	args = append(append(args, d.image, "/bin/sh"), shell.Args("/bin/sh", req.Prelude+req.Command)...)
 	return args
 }
 

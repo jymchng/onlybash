@@ -1498,6 +1498,12 @@ limit is lower, its error names that limit; the request is retried at it,
 and later requests to that model use it from the start. Anthropic replies
 are streamed, so a long reply is not cut off by a request timeout.
 
+An answer that reaches the cap, or that the provider's content filter or the
+model's safety rules stop, ends the turn with an error that says which it was
+and what to do: `continue` asks for the rest, `/rewind` goes back to before the
+message. The text so far stays in the conversation. With `-p` it is printed, and
+the exit code is 1. A subagent's text goes to its parent with a word on it.
+
 **Prompt caching.** The conversation id is the cache key, and each
 provider gets the hints it understands:
 
@@ -2831,7 +2837,7 @@ sessions are not removed.
 | `Interrupt` (`source`) | `user`; `system`, when a hook ended the turn. `reason` is `stop` or `permission_denied`; `via`, where it is known, `terminal` or `client` |
 | `PreModelSwitch`, `PostModelSwitch` | the new model's usual name, such as `claude-opus-5` for every spelling of it. For a model that is not a Claude model every hook runs: check `to_model` |
 | `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open; `elicitation_dialog`, `elicitation_url_dialog`: an MCP server asks, or wants a page opened (instead of `permission_prompt`); `quota_auto_resume_fired`, `quota_auto_resume_stale`, `quota_auto_resume_disabled`: after a rate limit OnlyBash goes on, waits for Enter because the computer slept, or has stopped going on by itself |
-| `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
+| `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long and an answer that a content filter stopped; `max_output_tokens`, an answer cut off at the output limit; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
 
 ```jsonc
 { "hooks": {
@@ -2964,8 +2970,8 @@ experimental and prefers command hooks). `CwdChanged` is about `/cd` only, becau
 starts in the project's folder. `InstructionsLoaded` does
 not run after a compaction. `context_window`
 has no figures about use. `StopFailure` never has the errors
-`oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and
-`max_output_tokens`: OnlyBash does not tell them apart, or ends no turn for them.
+`oauth_org_not_allowed`, `account_on_hold` and `cloud_credential_error`:
+OnlyBash does not tell them apart.
 
 ## Skills and MCP servers
 

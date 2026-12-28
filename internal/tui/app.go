@@ -3607,6 +3607,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 	var names []string
 	var withheld withheldNote
 	var waiting waitingNote
+	var given givenAnswer
 	var live *LiveOutput
 	if opts.PrintResult && opts.Verbose {
 		live = NewLiveOutput(opts.Err)
@@ -3614,6 +3615,9 @@ func runPlain(ctx context.Context, opts *Options) error {
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
+			if text := given.left(ctx); text != "" && opts.PrintResult {
+				fmt.Fprintln(out, text)
+			}
 			if serr != nil {
 				return serr
 			}
@@ -3624,6 +3628,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 		}
 		withheld.see(opts, ev)
 		waiting.see(opts, ev)
+		given.see(ev)
 		live.See(ev)
 		if sessionID == "" {
 			sessionID = ev.SessionID

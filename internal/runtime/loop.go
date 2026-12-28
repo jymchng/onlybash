@@ -727,10 +727,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		e.emit(&cfg, "context.usage", usage)
 
-		text := resp.Message.Content
+		text, short := answerCutShort(&cfg, st, resp)
 		// Streamed text was emitted as it arrived; finish sends what is
 		// left (all of it for a provider that does not stream).
 		deltas.finish(text)
+		if short != nil {
+			return finalize(e.endCutShort(runCtx, &cfg, st, short, text, replied, now()))
+		}
 
 		assistant := TranscriptEntry{
 			Role:      model.RoleAssistant,
