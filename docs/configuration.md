@@ -1112,7 +1112,9 @@ and `auth.json` keys are re-read on use.
 The daemon keeps its conversations (agents with their provider and model,
 sessions, tasks, events) in `~/.onlybash/daemon/state.json` (mode 0600),
 saved within seconds of a change and on exit, so they survive `restart`,
-`update` and the idle exit. A turn that was running when the daemon stopped
+`update` and the idle exit. Once that file is larger than 1 MiB, what changes
+goes into `state.json.journal` beside it until the file is next written whole,
+at the latest on exit. A turn that was running when the daemon stopped
 is marked failed with the reason; resume the conversation to go on. A
 conversation's own file that is damaged, as by a power cut, is mended when it is
 opened: what can be read stays, the prompts and answers after it come from the list
@@ -1120,7 +1122,7 @@ above, and a line says that commands and their results may be missing. The damag
 file stays beside it as `transcript.json.bak`. A list that is damaged, that a newer
 OnlyBash than yours wrote, or that cannot be read is left as it is: the daemon does
 not start and the command says why. To go on without a damaged one, run `onlybash daemon new-state`: it keeps the file
-as `state.json.bad-<time>`, and the next start has an empty list of
+as `state.json.bad-<time>` (and its journal as `state.json.bad-<time>.journal`), and the next start has an empty list of
 conversations. With `dbUrl` set, Postgres holds them instead.
 
 When the disk is full, over quota or read-only, a conversation goes on in
