@@ -381,8 +381,11 @@ and p50 / p95 / p99 in ms (`test/load`, the same machine; an empty `net/http` se
 One conversation with 60 subagents that write all the time does not hold up others: p95 of what
 is added to the turns of 8 other conversations was 0.86 s without and 0.40 s beside them (state file), 2.0 s and 1.6 s
 (PostgreSQL; 2.5 s and 7.3 s before card #481). CI runs both tests with generous limits
-(`test/load/turns`, `.github/workflows/ci.yml`): 14,000 allocations and 400 kB written per turn,
-10 s added to a turn with 100 at once, 3 s more beside 60 subagents.
+(`test/load/turns`, `.github/workflows/ci.yml`): 20,000 allocations and 400 kB written per turn,
+10 s added to a turn with 100 at once, 3 s more beside 60 subagents. On that runner, where nothing
+else ran, 100 conversations at once had 43 turns a second with 198 / 309 ms added (p50 / p95),
+events at the clients after 6 / 13 / 51 ms, and 13,200 allocations for a turn; beside 60 subagents
+p95 of what is added went from 46 to 49 ms.
 `evidence/card-481-load` has all runs, before and after.
 
 `scripts/binary-size.sh` builds the canonical release shape, reports the size,
