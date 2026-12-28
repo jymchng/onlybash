@@ -76,7 +76,7 @@ var flagUses = map[string]flagUse{
 var ownFlag atomic.Pointer[Settings]
 
 // UseFlag makes s the --settings layer of this process.
-func UseFlag(s *Settings) { ownFlag.Store(s) }
+func UseFlag(s *Settings) { ownFlag.Store(s.underManagedEnv()) }
 
 //go:noinline
 func flagLayer(flag []*Settings) *Settings {
@@ -264,7 +264,7 @@ func ParseTaskFlag(raw string, shared bool) (*Settings, error) {
 			return nil, errs.Errorf("invalid --settings: %w", errors.Join(bad...))
 		}
 	}
-	return &s, nil
+	return s.underManagedEnv(), nil
 }
 
 // looserThan reports whether want asks for something s, the person's

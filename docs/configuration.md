@@ -392,8 +392,23 @@ onlybash trust --revoke             # forget the answer
 }
 ```
 
-As in Claude Code, `env` never overrides a variable already set in the real
-environment.
+<a id="env-and-the-shell"></a>
+**`env` and the shell.** As in Claude Code, a value in `env` takes the place of the one
+your shell has. The managed file comes last, so what an administrator sets there holds;
+before it your `settings.local.json`, then your own file.
+
+* For one start with another value, such as `ANTHROPIC_MODEL=x onlybash`, take the
+  variable out of `env`, or use a flag (`--model x`). `onlybash config check` names each
+  variable that your shell and the settings give different values, without the values.
+* A [committed file](#what-a-committed-file-may-set) replaces nothing: its harmless
+  variables count only where neither your shell nor your own files have one.
+* `""` cancels a variable of the shell for OnlyBash; what it starts gets the empty value.
+* These stay the shell's, whatever `env` says: `HOME`, `USERPROFILE`, `ONLYBASH_HOME`,
+  `ONLYBASH_CONFIG_DIR`, `ONLYBASH_MANAGED_SETTINGS`, `ONLYBASH_RESUME_HINT_COMMAND` and
+  the [two that turn questions off](#dangerous-removals).
+* `/cd` gives every variable back its value of the shell, then applies the new folder's `env`.
+* The daemon serves all your projects with one environment, that of its start. `env` of the
+  project it was started in is part of it: see [the daemon](#the-per-user-daemon).
 
 ### Editing from the command line
 

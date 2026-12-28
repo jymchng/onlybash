@@ -78,7 +78,7 @@ onlybash -p "say hello in one word"
 * `onlybash config check` tells you whether the provider is ready.
 
 **For one shell only**, environment variables work as they do with Claude
-Code:
+Code (those in `env` of your settings [win over them](../configuration.md#env-and-the-shell)):
 
 ```sh
 ONLYBASH_PROVIDER=anthropic ANTHROPIC_BASE_URL=http://localhost:4000 \

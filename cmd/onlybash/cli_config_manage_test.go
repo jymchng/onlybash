@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/model"
 )
@@ -23,6 +24,29 @@ func configHome(t *testing.T) (home, project string) {
 	}
 	t.Chdir(project)
 	return home, project
+}
+
+// config check names a variable that the shell and the settings give other
+// values, never the values.
+func TestConfigCheckNamesEnvOverShell(t *testing.T) {
+	home, _ := configHome(t)
+	t.Cleanup(config.LeaveFolder)
+	t.Setenv("APP_ONE", "shell-secret")
+	t.Setenv("APP_TWO", "same")
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"env":{"APP_ONE":"block-secret","APP_TWO":"same","APP_THREE":"new","ONLYBASH_HOME":"/nowhere"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, out, _ := run("config", "check")
+	for _, want := range []string{"! APP_ONE: the value in env of ", "! ONLYBASH_HOME: your shell's value counts"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in\n%s", want, out)
+		}
+	}
+	for _, not := range []string{"secret", "APP_TWO", "APP_THREE"} {
+		if strings.Contains(out, not) {
+			t.Errorf("%q in\n%s", not, out)
+		}
+	}
 }
 
 // config set refuses invalid values before writing; scopes pick the file;
