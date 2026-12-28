@@ -24,7 +24,8 @@ type Memory struct {
 	sessions map[string]*core.Session
 	tasks    map[string]*core.Task
 	events   []*core.Event
-	// newTask wakes the autosave (nil without one).
+	// newTask wakes the autosave (nil without one): a new task, or a session
+	// that is gone.
 	newTask chan struct{}
 	// interrupted holds the tasks that restore found running, until
 	// FinishInterrupted.
@@ -573,6 +574,7 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	if !found && len(tasks) == 0 {
 		return nil, errs.Errorf("session %s: %w", id, ErrNotFound)
 	}
+	defer m.saveSoon() // what was deleted does not stay in the file
 	removed := make([]string, 0, len(sessions))
 	for sid := range sessions {
 		s, ok := m.sessions[sid]
@@ -741,11 +743,16 @@ func (m *Memory) CreateTask(ctx context.Context, t *core.Task) error {
 	}
 	m.tasks[t.ID] = cloneTask(t)
 	m.indexTaskLocked(m.tasks[t.ID])
+	m.saveSoon()
+	return nil
+}
+
+// saveSoon wakes the autosave.
+func (m *Memory) saveSoon() {
 	select {
 	case m.newTask <- struct{}{}:
 	default:
 	}
-	return nil
 }
 
 // GetTask returns a deep copy of a task or ErrNotFound.
