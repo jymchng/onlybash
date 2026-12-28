@@ -448,21 +448,18 @@ func (m *BudgetMeter) addScript(usd float64, tokens int64) error {
 	m.scriptTokens += tokens
 	all := m.used.Total() + m.scriptTokens
 	m.mu.Unlock()
-	used, limit := m.budget()
-	if m.session != nil && m.session.Total != nil {
-		used = max(used, m.session.Total())
-	}
+	above := m.within.addAgent(usd)
+	used, limit := m.spent()
 	switch {
 	case m.exec.MaxTokens > 0 && all >= m.exec.MaxTokens:
-		return errs.Errorf("%w: tokens %d/%d", ErrBudgetExceeded, all, m.exec.MaxTokens)
-	case limit > 0 && used >= limit && m.session != nil:
-		return errs.Errorf("%w: %s", ErrBudgetExceeded, sessionSpent(used, limit))
+		return limitReached([]string{fmt.Sprintf("tokens %d/%d", all, m.exec.MaxTokens)})
 	case limit > 0 && used >= limit:
-		return errs.Errorf("%w: cost $%.4f/$%.4f", ErrBudgetExceeded, used, limit)
+		return limitReached([]string{m.usedUp(used, limit)})
 	case m.exec.MaxRuntimeSec > 0 && time.Since(m.startedAt) >= time.Duration(m.exec.MaxRuntimeSec)*time.Second:
-		return errs.Errorf("%w: runtime %ds", ErrBudgetExceeded, m.exec.MaxRuntimeSec)
+		return limitReached([]string{fmt.Sprintf("runtime %ds", m.exec.MaxRuntimeSec)})
 	}
-	return nil
+	m.warn(used, limit)
+	return above
 }
 
 // typedWorkflow starts the workflow that the prompt "/name input" names, and

@@ -499,7 +499,8 @@ func reusable(a, want *core.Agent) bool {
 }
 
 // childExecution derives a child's execution config from the parent's. A
-// subagent carries no budget of its own (owner's rule): tokens, cost, turns
+// subagent carries no budget of its own (owner's rule), though it spends from
+// the dollar budget of the turn that started it, if any: tokens, cost, turns
 // and wall time are unlimited, so a large research task never dies mid-turn
 // with "budget exceeded". It keeps the parent's mode, tool-output cap and
 // approval policy; permission is set by the caller to the parent's mode.

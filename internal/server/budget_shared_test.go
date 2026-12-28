@@ -1,0 +1,205 @@
+package server
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/store"
+)
+
+func asks(req model.Request, text string) bool {
+	return slices.ContainsFunc(req.Messages, func(m model.Message) bool {
+		return m.Role == model.RoleUser && strings.HasPrefix(m.Content, text)
+	})
+}
+
+func callsTool(name, args string) *model.Response {
+	return &model.Response{Message: model.Message{Role: model.RoleAssistant,
+		ToolCalls: []model.ToolCall{{ID: core.NewID("call_"), Name: name, Arguments: args}}}}
+}
+
+// allEnded waits until no task of the store runs, and returns all.
+func allEnded(t *testing.T, srv *Server) (tasks []*core.Task) {
+	t.Helper()
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		var err error
+		if tasks, err = srv.Store.ListTasks(context.Background(), store.TaskFilter{}); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(tasks, func(k *core.Task) bool { return !k.State.Terminal() || srv.executor.active(k.ID) }) {
+			return tasks
+		}
+	}
+	t.Fatalf("still at work: %+v", tasks)
+	return nil
+}
+
+// Card #470: a subagent that never comes to an end, and one of its own, spend
+// from the budget of the turn: it warns once, on the turn the person sees, and
+// everything stops with a sentence that says how to go on.
+func TestBudgetHoldsForSubagents(t *testing.T) {
+	for name, c := range map[string]struct {
+		setting string
+		turn    core.ExecutionConfig
+		says    string
+	}{
+		"of the turn":         {"", core.ExecutionConfig{MaxBudgetUSD: 6.5}, "To go on, send “continue”"},
+		"of the conversation": {`,"defaultSessionBudgetUsd":6.5`, core.ExecutionConfig{}, "To go on, raise it with “onlybash config set defaultSessionBudgetUsd"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var asked atomic.Int64
+			srv := budgetServer(t, nil, c.setting, func(req model.Request) *model.Response {
+				n := asked.Add(1)
+				switch {
+				case n > 50:
+					return nil // without a limit it would go on for ever
+				case asks(req, "deeper"):
+					return callsTool("bash", `{"command":"true"}`)
+				case asks(req, "look") && n < 5:
+					return callsTool("task", `{"agent_id":"agt_test","input":"deeper"}`)
+				case asks(req, "look"):
+					return callsTool("bash", `{"command":"true"}`)
+				case n == 1:
+					return callsTool("task", `{"agent_id":"agt_test","input":"look"}`)
+				}
+				return nil
+			})
+			got := budgetTurn(t, srv, 1, 0, c.turn)
+			failed := 0
+			for _, k := range allEnded(t, srv) {
+				if k.ID != got.ID && k.State == core.TaskFailed && strings.Contains(k.Error, "budget exceeded") && strings.Contains(k.Error, "of its $6.50") && strings.Contains(k.Error, c.says) {
+					failed++
+				}
+			}
+			// 6 replies of a dollar fit; each agent that waited for one when the
+			// seventh came gets no other.
+			if n := asked.Load(); n < 7 || n > 12 || failed == 0 {
+				t.Errorf("%d requests of a dollar under a limit of 6.50, %d subagents say why they ended", n, failed)
+			}
+			if n := eventCount(t, srv, got.ID, "budget.warning"); n != 1 {
+				t.Errorf("%d warnings", n)
+			}
+			next := budgetTurn(t, srv, 2, 0, c.turn)
+			if c.setting != "" && (next.State != core.TaskFailed || !strings.Contains(next.Error, c.says)) || c.setting == "" && next.State != core.TaskCompleted {
+				t.Errorf("the next turn: %s %q", next.State, next.Error)
+			}
+		})
+	}
+}
+
+// Print mode waits for its agents in the turn: that ends at the budget too.
+func TestBudgetEndsATurnThatWaits(t *testing.T) {
+	var asked atomic.Int64
+	srv := budgetServer(t, nil, "", func(req model.Request) *model.Response {
+		if n := asked.Add(1); n > 50 {
+			return nil
+		} else if asks(req, "look") {
+			return callsTool("bash", `{"command":"true"}`)
+		} else if n == 1 {
+			return callsTool("task", `{"agent_id":"agt_test","input":"look"}`)
+		}
+		return nil
+	})
+	_, task := seedAgentAndTask(t, srv, "go")
+	task.Execution.MaxBudgetUSD, task.Metadata = 4.5, map[string]string{"await_background_agents": "true"}
+	if err := srv.Store.UpdateTask(context.Background(), task, task.Version); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.executor.Run(context.Background(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	got := waitTask(t, srv, task.ID)
+	allEnded(t, srv)
+	if n := asked.Load(); got.State != core.TaskFailed || !strings.Contains(got.Error, "this turn cost $5.0000, with its subagents, of its $4.50") || n != 5 {
+		t.Errorf("%s %q after %d requests", got.State, got.Error, n)
+	}
+}
+
+// The agents of a workflow: the warning comes on the turn that started it,
+// also when that is over, and the run ends with the sentence.
+func TestBudgetHoldsForWorkflows(t *testing.T) {
+	src := `export const meta = {name: 'w', description: 'd'}
+for (;;) { await agent('AGENT') }`
+	var asked atomic.Int64
+	srv := budgetServer(t, nil, `,"defaultSessionBudgetUsd":9.5`, func(req model.Request) *model.Response {
+		if asked.Add(1) == 1 {
+			return callsTool("workflow", fmt.Sprintf(`{"script":%q}`, src))
+		}
+		return nil
+	})
+	got := budgetTurn(t, srv, 1, 0, core.ExecutionConfig{PermissionMode: core.PermBypass})
+	allEnded(t, srv)
+	for end := time.Now().Add(20 * time.Second); len(srv.shells.RunningScripts()) > 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the workflow goes on")
+		}
+	}
+	allEnded(t, srv)
+	if n := asked.Load(); n < 10 || n > 11 {
+		t.Errorf("%d requests of a dollar under a limit of 9.50", n)
+	}
+	warned := 0
+	for _, k := range allEnded(t, srv) {
+		warned += eventCount(t, srv, k.ID, "budget.warning")
+	}
+	if warned != 1 {
+		t.Errorf("%d warnings; the first turn: %s %q", warned, got.State, got.Error)
+	}
+}
+
+// What came near the budget between two turns is said when the next begins,
+// once, and again when the limit is another.
+func TestBudgetWarningBetweenTurns(t *testing.T) {
+	srv := budgetServer(t, nil, `,"defaultSessionBudgetUsd":4.5`, nil)
+	first := budgetTurn(t, srv, 1, 0, core.ExecutionConfig{})
+	for range 3 { // 4 of 4.50 dollars
+		if _, err := srv.executor.CheckGoal(context.Background(), first.SessionID, "it works"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := eventCount(t, srv, first.ID, "budget.warning"); n != 0 {
+		t.Fatalf("%d warnings after a dollar", n)
+	}
+	tasks, err := srv.Store.ListTasks(context.Background(), store.TaskFilter{SessionID: first.SessionID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if srv.warned(context.Background(), tasks, 4.5) {
+		t.Error("nobody has warned")
+	}
+	next := budgetTurn(t, srv, 2, 0, core.ExecutionConfig{})
+	if n := eventCount(t, srv, next.ID, "budget.warning"); n != 1 {
+		t.Errorf("%d warnings when the turn began: %q", n, next.Error)
+	}
+	if tasks = append(tasks, next); !srv.warned(context.Background(), tasks, 4.5) || srv.warned(context.Background(), tasks, 6) {
+		t.Error("the warning is of the limit of 4.50, and of no other")
+	}
+}
+
+// A subagent whose model has no price: the person who set a budget is told.
+func TestBudgetWithAnUnpricedSubagent(t *testing.T) {
+	var asked atomic.Int64
+	srv := budgetServer(t, nil, "", func(model.Request) *model.Response {
+		if asked.Add(1) == 1 {
+			return callsTool("task", `{"agent_id":"agt_free","input":"look"}`)
+		}
+		return nil
+	})
+	now := core.Now()
+	if err := srv.Store.CreateAgent(context.Background(), &core.Agent{ID: "agt_free", Name: "free", Model: "other-1", Provider: "fake", Runtime: core.RuntimeFreehand,
+		Execution: core.ExecutionConfig{Mode: core.ModeAutonomous}, Sandbox: core.SandboxConfig{Executor: "local"}, Version: 1, CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	got := budgetTurn(t, srv, 1, 0, core.ExecutionConfig{MaxBudgetUSD: 50})
+	allEnded(t, srv)
+	if n := eventCount(t, srv, got.ID, "budget.unpriced"); n != 1 {
+		t.Errorf("told %d times that other-1 has no price", n)
+	}
+}

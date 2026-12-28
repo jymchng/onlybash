@@ -1008,7 +1008,9 @@ end the run. It is sent once per run and model; the run goes on.
 (`elapsed_sec`, `max_runtime`) of the run. `session` is true when the dollars are
 the conversation's (`defaultSessionBudgetUsd`), false when they are the run's own.
 It is sent once for each limit, after a reply, to clients only: the model does not
-see it.
+see it. When a subagent or workflow
+spends the 80%, it is still an event of the run that has the budget, perhaps after
+that run's end.
 
 `storage.failed` (`reason`, `remedy`: plain words, such as "the disk is full"
 and "free some space") says the server cannot save the conversation now. The

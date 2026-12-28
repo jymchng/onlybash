@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -200,7 +201,7 @@ func (s *Server) sessionBudget(ctx context.Context, task *core.Task, agent *core
 	if err != nil {
 		return nil, err
 	}
-	return &runtime.SessionBudget{LimitUSD: limit,
+	return &runtime.SessionBudget{LimitUSD: limit, Told: func() bool { return s.warned(ctx, tasks, limit) },
 		Earlier: func() float64 { return spentIn(tasks, task.ID) + s.ledger.other(sessionID, false) },
 		Total: func() float64 {
 			now, err := s.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: sessionID, Roots: true})
@@ -209,6 +210,24 @@ func (s *Server) sessionBudget(ctx context.Context, task *core.Task, agent *core
 			}
 			return spentIn(now, "") + s.ledger.other(sessionID, false)
 		}}, nil
+}
+
+// warned reports whether one of the turns has warned that limit is near.
+func (s *Server) warned(ctx context.Context, tasks []*core.Task, limit float64) bool {
+	for _, t := range slices.Backward(tasks) {
+		s.executor.flushEvents(t.ID)
+		evs, err := s.Store.ListEvents(ctx, t.ID, 0, 0)
+		if err != nil {
+			slog.Warn("look for an earlier budget warning", "task_id", t.ID, "err", err)
+			return false // twice rather than never
+		}
+		for _, ev := range evs {
+			if ev.Type == "budget.warning" && ev.Data["max_cost"] == limit {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // spentIn is what the turns cost, without the one named.
