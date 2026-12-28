@@ -143,6 +143,7 @@ type receiver func(ctx context.Context, m *message, send func(*message)) bool
 type Client struct {
 	t      transport
 	nextID atomic.Int64
+	tokens atomic.Int64 // of the calls that are followed
 	// ServerName and ServerVersion come from the initialize result.
 	ServerName    string
 	ServerVersion string
