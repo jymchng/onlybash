@@ -92,7 +92,7 @@ func (x *extensions) workflows(projectDir, sources string) ([]saved.Workflow, []
 	}
 	var own, project []string
 	if sourceCounts(sources, config.SourceUser) {
-	home, _ := os.UserHomeDir()
+		home, _ := os.UserHomeDir()
 		own = []string{config.Home(), filepath.Join(home, ".claude")}
 	}
 	if sourceCounts(sources, config.SourceProject) {
