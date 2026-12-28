@@ -273,10 +273,10 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		apiKeyHelper pluginConfigs autoMemoryDirectory autoMemoryEnabled modelPricing agentRetentionDays cleanupPeriodDays daemonIdleMinutes daemonAutoUpgrade webTools webSearch localModelDetection
 		spawnSessions notifySpawner acceptRemoteSpawn projectWorkspace disableSkillShellExecution disableWorkflows enableAllProjectMcpServers enabledMcpjsonServers remoteHosts fabric
 		sandbox agentDefinitions agentModels permissions.allow permissions.defaultMode permissions.additionalDirectories
-		permissions.disableBypassPermissionsMode env.PATH autoUpdatesChannel minimumVersion providers.openai.title providers.openai.local providers.openai.apiKey
+		permissions.disableBypassPermissionsMode env.PATH providers.openai.title providers.openai.local providers.openai.apiKey
 		providers.openai.promptCache providers.openai.reasoning axScreenReader footerLinksRegexes externalEditorContext idleCompaction
 		spinnerTipsOverride.tips spinnerTipsOverride.label spinnerTipsOverride.tipsFile spinnerTipsOverride.excludeDefault
-		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion useAutoModeDuringPlan bashEditDiffEnabled`)
+		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion useAutoModeDuringPlan bashEditDiffEnabled autoUpdatesChannel minimumVersion`)
 	for _, k := range unused {
 		if !slices.Contains(d, k) {
 			t.Errorf("%s was dropped without saying so", k)
