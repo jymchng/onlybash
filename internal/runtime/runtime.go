@@ -205,6 +205,10 @@ type Config struct {
 	// MCPArrived reports whether a server that was starting has connected or
 	// failed since; nil when there is none.
 	MCPArrived func() bool
+	// FilesSaved, when set, returns once the project's files are saved as they
+	// were before the run. Every tool call waits for it (runToolCall), several
+	// at once too; the model's reading of the prompt does not.
+	FilesSaved func()
 	// About, when set, goes out with task.started, and the names of the run's
 	// tools in it: what the turn has, for a client that asked (MetaDescribe).
 	About map[string]any

@@ -900,11 +900,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			e.recordEvent(ctx, &as, session, core.Event{Type: "storage.failed", Data: map[string]any{"reason": reason, "remedy": remedy}})
 		})()
 	}
-	snap, began := e.beginSnapshot(ctx, task, session, depth), projectWorkdir(task)
+	snap, began := e.snapshotBeside(ctx, task, session, depth, &cfg), projectWorkdir(task)
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
-	e.endSnapshot(ctx, task, session, snap, began)
-	inserted, deleted := snap.Lines()
+	taken := snap()
+	e.endSnapshot(ctx, task, session, taken, began)
+	inserted, deleted := taken.Lines()
 	cfg.Telemetry.Changed(inserted, deleted, cfg.Agent.Model)
 	settle()
 	e.interruptHooks(ctx, task, session, err != nil && ctx.Err() != nil)

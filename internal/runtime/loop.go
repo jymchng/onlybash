@@ -1958,6 +1958,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	// mcp__server__tool with the inner arguments (PRD-068). The transcript
 	// keeps the call as the model wrote it.
 	call, via := st.tools.resolveMCP(call)
+	if cfg.FilesSaved != nil { // before its hooks, which can change files too
+		cfg.FilesSaved()
+	}
 	decider, mode := "", core.PermissionMode("")
 	if cfg.Telemetry != nil {
 		ctx, mode = context.WithValue(ctx, deciderKey{}, &decider), effectiveMode(cfg)
