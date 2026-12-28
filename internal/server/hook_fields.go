@@ -16,7 +16,7 @@ import (
 // hookFields are for the hooks of a run of the main conversation, or of one of
 // its subagents.
 func (e *Executor) hookFields(task *core.Task, session *core.Session, conversation string) *runtime.HookFields {
-	f := &runtime.HookFields{Waiting: func(ctx context.Context) map[string]any {
+	f := &runtime.HookFields{Conversation: conversation, Waiting: func(ctx context.Context) map[string]any {
 		out := map[string]any{"background_tasks": e.backgroundTasks(ctx, conversation, task.ID)}
 		if crons, ok := e.srv.schedules.sessionCrons(ctx, conversation); ok {
 			out["session_crons"] = crons

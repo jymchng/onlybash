@@ -57,10 +57,11 @@ type Modes struct {
 	override map[string]bool
 	// beforePlan is the mode from which the model turned plan mode on.
 	beforePlan map[string]core.PermissionMode
-	auto       map[string]*autoState // what auto mode blocked (auto_blocks.go)
-	said       map[string]*said      // what the person wrote (auto_judge.go)
-	held       map[string]bool       // questions whose time limit was lifted
-	unsaved    map[string]bool       // Save failed: the next Set tries again
+	auto       map[string]*autoState    // what auto mode blocked (auto_blocks.go)
+	said       map[string]*said         // what the person wrote (auto_judge.go)
+	held       map[string]bool          // questions whose time limit was lifted
+	unsaved    map[string]bool          // Save failed: the next Set tries again
+	byHooks    map[string]*sessionRules // hook_updates.go
 }
 
 // NewModes returns an empty registry.

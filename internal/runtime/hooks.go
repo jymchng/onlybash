@@ -60,6 +60,7 @@ type hookedCall struct {
 	tool     string
 	id       string
 	input    json.RawMessage
+	redone   bool // a PermissionRequest hook has changed it
 }
 
 type hookedCallKey struct{}
@@ -208,7 +209,11 @@ func (e *EngineImpl) preToolUse(ctx context.Context, cfg *Config, st *runState, 
 			return ctx, &r, notes
 		}
 		if out.Input != nil {
+			was := string(hc.input)
 			hc.input = hooks.NormalizeInput(call.Name, out.Input)
+			if string(hc.input) != was {
+				e.hookDid(cfg, hooks.PreToolUse, hc.id, "changed the call from: "+commandPreview(call.Name, was))
+			}
 			call.Arguments = string(hc.input)
 		}
 		hc.decision = out.Decision
@@ -234,10 +239,10 @@ func hookedRule(ctx context.Context, d ruleDecision) ruleDecision {
 // permissionHook runs the PermissionRequest hooks before a prompt. done is
 // false when the prompt goes ahead. They cannot allow what an ask rule (or
 // a hook acting as one) sent to the person. rule is the one that the prompt
-// offers to save.
+// offers to save. A call that they changed is not shown to them again.
 func (e *EngineImpl) permissionHook(ctx context.Context, cfg *Config, ruled bool, rule string) (result *toolResult, done bool) {
 	hc, ok := ctx.Value(hookedCallKey{}).(hookedCall)
-	if cfg.Hooks == nil || !ok || !cfg.Hooks.Matches(hooks.PermissionRequest, hc.tool, hc.input) {
+	if cfg.Hooks == nil || !ok || hc.redone || !cfg.Hooks.Matches(hooks.PermissionRequest, hc.tool, hc.input) {
 		return nil, false
 	}
 	req := e.toolHook(cfg, hooks.PermissionRequest, hc.tool, hc.id, hc.input)
@@ -253,6 +258,14 @@ func (e *EngineImpl) permissionHook(ctx context.Context, cfg *Config, ruled bool
 		}
 		return &r, true
 	case out.Decision == hooks.Allow && !ruled:
+		for _, said := range e.hookUpdates(cfg, out.Updates) {
+			e.hookDid(cfg, hooks.PermissionRequest, hc.id, said)
+		}
+		if out.Input != nil {
+			if input := hooks.NormalizeInput(hc.tool, out.Input); string(input) != string(hc.input) {
+				return changedByHook(input), true
+			}
+		}
 		return nil, true
 	}
 	return nil, false
@@ -600,6 +613,10 @@ func (e *EngineImpl) promptHook(ctx context.Context, cfg *Config, st *runState, 
 		req.More = map[string]any{"attachments": files}
 	}
 	out := e.runHooks(ctx, cfg, req)
+	if title := strings.TrimSpace(out.Title); title != "" && cfg.SetTitle != nil && (cfg.Session == nil || cfg.Session.TitleAuto || cfg.Session.Title != title) {
+		cfg.SetTitle(title)
+		e.hookDid(cfg, hooks.UserPromptSubmit, "", "named this conversation "+title)
+	}
 	if out.Decision == hooks.Block {
 		return "", out.Reason
 	}

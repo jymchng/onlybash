@@ -292,7 +292,7 @@ type Config struct {
 	OwnTree string
 	// WatchPaths takes the files a SessionStart hook wants FileChanged for.
 	WatchPaths func([]string)
-	// SetTitle names the session, as a SessionStart hook may.
+	// SetTitle names the session, as a SessionStart or UserPromptSubmit hook may.
 	SetTitle func(title string)
 	// LinkPR notes a pull request the conversation worked on, by its address.
 	LinkPR func(link string)
