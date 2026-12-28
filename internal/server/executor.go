@@ -1465,8 +1465,8 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 	}
 	at := 0
 	if in.Part != "" {
-		if at = promptAt(tr.Entries(), in.Prompt, in.TaskID); at < 0 {
-			return nil, api.ErrNoSuchPrompt
+		if at, err = partAt(tr, in); err != nil {
+			return nil, err
 		}
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
