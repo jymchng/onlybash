@@ -48,7 +48,7 @@ Cards and names such as P19 are explained under
 | `/autocompact` | partly | takes `on` and `off` as well; `auto` stands for 400,000 tokens for every model, or the model's window if that is smaller; it starts 33,000 before, at 367,000 and 967,000 as in Claude Code; one size for all models ([Slash commands](tui.md#slash-commands)) |
 | `/background`, `/bg` | same | with a prompt too (`internal/tui/session_stop.go`) |
 | `/batch` | yes | [as in Claude Code](skills-and-mcp.md#batch); no agent starts before the answer Start, whatever the mode |
-| `/branch` | same | `internal/tui/session_cmds.go` |
+| `/branch` | same | `internal/tui/side_cmds.go`; `/subtask` works in it before its first prompt ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
 | `/btw` | same | its sheet and keys too ([Side questions](tui.md#side-questions), `internal/tui/side_panel.go`); from a subagent's view it asks about the main conversation |
 | `/bug`, `/feedback` | missing | nowhere to send a report to; P24 |
 | `/cd` | partly | the client starts again in the folder, on the same conversation (`cmd/onlybash/cli_cd.go`); Tab completes folders (`internal/tui/small_gaps_test.go`); `CwdChanged` hooks run with the next prompt |

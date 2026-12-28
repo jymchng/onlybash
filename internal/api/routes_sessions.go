@@ -2,7 +2,6 @@ package api
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -824,7 +823,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		Provider       *string              `json:"provider"`
 		Pinned         *bool                `json:"pinned"`
 		Archived       *bool                `json:"archived"`
-		CopyOf         string               `json:"copy_of"` // with Background
+		CopyOf         string               `json:"copy_of"` // with Background: a copy beside it, else a branch
 		// Source and Confirmed go with Model, for the hooks around a switch.
 		Source    string `json:"source"`
 		Confirmed bool   `json:"confirmed"`
@@ -834,7 +833,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Archived == nil && in.PermissionMode == nil && in.Model == nil && in.Provider == nil {
+	if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Archived == nil && in.CopyOf == "" && in.PermissionMode == nil && in.Model == nil && in.Provider == nil {
 		respondError(w, r, errBadRequest("title, background, pinned, archived, permission_mode, model or provider is required"))
 		return
 	}
@@ -896,7 +895,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			respondError(w, r, err)
 			return
 		}
-		if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Archived == nil && in.Model == nil && in.Provider == nil {
+		if in.Title == nil && in.Background == nil && in.Pinned == nil && in.Archived == nil && in.CopyOf == "" && in.Model == nil && in.Provider == nil {
 			if err := s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode); err != nil {
 				respondError(w, r, err)
 				return
@@ -913,7 +912,9 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Background != nil {
 			sess.Background = *in.Background
-			sess.CopyOf = cmp.Or(in.CopyOf, sess.CopyOf)
+		}
+		if in.CopyOf != "" {
+			sess.CopyOf, sess.Branched = in.CopyOf, in.Background == nil
 		}
 		if in.Pinned != nil {
 			sess.Pinned = *in.Pinned

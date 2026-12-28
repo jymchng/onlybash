@@ -983,6 +983,9 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 				return fail(stderr, errs.Errorf("fork %s: %w", sessionID, err))
 			}
 		}
+		if forkSession && !copied {
+			_ = c.MarkBranch(ctx, created.ID, sessionID, perm) // for /subtask before its first turn; an older daemon refuses it
+		}
 		sessionID, activeTask = created.ID, ""
 	}
 	if command != "agents" {

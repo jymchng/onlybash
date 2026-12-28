@@ -1063,6 +1063,18 @@ func (c *Client) MarkCopy(ctx context.Context, id, from string) error {
 	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]any{"background": true, "copy_of": from}, nil)
 }
 
+// MarkBranch says which session a copy that the person goes on in was made
+// from, and the mode it has ("" leaves it): what works with the conversation
+// before the copy's first turn takes the rest from there. An older server
+// refuses it.
+func (c *Client) MarkBranch(ctx context.Context, id, from string, mode core.PermissionMode) error {
+	body := map[string]any{"copy_of": from}
+	if mode != "" {
+		body["permission_mode"] = mode
+	}
+	return c.do(ctx, "PATCH", "/v1/sessions/"+id, body, nil)
+}
+
 // SetPermissionMode changes a session's permission mode (auto, manual,
 // acceptEdits, plan, bypassPermissions), effective at its next tool call.
 func (c *Client) SetPermissionMode(ctx context.Context, id, mode string) error {
