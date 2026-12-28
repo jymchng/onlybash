@@ -1,0 +1,30 @@
+Hello from the stand-in. You said: one
+Hello from the stand-in. You said: two
+Hello from the stand-in. You said: /simplify
+$ BINARY daemon status | head -2; BINARY daemon stop; /var/tmp
+/ob-round/bin-477 daemon status; echo end $?
+daemon:  running
+pid:     450536
+✓ daemon stopped
+daemon: not running (it starts with the next `onlybash`)
+binary: onlybash dev (commit none, built unknown)
+end 1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

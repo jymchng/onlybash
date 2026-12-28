@@ -24,14 +24,16 @@ func init() {
 
 const daemonUsage = `usage: onlybash daemon <command>
 
+  status            the same as onlybash status; exit code 1 when no daemon runs
+  stop              stop the daemon, as onlybash stop does
+  logs              the daemon's log, as onlybash logs shows it
   ensure [--json]   start this user's daemon if it is not running; print its url, version and pid
   new-state         keep a damaged list of conversations (daemon/state.json) under another name, so that the
                     daemon starts again, with an empty one; a file that is not damaged stays
   key               print the daemon's control key (only into a pipe, for SSH hosts; never on a terminal)
 
 ensure and key are for remote hosts reached over SSH (settings remoteHosts.<name>.ssh):
-the local daemon runs them on the remote machine. 'onlybash status' shows the
-daemon for people.`
+the local daemon runs them on the remote machine.`
 
 func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || wantsHelp(args) { // `daemon ensure --help` starts nothing
@@ -39,6 +41,15 @@ func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	switch args[0] {
+	case "status", "stop", "logs": // Claude Code's names
+		if len(args) > 1 {
+			return usageError(stderr, "onlybash daemon %s takes no arguments: %s has some", args[0], "onlybash "+args[0])
+		}
+		if args[0] == "status" && !daemonManager().Status(context.Background()).Running {
+			_ = runStatus(nil, stdout, stderr)
+			return exitError
+		}
+		return subcommands[args[0]](nil, stdout, stderr)
 	case "ensure":
 		asJSON := len(args) > 1 && args[1] == "--json"
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
