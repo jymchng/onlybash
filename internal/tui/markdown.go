@@ -818,13 +818,16 @@ func (a *mdLayout) bars(depth int) (string, int) {
 // draw appends the rows of the source line at a.pos. It returns where the
 // next one starts, -1 while the line is not settled.
 func (a *mdLayout) draw(line string, next int, whole bool) int {
+	if a.pens.st.plain {
+		return a.drawPlain(line, next, whole)
+	}
 	var p mdInline
 	most := math.MaxInt
 	if a.fence != "" {
 		most = a.fenceDepth
 	}
 	wait := false
-	if whole && !a.pens.st.plain && a.fence == "" && a.table == nil && len(line) <= mdLine && strings.IndexByte(line, '|') >= 0 {
+	if whole && a.fence == "" && a.table == nil && len(line) <= mdLine && strings.IndexByte(line, '|') >= 0 {
 		var to int
 		if to, wait = a.startTable(line, next); to > 0 {
 			return to
@@ -835,10 +838,6 @@ func (a *mdLayout) draw(line string, next int, whole bool) int {
 		return a.inline(&p, line, a.hang, next, whole, wait)
 	}
 
-	if a.pens.st.plain { // as the model wrote it: all of it is `code`
-		p.code = math.MaxInt
-		return a.inline(&p, line, "", next, whole, false)
-	}
 	a.nextList, a.nextBlank = a.list, false
 	depth, at := mdQuotes(line, most)
 	bars, barsWide := a.bars(depth)
