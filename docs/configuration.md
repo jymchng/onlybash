@@ -738,7 +738,7 @@ days, or months, by cost. `--json` prints the same figures.
 - What was spent is written about four times a second, so a crash can lose the
   last moment. Each task also keeps what it cost (`spent` in `GET /v1/tasks/{id}`).
 - A conversation counts with its subagents, `/compact`, title and goal checks. One
-  without a title is listed by its id. What was spent before the version that keeps
+  without a title is listed by its first words. What was spent before the version that keeps
   the id is in the sums, but not in the list.
 - A model without a price is `price unknown`, never 0. The price is the one in effect
   when the request was sent: setting `modelPricing` later changes nothing before.

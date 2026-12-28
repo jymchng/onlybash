@@ -611,7 +611,7 @@ with `days=all` since the first day, where `from` is empty, `days` is 0 and `by_
 has months. `project` counts one project alone, named by a folder in it; the answer
 then has `project`. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
 and `by_model` (most expensive first), and `by_conversation`: the ten most expensive,
-each with `session_id`, `project`, its title as `name` (absent without one) and, when it is
+each with `session_id`, `project`, its title as `name` (or else the first words of its first prompt) and, when it is
 gone, `deleted: true`. Each entry has `name`, `tokens`,
 `input_tokens` (uncached), `output_tokens`, `cache_read_tokens`,
 `cache_write_tokens`, `cost_usd` and `unpriced_tokens`: the tokens of replies whose

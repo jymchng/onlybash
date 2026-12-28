@@ -74,6 +74,14 @@ func TestSpendingByConversationAndProject(t *testing.T) {
 	if err := mem.CreateSession(ctx, &core.Session{ID: "ses_named", Title: "Fix the login", CreatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
+	if err := mem.CreateSession(ctx, &core.Session{ID: "ses_plain", CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	for i, input := range []string{"Sort the notes by date", "and then print them"} {
+		if err := mem.CreateTask(ctx, &core.Task{ID: fmt.Sprintf("tsk_%d", i), SessionID: "ses_plain", Input: input, CreatedAt: time.Now().Add(time.Duration(i) * time.Second)}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	add := func(s core.Spending) {
 		t.Helper()
 		s.Day, s.Model = today, "m"
@@ -106,30 +114,42 @@ func TestSpendingByConversationAndProject(t *testing.T) {
 	if r, body = get("?project=/c"); r.ByConversation[0].CostUSD != nil {
 		t.Errorf("no price is no cost of 0: %s", body)
 	}
+	add(core.Spending{Project: "/d", Session: "ses_plain", InputTokens: 1})
+	if r, body = get("?project=/d"); r.ByConversation[0].Name != "Sort the notes by date" {
+		t.Errorf("without a title: %s", body)
+	}
 	if r, body = get("?project=/none"); !strings.Contains(body, `"by_conversation":[]`) || r.Total.Tokens != 0 {
 		t.Errorf("a project without spending: %s", body)
 	}
 }
 
-// Card #470: 100,000 recorded turns in 20,000 conversations of 200 projects.
+// Card #470: what /usage asks for, with 100,000 recorded turns. As a year of
+// work: 20,000 conversations of 5 turns in 200 projects. As the worst case: no
+// two turns on the same day in the same project, model and conversation.
 func BenchmarkSpendingReport(b *testing.B) {
-	srv, mem := newTestAPI(b)
-	ctx := context.Background()
-	for i := range 100_000 {
-		day := time.Now().AddDate(0, 0, -i%365).Format(time.DateOnly)
-		if err := mem.AddSpending(ctx, core.Spending{Day: day, Project: fmt.Sprintf("/p%d", i%200), Model: fmt.Sprintf("m%d", i%5),
-			Session: fmt.Sprintf("ses_%05d", i%20_000), InputTokens: 1000, OutputTokens: 100, CostUSD: 0.01}); err != nil {
-			b.Fatal(err)
-		}
-	}
-	h := srv.Handler()
-	for _, days := range []string{"7", "all"} {
-		b.Run(days, func(b *testing.B) {
-			for b.Loop() {
-				if w := doReq(b, h, http.MethodGet, "/v1/spending?days="+days, nil, nil); w.Code != 200 {
-					b.Fatal(w.Body)
-				}
+	for name, day := range map[string]func(turn int) int{"a year": func(i int) int { return i / 274 }, "worst": func(i int) int { return i % 365 }} {
+		srv, mem := newTestAPI(b)
+		ctx := context.Background()
+		for i := range 100_000 {
+			conversation := i / 5
+			if name == "worst" {
+				conversation = i % 20_000
 			}
-		})
+			if err := mem.AddSpending(ctx, core.Spending{Day: time.Now().AddDate(0, 0, -day(i)).Format(time.DateOnly),
+				Project: fmt.Sprintf("/p%d", conversation%200), Model: fmt.Sprintf("m%d", conversation%5),
+				Session: fmt.Sprintf("ses_%05d", conversation), InputTokens: 1000, OutputTokens: 100, CostUSD: 0.01}); err != nil {
+				b.Fatal(err)
+			}
+		}
+		h := srv.Handler()
+		for _, days := range []string{"7", "all"} {
+			b.Run(name+"/"+days, func(b *testing.B) {
+				for b.Loop() {
+					if w := doReq(b, h, http.MethodGet, "/v1/spending?days="+days, nil, nil); w.Code != 200 {
+						b.Fatal(w.Body)
+					}
+				}
+			})
+		}
 	}
 }

@@ -1,0 +1,44 @@
+      "cache_write_tokens": 0,
+      "cost_usd": 3,
+      "unpriced_tokens": 0
+    }
+  ],
+  "by_model": [
+    {
+      "name": "standin-1",
+      "tokens": 360,
+      "input_tokens": 300,
+      "output_tokens": 60,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "cost_usd": 3,
+      "unpriced_tokens": 0
+    }
+  ],
+  "project": "/data/workspace/wt/tmp-470/run/home/shop",
+  "by_conversation": [
+    {
+      "session_id": "ses_my7818uw1aa42ef34a515d94",
+      "project": "/data/workspace/wt/tmp-470/run/home/shop",
+      "tokens": 240,
+      "input_tokens": 200,
+      "output_tokens": 40,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "cost_usd": 2,
+      "unpriced_tokens": 0
+    },
+    {
+      "session_id": "ses_my7815do005b5bef88ce9720",
+      "project": "/data/workspace/wt/tmp-470/run/home/shop",
+      "tokens": 120,
+      "input_tokens": 100,
+      "output_tokens": 20,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "cost_usd": 1,
+      "unpriced_tokens": 0
+    }
+  ]
+}
+$

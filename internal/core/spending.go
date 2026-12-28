@@ -75,7 +75,7 @@ type SpendingReport struct {
 const MaxConversations = 10
 
 // ConversationSpending is one conversation in a report. Its Name is the title,
-// "" when it has none.
+// or else the first words of its first prompt.
 type ConversationSpending struct {
 	SessionID string `json:"session_id"`
 	Project   string `json:"project"`

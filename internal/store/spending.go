@@ -47,37 +47,41 @@ type spendingKey struct{ day, project, model, session string }
 type spendingBook struct {
 	mu   sync.Mutex
 	path string
-	rows map[spendingKey]core.Spending // what the file holds
-	sums map[spendingKey]core.Spending // over all conversations
-	err  error                         // why the file could not be read
+	rows spendingRows // what the file holds
+	sums spendingRows // over all conversations
+	err  error        // why the file could not be read
 }
 
-func (b *spendingBook) addLocked(s core.Spending) {
-	if b.sums == nil {
-		b.sums, b.rows = map[spendingKey]core.Spending{}, map[spendingKey]core.Spending{}
-	}
-	add := func(to map[spendingKey]core.Spending, session string) {
-		k := spendingKey{s.Day, s.Project, s.Model, session}
-		sum, ok := to[k]
-		if !ok {
-			sum = core.Spending{Day: s.Day, Project: s.Project, Model: s.Model, Session: session}
-		}
-		sum.Add(s)
-		to[k] = sum
-	}
-	add(b.rows, s.Session)
-	add(b.sums, "")
+// spendingRows adds up by key. The list is what a report goes through: with
+// 100,000 rows that is several times as fast as going through a map of them.
+type spendingRows struct {
+	at   map[spendingKey]*core.Spending
+	list []*core.Spending
 }
 
-func listSpending(rows map[spendingKey]core.Spending, since string) []core.Spending {
-	out := []core.Spending{}
-	for _, s := range rows {
-		if s.Day >= since {
-			out = append(out, s)
+func (r *spendingRows) add(s core.Spending) {
+	k := spendingKey{s.Day, s.Project, s.Model, s.Session}
+	sum := r.at[k]
+	if sum == nil {
+		if r.at == nil {
+			r.at = map[spendingKey]*core.Spending{}
+		}
+		sum = &core.Spending{Day: s.Day, Project: s.Project, Model: s.Model, Session: s.Session}
+		r.at[k], r.list = sum, append(r.list, sum)
+	}
+	sum.Add(s)
+}
+
+// since returns copies of the rows from a day on, in order.
+func (r *spendingRows) since(day string) []core.Spending {
+	some := make([]*core.Spending, 0, len(r.list))
+	for _, s := range r.list {
+		if s.Day >= day {
+			some = append(some, s)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
+	sort.Slice(some, func(i, j int) bool {
+		a, b := some[i], some[j]
 		if a.Day != b.Day {
 			return a.Day < b.Day
 		}
@@ -89,7 +93,17 @@ func listSpending(rows map[spendingKey]core.Spending, since string) []core.Spend
 		}
 		return a.Session < b.Session
 	})
+	out := make([]core.Spending, len(some))
+	for i, s := range some {
+		out[i] = *s
+	}
 	return out
+}
+
+func (b *spendingBook) addLocked(s core.Spending) {
+	b.rows.add(s)
+	s.Session = ""
+	b.sums.add(s)
 }
 
 // open reads the file. Without one it starts with earlier, what the stored
@@ -123,7 +137,7 @@ func (b *spendingBook) open(path string, earlier func() []core.Spending) error {
 		b.err = errs.Errorf("spending: %s: %w", path, sc.Err())
 		return b.err
 	}
-	if lines > 1000+2*len(b.rows) || len(data) > 0 && data[len(data)-1] != '\n' {
+	if lines > 1000+2*len(b.rows.list) || len(data) > 0 && data[len(data)-1] != '\n' {
 		return b.rewriteLocked()
 	}
 	return nil
@@ -133,7 +147,7 @@ func (b *spendingBook) open(path string, earlier func() []core.Spending) error {
 func (b *spendingBook) rewriteLocked() error {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
-	for _, s := range listSpending(b.rows, "") {
+	for _, s := range b.rows.since("") {
 		if err := enc.Encode(s); err != nil {
 			return errs.Errorf("spending: %w", err)
 		}
@@ -223,7 +237,7 @@ func (m *Memory) ListSpending(ctx context.Context, since string) ([]core.Spendin
 	if b.err != nil {
 		return nil, b.err
 	}
-	return listSpending(b.sums, since), nil
+	return b.sums.since(since), nil
 }
 
 // ListConversationSpending implements SpendingStore.
@@ -238,24 +252,24 @@ func (m *Memory) ListConversationSpending(ctx context.Context, since, project st
 		return nil, b.err
 	}
 	sums := map[string]*core.Spending{}
-	for k, s := range b.rows {
-		if k.session == "" || k.day < since || project != "" && k.project != project {
+	for _, s := range b.rows.list {
+		if s.Session == "" || s.Day < since || project != "" && s.Project != project {
 			continue
 		}
-		sum := sums[k.session]
+		sum := sums[s.Session]
 		if sum == nil {
-			sum = &core.Spending{Session: k.session}
-			sums[k.session] = sum
+			sum = &core.Spending{Session: s.Session}
+			sums[s.Session] = sum
 		}
-		sum.Project = max(sum.Project, k.project)
-		sum.Add(s)
+		sum.Project = max(sum.Project, s.Project)
+		sum.Add(*s)
 	}
-	out := make([]core.Spending, 0, len(sums))
+	all := make([]*core.Spending, 0, len(sums))
 	for _, s := range sums {
-		out = append(out, *s)
+		all = append(all, s)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
+	sort.Slice(all, func(i, j int) bool {
+		a, b := all[i], all[j]
 		if a.CostUSD != b.CostUSD {
 			return a.CostUSD > b.CostUSD
 		}
@@ -264,7 +278,11 @@ func (m *Memory) ListConversationSpending(ctx context.Context, since, project st
 		}
 		return a.Session < b.Session
 	})
-	return out[:min(limit, len(out))], nil
+	out := make([]core.Spending, 0, limit)
+	for _, s := range all[:min(limit, len(all))] {
+		out = append(out, *s)
+	}
+	return out, nil
 }
 
 // openSpending reads the sums beside the state file.
