@@ -520,13 +520,14 @@ var streamBackoff = func(n int) int { return 500 * (1 << min(n-1, 4)) }
 // retryTransient runs one streamed request and sends it again, after a
 // backoff, while it fails with ErrTransient. Text a failed attempt streamed
 // is withdrawn (StreamHandler.Restart) before the retry, so it cannot
-// duplicate output. The last error is returned when attempts run out.
+// duplicate output. No tool has run by then: calls run only once the whole
+// answer is there. The last error is returned when attempts run out.
 func retryTransient(ctx context.Context, st *streamState, attempt func() (*Response, error)) (*Response, error) {
 	attempts := streamRetryAttempts()
 	for n := 1; ; n++ {
 		resp, err := attempt()
 		if err == nil || !errors.Is(err, ErrTransient) || n >= attempts || ctx.Err() != nil {
-			return resp, err
+			return resp, brokeOffProblem(err, n)
 		}
 		// Streams one gateway cut off together do not come back together.
 		delay := time.Duration(float64(streamBackoff(n)) * retryJitter() * float64(time.Millisecond))

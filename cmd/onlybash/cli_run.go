@@ -118,6 +118,9 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			say(stderr, "⚠ %s\n", tui.StorageFailed(ev))
 		case "task.failed":
 			failed = true
+			if part, _ := ev.Data["partial_output"].(string); part != "" && !newStyle(stdout).enabled && !cf.json {
+				fmt.Fprintln(stdout, part) // a terminal has shown it
+			}
 			msg, _ := ev.Data["error"].(string)
 			say(stderr, "onlybash: task failed: %s\n", msg)
 		case "task.cancelled":

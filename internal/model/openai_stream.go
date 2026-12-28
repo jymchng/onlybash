@@ -69,7 +69,10 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 			if cerr := ctx.Err(); cerr != nil {
 				return nil, cerr
 			}
-			return nil, errs.Errorf("openai: read stream: %w (%w)", err, ErrTransient)
+			if finish != "" {
+				break // the answer is whole: only its end marker is missing
+			}
+			return nil, brokenOff(err)
 		}
 		if string(data) == "[DONE]" {
 			done = true
@@ -129,7 +132,7 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 		return nil, err
 	}
 	if !done && finish == "" {
-		return nil, errs.Errorf("openai: stream ended early (no data for too long or connection closed): %w", ErrTransient)
+		return nil, brokenOff(nil)
 	}
 	out.reasoning = reason.String()
 	out.Choices = make([]openAIChoice, 1)

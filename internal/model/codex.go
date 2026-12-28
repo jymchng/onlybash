@@ -177,7 +177,7 @@ func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler
 
 // send posts one Responses API request and reads its stream.
 func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *streamState) (*Response, error) {
-	resp, gaveUp, err := doWithRetry(ctx, clientOr(c.cfg.HTTPClient), func() (*http.Request, error) {
+	resp, gaveUp, err := doWithRetry(ctx, streamClientOr(c.cfg.HTTPClient), func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base()+"/responses", bytes.NewReader(payload))
 		if err != nil {
 			return nil, err
@@ -212,7 +212,13 @@ func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *
 		}
 		return nil, withGaveUp(err, gaveUp)
 	}
-	return parseCodexStream(resp.Body, modelName, st)
+	idle := time.AfterFunc(streamIdleTimeout, func() { _ = resp.Body.Close() })
+	defer idle.Stop()
+	out, err := parseCodexStream(idleReader{resp.Body, idle}, modelName, st)
+	if err != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return out, err
 }
 
 func codexInput(msgs []Message) []codexItem {
@@ -265,6 +271,7 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 	calls := map[string]*ToolCall{}
 	var order []string
 	var final json.RawMessage
+	done := false
 	sse := newSSEReaderFrom(br)
 	var ev codexStreamEvent
 	for {
@@ -273,9 +280,13 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 			break
 		}
 		if err != nil {
-			return nil, errs.Errorf("chatgpt: read stream: %w (%w)", err, ErrTransient)
+			if final != nil {
+				break // the answer is whole
+			}
+			return nil, brokenOff(err)
 		}
-		if len(data) == 0 || string(data) == "[DONE]" {
+		if string(data) == "[DONE]" {
+			done = true
 			continue
 		}
 		ev = codexStreamEvent{}
@@ -323,8 +334,8 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 	for _, k := range order {
 		tc = append(tc, *calls[k])
 	}
-	if final == nil && text.Len() == 0 && len(tc) == 0 {
-		return nil, errs.Errorf("chatgpt: the stream ended without a response: %w", ErrTransient)
+	if final == nil && (!done || text.Len() == 0 && len(tc) == 0) {
+		return nil, brokenOff(nil) // what came of it is a part, and must not pass for the whole
 	}
 	return codexFinal(final, modelName, text.String(), tc)
 }
