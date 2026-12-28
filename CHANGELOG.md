@@ -11,6 +11,37 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.202] - 2026-12-28
+
+### Added
+- **What a command changed in your files stands under it**, also outside Git: 20 lines, up to 200 with `Ctrl+O`. On in auto and bypass mode; `bashEditDiffEnabled` turns it on everywhere, or off. `PostToolUse` hooks get it as `tool_response.bashEditDiff`. (card #483)
+- **`-p "/model NAME"`**, `/effort`, `/rename`, `/mcp` and `/config key=value` work without a request to a model; other commands of the terminal say that they do nothing there. (card #477)
+- `/usage` says how the prompt cache does: misses, rebuilds after a compaction, warm or cold. It shows the same model at two providers as two lines. (cards #477, #483)
+- After a compaction the model is told which five files changed last. Automatic compaction that does not help stops after three times in a row and says what to do. (card #483)
+- Rules with `paths` of folders above the project load with the files they are for. (card #483)
+- The README says how to write a skill and how to remove OnlyBash, and the examples of the documentation are run in CI. `--help` works after every subcommand. (card #478)
+
+### Changed
+- **An MCP server that is slow or hangs no longer holds up a conversation.** A prompt in the terminal waits at most 5 seconds for it (`MCP_CONNECT_TIMEOUT_MS`), and its tools join as soon as they are there; before, one such server cost half a minute. `-p` waits as before. (card #471)
+- **`onlybash -p` stops waiting for subagents and workflows 10 minutes after its last answer**, as Claude Code does, and names what it stopped. `ONLYBASH_PRINT_BG_WAIT_CEILING_MS` sets the time, 0 for no limit. (card #477)
+- The daemon answers sooner after its start, and the model reads the prompt while the project's files are saved for `/rewind`. Tool calls wait until they are. (card #471)
+
+### Fixed
+- **What you saw of an answer stays in the conversation when the daemon is killed.** Before, the part since the last tool call was gone. (card #479)
+- The daemon kept the whole last request of every turn in memory for up to an hour: after 200 turns it now takes 50 MB, not 186. (card #471)
+- A command with more than 64 KB of output no longer counts as failed for the model. (card #483)
+- `/export` and the transcript view say what was cut, and where the whole output is. (card #483)
+- An MCP tool whose schema the OpenAI protocol refuses no longer stops every request. (card #483)
+- The screen stays whole in very small windows, with very long answers and with odd characters. (card #480)
+- `Esc` ends an MCP call that waits for its server to connect, and does not mark the server as failed. (card #471)
+- `--setting-sources` without `project` leaves out the project's skills, commands and workflows too, and without `user` your own. (card #478)
+- `onlybash config unset --help` shows the help; it took `--help` for a name and rewrote the settings file. (card #478)
+- The container image can run a task. (card #478)
+
+### Security
+- A hook that says yes to everything can no longer let the agent change what only you can approve, such as the list of approved hooks; you are asked. (card #485)
+- What a hook allows for a conversation ends when the conversation goes on in another folder. (card #485)
+
 ## [0.8.201] - 2026-12-28
 
 ### Added
