@@ -195,6 +195,12 @@ func TestACallThatWaitsForTheServerCanBeStopped(t *testing.T) {
 	if stopped() == nil { // another connects
 		t.Fatal("no error")
 	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, err := m.again(ctx, &entries[0], "", &Tool{Name: "one"}, nil, nil, unsentError{errOver}); err == nil || time.Since(start) > 20*time.Second {
+		t.Errorf("a call that is sent again: %v after %v", err, time.Since(start))
+	}
 	close(open)
 	if _, err := m.callNew(t.Context(), &entries[0], "", "one", nil); err != nil {
 		t.Errorf("once it is there: %v", err)
@@ -209,7 +215,7 @@ func TestPatience(t *testing.T) {
 	if d := m.Patience(false); d <= 30*time.Second {
 		t.Error(d)
 	}
-	for _, v := range []string{"7000", "7_000"} { // read as the other times are
+	for _, v := range []string{"7000", "7_000", "7e3"} { // read as the other times are
 		t.Setenv("MCP_CONNECT_TIMEOUT_MS", v)
 		if d := m.Patience(true); d != 7*time.Second {
 			t.Error(v, d)
