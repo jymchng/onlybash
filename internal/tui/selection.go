@@ -35,6 +35,7 @@ func (a spot) before(b spot) bool { return a.line < b.line || a.line == b.line &
 // the first one behind it.
 type selection struct {
 	_        [0]func()
+	click    clickState // on what cannot be marked
 	on       bool // something is marked
 	dragging bool // the button is down
 	edging   bool // the view goes on by itself

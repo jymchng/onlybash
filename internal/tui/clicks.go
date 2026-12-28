@@ -91,14 +91,16 @@ type clickState struct {
 	cuts     map[uint32]*cutResult
 }
 
-// waits reports a row that was clicked once and takes one click more.
-func (c *clickState) waits(q *questionSheet) bool { return c != nil && c.armed > 0 && c.question == q }
+// clickWaits reports a row that was clicked once and takes one click more.
+func (m *model) clickWaits(q *questionSheet) bool {
+	return m.sel != nil && m.sel.click.armed > 0 && m.sel.click.question == q
+}
 
 func (m *model) clicked() *clickState {
-	if m.clicks == nil {
-		m.clicks = &clickState{}
+	if m.sel == nil {
+		m.sel = &selection{}
 	}
-	return m.clicks
+	return &m.sel.click
 }
 
 // clickBelow takes a click under the conversation.

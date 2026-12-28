@@ -686,7 +686,7 @@ func (m *model) questionHint(keys string) string {
 		}
 	}
 	switch {
-	case !m.questionWaits() && m.clicks.waits(m.question):
+	case !m.questionWaits() && m.clickWaits(m.question):
 		return "  " + m.styles.yellow.Render("Click it once more, or press Enter, to answer") + "\n"
 	case !m.questionWaits() && m.stray:
 		return "  " + m.styles.yellow.Render("Enter once more to answer · esc to cancel") + "\n"

@@ -233,7 +233,7 @@ func TestClickThatRaisesTheWindow(t *testing.T) {
 	if !open(u) {
 		t.Fatal("the click right after the focus report approved")
 	}
-	u.m.clicks.cameAt = time.Now().Add(-time.Second)
+	u.m.clicked().cameAt = time.Now().Add(-time.Second)
 	u.ready()
 	u.press("1. Yes", 3)
 	if open(u) {
@@ -347,7 +347,7 @@ func TestClickOnACutResult(t *testing.T) {
 			if !strings.Contains(lines, "row 39") || !strings.Contains(lines, "after") {
 				t.Error("the end lacks")
 			}
-			u.m.clicks.chose, u.m.sel.at = time.Time{}, time.Time{}
+			u.m.clicked().chose, u.m.sel.at = time.Time{}, time.Time{}
 			u.press("Bash", 1) // the call belongs to it
 			if v := u.m.View(); !strings.Contains(v, more) || strings.Contains(v, "row 9") {
 				t.Fatalf("%d columns, resumed %v: not closed:\n%s", width, resumed, v)

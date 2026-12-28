@@ -136,14 +136,11 @@ type model struct {
 	// used: this terminal sent a prompt in the conversation, so leaving it
 	// ends it; ending is closed when the SessionEnd hooks of the one before
 	// are through; hooksOf is the event whose hooks the turn waits for.
-	startSource  string
-	startedAs    string // the last one sent, to say again when Esc stops its hooks
-	ending       chan struct{}
-	hooksOf      string
-	clicks       *clickState
-	offered      string    // the ID of the block agentBlocked is about, and of the last one that
-	offeredTwice string    // is not offered again, nor what is older
-	exitArmed    time.Time // first ctrl+c on an idle prompt; see exitWindow
+	startSource string
+	startedAs   string // the last one sent, to say again when Esc stops its hooks
+	ending      chan struct{}
+	hooksOf     string
+	exitArmed   time.Time // first ctrl+c on an idle prompt; see exitWindow
 	// viewPermSaved is the main conversation's permission mode while a
 	// hub session (with its own mode) is on screen; see view_permission.go.
 	viewPermSaved core.PermissionMode
@@ -410,12 +407,14 @@ type model struct {
 	todosPinned       bool
 	undone            bool
 	undoTyping        bool
-	yanked            bool // the last key was one of them
-	turnBlocked       bool // auto mode blocked something this turn
-	agentBlocked      bool // and in a subagent that ended: not offered yet
-	counting          bool // a countdownMsg is on its way
-	teamList          bool // todos is the list shared with the agents (team_tasks.go)
-	idleOpen          bool // the panel shows every idle teammate
+	yanked            bool   // the last key was one of them
+	turnBlocked       bool   // auto mode blocked something this turn
+	agentBlocked      bool   // and in a subagent that ended: not offered yet
+	offered           string // the ID of that block, and of the last one that
+	offeredTwice      string // is not offered again, nor what is older
+	counting          bool   // a countdownMsg is on its way
+	teamList          bool   // todos is the list shared with the agents (team_tasks.go)
+	idleOpen          bool   // the panel shows every idle teammate
 	stashedShell      bool
 	titleAuto         bool // the title is not one the person gave
 	ctxOnDemand       bool // MCP tools were sent by name
@@ -3049,7 +3048,7 @@ func (m *model) layout() (string, []footerSpan) {
 		if m.stray {
 			bottom.WriteString("  " + m.styles.yellow.Render("Enter once more to choose · what you typed is no answer") + "\n")
 		}
-		if m.clicks.waits(nil) {
+		if m.clickWaits(nil) {
 			bottom.WriteString("  " + m.styles.yellow.Render("Click it once more, or press Enter, to choose") + "\n")
 		}
 		if note := m.questionBehind(); note != "" {

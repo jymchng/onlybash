@@ -201,8 +201,8 @@ func (m *model) presence(msg tea.Msg) (cmd tea.Cmd, done bool) {
 	}
 	switch msg := msg.(type) {
 	case tea.KeyMsg, tea.MouseMsg:
-		if _, key := msg.(tea.KeyMsg); key && m.clicks != nil {
-			m.clicks.armed = 0
+		if _, key := msg.(tea.KeyMsg); key && m.sel != nil {
+			m.sel.click.armed = 0
 		}
 		m.notify.here()
 		m.question.wait()
