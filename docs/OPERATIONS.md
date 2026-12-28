@@ -116,6 +116,14 @@ daemon. Either mount the socket, grant the server user access, or switch to
 - Background commands end with the daemon, however it ended. With the next prompt
   the model is told which of them did not finish, so that it neither waits for
   one nor reports a result that never came.
+- One daemon works in a home folder. It holds a lock on `daemon/running` as long
+  as it lives. The next one waits until the last has saved everything, 15 seconds
+  at most. If `daemon.lock` or `daemon/control.key` is deleted or damaged, the
+  daemon writes it again within seconds.
+- A daemon that is alive but does not answer (an overloaded computer, or it hangs)
+  is waited for, 20 seconds at most, and no second one is started. The message then
+  names its process. `onlybash restart` ends it; when it does not react to that
+  either, `kill -9` does.
 - A daemon that cannot start says why at once, with the path of `daemon.log`.
 - A damaged `daemon/state.json` stays as it is and the daemon does not start.
   `onlybash daemon new-state` keeps the file as `state.json.bad-TIME`; the next

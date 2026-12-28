@@ -138,6 +138,21 @@ func runDaemon() error {
 			}
 		}
 	}()
+	// After the lines above: the next daemon must find the home free.
+	release, err := m.Hold(context.Background())
+	if errors.Is(err, daemon.ErrHeld) {
+		if m.Status(context.Background()).Running {
+			slog.Info("another daemon is already running")
+			return nil
+		}
+		return err
+	}
+	if err != nil {
+		slog.Warn("this home cannot be locked; two daemons are possible", "err", err)
+	} else {
+		defer release()
+	}
+	holds := err == nil
 	interrupted, interruptedLog := "", ""
 	ending := m.LastEnding()
 	if e := ending; e != nil && !e.Told {
@@ -177,6 +192,7 @@ func runDaemon() error {
 		LaunchTarget: exe,
 		Network:      map[string]string{},
 		Telemetry:    srv.Exports(),
+		Holds:        holds,
 	}
 	for _, s := range netenv.InUse() {
 		lock.Network[s.Name] = s.Shown
@@ -189,17 +205,17 @@ func runDaemon() error {
 	// a reading of the whole program comes after.
 	var buildID atomic.Value
 	buildID.Store("")
-	named := make(chan struct{})
+	kept := make(chan func(), 1)
 	go func() {
-		defer close(named)
 		id := daemon.BuildID(exe)
 		buildID.Store(id)
 		lock.BuildID = id
 		if err := m.WriteLock(lock); err != nil {
 			slog.Warn("daemon.lock", "err", err)
 		}
+		kept <- m.KeepLock(lock, key, daemon.LockCheck)
 	}()
-	defer func() { <-named; m.RemoveLock(lock.PID) }()
+	defer func() { (<-kept)() }()
 	if interrupted != "" {
 		m.EndingTold(*ending)
 	}

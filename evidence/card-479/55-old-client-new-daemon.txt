@@ -1,0 +1,32 @@
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.180 · standin-1
+/data/workspace/wt/tmp-479/w-mix1/repo
+
+❯ hello from new
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+❯ run: echo old
+
+● I run it.
+
+● Bash(echo old)
+  ⎿  old
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":183,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"old\n","
+  timed_out":false}
+
+✻ Brewed for 0s · 0 tokens
+             This conversation is open in another terminal too; the two can't see each other's work
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
