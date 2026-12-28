@@ -17,6 +17,7 @@
 | [plugins.md](plugins.md) | You want to install a plugin or a marketplace, or write one. |
 | [agents.md](agents.md) | You want to describe a subagent in a file. |
 | [skills-and-mcp.md](skills-and-mcp.md) | You want to load a skill or connect an MCP server. |
+| [web.md](web.md) | You want to read and answer conversations in a browser or on a phone (being built). |
 | [web-tools.md](web-tools.md) | You want to know how the agent searches and reads the web. |
 | [parity.md](parity.md) | You come from Claude Code and want to know what is the same, different or missing. |
 | [output-styles.md](output-styles.md) | You want shorter answers, explanations, or a role and tone of your own. |
