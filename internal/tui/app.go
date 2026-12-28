@@ -227,6 +227,7 @@ type model struct {
 	// and the session files were last restored in.
 	rewindPanel *rewindSheet
 	leaving     *leaveSheet   // leave.go
+	queueState  *queueState   // queue_takeback.go
 	diff        *diffPanel    // /diff
 	side        *diffSide     // and beside the conversation
 	resumePanel *ResumePicker // PRD-077
@@ -263,7 +264,6 @@ type model struct {
 	// posted are prompts handed to the running turn (POST …/messages)
 	// that it has not read yet; they show with the queue.
 	posted        []postedMsg
-	postSeq       int
 	chordAt       time.Time
 	escAt         time.Time    // esc with nothing to stop: a second one clears or rewinds
 	undo          []draftState // ctrl+_
@@ -756,7 +756,13 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	m.noteAway()
 	m.keepSelection()
+	if ask := m.goOnTakingBack(); ask != nil {
+		cmd = tea.Batch(cmd, ask)
+	}
 	m.reclaimPosted()
+	if !m.running {
+		m.modelStarted() // over, or never sent
+	}
 	if m.canDrainQueue() {
 		queuedCmd := m.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
@@ -1146,12 +1152,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			return m, m.escAgain(escs)
 		case "up":
-			if len(m.queued) > 0 && m.composedInput() == "" {
-				i := len(m.queued) - 1
-				m.input.SetValue(m.queued[i])
-				m.input.CursorEnd()
-				m.queued = m.queued[:i]
-				m.queuePlaceholder()
+			if m.takeBack() {
 				return m, nil
 			}
 			if m.mentionOpen {
@@ -1364,7 +1365,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if m.goal != nil {
 				m.goal.paused = false // a message resumes a paused goal
 			}
-			m.addPrompt(text)
+			m.addSent(text)
 			m.startTurn()
 			// A message while the goal-max is paused resumes it after
 			// this turn (023 §5).
@@ -1734,6 +1735,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 
+	case withdrawnMsg:
+		m.takenBack(msg)
+		return m, nil
 	case postResultMsg:
 		m.applyPostResult(msg)
 		return m, nil
@@ -2590,6 +2594,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "question.answered":
 		m.closeAnswered(ev)
 	case "tool.start":
+		m.modelStarted()
 		// Text the model wrote before this call goes into the transcript
 		// here, above the call, and moves up with the conversation.
 		m.flushAnswer()
@@ -2735,6 +2740,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.applyHookEvent(ev)
 		cmds = append(cmds, m.hookSequence(ev))
 	case "model.delta":
+		m.modelStarted()
 		if text, ok := ev.Data["text"].(string); ok {
 			m.addAnswer(text)
 			m.outChars += len(text)

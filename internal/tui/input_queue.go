@@ -2,9 +2,7 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -25,7 +23,7 @@ func (m *model) enqueue(text string) {
 //go:noinline
 func (m *model) queuePlaceholder() {
 	m.input.Placeholder = defaultPlaceholder
-	if len(m.queued) > 0 {
+	if len(m.queued)+len(m.posted) > 0 {
 		m.input.Placeholder = "Press up to edit queued messages"
 	}
 }
@@ -146,8 +144,7 @@ func (m *model) takeSteerable() []postedMsg {
 			keep = append(keep, text)
 			continue
 		}
-		m.postSeq++
-		id := fmt.Sprintf("msg_tui_%d_%d", time.Now().UnixNano(), m.postSeq)
+		id := m.nextPostID()
 		// before is how many local queued items precede it, so the merged
 		// block keeps the operator's order when commands stay behind.
 		p := postedMsg{id: id, text: text, before: len(keep), mentions: m.fileMentions(text), named: strings.Split(m.namedFiles(text), "\n")}
@@ -160,7 +157,7 @@ func (m *model) takeSteerable() []postedMsg {
 }
 
 func (m *model) canDrainQueue() bool {
-	return len(m.queued) > 0 && !m.running && !m.moving && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.pluginPanel == nil && m.info == nil && m.mcpPanel == nil && m.login == nil && m.hooksPanel == nil && m.autocompact == nil && m.bg == nil && m.runs == nil && m.rewindPanel == nil && m.leaving == nil && m.diff == nil && m.resumePanel == nil
+	return len(m.queued) > 0 && !m.running && !m.moving && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.pluginPanel == nil && m.info == nil && m.mcpPanel == nil && m.login == nil && m.hooksPanel == nil && m.autocompact == nil && m.bg == nil && m.runs == nil && m.rewindPanel == nil && m.leaving == nil && !m.takingBack() && m.diff == nil && m.resumePanel == nil
 }
 
 type advanceQueue struct{}
@@ -186,7 +183,7 @@ func (m *model) dispatchQueued() tea.Cmd {
 	if strings.HasPrefix(text, "!") && len(text) > 1 {
 		return m.startShell(strings.TrimSpace(text[1:]))
 	}
-	m.addPrompt(text)
+	m.addSent(text)
 	if m.goal != nil {
 		m.goal.paused = false
 	}
@@ -202,6 +199,7 @@ type postedMsg struct {
 	id, text        string
 	before          int
 	mentions, named []string // the files the person typed in it
+	arrived         bool     // the daemon said that it has it
 }
 
 // postResultMsg reports whether the running turn took a posted prompt.
@@ -232,8 +230,7 @@ func (m *model) postToTurn(text string) tea.Cmd {
 		return nil
 	}
 	m.queued = m.queued[:n-1]
-	m.postSeq++
-	id := fmt.Sprintf("msg_tui_%d_%d", time.Now().UnixNano(), m.postSeq)
+	id := m.nextPostID()
 	m.posted = append(m.posted, postedMsg{id: id, text: text, before: len(m.queued)})
 	mentions, named := m.fileMentions(text), strings.Split(m.namedFiles(text), "\n")
 	m.queuePlaceholder()
@@ -247,10 +244,11 @@ func (m *model) postToTurn(text string) tea.Cmd {
 
 // applyPostResult puts a prompt the turn refused back in the queue.
 func (m *model) applyPostResult(msg postResultMsg) {
-	if msg.ok {
-		return
-	}
 	for i, p := range m.posted {
+		if p.id == msg.id && msg.ok {
+			m.posted[i].arrived = true
+			return
+		}
 		if p.id == msg.id {
 			m.posted = append(m.posted[:i:i], m.posted[i+1:]...)
 			at := min(max(p.before, 0), len(m.queued))
@@ -279,7 +277,7 @@ func (m *model) applyUserMessage(ev *core.Event) {
 			}
 		}
 		if text != "" {
-			m.addPrompt(text)
+			m.addSent(text)
 		}
 	}
 	// A UserPromptSubmit hook refused them: the model never saw them.
@@ -295,7 +293,7 @@ func (m *model) applyUserMessage(ev *core.Event) {
 // their original order, so they go as the next turns (the daemon dropped
 // them).
 func (m *model) reclaimPosted() {
-	if m.running || len(m.posted) == 0 {
+	if m.running || len(m.posted) == 0 || m.takingBack() {
 		return
 	}
 	if len(m.queued) == 0 {
@@ -313,21 +311,10 @@ func (m *model) reclaimPosted() {
 // operator entered them: posted prompts carry the count of local items that
 // preceded them.
 func (m *model) mergeQueued() []string {
-	posted := append([]postedMsg(nil), m.posted...)
-	sort.SliceStable(posted, func(i, j int) bool { return posted[i].before < posted[j].before })
-	out := make([]string, 0, len(posted)+len(m.queued))
-	pi := 0
-	for i := 0; i <= len(m.queued); i++ {
-		for pi < len(posted) && posted[pi].before <= i {
-			out = append(out, posted[pi].text)
-			pi++
-		}
-		if i < len(m.queued) {
-			out = append(out, m.queued[i])
-		}
-	}
-	for ; pi < len(posted); pi++ {
-		out = append(out, posted[pi].text)
+	items := m.waitingItems()
+	out := make([]string, len(items))
+	for i, it := range items {
+		out[i] = it.text
 	}
 	return out
 }

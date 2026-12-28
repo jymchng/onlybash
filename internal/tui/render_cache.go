@@ -426,7 +426,7 @@ func (m *model) appendQueue(body string) string {
 			body += "\n"
 		}
 		for _, text := range m.queuedTexts() {
-			body += strings.TrimRight(m.userTurn(text), "\n") + "\n"
+			body += strings.TrimRight(layoutText(renderUserTurn(&m.opts, wrapPrompt(text, flowWidth), true), m.flowCells()), "\n") + "\n"
 		}
 		body += layoutText(m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now")+"\n", m.contentWidth())
 	}

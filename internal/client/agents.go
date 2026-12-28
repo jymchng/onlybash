@@ -539,6 +539,16 @@ func (c *Client) PostTyped(ctx context.Context, sessionID, taskID, id, text stri
 	return c.post(ctx, path, body)
 }
 
+// WithdrawMessages takes back messages posted to a running turn and returns the
+// IDs of those that it had not read, and now will not.
+func (c *Client) WithdrawMessages(ctx context.Context, sessionID string, ids []string) ([]string, error) {
+	var out struct {
+		Withdrawn []string `json:"withdrawn"`
+	}
+	err := c.do(ctx, "DELETE", "/v1/sessions/"+sessionID+"/messages?"+url.Values{"id": ids}.Encode(), nil, &out)
+	return out.Withdrawn, err
+}
+
 func (c *Client) post(ctx context.Context, path string, body map[string]any) (bool, error) {
 	err := c.do(ctx, "POST", path, body, nil)
 	if IsConflict(err) {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -25,6 +26,14 @@ func TestPostMessage(t *testing.T) {
 	rec := doReq(t, h, "POST", "/v1/sessions/ses_a/messages", map[string]any{"id": "m1", "text": "hi"}, nil)
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("running turn: %d %s", rec.Code, rec.Body.String())
+	}
+	// Another one is taken back before the turn reads it.
+	doReq(t, h, "POST", "/v1/sessions/ses_a/messages", map[string]any{"id": "m2", "text": "no"}, nil)
+	if rec := doReq(t, h, "DELETE", "/v1/sessions/ses_a/messages?id=m2&id=m3", nil, nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"withdrawn":["m2"]`) {
+		t.Fatalf("take back: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := doReq(t, h, "DELETE", "/v1/sessions/ses_a/messages", nil, nil); rec.Code != http.StatusBadRequest {
+		t.Fatalf("take back nothing: %d", rec.Code)
 	}
 	if got := shells.TakeUserMessages("ses_a", "tsk_a"); len(got) != 1 || got[0].ID != "m1" || got[0].Text != "hi" {
 		t.Fatalf("inbox %v", got)

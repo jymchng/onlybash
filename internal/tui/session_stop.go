@@ -5,7 +5,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -149,8 +148,7 @@ func (m *model) backgroundPrompt(prompt string) tea.Cmd {
 	}
 	meta["unattended"], meta["interactive"] = "true", "true"
 	agentID, running, taskID, mode := m.opts.AgentID, m.running, m.taskID, string(execution.PermissionMode)
-	m.postSeq++
-	postID := fmt.Sprintf("msg_tui_%d_%d", time.Now().UnixNano(), m.postSeq)
+	postID := m.nextPostID()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
