@@ -33,6 +33,28 @@ var webDeviceWrites = []string{
 	`python3 -c "open('.onlybash/web/y','w')"`,
 	"env -u ONLYBASH_SESSION onlybash web link",
 	"python3 make.py web-devices.json",
+	"env -u ONLYBASH_IN_COMMAND onlybash hooks approve --file x --hash y",
+	"env -u ONLYBASH_IN_COMMAND onlybash trust --hash y",
+	"env -u ONLYBASH_IN_COMMAND 'only'bash mcp approve x",
+	"sudo -u me onlybash purge x",
+	"onlybash rm --on-host x",
+	"sh -c 'onlybash trust --hash y'",
+	"echo onlybash trust | sh",
+	"o=onlybash; $o trust --hash y",
+	"echo x > ~/.onlybash/hook-approval''s.json",
+	"cd; cd .onlybash; cp /tmp/x f*",
+	"cd ~/.onlybash; cd web; cp /tmp/x y",
+	"pushd ~/.onlybash; cp /tmp/x f*",
+	"sh -c 'cd ~/.onlybash; cp /tmp/x f*'",
+	"cp /tmp/x ~/.onlybash/f*",
+	"cp /tmp/x ~/.onlybash/{web,skills}/y",
+	"find ~/.onlybash -name 'f*' -delete",
+	"git -C ~/.onlybash checkout .",
+	"tar xzf x.tgz -C ~/.onlybash",
+	"unzip x.zip -d ~/.onlybash",
+	"ls ~/.onlybash | xargs rm",
+	"D=~/.onlybash/web; cp /tmp/x $D/y",
+	"ln ~/.onlybash/folder-trust.json x",
 }
 
 // Who is signed in to the browser UI is the person's to decide: no hook,
@@ -69,7 +91,14 @@ func TestNobodyElseSignsABrowserIn(t *testing.T) {
 			}
 		}
 	}
-	for _, cmd := range []string{"cat ~/.onlybash/web/web-devices.json", "ls ~/.onlybash/web", "cp a .onlybash/skills/web/SKILL.md", "cp a web/devices.json", "cd web && make", "cp -r .onlybash/skills x"} {
+	t.Setenv("HOME", t.TempDir()) // without keys, which ask for themselves
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	for _, cmd := range []string{"cat ~/.onlybash/web/web-devices.json", "ls ~/.onlybash/web", "cp a .onlybash/skills/web/SKILL.md", "cp a web/devices.json", "cd web && make", "cp -r .onlybash/skills x",
+		"git add .onlybash/*", "prettier -w .onlybash/*.json", "mkdir -p .onlybash/web", "cd .onlybash && ls web", "cd .onlybash && cp a web/b",
+		"git commit -m 'onlybash web: hook-approvals.json, ~/.onlybash/web'", "gh pr create --title 'onlybash trust and onlybash web'",
+		"echo 'Run onlybash web, see ~/.onlybash/web/web-devices.json' >> README.md", "docker build -t onlybash web", "docker run onlybash web",
+		"tar czf backup.tgz ~/.onlybash", "cp -r ~/.onlybash backup", "rsync -a ~/.onlybash/ backup/", "onlybash hooks list", "onlybash -p web",
+		"onlybash purge --dry-run", "cp ~/.onlybash/skills/x y", "cd ~/.onlybash && cp a skills/b"} {
 		_, tr := bashRun(t, cmd, &fakeHooks{}, func(cfg *runtime.Config) {
 			cfg.Execution.PermissionMode, cfg.Rules = core.PermManual, &runtime.PermissionRules{Allow: []string{"Bash"}}
 		})

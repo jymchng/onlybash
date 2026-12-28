@@ -50,7 +50,7 @@ func (r *PermissionRules) ownAllows() []string {
 // projectRule is the rule offered for this call, or "" when none can be
 // saved. decided is what the rules and hooks say about the call with it.
 func projectRule(cfg *Config, class permClass, tool, detail string, decided func(ruleDecision) ruleDecision) string {
-	if cfg.RuleStore == nil || cfg.Rules == nil || touchesApprovals(detail) {
+	if cfg.RuleStore == nil || cfg.Rules == nil || touchesApprovals(detail, cfg.Workspace) {
 		return ""
 	}
 	rule := ""
@@ -217,7 +217,7 @@ func sessionPrefixes(cmd, root string) (out []string, exact bool) {
 // git, which runs what the folder's repository configures, and with a
 // program that is found from the folder, such as ./npm.
 func entersProject(cmd string, parts []commandPart, root string) bool {
-	if root == "" || len(parts) < 2 || touchesApprovals(cmd) {
+	if root == "" || len(parts) < 2 || touchesApprovals(cmd, root) {
 		return false
 	}
 	for _, p := range parts[1:] {

@@ -61,54 +61,64 @@ func plainPaths(s string) string {
 	return s
 }
 
+// longText is from where on a mention of OnlyBash's folder or program is enough:
+// the patterns take long there.
+const longText = 64 << 10
+
 // namesApprovals reports whether a text names one of the files, or a folder
 // with one in a way that can change it.
 func namesApprovals(text string) bool {
-	lower := strings.ToLower(text)
-	if slices.ContainsFunc(approvalNames, func(name string) bool { return strings.Contains(lower, name) }) {
-		return true
-	}
 	p := plainPaths(text)
-	return runsWeb.MatchString(lower) || strings.Contains(p, ".onlybash") && (inWebFolder.MatchString(p) || toWebFolder.MatchString(p) || wholeFolder.MatchString(p))
+	for _, t := range []string{strings.ToLower(text), p, strings.ReplaceAll(p, "/", "")} { // the last as with \ before a letter
+		if slices.ContainsFunc(approvalNames, func(name string) bool { return strings.Contains(t, name) }) {
+			return true
+		}
+	}
+	if len(p) > longText {
+		return strings.Contains(p, "onlybash")
+	}
+	return runsWeb.MatchString(strings.ToLower(text)) || strings.Contains(p, ".onlybash") && (inWebFolder.MatchString(p) || toWebFolder.MatchString(p) || wholeFolder.MatchString(p))
 }
 
 // changesApprovals reports whether an action would change one of the files,
-// also through a link.
+// also through a link, or run a command of onlybash that does.
 func (cfg *Config) changesApprovals(class permClass, detail string) bool {
-	there := func(p string) bool {
-		return namesApprovals(p) || namesApprovals(followLinks(absIn(cfg.Workspace, p), 0))
-	}
 	switch class {
 	case permEdit:
-		return there(detail)
+		return approvalPath(detail, cfg.Workspace) != apart
 	case permExec:
-		return !readOnlyCommand(detail, cfg.Workspace) && (namesApprovals(detail) ||
-			slices.ContainsFunc(commandWrites(detail, cfg.Workspace, written), func(w commandWrite) bool { return slices.ContainsFunc(w.paths, there) }))
+		return !readOnlyCommand(detail, cfg.Workspace) && commandChangesApprovals(detail, cfg.Workspace)
 	case permExternal: // what an MCP server's tool is given: a path, a command
-		return argumentsNameApprovals(detail)
+		return argumentsNameApprovals(detail, cfg.Workspace)
 	}
 	return false
 }
+
+// maxPairs bounds the pairs of a folder and a name in a call's arguments that
+// are looked at.
+const maxPairs = 50000
 
 // argumentsNameApprovals looks at every text in a call's arguments, keys too,
 // and however long: a document that only mentions the files asks as well. It
 // reads them as they are written, as of a key given twice a server may take
 // either.
-func argumentsNameApprovals(args string) bool {
+func argumentsNameApprovals(args, root string) bool {
 	folder, web := false, false // the one in one argument, the other in another
+	var dirs, names []string    // the folders that are there, and all that may be a path
+	places := findApprovalPlaces()
 	for d := json.NewDecoder(strings.NewReader(args)); ; {
 		t, err := d.Token()
 		if err == io.EOF {
-			return false
+			break
 		}
 		if err != nil {
-			return namesApprovals(args)
+			return saysApprovals(args)
 		}
 		s, ok := t.(string)
 		if !ok {
 			continue
 		}
-		if namesApprovals(s) {
+		if saysApprovals(s) {
 			return true
 		}
 		folder = folder || onlyFolder.MatchString(plainPaths(s))
@@ -116,5 +126,26 @@ func argumentsNameApprovals(args string) bool {
 		if folder && web {
 			return true
 		}
+		if p := strings.TrimPrefix(strings.TrimSpace(s), "file://"); p != "" && len(p) < 4096 && !strings.Contains(p, "\n") {
+			if approvalPath(p, root) != apart {
+				return true
+			}
+			names = append(names, p)
+			real := followLinks(absIn(root, expandHome(p)), 0)
+			if info, err := os.Stat(real); err == nil && info.IsDir() && !slices.Contains(dirs, real) {
+				dirs = append(dirs, real)
+			}
+		}
 	}
+	if len(dirs)*len(names) > maxPairs {
+		return true
+	}
+	for _, d := range dirs {
+		for _, n := range names {
+			if !filepath.IsAbs(n) && places.of(followLinks(filepath.Join(d, n), 0), false) != apart {
+				return true
+			}
+		}
+	}
+	return false
 }

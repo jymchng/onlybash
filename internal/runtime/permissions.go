@@ -288,7 +288,7 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 		return r
 	}
 	own := cfg.changesApprovals(class, detail)
-	if own || class == permEdit && touchesApprovals(detail) {
+	if own || class == permEdit && touchesApprovals(detail, cfg.Workspace) {
 		sensitive = true
 	}
 	r := e.judge(ctx, cfg, class, tool, detail, sensitive)
@@ -351,7 +351,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return e.ask(ctx, cfg, class, tool, detail, false, "")
 	case core.PermAcceptEdits:
 		switch {
-		case class == permEdit && cfg.changesApprovals(class, detail), touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
+		case class == permEdit && cfg.changesApprovals(class, detail), touchesApprovals(detail, cfg.Workspace) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
 			// what the person approved is theirs to change
 		case class == permEdit:
 			return nil
