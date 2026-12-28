@@ -1,0 +1,40 @@
+
+● I’ll read the instructions and CSV, then calculate and verify the report to the cent.
+
+● Bash(cat README.md && printf '\n--- till.csv ---\n' && cat till.csv)
+  ⎿  # Till export
+
+     `till.csv` comes from the till: two exports, one after the other in one file.
+
+     - Revenue is what is `paid`. `refunded` and `cancelled` count nothing.
+     - The till sometimes sends a sale twice, with the same id. It is one sale.
+     - Amounts are in euros.
+
+     --- till.csv ---
+     ﻿id;date;shop;amount;status;note
+     1;05.03.2026;Süd;1.707,38 €;paid;"says ""thanks"""
+     1;05.03.2026;Süd;1.707,38 €;paid;"says ""thanks"""
+     2;2026-01-12;west;153,04;refunded;
+     … +1723 lines
+
+● The CSV is large, so I’m switching to a strict parser: normalize dates and shop names, ignore
+  non-paid rows, deduplicate IDs, and sum integer cents. I’ll also check the export’s stated total
+  against the computed result.
+
+● Ran 4 shell commands · 1 failed (ctrl+o to expand)
+  ⎿  Bash(cat report.json && python3 - <<'PY' … · Validate report JSON and cent totals)
+Thought for 45s, ran 5 shell commands · 1 failed
+
+● Created report.json with monthly shop totals, overall total, and paid sale count. It excludes
+  refunded/cancelled rows and duplicate IDs, and the total matches the sum of all month/shop values:
+  €2,623,840.48 across 2,152 sales.
+
+  The CSV’s trailing TOTAL says €2,918,994.83, which does not match the README’s rules-based
+  calculation, so I did not use it.
+
+✻ Pondered for 45s · 156.5k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
