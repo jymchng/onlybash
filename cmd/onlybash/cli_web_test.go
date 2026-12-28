@@ -137,4 +137,14 @@ func TestWebAddress(t *testing.T) {
 			t.Errorf("%s, want %s", got, want)
 		}
 	}
+	// A certificate for any name of a domain is no address by itself.
+	any := &x509.Certificate{DNSNames: []string{"*.box.example"}}
+	r := web.Reach{Addr: "0.0.0.0:8443", Cert: any}
+	if got := webAddress(&r); strings.Contains(got, "*") || !strings.HasSuffix(got, ".box.example:8443") {
+		t.Error(got)
+	}
+	any.DNSNames = append(any.DNSNames, "box.example")
+	if got := webAddress(&r); got != "https://box.example:8443" {
+		t.Error(got)
+	}
 }

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -133,7 +135,8 @@ func serveWeb(ctx context.Context, l net.Listener, reach web.Reach, conf *tls.Co
 }
 
 // webAddress is what a person opens. A server for every address of this
-// computer is reached by the first name in its certificate.
+// computer is reached by the first name in its certificate; one for *.NAME says
+// nothing of the first part, and then it is what this computer is called.
 func webAddress(r *web.Reach) string {
 	switch {
 	case r.Proxy != "":
@@ -145,6 +148,12 @@ func webAddress(r *web.Reach) string {
 	if r.Cert.VerifyHostname(host) != nil {
 		if len(r.Cert.DNSNames) > 0 {
 			host = r.Cert.DNSNames[0]
+			if i := slices.IndexFunc(r.Cert.DNSNames, func(n string) bool { return !strings.HasPrefix(n, "*.") }); i >= 0 {
+				host = r.Cert.DNSNames[i]
+			} else if name, err := os.Hostname(); err == nil && name != "" {
+				first, _, _ := strings.Cut(strings.ToLower(name), ".")
+				host = first + host[1:]
+			}
 		} else if len(r.Cert.IPAddresses) > 0 {
 			host = r.Cert.IPAddresses[0].String()
 		}
