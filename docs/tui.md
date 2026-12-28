@@ -705,7 +705,7 @@ fallback, no box drawing).
 
 ### Themes
 
-`dark`, `light`, their `-daltonized` and `-ansi` forms, and:
+`dark`, `light`, their `-daltonized`, `-contrast` and `-ansi` forms, and:
 
 - `auto` takes `dark` or `light` as your terminal's background is. OnlyBash asks the terminal at the start, on `/theme auto` and
   whenever the window gets the focus. A terminal that does not answer counts as dark.
@@ -1072,7 +1072,7 @@ A setting changed while the client runs counts from its next start.
 | --- | --- |
 | a screen reader | `onlybash --ax-screen-reader`, or for good `"axScreenReader": true` in `~/.onlybash/settings.json` |
 | reduced motion | `"prefersReducedMotion": true` in any settings file: the sign of the working line stands still, its tip does not change, and its time counts once a second. Without the setting OnlyBash follows the system, asked once at the start: GNOME's "Reduce Animation" and the Mac's "Reduce motion". `"prefersReducedMotion": false`, or "Reduce motion" off in `/config`, brings the animations back |
-| another choice of colours | `/theme`: the two `-daltonized` themes tell states apart by blue and orange, the two `-ansi` themes use your terminal's own 16 colours |
+| another choice of colours | `/theme`: the two `-daltonized` themes tell states apart by blue and orange, the two `-ansi` themes use your terminal's own 16 colours, and `dark-contrast` and `light-contrast` have a high contrast |
 | no colours | `NO_COLOR=1` |
 | only a keyboard | nothing: each sheet says its keys, and what can be clicked has a key (`←` the agents, `↓` then Enter one agent) |
 
@@ -1080,7 +1080,8 @@ These are Claude Code's names, and they mean the same.
 
 **Contrast.** Every colour of the dark and light themes has a contrast of at
 least 4.5 to 1 (WCAG AA) with what is behind it: black and dark grey (`#1c1c1c`),
-or white. `TestThemeContrast` measures it. The colours of the `-ansi` themes are
+or white. In `dark-contrast` and `light-contrast`, which Claude Code does not have, it is at least 7 to 1
+(AAA), dim text too, but for the yellow of the light one, with 6.7. `TestThemeContrast` measures it. The colours of the `-ansi` themes are
 your terminal's, so only it can say.
 
 ### Screen reader mode

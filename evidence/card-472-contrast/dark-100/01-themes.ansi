@@ -1,0 +1,36 @@
+[38;5;219m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;219m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;219m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;219m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;219m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;219m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;252m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;252m · standin-1[39m
+[38;5;252m/var/tmp/ob-round/w472-theme-100/home/shapes[39m
+
+[38;5;219m[48;5;236m❯ [39mlook at the files [49m
+
+[38;5;252mThought for 0s[39m
+
+[38;5;219m● [39mLook at [38;5;123minternal/shapes/area.go:42[39m, then at odd.txt. [38;5;123mnone.go[39m is not there.
+
+[38;5;252m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;252m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  Theme
+
+    auto              Follows your terminal's background
+    dark              Dark mode
+    light             Light mode
+    dark-daltonized   Dark mode (colorblind-friendly)
+    light-daltonized  Light mode (colorblind-friendly)
+  [38;5;123m❯ dark-contrast     Dark mode (high contrast)[39m
+    light-contrast    Light mode (high contrast)
+    dark-ansi         Dark mode (ANSI colors only)
+    light-ansi        Light mode (ANSI colors only)
+
+  Syntax highlighting on · ctrl+t to switch it
+  ↑/↓ to look · enter to keep · esc to cancel
+

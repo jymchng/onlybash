@@ -1,0 +1,36 @@
+     [38;5;238m2[39m
+     [38;5;238m3[39m
+     [38;5;238m4[39m
+     [38;5;238m5[39m
+     [38;5;238m6[39m
+     [38;5;238m7[39m
+     [38;5;238m8[39m
+     [38;5;238m9[39m
+     [38;5;238m10[39m
+     [38;5;238m11[39m
+     [38;5;238m12[39m
+     [38;5;238m13[39m
+     [38;5;238m… +27 lines[39m
+[38;5;238mThought for 1s, ran 1 shell command[39m
+
+[38;5;90m● [39mDone. It said:
+  {"duration_ms":85,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"1\n2\n3\n4\n5\n6\n7\n8\n9\n
+  10\n
+
+[38;5;238m✻ Pondered for 1s · 360 tokens
+
+[38;5;90m[48;5;255m❯ [39mask me [49m
+[38;5;238m────────────────────────────────────────────────────────────
+[39m  [1mAsk[0m[38;5;238m · [39mColour
+
+  Which colour?
+
+  [38;5;23m❯[39m [38;5;238m1. [38;5;23mRed[39m
+       [38;5;238ma warm one[39m
+    [38;5;238m2. [39mBlue
+       [38;5;238ma cold one[39m
+    [38;5;238m3. [39mType something else
+
+  [38;5;238m↑/↓ to navigate · enter to submit · esc to cancel[39m
+
