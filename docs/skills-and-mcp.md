@@ -326,7 +326,7 @@ the `bash` tool's:
 | Anything else in auto mode | The model is told to run it itself first; that call goes through the usual checks. |
 | Anything else in another mode | The skill stops and says which rule would allow it. |
 
-In plan mode only commands that read run. Removing the home folder or the disk,
+In plan mode only commands that read run here. Removing the home folder or the disk,
 and `onlybash trust` and the like, never run by `allowed-tools`. A run without the
 `bash` tool runs none.
 

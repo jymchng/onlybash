@@ -124,6 +124,9 @@ var planVerbs = map[string]string{
 // planOptions make a formatter or a linter write.
 var planOptions = set("--write --fix --fix-only --in-place --inplace --autofix --auto-correct --autocorrect")
 
+// planFolders are options before a verb that take the next word.
+var planFolders = set("-C --prefix --cwd --dir --directory --project --manifest-path")
+
 // formatters have the short forms.
 var formatters = set("gofmt goimports gofumpt shfmt prettier yapf autopep8 clang-format perl ruby")
 
@@ -173,8 +176,8 @@ func programChanges(cfg *Config, c simpleCommand, depth int) bool {
 		}
 	}
 	if verbs, ok := planVerbs[name]; ok {
-		for _, w := range args {
-			if strings.HasPrefix(w.text, "-") {
+		for i, w := range args {
+			if strings.HasPrefix(w.text, "-") || strings.HasPrefix(w.text, "+") || i > 0 && planFolders[args[i-1].text] {
 				continue
 			}
 			if strings.Contains(verbs, " "+w.text+" ") {

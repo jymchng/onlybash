@@ -179,7 +179,7 @@ your user settings instead.
 | `providers.NAME` | Only `model`, `models`, `discoverModels`, `hidden` and `disabled`, for a provider you have. Never `baseUrl`, `headers`, or anything about keys. |
 | `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
-| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection`, `promptSuggestionEnabled`, `awaySummaryEnabled`, `autoContinueAtUsageLimit` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection`, `promptSuggestionEnabled`, `awaySummaryEnabled`, `autoContinueAtUsageLimit`, `useAutoModeDuringPlan` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution`, `disableWorkflows` | Only `true`. |
 | `ultracode`, `workflowKeywordTriggerEnabled` | Only `false`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
@@ -331,6 +331,7 @@ onlybash trust --revoke             # forget the answer
   "terminalTitleFromRename": true,
   "emojiCompletionEnabled": true,
   "syntaxHighlightingDisabled": false,
+  "useAutoModeDuringPlan": true,       // false: in plan mode you are asked, not auto mode's judge (#plan-mode)
   "respondToBashCommands": true,       // false: a "!" command starts no answer (tui.md#screen-settings)
   "showClearContextOnPlanAccept": false, // true: a plan can start a new conversation (tui.md#screen-settings)
   "viewMode": "default",               // or verbose, focus: the view a conversation starts in (tui.md#the-focus-view)
@@ -1798,7 +1799,7 @@ The `permissions` block is Claude Code's:
   every mode, bypass included; an ask rule prompts in every mode
   that can ask, bypass included, and where nobody can answer (`-p`, `dontAsk`) the call
   is refused with the name of the rule; an allow rule runs without a prompt (plan mode still makes no
-  changes; [dangerous removals](#dangerous-removals) ask anyway). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
+  changes, see [Plan mode](#plan-mode); [dangerous removals](#dangerous-removals) ask anyway). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
   `Read(path)` (the `view_image` tool), `Edit(path)` (every file change) and `Write(path)`, with
   gitignore-style paths (`./x` and `/x` from the project, `//x` absolute,
   `~/x` home, `*.key` at any depth, `dir/**`); `WebFetch(domain:host)`
@@ -1892,6 +1893,21 @@ The `permissions` block is Claude Code's:
   Nothing is said about globs and `mcp__` names, whose server may not be
   connected, or about Claude Code's tools
   that OnlyBash lacks (`Grep`). A refusal names the file its rule is in.
+* <a id="plan-mode"></a>**Plan mode.** Files stay as they are until you approve the plan. Commands that only read
+  run. What is known to change files, the repository or packages (`sed -i`, `echo x > file`, `git commit`,
+  `rm`, `npm install`, `gofmt -w`) is refused at once, also inside a longer line, in `sh -c` and with an allow rule.
+  For every other command, such as `go test ./...` or `make`, the first of these that applies:
+
+  | When | Such a command |
+  | --- | --- |
+  | nobody can be asked (`-p`, `--bg`, a schedule), or the agent is made to only read (`Explore`, `Plan`) | is refused |
+  | a rule or a hook allows it | runs. A rule for a program that runs any code, such as `Bash(python *)`, does not count here |
+  | the session was in `dontAsk` before | is refused |
+  | [auto mode](#auto-mode) can be used, and `useAutoModeDuringPlan` is not `false` | goes to auto mode's judge, who is told that a plan is being made and refuses what is there to change something. A refusal gives the reason, and `ctrl+x o` allows the command once |
+  | otherwise | asks you |
+
+  Subagents of a conversation in plan mode follow the same table. What a command changed all the same,
+  `/rewind` puts back, as in every mode. Set in a repository, `useAutoModeDuringPlan` can only be `false`.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
   overrides it) and the mode of tasks that name none.
 * **`dontAsk`** refuses, instead of asking, whatever manual mode would ask
@@ -2585,6 +2601,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `attribution`, `includeCoAuthoredBy` | OnlyBash adds no line of its own, so unset leaves it to the model; a text or `""` is an instruction to the model, not a check. `sessionUrl` is accepted and means nothing here |
 | `claudeMd`, `claudeMdExcludes` | the same ([Project memory](#project-memory)) |
 | `companyAnnouncements`, `respectGitignore`, `fileSuggestion`, `copyFullResponse`, `copyOnSelect` | the same |
+| `useAutoModeDuringPlan` | the same: [Plan mode](#plan-mode) |
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |

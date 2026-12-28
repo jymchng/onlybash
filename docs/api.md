@@ -765,7 +765,7 @@ A change sends `session.changed` on `GET /v1/events/stream`.
 | `auto` | run | risky ones refused with a reason, repeated ones asked (the approval policy still applies) | run |
 | `manual` | ask | ask unless read-only (`ls`, `git status`, `grep` …) | ask |
 | `acceptEdits` | run | ask unless read-only or `mkdir`/`touch`/`cp`/`mv` | ask |
-| `plan` | refused | read-only only | web runs, MCP asks |
+| `plan` | refused | read-only ones run, known changes are refused, others go to auto mode's judge or are asked ([Plan mode](configuration.md#plan-mode)) | web runs, MCP asks |
 | `dontAsk` | refused | refused unless read-only (and no `ask` rule names it) | refused |
 | `bypassPermissions` | run | run | run (`ask` rules still prompt) |
 
