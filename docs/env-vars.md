@@ -126,8 +126,28 @@ notes about the daemon and the network on stderr), and for the installer
 | `DEBUG` | same name | debug logging (when ONLYBASH_LOG_LEVEL is unset) |
 | `DISABLE_AUTOUPDATER` | same name | no automatic updates (OnlyBash never updates by itself; accepted) |
 | `DISABLE_UPDATES` | same name | onlybash update refuses to install (--check still works) |
-| `DISABLE_TELEMETRY` | same name | no telemetry (OnlyBash sends none; accepted) |
+| `DISABLE_TELEMETRY` | same name | accepted: OnlyBash sends its makers nothing. It does not stop an [export to your own collector](monitoring.md), as in Claude Code |
 | `DO_NOT_TRACK` | same name | same as DISABLE_TELEMETRY |
+| `ONLYBASH_ENABLE_TELEMETRY` | `CLAUDE_CODE_ENABLE_TELEMETRY` | `1` turns on the [export of usage metrics](monitoring.md) to a collector of your own (OpenTelemetry); without it none of the `OTEL_*` variables does anything |
+| `OTEL_METRICS_EXPORTER` | same name | `otlp` sends metrics, `none` or unset does not; `prometheus` and `console` do not exist here |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | same name | the collector's address for OTLP over HTTP; `/v1/metrics` is added (default `http://localhost:4318`) |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | same name | the whole address for metrics; nothing is added |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | same name | `http/protobuf` (default) or `http/json`; with `grpc` nothing is sent |
+| `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` | same name | the same for metrics only |
+| `OTEL_EXPORTER_OTLP_HEADERS` | same name | headers for the collector, `name=value,name=value`, such as `Authorization=Bearer KEY`; never shown and not given to commands, hooks and MCP servers |
+| `OTEL_EXPORTER_OTLP_METRICS_HEADERS` | same name | more headers, for metrics only |
+| `OTEL_EXPORTER_OTLP_TIMEOUT` | same name | how long one export may take, in ms (default 10000); `OTEL_EXPORTER_OTLP_METRICS_TIMEOUT` for metrics only |
+| `OTEL_EXPORTER_OTLP_COMPRESSION` | same name | `gzip` compresses what is sent (default `none`); `OTEL_EXPORTER_OTLP_METRICS_COMPRESSION` for metrics only |
+| `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` | same name | `delta` (default) sends what is new since the last export, `cumulative` totals since the daemon started |
+| `OTEL_METRIC_EXPORT_INTERVAL` | same name | ms between two exports of metrics (default 60000) |
+| `ONLYBASH_OTEL_SHUTDOWN_TIMEOUT_MS` | `CLAUDE_CODE_OTEL_SHUTDOWN_TIMEOUT_MS` | how long the end of the daemon may wait for the last export, in ms (default 2000) |
+| `OTEL_SERVICE_NAME` | same name | `service.name` of what is sent (default `onlybash`) |
+| `OTEL_RESOURCE_ATTRIBUTES` | same name | attributes of your own, `team=core,cost_center=eng-1` |
+| `OTEL_LOG_TOOL_DETAILS` | same name | `1` sends the names of your own subagents, which otherwise read `custom` |
+| `OTEL_METRICS_INCLUDE_SESSION_ID` | same name | `false` leaves out `session.id` |
+| `OTEL_METRICS_INCLUDE_VERSION` | same name | `true` adds `app.version` |
+| `OTEL_METRICS_INCLUDE_ENTRYPOINT` | same name | `true` adds `app.entrypoint`: `cli`, or `sdk-cli` for `-p` and the API |
+| `OTEL_METRICS_INCLUDE_RESOURCE_ATTRIBUTES` | same name | `false` keeps `OTEL_RESOURCE_ATTRIBUTES` off the single numbers |
 | `DISABLE_ERROR_REPORTING` | same name | no error reporting (OnlyBash sends none; accepted) |
 | `ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC` | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | do not ask gh for the branch's pull request (the footer and --from-pr) |
 | `FORCE_HYPERLINK` | same name | `1`: owner/repo#123 in an answer is a link in any terminal; `0`: no links, also not the pull request in the footer; unset: links where the terminal is known to show them |
@@ -232,7 +252,7 @@ OnlyBash does with it.
 | `BASH_DEFAULT_TIMEOUT_MS` | ✅ read as is: bash timeout when the model gives none (default 120000); above 1800000 also the time limit of background commands in runs that nobody attends |
 | `BASH_MAX_OUTPUT_LENGTH` | ✅ read as is: characters of bash output kept |
 | `BASH_MAX_TIMEOUT_MS` | ✅ read as is: longest bash timeout the model may ask for; above 7200000 also the longest time limit of background commands in runs that nobody attends |
-| `BETA_TRACING_ENDPOINT` | — OnlyBash has no OpenTelemetry export |
+| `BETA_TRACING_ENDPOINT` | — OnlyBash exports no traces |
 | `CCR_FORCE_BUNDLE` | — Claude Code internals |
 | `CLAUDECODE` | — set by Claude Code for its own commands |
 | `CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS` | — Agent SDK behaviour |
@@ -356,7 +376,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION` | ✅ `ONLYBASH_ENABLE_PROMPT_SUGGESTION`: `1` suggests a next prompt after an answer, `0` does not ([Suggested next prompt](tui.md#suggested-next-prompt)); wins over the setting `promptSuggestionEnabled` |
 | `CLAUDE_CODE_ENABLE_SHARE_BUNDLE` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_ENABLE_TASKS` | — a Claude Code feature OnlyBash does not have |
-| `CLAUDE_CODE_ENABLE_TELEMETRY` | — OnlyBash has no OpenTelemetry export |
+| `CLAUDE_CODE_ENABLE_TELEMETRY` | ✅ `ONLYBASH_ENABLE_TELEMETRY`: `1` turns on the [export of usage metrics](monitoring.md) to a collector of your own (OpenTelemetry); without it none of the `OTEL_*` variables does anything |
 | `CLAUDE_CODE_ENABLE_TODO_TOOLS` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | ✅ `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS`: in bypass mode, remove the home folder, the disk or the working folder without asking (only from the environment onlybash is started in, never a settings file) |
 | `CLAUDE_CODE_EXIT_AFTER_STOP_DELAY` | — Agent SDK behaviour |
@@ -409,11 +429,11 @@ OnlyBash does with it.
 | `CLAUDE_CODE_OAUTH_SCOPES` | — claude.ai sign-in is not used (onlybash auth login) |
 | `CLAUDE_CODE_OAUTH_TOKEN` | — claude.ai sign-in is not used (onlybash auth login) |
 | `CLAUDE_CODE_OPUS_4_6_FAST_MODE_OVERRIDE` | — a Claude Code feature OnlyBash does not have |
-| `CLAUDE_CODE_OTEL_CONTENT_MAX_LENGTH` | — OnlyBash has no OpenTelemetry export |
-| `CLAUDE_CODE_OTEL_DIAG_STDERR` | — OnlyBash has no OpenTelemetry export |
-| `CLAUDE_CODE_OTEL_FLUSH_TIMEOUT_MS` | — OnlyBash has no OpenTelemetry export |
-| `CLAUDE_CODE_OTEL_HEADERS_HELPER_DEBOUNCE_MS` | — OnlyBash has no OpenTelemetry export |
-| `CLAUDE_CODE_OTEL_SHUTDOWN_TIMEOUT_MS` | — OnlyBash has no OpenTelemetry export |
+| `CLAUDE_CODE_OTEL_CONTENT_MAX_LENGTH` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `CLAUDE_CODE_OTEL_DIAG_STDERR` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `CLAUDE_CODE_OTEL_FLUSH_TIMEOUT_MS` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `CLAUDE_CODE_OTEL_HEADERS_HELPER_DEBOUNCE_MS` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `CLAUDE_CODE_OTEL_SHUTDOWN_TIMEOUT_MS` | ✅ `ONLYBASH_OTEL_SHUTDOWN_TIMEOUT_MS`: how long the end of the daemon may wait for the last export, in ms (default 2000) |
 | `CLAUDE_CODE_OVERLOADED_RETRY_BASE_DELAY_MS` | — Anthropic 529 backoff tuning (see ONLYBASH_MAX_RETRIES) |
 | `CLAUDE_CODE_OVERLOADED_RETRY_MAX_DELAY_MS` | — Anthropic 529 backoff tuning (see ONLYBASH_MAX_RETRIES) |
 | `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE` | — update with onlybash update |
@@ -535,11 +555,11 @@ OnlyBash does with it.
 | `DISABLE_PROMPT_CACHING_HAIKU` | — per Claude model family; use DISABLE_PROMPT_CACHING |
 | `DISABLE_PROMPT_CACHING_OPUS` | — per Claude model family; use DISABLE_PROMPT_CACHING |
 | `DISABLE_PROMPT_CACHING_SONNET` | — per Claude model family; use DISABLE_PROMPT_CACHING |
-| `DISABLE_TELEMETRY` | ✅ read as is: no telemetry (OnlyBash sends none; accepted) |
+| `DISABLE_TELEMETRY` | ✅ read as is: accepted: OnlyBash sends its makers nothing. It does not stop an [export to your own collector](monitoring.md), as in Claude Code |
 | `DISABLE_UPDATES` | ✅ read as is: onlybash update refuses to install (--check still works) |
 | `DISABLE_UPGRADE_COMMAND` | — switches off something OnlyBash does not have |
 | `DO_NOT_TRACK` | ✅ read as is: same as DISABLE_TELEMETRY |
-| `ENABLE_BETA_TRACING_DETAILED` | — OnlyBash has no OpenTelemetry export |
+| `ENABLE_BETA_TRACING_DETAILED` | — OnlyBash exports no traces |
 | `ENABLE_CLAUDEAI_MCP_SERVERS` | — claude.ai connectors are not used |
 | `ENABLE_PROMPT_CACHING_1H` | ✅ read as is: ask for a 1-hour cache lifetime |
 | `ENABLE_PROMPT_CACHING_1H_BEDROCK` | — deprecated in Claude Code |
@@ -569,32 +589,39 @@ OnlyBash does with it.
 | `MCP_TOOL_TIMEOUT` | ✅ read as is: MCP tool call timeout in ms |
 | `NO_PROXY` | ✅ read as is: hosts that are reached without the proxy, separated by commas or spaces; * for all |
 | `NODE_EXTRA_CA_CERTS` | ✅ read as is: PEM file with certificate authorities to trust besides the system's |
-| `OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_LOG_ASSISTANT_RESPONSES` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_LOG_MANAGED_SETTINGS` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_LOG_RAW_API_BODIES` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_LOG_TOOL_CONTENT` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_LOG_TOOL_DETAILS` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_LOG_USER_PROMPTS` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_METRICS_INCLUDE_ACCOUNT_UUID` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_METRICS_INCLUDE_ENTRYPOINT` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_METRICS_INCLUDE_REPOSITORY` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_METRICS_INCLUDE_RESOURCE_ATTRIBUTES` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_METRICS_INCLUDE_SESSION_ID` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_METRICS_INCLUDE_VERSION` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_RESOURCE_INCLUDE_HOST` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_METRICS_EXPORTER` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_LOGS_EXPORTER` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_EXPORTER_OTLP_PROTOCOL` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_EXPORTER_OTLP_HEADERS` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_METRIC_EXPORT_INTERVAL` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_RESOURCE_ATTRIBUTES` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — OnlyBash has no OpenTelemetry export |
-| `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — OnlyBash has no OpenTelemetry export |
+| `OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `OTEL_LOG_ASSISTANT_RESPONSES` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `OTEL_LOG_MANAGED_SETTINGS` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `OTEL_LOG_RAW_API_BODIES` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `OTEL_LOG_TOOL_CONTENT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `OTEL_LOG_TOOL_DETAILS` | ✅ read as is: `1` sends the names of your own subagents, which otherwise read `custom` |
+| `OTEL_LOG_USER_PROMPTS` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `OTEL_METRICS_INCLUDE_ACCOUNT_UUID` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `OTEL_METRICS_INCLUDE_ENTRYPOINT` | ✅ read as is: `true` adds `app.entrypoint`: `cli`, or `sdk-cli` for `-p` and the API |
+| `OTEL_METRICS_INCLUDE_REPOSITORY` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `OTEL_METRICS_INCLUDE_RESOURCE_ATTRIBUTES` | ✅ read as is: `false` keeps `OTEL_RESOURCE_ATTRIBUTES` off the single numbers |
+| `OTEL_METRICS_INCLUDE_SESSION_ID` | ✅ read as is: `false` leaves out `session.id` |
+| `OTEL_METRICS_INCLUDE_VERSION` | ✅ read as is: `true` adds `app.version` |
+| `OTEL_RESOURCE_INCLUDE_HOST` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `OTEL_METRICS_EXPORTER` | ✅ read as is: `otlp` sends metrics, `none` or unset does not; `prometheus` and `console` do not exist here |
+| `OTEL_LOGS_EXPORTER` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | ✅ read as is: the collector's address for OTLP over HTTP; `/v1/metrics` is added (default `http://localhost:4318`) |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | ✅ read as is: `http/protobuf` (default) or `http/json`; with `grpc` nothing is sent |
+| `OTEL_EXPORTER_OTLP_HEADERS` | ✅ read as is: headers for the collector, `name=value,name=value`, such as `Authorization=Bearer KEY`; never shown and not given to commands, hooks and MCP servers |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | ✅ read as is: the whole address for metrics; nothing is added |
+| `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` | ✅ read as is: the same for metrics only |
+| `OTEL_EXPORTER_OTLP_METRICS_HEADERS` | ✅ read as is: more headers, for metrics only |
+| `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` | ✅ read as is: `delta` (default) sends what is new since the last export, `cumulative` totals since the daemon started |
+| `OTEL_EXPORTER_OTLP_TIMEOUT` | ✅ read as is: how long one export may take, in ms (default 10000); `OTEL_EXPORTER_OTLP_METRICS_TIMEOUT` for metrics only |
+| `OTEL_EXPORTER_OTLP_COMPRESSION` | ✅ read as is: `gzip` compresses what is sent (default `none`); `OTEL_EXPORTER_OTLP_METRICS_COMPRESSION` for metrics only |
+| `OTEL_SERVICE_NAME` | ✅ read as is: `service.name` of what is sent (default `onlybash`) |
+| `OTEL_METRIC_EXPORT_INTERVAL` | ✅ read as is: ms between two exports of metrics (default 60000) |
+| `OTEL_RESOURCE_ATTRIBUTES` | ✅ read as is: attributes of your own, `team=core,cost_center=eng-1` |
+| `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `SLASH_COMMAND_TOOL_CHAR_BUDGET` | — the list of skills has a fixed limit of 16,000 characters |
 | `TASK_MAX_OUTPUT_LENGTH` | — removed in Claude Code |
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-93 of Claude Code's 420 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+113 of Claude Code's 427 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

@@ -664,6 +664,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
 		Spent:          spent,
 		SessionBudget:  budget,
+		Telemetry:      e.telemetry(task, conversation, depth > 0 || conversation != session.ID),
 		RepeatNotice:   config.RepeatCallNotice(flag),
 		DefaultTimeout: 120 * time.Second,
 		Workspace:      workdir,
@@ -830,6 +831,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		s.keepEnded(&cfg, task, session, provider, agent.Provider, conversation)
 		cfg.LinkPR = func(link string) { e.linkPR(session.ID, link) }
 	}
+	if cfg.Telemetry != nil && depth == 0 && !takenUp && conversation == session.ID {
+		if how := startType(e.sessionStart(ctx, task, session)); how != "" {
+			cfg.Telemetry.Started(how)
+		}
+	}
 	if cfg.Hooks != nil && depth == 0 && !takenUp {
 		cfg.SessionStart = e.sessionStart(ctx, task, session)
 		cfg.MovedFrom = e.movedFrom(ctx, task, session, workdir)
@@ -882,6 +888,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
 	e.endSnapshot(ctx, task, session, snap, began)
+	inserted, deleted := snap.Lines()
+	cfg.Telemetry.Changed(inserted, deleted, cfg.Agent.Model)
 	settle()
 	e.interruptHooks(ctx, task, session, err != nil && ctx.Err() != nil)
 	switch {

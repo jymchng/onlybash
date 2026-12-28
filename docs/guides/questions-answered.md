@@ -573,3 +573,10 @@ by number. Reduced motion, contrast and the rest are under
 conversations too. Another `/diff` opens it again, and from then on it opens at
 the first change in every window of 110 columns or more. See
 [Beside the conversation](../tui.md#beside-the-conversation).
+
+## Can I see what a team uses and spends?
+
+Yes, in an OpenTelemetry collector of your own: OnlyBash sends tokens, cost,
+sessions and more there once you set `ONLYBASH_ENABLE_TELEMETRY=1`,
+`OTEL_METRICS_EXPORTER=otlp` and the address. It sends nothing before that, and
+nothing to anybody else. See [Monitoring](../monitoring.md).

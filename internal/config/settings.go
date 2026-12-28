@@ -757,6 +757,10 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 					delete(s.Env, k)
 					s.drop(p, "only your own settings choose the model that checks calls in auto mode", "env."+k)
 				}
+				if envvar.Telemetry(k) {
+					delete(s.Env, k)
+					s.drop(p, onlyOwnTelemetry, "env."+k)
+				}
 				if strings.EqualFold(k, envvar.TitleModel) {
 					delete(s.Env, k)
 					s.drop(p, "only your own settings choose the model that makes titles", "env."+k)

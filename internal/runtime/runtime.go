@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/telemetry"
 	"github.com/jymchng/onlybash/internal/workflow/saved"
 )
 
@@ -64,6 +65,8 @@ type Config struct {
 	// Spent, when set, is told what each reply used and cost. priced is
 	// false when its model has no known price.
 	Spent func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool)
+	// Telemetry counts for the person's own collector; nil while it is off.
+	Telemetry *telemetry.Run
 	// Ended, when set, is given the last request of a run that ended well,
 	// for a question beside the conversation (Aside).
 	Ended func(*Ended)
