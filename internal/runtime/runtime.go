@@ -271,6 +271,9 @@ type Config struct {
 	// StopAgent lets kill_shell stop a subagent that the run's conversation
 	// started, and returns what it is called.
 	StopAgent func(ctx context.Context, ref string) (string, error)
+	// StopWaiting stops the subagents and workflows that a print-mode run has
+	// waited for long enough, and returns what they are called.
+	StopWaiting func(ctx context.Context) []string
 	// Spawner starts and follows sessions for spawn_session and
 	// session_status (nil: neither tool is offered).
 	Spawner SessionSpawner

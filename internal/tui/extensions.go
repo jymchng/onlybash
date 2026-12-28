@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -29,6 +30,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -65,6 +67,7 @@ func taskMetadata(o *Options) map[string]string {
 		// Nobody wakes a print-mode run later: it waits for its
 		// background agents before it answers.
 		md["await_background_agents"] = "true"
+		md[runtime.WaitCeilingKey] = strconv.FormatInt(printWait().Milliseconds(), 10)
 		if o.InputFormat != "stream-json" {
 			md["one_prompt"] = "true" // runtime.OnePromptKey
 		}

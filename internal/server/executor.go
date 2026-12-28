@@ -702,6 +702,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Team:              e.teamFor(conversation, session, agent),
 		Messenger:         talk,
 		StopAgent:         talk.stopAgent,
+		StopWaiting:       talk.stopWaiting,
 		Spawner:           e.spawnerFor(task, session, on),
 		ControlSocket:     s.ctl.ensure(session.ID),
 		Fork:              forked,
