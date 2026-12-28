@@ -1,0 +1,40 @@
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo/proj
+
+❯ run: for f in a.go b.go c.go d.go e.go f.go g.go; do echo x >> $f; done
+
+● Bash(for f in a.go b.go c.go d.go e.go f.go g.go; do echo x >> $f; done)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● Done.
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: sed -i s/old/new/ a.go b.go c.go
+
+● Bash(sed -i s/old/new/ a.go b.go c.go)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● Done.
+
+✻ Pondered for 0s · 240 tokens
+
+❯ run: sed -i s/old/new/ d.go e.go f.go g.go
+
+● Bash(sed -i s/old/new/ d.go e.go f.go g.go)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● Done.
+
+✻ Noodled for 0s · 240 tokens
+
+✻ Conversation compacted · 100 → 160 tokens · the next turn starts from the summary
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
