@@ -2,13 +2,17 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/x509"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/web"
@@ -62,11 +66,45 @@ func TestWebDevices(t *testing.T) {
 	if code, out := run("devices"); code != exitOK || !strings.Contains(out, "No browser") {
 		t.Errorf("%d %q", code, out)
 	}
-	if err := web.OpenDevices(config.Home()).Serving("http://127.0.0.1:8081"); err != nil {
+	doctor := func() string {
+		var out bytes.Buffer
+		if issues := printWeb(t.Context(), &out); len(issues) > 0 {
+			t.Error(issues)
+		}
+		return out.String()
+	}
+	if out := doctor(); out != "" {
+		t.Errorf("doctor, while nobody uses it: %q", out)
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if code, out := run("link"); code != exitOK || !strings.Contains(out, "http://127.0.0.1:8081/#code=") {
+	devices := web.OpenDevices(config.Home())
+	ctx, cancel := context.WithCancel(t.Context())
+	ended := make(chan error, 1)
+	go func() {
+		ended <- serveWeb(ctx, l, web.Reach{Addr: l.Addr().String()}, nil, client.New("http://127.0.0.1:1"), devices, io.Discard)
+	}()
+	open := "http://" + l.Addr().String()
+	for end := time.Now().Add(10 * time.Second); !strings.Contains(doctor(), "running: "+open+", reached from this computer only"); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("doctor: %q", doctor())
+		}
+	}
+	// One that was killed is in the list still, but an address of it is no use.
+	if err := devices.Serving(web.Served{Address: "http://127.0.0.1:1", Listen: "127.0.0.1:1"}); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := run("link"); code != exitOK || !strings.Contains(out, open+"/#code=") {
 		t.Errorf("%d %q", code, out)
+	}
+	cancel()
+	if err := <-ended; err != nil {
+		t.Error(err)
+	}
+	if code, out := run("link"); code == exitOK || !strings.Contains(out, "not running") {
+		t.Errorf("after it ended: %d %q", code, out)
 	}
 	if code, out := run("devices", "revoke", "nobody"); code == exitOK || !strings.Contains(out, "nobody") {
 		t.Errorf("%d %q", code, out)

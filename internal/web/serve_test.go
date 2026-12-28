@@ -86,3 +86,38 @@ func TestServeRefusesAnOpenAddress(t *testing.T) {
 		t.Error("it served")
 	}
 }
+
+func TestHowItIsReached(t *testing.T) {
+	for want, s := range map[string]Served{
+		"from this computer only":            {Listen: "127.0.0.1:1"},
+		"from other computers too, over TLS": {Listen: "0.0.0.0:1", TLS: true},
+		"through the proxy on this computer": {Listen: "localhost:1", Proxy: true},
+		"through the proxy; it listens at 0.0.0.0:1 without TLS, so only the proxy should reach that": {Listen: "0.0.0.0:1", Proxy: true},
+	} {
+		if got := s.How(); got != want {
+			t.Errorf("%+v: %q", s, got)
+		}
+	}
+}
+
+// Whether a server runs is asked where it listens, with the name it answers to.
+func TestRunning(t *testing.T) {
+	l := newLab(t, nil)
+	hs := httptest.NewTLSServer(http.NotFoundHandler())
+	defer hs.Close()
+	tls, _ := l.serve(Options{Reach: Reach{Cert: hs.Certificate()}, TLS: hs.TLS.Clone()})
+	proxied, _ := l.serve(Options{Reach: Reach{Proxy: "ui.example"}})
+	for _, s := range []Served{
+		{Address: "https://ui.example", Listen: proxied, Proxy: true},
+		{Address: "https://example.com", Listen: tls, TLS: true},
+		{Address: "http://127.0.0.1", Listen: hs.Listener.Addr().String()}, // another program
+	} {
+		if err := l.devices.Serving(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := l.devices.Running(t.Context())
+	if err != nil || len(got) != 2 || got[0].Listen != tls || got[1].Listen != proxied {
+		t.Errorf("%+v, %v", got, err)
+	}
+}

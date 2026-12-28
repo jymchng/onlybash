@@ -13,7 +13,7 @@ It is a program of its own beside the daemon, and runs only while you let it run
 program: no answer, page, cookie or address has it. A command, hook or MCP server that OnlyBash runs cannot start it, make
 an address or change the devices. It prints an address to open; with that address a browser signs in, once.
 
-`onlybash web link` prints an address of the server that was started last. The list of devices is
+`onlybash web link` prints an address of the server that was started last and still runs. The list of devices is
 `~/.onlybash/web/devices.json`. It has hashes: who reads it cannot sign in with it.
 
 ## Who can reach it
@@ -27,6 +27,47 @@ an address or change the devices. It prints an address to open; with that addres
 
 Without one of these it does not start, and says why. The setting `disableWebUI: true`, in the managed settings or your
 own, forbids it, and ends one that runs within 10 seconds; a project's files can neither allow nor forbid it.
+
+## From a phone
+
+First what you give away. Whoever holds a phone that is signed in reads every conversation of this computer, of all projects,
+with the output of the commands in them. They can write to them, and a conversation in `acceptEdits` or auto mode acts on
+that without asking anybody. They can approve commands. So treat the phone as you would treat an open terminal: with a
+lock, and with `onlybash web devices revoke ID` when it is lost. Start `onlybash web` when you need it and end it after.
+
+The ways, the most careful one first:
+
+1. **An SSH tunnel.** Nothing new is opened to anybody. In an SSH app that forwards ports, forward the phone's port 8081 to
+   `127.0.0.1:8081` of this computer; from another computer it is `ssh -L 8081:127.0.0.1:8081 HOST`. Then `onlybash web`
+   and open the address that it prints, on the phone.
+2. **A private network** such as WireGuard or Tailscale. Only your own devices reach the address. The browser still needs
+   TLS, so let the network's own proxy do it (`tailscale serve 8081`, with
+   `onlybash web --behind-proxy https://NAME.TAILNET.ts.net`), or give a certificate as in 3.
+3. **Your home network, with a certificate.** `onlybash web --addr 0.0.0.0:8443 --cert FILE --key FILE`. Everybody in the
+   network can load the sign-in page. The phone has to know who signed the certificate; do not learn to tap a warning
+   away, as somebody in between looks the same.
+4. **A proxy that the internet reaches.** Everybody can load the sign-in page and try, and the proxy's owner can read all
+   that goes through it. Put a sign-in of the proxy's own in front.
+
+The address works once, so send it to the phone in a way that only you read, or type it: the page takes the letters behind
+`code=` too.
+
+### Behind a proxy
+
+Leave `--addr` at `127.0.0.1` when the proxy runs on this computer. The proxy has to pass on the name that the browser
+asked for; without it, each answer is `421 wrong_host`. For nginx, inside the `server` that has the certificate:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8081;
+    proxy_set_header Host $http_host;
+}
+```
+
+with `onlybash web --behind-proxy https://onlybash.example.com`, and the port when it is not 443. Buffers need no change:
+the streams ask nginx not to hold them back, and say something every 15 seconds.
+
+`onlybash doctor` says whether the browser UI runs, from where it can be reached and how many browsers are signed in.
 
 ## Threat model
 

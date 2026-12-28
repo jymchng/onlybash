@@ -145,6 +145,8 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	issues = append(issues, printWeb(context.Background(), stdout)...)
+
 	executor := firstNonEmptyStr(os.Getenv("ONLYBASH_EXECUTOR"), st.Executor)
 	confined, network := sandbox.Describe(strings.ToLower(executor), st.Sandbox.ModeName(), st.SandboxNetworkOn())
 	fmt.Fprintf(stdout, "\nCommands\n- Sandbox: %s\n- Network: %s\n", confined, network)

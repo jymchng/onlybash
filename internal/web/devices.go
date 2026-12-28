@@ -60,8 +60,7 @@ type code struct {
 type devicesFile struct {
 	Codes   []code   `json:"codes,omitempty"`
 	Devices []Device `json:"devices,omitempty"`
-	// Address is where the server that was started last is reached.
-	Address string `json:"address,omitempty"`
+	Servers []Served `json:"servers,omitempty"` // the one started last is last
 }
 
 // OpenDevices is the list kept below home, OnlyBash's folder.
@@ -132,7 +131,7 @@ func (d *Devices) change(fn func(f *devicesFile, now time.Time) error) error {
 		return err
 	}
 	now := d.now()
-	f := devicesFile{Address: d.file.Address, Codes: slices.Clone(d.file.Codes), Devices: slices.Clone(d.file.Devices)}
+	f := devicesFile{Servers: slices.Clone(d.file.Servers), Codes: slices.Clone(d.file.Codes), Devices: slices.Clone(d.file.Devices)}
 	f.Codes = slices.DeleteFunc(f.Codes, func(c code) bool { return !now.Before(c.Expires) })
 	f.Devices = slices.DeleteFunc(f.Devices, func(v Device) bool { return d.over(&v, now) })
 	if err := fn(&f, now); err != nil {
@@ -176,32 +175,6 @@ func (d *Devices) NewCode() (string, error) {
 		f.Codes = append(f.Codes, code{Hash: hashed(c), Expires: now.Add(codeLife)})
 		return nil
 	})
-}
-
-// Serving notes that the server is reached at address.
-func (d *Devices) Serving(address string) error {
-	return d.change(func(f *devicesFile, _ time.Time) error {
-		f.Address = address
-		return nil
-	})
-}
-
-// Ended notes that the server at address ended.
-func (d *Devices) Ended(address string) error {
-	return d.change(func(f *devicesFile, _ time.Time) error {
-		if f.Address == address { // another one may have started since
-			f.Address = ""
-		}
-		return nil
-	})
-}
-
-// Address is where the server is reached, "" when none runs.
-func (d *Devices) Address() (string, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	err := d.load()
-	return d.file.Address, err
 }
 
 var errBadCode = errors.New("this address is not good any more: it works once, for five minutes. For a new one: onlybash web link")

@@ -9,13 +9,13 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/http"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/web"
+	"github.com/jymchng/onlybash/internal/webui"
 )
 
 func init() { subcommands["web"] = runWeb }
@@ -118,11 +118,12 @@ func webCertificate(cert, key string, reach *web.Reach) (*tls.Config, error) {
 func serveWeb(ctx context.Context, l net.Listener, reach web.Reach, conf *tls.Config, c *client.Client, devices *web.Devices, stdout io.Writer) error {
 	defer l.Close()
 	open := webAddress(&reach)
-	if err := devices.Serving(open); err != nil {
+	served := web.Served{Address: open, Listen: reach.Addr, TLS: conf != nil, Proxy: reach.Proxy != ""}
+	if err := devices.Serving(served); err != nil {
 		return err
 	}
-	defer func() { _ = devices.Ended(open) }()
-	s := web.New(web.Options{Reach: reach, TLS: conf, API: c, Devices: devices, Page: webPage(), Version: version, Allowed: config.WebAllowed})
+	defer func() { _ = devices.Ended(served) }()
+	s := web.New(web.Options{Reach: reach, TLS: conf, API: c, Devices: devices, Page: webui.Handler(), Version: version, Allowed: config.WebAllowed})
 	fmt.Fprintf(stdout, "The browser UI runs at %s until you press ctrl+c.\n", open)
 	if err := printLink(devices, open, stdout); err != nil {
 		return err
@@ -161,12 +162,12 @@ func printLink(devices *web.Devices, open string, stdout io.Writer) error {
 }
 
 func webLink(devices *web.Devices, stdout, stderr io.Writer) int {
-	open, err := devices.Address()
-	if err == nil && open == "" {
+	running, err := devices.Running(context.Background())
+	if err == nil && len(running) == 0 {
 		err = errors.New("the browser UI is not running. Start it with: onlybash web")
 	}
 	if err == nil {
-		err = printLink(devices, open, stdout)
+		err = printLink(devices, running[0].Address, stdout)
 	}
 	if err != nil {
 		return fail(stderr, err)
@@ -203,11 +204,4 @@ func webDevices(args []string, devices *web.Devices, stdout, stderr io.Writer) i
 	}
 	fmt.Fprintf(stdout, "Signed out: %d. Addresses that nobody used yet do not work any more.\n", n)
 	return exitOK
-}
-
-// webPage serves the page. Until its part is merged (card #475) there is none.
-func webPage() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "The page of the browser UI is not in this build.", http.StatusNotFound)
-	})
 }
