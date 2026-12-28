@@ -63,8 +63,7 @@ func (x *extensions) projectDir(dir string) string {
 }
 
 func (x *extensions) skills(projectDir string, flag *config.Settings) ([]skills.Skill, []error) {
-	home, _ := os.UserHomeDir()
-	found, problems := skills.Discover(skills.Roots(config.Home(), home, config.ProjectFolders(projectDir)...))
+	found, problems := skills.Discover(config.SkillRoots(projectDir))
 	on, bad := config.Plugins(projectDir)
 	found, problems = append(found, config.PluginSkills(on)...), append(problems, bad...)
 	// The user's /skills choices (skillOverrides) shape what runs see.

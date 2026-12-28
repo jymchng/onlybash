@@ -43,12 +43,13 @@ An agent file or `--agents` entry named `Explore` or `Plan` takes its place, wit
 `*.md`, up to 3 folders deep, in this order. The first file of a name wins, so a
 repository cannot replace your own agent. (Claude Code puts the project first.)
 
-1. `~/.onlybash/agents/`
-2. `~/.claude/agents/`
-3. `<project>/.onlybash/agents/`
-4. `<project>/.claude/agents/`
-5. the same two in each folder above, up to the top of its repository: the nearest first
-6. `agents/` of each [plugin](plugins.md) that is on, named `plugin:name`
+1. `.onlybash/agents/` and `.claude/agents/` in the folder of the managed settings: [the administrator's](skills-and-mcp.md#from-the-administrator)
+2. `~/.onlybash/agents/`
+3. `~/.claude/agents/`
+4. `<project>/.onlybash/agents/`
+5. `<project>/.claude/agents/`
+6. the same two in each folder above, up to the top of its repository: the nearest first
+7. `agents/` of each [plugin](plugins.md) that is on, named `plugin:name`
 
 So a conversation that starts in `apps/web` has the agents of the whole repository. A
 folder above counts under the same conditions as [its skills](skills-and-mcp.md): never beyond the
@@ -62,7 +63,7 @@ for a run; the file itself is read when the agent starts.
 
 Agent files are not read with `--bare`, by a shared server, or with
 `"agentDefinitions": false` in your settings. `--setting-sources` limits them to
-your folders (`user`) or the project's (`project`).
+your folders (`user`) or the project's (`project`); the administrator's always count.
 
 ### What the list costs
 

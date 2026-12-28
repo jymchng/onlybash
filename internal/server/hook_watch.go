@@ -12,11 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
-	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -106,17 +104,15 @@ func (e *Executor) watchFiles(ctx context.Context, task *core.Task, session *cor
 // configFiles are the files and folders that ConfigChange is about.
 func configFiles(dir string) (files map[string]string, folders []string) {
 	files = map[string]string{config.ManagedSettingsPath(): "policy_settings"}
-	home, _ := os.UserHomeDir()
 	if dir != "" {
 		files[config.PermissionScopePath(dir, config.ScopeProject)] = "project_settings"
 		files[config.PermissionScopePath(dir, config.ScopeLocal)] = "local_settings"
 	}
 	files[config.SettingsPath()] = "user_settings"
-	project := config.ProjectFolders(dir)
-	for _, r := range skills.Roots(config.Home(), home, project...) {
+	for _, r := range config.SkillRoots(dir) {
 		folders = append(folders, r.Dir)
 	}
-	for _, r := range agentdefs.Roots(config.Home(), home, project...) {
+	for _, r := range config.AgentRoots(dir) {
 		folders = append(folders, filepath.Join(r.Base, r.Dir))
 	}
 	return files, folders

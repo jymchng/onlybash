@@ -109,6 +109,8 @@ type Set struct {
 	// For AddFiles: the switches, the setting sources and the http limits.
 	offUser, offProject, useUser, useProject bool
 	limit                                    func(*Source)
+	offAdmin                                 bool // the same for the administrator's
+	limitAdmin                               func(*Source)
 }
 
 // PendingCount counts the hooks waiting for a decision.
@@ -208,6 +210,7 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 		}
 	}
 	set.limit = func(src *Source) { own.or(project).limit(src) }
+	set.offAdmin, set.limitAdmin = off, byAdmin.limit
 	return set
 }
 

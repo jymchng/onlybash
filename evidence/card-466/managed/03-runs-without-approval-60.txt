@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /work/s…
+
+❯ /skills
+
+  ⎿  No changes
+
+❯ /deploy
+
+Thought for 0s
+
+● Hello from the stand-in. You said: nything else and use
+  its output here:
+  echo prod-$((40+2))
+  ).
+
+✻ Brewed for 0s · 120 tokens
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -64,7 +64,7 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 		return errs.Errorf("no shell command in /"+sk.Name+" was run: "+format, a...)
 	}
 	judged := map[string]bool{} // what auto mode's judge let run
-	off := cfg.NoSkillCommands && sk.Scope != skills.ScopeBundled
+	off := cfg.NoSkillCommands && sk.Scope != skills.ScopeBundled && sk.Scope != skills.ScopeManaged
 	may := map[int]bool{}
 	for i, p := range parts {
 		if p.Command == "" || off {
