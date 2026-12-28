@@ -162,6 +162,7 @@ settings:
   env{}
   env{}.
   executor
+  externalEditorContext
   extraKnownMarketplaces{}
   extraKnownMarketplaces{}.
   fabric.acceptSpawn
@@ -173,6 +174,11 @@ settings:
   fileSuggestion.padding
   fileSuggestion.refreshInterval
   fileSuggestion.type
+  footerLinksRegexes[]
+  footerLinksRegexes[]..label
+  footerLinksRegexes[]..pattern
+  footerLinksRegexes[]..type
+  footerLinksRegexes[]..url
   goalFlow.limits.maxGoalTextChars
   goalFlow.limits.maxGoals
   goalFlow.limits.maxReasonChars
@@ -183,6 +189,7 @@ settings:
   goalFlow.skipClarify
   hooks
   httpHookAllowedEnvVars
+  idleCompaction
   includeCoAuthoredBy
   instructionIndex
   language
@@ -212,6 +219,8 @@ settings:
   mcpServers{}..oauth.Scopes[]
   mcpServers{}..oauth.Scopes[].
   mcpServers{}..oauth.TokenURL
+  mcpServers{}..oauth.authServerMetadataUrl
+  mcpServers{}..oauth.callbackPort
   mcpServers{}..timeout
   mcpServers{}..toolLoading
   mcpServers{}..type
@@ -346,6 +355,11 @@ settings:
   sandbox.filesystem.allowRead[].
   sandbox.filesystem.allowWrite[]
   sandbox.filesystem.allowWrite[].
+  sandbox.filesystem.ask[]
+  sandbox.filesystem.ask[]..access
+  sandbox.filesystem.ask[]..path
+  sandbox.filesystem.ask[]..reason
+  sandbox.filesystem.ask[]..yesLasts
   sandbox.filesystem.denyRead[]
   sandbox.filesystem.denyRead[].
   sandbox.filesystem.denyWrite[]
@@ -360,11 +374,17 @@ settings:
   sandboxNetwork
   server
   showClearContextOnPlanAccept
+  showNotificationPreviews
   showTurnDuration
   skillOverrides{}
   skillOverrides{}.
   spawnSessions
   spinnerTipsEnabled
+  spinnerTipsOverride.excludeDefault
+  spinnerTipsOverride.label
+  spinnerTipsOverride.tipsFile
+  spinnerTipsOverride.tips[]
+  spinnerTipsOverride.tips[].
   spinnerVerbs.mode
   spinnerVerbs.verbs[]
   spinnerVerbs.verbs[].

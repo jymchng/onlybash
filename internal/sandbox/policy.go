@@ -42,6 +42,9 @@ const (
 type Rule struct {
 	Path   string `json:"path"`
 	Access Access `json:"access"`
+	// Refuses: with AccessHidden, reading is an error and not empty, so that
+	// a command says which path it needs (Confinement.Ask).
+	Refuses bool `json:"refuses,omitempty"`
 }
 
 // Confinement is what a run asks of the sandbox, as unresolved paths.
@@ -61,6 +64,7 @@ type Confinement struct {
 	DenyWrite  []string
 	DenyRead   []string
 	AllowRead  []string // opens a path inside DenyRead or Logins
+	Ask        []AskPath
 	Logins     []string // hidden unless opened, see hideLogins
 	// Private are OnlyBash's own folders: never writable, created when
 	// missing. The first also holds the probe's scratch folder.
@@ -142,9 +146,10 @@ type planner struct {
 	allowed  []allowedRoot
 	siblings []string
 	links    []Link
-	work     []string // where commands work, resolved
-	home     string   // OnlyBash's folder, resolved, once it is hidden
-	userHome string   // resolved
+	work     []string        // where commands work, resolved
+	home     string          // OnlyBash's folder, resolved, once it is hidden
+	userHome string          // resolved
+	asked    map[string]bool // hidden by closeAsked, resolved
 }
 
 type allowedRoot struct {
@@ -155,7 +160,7 @@ type allowedRoot struct {
 // Plan resolves the paths and works out the rules. It creates the folders
 // that must exist to be protected. What cannot be protected is an error.
 func (c Confinement) Plan() (*Plan, error) {
-	b := &planner{c: c, rules: map[string]Access{}, opened: map[string]bool{}}
+	b := &planner{c: c, rules: map[string]Access{}, opened: map[string]bool{}, asked: map[string]bool{}}
 	if h, err := os.UserHomeDir(); err == nil {
 		b.userHome, _, _, _ = realPath(h)
 	}
@@ -679,7 +684,7 @@ func (b *planner) addDenied() error {
 			return err
 		}
 	}
-	for _, step := range []func() error{b.openAllowed, b.hideLogins, b.openAllowed} {
+	for _, step := range []func() error{b.closeAsked, b.openAllowed, b.hideLogins, b.openAllowed} {
 		if err := step(); err != nil {
 			return err
 		}
@@ -740,7 +745,7 @@ func (b *planner) finish(p *Plan) error {
 		if a == above {
 			continue
 		}
-		p.Rules = append(p.Rules, Rule{Path: path, Access: a})
+		p.Rules = append(p.Rules, Rule{Path: path, Access: a, Refuses: a == AccessHidden && b.asked[path]})
 		if above != AccessWrite {
 			continue
 		}
@@ -777,6 +782,8 @@ func (b *planner) checkBackend(p *Plan) error {
 		return refuse("filesystem.denyWrite")
 	case len(b.c.DenyRead) > 0:
 		return refuse("filesystem.denyRead")
+	case slices.ContainsFunc(b.c.Ask, func(a AskPath) bool { return !a.Lenient }):
+		return refuse("filesystem.ask")
 	case p.Network:
 		return refuse("the sandbox with network access on")
 	}

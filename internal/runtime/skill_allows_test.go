@@ -22,6 +22,10 @@ func TestAllowedToolsForTheAgent(t *testing.T) {
 			}
 		}
 	}
+	// The project is trusted, the folder of --add-dir that the skill is in is not.
+	added := func(cfg *runtime.Config) {
+		cfg.ProjectTrusted, cfg.Skills[0].Added = true, t.TempDir()
+	}
 	for name, c := range map[string]struct {
 		use skillUse
 		ran bool
@@ -37,6 +41,7 @@ func TestAllowedToolsForTheAgent(t *testing.T) {
 		"managed rules only": {skillUse{front: touch, then: "touch RAN", set: func(cfg *runtime.Config) { cfg.ManagedRulesOnly = true }}, false},
 		"project":            {skillUse{scope: skills.ScopeProject, front: touch, then: "touch RAN", set: func(cfg *runtime.Config) { cfg.ProjectTrusted = true }}, true},
 		"project, no trust":  {skillUse{scope: skills.ScopeProject, front: touch, then: "touch RAN", set: func(cfg *runtime.Config) { cfg.ProjectTrusted = false }}, false},
+		"added, no trust":    {skillUse{scope: skills.ScopeProject, front: touch, then: "touch RAN", set: added}, false},
 		"bare folder":        {skillUse{front: touch, then: "touch RAN", set: bare}, true},
 		"git in bare folder": {skillUse{front: "allowed-tools: Bash", then: "touch RAN; git status", set: bare}, false},
 	} {

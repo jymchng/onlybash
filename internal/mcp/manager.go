@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -134,7 +134,7 @@ func (m *Manager) timeout() time.Duration {
 	if m.Timeout > 0 {
 		return m.Timeout
 	}
-	if ms, err := strconv.Atoi(os.Getenv("MCP_TIMEOUT")); err == nil && ms > 0 {
+	if ms, ok := envvar.Int("MCP_TIMEOUT"); ok && ms > 0 {
 		return time.Duration(ms) * time.Millisecond
 	}
 	return 30 * time.Second
@@ -170,7 +170,8 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 		}
 		if e.Config.OAuthEnabled() {
 			st.OAuth = true
-			st.SignedIn = serverHasToken(m.home(), e.Name)
+			full, _ := e.Config.Expanded(m.lookup)
+			st.SignedIn = m.signedInAt(e.Name, e.Config.URL, full.URL)
 		}
 		if e.NeedsApproval { // also one that is off: it can be approved
 			st.Whole = whole(e.Readable())
@@ -241,9 +242,6 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				bound[i] = append(bound[i], BoundTool{
 					Name: ToolName(e.Name, t.Name), Server: e.Name, Tool: t, Loading: e.loading(&t), config: &e.Config,
 					call: func(ctx context.Context, args json.RawMessage) (*CallResult, error) {
-						if e.Config.HeadersHelper != "" {
-							return m.callHelped(ctx, &e, dir, t.Name, args)
-						}
 						call := func() (*CallResult, error) {
 							res, err := client.CallTool(ctx, t.Name, args)
 							live.lost(ctx, err)
@@ -251,11 +249,15 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 						}
 						var res *CallResult
 						var err error
-						if e.Config.OAuthEnabled() {
+						switch {
+						case e.Config.HeadersHelper != "":
+							res, err = m.callHelped(ctx, &e, dir, t.Name, args)
+						case e.Config.OAuthEnabled():
 							res, err = m.callSigned(ctx, &e, dir, t.Name, args, call)
-						} else {
+						default:
 							res, err = call()
 						}
+						res, err = m.again(ctx, &e, dir, &t, args, res, err)
 						if err != nil && len(e.Secrets) > 0 { // it can name the address
 							err = shownError{err, plainText(e.hide(err.Error()))}
 						}
@@ -319,11 +321,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	var token TokenSource
 	if cfg.OAuthEnabled() {
-		var oauthCfg OAuthConfig
-		if cfg.OAuth != nil {
-			oauthCfg = *cfg.OAuth
-		}
-		token = NewTokenSource(cctx, m.home(), e.Name, oauthCfg, cfg.URL)
+		token = NewTokenSource(cctx, m.home(), e.Name, e.Config.SignIn(m.home(), e.Name), cfg.URL)
 	}
 	cfg.Env = projectEnv(cfg.Env, dir)
 	client, err := ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)

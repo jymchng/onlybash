@@ -89,7 +89,8 @@ The same entry, by hand:
 
 Environment variables also work, for one shell, as they do with Claude Code:
 `ANTHROPIC_BASE_URL=http://localhost:4000 ANTHROPIC_AUTH_TOKEN=x
-ANTHROPIC_MODEL=gpt-6-luna onlybash`. They configure the daemon that
+ANTHROPIC_MODEL=gpt-6-luna onlybash`. A variable that `env` in your settings has too keeps
+the [settings' value](configuration.md#env-and-the-shell). They configure the daemon that
 starts with them: if one runs already, `onlybash restart` in this shell takes them
 over. So a conversation started this way can only be resumed
 while a daemon runs with the same variables. Save a provider (above) when

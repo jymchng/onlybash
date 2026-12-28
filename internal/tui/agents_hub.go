@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -978,7 +979,7 @@ func (m *model) renderAgentHub(width, height int) string {
 			// The host badge: the session runs there, not here.
 			nameText += " " + st.dim.Render("@"+h.Host)
 		}
-		return pointer + glyph + " " + nameText + "  " + st.dim.Render(brief) + strings.Repeat(" ", gap) + st.dim.Render(age) + "\n"
+		return st.hit(hitEnter, slices.Index(flat, i), i == selIdx) + pointer + glyph + " " + nameText + "  " + st.dim.Render(brief) + strings.Repeat(" ", gap) + st.dim.Render(age) + "\n"
 	}
 	groups := o.groups()
 	if len(groups) == 0 {

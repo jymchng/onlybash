@@ -18,10 +18,12 @@ import (
 )
 
 // toolConcurrency bounds how many safe calls run at once
-// (ONLYBASH_TOOL_CONCURRENCY, default 8; 1 runs every call in order).
+// (ONLYBASH_MAX_TOOL_USE_CONCURRENCY, default 8; 1 runs every call in order).
 func toolConcurrency() int {
-	if n, ok := envvar.Int("ONLYBASH_TOOL_CONCURRENCY"); ok && n > 0 {
-		return n
+	for _, name := range []string{envvar.ToolConcurrency, "ONLYBASH_TOOL_CONCURRENCY"} {
+		if n, ok := envvar.Int(name); ok && n > 0 {
+			return n
+		}
 	}
 	return 8
 }
@@ -76,6 +78,17 @@ func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolC
 	return false
 }
 
+// hintedRead reports whether a call is to an MCP tool that only reads, as its
+// server says, and nobody is asked about it.
+func (e *EngineImpl) hintedRead(cfg *Config, tools *toolRegistry, call model.ToolCall) bool {
+	call, _ = tools.resolveMCP(call)
+	t, ok := tools.tools[call.Name]
+	if !ok {
+		t, ok = tools.deferred(call.Name)
+	}
+	return ok && t.reads && !hookConcerns(cfg, call) && !asksAboutCall(cfg, call) && !e.wouldAsk(cfg, permExternal, call.Name, call.Arguments, false)
+}
+
 // wouldAsk mirrors permit's decision without acting on it: true when the
 // call would go to a person (or an approval gate) before running. It errs
 // towards true, which only costs concurrency.
@@ -117,7 +130,7 @@ func (e *EngineImpl) startGroup(ctx context.Context, cfg *Config, st *runState, 
 		return
 	}
 	j := i
-	for j < len(calls) && pending[calls[j].ID] == nil && e.concurrentSafe(cfg, st.ws, calls[j]) {
+	for j < len(calls) && pending[calls[j].ID] == nil && (e.concurrentSafe(cfg, st.ws, calls[j]) || e.hintedRead(cfg, st.tools, calls[j])) {
 		j++
 	}
 	if j-i < 2 {

@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   DIR/proj
+
+❯ db: query=a query=b query=c write=d query=e
+
+● Used 5 tools (ctrl+o to expand)
+  ⎿  db - query (MCP)(q: "e")
+Thought for 4s
+
+● The command said: {"content":"query e
+  done","ok":true,"server":"db"}
+
+✻ Brewed for 4s · 240 tokens
+
+❯ db: query=die
+
+● db - query (MCP)(q: "die")
+  ⎿  query die done
+Thought for 2s, used 1 tool
+
+● The command said: {"content":"query die
+  done","ok":true,"server":"db"}
+
+✻ Pondered for 2s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

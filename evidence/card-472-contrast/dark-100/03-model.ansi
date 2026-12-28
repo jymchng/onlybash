@@ -1,0 +1,36 @@
+[1mOnlyBash v0.1.0-dev[0m[38;5;252m · standin-1[39m
+[38;5;252m/var/tmp/ob-round/w472-theme-100/home/shapes[39m
+
+[38;5;219m[48;5;236m❯ [39mlook at the files [49m
+
+[38;5;252mThought for 0s[39m
+
+[38;5;219m● [39mLook at [38;5;123minternal/shapes/area.go:42[39m, then at odd.txt. [38;5;123mnone.go[39m is not there.
+
+[38;5;252m✻ Brewed for 0s · 120 tokens[39m
+[38;5;252m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSelect model[0m  [38;5;252mcurrent: standin · standin-1[39m
+  [38;5;219m⌕ [38;5;252mtype to filter providers and models[39m
+  [1mstandin[0m[38;5;252m (default)[39m  [38;5;252mstandin[39m  [38;5;120m● ready[39m
+  [38;5;219m❯ standin-1[38;5;120m ✔[39m
+    standin-2
+  [1mllama.cpp server[0m  [38;5;252mllamacpp[39m  [38;5;252m○ not running: another program has its address[39m
+  [1mLM Studio[0m  [38;5;252mlmstudio[39m  [38;5;252m○ not running · start: lms server start[39m
+  [1mOllama[0m  [38;5;252mollama[39m  [38;5;252m○ not running · start: ollama serve[39m
+  [1mvLLM[0m  [38;5;252mvllm[39m  [38;5;252m○ not running · start: vllm serve MODEL[39m
+  [1mAnthropic[0m  [38;5;252manthropic[39m  [38;5;252m○ needs $ANTHROPIC_API_KEY[39m
+  [1mAzure OpenAI[0m  [38;5;252mazure[39m  [38;5;252m○ needs $AZURE_OPENAI_API_KEY[39m
+  [1mCerebras[0m  [38;5;252mcerebras[39m  [38;5;252m○ needs $CEREBRAS_API_KEY[39m
+  [1mChatGPT subscription[0m  [38;5;252mchatgpt[39m  [38;5;252m○ onlybash auth login chatgpt[39m
+  [1mCommand Code[0m  [38;5;252mcommandcode[39m  [38;5;252m○ needs $COMMANDCODE_API_KEY[39m
+  [1mDeepSeek[0m  [38;5;252mdeepseek[39m  [38;5;252m○ needs $DEEPSEEK_API_KEY[39m
+  [1mFireworks AI[0m  [38;5;252mfireworks[39m  [38;5;252m○ needs $FIREWORKS_API_KEY[39m
+  [1mGoogle Gemini[0m  [38;5;252mgemini[39m  [38;5;252m○ needs $GEMINI_API_KEY[39m
+  [1mGroq[0m  [38;5;252mgroq[39m  [38;5;252m○ needs $GROQ_API_KEY[39m
+  [1mMistral[0m  [38;5;252mmistral[39m  [38;5;252m○ needs $MISTRAL_API_KEY[39m
+  [1mMoonshot AI[0m  [38;5;252mmoonshot[39m  [38;5;252m○ needs $MOONSHOT_API_KEY[39m
+  [38;5;252m↓ 6 more[39m
+  [38;5;219mEffort: auto[38;5;252m · ←/→ to adjust[39m
+  [38;5;219mScope: default for new sessions[38;5;252m · tab to change[39m
+  [38;5;252m↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close[39m
+

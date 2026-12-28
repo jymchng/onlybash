@@ -1,0 +1,30 @@
+     /resume ses_my79sntc4c36dbe951366236
+
+❯ run: mkdir one
+
+  UserPromptSubmit hook: named this conversation payments
+
+● Bash(mkdir one)
+  PermissionRequest hook: allow rules added for this
+  conversation: Bash(mkdir *)
+
+  PermissionRequest hook: not changed: a hook cannot write
+  the settings that the project shares; localSettings are
+  your own
+
+  PermissionRequest hook: not changed: a hook cannot turn
+  on bypass mode
+
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":20,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+───────────────────────────────────────────────── payments ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
