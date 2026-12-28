@@ -891,6 +891,16 @@ those that a person wrote. With `blocked:
 true` a `UserPromptSubmit` hook refused the message (`reason`): it was
 dropped and the model did not see it.
 
+A turn that fails, is cancelled or ends with a declined question does not read
+what still waits. A client sends its own messages again, as a task. For a message
+that no client will send again the server starts a turn, or lets it wait for the
+next one when the turn was cancelled: one posted with `?from_agent=true`
+(`&from=` names the sender and becomes that turn's `message_from`), and one with
+`?stays=true`, a person's prompt whose terminal does not wait (that turn has the
+metadata `late_message`). `POST /v1/sessions/{session_id}/messages/leave?id=…`
+(`204`) says that the terminal which posted these messages leaves: they count as
+posted with `?stays=true`.
+
 `hook.started` and `hook.finished` (`event`, `source`, `command`,
 `tool_call_id` for a tool's hook) surround one hook (of an async one only the second is sent, when it starts). `hook.finished`
 adds `duration_ms`, `exit_code`, `message` (the hook's `systemMessage`, or why a

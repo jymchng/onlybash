@@ -35,7 +35,7 @@ func TestSkillDoctor(t *testing.T) {
 	see("[Stats]", "Reading…")
 	next, _ := m.Update(skillsLoadedMsg{list: list})
 	m = next.(model)
-	see("Skills: 2.", "Never used but listed: 1", "❯ beta · ~60 tokens · never used", "alpha · ~80 tokens · used 3 times", "Enter to turn it off")
+	see("Skills: 2.", "Never used but listed: 1", "❯ beta · ~60 tokens · never used", "alpha · ~80 tokens · used 3 times", "enter to turn it off")
 	if v := m.View(); strings.Index(v, "beta") > strings.Index(v, "alpha") || strings.Contains(v, "code-review") {
 		t.Errorf("order:\n%s", v)
 	}

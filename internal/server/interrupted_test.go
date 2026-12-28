@@ -758,7 +758,7 @@ func TestLostSubagentOfUnsavedTranscript(t *testing.T) {
 		crashSeed(t, srv)
 		events := []core.Event{runStarted,
 			{Type: "tool.start", Data: map[string]any{"tool_call_id": "c1", "tool": "task", "command": "scout"}},
-			{Type: "tool.end", Data: map[string]any{"tool_call_id": "c1", "tool": "task", "summary": "Backgrounded agent (↓ to manage · ctrl+o to view)"}}}
+			{Type: "tool.end", Data: map[string]any{"tool_call_id": "c1", "tool": "task", "summary": "Backgrounded agent (↓ to manage · ctrl+x a to view)"}}}
 		if began {
 			events = append(events, core.Event{Type: "subagent.started", Data: map[string]any{"tool_call_id": "c1"}})
 		}
