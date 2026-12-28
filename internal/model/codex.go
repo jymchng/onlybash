@@ -212,9 +212,9 @@ func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *
 		}
 		return nil, withGaveUp(err, gaveUp)
 	}
-	idle := time.AfterFunc(streamIdleTimeout, func() { _ = resp.Body.Close() })
-	defer idle.Stop()
-	out, err := parseCodexStream(idleReader{resp.Body, idle}, modelName, st)
+	quiet := watchStream(ctx, resp, st)
+	defer quiet.stop()
+	out, err := parseCodexStream(&watchedBody{resp.Body, quiet}, modelName, st)
 	if err != nil && ctx.Err() != nil {
 		return nil, ctx.Err()
 	}

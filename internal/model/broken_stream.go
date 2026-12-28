@@ -6,7 +6,6 @@ import (
 	"io"
 	"net"
 	"strings"
-	"time"
 )
 
 // brokenStream is a response stream that ended before the answer did. The
@@ -50,18 +49,4 @@ func brokeOffProblem(err error, n int) error {
 		what += fmt.Sprintf(" (%d tries)", n)
 	}
 	return &Problem{What: what, Do: "Check the network, or pick another model with /model.", cause: err}
-}
-
-// idleReader puts off idle, which ends a silent stream, at each read.
-type idleReader struct {
-	io.Reader
-	idle *time.Timer
-}
-
-func (r idleReader) Read(p []byte) (int, error) {
-	n, err := r.Reader.Read(p)
-	if n > 0 {
-		r.idle.Reset(streamIdleTimeout)
-	}
-	return n, err
 }

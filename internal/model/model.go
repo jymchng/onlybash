@@ -159,6 +159,8 @@ type StreamingProvider interface {
 type streamState struct {
 	h       StreamHandler
 	emitted bool
+	// last says that the request is not sent again when its stream breaks.
+	last bool
 	// keepReasoning asks the stream readers to rebuild the reasoning.
 	keepReasoning bool
 }

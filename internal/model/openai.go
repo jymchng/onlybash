@@ -306,7 +306,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 	defer resp.Body.Close()
 
 	if st != nil && resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
-		out, err := readOpenAIStream(ctx, resp.Body, st)
+		out, err := readOpenAIStream(ctx, resp, st)
 		if err != nil {
 			return nil, err
 		}
