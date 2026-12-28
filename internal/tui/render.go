@@ -67,7 +67,6 @@ type Options struct {
 	Announcements                 []string // companyAnnouncements
 	Betas                         string   // --betas: beta features for the model requests
 	AppendSubagentPrompt          string   // --append-subagent-system-prompt
-	ExcludeDynamicSections        bool     // --exclude-dynamic-system-prompt-sections
 	Setup                         string   // --init, --maintenance: the trigger of the Setup hooks
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	Settings                      string   // --settings, as config.TaskFlag writes it
@@ -75,8 +74,10 @@ type Options struct {
 	// EffortPicked: Effort is /effort's choice, not the flag's. SavedEffort
 	// are the levels in the settings files.
 	EffortPicked bool
-	Ultracode    *bool // --effort or /effort ultracode; nil: as the settings say
-	SavedEffort  *config.EffortSettings
+	// ExcludeDynamicSections is --exclude-dynamic-system-prompt-sections.
+	ExcludeDynamicSections bool
+	Ultracode              *bool // --effort or /effort ultracode; nil: as the settings say
+	SavedEffort            *config.EffortSettings
 	// PipedInput says that InitialPrompt has text from standard input.
 	PipedInput bool
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
