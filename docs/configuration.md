@@ -2675,6 +2675,14 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
     A line says what was changed, and what was not. A hook cannot write `projectSettings`, turn on bypass mode, take a `deny` or
     `ask` rule out of a file, replace the rules of a file, allow approvals of hooks or commands outside the sandbox, or add folders (`/add-dir`
     does). Nothing is changed when another hook refuses.
+- `"permissionDecision": "defer"` (`PreToolUse`) puts a call off, for a program that runs `onlybash -p` and asks its own user. The call is not
+  made. The run ends with exit code 0, and its JSON result has `"stop_reason": "tool_deferred"` and `deferred_tool_use` (`id`, `name`, `input`).
+  `onlybash -p --resume ID` without a prompt runs the hook for this call again: `allow`, with `updatedInput` for example, makes the call and the agent goes on;
+  `deny` tells the agent; `defer` waits further. A prompt drops the call: the agent answers it and knows that the call was not made. Of several
+  calls that hooks put off in one answer the first one waits, and the agent is told to make the others again. When the tool is
+  gone at the resume, the run fails with `"stop_reason": "tool_deferred_unavailable"` and the call goes on waiting. `deny` wins over `defer`, `defer` over
+  `ask`. In the terminal, in a subagent and in a scheduled run `defer` does nothing but a line that says so. The permission mode is not kept: give
+  `--permission-mode` again.
 - `sessionTitle` (`UserPromptSubmit`, `SessionStart`) names the conversation. `suppressOriginalPrompt` is taken and changes
   nothing: the message about a prompt that a hook blocked never repeats the prompt.
 - `"retry": true` (`PermissionDenied`) tells the model that it may try the call

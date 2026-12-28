@@ -144,6 +144,7 @@ type Config struct {
 	Skills []skills.Skill
 	// SkillsAgain reads them again, for a SessionStart hook that installed some.
 	SkillsAgain func(context.Context) []skills.Skill
+	resumesCall bool // the run begins with a call that waited (defer.go)
 	// NoPrompt says that Prompt is only a placeholder: a SessionStart hook
 	// must supply the first message.
 	NoPrompt bool

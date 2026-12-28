@@ -55,6 +55,9 @@ func resultLine(subtype, text, sessionID string, data map[string]any) map[string
 	if stop != "" {
 		line["stop_reason"] = stop
 	}
+	if call := data["deferred_tool_use"]; call != nil {
+		line["deferred_tool_use"] = call
+	}
 	usage, total, priced := map[string]map[string]any{}, 0.0, true
 	rows, ok := data["model_usage"].([]any)
 	for _, row := range rows {

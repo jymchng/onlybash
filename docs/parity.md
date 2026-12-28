@@ -278,7 +278,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | input `scratchpad_dir`, `effort`, `context_window`, `agent_id`, `agent_type` | partly | `context_window` has the size only, when the provider's list says it (`internal/hooks/more_events_test.go`) |
 | exit codes 0, 2 and others, alone and with JSON | same | [How a command ends](configuration.md#hooks), `internal/hooks/exit_codes_test.go` |
 | output `continue`, `stopReason` | partly | the same, but a call that a `PreToolUse` hook stops the turn at does not run (`internal/hooks/exit_codes_test.go`) |
-| output `decision`, `systemMessage`, `permissionDecision`, `updatedInput`, `additionalContext`, `sessionTitle` | partly | `permissionDecision: "defer"` asks; fields that are not used are named |
+| output `decision`, `systemMessage`, `permissionDecision`, `updatedInput`, `additionalContext`, `sessionTitle` | partly | `permissionDecision: "defer"` waits as there, but a prompt always drops the call, also when its tool is gone (`internal/runtime/defer_test.go`); fields that are not used are named |
 | output `suppressOriginalPrompt`, `updatedMCPToolOutput`, `updatedPermissions` | on purpose | see `PermissionRequest` for what `updatedPermissions` cannot do (`internal/hooks/updates_test.go`) |
 | input `background_tasks`, `session_crons`, `agent_transcript_path`, `mcp_server`, `permission_suggestions`, `is_interrupt`, `session_title` | partly | an MCP task has no `server` and `tool`; `schedule` is left out where cron has no words for the interval; one suggestion at most, the rule of the prompt (`internal/server/hook_fields_test.go`, `internal/runtime/hook_fields_test.go`) |
 | output `updatedToolOutput`, `retry` | same | `internal/runtime/more_hooks_test.go` |
