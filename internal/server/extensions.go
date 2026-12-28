@@ -62,11 +62,11 @@ func (x *extensions) projectDir(dir string) string {
 	return filepath.Clean(dir)
 }
 
-// skills are what a run in projectDir can use; added are the folders of
-// --add-dir.
-func (x *extensions) skills(projectDir string, flag *config.Settings, added []string) ([]skills.Skill, []error) {
-	found, problems := skills.Discover(config.SkillRoots(projectDir))
-	found, unread := skills.WithAdded(found, added)
+// skills are what a run in projectDir can use. md is the task's
+// metadata: the folders of --add-dir and --setting-sources.
+func (x *extensions) skills(projectDir string, flag *config.Settings, md map[string]string) ([]skills.Skill, []error) {
+	found, problems := skills.Discover(skillRoots(projectDir, md[sourcesKey]))
+	found, unread := skills.WithAdded(found, x.added(projectDir, md))
 	problems = append(problems, unread...)
 	on, bad := config.Plugins(projectDir)
 	found, problems = append(found, config.PluginSkills(on)...), append(problems, bad...)
@@ -77,20 +77,28 @@ func (x *extensions) skills(projectDir string, flag *config.Settings, added []st
 		return nil, append(problems, errs.Errorf("no skills are offered: %w", err))
 	}
 	found = skills.ApplyOverrides(found, overrides)
-	found = withWorkflows(found, x.offeredWorkflows(projectDir, on, flag))
+	found = withWorkflows(found, x.offeredWorkflows(projectDir, md[sourcesKey], on, flag))
 	if config.BundledSkillsOff(projectDir, flag) {
 		return found, problems
 	}
 	return skills.WithBundled(found, overrides), problems
 }
 
-// workflows are the saved workflow scripts of the person and of the project.
-func (x *extensions) workflows(projectDir string) ([]saved.Workflow, []error) {
+// workflows are the saved workflow scripts of the person and of the project,
+// where the sources have them.
+func (x *extensions) workflows(projectDir, sources string) ([]saved.Workflow, []error) {
 	if !x.localProjects {
 		return nil, nil
 	}
+	var own, project []string
+	if sourceCounts(sources, config.SourceUser) {
 	home, _ := os.UserHomeDir()
-	return saved.Discover([]string{config.Home(), filepath.Join(home, ".claude")}, config.ProjectFolders(projectDir))
+		own = []string{config.Home(), filepath.Join(home, ".claude")}
+	}
+	if sourceCounts(sources, config.SourceProject) {
+		project = config.ProjectFolders(projectDir)
+	}
+	return saved.Discover(own, project)
 }
 
 // pluginWorkflows are the scripts of plugins.
@@ -110,7 +118,7 @@ func pluginWorkflows(list []*plugins.Plugin) (found []saved.Workflow) {
 func (x *extensions) runWorkflows(ctx context.Context, rawDir string, md map[string]string, on config.Switches) []saved.Workflow {
 	dir := x.projectDir(rawDir)
 	flag := taskFlag(&core.Task{Metadata: md})
-	found, _ := x.workflows(dir)
+	found, _ := x.workflows(dir, md[sourcesKey])
 	if md[safeModeKey] != "true" {
 		found = append(found, pluginWorkflows(x.pluginsOf(ctx, dir, md))...)
 	}
@@ -143,12 +151,12 @@ func (x *extensions) saveWorkflowsIn(projectDir string) (in [2]string) {
 	return in
 }
 
-func (x *extensions) offeredWorkflows(projectDir string, plugged []*plugins.Plugin, flag *config.Settings) []saved.Workflow {
+func (x *extensions) offeredWorkflows(projectDir, sources string, plugged []*plugins.Plugin, flag *config.Settings) []saved.Workflow {
 	on, err := config.ReadSwitches(projectDir, nil, flag)
 	if err != nil || !on.Workflows {
 		return nil
 	}
-	found, _ := x.workflows(projectDir)
+	found, _ := x.workflows(projectDir, sources)
 	return withBundledWorkflows(append(found, pluginWorkflows(plugged)...), projectDir, on, flag)
 }
 
@@ -193,7 +201,7 @@ func serverDir(projectDir string) string {
 func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]string, own ...mcp.Entry) ([]skills.Skill, []runtime.ExternalTool, []mcp.Status, func() bool) {
 	dir := x.projectDir(rawDir)
 	flag := taskFlag(&core.Task{Metadata: md})
-	found, _ := x.skills(dir, flag, x.added(dir, md))
+	found, _ := x.skills(dir, flag, md)
 	entries := runEntries(dir, md)
 	found, entries = x.withPluginDirs(ctx, dir, md, found, entries)
 	if entries = withOwn(entries, own); len(entries) == 0 {
@@ -395,11 +403,11 @@ func (x *extensions) withPluginDirs(ctx context.Context, dir string, md map[stri
 // Skills implements api.Extensions.
 func (x *extensions) Skills(ctx context.Context, rawDir, session string, more api.Folders) api.SkillList {
 	dir := x.projectDir(rawDir)
-	found, problems := x.skills(dir, nil, x.added(dir, addedOf(more.Added)))
+	found, problems := x.skills(dir, nil, listFor(more))
 	found, _ = x.withPluginDirs(ctx, dir, map[string]string{"plugin_dirs": strings.Join(more.Plugins, "\n")}, found, nil)
 	if session != "" && x.session != nil {
 		if s, err := x.session(ctx, session); err == nil && len(s.SkillFolders) > 0 {
-			if b := x.skillsBelow(dir, found, nil, s.SkillFolders); b != nil {
+			if b := x.skillsBelow(dir, more.Sources, found, nil, s.SkillFolders); b != nil {
 				found, problems = append(found, b.all...), append(problems, b.problems...)
 			}
 		}

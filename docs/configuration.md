@@ -55,7 +55,8 @@ Settings are layered like Claude Code's. From **highest** precedence to lowest:
    [asks](#trusting-a-folder) whether you trust the folder first).
 5. `./.onlybash/settings.json`: shared project settings (commit it).
    A committed project file only narrows: see [What a committed file may set](#what-a-committed-file-may-set).
-   `--setting-sources user,project,local` picks which files apply.
+   `--setting-sources user,project,local` picks which files apply, and whose skills,
+   commands, agents and workflows.
 6. `~/.onlybash/settings.json`: user settings.
 7. **Built-in provider definitions**:
    [`internal/config/defaults/providers.json`](../internal/config/defaults/providers.json),

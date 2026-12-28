@@ -566,7 +566,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	var nested *skillsBelow
 	if s.ext != nil && custom && task.Metadata[core.MetaReminder] == "" && session != nil {
-		nested = s.ext.skillsBelow(s.ext.projectDir(task.Metadata[ProjectDirKey]), runSkills, taskFlag(task), session.SkillFolders)
+		nested = s.ext.skillsBelow(s.ext.projectDir(task.Metadata[ProjectDirKey]), task.Metadata[sourcesKey], runSkills, taskFlag(task), session.SkillFolders)
 		if nested != nil {
 			runSkills = append(runSkills, nested.all...)
 		}
