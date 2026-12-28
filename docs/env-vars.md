@@ -86,6 +86,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `FORCE_PROMPT_CACHING_5M` | same name | force the 5-minute cache lifetime (wins over the others) |
 | `ONLYBASH_PROMPT_CACHE_TTL` | `CLAUDE_CODE_PROMPT_CACHE_TTL` | cache lifetime, 5m or 1h |
 | `DISABLE_AUTO_COMPACT` | same name | no automatic compaction (/compact still works) |
+| `ONLYBASH_IDLE_COMPACT_MIN_TOKENS` | `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | tokens a conversation must hold to be compacted while you are away (200000; at least 100000) |
 | `DISABLE_COMPACT` | same name | no compaction at all, /compact included |
 | `ONLYBASH_AUTO_COMPACT_WINDOW` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | context window compaction works against, in tokens (400k, 1m …) |
 | `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE` | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | compact at this percentage of the window (1-100) |
@@ -413,7 +414,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_IDE_HOST_OVERRIDE` | — no IDE integration |
 | `CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL` | — no IDE integration |
 | `CLAUDE_CODE_IDE_SKIP_VALID_CHECK` | — no IDE integration |
-| `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | — no idle compaction |
+| `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | ✅ `ONLYBASH_IDLE_COMPACT_MIN_TOKENS`: tokens a conversation must hold to be compacted while you are away (200000; at least 100000) |
 | `CLAUDE_CODE_LOOP_KEEPALIVE` | — /loop runs while the conversation is open |
 | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | ✅ `ONLYBASH_MAX_CONCURRENT_SUBAGENTS`: how many [subagents](agents.md#how-many-at-once) of one conversation may run at once (default 64, with 4 GB of memory or less 32); workflows and teammates do not count |
 | `CLAUDE_CODE_MAX_CONTEXT_TOKENS` | — the context bar measures against the auto-compact window (ONLYBASH_AUTO_COMPACT_WINDOW) |

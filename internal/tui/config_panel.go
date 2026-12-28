@@ -95,6 +95,7 @@ func (m *model) configRows() ([]configRow, error) {
 
 	rows.onOff("autoCompact", "Auto-compact", s.AutoCompact, true, false)
 	rows.add("autoCompactTokens", "Auto-compact window", shownOr(strconv.Itoa(s.AutoCompactTokens), "auto"), "/autocompact", nil, false)
+	rows.onOff("idleCompaction", "Idle compaction", s.IdleCompaction, true, true)
 	rows.onOff("spinnerTipsEnabled", "Show tips", s.SpinnerTipsEnabled, true, true)
 	rows.onOff("prefersReducedMotion", "Reduce motion", &m.opts.ReduceMotion, false, true)
 	rows.add("", "Thinking", m.thinkingState(), "", switchValues, true)
@@ -112,6 +113,7 @@ func (m *model) configRows() ([]configRow, error) {
 	rows.add("outputStyle", "Output style", m.styleShown[1], "/output-style", nil, false)
 	rows.add("theme", "Theme", shownOr(s.Theme, "dark"), "", themeValues, true)
 	rows.add("editorMode", "Editor mode", m.editorMode(), "", []string{"normal", "vim"}, true)
+	rows.onOff("externalEditorContext", "Show last response in external editor", s.ExternalEditorContext, false, true)
 	rows.add("preferredNotifChannel", "Local notifications", shownOr(s.PreferredNotifChannel, "auto"), "", config.NotifChannels, true)
 	rows.onOff("terminalProgressBarEnabled", "Terminal progress bar", s.TerminalProgressBarEnabled, true, true)
 	rows.onOff("showTurnDuration", "Show turn duration", s.ShowTurnDuration, true, true)
@@ -276,6 +278,7 @@ func (m *model) configChanged() tea.Cmd {
 			m.expandTools = s.Verbose != nil && *s.Verbose
 		}
 		m.followMotion()
+		m.startExtras()
 		m.progressBar = progressTerminal(os.Getenv) && !turnedOff(s.TerminalProgressBarEnabled)
 	}
 	return tea.Batch(m.refreshStatusLine(), m.askBackground(), m.followTheme(), m.readAsides())

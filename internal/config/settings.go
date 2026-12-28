@@ -209,6 +209,16 @@ type Settings struct {
 	WorkflowKeywordTriggerEnabled *bool  `json:"workflowKeywordTriggerEnabled,omitempty"`
 	WorkflowSizeGuideline         string `json:"workflowSizeGuideline,omitempty"`
 
+	// SpinnerTipsOverride and FooterLinksRegexes: screen_extras.go. The latter
+	// and ExternalEditorContext (the last answer above the prompt in the
+	// external editor) count in no project file.
+	SpinnerTipsOverride   *SpinnerTips `json:"spinnerTipsOverride,omitempty"`
+	FooterLinksRegexes    []FooterLink `json:"footerLinksRegexes,omitempty"`
+	ExternalEditorContext *bool        `json:"externalEditorContext,omitempty"`
+	// IdleCompaction false: a long conversation is not compacted before the
+	// provider's one-hour cache of it expires.
+	IdleCompaction *bool `json:"idleCompaction,omitempty"`
+
 	SpinnerTipsEnabled         *bool  `json:"spinnerTipsEnabled,omitempty"`
 	ShowTurnDuration           *bool  `json:"showTurnDuration,omitempty"`
 	TimeFormat                 string `json:"timeFormat,omitempty"`
@@ -754,6 +764,7 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 				s.AutoMode = nil
 				s.drop(p, "put it into your own settings: a file in the project cannot change what auto mode allows", "autoMode")
 			}
+			s.onlyOwnScreen(p)
 			if s.AxScreenReader != nil {
 				s.AxScreenReader = nil
 				s.drop(p, noScreenReader, "axScreenReader")
@@ -1010,7 +1021,10 @@ func (s *Settings) merge(o *Settings) {
 	if o.SpinnerVerbs != nil {
 		s.SpinnerVerbs = o.SpinnerVerbs
 	}
+	s.SpinnerTipsOverride = s.SpinnerTipsOverride.with(o.SpinnerTipsOverride)
+	s.FooterLinksRegexes = append(slices.Clip(s.FooterLinksRegexes), o.FooterLinksRegexes...)
 	for _, b := range [][2]**bool{
+		{&s.ExternalEditorContext, &o.ExternalEditorContext}, {&s.IdleCompaction, &o.IdleCompaction},
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
 		{&s.RespondToBashCommands, &o.RespondToBashCommands},
 		{&s.ShowClearContextOnPlanAccept, &o.ShowClearContextOnPlanAccept},

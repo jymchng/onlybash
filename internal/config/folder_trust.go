@@ -225,6 +225,7 @@ func (s *Settings) risky() map[string]any {
 	t := *s
 	t.RemoteHosts, t.Fabric, t.Sandbox, t.AgentDefinitions, t.AgentModels = nil, nil, nil, nil, nil
 	t.VimInsertModeRemaps, t.BudgetExceededCommand = nil, ""
+	t.FooterLinksRegexes, t.ExternalEditorContext, t.SpinnerTipsOverride = nil, nil, t.SpinnerTipsOverride.texts()
 	safe := t.narrowed()
 	safe.MCPServers, safe.AvailableModels, safe.SkillOverrides = nil, nil, nil
 	if autonomy(t.Mode) > 0 {
