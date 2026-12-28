@@ -1120,7 +1120,7 @@ is marked failed with the reason; resume the conversation to go on. A
 conversation's own file that is damaged, as by a power cut, is mended when it is
 opened: what can be read stays, the prompts and answers after it come from the list
 above, and a line says that commands and their results may be missing. The damaged
-file stays beside it as `transcript.json.bak`.A
+file stays beside it as `transcript.json.bak`. A
 damaged list is kept as `state.json.bad-<time>` (and its journal as
 `state.json.bad-<time>.journal`), and the list is
 [rebuilt](OPERATIONS.md#a-damaged-list-of-conversations). A file that a newer
