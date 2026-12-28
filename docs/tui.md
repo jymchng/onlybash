@@ -1583,12 +1583,12 @@ Measured in tmux with Claude Code 2.1.346:
   `see status.claude.com`. `-p` says it on stderr. `onlybash run`
   prints the same as `↻ <reason> · retrying in 8s · attempt 3/10` on stderr.
 * A provider that sends nothing for 20 s (`model.waiting`) is said in the same
-  place: `⎿  Waiting for the provider · will retry in 4m 40s · check your network`.
+  place: `⎿  Waiting for the provider · will retry in 9m 40s · check your network`.
   After the last try it says `will give up in`, with a fallback model `will ask another model in`. For a provider on this computer the
   end is `the model may still be loading`. In a narrow window the end has a row of
   its own. It goes when a part of the answer comes; a keep-alive signal starts the
-  time anew and leaves it there. The time is `API_TIMEOUT_MS` (5 minutes), or
-  30 s while there is no connection yet. `onlybash run` prints it on stderr, `-p` does not.
+  time anew and leaves it there. The time is 10 minutes until the answer begins and
+  5 minutes once it has begun (`API_TIMEOUT_MS` sets both), or 30 s while there is no connection yet. `onlybash run` prints it on stderr, `-p` does not.
 * When another model takes over (`model.fallback`), the wait goes away and a
   line says so: `⚠ Switched to B because A is not available. …`. It is there
   again when the conversation is opened later.

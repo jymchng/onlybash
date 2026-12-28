@@ -167,6 +167,9 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	cfg, err := config.Load() // sets the variables of the settings' "env" too
+	for _, name := range config.UnreadNumbers() {
+		issues = append(issues, name+" is not a number that can be read, so it counts as not set (write it as 64000, 64_000 or 64e3)")
+	}
 	issues = append(issues, printNetwork(stdout, ds.Lock)...)
 	issues = append(issues, printTelemetry(stdout, ds.Lock)...)
 	printUnsetMCP(stdout, wd)

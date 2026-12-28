@@ -94,7 +94,7 @@ func (r CallResult) Text() string {
 // OutputLimit is MAX_MCP_OUTPUT_TOKENS (Claude Code's variable, default
 // 25000 tokens) in characters, about four a token.
 func OutputLimit() int {
-	if n, err := strconv.Atoi(os.Getenv("MAX_MCP_OUTPUT_TOKENS")); err == nil && n > 0 {
+	if n, ok := envvar.Int("MAX_MCP_OUTPUT_TOKENS"); ok && n > 0 {
 		return n * 4
 	}
 	return 100_000

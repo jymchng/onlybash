@@ -362,6 +362,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Variables | Status | Difference, and proof |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY`, `_AUTH_TOKEN`, `_BASE_URL`, `_CUSTOM_HEADERS`, `_BETAS`, `_MODEL`; proxies and certificates; `API_TIMEOUT_MS`; `BASH_*`; `MCP_TIMEOUT`, `MCP_TOOL_TIMEOUT`, `MAX_MCP_OUTPUT_TOKENS`; prompt caching and compaction | same | [env-vars.md](env-vars.md) |
+| Numbers | same | `64000`, `64_000` and `64e3` are read; where Claude Code takes plain digits only (nesting and number of subagents, `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS`), so does OnlyBash. `onlybash doctor` names a variable that is not a number (`internal/envvar/envvar_test.go`) |
+| `API_TIMEOUT_MS`, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | same | 10 minutes until the answer begins, `0` for no limit; 3 levels. The first also sets how long an answer that has begun may be silent |
+| `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY` | partly | 8 without it, where Claude Code has no limit; only calls that read run side by side |
 | `CLAUDE_CODE_…` | on purpose | read as `ONLYBASH_…`, so that they do not leak from a Claude Code that starts OnlyBash |
 | `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `…_SONNET_…`, `…_OPUS_…`, `…_FABLE_…` | same | with the anthropic provider; without them the newest of the family in the provider's list (`internal/server/model_alias_test.go`) |
 | `CLAUDE_CODE_DISABLE_1M_CONTEXT` | same | `ONLYBASH_DISABLE_1M_CONTEXT`; a model that sends no window in the list is not known to have one |

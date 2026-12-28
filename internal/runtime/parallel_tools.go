@@ -18,10 +18,12 @@ import (
 )
 
 // toolConcurrency bounds how many safe calls run at once
-// (ONLYBASH_TOOL_CONCURRENCY, default 8; 1 runs every call in order).
+// (ONLYBASH_MAX_TOOL_USE_CONCURRENCY, default 8; 1 runs every call in order).
 func toolConcurrency() int {
-	if n, ok := envvar.Int("ONLYBASH_TOOL_CONCURRENCY"); ok && n > 0 {
-		return n
+	for _, name := range []string{envvar.ToolConcurrency, "ONLYBASH_TOOL_CONCURRENCY"} {
+		if n, ok := envvar.Int(name); ok && n > 0 {
+			return n
+		}
 	}
 	return 8
 }

@@ -43,12 +43,12 @@ func (e *Executor) delegatorFor(task *core.Task, depth int) *delegator {
 
 // maxDelegationDepth bounds recursive subagent creation:
 // ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH (Claude Code's
-// CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH), else 4.
+// CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH), else 3.
 var maxDelegationDepth = func() int {
-	if n, ok := envvar.Int("ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH"); ok && n > 0 {
+	if n, ok := envvar.Digits(envvar.SpawnDepth); ok && n > 0 {
 		return n
 	}
-	return 4
+	return 3
 }()
 
 var _ runtime.Delegator = (*delegator)(nil)

@@ -7,11 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -98,7 +98,7 @@ type BoundTool struct {
 // MCP_TOOL_TIMEOUT (milliseconds, Claude Code's variable) bounds each call,
 // without the time a person takes to answer the server's questions.
 func (b BoundTool) Call(ctx context.Context, args json.RawMessage) (*CallResult, error) {
-	if ms, err := strconv.Atoi(os.Getenv("MCP_TOOL_TIMEOUT")); err == nil && ms > 0 {
+	if ms, ok := envvar.Int("MCP_TOOL_TIMEOUT"); ok && ms > 0 {
 		return b.callWithin(ctx, args, time.Duration(ms)*time.Millisecond)
 	}
 	return b.call(ctx, args)
@@ -138,7 +138,7 @@ func (m *Manager) timeout() time.Duration {
 	if m.Timeout > 0 {
 		return m.Timeout
 	}
-	if ms, err := strconv.Atoi(os.Getenv("MCP_TIMEOUT")); err == nil && ms > 0 {
+	if ms, ok := envvar.Int("MCP_TIMEOUT"); ok && ms > 0 {
 		return time.Duration(ms) * time.Millisecond
 	}
 	return 30 * time.Second
