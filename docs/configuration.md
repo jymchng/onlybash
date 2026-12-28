@@ -1150,6 +1150,12 @@ onlybash update --check
 onlybash update            # downloads the latest release, verifies checksums.txt, replaces the binary, switches the daemon
 ```
 
+With `"autoUpdatesChannel": "stable"` `onlybash update` offers the newest release that is at least
+a week old; `"latest"` is the default. `"minimumVersion": "0.8.200"` keeps it from installing
+anything older, also with `--force`, which on the stable channel can go back to an older release;
+a value that is no version counts for nothing. Both are read from your settings and the managed ones,
+which go before yours, not from a repository's. OnlyBash updates only when you ask it to.
+
 or re-run the installer:
 
 ```sh

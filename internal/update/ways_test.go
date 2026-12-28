@@ -96,7 +96,7 @@ func TestUpdateThatFails(t *testing.T) {
 			if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			rel, err := Latest(context.Background())
+			rel, err := latest(context.Background())
 			if err == nil {
 				err = Install(context.Background(), rel, exe)
 			}

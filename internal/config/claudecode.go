@@ -32,7 +32,7 @@ func init() {
 	allowedProviders 
 	alwaysThinkingEnabled appendPlugins
 	attributionProject attributionProjectPolicy autoConnectIde autoInstallIdeExtension
-	autoUpdatesChannel availableModelsMatch
+	availableModelsMatch
 	awsAuthRefresh awsCredentialExport
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
@@ -48,7 +48,7 @@ func init() {
 	forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
 	gatewayInternalNetworks gcpAuthRefresh
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
-	leftArrowOpensAgents managedMcpServers managedSourcesBehavior minimumVersion
+	leftArrowOpensAgents managedMcpServers managedSourcesBehavior
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior
 	permissionExplainerEnabled plansDirectory pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled prependPlugins

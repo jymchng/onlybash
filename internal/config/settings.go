@@ -385,6 +385,10 @@ type Settings struct {
 	// RequiredMinimumVersion is the oldest OnlyBash that may start a
 	// conversation. Managed settings only.
 	RequiredMinimumVersion string `json:"requiredMinimumVersion,omitempty"`
+	// AutoUpdatesChannel is latest (default) or stable, for `onlybash update`;
+	// MinimumVersion is the oldest version it installs. Not from a repository.
+	AutoUpdatesChannel string `json:"autoUpdatesChannel,omitempty"`
+	MinimumVersion     string `json:"minimumVersion,omitempty"`
 	// AllowManagedPermissionRulesOnly leaves out the permission rules of
 	// every other file, and what lets a tool run. Managed settings only.
 	AllowManagedPermissionRulesOnly bool `json:"allowManagedPermissionRulesOnly,omitempty"`

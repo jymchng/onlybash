@@ -68,7 +68,7 @@ var flagUses = map[string]flagUse{
 	"apiKeyHelper": flagDaemon, "enabledPlugins": flagDaemon, "pluginConfigs": flagDaemon, "extraKnownMarketplaces": flagDaemon,
 	"allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon,
 
-	"$comment": flagNote, "$schema": flagNote,
+	"$comment": flagNote, "$schema": flagNote, "autoUpdatesChannel": flagNote, "minimumVersion": flagNote, // of `onlybash update`
 	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, "claudeMd": flagNote, "allowManagedMcpServersOnly": flagNote,
 	"allowManagedPermissionRulesOnly": flagNote, "strictKnownMarketplaces": flagNote, "blockedMarketplaces": flagNote, // managed settings only
 }

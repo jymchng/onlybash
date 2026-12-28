@@ -52,7 +52,7 @@ var flagSamples = map[string]string{
 
 	"budgetExceededCommand": `"true"`,
 
-	"deniedModels": `["big-1"]`, "requiredMinimumVersion": `"99.0.0"`, "disableBundledSkills": `true`,
+	"deniedModels": `["big-1"]`, "requiredMinimumVersion": `"99.0.0"`, "autoUpdatesChannel": `"stable"`, "minimumVersion": `"1.2.3"`, "disableBundledSkills": `true`,
 
 	"$comment": `"why"`, "$schema": `"https://example.com"`,
 }

@@ -286,14 +286,18 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := signalContext()
 	defer cancel()
-	_ = loadedConfig() // the settings' "env" may name the proxy
-	rel, err := update.Latest(ctx)
+	cfg := loadedConfig() // the settings' "env" may name the proxy
+	st := config.Settings{}
+	if cfg != nil {
+		st = *cfg.Settings()
+	}
+	rel, err := update.Wanted(ctx, st.AutoUpdatesChannel, st.MinimumVersion)
 	if err != nil {
 		return fail(stderr, err)
 	}
 	newer := update.Newer(rel.Tag, version)
 	if !newer && !*force {
-		fmt.Fprintf(stdout, "onlybash %s is up to date (latest %s)\n", version, rel.Tag)
+		fmt.Fprintf(stdout, "onlybash %s is up to date (%s %s)\n", version, firstNonEmptyStr(st.AutoUpdatesChannel, update.Latest), rel.Tag)
 		return exitOK
 	}
 	if *check {
