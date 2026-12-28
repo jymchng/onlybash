@@ -166,7 +166,7 @@ type model struct {
 	err       error
 
 	// Slash command menu state.
-	menuSel        int
+	*slashMark
 	mentionSel     int
 	knownAgents    []agentSummary
 	agentDefs      []agentdefs.Definition // agents defined in files
@@ -433,6 +433,7 @@ type model struct {
 // newModel builds the initial model.
 func newModel(o Options) model {
 	m := new(model)
+	m.slashMark = new(slashMark)
 	m.setUp(&o)
 	return *m
 }
@@ -1076,7 +1077,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			// Tab completes the highlighted slash command, replacing only the
 			// /token the caret is in (mid-prompt completion, as Claude Code).
 			if m.menuOpen {
-				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
+				if cmd, ok := selectedSlash(m.menuFilter(), max(0, m.menuSel), m.skillCmds...); ok {
 					if _, start, end, tok := slashToken(m.input.Value(), m.input.Position()); tok {
 						val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
 						m.input.SetValue(val)
@@ -1273,18 +1274,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			if m.menuOpen {
 				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok && !m.typedInFull(&cmd) {
-					// Enter on a part of a name completes "/<command> " (with
-					// a space) so arguments can follow; a second enter runs
-					// it. Mid-prompt only the /token under the caret is
-					// replaced.
-					_, start, end, _ := slashToken(m.input.Value(), m.input.Position())
-					val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
-					m.input.SetValue(val)
-					m.input.SetCursor(caret)
-					m.menuOpen = false
-					return m, nil
+					if !m.enterMarked(cmd.Name) {
+						return m, nil
+					}
 				}
-				m.menuOpen = false // typed in full, or nothing matches: Enter submits the text
+				m.menuOpen = false // typed in full, or no row is marked: Enter submits the text
 			}
 			// Nothing is sent that the person could not see.
 			if m.cleanDraft() {
@@ -2339,21 +2333,14 @@ func (m *model) syncMenus() {
 	// Claude Code completes commands mid-prompt. A slash inside a path or URL
 	// does not open it.
 	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.mentionOpen && !m.opts.DisableSlashCommands && !m.shellMode {
-		if !m.menuOpen {
-			m.menuSel = 0
-		}
+		opened := !m.menuOpen
 		m.menuOpen = true
+		m.markTop(opened)
 	} else {
 		m.menuOpen = false
 	}
-	if m.menuOpen {
-		// Keep the selection in range as the list filters, and on a command
-		// once its name is there in full.
-		if list := filterSlash(m.menuFilter(), m.skillCmds...); len(list) > 0 {
-			if m.menuSel = min(m.menuSel, len(list)-1); list[0].is(m.menuFilter()) {
-				m.menuSel = 0
-			}
-		}
+	if m.menuOpen { // the list may be shorter than it was
+		m.menuSel = min(m.menuSel, max(0, len(filterSlash(m.menuFilter(), m.skillCmds...))-1))
 	}
 }
 
@@ -3139,6 +3126,8 @@ func (m *model) layout() (string, []footerSpan) {
 	if m.menuOpen {
 		if menu := slashMenu(m.menuFilter(), m.menuSel, width, m.styles, m.currentModelName(), m.skillCmds...); menu != "" {
 			bottom.WriteString(menu)
+		} else {
+			bottom.WriteString(m.noCommandMatches(width))
 		}
 	}
 	var spans []footerSpan

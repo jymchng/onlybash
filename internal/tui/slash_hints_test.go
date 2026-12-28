@@ -175,8 +175,8 @@ func TestArgumentHintForSkill(t *testing.T) {
 	}
 }
 
-// Enter on a part of a name completes the command, with a hint or without, and
-// lets the person type; the next Enter runs it.
+// Tab on a part of a name completes the command, with a hint or without, and
+// lets the person type; Enter then runs it.
 func TestMenuAcceptKeepsArgumentCommandsOpen(t *testing.T) {
 	m := newModel(plainOpts())
 	m = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
@@ -187,10 +187,10 @@ func TestMenuAcceptKeepsArgumentCommandsOpen(t *testing.T) {
 	if !m.menuOpen {
 		t.Fatal("menu did not open on /go")
 	}
-	// /goal has an argument hint: Enter completes it and leaves the space
+	// /goal has an argument hint: Tab completes it and leaves the space
 	// for its condition, showing the hint.
 	// (m is built with a real window so the composer line is rendered.)
-	mm, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	mm, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	m = mm.(model)
 	if got := m.input.Value(); got != "/goal " {
 		t.Fatalf("input %q, want /goal ", got)
@@ -199,30 +199,28 @@ func TestMenuAcceptKeepsArgumentCommandsOpen(t *testing.T) {
 		t.Fatal("a command with arguments must not run before its arguments are typed")
 	}
 	if view := stripANSI(m.View()); !strings.Contains(view, "❯ /goal  [<condition> | clear]") {
-		t.Fatalf("hint missing after completing with Enter:\n%s", view)
+		t.Fatalf("hint missing after completing with Tab:\n%s", view)
 	}
-	// A command with no hint completes too ("/help "); the second Enter
-	// runs it.
+	// A command with no hint completes too ("/help "); Enter runs it.
 	m = newModel(plainOpts())
 	m = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
 	for _, ch := range "/hel" {
 		mm, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{ch}})
 		m = mm.(model)
 	}
-	mm, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	mm, _ = m.Update(tea.KeyMsg{Type: tea.KeyTab})
 	m = mm.(model)
 	if m.info != nil || m.input.Value() != "/help " {
-		t.Fatalf("the completing Enter must only fill \"/help \": input %q, sheet open %v", m.input.Value(), m.info != nil)
+		t.Fatalf("the completing Tab must only fill \"/help \": input %q, sheet open %v", m.input.Value(), m.info != nil)
 	}
 	mm, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = mm.(model)
 	if m.info == nil {
-		t.Fatalf("/help did not open on the second Enter (input %q)", m.input.Value())
+		t.Fatalf("/help did not open on Enter (input %q)", m.input.Value())
 	}
 }
 
-// /<skill> with no argument-hint completes to "/review " on Enter and runs
-// on the second Enter.
+// /<skill> with no argument-hint runs on Enter, from a part of its name too.
 func TestSkillWithoutHintStillRunsOnEnter(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 100, 40
@@ -235,12 +233,7 @@ func TestSkillWithoutHintStillRunsOnEnter(t *testing.T) {
 	}
 	mm, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = mm.(model)
-	if m.input.Value() != "/review " || m.running {
-		t.Fatalf("the completing Enter must only fill \"/review \": input %q running %v", m.input.Value(), m.running)
-	}
-	mm, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	m = mm.(model)
 	if m.input.Value() != "" || !m.running {
-		t.Fatalf("skill without a hint should run on the completing Enter: input %q running %v", m.input.Value(), m.running)
+		t.Fatalf("skill without a hint should run on Enter: input %q running %v", m.input.Value(), m.running)
 	}
 }

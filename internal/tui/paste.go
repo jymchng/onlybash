@@ -56,6 +56,9 @@ func (m *model) toggleDraftStash() {
 		m.menuOpen = tok && !m.opts.DisableSlashCommands && !m.shellMode
 		_, m.mentionOpen = activeMention(tail)
 		m.menuSel, m.mentionSel = 0, 0
+		if m.menuOpen {
+			m.markTop(true)
+		}
 		if m.stashedShell {
 			m.enterShellMode()
 		} else if m.shellMode {
