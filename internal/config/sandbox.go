@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -45,6 +46,11 @@ type SandboxFilesystem struct {
 	DenyRead   []string `json:"denyRead,omitempty"`
 	// AllowRead opens a path inside DenyRead or a login hidden by default.
 	AllowRead []string `json:"allowRead,omitempty"`
+	// Ask closes paths until the person allows them. Read it with Close,
+	// which looks into a project's files too.
+	Ask []AskEntry `json:"ask,omitempty"`
+	// Closed is what Close found, without what the person allowed.
+	Closed []ClosedPath `json:"-"`
 }
 
 // SandboxCredentials is settings "sandbox.credentials".
@@ -126,6 +132,11 @@ func (s *SandboxSettings) check() []error {
 			if _, _, _, ok := hostEntry(e); !ok {
 				found = append(found, errs.Errorf("sandbox.network.%s: %q is not valid (want a host such as example.com, *.example.com or an address, with :PORT for one port)", key, e))
 			}
+		}
+	}
+	for i := range s.Filesystem.Ask {
+		if err := s.Filesystem.Ask[i].check(); err != nil {
+			found = append(found, err)
 		}
 	}
 	for key, paths := range map[string][]string{"allowWrite": s.Filesystem.AllowWrite, "denyWrite": s.Filesystem.DenyWrite, "denyRead": s.Filesystem.DenyRead, "allowRead": s.Filesystem.AllowRead} {
@@ -344,7 +355,13 @@ func ProjectSandboxFiles() []string {
 		if p == SettingsPath() || p == ManagedSettingsPath() {
 			continue
 		}
-		if s, err := readKnown(p); err == nil && s.Sandbox != nil {
+		s, err := readKnown(p)
+		if err != nil || s.Sandbox == nil {
+			continue
+		}
+		rest := *s.Sandbox
+		rest.Filesystem.Ask = nil // it closes paths there too, see Close
+		if !reflect.DeepEqual(rest, SandboxSettings{}) {
 			out = append(out, p)
 		}
 	}

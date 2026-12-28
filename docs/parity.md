@@ -298,7 +298,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | order of the files, managed settings, `--settings`, lists that add up | same | [Settings files](configuration.md#settings-files) |
 | a repository's own `settings.json` | on purpose | only what restricts; the rest is ignored with a warning (**repository**) |
 | `env` | partly | a variable the shell already has keeps its value, also against the managed settings (P117) |
-| `sandbox.filesystem.ask` | missing | P126 |
+| `sandbox.filesystem.ask` | partly | the same entries, on Linux only, as the whole sandbox ([Paths that commands ask for](configuration.md#ask-paths)). The question is a note with `ctrl+x o` and `ctrl+x y`. A saved yes is the rule for that very path; a wider rule does not open it (`internal/sandbox/ask.go`, `internal/config/sandbox_ask_test.go`) |
 | `model`, `fallbackModel`, `apiKeyHelper`, `effortLevel`, `outputStyle`, `skillOverrides`, `editorMode`, `vimInsertModeRemaps`, `cleanupPeriodDays`, `prefersReducedMotion`, `axScreenReader` | same | [Claude Code parity](configuration.md#claude-code-parity) |
 | `availableModels` | same | everywhere, `--model` and the default model included (run); `internal/config/allowed_models.go` |
 | `permissions.*` | partly | `internal/runtime/rules_table_internal_test.go`; `blockReadsOutsideWorkingDirectories` and `blockWritesOutsideWorkingDirectories` refuse commands too, as far as the path is seen ([Keep the agent in the project](configuration.md#keep-the-agent-in-the-project), `internal/runtime/outside_internal_test.go`); Claude Code asks about such commands or leaves them alone, and its sandbox hides the folders |

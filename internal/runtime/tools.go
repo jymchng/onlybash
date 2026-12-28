@@ -395,7 +395,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(e.webSearchTool(cfg))
 	}
 	if cfg.Shells != nil {
-		r.register(shellOutputTool(cfg))
+		r.register(e.shellOutputTool(cfg))
 		r.register(killShellTool(cfg))
 	}
 	if cfg.Ask != nil {

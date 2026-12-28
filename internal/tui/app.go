@@ -2761,6 +2761,10 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		host, _ := ev.Data["host"].(string)
 		m.turnBlocked = true
 		m.toast, m.toastUntil = "The sandbox refused a connection to "+shownText(host)+" · /permissions", time.Now().Add(8*time.Second)
+	case core.EventPathClosed:
+		path, _ := ev.Data["path"].(string)
+		m.turnBlocked = true
+		m.toast, m.toastUntil = "The sandbox closes "+shownText(path)+" to commands · /permissions", time.Now().Add(8*time.Second)
 	case "session.notice_delivered":
 		// A session this one spawned finished its turn (spawn_session).
 		m.showSessionNotice(ev)

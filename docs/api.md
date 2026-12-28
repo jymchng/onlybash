@@ -655,8 +655,8 @@ run. Its tasks also have the metadata `reminder`. No request can set the field.
 | `GET` | `/v1/approvals` | List approvals (`?task_id=&state=`). |
 | `POST` | `/v1/approvals/{approval_id}/decision` | `{"decision":"approved","by":"user"}`. |
 | `POST` | `/v1/approvals/{approval_id}/hold` | Lift the time limit of a question that has `timeout_seconds`; `409` once decided. |
-| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, and the hosts the sandbox refused (`tool` is `network`, `detail` the host), newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
-| `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session. A host: for the session, or with `always` in the user's settings; `409` when not `approvable`. |
+| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, the hosts the sandbox refused (`tool` is `network`, `detail` the host) and the paths that `sandbox.filesystem.ask` closed to a command (`path`; `write`, `session_only` and `why` say how), newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`; for one of a subagent that ended also its name (`agent`) and folder (`dir`). `subagent.finished` has their number (`blocked`). |
+| `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session. A host or a path: for the session, or with `always` in the user's settings; `409` when not `approvable`, or for `always` with `session_only`. |
 | `POST` | `/v1/approvals/{approval_id}/answer` | Answer a question: `{"answers":{"<question>":"<answer>"},"by":"user"}`. |
 
 A task in `WAITING_FOR_APPROVAL` resumes on approval and fails on denial.
@@ -840,7 +840,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
 `task.cancelled`, `run.waiting`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
-`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn),
+`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn), `sandbox.path_closed` (`path`),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
 `hook.started`, `hook.finished`, `hooks.withheld`, `monitor.started`, `session.titled` (`title`, given by a hook; a generated title comes as the notification `session.changed`), `session.worktree` (`folder` it works in now, `worktree` when that is one, `message`), `settings.switches_off`.
 

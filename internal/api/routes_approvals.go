@@ -66,6 +66,18 @@ func (s *Server) approveBlock(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if in.Always {
+		switch rule, once := s.modes.ClosedPathRule(pathID(r, "session_id"), pathID(r, "block_id")); {
+		case once:
+			respondError(w, r, errConflict("this path can only be allowed for the session"))
+			return
+		case rule != "":
+			if _, err := config.EditPermissionRule(config.SettingsPath(), "allow", rule, true); err != nil {
+				respondError(w, r, err)
+				return
+			}
+		}
+	}
 	switch found, ok := s.modes.ApproveAutoBlock(pathID(r, "session_id"), pathID(r, "block_id"), in.Always); {
 	case !found:
 		respondError(w, r, errNotFound("blocked action"))

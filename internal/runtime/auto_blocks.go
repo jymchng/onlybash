@@ -44,6 +44,7 @@ const (
 type autoBlock struct {
 	core.AutoBlock
 	exact  string
+	rule   string // of a closed path: what a saved yes is
 	ranIn  string // the folder
 	handed bool   // HandUp gave it to the main conversation
 	fresh  bool   // of a subagent: no client was told of it yet
@@ -180,7 +181,7 @@ func (r *Modes) HandUp(sessionID, conversation, agent, folder string, tell bool)
 	if s := r.auto[sessionID]; s != nil && sessionID != conversation {
 		for i := len(s.blocks) - 1; i >= 0; i-- { // the newest is listed last, on top
 			b := s.blocks[i]
-			if b.handed || !b.Approvable || b.Tool == ToolNetwork {
+			if b.handed || !b.Approvable || b.Tool == ToolNetwork || b.Tool == ToolPath {
 				continue
 			}
 			s.blocks[i].handed = true

@@ -2211,7 +2211,8 @@ executor writes and reaches (PRD-060). It is off by default.
     "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod"],
     "denyWrite": [],
     "denyRead": ["~/.netrc"],
-    "allowRead": ["~/.aws"]           // opens a login that is hidden by default
+    "allowRead": ["~/.aws"],          // opens a login that is hidden by default
+    "ask": ["~/Notes"]                // closed until you allow it
   },
   "credentials": {"preset": "standard"}, // standard: hide the usual logins | none
   "network": {                        // hosts, while sandboxNetwork is not set
@@ -2226,6 +2227,7 @@ executor writes and reaches (PRD-060). It is off by default.
 | Workspace, `--add-dir`, `additionalDirectories`, `allowWrite` | read | write |
 | `/tmp`, `$TMPDIR` (not if your home folder is in it), `/dev/null` and similar | write | write |
 | `.git/hooks`, `.git/config`, `.onlybash` (not its `worktrees`), `denyWrite` | read | read |
+| [`ask`](#ask-paths), until you allow it | hidden, or read with `access: "write"` | the same |
 | [Logins](#hidden-logins), `denyRead`, [most of `~/.onlybash`](#onlybashs-own-folder) | hidden | hidden |
 | Everything else | read | read |
 
@@ -2248,8 +2250,8 @@ executor writes and reaches (PRD-060). It is off by default.
   the setting is not valid, the task fails with the reason and no command runs.
   So does a task whose agent sets `cpu_limit`, `memory_limit` or `pids_limit`.
 * **Who can set it.** User and managed settings only. A project's `sandbox` is
-  not used (`onlybash config` says so), and a project
-  cannot turn the network on. A user can make a managed sandbox stricter, not
+  not used (`onlybash config` says so), except its [`filesystem.ask`](#ask-paths), which can
+  only close paths; and a project cannot turn the network on. A user can make a managed sandbox stricter, not
   looser; a managed `allowWrite` replaces the user's. Logins hidden by default and
   hosts are the exceptions: see [Hidden logins](#hidden-logins) and [Allowed hosts](#allowed-hosts).
 * **Where it applies.** Local runs and their subagents, in every permission
@@ -2276,8 +2278,8 @@ executor writes and reaches (PRD-060). It is off by default.
   `sandboxNetwork`.
 * `"backend": "landlock"` is for systems without unprivileged user namespaces.
   It does **not** protect `.git` and `.onlybash`, and refuses `protectGit:
-  "all"`, `denyWrite`, `denyRead` and network on, and commands can read the
-  logins below. It is never chosen for you.
+  "all"`, `denyWrite`, `denyRead`, `ask` and network on, and commands can read the
+  logins below and what a project's `ask` names. It is never chosen for you.
 
 Expect some friction: build caches need `allowWrite`; `git config` and `git push
 -u` fail because they write `.git/config`; with `protectGit: "all"` so do `git
@@ -2290,6 +2292,38 @@ onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, ret
 onlybash sandbox --mode read-only -- make
 onlybash doctor                             # backend, Landlock ABI and whether it works
 ```
+
+<a id="ask-paths"></a>
+### Paths that commands ask for
+
+`filesystem.ask` closes paths to sandboxed commands until you allow them, as in Claude Code:
+
+```jsonc
+"ask": [
+  "~/Notes",
+  {"path": "~/Reports", "access": "write", "reason": "The customer reads them", "yesLasts": "session"}
+]
+```
+
+* A command that needs such a path fails. When its error names the path, a note above
+  the prompt offers it once the turn has ended: `ctrl+x o` allows it for this
+  conversation, `ctrl+x y` always. It is in `/permissions`, **Recently blocked**, too. Then the agent tries again.
+* "Always" saves an allow rule in your `settings.json`, such as `Edit(//home/me/Notes/**)`. As
+  a rule it also lets the agent's file tools edit there without a question. Delete it in
+  `/permissions` to close the path again.
+* `access: "write"` closes it for writing only. `reason` is shown in the note. With
+  `yesLasts: "session"`, or where only [managed rules](#permissions) count, "always" is not offered.
+* From your own or the managed settings or `--settings`, a yes lets commands read and write
+  there. A path that `denyRead` or `denyWrite` names stays closed.
+* A project's `settings.json` and `settings.local.json` can close paths too, with relative ones
+  such as `./dist`. They never open one: allow rules in a project's files do not
+  count here, its `reason` is not shown, and a yes only gives back what commands could do before.
+* A path is absolute or starts with `~/`; another one starts in the folder of the project, or in
+  `~/.onlybash` for your own settings. `/**` at the end changes nothing; other patterns are refused.
+* The folder you work in stays readable when an entry names it or a folder above it. The
+  agent's file tools go by the [permission rules](#permissions), not by this list.
+* With `-p` and in the background nobody is asked and the path stays closed; what the agent
+  gets says which file closes it.
 
 ### Hidden logins
 
