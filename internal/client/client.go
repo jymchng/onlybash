@@ -222,6 +222,18 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 }
 
+// patient is the HTTP client for a request. Its own limit is for callers that
+// name none: one that gives a request longer, as for a summary of the
+// conversation, waits as long as it said.
+func (c *Client) patient(ctx context.Context) *http.Client {
+	if until, ok := ctx.Deadline(); !ok || c.http.Timeout <= 0 || time.Until(until) <= c.http.Timeout {
+		return c.http
+	}
+	hc := *c.http
+	hc.Timeout = 0
+	return &hc
+}
+
 func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, hasBody bool, out any) error {
 	var rdr io.Reader
 	if hasBody {
@@ -241,7 +253,7 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
 	start := time.Now()
-	resp, err := roundTrip(c.http, req)
+	resp, err := roundTrip(c.patient(ctx), req)
 	if err != nil {
 		debugf("api", "%s %s: %v", method, path, err)
 		return err
