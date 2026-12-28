@@ -274,7 +274,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		sandbox agentDefinitions agentModels permissions.allow permissions.defaultMode permissions.additionalDirectories
 		permissions.disableBypassPermissionsMode env.PATH providers.openai.title providers.openai.local providers.openai.apiKey
 		providers.openai.promptCache providers.openai.reasoning axScreenReader
-		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion`)
+		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion bashEditDiffEnabled`)
 	for _, k := range unused {
 		if !slices.Contains(d, k) {
 			t.Errorf("%s was dropped without saying so", k)
@@ -284,7 +284,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		t.Errorf("%d keys named: %v", len(d), d)
 	}
 	msg := st.Dropped[0].String()
-	for _, w := range []string{filepath.Join(ProjectDir, SettingsFile), "statusLine", "settings.local.json", SettingsPath()} {
+	for _, w := range []string{filepath.Join(ProjectDir, SettingsFile), "apiKeyHelper", "settings.local.json", SettingsPath()} {
 		if !strings.Contains(msg, w) {
 			t.Errorf("the warning lacks %q: %s", w, msg)
 		}
