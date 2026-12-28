@@ -8,7 +8,8 @@ package tui
 //     esc applies, ctrl+c twice discards;
 //   - the question about repeated blocks has two minutes, which ↑/↓ lift;
 //   - when a turn ends without a command it was refused, a note above the
-//     input offers it: ctrl+x o (once), ctrl+x y (always, this session).
+//     input offers it: ctrl+x o (once), ctrl+x y (always, this session),
+//     ctrl+x d (take the note away, see stopped_note.go).
 
 import (
 	"context"
@@ -101,7 +102,7 @@ func (m *model) applyAutoBlocks(msg autoBlocksMsg) {
 			b = msg.blocks[i]
 		}
 		if b.Approvable && (b.At.After(m.started) || agent && b.Agent != "") && len(commandLines(b.Detail, m.contentWidth()-6)) <= 8 {
-			m.stopped = &b
+			m.stopped = &stoppedBlock{AutoBlock: b, before: m.blocksBefore(msg.blocks, &b)}
 			if b.Tool == toolNetwork || b.Tool == toolPath {
 				m.toast = "" // it says the same
 			}
@@ -209,15 +210,19 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 	return m.submit(text)
 }
 
-// stoppedKey answers the note after a turn: o or y after ctrl+x.
+// stoppedKey answers the note after a turn: o, y or d after ctrl+x.
 func (m *model) stoppedKey(key string) (tea.Cmd, bool) {
-	if !m.chordX || m.stopped == nil || (key != "o" && key != "y") {
+	if !m.chordX || m.stopped == nil || (key != "o" && key != "y" && key != "d") {
 		return nil, false
+	}
+	if key == "d" {
+		m.dismissStopped()
+		return nil, true
 	}
 	if key == "y" && m.stopped.Once {
 		return nil, false // no such yes is offered
 	}
-	b := []core.AutoBlock{*m.stopped}
+	b := []core.AutoBlock{m.stopped.AutoBlock}
 	m.chordX, m.stopped = false, nil
 	return m.approveBlocks(b, b, key == "y"), true
 }
@@ -263,7 +268,7 @@ func (m *model) stoppedNote(width int) []string {
 			out = append(out, "  "+m.styles.dim.Render(l))
 		}
 	}
-	return append(out, "  "+m.styles.dim.Render(keys))
+	return append(out, m.keyLines(keys+" · ctrl+x d to dismiss", width)...)
 }
 
 // The question's time limit.

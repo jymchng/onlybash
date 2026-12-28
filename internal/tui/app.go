@@ -267,7 +267,7 @@ type model struct {
 	undo          []draftState // ctrl+_
 	kills         []string     // deleted text, for ctrl+y and alt+y
 	yankAt        int
-	stopped       *core.AutoBlock // offered above the input after such a turn
+	stopped       *stoppedBlock // offered above the input after such a turn
 	stopRequested map[string]bool
 	files         []string
 	repos         []string       // git repositories @ can mention (workspace, children, add-dirs)

@@ -65,7 +65,7 @@ func (h *scheduler) reminders(task *core.Task) func(context.Context, *runtime.Re
 			}
 			return map[string]any{"deleted": r.ID}, h.Delete(ctx, r.ID)
 		case "next":
-			if word, _ := skills.CutCommand(task.Input); r.Watch == "" && word != "/"+skills.Loop {
+			if r.Watch == "" && !skills.Loops(task.Input) {
 				return nil, errs.Errorf("next is for a turn of /loop; use create")
 			}
 			if r.InSeconds < 60 || r.InSeconds > 3600 {
@@ -195,6 +195,6 @@ func untypedSkills(list []skills.Skill) {
 // start only when typed.
 func reminderSkills(list []skills.Skill) []skills.Skill {
 	return slices.DeleteFunc(slices.Clone(list), func(s skills.Skill) bool {
-		return !s.ListedToModel() && !(s.Scope == skills.ScopeBundled && (s.Name == skills.Loop || s.Name == skills.Ship || s.Name == skills.Steward))
+		return !s.ListedToModel() && !(s.Scope == skills.ScopeBundled && (s.Name == skills.Loop || s.Name == skills.Proactive || s.Name == skills.Ship || s.Name == skills.Steward))
 	})
 }
