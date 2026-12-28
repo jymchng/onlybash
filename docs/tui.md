@@ -572,7 +572,11 @@ Esc, or "No" without a comment, stops the turn: the call's row reads
 ([when](configuration.md#permissions)),
 `Yes, and don't ask again in this project` comes before "No", with the rule and its
 file on the next line; afterwards the transcript says that it was saved, or why
-not. A [dangerous removal](configuration.md#dangerous-removals) has the title
+not. In manual and accept edits mode the question about a command also has
+`Yes, and switch to auto mode`, right before "No": the command runs, and the
+session goes on in [auto mode](configuration.md#auto-mode). It is missing where
+auto mode is disabled or a goal-max phase does not allow it, where one of your `ask` rules or a hook
+wants the question (auto mode would ask too), and in the question of a subagent, which has a mode of its own. A [dangerous removal](configuration.md#dangerous-removals) has the title
 `Dangerous removal`, says why it is asked and offers only `Yes, this once` and
 `No`. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The agent can turn plan mode on by
@@ -1433,12 +1437,14 @@ Measured in tmux with Claude Code 2.1.346:
   `(Ns)` after 10s without any, as in Claude Code.
 * A dim `⎿ Tip: …` line rotates under the spinner every ~8s. While a refused
   model request waits to be retried (`model.retry`), it is replaced by a
-  yellow countdown: `⎿  Rate limited · retrying in 8s (3/10)` (also
+  yellow countdown: `⎿  Rate limited · retrying in 8s · attempt 3/10` (also
   `Provider overloaded`, `Provider error 503`, `Connection failed`,
   `Response interrupted`), cleared when the model answers. For a rate limit a second line says how to end
   the wait: `Esc to stop, then /model for another model`; no fallback model takes
-  over. `-p` says it on stderr. `onlybash run`
-  prints the same as `↻ <reason> · retrying in 8s (3/10)` on stderr.
+  over. For an overloaded server the second line names whom to ask:
+  `Overloaded: gw.example · ask whoever runs it`, for Anthropic's own
+  `see status.claude.com`. `-p` says it on stderr. `onlybash run`
+  prints the same as `↻ <reason> · retrying in 8s · attempt 3/10` on stderr.
 * When another model takes over (`model.fallback`), the wait goes away and a
   line says so: `⚠ Switched to B because A is not available. …`. It is there
   again when the conversation is opened later.

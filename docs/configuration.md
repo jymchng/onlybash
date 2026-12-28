@@ -1779,7 +1779,8 @@ The `permissions` block is Claude Code's:
 * **`disableBypassPermissionsMode: "disable"`** refuses
   `--dangerously-skip-permissions` and bypass mode;
   **`disableAutoMode: "disable"`** runs auto as manual, and shift+tab leaves it out. Put them in managed
-  settings to enforce them.
+  settings to enforce them. The answer `Yes, and switch to auto mode`
+  ([Permission prompt](tui.md)) is then missing too.
 * **`denyInsteadOfPrompting: true`** refuses whatever would wait for your
   answer, and the turn goes on; the agent also has no `ask_user_question` and
   no `exit_plan_mode`. After 20 refusals in a row the turn ends. It counts in

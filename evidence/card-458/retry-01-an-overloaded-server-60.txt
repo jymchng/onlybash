@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-458/runB/…
+
+❯ refuse 529
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+· Spelunking…
+  ⎿  Provider overloaded · retrying in 1s · attempt 3/10
+     Overloaded: 127.0.0.1:29477 · ask whoever runs it
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents
+

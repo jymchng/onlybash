@@ -210,7 +210,7 @@ func TestSaveFails(t *testing.T) {
 	if len(*asked) != 2 || len(events) != 2 || events[0].Type != "permission.saved" || events[0].Data["error"] != "disk full" {
 		t.Errorf("asked %d, events %+v", len(*asked), events)
 	}
-	if o := (*asked)[0].Options; len(o) != 4 || !strings.HasPrefix(o[3].Label, "No") || o[0].Label != "Yes" {
+	if o := (*asked)[0].Options; len(o) != 5 || o[3].Label != switchToAuto || !strings.HasPrefix(o[4].Label, "No") || o[0].Label != "Yes" {
 		t.Errorf("options %+v", o)
 	}
 }
