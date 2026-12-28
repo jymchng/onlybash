@@ -203,6 +203,16 @@ func (r *scriptReader) command(c simpleCommand, dir string, depth int) {
 		}
 		return
 	}
+	if name == "env" { // named with its folder, else it is no longer there
+		rest := slices.Clone(args)
+		for len(rest) > 0 && (strings.HasPrefix(rest[0].text, "-") || strings.Contains(rest[0].text, "=")) {
+			rest = rest[1:]
+		}
+		if len(rest) > 0 {
+			r.command(simpleCommand{text: textOf(rest), words: rest, redirs: c.redirs, input: c.input}, dir, depth)
+		}
+		return
+	}
 	if strings.HasPrefix(name, "python") {
 		name = "python"
 	}
@@ -613,6 +623,12 @@ func (r *scriptReader) make(call string, args []shellWord, dir string, depth int
 		names = []string{file}
 	}
 	path := ""
+	if entries, err := os.ReadDir(dir); file == "" && err == nil {
+		// By the name as it is written, where the system does not mind.
+		names = slices.DeleteFunc(names, func(n string) bool {
+			return !slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == n })
+		})
+	}
 	for _, n := range names {
 		if p := fromFolder(dir, n); p != "" {
 			if _, err := os.Lstat(p); err == nil {
@@ -643,6 +659,9 @@ func (r *scriptReader) make(call string, args []shellWord, dir string, depth int
 	}
 	if m.partial {
 		r.missing(call + " (" + filepath.Base(path) + " includes other files)")
+	}
+	if len(rules) == 0 {
+		return
 	}
 	var parts, recipe []string
 	for _, rule := range rules {
