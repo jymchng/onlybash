@@ -55,6 +55,7 @@ var linkPens = regexp.MustCompile("\x1b\\[5[45]m([^\x1b]*)\x1b\\[0m")
 // one that came at once, and the screen is sound at each step.
 func FuzzAnswer(f *testing.F) {
 	addStrange(f)
+	f.Add("```0|\n- |\n", uint16(26), uint16(9)) // found: a table at once, code in pieces
 	f.Fuzz(func(t *testing.T, text string, width, cut uint16) {
 		if len(text) > 4000 {
 			return
