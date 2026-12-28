@@ -265,7 +265,10 @@ directory.
 user-invocable skill and command is in the `/` menu. The runtime replaces the line with the
 skill's instructions (tagged `<command-name>/<name></command-name>`) before the
 model sees it. `/skills` opens a panel to search, sort and switch them, and
-shows the file each comes from; `onlybash skills` lists them, and `onlybash
+shows the file each comes from. The skills that come with OnlyBash are a group at the end,
+`16 bundled skills · → to open`, and `←` closes it; `Space` switches one of them as any other, and
+the search finds them. The count at the top is of your own. With `disableBundledSkills` there is no
+such group. `onlybash skills` lists them, and `onlybash
 skills path` the folders searched.
 
 #### Several skills in one message
@@ -467,7 +470,7 @@ for `/code-review`.
   A skill of your own named `code-review` or `security-review` replaces the
   bundled one (`/review` still runs the bundled one, unless you have a `review`
   too). `"skillOverrides": { "code-review": "off" }` switches it off with
-  `/review`. `/skills` shows only your own.
+  `/review`. `/skills` lists them in a group of its own at the end, closed until you press `→`.
 
 #### REVIEW.md
 

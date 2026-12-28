@@ -483,7 +483,7 @@ child's last three tool calls (`+N more tool uses`), then
 **Skills and MCP.** `/skills` opens Claude Code's skills panel in the prompt
 box's place (`Skills` / `N skills` / `⌕ Search skills…`, then rows such as
 `❯ ✔ hello   name-only · project · < 20 tokens`), and under them the file the
-selected one comes from. `↑/↓` move, `space` cycles a
+selected one comes from. The bundled skills are a closed group at the end (`→` opens it, `←` closes it). `↑/↓` move, `space` cycles a
 skill on → `name-only` (the model sees the name, not the description) →
 `user-only` (only `/<name>` runs it) → off (`◯`), `/` searches names and
 descriptions, `t` sorts by tokens, `esc` closes and saves the changes to

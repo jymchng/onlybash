@@ -97,6 +97,9 @@ func WithBundled(found []Skill, overrides map[string]string) []Skill {
 	// there, not another command.
 	found = slices.DeleteFunc(slices.Clone(found), func(s Skill) bool { return s.Name == Steward && s.Scope == ScopeProject })
 	for _, s := range bundled {
+		if m := overrides[s.Name]; ValidMode(m) {
+			s.Mode = m // /skills shows it; the model is told of none of them
+		}
 		if _, own := Find(found, s.Name); own {
 			continue
 		}
