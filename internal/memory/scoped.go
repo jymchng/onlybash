@@ -49,6 +49,7 @@ func (x Index) For(ctx context.Context, p, named string) (out []Scoped) {
 			}
 		}
 	}
+	rules(x.Above)
 	rules(x.Entries)
 	for _, dir := range FoldersBelow(x.Dir, p) {
 		if ctx.Err() != nil {

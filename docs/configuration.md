@@ -1330,11 +1330,13 @@ Settings, skills, agents, hooks and `.mcp.json` are found where they were.
 
 * **Imports and rules:** what such a file imports with `@path`, and the rules in
   `.claude/rules` or `.onlybash/rules` beside it, are outside the project. They load only
-  after your yes ([Files from outside the folder](#importing-files)). Rules with `paths` do not
-  load from there.
+  after your yes ([Files from outside the folder](#importing-files)). A rule with `paths` loads
+  with [the first file it is for](#scoped-instructions); its `paths` count from the folder that
+  it stands in. `/memory` lists it. The list in the system prompt does not.
 * **Outside your home folder:** a file counts only when nobody else can change it: it and its
   folders belong to you or to root, and no other person or shared group may write there. So a
-  `/tmp/CLAUDE.md` is never read. `/memory` and the first message say which files were left out. On Windows
+  `/tmp/CLAUDE.md` is never read. `/memory` and the first message say which files were left out, but do not name rules with `paths` in
+  such a folder, which is not looked into. On Windows
   nothing outside your home folder is read, since new folders on a disk are open to every
   user there.
 * **Worktrees inside their repository** (`.onlybash/worktrees`, `.claude/worktrees`): the
@@ -1387,7 +1389,7 @@ Instruction files that concern only part of a project load by themselves when a
 | Files | Load with |
 | --- | --- |
 | `CLAUDE.md`, `AGENTS.md`, `ONLYBASH.md`, their `.local` forms, those in `.claude` and `.onlybash`, and rules, in folders below the starting directory | another file in that folder or below it |
-| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md` with `paths` in their frontmatter, from the checkout root down, and those of `~/.claude/rules` | a file that these `paths` match |
+| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md` with `paths` in their frontmatter, from the checkout root down, those of `~/.claude/rules`, and after your yes those of [folders above the project](#folders-above-the-project) | a file that these `paths` match |
 
 ```markdown
 ---
