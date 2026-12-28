@@ -819,13 +819,18 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 | limits the rate (429) | ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
 | fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
 | cannot be reached | ends the turn: the other models would meet the same |
-| breaks off in the middle of an answer, or falls silent for 5 minutes (`API_TIMEOUT_MS`), five times | ends the turn and keeps the longest part of the answer, on the screen and in the conversation: send `continue` to go on |
+| sends nothing for 5 minutes (`API_TIMEOUT_MS`), before its answer or in it | asks the next model of the list at once. Without one it asks the same model once more, then ends the turn and says so; a part of the answer is kept as below |
+| breaks off in the middle of an answer, five times | ends the turn and keeps the longest part of the answer, on the screen and in the conversation: send `continue` to go on |
 | refuses the key or the request | ends the turn at once, without retries |
 | finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |
 
 * An answer that breaks off is asked for again as a whole, and the new one takes
   its place. A command never runs twice for that: commands run only once the whole
   answer has come. An answer that was whole and lost only its end marker counts.
+* These rules are the same at a terminal, with `-p` and in the background. A silent
+  provider costs the whole 5 minutes each time, so an unattended run gains
+  nothing from more tries. If your gateway holds an answer back until it is
+  whole, or a model takes long to load, raise `API_TIMEOUT_MS`.
 * The turn stays on the model that answered. Your next message tries your own
   model first.
 * At most three models count. `"default"` is the default model, and models
@@ -1639,7 +1644,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Bash output kept | Per-tool cap; `bashOutputMaxChars` in the settings goes before `BASH_MAX_OUTPUT_LENGTH`, and that before the cap |
 | Background shell lifetime / live log | `24 h` / `1 MiB` |
 | Model request timeout | `5 minutes` (`API_TIMEOUT_MS`) |
-| Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`); at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`). An error that its code or HTTP status calls final (bad request, sign-in, plan limit, no credit, prompt too long) is not sent again, whatever its text says |
+| Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`), `1` when nothing came for the request timeout, none then with a fallback model; at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`). An error that its code or HTTP status calls final (bad request, sign-in, plan limit, no credit, prompt too long) is not sent again, whatever its text says |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
 | Auto-compaction threshold | `367000` tokens, which is 33,000 before the window of `400000` or the model's own, if that is smaller (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
 | Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; the index of auto memory `25 KiB` or 200 lines (`memory.MaxNotesBytes`, `memory.MaxNotesLines`) |

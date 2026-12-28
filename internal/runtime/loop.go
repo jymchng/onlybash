@@ -558,7 +558,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// clients can show "rate limited · retrying in 8s (3/10)" (PRD-045).
 		turn := st.turn
 		modelCtx := model.WithRetryNotifier(runCtx, func(i model.RetryInfo) {
-			e.emit(&cfg, "model.retry", map[string]any{
+			data := map[string]any{
 				"turn":           turn,
 				"attempt":        i.Attempt,
 				"max_attempts":   i.MaxAttempts,
@@ -566,12 +566,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				"status":         i.Status,
 				"reason":         i.Reason,
 				"retry_after_ms": i.RetryAfter.Milliseconds(),
-			})
+			}
+			if i.Waited > 0 {
+				data["waited_ms"] = i.Waited.Milliseconds()
+			}
+			e.emit(&cfg, "model.retry", data)
 		})
 		modelCtx = model.WithSilenceNotifier(modelCtx, func(i model.SilenceInfo) {
 			data := map[string]any{"turn": turn, "over": true}
 			if !i.Over {
-				data = map[string]any{"turn": turn, "silent_ms": i.Silent.Milliseconds(), "left_ms": i.Left.Milliseconds(), "again": i.Again, "local": i.Local}
+				data = map[string]any{"turn": turn, "silent_ms": i.Silent.Milliseconds(), "left_ms": i.Left.Milliseconds(), "again": i.Again, "another_model": i.Another, "local": i.Local}
 			}
 			e.emit(&cfg, "model.waiting", data)
 		})

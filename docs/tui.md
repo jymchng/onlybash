@@ -1436,7 +1436,7 @@ Measured in tmux with Claude Code 2.1.346:
   prints the same as `↻ <reason> · retrying in 8s (3/10)` on stderr.
 * A provider that sends nothing for 20 s (`model.waiting`) is said in the same
   place: `⎿  Waiting for the provider · will retry in 4m 40s · check your network`.
-  After the last try it says `will give up in`. For a provider on this computer the
+  After the last try it says `will give up in`, with a fallback model `will ask another model in`. For a provider on this computer the
   end is `the model may still be loading`. In a narrow window the end has a row of
   its own. It goes when a part of the answer comes; a keep-alive signal starts the
   time anew and leaves it there. The time is `API_TIMEOUT_MS` (5 minutes), or

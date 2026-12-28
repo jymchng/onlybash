@@ -932,7 +932,8 @@ first reply took.
 
 `model.waiting` (`turn`, `silent_ms`, `left_ms`, `again`, `local`) says that the
 provider has sent nothing for 20 seconds: `left_ms` until the request is given up,
-`again` whether it is then sent again, `local` whether the provider is on this
+`again` whether it is then sent again, `another_model` whether a fallback model is
+asked instead, `local` whether the provider is on this
 computer. With `over` = `true` that has ended, because data came or the request ended.
 
 `model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
@@ -940,7 +941,8 @@ computer. With `over` = `true` that has ended, because data came or the request 
 the provider refused it with 429, 408, a 5xx or 529 (`status`, with the
 provider's error type and message in `reason`), the connection failed
 (`status` 0), or its response stream broke (`status` 0, `reason` starting
-"response stream interrupted"). `retry_after_ms` is the wait the provider
+"response stream interrupted"). When no answer began within the request timeout,
+`waited_ms` is that time. `retry_after_ms` is the wait the provider
 asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it named
 none. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
