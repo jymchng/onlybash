@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -245,7 +246,7 @@ func TestOddJournals(t *testing.T) {
 	if got := records(t, dir); strings.Contains(got, "ses_20") || !strings.Contains(got, "ses_19") {
 		t.Error("the journal of another state file counts")
 	}
-	if fi, err := os.Stat(journal); err != nil || fi.Mode().Perm()&0o077 != 0 {
+	if fi, err := os.Stat(journal); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 {
 		t.Errorf("%v %v", fi, err)
 	}
 }

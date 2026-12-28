@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"slices"
+	"sort"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -156,7 +157,7 @@ func (m *Memory) startJournal(savedAt []byte, size int, eventSeq map[string]int6
 
 func scheduleBytes(schedules []*core.Schedule) ([]byte, error) {
 	schedules = slices.Clone(schedules)
-	slices.SortFunc(schedules, func(a, b *core.Schedule) int { return bytes.Compare([]byte(a.ID), []byte(b.ID)) })
+	sort.Slice(schedules, func(i, j int) bool { return schedules[i].ID < schedules[j].ID })
 	if len(schedules) == 0 {
 		return []byte("[]"), nil
 	}
