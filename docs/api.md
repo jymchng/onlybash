@@ -767,7 +767,7 @@ A change sends `session.changed` on `GET /v1/events/stream`.
 | `auto` | run | risky ones refused with a reason, repeated ones asked (the approval policy still applies) | run |
 | `manual` | ask | ask unless read-only (`ls`, `git status`, `grep` …) | ask |
 | `acceptEdits` | run | ask unless read-only or `mkdir`/`touch`/`cp`/`mv` | ask |
-| `plan` | refused | read-only only | web runs, MCP asks |
+| `plan` | refused | read-only ones run, known changes are refused, others go to auto mode's judge or are asked ([Plan mode](configuration.md#plan-mode)) | web runs, MCP asks |
 | `dontAsk` | refused | refused unless read-only (and no `ask` rule names it) | refused |
 | `bypassPermissions` | run | run | run (`ask` rules still prompt) |
 
@@ -803,7 +803,8 @@ for commands it covers the program (and subcommand, e.g. `git push`), but not
 options that may run a program or write a file, or exactly the line when it
 has one ([more](configuration.md#permissions)); for web fetches the host. Where nobody can answer (no interactive client, a
 subagent) the approval gate decides, or the action is refused. In `plan`
-the agent gets `exit_plan_mode`; approving the plan switches the session to
+the metadata `dont_ask_plan: "true"` says that the person was in `dontAsk` mode before, so nobody is asked.
+The agent gets `exit_plan_mode`; approving the plan switches the session to
 `acceptEdits` or `manual`, or back to `auto` or `bypassPermissions` when the agent came from
 there with `enter_plan_mode`, and emits `permission.mode {"mode":"…"}`.
 Subagents inherit the parent session's mode.

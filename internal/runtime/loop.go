@@ -406,6 +406,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
+		if taskFlag(&cfg, DontAskPlanKey) {
+			cfg.Modes.PlanWithoutQuestions(cfg.Session.ID)
+		}
 	}
 	if cfg.Reply != "" || cfg.SetupOnly {
 		return e.answerAlone(st, cfg.Reply)
