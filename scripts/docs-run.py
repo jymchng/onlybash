@@ -210,7 +210,10 @@ for line in sys.stdin:
         self.write("key.txt", "sk-from-a-file\n")
         self.write(".claude/agents/browser-tester.md", "---\nname: browser-tester\ndescription: d\nmcpServers:\n  - playwright:\n      command: npx\n      args: [\"-y\", \"@playwright/mcp@latest\"]\n---\nx\n")
         self.write(".onlybash/settings.json", {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "true"}]}]}})
-        for n, t in plugin("my-plugin", userConfig={}).items(): self.write("my-plugin/" + n, t)
+        for n, t in plugin("my-plugin", userConfig={}).items():
+            self.write("my-plugin/" + n, t)
+            self.write("plugins/my-plugin/" + n, t)
+        shutil.make_archive(os.path.join(self.work, "my-plugin"), "zip", os.path.join(self.work, "my-plugin"))
         self.sh("git init -q -b main . && git add -A && git commit -qm one && echo more >> README.md && git add README.md")
         if (r := run_block(self, ["onlybash trust"])[0])[0] != 0: raise SystemExit("docs-run: preparing: onlybash trust\n" + r[1])
 
