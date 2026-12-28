@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo/proj
+
+❯ hello
+
+✗ standin refused the request (HTTP 400). standin says: Invalid schema for function
+  'mcp__odd__broken': schema must have type 'object' and not have
+  'oneOf'/'anyOf'/'allOf'/'enum'/'not' at the top level.
+
+❯ call: mcp__odd__find {"id":7,"title":"x"}
+
+✗ standin refused the request (HTTP 400). standin says: Invalid schema for function
+  'mcp__odd__broken': schema must have type 'object' and not have
+  'oneOf'/'anyOf'/'allOf'/'enum'/'not' at the top level.
+
+❯ call: mcp__odd__tags {"names":["a"]}
+
+✗ standin refused the request (HTTP 400). standin says: Invalid schema for function
+  'mcp__odd__broken': schema must have type 'object' and not have
+  'oneOf'/'anyOf'/'allOf'/'enum'/'not' at the top level.
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

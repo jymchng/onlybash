@@ -53,6 +53,23 @@ type ToolSchema struct {
 	// Strict is what goes to the Anthropic API instead, which refuses the
 	// whole request for one schema that it does not take; nil if this does.
 	Strict *StrictTool `json:"-"`
+	// OpenAI is the same for the OpenAI protocol.
+	OpenAI *StrictTool `json:"-"`
+}
+
+// forOpenAI are the tools as the OpenAI protocol takes them. A server on this
+// computer gets those that OpenAI refuses too: it decides for itself.
+func forOpenAI(tools []ToolSchema, baseURL string) []ToolSchema {
+	out := make([]ToolSchema, 0, len(tools))
+	for _, t := range tools {
+		if s := t.OpenAI; s != nil && !s.Refused {
+			t.Description, t.Parameters = s.Description, s.Parameters
+		} else if s != nil && !OnThisComputer(baseURL) {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 // StrictTool is a tool for an API that checks the schemas.
