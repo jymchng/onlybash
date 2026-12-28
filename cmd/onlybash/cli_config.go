@@ -477,9 +477,8 @@ func configCheck(stdout, stderr io.Writer) int {
 	for _, d := range tui.DeadRules(tui.RuleSources{Dir: wd}) {
 		fmt.Fprintf(stdout, "⚠ %s\n", d.Text)
 	}
-	home, _ := os.UserHomeDir()
-	_, unread := skills.Discover(skills.Roots(config.Home(), home, config.ProjectFolders(wd)...))
-	for _, p := range agentdefs.Discover(agentdefs.Roots(config.Home(), home, config.ProjectFolders(wd)...)).Problems {
+	_, unread := skills.Discover(config.SkillRoots(wd))
+	for _, p := range agentdefs.Discover(config.AgentRoots(wd)).Problems {
 		unread = append(unread, errors.New(p.String()))
 	}
 	for _, p := range unread {
@@ -487,6 +486,14 @@ func configCheck(stdout, stderr io.Writer) int {
 	}
 	cfg, err := config.Load()
 	if err == nil {
+		for _, d := range cfg.EnvOverShell {
+			name, file := termtext.Printable(d.Name), termtext.Printable(d.File)
+			if d.Ignored {
+				say(stdout, "! %s: your shell's value counts, not the one in env of %s\n", name, file)
+			} else {
+				say(stdout, "! %s: the value in env of %s counts, not your shell's\n", name, file)
+			}
+		}
 		err = cfg.Validate()
 	}
 	if err != nil {

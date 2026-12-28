@@ -26,6 +26,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/shell"
 )
@@ -111,7 +112,8 @@ func runShell(ctx context.Context, command, directory string) tea.Cmd {
 
 // startShell echoes "! cmd" and runs it.
 func (m *model) startShell(command string) tea.Cmd {
-	m.history = append(m.history, RenderShellCommand(&m.opts, command))
+	m.shellAid.echo = RenderShellCommand(&m.opts, command)
+	m.history = append(m.history, m.shellAid.echo)
 	ctx, cancel := context.WithCancel(context.Background())
 	m.shellCancel = cancel
 	m.shellRunning = true
@@ -127,8 +129,8 @@ func (m *model) shellDir() string {
 }
 
 // finishShell renders a command's output and, unless it was interrupted,
-// hands it to the model, which answers it. With respondToBashCommands false
-// it waits for the next prompt instead.
+// hands it to the model, which answers it: the running turn, or a new one.
+// With respondToBashCommands false it waits for the next prompt instead.
 func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	interrupted := !m.shellRunning
 	m.shellRunning = false
@@ -140,15 +142,20 @@ func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 		return nil
 	}
 	input := shellTurnInput(msg)
-	m.history = append(m.history, shellBlock(&m.opts, msg, input, flowWidth))
+	m.showShellBlock(shellBlock(&m.opts, msg, input, flowWidth))
 	m.keepWhole(input, msg)
 	if turnedOff(m.opts.screen().RespondToBashCommands) {
 		m.shellAid.hold(msg)
 		return nil
 	}
-	if m.running || m.opts.Client == nil {
+	if m.opts.Client == nil {
 		return nil
 	}
+	if m.running || m.compacting {
+		m.shellAid.waiting = append(m.shellAid.waiting, shellPost{done: msg})
+		return nil // finishUpdate goes on
+	}
+	m.shellAid.holdWaiting()
 	m.startTurn()
 	return m.submit(input)
 }
@@ -259,7 +266,7 @@ func splitOutput(s string) []string {
 	return out
 }
 
-const shellTurnHead = "The user ran a command in their shell (shell mode):\n"
+const shellTurnHead = core.ShellTurnHead
 
 // shellTurn reads back a shellTurnInput.
 func shellTurn(input string) (d shellDoneMsg, ok bool) {
@@ -297,8 +304,8 @@ func renderShellTurn(o *Options, input string, width int) string {
 
 // typedPrompt is a turn's input as the person typed it, for lists.
 func typedPrompt(input string) string {
-	if rest, ok := strings.CutPrefix(input, shellTurnHead+"<bash-input>"); ok {
-		command, _, _ := strings.Cut(rest, "</bash-input>") // a list's text may be cut short
+	if rest, ok := strings.CutPrefix(input, shellTurnHead+core.ShellTurnCommand); ok {
+		command, _, _ := strings.Cut(rest, core.ShellTurnEnd) // a list's text may be cut short
 		return "!" + command
 	}
 	if line, ok := debugTurn(input); ok {
@@ -322,7 +329,7 @@ func shellTurnInput(d shellDoneMsg) string {
 	}
 	var b textBuilder
 	b.WriteString(shellTurnHead)
-	b.WriteString("<bash-input>" + d.command + "</bash-input>\n")
+	b.WriteString(core.ShellTurnCommand + d.command + core.ShellTurnEnd + "\n")
 	b.WriteString("<bash-stdout>" + clip(strings.TrimRight(d.stdout, "\n")) + "</bash-stdout>\n")
 	b.WriteString("<bash-stderr>" + clip(strings.TrimRight(stderr, "\n")) + "</bash-stderr>\n")
 	if d.exitCode != 0 {

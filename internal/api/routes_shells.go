@@ -38,8 +38,9 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 	// A message typed while a turn runs: the run reads it at its next tool
 	// boundary (user.message event). 409 when no turn is running; send it
 	// as a task then. ?task_id= names the turn, for a session with two; it is
-	// not in the body because older servers refuse unknown fields; nor is
-	// ?from_agent=true, for a message that no person wrote.
+	// not in the body because older servers refuse unknown fields; nor are
+	// ?from_agent=true, for a message that no person wrote, and
+	// ?shell_output=true, for a "!" command with its output.
 	r.Post("/sessions/{session_id}/messages", func(w http.ResponseWriter, r *http.Request) {
 		var body MessagePost
 		if err := decodeJSON(w, r, &body); err != nil {
@@ -53,7 +54,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		if body.ID == "" {
 			body.ID = core.NewID("msg_")
 		}
-		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text, TaskID: r.URL.Query().Get("task_id"), NotTyped: r.URL.Query().Get("from_agent") == "true", FileMentions: body.FileMentions, NamedFiles: body.NamedFiles}) {
+		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text, TaskID: r.URL.Query().Get("task_id"), NotTyped: r.URL.Query().Get("from_agent") == "true", Shell: r.URL.Query().Get("shell_output") == "true", FileMentions: body.FileMentions, NamedFiles: body.NamedFiles}) {
 			respondError(w, r, errConflict("no turn is running in this session; submit the message as a task"))
 			return
 		}
@@ -69,6 +70,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		}
 		writeJSON(w, http.StatusOK, map[string][]string{"withdrawn": s.shells.WithdrawUserMessages(chi.URLParam(r, "session_id"), ids)})
 	})
+	r.Post("/sessions/{session_id}/shell-output", s.keepShellOutput)
 	r.Get("/sessions/{session_id}/team-tasks", s.getTeamTasks)
 	r.Get("/sessions/{session_id}/shells", func(w http.ResponseWriter, r *http.Request) {
 		out := ShellList{Shells: []runtime.ShellInfo{}}

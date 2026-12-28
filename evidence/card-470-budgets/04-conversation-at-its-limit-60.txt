@@ -1,0 +1,44 @@
+Thought for 0s
+
+● Hello from the stand-in. You said: message number 2
+
+✻ Pondered for 0s · 120 tokens · $1.00
+
+❯ message number 3
+
+Thought for 0s
+
+● Hello from the stand-in. You said: message number 3
+
+✻ Noodled for 0s · 120 tokens · $1.00
+
+❯ message number 4
+
+⚠ $4.00 of this conversation's $5.00 budget is spent (80%).
+  It ends there; the setting defaultSessionBudgetUsd raises
+  it
+Thought for 0s
+
+● Hello from the stand-in. You said: message number 4
+
+✻ Brewed for 0s · 120 tokens · $1.00
+
+❯ message number 5
+
+Thought for 0s
+
+● Hello from the stand-in. You said: message number 5
+
+✻ Marinating for 0s · 120 tokens · $1.00
+
+❯ message number 6
+
+✗ budget exceeded: this conversation cost $5.0000 of its
+  $5.00 (setting defaultSessionBudgetUsd). To go on, raise
+  it with “onlybash config set defaultSessionBudgetUsd
+  AMOUNT”, or start a new conversation
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

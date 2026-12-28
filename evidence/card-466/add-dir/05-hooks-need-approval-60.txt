@@ -1,0 +1,30 @@
+
+  ⎿  No changes
+
+❯ /tags
+
+✗ /tags: no shell command in /tags was run: the skill
+  belongs to a folder that you have not said you trust, so
+  neither its commands nor its allowed-tools count. If it is
+  a git repository, look at it and trust it with: onlybash
+  trust '/work/cli'
+
+❯ /guard
+
+  the hooks in .claude/skills/guard/SKILL.md do not run · cd
+  /work/cli && onlybash hooks
+  approve --file .claude/skills/guard/SKILL.md
+
+Thought for 0s
+
+● Hello from the stand-in. You said: do not load it again.
+  Its instructions:
+
+  Guards the release.
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

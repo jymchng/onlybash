@@ -124,9 +124,10 @@ func TestWritesAreBarriers(t *testing.T) {
 	}
 }
 
-// S47-6: ONLYBASH_TOOL_CONCURRENCY=1 runs everything in order.
+// S47-6: ONLYBASH_MAX_TOOL_USE_CONCURRENCY=1 runs everything in order.
 func TestToolConcurrencyOne(t *testing.T) {
-	t.Setenv("ONLYBASH_TOOL_CONCURRENCY", "1")
+	t.Setenv("ONLYBASH_TOOL_CONCURRENCY", "4") // the older name counts less
+	t.Setenv("ONLYBASH_MAX_TOOL_USE_CONCURRENCY", "1")
 	run := newTestRun(t, toolTurn(bashCall("1", "cat a"), bashCall("2", "cat b")), textTurn("done", model.Usage{}))
 	ex := &slowExecutor{delay: 20 * time.Millisecond}
 	run.cfg.Executor = ex

@@ -285,7 +285,7 @@ func (s *Server) streamEnd(ctx context.Context, sw *sseWriter, flusher http.Flus
 	}
 	ctx, cancel := context.WithTimeout(ctx, sseEndGrace)
 	defer cancel()
-	for !sw.ended {
+	for !sw.ended && ctx.Err() == nil {
 		if _, err := notifier.WaitEvents(ctx, task.ID, lastSeq, 1); err != nil {
 			return
 		}

@@ -30,6 +30,10 @@ const actionAutoBlock = "auto_mode_block"
 // toolNetwork is runtime.ToolNetwork: the block is about a host.
 const toolNetwork = "network"
 
+// toolPath is runtime.ToolPath: the block is about a path that the settings
+// close until the person allows it.
+const toolPath = "path"
+
 const cannotApprove = "This row can't be approved here"
 
 // autoBlocksMsg brings a session's blocked actions, for the dialog or, with
@@ -47,6 +51,7 @@ type blocksApprovedMsg struct {
 	session  string
 	approved int
 	hosts    []string // of approved, those about a host
+	paths    []string // and those about a closed path
 	retry    []string
 	agents   []string // the subagents that some of retry are of
 	always   bool
@@ -97,7 +102,7 @@ func (m *model) applyAutoBlocks(msg autoBlocksMsg) {
 		}
 		if b.Approvable && (b.At.After(m.started) || agent && b.Agent != "") && len(commandLines(b.Detail, m.contentWidth()-6)) <= 8 {
 			m.stopped = &b
-			if b.Tool == toolNetwork {
+			if b.Tool == toolNetwork || b.Tool == toolPath {
 				m.toast = "" // it says the same
 			}
 		}
@@ -121,6 +126,9 @@ func (m *model) approveBlocks(blocks, retry []core.AutoBlock, always bool) tea.C
 			out.approved++
 			if b.Tool == toolNetwork {
 				out.hosts = append(out.hosts, b.Detail)
+			}
+			if b.Tool == toolPath {
+				out.paths = append(out.paths, b.Detail)
 			}
 			if slices.ContainsFunc(retry, func(r core.AutoBlock) bool { return r.ID == b.ID }) {
 				out.retry = append(out.retry, b.Detail)
@@ -159,6 +167,17 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 			note += fmt.Sprintf(" · approved %s for one retry", plural(more, "blocked command", "blocked commands"))
 		}
 	}
+	paths := strings.Join(msg.paths, ", ")
+	if paths != "" {
+		said := "Commands may use " + paths + " in this session"
+		if msg.always {
+			said = "Commands may always use " + paths + " · /permissions has the rule"
+		}
+		if hosts != "" || msg.approved > len(msg.paths) {
+			said += " · " + note
+		}
+		note = said
+	}
 	if len(msg.retry) > 0 && m.running {
 		note += " · send a message when OnlyBash has finished to let it retry"
 	}
@@ -170,7 +189,7 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 	if msg.always {
 		many = "for the rest of this session"
 	}
-	commands := slices.DeleteFunc(slices.Clone(msg.retry), func(d string) bool { return slices.Contains(msg.hosts, d) })
+	commands := slices.DeleteFunc(slices.Clone(msg.retry), func(d string) bool { return slices.Contains(msg.hosts, d) || slices.Contains(msg.paths, d) })
 	text := fmt.Sprintf("I allowed what auto mode had blocked, %s and exactly as written. Retry it if it is still needed:\n\n%s", many, strings.Join(commands, "\n\n"))
 	if len(msg.agents) > 0 {
 		slices.Sort(msg.agents)
@@ -178,6 +197,9 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 	}
 	if len(commands) == 0 {
 		text = ""
+	}
+	if paths != "" {
+		text = strings.TrimSpace(fmt.Sprintf("Commands in the sandbox may use %s now. Run again what needs it.\n\n%s", paths, text))
 	}
 	if hosts != "" {
 		text = strings.TrimSpace(fmt.Sprintf("Commands in the sandbox may connect to %s now. Run again what needs it.\n\n%s", hosts, text))
@@ -191,6 +213,9 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 func (m *model) stoppedKey(key string) (tea.Cmd, bool) {
 	if !m.chordX || m.stopped == nil || (key != "o" && key != "y") {
 		return nil, false
+	}
+	if key == "y" && m.stopped.Once {
+		return nil, false // no such yes is offered
 	}
 	b := []core.AutoBlock{*m.stopped}
 	m.chordX, m.stopped = false, nil
@@ -214,6 +239,15 @@ func (m *model) stoppedNote(width int) []string {
 	if m.stopped.Tool == toolNetwork {
 		title, keys = "The sandbox refused a connection to", "ctrl+x o to allow it in this session · ctrl+x y to always allow it"
 	}
+	if m.stopped.Tool == toolPath {
+		title, keys = "The settings close this path to commands", "ctrl+x o to allow it in this session · ctrl+x y to always allow it"
+		if m.stopped.Write {
+			title += " that write"
+		}
+		if m.stopped.Once {
+			keys = "ctrl+x o to allow it in this session"
+		}
+	}
 	if m.stopped.Agent != "" {
 		title += " in the subagent " + shownText(m.stopped.Agent)
 	}
@@ -223,6 +257,11 @@ func (m *model) stoppedNote(width int) []string {
 	}
 	if m.stopped.Dir != "" {
 		out = append(out, "  "+m.styles.dim.Render(fitWidth("Allowed, it runs in "+shownText(m.stopped.Dir), max(10, width-2))))
+	}
+	if why := m.stopped.Why; why != "" {
+		for _, l := range wrapText(shownText(why), max(10, width-4)) {
+			out = append(out, "  "+m.styles.dim.Render(l))
+		}
 	}
 	return append(out, "  "+m.styles.dim.Render(keys))
 }
@@ -405,7 +444,7 @@ func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool
 		line("  " + st.dim.Render(l))
 	}
 	keys := "r to approve and retry · enter to approve for later · "
-	if r.auto != nil && r.auto.Tool == toolNetwork {
+	if r.auto != nil && (r.auto.Tool == toolNetwork || r.auto.Tool == toolPath) {
 		keys = "r to allow it in this session and retry · enter to allow it for later · "
 	}
 	if blockedRule(r) != "" {

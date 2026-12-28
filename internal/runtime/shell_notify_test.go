@@ -212,7 +212,7 @@ func TestNotifyOnWithExitAndClosingTag(t *testing.T) {
 func TestShellOutputFromOffset(t *testing.T) {
 	r, p, sh := watched(t, "ready")
 	p.say("boot\nready\nafter\n")
-	res := shellOutputTool(&Config{Shells: r}).exec(context.Background(), json.RawMessage(`{"shell_id":"`+sh.info.ID+`","offset":5}`))
+	res := (&EngineImpl{}).shellOutputTool(&Config{Shells: r}).exec(context.Background(), json.RawMessage(`{"shell_id":"`+sh.info.ID+`","offset":5}`))
 	if res.Data["output"] != "ready\nafter\n" || res.Data["next_offset"] != int64(17) {
 		t.Fatalf("%+v", res.Data)
 	}

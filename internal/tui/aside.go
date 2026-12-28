@@ -33,6 +33,9 @@ type asides struct {
 	asked      []*sideExchange    // the questions of /btw (side_panel.go)
 	at         int                // the one its sheet shows
 	askedIn    int                // the conversation they belong to: model.conv
+	tips       tipShow            // spinnerTipsOverride (tips.go)
+	links      footerLinks        // footerLinksRegexes (footer_links.go)
+	idle       idleCompact        // idleCompaction (idle_compact.go)
 }
 
 // asideMsg is an answer, for the conversation as it was after turn.

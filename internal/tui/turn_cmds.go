@@ -33,7 +33,7 @@ func (m *model) addDirCommand(args string) tea.Cmd {
 		m.sessionReply(command, abs+" is already a working directory.", false)
 	default:
 		m.sessionReply(command, "Added "+abs+" as a working directory for this session.", false)
-		return m.folderHook(abs, had)
+		return tea.Batch(m.folderHook(abs, had), m.loadSkills(false)) // it may have some
 	}
 	return nil
 }

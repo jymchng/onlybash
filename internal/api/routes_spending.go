@@ -1,13 +1,18 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/store"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 const maxSpendingDays = 3660
@@ -34,21 +39,66 @@ func (s *Server) mountSpendingRoutes(r chi.Router) {
 		if s.FlushSpending != nil {
 			s.FlushSpending()
 		}
+		project := r.URL.Query().Get("project")
+		if project != "" && s.ProjectKey != nil {
+			project = s.ProjectKey(project)
+		}
 		rows, err := s.deps.Store.ListSpending(r.Context(), from)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
+		if project != "" {
+			rows = slices.DeleteFunc(rows, func(row core.Spending) bool { return row.Project != project })
+		}
 		out := reportSpending(rows, all)
+		if out.ByConversation, err = s.dearConversations(r.Context(), from, project); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		out.Project = project
 		out.Days, out.From, out.To = days, from, now.Format(time.DateOnly)
 		writeJSON(w, http.StatusOK, out)
 	})
 }
 
+// dearConversations are the most expensive conversations, with their titles, or
+// else what they began with.
+func (s *Server) dearConversations(ctx context.Context, from, project string) ([]core.ConversationSpending, error) {
+	rows, err := s.deps.Store.ListConversationSpending(ctx, from, project, core.MaxConversations)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]core.ConversationSpending, len(rows))
+	for i, row := range rows {
+		c := &out[i]
+		c.SessionID, c.Project = row.Session, row.Project
+		title := ""
+		switch ses, err := s.deps.Store.GetSession(ctx, row.Session); {
+		case err == nil:
+			if title = ses.Title; title == "" {
+				first, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{SessionID: row.Session, Roots: true, Limit: 1})
+				if err != nil {
+					return nil, err
+				}
+				if len(first) > 0 {
+					title = termtext.FirstWords(first[0].Input)
+				}
+			}
+		case errors.Is(err, store.ErrNotFound):
+			c.Deleted = true
+		default:
+			return nil, err
+		}
+		c.SpendingGroup = row.Group(title)
+	}
+	return out, nil
+}
+
 // reportSpending adds rows up per day (or month), project and model.
 func reportSpending(rows []core.Spending, months bool) *core.SpendingReport {
 	var total core.Spending
-	days, projects, models := map[string]core.Spending{}, map[string]core.Spending{}, map[string]core.Spending{}
+	days, projects, models := map[string]*core.Spending{}, map[string]*core.Spending{}, map[string]*core.Spending{}
 	for _, row := range rows {
 		total.Add(row)
 		day := row.Day
@@ -64,14 +114,17 @@ func reportSpending(rows []core.Spending, months bool) *core.SpendingReport {
 	return out
 }
 
-func add(sums map[string]core.Spending, name string, row core.Spending) {
+func add(sums map[string]*core.Spending, name string, row core.Spending) {
 	sum := sums[name]
+	if sum == nil {
+		sum = &core.Spending{}
+		sums[name] = sum
+	}
 	sum.Add(row)
-	sums[name] = sum
 }
 
 // spendingGroups lists the sums, the most expensive first.
-func spendingGroups(sums map[string]core.Spending) []core.SpendingGroup {
+func spendingGroups(sums map[string]*core.Spending) []core.SpendingGroup {
 	out := make([]core.SpendingGroup, 0, len(sums))
 	for name, s := range sums {
 		out = append(out, s.Group(name))

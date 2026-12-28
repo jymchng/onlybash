@@ -1,0 +1,30 @@
+✓ /data/workspace/wt/tmp-467/runE/home/.onlybash/settings.js
+on
+✓ /data/workspace/wt/tmp-467/runE/proj/.onlybash/settings.lo
+cal.json
+✓ /data/workspace/wt/tmp-467/runE/managed.json
+! APP_LOCAL: the value in env of /data/workspace/wt/tmp-
+467/runE/proj/.onlybash/settings.local.json counts, not your
+shell's
+! APP_MODE: the value in env of /data/workspace/wt/tmp-
+467/runE/home/.onlybash/settings.json counts, not your
+shell's
+! DISABLE_TELEMETRY: the value in env of
+/data/workspace/wt/tmp-467/runE/managed.json counts, not
+your shell's
+! HTTPS_PROXY: the value in env of /data/workspace/wt/tmp-
+467/runE/managed.json counts, not your shell's
+✓ provider standin (api openai, http://127.0.0.1:27195/v1) r
+eady
+To test the provider itself: onlybash doctor
+
+
+
+
+
+
+
+
+
+
+

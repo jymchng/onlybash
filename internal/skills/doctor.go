@@ -24,13 +24,13 @@ type Cost struct {
 }
 
 // Costs are the person's own skills, those that cost something and never ran
-// first, and of these the dearest. As in Claude Code the bundled ones are not
-// in it. uses is nil where nobody counts.
+// first, and of these the dearest. As in Claude Code the bundled ones and the
+// administrator's are not in it. uses is nil where nobody counts.
 func Costs(list []Skill, uses *Uses) []Cost {
 	out := []Cost{}
 	for i := range list {
 		s := &list[i]
-		if s.Scope == ScopeBundled || s.Workflow {
+		if s.Scope == ScopeBundled || s.Scope == ScopeManaged || s.Workflow {
 			continue
 		}
 		c := Cost{Skill: *s, Uses: -1}

@@ -162,7 +162,7 @@ func setMounts(p *Plan) error {
 
 func applyRule(p *Plan, r Rule) error {
 	if r.Access == AccessHidden {
-		return p.hide(r.Path)
+		return p.hide(r)
 	}
 	mounted, err := bindSelf(r.Path)
 	if err != nil || !mounted {
@@ -251,8 +251,9 @@ func mountsBelow(path string) ([]string, error) {
 }
 
 // hide covers a folder with one that has only what the plan shows in it, and
-// anything else with /dev/null.
-func (p *Plan) hide(path string) error {
+// anything else with /dev/null. When r refuses, reading the cover is an error.
+func (p *Plan) hide(r Rule) error {
+	path := r.Path
 	shown, links := p.shownIn(path), p.linksIn(path)
 	fd, proc, st, err := openPath(path)
 	if err != nil {
@@ -261,8 +262,12 @@ func (p *Plan) hide(path string) error {
 	defer func() { _ = unix.Close(fd) }()
 	const flags = unix.MS_NOSUID | unix.MS_NODEV | unix.MS_NOEXEC
 	switch {
+	case st.Mode&unix.S_IFMT != unix.S_IFDIR && r.Refuses:
+		return refuseFile(path, proc)
 	case st.Mode&unix.S_IFMT != unix.S_IFDIR:
 		return unix.Mount("/dev/null", proc, "", unix.MS_BIND, "")
+	case len(shown)+len(links) == 0 && r.Refuses:
+		return unix.Mount("tmpfs", proc, "tmpfs", unix.MS_RDONLY|flags, "mode=0000,size=4k")
 	case len(shown)+len(links) == 0:
 		return unix.Mount("tmpfs", proc, "tmpfs", unix.MS_RDONLY|flags, "mode=0555,size=4k")
 	}
@@ -304,7 +309,44 @@ func (p *Plan) hide(path string) error {
 			return errs.Errorf("keep %s: %w", l.Path, err)
 		}
 	}
+	if r.Refuses { // what is shown can still be reached
+		if err := unix.Fchmodat(unix.AT_FDCWD, inside, 0o111, 0); err != nil {
+			return err
+		}
+	}
 	return unix.MountSetattr(cover, "", unix.AT_EMPTY_PATH, &unix.MountAttr{Attr_set: unix.MOUNT_ATTR_RDONLY})
+}
+
+// refuseFile covers the file at path, open as proc, with one that nobody may
+// open. That one is made in a folder in memory, which lies on the file's own
+// folder for a moment.
+func refuseFile(path, proc string) error {
+	folder, at, _, err := openPath(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(folder) }()
+	if err := unix.Mount("tmpfs", at, "tmpfs", unix.MS_NOSUID|unix.MS_NODEV|unix.MS_NOEXEC, "mode=0700,size=4k"); err != nil {
+		return err
+	}
+	top, inside, _, err := openPath(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	made := inside + "/closed"
+	fd, err := unix.Open(made, unix.O_CREAT|unix.O_EXCL|unix.O_WRONLY|unix.O_CLOEXEC, 0)
+	if err == nil {
+		_ = unix.Close(fd)
+		err = unix.Mount(made, proc, "", unix.MS_BIND, "")
+	}
+	_ = unix.Close(top)
+	if gone := unix.Unmount(filepath.Dir(path), unix.MNT_DETACH); err == nil {
+		err = gone
+	}
+	if err != nil {
+		return err
+	}
+	return setReadOnly(path, true)
 }
 
 // kept is a file or folder that stays visible in a hidden folder.

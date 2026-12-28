@@ -152,6 +152,9 @@ func (e *EngineImpl) runCommand(ctx context.Context, cfg *Config, ws *Workspace,
 		r = bashResult(res, e.bashOutputBudget(cfg))
 	}
 	noteSandbox(cfg, &r, req.Unsandboxed, req.ReadOnly)
+	if !req.Unsandboxed {
+		e.noteClosed(cfg, &r, req.Dir)
+	}
 	return r
 }
 
@@ -375,7 +378,7 @@ type shellArgs struct {
 	TimeoutSeconds int    `json:"timeout_seconds,omitempty"`
 }
 
-func shellOutputTool(cfg *Config) tool {
+func (e *EngineImpl) shellOutputTool(cfg *Config) tool {
 	return tool{
 		schema: model.ToolSchema{
 			Name:        "shell_output",
@@ -429,6 +432,9 @@ func shellOutputTool(cfg *Config) tool {
 			}
 			r := toolResult{Data: data}
 			noteSandbox(cfg, &r, info.Unsandboxed, info.ReadOnly)
+			if !info.Unsandboxed {
+				e.noteClosed(cfg, &r, cfg.Workspace)
+			}
 			return r
 		},
 	}

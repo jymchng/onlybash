@@ -1,0 +1,30 @@
+● The command said: {"content":"query e done","ok":true,"server":"db"}
+
+✻ Brewed for 4s · 240 tokens
+
+❯ db: query=die
+
+● db - query (MCP)(q: "die")
+  ⎿  query die done
+Thought for 2s, used 1 tool
+
+● The command said: {"content":"query die done","ok":true,"server":"db"}
+
+✻ Pondered for 2s · 240 tokens
+
+❯ db: write=die
+
+● db - write (MCP)(q: "die")
+  ⎿  Error: mcp__db__write: server closed its output. The connection was lost during the call, and
+     the call may have been done: look…
+Thought for 0s, used 1 tool · 1 failed
+
+● The command said: {"error":"mcp__db__write: server closed its output. The connection was lost
+  during the call, and the call may have been done: look before you make it again","ok":false}
+
+✻ Noodled for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
