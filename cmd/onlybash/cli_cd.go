@@ -198,16 +198,18 @@ func askToMove(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err
 		return asked.Len() == 0, nil, nil
 	}
 	w = termtext.Terminal(w)
-	lines := bufio.NewReader(in)
+	p := personAt(in, "No, stay in the folder I am in")
 	if due {
-		showFolder(q, w)
-		if !askFolder(q, lines, w, w) {
+		if !p.dialog(w) {
+			showFolder(q, w)
+		}
+		if askFolder(q, p, w, w) != folderYes {
 			return false, nil, nil
 		}
 		if q.Session {
 			done = func() { _ = config.ForgetFolder(dir) }
 		}
 	}
-	askAboutImports(dir, false, lines, w, w)
+	askAboutImports(dir, false, p.Reader, w, w)
 	return true, done, nil
 }

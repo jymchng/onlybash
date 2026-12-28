@@ -129,6 +129,7 @@ func (c *Codex) CompleteStream(ctx context.Context, req Request, h StreamHandler
 }
 
 func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
+	ctx = countSilences(ctx, req)
 	modelName := req.Model
 	if modelName == "" {
 		modelName = c.cfg.Model

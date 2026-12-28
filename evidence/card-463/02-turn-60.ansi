@@ -1,0 +1,60 @@
+$ onlybash -p 'run: git -c user.name=me -c user.email=x comm
+it --allow-empty -qm x' --permission-mode bypassPermissions;
+ onlybash doctor 2>&1 | grep -A4 -i opentel; echo DONE
+The command said: {"duration_ms":87,"exit_code":0,"ok":true,
+"output_truncated":false,"stderr":"","stdout":"","timed_out"
+:false}
+OpenTelemetry export
+- the running daemon sends metrics to http://127.0.0.1:31728
+
+Provider
+- standin (openai API) · model standin-1
+DONE
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -191,8 +191,19 @@ type noticeMsg struct {
 // presence takes the messages that say whether the person is here, and the
 // notices that are due. done means Update has nothing more to do with msg.
 func (m *model) presence(msg tea.Msg) (cmd tea.Cmd, done bool) {
+	switch msg.(type) {
+	case tea.FocusMsg:
+		m.clicked().cameAt = time.Now()
+	case tea.MouseMsg: // it may come before that
+		if m.notify.focus == focusAway {
+			m.clicked().cameAt = time.Now()
+		}
+	}
 	switch msg := msg.(type) {
 	case tea.KeyMsg, tea.MouseMsg:
+		if _, key := msg.(tea.KeyMsg); key && m.sel != nil {
+			m.sel.click.armed = 0
+		}
 		m.notify.here()
 		m.question.wait()
 	case tea.FocusMsg:

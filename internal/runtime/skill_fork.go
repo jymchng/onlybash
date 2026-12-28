@@ -99,7 +99,7 @@ func (e *EngineImpl) skillInFork(ctx context.Context, cfg *Config, ws *Workspace
 		return res
 	}
 	res.Data["status"] = "completed"
-	capped, dropped := truncateOutput(answer, maxDelegationBytes, "answer")
+	capped, dropped := agentReport(answer)
 	res.Data["answer"] = capped
 	if dropped > 0 {
 		res.Data["truncated_bytes"] = dropped

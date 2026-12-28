@@ -174,6 +174,7 @@ func runDaemon() error {
 		SpawnedBy:    daemon.SpawnerFromEnv(),
 		LaunchTarget: exe,
 		Network:      map[string]string{},
+		Telemetry:    srv.Exports(),
 	}
 	for _, s := range netenv.InUse() {
 		lock.Network[s.Name] = s.Shown

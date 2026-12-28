@@ -1,0 +1,30 @@
+[48;5;236m  panic: runtime error: index out of range [49m
+[48;5;236m  main.go:14                               [49m
+[48;5;236m  exit status 2                            [49m
+[48;5;236m                                           [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: : runtime error: index out of range
+  main.go:14
+  exit status 2
+
+[38;5;245m✻ Noodled for 0s · 120 tokens[39m
+[1mSearch prompts[0m[38;5;245m · this conversation[39m
+Search: ▏
+❯ [Pasted text #1 +5 lines][38;5;245m · just now[39m
+  write a release note for the gateway[38;5;245m · just now[39m
+  fix the login button on phones[38;5;245m · just now[39m
+[38;5;245m  1 of 3[39m
+  why does this happen?
+  goroutine 1 [running]:
+  panic: runtime error: index out of range
+  main.go:14
+  exit status 2
+
+[38;5;245m↑/↓ select · enter put in the prompt · ctrl+s this project · esc cancel[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ a draft that stays[7m [0m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

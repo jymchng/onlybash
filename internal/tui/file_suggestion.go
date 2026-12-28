@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/shell"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -52,7 +53,7 @@ func (m *model) suggestFiles() tea.Cmd {
 		input, _ := json.Marshal(map[string]string{"query": query})
 		cmd := shell.Command(ctx, statusShell(), command)
 		cmd.Dir, cmd.Stdin = dir, bytes.NewReader(input)
-		cmd.Env = append(os.Environ(), "ONLYBASH_PROJECT_DIR="+dir, "CLAUDE_PROJECT_DIR="+dir)
+		cmd.Env = append(envvar.WithoutTelemetry(os.Environ()), "ONLYBASH_PROJECT_DIR="+dir, "CLAUDE_PROJECT_DIR="+dir)
 		cmd.WaitDelay = time.Second
 		out, _ := cmd.Output()
 		msg := suggestedFilesMsg{query: query}

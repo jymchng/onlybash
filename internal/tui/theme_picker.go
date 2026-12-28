@@ -92,7 +92,7 @@ func (m *model) renderThemePicker(width int) string {
 		if i == p.sel {
 			r = m.styles.cyan.Render("❯ " + p.rows[i])
 		}
-		line(r)
+		line(m.styles.hit(hitEnter, i, i == p.sel) + r)
 		room--
 	}
 	line(text)

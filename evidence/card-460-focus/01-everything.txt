@@ -1,0 +1,40 @@
+/data/workspace/wt/tmp-460/run/proj
+
+❯ hello there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · 120 tokens
+
+❯ change the list
+
+● I write the list first.
+
+● Bash(printf 'one\ntwo\nthree\n3\n' > list.txt)
+  ⎿  (No output)
+
+● Now the second line.
+
+● Ran 2 shell commands (ctrl+o to expand)
+  ⎿  Bash(sleep 3; cat list.txt)
+Thought for 3s, ran 3 shell commands
+
+● The list has a new second line, and another after it. This sentence is here so that the paragraph
+  is long enough to be wrapped somewhere before the edge of the window.
+
+  ┌──────┬──────────────────────────────────────────────────────┐
+  │ Line │ What it says, in a table that is wider than the text │
+  ├──────┼──────────────────────────────────────────────────────┤
+  │ 2    │ the number instead of the word, which was asked for  │
+  └──────┴──────────────────────────────────────────────────────┘
+
+    cat list.txt | while read -r line; do echo "$line"; done # code goes on
+
+✻ Pondered for 3s · 480 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+

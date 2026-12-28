@@ -1,0 +1,20 @@
+✻ Brewed for 0s · 120 tokens
+
+! echo second
+  ⎿  second
+
+Thought for 0s
+
+● Hello from the stand-in. You said:
+  bash-stdout>second</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Pondered for 0s · 120 tokens
+❯ ./src/deep/       folder
+  ./src/main.go     file
+  ./src/my file.go  file
+────────────────────────────────────────────────────────────
+! ls ./src/
+────────────────────────────────────────────────────────────
+  ! for shell mode
+

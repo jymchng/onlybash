@@ -1,0 +1,30 @@
+"/data/workspace/wt/tmp-458/runC/proj" is a git repository
+you have not trusted yet.
+OnlyBash works with its files and runs git there. A
+repository's own git configuration can start programs.
+Its local settings turn on, unless git tracks the file:
+  /data/workspace/wt/tmp-458/runC/proj/.onlybash/settings.lo
+cal.json: apiKeyHelper = "./key.sh"
+  /data/workspace/wt/tmp-458/runC/proj/.onlybash/settings.lo
+cal.json: env.GIT_SSH_COMMAND = "./ssh.sh"
+
+Yes works here and does not ask again, no starts nothing.
+Do you trust this folder? [y/n]hello there
+
+Not decided, so nothing was started.
+EXIT 1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -26,6 +26,11 @@ type historyEntry struct {
 	Display   string `json:"display"`
 	Project   string `json:"project"`
 	Timestamp int64  `json:"timestamp"`
+	// Session is the conversation it was sent in, "" for one from before
+	// there was any.
+	Session string `json:"session,omitempty"`
+	// Pastes is what the "[Pasted text #N]" tokens of Display stand for.
+	Pastes map[int]string `json:"pastes,omitempty"`
 }
 
 // HistoryPath is the input history file the CLI hands the TUI.
@@ -35,20 +40,16 @@ func HistoryPath() string { return config.HistoryPath() }
 // without consecutive repeats. It reads the file from the end and stops
 // once it has historyLimit of them, so its cost does not grow with the
 // file (PRD-051).
-func loadInputHistory(path, project string) []string {
+func loadInputHistory(path, project string) []historyEntry {
 	entries := readHistoryBackward(path, project, historyLimit+historyLimit/10)
-	var out []string
+	var out []historyEntry
 	for i := len(entries) - 1; i >= 0; i-- {
-		d := entries[i].Display
-		if n := len(out); n > 0 && out[n-1] == d {
+		if n := len(out); n > 0 && expandTokens(out[n-1].Display, out[n-1].Pastes) == expandTokens(entries[i].Display, entries[i].Pastes) {
 			continue
 		}
-		out = append(out, d)
+		out = append(out, entries[i])
 	}
-	if len(out) > historyLimit {
-		out = out[len(out)-historyLimit:]
-	}
-	return out
+	return out[max(0, len(out)-historyLimit):]
 }
 
 // readHistoryBackward returns up to limit entries, newest first, of one
@@ -174,10 +175,11 @@ const (
 )
 
 // compactHistory rewrites the file with the newest historyKeepPerProject
-// entries of each project, at most historyKeepTotal in all.
+// entries of each project, at most historyKeepTotal in all, and the pastes of
+// the newest that fit in half of the size.
 func compactHistory(path string) error {
 	return config.RewriteHistory(path, func(lines [][]byte) [][]byte {
-		perProject := map[string]int{}
+		perProject, size := map[string]int{}, int64(0)
 		keep := [][]byte{}
 		for i := len(lines) - 1; i >= 0 && len(keep) < historyKeepTotal; i-- {
 			var e historyEntry
@@ -188,7 +190,15 @@ func compactHistory(path string) error {
 				continue
 			}
 			perProject[e.Project]++
-			keep = append(keep, lines[i])
+			line := lines[i]
+			if len(e.Pastes) > 0 && size+int64(len(line)) > historyMaxBytes()/2 {
+				e.Pastes = nil // else the file is compacted again and again
+				if b, err := json.Marshal(e); err == nil {
+					line = b
+				}
+			}
+			size += int64(len(line))
+			keep = append(keep, line)
 		}
 		slices.Reverse(keep)
 		return keep
@@ -198,10 +208,14 @@ func compactHistory(path string) error {
 // appendInputHistory saves one entry; errors are ignored (history is a
 // convenience).
 func appendInputHistory(path, project, text string) {
+	appendHistory(path, historyEntry{Display: text, Project: project, Timestamp: time.Now().UnixMilli()})
+}
+
+func appendHistory(path string, e historyEntry) {
 	if path == "" {
 		return
 	}
-	b, err := json.Marshal(historyEntry{Display: text, Project: project, Timestamp: time.Now().UnixMilli()})
+	b, err := json.Marshal(e)
 	if err != nil {
 		return
 	}
@@ -226,21 +240,17 @@ func (m *model) recordInput(text string) {
 	if strings.TrimSpace(text) == "" {
 		return
 	}
-	m.histPos, m.histDraft = -1, ""
+	m.histPos, m.typed.draft = -1, ""
 	if m.configSecret(text) {
 		return // refused, and not kept either
 	}
-	if n := len(m.inputHistory); n > 0 && m.inputHistory[n-1] == text {
-		return
+	here := m.typedHere().entries
+	again := len(here) > 0 && here[len(here)-1].Display == text
+	if n := len(m.inputHistory); n == 0 || m.inputHistory[n-1] != text {
+		m.inputHistory = append(m.inputHistory, text)
 	}
-	m.inputHistory = append(m.inputHistory, text)
-	// The file outlives the pictures: in another session the token would mean
-	// another picture.
-	for _, id := range m.picturesIn(text) {
-		text = strings.ReplaceAll(text, imageToken(id), "")
-	}
-	if strings.TrimSpace(text) != "" {
-		appendInputHistory(m.opts.HistoryFile, m.historyProject(), text)
+	if !again {
+		m.keepTyped(text)
 	}
 }
 
@@ -261,7 +271,7 @@ func (m *model) historyUp() bool {
 	}
 	switch {
 	case m.histPos < 0:
-		m.histDraft = strings.Join(m.inputLines(), "\n") // every line of the draft
+		m.typed.draft = strings.Join(m.inputLines(), "\n") // every line of the draft
 		m.histPos = len(m.inputHistory) - 1
 	case m.histPos > 0:
 		m.histPos--
@@ -283,8 +293,8 @@ func (m *model) historyDown() bool {
 		return true
 	}
 	m.histPos = -1
-	m.showHistory(m.histDraft)
-	m.histDraft = ""
+	m.showHistory(m.typed.draft)
+	m.typed.draft = ""
 	return true
 }
 

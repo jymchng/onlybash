@@ -19,6 +19,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/shell"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -194,7 +195,7 @@ func (m *model) refreshStatusLine() tea.Cmd {
 	session, msg := m.statusInput(cwd), statusLineMsg{run: m.status.run, git: m.status.git, diff: m.status.diff}
 	project, dirs := projectDir(&m.opts), append([]string{}, m.opts.AddDirs...)
 	want, c := statusDiff{session: m.sessionID, turns: m.sessTurns}, m.opts.Client
-	env := append(os.Environ(), fmt.Sprintf("COLUMNS=%d", m.width), fmt.Sprintf("LINES=%d", m.height))
+	env := append(envvar.WithoutTelemetry(os.Environ()), fmt.Sprintf("COLUMNS=%d", m.width), fmt.Sprintf("LINES=%d", m.height))
 	return func() tea.Msg {
 		defer cancel()
 		if msg.git == nil {

@@ -1,0 +1,40 @@
+❯ change the list
+
+● Ran 3 shell commands +5 (ctrl+o for the details)
+
+● The list has a new second line, and another after it. This sentence is here so that the paragraph
+  is long enough to be wrapped somewhere before the edge of the window.
+
+  ┌──────┬──────────────────────────────────────────────────────┐
+  │ Line │ What it says, in a table that is wider than the text │
+  ├──────┼──────────────────────────────────────────────────────┤
+  │ 2    │ the number instead of the word, which was asked for  │
+  └──────┴──────────────────────────────────────────────────────┘
+
+    cat list.txt | while read -r line; do echo "$line"; done # code goes on
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                              Focus view on · /focus to turn it off
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+
