@@ -201,6 +201,8 @@ type runState struct {
 	startFiles []string
 	scopedMu   sync.Mutex // calls that run together load a file once
 	gitRepo    bool
+	// memory is the instruction files the run started with.
+	memory []memory.Loaded
 	// contextTokens is the size of the last request plus its reply: the
 	// context the next turn starts from.
 	contextTokens int
@@ -297,6 +299,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
+		st.memory = instructions
 		limit := memoryPromptLimit(&cfg, exec, e.baseSystemPrompt(&cfg, st, now()))
 		st.instructions = placeInstructions(&cfg, instructions, limit, ws.Workspace)
 		for _, f := range instructions {

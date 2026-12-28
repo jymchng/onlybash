@@ -1518,6 +1518,23 @@ keeps about that much of the newest conversation word for word after the
 summary, at most half of `autoCompactTokens`. A tool result is only kept with
 its call. A request that was too long keeps nothing.
 
+A prompt of yours that has no answer yet stays word for word when the
+conversation before it is summarised for it, unless the prompt itself is what
+takes the room. An earlier summary is read whole by the next one. A summary has
+room for 20,000 tokens; one that is cut off at the output limit is asked for once
+more, shorter, and if that is cut off too it ends with a line that says so.
+
+What a summary must not leave out can stand in an instruction file, as in Claude
+Code: a section `# Compact instructions` of `CLAUDE.md` or `AGENTS.md` goes with
+every request for a summary, up to the next heading of its level.
+
+A request that the provider refuses as too long is summarised and sent once
+more, in the terminal, with `-p`, in a subagent and on a
+[fallback model](#when-the-model-is-not-available-fallbackmodel) that reads less
+than your own. The summary is made by the model that refused, from the
+conversation as text, half of it if that is too long as well. When the
+request is still too long, the turn ends and says the limit.
+
 A summary that would not make the conversation smaller is refused and the
 conversation stays as it is. After a failed automatic compaction the run tries
 again once the context has grown by a tenth of `autoCompactTokens`.
