@@ -51,7 +51,7 @@ func (e *EngineImpl) permitPlanned(ctx context.Context, cfg *Config, tool, detai
 		return e.permitCareful(ctx, cfg, permExec, tool, detail)
 	case decision == ruleAllow && (hookedRule(ctx, ruleNone) == ruleAllow || cfg.allowsNarrowly(tool, detail)):
 		return nil
-	case cfg.Modes.neverAsked(planConversation(cfg)):
+	case cfg.Modes.NeverAsked(planConversation(cfg)):
 		return no(planNoAnswer)
 	case cfg.Judge == nil || e.approvalPolicy(cfg) == core.ApprovalAlways || cfg.NoAuto || cfg.NoAutoInPlan || cfg.NetworkOff && namesNetwork(detail):
 		return e.ask(ctx, cfg, permExec, tool, detail, false, "")
@@ -224,7 +224,8 @@ func goReads(args []shellWord) bool {
 // person turned plan mode on, which the daemon may not have heard of.
 const DontAskPlanKey = "dont_ask_plan"
 
-func (r *Modes) planWithoutQuestions(sessionID string) {
+// PlanWithoutQuestions remembers that for a session in plan mode.
+func (r *Modes) PlanWithoutQuestions(sessionID string) {
 	if r == nil {
 		return
 	}
@@ -239,8 +240,8 @@ func (r *Modes) planWithoutQuestions(sessionID string) {
 	r.noQuestions[sessionID] = true
 }
 
-// neverAsked reports whether the session was in dontAsk mode before plan mode.
-func (r *Modes) neverAsked(sessionID string) bool {
+// NeverAsked reports whether the session was in dontAsk mode before plan mode.
+func (r *Modes) NeverAsked(sessionID string) bool {
 	if r == nil {
 		return false
 	}

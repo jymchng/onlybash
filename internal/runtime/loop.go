@@ -392,7 +392,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
 		if taskFlag(&cfg, DontAskPlanKey) {
-			cfg.Modes.planWithoutQuestions(cfg.Session.ID)
+			cfg.Modes.PlanWithoutQuestions(cfg.Session.ID)
 		}
 	}
 	if cfg.Reply != "" || cfg.SetupOnly {
