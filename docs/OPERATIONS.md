@@ -130,6 +130,8 @@ many there are and when the next is due.
 - A run cut off by a crash or a stop is `interrupted` and is not started again;
   the next slot runs as usual. `onlybash schedule show ID` lists the runs.
 - Times are the daemon machine's local time.
+- They go on when the computer gets another name. With `ONLYBASH_DB_URL` they belong to
+  the name of the machine (`ONLYBASH_MACHINE_ID`), as other machines may share the database.
 - An older OnlyBash binary does not know schedules and drops them from
   `state.json` when it next saves.
 
