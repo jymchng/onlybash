@@ -181,7 +181,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `viewMode`, `verbose`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -304,7 +304,7 @@ onlybash trust --revoke             # forget the answer
   "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
   "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
-  "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // these nine: tui.md#screen-settings
+  "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // these thirteen: tui.md#screen-settings
   "spinnerTipsEnabled": true,
   "showTurnDuration": true,
   "timeFormat": "24-hour",
@@ -313,6 +313,10 @@ onlybash trust --revoke             # forget the answer
   "terminalTitleFromRename": true,
   "emojiCompletionEnabled": true,
   "syntaxHighlightingDisabled": false,
+  "viewMode": "default",               // or verbose, focus: the view a conversation starts in (tui.md#the-focus-view)
+  "verbose": false,
+  "autoScrollEnabled": true,           // false: the view stays while output arrives
+  "maxProseWidth": 100,                // text of answers wraps there, from 40; not set: the window's width
   "promptSuggestionEnabled": false,    // true: a suggested next prompt after an answer, one more request each (tui.md#suggested-next-prompt)
   "awaySummaryEnabled": true,          // a recap when you come back (tui.md#recap)
   "autoContinueAtUsageLimit": true,    // go on when a rate limit ends (tui.md#when-a-rate-limit-stops-the-turn)
@@ -1109,7 +1113,8 @@ the CHANGELOG.md of your build and needs no network.
 
 `~/.onlybash/last-version.json` holds the version whose terminal app ran last
 and the one before. Without it, or when it is damaged, nothing is said and it
-is written again.
+is written again. `~/.onlybash/view.json` holds whether [`/focus`](tui.md#the-focus-view)
+is on.
 
 ### Going back one version
 
@@ -2425,7 +2430,8 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
-| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled` | the same ([Screen settings](tui.md#screen-settings)) |
+| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `viewMode`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled` | the same ([Screen settings](tui.md#screen-settings)) |
+| `verbose` | the same, except that long output is still cut ([Screen settings](tui.md#screen-settings)) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
 | `askUserQuestionTimeout` | the same ([Questions that nobody answers](tui.md#questions-that-nobody-answers)) |

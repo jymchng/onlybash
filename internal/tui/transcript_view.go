@@ -112,7 +112,7 @@ func (m *model) followTranscript(wasRunning bool) tea.Cmd {
 func (m *model) transcriptLines() []string {
 	t := m.transcript
 	full := m.copied() // draws every error whole
-	full.transcript, full.rc = nil, nil
+	full.transcript, full.rc, full.whole = nil, nil, true
 	full.expandTools, full.expandedErrs = true, map[int]bool{}
 	for id := range m.errTexts {
 		full.expandedErrs[id] = true

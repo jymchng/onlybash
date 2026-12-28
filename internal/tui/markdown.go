@@ -977,7 +977,11 @@ func (a *mdLayout) inline(p *mdInline, line, first string, next int, whole, wait
 	if p.open && !p.raw && !a.pens.st.plain {
 		p.s = strings.TrimRight(line, "*_`~") // a mark that is not whole yet
 	}
-	p.fold(a.pens, max(1, a.width-cellsOf(first)), func(row string, mid *mdInline) {
+	width := a.width
+	if prose := int(proseWidth.Load()); prose > 0 && !p.raw && !a.pens.st.plain {
+		width = min(width, prose)
+	}
+	p.fold(a.pens, max(1, width-cellsOf(first)), func(row string, mid *mdInline) {
 		if p.raw && first == a.hang && a.pens.joins {
 			first += string(codeEdge)
 		}

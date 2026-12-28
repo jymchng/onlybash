@@ -115,6 +115,8 @@ func (m *model) configRows() ([]configRow, error) {
 	rows.add("preferredNotifChannel", "Local notifications", shownOr(s.PreferredNotifChannel, "auto"), "", config.NotifChannels, true)
 	rows.onOff("terminalProgressBarEnabled", "Terminal progress bar", s.TerminalProgressBarEnabled, true, true)
 	rows.onOff("showTurnDuration", "Show turn duration", s.ShowTurnDuration, true, true)
+	rows.onOff("autoScrollEnabled", "Auto-scroll", s.AutoScrollEnabled, true, true)
+	rows.onOff("verbose", "Verbose output", s.Verbose, false, true)
 	rows.onOff("respectGitignore", "Respect .gitignore in file picker", s.RespectGitignore, true, true)
 	rows.onOff("copyOnSelect", "Copy on select", s.CopyOnSelect, true, true)
 	rows.onOff("copyFullResponse", "Skip the /copy picker", s.CopyFullResponse, false, true)
@@ -269,6 +271,10 @@ func (m *model) configChanged() tea.Cmd {
 	if s, err := config.LoadSettings(); err == nil {
 		m.opts.Screen = s
 		codeOff.Store(syntaxOff(&m.opts))
+		m.setProseWidth()
+		if s.ViewMode == "" && !m.opts.Verbose && m.opts.ScreenReader == "" {
+			m.expandTools = s.Verbose != nil && *s.Verbose
+		}
 		m.followMotion()
 		m.progressBar = progressTerminal(os.Getenv) && !turnedOff(s.TerminalProgressBarEnabled)
 	}

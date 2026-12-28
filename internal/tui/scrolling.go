@@ -22,6 +22,8 @@ type viewMetrics struct {
 	view    string
 	entries int
 	writing bool
+
+	focus focusView // focus.go
 }
 
 // scrollKey takes the keys that scroll the conversation. The actions

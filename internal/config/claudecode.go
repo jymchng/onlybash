@@ -32,7 +32,7 @@ func init() {
 	allowedProviders 
 	alwaysThinkingEnabled appendPlugins
 	attributionProject attributionProjectPolicy autoConnectIde autoInstallIdeExtension
-	autoScrollEnabled autoUpdatesChannel availableModelsMatch
+	autoUpdatesChannel availableModelsMatch
 	awsAuthRefresh awsCredentialExport bashEditDiffEnabled
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
@@ -48,7 +48,7 @@ func init() {
 	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
 	gatewayInternalNetworks gcpAuthRefresh idleCompaction
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
-	leftArrowOpensAgents managedMcpServers managedSourcesBehavior maxProseWidth minimumVersion
+	leftArrowOpensAgents managedMcpServers managedSourcesBehavior minimumVersion
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior
 	permissionExplainerEnabled plansDirectory pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled prependPlugins
@@ -60,7 +60,7 @@ func init() {
 	strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode tui
-	useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
+	useAutoModeDuringPlan voice voiceEnabled wheelScrollAccelerationEnabled
 	wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}

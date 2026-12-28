@@ -670,7 +670,25 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
 | `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
 | `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs. `ONLYBASH_SYNTAX_HIGHLIGHT=false` in the environment does so in `/diff` only |
+| `viewMode` | the view a conversation starts in: `default`, `verbose` (the tool calls are unfolded) or `focus`, see [The focus view](#the-focus-view). It goes before `verbose` and the last `/focus`; `--verbose` goes before it, once |
+| `verbose` | `true`: tool calls are shown one by one with their output, as if unfolded; long output is still cut, `Ctrl+O` has all of it |
+| `autoScrollEnabled` | `false`: the view stays where it is while output arrives, also after you sent a prompt or scrolled to the end. The last row counts what is below, and `Ctrl+End` goes there. Permission prompts and questions still appear below |
+| `maxProseWidth` | a whole number from 40: the text of answers (paragraphs, headings, lists, quotes) wraps there in a wider window; tables and code use all of it. Other values are ignored |
 | `askUserQuestionTimeout` | `60s`, `5m` or `10m`: how long the model's questions wait, see [Questions that nobody answers](#questions-that-nobody-answers) |
+
+### The focus view
+
+`/focus` leaves only your last prompt, one line for the tool calls since, with the
+lines they added and removed, such as `● Edited 2 files, ran 1 shell command +12 -3`,
+and the answer. Errors, notes and what commands reply stay, too. `/focus` again shows
+everything, and `Ctrl+O` does at any time; nothing is lost. It works while a turn runs,
+and the next conversation starts as you left it, unless `viewMode` is set.
+
+Once a turn is over the lines are counted in the files themselves, so what shell commands
+change counts too. While it runs, and where there are no [file snapshots](configuration.md#file-snapshots),
+they come from what the agent passed to its edit and write tools: a file that is written anew
+then counts whole.
+Screen reader mode has no focus view, as it prints each line once.
 
 ### Titles
 

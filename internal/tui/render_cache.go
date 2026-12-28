@@ -534,6 +534,8 @@ func (m *model) displayLines() []string {
 			return lines
 		}
 		body = m.agentViewSpaced(m.contentWidth())
+	} else if f := m.focusModel(); f != nil {
+		return f.displayLines()
 	} else {
 		if lines, ok := m.conversationLines(); ok {
 			return lines
