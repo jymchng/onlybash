@@ -206,9 +206,14 @@ func (s *Settings) applyEnvLayer() {
 	if v := envvar.Get("ANTHROPIC_BETAS"); v != "" {
 		setHeader("anthropic-beta", v)
 	}
-	if _, v := envvar.First("ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_MODEL"); v != "" {
+	if _, v := envvar.First("ANTHROPIC_MODEL"); v != "" || s.Model == "" && a.Model == "" {
+		if v == "" { // counts when nothing else chose a model
+			if _, v = envvar.First("ANTHROPIC_DEFAULT_MODEL"); slices.Contains([]string{"default", "inherit", "opusplan", "haiku"}, strings.ToLower(v)) {
+				v = ""
+			}
+		}
 		a.Model = v
-		if key, _, ok := s.LookupProvider(firstNonEmpty(s.Provider, "anthropic")); ok && key == "anthropic" {
+		if key, _, ok := s.LookupProvider(firstNonEmpty(s.Provider, "anthropic")); v != "" && ok && key == "anthropic" {
 			s.Model = v
 		}
 	}
