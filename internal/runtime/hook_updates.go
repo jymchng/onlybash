@@ -233,6 +233,7 @@ func (e *EngineImpl) decidedCall(ctx context.Context, cfg *Config, call *model.T
 func (e *EngineImpl) redone(ctx context.Context, cfg *Config, call *model.ToolCall, input json.RawMessage) context.Context {
 	hc, _ := ctx.Value(hookedCallKey{}).(hookedCall)
 	hc.input, hc.decision, hc.asked, hc.redone = input, hooks.Allow, "", true
+	decidedBy(ctx, "hook")
 	call.Arguments = string(input)
 	e.hookDid(cfg, hooks.PermissionRequest, call.ID, "changed the call to: "+commandPreview(call.Name, call.Arguments))
 	return context.WithValue(ctx, hookedCallKey{}, hc)
