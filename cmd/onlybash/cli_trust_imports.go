@@ -33,6 +33,9 @@ func askAboutImports(dir string, again bool, in *person, w, stderr io.Writer) bo
 	if err != nil {
 		return true // reported with the settings
 	}
+	if index, err := config.InstructionIndex(context.Background(), dir, memory.NewIndexer()); err == nil {
+		loaded = append(loaded, runtime.RulesAbove(context.Background(), dir, index)...)
+	}
 	var outside []memory.Loaded
 	for _, f := range loaded {
 		if f.Why == memory.ImportOutside || again && f.Why == memory.ImportDeclined {

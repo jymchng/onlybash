@@ -1,0 +1,20 @@
+user: This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+Summary:
+The person asked for a change of the shop and it was made.
+
+The files changed last, the newest at the end. Only their names are here: read what you need of them again.
+- c.go
+- d.go
+- e.go
+- f.go
+- g.go
+--
+user: go on
+
+<system-reminder>
+Permission mode: bypass permissions. Nothing asks for approval except what an ask rule names (deny rules still apply), so take extra care with actions that are hard to undo.
+
+## Budget
+Remaining: unlimited tokens, unlimited spend, unlimited wall time.
+</system-reminder>

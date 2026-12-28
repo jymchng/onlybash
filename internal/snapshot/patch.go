@@ -72,10 +72,15 @@ func (m *Manager) Patch(ctx context.Context, session, task string) (patch string
 	if p.Key != first.Store || !s.exists() {
 		return "", false, unavailable("the snapshots of this project were removed")
 	}
-	args := []string{"--git-dir=" + s.path, "-c", "core.quotePath=false", "diff-tree", "-r", "-p", "-M", "--no-color", "--no-ext-diff", "--no-textconv",
-		"--src-prefix=a/", "--dst-prefix=b/", first.Before, last.After}
-	if p.Prefix != "" {
-		args = append(args, "--", p.Prefix)
+	return s.patch(ctx, "-M", first.Before, last.After, p.Prefix)
+}
+
+// patch is the git patch between two trees, of path alone unless it is "".
+func (s *store) patch(ctx context.Context, renames, a, b, path string) (patch string, cut bool, err error) {
+	args := []string{"--git-dir=" + s.path, "-c", "core.quotePath=false", "diff-tree", "-r", "-p", renames, "--no-color", "--no-ext-diff", "--no-textconv",
+		"--src-prefix=a/", "--dst-prefix=b/", a, b}
+	if path != "" {
+		args = append(args, "--", path)
 	}
 	c := gitCall{dir: s.path, args: args}
 	s.mu.Lock()
@@ -83,7 +88,7 @@ func (m *Manager) Patch(ctx context.Context, session, task string) (patch string
 		c.env = []string{"GIT_ALTERNATE_OBJECT_DIRECTORIES=" + quoteAlternate(s.alternes)}
 	}
 	s.mu.Unlock()
-	cmd, stderr := m.command(ctx, c)
+	cmd, stderr := s.m.command(ctx, c)
 	var out capped
 	cmd.Stdout = &out
 	if err := cmd.Run(); out.full {

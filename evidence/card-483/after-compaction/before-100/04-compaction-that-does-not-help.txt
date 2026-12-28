@@ -1,0 +1,40 @@
+     5
+     6
+     7
+     8
+     9
+     10
+     11
+     12
+     13
+     … +8987 lines
+
+✻ Compacting conversation…
+
+✻ Conversation compacted · 99.0k → 131 tokens
+
+● Bash(cat big.log)
+  ⎿  1
+     2
+     3
+     4
+     5
+     6
+     7
+     8
+     9
+     10
+     11
+     12
+     13
+     … +8987 lines
+
+✻ Compacting conversation…
+
+✶ Clauding… (24s)
+  ⎿  Tip: Ask for a plan first in guided mode to steer smaller models
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · esc to interrupt · Context left until auto-compact: 0% · ← for agents
+

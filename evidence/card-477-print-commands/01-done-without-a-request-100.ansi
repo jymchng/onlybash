@@ -1,0 +1,30 @@
+$ onlybash -c -p '/model standin-2'; echo end $?
+Model set to standin-2 (standin) for this conversation.
+end 0
+$ onlybash -c -p '/effort high'; echo end $?
+Set effort level to high, saved for standin-2 in new sessions: careful work on harder problems.
+end 0
+$ onlybash -c -p '/rename The parser'; echo end $?
+Session renamed to: The parser.
+end 0
+$ onlybash -c -p '/mcp'; echo end $?
+No MCP servers configured.
+end 0
+$ onlybash -c -p '/config verbose=true timeFormat=24h'; echo end $?
+Set verbose to true in DIR/home/.onlybash/settings.json.
+Set timeFormat to 24h in DIR/home/.onlybash/settings.json.
+end 0
+$ wc -l < ../requests
+0
+$
+
+
+
+
+
+
+
+
+
+
+

@@ -33,7 +33,7 @@ func init() {
 	alwaysThinkingEnabled appendPlugins
 	attributionProject attributionProjectPolicy autoConnectIde autoInstallIdeExtension
 	autoUpdatesChannel availableModelsMatch
-	awsAuthRefresh awsCredentialExport bashEditDiffEnabled
+	awsAuthRefresh awsCredentialExport
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
 	customHeadersHelper defaultShell defaultToAgentsView desktopMcpServersListScope

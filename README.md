@@ -66,7 +66,12 @@ curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 
 The installer downloads the latest [release](https://github.com/jymchng/onlybash/releases)
 for your OS and architecture, verifies it against `checksums.txt`, and puts
-`onlybash` in `~/.local/bin`. Later: `onlybash update`.
+`onlybash` in `~/.local/bin`. Later: `onlybash update`. To remove it:
+
+```sh
+onlybash stop && rm ~/.local/bin/onlybash
+rm -rf ~/.onlybash     # also your settings, keys and conversations
+```
 
 From source (Go 1.26+):
 
@@ -174,8 +179,21 @@ In a monorepo, the skills and instruction files of a folder count from the first
 command that uses a file there.
 
 ```sh
-onlybash mcp add files npx -y @modelcontextprotocol/server-filesystem .
+onlybash mcp add files npx -y @modelcontextprotocol/server-filesystem .   # this server needs Node.js
 onlybash mcp list
+```
+
+A skill is a folder with a `SKILL.md`. The agent uses it when the description
+fits, and `/greet` runs it:
+
+```sh
+mkdir -p .claude/skills/greet
+cat > .claude/skills/greet/SKILL.md <<'EOF'
+---
+description: Greets a new person in the project
+---
+Say hello, and name the three files to read first.
+EOF
 onlybash skills
 ```
 

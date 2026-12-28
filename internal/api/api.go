@@ -110,7 +110,8 @@ type Server struct {
 // DaemonControl is what the per-user daemon tells clients about itself and
 // lets them ask of it (PRD-052).
 type DaemonControl struct {
-	BuildID string
+	// BuildID is "" until it is known.
+	BuildID func() string
 	// Activity counts running tasks and running background shells.
 	Activity func() (tasks, backgroundShells int)
 	// Handover asks the daemon to exit once nothing runs, so the next

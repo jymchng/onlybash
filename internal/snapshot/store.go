@@ -33,6 +33,7 @@ type Limits struct {
 	NewFiles  int           // changed or new files in one snapshot
 	NewBytes  int64         // their total size
 	Time      time.Duration // git time for one snapshot
+	Look      time.Duration // for one snapshot beside a command, which waits for it
 	Prepare   time.Duration // git time for one in the background, after one took longer than Time
 	Turns     int           // records kept per session
 	StoreSize int64         // one project's store
@@ -43,7 +44,7 @@ type Limits struct {
 func DefaultLimits() Limits {
 	return Limits{
 		Files: 100_000, FileBytes: 10 << 20, NewFiles: 10_000, NewBytes: 100 << 20,
-		Time: 5 * time.Second, Prepare: 2 * time.Minute, Turns: 100, StoreSize: 1 << 30, TotalSize: 5 << 30,
+		Time: 5 * time.Second, Look: 2 * time.Second, Prepare: 2 * time.Minute, Turns: 100, StoreSize: 1 << 30, TotalSize: 5 << 30,
 	}
 }
 
@@ -96,6 +97,7 @@ type store struct {
 	bigHead  string             // the HEAD tree known to be over Limits.Files
 	stopGC   context.CancelFunc // set while gc holds sem
 	alternes string             // the object store it borrows from
+	noLooks  time.Time          // until then no command is looked at (changes.go)
 
 	// large are the files over Limits.FileBytes known to differ from the
 	// index, as they were then: git need not read them again to say so.

@@ -25,6 +25,7 @@ type shellPost struct {
 type leftShell struct {
 	session string
 	ran     []shellDoneMsg
+	posted  []shellPost // to a turn that may end without reading them
 }
 
 // shellNotKeptMsg says that n outputs did not get into the conversation left.
@@ -63,9 +64,18 @@ func (a *shellAid) read(id string) bool {
 
 // leave takes out what waits: another conversation comes on the screen.
 func (a *shellAid) leave(session string) {
+	var posted, others []shellPost
+	for _, p := range a.waiting {
+		if p.id != "" {
+			posted = append(posted, p)
+		} else {
+			others = append(others, p)
+		}
+	}
+	a.waiting = others
 	a.holdWaiting()
-	if len(a.held) > 0 {
-		a.left = append(a.left, leftShell{session, a.held})
+	if len(a.held)+len(posted) > 0 {
+		a.left = append(a.left, leftShell{session, a.held, posted})
 	}
 	a.held, a.sending = nil, 0
 }
@@ -143,7 +153,11 @@ func (m *model) keepShellOutput(left []leftShell) tea.Cmd {
 // much of it did not get there.
 func (m *model) putShellOutput(ctx context.Context, left []leftShell) (lost int, why error) {
 	for _, l := range left {
-		for i, d := range l.ran {
+		all := l.posted
+		for _, d := range l.ran {
+			all = append(all[:len(all):len(all)], shellPost{done: d})
+		}
+		for i, p := range all {
 			var err error
 			switch {
 			case m.opts.Client == nil:
@@ -151,10 +165,10 @@ func (m *model) putShellOutput(ctx context.Context, left []leftShell) (lost int,
 			case l.session == "":
 				err = errs.Errorf("nothing was said in it yet")
 			default:
-				err = m.opts.Client.KeepShellOutput(ctx, l.session, shellTurnInput(d))
+				err = m.opts.Client.KeepShellOutput(ctx, l.session, p.id, shellTurnInput(p.done))
 			}
 			if err != nil {
-				lost, why = lost+len(l.ran)-i, err
+				lost, why = lost+len(all)-i, err
 				break
 			}
 		}
@@ -163,18 +177,9 @@ func (m *model) putShellOutput(ctx context.Context, left []leftShell) (lost int,
 }
 
 // keepShellOnExit does it when the client exits. What the running turn was
-// given stays there. Without a session there is no conversation to come back to.
+// given stays there, also when it is stopped before it reads it. Without a session there is no conversation to come back to.
 func keepShellOnExit(ctx context.Context, m *model, hungUp bool) {
 	a := m.shellAid
-	if m.running {
-		unsent := a.waiting[:0]
-		for _, p := range a.waiting {
-			if p.id == "" {
-				unsent = append(unsent, p)
-			}
-		}
-		a.waiting = unsent
-	}
 	a.leave(m.sessionID)
 	left := a.left
 	a.left = nil

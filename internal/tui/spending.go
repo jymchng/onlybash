@@ -152,6 +152,8 @@ func SpendingLines(r *core.SpendingReport, width int) []string {
 			return "(unknown)"
 		case title == "By project":
 			return spendingName(homeShort(g.Name))
+		case g.Provider != "":
+			return spendingName(g.Name + " · " + g.Provider)
 		}
 		return spendingName(g.Name)
 	}
@@ -177,6 +179,8 @@ func SpendingLines(r *core.SpendingReport, width int) []string {
 		n := fit(title, g)
 		if w := lipgloss.Width(n); title == "By project" && w > room {
 			return ansi.TruncateLeft(n, w-room+1, "…") // the end of a path tells it apart
+		} else if of := " · " + spendingName(g.Provider); title == "By model" && g.Provider != "" && w > room && lipgloss.Width(of) <= room/2 {
+			return ansi.Truncate(spendingName(g.Name), room-lipgloss.Width(of), "…") + of // so does the provider
 		}
 		return ansi.Truncate(n, room, "…")
 	}

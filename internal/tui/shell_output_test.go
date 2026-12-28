@@ -250,6 +250,25 @@ func TestWaitingShellOutputStaysWithItsConversation(t *testing.T) {
 		keepShellOnExit(t.Context(), &r.m, false)
 		kept(t, r)
 	})
+	// Card #483: the turn may be stopped, by itself or by another client, before
+	// it reads what it was given.
+	t.Run("exit during a turn", func(t *testing.T) {
+		t.Parallel()
+		r := newShellRun(t)
+		r.ends("make one", "out one")
+		before := r.sent("out one")
+		if len(before) != 1 {
+			t.Fatalf("posted: %q", before)
+		}
+		keepShellOnExit(t.Context(), &r.m, false)
+		got := r.sent("out one")
+		if len(got) != 2 || !strings.HasPrefix(got[1], "POST /v1/sessions/ses_1/shell-output?id=msg_") {
+			t.Fatalf("%.300q", got)
+		}
+		if id := strings.TrimPrefix(strings.Fields(got[1])[1], "/v1/sessions/ses_1/shell-output?id="); !strings.Contains(before[0], id) {
+			t.Fatalf("%s is not the id of %s", id, before[0])
+		}
+	})
 	t.Run("not kept", func(t *testing.T) {
 		t.Parallel()
 		r := waiting(t)

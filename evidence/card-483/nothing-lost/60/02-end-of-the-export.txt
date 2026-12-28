@@ -1,0 +1,30 @@
+      10
+      11
+      12
+      13
+      14
+      15
+      16
+      17
+      18
+      19
+      20
+      21
+      22
+      23
+      24
+      25
+      26
+      27
+      28
+      29
+      30
+      31
+      32
+      33
+      34
+    [… 89.7 KB more: the rest of stdout, stdout_bytes_omitted and timed_out; export with --all for all of it]
+    [Not in the conversation: 196.6 KB of stdout, from the middle. The whole output was written to /tmp/demo/home/.onlybash/sessions/ses_my7em2xi958cc01f6fef9295/tool-output/sh_70018_1.log.]
+
+● Done.
+

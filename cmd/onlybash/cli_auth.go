@@ -106,7 +106,7 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 	var names []string
 	for {
 		if err := fs.Parse(args); err != nil {
-			return exitUsage
+			return flagExit(err)
 		}
 		if args = fs.Args(); len(args) == 0 {
 			break

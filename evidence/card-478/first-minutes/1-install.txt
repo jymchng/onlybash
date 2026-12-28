@@ -1,0 +1,14 @@
+~ # which git python3 cc bash curl node
+~ # wget -qO- https://onlybash.uvwx.ai/install.sh | sh
+Downloading onlybash v0.8.200 (linux/amd64)…
+✓ Installed onlybash 0.8.200 (commit 805c2ad4769e4ed5ba8e67bc1ce8a843c0643be9, built 2026-12-28T14:26:01Z) to
+/root/.local/bin/onlybash
+
+Your shell does not look in /root/.local/bin yet. Run:
+  export PATH="/root/.local/bin:$PATH"
+
+Get started:
+  onlybash auth login codex        # use your ChatGPT subscription, or
+  onlybash auth login anthropic    # an API key; other providers: onlybash config providers
+  onlybash                           # start the TUI
+~ #
