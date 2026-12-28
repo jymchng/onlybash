@@ -188,6 +188,14 @@ func TestEventsWaitForTheCollector(t *testing.T) {
 		r.ModeChanged("manual", "plan")
 	}
 	eventually(t, "nobody tried", func() bool { mu.Lock(); defer mu.Unlock(); return tries > 1 })
+	// A batch that is on its way does not count against the limit. The collector
+	// comes back only after the last try has failed and the limit has been
+	// applied to all of them, or fewer than 100 are left out.
+	eventually(t, "the oldest were not left out", func() bool {
+		x.mu.Lock()
+		defer x.mu.Unlock()
+		return x.dropped == 100
+	})
 	mu.Lock()
 	away = false
 	mu.Unlock()
