@@ -1,0 +1,30 @@
+
+  [1m[33mLoad files from outside this folder?[0m
+
+  [1m/data/workspace/wt/tmp-467/run/proj[0m
+
+  Instruction files of this project import files from
+  outside the folder. Yes sends them to the model with
+  every task here, with what they import and whatever such
+  files the project names later. No leaves them out. You
+  are asked once.
+
+  [2m│[0m /data/workspace/wt/tmp-467/run/notes/mine.md
+  [2m│[0m   from @/data/workspace/wt/tmp-467/run/notes/mine.md i
+  [2m│[0m   n /data/workspace/wt/tmp-467/run/proj/CLAUDE.md
+  [2m│[0m /data/workspace/wt/tmp-467/run/notes/style.md
+  [2m│[0m   from @/data/workspace/wt/tmp-467/run/notes/style.md
+  [2m│[0m   in /data/workspace/wt/tmp-467/run/proj/CLAUDE.md
+
+  [36m❯ No, leave them out[39m
+    Yes, load them
+
+[33m  Text is no answer: ↑/↓ to choose, then enter · esc to[39m
+[33m  decide later[39m
+
+
+
+
+
+
+

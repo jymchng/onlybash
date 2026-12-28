@@ -107,9 +107,10 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_DISABLE_WORKFLOWS` | `CLAUDE_CODE_DISABLE_WORKFLOWS` | no workflow scripts (settings disableWorkflows) |
 | `ONLYBASH_WORKFLOW_MAX_CONCURRENT_AGENTS` | `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` | how many agents of a workflow work at once, 1 to 256 (default 16, fewer on a small machine) |
 | `ONLYBASH_WEBFETCH_CACHE_TTL_MS` | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | how long a fetched page is reused, in ms (default 900000) |
-| `MCP_TIMEOUT` | same name | MCP server startup timeout in ms (default 30000) |
+| `MCP_TIMEOUT` | same name | MCP server startup timeout in ms (default 30000); above 60000 also the limit of requests that are no calls |
 | `MCP_CONNECT_TIMEOUT_MS` | same name | how long a prompt in the terminal waits for MCP servers that are still starting, in ms (default 5000) |
-| `MCP_TOOL_TIMEOUT` | same name | MCP tool call timeout in ms |
+| `MCP_TOOL_TIMEOUT` | same name | MCP tool call timeout in ms; `timeout` in a server's entry goes before it |
+| `ONLYBASH_MCP_TOOL_IDLE_TIMEOUT` | `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` | a call to an MCP server ends after this time without an answer or progress, in ms (default 300000, for a server on this machine 1800000; 0: never) |
 | `ENABLE_TOOL_SEARCH` | same name | when only the names of MCP tools are sent until one is used: `true` (default) always, `false` never, `auto` or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `MCP_PROTOCOL_NEGOTIATION` | same name | legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer |
 | `MCP_SDK_GENERATION` | same name | v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay) |
@@ -426,7 +427,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_MCP_ALLOWLIST_ENV` | — MCP connection details of Claude Code's client |
 | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | ✅ `ONLYBASH_MCP_AUTO_BACKGROUND_MS`: a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
 | `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` | — MCP connection details of Claude Code's client |
-| `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` | — MCP connection details of Claude Code's client |
+| `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` | ✅ `ONLYBASH_MCP_TOOL_IDLE_TIMEOUT`: a call to an MCP server ends after this time without an answer or progress, in ms (default 300000, for a server on this machine 1800000; 0: never) |
 | `CLAUDE_CODE_MESSAGING_SOCKET` | — set by Claude Code for its own commands |
 | `CLAUDE_CODE_MESSAGING_TOKEN` | — set by Claude Code for its own commands |
 | `CLAUDE_CODE_NATIVE_CURSOR` | — terminal behaviour of Claude Code's own UI |
@@ -594,8 +595,8 @@ OnlyBash does with it.
 | `MCP_REMOTE_SERVER_CONNECTION_BATCH_SIZE` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_SDK_GENERATION` | ✅ read as is: v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay) |
 | `MCP_SERVER_CONNECTION_BATCH_SIZE` | — MCP connection batching, caching and OAuth of Claude Code's client |
-| `MCP_TIMEOUT` | ✅ read as is: MCP server startup timeout in ms (default 30000) |
-| `MCP_TOOL_TIMEOUT` | ✅ read as is: MCP tool call timeout in ms |
+| `MCP_TIMEOUT` | ✅ read as is: MCP server startup timeout in ms (default 30000); above 60000 also the limit of requests that are no calls |
+| `MCP_TOOL_TIMEOUT` | ✅ read as is: MCP tool call timeout in ms; `timeout` in a server's entry goes before it |
 | `NO_PROXY` | ✅ read as is: hosts that are reached without the proxy, separated by commas or spaces; * for all |
 | `NODE_EXTRA_CA_CERTS` | ✅ read as is: PEM file with certificate authorities to trust besides the system's |
 | `OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |

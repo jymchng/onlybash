@@ -10,12 +10,12 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | Command | What it does | Guide |
 |---|---|---|
 | `onlybash [options] [prompt]` | Open the terminal UI; a prompt starts the conversation | [tui.md](tui.md) |
-| `onlybash -p [prompt]` | Print the response and exit; piped stdin is added to the prompt (if nothing arrives in 3 s, a warning is printed and the prompt runs without it, as in Claude Code) | [README](../README.md#quick-start) |
+| `onlybash -p [prompt]` | Print the response and exit; piped stdin is added to the prompt (at most 10 MB; if nothing arrives in 3 s, a warning is printed and the prompt runs without it, as in Claude Code) | [README](../README.md#quick-start) |
 | `onlybash --bg [-n name] [prompt]` | Start a session in the background | [tui.md](tui.md) |
 | `onlybash --goal-max "<intent>" [-p\|--bg]` | Start a goal-max run: in the TUI, to the end without it (`-p`), or in the background (`--bg`) | [tui.md](tui.md#goal-max-goal-max) |
 | `onlybash goal-max list\|show\|goals\|pause\|resume\|cancel\|add\|skip\|postpone\|delete\|first\|check\|logs` | Goal-max runs without the TUI (`goal-flow` too); below | [tui.md](tui.md#goal-max-goal-max) |
 | `onlybash --continue` / `-c` | Continue the latest conversation in this folder | [tui.md](tui.md) |
-| `onlybash --resume [session]` / `-r` | Pick a conversation, or resume one by id or title | [tui.md](tui.md) |
+| `onlybash --resume [session]` / `-r` | Pick a conversation, or resume one by id or title, also one of another worktree of the repository | [tui.md](tui.md) |
 | `onlybash attach ID\|NAME` | Open a session by id or part of its name, from any folder; Ctrl+Z detaches | [tui.md](tui.md) |
 | `onlybash agents [--json]` | The agents hub, or the session list as JSON | [tui.md](tui.md) |
 | `onlybash chat` | The terminal client with explicit flags (below) | [tui.md](tui.md) |
@@ -218,6 +218,7 @@ last of them. The names are those of Claude Code's Agent SDK. Each line has a
 | --- | --- |
 | `system`/`init`, the first one | `cwd`, `model`, `permissionMode`; `tools` (names); `mcp_servers` (`name`, `status`: `connected`, `failed`, `needs-auth`, `pending` while it waits for your approval, `disabled`, also when the settings block it); `mcp_server_errors` (`--mcp-config` entries that name no server: `name`, `type`, `message`); `slash_commands` (skills and commands a prompt can start with); `skills`; `agents`; `output_style`; `onlybash_version`; `plugins` (`name`, `path`); `plugin_errors` (`plugin`, `type`, `message`, and `path` for a `--plugin-dir`). The two error lists are absent when there is nothing to say |
 | `system`/`api_retry` | A model request waits to be sent again: `attempt`, `max_retries`, `retry_delay_ms`, `error_status` (`null` without an answer), `error` (`rate_limit`, `overloaded`, `server_error`, `authentication_failed`, `unknown`); `no_response` (`waited_ms`, `retry_wait_ms`) when the provider did not begin to answer in time |
+| `system`/`compact_boundary` | The conversation was summarised: `compact_metadata` with `trigger` (`manual`, or `auto`, also for a request that was too long), `pre_tokens` and `post_tokens` |
 | `system`/`permission_denied` | A call was refused: `tool_name`, `tool_use_id`, `message` (what the model was told). Not for a refusal by a `PreToolUse` hook, and never with `--permission-prompt-tool` |
 | `system`/`hook_started`, `system`/`hook_response` | A hook began or ended: `hook_id`, `hook_name` (`Setup:init`, `PreToolUse:Bash`), `hook_event`; the second also `stdout`, `stderr`, `output` (both), `exit_code` and `outcome` (`success`, `error`, `cancelled`) |
 | `result`, the last one | `subtype`, `is_error`, `result`, `num_turns`, `duration_ms`, `duration_api_ms`, `stop_reason` (why the model's last reply ended), `terminal_reason` (why the run ended), `usage`, `modelUsage`, `total_cost_usd`, `permission_denials` (`tool_name`, `tool_use_id`, `tool_input`; every refused call, by a hook too); after a success also `ttft_ms` (how long the first reply took) and [`earlier_results`](#answers-before-the-last-one); after a failure `errors`, a list with the text that is in `result` too |
@@ -281,13 +282,14 @@ that is none of these is not sent to the model:
 `Unknown command: /hepl. Did you mean /help?` (`↑` brings the line
 back). A path such as `/var/log/syslog` at the start is ordinary text. With `-p`,
 stream-json input and background sessions the text goes to the model with a
-note that nothing was run for it.
+note that nothing was run for it. Of the built-in commands, `/compact` works
+there: `onlybash -c -p "/compact keep the names"`.
 
 | Command | What it does |
 |---|---|
 | `/help` | Shortcuts, commands and custom commands in tabs |
 | `/model` | Choose a provider and model: Enter saves the default for new sessions and applies it here; Tab/ctrl+s applies to this session only; ←/→ choose the effort |
-| `/compact [instructions]` | Summarise the conversation to free context |
+| `/compact [instructions]` | Summarise the conversation to free context; also with `-p` and in background sessions |
 | `/autocompact [on\|off\|<tokens>]` | Automatic compaction; with no argument a slider |
 | `/goal [condition\|clear]` | Keep working until a condition holds; with no argument the goal sheet |
 | `/goal-max <request>` | Clarify the request, plan goals, then implement and verify each |

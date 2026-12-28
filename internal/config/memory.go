@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -23,7 +24,7 @@ func ProjectMemory(projectDir string, flag ...*Settings) ([]memory.File, *memory
 	}
 	project, dirs := memory.Project(projectDir)
 	files, skip := managedInstructions(), excludes(projectDir, flag)
-	for _, f := range memory.Files(home, userHome, dirs) {
+	for _, f := range memory.Files(home, userHome, foldersAbove(project), dirs) {
 		if !excluded(skip, f.Path()) {
 			files = append(files, f)
 		}
@@ -67,10 +68,24 @@ func ProjectMemory(projectDir string, flag ...*Settings) ([]memory.File, *memory
 	return files, notes, nil
 }
 
+// foldersAbove are the folders above a project whose instructions count,
+// outermost first. Those of the main checkout do not for a worktree in it,
+// which has its own copy of the same files.
+func foldersAbove(project string) []string {
+	if project == "" {
+		return nil
+	}
+	above, main := memory.Above(project), NotesProject(project)
+	if main == project {
+		return above
+	}
+	return slices.DeleteFunc(above, func(dir string) bool { return memory.Within(main, dir) })
+}
+
 // NotesProject is the folder whose notes a checkout uses: its main checkout,
 // or the bare repository of a worktree.
 func NotesProject(checkout string) string {
-	data, err := os.ReadFile(filepath.Join(checkout, ".git"))
+	data, err := disk.ReadRegular(filepath.Join(checkout, ".git"), maxGitPointer)
 	if err != nil {
 		return checkout
 	}

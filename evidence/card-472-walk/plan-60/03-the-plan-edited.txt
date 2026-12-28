@@ -1,0 +1,36 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/ob-round/w472-plan-60/h…
+
+❯ plan it
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+  Plan
+
+  Here is OnlyBash's plan:
+
+  # My plan
+
+  1. Only read odd.txt
+
+  Would you like to proceed?
+
+  ❯ 1. Yes, and auto-accept edits
+       Leave plan mode; file edits run without asking
+    2. Yes, and manually approve edits
+       Leave plan mode; each edit asks first
+    3. No, keep planning
+       Stay in plan mode
+    4. Type something else
+
+  ↑/↓ to navigate · enter to submit · edited by you, ctrl+g
+  to edit again · esc to cancel
+

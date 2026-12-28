@@ -37,18 +37,22 @@ func importRows(data map[string]any) []importRow {
 func InstructionsCut(data map[string]any) string {
 	files, _ := data["files"].([]any)
 	var lines []string
+	advice := "/memory lists them all."
 	for _, f := range files {
 		row, _ := f.(map[string]any)
 		path, _ := row["path"].(string)
 		why, _ := row["not_loaded"].(string)
 		size, _ := row["bytes"].(float64)
 		loaded, _ := row["loaded_bytes"].(float64)
+		if why == "" || why == runtime.NoRoom {
+			advice = instructionsAdvice
+		}
 		lines = append(lines, termtext.Printable(path+": "+memory.CutText(int64(size), int64(loaded), why)))
 	}
 	if len(lines) == 0 {
 		return ""
 	}
-	return "The model does not get all instructions:\n" + strings.Join(lines, "\n") + "\n" + instructionsAdvice
+	return "The model does not get all instructions:\n" + strings.Join(lines, "\n") + "\n" + advice
 }
 
 const instructionsAdvice = "Shorten long files, or move what concerns only some files into a rule with paths. /memory lists them all."

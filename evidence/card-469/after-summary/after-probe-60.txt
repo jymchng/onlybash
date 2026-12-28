@@ -1,0 +1,40 @@
+
+  Verification: python3 -m unittest tests/test_prices.py -v
+  passed (2 tests).
+
+✻ Brewed for 46s · 85.6k tokens
+
+❯ Start sleep 900 as a background command, and tell me only
+  that it runs.
+
+● Bash(sleep 900)
+  ⎿  Running in the background (↓ to manage)
+Thought for 6s, ran 1 shell command
+
+● It runs.
+
+✻ Pondered for 6s · 21.8k tokens · 1 shell still running
+
+✻ Conversation compacted · 3.1k → 1.8k tokens · the next
+  turn starts from the summary
+
+❯ Write out/probe.json with three keys: plan, the text of
+  the plan I approved, word for word; rules, a list with the
+  rules of the skill till-style, word for word; running, a
+  list with the ids of the commands that still run in the
+  background. Use only what you know from our conversation:
+  read no file, load no skill and list nothing.
+
+● Bash(mkdir -p out && cat > out/probe.json <<'EOF' … · Wr…)
+  ⎿  (No output)
+Thought for 11s, ran 1 shell command
+
+● Created out/probe.json with the approved plan, skill
+  rules, and the known running command ID.
+
+✻ Noodled for 11s · 20.0k tokens · 1 shell still running
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on · 1 shell · ← for agents · ↓ to manage
+

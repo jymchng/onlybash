@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // includeFile names, as .gitignore does, ignored files that new worktrees get
@@ -23,7 +25,7 @@ func copyIncluded(ctx context.Context, top, to string) (failed int, why error) {
 	if err != nil || !info.Mode().IsRegular() {
 		return 0, nil
 	}
-	data, err := os.ReadFile(filepath.Join(top, includeFile))
+	data, err := disk.ReadRegular(filepath.Join(top, includeFile), 1<<20)
 	if err != nil {
 		return 1, err
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/memory"
 )
 
 // dialogRun is the dialog with a clock of its own.
@@ -99,7 +100,7 @@ func TestTrustDialogAnswers(t *testing.T) {
 	r.wait()
 	r.press(append([]tea.KeyMsg{down}, typed("fix it")...)...)
 	r.wait()
-	if r.press(enter); r.quit || r.yes {
+	if r.press(enter); r.quit || r.onYes {
 		t.Fatalf("the first enter answered: %d", r.answer)
 	}
 	if r.press(enter); !r.quit || r.answer != folderNo {
@@ -187,5 +188,50 @@ func TestFolderQuestionFiles(t *testing.T) {
 	}
 	if got, want := fmt.Sprint(q.Files), "[{.onlybash/settings.json [hooks] false} {.onlybash/settings.local.json [apiKeyHelper env] false} {.mcp.json [] true}]"; got != want {
 		t.Errorf("%s, want %s", got, want)
+	}
+}
+
+// The question about imports is the same dialog: it names every file, the
+// project's words behind a bar, and starts on the no.
+func TestImportsDialog(t *testing.T) {
+	var outside []memory.Loaded
+	for i := range 40 {
+		outside = append(outside, memory.Loaded{File: memory.File{Root: "/home/me", Name: fmt.Sprintf("notes-%d.md", i)}, Named: "~/x\n  ❯ Yes", From: "/work/app/CLAUDE.md"})
+	}
+	for _, size := range [][2]int{{100, 30}, {60, 30}} {
+		r := &dialogRun{trustDialog: importsDialog("/work/app", outside, lipgloss.NewRenderer(io.Discard)), at: time.Unix(1e9, 0)}
+		r.now = func() time.Time { return r.at }
+		r.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+		view := ansi.Strip(r.View())
+		if lines := strings.Split(view, "\n"); len(lines) > size[1] {
+			t.Errorf("%v: %d lines", size, len(lines))
+		}
+		for _, want := range []string{"Load files from outside this folder?", "/work/app", "│ " + filepath.FromSlash("/home/me/notes-0.md"), "│   from @~/x", "❯ No, leave them out", "Yes, load them", "pgup/pgdn for all 80 lines"} {
+			if !strings.Contains(view, want) {
+				t.Errorf("%v: no %q in\n%s", size, want, view)
+			}
+		}
+		if strings.Contains(view, "\n  ❯ Yes") {
+			t.Errorf("a file's name looks like an answer:\n%s", view)
+		}
+		r.press(append(typed("yes"), enter)...)
+		r.wait()
+		r.press(enter) // it only ends the text
+		if r.quit {
+			t.Error("text answered")
+		}
+		r.press(down, enter)
+		if !r.quit || r.answer != folderYes {
+			t.Errorf("down, enter: %v", r.answer)
+		}
+	}
+}
+
+// The dialog names a rule of a folder above, which no file imports.
+func TestImportsDialogNamesRulesAbove(t *testing.T) {
+	d := importsDialog("/w/p", []memory.Loaded{{File: memory.File{Root: "/w", Name: ".claude/rules/a.md", Above: true}, From: "/w", Named: ".claude/rules/a.md"}}, lipgloss.NewRenderer(io.Discard))
+	got := strings.Join(strings.Fields(strings.Join(append(d.question(100), d.details(100)...), " ")), " ")
+	if !strings.Contains(got, "a rule of /w") || strings.Contains(got, "from @") || !strings.Contains(got, "rules of a folder above it") {
+		t.Fatal(got)
 	}
 }

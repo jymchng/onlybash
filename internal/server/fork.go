@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
@@ -25,11 +26,18 @@ const forkName = "fork"
 // subagent runs.
 const forkedSkillKey = "skill"
 
+// forkedAllowsKey is task metadata: the rules of that skill's allowed-tools,
+// one a line.
+const forkedAllowsKey = "skill_allows"
+
 // forkedSkill puts a skill's own fields on the subagent that runs it.
 func (d *delegator) forkedSkill(meta map[string]string, sk *skills.Skill) {
 	meta[forkedSkillKey] = sk.Name
 	if sk.Effort != "" && d.parent.Metadata[runtime.EffortFixedKey] != "true" {
 		meta["effort"] = sk.Effort
+	}
+	if len(sk.AllowedTools) > 0 {
+		meta[forkedAllowsKey] = strings.Join(sk.AllowedTools, "\n")
 	}
 	for _, r := range sk.DisallowedTools {
 		if have := meta["disallowed_tools"]; have != "" {

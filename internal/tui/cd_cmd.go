@@ -41,6 +41,8 @@ type MovedError struct {
 	Done         func() // ends a trust that is for one session
 	Problem      string // why it did not start in Dir: this is the way back
 	Resumed      bool   // by /resume or --resume: SessionID is another conversation than the one before
+	Named        bool   // the person named it, and did not pick it from the list
+	Prompt       string // to send there
 
 	from *model
 }

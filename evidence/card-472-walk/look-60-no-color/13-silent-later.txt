@@ -1,0 +1,36 @@
+  wrapped in most windows, as prose is.
+
+  Line 58 of a long answer that has enough words in it to be
+  wrapped in most windows, as prose is.
+
+  Line 59 of a long answer that has enough words in it to be
+  wrapped in most windows, as prose is.
+
+✻ Noodled for 0s · 120 tokens
+
+❯ /resume
+  ⎿  No other conversations in this project.
+
+❯ ask me
+
+● Answered OnlyBash's questions:
+  ⎿  · Which colour? → Blue
+
+Thought for 2s
+
+● Done. It said: {"answers":{"Which
+  colour?":"Blue"},"content":"User has answered your
+  questions: "Which colour?"="Blue". You can now
+
+✻ Brewed for 2s · 240 tokens
+
+❯ silent please
+
+· Simmering… (21s)
+  ⎿  Waiting for the provider · will retry in 4m 39s
+     the model may still be loading
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents
+

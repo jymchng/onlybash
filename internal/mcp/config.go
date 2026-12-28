@@ -110,6 +110,9 @@ type ServerConfig struct {
 	Auth string `json:"auth,omitempty"`
 	// OAuth configures the sign-in when Auth is "oauth" (all optional).
 	OAuth *OAuthConfig `json:"oauth,omitempty"`
+	// Timeout is the limit for a call in milliseconds. What is no number of at
+	// least 1000 is ignored (TimeoutNote), so any value can be read.
+	Timeout any `json:"timeout,omitempty"`
 	// Disabled keeps an entry without starting it.
 	Disabled bool `json:"disabled,omitempty"`
 	// ToolLoading is eager (every tool's schema is sent with each request) or
@@ -212,12 +215,14 @@ type File struct {
 	MCPServers map[string]ServerConfig `json:"mcpServers"`
 }
 
+const maxProjectFile = 4 << 20
+
 // ReadProjectFile reads <dir>/.mcp.json; a missing file is no servers.
 func ReadProjectFile(dir string) (map[string]ServerConfig, error) {
 	if dir == "" {
 		return nil, nil
 	}
-	data, err := os.ReadFile(filepath.Join(dir, ProjectFile))
+	data, err := disk.ReadRegular(filepath.Join(dir, ProjectFile), maxProjectFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -236,7 +241,7 @@ func ReadProjectFile(dir string) (map[string]ServerConfig, error) {
 func WriteProjectFile(dir, name string, cfg *ServerConfig) error {
 	path := filepath.Join(dir, ProjectFile)
 	doc := map[string]any{}
-	if data, err := os.ReadFile(path); err == nil {
+	if data, err := disk.ReadRegular(path, maxProjectFile); err == nil {
 		if err := json.Unmarshal(data, &doc); err != nil {
 			return errs.Errorf("%s: %w", path, err)
 		}

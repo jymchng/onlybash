@@ -1,0 +1,2 @@
+The command said: {"error":"mcp__slow__hang: the MCP server \"slow\" sent nothing for 3s, neither an answer nor progress, so the call was ended (ONLYBASH_MCP_TOOL_IDLE_TIMEOUT, in ms)","ok":false}
+real	0m4.203s

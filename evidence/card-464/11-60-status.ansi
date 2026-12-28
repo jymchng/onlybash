@@ -1,0 +1,32 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-464/w-g/r…
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m  [1;7m Status [0m  Config   Usage   Stats
+
+  [1mVersion:[0m          v0.1.0-dev
+  [1mSession ID:[0m       (starts with the first message)
+  [1mSession kind:[0m     interactive
+  [1mcwd:[0m              /data/workspace/wt/tmp-464/w-g/repo
+  [1mServer:[0m           http://127.0.0.1:43389
+  [1mControl socket:[0m   (opens with the session)
+  [1mLogin:[0m            not signed in (optional) · /login
+  [1mAgent:[0m            agt_my76hmx673cd9e3cb73580ac
+  [1mModel:[0m            standin-1
+  [1mEffort:[0m           auto (the provider's default)
+  [1mMode:[0m             autonomous
+  [1mOutput style:[0m     default
+  [1mMCP servers:[0m      none · /mcp
+  [1mSkills:[0m           0 · /skills
+  [1mSetting sources:[0m  User settings
+  [1mRetries:[0m          9 of a refused request, 4 of a broken
+                    answer · at most 5m 0s of waiting
+  [1mFallback models:[0m  none · setting fallbackModel
+  [1mBudget:[0m           none · setting defaultSessionBudgetUsd
+
+  [38;5;245m←/→ to switch · esc to close[39m
+

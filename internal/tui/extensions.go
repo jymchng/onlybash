@@ -419,6 +419,9 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 		switch s.State {
 		case mcp.StateConnected:
 			label := plural(len(s.Tools), "tool", "tools")
+			if n := len(s.ToolProblems); n > 0 {
+				label += " · " + plural(n, "tool problem", "tool problems")
+			}
 			if s.OAuth {
 				label += " · oauth"
 			}

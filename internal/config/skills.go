@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"sort"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -50,7 +50,7 @@ func SkillOverrides(projectDir string, flag ...*Settings) (map[string]string, er
 // claudeSkillOverrides reads skillOverrides from a Claude Code settings file,
 // ignoring every other key (and any error: it is not our file).
 func claudeSkillOverrides(path string) map[string]string {
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadRegular(path, maxSettingsFile)
 	if err != nil {
 		return nil
 	}

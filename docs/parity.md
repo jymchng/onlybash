@@ -56,7 +56,7 @@ Cards and names such as P19 are explained under
 | `/clear`, `/reset`, `/new` | same | with a name for the one before ([Starting a new conversation](tui.md#starting-a-new-conversation)) |
 | `/code-review`, `/review` | partly | levels, which also change the instructions (`internal/runtime/review_depth_test.go`), `--fix`, `--comment`, `--max-findings`, pull requests, branches, commits and paths; `--include-nits`, `--include-pre-existing`, `--stack`, [`REVIEW.md`](skills-and-mcp.md#reviewmd) without its `@` lines; no `ultra` or GitLab; it runs in the conversation, and the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/color` | same | `slash.go` |
-| `/compact` | same | with instructions |
+| `/compact` | same | with instructions, also with `-p` (`internal/runtime/compact_typed_test.go`) |
 | `/config`, `/settings` | partly | rows to switch and search (`internal/tui/config_panel.go`), and `key=value` for every setting, in the user's file; not with `-p` |
 | `/context` | same | `internal/tui/context_advice_test.go` |
 | `/copy` | same | the Nth reply, one code block or quote, `w` for a file, `copyFullResponse` (`internal/tui/copy_picker.go`) |
@@ -96,7 +96,7 @@ Cards and names such as P19 are explained under
 | `/reload-skills` | same | |
 | `/rename` | same | without a name it is made from the first prompt, not by a model |
 | `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
-| `/resume`, `/continue` | partly | the picker with all its keys: preview, name, all projects, worktrees, branch, archive ([The keys of the picker](tui.md#the-keys-of-the-picker), `internal/tui/resume_look_test.go`). A name is looked up in this folder only, not in the other worktrees; conversations that added this folder with `/add-dir` are not listed; those of `-p` are |
+| `/resume`, `/continue` | partly | the picker with all its keys: preview, name, all projects, worktrees, branch, archive ([The keys of the picker](tui.md#the-keys-of-the-picker), `internal/tui/resume_look_test.go`). A name is looked up in all worktrees of the repository (`internal/tui/resume_names_test.go`); `/resume NAME` opens the list when two have it, where Claude Code reports an error. Conversations that added this folder with `/add-dir` are not listed; those of `-p` are |
 | `/rewind`, `/undo`, `/checkpoint` | same | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; it also goes back before a summary (`internal/runtime/whole_test.go`); the prompts in a list to choose from, and `/rewind n` goes to the menu for one at once (`internal/tui/rewind_list.go`, `rewind_menu.go`) |
 | `/run`, `/verify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings); the model cannot start them |
 | `/run-skill-generator` | missing | `/verify` writes down the steps that worked |
@@ -107,7 +107,7 @@ Cards and names such as P19 are explained under
 | `/skill-doctor` | partly | on the Stats tab of `/plugin`, as text with `-p`; no plugins that were not used recently, as only counts are kept ([Finding unused skills](skills-and-mcp.md#finding-unused-skills), `internal/server/skill_uses_test.go`) |
 | `/skills` | same | search, sort, switch |
 | `/stats` | same | the Stats page of `/usage` |
-| `/status` | same | |
+| `/status` | same | also the retries, the fallback models and the budget of conversations, which Claude Code does not show (`internal/tui/policy_rows_test.go`) |
 | `/statusline` | same | in words, or a command (`internal/tui/context_advice_test.go`) |
 | `/stop` | partly | also in a session that is not in the background; not as a reply in the hub (`internal/tui/session_stop.go`) |
 | `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) |
@@ -404,9 +404,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | packages without a version | on purpose | a warning (**npx**) |
 | OAuth, also without a browser | partly | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"`; asked also during a call; no `callbackPort`, `authServerMetadataUrl` and client secret (P120) |
 | `headersHelper`, `cwd` | same | a server that still refuses is shown as failed, not as needing sign-in |
-| tools | partly | names, output limit; a schema that the provider refuses is not mended (P115); `readOnlyHint` and `idempotentHint` do nothing (P125) |
+| tools | partly | names, output limit; a schema that the Anthropic API refuses is made one object, or the tool is left out and named in `/mcp`, but the model is not told; no second try without a schema that is refused all the same; long names are shortened, not left out ([MCP servers](skills-and-mcp.md#mcp-servers), `internal/mcp/tool_schema_test.go`, `internal/server/mcp_schema_test.go`); `readOnlyHint` and `idempotentHint` do nothing (P125) |
 | `anthropic/requiresUserInteraction` | same | asked for every call, in every mode ([MCP servers](skills-and-mcp.md#mcp-servers), `internal/runtime/tool_person_test.go`) |
-| `timeout` of a server, limits of a silent one | missing | `MCP_TIMEOUT` and `MCP_TOOL_TIMEOUT` count for all (P119) |
+| `timeout` of a server, limits of a silent one | same | also `mcp add --timeout`; a call to a server by URL may take 5 minutes to begin its answer, there 60 seconds; an `MCP_TOOL_TIMEOUT` below 1000 counts as it is ([How long a server may take](skills-and-mcp.md#how-long-a-server-may-take), `internal/mcp/limits_test.go`) |
 | `alwaysLoad`, `anthropic/alwaysLoad` | same | [On-demand tools](skills-and-mcp.md#on-demand-tools) |
 | the model hears of a server that failed | same | also without tool search, once, in OnlyBash's words and not the server's (`internal/runtime/mcp_loading_test.go`) |
 | resources, prompts | same | [Resources and prompts](skills-and-mcp.md#resources-and-prompts) |
@@ -422,8 +422,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
-| files in `.claude/agents`, `~/.claude/agents`, plugins | partly | a project's in the start folder only, not up to the repository; none from the managed folder or from `--add-dir`; your own before the project's ([agents.md](agents.md); P118, P121, P124) |
-| `name`, `description`, `tools`, `disallowedTools`, `permissionMode`, `model`, `effort`, `isolation` | partly | they only narrow; a name has at most 64 characters, and the model reads 300 of a description; `disallowedTools: Bash(git push *)` takes away those commands, not `bash`; `sonnet` and the like are the newest of that family that the provider lists; `disallowedTools: Edit, Write` does not stop `bash` (**P58**, use `permissionMode: plan`) |
+| files in `.claude/agents`, `~/.claude/agents`, plugins | partly | from the start folder up to the repository (`internal/server/agents_above_test.go`); from about 15,000 tokens of descriptions the rest is listed by name; none from the managed folder or from `--add-dir`; your own before the project's ([agents.md](agents.md); P121) |
+| `name`, `description`, `tools`, `disallowedTools`, `permissionMode`, `model`, `effort`, `isolation` | partly | they only narrow; a name has at most 256 characters, and the model reads 1,536 of a description; `disallowedTools: Bash(git push *)` takes away those commands, not `bash`; `sonnet` and the like are the newest of that family that the provider lists; `disallowedTools: Edit, Write` does not stop `bash` (**P58**, use `permissionMode: plan`) |
 | `maxTurns`, `skills`, `omitClaudeMd`, `color` | same | [agents.md](agents.md#fields); `color` in the panel, not in the transcript |
 | `mcpServers` | partly | a server written out in a project's file waits for an approval of what it is, not for the trust in the folder; none with OAuth ([Servers of its own](agents.md#servers-of-its-own), `internal/server/agent_mcp_test.go`) |
 | `memory` | partly | through the tool `auto_memory`, not with file tools; `user` in a repository's file needs its trust |
@@ -446,7 +446,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | folders, `SKILL.md`, `commands/*.md`, files beside it | partly | none from the managed folder or from `--add-dir` (P121, P124); folders below the start folder count from the first command that names a file there, without their `commands` ([Skills of folders below](skills-and-mcp.md#skills-of-folders-below), `internal/server/skills_below_test.go`) |
-| `name`, `description`, `argument-hint`, `allowed-tools`, `disable-model-invocation`, `user-invocable` | partly | a name has letters, digits, `-`, `_` and `.` only, no blanks and no other alphabet (`internal/skills/names_test.go`) |
+| `name`, `description`, `argument-hint`, `allowed-tools`, `disable-model-invocation`, `user-invocable` | partly | `allowed-tools` of a project's skill need a trusted repository, there also an untrusted one counts (`internal/runtime/skill_allows_test.go`); a name has letters, digits, `-`, `_` and `.` only, no blanks and no other alphabet (`internal/skills/names_test.go`) |
 | `disallowed-tools` | same | [Skills](skills-and-mcp.md), `internal/skills/fields_test.go` |
 | `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` |
 | `paths` | same | named with the first command that uses a matching file (`internal/runtime/scoped_test.go`) |
@@ -481,7 +481,10 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
-| `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `~/.claude/CLAUDE.md` | partly | (run); not from folders above the repository, and outside git from the start folder only (P116) |
+| `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `~/.claude/CLAUDE.md` | same | from all folders above, too; outside the home folder only what nobody else can write ([Folders above the project](configuration.md#folders-above-the-project), `internal/memory/above_test.go`) |
+| what stays after a compaction: the approved plan, used skills, what runs in the background | same | the skills' texts share 25,000 tokens, or a quarter of the conversation if that is less (`internal/runtime/compact_carry_test.go`) |
+| after a compaction the paths of the last five files that changed | missing | the summary names files |
+| the section `Compact instructions` of `CLAUDE.md` | same | also of `AGENTS.md` (`internal/runtime/compact_whole_test.go`) |
 | `AGENTS.md` | partly | loaded besides `CLAUDE.md` (run); Claude Code reads it only when there is no `CLAUDE.md`, unless you choose both |
 | `@path` imports | same | [Importing files](configuration.md#importing-files) |
 | `.claude/rules` | same | run |
@@ -535,6 +538,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `assistant` and `user` lines | partly | a subagent's only with `--forward-subagent-text`, without its thinking |
 | `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); `contextWindow` when it is known, no `maxOutputTokens`; the message of an error is in `errors`, and in `result` too (`internal/tui/print_lines_test.go`) |
 | `total_cost_usd` | on purpose | `null` when the price is not known, as a number would be wrong (run) |
+| `system/compact_boundary` | same | also `post_tokens` (`internal/tui/print_lines_test.go`) |
 | `system/api_retry`, `system/permission_denied` | partly | (run); what a subagent was refused is not reported |
 | a rate limit | same | the model stays; `api_retry`, or a line on stderr |
 | "Waiting for API response · will retry in …" | same | after 20 s without data, as `Waiting for the provider`; Claude Code waits 45 s on other routes than Anthropic's (`internal/model/silence_test.go`, `internal/tui/silent_test.go`) |
@@ -552,5 +556,5 @@ What each card asks for is with the maintainers; this is the order.
 | P22 | mods |
 | P23 | `/ide` and `--ide` |
 | P96 to P114 | how it feels: mouse, scrolling, `/rewind`, `/resume`, leaving, titles and others of the rows marked *run* |
-| P115 to P127 | what reading those pages to the end found: MCP tools with an odd schema, `CLAUDE.md` above the repository, `env`, agent folders, limits of MCP servers and others named above |
+| P116 to P127 | what reading those pages to the end found: `env`, agent folders and others named above |
 | P24 | the rest, for few people |

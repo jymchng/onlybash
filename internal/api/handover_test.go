@@ -23,6 +23,9 @@ func TestRuntimeInfoAndHandover(t *testing.T) {
 	})
 	var info map[string]any
 	_ = json.Unmarshal(doReq(t, h, "GET", "/v1/runtime/info", nil, nil).Body.Bytes(), &info)
+	if r, _ := info["retries"].(map[string]any); r["requests"] != 9.0 || r["streams"] != 4.0 || r["max_wait_ms"] != 300000.0 {
+		t.Errorf("retries %v", info["retries"])
+	}
 	if info["build_id"] != "abc123" || info["running_tasks"] != float64(2) || info["background_shells"] != float64(1) {
 		t.Fatalf("info %v", info)
 	}

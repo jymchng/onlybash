@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -52,6 +54,10 @@ func IsSummary(content string) bool {
 // middle of a run, so the model carries on with the task it was doing.
 const continueDirective = "\n\nContinue the conversation from where it left off without asking the user any further questions. Continue with the last task you were asked to work on."
 
+// answerDirective follows it when the user's newest prompt has no answer yet
+// and stays after the summary.
+const answerDirective = "\n\nThe user's message after this summary is new: nothing was done for it yet. Answer it, or carry it out."
+
 // CompactTrigger says why a transcript was compacted.
 type CompactTrigger string
 
@@ -87,6 +93,11 @@ type CompactOptions struct {
 	// Instructions, if any, steer the summary (as in `/compact focus on the
 	// API changes`).
 	Instructions string
+	// Memory is the instruction files; what they say about summaries counts
+	// for every one (compact_section.go).
+	Memory []memory.Loaded
+	// Running are lines about what still runs in the background.
+	Running []string
 	// KeepTokens keeps about this many tokens of the newest entries word for
 	// word after the summary; 0 keeps none. An overflow compaction ignores it.
 	KeepTokens int
@@ -132,6 +143,20 @@ func (e *CompactError) Unwrap() error { return e.Err }
 // a single huge tool output cannot crowd out the rest of the conversation.
 const maxCompactEntryChars = 24_000
 
+// maxSummaryChars is the same for an earlier summary: as long as one can be.
+const maxSummaryChars = 4 * summaryTokens
+
+// newPrompt reports whether the last entry is a prompt that a run compacts
+// before the first answer to it. It stays word for word, unless it is what
+// takes the room.
+func (o *CompactOptions) newPrompt(entries []TranscriptEntry) bool {
+	n := len(entries) - 1
+	if o.Trigger == CompactManual || o.Part != "" || n < 1 || entries[n].Role != model.RoleUser || n == 1 && IsSummary(entries[0].Content) {
+		return false
+	}
+	return encodedSize(entries[n:])+imageBytes(entries[n:]) < (encodedSize(entries[:n])+imageBytes(entries[:n]))/2
+}
+
 // Compact summarises tr with complete and replaces its entries with the
 // summary. The transcript is saved.
 func Compact(ctx context.Context, complete CompleteFunc, modelName string, tr *Transcript, trigger CompactTrigger, instructions string) (*CompactResult, error) {
@@ -146,6 +171,10 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	}
 	entries := tr.Entries()
 	from, to := opts.bounds(entries)
+	unanswered := to == len(entries) && opts.newPrompt(entries)
+	if unanswered {
+		to--
+	}
 	kept, older := entries[to:], entries[from:to]
 	if len(older) == 0 || (len(older) == 1 && IsSummary(older[0].Content) && opts.Instructions == "") {
 		return nil, ErrNothingToCompact
@@ -166,6 +195,9 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	if s := strings.TrimSpace(opts.Instructions); s != "" {
 		prompt += "\n\nAdditional instructions from the user for this summary:\n" + s
 	}
+	if s := compactSection(opts.Memory); s != "" {
+		prompt += "\n\nWhat the user's instruction files say about summaries:\n" + s
+	}
 	if fromHook != "" {
 		prompt += "\n\nAdditional instructions for this summary, from a PreCompact hook the user configured:\n" + fromHook
 	}
@@ -178,6 +210,11 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 		prompt += "\n\nThe last message of the conversation stays in place after the summary, word for word; do not repeat it."
 	case n > 1:
 		prompt += fmt.Sprintf("\n\nThe last %d messages of the conversation stay in place after the summary, word for word; do not repeat them.", n)
+	}
+	var stays []carried
+	if opts.Part == "" {
+		stays = carriedFrom(older)
+		prompt += carriedNote(stays)
 	}
 	summary := ""
 	if opts.warm != nil {
@@ -200,10 +237,14 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 		content = partPreamble + "The messages themselves are in " + summarizedPath(tr) + ".\n\n"
 	}
 	content += "Summary:\n" + summary
-	if opts.Trigger != CompactManual {
+	content, marks := withCarried(content, stays, opts.Running, min(maxCarried, sizeBefore/4))
+	switch {
+	case unanswered:
+		content += answerDirective
+	case opts.Trigger != CompactManual:
 		content += continueDirective
 	}
-	compacted := append(append([]TranscriptEntry{}, entries[:from]...), TranscriptEntry{Role: model.RoleUser, Content: content, Timestamp: time.Now().UTC()})
+	compacted := append(append([]TranscriptEntry{}, entries[:from]...), TranscriptEntry{Role: model.RoleUser, Content: content, Carried: marks, Timestamp: time.Now().UTC()})
 	compacted = append(compacted, kept...)
 	if encodedSize(compacted)+imageBytes(compacted) >= sizeBefore {
 		return nil, errs.Errorf("compact: %w", ErrNotSmaller)
@@ -229,35 +270,60 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	return res, nil
 }
 
+// summaryTokens is the room for one summary with its draft, and for what a
+// model thinks before it.
+const summaryTokens = 20_000
+
+// shorterDirective is added to the prompt after a reply that did not fit.
+const shorterDirective = "\n\nYour last reply to this was cut off at the output limit. Write no <analysis> this time: begin with <summary>, stay under %d words in all, and keep to what is needed to go on. The user's requests and rules come first."
+
 // textSummary asks for the summary in a request of its own, with the
-// conversation as clipped text.
+// conversation as clipped text. A reply that was cut off is asked for once
+// more, shorter: the end of a summary is where the pending work stands.
 func textSummary(ctx context.Context, complete CompleteFunc, modelName string, entries []TranscriptEntry, prompt string, res *CompactResult) (string, error) {
 	conversation := renderForSummary(entries)
-	var resp *model.Response
-	for try := 1; ; try++ {
-		var err error
-		resp, err = complete(ctx, model.Request{
-			Model:  modelName,
-			System: "You summarise conversations between a user and a coding agent so the work can continue from the summary alone.",
+	room, shorter, begun := summaryTokens, "", ""
+	for try := 1; ; {
+		resp, err := complete(ctx, model.Request{
+			Model:     modelName,
+			MaxTokens: room,
+			System:    "You summarise conversations between a user and a coding agent so the work can continue from the summary alone.",
 			Messages: []model.Message{{
 				Role:    model.RoleUser,
-				Content: "<conversation>\n" + conversation + "\n</conversation>\n\n" + prompt,
+				Content: "<conversation>\n" + conversation + "\n</conversation>\n\n" + prompt + shorter,
 			}},
 		})
-		if err == nil {
-			break
+		if err != nil {
+			if n, ok := model.OutputCapFromError(err, room); ok && ctx.Err() == nil {
+				room = n
+				continue
+			}
+			if try == 4 || !model.IsContextOverflow(err) || ctx.Err() != nil {
+				return "", errs.Errorf("compact: %w", err)
+			}
+			try++
+			conversation = clipMiddle(conversation, len(conversation)/2) // too long even for this
+			continue
 		}
-		if try == 4 || !model.IsContextOverflow(err) || ctx.Err() != nil {
-			return "", errs.Errorf("compact: %w", err)
+		res.count(resp.Usage)
+		summary := extractSummary(resp.Message.Content)
+		cut := resp.StopReason == model.StopMaxTokens && !strings.Contains(resp.Message.Content, "</summary>")
+		switch {
+		case !cut && summary == "":
+			return "", errors.New("compact: the model returned an empty summary")
+		case !cut:
+			return summary, nil
+		case shorter == "":
+			begun, shorter = summary, fmt.Sprintf(shorterDirective, room/4)
+		case summary != "" || begun != "":
+			if summary == "" {
+				summary = begun
+			}
+			return summary + "\n\n[The summary was cut off here at the output limit.]", nil
+		default:
+			return "", errors.New("compact: the summary was cut off by the output limit")
 		}
-		conversation = clipMiddle(conversation, len(conversation)/2) // too long even for this
 	}
-	res.count(resp.Usage)
-	summary := extractSummary(resp.Message.Content)
-	if summary == "" {
-		return "", errors.New("compact: the model returned an empty summary")
-	}
-	return summary, nil
 }
 
 // count adds one call's usage; its prompt is the size of the conversation.
@@ -291,7 +357,11 @@ func renderForSummary(entries []TranscriptEntry) string {
 			}
 		}
 		b.WriteString("[" + role + "]\n")
-		b.WriteString(clipMiddle(e.Content, maxCompactEntryChars))
+		room := maxCompactEntryChars
+		if IsSummary(e.Content) {
+			room = maxSummaryChars // all that is left of what came before
+		}
+		b.WriteString(clipMiddle(strings.TrimPrefix(withoutCarried(&e), planReminder+"\n\n"), room))
 		for _, c := range e.ToolCalls {
 			b.WriteString(fmt.Sprintf("\n-> %s(%s)", c.Name, clipMiddle(c.Arguments, maxCompactEntryChars/4)))
 		}
@@ -309,20 +379,32 @@ func clipMiddle(s string, n int) string {
 	return truncateBytes(s, head) + fmt.Sprintf("\n[… %d bytes omitted …]\n", len(s)-head-tail) + s[len(s)-tail:]
 }
 
+// afterDraft finds the summary that follows the draft: both may quote the tags.
+var afterDraft = lazyregexp.New(`</analysis>\s*<summary>`)
+
 // extractSummary returns the text inside <summary> tags, or the whole reply
-// without its <analysis> block when the tags are missing.
+// without its <analysis> block when the tags are missing. It is empty for a
+// reply that ends in its draft.
 func extractSummary(reply string) string {
-	if i := strings.Index(reply, "<summary>"); i >= 0 {
-		rest := reply[i+len("<summary>"):]
-		if j := strings.Index(rest, "</summary>"); j >= 0 {
+	const begin, end = "<summary>", "</summary>"
+	from := strings.Index(reply, begin)
+	if m := afterDraft.FindStringSubmatch(reply); m != nil {
+		from = strings.Index(reply, m[0]) + len(m[0]) - len(begin)
+	}
+	draft := strings.Index(reply, "<analysis>")
+	if draft >= 0 && !strings.Contains(reply[draft:], "</analysis>") && (from < 0 || draft < from && !strings.Contains(reply, end)) {
+		return ""
+	}
+	if from >= 0 {
+		rest := reply[from+len(begin):]
+		if j := strings.LastIndex(rest, end); j >= 0 {
 			rest = rest[:j]
 		}
 		return strings.TrimSpace(rest)
 	}
-	if i := strings.Index(reply, "<analysis>"); i >= 0 {
-		if j := strings.Index(reply, "</analysis>"); j > i {
-			reply = reply[:i] + reply[j+len("</analysis>"):]
-		}
+	if draft >= 0 {
+		j := strings.Index(reply, "</analysis>")
+		reply = reply[:draft] + reply[max(j, draft)+len("</analysis>"):]
 	}
 	return strings.TrimSpace(reply)
 }

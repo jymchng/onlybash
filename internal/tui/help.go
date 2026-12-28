@@ -7,7 +7,7 @@ import (
 )
 
 func (m *model) shortcutGuide(width int) string {
-	return m.keyGrid(width, []string{"! for shell mode", "/ for commands", "ctrl+f to search", "ctrl+r to search history", "ctrl+g to edit in $EDITOR", "ctrl+v to paste images", "← for agents", "shift+tab to cycle modes", "ctrl+s to stash prompt", "ctrl+o for the transcript", "ctrl+x a to view latest agent", "ctrl+t to toggle tasks", "alt+p or /model for models", "alt+t or /config for thinking", "shift+↑/↓ or /effort for effort", "ctrl+_ to undo", "esc esc to clear or /rewind", "esc to interrupt", "ctrl+x ctrl+s to send queued input", "? to toggle shortcuts"})
+	return m.keyGrid(width, []string{"! for shell mode", "/ for commands", "ctrl+f to search", "ctrl+r to search history", "ctrl+g to edit in $EDITOR", "ctrl+v to paste images", "← for agents", "shift+tab to cycle modes", "ctrl+s to stash prompt", "ctrl+o for the transcript", "ctrl+x a to view latest agent", "ctrl+x f to open a path", "ctrl+t to toggle tasks", "alt+p or /model for models", "alt+t or /config for thinking", "shift+↑/↓ or /effort for effort", "ctrl+_ to undo", "esc esc to clear or /rewind", "esc to interrupt", "ctrl+x ctrl+s to send queued input", "ctrl+x enter to send after the turn", "? to toggle shortcuts"})
 }
 
 // keyGrid lists keys in as many columns as fit.

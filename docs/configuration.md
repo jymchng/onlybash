@@ -69,7 +69,8 @@ has no use for are accepted and listed by `onlybash config`. Any other
 unknown key is reported with the file's name and, for a typo, the likely right
 one: in your own or the managed file as an error when a command starts, in a
 [committed file](#what-a-committed-file-may-set) as a warning, since that file
-may be meant for a newer OnlyBash.
+may be meant for a newer OnlyBash. A settings file or `.mcp.json` is a regular file of at
+most 4 MiB, or a link to one: anything else, such as a pipe, is reported and not read.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
 
@@ -143,6 +144,8 @@ onlybash config check     # in the project's folder: every file, and what is wro
   `/permissions list` name the key. A misspelled `"dney"` is such a key, so its
   rules do not apply; look at the warning. Only an unknown key inside `sandbox`
   stops turns, since it may have been a restriction.
+* A permission rule that is neither `Tool` nor `Tool(content)`, such as `Bash(rm *) now`, is
+  about no call. `config check` names it; look there when a `deny` rule does nothing.
 * A missing file is fine. So is one that is just being saved: OnlyBash looks
   again for a quarter of a second first.
 * **Managed settings always apply**: their permission rules, sandbox and
@@ -1249,8 +1252,9 @@ When you use the per-user daemon, OnlyBash loads Markdown instructions into
 the model's system prompt at the start of each task. User instructions come
 from `$ONLYBASH_HOME/{AGENTS,CLAUDE,ONLYBASH}.md` (default
 `~/.onlybash`), `~/.claude/CLAUDE.md`, and `~/.codex/AGENTS.md`.
-Project instructions come from the Git checkout root through the starting
-directory, or just the starting directory outside Git. OnlyBash looks for
+Project instructions come from every folder from the one below the root of the disk
+down to the starting directory, in Git or not, the nearest last ([Folders above the
+project](#folders-above-the-project)). OnlyBash looks for
 `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `ONLYBASH.md`,
 `.onlybash/ONLYBASH.md`, `CLAUDE.local.md`, and `ONLYBASH.local.md`.
 Rules for every task are loaded too: the `.md` files in `~/.claude/rules`, after your own
@@ -1289,6 +1293,25 @@ A file that is there twice, as a link or a hard link, is loaded once. HTML
 comments that start a line (`<!-- for maintainers -->`) are left out, unless they
 are in a code block.
 
+### Folders above the project
+
+A `~/work/CLAUDE.md` counts for every project in `~/work`, as in Claude Code. `/memory`
+lists these files, `/context` counts them, and [`claudeMdExcludes`](#project-memory)
+leaves them out, for example `["**/work/CLAUDE.md"]`. Only instructions come from there.
+Settings, skills, agents, hooks and `.mcp.json` are found where they were.
+
+* **Imports and rules:** what such a file imports with `@path`, and the rules in
+  `.claude/rules` or `.onlybash/rules` beside it, are outside the project. They load only
+  after your yes ([Files from outside the folder](#importing-files)). Rules with `paths` do not
+  load from there.
+* **Outside your home folder:** a file counts only when nobody else can change it: it and its
+  folders belong to you or to root, and no other person or shared group may write there. So a
+  `/tmp/CLAUDE.md` is never read. `/memory` and the first message say which files were left out. On Windows
+  nothing outside your home folder is read, since new folders on a disk are open to every
+  user there.
+* **Worktrees inside their repository** (`.onlybash/worktrees`, `.claude/worktrees`): the
+  files of the main checkout do not count besides the worktree's own copies.
+
 ### Importing files
 
 As in Claude Code, `@path` in an instruction file loads that file with it:
@@ -1315,8 +1338,9 @@ See @README.md for an overview.
 **Files from outside the folder.** Someone who can change a project's `CLAUDE.md`
 could name any file you can read. So when a project's file imports one from outside
 the folder you start in, also through a link, you are asked once for that project,
-before the terminal client or `--bg` starts. The question lists the files. Starting in
-a subfolder, the rest of the repository is outside too. A yes also covers imports the
+before the terminal client or `--bg` starts. The question lists the files and is a dialog
+like the one about [trusting a folder](#trusting-a-folder): it starts on "No, leave them
+out", `↓` and `Enter` say yes, `Esc` decides later. Starting in a subfolder, the rest of the repository is outside too. A yes also covers imports the
 project adds later. Without an answer, and after a no, they are left out; `-p` and
 the daemon never ask, and `-p` says on stderr what it left out. `onlybash trust` asks
 again after a no, `onlybash trust --revoke` forgets the answer. Your own files
@@ -1506,7 +1530,8 @@ cache; `"24h"` asks OpenAI and the Responses API for extended retention
 environment. Cache reads and writes are reported in usage and priced with
 the model's `cacheRead` / `cacheWrite` prices.
 
-**Compaction.** `/compact [instructions]` summarises the conversation now;
+**Compaction.** `/compact [instructions]` summarises the conversation now, also
+as `onlybash -c -p "/compact"`;
 `/autocompact [on|off|<tokens>]` toggles automatic compaction at
 `autoCompactTokens` (Claude Code's `autoCompactWindow`;
 `ONLYBASH_AUTOCOMPACT_TOKENS`, `off` disables). Claude Code's variables
@@ -1542,6 +1567,37 @@ fails; both attempts are then paid for.
 keeps about that much of the newest conversation word for word after the
 summary, at most half of `autoCompactTokens`. A tool result is only kept with
 its call. A request that was too long keeps nothing.
+
+A prompt of yours that has no answer yet stays word for word when the
+conversation before it is summarised for it, unless the prompt itself is what
+takes the room. An earlier summary is read whole by the next one. A summary has
+room for 20,000 tokens; one that is cut off at the output limit is asked for once
+more, shorter, and if that is cut off too it ends with a line that says so.
+
+What a summary must not leave out can stand in an instruction file, as in Claude
+Code: a section `# Compact instructions` of `CLAUDE.md` or `AGENTS.md` goes with
+every request for a summary, up to the next heading of its level.
+
+After the summary these stand word for word, and go on through later summaries:
+
+* the plan you approved last, with its first 20,000 characters;
+* the instructions of the skills and commands that were used, the newest text
+  of each, 20,000 characters of one at most. Together with the plan they take at
+  most 100,000, and a quarter of the conversation that was summarised; the skills
+  used longest ago are left out first;
+* a line for each background command, agent and workflow that still runs, so
+  that none is started a second time.
+
+`CLAUDE.md`, rules, the task list and the skills on offer are no part of the
+conversation and are always there. Not carried over are files that were read:
+the summary names them.
+
+A request that the provider refuses as too long is summarised and sent once
+more, in the terminal, with `-p`, in a subagent and on a
+[fallback model](#when-the-model-is-not-available-fallbackmodel) that reads less
+than your own. The summary is made by the model that refused, from the
+conversation as text, half of it if that is too long as well. When the
+request is still too long, the turn ends and says the limit.
 
 A summary that would not make the conversation smaller is refused and the
 conversation stays as it is. After a failed automatic compaction the run tries
@@ -1594,7 +1650,8 @@ turns, also failed ones, with their subagents, `/compact` and goal checks. With
 `--max-budget-usd` and an agent's budget the CLI sends the lower one. A session
 that an agent started with `spawn_session` is a conversation of its own.
 
-At 80% you see one warning; the model is not told of it. Beyond the limit the turn
+At 80% you see one warning, also for a turn's `max_tokens` and `max_runtime`; the
+model is not told of it. `/status` shows the budget of conversations. Beyond the limit the turn
 fails with `budget exceeded`, and so does the next one in that conversation, until
 you raise the setting or start another. The check follows each reply, so the last
 one can go beyond the limit; a subagent that is at work is not stopped, but its
@@ -1677,7 +1734,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | `todo_write` list | At most 100 items |
 | Structured-output nudges | `2` reminders before a structured-output run fails |
 | Web fetch | `10 MiB` read, `100 KiB` text to the model, `10` redirects, `30 s` timeout, `15 min` cache |
-| MCP startup timeout / a prompt's wait for it / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / `5 s` (`MCP_CONNECT_TIMEOUT_MS`) / unbounded unless `MCP_TOOL_TIMEOUT` / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
+| MCP startup timeout / a prompt's wait for it / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / `5 s` (`MCP_CONNECT_TIMEOUT_MS`) / unbounded unless `MCP_TOOL_TIMEOUT` or the server's `timeout`; [5 or 30 minutes without a sign of life](skills-and-mcp.md#how-long-a-server-may-take) / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
 | MCP JSON-RPC message | `32 MiB` |
 | Skill listing | `16000` characters |
 
@@ -2059,6 +2116,7 @@ call, in every conversation and its subagents:
 | Rule | Matches |
 | --- | --- |
 | `Skill(deploy)`, `Skill(deploy *)` | the skill `deploy`, with any arguments; also `plugin:deploy`. You can still type `/deploy` |
+| `Skill(review)`, `Skill(code-review)` | the review that comes with OnlyBash, by both of its names |
 | `Skill(plugin:*)` | every skill of that plugin |
 | `Skill(docs:pdf)`, `Skill(mcp__docs__*)` | a skill, or every skill, of the MCP server `docs` ([more](skills-and-mcp.md#skills-of-a-server)); a deny rule stops the typed command too |
 | `Agent(Explore)`, `Task(Explore)` | that subagent, by name in any case |

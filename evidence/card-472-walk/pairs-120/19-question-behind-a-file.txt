@@ -1,0 +1,36 @@
+  ⎿  · Which colour? → Red                                              │ odd.txt                                      ✕
+                                                                        │ ↑/↓ pgup/pgdn to scroll · esc to close
+Thought for 12s                                                         │   1 a title \u001b]0;gone\u0007 and more
+                                                                        │   2 one
+● Done. It said: {"answers":{"Which colour?":"Red"},"content":"User has │
+  answered your questions: "Which colour?"="Red". You can now c         │
+                                                                        │
+✻ Brewed for 12s · 240 tokens                                           │
+                                                                        │
+❯ look at the files                                                     │
+                                                                        │
+Thought for 0s                                                          │
+                                                                        │
+● Look at internal/shapes/area.go:42, then at odd.txt. none.go is not   │
+  there.                                                                │
+                                                                        │
+✻ Marinating for 0s · 120 tokens                                        │
+                                                                        │
+❯ slow ask me                                                           │
+────────────────────────────────────────────────────────────────────────│
+  Ask · Colour                                                          │
+                                                                        │
+  Which colour?                                                         │
+                                                                        │
+    1. Red                                                              │
+       a warm one                                                       │
+    2. Blue                                                             │
+       a cold one                                                       │
+    3. Type something else                                              │
+                                                                        │
+  Press esc to answer                                                   │
+────────────────────────────────────────────────────────────────────────│
+❯ Try "how does <filepath> work?"                                       │
+────────────────────────────────────────────────────────────────────────│
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents                     │
+                                                                        │

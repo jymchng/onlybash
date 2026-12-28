@@ -1,0 +1,36 @@
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/var/tmp/ob-round/w472-day-100/home/shapes[39m
+
+[38;5;205m[48;5;236m❯ [39mhello there, this is the first prompt [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mYou said: hello there, this is the first prompt
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mlook at the files [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mLook at [38;5;37minternal/shapes/area.go:42[39m, then at odd.txt. [38;5;37mnone.go[39m is not there.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+[1mSearch prompts[0m[38;5;245m · this project[39m
+Search: ▏
+❯ look at the files[38;5;245m · just now[39m
+  hello there, this is the first prompt[38;5;245m · just now
+  1 of 2[39m
+  look at the files
+
+
+
+
+
+[38;5;245m↑/↓ select · enter put in the prompt · ctrl+s all projects · esc cancel[39m
+                                              [38;5;245mA file opens beside the conversation from 110 columns[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

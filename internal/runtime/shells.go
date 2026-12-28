@@ -123,12 +123,14 @@ type Shells struct {
 	notes map[string]*notices
 	// agents counts each session's background agents still working;
 	// changed is closed (and replaced) whenever one ends.
-	agents  map[string]int
-	changed chan struct{}
-	mu      sync.Mutex
-	shells  map[string]*shell
-	seq     atomic.Int64
-	ends    int64 // how many commands have ended
+	agents map[string]int
+	// agentNames are those started as InBackground, by session.
+	agentNames map[string][]string
+	changed    chan struct{}
+	mu         sync.Mutex
+	shells     map[string]*shell
+	seq        atomic.Int64
+	ends       int64 // how many commands have ended
 	// keep is how long finished shells stay listed.
 	keep time.Duration
 	// inboxes hold what the user typed while a session's turn runs.
