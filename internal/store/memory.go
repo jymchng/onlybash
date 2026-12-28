@@ -93,6 +93,7 @@ type Memory struct {
 	encodeSpare map[encKey]encoded
 	encBuf      []byte
 	encodes     int
+	journal     stateJournal // state_journal.go
 }
 
 // Compile-time assertion that Memory satisfies the full Store interface.
@@ -280,6 +281,9 @@ func (m *Memory) Close() error {
 		m.mu.Lock()
 		m.saved = "" // save even what the fingerprint cannot see
 		m.mu.Unlock()
+		m.save.Lock()
+		m.journal.base = "" // one file, which older versions read too
+		m.save.Unlock()
 		err = m.Save() // keep the sessions for the next daemon
 	}
 	m.mu.Lock()

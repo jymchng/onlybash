@@ -129,6 +129,9 @@ func readSnapshot(path string) (*memorySnapshot, error) {
 		}
 		return nil, errs.Errorf("the list of conversations, %s, is %w (%v); nothing was changed. To go on without it run `onlybash daemon new-state`: it keeps this file under another name and starts with an empty list", path, ErrDamaged, err)
 	}
+	if err := snap.replayJournal(journalPath(path)); err != nil {
+		return nil, errs.Errorf("the list of conversations, %s, is %w (%v); nothing was changed. To go on without it run `onlybash daemon new-state`: it keeps the files under other names and starts with an empty list", path, ErrDamaged, err)
+	}
 	return &snap, nil
 }
 
@@ -145,7 +148,10 @@ func SetDamagedAside(path string) (string, error) {
 		return "", err
 	}
 	aside := path + ".bad-" + time.Now().UTC().Format("20060102T150405")
-	return aside, disk.Rename(path, aside)
+	if err := disk.Rename(path, aside); err != nil {
+		return aside, err
+	}
+	return aside, journalAside(path, aside)
 }
 
 // OpenMemoryFileWithSessionLogs is OpenMemoryFile with events kept in
@@ -439,14 +445,24 @@ func (m *Memory) saveState() error {
 	if cache == nil {
 		cache = make(map[encKey]encoded)
 	}
+	// With a journal only what changed is written: the file is not put together,
+	// and the encodings need not be kept.
+	journal := m.journal.base != ""
+	change := &stateChange{records: map[string][]json.RawMessage{}, gone: map[string][]string{}}
 	next := m.encodeSpare
-	if next == nil {
+	switch {
+	case journal:
+		next = cache
+	case next == nil:
 		next = make(map[encKey]encoded, len(cache)+16)
 	}
 	m.encodeSpare = nil
 	m.encodes = 0
 	enc := func(key encKey, v any) (json.RawMessage, error) {
-		if hit, ok := cache[key]; ok && hit.rec == v {
+		if hit, ok := cache[key]; ok && hit.rec == v && (journal || hit.raw != nil) {
+			if journal {
+				return nil, nil
+			}
 			next[key] = hit
 			return hit.raw, nil
 		}
@@ -455,6 +471,11 @@ func (m *Memory) saveState() error {
 			return nil, err
 		}
 		m.encodes++
+		if journal {
+			next[key] = encoded{rec: v}
+			change.records[kindNames[key.kind]] = append(change.records[kindNames[key.kind]], raw)
+			return nil, nil
+		}
 		next[key] = encoded{v, raw}
 		return raw, nil
 	}
@@ -466,6 +487,9 @@ func (m *Memory) saveState() error {
 	}
 	buf.Write(savedAt)
 	writeArray := func(name string, raws []json.RawMessage) {
+		if journal {
+			return
+		}
 		buf.WriteString(`,"`)
 		buf.WriteString(name)
 		buf.WriteString(`":[`)
@@ -514,11 +538,13 @@ func (m *Memory) saveState() error {
 	}
 	writeArray("events", raws)
 	buf.WriteString(`,"event_seq":`)
-	seqJSON, err := json.Marshal(eventSeq)
-	if err != nil {
-		return err
+	if !journal {
+		seqJSON, err := json.Marshal(eventSeq)
+		if err != nil {
+			return err
+		}
+		buf.Write(seqJSON)
 	}
-	buf.Write(seqJSON)
 	raws = raws[:0]
 	for _, a := range artifacts {
 		raw, e := enc(encKey{'f', a.ID}, a)
@@ -563,10 +589,28 @@ func (m *Memory) saveState() error {
 	data := buf.Bytes()
 	m.encBuf = data
 	m.encodeCache = next
-	clear(cache) // lets go of the records replaced or deleted since
-	m.encodeSpare = cache
-	if err := writeFileAtomic(m.path, data); err != nil {
-		return err
+	if journal {
+		m.encBuf = nil
+		if len(cache) > len(agents)+len(sessions)+len(tasks)+len(artifacts)+len(checkpoints)+len(runs) {
+			change.findGone(cache, agents, sessions, tasks, artifacts, checkpoints, runs)
+		}
+		// What a person deletes must not stay in the file.
+		if len(change.gone["sessions"])+len(change.gone["tasks"]) > 0 || m.addToJournal(change, eventSeq, schedules) != nil {
+			m.journal.base = "" // the whole file, which says what is wrong if anything is
+			return m.saveState()
+		}
+	} else {
+		clear(cache) // lets go of the records replaced or deleted since
+		m.encodeSpare = cache
+		if err := writeFileAtomic(m.path, data); err != nil {
+			return err
+		}
+		if m.startJournal(savedAt, len(data), eventSeq, schedules) {
+			m.encodeSpare, m.encBuf = nil, nil
+			for key, e := range m.encodeCache {
+				m.encodeCache[key] = encoded{rec: e.rec}
+			}
+		}
 	}
 	m.mu.Lock()
 	m.saved = print

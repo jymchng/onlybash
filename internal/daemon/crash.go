@@ -79,7 +79,7 @@ func (m Manager) noteEnding() *Ending {
 		return e
 	}
 	e := Ending{PID: l.PID, Version: l.Version, Started: l.StartedAt, At: l.StartedAt, Log: m.LogPath()}
-	for _, p := range []string{m.LogPath(), m.StderrPath(), filepath.Join(m.dir(), "state.json")} {
+	for _, p := range []string{m.LogPath(), m.StderrPath(), filepath.Join(m.dir(), "state.json"), filepath.Join(m.dir(), "state.json.journal")} {
 		if fi, err := os.Stat(p); err == nil && fi.ModTime().After(e.At) {
 			e.At = fi.ModTime().UTC()
 		}
