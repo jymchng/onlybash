@@ -435,13 +435,13 @@ type model struct {
 // newModel builds the initial model.
 func newModel(o Options) model {
 	m := new(model)
-	m.slashMark = new(slashMark)
 	m.setUp(&o)
 	return *m
 }
 
 // setUp fills an empty model. o is newModel's own copy.
 func (m *model) setUp(o *Options) {
+	m.slashMark = new(slashMark)
 	ti := &m.input
 	ti.Model = textinput.New()
 	ti.Placeholder = defaultPlaceholder
