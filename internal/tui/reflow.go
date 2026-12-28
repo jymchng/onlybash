@@ -225,6 +225,14 @@ func appendFolded(dst []string, line string, width int) []string {
 				} else {
 					style += seq
 				}
+			} else if r, _ := utf8.DecodeRuneInString(seq); unicode.Is(unicode.M, r) {
+				// An accent on the space before it: no place to break at.
+				if inGap {
+					inGap, gap = false, 0
+				}
+				if full {
+					start(style, " ", 1, string(cutJoin))
+				}
 			}
 			if !full {
 				row.WriteString(seq)

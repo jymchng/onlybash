@@ -37,7 +37,9 @@ import (
 )
 
 type skillsSheet struct {
-	all       []skills.Skill
+	all       []skills.Skill    // the person's own
+	bundled   []skills.Skill    // a group at the end (skills_bundled.go)
+	open      bool              // the group is
 	start     map[string]string // modes when opened
 	cursor    int
 	query     string
@@ -48,16 +50,16 @@ type skillsSheet struct {
 	err       string // why the skills could not be read
 }
 
-// ownSkills leaves out the bundled ones, as Claude Code's /skills does: the
-// panel and the counts show whether the person's own were found.
+// ownSkills leaves out the bundled ones: the counts show whether the person's
+// own were found.
 func ownSkills(list []skills.Skill) []skills.Skill {
 	return slices.DeleteFunc(slices.Clone(list), func(k skills.Skill) bool { return k.Scope == skills.ScopeBundled })
 }
 
 func (m *model) openSkillsSheet(list []skills.Skill, problems []string) {
 	own := ownSkills(list)
-	s := &skillsSheet{all: own, start: map[string]string{}, problems: problems}
-	for _, k := range s.all {
+	s := &skillsSheet{all: own, bundled: bundledSkills(list), start: map[string]string{}, problems: problems}
+	for _, k := range slices.Concat(s.all, s.bundled) {
 		s.start[k.Name] = k.Mode
 	}
 	s.cursor = max(0, slices.IndexFunc(own, func(k skills.Skill) bool { return k.Name == m.skillsAt }))
@@ -65,7 +67,8 @@ func (m *model) openSkillsSheet(list []skills.Skill, problems []string) {
 	m.menuOpen, m.mentionOpen = false, false
 }
 
-// visible is the filtered, sorted list.
+// visible is the filtered, sorted list, with nil for the heading of the
+// bundled ones.
 func (s *skillsSheet) visible() []*skills.Skill {
 	var out []*skills.Skill
 	q := strings.ToLower(s.query)
@@ -78,7 +81,7 @@ func (s *skillsSheet) visible() []*skills.Skill {
 	if s.byTokens {
 		sort.SliceStable(out, func(i, j int) bool { return out[i].Tokens() > out[j].Tokens() })
 	}
-	return out
+	return append(out, s.bundledRows(q)...)
 }
 
 func (m *model) handleSkillsKey(msg tea.KeyMsg) tea.Cmd {
@@ -122,8 +125,12 @@ func (m *model) handleSkillsKey(msg tea.KeyMsg) tea.Cmd {
 		if s.cursor < len(vis)-1 {
 			s.cursor++
 		}
+	case "right", "left":
+		s.openBundled(key == "right")
 	case " ", "enter":
-		if s.cursor < len(vis) {
+		if s.cursor < len(vis) && vis[s.cursor] == nil {
+			s.open = !s.open
+		} else if s.cursor < len(vis) {
 			vis[s.cursor].Mode = skills.NextMode(vis[s.cursor].Mode)
 		}
 	case "/":
@@ -140,7 +147,7 @@ func (m *model) closeSkillsSheet() tea.Cmd {
 	s := m.skillsPanel
 	m.skillsPanel = nil
 	changes := map[string]string{}
-	for _, k := range s.all {
+	for _, k := range slices.Concat(s.all, s.bundled) {
 		if k.Mode != s.start[k.Name] {
 			changes[k.Name] = k.Mode
 		}
@@ -184,6 +191,9 @@ func skillOrigin(k *skills.Skill, project string) string {
 	if k.Plugin != "" {
 		return "plugin " + k.Plugin
 	}
+	if k.Scope == skills.ScopeBundled {
+		return "OnlyBash; the model is not told of it until you start it"
+	}
 	if k.Scope == skills.ScopeMCP {
 		return "MCP server " + k.Source
 	}
@@ -220,7 +230,7 @@ func (m *model) renderSkillsSheet(width int) string {
 	}
 	count := plural(len(s.all), "skill", "skills")
 	if s.query != "" {
-		count = fmt.Sprintf("%d of %s", len(vis), count)
+		count = fmt.Sprintf("%d of %s", len(vis), plural(len(s.all)+len(s.bundled), "skill", "skills"))
 	}
 	if s.byTokens {
 		count += " · sorted by tokens"
@@ -238,12 +248,14 @@ func (m *model) renderSkillsSheet(width int) string {
 	default:
 		b.WriteString("  " + st.dim.Render("⌕ Search skills…") + "\n\n")
 	}
-	if len(s.all) == 0 {
+	if len(s.all) == 0 && s.query == "" {
 		b.WriteString("  " + st.dim.Render("No skills. Add .claude/commands/<name>.md or .claude/skills/<name>/SKILL.md") + "\n")
 	}
 	nameW := 0
-	for _, k := range s.all {
-		nameW = max(nameW, len(k.Name))
+	for _, k := range vis {
+		if k != nil {
+			nameW = max(nameW, len(k.Name))
+		}
 	}
 	// Show a window of rows around the cursor.
 	rows := max(5, m.height-14)
@@ -254,6 +266,10 @@ func (m *model) renderSkillsSheet(width int) string {
 	for i := first; i < len(vis) && i < first+rows; i++ {
 		k := vis[i]
 		on := i == s.cursor && !s.searching
+		if k == nil {
+			b.WriteString(st.hit(hitEnter, i, on) + s.bundledHeading(st, on) + "\n")
+			continue
+		}
 		prefix := "    "
 		name := k.Name + strings.Repeat(" ", nameW-len(k.Name))
 		if on {
@@ -268,10 +284,12 @@ func (m *model) renderSkillsSheet(width int) string {
 		if l := modeLabel(k.Mode); l != "" {
 			meta = append(meta, l)
 		}
-		meta = append(meta, cmp.Or(fromAdded(k.Added), string(k.Scope)), skills.TokensLabel(k.Tokens()))
+		if meta = append(meta, cmp.Or(fromAdded(k.Added), string(k.Scope))); k.Scope != skills.ScopeBundled {
+			meta = append(meta, skills.TokensLabel(k.Tokens()))
+		}
 		b.WriteString(st.hit(hitEnter, i, on) + prefix + mark + " " + name + "   " + st.dim.Render(strings.Join(meta, " · ")) + "\n")
 	}
-	if s.cursor < len(vis) {
+	if s.cursor < len(vis) && vis[s.cursor] != nil {
 		b.WriteString("\n  " + st.dim.Render(truncate("from "+skillOrigin(vis[s.cursor], projectDir(&m.opts)), max(10, width-4))) + "\n")
 		if un := vis[s.cursor].Unused; len(un) > 0 {
 			for _, l := range wrapText("fields without effect here: "+strings.Join(un, ", "), max(10, width-4)) {

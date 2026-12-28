@@ -16,6 +16,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/term"
+	"github.com/muesli/termenv"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
@@ -26,6 +27,7 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
+	_ "github.com/jymchng/onlybash/internal/quietterm/restore" // no command asks the terminal anything as it starts
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -267,7 +269,7 @@ type model struct {
 	undo          []draftState // ctrl+_
 	kills         []string     // deleted text, for ctrl+y and alt+y
 	yankAt        int
-	stopped       *core.AutoBlock // offered above the input after such a turn
+	stopped       *stoppedBlock // offered above the input after such a turn
 	stopRequested map[string]bool
 	files         []string
 	repos         []string       // git repositories @ can mention (workspace, children, add-dirs)
@@ -3509,7 +3511,9 @@ func Run(ctx context.Context, opts Options) error {
 	var programOpts []tea.ProgramOption
 	opts.Plain = opts.Plain || opts.ScreenReader != ""
 	if themeName() == "auto" { // asked before the program had the terminal
-		lightTerminal.Store(!lipgloss.HasDarkBackground())
+		dark := termenv.HasDarkBackground()
+		lipgloss.SetHasDarkBackground(dark)
+		lightTerminal.Store(!dark)
 		SetTheme("auto")
 	}
 	// Keep escape sequences (mouse reports) whole across reads: a split

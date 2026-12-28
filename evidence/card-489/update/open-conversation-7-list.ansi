@@ -1,0 +1,34 @@
+ID                            NAME                    AGENT                         STATUS   MACHINE
+SPAWNED BY  CREATED
+ses_my7h8fgwbcdd18e0fa057e4e  -                       agt_my7h8fgw782d4dc5a1c84f88  stopped  old-machine            
+-           2026-12-28 16:13:39
+ses_my7h8ijw086a64d6e04cfdaf  -                       agt_my7h8fgw782d4dc5a1c84f88  stopped  old-machine            
+-           2026-12-28 16:13:43
+ses_my7h8lycbe4c6e1029fcd34a  -                       agt_my7h8fgw782d4dc5a1c84f88  stopped  old-machine            
+-           2026-12-28 16:13:47
+ses_my7h8nw05249e3510f0bf096  -                       agt_my7h8fgw782d4dc5a1c84f88  stopped  old-machine            
+-           2026-12-28 16:13:50
+ses_my7h8p4o45f69a9b38ee0525  -                       agt_my7h8oyua4cbc44d0762ce90  stopped  old-machine            
+-           2026-12-28 16:13:52
+ses_my7h8qfg30584098962ec74d  -                       agt_my7h8fgw782d4dc5a1c84f88  stopped  old-machine            
+-           2026-12-28 16:13:53
+ses_my7h8rz89ec37d85848acd9f  -                       agt_my7h8oyua4cbc44d0762ce90  stopped  old-machine            
+-           2026-12-28 16:13:55
+ses_my7h8u2802c54e875f1c302c  -                       agt_my7h8fgw782d4dc5a1c84f88  stopped  old-machine            
+-           2026-12-28 16:13:58
+ses_my7h90m04b0a5ec07a167b69  -                       agt_my7h8fgw782d4dc5a1c84f88  stopped  old-machine            
+-           2026-12-28 16:14:06
+ses_my7h91xb2af3f3bc984cfdb9  bgjob                   agt_my7h8fgw782d4dc5a1c84f88  stopped  old-machine            
+-           2026-12-28 16:14:08
+ses_my7iiy9021a78ff41e1fd0c6  say: before the update  agt_my7h8fgw782d4dc5a1c84f88  stopped  old-machine            
+-           2026-12-28 16:49:50
+$
+
+
+
+
+
+
+
+
+

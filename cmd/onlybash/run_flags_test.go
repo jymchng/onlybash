@@ -58,7 +58,7 @@ func TestRunFlagsReachTheTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := parseRunFlags(t, "--safe-mode", "--betas", "a, b", "--permission-prompts", "none", "--append-subagent-system-prompt-file", file,
-		"--maintenance", "--include-hook-events", "--forward-subagent-text")
+		"--maintenance", "--include-hook-events", "--forward-subagent-text", "--exclude-dynamic-system-prompt-sections")
 	if err := r.check(true, "stream-json"); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestRunFlagsReachTheTask(t *testing.T) {
 	r.options(&o)
 	md := tui.TaskMetadata(&o)
 	for k, want := range map[string]string{"safe_mode": "true", "betas": "a,b", "permission_prompts": "none", "permission_prompt_tool": "",
-		"append_subagent_system_prompt": "Cite paths.", "setup": "maintenance", "setup_only": "", "hook_events": "true"} {
+		"append_subagent_system_prompt": "Cite paths.", "exclude_dynamic_system_prompt_sections": "true", "setup": "maintenance", "setup_only": "", "hook_events": "true"} {
 		if md[k] != want {
 			t.Errorf("%s: %q, want %q", k, md[k], want)
 		}

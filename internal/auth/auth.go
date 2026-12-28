@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
-	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/memory"
 )
 
@@ -57,18 +56,18 @@ type Credential struct {
 // also by other Stores and processes; writes are atomic (temp file + rename).
 type Store struct {
 	path string
-	mu   *sync.Mutex // one for each path
+	mu   *sync.RWMutex // one for each path; every turn reads, side by side
 }
 
-var locks sync.Map // path → *sync.Mutex
+var locks sync.Map // path → *sync.RWMutex
 
 // NewStore opens the store in dir (the OnlyBash home).
 //
 //go:noinline
 func NewStore(dir string) *Store {
 	path := filepath.Join(dir, FileName)
-	mu, _ := locks.LoadOrStore(path, new(sync.Mutex))
-	return &Store{path: path, mu: mu.(*sync.Mutex)}
+	mu, _ := locks.LoadOrStore(path, new(sync.RWMutex))
+	return &Store{path: path, mu: mu.(*sync.RWMutex)}
 }
 
 // lock is for a change: from reading to writing no other process comes
@@ -112,7 +111,7 @@ func (s *Store) read() (fileShape, error) {
 		_ = os.Chmod(s.path, 0o600)
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
-		return f, errs.Errorf("%s: %w", s.path, err)
+		return f, disk.Damaged(s.path, err, "Correct it, or delete it and give the keys again with `onlybash auth login`")
 	}
 	if f.Credentials == nil {
 		f.Credentials = map[string]Credential{}
@@ -133,8 +132,8 @@ func (s *Store) write(f fileShape) error {
 
 // Get returns the credential for provider, if any.
 func (s *Store) Get(provider string) (Credential, bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	f, err := s.read()
 	if err != nil {
 		return Credential{}, false, err
@@ -203,8 +202,8 @@ func (s *Store) Delete(provider string) (bool, error) {
 // List returns stored provider names, sorted. The OnlyBash account is no
 // provider.
 func (s *Store) List() (map[string]Credential, []string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	f, err := s.read()
 	if err != nil {
 		return nil, nil, err

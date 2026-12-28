@@ -122,8 +122,9 @@ func defaultLoop(cfg *Config, dir string) string {
 	return loopDefault
 }
 
-// invokedLoop reports whether the prompt is /loop, with its arguments.
-func invokedLoop(cfg *Config) (args string, ok bool) {
+// invokedLoop reports whether the prompt is /loop, with the name it was typed
+// by and its arguments.
+func invokedLoop(cfg *Config) (name, args string, ok bool) {
 	sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt)
-	return args, ok && sk.Scope == skills.ScopeBundled && sk.Name == skills.Loop
+	return sk.Name, args, ok && sk.Scope == skills.ScopeBundled && (sk.Name == skills.Loop || sk.Name == skills.Proactive)
 }

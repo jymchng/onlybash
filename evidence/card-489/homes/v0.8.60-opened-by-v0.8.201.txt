@@ -1,0 +1,51 @@
+version: 0 onlybash 0.8.201 (commit 16900
+config check: 0 ✓ /home/.onlybash/settings.json | ✓ /home/app/.onlybash/settings.local.json | ✓ provider g (api openai, http://127.0.0.1:18489/v1) ready | To test the provider itself: onlybash doctor
+hooks list: 0 /home/.onlybash/settings.json | Status: needs approval |  | 1. PostToolUse on Bash |    runs: sh $HOME/h.sh hook |  | Scripts this approval pins: |    $HOME/h.sh  sha256:3f7353b73b6475b62abcc3a0bc0e5efdf419b262fc4527c30a48a00b87f51811 |  | Hooks run outside the sandbox with your rights. Files these scripts load | in turn are not checked. | Hash: sha256:30c9267b2a65389b5263a53c04bd4f658bc1841039c327b850285111e39145ab | Decide: onlybash hooks approve --user
+plugin list: 0 No plugins installed. See: onlybash plugin help
+mcp list: 0 oa    user     http://127.0.0.1:18489/mcp  ✘ failed: initialize: HTTP 401 unauthorized: set the server's credentials in "headers" or "auth": "oauth" ({"error": "invalid_token"}) | proj  project  http://127.0.0.1:18489/mcp  ✘ failed: initialize: HTTP 401 unauthorized: set the server's credentials in "headers" or "auth": "oauth" ({"error": "invalid_token"})
+skills: 0 /mine  user  mine
+trust: 1 "/home/app" is a git repository you have not trusted yet. | OnlyBash works with its files and runs git there. A repository's own git configuration can start programs. | Its local settings turn on, unless 
+tasks: 0 subagents 0 states []
+schedules: 200 []
+resume: mention 1 onlybash: not_found: session ses_my7h2pasc6f37e9a54d633ae: not found (status 404)
+ OTHER ID sent nothing sent 
+resume: files 1 onlybash: not_found: session ses_my7h2xy0639be2d6dc67f82d: not found (status 404)
+ OTHER ID sent nothing sent 
+resume: image 1 onlybash: not_found: session ses_my7h2yn8639d36e1324d7ae7: not found (status 404)
+ OTHER ID sent nothing sent 
+resume: subagent 1 onlybash: not_found: session ses_my7h2z18a6247a90f148a732: not found (status 404)
+ OTHER ID sent nothing sent 
+resume: defined 1 onlybash: not_found: session ses_my7h2zy896bc455a24867fee: not found (status 404)
+ OTHER ID sent nothing sent 
+resume: compact 1 onlybash: not_found: session ses_my7h30mwaa9bf15d850b8601: not found (status 404)
+ OTHER ID sent nothing sent 
+resume: todo 1 onlybash: not_found: session ses_my7h32ns8dc1a045ecb817b1: not found (status 404)
+ OTHER ID sent nothing sent 
+permission: allowed by you printf hi → ok: that change things, web requests and MCP calls before they run.
+
+## Budget
+Remaining: unlimited tokens, unlimited spend, unlimited wall time.
+</system-reminder>
+permission: allowed locally touch t1 → ok: that change things, web requests and MCP calls before they run.
+
+## Budget
+Remaining: unlimited tokens, unlimited spend, unlimited wall time.
+</system-reminder>
+permission: denied rm -f a.txt → ok: that change things, web requests and MCP calls before they run.
+
+## Budget
+Remaining: unlimited tokens, unlimited spend, unlimited wall time.
+</system-reminder>
+permission: not allowed mkdir made → ok: that change things, web requests and MCP calls before they run.
+
+## Budget
+Remaining: unlimited tokens, unlimited spend, unlimited wall time.
+</system-reminder>
+permission: not allowed cp a.txt c.txt → ok: that change things, web requests and MCP calls before they run.
+
+## Budget
+Remaining: unlimited tokens, unlimited spend, unlimited wall time.
+</system-reminder>
+hooks that ran: []
+mcp tool: 0 ok:  apply), so take extra care with actions that are hard to undo. |  | ## Budget | Remaining: unlimited tokens, unlimited spend, unlimited wall time. | </system-reminder> | onlybash: 1 hook was not run (~/.on
+files: ['.claude', '.git', '.mcp.json', '.onlybash', 'CLAUDE.md', 'README.md', 'a.txt', 'b.txt', 'red.png', 'secret.txt', 't1']

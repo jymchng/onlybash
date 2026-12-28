@@ -1076,11 +1076,13 @@ talk to **one daemon per user**, as Claude Code's do:
   `onlybash` does it) and prints `⚠ the daemon runs A (this is B) with …
   running; it will switch when idle`. `daemonAutoUpgrade: "prompt"` only
   prints the notice; `"off"` does neither. `onlybash restart`, or
-  `/restart-daemon` in the TUI, switches at once.
+  `/restart-daemon` in the TUI, switches at once. An `onlybash` that a turn runs
+  (a command of the agent, a hook) never switches the daemon: it uses the one that runs.
 - While a handover drains and no background shell runs, the daemon refuses new
   tasks and goal-max runs with `503 daemon_handover`; daemon clients wait, reconnect (starting the
   newer daemon once the old one has exited) and retry, so a prompt typed
-  meanwhile is sent to the new daemon. While a background shell runs it goes on
+  meanwhile is sent to the new daemon. An `onlybash` that a turn runs does not wait, since
+  the daemon waits for that turn: it ends with an error that says so. While a background shell runs it goes on
   taking prompts. `ONLYBASH_HANDOVER_MAX_WAIT`
   (default `30m`, `0` for none) bounds the drain: past it, a daemon running
   only background shells exits anyway, and one with running tasks stops
@@ -1092,6 +1094,10 @@ onlybash restart    # pick up a new binary, settings or credentials
 onlybash stop
 onlybash logs
 ```
+
+After `sudo onlybash`, files in `~/.onlybash` can belong to root. A daemon that
+cannot use them does not start; the message names the file and the `chown` that
+gives it back.
 
 The daemon reads the settings files again for each turn: a provider added,
 changed or removed there counts from the next turn on, and a running turn keeps
@@ -1107,16 +1113,21 @@ sessions, tasks, events) in `~/.onlybash/daemon/state.json` (mode 0600),
 saved within seconds of a change and on exit, so they survive `restart`,
 `update` and the idle exit. A turn that was running when the daemon stopped
 is marked failed with the reason; resume the conversation to go on. A
-file that is damaged, that a newer OnlyBash than yours wrote, or that cannot be
-read is left as it is: the daemon does not start and the command says why. To
-go on without a damaged one, run `onlybash daemon new-state`: it keeps the file
+conversation's own file that is damaged, as by a power cut, is mended when it is
+opened: what can be read stays, the prompts and answers after it come from the list
+above, and a line says that commands and their results may be missing. The damaged
+file stays beside it as `transcript.json.bak`. A list that is damaged, that a newer
+OnlyBash than yours wrote, or that cannot be read is left as it is: the daemon does
+not start and the command says why. To go on without a damaged one, run `onlybash daemon new-state`: it keeps the file
 as `state.json.bad-<time>`, and the next start has an empty list of
 conversations. With `dbUrl` set, Postgres holds them instead.
 
 When the disk is full, over quota or read-only, a conversation goes on in
 memory, says so once, and is saved by itself when there is room again; no
-restart is needed. Until then the daemon does not exit by itself, but what is
-in memory only is lost if you stop it or the computer. A setting, a permission
+restart is needed. Until then the daemon does not exit by itself, `onlybash status`
+says so, and `onlybash stop`, `onlybash restart` and `/restart-daemon` refuse: with
+`--force` the two commands do it, and what is in memory only is lost, as when the
+computer stops. A setting, a permission
 rule, an approval or a trust answer that cannot be saved is an error, and the
 file keeps what it had.
 
@@ -1180,8 +1191,13 @@ curl -fsSL https://onlybash.uvwx.ai/install.sh | ONLYBASH_VERSION=v0.8.155 sh
 Name the version you want; `onlybash version` shows the one you have. On Windows
 take that version's `.zip` from the releases page. Conversations, subagents,
 schedules, file snapshots, settings and approvals stay, whether they are in
-files or in PostgreSQL: this was tried between v0.8.141 and v0.8.155 in both
-directions. To be safe, run `onlybash stop` and copy `~/.onlybash` first.
+files or in PostgreSQL. Tried: homes of v0.8.100, v0.8.140, v0.8.170, v0.8.190,
+v0.8.199 and v0.8.200 opened by v0.8.201, and one of v0.8.202 by the three before
+it; databases of v0.8.60, v0.8.140 and v0.8.190 in both directions. Much older
+versions may refuse settings that they do not know, and say which. v0.8.60 kept
+its conversations only while its daemon ran, so later versions cannot list
+them; what was said is in `~/.onlybash/sessions/ID/memory/transcript.json`.
+To be safe, run `onlybash stop` and copy `~/.onlybash` first.
 `onlybash update` brings you forward again.
 
 ## Deleting old conversations
@@ -2045,6 +2061,9 @@ Auto mode refuses a command that its fixed rules or the judge find risky, and te
   shown; no rule is saved.
 * **After the turn**: when the agent stops without the command, a note above the
   prompt offers it: `ctrl+x o` allows it once, `ctrl+x y` for this session.
+  `ctrl+x d` takes the note away and shows the one before it from this turn, if there is one:
+  nothing is allowed or saved, and `/permissions` still lists the command. `keybindings.json` has it as
+  `permissionPrompt:dismissBlocked`.
 * **Repeated blocks**: the third in a row, or the 20th in a session, is a question.
   After three in a row you have two minutes; ↑ or ↓ stops the clock, and so does a draft
   in the prompt line or an open panel. Without an
