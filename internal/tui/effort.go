@@ -146,16 +146,20 @@ func (m *model) effortCommand(args string) {
 // setEffort applies /effort: a level is for this session's next turns and,
 // except max and with --session, kept in the settings for the model in use.
 func (m *model) setEffort(args string) {
-	command := strings.TrimSpace("/effort " + args)
 	id, provider := m.currentModelName(), m.provider
 	if e := m.viewedEntry(); e != nil && e.Provider != "" {
 		provider = e.Provider
 	}
+	said, failed := m.effortText(provider, id, args)
+	m.sessionReply(strings.TrimSpace("/effort "+args), said, failed)
+}
+
+// effortText does what /effort says and tells it.
+func (m *model) effortText(provider, id, args string) (text string, failed bool) {
 	level, session := parseEffort(args)
 	usage := "/effort LEVEL [--session]. LEVEL is " + strings.Join(config.EffortLevels, ", ") + " auto, or ultracode [on|off]."
 	var said []string
 	say := sayTo(&said)
-	failed := false
 	switch {
 	case (level == "" || level == "status") && !session:
 		say("Effort level: %s.", m.effortFor(provider, id))
@@ -207,7 +211,7 @@ func (m *model) setEffort(args string) {
 		say("Unknown effort level %q. Usage: %s", level, usage)
 		failed = true
 	}
-	m.sessionReply(command, strings.Join(said, " "), failed)
+	return strings.Join(said, " "), failed
 }
 
 // sayTo adds sentences to said.

@@ -1,0 +1,15 @@
+20 runs each; load at the start 17.17 18.43 18.08
+version                                  bin-471-before         end   85 /  204 ms   CPU    4 /    4 ms
+print, daemon off                        bin-471-before         end 1058 / 1608 ms   CPU   11 /   12 ms
+print, daemon on                         bin-471-before         end  510 /  907 ms   CPU   10 /   11 ms
+terminal, daemon off                     bin-471-before         frame  648 / 1008 ms   key  710 / 1008 ms   CPU   15 /   90 ms
+terminal, daemon on                      bin-471-before         frame  296 /  512 ms   key  495 /  695 ms   CPU   10 /   40 ms
+resume 2,000 entries, daemon off         bin-471-before         frame  902 / 1700 ms   key  912 / 1821 ms   CPU   20 /   90 ms
+resume 2,000 entries, daemon on          bin-471-before         frame  450 /  600 ms   key  514 /  892 ms   CPU   20 /  100 ms
+50,000 files, terminal, daemon on        bin-471-before         frame  392 / 1412 ms   key  500 / 1592 ms   CPU   10 /   90 ms
+50,000 files, print, daemon on           bin-471-before         end 2110 / 3696 ms   CPU   10 /   84 ms
+10 MCP servers, terminal, daemon off     bin-471-before         frame  936 / 1388 ms   key 1005 / 1480 ms   CPU   10 /  100 ms
+10 MCP servers, terminal, daemon on      bin-471-before         frame  515 / 1284 ms   key  694 / 1300 ms   CPU   10 /   30 ms
+10 MCP servers, print, daemon off        bin-471-before         end 33808 / 35096 ms   CPU   15 /   96 ms
+10 MCP servers, print, daemon on         bin-471-before         end  948 / 1500 ms   CPU   13 /   15 ms
+load at the end 18.78 19.56 20.11

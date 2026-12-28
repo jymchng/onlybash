@@ -257,9 +257,9 @@ func (m *Memory) restore(snap *memorySnapshot) {
 	for _, t := range snap.Tasks {
 		if !t.State.Terminal() {
 			if next, err := t.State.TransitionTo(core.TaskFailed); err == nil {
+				m.interrupted = append(m.interrupted, cutTask{t.ID, t.State})
 				t.State = next
 				t.Error = core.InterruptedText(InterruptedError, "")
-				m.interrupted = append(m.interrupted, t.ID)
 				t.FinishedAt = &now
 				t.Version++
 			}
@@ -298,37 +298,101 @@ func (m *Memory) restore(snap *memorySnapshot) {
 	m.saved = m.fingerprintLocked()
 }
 
+// cutTask is a task that a restore found running, and in which state.
+type cutTask struct {
+	id  string
+	was core.TaskState
+}
+
 // FinishInterrupted ends the event stream of every task that the restore found
-// running, so a client that follows one learns that it is over. why (and its log)
-// replaces the reason, when the last daemon is known to have died. Call it once, before
-// the store is used.
-func (m *Memory) FinishInterrupted(why, log string) {
+// running, so a client that follows one learns that it is over, and returns those
+// tasks. why (and its log) replaces the reason, when the last daemon is known to
+// have died. A task whose own end is in its log ended before the daemon did, and
+// only the last save is missing: it keeps that end. Call it once, before the store
+// is used. said, if not nil, gives the answer that was being written, from the
+// events of the task's conversation, for a client that prints it (-p).
+func (m *Memory) FinishInterrupted(why, log string, said func(*core.Task, []*core.Event) string) (cut []*core.Task) {
 	m.mu.Lock()
 	ids := m.interrupted
 	m.interrupted = nil
-	var events []*core.Event
-	for _, id := range ids {
-		t := m.tasks[id]
+	m.mu.Unlock()
+	logs := map[string][]*core.Event{}
+	for _, c := range ids {
+		m.mu.Lock()
+		t := m.tasks[c.id]
 		if t == nil {
+			m.mu.Unlock()
+			continue
+		}
+		sid := t.SessionID
+		m.mu.Unlock()
+		if _, ok := logs[sid]; !ok && sid != "" {
+			logs[sid], _, _ = m.SessionEvents(context.Background(), sid) // unreadable: cut short, as far as is known
+		}
+		m.mu.Lock()
+		if finishAsLogged(t, c.was, logs[sid]) {
+			t.Version++
+			m.mu.Unlock()
 			continue
 		}
 		if why != "" {
 			t.Error = core.InterruptedText(why, log)
 			t.Version++
 		}
-		events = append(events, &core.Event{
+		ev := &core.Event{
 			// The crash may have lost the last events that a client has seen;
 			// one that resumes after them must still get this one.
 			Seq: m.eventSeq[t.ID] + 10_000,
 			ID:  core.NewID(core.PrefixEvent), TaskID: t.ID, SessionID: t.SessionID,
 			Type: "task.failed", At: core.Now(),
 			Data: map[string]any{"error": t.Error, core.EventInterrupted: true},
-		})
-	}
-	m.mu.Unlock()
-	for _, ev := range events {
+		}
+		t = cloneTask(t)
+		m.mu.Unlock()
+		if said != nil {
+			if part := said(t, logs[sid]); part != "" {
+				ev.Data["partial_output"] = part
+			}
+		}
+		cut = append(cut, t)
 		_ = m.AppendEvent(context.Background(), ev)
 	}
+	return cut
+}
+
+// finishAsLogged gives a task the end that its own run wrote to the log, if any.
+func finishAsLogged(t *core.Task, was core.TaskState, events []*core.Event) bool {
+	for _, ev := range slices.Backward(events) {
+		if ev.TaskID != t.ID {
+			continue
+		}
+		end := core.TaskCompleted
+		text, _ := ev.Data["output"].(string)
+		switch ev.Type {
+		case "task.completed":
+			t.Result, t.Error = text, ""
+		case "task.cancelled":
+			if len(ev.Data) == 0 {
+				return false // asked for, and not known to have been heard
+			}
+			end, t.Error = core.TaskCancelled, "cancelled"
+		case "task.started", "turn.start", "tool.start", "model.delta", "task.failed":
+			return false
+		default: // such as a snapshot that came after the end
+			continue
+		}
+		if running, err := was.TransitionTo(core.TaskRunning); err == nil {
+			was = running // the state was saved before it began
+		}
+		next, err := was.TransitionTo(end)
+		if err != nil {
+			return false
+		}
+		at := ev.At
+		t.State, t.FinishedAt = next, &at
+		return true
+	}
+	return false
 }
 
 // fingerprintLocked changes whenever a record is added or updated (every

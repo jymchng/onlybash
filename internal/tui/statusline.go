@@ -59,6 +59,7 @@ type statusState struct {
 	host               string             // where a reference to an issue leads, "" for no links
 	still              bool               // the system asks for less motion
 	last               map[string]float64 // the last answer's tokens
+	cache              cacheCount
 }
 
 // statusGit is what git says about the folder. It is asked once.
@@ -153,6 +154,7 @@ func (m *model) statusCache() map[string]any {
 	if total > 0 {
 		c["hit_ratio"] = float64(m.promptCacheRead) / float64(total)
 	}
+	m.status.cache.missFields(c)
 	if a := m.answered; a != nil && a.cached > 0 {
 		life := cacheLife(switchSettings(), a.provider)
 		c["ttl"] = "5m"

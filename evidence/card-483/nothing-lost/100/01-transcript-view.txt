@@ -1,0 +1,40 @@
+     59970
+     59971
+     59972
+     59973
+     59974
+     59975
+     59976
+     59977
+     59978
+     59979
+     59980
+     59981
+     59982
+     59983
+     59984
+     59985
+     59986
+     59987
+     59988
+     59989
+     59990
+     59991
+     59992
+     59993
+     59994
+     59995
+     59996
+     59997
+     59998
+     59999
+     60000
+     [Not in the conversation: 196.6 KB of stdout, from the middle. The whole output was written to
+     /tmp/demo/home/.onlybash/sessions/ses_my7ekrmg232bf74990f24c4d/tool-outpu
+     t/sh_69956_1.log.]
+
+                                                                                   14:59 · standin-1
+● Done.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys
+

@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+❯ hello
+
+Thought for 0s
+
+● Hello from the stand-in.
+
+✻ Brewed for 0s · 120 tokens
+
+❯ call: mcp__odd__find {"id":7,"title":"x"}
+
+● odd - find (MCP)(id: 7, title: "x")
+  ⎿  got {"id": 7, "title": "x"}
+Thought for 0s, used 1 tool
+
+● Done.
+
+✻ Pondered for 0s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

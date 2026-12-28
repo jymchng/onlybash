@@ -14,6 +14,29 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 )
 
+// Card #483: the same model at two providers is two lines, in 60 columns too.
+func TestSpendingLinesNameTheProvider(t *testing.T) {
+	t.Parallel()
+	usd := func(v float64) *float64 { return &v }
+	long := "a-vendor/a-model-with-a-long-name-20261224"
+	r := &core.SpendingReport{Days: 7, Total: core.SpendingGroup{Tokens: 40, CostUSD: usd(6)}, ByModel: []core.SpendingGroup{
+		{Name: long, Provider: "openrouter", Tokens: 10, CostUSD: usd(3)}, {Name: long, Provider: "work", Tokens: 10, CostUSD: usd(2)}, {Name: "old", Tokens: 20, CostUSD: usd(1)}}}
+	for width, want := range map[int][]string{100: {"a-vendor/a-model-with-a-long-name-… · openrouter", "… · work", "old  "}, 60: {"… · openrouter", "… · work", "old  "}} {
+		lines := SpendingLines(r, width)
+		text := strings.Join(lines, "\n")
+		for _, w := range want {
+			if !strings.Contains(text, w) {
+				t.Errorf("%d columns: no %q in\n%s", width, w, text)
+			}
+		}
+		for _, l := range lines {
+			if lipgloss.Width(l) > width && strings.Contains(l, "tokens") && !strings.Contains(l, "Estimated") {
+				t.Errorf("%d columns: %q", width, l)
+			}
+		}
+	}
+}
+
 func TestUsageSheetSpending(t *testing.T) {
 	report, status, asked := core.SpendingReport{}, http.StatusOK, ""
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

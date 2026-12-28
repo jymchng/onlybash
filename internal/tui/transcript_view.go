@@ -18,6 +18,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/jymchng/onlybash/internal/export"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -194,7 +195,9 @@ func (t *transcriptView) lay(m *model) {
 			for _, n := range shown.Notices {
 				add(noticeRow(o, n), false)
 			}
-			if s := renderShellTurn(o, shown.Text, flowWidth); s != "" {
+			if d, ok := shellTurn(shown.Text); ok {
+				add(RenderShellCommand(o, d.command)+wholeShellOutput(o, d)+"\n\n", true)
+			} else if s := renderShellTurn(o, shown.Text, flowWidth); s != "" {
 				add(s, true)
 			} else if shown.Text != "" {
 				add(RenderUserTurn(o, wrapPrompt(shown.Text, flowWidth)), true)
@@ -202,7 +205,7 @@ func (t *transcriptView) lay(m *model) {
 			add(promptFiles(o, shown.Files, flowWidth), false)
 		case "tool":
 			if id := str(en["tool_call_id"]); !done[id] {
-				add(fullResult(o, str(en["name"]), content), false)
+				add(fullResult(o, str(en["name"]), content)+changesBlock(o, en["changes"], 0, flowWidth), false)
 			}
 		default:
 			if n := str(en["notice"]); n != "" {
@@ -228,7 +231,7 @@ func (t *transcriptView) lay(m *model) {
 				name, id := str(call["name"]), str(call["id"])
 				text := fullCall(o, name, str(call["arguments"]))
 				if r := results[id]; r != nil && id != "" && !done[id] {
-					text += fullResult(o, name, str(r["content"]))
+					text += fullResult(o, name, str(r["content"])) + changesBlock(o, r["changes"], 0, flowWidth)
 					done[id] = true
 				}
 				add(text, false)
@@ -309,6 +312,9 @@ func fullResult(o *Options, name, content string) string {
 	if comment, _ := transcriptComment(content); comment != "" {
 		text += commentLine(o, comment)
 	}
+	if left := export.LeftOut(content); left != "" && text != "" {
+		text += renderLines(stylesFor(o).yellow, resultIndent, left)
+	}
 	return text
 }
 
@@ -329,6 +335,8 @@ func fullResultBlock(o *Options, name, content string) string {
 	switch {
 	case declined:
 		summary = "Declined"
+	case obj["truncated"] == true && str(obj["preview"]) != "": // of any tool
+		errOut = split(str(obj["preview"]))
 	case name == "bash" && obj != nil:
 		if !failed && len(out) > 0 {
 			summary, out = out[0], out[1:]

@@ -1,0 +1,30 @@
+
+OnlyBash v0.8.199 · standin-1
+/data/workspace/wt/tmp-471/tm/proj
+
+❯ What is in main.go?
+
+Thought for 0s
+
+● Hello from the stand-in. You said: What is in main.go?
+
+✻ Brewed for 0s · 120 tokens
+
+❯ And the second?
+
+Thought for 0s
+
+● Hello from the stand-in. You said: And the second?
+
+✻ Pondered for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  MCP servers
+  1 server
+
+    User MCPs
+  ❯ ◌ hangs   starting…
+
+  Learn more: docs/skills-and-mcp.md
+
+  ↑/↓ to navigate · enter to view · esc to close
+
