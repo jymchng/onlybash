@@ -315,7 +315,7 @@ func (m *model) statusRows() []string {
 	if m.statusText == "" {
 		return nil
 	}
-	rows := strings.Split(m.statusText, "\n")
+	rows := strings.Split(settled(m.statusText), "\n")
 	if m.height > 0 {
 		rows = rows[:min(len(rows), max(1, m.height/3))]
 	}
