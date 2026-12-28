@@ -358,7 +358,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `diffTool` | not applicable | it chooses between the terminal and a connected VS Code or JetBrains IDE, and OnlyBash connects to none |
 | `tui` | not applicable | it chooses between two renderers; OnlyBash has the full-screen one, and plain lines with `axScreenReader` |
 | `spellcheck` | same | the checker runs for new words only and ends again, so a word added to its dictionary counts from the next one on; when nothing can be checked the line above the prompt says why, once ([Spelling](tui.md#spelling), `internal/spell/spell_test.go`, `internal/tui/spellcheck_test.go`) |
-| voice and wheel settings and other matters of the screen | missing | |
+| `voice`, `voiceEnabled` | not for OnlyBash | see `/voice` |
+| `wheelScrollAccelerationEnabled` and other matters of the screen | missing | see `/scroll-speed` |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |
 | `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` | same | a repository may only switch the first two off; [workflows.md](workflows.md#ultracode) (`internal/tui/ultracode_test.go`) |
