@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/filelist"
 	"github.com/jymchng/onlybash/internal/memory"
