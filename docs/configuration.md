@@ -2610,7 +2610,8 @@ onlybash hooks list                 # what applies here, and its state
 onlybash hooks approve              # .onlybash/settings.json: shows it, then asks
 onlybash hooks approve --user       # ~/.onlybash/settings.json
 onlybash hooks approve --file settings.json --hash sha256:…   # CI: only if unchanged
-onlybash hooks deny | revoke        # refuse, or forget the decision
+onlybash hooks deny                 # refuse
+onlybash hooks revoke               # forget the decision
 ```
 
 Decisions are in `~/.onlybash/hook-approvals.json`, shared by a repository's

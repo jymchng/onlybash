@@ -35,6 +35,7 @@ const mcpUsage = `Usage (as Claude Code's "claude mcp"):
   onlybash mcp approve NAME                  Approve a project (.mcp.json) server for this project
   onlybash mcp deny NAME                     Refuse a project server
   onlybash mcp login NAME                    Sign in (OAuth) to a remote server that needs a user's consent
+      --paste                                without a browser on this machine: paste the address back
   onlybash mcp logout NAME                   Forget a server's stored OAuth token
   onlybash mcp status [-t auth]              Show each server's health and auth state (no secrets)
 
