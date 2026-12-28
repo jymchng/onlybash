@@ -620,7 +620,8 @@ server that the daemon started gets 422 (seen on Linux). See
 3660, today included, by the server's calendar), deleted ones included (PRD-078):
 with `days=all` since the first day, where `from` is empty, `days` is 0 and `by_day`
 has months. `project` counts one project alone, named by a folder in it; the answer
-then has `project`. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
+then has `project`. With `activity=1` it has `activity` too: every day with a reply since the first one, oldest first, each
+with `day` and `tokens`, whatever `days` says. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
 and `by_model` (most expensive first; one entry for each model of each `provider`,
 which is absent for what was spent before it was kept), and `by_conversation`: the ten most expensive,
 each with `session_id`, `project`, its title as `name` (or else the first words of its first prompt) and, when it is

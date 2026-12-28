@@ -340,7 +340,7 @@ one and say its id. A value that is wrong, and a command that only the terminal 
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/stop` | Stop this session's work and leave; the conversation is kept |
 | `/list-agents` (`/peers`) | This session, its subagents and your other sessions, which the agent can write to |
-| `/stats` | What this session used: the Stats tab of `/usage` |
+| `/stats` | A map of your active days, streaks, the favourite model, and this session's tool calls: the [Stats tab](tui.md#your-activity) of `/usage` |
 | `/debug [what is wrong]` | Turn on the debug log and let the model look for the cause |
 | `/login`, `/logout` | Sign in to your OnlyBash account in the browser, and out ([account.md](account.md)) |
 | `/import [codex\|gemini\|cursor] [--dry-run] [--yes]` | Mark what to bring over from Codex, Gemini CLI or Cursor ([how](tui.md)). With `-p` it only lists |

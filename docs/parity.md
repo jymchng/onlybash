@@ -109,7 +109,7 @@ Cards and names such as P19 are explained under
 | `/simplify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) (`internal/runtime/bundled_test.go`) |
 | `/skill-doctor` | partly | on the Stats tab of `/plugin`, as text with `-p`; no plugins that were not used recently, as only counts are kept ([Finding unused skills](skills-and-mcp.md#finding-unused-skills), `internal/server/skill_uses_test.go`) |
 | `/skills` | same | search, sort, switch; the bundled skills are a group at the end, closed at first (`internal/tui/skills_panel_test.go`) |
-| `/stats` | partly | the Stats page of `/usage` counts the tool calls of this conversation; no activity of earlier days, streaks or favourite model: `/usage` has tokens and cost per day, project and model; P135 (run) |
+| `/stats` | partly | the Stats page of `/usage`: a map of active days, streaks, the most active day, the favourite model, tokens by model (`internal/tui/activity.go`); periods with the keys of `/usage` counts the tool calls of this conversation; no activity of earlier days, streaks or favourite model: `/usage` has tokens and cost per day, project and model; P135 (run) |
 | `/status` | same | also the retries, the fallback models and the budget of conversations, which Claude Code does not show (`internal/tui/policy_rows_test.go`) |
 | `/statusline` | same | in words, or a command (`internal/tui/context_advice_test.go`) |
 | `/stop` | partly | also in a session that is not in the background; not as a reply in the hub (`internal/tui/session_stop.go`) |

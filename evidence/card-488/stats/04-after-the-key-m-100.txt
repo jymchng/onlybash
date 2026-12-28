@@ -1,0 +1,34 @@
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.201 · standin-1
+/tmp/ob-demo/project
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  All conversations, the last 30 days
+
+      Feb Mar       Apr     May     Jun       Jul     Aug       Sep     Oct     Nov       Dec
+  Mon ░ ░ · · ▓ ▒ ▒ · · █ █ · █ ░ · · · ▒ ░ ░ · ▒ ▒ · ▓ █ █ · █ ▓ ░ ░ ▓ · ░ ░ ▓ · ▓ ▓ ░ ▓ ░ ▓ · █
+  Tue · · ░ ▓ · ▒ · · █ · · █ ▓ ▒ ░ █ █ █ · ▒ ▒ ▒ · · █ ▒ ▒ █ ▓ · ▓ █ █ ▓ · · · ▒ ▒ · ▒ ░ █ ░ ·
+  Wed ░ ░ ▒ · ░ · ░ █ ▒ · █ ▓ █ ▓ · █ █ ▓ █ · █ · · █ · ▓ ▒ · ▓ · ░ · █ ▓ ▒ · █ · · ▓ ░ █ ▓ ▒ ▓
+  Thu ░ ▒ · █ █ ▒ ▓ · ░ · · ░ ▒ ▓ █ ▓ ▒ ░ █ · ▓ · ▒ ▒ · · ▓ ▓ · ░ · · · ▓ ▒ ░ ▒ █ ▒ ▒ ▒ ▒ █ ▓ ▓
+  Fri ▓ · ▓ · █ · ▒ █ ░ ░ · ░ ░ ▓ ░ · ░ · █ · · · · ▒ · ▒ ▒ ░ █ · · ░ ▓ · ▓ ░ ▓ ░ ░ ░ ▒ ░ ▒ █ ▒
+  Sat · · ▓ · · · · · · · ▓ · █ · · ▒ · · · ▒ █ · █ · · · · · · ▓ · · · ▒ · ░ · · · █ ▒ ▓ ▒ ▒ █
+  Sun · · ▒ · ▓ · ░ · ░ █ · · · · · ▓ · · · · · · · ▓ · ▓ ▓ · · ░ · · · ▒ ▒ · · · █ ░ · █ █ ░ ░
+      Less · ░ ▒ ▓ █ More
+
+  Active days:      27 of 30
+  Longest streak:   21 days
+  Current streak:   6 days
+  Most active day:  2026-12-26 · 3.2M tokens
+  Favourite model:  claude-opus-4-8
+
+  Tokens by model
+  claude-opus-4-8:   8.1M tokens · 63%
+  claude-haiku-4-5:  4.8M tokens · 37%
+
+  No tool calls yet in this session.
+
+  d today · w 7 days · m 30 days · a all · p this project/all projects · r reload · ←/→ to switch ·
+  esc to close
+
