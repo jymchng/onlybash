@@ -345,6 +345,11 @@ settings:
   sandbox.filesystem.allowRead[].
   sandbox.filesystem.allowWrite[]
   sandbox.filesystem.allowWrite[].
+  sandbox.filesystem.ask[]
+  sandbox.filesystem.ask[]..access
+  sandbox.filesystem.ask[]..path
+  sandbox.filesystem.ask[]..reason
+  sandbox.filesystem.ask[]..yesLasts
   sandbox.filesystem.denyRead[]
   sandbox.filesystem.denyRead[].
   sandbox.filesystem.denyWrite[]
