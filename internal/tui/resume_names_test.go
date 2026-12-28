@@ -115,7 +115,9 @@ func TestResumeFindsNamesInTheWorktrees(t *testing.T) {
 	if got, err := NamedInTrees(context.Background(), m.opts.Client, here, "phones", map[string]string{"ses_tree": "Phones"}, true); len(got) != 0 || err != nil {
 		t.Errorf("%v %v", got, err)
 	}
-	if _, err := os.Stat(tree); err != nil {
-		t.Fatal(err)
+	// A folder that is gone, behind a link (or a short name of Windows).
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(tree, link); err == nil && !inTrees([]string{here, tree}, filepath.Join(link, "gone", "too")) {
+		t.Error("it is not found behind a link")
 	}
 }

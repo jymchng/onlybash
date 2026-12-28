@@ -220,11 +220,24 @@ func (p *ResumePicker) useReach() tea.Cmd {
 func (p *ResumePicker) inRepository(dir string) bool { return inTrees(p.look.tops, dir) }
 
 func inTrees(tops []string, dir string) bool {
-	dir = pin.Resolved(dir)
+	dir = resolvedAsFar(dir)
 	return slices.ContainsFunc(tops, func(top string) bool {
 		rel, err := filepath.Rel(pin.Resolved(top), dir)
 		return err == nil && filepath.IsLocal(rel)
 	})
+}
+
+// resolvedAsFar follows the links of dir, for a folder that is gone those of
+// what is left above it.
+func resolvedAsFar(dir string) string {
+	for at, rest := filepath.Clean(dir), ""; ; at, rest = filepath.Dir(at), filepath.Join(filepath.Base(at), rest) {
+		if real, err := filepath.EvalSymlinks(at); err == nil {
+			return filepath.Join(real, rest)
+		}
+		if at == filepath.Dir(at) {
+			return dir
+		}
+	}
 }
 
 // ResumePlace says where a chosen conversation opens.
