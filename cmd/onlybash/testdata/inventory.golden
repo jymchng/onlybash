@@ -219,9 +219,9 @@ settings:
   mcpServers{}..oauth.Scopes[]
   mcpServers{}..oauth.Scopes[].
   mcpServers{}..oauth.TokenURL
-  mcpServers{}..timeout
   mcpServers{}..oauth.authServerMetadataUrl
   mcpServers{}..oauth.callbackPort
+  mcpServers{}..timeout
   mcpServers{}..toolLoading
   mcpServers{}..type
   mcpServers{}..url
