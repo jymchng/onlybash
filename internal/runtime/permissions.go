@@ -308,8 +308,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 	}
 	switch {
 	case decision == ruleDeny:
-		r := errorResult("Permission to use %s has been denied by the rule %q in %s. Do not try to get the same effect another way; tell the user what you needed.", tool, rule, cfg.Rules.source(rule))
-		return &r
+		return cfg.Rules.deniedAnswer(tool, rule)
 	case critical != "":
 		return e.permitCritical(ctx, cfg, detail, critical)
 	case class == permExec && (mode != core.PermPlan || readOnlyCommand(detail, cfg.Workspace)) && keysInCommand(detail, cfg.Workspace) != "":
