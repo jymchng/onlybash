@@ -388,6 +388,9 @@ type Settings struct {
 	// AllowManagedPermissionRulesOnly leaves out the permission rules of
 	// every other file, and what lets a tool run. Managed settings only.
 	AllowManagedPermissionRulesOnly bool `json:"allowManagedPermissionRulesOnly,omitempty"`
+	// StrictPluginOnlyCustomization is true or a list of skills, agents, hooks
+	// and mcp: see PluginOnly. Managed settings only.
+	StrictPluginOnlyCustomization json.RawMessage `json:"strictPluginOnlyCustomization,omitempty"`
 	// DisableBundledSkills turns the skills that come with OnlyBash off.
 	DisableBundledSkills bool `json:"disableBundledSkills,omitempty"`
 	// FallbackModel lists models of the same provider to go on with, in

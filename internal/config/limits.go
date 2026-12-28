@@ -18,8 +18,7 @@ import (
 // limitAdvice are Claude Code's restrictions that do nothing here, and what
 // does.
 var limitAdvice = map[string]string{
-	"strictPluginOnlyCustomization": "Use allowManagedHooksOnly for hooks and agentDefinitions: false for agent files",
-	"requiredMaximumVersion":        "Install the version that you allow",
+	"requiredMaximumVersion": "Install the version that you allow",
 }
 
 // misread are the restrictions that do nothing because of how they are
@@ -42,6 +41,10 @@ func (s *Settings) misread() (keys []string) {
 		}
 	}
 	level("maxEffortLevel", s.MaxEffortLevel)
+	_, unknown := locked(s.StrictPluginOnlyCustomization)
+	for _, name := range unknown {
+		keys = append(keys, "strictPluginOnlyCustomization "+name)
+	}
 	for name, m := range s.ModelSettings {
 		level("modelSettings."+name+".maxEffortLevel", m.MaxEffortLevel)
 	}
@@ -56,6 +59,7 @@ func (s *Settings) managedOnly() (keys []string) {
 		set bool
 	}{
 		{"deniedModels", len(s.DeniedModels) > 0}, {"requiredMinimumVersion", s.RequiredMinimumVersion != ""}, {"claudeMd", s.ClaudeMd != ""},
+		{"strictPluginOnlyCustomization", len(s.StrictPluginOnlyCustomization) > 0 && restricts(s.StrictPluginOnlyCustomization)},
 		{"allowManagedMcpServersOnly", s.AllowManagedMcpServersOnly}, {"allowManagedPermissionRulesOnly", s.AllowManagedPermissionRulesOnly},
 		{"strictKnownMarketplaces", s.StrictKnownMarketplaces != nil}, {"blockedMarketplaces", len(s.BlockedMarketplaces) > 0},
 	} {
@@ -161,6 +165,8 @@ func Limits(files bool, sources []string) (out []string) {
 			switch {
 			case strings.HasPrefix(k, "sandbox.credentials."):
 				advice = "Name files in sandbox.filesystem.denyRead; variables that hold a secret are taken out by themselves"
+			case strings.HasPrefix(k, "strictPluginOnlyCustomization "):
+				advice = "It locks " + strings.Join(locks, ", ")
 			case strings.HasPrefix(k, "sandbox."):
 				advice = "Hosts go in sandbox.network.allowedDomains, as example.com or *.example.com; paths are absolute or start with ~/"
 			case strings.HasSuffix(k, "axEffortLevel"):

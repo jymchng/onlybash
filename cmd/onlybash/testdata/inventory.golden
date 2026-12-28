@@ -402,6 +402,7 @@ settings:
   strictKnownMarketplaces[]..repo
   strictKnownMarketplaces[]..source
   strictKnownMarketplaces[]..url
+  strictPluginOnlyCustomization
   subagentWorktrees
   syntaxHighlightingDisabled
   terminalProgressBarEnabled

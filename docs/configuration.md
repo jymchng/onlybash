@@ -2273,6 +2273,22 @@ come with OnlyBash (here also of a `--plugin-dir`). Prompts then offer no rule t
 `--disallowedTools`, a skill's `disallowed-tools` and the folder blocks above still
 count: they only take away.
 
+### Only what plugins bring
+
+`"strictPluginOnlyCustomization": true` in the managed settings locks what people and repositories
+add by hand, so that only plugins and the administrator bring it. A list locks some of it:
+
+| Name | What stops | What stays |
+| --- | --- | --- |
+| `skills` | skills and commands of your home folder, of the project and of `--add-dir`, and skills of MCP servers that you, a project or `--mcp-config` added | those of OnlyBash, of plugins and of the administrator's folder |
+| `agents` | agent files of the same places | the same, and `--agents` |
+| `hooks` | hooks in your, the project's and the local settings, in `--settings`, and in skill and agent files. A skill that has hooks no longer gets its `allowed-tools` without a question | hooks of the managed settings, of the administrator's files and of plugins |
+| `mcp` | servers of your settings, of the project's and of `.mcp.json`, and those written out in agent files | those of the managed settings and of plugins, and `--mcp-config` |
+
+A value that is neither `false` nor a list locks everything, and so does a managed file that cannot
+be read. To say which plugins may be installed, use `strictKnownMarketplaces`. In another file the
+key does nothing, which the start says.
+
 ### Dangerous removals
 
 `rm` or `rmdir` on your home folder, the disk or the folder you work in is never
@@ -2640,6 +2656,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly` | the same, except for a list of allowed servers in a repository: [Which servers may start](skills-and-mcp.md#which-servers-may-start) |
 | `strictKnownMarketplaces` (or `allowedMarketplaces`), `blockedMarketplaces` | the same, in the managed settings only; they hold for a plugin installed from an address or folder too: [plugins.md](plugins.md#what-an-administrator-allows) |
 | `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
+| `strictPluginOnlyCustomization` | the same, in the managed settings only: [Only what plugins bring](#only-what-plugins-bring) |
 | `disableBundledSkills` | the same: none of the [skills that come with OnlyBash](skills-and-mcp.md#bundled-code-review-and-security-review) |
 | `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
 | `sandbox.network.allowedDomains`, `deniedDomains` | the same, from your settings and the managed ones ([Allowed hosts](#allowed-hosts)) |
@@ -2682,7 +2699,7 @@ on stderr), by `onlybash config check` and by `onlybash doctor`, each with its f
 | Not supported | Use instead |
 | --- | --- |
 | `requiredMaximumVersion` | install the version that you allow |
-| `strictPluginOnlyCustomization` | `allowManagedHooksOnly`, `agentDefinitions: false` |
+| a name in `strictPluginOnlyCustomization` that is none of `skills`, `agents`, `hooks`, `mcp` | correct it: it locks nothing |
 | a key for the managed settings in another file | the managed file |
 | an entry of `allowedMcpServers` or `deniedMcpServers` that does not have exactly one of `serverName`, `serverCommand`, `serverUrl` | correct it: it matches nothing |
 | a `maxEffortLevel` that is no level | `low`, `medium`, `high`, `xhigh` or `max` |
