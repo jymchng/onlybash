@@ -801,7 +801,8 @@ for commands it covers the program (and subcommand, e.g. `git push`), but not
 options that may run a program or write a file, or exactly the line when it
 has one ([more](configuration.md#permissions)); for web fetches the host. Where nobody can answer (no interactive client, a
 subagent) the approval gate decides, or the action is refused. In `plan`
-the agent gets `exit_plan_mode`; approving the plan switches the session to
+the metadata `dont_ask_plan: "true"` says that the person was in `dontAsk` mode before, so nobody is asked.
+The agent gets `exit_plan_mode`; approving the plan switches the session to
 `acceptEdits` or `manual`, or back to `auto` or `bypassPermissions` when the agent came from
 there with `enter_plan_mode`, and emits `permission.mode {"mode":"…"}`.
 Subagents inherit the parent session's mode.
