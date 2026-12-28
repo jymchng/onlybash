@@ -410,7 +410,8 @@ All but the credentials, as in Claude Code with its environment scrub on. `~`, `
 
 ## How do I undo the files a turn changed?
 
-`/rewind` lists your prompts and what each turn changed. `/rewind 3 files` puts
+`/rewind`, or `Esc` twice, lists your prompts and what each turn changed: choose one
+with the arrows and `Enter`. Or say it at once: `/rewind 3 files` puts
 the files back as they were before prompt 3; `/rewind 3 both` rewinds the
 conversation too. You see the list of files first: Enter restores, Esc leaves.
 Files you edited since are left alone unless you choose to replace them, and
