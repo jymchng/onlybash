@@ -499,13 +499,17 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		cfg.Shells.OpenInbox(cfg.Session.ID, taskID)
 	}
 	finalize := func(err error) (*Result, error) {
-		if serr := tr.saveIfChanged(); serr != nil && err == nil {
-			err = errs.Errorf("runtime: save transcript: %w", serr)
-		}
 		if cfg.Shells != nil && cfg.Session != nil {
 			// Unread messages go back to the client, which sends them as
 			// the next turn (a finished run has none: see CloseInbox).
-			cfg.Shells.DropInbox(cfg.Session.ID, taskID)
+			for _, m := range cfg.Shells.DropInbox(cfg.Session.ID, taskID) {
+				if m.Keep {
+					tr.Append(TranscriptEntry{Role: model.RoleUser, Content: m.Text, Timestamp: now()})
+				}
+			}
+		}
+		if serr := tr.saveIfChanged(); serr != nil && err == nil {
+			err = errs.Errorf("runtime: save transcript: %w", serr)
 		}
 		result.Turns = st.meter.Turns()
 		result.Usage = st.meter.Usage()
@@ -2174,7 +2178,12 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 			e.emit(cfg, "user.message", map[string]any{"ids": []string{m.ID}, "texts": []string{m.Text}, "blocked": true, "reason": blocked})
 			continue
 		}
-		kept, add = append(kept, m), add+more
+		kept = append(kept, m)
+		if m.Shell {
+			e.addShellOutput(cfg, st, m.Text, more)
+			continue
+		}
+		add += more
 	}
 	if len(kept) == 0 {
 		return false
@@ -2196,8 +2205,14 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Images: pictures, Timestamp: e.now(cfg),
-		Shown: &core.Shown{Text: strings.Join(texts, "\n\n"), Files: files}})
+	if said := slices.DeleteFunc(slices.Clone(kept), func(m UserMessage) bool { return m.Shell }); len(said) > 0 {
+		shown := make([]string, len(said))
+		for i, m := range said {
+			shown[i] = m.Text
+		}
+		st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(said) + add + block, Images: pictures, Timestamp: e.now(cfg),
+			Shown: &core.Shown{Text: strings.Join(shown, "\n\n"), Files: files}})
+	}
 	data := map[string]any{"ids": ids, "texts": texts, "typed_ids": typed}
 	if len(files) > 0 {
 		data["files"] = files
