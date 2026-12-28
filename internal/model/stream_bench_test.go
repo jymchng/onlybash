@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -26,7 +27,7 @@ func BenchmarkAnthropicStreamParse(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, err := readAnthropicStream(context.Background(), io.NopCloser(strings.NewReader(body)), st); err != nil {
+		if _, err := readAnthropicStream(context.Background(), &http.Response{Body: io.NopCloser(strings.NewReader(body))}, st); err != nil {
 			b.Fatal(err)
 		}
 	}

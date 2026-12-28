@@ -16,7 +16,7 @@ func TestRetryCountdownLine(t *testing.T) {
 	m.readRetry(&core.Event{Type: "model.retry", Data: map[string]any{
 		"delay_ms": float64(8000), "attempt": float64(2), "max_attempts": float64(10), "status": float64(429), "reason": "rate_limit_error: slow down",
 	}}, now)
-	if got := m.retryLine(now); got != "Rate limited · retrying in 8s (3/10)" {
+	if got := m.retryLine(now); got != "Rate limited · retrying in 8s · attempt 3/10" {
 		t.Fatalf("line %q", got)
 	}
 	if got := m.retryLine(now.Add(9 * time.Second)); !strings.Contains(got, "retrying now") {
@@ -33,7 +33,7 @@ func TestRetryCountdownLine(t *testing.T) {
 	for _, width := range []int{100, 60} {
 		m.width = width
 		m.retry = &retryWait{status: 429, attempt: 1, max: 10}
-		if got := stripANSI(m.liveView()); !strings.HasSuffix(got, "(2/10)\n     Esc to stop, then /model for another model\n") {
+		if got := stripANSI(m.liveView()); !strings.HasSuffix(got, "· attempt 2/10\n     Esc to stop, then /model for another model\n") {
 			t.Errorf("how to stop is not said at %d columns:\n%s", width, got)
 		}
 	}
@@ -41,8 +41,21 @@ func TestRetryCountdownLine(t *testing.T) {
 	if got := m.retryLine(now); !strings.HasPrefix(got, "Provider overloaded") || strings.Contains(m.liveView(), "/model") {
 		t.Fatalf("529 %q", got)
 	}
+	for host, want := range map[string]string{
+		"gw.example:8443":   "     Overloaded: gw.example:8443 · ask whoever runs it\n",
+		"api.anthropic.com": "     Overloaded: api.anthropic.com · see status.claude.com\n",
+		"":                  "",
+	} {
+		for _, width := range []int{100, 60} {
+			m.width = width
+			m.readRetry(&core.Event{Type: "model.retry", Data: map[string]any{"delay_ms": 8000.0, "attempt": 1.0, "max_attempts": 10.0, "status": 529.0, "host": host}}, now)
+			if got := stripANSI(m.liveView()); !strings.HasSuffix(got, "attempt 2/10\n"+want) {
+				t.Errorf("host %q at %d columns:\n%s", host, width, got)
+			}
+		}
+	}
 	m.retry = &retryWait{attempt: 1, max: 10, reason: "The address of x cannot be found (no such host)"}
-	if got := m.retryLine(now); got != "Connection failed · retrying now (2/10) · The address of x cannot be found (no such host)" {
+	if got := m.retryLine(now); got != "Connection failed · retrying now · attempt 2/10 · The address of x cannot be found (no such host)" {
 		t.Fatalf("no connection %q", got)
 	}
 }

@@ -103,7 +103,9 @@ func (r *Modes) hear(j *Judge, text string) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	s := r.saidLocked(append(slices.Clone(j.Below), j.Conversation)[0])
+	session := append(slices.Clone(j.Below), j.Conversation)[0]
+	r.autoLocked(session).heard++
+	s := r.saidLocked(session)
 	s.texts = append(s.texts, text)
 	for size := len(strings.Join(s.texts, "")); len(s.texts) > 1 && size > 2*judgeSaidBytes; {
 		size -= len(s.texts[0])

@@ -1,0 +1,30 @@
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-458/runA/proj
+
+❯ run: mkdir one
+
+● Bash(mkdir one)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  mkdir one
+
+  Do you want to proceed?
+
+    1. Yes
+    2. Yes, and don't ask again for `mkdir` commands this session
+    3. Yes, and don't ask again in this project
+       saves Bash(mkdir one) in .onlybash/settings.local.json
+  ❯ 4. Yes, and switch to auto mode
+    5. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

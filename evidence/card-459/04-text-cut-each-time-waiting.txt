@@ -1,0 +1,32 @@
+
+  The end. This was request 2.
+
+✻ Brewed for 2s · 120 tokens
+
+❯ toolcut run: echo ran >> marks
+
+● I run it.
+
+● Bash(echo ran >> marks)
+  ⎿  (No output)
+Thought for 2s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":90,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Pondered for 2s · 240 tokens
+
+❯ cut always please
+
+● The first paragraph is whole. It has two sentences.
+
+  The second par
+
+✶ Orbiting… (3s · ↓ 17 tokens)
+  ⎿  Response interrupted · retrying in 1s (2/5)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents
+

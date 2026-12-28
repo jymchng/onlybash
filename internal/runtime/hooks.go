@@ -607,7 +607,7 @@ func (e *EngineImpl) promptHook(ctx context.Context, cfg *Config, st *runState, 
 
 // stopHook runs the Stop (SubagentStop) hooks when the model is about to
 // finish with answer last. It returns the message that keeps the run going,
-// or "" to finish. The caps end a hook that is never satisfied.
+// or "" to finish, as with "continue": false of any hook. The caps end a hook that is never satisfied.
 func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, last string) string {
 	event := hooks.Stop
 	if isSubagent(cfg) {
@@ -620,6 +620,7 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 	if cfg.Hooks == nil {
 		return ""
 	}
+	lead := "A %s hook the user configured says the work is not finished:\n%s"
 	why, idle := e.openTasksHook(ctx, cfg, st)
 	if idle || ctx.Err() != nil {
 		return ""
@@ -631,8 +632,15 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 			req := e.hookRequest(cfg, event)
 			req.Kind = kind
 			req.StopActive, req.LastMessage = st.stopTotal > 0, last
-			if out := e.runHooks(ctx, cfg, req); out.Decision == hooks.Block {
-				why = out.Reason
+			out := e.runHooks(ctx, cfg, req)
+			if out.Stop {
+				e.hookSays(cfg, st, event, out.StopReason)
+				return ""
+			}
+			if out.Decision == hooks.Block {
+				why = strings.Join(append([]string{out.Reason}, out.Context...), "\n")
+			} else if len(out.Context) > 0 {
+				why, lead = strings.Join(out.Context, "\n"), "A %s hook the user configured says:\n%s"
 			}
 		}
 		if why == "" && ctx.Err() == nil {
@@ -648,7 +656,7 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 	}
 	st.stopRow++
 	st.stopTotal++
-	return fmt.Sprintf("A %s hook the user configured says the work is not finished:\n%s", event, hookText(st.ws, why))
+	return fmt.Sprintf(lead, event, hookText(st.ws, why))
 }
 
 // stopFailureHook runs the StopFailure hooks, in place of Stop's, when a turn

@@ -47,6 +47,8 @@ type ExternalTool struct {
 	// MaxResult is the tool's own limit for a result in the conversation, in
 	// characters; 0 for the usual one.
 	MaxResult int
+	// NeedsPerson asks a person about every call, in every mode.
+	NeedsPerson bool
 	// Call runs the tool. text is the result for the model; isError marks
 	// a failure the tool reported. err is a transport failure.
 	Call func(ctx context.Context, args json.RawMessage) (text string, isError bool, err error)
@@ -194,7 +196,13 @@ func (e *EngineImpl) externalTool(cfg *Config, ws *Workspace, x ExternalTool) to
 	return tool{
 		schema: x.Schema,
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
-			if r := e.permit(ctx, cfg, permExternal, x.Schema.Name, string(raw), false); r != nil {
+			var r *toolResult
+			if x.NeedsPerson {
+				r = e.permitPerson(ctx, cfg, x.Schema.Name, string(raw))
+			} else {
+				r = e.permit(ctx, cfg, permExternal, x.Schema.Name, string(raw), false)
+			}
+			if r != nil {
 				return *r
 			}
 			c, moved := e.callExternal(ctx, cfg, ws, &x, raw)

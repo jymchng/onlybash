@@ -1,0 +1,36 @@
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":18,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ say hello
+
+Thought for 0s
+
+● Hello from the stand-in. You said: say hello
+
+✻ Pondered for 0s · 120 tokens
+
+❯ run: seq 40 > b.txt; echo two >> a.txt
+
+● Bash(seq 40 > b.txt; echo two >> a.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":179,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":"","timed_out":false}
+
+✻ Noodled for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind to before a prompt
+
+    run: echo one > a.txt · 1 file +1 -0
+    say hello · no code changes
+  ❯ run: seq 40 > b.txt; echo two >> a.… · 2 files +41 -0
+
+  ↑/↓ to choose · enter to go on · esc to leave
+

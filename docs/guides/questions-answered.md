@@ -217,7 +217,7 @@ It sends the queued prompts into the running turn without cancelling it. The pro
 
 ### How do slash commands complete inside a sentence or after `/goal`?
 
-Type `/` after a space anywhere in the prompt — `/goal /st` or `hi /st` — and the command menu opens on that token, filtering as you type. `Tab` (or `Enter` when the name is not exact) replaces only that token, so `hi /st` becomes `hi /status` and `/goal /st` becomes `/goal /status`. A slash inside a path or URL (`src/agt/tui`) never opens the menu.
+Type `/` after a space anywhere in the prompt — `/goal /st` or `hi /st` — and the command menu opens on that token, filtering as you type. `Tab`, or `Enter` when the name is not there in full, replaces only that token, so `hi /st` becomes `hi /status` and `/goal /st` becomes `/goal /status`. A slash inside a path or URL (`src/agt/tui`) never opens the menu.
 
 After a completed command name and a space, its argument hint shows dim after the prompt (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`, or a skill's `argument-hint` frontmatter, e.g. `/deploy  [env]`), and clears as soon as you type an argument.
 
@@ -410,7 +410,8 @@ All but the credentials, as in Claude Code with its environment scrub on. `~`, `
 
 ## How do I undo the files a turn changed?
 
-`/rewind` lists your prompts and what each turn changed. `/rewind 3 files` puts
+`/rewind`, or `Esc` twice, lists your prompts and what each turn changed: choose one
+with the arrows and `Enter`. Or say it at once: `/rewind 3 files` puts
 the files back as they were before prompt 3; `/rewind 3 both` rewinds the
 conversation too. You see the list of files first: Enter restores, Esc leaves.
 Files you edited since are left alone unless you choose to replace them, and

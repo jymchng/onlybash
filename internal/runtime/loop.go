@@ -204,6 +204,8 @@ type runState struct {
 	// contextTokens is the size of the last request plus its reply: the
 	// context the next turn starts from.
 	contextTokens int
+	// partial is what came of an answer that broke off and ended the run.
+	partial string
 	// compactRetryAt is the context size at which automatic compaction is
 	// tried again after it failed (PRD-057).
 	compactRetryAt int
@@ -567,7 +569,15 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				"status":         i.Status,
 				"reason":         i.Reason,
 				"retry_after_ms": i.RetryAfter.Milliseconds(),
+				"host":           i.Host,
 			})
+		})
+		modelCtx = model.WithSilenceNotifier(modelCtx, func(i model.SilenceInfo) {
+			data := map[string]any{"turn": turn, "over": true}
+			if !i.Over {
+				data = map[string]any{"turn": turn, "silent_ms": i.Silent.Milliseconds(), "left_ms": i.Left.Milliseconds(), "again": i.Again, "local": i.Local}
+			}
+			e.emit(&cfg, "model.waiting", data)
 		})
 		if st.autoCompactDue() {
 			// A failed compaction is reported and the turn goes ahead: the
@@ -594,10 +604,17 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		deltas := newDeltaStream(e, &cfg, st.turn)
 		resp, sentAt, err := e.askModel(modelCtx, st, &req, deltas)
 		if err != nil {
-			deltas.flush() // text streamed before the failure, ahead of the failure events
-			if text := deltas.sent.String(); strings.TrimSpace(text) != "" && (e.cancel.Load() || runCtx.Err() != nil) {
-				// The person saw it before they stopped the turn; the model knows it too.
-				tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: text, Timestamp: now()})
+			// The person saw what came of the answer, so the model knows it
+			// too, whether they stopped the turn or the provider broke off.
+			text := deltas.kept()
+			broke := strings.TrimSpace(text) != "" && !e.cancel.Load() && runCtx.Err() == nil
+			if strings.TrimSpace(text) != "" {
+				entry := TranscriptEntry{Role: model.RoleAssistant, Content: text, Timestamp: now()}
+				if broke {
+					entry.Notice = "This answer broke off and may be incomplete."
+					st.partial = text
+				}
+				tr.Append(entry)
 			}
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
@@ -614,6 +631,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			werr := err // a Problem is a sentence for the person already
 			if p := (*model.Problem)(nil); !errors.As(err, &p) {
 				werr = errs.Errorf("runtime: model turn %d: %w", st.turn, err)
+			}
+			if broke {
+				sep := " "
+				if !strings.HasSuffix(werr.Error(), ".") {
+					sep = " · "
+				}
+				werr = errs.Errorf("%w%sThe answer above may be incomplete: send “continue” to go on.", werr, sep)
 			}
 			e.stopFailureHook(runCtx, &cfg, err, werr.Error())
 			if berr := e.interruption(runCtx, st); berr != nil {
@@ -1253,6 +1277,9 @@ func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	data := endPayload(st, "error", err.Error())
 	data["reason"] = failReason(st, err)
+	if st.partial != "" {
+		data["partial_output"] = st.partial
+	}
 	if at := model.LimitEnds(err); !at.IsZero() && rateLimited(err) {
 		data["retry_at"] = at.UTC().Format(time.RFC3339)
 	}
