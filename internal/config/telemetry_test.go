@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const telemetryEnv = `{"env":{"ONLYBASH_ENABLE_TELEMETRY":"1","OTEL_METRICS_EXPORTER":"otlp","OTEL_EXPORTER_OTLP_ENDPOINT":"http://HOST:4318",
+const telemetryEnv = `{"env":{"ONLYBASH_ENABLE_TELEMETRY":"1","OTEL_METRICS_EXPORTER":"otlp","OTEL_LOGS_EXPORTER":"otlp","OTEL_EXPORTER_OTLP_ENDPOINT":"http://HOST:4318",
 	"OTEL_EXPORTER_OTLP_HEADERS":"X-Key=k","OTEL_LOG_USER_PROMPTS":"1","otel_log_tool_details":"1","ONLYBASH_OTEL_SHUTDOWN_TIMEOUT_MS":"60000"}}`
 
 // unset takes the variables out for the test and puts them back after it,
@@ -21,7 +21,7 @@ func unset(t *testing.T, names ...string) {
 
 func telemetryRepo(t *testing.T) *repo {
 	r := newRepo(t)
-	unset(t, "ONLYBASH_ENABLE_TELEMETRY", "OTEL_METRICS_EXPORTER", "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "OTEL_EXPORTER_OTLP_HEADERS",
+	unset(t, "ONLYBASH_ENABLE_TELEMETRY", "OTEL_METRICS_EXPORTER", "OTEL_LOGS_EXPORTER", "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "OTEL_EXPORTER_OTLP_HEADERS",
 		"OTEL_LOG_USER_PROMPTS", "otel_log_tool_details", "OTEL_LOG_TOOL_DETAILS", "ONLYBASH_OTEL_SHUTDOWN_TIMEOUT_MS")
 	return r
 }
@@ -51,7 +51,7 @@ func TestProjectCannotExportUsage(t *testing.T) {
 	// With the person's own export on, it still goes where they say.
 	r.user(strings.Replace(telemetryEnv, "HOST", "mine.example", 1))
 	r.load()
-	if got := Telemetry().Summary(); got != "metrics to http://mine.example:4318" {
+	if got := Telemetry().Summary(); got != "metrics and events (with the text of prompts, answers) to http://mine.example:4318" {
 		t.Errorf("goes to %q", got)
 	}
 }
@@ -63,7 +63,7 @@ func TestManagedSettingsExportUsage(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://mine.example:4318")
 	t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "http://mine.example:4318/v1/metrics")
 	r.load()
-	if got := Telemetry().Summary(); got != "metrics to http://corp.example:4318" {
+	if got := Telemetry().Summary(); got != "metrics and events (with the text of prompts, answers) to http://corp.example:4318" {
 		t.Errorf("goes to %q", got)
 	}
 }

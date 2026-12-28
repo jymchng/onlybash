@@ -2,14 +2,18 @@ package server
 
 import (
 	"context"
+	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/telemetry/telemetrytest"
 )
@@ -19,7 +23,8 @@ import (
 func telemetryServer(t *testing.T, vars map[string]string) (*Server, func()) {
 	t.Helper()
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
-	for _, k := range []string{"ONLYBASH_ENABLE_TELEMETRY", "OTEL_METRICS_EXPORTER", "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "OTEL_EXPORTER_OTLP_HEADERS"} {
+	for _, k := range []string{"ONLYBASH_ENABLE_TELEMETRY", "OTEL_METRICS_EXPORTER", "OTEL_LOGS_EXPORTER", "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "OTEL_EXPORTER_OTLP_HEADERS",
+		"OTEL_LOG_USER_PROMPTS", "OTEL_LOG_ASSISTANT_RESPONSES", "OTEL_LOG_TOOL_DETAILS"} {
 		t.Setenv(k, vars[k])
 	}
 	cfg, err := config.Load()
@@ -138,4 +143,79 @@ func TestTurnDoesNotWaitForCollector(t *testing.T) {
 	srv, run := telemetryServer(t, map[string]string{"ONLYBASH_ENABLE_TELEMETRY": "1", "OTEL_METRICS_EXPORTER": "otlp", "OTEL_EXPORTER_OTLP_ENDPOINT": c.URL})
 	run() // it would fail after its own time limit
 	_ = srv.Close()
+}
+
+// The events of a whole turn. Without the documented variables they hold no
+// word of the person's, the model's or the tools'; with them they do.
+func TestEventsOfATurn(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		vars  []string
+		shown []string
+	}{
+		{"numbers only", nil, nil},
+		{"prompts and answers", []string{"OTEL_LOG_USER_PROMPTS"}, []string{"SECRETPROMPT", "SECRETANSWER"}},
+		{"tool details", []string{"OTEL_LOG_TOOL_DETAILS"}, []string{"SECRETNAME", "SECRETTEXT", "SECRETCOMMAND", "SECRETTASK"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			col := telemetrytest.New(t)
+			vars := map[string]string{"ONLYBASH_ENABLE_TELEMETRY": "1", "OTEL_LOGS_EXPORTER": "otlp", "OTEL_EXPORTER_OTLP_ENDPOINT": col.URL, "OTEL_EXPORTER_OTLP_HEADERS": "X-Key=SECRETKEY"}
+			for _, v := range c.vars {
+				vars[v] = "1"
+			}
+			srv, run := telemetryServer(t, vars)
+			run()
+			_ = srv.Close()
+			count, prompts := map[string]int{}, map[any]bool{}
+			for _, e := range col.Events() {
+				count[e.Name]++
+				if e.Attrs["query_source"] != "auxiliary" {
+					prompts[e.Attrs["prompt.id"]] = true
+				}
+				if e.Name == "tool_decision" && (e.Attrs["decision"] != "accept" || e.Attrs["source"] != "config" || e.Attrs["tool_source"] != "builtin") {
+					t.Errorf("%v", e.Attrs)
+				}
+			}
+			if len(prompts) != 1 || prompts[nil] { // the subagent's too
+				t.Errorf("prompt.id %v", prompts)
+			}
+			// Four of the conversation, one of the subagent, one for the goal and two of auto mode's check.
+			want := map[string]int{"user_prompt": 1, "api_request": 8, "assistant_response": 2, "tool_decision": 3, "tool_result": 3}
+			if !maps.Equal(count, want) {
+				t.Errorf("events %v, want %v", count, want)
+			}
+			text := col.Text()
+			for _, w := range []string{"SECRETPROMPT", "SECRETANSWER", "SECRETNAME", "SECRETTEXT", "SECRETCOMMAND", "SECRETTASK", "SECRETFOLDER", "SECRETGOAL", "SECRETKEY"} {
+				if strings.Contains(text, w) != slices.Contains(c.shown, w) {
+					t.Errorf("%s is there: %v", w, strings.Contains(text, w))
+				}
+			}
+		})
+	}
+}
+
+// A mode that changes is an event; the first mode of a conversation is none.
+func TestModeChangeIsAnEvent(t *testing.T) {
+	col := telemetrytest.New(t)
+	srv, run := telemetryServer(t, map[string]string{"ONLYBASH_ENABLE_TELEMETRY": "1", "OTEL_LOGS_EXPORTER": "otlp", "OTEL_EXPORTER_OTLP_ENDPOINT": col.URL})
+	run()
+	task, err := srv.Store.GetTask(context.Background(), "tsk_test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []core.PermissionMode{core.PermManual, core.PermPlan, core.PermPlan, core.PermAcceptEdits} {
+		if err := srv.modes.Set(task.SessionID, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = srv.Close()
+	var got []string
+	for _, e := range col.Events() {
+		if e.Name == "permission_mode_changed" {
+			got = append(got, fmt.Sprint(e.Attrs["from_mode"], ">", e.Attrs["to_mode"]))
+		}
+	}
+	if !slices.Equal(got, []string{"default>plan", "plan>acceptEdits"}) {
+		t.Errorf("%q", got)
+	}
 }

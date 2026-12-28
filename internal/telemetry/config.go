@@ -1,4 +1,4 @@
-// Package telemetry sends usage metrics over OpenTelemetry (OTLP over HTTP) to
+// Package telemetry sends usage metrics and events over OpenTelemetry (OTLP over HTTP) to
 // a collector of the person's own. It is off until they turn it on, sends only
 // where they say, and nothing that works for them ever waits for it.
 //
@@ -39,10 +39,15 @@ type target struct {
 // Config is what the variables ask for.
 type Config struct {
 	metrics *target // nil: not sent
+	logs    *target // the events
 
 	cumulative bool
 	shutdown   time.Duration
+	// What an event may hold besides numbers.
 	details    bool // OTEL_LOG_TOOL_DETAILS
+	prompts    bool // OTEL_LOG_USER_PROMPTS
+	answers    bool // OTEL_LOG_ASSISTANT_RESPONSES
+	contentMax int  // of one text, in UTF-16 units
 
 	service  string
 	resource []Attr // OTEL_RESOURCE_ATTRIBUTES
@@ -55,15 +60,42 @@ type Config struct {
 }
 
 // On reports whether anything is sent.
-func (c Config) On() bool { return c.metrics != nil }
+func (c Config) On() bool { return c.metrics != nil || c.logs != nil }
 
 // Summary says what goes where, "" when nothing does. It holds no header and
 // of an address only the host.
 func (c Config) Summary() string {
-	if c.metrics == nil {
+	switch {
+	case c.logs == nil && c.metrics == nil:
+		return ""
+	case c.logs == nil:
+		return "metrics to " + c.metrics.shown
+	}
+	events := "events" + c.texts() + " to " + c.logs.shown
+	switch {
+	case c.metrics == nil:
+		return events
+	case c.metrics.shown == c.logs.shown:
+		return "metrics and " + events
+	}
+	return "metrics to " + c.metrics.shown + ", " + events
+}
+
+// texts says which texts the events hold: the person should see that.
+func (c Config) texts() string {
+	var with []string
+	for _, t := range []struct {
+		on   bool
+		text string
+	}{{c.prompts, "prompts"}, {c.answers, "answers"}, {c.details, "commands and tool arguments"}} {
+		if t.on {
+			with = append(with, t.text)
+		}
+	}
+	if len(with) == 0 {
 		return ""
 	}
-	return "metrics to " + c.metrics.shown
+	return " (with the text of " + strings.Join(with, ", ") + ")"
 }
 
 func truthy(v string) bool {
@@ -96,6 +128,21 @@ func Read(managed map[string]string, own Lookup) Config {
 	c.cumulative = strings.EqualFold(v.get("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "cumulative")
 	if c.metrics != nil {
 		c.metrics.every = millis(v.get("OTEL_METRIC_EXPORT_INTERVAL"), time.Minute)
+	}
+	c.logs = v.target("LOGS", "events", &c)
+	if c.logs != nil {
+		c.logs.every = millis(v.get("OTEL_LOGS_EXPORT_INTERVAL"), 5*time.Second)
+	}
+	c.prompts = truthy(v.get("OTEL_LOG_USER_PROMPTS"))
+	c.answers = c.prompts
+	if s := v.get("OTEL_LOG_ASSISTANT_RESPONSES"); s != "" {
+		c.answers = truthy(s)
+	}
+	c.contentMax = 61440
+	for i, name := range []string{"ONLYBASH_OTEL_CONTENT_MAX_LENGTH", "OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT", "OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT"} {
+		if n, err := strconv.Atoi(v.get(name)); err == nil && n > 0 && (i == 0 || n < c.contentMax) {
+			c.contentMax = n
+		}
 	}
 	c.shutdown = millis(v.get(shutdownTimeout), 2*time.Second)
 	c.details = truthy(v.get("OTEL_LOG_TOOL_DETAILS"))

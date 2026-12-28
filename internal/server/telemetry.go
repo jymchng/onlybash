@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"slices"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
@@ -28,8 +29,18 @@ func (s *Server) startTelemetry(version string) {
 // Exports says what is sent to the person's own collector, "" for nothing.
 func (s *Server) Exports() string { return s.exports }
 
+// outside is the counter for what happens in a conversation outside a run.
+// last is its latest prompt, nil when it is about none.
+func (s *Server) outside(sessionID string, last *core.Task) *telemetry.Run {
+	a := telemetry.About{Session: sessionID}
+	if last != nil {
+		a.Prompt = last.ID
+	}
+	return s.telemetry.Run(a)
+}
+
 // telemetry is the counter of a task's run, nil while telemetry is off.
-func (e *Executor) telemetry(task *core.Task, conversation string, subagent bool) *telemetry.Run {
+func (e *Executor) telemetry(ctx context.Context, task *core.Task, conversation string, subagent bool) *telemetry.Run {
 	x := e.srv.telemetry
 	if x == nil {
 		return nil
@@ -42,6 +53,18 @@ func (e *Executor) telemetry(task *core.Task, conversation string, subagent bool
 		d, err := e.agents(task).Find(a.Agent)
 		a.BuiltinAgent = err == nil && d.Scope == agentdefs.ScopeBuiltin
 	}
+	if subagent {
+		a.ID = task.SessionID
+	}
+	top := task
+	for range maxConversationDepth { // up to the person's prompt
+		parent, err := e.srv.Store.GetTask(ctx, top.ParentTaskID)
+		if top.ParentTaskID == "" || err != nil {
+			break
+		}
+		top = parent
+	}
+	a.Prompt = top.ID
 	return x.Run(a)
 }
 

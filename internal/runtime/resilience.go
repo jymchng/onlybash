@@ -37,6 +37,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 		if ctx.Err() != nil {
 			return nil, sentAt, err
 		}
+		cfg.Telemetry.RequestFailed(req.Model, taskEffort(cfg), "", err, e.now(cfg).Sub(sentAt))
 		if model.ImageTooLarge(err) && st.tr.refuseImages() {
 			st.notice = "A picture was taken out of the conversation: the provider refused its size."
 			*req = e.turnRequest(cfg, st, e.systemPrompt(cfg, st, e.now(cfg)))

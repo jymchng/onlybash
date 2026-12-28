@@ -353,7 +353,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `MAX_THINKING_TOKENS`, `MAX_STRUCTURED_OUTPUT_RETRIES` | missing | the effort level stands for the first |
 | `ENABLE_TOOL_SEARCH` | same | unset means `true`. With a real model 36 of 36 tasks were solved by name and 36 of 36 with the tools sent whole ([evidence](../evidence/card-p42-by-name/README.md), `internal/runtime/mcp_loading_test.go`) |
 | Bedrock, Vertex, Foundry | not for OnlyBash | a gateway is a provider in the settings |
-| OpenTelemetry | partly | metrics over OTLP/HTTP with the same names, turned on by `ONLYBASH_ENABLE_TELEMETRY`; no `code_edit_tool.decision` (there are no edit tools), events, traces, gRPC, Prometheus or console; `service.name` is `onlybash`; a project can set none of the variables. [monitoring.md](monitoring.md), `internal/telemetry/telemetry_test.go`, `internal/server/telemetry_test.go` |
+| OpenTelemetry | partly | metrics and eight kinds of events over OTLP/HTTP with the same names, turned on by `ONLYBASH_ENABLE_TELEMETRY`; no `code_edit_tool.decision` (there are no edit tools), other events, traces, gRPC, Prometheus or console; `service.name` is `onlybash`; a project can set none of the variables. [monitoring.md](monitoring.md), `internal/telemetry/telemetry_test.go`, `internal/telemetry/events_test.go`, `internal/server/telemetry_test.go` |
 
 ## Permission modes and rules
 

@@ -108,15 +108,7 @@ func (c *Collector) Points() []Point {
 		if !strings.HasSuffix(r.Path, "/metrics") {
 			continue
 		}
-		var doc map[string]any
-		if r.Header.Get("Content-Type") == "application/json" {
-			if err := json.Unmarshal(r.Body, &doc); err != nil {
-				c.t.Fatalf("not JSON: %v\n%s", err, r.Body)
-			}
-		} else {
-			doc = c.decode(r.Body, metricsRequest)
-		}
-		for _, rm := range list(doc["resourceMetrics"]) {
+		for _, rm := range list(c.document(r, metricsRequest)["resourceMetrics"]) {
 			resource := attrs(get(rm, "resource"))
 			for _, sm := range list(rm["scopeMetrics"]) {
 				for _, m := range list(sm["metrics"]) {
@@ -129,6 +121,50 @@ func (c *Collector) Points() []Point {
 						out = append(out, Point{Metric: m["name"].(string), Unit: unit, Cumulative: sum["aggregationTemporality"] == 2.0, Attrs: attrs(p), Resource: resource,
 							Start: number(p["startTimeUnixNano"]), End: number(p["timeUnixNano"]), Value: p["asDouble"].(float64)})
 					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+func (c *Collector) document(r Request, fields map[int]kind) (doc map[string]any) {
+	c.t.Helper()
+	if r.Header.Get("Content-Type") != "application/json" {
+		return c.decode(r.Body, fields)
+	}
+	if err := json.Unmarshal(r.Body, &doc); err != nil {
+		c.t.Fatalf("not JSON: %v\n%s", err, r.Body)
+	}
+	return doc
+}
+
+// Event is one event.
+type Event struct {
+	Name  string // event.name
+	Attrs map[string]any
+}
+
+// Events are all events that were sent, in order.
+func (c *Collector) Events() []Event {
+	c.t.Helper()
+	var out []Event
+	for _, r := range c.Requests() {
+		if !strings.HasSuffix(r.Path, "/logs") {
+			continue
+		}
+		for _, rl := range list(c.document(r, logsRequest)["resourceLogs"]) {
+			if attrs(get(rl, "resource"))["service.name"] == nil {
+				c.t.Error("events without service.name")
+			}
+			for _, sl := range list(rl["scopeLogs"]) {
+				for _, l := range list(sl["logRecords"]) {
+					a := attrs(l)
+					name := fmt.Sprint(a["event.name"])
+					if l["eventName"] != "claude_code."+name || get(l, "body")["stringValue"] != "claude_code."+name || number(l["timeUnixNano"]) == 0 {
+						c.t.Errorf("event %v", l)
+					}
+					out = append(out, Event{name, a})
 				}
 			}
 		}
@@ -203,6 +239,11 @@ var (
 	scope          = map[int]kind{1: {name: "name", typ: "string"}, 2: {name: "version", typ: "string"}}
 	scopeMetrics   = map[int]kind{1: {name: "scope", typ: "message", of: scope}, 2: {name: "metrics", typ: "message", many: true, of: metric}}
 	resourceMetric = map[int]kind{1: {name: "resource", typ: "message", of: resource}, 2: {name: "scopeMetrics", typ: "message", many: true, of: scopeMetrics}}
+	logRecord      = map[int]kind{1: {name: "timeUnixNano", typ: "fixed64"}, 11: {name: "observedTimeUnixNano", typ: "fixed64"}, 2: {name: "severityNumber", typ: "enum"},
+		3: {name: "severityText", typ: "string"}, 5: {name: "body", typ: "message", of: value}, 6: {name: "attributes", typ: "message", many: true, of: keyValue}, 12: {name: "eventName", typ: "string"}}
+	scopeLogs      = map[int]kind{1: {name: "scope", typ: "message", of: scope}, 2: {name: "logRecords", typ: "message", many: true, of: logRecord}}
+	resourceLogs   = map[int]kind{1: {name: "resource", typ: "message", of: resource}, 2: {name: "scopeLogs", typ: "message", many: true, of: scopeLogs}}
+	logsRequest    = map[int]kind{1: {name: "resourceLogs", typ: "message", many: true, of: resourceLogs}}
 	metricsRequest = map[int]kind{1: {name: "resourceMetrics", typ: "message", many: true, of: resourceMetric}}
 )
 
