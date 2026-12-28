@@ -39,7 +39,7 @@ func moreKeys(getenv func(string) string) (on, off string) {
 		return "", ""
 	}
 	on, off = moreKeysOn, moreKeysOff
-	if getenv("TMUX") != "" || getenv("XTERM_VERSION") != "" || getenv("TERM_PROGRAM") == "WezTerm" {
+	if getenv("TMUX") != "" || strings.HasPrefix(getenv("TERM"), "tmux") || getenv("XTERM_VERSION") != "" || getenv("TERM_PROGRAM") == "WezTerm" {
 		on, off = on+otherKeysOn, off+otherKeysOff
 	}
 	return on, off
@@ -63,6 +63,9 @@ func (f *keyboardFile) Write(p []byte) (int, error) {
 	}
 	return f.File.Write(p)
 }
+
+// WriteString is what io.WriteString calls, instead of the file's own.
+func (f *keyboardFile) WriteString(s string) (int, error) { return f.Write([]byte(s)) }
 
 const pasteBegins, pasteEnds = "\x1b[200~", "\x1b[201~"
 

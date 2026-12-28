@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -56,7 +57,7 @@ func TestMoreKeysWithTheScreen(t *testing.T) {
 	k := &keyboardFile{File: f}
 	k.on, k.off = moreKeys(func(n string) string { return env[n] })
 	for _, s := range []string{altScreenOn, "text", altScreenOff} {
-		if n, err := k.Write([]byte(s)); n != len(s) || err != nil {
+		if n, err := io.WriteString(k, s); n != len(s) || err != nil { // as Bubble Tea does
 			t.Fatal(n, err)
 		}
 	}
@@ -67,6 +68,10 @@ func TestMoreKeysWithTheScreen(t *testing.T) {
 	env["TMUX"] = "x"
 	if on, off := moreKeys(func(n string) string { return env[n] }); !strings.HasSuffix(on, otherKeysOn) || !strings.HasSuffix(off, otherKeysOff) {
 		t.Errorf("tmux: %q %q", on, off)
+	}
+	env["TMUX"], env["TERM"] = "", "tmux-256color" // through ssh
+	if on, _ := moreKeys(func(n string) string { return env[n] }); !strings.HasSuffix(on, otherKeysOn) {
+		t.Errorf("tmux by its name: %q", on)
 	}
 	env["TERM"] = "linux"
 	if on, _ := moreKeys(func(n string) string { return env[n] }); on != "" {
