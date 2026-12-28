@@ -569,6 +569,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				"host":           i.Host,
 			})
 		})
+		modelCtx = model.WithSilenceNotifier(modelCtx, func(i model.SilenceInfo) {
+			data := map[string]any{"turn": turn, "over": true}
+			if !i.Over {
+				data = map[string]any{"turn": turn, "silent_ms": i.Silent.Milliseconds(), "left_ms": i.Left.Milliseconds(), "again": i.Again, "local": i.Local}
+			}
+			e.emit(&cfg, "model.waiting", data)
+		})
 		if st.autoCompactDue() {
 			// A failed compaction is reported and the turn goes ahead: the
 			// provider may still accept the request.

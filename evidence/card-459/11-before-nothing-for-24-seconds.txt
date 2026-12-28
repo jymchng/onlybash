@@ -1,0 +1,32 @@
+/data/workspace/wt/tmp-459/run-openai/proj
+
+❯ cut always please
+
+● The first paragraph is whole. It has two sentences.
+
+  The second par
+
+✗ runtime: model turn 1: openai: read stream: read tcp 127.0.0.1:59084->127.0.0.1:23610: read:
+  connection reset by peer (transient stream failure)
+
+❯ what did you say before?
+
+Thought for 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Pondered for 0s · 0 tokens
+
+❯ nothing please
+
+✢ Spelunking… (24s)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents
+
