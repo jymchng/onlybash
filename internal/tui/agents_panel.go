@@ -653,8 +653,7 @@ func (m *model) postToAgentTurn(sessionID, text string) tea.Cmd {
 	if c == nil || sessionID == "" || strings.TrimSpace(text) == "" {
 		return nil
 	}
-	m.postSeq++
-	id := fmt.Sprintf("msg_tui_%d_%d", time.Now().UnixNano(), m.postSeq)
+	id := m.nextPostID()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
