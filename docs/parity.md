@@ -118,7 +118,7 @@ Cards and names such as P19 are explained under
 | `/focus` | same | [The focus view](tui.md#the-focus-view), `internal/tui/focus_test.go`; the lines are counted from the file snapshots |
 | `/theme` | partly | [Themes](tui.md#themes): `auto`, files, nine of the tokens; the list shows the marked one, `Ctrl+T` switches the colours of code; no editor; a changed file counts on the next focus (`internal/tui/theme_file_test.go`) |
 | `/tui`, `/scroll-speed` | missing | OnlyBash always uses the whole screen |
-| `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
+| `/update-config` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) (`internal/runtime/bundled_test.go`) |
 | `/usage`, `/cost` | same | with spending per day, project and model; the line about the cache names no cause of a miss (`internal/tui/cache_count_test.go`) |
 | `/voice` | missing | P24 |
 | `/workflows` | partly | watch, stop, pause, resume, restart an agent, filter, save ([workflows.md](workflows.md)); an agent's detail has no tool calls; P22 |
@@ -523,7 +523,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
 | `keybindings.json` | partly | also in dialogs, `internal/tui/keybindings_test.go`, `internal/tui/small_gaps_test.go`; Attachments, AbovePrompt, Pane and Agents have no counterpart here and are named by `/keybindings` and doctor; a change counts after `/keybindings` |
 | status line | partly | no `rate_limits`, `agent`, GitLab merge requests or the cause of a cache miss; `total_duration_ms` starts again after `--resume` ([Status line](tui.md#status-line)) |
-| screen reader, reduced motion (also as GNOME or macOS asks), colours | same | [Accessibility](tui.md#accessibility) |
+| screen reader, reduced motion (also as GNOME or macOS asks), colours | same | [Accessibility](tui.md#accessibility) (`internal/tui/screen_reader_test.go`) |
 | notifications | same | [Notifications](tui.md#notifications) |
 | pull request in the footer | partly | [Pull requests](tui.md#pull-requests); no GitLab merge requests (`internal/tui/pull_request_test.go`) |
 | what the screen says while a request is retried | same, with one difference on purpose: the reason is named from the first attempt, not from the third | `retrying in 8s · attempt 3/10`; for an overloaded server the host to ask (`internal/tui/retry_test.go`) |
