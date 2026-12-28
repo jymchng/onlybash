@@ -187,7 +187,10 @@ func TestVertexIsChosen(t *testing.T) {
 	if got := c.CloudPlace("vertex"); !strings.Contains(got, "project p-one (ANTHROPIC_VERTEX_PROJECT_ID) · location eu") {
 		t.Error(got)
 	}
-	t.Setenv("CLAUDE_CODE_USE_BEDROCK", "0")
+	t.Setenv("ANTHROPIC_VERTEX_PROJECT_ID", "")
+	if c := cloudConfig(t); c.NothingSetUp() || !strings.Contains(c.ProviderProblem("vertex"), "ANTHROPIC_VERTEX_PROJECT_ID") {
+		t.Errorf("chosen, without a project: %s", c.ProviderProblem("vertex"))
+	}
 	if again, _ := c.ProviderConfigFor("vertex-ai", ""); again.Cloud != c.ProviderConfig().Cloud {
 		t.Error("another token for the same provider")
 	}
