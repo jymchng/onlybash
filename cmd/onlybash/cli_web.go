@@ -10,7 +10,6 @@ import (
 	"io"
 	"net"
 	"strings"
-	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
@@ -20,6 +19,8 @@ import (
 )
 
 func init() { subcommands["web"] = runWeb }
+
+const minutes = "2006-01-02 15:04"
 
 const webUsage = `onlybash web [--addr HOST:PORT] [--cert FILE --key FILE | --behind-proxy https://NAME]
        onlybash web link
@@ -183,7 +184,7 @@ func webDevices(args []string, devices *web.Devices, stdout, stderr io.Writer) i
 			fmt.Fprintln(stdout, "No browser is signed in.")
 		}
 		for _, d := range list {
-			fmt.Fprintf(stdout, "%s  %-24s signed in %s, last used about %s\n", d.ID, d.Name, d.Created.Local().Format(time.DateTime), d.Seen.Local().Format(time.DateTime))
+			fmt.Fprintf(stdout, "%s  %-24s signed in %s, last used %s\n", d.ID, d.Name, d.Created.Local().Format(minutes), d.Seen.Local().Format(minutes))
 		}
 		return exitOK
 	}
