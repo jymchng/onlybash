@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/term"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -50,7 +51,7 @@ func trustCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	p := personAt(in, "No")
 	dir, code := trustFolder(args, p, stdout, stderr)
 	if dir != "" && code == exitOK && p != nil {
-		askAboutImports(dir, true, p.Reader, stdout, stderr)
+		askAboutImports(dir, true, p, stdout, stderr)
 	}
 	return code
 }
@@ -198,7 +199,7 @@ func askFolder(q *config.FolderQuestion, in *person, w, stderr io.Writer) folder
 		quiet = in.no == ""
 		f, _ := termtext.File(w)
 		var err error
-		if answer, err = askOnScreen(q, in.no, in.tty, f); err != nil {
+		if answer, err = newTrustDialog(q, in.no, lipgloss.NewRenderer(f)).ask(in.tty, f); err != nil {
 			fmt.Fprintln(stderr, "onlybash:", err)
 			return folderLeave
 		}
@@ -327,7 +328,10 @@ func askAbout(dir string, background bool, stdout, stderr io.Writer) (ok bool, d
 func mayStart(dir string, background bool, in io.Reader, w io.Writer) (ok bool, done func()) {
 	p := personAt(in, "")
 	if ok, done = mayStartIn(dir, background, p, w); ok && p != nil {
-		askAboutImports(dir, false, p.Reader, w, w)
+		if !askAboutImports(dir, false, p, w, w) {
+			done()
+			return false, func() {}
+		}
 	}
 	return ok, done
 }

@@ -1,0 +1,36 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/ob-round/w472-lists-60/…
+
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier
+     one is kept; to go back to it:
+     /resume ses_my77orjo1b6240bc860289b4
+
+❯ third talk files
+
+Thought for 0s
+
+● Look at internal/shapes/area.go:42, then at odd.txt.
+  none.go is not there.
+
+✻ Noodled for 0s · 120 tokens
+
+❯ fourth prompt here
+
+Thought for 0s
+
+● You said: fourth prompt here
+
+✻ Brewed for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+Resume conversation · this project (/var/tmp/ob-round/w472…
+Search: ▏
+
+❯ second talk about circles · just now · main · 383 B
+  first talk about squares · just now · main · 381 B
+
+↑/↓ select · enter resume · esc cancel · space preview
+ctrl+r rename · ctrl+a all projects · ctrl+w all worktrees
+ctrl+b this branch · ctrl+e archive · ctrl+s show archived
+

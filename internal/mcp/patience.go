@@ -3,9 +3,9 @@ package mcp
 import (
 	"context"
 	"errors"
-	"os"
-	"strconv"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/envvar"
 )
 
 // StateStarting is a server that a run or a list did not wait for any longer.
@@ -21,7 +21,7 @@ func (m *Manager) Patience(someoneWaits bool) time.Duration {
 	if !someoneWaits {
 		return m.timeout() + time.Second
 	}
-	if ms, err := strconv.Atoi(os.Getenv("MCP_CONNECT_TIMEOUT_MS")); err == nil && ms >= 0 {
+	if ms, ok := envvar.Int("MCP_CONNECT_TIMEOUT_MS"); ok {
 		return time.Duration(ms) * time.Millisecond
 	}
 	return 5 * time.Second
@@ -48,7 +48,7 @@ func (m *Manager) Soon(ctx context.Context, entries []Entry, dir string, wait ti
 		go func() {
 			defer close(done)
 			// The run's end does not stop it: the next one has the server.
-			_, _, _ = m.connect(context.WithoutCancel(ctx), e, dir)
+			m.refresh(context.WithoutCancel(ctx), &e, dir, key)
 		}()
 	}
 	for i, until := range waits {
@@ -85,6 +85,40 @@ func (m *Manager) Soon(ctx context.Context, entries []Entry, dir string, wait ti
 	return tools, statuses, arrived
 }
 
+// refresh connects to a server, or reads the lists again that it changed.
+func (m *Manager) refresh(ctx context.Context, e *Entry, dir, key string) {
+	c, _, err := m.connect(ctx, *e, dir)
+	if err != nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if m.reread(ctx, e, c) == nil {
+		m.setLate(key, false)
+	}
+}
+
+// lock is c.mu.Lock until ctx ends: whoever has it may be connecting for as
+// long as a server may take.
+func (c *conn) lock(ctx context.Context) error {
+	for !c.mu.TryLock() {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	return nil
+}
+
+// starts notes what may take long, with c.mu held: Soon counts from now, and
+// close ends it.
+func (c *conn) starts(stop context.CancelFunc) {
+	now := time.Now()
+	c.stop.Store(&stop)
+	c.began.Store(&now)
+}
+
 // began is when the server began to start: now, if it has not yet.
 func (m *Manager) began(key string) time.Time {
 	m.mu.Lock()
@@ -109,7 +143,7 @@ func (m *Manager) settled(key string) bool {
 		return false
 	}
 	defer c.mu.Unlock()
-	return c.client != nil && !c.client.gone() || c.client == nil && c.err != nil && time.Since(c.failedAt) < retryAfter
+	return c.client != nil && !c.client.gone() && !c.client.changed.Load() || c.client == nil && c.err != nil && time.Since(c.failedAt) < retryAfter
 }
 
 func (m *Manager) wasLate(key string) bool {

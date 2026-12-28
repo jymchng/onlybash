@@ -1,0 +1,36 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/var/tmp/ob-round/w472-newplan-6…
+
+[38;5;205m[48;5;236m❯ [39m/clear [49m
+[38;5;245m  ⎿  New conversation, with an empty context. The earlier[39m
+     [38;5;245mone is kept; to go back to it:[39m
+     [38;5;245m/resume ses_my77yym09cf29e9fc91d86c8[39m
+
+[38;5;205m[48;5;236m❯ [39mImplement the following plan: [49m
+[48;5;236m                                [49m
+[48;5;236m  # My plan                     [49m
+[48;5;236m                                [49m
+[48;5;236m  1. Only read odd.txt          [49m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mYou said: plement the following plan:
+
+  [1;4mMy plan[0m
+
+  1. Only read odd.txt
+
+[38;5;245m✻ Noodled for 0s · 120 tokens[39m
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;205m⏵⏵ accept edits on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

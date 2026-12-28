@@ -152,7 +152,9 @@ func (m *Manager) callNew(ctx context.Context, e *Entry, dir, tool string, args 
 	if err != nil {
 		return nil, err
 	}
-	c.mu.Lock()
+	if err := c.lock(ctx); err != nil {
+		return nil, err
+	}
 	client := c.client
 	c.mu.Unlock()
 	if client == nil {

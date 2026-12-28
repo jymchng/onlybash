@@ -281,6 +281,7 @@ func TestVimFooterAndSelection(t *testing.T) {
 func TestVimSwitch(t *testing.T) {
 	saved := func() string { data, _ := os.ReadFile(config.SettingsPath()); return string(data) }
 	m := vimType(t, vimModel(t, func(o *Options) { o.EditorMode = "normal" }), "one<c-j>two<left>")
+	m = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40}) // the row is far down
 	m.openInfo("Config")
 	if v := stripANSI(m.View()); !strings.Contains(v, "Editor mode:") || !strings.Contains(v, "enter to change") {
 		t.Fatalf("no Editor mode in\n%s", v)

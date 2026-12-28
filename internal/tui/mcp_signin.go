@@ -61,15 +61,11 @@ func loginForCall(dir, name, address string) error {
 		if !canOpenBrowser() {
 			return errs.Errorf("no browser can be opened here; run onlybash mcp login --paste %s in another terminal", name)
 		}
-		var cfg mcp.OAuthConfig
-		if e.Config.OAuth != nil {
-			cfg = *e.Config.OAuth
-		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()
 		ctx, stop := context.WithCancelCause(ctx)
 		defer stop(nil)
-		_, err := mcp.Login(ctx, config.Home(), name, cfg, e.Config.URL, func(u string) {
+		_, err := mcp.Login(ctx, config.Home(), name, e.Config.SignIn(config.Home(), name), e.Config.URL, func(u string) {
 			if openLinkWith(u) != nil {
 				stop(errs.Errorf("no browser could be started; run onlybash mcp login --paste %s in another terminal", name))
 			}

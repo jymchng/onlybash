@@ -21,6 +21,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -43,7 +44,8 @@ type infoSheet struct {
 	side    bool           // the sheet of /btw
 	config  *configView    // the Config tab, once shown
 	cut     []string       // instruction files the model gets in part, or large ones
-	notes   string         // that auto memory is over its limit
+	retries *client.Retries
+	notes   string // that auto memory is over its limit
 }
 
 // openInfo opens the sheet on a tab: one of settingsTabs, or "Goal".
@@ -113,8 +115,8 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	}
 	onUsage := !s.help && s.tabs[s.tab] == "Usage"
-	if days := spendingKeys[msg.String()]; onUsage && (days != 0 || msg.String() == "r") {
-		return m.loadSpending(days)
+	if days, key := spendingKeys[msg.String()], msg.String(); onUsage && (days != 0 || key == "r" || key == "p") {
+		return m.loadSpending(days, key == "p")
 	}
 	if s.tabs[s.tab] == "Config" {
 		if cmd, ok := m.handleConfigKey(msg); ok {
@@ -146,7 +148,7 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	}
 	if !onUsage && m.info != nil && s.tabs[s.tab] == "Usage" {
-		return m.loadSpending(0)
+		return m.loadSpending(0, false)
 	}
 	return nil
 }
@@ -377,6 +379,7 @@ func (m *model) statusTab() []string {
 		{"Skills", fmt.Sprintf("%d · /skills", len(ownSkills(m.skillList)))},
 		{"Setting sources", strings.Join(sources, ", ")},
 	}
+	rows = append(rows, m.policyRows()...)
 	if o.MainAgent != "" && m.viewedEntry() == nil {
 		rows = append(rows, [2]string{"Runs as", "@" + o.MainAgent})
 	}
@@ -464,7 +467,7 @@ func (m *model) usageTab(width int) []string {
 		wall = time.Since(m.launched).Round(time.Second)
 	}
 	out = append(out, m.kvRows([][2]string{
-		{"Estimated cost", costText(m.sessCost)},
+		{"Estimated cost", costText(m.sessCost, m.sessTokens)},
 		{"Total duration (API)", shortDuration(m.sessAPI.Round(time.Second))},
 		{"Total duration (wall)", shortDuration(wall)},
 		{"Turns", fmt.Sprint(m.sessTurns)},
@@ -472,7 +475,7 @@ func (m *model) usageTab(width int) []string {
 		{"Prompt cache", promptCacheText(m.promptIn, m.promptCacheRead, m.promptCacheWrite)},
 	})...)
 	if m.spending != nil {
-		out = append(append(out, ""), m.spendingTab()...)
+		out = append(append(out, ""), m.spendingTab(width-4)...)
 	}
 	return out
 }
@@ -500,11 +503,14 @@ func (m *model) statsTab() []string {
 
 // costText is a session's spend, or why there is none: prices come from
 // settings (modelPricing) or the provider's /models list, never from code.
-func costText(c float64) string {
-	if c > 0 {
+func costText(c float64, tokens int64) string {
+	switch {
+	case c > 0:
 		return fmt.Sprintf("$%.4f", c)
+	case tokens == 0:
+		return "nothing yet"
 	}
-	return "unknown (no price for this model: set modelPricing)"
+	return "price unknown (this model has none: set modelPricing)"
 }
 
 // sessionSocketMsg carries a session's control-socket address.
@@ -519,13 +525,13 @@ func (m *model) statusSession() string {
 }
 
 // fetchControlSocket asks the daemon for the shown session's control-socket
-// address (GET /v1/sessions/{id} → control_socket).
+// address (GET /v1/sessions/{id} → control_socket), and for the retries.
 func (m *model) fetchControlSocket() tea.Cmd {
 	id, c := m.statusSession(), m.opts.Client
 	if id == "" || c == nil {
-		return nil
+		return m.fetchRetries()
 	}
-	return func() tea.Msg {
+	return tea.Batch(m.fetchRetries(), func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		sess, err := c.GetSession(ctx, id)
@@ -536,7 +542,7 @@ func (m *model) fetchControlSocket() tea.Cmd {
 			return sessionSocketMsg{session: id, addr: "unavailable: " + sess.ControlSocketError}
 		}
 		return sessionSocketMsg{session: id, addr: sess.ControlSocket}
-	}
+	})
 }
 
 // controlSocketLabel is the /status row: the uds: address other agents

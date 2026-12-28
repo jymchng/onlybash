@@ -57,6 +57,7 @@ type Config struct {
 	// first; EnvApplied names variables set from their "env" blocks.
 	SettingsFiles []string
 	EnvApplied    []string
+	EnvOverShell  []EnvOverShell // those that the shell has with another value
 
 	// unchosen: nobody named a provider; withKey: several could be meant
 	// (see chooseProvider).
@@ -97,6 +98,12 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	applied := st.ApplyEnv()
+	differ := st.EnvOverShell()
+	if len(applied) > 0 { // some of them, such as ANTHROPIC_MODEL, are read with the settings
+		if st, err = LoadSettings(); err != nil {
+			return nil, err
+		}
+	}
 
 	c := &Config{
 		APIAddr:          pick("ONLYBASH_API_ADDR", st.APIAddr, ":8080"),
@@ -116,6 +123,7 @@ func Load() (*Config, error) {
 		Server:           pick("ONLYBASH_SERVER", st.Server, ""),
 		Mode:             strings.ToLower(pick("ONLYBASH_MODE", st.Mode, "")),
 		EnvApplied:       applied,
+		EnvOverShell:     differ,
 		DefaultExecution: core.DefaultExecutionConfig(),
 	}
 	for _, p := range SettingsPaths() {

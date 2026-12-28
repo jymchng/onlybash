@@ -1,0 +1,40 @@
+/data/workspace/wt/tmp-465/w/proj
+
+❯ hello
+
+Thought for 1s
+
+● Done: hello.
+
+✻ Brewed for 1s · 18 tokens
+
+❯ find it
+
+● odd - find (MCP)(id: 7, title: "x")
+  ⎿  got {"id": 7, "title": "x"}
+Thought for 0s, used 1 tool
+
+● Done: the server answered.
+
+✻ Pondered for 0s · 36 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  odd
+  MCP server
+
+  Status:        ✔ connected
+  Scope:         user
+  Command:       python3 -I odd.py
+  Server:        odd 1
+  Protocol:      MCP 2025-11-25
+  Capabilities:  3 tools · 1 tool problem
+
+  Tool query: not offered to models of the Anthropic API: the property name "$filter" has other
+  characters than A-Z a-z 0-9 _ . - or is not 1 to 64 long
+
+  ❯ View tools
+    Reconnect
+    Disable
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

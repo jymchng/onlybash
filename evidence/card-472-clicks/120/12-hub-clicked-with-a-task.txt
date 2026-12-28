@@ -1,0 +1,36 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: standin-1 · /var/tmp/ob-round/w472-clicks-120/home/shapes
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   1 awaiting input
+
+  Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit
+
+  Needs input
+  ✻ talk about circles  talk about circles                                                                            2s
+
+  Completed
+❯ ✔ run: cat internal/shapes/area.go | head -3  run: seq 40 > odd.txt; wc odd.txt                                     3s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ a new task
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  enter to create · esc twice to clear · ctrl+f to find
+

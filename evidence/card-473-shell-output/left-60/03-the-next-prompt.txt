@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-473/run/p…
+
+❯ hello
+
+● I have read this output of your commands: none.
+
+! echo disk is 90% full
+  ⎿  disk is 90% full
+
+❯ /resume ses_my77m16c48fb31b5cbe6b044
+  ⎿  Resumed "hello" (ses_my77m16c48fb31b5cbe6b044).
+
+❯ and now?
+
+Thought for 0s
+
+● I have read this output of your commands: disk is 90%
+  full.
+
+✻ Pondered for 0s · 120 tokens
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+

@@ -77,6 +77,19 @@ func TestAnAgentStopsOnlyItsOwn(t *testing.T) {
 	if err := <-ended; err == nil {
 		t.Error("it ended well")
 	}
+	events, err := st.ListEvents(ctx, h.sp.task.ID, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	told := ""
+	for _, ev := range events {
+		if ev.Type == "subagent.finished" {
+			told, _ = ev.Data["state"].(string)
+		}
+	}
+	if told != string(core.TaskCancelled) {
+		t.Errorf("the conversation is told that it is %q", told)
+	}
 	if now, _ := st.GetTask(ctx, child.ID); now.State != core.TaskCancelled {
 		t.Errorf("it is %s", now.State)
 	}

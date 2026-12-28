@@ -163,7 +163,13 @@ func (c *Client) withMeta(params map[string]any) map[string]any {
 		metaPrefix + "clientInfo":         c.info(),
 		metaPrefix + "clientCapabilities": c.capabilities(),
 	}}
-	maps.Copy(out, params)
+	meta, _ := params["_meta"].(map[string]any)
+	maps.Copy(out["_meta"].(map[string]any), meta)
+	for k, v := range params {
+		if k != "_meta" {
+			out[k] = v
+		}
+	}
 	return out
 }
 
@@ -231,6 +237,9 @@ func (c *Client) request(ctx context.Context, method string, params map[string]a
 		raw, err := c.t.roundTrip(ctx, c.nextID.Add(1), method, c.withMeta(send))
 		if err != nil {
 			return nil, err
+		}
+		if alive, _ := ctx.Value(aliveKey{}).(func()); alive != nil {
+			alive()
 		}
 		var res struct {
 			ResultType                  string
@@ -469,16 +478,17 @@ func (c *Client) setHeaders(h http.Header, m *message) {
 
 // usable keeps the marks of the tools for setHeaders and leaves out the tools
 // with a wrong one, which only counts over HTTP.
-func (c *Client) usable(tools []Tool) []Tool {
+func (c *Client) usable(tools []Tool) (kept []Tool, wrong []string) {
 	if _, ok := c.t.(*httpTransport); !ok || !c.modern.Load() {
-		return tools
+		return tools, nil
 	}
-	kept := tools[:0]
+	kept = tools[:0]
 	all := map[string][]mirror{}
 	for _, t := range tools {
 		list, err := mirrors(t.InputSchema)
 		if err != nil {
 			slog.Warn("an MCP tool is left out: its x-mcp-header is wrong", "server", oneLine(c.ServerName), "tool", oneLine(t.Name), "err", err)
+			wrong = append(wrong, toolProblem(&t, "its x-mcp-header is wrong: "+oneLine(err.Error())))
 			continue
 		}
 		if kept = append(kept, t); len(list) > 0 {
@@ -488,5 +498,5 @@ func (c *Client) usable(tools []Tool) []Tool {
 	c.mu.Lock()
 	c.mirrored = all
 	c.mu.Unlock()
-	return kept
+	return kept, wrong
 }

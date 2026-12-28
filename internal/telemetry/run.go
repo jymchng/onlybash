@@ -149,6 +149,9 @@ type Reply struct {
 	Query string
 	Text  string // of the answer, sent only when the person asks for it
 	Took  time.Duration
+	// Lost: the answer broke off. Its tokens are paid for; it is no answered
+	// request.
+	Lost bool
 }
 
 // Reply counts tokens and cost, and tells of the request.
@@ -175,7 +178,9 @@ func (r *Run) Reply(p Reply) {
 	}{{"input", p.Usage.InputTokens}, {"output", p.Usage.OutputTokens}, {"cacheRead", p.Usage.CacheRead}, {"cacheCreation", p.Usage.CacheWrite}} {
 		r.add(tokenUsage, float64(k.n), append(attrs[:len(attrs):len(attrs)], Attr{"type", k.kind})...)
 	}
-	r.answered(p)
+	if !p.Lost {
+		r.answered(p)
+	}
 }
 
 // Changed counts lines that a turn added to files and took out.

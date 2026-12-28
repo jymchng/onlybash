@@ -597,7 +597,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.hostRefused(ctx, task, session))
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, sandboxDirs(task), taskFlag(task), e.asksPerson(ctx, task, session))
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -628,14 +628,21 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	of := ""
 	var budget *runtime.SessionBudget
-	team := false // it spends from the budget of the lead's conversation
+	team := false // it spends from the budget of the conversation above it
 	if depth > 0 {
 		of = conversation // a subagent's cost counts there
 		team = task.Metadata[teammateKey] != ""
 	} else if s.teams.of(session.ID) != nil { // the person wrote to a teammate
 		of, team = conversation, true
+	} else if len(below) > 0 { // a subagent that goes on
+		of, team = conversation, true
+	}
+	var within *runtime.BudgetMeter
+	if depth > 0 && runtime.SpentInScript(ctx) == nil { // a workflow counts its agents itself
+		within = runtime.BudgetOf(ctx)
 	}
 	switch {
+	case within != nil: // it spends from the budget of the turn that started it
 	case team:
 		budget = s.teamBudget(ctx, conversation, tally, on.SessionBudgetUSD)
 	case depth == 0 || forked != nil: // other subagents have none (childExecution)
@@ -646,7 +653,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
-	spent := s.spentBy(task, tally, of)
+	spent := s.spentBy(task, tally, conversation, of)
 	if add := runtime.SpentInScript(ctx); add != nil { // an agent of a workflow, or one of its agents
 		count := spent
 		spent = func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
@@ -666,6 +673,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
 		Spent:          spent,
 		SessionBudget:  budget,
+		Within:         within,
 		Telemetry:      e.telemetry(ctx, task, conversation, depth > 0 || conversation != session.ID),
 		RepeatNotice:   config.RepeatCallNotice(flag),
 		DefaultTimeout: 120 * time.Second,
@@ -704,6 +712,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
 		HookTools:         runTools,
+		HookFields:        e.hookFields(task, session, conversation),
 		HookModel:         e.hookModel(task, agent, depth),
 		MCP:               live,
 		MCPAgain:          again,
@@ -811,6 +820,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
+	}
+	if allows := task.Metadata[forkedAllowsKey]; allows != "" {
+		cfg.Rules.Grant(workdir, strings.Split(allows, "\n"))
 	}
 	var monitors []*hooks.Monitor
 	if cfg.Hooks, cfg.SkillUsed, monitors, err = e.hooksFor(ctx, task, session, workdir, depth, runSkills); err != nil {
@@ -1350,9 +1362,9 @@ func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, sessio
 // network value in force. With the settings' sandbox on, local commands are
 // confined or the run does not start; chosenIn are the folders whose /sandbox
 // counts; the permission mode, --bare and
-// --setting-sources do not change that. asked answers for hosts that the
-// settings do not name.
-func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings, asked askHost) (sandbox.Executor, bool, error) {
+// --setting-sources do not change that. ask answers for hosts that the
+// settings do not name, and for paths that they close.
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs, chosenIn []string, flag *config.Settings, ask asked) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
@@ -1380,9 +1392,12 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	if !st.On() {
 		return sandbox.NewLocal(policy), policy.Network, nil
 	}
+	if err := st.Close(ask.dir, ask.paths, flag); err != nil {
+		return nil, false, err
+	}
 	unconfined := policy
 	network := e.sandboxNetwork(agent, flag, st)
-	policy.Network, policy.Hosts = network, sandboxHosts(st, network, flag, asked)
+	policy.Network, policy.Hosts = network, sandboxHosts(st, network, flag, ask.host)
 	if policy.Hosts != nil {
 		policy.Network = false // not as a whole
 	}
@@ -1499,6 +1514,8 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Instructions:      in.Instructions,
 		Part:              in.Part,
 		At:                at,
+		Memory:            s.instructionFiles(ctx, last),
+		Running:           s.shells.StillRunning(session.ID),
 		KeepTokens:        config.CompactKeepTokens(flag),
 		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},

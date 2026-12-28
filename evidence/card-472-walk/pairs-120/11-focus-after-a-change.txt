@@ -1,0 +1,36 @@
+❯ run: echo one >> odd.txt; seq 40
+
+● Ran 1 shell command +1 (ctrl+o for the details)
+
+● Done. It said:
+  {"duration_ms":179,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"1\n2\n3\n4\n5\n6\n7\n8\n9\n1
+  0\
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -37,6 +37,9 @@ type shellAid struct {
 
 	held    []shellDoneMsg
 	sending int // how many of held the turn being started has
+	waiting []shellPost
+	echo    string // the line of the command that runs, as it was drawn
+	left    []leftShell
 }
 
 type shellPath struct {
@@ -321,6 +324,3 @@ func (a *shellAid) send(metadata map[string]string) {
 func (a *shellAid) sent() {
 	a.held, a.sending = a.held[min(a.sending, len(a.held)):], 0
 }
-
-// drop forgets what waits: another conversation is on screen.
-func (a *shellAid) drop() { a.held, a.sending = nil, 0 }

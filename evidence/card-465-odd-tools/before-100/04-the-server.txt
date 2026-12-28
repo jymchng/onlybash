@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · claude-standin
+/data/workspace/wt/tmp-465/w/proj
+
+❯ hello
+
+✗ standin refused the request (HTTP 400). standin says: tools.21.custom.input_schema: input_schema
+  does not support oneOf, allOf, or anyOf at the top level
+
+❯ find it
+
+✗ standin refused the request (HTTP 400). standin says: tools.21.custom.input_schema: input_schema
+  does not support oneOf, allOf, or anyOf at the top level
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  odd
+  MCP server
+
+  Status:        ✔ connected
+  Scope:         user
+  Command:       python3 -I odd.py
+  Server:        odd 1
+  Protocol:      MCP 2025-11-25
+  Capabilities:  3 tools
+
+  ❯ View tools
+    Reconnect
+    Disable
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

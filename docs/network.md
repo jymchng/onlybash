@@ -33,7 +33,8 @@ OnlyBash is started, then run `onlybash restart`:
 }
 ```
 
-A variable of the shell wins over the settings file. A settings file that a
+They win over the same variables of your shell, and those in the
+[managed settings](configuration.md#env-and-the-shell) over both. A settings file that a
 repository brings along cannot set any of these.
 
 ## Which process counts

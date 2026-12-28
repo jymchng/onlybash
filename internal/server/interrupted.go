@@ -71,6 +71,9 @@ func (e *Executor) noteInterrupted(ctx context.Context, s *core.Session, current
 	if err != nil {
 		e.srv.Logger.Warn("look for interrupted tool calls", "session_id", s.ID, "err", err)
 	}
+	if err := e.noteLostShells(s); err != nil {
+		e.srv.Logger.Warn("look for lost background commands", "session_id", s.ID, "err", err)
+	}
 	cut, err := e.interruptedAgents(ctx, s, current)
 	if err != nil {
 		e.srv.Logger.Warn("look for interrupted subagents", "session_id", s.ID, "err", err)

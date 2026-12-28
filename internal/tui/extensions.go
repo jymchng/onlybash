@@ -13,6 +13,7 @@ package tui
 // per-user daemon gives runs this project's skills and servers.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -205,7 +206,7 @@ type mcpLoadedMsg struct {
 
 // loadSkills fetches the skills for this project.
 func (m *model) loadSkills(show bool) tea.Cmd {
-	c, dir, own, session, plugged := m.opts.Client, projectDir(&m.opts), m.opts.Agents, m.sessionID, m.opts.PluginDirs
+	c, dir, own, session, more := m.opts.Client, projectDir(&m.opts), m.opts.Agents, m.sessionID, m.opts.folders()
 	if c == nil || m.opts.SafeMode && !show {
 		return nil
 	}
@@ -213,7 +214,7 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		list, err := c.ListSkills(ctx, dir, session, plugged...)
+		list, err := c.ListSkills(ctx, dir, session, more)
 		msg := skillsLoadedMsg{list: list, err: err, show: show}
 		if unseen {
 			stamp := config.PluginStamp(dir)
@@ -222,7 +223,7 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 			}
 		}
 		// An older daemon has no such route: no agents to offer then.
-		if defs, derr := c.ListAgentDefinitions(ctx, dir, plugged...); derr == nil {
+		if defs, derr := c.ListAgentDefinitions(ctx, dir, more); derr == nil {
 			msg.agents = agentdefs.ParseJSON(own).Over(agentdefs.Set{Definitions: defs.Definitions}).Definitions
 		}
 		return msg
@@ -266,7 +267,7 @@ func skillCommands(list []skills.Skill) []slashCommand {
 			continue // /statusline and /doctor of the terminal start theirs
 		}
 		desc := strings.Join(strings.Fields(s.Description), " ")
-		c := slashCommand{Name: "/" + s.Name, Description: desc + " (" + string(s.Scope) + ")", Skill: true, Hint: s.ArgumentHint}
+		c := slashCommand{Name: "/" + s.Name, Description: desc + " (" + cmp.Or(fromAdded(s.Added), string(s.Scope)) + ")", Skill: true, Hint: s.ArgumentHint}
 		if c.Replaces = s.Scope == skills.ScopeProject && (fullCommandName(c.Name) != c.Name || hasCommand(slashCommands, c.Name)); c.Replaces {
 			c.Description = "Replaces the built-in one · " + c.Description // first: a narrow menu cuts the end
 		}
@@ -419,6 +420,9 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 		switch s.State {
 		case mcp.StateConnected:
 			label := plural(len(s.Tools), "tool", "tools")
+			if n := len(s.ToolProblems); n > 0 {
+				label += " · " + plural(n, "tool problem", "tool problems")
+			}
 			if s.OAuth {
 				label += " · oauth"
 			}

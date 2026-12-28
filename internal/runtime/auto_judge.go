@@ -23,6 +23,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
@@ -167,11 +168,11 @@ func (r *Modes) remotes(j *Judge, workspace string) string {
 func gitConfig(dir string) string {
 	for d := dir; d != ""; d = filepath.Dir(d) {
 		git := filepath.Join(d, ".git")
-		if to, err := os.ReadFile(git); err == nil { // a worktree
+		if to, err := disk.ReadRegular(git, 1<<16); err == nil { // a worktree
 			if git = strings.TrimSpace(strings.TrimPrefix(string(to), "gitdir:")); !filepath.IsAbs(git) {
 				git = filepath.Join(d, git)
 			}
-			if common, err := os.ReadFile(filepath.Join(git, "commondir")); err == nil {
+			if common, err := disk.ReadRegular(filepath.Join(git, "commondir"), 1<<16); err == nil {
 				git = filepath.Join(git, strings.TrimSpace(string(common)))
 			}
 		}
@@ -189,7 +190,7 @@ func gitConfig(dir string) string {
 // gitRemotes reads names and addresses from a repository's config, without
 // what an address may have as a password.
 func gitRemotes(file string) string {
-	data, _ := os.ReadFile(file)
+	data, _ := disk.ReadRegular(file, 1<<20)
 	var out []string
 	name := ""
 	for _, line := range strings.Split(string(data), "\n") {
@@ -510,7 +511,7 @@ func (e *EngineImpl) unjudged(ctx context.Context, cfg *Config, class permClass,
 		r := errorResult("Auto mode could not check this action, so it was not run: %s. It needs the user's approval, and %s. This says nothing about the action itself: wait a moment and try once more, go on with what only reads, or tell the user.", why, because)
 		return &r
 	}
-	if r, done := e.permissionHook(ctx, cfg, false); done {
+	if r, done := e.permissionHook(ctx, cfg, false, ""); done {
 		return r
 	}
 	if name := promptToolName(cfg); name != "" {

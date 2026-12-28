@@ -168,15 +168,17 @@ func committedText(path string) string {
 	return string(out)
 }
 
-// newFiles are the files outside the project that a command writes and that
-// do not exist: the judge cannot know that, and took "go run . > /tmp/before"
-// for an overwritten file (card #447).
+// newFiles are the files that a command writes and that do not exist: the judge
+// cannot know that, and took "go run . > /tmp/before" (card #447) and an
+// invoice.py that the person had asked for (card #469) for overwritten files.
+// Where the folder is not certain, none of the possible files may exist.
 func newFiles(cfg *Config, line string) (out []string) {
 	for _, w := range commandWrites(line, cfg.Workspace, written) {
-		for _, p := range w.paths {
-			if _, err := os.Lstat(p); os.IsNotExist(err) && !within(cfg.Workspace, p) {
-				out = append(out, p)
-			}
+		if !slices.ContainsFunc(w.paths, func(p string) bool {
+			_, err := os.Lstat(p)
+			return !os.IsNotExist(err)
+		}) {
+			out = append(out, w.paths...)
 		}
 	}
 	return out

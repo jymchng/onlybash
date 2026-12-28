@@ -6,13 +6,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -43,11 +44,13 @@ type Status struct {
 	State     string `json:"state"`
 	Error     string `json:"error,omitempty"`
 	// Why is Error for the model: OnlyBash's own words, none of the server's.
-	Why      string   `json:"-"`
-	Tools    []string `json:"tools,omitempty"`
-	Server   string   `json:"server_info,omitempty"`
-	Protocol string   `json:"protocol,omitempty"` // the MCP revision spoken with it
-	Source   string   `json:"source,omitempty"`
+	Why   string   `json:"-"`
+	Tools []string `json:"tools,omitempty"`
+	// ToolProblems says why a model does not get some tools.
+	ToolProblems []string `json:"tool_problems,omitempty"`
+	Server       string   `json:"server_info,omitempty"`
+	Protocol     string   `json:"protocol,omitempty"` // the MCP revision spoken with it
+	Source       string   `json:"source,omitempty"`
 	// HeadersHelper and Cwd are as configured.
 	HeadersHelper string `json:"headers_helper,omitempty"`
 	Cwd           string `json:"cwd,omitempty"`
@@ -69,6 +72,8 @@ type Status struct {
 	Unset []string `json:"unset,omitempty"`
 	// HeldBack names those that a remote server does not get by their name.
 	HeldBack []string `json:"held_back,omitempty"`
+	// TimeoutNote says that the "timeout" of the entry does not count.
+	TimeoutNote string `json:"timeout_note,omitempty"`
 	// Invalid reports an entry that names no server that can be started.
 	Invalid bool `json:"-"`
 	// Resources and Prompts are what a person can mention and run.
@@ -92,17 +97,8 @@ type BoundTool struct {
 	// Ambiguous is set when another tool has the same Name (and was left
 	// out): two raw names became equal once made safe.
 	Ambiguous bool
+	config    *ServerConfig
 	call      func(ctx context.Context, args json.RawMessage) (*CallResult, error)
-}
-
-// Call invokes the tool.
-// MCP_TOOL_TIMEOUT (milliseconds, Claude Code's variable) bounds each call,
-// without the time a person takes to answer the server's questions.
-func (b BoundTool) Call(ctx context.Context, args json.RawMessage) (*CallResult, error) {
-	if ms, err := strconv.Atoi(os.Getenv("MCP_TOOL_TIMEOUT")); err == nil && ms > 0 {
-		return b.callWithin(ctx, args, time.Duration(ms)*time.Millisecond)
-	}
-	return b.call(ctx, args)
 }
 
 // Manager keeps one connection per configured server and hands out their
@@ -144,7 +140,7 @@ func (m *Manager) timeout() time.Duration {
 	if m.Timeout > 0 {
 		return m.Timeout
 	}
-	if ms, err := strconv.Atoi(os.Getenv("MCP_TIMEOUT")); err == nil && ms > 0 {
+	if ms, ok := envvar.Int("MCP_TIMEOUT"); ok && ms > 0 {
 		return time.Duration(ms) * time.Millisecond
 	}
 	return 30 * time.Second
@@ -179,12 +175,14 @@ func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late f
 			_, st.Unset = e.Config.Expanded(m.lookup)
 			st.HeldBack = e.Config.HeldBack(m.lookup)
 		}
+		st.TimeoutNote = e.Config.TimeoutNote()
 		if e.Config.OnDemand() {
 			st.ToolLoading = LoadOnDemand
 		}
 		if e.Config.OAuthEnabled() {
 			st.OAuth = true
-			st.SignedIn = serverHasToken(m.home(), e.Name)
+			full, _ := e.Config.Expanded(m.lookup)
+			st.SignedIn = m.signedInAt(e.Name, e.Config.URL, full.URL)
 		}
 		if e.NeedsApproval { // also one that is off: it can be approved
 			st.Whole = whole(e.Readable())
@@ -220,9 +218,17 @@ func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late f
 			if c.client != nil && c.client.setRoots(ctx) && !c.client.modern.Load() {
 				_ = c.client.t.notify(ctx, "notifications/roots/list_changed", nil)
 			}
-			m.reread(ctx, e.Name, c)
+			late := m.reread(ctx, &e, c)
 			tools, client, live := c.tools, c.client, c.live
+			var leftOut []string
+			if client != nil {
+				leftOut = client.LeftOut()
+			}
 			c.mu.Unlock()
+			if late != nil {
+				statuses[i].State, statuses[i].Error, statuses[i].Why = StateFailed, late.Error(), reason(late)
+				return
+			}
 			if client == nil {
 				statuses[i].State, statuses[i].Error, statuses[i].Why = StateFailed, "the connection was closed", "the connection was closed"
 				return
@@ -235,6 +241,9 @@ func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late f
 					statuses[i].Resources = append(statuses[i].Resources, r)
 				}
 			}
+			for _, p := range append(slices.Clone(leftOut), toolProblems(&e, tools)...) {
+				statuses[i].ToolProblems = append(statuses[i].ToolProblems, plainText(e.hide(p)))
+			}
 			statuses[i].State = StateConnected
 			statuses[i].Protocol = oneLine(client.Protocol)
 			if client.ServerName != "" {
@@ -244,11 +253,8 @@ func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late f
 				t := t
 				statuses[i].Tools = append(statuses[i].Tools, t.Name)
 				bound[i] = append(bound[i], BoundTool{
-					Name: ToolName(e.Name, t.Name), Server: e.Name, Tool: t, Loading: e.loading(&t),
+					Name: ToolName(e.Name, t.Name), Server: e.Name, Tool: t, Loading: e.loading(&t), config: &e.Config,
 					call: func(ctx context.Context, args json.RawMessage) (*CallResult, error) {
-						if e.Config.HeadersHelper != "" {
-							return m.callHelped(ctx, &e, dir, t.Name, args)
-						}
 						call := func() (*CallResult, error) {
 							res, err := client.CallTool(ctx, t.Name, args)
 							live.lost(ctx, err)
@@ -256,11 +262,15 @@ func (m *Manager) tools(ctx context.Context, entries []Entry, dir string, late f
 						}
 						var res *CallResult
 						var err error
-						if e.Config.OAuthEnabled() {
+						switch {
+						case e.Config.HeadersHelper != "":
+							res, err = m.callHelped(ctx, &e, dir, t.Name, args)
+						case e.Config.OAuthEnabled():
 							res, err = m.callSigned(ctx, &e, dir, t.Name, args, call)
-						} else {
+						default:
 							res, err = call()
 						}
+						res, err = m.again(ctx, &e, dir, &t, args, res, err)
 						if err != nil && len(e.Secrets) > 0 { // it can name the address
 							err = shownError{err, plainText(e.hide(err.Error()))}
 						}
@@ -308,7 +318,9 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	c.hold(e.Holder)
 	m.mu.Unlock()
 
-	c.mu.Lock()
+	if err := c.lock(ctx); err != nil {
+		return nil, key, err
+	}
 	defer c.mu.Unlock()
 	if c.closed { // while this one waited for it
 		if e.Holder == "" {
@@ -325,11 +337,11 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	if c.err != nil && time.Since(c.failedAt) < retryAfter {
 		return nil, key, c.err
 	}
-	cctx, cancel := context.WithTimeout(ctx, m.timeout())
+	sctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	c.stop.Store(&cancel)
-	now := time.Now()
-	c.began.Store(&now)
+	c.starts(cancel)
+	cctx, ready := context.WithTimeout(sctx, m.timeout())
+	defer ready()
 	if m.dropped(key, c) { // before it could be stopped
 		return nil, key, errOver
 	}
@@ -340,11 +352,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	var token TokenSource
 	if cfg.OAuthEnabled() {
-		var oauthCfg OAuthConfig
-		if cfg.OAuth != nil {
-			oauthCfg = *cfg.OAuth
-		}
-		token = NewTokenSource(cctx, m.home(), e.Name, oauthCfg, cfg.URL)
+		token = NewTokenSource(cctx, m.home(), e.Name, e.Config.SignIn(m.home(), e.Name), cfg.URL)
 	}
 	cfg.Env = projectEnv(cfg.Env, dir)
 	client, err := ConnectWithToken(cctx, cfg, e.workdir(dir), m.ClientVersion, token)
@@ -353,18 +361,22 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	if err == nil {
 		var tools []Tool
-		tools, err = client.ListTools(cctx)
+		limit := m.requestLimit(&cfg)
+		err = withinLimit(sctx, "tools/list", limit, func(ctx context.Context) (err error) {
+			tools, err = client.ListTools(ctx)
+			return err
+		})
 		if err != nil {
 			_ = client.Close()
 		} else {
 			c.client, c.tools, c.err = client, tools, nil
-			c.live = m.live(cctx, e.Name, client)
+			c.live = m.live(sctx, e.Name, client, limit)
 			m.setLate(key, false)
 			return c, key, nil
 		}
 	}
 	why := reason(err)
-	if errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, context.DeadlineExceeded) && !errors.As(err, new(reasonedError)) {
 		err = errors.New("timed out starting the server (raise MCP_TIMEOUT, in ms)")
 		m.setLate(key, true)
 	}
@@ -372,30 +384,44 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 		err = errs.Errorf("needs sign-in: run `onlybash mcp login %s` (or /mcp → Sign in)", e.Name)
 	}
 	err = reasonedError{err, why}
-	c.err, c.failedAt = err, time.Now()
+	if ctx.Err() == nil { // else it was interrupted, which says nothing of the server
+		c.err, c.failedAt = err, time.Now()
+	}
 	return nil, key, err
 }
 
-func (m *Manager) live(ctx context.Context, name string, client *Client) Live {
-	l := Live{Name: name, Reads: client.has["resources"] != nil, client: client, timeout: m.timeout()}
+func (m *Manager) live(ctx context.Context, name string, client *Client, limit time.Duration) Live {
+	l := Live{Name: name, Reads: client.has["resources"] != nil, client: client, timeout: limit}
 	l.Resources, l.Prompts = client.offers(ctx)
 	l.skills, l.problems = client.listSkills(ctx)
 	return l
 }
 
 // reread reads the lists again that the server said it changed. If that fails
-// they stay as they were, until the next change.
-func (m *Manager) reread(ctx context.Context, name string, c *conn) {
+// they stay as they were, until the next change, but a server that does not
+// answer in time counts as failed.
+func (m *Manager) reread(ctx context.Context, e *Entry, c *conn) error {
 	if c.client == nil || !c.client.changed.Swap(false) {
-		return
+		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, m.timeout())
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	tools, err := c.client.ListTools(ctx)
-	if err != nil {
-		return
+	c.starts(cancel)
+	var tools []Tool
+	limit := m.requestLimit(&e.Config)
+	err := withinLimit(ctx, "tools/list", limit, func(ctx context.Context) (err error) {
+		tools, err = c.client.ListTools(ctx)
+		return err
+	})
+	if err == nil {
+		c.tools, c.live = tools, m.live(ctx, e.Name, c.client, limit)
+	} else if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		client := c.client
+		go func() { _ = client.Close() }() // a hanging server can take its time for that too
+		c.client, c.err, c.failedAt = nil, err, time.Now()
+		return err
 	}
-	c.tools, c.live = tools, m.live(ctx, name, c.client)
+	return nil
 }
 
 // lost forgets a connection that failed, so that the next use makes another.

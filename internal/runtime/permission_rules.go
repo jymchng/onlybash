@@ -59,6 +59,8 @@ type PermissionRules struct {
 	// names the last of them.
 	denied   []string
 	deniedBy string
+	granted  *skillGrant   // skill_allows.go
+	byHooks  *sessionRules // hook_updates.go
 }
 
 // source is where a deny rule comes from, for a refusal.
@@ -68,6 +70,9 @@ func (r *PermissionRules) source(rule string) string {
 	}
 	if slices.Contains(r.skillDenies(), rule) && !slices.Contains(r.Deny, rule) {
 		return r.deniedBy
+	}
+	if slices.Contains(r.byHooks.list("deny"), rule) || slices.Contains(r.byHooks.list("ask"), rule) {
+		return "the rules that a hook made for this conversation"
 	}
 	return "the settings"
 }
@@ -100,7 +105,7 @@ func (r *PermissionRules) skillDenies() []string {
 
 // denies are the deny rules in force now.
 func (r *PermissionRules) denies() []string {
-	if own := r.skillDenies(); len(own) > 0 {
+	if own := append(slices.Clone(r.skillDenies()), r.byHooks.list("deny")...); len(own) > 0 {
 		return append(slices.Clone(r.Deny), own...)
 	}
 	return r.Deny
@@ -157,14 +162,14 @@ func (r *PermissionRules) decide(tool, detail, root string) (ruleDecision, strin
 		}
 		details = withTarget(root, detail)
 	case "bash", unsandboxedAction:
-		if len(denies)+len(r.Ask) > 0 {
+		if len(denies)+len(r.askRules()) > 0 {
 			line = &commandLine{line: detail, root: root}
 		}
 	}
 	for _, list := range []struct {
 		rules []string
 		d     ruleDecision
-	}{{denies, ruleDeny}, {r.Ask, ruleAsk}, {r.allows(), ruleAllow}} {
+	}{{denies, ruleDeny}, {r.askRules(), ruleAsk}, {r.allowsNow(detail), ruleAllow}} {
 		for _, rule := range list.rules {
 			matched := func(detail string) bool { return ruleMatches(rule, tool, detail, root, list.d) }
 			if list.d == ruleAllow {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -27,7 +28,7 @@ const mcpUsage = `Usage (as Claude Code's "claude mcp"):
   onlybash mcp get NAME                      One server's configuration and tools
   onlybash mcp add [flags] NAME [--] COMMAND [ARGS...]   Add a stdio server
   onlybash mcp add [flags] -t http NAME URL         Add a Streamable HTTP server
-  onlybash mcp add-json [-s SCOPE] NAME JSON        Add a server from its JSON entry (-: read it from standard input)
+  onlybash mcp add-json [-s SCOPE] NAME JSON [--client-secret]   Add a server from its JSON entry (-: read it from standard input)
   onlybash mcp add-from-claude-desktop [-s SCOPE] [FILE]   Choose servers of Claude Desktop to add
   onlybash mcp serve                         Be an MCP server: offer bash in this folder to another program
   onlybash mcp remove [-s SCOPE] NAME        Remove a server
@@ -45,8 +46,12 @@ Flags for add (before or after NAME; everything after COMMAND or -- belongs to t
                                    a WebSocket (ws) server is added with add-json
   -e, --env KEY=VALUE              environment for a stdio server (repeatable)
   -H, --header "Name: value"       header for an http server (repeatable)
+      --client-id ID               sign in (OAuth) with a client that you registered with the server
+      --client-secret              ask for that client's secret, or take it from MCP_CLIENT_SECRET; kept with the tokens
+      --callback-port PORT         the port of http://localhost:PORT/callback, as it is registered
       --tool-loading eager|on-demand   send every tool's schema, or only its name until one is used
                                    (default: only its name, see ENABLE_TOOL_SEARCH)
+      --timeout MS                 the longest a call may take, at least 1000 (default: MCP_TOOL_TIMEOUT)
 
 Values may use ${VAR} and ${VAR:-default}; they are expanded when the server starts.
 Project servers start only after "onlybash mcp approve NAME" (or enableAllProjectMcpServers),
@@ -164,7 +169,7 @@ func mcpStatuses(wd string) ([]mcp.Status, error) {
 	}
 	m := &mcp.Manager{ClientVersion: version}
 	defer m.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	_, st := m.Tools(ctx, entries, wd)
 	return st, nil
@@ -186,10 +191,13 @@ func mcpList(wd string, stdout, stderr io.Writer) int {
 	}
 	_ = tw.Flush()
 	for _, s := range st {
-		for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack)} {
+		for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack), s.TimeoutNote} {
 			if note != "" {
 				fmt.Fprintf(stdout, "Warning: %s: %s\n", s.Name, note)
 			}
+		}
+		for _, p := range s.ToolProblems {
+			fmt.Fprintf(stdout, "Warning: %s: tool %s\n", s.Name, p)
 		}
 	}
 	return exitOK
@@ -242,18 +250,25 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 		if e.Name != name {
 			continue
 		}
-		cfg, _ := json.MarshalIndent(e.Readable(), "  ", "  ")
+		shown := e.Readable()
+		cfg, _ := json.MarshalIndent(shown.Written(), "  ", "  ")
 		fmt.Fprintf(stdout, "%s (%s scope)\n  %s\n", e.Name, e.Scope, cfg)
+		if mcp.HasClientSecret(config.Home(), name, &e.Config) {
+			fmt.Fprintln(stdout, "  OAuth: a client secret is stored")
+		}
 		for _, s := range st {
 			if s.Name == name {
 				fmt.Fprintf(stdout, "  Status: %s\n", describeState(s))
-				for _, note := range []string{mcp.UnpinnedNote(s.Unpinned), mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack)} {
+				for _, note := range []string{mcp.UnpinnedNote(s.Unpinned), mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack), s.TimeoutNote} {
 					if note != "" {
 						fmt.Fprintf(stdout, "  Warning: %s\n", note)
 					}
 				}
 				for _, t := range s.Tools {
 					fmt.Fprintf(stdout, "    %s\n", mcp.ToolName(name, t))
+				}
+				for _, p := range s.ToolProblems {
+					fmt.Fprintf(stdout, "  Warning: tool %s\n", p)
 				}
 				for i := range s.Skills {
 					fmt.Fprintf(stdout, "    /%s (skill)\n", s.Skills[i].Name)
@@ -276,6 +291,8 @@ type mcpFlags struct {
 	env       map[string]string
 	headers   map[string]string
 	loading   string
+	timeout   any // of a call, in ms
+	client    mcpClientFlags
 }
 
 func parseMCPFlags(args []string) (mcpFlags, []string, error) {
@@ -303,6 +320,13 @@ func (f mcpFlags) parse(args []string) (mcpFlags, []string, error) {
 			break
 		}
 		flag, val, hasVal := strings.Cut(a, "=")
+		if flag == "--client-secret" {
+			if hasVal { // others on this machine could read it, and the shell keeps it
+				return f, nil, errs.Errorf("--client-secret takes no value: it is asked for, or taken from MCP_CLIENT_SECRET")
+			}
+			f.client.secret = true
+			continue
+		}
 		get := func() (string, error) {
 			if hasVal {
 				return val, nil
@@ -318,8 +342,22 @@ func (f mcpFlags) parse(args []string) (mcpFlags, []string, error) {
 			f.scope = mcp.Scope(v)
 		case "-t", "--transport":
 			f.transport = v
+		case "--client-id":
+			f.client.id = v
+		case "--callback-port":
+			port, err := strconv.ParseUint(v, 10, 16)
+			if err != nil || port == 0 {
+				return f, nil, errs.Errorf("--callback-port wants a port from 1 to 65535, got %q", v)
+			}
+			f.client.port = int(port)
 		case "--tool-loading":
 			f.loading = v
+		case "--timeout":
+			ms, err := strconv.ParseUint(v, 10, 48)
+			if err != nil || ms < 1000 {
+				return f, nil, errs.Errorf("--timeout wants a number of milliseconds, at least 1000, got %q", v)
+			}
+			f.timeout = float64(ms)
 		case "-e", "--env":
 			k, val, ok := strings.Cut(v, "=")
 			if !ok {
@@ -368,6 +406,17 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 	var cfg mcp.ServerConfig
 	switch {
 	case fromJSON:
+		if len(rest) > 1 && strings.HasPrefix(rest[1], "-") { // flags after the JSON
+			var left []string
+			if f, left, err = f.parse(rest[1:]); err != nil || len(left) > 0 {
+				if err == nil {
+					err = errs.Errorf("unexpected argument %q after the JSON", left[0])
+				}
+				fmt.Fprintln(stderr, "onlybash mcp:", err)
+				return exitUsage
+			}
+			rest = rest[:1]
+		}
 		text := []byte(strings.Join(rest, " "))
 		if len(rest) == 1 && rest[0] == "-" {
 			if text, err = io.ReadAll(io.LimitReader(mcpInput, 1<<20)); err != nil {
@@ -376,6 +425,10 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 		}
 		if err := json.Unmarshal(text, &cfg); err != nil {
 			fmt.Fprintln(stderr, "onlybash mcp: invalid JSON:", err)
+			return exitUsage
+		}
+		if secretInJSON(text) {
+			fmt.Fprintln(stderr, "onlybash mcp: nothing was added: a client secret does not belong in the JSON. Leave it out and add --client-secret, which asks for it")
 			return exitUsage
 		}
 	case f.transport == "http" || f.transport == "sse" || (f.transport == "" && (strings.HasPrefix(rest[0], "http://") || strings.HasPrefix(rest[0], "https://"))):
@@ -408,7 +461,18 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 	if f.loading != "" {
 		cfg.ToolLoading = f.loading
 	}
-	return addServer(wd, f.scope, name, &cfg, stdout, stderr)
+	if f.timeout != nil {
+		cfg.Timeout = f.timeout
+	}
+	secret, err := f.client.apply(name, &cfg, stdout)
+	if err != nil {
+		fmt.Fprintln(stderr, "onlybash mcp: nothing was added:", err)
+		return exitUsage
+	}
+	if code := addServer(wd, f.scope, name, &cfg, stdout, stderr); code != exitOK {
+		return code
+	}
+	return keepClientSecret(name, &cfg, secret, stdout, stderr)
 }
 
 func addServer(wd string, scope mcp.Scope, name string, cfg *mcp.ServerConfig, stdout, stderr io.Writer) int {
@@ -422,6 +486,9 @@ func addServer(wd string, scope mcp.Scope, name string, cfg *mcp.ServerConfig, s
 		return exitError
 	}
 	fmt.Fprintf(stdout, "Added %s MCP server %q (%s scope)\n", cfg.Transport(), name, scope)
+	if note := cfg.TimeoutNote(); note != "" {
+		fmt.Fprintln(stderr, "warning:", note)
+	}
 	if scope == mcp.ScopeProject {
 		fmt.Fprintf(stdout, "Wrote ./%s. Approve it to use it here: onlybash mcp approve %s\n", mcp.ProjectFile, name)
 	}
@@ -453,9 +520,16 @@ func mcpRemove(wd string, args []string, stdout, stderr io.Writer) int {
 			return exitError
 		}
 	}
+	removed, known := config.MCPServerIn(scopes[0], wd, rest[0])
 	if err := config.SetMCPServer(scopes[0], wd, rest[0], nil); err != nil {
 		fmt.Fprintln(stderr, "onlybash mcp:", err)
 		return exitError
+	}
+	if known {
+		if err := mcp.StoreClientSecret(config.Home(), rest[0], &removed, ""); err != nil {
+			fmt.Fprintln(stderr, "onlybash mcp: the server is removed, but its client secret could not be deleted:", err)
+			return exitError
+		}
 	}
 	fmt.Fprintf(stdout, "Removed MCP server %q (%s scope)\n", rest[0], scopes[0])
 	return exitOK
@@ -559,14 +633,12 @@ func mcpLogin(wd, name string, paste bool, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	cfg := entry.Config
-	if cfg.OAuth != nil {
-		// Honoured but not required; NewTokenSource/Login read it.
-	}
 	home := config.Home()
+	how := cfg.SignIn(home, name)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	if paste {
-		p, err := mcp.BeginHeadless(ctx, name, cfg.URL, oauthCfg(cfg))
+		p, err := mcp.BeginHeadless(ctx, name, cfg.URL, how)
 		if err != nil {
 			fmt.Fprintln(stderr, "onlybash mcp:", err)
 			return exitError
@@ -588,7 +660,7 @@ func mcpLogin(wd, name string, paste bool, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	fmt.Fprintf(stdout, "Opening the browser to sign in to %q…\n", name)
-	tok, err := mcp.Login(ctx, home, name, oauthCfg(cfg), cfg.URL, func(u string) {
+	tok, err := mcp.Login(ctx, home, name, how, cfg.URL, func(u string) {
 		fmt.Fprintf(stdout, "If the browser did not open, visit:\n  %s\n", u)
 		_ = openBrowser(u)
 	})
@@ -609,6 +681,8 @@ func mcpLogout(wd, name string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "onlybash mcp:", err)
 		return exitError
 	}
+	cfg, _ := config.MCPEntry(wd, name)
+	secret := mcp.HasClientSecret(config.Home(), name, &cfg)
 	ok, err := mcp.Logout(config.Home(), name)
 	if err != nil {
 		fmt.Fprintln(stderr, "onlybash mcp:", err)
@@ -619,13 +693,8 @@ func mcpLogout(wd, name string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	fmt.Fprintf(stdout, "Signed out of %q.\n", name)
-	return exitOK
-}
-
-// oauthCfg extracts a server's OAuthConfig, nil-safe.
-func oauthCfg(cfg mcp.ServerConfig) mcp.OAuthConfig {
-	if cfg.OAuth != nil {
-		return *cfg.OAuth
+	if secret {
+		fmt.Fprintf(stdout, "Its client secret is deleted too. To sign in again, remove the server and add it with --client-secret.\n")
 	}
-	return mcp.OAuthConfig{}
+	return exitOK
 }

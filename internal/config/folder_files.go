@@ -16,10 +16,6 @@ type FolderFile struct {
 	Problem bool     // it cannot be read, so nobody knows
 }
 
-// maxFolderFile is the largest settings file that is read before the person
-// trusts the folder.
-const maxFolderFile = 1 << 20
-
 // settingsFiles are the files of a project's folder that hold settings.
 func settingsFiles(dir string) []string {
 	shared, local := projectSettingsPaths(dir)
@@ -38,11 +34,7 @@ func folderFiles(root string, paths ...string) (out []FolderFile) {
 		if rel, err := filepath.Rel(root, path); err == nil && filepath.IsLocal(rel) {
 			f.Path = termtext.Printable(filepath.ToSlash(rel))
 		}
-		// A link to a device would never end.
-		st, err := os.Stat(path)
-		if err != nil || !st.Mode().IsRegular() || st.Size() > maxFolderFile {
-			f.Problem = true
-		} else if filepath.Base(path) == mcp.ProjectFile {
+		if filepath.Base(path) == mcp.ProjectFile {
 			servers, err := mcp.ReadProjectFile(filepath.Dir(path))
 			if f.Problem = err != nil; len(servers) > 0 {
 				f.Runs = []string{"mcpServers"}

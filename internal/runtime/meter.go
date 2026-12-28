@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 
@@ -24,8 +23,14 @@ type BudgetMeter struct {
 	// What the workflow scripts that this run started used (addScript).
 	scriptCost   float64
 	scriptTokens int64
+	agentCost    float64 // of the subagents it started (addAgent)
 	session      *SessionBudget
-	warned       bool // nearBudget has said it
+	within       *BudgetMeter    // of the run that started this one, when that has a budget
+	warned       map[string]bool // the limits that news was asked about
+	// Both nil outside a run: tell sends an event of it, and unpriced says that
+	// a model's replies are not measured.
+	tell     func(kind string, data map[string]any)
+	unpriced func(modelName string)
 }
 
 // SessionBudget is what a conversation may cost. Earlier is what it cost
@@ -36,13 +41,15 @@ type SessionBudget struct {
 	// Total is all that the conversation cost by now, whatever turns ran
 	// since; nil when nobody can tell.
 	Total func() float64
+	// Told reports whether an earlier turn has warned of this limit; nil: yes.
+	Told func() bool
 }
 
 // budget is the dollar budget in force and what counts against it. A limit of
 // 0 is none.
 func (m *BudgetMeter) budget() (used, limit float64) {
 	m.mu.Lock()
-	used, limit = m.cost+m.scriptCost, m.exec.MaxBudgetUSD
+	used, limit = m.cost+m.scriptCost+m.agentCost, m.exec.MaxBudgetUSD
 	m.mu.Unlock()
 	if m.session != nil {
 		used, limit = m.Cost()+m.session.Earlier(), m.session.LimitUSD
@@ -50,21 +57,31 @@ func (m *BudgetMeter) budget() (used, limit float64) {
 	return used, limit
 }
 
-// nearBudget reports, once, that 80% of the dollar budget is spent.
-func (m *BudgetMeter) nearBudget() (used, limit float64, news bool) {
-	used, limit = m.budget()
-	if limit <= 0 || used < 0.8*limit {
-		return used, limit, false
-	}
+// news reports whether what, a limit, is asked about for the first time.
+func (m *BudgetMeter) news(what string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	news, m.warned = !m.warned, true
-	return used, limit, news
+	if m.warned[what] {
+		return false
+	}
+	if m.warned == nil {
+		m.warned = map[string]bool{}
+	}
+	m.warned[what] = true
+	return true
 }
 
-// sessionSpent says that the conversation's budget is used up.
-func sessionSpent(used, limit float64) string {
-	return fmt.Sprintf("this conversation cost $%.4f of its $%.2f (setting defaultSessionBudgetUsd). Raise the setting to go on, or start a new conversation", used, limit)
+// warnLimits is warn for the run's own tokens and its time.
+func (m *BudgetMeter) warnLimits(now time.Time) {
+	near := func(what string, used, limit int64, data map[string]any) {
+		if limit > 0 && float64(used) >= 0.8*float64(limit) && m.news(what) && m.tell != nil {
+			m.tell("budget.warning", data)
+		}
+	}
+	tokens := m.Usage().Total()
+	near("tokens", tokens, m.exec.MaxTokens, map[string]any{"used_tokens": tokens, "max_tokens": m.exec.MaxTokens})
+	elapsed := int64(now.Sub(m.startedAt) / time.Second)
+	near("runtime", elapsed, int64(m.exec.MaxRuntimeSec), map[string]any{"elapsed_sec": elapsed, "max_runtime": m.exec.MaxRuntimeSec})
 }
 
 // NewMeter returns a meter for one run. A zero startedAt means "now".
@@ -99,11 +116,7 @@ func (m *BudgetMeter) Add(u model.Usage, pricing model.Pricing, now time.Time) e
 		breaches = append(breaches, fmt.Sprintf("tokens %d/%d", tokens, m.exec.MaxTokens))
 	}
 	if limit > 0 && cost > limit {
-		text := fmt.Sprintf("cost $%.4f/$%.4f", cost, limit)
-		if m.session != nil {
-			text = sessionSpent(cost, limit)
-		}
-		breaches = append(breaches, text)
+		breaches = append(breaches, m.usedUp(cost, limit))
 	}
 	if m.exec.MaxRuntimeSec > 0 {
 		limit := time.Duration(m.exec.MaxRuntimeSec) * time.Second
@@ -114,7 +127,7 @@ func (m *BudgetMeter) Add(u model.Usage, pricing model.Pricing, now time.Time) e
 	if len(breaches) == 0 {
 		return nil
 	}
-	return errs.Errorf("%w: %s", ErrBudgetExceeded, strings.Join(breaches, ", "))
+	return limitReached(breaches)
 }
 
 // ReserveTurn increments the turn counter and returns ErrMaxTurns when the

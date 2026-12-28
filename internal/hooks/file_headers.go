@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -30,6 +31,8 @@ type FromFile struct {
 	Project          bool            // the file is a project's, not the person's own
 	Hooks            json.RawMessage // nil when Err says why they cannot be read
 	Err              string
+	Managed          bool   // the administrator's: no approval
+	Added            string // the folder of --add-dir that has it
 }
 
 // SkillHooks are those of the skills that can be used.
@@ -40,7 +43,7 @@ func SkillHooks(list []skills.Skill) (out []FromFile) {
 			if path == "" {
 				path = filepath.Join(s.Dir, skills.FileName)
 			}
-			out = append(out, FromFile{KindSkill, s.Name, path, s.Scope == skills.ScopeProject, s.Hooks, s.HooksError})
+			out = append(out, FromFile{KindSkill, s.Name, path, s.Scope == skills.ScopeProject, s.Hooks, s.HooksError, s.Scope == skills.ScopeManaged, s.Added})
 		}
 	}
 	return out
@@ -50,7 +53,7 @@ func SkillHooks(list []skills.Skill) (out []FromFile) {
 func AgentHooks(list []agentdefs.Definition) (out []FromFile) {
 	for _, d := range list {
 		if d.Hooks != nil || d.HooksError != "" {
-			out = append(out, FromFile{KindAgent, d.Name, d.Path, d.Scope == agentdefs.ScopeProject, d.Hooks, d.HooksError})
+			out = append(out, FromFile{KindAgent, d.Name, d.Path, d.Scope == agentdefs.ScopeProject, d.Hooks, d.HooksError, d.Scope == agentdefs.ScopeManaged, d.Added})
 		}
 	}
 	return out
@@ -59,14 +62,13 @@ func AgentHooks(list []agentdefs.Definition) (out []FromFile) {
 // LoadAll is Load with the hooks of every skill and agent file for the folder.
 func LoadAll(projectDir string) *Set {
 	set := Load(projectDir, nil)
-	home, _ := os.UserHomeDir()
-	found, _ := skills.Discover(skills.Roots(config.Home(), home, config.ProjectFolders(projectDir)...))
+	found, _ := skills.Discover(config.SkillRoots(projectDir))
 	overrides, err := config.SkillOverrides(projectDir)
 	if err == nil {
 		set.AddFiles(SkillHooks(skills.ApplyOverrides(found, overrides)))
 	}
 	if st, err := config.LoadSettings(); err == nil && (st.AgentDefinitions == nil || *st.AgentDefinitions) {
-		set.AddFiles(AgentHooks(agentdefs.Discover(agentdefs.Roots(config.Home(), home, projectDir)).Definitions))
+		set.AddFiles(AgentHooks(agentdefs.Discover(config.AgentRoots(projectDir)).Definitions))
 	}
 	return set
 }
@@ -81,20 +83,25 @@ func (set *Set) AddFiles(list []FromFile) {
 	if err != nil {
 		store = approvals{} // Load named the problem
 	}
-	trusted := config.TrustedRepository(set.dir)
 	for _, f := range list {
+		// A folder of --add-dir answers for itself: its hooks are approved
+		// there, and it is trusted there.
+		dir := cmp.Or(f.Added, set.dir)
 		src := Source{Scope: config.ScopeUser, Kind: f.Kind, Name: f.Name, Path: f.Path, Project: userProject, File: homePath(f.Path)}
-		off, pl := set.offUser, userPlaces()
-		if f.Project {
-			if set.dir == "" || !set.useProject {
+		off, pl, limit, hooks := set.offUser, userPlaces(), set.limit, config.HookSettings{Hooks: f.Hooks}
+		if f.Managed {
+			src.Scope, src.Project, src.File = config.ScopeManaged, "", filepath.ToSlash(f.Path)
+			off, limit, hooks.EnableHooks = set.offAdmin, set.limitAdmin, json.RawMessage("true")
+		} else if f.Project {
+			if dir == "" || !set.useProject {
 				continue
 			}
-			rel, err := filepath.Rel(set.dir, f.Path)
+			rel, err := filepath.Rel(dir, f.Path)
 			if err != nil {
 				rel = f.Path
 			}
-			src.Scope, src.Project, src.File = config.ScopeProject, pin.MainCheckout(pin.Resolved(set.dir)), filepath.ToSlash(rel)
-			off, pl = off || set.offProject, projectPlaces(set.dir, set.dir)
+			src.Scope, src.Project, src.File, src.Added = config.ScopeProject, pin.MainCheckout(pin.Resolved(dir)), filepath.ToSlash(rel), f.Added
+			off, pl = off || set.offProject, projectPlaces(dir, dir)
 		} else if !set.useUser {
 			continue
 		}
@@ -104,15 +111,15 @@ func (set *Set) AddFiles(list []FromFile) {
 			continue
 		}
 		before := len(set.Sources)
-		set.add(src, config.HookSettings{Hooks: f.Hooks}, nil, off, store, pl)
+		set.add(src, hooks, nil, off, store, pl)
 		if len(set.Sources) == before {
 			continue
 		}
 		added := &set.Sources[before]
-		if f.Project && !trusted && added.Status == StatusApproved {
+		if f.Project && added.Status == StatusApproved && !config.TrustedRepository(dir) {
 			added.Status = StatusUntrusted
 		}
-		set.limit(added)
+		limit(added)
 	}
 }
 
@@ -256,11 +263,17 @@ func (set *Set) Find(file, dir string) *Source {
 
 // HowTo is what a person does so that the source's hooks run.
 func HowTo(src Source) string {
+	how := "onlybash hooks list"
 	switch {
+	case src.Status == StatusUntrusted && src.Added != "":
+		return config.TrustCommand(src.Added)
 	case src.Status == StatusUntrusted:
-		return "onlybash trust"
+		how = "onlybash trust"
 	case src.Pending():
-		return ApproveCommand(src)
+		how = ApproveCommand(src)
 	}
-	return "onlybash hooks list"
+	if src.Added != "" {
+		how = "cd " + shellQuote(src.Added) + " && " + how
+	}
+	return how
 }

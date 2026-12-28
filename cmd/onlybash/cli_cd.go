@@ -4,7 +4,6 @@ package main
 // folder, on the same conversation and with the same flags.
 
 import (
-	"bufio"
 	"bytes"
 	"flag"
 	"io"
@@ -136,7 +135,7 @@ func movedArgs(fs *flag.FlagSet, e *tui.MovedError, v movedFlags) []string {
 		if slices.Contains(notMoved, f.Name) {
 			return
 		}
-		if goal.Lookup(f.Name) == nil {
+		if goal.Lookup(f.Name) == nil || e.Resumed {
 			args = append(args, "--"+f.Name+"="+f.Value.String())
 		}
 	})
@@ -178,6 +177,9 @@ func movedArgs(fs *flag.FlagSet, e *tui.MovedError, v movedFlags) []string {
 	default:
 		args = append(args, "--resume", e.SessionID)
 	}
+	if e.Resumed && e.Prompt != "" {
+		args = append(args, "--", e.Prompt)
+	}
 	return args
 }
 
@@ -194,7 +196,7 @@ func askToMove(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err
 			return false, nil, nil
 		}
 		var asked bytes.Buffer
-		askAboutImports(dir, false, bufio.NewReader(strings.NewReader("")), &asked, io.Discard)
+		askAboutImports(dir, false, personAt(strings.NewReader(""), ""), &asked, io.Discard)
 		return asked.Len() == 0, nil, nil
 	}
 	w = termtext.Terminal(w)
@@ -210,6 +212,11 @@ func askToMove(dir string, in io.Reader, w io.Writer) (ok bool, done func(), err
 			done = func() { _ = config.ForgetFolder(dir) }
 		}
 	}
-	askAboutImports(dir, false, p.Reader, w, w)
+	if !askAboutImports(dir, false, p, w, w) {
+		if done != nil {
+			done()
+		}
+		return false, nil, nil
+	}
 	return true, done, nil
 }

@@ -110,6 +110,9 @@ type ServerConfig struct {
 	Auth string `json:"auth,omitempty"`
 	// OAuth configures the sign-in when Auth is "oauth" (all optional).
 	OAuth *OAuthConfig `json:"oauth,omitempty"`
+	// Timeout is the limit for a call in milliseconds. What is no number of at
+	// least 1000 is ignored (TimeoutNote), so any value can be read.
+	Timeout any `json:"timeout,omitempty"`
 	// Disabled keeps an entry without starting it.
 	Disabled bool `json:"disabled,omitempty"`
 	// ToolLoading is eager (every tool's schema is sent with each request) or
@@ -151,9 +154,18 @@ func (e *Entry) loading(t *Tool) string {
 // OnDemand reports whether the server's tools are always loaded on demand.
 func (c ServerConfig) OnDemand() bool { return c.ToolLoading == LoadOnDemand }
 
-// OAuthEnabled reports whether the server uses OAuth.
+// OAuthEnabled reports whether the server uses OAuth: "auth" says so, or there
+// is an "oauth", as Claude Code writes it, and no other login.
 func (c ServerConfig) OAuthEnabled() bool {
-	return strings.EqualFold(strings.TrimSpace(c.Auth), "oauth")
+	if c.Auth != "" || c.OAuth == nil || c.HeadersHelper != "" || c.Transport() != TypeHTTP && c.Transport() != TypeSSE {
+		return strings.EqualFold(strings.TrimSpace(c.Auth), "oauth")
+	}
+	for name := range c.Headers {
+		if strings.EqualFold(name, "Authorization") {
+			return false
+		}
+	}
+	return true
 }
 
 // Transport resolves Type.
@@ -187,6 +199,9 @@ func (c ServerConfig) Validate() error {
 		if c.URL == "" {
 			return errs.Errorf("%s server needs a url", c.Transport())
 		}
+		if c.OAuth != nil {
+			return c.OAuth.check()
+		}
 	case TypeWS:
 		switch {
 		case c.URL == "":
@@ -212,12 +227,14 @@ type File struct {
 	MCPServers map[string]ServerConfig `json:"mcpServers"`
 }
 
+const maxProjectFile = 4 << 20
+
 // ReadProjectFile reads <dir>/.mcp.json; a missing file is no servers.
 func ReadProjectFile(dir string) (map[string]ServerConfig, error) {
 	if dir == "" {
 		return nil, nil
 	}
-	data, err := os.ReadFile(filepath.Join(dir, ProjectFile))
+	data, err := disk.ReadRegular(filepath.Join(dir, ProjectFile), maxProjectFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -236,7 +253,7 @@ func ReadProjectFile(dir string) (map[string]ServerConfig, error) {
 func WriteProjectFile(dir, name string, cfg *ServerConfig) error {
 	path := filepath.Join(dir, ProjectFile)
 	doc := map[string]any{}
-	if data, err := os.ReadFile(path); err == nil {
+	if data, err := disk.ReadRegular(path, maxProjectFile); err == nil {
 		if err := json.Unmarshal(data, &doc); err != nil {
 			return errs.Errorf("%s: %w", path, err)
 		}
@@ -253,7 +270,7 @@ func WriteProjectFile(dir, name string, cfg *ServerConfig) error {
 		}
 		delete(servers, name)
 	} else {
-		servers[name] = cfg
+		servers[name] = cfg.Written()
 	}
 	doc["mcpServers"] = servers
 	data, err := json.MarshalIndent(doc, "", "  ")
