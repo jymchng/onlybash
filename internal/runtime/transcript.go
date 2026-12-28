@@ -50,6 +50,9 @@ type TranscriptEntry struct {
 	// Instructions are the instruction files that a tool result brought, by
 	// their real paths.
 	Instructions []string `json:"instructions,omitempty"`
+	// Changes are the files that a command changed, for the person. They are
+	// not sent to providers.
+	Changes *FileChanges `json:"changes,omitempty"`
 	// Style marks the entry that told the model of another output style.
 	Style string `json:"style,omitempty"`
 	// Carried says where a summary has the parts that stay after it word for

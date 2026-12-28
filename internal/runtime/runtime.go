@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/snapshot"
 	"github.com/jymchng/onlybash/internal/telemetry"
 	"github.com/jymchng/onlybash/internal/workflow/saved"
 )
@@ -169,6 +170,11 @@ type Config struct {
 	Writing string
 	// BashOutput is the setting bashOutputMaxChars; 0: the budget of any tool.
 	BashOutput int
+	// FileChanges looks at the project's files before a command and returns
+	// what to call after it, or nil. Optional. BashEditDiff is the setting
+	// bashEditDiffEnabled: nil is only in auto mode and bypass mode.
+	FileChanges  func(ctx context.Context, dir string) func(context.Context) *snapshot.Changes
+	BashEditDiff *bool
 	// MemoryFiles supply durable user and project instructions.
 	MemoryFiles []memory.File
 	// MemoryImports says what those may import with @path.

@@ -351,7 +351,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `spinnerTipsOverride` | same | [Tips of your own](tui.md#tips-of-your-own), `internal/config/screen_extras_test.go` |
 | `idleCompaction` | partly | [Compaction while you are away](tui.md#compaction-while-you-are-away); a conversation is not summarized on `/resume`, and not when it is attached |
 | `precomputeCompactionEnabled` | missing | on purpose: it saves the wait for a compaction, and pays for summaries that may never be used |
-| `bashEditDiffEnabled` | missing | needs the state of the git repository before and after each command, in the daemon; `/diff` shows what has changed, and the calls that edit show their lines |
+| `bashEditDiffEnabled` | same | from the snapshots, so also outside Git, but only in the folder of the conversation; without them (`fileSnapshots: false`) there is none ([What a command changed](tui.md#what-a-command-changed), `internal/snapshot/changes_test.go`) |
 | `diffTool` | not applicable | it chooses between the terminal and a connected VS Code or JetBrains IDE, and OnlyBash connects to none |
 | `tui` | not applicable | it chooses between two renderers; OnlyBash has the full-screen one, and plain lines with `axScreenReader` |
 | `spellcheck` | missing | |

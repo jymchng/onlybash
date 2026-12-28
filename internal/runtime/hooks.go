@@ -294,7 +294,7 @@ func (e *EngineImpl) postToolUse(ctx context.Context, cfg *Config, st *runState,
 		return nil, nil
 	}
 	req := e.toolHook(cfg, event, call.Name, call.ID, input)
-	req.Response, req.DurationMS = out.Data, ms
+	req.Response, req.DurationMS = withEditDiff(out.Data, out.changes), ms
 	req.Error = failure
 	if failure != "" {
 		// Of a call that was stopped no hook hears (ctx.Err above).

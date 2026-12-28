@@ -1079,6 +1079,12 @@ stdout line, `(No output)`, or `Error: Exit code N`), `output` (up to 12
 further stdout lines), `stderr` (stderr lines, at least the first two) and
 `more` (lines left out).
 
+After a command that changed files `tool.end` can have `changes`, and so has the
+transcript entry: `files` (at most five, each with `path` from the project folder,
+`state` `created` or `deleted`, `added`, `removed`, `lines` of a patch from its first `@@`
+on and, when some are left out, `cut`), `more` for how many other files changed, and
+`shared` when another command ran in the project meanwhile. The model does not get it.
+
 When a call names files that rules or instruction files of folders below are
 for, `output` ends with a line `Loaded <path>` for each file that loaded with
 it. Their text is in `project_instructions` of the tool result; the transcript
