@@ -645,7 +645,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
-	spent := s.spentBy(task, tally, of)
+	spent := s.spentBy(task, tally, conversation, of)
 	if add := runtime.SpentInScript(ctx); add != nil { // an agent of a workflow, or one of its agents
 		count := spent
 		spent = func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {

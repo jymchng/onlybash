@@ -29,7 +29,7 @@ type ledger struct {
 	writing sync.Mutex // held by flush, so that a second one waits
 
 	mu   sync.Mutex
-	rows []core.Spending // one for each day, project and model: a few
+	rows []core.Spending // one for each day, project, model and conversation: a few
 	// others is what each conversation cost besides its own turns' replies,
 	// since its last turn ended.
 	others map[string][]core.Spending
@@ -48,12 +48,12 @@ func (l *ledger) add(s core.Spending) {
 	l.rows = addSpending(l.rows, s)
 }
 
-// addSpending adds s to the row of its day, project and model.
+// addSpending adds s to the row of its day, project, model and conversation.
 //
 //go:noinline
 func addSpending(rows []core.Spending, s core.Spending) []core.Spending {
 	for i := range rows {
-		if r := &rows[i]; r.Model == s.Model && r.Project == s.Project && r.Day == s.Day {
+		if r := &rows[i]; r.Model == s.Model && r.Project == s.Project && r.Day == s.Day && r.Session == s.Session {
 			r.Add(s)
 			return rows
 		}
@@ -145,23 +145,28 @@ func (s *Server) withModelUsage(task *core.Task, tally *runTally, window func(mo
 	}
 }
 
+// spendingProject is the project under which spending in dir is counted.
+func (s *Server) spendingProject(dir string) string {
+	if s.ext != nil && s.ext.localProjects {
+		return config.ProjectKey(dir)
+	}
+	return dir
+}
+
 // spentBy adds each reply of a run, or of a call made for its conversation,
-// to what its project spent (PRD-078). Subagents are runs of their own, so
+// to what its project and the conversation session spent (PRD-078). Subagents are runs of their own, so
 // they are counted there and nowhere else; a run that leaves nothing behind is
 // not counted. tally, when set, gets each reply too, and so does the
 // conversation of, unless that is "".
-func (s *Server) spentBy(task *core.Task, tally *runTally, of string) func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
+func (s *Server) spentBy(task *core.Task, tally *runTally, session, of string) func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
 	counted := task == nil || task.Metadata[NoSpendingKey] != "true"
 	project := ""
 	if counted {
-		project = settingsDir(task) // a subagent's worktree has its parent's
-		if s.ext != nil && s.ext.localProjects {
-			project = config.ProjectKey(project)
-		}
+		project = s.spendingProject(settingsDir(task)) // a subagent's worktree has its parent's
 	}
 	return func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
 		sp := core.Spending{
-			Day: sentAt.Local().Format(time.DateOnly), Project: project, Model: modelID, CostUSD: usd,
+			Day: sentAt.Local().Format(time.DateOnly), Project: project, Model: modelID, Session: session, CostUSD: usd,
 			InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CacheReadTokens: u.CacheRead, CacheWriteTokens: u.CacheWrite,
 		}
 		if !priced {

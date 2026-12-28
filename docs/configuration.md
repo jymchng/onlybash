@@ -743,7 +743,7 @@ one in this order:
 Values are USD per million tokens. Without them, `cacheRead` costs what
 `input` does and `cacheWrite` 1.25 times that. A price of 0 is a price (a
 local model). With none, the summary line leaves the cost out and the
-session sheet says "unknown". Budgets in dollars (`max_budget_usd`) only
+session sheet says "price unknown". Budgets in dollars (`max_budget_usd`) only
 bind when a price is known: a run with such a budget and no price goes
 ahead, and says once that its spend is not measured.
 
@@ -754,21 +754,26 @@ turns; the TUI adds them to the session's cost.
 
 #### What was spent
 
-`onlybash usage [--days N | --all]` and `/usage` add up tokens and estimated cost per
-day, project and model, over all conversations of the server. The default is 7
+`onlybash usage [--days N | --all] [--project DIR]` and `/usage` add up tokens and
+estimated cost per day, project and model, over all conversations of the server, and
+list the ten conversations that cost most. The default is 7
 days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days, or `a` for all, which is shown by
-month. The bars compare the days, or months, by cost.
+month. `p` counts this project alone, and all again (`--project .` on the command line). The bars compare the
+days, or months, by cost. `--json` prints the same figures.
 
 - Subagents, compactions, goal checks, and runs that failed or were cancelled
   count, each once. A git worktree counts as its main checkout.
 - **Deleted conversations still count. Runs with `--no-session-persistence`, and
   their subagents, are not counted.** What is kept is the day, the project's path,
-  the model, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the table `spending`). To
-  start again, stop the daemon and delete the file: it then starts from the
+  the model, the conversation's id, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the
+  tables `spending` and `spending_sessions`); no title and no text. To start again, stop the daemon and delete the file: it then starts from the
   conversations still stored.
 - What was spent is written about four times a second, so a crash can lose the
   last moment. Each task also keeps what it cost (`spent` in `GET /v1/tasks/{id}`).
-- A model without a price is `unknown`, never 0. The price is the one in effect
+- A conversation counts with its subagents, `/compact`, title and goal checks. One
+  without a title is listed by its first words. What was spent before the version that keeps
+  the id is in the sums, but not in the list.
+- A model without a price is `price unknown`, never 0. The price is the one in effect
   when the request was sent: setting `modelPricing` later changes nothing before.
 - Days before you upgraded come from the finished runs still stored. They have no
   cached tokens, and are listed under the model their conversation uses now.
@@ -1183,7 +1188,8 @@ The daemon then deletes, a few minutes after it starts and once a day, each
 conversation that was not used for that many days: its transcript, turns,
 events, artifacts, file snapshots and workspace, and those of its subagents.
 Prompts you typed that long ago leave the input history too. This cannot be
-undone. What was spent (`onlybash usage`) stays; it holds no text. Opening a
+undone. What was spent (`onlybash usage`) stays, as sums with the
+conversation's id; it holds no text. Opening a
 conversation in a terminal counts as using it.
 
 These stay whatever their age: a conversation that is open in a terminal, that
