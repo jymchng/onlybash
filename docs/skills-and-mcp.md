@@ -674,6 +674,13 @@ background: the agent works on and gets the result as a notification.
   comes later, from the background, is declined, and the agent is told.
 * Pictures of such a result are kept as files, and the agent opens those it needs.
 
+**Tools that ask every time.** A server can mark a tool with `"_meta": {"anthropic/requiresUserInteraction": true}`
+in its list of tools. Then you are asked about each call, in every permission mode, bypass too:
+
+* There is no "don't ask again". Allow rules and hooks do not answer for you; deny rules and a hook's refusal count.
+* Where nobody can be asked the call is refused: with `-p`, in don't ask mode, in the background, with
+  `denyInsteadOfPrompting`. A `--permission-prompt-tool` cannot allow it.
+
 **Long results.** A result of more than 50,000 characters is kept whole in a file of the
 conversation, which ends with it. The agent gets its beginning and the path.
 
@@ -775,6 +782,7 @@ wins over them:
   out, and their values are replaced in the URL it gets.
 * A project's helper runs only once its server is approved, a plugin's once the plugin is.
 
+The server finds the project's folder in `CLAUDE_PROJECT_DIR` and `ONLYBASH_PROJECT_DIR`.
 `cwd` is the folder a stdio server starts in: absolute, or from the project's folder
 (a plugin's: from the plugin's).
 
@@ -952,7 +960,7 @@ instead of a static `Authorization` header:
 
 The first connection (or `onlybash mcp login linear`) discovers the server's
 authorization server (RFC 9728 + RFC 8414), registers a client (dynamic
-registration, or a fixed `auth.clientId`), opens the browser to authorize with
+registration, or a fixed `oauth.clientId`), opens the browser to authorize with
 PKCE, receives the code on a loopback redirect, exchanges it, and stores the
 token in `~/.onlybash/mcp-auth.json` (mode **0600**). The token is scoped to its
 server and never reused for another. It is refreshed silently when it nears
@@ -963,7 +971,7 @@ terminal or the TUI. Tokens are never logged, printed by `onlybash mcp get`, or
 shown by `/mcp`.
 
 Optional fields under `auth`-adjacent `"oauth"`: `"clientId"` (skip
-registration), `"scopes": ["read", "write"]`, and `"authorizeUrl"`,
+registration), `"scopes": "read write"` (a list works too), and `"authorizeUrl"`,
 `"tokenUrl"`, `"registrationUrl"` to override discovery for a server whose
 metadata is missing.
 

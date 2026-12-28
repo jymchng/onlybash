@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-456/w/proj
+
+❯ pay acme
+
+● bank - pay (MCP)(to: "acme")
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+  Tool use
+
+  mcp__bank__pay {"to": "acme"}
+
+  This tool asks for your approval of every call.
+
+  Do you want to proceed?
+
+  ❯ 1. Yes, this once
+    2. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+
