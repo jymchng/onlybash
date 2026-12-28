@@ -136,7 +136,7 @@ func movedArgs(fs *flag.FlagSet, e *tui.MovedError, v movedFlags) []string {
 		if slices.Contains(notMoved, f.Name) {
 			return
 		}
-		if goal.Lookup(f.Name) == nil {
+		if goal.Lookup(f.Name) == nil || e.Resumed {
 			args = append(args, "--"+f.Name+"="+f.Value.String())
 		}
 	})
@@ -177,6 +177,9 @@ func movedArgs(fs *flag.FlagSet, e *tui.MovedError, v movedFlags) []string {
 		add("session-id", e.SessionID)
 	default:
 		args = append(args, "--resume", e.SessionID)
+	}
+	if e.Resumed && e.Prompt != "" {
+		args = append(args, "--", e.Prompt)
 	}
 	return args
 }

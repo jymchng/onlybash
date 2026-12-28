@@ -556,9 +556,11 @@ func (p *ResumePicker) notes() []string {
 	switch {
 	case p.look.reading:
 		out = append(out, "Reading the conversations of the other folders…")
+	case len(p.rows) == 0 && p.query == "":
+		out = append(out, p.none())
 	case len(p.shown) == 0 && p.query == "" && p.look.onBranch:
 		out = append(out, "No conversation was last used on this branch. Those from before this version have none.")
-	case len(p.shown) == 0 && p.query == "" && len(p.rows) > 0:
+	case len(p.shown) == 0 && p.query == "":
 		out = append(out, "Every conversation here is archived.")
 	case p.state == resumeSearching:
 		out = append(out, fmt.Sprintf("Searching messages… %d of %d", p.searched, all))
