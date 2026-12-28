@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -90,7 +90,7 @@ func changedFiles(entries []TranscriptEntry, folder string) []string {
 			}
 		}
 	}
-	slices.SortStableFunc(found, func(a, b changed) int { return a.at.Compare(b.at) })
+	sort.SliceStable(found, func(i, j int) bool { return found[i].at.Before(found[j].at) })
 	var out []string
 	for _, f := range found[max(0, len(found)-maxChanged):] {
 		if rel, err := filepath.Rel(folder, f.path); err == nil && within(folder, f.path) {
