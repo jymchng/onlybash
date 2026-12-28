@@ -81,6 +81,9 @@ func TestRequestsUnchangedWithoutReasoning(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if cfg.Cloud != nil && ps.API == "anthropic" {
+			continue // newer than the file, with tests of its own
+		}
 		tr := &goldenTransport{wire: ps.API}
 		cfg.HTTPClient, cfg.APIKey = &http.Client{Transport: tr}, "k"
 		p, err := model.NewFromConfig(cfg)

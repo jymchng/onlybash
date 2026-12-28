@@ -19,7 +19,7 @@ func TestSignInIsShown(t *testing.T) {
 		m.readRetry(&core.Event{Type: "model.retry", Data: map[string]any{"sign_in": line, "attempt": 1.0, "max_attempts": 2.0, "delay_ms": 180000.0}}, time.Now())
 	}
 	got := m.liveView()
-	if strings.Contains(got, "title") {
+	if strings.Contains(got, "\x1b]") || strings.Contains(got, "\a") {
 		t.Errorf("%q", got)
 	}
 	got = stripANSI(got)
