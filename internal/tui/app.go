@@ -3624,6 +3624,9 @@ func runPlain(ctx context.Context, opts *Options) error {
 					RenderCost(opts, CostVerb(0), elapsed, tokens, cost))
 			return nil
 		case "task.failed":
+			if part, _ := ev.Data["partial_output"].(string); part != "" {
+				fmt.Fprintln(out, strings.TrimRight(part, "\n"))
+			}
 			msg, _ := ev.Data["error"].(string)
 			return errs.Errorf("%s", msg)
 		case "task.cancelled":

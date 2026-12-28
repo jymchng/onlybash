@@ -527,6 +527,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `total_cost_usd` | on purpose | `null` when the price is not known, as a number would be wrong (run) |
 | `system/api_retry`, `system/permission_denied` | partly | (run); what a subagent was refused is not reported |
 | a rate limit | same | the model stays; `api_retry`, or a line on stderr |
+| an answer that breaks off | differs | Claude Code keeps the blocks that were whole, runs their calls and does not ask again. OnlyBash asks again (up to 4 times), because no call runs before the answer is whole; when that fails it keeps the longest part and says that it may be incomplete (`internal/model/broken_stream_test.go`, `internal/runtime/broken_answer_test.go`). A subagent and `-p` do not go on by themselves from the part |
 | `stream-json` input | same | `internal/tui/stream_input.go` |
 | background work at the end | partly | shells that still run are named in `background_shells`; `earlier_results` and the line on stderr are the same (`internal/runtime/loop_test.go`, `internal/tui/print_waiting_test.go`) |
 

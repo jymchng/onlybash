@@ -819,9 +819,13 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 | limits the rate (429) | ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
 | fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
 | cannot be reached | ends the turn: the other models would meet the same |
+| breaks off in the middle of an answer, or falls silent for 5 minutes (`API_TIMEOUT_MS`), five times | ends the turn and keeps the longest part of the answer, on the screen and in the conversation: send `continue` to go on |
 | refuses the key or the request | ends the turn at once, without retries |
 | finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |
 
+* An answer that breaks off is asked for again as a whole, and the new one takes
+  its place. A command never runs twice for that: commands run only once the whole
+  answer has come. An answer that was whole and lost only its end marker counts.
 * The turn stays on the model that answered. Your next message tries your own
   model first.
 * At most three models count. `"default"` is the default model, and models
