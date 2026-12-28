@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -847,12 +848,9 @@ type footerState struct {
 // agentsLabel renders the peer count with the right plural.
 func agentsLabel(n int) string {
 	if n <= 0 {
-		return "← for agents" // the reference's wording with nothing else running
+		return i18n.T("← for agents") // the reference's wording with nothing else running
 	}
-	if n == 1 {
-		return "← 1 agent"
-	}
-	return fmt.Sprintf("← %d agents", n)
+	return i18n.N(n, "← %d agent", "← %d agents")
 }
 
 // footerAgents is the agents badge with the share on other hosts:
@@ -863,9 +861,9 @@ func footerAgents(fs footerState) string {
 		return label
 	}
 	if fs.RemoteHost != "" {
-		return fmt.Sprintf("%s · %d on %s", label, fs.Remote, fs.RemoteHost)
+		return i18n.F("%s · %d on %s", label, fs.Remote, fs.RemoteHost)
 	}
-	return fmt.Sprintf("%s · %d remote", label, fs.Remote)
+	return i18n.F("%s · %d remote", label, fs.Remote)
 }
 
 // FooterAgentsSegment returns the column range of the "← N agents" text within
@@ -902,7 +900,7 @@ func modeGlyph(mode core.AutonomyMode) (string, string) {
 }
 
 // cycleHint is the first part of the footer to go on a narrow terminal.
-const cycleHint = " (shift+tab to cycle)"
+func cycleHint() string { return i18n.T(" (shift+tab to cycle)") }
 
 // footerLine is the status line fitted to width (0: unlimited). When it does
 // not fit, the cycling hint goes first, so the live facts and the "← N
@@ -916,7 +914,7 @@ func footerLine(fs footerState, width int) string {
 		return line
 	}
 	if lipgloss.Width(line) > width-1 && fs.Hint == "" {
-		line = strings.Replace(line, cycleHint, "", 1)
+		line = strings.Replace(line, cycleHint(), "", 1)
 	}
 	if fs.PR != "" && lipgloss.Width(line) > width-1 {
 		line = strings.TrimSuffix(line, " · "+fs.PR)
@@ -931,19 +929,19 @@ func footerStatusText(fs footerState) string {
 		return "  " + fs.Hint
 	}
 	label, cycles := permLabel(fs.Perm)
-	parts := []string{label + cycleHint}
+	parts := []string{label + cycleHint()}
 	if !cycles {
 		// Manual mode, as the reference: no cycling hint, the shortcuts one.
-		parts = []string{label, "? for shortcuts"}
+		parts = []string{label, i18n.T("? for shortcuts")}
 	}
 	if fs.Shells > 0 {
 		// As the reference: the count takes the cycling hint's room.
 		parts = []string{label, shellsLabel(fs.Shells, 0, fs.Workflows, fs.Calls, fs.Monitors)}
 		if fs.BgFocus {
-			return "  " + strings.Join(append(parts, "enter to view tasks"), " · ")
+			return "  " + strings.Join(append(parts, i18n.T("enter to view tasks")), " · ")
 		}
 		if fs.LargeRun {
-			parts = append(parts, "Large workflow (/workflows)")
+			parts = append(parts, i18n.T("Large workflow (/workflows)"))
 		}
 	}
 	if fs.Ultracode {
@@ -951,16 +949,16 @@ func footerStatusText(fs footerState) string {
 	}
 	switch {
 	case fs.EscToStop:
-		parts = append(parts, "esc to stop")
+		parts = append(parts, i18n.T("esc to stop"))
 	case fs.Running && fs.FlowPauses:
-		parts = append(parts, "esc to interrupt · goal-max pauses")
+		parts = append(parts, i18n.T("esc to interrupt · goal-max pauses"))
 	case fs.Running:
-		parts = append(parts, "esc to interrupt")
+		parts = append(parts, i18n.T("esc to interrupt"))
 	}
 	// As the reference: no context or cost readout, except a warning
 	// when the context is nearly full (/usage shows both).
 	if fs.CtxPercent >= 80 {
-		parts = append(parts, fmt.Sprintf("Context left until auto-compact: %d%%", max(0, 100-fs.CtxPercent)))
+		parts = append(parts, i18n.F("Context left until auto-compact: %d%%", max(0, 100-fs.CtxPercent)))
 	}
 	if fs.Next != "" {
 		parts = append(parts, fs.Next)
@@ -968,7 +966,7 @@ func footerStatusText(fs footerState) string {
 	// The peer count is the affordance that opens the agent hub.
 	parts = append(parts, footerAgents(fs))
 	if fs.Manage || fs.Shells > 0 {
-		parts = append(parts, "↓ to manage")
+		parts = append(parts, i18n.T("↓ to manage"))
 	}
 	if fs.PR != "" {
 		parts = append(parts, fs.PR)
@@ -1034,17 +1032,17 @@ func footerRest(st *styles, fs footerState, rest string) string {
 func permLabel(p core.PermissionMode) (string, bool) {
 	switch p {
 	case core.PermManual:
-		return "⏸ manual mode on", false
+		return i18n.T("⏸ manual mode on"), false
 	case core.PermAcceptEdits:
-		return "⏵⏵ accept edits on", true
+		return i18n.T("⏵⏵ accept edits on"), true
 	case core.PermPlan:
-		return "⏸ plan mode on", true
+		return i18n.T("⏸ plan mode on"), true
 	case core.PermBypass:
-		return "⏵⏵ bypass permissions on", true
+		return i18n.T("⏵⏵ bypass permissions on"), true
 	case core.PermDontAsk:
-		return "⏸ don't ask mode on (refuses what needs permission)", true
+		return i18n.T("⏸ don't ask mode on (refuses what needs permission)"), true
 	}
-	return "⏵⏵ auto mode on", true
+	return i18n.T("⏵⏵ auto mode on"), true
 }
 
 // permStyle colours a mode as Claude Code does, in the theme's colours.

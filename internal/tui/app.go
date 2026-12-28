@@ -3531,6 +3531,7 @@ func Run(ctx context.Context, opts Options) error {
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
 	}
+	useLanguage(&opts)
 	m := new(model)
 	m.setUp(&opts)
 	m.background = background

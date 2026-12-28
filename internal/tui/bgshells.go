@@ -31,6 +31,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/i18n"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -91,18 +92,18 @@ func (m *model) backgroundShells() []client.Shell {
 // shells counts all of them.
 func shellsLabel(shells, agents, workflows, calls, monitors int) string {
 	if monitors > 0 && monitors == shells && agents == 0 {
-		return plural(shells, "monitor", "monitors")
+		return i18n.N(shells, "%d monitor", "%d monitors")
 	}
 	if calls > 0 && calls == shells && agents == 0 {
-		return plural(shells, "MCP call", "MCP calls")
+		return i18n.N(shells, "%d MCP call", "%d MCP calls")
 	}
 	if workflows > 0 && workflows == shells && agents == 0 {
-		return plural(shells, "workflow", "workflows")
+		return i18n.N(shells, "%d workflow", "%d workflows")
 	}
 	if agents+workflows+calls+monitors > 0 {
-		return plural(shells+agents, "background task", "background tasks")
+		return i18n.N(shells+agents, "%d background task", "%d background tasks")
 	}
-	return plural(shells, "shell", "shells")
+	return i18n.N(shells, "%d shell", "%d shells")
 }
 
 // serverWakesMsg says whether the server starts the turn itself when an idle

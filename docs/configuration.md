@@ -310,6 +310,7 @@ onlybash trust --revoke             # forget the answer
   "agent": "reviewer",                // new conversations run as this agent file (docs/agents.md); --agent wins
   "outputStyle": "default",           // how the model answers: default, Proactive, Concise, Explanatory, Learning or your own (docs/output-styles.md)
   "language": "Japanese",             // the language of the answers, by any name
+  "interfaceLanguage": "en",          // the language of the TUI itself: en, de or auto (as the locale says); user settings only (docs/i18n.md)
   "attribution": {"commit": "Made-With: tools", "pr": ""}, // the last lines of commits and pull requests; "" or false: none
   "claudeMdExcludes": ["**/vendor/**/CLAUDE.md"], // instruction files to leave out (see Project memory)
   "companyAnnouncements": ["Read docs.example.com first"], // one of them shows when the TUI starts

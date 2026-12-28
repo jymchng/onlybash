@@ -20,7 +20,7 @@ var flagSamples = map[string]string{
 	"provider": `"openai"`, "model": `"big-1"`, "mode": `"guided"`, "effortLevel": `"high"`, "modelSettings": `{"big-1":{"effortLevel":"low","maxEffortLevel":"low"}}`,
 	"theme": `"light"`, "statusLine": `{"type":"command","command":"echo x"}`, "preferredNotifChannel": `"terminal_bell"`,
 	"askUserQuestionTimeout": `"5m"`, "editorMode": `"vim"`, "vimInsertModeRemaps": `{"jj":"<Esc>"}`, "mcpServers": `{"s":{"command":"srv"}}`,
-	"axScreenReader": `true`, "prefersReducedMotion": `true`, "localModelDetection": `false`,
+	"interfaceLanguage": `"de"`, "axScreenReader": `true`, "prefersReducedMotion": `true`, "localModelDetection": `false`,
 	"spinnerVerbs": `{"mode":"replace","verbs":["Thinking"]}`, "spinnerTipsEnabled": `false`, "spinnerTipsOverride": `{"label":"Acme","tips":["Read the wiki",{"id":"a","text":"b"}]}`, "footerLinksRegexes": `[{"type":"regex","pattern":"A-1","url":"https://x.example/"}]`, "externalEditorContext": `true`, "idleCompaction": `false`, "showTurnDuration": `false`, "timeFormat": `"24-hour"`,
 	"timeZone": `"UTC"`, "terminalProgressBarEnabled": `false`, "terminalTitleFromRename": `false`, "showNotificationPreviews": `false`, "emojiCompletionEnabled": `false`, "syntaxHighlightingDisabled": `true`, "promptSuggestionEnabled": `true`, "awaySummaryEnabled": `false`, "autoContinueAtUsageLimit": `false`,
 

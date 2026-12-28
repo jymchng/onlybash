@@ -326,7 +326,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | on purpose | a project's lists can only limit (`internal/hooks/http_test.go`) |
 | `attribution`, `includeCoAuthoredBy` | partly | OnlyBash adds no line by default; what is set is an instruction to the model (`internal/config/claude_settings_test.go`) |
 | `includeGitInstructions` | not for OnlyBash | there are no such instructions and no git snapshot in the prompt to turn off |
-| `language`, `claudeMd`, `claudeMdExcludes` | same | a committed file's excludes do not count (**repository**) (`internal/config/claude_settings_test.go`) |
+| `language`, `claudeMd`, `claudeMdExcludes` | same | a committed file's excludes do not count (**repository**); `language` is that of the answers, `interfaceLanguage` the terminal's own ([i18n.md](i18n.md)) (`internal/config/claude_settings_test.go`) |
 | `pluginConfigs` | same | yours and the managed ones ([Options](plugins.md#options), `internal/config/plugin_options_test.go`) |
 | `respectGitignore`, `fileSuggestion`, `companyAnnouncements` | same | `evidence/card-p18-settings`; not from a committed file, except the first (`internal/tui/file_suggestion_test.go`) |
 | `agent` | same | in a project's files only in a repository you trust ([A whole conversation as an agent](agents.md#a-whole-conversation-as-an-agent), `internal/server/main_agent_test.go`) |

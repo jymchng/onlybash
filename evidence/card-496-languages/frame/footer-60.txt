@@ -1,0 +1,22 @@
+--- en, 60 columns
+❯ /config interfaceLanguage=en
+  ⎿  Set interfaceLanguage to en in
+     ~/.onlybash/settings.json.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+  ⏵⏵ accept edits on (shift+tab to cycle) · ← for agents
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+--- de, 60 columns
+❯ /config interfaceLanguage=de
+  ⎿  Set interfaceLanguage to de in
+     ~/.onlybash/settings.json.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ Auto-Modus an (shift+tab wechselt) · ← für Agenten
+  ⏸ manueller Modus · ? Tastenkürzel · ← für Agenten
+  ⏵⏵ Änderungen frei (shift+tab wechselt) · ← für Agenten
+  ⏸ Planmodus an (shift+tab wechselt) · ← für Agenten
