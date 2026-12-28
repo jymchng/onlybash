@@ -1,0 +1,30 @@
+Proxy and certificates
+- the running daemon makes the requests, with:
+  no proxy, the system's certificate authorities
+
+Provider
+- g (openai API) · model standin-1
+- credentials: not required
+- a refused request: at most 10 attempts (ONLYBASH_MAX_RETRI
+ES) and 5m0s of waiting (ONLYBASH_MAX_RETRY_WAIT_MS)
+- http://127.0.0.1:28466/v1: answered HTTP 200 in 0 ms
+
+1 issue(s) found:
+- the descriptions of the agents take about 17106 tokens of
+every request, more than 15000: the last ones are sent by na
+me only. Shorten them, and move details below the header, wh
+ich is read only when the agent runs
+$
+
+
+
+
+
+
+
+
+
+
+
+
+

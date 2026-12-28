@@ -422,7 +422,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
-| files in `.claude/agents`, `~/.claude/agents`, plugins | partly | a project's in the start folder only, not up to the repository; none from the managed folder or from `--add-dir`; your own before the project's ([agents.md](agents.md); P118, P121, P124) |
+| files in `.claude/agents`, `~/.claude/agents`, plugins | partly | from the start folder up to the repository (`internal/server/agents_above_test.go`); from about 15,000 tokens of descriptions the rest is listed by name; none from the managed folder or from `--add-dir`; your own before the project's ([agents.md](agents.md); P121) |
 | `name`, `description`, `tools`, `disallowedTools`, `permissionMode`, `model`, `effort`, `isolation` | partly | they only narrow; a name has at most 64 characters, and the model reads 300 of a description; `disallowedTools: Bash(git push *)` takes away those commands, not `bash`; `sonnet` and the like are the newest of that family that the provider lists; `disallowedTools: Edit, Write` does not stop `bash` (**P58**, use `permissionMode: plan`) |
 | `maxTurns`, `skills`, `omitClaudeMd`, `color` | same | [agents.md](agents.md#fields); `color` in the panel, not in the transcript |
 | `mcpServers` | partly | a server written out in a project's file waits for an approval of what it is, not for the trust in the folder; none with OAuth ([Servers of its own](agents.md#servers-of-its-own), `internal/server/agent_mcp_test.go`) |

@@ -107,17 +107,16 @@ func (e *Executor) watchFiles(ctx context.Context, task *core.Task, session *cor
 func configFiles(dir string) (files map[string]string, folders []string) {
 	files = map[string]string{config.ManagedSettingsPath(): "policy_settings"}
 	home, _ := os.UserHomeDir()
-	var project []string
 	if dir != "" {
 		files[config.PermissionScopePath(dir, config.ScopeProject)] = "project_settings"
 		files[config.PermissionScopePath(dir, config.ScopeLocal)] = "local_settings"
-		project = append(project, dir)
 	}
 	files[config.SettingsPath()] = "user_settings"
+	project := config.ProjectFolders(dir)
 	for _, r := range skills.Roots(config.Home(), home, project...) {
 		folders = append(folders, r.Dir)
 	}
-	for _, r := range agentdefs.Roots(config.Home(), home, dir) {
+	for _, r := range agentdefs.Roots(config.Home(), home, project...) {
 		folders = append(folders, filepath.Join(r.Base, r.Dir))
 	}
 	return files, folders

@@ -42,7 +42,7 @@ func agentServers(projectDir string) (out []mcp.Entry) {
 		return nil
 	}
 	home, _ := os.UserHomeDir()
-	for _, d := range agentdefs.Discover(agentdefs.Roots(Home(), home, projectDir)).Definitions {
+	for _, d := range agentdefs.Discover(agentdefs.Roots(Home(), home, ProjectFolders(projectDir)...)).Definitions {
 		if d.Scope != agentdefs.ScopeProject || len(d.Servers) == 0 {
 			continue
 		}
