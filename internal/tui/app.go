@@ -3225,9 +3225,9 @@ func (m *model) layout() (string, []footerSpan) {
 				edited, input.Prompt = "", "" // the glyph is on the first line
 			}
 			if !m.vimSelecting() && (input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "") {
-				inputRows = []string{input.View()}
+				inputRows = []string{m.withCaret(input)}
 			} else {
-				inputRows, cursorRow = wrapInput(input.Value(), input.Position(), edited, input.Width, input.Focused(), m.plain, m.styles)
+				inputRows, cursorRow = wrapInput(input.Value(), input.Position(), edited, input.Width, input.Focused(), m.noCaret(), m.styles)
 				if m.vimSelecting() {
 					inputRows, cursorRow = m.vimWrap(edited, input.Width)
 				}
@@ -3319,7 +3319,7 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		title = termtext.Printable(title)
 		if m.showHelp {
-			fs.Shortcuts = m.shortcutGuide(width)
+			fs.Shortcuts = shortened(m.shortcutGuide(width), m.height-8, m.styles)
 		}
 		frame := renderInputFrame(&m.opts, inputRows, width, fs, title)
 		frameStart := strings.Count(bottom.String(), "\n")
@@ -3446,6 +3446,10 @@ func (m *model) liveView() string {
 	// The reference draws the spinner at column 0 with the tip hung under a
 	// ⎿ connector: "✽ Pondering…" / "  ⎿  Tip: …".
 	status := m.verb + "…" + m.workingStatus(time.Since(m.started))
+	if m.compacting && !m.running && m.verb != "Compacting conversation" { // a turn that ran meanwhile had words of its own
+		m.started, m.verb, m.outChars = m.commandStart, "Compacting conversation", 0
+		status = m.verb + "…" + m.workingStatus(time.Since(m.started))
+	}
 	tip := m.tip
 	if line := m.retryLine(time.Now()); line != "" {
 		tip = line
@@ -3558,6 +3562,7 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	if fm != nil {
 		keepShellOnExit(ctx, fm, hungUp.Load())
+		leavePostedOnExit(ctx, fm, hungUp.Load())
 		endOnExit(ctx, fm, signalled.Load() || err != nil, hungUp.Load())
 	}
 	if fm != nil && err == nil && fm.backgrounded != nil {

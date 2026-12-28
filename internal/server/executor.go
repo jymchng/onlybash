@@ -668,6 +668,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Provider:       provider,
 		Executor:       executor,
 		Shells:         s.shells,
+		Unread:         func(m *runtime.UserMessage) { e.unread(session.ID, m) },
 		Crashes:        s.crashes,
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
 		Spent:          spent,
@@ -900,7 +901,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	snap, began := e.beginSnapshot(ctx, task, session, depth), projectWorkdir(task)
 	result, err := engine.Run(runCtx, cfg)
-	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
+	for _, m := range s.shells.DropInbox(session.ID, task.ID) { // when the run ended before it took over
+		if m.NotTyped && !m.Shell || m.Stays {
+			e.unread(session.ID, &m)
+		}
+	}
 	e.endSnapshot(ctx, task, session, snap, began)
 	inserted, deleted := snap.Lines()
 	cfg.Telemetry.Changed(inserted, deleted, cfg.Agent.Model)

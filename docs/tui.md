@@ -713,7 +713,7 @@ question is open.
 | Error | red |
 | Tool / thinking | cyan |
 
-Setting `NO_COLOR=1` keeps the interactive composer, menus and keyboard controls on a terminal. Use 256-colour-safe values and honour non-TTY output (plain text
+Setting `NO_COLOR=1` keeps the interactive composer, menus and keyboard controls on a terminal. The cursor of the prompt stays in reverse video. Use 256-colour-safe values and honour non-TTY output (plain text
 fallback, no box drawing).
 
 ### Themes
@@ -891,7 +891,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model; `Tab` completes earlier lines and paths. |
 | `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
-| `?` | Toggle the shortcut guide below the composer. Typing closes it and keeps the text as your draft. |
+| `?` | Toggle the shortcut guide below the composer. A low window shows its first rows; `/help` has all of them. Typing closes it and keeps the text as your draft. |
 
 ### Transcript view
 
@@ -1504,7 +1504,7 @@ others are described [at the top](#starting-a-conversation).
 | `/search [text]` | Search the conversation, as `ctrl+f`: the query can be given at once, and the prompt stays open for editing. |
 | `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the [terminal title](#titles). Without a name, one is made from the first prompt. |
 | `/export [--all] [file]` | Save the conversation to a file, or without a name choose the clipboard or a file. See [Exporting a conversation](#exporting-a-conversation). |
-| `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. With a prompt that is given to it first: to the turn that runs, else as the next one. |
+| `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. With a prompt that is given to it first: to the turn that runs, or as the next one when no turn runs or a "no" to a question ends it. |
 | `/stop` | Stop this session's work, take it off the background list and leave; its conversation is kept (`onlybash --resume <id>`). In a session opened from the agents hub it returns to the hub. `/exit` leaves without stopping. |
 | `/list-agents` (`/peers`) | This session's name, its subagents, and your other sessions, newest first, with the name, state, ID and folder of each: those the agent can write to. |
 | `/workflows` | The [workflows](workflows.md) that ran or run in this session. Enter opens a run, a phase, an agent; ← goes back; `x` stops the run or the agent. |

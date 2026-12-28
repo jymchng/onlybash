@@ -515,11 +515,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if cfg.Shells != nil && cfg.Session != nil {
 			// Unread messages go back to the client, which sends them as
 			// the next turn (a finished run has none: see CloseInbox).
-			for _, m := range cfg.Shells.DropInbox(cfg.Session.ID, taskID) {
-				if m.Keep {
-					tr.Append(TranscriptEntry{Role: model.RoleUser, Content: m.Text, Timestamp: now()})
-				}
-			}
+			e.unread(&cfg, st, cfg.Shells.DropInbox(cfg.Session.ID, taskID))
 		}
 		if serr := tr.saveIfChanged(); serr != nil && err == nil {
 			err = errs.Errorf("runtime: save transcript: %w", serr)
@@ -1896,11 +1892,11 @@ func shellPreview(tool string, out toolResult) map[string]any {
 	}
 	more := 0
 	room := shellPreviewLines
-	if len(so) > room {
+	if len(so) > room+1 { // the row that says "+1 line" has room for the line
 		more += len(so) - room
 		so = so[:room]
 	}
-	room -= len(so)
+	room = max(0, room-len(so))
 	if room < 2 && len(se) > 0 {
 		room = 2 // always show the start of an error
 	}

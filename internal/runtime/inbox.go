@@ -34,6 +34,29 @@ type UserMessage struct {
 	// Keep has a message that the turn never read stay in the conversation:
 	// its client is gone and cannot send it again.
 	Keep bool `json:"-"`
+	// From is who sent a NotTyped message, as the message_from of a turn.
+	From string `json:"-"`
+	// Stays marks a typed message whose terminal has left, or never waited:
+	// nobody sends it again.
+	Stays bool `json:"-"`
+}
+
+// needsTurn reports a message that the turn never read, that wants an answer
+// and that no client sends again.
+func (m *UserMessage) needsTurn() bool { return !m.Keep && !m.Shell && (m.Stays || m.NotTyped) }
+
+// unread deals with what the turn left in its inbox when it ended without an
+// answer. What a client still holds goes back to it, which sends it as the next
+// turn; the rest is in no other place.
+func (e *EngineImpl) unread(cfg *Config, st *runState, msgs []UserMessage) {
+	for i := range msgs {
+		switch m := &msgs[i]; {
+		case m.needsTurn() && cfg.Unread != nil:
+			cfg.Unread(m)
+		case m.Keep || m.needsTurn():
+			st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: m.Text, Timestamp: e.now(cfg)})
+		}
+	}
 }
 
 // inbox is one running turn's.
@@ -114,6 +137,23 @@ func (r *Shells) WithdrawUserMessages(sessionID string, ids []string) []string {
 		})
 	}
 	return out
+}
+
+// LeaveUserMessages says that the terminal which sent the messages leaves: those
+// that no turn has read are not sent again.
+func (r *Shells) LeaveUserMessages(sessionID string, ids []string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, b := range r.inboxes[sessionID] {
+		for i := range b.msgs {
+			if m := &b.msgs[i]; !m.NotTyped && slices.Contains(ids, m.ID) {
+				m.Stays = true
+			}
+		}
+	}
 }
 
 // TakeUserMessages returns and clears the messages waiting for the turn.
