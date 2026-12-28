@@ -484,6 +484,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Key or part | Status | Difference, and proof |
 | --- | --- | --- |
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+L`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Shift+Tab`, `Tab`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` |
+| `Enter` with the command menu open | partly | a name or alias typed in full runs, or is sent with its prompt, as there; on a part of a name Claude Code runs the marked command, here Enter completes it and the next one runs it ([Interaction](tui.md#interaction), `internal/tui/slash_enter_test.go`) |
 | `Ctrl+D` | same | `internal/tui/leave.go` |
 | `Ctrl+R` | partly | one match on one line, `Ctrl+R` for the next older; Claude Code's full screen has a list with a preview (run) |
 | `↑` | same | takes back all queued messages and commands, also those that the running turn has not read yet; `!` lines only alone (`internal/tui/queue_takeback.go`) |

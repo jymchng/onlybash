@@ -136,9 +136,9 @@ prints:
 - the package/module count (`go list -deps | wc -l`, `go list -m all | wc -l`;
   today 332 and 59).
 
-The budget is one constant in the script, `SIZE_BUDGET=31000000`, with a
-comment naming the PR that raised it last. Raising it is a reviewed diff,
-not an accident.
+The budget is one constant in the script, `SIZE_BUDGET=50000000`. Since
+2026-12-28 it only catches accidents: size does not limit features, and the
+budget is raised when one needs more.
 
 A new CI job in `ci.yml` runs `--check` after the existing verify job; it
 uses the same Go version matrix as the build. `docs/OPERATIONS.md` gets a
@@ -217,7 +217,7 @@ This PRD proves it by:
 
 ## Acceptance
 
-- The linux/amd64 artifact built by `make build` is ≤ 31,000,000 B
+- The linux/amd64 artifact built by `make build` is ≤ 50,000,000 B
   (today 19,550,368 B with CGO off) and is byte-identical to the
   goreleaser-equivalent build for the same version inputs.
 - `scripts/binary-size.sh --check` is wired into CI and fails on a

@@ -1237,11 +1237,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.mentionOpen = false // nothing matches: Enter submits the text
 			}
 			if m.menuOpen {
-				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
-					// Enter on the slash menu never runs the command: it
-					// completes "/<command> " (with a space) so arguments can
-					// follow; a second enter runs it. Mid-prompt only the
-					// /token under the caret is replaced.
+				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok && !m.typedInFull(&cmd) {
+					// Enter on a part of a name completes "/<command> " (with
+					// a space) so arguments can follow; a second enter runs
+					// it. Mid-prompt only the /token under the caret is
+					// replaced.
 					_, start, end, _ := slashToken(m.input.Value(), m.input.Position())
 					val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
 					m.input.SetValue(val)
@@ -1249,7 +1249,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 					m.menuOpen = false
 					return m, nil
 				}
-				m.menuOpen = false // nothing matches: Enter submits the text
+				m.menuOpen = false // typed in full, or nothing matches: Enter submits the text
 			}
 			// Nothing is sent that the person could not see.
 			if m.cleanDraft() {
@@ -2265,9 +2265,12 @@ func (m *model) syncMenus() {
 		m.menuOpen = false
 	}
 	if m.menuOpen {
-		// Keep the selection in range as the list filters.
-		if n := len(filterSlash(m.menuFilter(), m.skillCmds...)); n > 0 && m.menuSel >= n {
-			m.menuSel = n - 1
+		// Keep the selection in range as the list filters, and on a command
+		// once its name is there in full.
+		if list := filterSlash(m.menuFilter(), m.skillCmds...); len(list) > 0 {
+			if m.menuSel = min(m.menuSel, len(list)-1); list[0].is(m.menuFilter()) {
+				m.menuSel = 0
+			}
 		}
 	}
 }
