@@ -108,6 +108,11 @@ func (m *model) clickBelow(rows []string, msg tea.MouseMsg) tea.Cmd {
 	c := m.clicked()
 	armed := c.armed
 	c.armed = 0
+	if f := m.side.file; f != nil && f.focus {
+		if f.focus = false; m.question != nil {
+			return nil // it takes the keys from now on, after its pause
+		}
+	}
 	if m.overlay != nil || msg.Y < 0 || msg.Y >= len(rows) || msg.Shift || msg.Alt || msg.Ctrl {
 		return nil
 	}
@@ -152,8 +157,11 @@ func (m *model) clickRow(h rowHit, armed int, msg tea.MouseMsg) tea.Cmd {
 	}
 	c.chose, c.x, c.y = time.Now(), msg.X, msg.Y
 	key := tea.KeyMsg{Type: tea.KeyEnter}
-	if h.kind == hitSpace {
+	switch {
+	case h.kind == hitSpace:
 		key = tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
+	case m.pathsListed():
+		key.Type = tea.KeyTab // Enter runs the line as it stands
 	}
 	return tea.Batch(cmd, m.press(key))
 }
@@ -217,9 +225,17 @@ func (m *model) press(key tea.KeyMsg) tea.Cmd {
 	return cmd
 }
 
-// wheelList moves the cursor of the list under the mouse.
+// pathsListed reports that the list above a "!" line has the arrow keys.
+func (m *model) pathsListed() bool {
+	_, open := m.openPanel()
+	return !open && !m.questionReady() && m.histSearch == nil && m.shellMode && m.shellAid.open()
+}
+
+// wheelList moves the cursor of the list under the mouse, or the text of a
+// sheet that has no list.
 func (m *model) wheelList(msg tea.MouseMsg) (tea.Cmd, bool) {
-	if _, open := m.openPanel(); !open && !m.questionReady() && !m.menuOpen && !m.mentionOpen || msg.Y < m.viewportHeight() {
+	_, open := m.openPanel()
+	if !open && !m.questionReady() && !m.menuOpen && !m.mentionOpen && m.histSearch == nil && !m.pathsListed() || msg.Y < m.viewportHeight() {
 		return nil, false
 	}
 	rows, _ := m.hitRows()
@@ -227,7 +243,7 @@ func (m *model) wheelList(msg tea.MouseMsg) (tea.Cmd, bool) {
 		return nil, false
 	}
 	if h, ok := hitIn(rows[msg.Y]); !ok || h.kind == hitPrompt {
-		return nil, false
+		return m.wheelText(msg)
 	}
 	key := tea.KeyMsg{Type: tea.KeyDown}
 	if msg.Button == tea.MouseButtonWheelUp {
@@ -237,6 +253,23 @@ func (m *model) wheelList(msg tea.MouseMsg) (tea.Cmd, bool) {
 		}
 	}
 	return m.press(key), true
+}
+
+// wheelText scrolls the sheet under the mouse when it is a text: that of /btw,
+// /status and the like, and the preview of /resume.
+func (m *model) wheelText(msg tea.MouseMsg) (tea.Cmd, bool) {
+	if m.info == nil && (m.resumePanel == nil || m.resumePanel.look.preview == nil) || m.listCursor() >= 0 {
+		return nil, false
+	}
+	key := tea.KeyMsg{Type: tea.KeyDown}
+	if msg.Button == tea.MouseButtonWheelUp {
+		key.Type = tea.KeyUp
+	}
+	cmds := make([]tea.Cmd, scrollLines)
+	for i := range cmds {
+		cmds[i] = m.press(key)
+	}
+	return tea.Batch(cmds...), true
 }
 
 // promptUsable is how many cells a row of the prompt holds.

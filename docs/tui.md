@@ -148,6 +148,8 @@ Every click has a key that does the same.
 | --- | --- | --- |
 | the prompt | puts the cursor there, also in a wrapped line or another line of the prompt | `←` `→` `↑` `↓` |
 | a row of the `/` or `@` menu | takes it | `↑` `↓` `Enter` |
+| a file in the list above a `!` line | puts it into the line, which does not run yet | `↑` `↓` `Tab` |
+| a prompt in the `Ctrl+R` list | puts it into the prompt | `↑` `↓` `Enter` |
 | an option of a question, a row of a list (`/model`, `/resume`, `/permissions`, …) | chooses it. A box is marked or cleared, `Next` goes on, and the row for your own text waits for it | `↑` `↓` `Enter` |
 | a setting in `/config` | the next value, or the list it is chosen from | `Enter` |
 | `↑ 3 more`, `↓ 3 more` in a list | goes to that end and chooses nothing | `↑` `↓` |
@@ -155,7 +157,8 @@ Every click has a key that does the same.
 | a result that is cut (`… +7 lines`), its call, or what a `!` command wrote | opens it in place, and closes it again | [`Ctrl+O`](#transcript-view) shows everything |
 | `Ran 3 shell commands (ctrl+o to expand)`, a long error | opens it; a group closes with a click on its first row | `Ctrl+O` |
 
-The wheel over a list moves its cursor; elsewhere it scrolls the conversation.
+The wheel over a list moves its cursor, and over the answer of `/btw` or the preview of `/resume` it
+scrolls that; elsewhere it scrolls the conversation.
 
 A click approves nothing by accident. A question that has just come up takes no click for
 0.7 seconds, like no key, and the second click of a double click chooses nothing. Nor does the
@@ -1505,6 +1508,8 @@ project, and a click shows that file at the right, where [`/diff`](#the-changes-
 | `↑` `↓` `PgUp` `PgDn` `Home` `End` | scroll the file, until you type something else; a click on the file gives them back |
 | `Ctrl+↑` `Ctrl+↓`, `Alt+↑` `Alt+↓` | scroll it by a line at any time, as does the wheel over it |
 | `Esc`, a click on `✕` | close it. The changes of `/diff` come back when they were there |
+
+A question that comes up while the file has these keys waits: `Esc`, or a click on the question, gives it the keys.
 
 * A path counts from the folder of the conversation, else from the top of the repository. A file
   outside the project, also behind a symbolic link, is no link; nor is a folder, a path of another machine
