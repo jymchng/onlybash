@@ -760,7 +760,7 @@ turns; the TUI adds them to the session's cost.
 #### What was spent
 
 `onlybash usage [--days N | --all] [--project DIR]` and `/usage` add up tokens and
-estimated cost per day, project and model, over all conversations of the server, and
+estimated cost per day, project and model of each provider, over all conversations of the server, and
 list the ten conversations that cost most. The default is 7
 days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days, or `a` for all, which is shown by
 month. `p` counts this project alone, and all again (`--project .` on the command line). The bars compare the
@@ -772,14 +772,16 @@ days, or months, by cost. `--json` prints the same figures.
   prompt at the start, the others mostly none before the end. A git worktree counts as its main checkout.
 - **Deleted conversations still count. Runs with `--no-session-persistence`, and
   their subagents, are not counted.** What is kept is the day, the project's path,
-  the model, the conversation's id, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the
-  tables `spending` and `spending_sessions`); no title and no text. To start again, stop the daemon and delete the file: it then starts from the
+  the model and its provider, the conversation's id, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the
+  tables `spending`, `spending_sessions` and `spending_providers`); no title and no text. To start again, stop the daemon and delete the file: it then starts from the
   conversations still stored.
 - What was spent is written about four times a second, so a crash can lose the
   last moment. Each task also keeps what it cost (`spent` in `GET /v1/tasks/{id}`).
 - A conversation counts with its subagents, `/compact`, title and goal checks. One
   without a title is listed by its first words. What was spent before the version that keeps
   the id is in the sums, but not in the list.
+- A model at two providers is two lines, `MODEL · PROVIDER`. What was spent before
+  the version that keeps the provider has a line without one.
 - A model without a price is `price unknown`, never 0. The price is the one in effect
   when the request was sent: setting `modelPricing` later changes nothing before.
 - Days before you upgraded come from the finished runs still stored. They have no

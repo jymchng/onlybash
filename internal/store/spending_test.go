@@ -49,6 +49,40 @@ func testSpending(t *testing.T, st Store) {
 		t.Errorf("all days: %+v %v", got, err)
 	}
 	testConversationSpending(t, st)
+	testProviderSpending(t, st)
+}
+
+// The same model at two providers is two rows; what has no provider is a third.
+func testProviderSpending(t *testing.T, st Store) {
+	t.Helper()
+	ctx := context.Background()
+	day := "2027-01-01"
+	for _, s := range []core.Spending{
+		{Day: day, Project: "/p", Model: "m", Provider: "work", InputTokens: 10, CostUSD: 0.1},
+		{Day: day, Project: "/p", Model: "m", Provider: "home", InputTokens: 20, CostUSD: 0.5},
+		{Day: day, Project: "/p", Model: "m", Provider: "home", OutputTokens: 4, UnpricedTokens: 4},
+		{Day: day, Project: "/p", Model: "m", InputTokens: 7, UnpricedTokens: 7},
+		{Day: day, Project: "/p", Model: "n", Provider: "home", CacheReadTokens: 3, CostUSD: 0.7},
+	} {
+		if err := st.AddSpending(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []core.Spending{
+		{Day: day, Project: "/p", Model: "m", InputTokens: 7, UnpricedTokens: 7},
+		{Day: day, Project: "/p", Model: "m", Provider: "home", InputTokens: 20, OutputTokens: 4, CostUSD: 0.5, UnpricedTokens: 4},
+		{Day: day, Project: "/p", Model: "m", Provider: "work", InputTokens: 10, CostUSD: 0.1},
+		{Day: day, Project: "/p", Model: "n", Provider: "home", CacheReadTokens: 3, CostUSD: 0.7},
+	}
+	got, err := st.ListSpending(ctx, day)
+	for i := range got { // PostgreSQL takes a difference for the first
+		if got[i].CostUSD < 1e-9 {
+			got[i].CostUSD = 0
+		}
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("by provider: %+v %v", got, err)
+	}
 }
 
 func testConversationSpending(t *testing.T, st Store) {

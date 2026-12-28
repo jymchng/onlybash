@@ -620,7 +620,8 @@ server that the daemon started gets 422 (seen on Linux). See
 with `days=all` since the first day, where `from` is empty, `days` is 0 and `by_day`
 has months. `project` counts one project alone, named by a folder in it; the answer
 then has `project`. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
-and `by_model` (most expensive first), and `by_conversation`: the ten most expensive,
+and `by_model` (most expensive first; one entry for each model of each `provider`,
+which is absent for what was spent before it was kept), and `by_conversation`: the ten most expensive,
 each with `session_id`, `project`, its title as `name` (or else the first words of its first prompt) and, when it is
 gone, `deleted: true`. Each entry has `name`, `tokens`,
 `input_tokens` (uncached), `output_tokens`, `cache_read_tokens`,
