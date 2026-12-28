@@ -1102,7 +1102,24 @@ address works as a search in the `/resume` list as well.
 
 ## Searching the transcript
 
-`ctrl+r` searches what you typed before, as in a shell: `(reverse-i-search)'query': match` above the prompt, newest match first, case ignored. Typing narrows, `ctrl+r` (or `↑`) steps to an older match, `enter` puts the match in the input without sending it, `esc` or `ctrl+g` restores your draft, `tab` switches between this project's history and every project's. `ctrl+g` (outside a search) opens the prompt in `$VISUAL`, else `$EDITOR`, else `vi`; the saved text replaces the input, and an editor that fails or a file left empty keeps it. Both keys can be remapped in `keybindings.json` as `history-search` and `external-editor`. The history file (`~/.onlybash/history.jsonl`) is read from its end, so start-up does not slow down as it grows, and is compacted once it passes `ONLYBASH_HISTORY_MAX_BYTES` (default 4 MiB) to the newest 1,000 entries of each project and 10,000 overall. With `cleanupPeriodDays` set, prompts older than that many days leave it too.
+### Searching your prompts
+
+`Ctrl+R` opens a list of what you typed before, newest first, above the prompt. Below the list is the start of the
+chosen prompt, with what you had pasted into it.
+
+| Key | What it does |
+| --- | --- |
+| typing | keeps the prompts that have every word you type, in any order and case, and marks the words; words of a pasted text count too |
+| `↑`, `↓` | move; `Ctrl+R` goes to the next older one, `PgUp` and `PgDn` go eight at a time |
+| `Enter`, `Tab` | put the chosen prompt into the input. It is not sent |
+| `Ctrl+S` | this project → all projects → this conversation |
+| `Esc` | closes the list; your draft is as it was |
+
+What you paste is kept in `~/.onlybash/history.jsonl` with the prompt, up to 256 KB for each, so a prompt that you
+recall here or with `↑` in another terminal is sent whole. Prompts from before this version have neither their pasted
+text nor their conversation: they are not found under "this conversation".
+
+`ctrl+g` (outside a search) opens the prompt in `$VISUAL`, else `$EDITOR`, else `vi`; the saved text replaces the input, and an editor that fails or a file left empty keeps it. `Ctrl+R` and `Ctrl+G` can be remapped in `keybindings.json` as `history-search` and `external-editor`. The history file (`~/.onlybash/history.jsonl`) is read from its end, so start-up does not slow down as it grows, and is compacted once it passes `ONLYBASH_HISTORY_MAX_BYTES` (default 4 MiB) to the newest 1,000 entries of each project and 10,000 overall; pasted texts that do not fit in half of that size go, the oldest first. With `cleanupPeriodDays` set, prompts older than that many days leave it too.
 
 Resuming a long conversation (`--resume`, `--continue`, `/resume`) draws its newest 200 entries straight away under a dim `… N earlier messages (scroll up to load)` row. Scrolling within a page of the top (PgUp, ↑, the wheel) loads the 200 before them, in place, keeping the lines in view where they are, until the row goes; `ctrl+f` loads all the rest in one request first, so it searches the whole conversation (PRD-049). A saved agent transcript is rendered once per width rather than on every redraw.
 

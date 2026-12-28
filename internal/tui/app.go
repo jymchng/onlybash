@@ -254,11 +254,10 @@ type model struct {
 	toolActsByCall map[string]*toolGroupAct
 	toolRun        toolRun
 	// inputHistory is what was typed before in this project (↑/↓);
-	// histPos is the entry shown (-1: none), histDraft the input it
+	// histPos is the entry shown (-1: none), typed.draft the input it
 	// replaced. See input_history.go.
 	inputHistory []string
 	histPos      int
-	histDraft    string
 	// posted are prompts handed to the running turn (POST …/messages)
 	// that it has not read yet; they show with the queue.
 	posted        []postedMsg
@@ -353,6 +352,7 @@ type model struct {
 	reminders       *reminderState // as last read, never changed
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
+	typed      *typedHistory // typed_history.go
 	// vim is vim mode, nil while it is off (vim_prompt.go).
 	vim *vimPrompt
 	// mentionCache holds the last @ filter's file rows (PRD-050).
@@ -497,7 +497,8 @@ func (m *model) setUp(o *Options) {
 		m.keymap = f.keys
 	}
 	m.histPos = -1
-	m.inputHistory = loadInputHistory(o.HistoryFile, m.historyProject())
+	m.typed = new(typedHistory)
+	m.loadPrompts()
 	m.history = append(m.history, headerMarker)
 	if n := len(o.Announcements); n > 0 {
 		m.history = append(m.history, announcement(m.styles, o.Announcements[rand.IntN(n)]))
@@ -754,6 +755,7 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		cmd = tea.Batch(cmd, ask)
 	}
 	m.noteAway()
+	m.typedDue()
 	m.keepSelection()
 	m.reclaimPosted()
 	if m.canDrainQueue() {
@@ -2208,7 +2210,7 @@ func (m *model) burstIsText(runes []rune) bool {
 	if _, open := m.openPanel(); open || m.overlay != nil || m.question != nil && !m.questionWaits() {
 		return false
 	}
-	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.find != nil {
+	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.searching() {
 		return false
 	}
 	if m.vim != nil && !m.vimTakesText(runes) {
@@ -3437,6 +3439,9 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	if m.tab != nil {
 		_, _ = io.WriteString(opts.Out, backTitle)
+	}
+	if fm != nil {
+		fm.saveTyped()
 	}
 	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
 	if ended {

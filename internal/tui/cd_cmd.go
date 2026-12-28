@@ -227,6 +227,8 @@ func (m *model) arrive(e *MovedError) {
 	}
 	m.queued, m.used, m.startSource, m.pendingTitle = old.queued, old.used, old.startSource, old.pendingTitle
 	m.pastes, m.pasteSeq, m.pictures, m.pictureSeq = old.pastes, old.pasteSeq, old.pictures, old.pictureSeq
+	m.typed = &typedHistory{conv: m.conv, entries: old.typedHere().entries}
+	m.loadPrompts() // with the numbers of these pastes
 	m.pasteHead, m.pasteTail = old.pasteHead, old.pasteTail
 	m.input.SetValue(old.input.Value())
 	m.input.SetCursor(old.input.Position())

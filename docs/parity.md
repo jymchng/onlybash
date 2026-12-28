@@ -485,7 +485,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+L`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Shift+Tab`, `Tab`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` |
 | `Ctrl+D` | same | `internal/tui/leave.go` |
-| `Ctrl+R` | partly | one match on one line, `Ctrl+R` for the next older; Claude Code's full screen has a list with a preview (run) |
+| `Ctrl+R` | same | the dialog of its full screen: a list with a preview, `Ctrl+S` for the scope, words of pasted texts; it opens with this project ([Searching your prompts](tui.md#searching-your-prompts), `internal/tui/history_search_test.go`) |
 | `↑` | partly | takes back the last queued message; Claude Code takes back all of them, one on each line (run) |
 | the mouse | partly | selecting and copying, the wheel, the rows of the agent panel and the diff panel, `ONLYBASH_DISABLE_MOUSE` and `…_CLICKS`; no selecting in the prompt line, no `Ctrl+Shift+C` (the terminal does not send it), no click into the prompt, on an option, on a cut result or on a path (`internal/tui/selection_test.go`, `internal/tui/agents_panel.go`) |
 | scrolling | same | `PgUp`, `Ctrl+Home`, `Ctrl+End`, the prompt above the view, `3 new messages`, `scroll:*`; not `autoScrollEnabled` (`internal/tui/scrolling_test.go`) |
