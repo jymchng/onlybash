@@ -1650,7 +1650,8 @@ turns, also failed ones, with their subagents, `/compact` and goal checks. With
 `--max-budget-usd` and an agent's budget the CLI sends the lower one. A session
 that an agent started with `spawn_session` is a conversation of its own.
 
-At 80% you see one warning; the model is not told of it. Beyond the limit the turn
+At 80% you see one warning, also for a turn's `max_tokens` and `max_runtime`; the
+model is not told of it. `/status` shows the budget of conversations. Beyond the limit the turn
 fails with `budget exceeded`, and so does the next one in that conversation, until
 you raise the setting or start another. The check follows each reply, so the last
 one can go beyond the limit; a subagent that is at work is not stopped, but its

@@ -94,9 +94,11 @@ func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt 
 		cfg.Spent(modelName, sentAt, u, model.UsageCost(u, p.At(sentAt)), p.HasPrice())
 	}
 	err := st.meter.Add(u, p.At(sentAt), e.now(cfg))
-	if used, limit, news := st.meter.nearBudget(); news && err == nil {
+	if err == nil {
 		// For the person: nothing puts it into the conversation.
-		e.emit(cfg, "budget.warning", map[string]any{"used_cost": used, "max_cost": limit, "session": st.meter.session != nil})
+		for _, data := range st.meter.nearBudget(e.now(cfg)) {
+			e.emit(cfg, "budget.warning", data)
+		}
 	}
 	return err
 }

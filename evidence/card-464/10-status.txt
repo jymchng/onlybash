@@ -1,0 +1,32 @@
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-464/w-f/repo
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       (starts with the first message)
+  Session kind:     interactive
+  cwd:              /data/workspace/wt/tmp-464/w-f/repo
+  Server:           http://127.0.0.1:43531
+  Control socket:   (opens with the session)
+  Login:            not signed in (optional) · /login
+  Agent:            agt_my76hng00fc246692a690c37
+  Model:            standin-1
+  Effort:           auto (the provider's default)
+  Mode:             autonomous
+  Output style:     default
+  MCP servers:      none · /mcp
+  Skills:           0 · /skills
+  Setting sources:  User settings
+  Retries:          9 of a refused request, 4 of a broken answer · at most 5m 0s of waiting
+  Fallback models:  standin-2, then standin-3 · setting fallbackModel
+  Budget:           $5.00 for each conversation · setting defaultSessionBudgetUsd
+
+  ←/→ to switch · esc to close
+
