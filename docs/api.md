@@ -342,7 +342,7 @@ place of the line. When a command in the skill may not run, or fails, the task
 fails before a model is asked.
 
 ```json
-POST /v1/agents/research-agent/tasks
+POST /v1/agents/{agent_id}/tasks
 { "input": "Compare vision-language models released in 2026", "execution": { "mode": "adaptive" } }
 → 202 { "task_id": "tsk_...", "state": "ACCEPTED" }
 ```
