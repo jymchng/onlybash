@@ -1,5 +1,5 @@
 # standin.py PORT LOG: a stand-in for both protocols (/v1/messages and /v1/chat/completions) that breaks off.
-# The last prompt picks the way: "nothing", "headers", "cut" (in the text), "toolcut" (in a tool call), "late" (all but the end marker), "slow" (26 s late).
+# The last prompt picks the way: "nothing", "headers", "cut" (in the text), "toolcut" (in a tool call), "late" (all but the end marker), "slow" (26 s late), "drip" (forty lines in 10 s).
 # "WAY always" does it each time, else only for the first request of that prompt. "run: CMD" calls bash. Each request goes to LOG.
 import json,re,sys,time,socket,http.server,threading
 seen={}; L=threading.Lock()
