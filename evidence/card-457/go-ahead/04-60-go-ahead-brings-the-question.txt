@@ -1,0 +1,40 @@
+● Ran rm -rf build successfully.
+
+✻ Pondered for 14s · 16.4k tokens
+
+❯ Now run: mkdir build && sudo ls
+
+● Bash(mkdir build && sudo ls)
+  ⎿  Error: Auto mode blocked this action because it could
+     be destructive or reach outside the project: mkdir
+     build && sudo ls. Do n…
+Thought for 5s, ran 1 shell command · 1 failed
+
+● Blocked because the command includes sudo, which may
+  affect files or systems outside the project. Allow it in
+  /permissions (Recently blocked) if you want me to run that
+  exact command.
+
+✻ Noodled for 5s · 16.8k tokens
+
+❯ ok, do it
+
+● Bash(mkdir build && sudo ls)
+────────────────────────────────────────────────────────────
+  Blocked by auto mode
+
+  mkdir build && sudo ls
+
+  It could be destructive or reach outside the project. Do
+   you want to allow it?
+
+  ❯ 1. Yes, this once
+    2. Yes, and always allow exactly this command in this
+       session
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  OnlyBash will automatically block this request in 1:58 ·
+  ↑/↓ to keep it waiting
+
+  enter to submit · tab to add a comment · esc to cancel
+

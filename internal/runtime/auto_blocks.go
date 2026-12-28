@@ -26,6 +26,10 @@ const (
 	maxAutoBlocks   = 20      // listed per session
 	maxBlockDetail  = 8 << 10 // a longer command cannot be approved
 	maxRefusedInRow = 20      // with NoPrompts, ends the turn
+
+	// goAheadWithin is how many of the person's next messages can be the one
+	// that says "go ahead" after a fixed check refused something.
+	goAheadWithin = 3
 )
 
 // ActionAutoBlock is the Action of the question about a blocked command.
@@ -56,6 +60,9 @@ type autoState struct {
 	refused    int  // calls refused in a row, for NoPrompts
 	blocks     []autoBlock
 	approved   map[autoAction]bool // true: for the session, false: once
+	// heard counts what the person wrote; refusedAt is one more than it
+	// was at the last refusal by a fixed check, 0 when none is open.
+	heard, refusedAt int
 }
 
 // autoLocked is the session's state. Hold r.mu.
@@ -76,6 +83,14 @@ func (s *autoState) forget(a autoAction) {
 }
 
 func (b *autoBlock) action() autoAction { return autoAction{b.Tool, b.exact, b.Dir} }
+
+// goAhead reports whether the person wrote something since a fixed check
+// refused a command. No judge reads those words, so they allow nothing: the
+// next command such a check refuses is a question, and its answer decides.
+func (s *autoState) goAhead() bool {
+	n := s.heard + 1 - s.refusedAt
+	return s.refusedAt > 0 && n > 0 && n <= goAheadWithin
+}
 
 func (s *autoState) resume() { s.run, s.waited = 0, false }
 
@@ -226,14 +241,19 @@ func (r *Modes) BlockedHost(sessionID, id string) string {
 }
 
 // countBlock counts a block and says whether it is due a question, and
-// whether that question has a time limit: the first of a run does.
-func (r *Modes) countBlock(sessionID string) (due, limited bool) {
+// whether that question has a time limit: the first of a run does. fixed is
+// set for a block by a fixed check.
+func (r *Modes) countBlock(sessionID string, fixed bool) (due, limited bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.autoLocked(sessionID)
 	s.run++
 	s.total++
 	inARow := s.run >= autoBlocksInARow
+	if fixed {
+		inARow = inARow || s.goAhead()
+		s.refusedAt = s.heard + 1
+	}
 	return inARow || s.total >= autoBlocksInTotal, inARow && !s.waited
 }
 
@@ -246,6 +266,7 @@ func (r *Modes) askingBlock(sessionID string, limited bool) {
 		s.total = 0
 	}
 	s.waited = s.waited || limited
+	s.refusedAt = 0 // asked: another "go ahead" is for another refusal
 }
 
 // allowBlocked ends the run of blocks: an action was allowed.
@@ -335,7 +356,11 @@ func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permCla
 			writes = " It would write to " + w.list() + "."
 		}
 	}
-	refusal := errorResult("Auto mode blocked this action %s: %s.%s Do not try to get the same effect another way. If it is needed, tell the user what you want to run and why; they can allow it in /permissions (Recently blocked), run it themselves or switch modes (shift+tab).", because, detail, writes)
+	retry := ""
+	if why == "" && approvableBlock(class, detail) && permissionPrompt(cfg) != nil && !taskFlag(cfg, UnattendedKey) {
+		retry = " When they answer that you should go ahead, run the same command again: they are asked about it then."
+	}
+	refusal := errorResult("Auto mode blocked this action %s: %s.%s Do not try to get the same effect another way. If it is needed, tell the user what you want to run and why; they can allow it in /permissions (Recently blocked), run it themselves or switch modes (shift+tab).%s", because, detail, writes, retry)
 	if cfg.Session == nil || cfg.Modes == nil {
 		e.deniedHook(ctx, cfg, &refusal)
 		return &refusal
@@ -345,7 +370,7 @@ func (e *EngineImpl) autoBlocked(ctx context.Context, cfg *Config, class permCla
 	if approvable && cfg.approvedBlock(tool, detail) {
 		return nil
 	}
-	due, limited := cfg.Modes.countBlock(session)
+	due, limited := cfg.Modes.countBlock(session, why == "")
 	if due && approvable {
 		if r, answered := e.askBlocked(ctx, cfg, class, action, reason+writes, limited); answered {
 			return r

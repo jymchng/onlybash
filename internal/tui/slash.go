@@ -195,7 +195,7 @@ func filterCommands(all []slashCommand, filter string) []slashCommand {
 			out = append(out, c)
 		}
 	}
-	return out
+	return exactFirst(out, "/"+f)
 }
 
 // selectedSlash returns the command under the menu cursor, or ok=false when

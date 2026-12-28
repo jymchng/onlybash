@@ -75,7 +75,7 @@ func (m *model) reconnectStream() tea.Cmd {
 // showReconnecting keeps one transcript row saying the stream is being
 // resumed, updating it in place across attempts.
 func (m *model) showReconnecting() {
-	row := m.styles.dim.Render(fmt.Sprintf("Reconnecting… (%d/%d)", m.reconnects, streamReconnectAttempts)) + "\n\n"
+	row := m.styles.dim.Render(fmt.Sprintf("Reconnecting… · attempt %d/%d", m.reconnects, streamReconnectAttempts)) + "\n\n"
 	if m.reconnectRow >= 0 && m.reconnectRow < len(m.history) {
 		m.history[m.reconnectRow] = row
 		return

@@ -1,0 +1,30 @@
+❯ run: echo one > a.txt
+
+● Bash(echo one > a.txt)
+  ⎿  (No output)
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":85,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ say hello
+
+Thought for 0s
+
+● Hello from the stand-in. You said: say hello
+
+✻ Pondered for 0s · 120 tokens
+
+❯ /rewind
+  ⎿  Choose a prompt with /rewind <n>: go back to before it, with or without the files, or have the
+     messages from it on, or before it, summarized:
+      1. run: echo one > a.txt · 1 file +1 -0
+      2. say hello
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

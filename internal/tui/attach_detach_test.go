@@ -77,26 +77,14 @@ func TestBackgroundIsImmediateDuringTurn(t *testing.T) {
 	}
 }
 
-// Enter on the slash menu fills "/<command> " and never runs the command.
+// Enter on a part of a name fills "/<command> " and does not run the command.
 func TestSlashMenuEnterFillsCommandAndSpace(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 100, 40
-	m = typeText(t, m, "/export")
-	before := len(m.history)
+	m = typeText(t, m, "/expo")
 	if !m.menuOpen {
 		t.Fatal("slash menu not open")
 	}
-	m = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
-	if got := m.input.Value(); got != "/export " {
-		t.Fatalf("input %q, want %q", got, "/export ")
-	}
-	if m.menuOpen || len(m.history) != before || m.info != nil || m.picker != nil {
-		t.Fatal("Enter ran /export instead of completing it")
-	}
-	// A partial name completes to the highlighted command with its space.
-	m = newModel(plainOpts())
-	m.width, m.height = 100, 40
-	m = typeText(t, m, "/expo")
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
 	if got := m.input.Value(); got != "/export " {
 		t.Fatalf("partial: input %q, want %q", got, "/export ")

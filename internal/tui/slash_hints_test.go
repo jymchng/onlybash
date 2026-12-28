@@ -175,9 +175,8 @@ func TestArgumentHintForSkill(t *testing.T) {
 	}
 }
 
-// A command with no argument hint that is the whole draft still runs on the
-// Enter that completes it; a command with a hint, or one mid-prompt, only
-// completes and lets the user type.
+// Enter on a part of a name completes the command, with a hint or without, and
+// lets the person type; the next Enter runs it.
 func TestMenuAcceptKeepsArgumentCommandsOpen(t *testing.T) {
 	m := newModel(plainOpts())
 	m = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
@@ -202,8 +201,8 @@ func TestMenuAcceptKeepsArgumentCommandsOpen(t *testing.T) {
 	if view := stripANSI(m.View()); !strings.Contains(view, "❯ /goal  [<condition> | clear]") {
 		t.Fatalf("hint missing after completing with Enter:\n%s", view)
 	}
-	// A command with no hint completes too ("/help "): Enter never runs a
-	// command from the menu; the second Enter does.
+	// A command with no hint completes too ("/help "); the second Enter
+	// runs it.
 	m = newModel(plainOpts())
 	m = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
 	for _, ch := range "/hel" {
