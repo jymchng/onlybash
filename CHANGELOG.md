@@ -11,6 +11,25 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.204] - 2026-12-28
+
+### Added
+- **Plan mode can run tests, builds and other commands that are not known to change files.** Auto mode's judge looks at them, and at the recipe or script behind `make X` or `npm run X`; without auto mode, or with `useAutoModeDuringPlan: false`, you are asked. Edits, `git commit`, `rm`, installs and the like stay refused, and an earlier "don't ask again" for a program that runs any code does not count. Files made by a test or a build can still appear. (card #487)
+- `/stats` shows your active days, streaks, the most active day and the models you use most. (card #488)
+- Wide tables go sideways with the mouse; `ONLYBASH_HORIZONTAL_SCROLL=0` wraps their cells as before. (card #488)
+- `onlybash daemon status`, `stop` and `logs`. `--resume` takes the UUID of `--session-id`. (card #477)
+
+### Changed
+- **An answer that the output limit, a content filter or a refusal cut short ends the turn with an error that says what to do**, also with `-p`; before, it counted as a success. (card #477)
+- **The daemon no longer writes every conversation at each new turn.** Once the list is larger than 1 MiB, only what changed is saved. OnlyBash v0.8.165 and later refuse the list of a newer daemon that was killed, instead of losing its last changes: start and stop the newer version once to go back. (card #481)
+
+### Fixed
+- **Only one daemon works in a home folder.** One that is slow to answer is waited for, up to 20 seconds; before, it got a second one beside it, and conversations could vanish from the list. A deleted or damaged `daemon.lock` or `control.key` comes back by itself. (card #479)
+- `/compact` waits the five minutes it means to, not one. (card #486)
+- A command over 128 KiB, such as a long file written with a heredoc, runs on Linux. (card #477)
+- What an asynchronous `SessionStart` hook says reaches the model once. (card #490)
+- `↑` takes a queued command back alone; `--disable-slash-commands` runs no skill at the start of a prompt; `onlybash -p` that is stopped while it waits for background work prints the answer it has. (card #477)
+
 ## [0.8.203] - 2026-12-28
 
 ### Added
