@@ -37,6 +37,9 @@ func saysApprovals(text string) bool {
 	if namesApprovals(text) {
 		return true
 	}
+	if len(lower) > longText {
+		return strings.Contains(lower, "on-host") || strings.Contains(lower, "/v1/purge") || strings.Contains(lower, "/v1/sessions/") && strings.Contains(lower, "delete")
+	}
 	return slices.ContainsFunc([]string{"onlybash", "hooks", "mcp", "plugin", "/v1/", "on-host"}, func(s string) bool { return strings.Contains(lower, s) }) &&
 		(approvesHooks.MatchString(lower) || trustsFolder.MatchString(lower) || purges.MatchString(lower) || deletesSession.MatchString(lower))
 }

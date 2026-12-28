@@ -121,8 +121,13 @@ func argumentsNameApprovals(args, root string) bool {
 		if saysApprovals(s) {
 			return true
 		}
-		folder = folder || onlyFolder.MatchString(plainPaths(s))
-		web = web || webAlone.MatchString(plainPaths(s))
+		if len(s) > longText { // OnlyBash's folder is not in it
+			web = web || strings.Contains(strings.ToLower(s), config.WebFolder)
+		} else {
+			p := plainPaths(s)
+			folder = folder || onlyFolder.MatchString(p)
+			web = web || webAlone.MatchString(p)
+		}
 		if folder && web {
 			return true
 		}
