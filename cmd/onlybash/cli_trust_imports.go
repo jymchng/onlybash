@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -79,17 +80,29 @@ func askAboutImports(dir string, again bool, in *person, w, stderr io.Writer) bo
 // importsMean says what a yes and a no do.
 const importsMean = "Yes sends them to the model with every task here, with what they import and whatever such files the project names later. No leaves them out. You are asked once."
 
+// importsFound says what the question is about.
+func importsFound(outside []memory.Loaded) string {
+	if slices.ContainsFunc(outside, func(f memory.Loaded) bool { return f.File.Above }) {
+		return "Instructions from outside the folder, as imports of this project's files or as rules of a folder above it"
+	}
+	return "Instruction files of this project import files from outside the folder"
+}
+
 // importsDialog is the question as a dialog. The paths are the project's:
 // they stand behind a bar.
 func importsDialog(dir string, outside []memory.Loaded, r *lipgloss.Renderer) *trustDialog {
 	d := (&trustDialog{
 		title: "Load files from outside this folder?", about: dir,
-		text: "Instruction files of this project import files from outside the folder. " + importsMean,
+		text: importsFound(outside) + ". " + importsMean,
 		yes:  "Yes, load them", no: "No, leave them out", esc: "decide later",
 	}).styled(r)
 	d.details = func(width int) (out []string) {
 		for _, f := range outside {
-			for i, text := range []string{f.File.Path(), "from @" + f.Named + " in " + f.From} {
+			from := "from @" + f.Named + " in " + f.From
+			if f.File.Above {
+				from = "a rule of " + f.From
+			}
+			for i, text := range []string{f.File.Path(), from} {
 				for _, l := range hardLines(termtext.Printable(text), width-6-2*i) {
 					out = append(out, "  "+d.dim.Render("│")+" "+strings.Repeat("  ", i)+l)
 				}
@@ -102,9 +115,13 @@ func importsDialog(dir string, outside []memory.Loaded, r *lipgloss.Renderer) *t
 
 // askImportsOnLine is the question where no dialog can be shown.
 func askImportsOnLine(outside []memory.Loaded, in *person, w io.Writer) folderAnswer {
-	say(w, "\nInstruction files of this project import files from outside the folder:\n")
+	say(w, "\n%s:\n", importsFound(outside))
 	for _, f := range outside[:min(len(outside), importsShown)] {
 		fmt.Fprintf(w, "  %s\n", termtext.Printable(f.File.Path()))
+		if f.File.Above {
+			fmt.Fprintf(w, "    a rule of %s\n", termtext.Printable(f.From))
+			continue
+		}
 		from, in := "    from @"+termtext.Printable(f.Named)+" in", termtext.Printable(f.From)
 		if wide := termtext.Width(w); wide > 0 && ansi.StringWidth(from+" "+in) > wide {
 			in = "\n      " + in // whole, on a row of its own

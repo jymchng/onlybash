@@ -481,7 +481,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
-| `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `~/.claude/CLAUDE.md` | partly | (run); not from folders above the repository, and outside git from the start folder only (P116) |
+| `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `~/.claude/CLAUDE.md` | same | from all folders above, too; outside the home folder only what nobody else can write ([Folders above the project](configuration.md#folders-above-the-project), `internal/memory/above_test.go`) |
 | `AGENTS.md` | partly | loaded besides `CLAUDE.md` (run); Claude Code reads it only when there is no `CLAUDE.md`, unless you choose both |
 | `@path` imports | same | [Importing files](configuration.md#importing-files) |
 | `.claude/rules` | same | run |
@@ -552,5 +552,5 @@ What each card asks for is with the maintainers; this is the order.
 | P22 | mods |
 | P23 | `/ide` and `--ide` |
 | P96 to P114 | how it feels: mouse, scrolling, `/rewind`, `/resume`, leaving, titles and others of the rows marked *run* |
-| P116 to P127 | what reading those pages to the end found: `CLAUDE.md` above the repository, `env`, agent folders and others named above |
+| P116 to P127 | what reading those pages to the end found: `env`, agent folders and others named above |
 | P24 | the rest, for few people |
