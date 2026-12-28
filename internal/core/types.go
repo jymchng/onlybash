@@ -389,9 +389,13 @@ type Session struct {
 	// PullRequests are the addresses of those the conversation opened or
 	// worked on with gh or glab, the latest last. --from-pr finds it by them.
 	PullRequests []string `json:"pull_requests,omitempty"`
-	// CopyOf is the session that /fork copied this one from: /tasks there
-	// lists it.
+	// CopyOf is the session this one was copied from, by /fork, /branch or
+	// --fork-session.
 	CopyOf string `json:"copy_of,omitempty"`
+	// Branched is set when the person went on in the copy (/branch,
+	// --fork-session). Without it the copy is /fork's: it works beside the
+	// original, whose /tasks lists it.
+	Branched bool `json:"branched,omitempty"`
 	// Archived hides the session in the list of --resume and from --continue,
 	// until a message is sent to it. It is deleted for its age like any other.
 	Archived bool `json:"archived,omitempty"`

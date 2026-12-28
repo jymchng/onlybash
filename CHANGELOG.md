@@ -11,6 +11,49 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.204] - 2026-12-28
+
+### Added
+- **Plan mode can run tests, builds and other commands that are not known to change files.** Auto mode's judge looks at them, and at the recipe or script behind `make X` or `npm run X`; without auto mode, or with `useAutoModeDuringPlan: false`, you are asked. Edits, `git commit`, `rm`, installs and the like stay refused, and an earlier "don't ask again" for a program that runs any code does not count. Files made by a test or a build can still appear. (card #487)
+- `/stats` shows your active days, streaks, the most active day and the models you use most. (card #488)
+- Wide tables go sideways with the mouse; `ONLYBASH_HORIZONTAL_SCROLL=0` wraps their cells as before. (card #488)
+- `onlybash daemon status`, `stop` and `logs`. `--resume` takes the UUID of `--session-id`. (card #477)
+
+### Changed
+- **An answer that the output limit, a content filter or a refusal cut short ends the turn with an error that says what to do**, also with `-p`; before, it counted as a success. (card #477)
+- **The daemon no longer writes every conversation at each new turn.** Once the list is larger than 1 MiB, only what changed is saved. OnlyBash v0.8.165 and later refuse the list of a newer daemon that was killed, instead of losing its last changes: start and stop the newer version once to go back. (card #481)
+
+### Fixed
+- **Only one daemon works in a home folder.** One that is slow to answer is waited for, up to 20 seconds; before, it got a second one beside it, and conversations could vanish from the list. A deleted or damaged `daemon.lock` or `control.key` comes back by itself. (card #479)
+- `/compact` waits the five minutes it means to, not one. (card #486)
+- A command over 128 KiB, such as a long file written with a heredoc, runs on Linux. (card #477)
+- What an asynchronous `SessionStart` hook says reaches the model once. (card #490)
+- `↑` takes a queued command back alone; `--disable-slash-commands` runs no skill at the start of a prompt; `onlybash -p` that is stopped while it waits for background work prints the answer it has. (card #477)
+
+## [0.8.203] - 2026-12-28
+
+### Added
+- **`--exclude-dynamic-system-prompt-sections`** puts what belongs to you, the folder and the computer into the first message, so that the runs of many people share one system prompt and the provider's cache of it. (card #488)
+- `/skills` lists the bundled skills in a closed group at the end, where you can switch them like your own. (card #487)
+- `/proactive` is another name of `/loop`, and `Ctrl+X D` takes the note about a blocked command away. (card #487)
+
+### Changed
+- **`onlybash stop` and `restart` refuse while conversations could not be saved**, as with a full disk, and say what to do; before, those conversations were gone. `--force` does it all the same. `onlybash status` has a line `unsaved`. (card #479)
+- Many conversations that start together wait less for each other. (card #481)
+- No command asks the terminal for its colours as it starts; on a terminal that never answers, each command took five seconds. (card #488)
+
+### Fixed
+- **A conversation whose file was damaged, as by a power cut, opens again.** What can be read stays, prompts and answers come from the list of turns, and the damaged file is kept beside it. (card #479)
+- **An `onlybash` of another version that the agent or a hook runs inside a turn** no longer waits for a daemon that itself waits for that turn, up to 30 minutes; since v0.8.139. (card #485)
+- `/subtask` works directly after `/branch` and `--fork-session`. (card #487)
+- The screen stays whole with odd characters, tabs in the output of commands and very small windows, and the keys answer sooner after the window of a very long conversation changed its size. (card #480)
+- A click on odd text on the screen can no longer count as a click on an open question. (card #480)
+- A clock that is set during a turn, as when a laptop wakes up, no longer uses up the turn's time limit. (card #479)
+- Schedules go on when the computer gets another name; they were neither listed nor run, without a word. A home copied to a second computer runs its schedules there too. (card #489)
+- Several servers that start at once on one PostgreSQL database all start. (card #489)
+- `onlybash update` and the installer say what went wrong and what to do, and that nothing was changed. The installer works as root in a container without root rights. (card #489)
+- `/rewind` says in a sentence why files cannot be put back, and a damaged list of snapshots no longer stops new ones. (card #479)
+
 ## [0.8.202] - 2026-12-28
 
 ### Added

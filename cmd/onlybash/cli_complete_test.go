@@ -89,6 +89,25 @@ func TestDaemonHelpStartsNothing(t *testing.T) {
 	}
 }
 
+// Claude Code's names for them: onlybash daemon status, stop and logs.
+func TestDaemonStatusAndStop(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	for _, c := range []struct {
+		args []string
+		code int
+		says string
+	}{
+		{[]string{"daemon", "status"}, exitError, "daemon: not running"},
+		{[]string{"daemon", "stop"}, exitOK, "daemon was not running"},
+		{[]string{"daemon", "stop", "ses_1"}, exitUsage, "takes no arguments"},
+	} {
+		var out, errb bytes.Buffer
+		if code := runCLI(c.args, &out, &errb); code != c.code || !strings.Contains(out.String()+errb.String(), c.says) {
+			t.Errorf("%v: exit %d, %q %q", c.args, code, out.String(), errb.String())
+		}
+	}
+}
+
 // S53-3: did you mean, for subcommands and commands.
 func TestDidYouMean(t *testing.T) {
 	if got := didYouMean("mcp", "lsit"); got != ` — did you mean "list"?` {

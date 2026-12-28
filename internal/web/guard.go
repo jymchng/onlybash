@@ -45,7 +45,7 @@ func (r *Reach) Check() error {
 		if r.Cert != nil {
 			return errors.New("give --cert and --key, or --behind-proxy, not both")
 		}
-		r.Proxy = strings.ToLower(u.Host)
+		r.Proxy = strings.TrimSuffix(strings.ToLower(u.Host), ":443")
 		return nil
 	}
 	if r.Cert == nil && !loopback(host) {
@@ -79,11 +79,12 @@ func (r *Reach) answers(host string) bool {
 	return name == "localhost" || name == "127.0.0.1" || name == "::1" || name == strings.ToLower(own)
 }
 
+// origin is what a browser says for host: without the port that is usual.
 func (r *Reach) origin(host string) string {
 	if r.secure() {
-		return "https://" + host
+		return "https://" + strings.TrimSuffix(host, ":443")
 	}
-	return "http://" + host
+	return "http://" + strings.TrimSuffix(host, ":80")
 }
 
 // problem is a refusal, with a sentence for the person.

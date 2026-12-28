@@ -1,0 +1,32 @@
+
+❯ hello one
+
+Thought for 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Brewed for 0s · 0 tokens
+
+❯ run: python3 -c 'x=bytearray(400*1024*1024); print(len(x))'; echo $?
+
+● I run it.
+
+● Bash(python3 -c 'x=bytearray(400*1024*1024); print(len(x))'; echo $?)
+  ⎿  137
+     Killed
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":784,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"Killed\n","stdout":"
+  137\n","timed_out":false}
+
+✻ Pondered for 0s · 0 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

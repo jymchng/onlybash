@@ -1,0 +1,63 @@
+ok                     exit 0, then ['0.8.190'], left ['onlybash']
+      Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+      ✓ updated 0.8.201 → v0.8.250 (/inst/onlybash)
+      
+      Nothing is noted after 0.8.201; this is 0.8.190.
+      
+      onlybash changelog shows it in full.
+cut                    exit 1, then ['0.8.201'], left ['onlybash']
+      Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+      onlybash: unexpected EOF
+short                  exit 1, then ['0.8.201'], left ['onlybash']
+      Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+      onlybash: checksum mismatch for onlybash_0.8.250_linux_amd64.tar.gz; not installing
+sum                    exit 1, then ['0.8.201'], left ['onlybash']
+      Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+      onlybash: checksum mismatch for onlybash_0.8.250_linux_amd64.tar.gz; not installing
+html                   exit 1, then ['0.8.201'], left ['onlybash']
+      onlybash: invalid character '<' looking for beginning of value
+html --check           exit 1, then ['0.8.201'], left ['onlybash']
+      onlybash: invalid character '<' looking for beginning of value
+limit                  exit 1, then ['0.8.201'], left ['onlybash']
+      onlybash: GitHub releases: HTTP 403
+limit --check          exit 1, then ['0.8.201'], left ['onlybash']
+      onlybash: GitHub releases: HTTP 403
+500                    exit 1, then ['0.8.201'], left ['onlybash']
+      Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+      onlybash: download onlybash_0.8.250_linux_amd64.tar.gz: HTTP 502
+missing                exit 1, then ['0.8.201'], left ['onlybash']
+      Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+      onlybash: release v0.8.250 has no onlybash_0.8.250_linux_amd64.tar.gz
+same version           exit 0, then ['0.8.201'], left ['onlybash']
+      onlybash 0.8.201 is up to date (latest v0.8.201)
+no right to write      exit 1, then ['0.8.201'], left ['onlybash']
+      Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+      onlybash: cannot write to /inst (open /inst/.onlybash-new-2693753396: permission denied); re-run the installer or use sudo
+      asked for: ['/repos/jymchng/onlybash/releases/latest', '/jymchng/onlybash/releases/download/v0.8.250/onlybash_0.8.250_linux_amd64.tar.gz', '/jymchng/onlybash/releases/download/v0.8.250/checksums.txt']
+proxy that is not there exit 1, then ['0.8.201'], left ['onlybash']
+      onlybash: Get "https://api.github.com/repos/jymchng/onlybash/releases/latest": The proxy 127.0.0.1:9 does not answer (connection refused). Correct HTTPS_PROXY, then run: onlybash restart
+two at once            exit [0, 0], then ['0.8.190'], left ['onlybash']
+      Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+      ✓ updated 0.8.201 → v0.8.250 (/inst/onlybash)
+      
+      Nothing is noted after 0.8.201; this is 0.8.190.
+      
+      onlybash changelog shows it in full.
+      
+      ---
+      Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+      ✓ updated 0.8.201 → v0.8.250 (/inst/onlybash)
+      
+      Nothing is noted after 0.8.201; this is 0.8.190.
+      
+      onlybash changelog shows it in full.
+killed while it loads  exit -9, then ['0.8.201'], left ['onlybash']
+      Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+no room on the disk
+      Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+      exit 1
+      onlybash 0.8.201 (commit 16900f35a34f256b70102cfb97a51e78eed41cb6, built 2026-12-28T16:01:40Z)
+      onlybash
+      none               40144 31148      8996  78% /m
+      onlybash: not saved, nothing was changed: the disk is full; free some space and try again (write /m/.onlybash-new-2260191054: no space left on device); /m/onlybash is unchanged
+      

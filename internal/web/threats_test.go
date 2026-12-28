@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
@@ -95,6 +96,25 @@ func TestAnotherSiteInTheSameBrowser(t *testing.T) {
 	h := resp.Header
 	if !strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'none'") || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Referrer-Policy") != "no-referrer" || h.Get("Access-Control-Allow-Origin") != "" {
 		t.Errorf("headers: %v", h)
+	}
+}
+
+// Port 443 can be said or left out: by the person, and by the proxy.
+func TestUsualPortBehindAProxy(t *testing.T) {
+	for _, given := range []string{"https://box.example", "https://box.example:443"} {
+		r := Reach{Addr: "127.0.0.1:8081", Proxy: given}
+		if err := r.Check(); err != nil {
+			t.Fatal(err)
+		}
+		for host, want := range map[string]bool{"box.example": true, "box.example:443": true, "box.example:444": false} {
+			req := httptest.NewRequest(http.MethodPost, "/web/sign-in", http.NoBody)
+			req.Host = host
+			req.Header.Set("Origin", "https://box.example")
+			req.Header.Set("Content-Type", "application/json")
+			if p := r.guard(req); (p == nil) != want {
+				t.Errorf("%s, Host: %s: %v", given, host, p)
+			}
+		}
 	}
 }
 

@@ -49,19 +49,21 @@ type Modes struct {
 	Load func(sessionID string) (core.PermissionMode, error)
 	Save func(sessionID string, m core.PermissionMode) error
 
-	saving   sync.Mutex // one Save at a time, so the last mode is the stored one
 	mu       sync.Mutex
+	saving   map[string]*modeSaving
 	modes    map[string]core.PermissionMode
 	rules    map[string]map[string]bool
 	dirs     map[string]string // the folder rules are about
 	override map[string]bool
 	// beforePlan is the mode from which the model turned plan mode on.
 	beforePlan map[string]core.PermissionMode
-	auto       map[string]*autoState    // what auto mode blocked (auto_blocks.go)
-	said       map[string]*said         // what the person wrote (auto_judge.go)
-	held       map[string]bool          // questions whose time limit was lifted
-	unsaved    map[string]bool          // Save failed: the next Set tries again
-	byHooks    map[string]*sessionRules // hook_updates.go
+	// noQuestions are the sessions in plan mode that were in dontAsk mode.
+	noQuestions map[string]bool
+	auto        map[string]*autoState    // what auto mode blocked (auto_blocks.go)
+	said        map[string]*said         // what the person wrote (auto_judge.go)
+	held        map[string]bool          // questions whose time limit was lifted
+	unsaved     map[string]bool          // Save failed: the next Set tries again
+	byHooks     map[string]*sessionRules // hook_updates.go
 }
 
 // NewModes returns an empty registry.
@@ -106,10 +108,17 @@ func (r *Modes) set(sessionID string, m core.PermissionMode, override bool) erro
 	if r == nil || sessionID == "" {
 		return nil
 	}
-	r.saving.Lock()
-	defer r.saving.Unlock()
+	defer r.savingOf(sessionID)()
 	r.mu.Lock()
 	same := r.modes[sessionID] == m && !r.unsaved[sessionID]
+	if m != core.PermPlan {
+		delete(r.noQuestions, sessionID)
+	} else if r.modes[sessionID] == core.PermDontAsk {
+		if r.noQuestions == nil {
+			r.noQuestions = map[string]bool{}
+		}
+		r.noQuestions[sessionID] = true
+	}
 	r.modes[sessionID] = m
 	if override {
 		r.override[sessionID] = true
@@ -126,6 +135,36 @@ func (r *Modes) set(sessionID string, m core.PermissionMode, override bool) erro
 	r.unsaved[sessionID] = err != nil
 	r.mu.Unlock()
 	return err
+}
+
+// modeSaving lets one Save of a session run at a time, so that the last mode is
+// the stored one. The sessions do not wait for each other.
+type modeSaving struct {
+	mu   sync.Mutex
+	uses int // guarded by Modes.mu
+}
+
+func (r *Modes) savingOf(sessionID string) (done func()) {
+	r.mu.Lock()
+	s := r.saving[sessionID]
+	if s == nil {
+		if r.saving == nil {
+			r.saving = map[string]*modeSaving{}
+		}
+		s = &modeSaving{}
+		r.saving[sessionID] = s
+	}
+	s.uses++
+	r.mu.Unlock()
+	s.mu.Lock()
+	return func() {
+		s.mu.Unlock()
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if s.uses--; s.uses == 0 {
+			delete(r.saving, sessionID)
+		}
+	}
 }
 
 // SetDuringWorkflow records a mode the person chose while a workflow was
@@ -288,7 +327,7 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 		return r
 	}
 	own := cfg.changesApprovals(class, detail)
-	if own || class == permEdit && touchesApprovals(detail) {
+	if own || class == permEdit && touchesApprovals(detail, cfg.Workspace) {
 		sensitive = true
 	}
 	r := e.judge(ctx, cfg, class, tool, detail, sensitive)
@@ -340,18 +379,14 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 			r := errorResult("Plan mode is on: files cannot be changed yet. Finish researching, then present your plan with exit_plan_mode; the user decides whether you go ahead.")
 			return &r
 		case permExec:
-			if readOnlyCommand(detail, cfg.Workspace) {
-				return nil
-			}
-			r := errorResult("Plan mode is on: only read-only commands run (this one may change something). Finish researching, then present your plan with exit_plan_mode.")
-			return &r
+			return e.permitPlanned(ctx, cfg, tool, detail, decision)
 		case permWeb:
 			return nil
 		}
 		return e.ask(ctx, cfg, class, tool, detail, false, "")
 	case core.PermAcceptEdits:
 		switch {
-		case class == permEdit && cfg.changesApprovals(class, detail), touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
+		case class == permEdit && cfg.changesApprovals(class, detail), touchesApprovals(detail, cfg.Workspace) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
 			// what the person approved is theirs to change
 		case class == permEdit:
 			return nil
@@ -406,6 +441,13 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		if asked != "" {
 			allowed = allowed && cfg.Rules.answered(cfg.Modes, sessionID, detail, cfg.Workspace)
 			keys, scope = cfg.Rules.askedKeys(detail, cfg.Workspace, keys, scope)
+		}
+		if effectiveMode(cfg) == core.PermPlan && answersAnyCode(detail, cfg.Workspace) {
+			// As a rule for such a program, the answer does not count here.
+			allowed, keys, scope = false, []string{exactLine + detail}, scopeExact
+			if hasSubstitution(detail) {
+				keys, scope = nil, ""
+			}
 		}
 		writes := blockedWrites(cfg, detail)
 		if effectiveMode(cfg) == core.PermAcceptEdits {

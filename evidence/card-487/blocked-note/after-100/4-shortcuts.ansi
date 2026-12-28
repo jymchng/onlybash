@@ -1,0 +1,40 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/tmp/demo/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: make tidy ;; run: make tidy2 [49m
+
+[38;5;205m● [39mRan 2 shell commands · 2 failed[38;5;245m (ctrl+o to expand)[39m
+  [38;5;245m⎿  Bash(make tidy2)[39m
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mDone.
+
+[38;5;245m✻ Brewed for 0s · 600 tokens[39m
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;245mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+  ! for shell mode                                 ctrl+x d to dismiss a blocked note[39m
+[38;5;245m  / for commands                                   ctrl+t to toggle tasks[39m
+[38;5;245m  ctrl+f to search                                 alt+p or /model for models[39m
+[38;5;245m  ctrl+r to search history                         alt+t or /config for thinking[39m
+[38;5;245m  ctrl+g to edit in $EDITOR                        shift+↑/↓ or /effort for effort[39m
+[38;5;245m  ctrl+v to paste images                           ctrl+_ to undo[39m
+[38;5;245m  ← for agents                                     esc esc to clear or /rewind[39m
+[38;5;245m  shift+tab to cycle modes                         esc to interrupt[39m
+[38;5;245m  ctrl+s to stash prompt                           ctrl+x ctrl+s to send queued input[39m
+[38;5;245m  ctrl+o for the transcript                        ctrl+x enter to send after the turn[39m
+[38;5;245m  ctrl+x a to view latest agent                    ? to toggle shortcuts[39m
+[38;5;245m  ctrl+x f to open a path[39m
+

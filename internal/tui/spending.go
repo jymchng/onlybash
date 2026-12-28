@@ -23,7 +23,7 @@ import (
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
-// spendingView is the report in the Usage tab. With neither report nor err it
+// spendingView is the report in the Usage and Stats tabs. With neither report nor err it
 // is loading.
 type spendingView struct {
 	days   int
@@ -71,7 +71,7 @@ func (m *model) loadSpending(days int, swap bool) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		r, err := c.Spending(ctx, days, project)
+		r, err := c.Activity(ctx, days, project) // the Stats page shows it too
 		return spendingMsg{days: days, here: here, report: r, err: err}
 	}
 }
@@ -102,20 +102,28 @@ func (m *model) spendingTab(width int) []string {
 	return lines
 }
 
-// SpendingLines is a report as plain text for a terminal of width columns.
-func SpendingLines(r *core.SpendingReport, width int) []string {
+// spendingHead says of what and since when a report is.
+func spendingHead(r *core.SpendingReport) []string {
 	period := fmt.Sprintf("the last %d days", r.Days)
-	days := "By day"
 	switch r.Days {
 	case 0:
-		period, days = "since the first day", "By month"
+		period = "since the first day"
 	case 1:
 		period = "today"
 	}
-	out := []string{"All conversations, " + period}
 	if r.Project != "" {
-		out = []string{"This project, " + period, "  " + spendingName(homeShort(r.Project))}
+		return []string{"This project, " + period, "  " + spendingName(homeShort(r.Project))}
 	}
+	return []string{"All conversations, " + period}
+}
+
+// SpendingLines is a report as plain text for a terminal of width columns.
+func SpendingLines(r *core.SpendingReport, width int) []string {
+	days := "By day"
+	if r.Days == 0 {
+		days = "By month"
+	}
+	out := spendingHead(r)
 	if r.Total.Tokens == 0 {
 		return append(out, "Nothing was spent.")
 	}

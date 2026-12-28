@@ -1,0 +1,68 @@
+== ok
+Downloading onlybash v0.8.250 (linux/amd64)…
+✓ Installed onlybash 0.8.190 (commit d7dc428f9fc92de0211e48672b3869c951b053da, built 2026-12-25T20:29:47Z) to /ih/.local/bin/onlybash
+   now: onlybash 0.8.190  left: onlybash 
+== cut
+Downloading onlybash v0.8.250 (linux/amd64)…
+curl: (56) OpenSSL SSL_read: OpenSSL/3.5.7: error:0A000126:SSL routines::unexpected eof while reading, errno 0
+onlybash install: download failed: https://github.com/jymchng/onlybash/releases/download/v0.8.250/onlybash_0.8.250_linux_amd64.tar.gz. Check the network, and HTTPS_PROXY if you need a proxy, then run this again. If the version is wrong, https://github.com/jymchng/onlybash/releases lists them.
+   now: onlybash 0.8.201  left: onlybash 
+== short
+Downloading onlybash v0.8.250 (linux/amd64)…
+onlybash install: checksum mismatch for onlybash_0.8.250_linux_amd64.tar.gz (want 4d2c4f80eae73bff869cbad625ba2c6239161fbd41940766d8479a3c29c18415, got e5334d23e6835dd86e417949d2601933087eea83e9ce820b205791c2f9c1ecd5). The download is damaged or was changed; nothing was installed. Run this again.
+   now: onlybash 0.8.201  left: onlybash 
+== sum
+Downloading onlybash v0.8.250 (linux/amd64)…
+onlybash install: checksum mismatch for onlybash_0.8.250_linux_amd64.tar.gz (want 4d2c4f80eae73bff869cbad625ba2c6239161fbd41940766d8479a3c29c18415, got f066ad9c50b5854df864708816e2b082ff684593df27de08638c2edbd1aece03). The download is damaged or was changed; nothing was installed. Run this again.
+   now: onlybash 0.8.201  left: onlybash 
+== html
+onlybash install: something else answers in GitHub's place, such as a network's sign-in page. Open https://github.com/jymchng/onlybash/releases in a browser, then run this again.
+   now: onlybash 0.8.201  left: onlybash 
+== limit
+onlybash install: GitHub answers no more requests from this address for now. Wait an hour, or set ONLYBASH_VERSION to a version listed at https://github.com/jymchng/onlybash/releases and run this again.
+   now: onlybash 0.8.201  left: onlybash 
+== 500
+Downloading onlybash v0.8.250 (linux/amd64)…
+curl: (22) The requested URL returned error: 502
+onlybash install: download failed: https://github.com/jymchng/onlybash/releases/download/v0.8.250/onlybash_0.8.250_linux_amd64.tar.gz. Check the network, and HTTPS_PROXY if you need a proxy, then run this again. If the version is wrong, https://github.com/jymchng/onlybash/releases lists them.
+   now: onlybash 0.8.201  left: onlybash 
+== missing
+Downloading onlybash v0.8.250 (linux/amd64)…
+✓ Installed onlybash 0.8.190 (commit d7dc428f9fc92de0211e48672b3869c951b053da, built 2026-12-25T20:29:47Z) to /ih/.local/bin/onlybash
+   now: onlybash 0.8.190  left: onlybash 
+== a version by name
+Downloading onlybash v0.8.250 (linux/amd64)…
+✓ Installed onlybash 0.8.190 (commit d7dc428f9fc92de0211e48672b3869c951b053da, built 2026-12-25T20:29:47Z) to /ih/.local/bin/onlybash
+   now: onlybash 0.8.190  left: onlybash 
+== a version there is not
+Downloading onlybash v0.8.7 (linux/amd64)…
+curl: (22) The requested URL returned error: 404
+onlybash install: download failed: https://github.com/jymchng/onlybash/releases/download/v0.8.7/onlybash_0.8.7_linux_amd64.tar.gz. Check the network, and HTTPS_PROXY if you need a proxy, then run this again. If the version is wrong, https://github.com/jymchng/onlybash/releases lists them.
+   now: onlybash 0.8.201  left: onlybash 
+== no right to write
+Downloading onlybash v0.8.250 (linux/amd64)…
+cp: cannot create regular file '/ih/.local/bin/.onlybash-new-747277': Permission denied
+onlybash install: cannot write /ih/.local/bin/onlybash (disk full? or set ONLYBASH_INSTALL_DIR to a writable directory)
+   now: onlybash 0.8.201  left: onlybash 
+== two at once, b
+Downloading onlybash v0.8.250 (linux/amd64)…
+✓ Installed onlybash 0.8.190 (commit d7dc428f9fc92de0211e48672b3869c951b053da, built 2026-12-25T20:29:47Z) to /ih/.local/bin/onlybash
+   now: onlybash 0.8.190  left: onlybash 
+== two at once, a
+Downloading onlybash v0.8.250 (linux/amd64)…
+✓ Installed onlybash 0.8.190 (commit d7dc428f9fc92de0211e48672b3869c951b053da, built 2026-12-25T20:29:47Z) to /ih/.local/bin/onlybash
+   now: onlybash 0.8.190  left: onlybash 
+== no room where it goes
+Downloading onlybash v0.8.250 (linux/amd64)…
+cp: error writing '/m/.onlybash-new-748697': No space left on device
+onlybash install: cannot write /m/onlybash (disk full? or set ONLYBASH_INSTALL_DIR to a writable directory)
+onlybash 0.8.201 (co
+onlybash
+== no room in the folder for temporary files
+Downloading onlybash v0.8.250 (linux/amd64)…
+onlybash install: cannot unpack onlybash_0.8.250_linux_amd64.tar.gz in /m/tmp.oxHO2dHoNA (). Nothing was changed. If the disk is full, free some space or set TMPDIR to a folder with room, then run this again.
+onlybash 0.8.201 (co
+ih/bin:
+onlybash
+
+m:

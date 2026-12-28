@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,12 +25,15 @@ var (
 	// can mean it, in a text of plainPaths.
 	inWebFolder = lazyregexp.New(`\.onlybash/(web($|[/\s;|&()<>,}])|[^/\s;|&]*[*?\[{])`)
 	// toWebFolder matches a cd to OnlyBash's folder and then the name alone.
-	toWebFolder = lazyregexp.New(`\b(cd|pushd)\s[^;|&\n]*\.onlybash/?($|[\s;|&)]).*[\s=<>(](\./)?web($|[/\s;|&)])`)
+	toWebFolder = lazyregexp.New(`(?s)\b(cd|pushd)\s[^;|&\n]*\.onlybash/?($|[\s;|&)]).*[\s=<>(](\./)?web($|[/\s;|&)])`)
 	// wholeFolder matches a program that replaces, fills or removes all of
 	// OnlyBash's folder in the home folder.
 	wholeFolder = lazyregexp.New(`\b(cp|mv|rm|ln|rsync|tar|unzip|install|ditto)\s[^;|&\n]*~/\.onlybash(/\.?)?($|[\s;|&)])`)
 	// runsWeb matches `onlybash web`, also with link and devices.
-	runsWeb     = lazyregexp.New(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+web\b`)
+	runsWeb = lazyregexp.New(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+web\b`)
+	// onlyFolder is OnlyBash's folder and no more, webAlone the name in it.
+	onlyFolder  = lazyregexp.New(`\.onlybash(/\.?)?\s*$`)
+	webAlone    = lazyregexp.New(`(^|[\s=<>(])(\./)?web($|/)`)
 	manySlashes = lazyregexp.New(`/(\.?/)+`)
 )
 
@@ -57,47 +61,93 @@ func plainPaths(s string) string {
 	return s
 }
 
+// longText is from where on a mention of OnlyBash's folder or program is enough:
+// the patterns take long there.
+const longText = 64 << 10
+
 // namesApprovals reports whether a text names one of the files, or a folder
 // with one in a way that can change it.
 func namesApprovals(text string) bool {
-	lower := strings.ToLower(text)
-	if slices.ContainsFunc(approvalNames, func(name string) bool { return strings.Contains(lower, name) }) {
-		return true
-	}
 	p := plainPaths(text)
-	return runsWeb.MatchString(lower) || strings.Contains(p, ".onlybash") && (inWebFolder.MatchString(p) || toWebFolder.MatchString(p) || wholeFolder.MatchString(p))
+	for _, t := range []string{strings.ToLower(text), p, strings.ReplaceAll(p, "/", "")} { // the last as with \ before a letter
+		if slices.ContainsFunc(approvalNames, func(name string) bool { return strings.Contains(t, name) }) {
+			return true
+		}
+	}
+	if len(p) > longText {
+		return strings.Contains(p, "onlybash")
+	}
+	return runsWeb.MatchString(strings.ToLower(text)) || strings.Contains(p, ".onlybash") && (inWebFolder.MatchString(p) || toWebFolder.MatchString(p) || wholeFolder.MatchString(p))
 }
 
 // changesApprovals reports whether an action would change one of the files,
-// also through a link.
+// also through a link, or run a command of onlybash that does.
 func (cfg *Config) changesApprovals(class permClass, detail string) bool {
-	there := func(p string) bool {
-		return namesApprovals(p) || namesApprovals(followLinks(absIn(cfg.Workspace, p), 0))
-	}
 	switch class {
 	case permEdit:
-		return there(detail)
+		return approvalPath(detail, cfg.Workspace) != apart
 	case permExec:
-		return !readOnlyCommand(detail, cfg.Workspace) && (namesApprovals(detail) ||
-			slices.ContainsFunc(commandWrites(detail, cfg.Workspace, written), func(w commandWrite) bool { return slices.ContainsFunc(w.paths, there) }))
+		return !readOnlyCommand(detail, cfg.Workspace) && commandChangesApprovals(detail, cfg.Workspace)
 	case permExternal: // what an MCP server's tool is given: a path, a command
-		var args any
-		return json.Unmarshal([]byte(detail), &args) == nil && anyString(args, func(s string) bool {
-			return len(s) < 4096 && namesApprovals(s)
-		})
+		return argumentsNameApprovals(detail, cfg.Workspace)
 	}
 	return false
 }
 
-func anyString(v any, is func(string) bool) bool {
-	switch v := v.(type) {
-	case string:
-		return is(v)
-	case []any:
-		return slices.ContainsFunc(v, func(x any) bool { return anyString(x, is) })
-	case map[string]any:
-		for _, x := range v {
-			if anyString(x, is) {
+// maxPairs bounds the pairs of a folder and a name in a call's arguments that
+// are looked at.
+const maxPairs = 50000
+
+// argumentsNameApprovals looks at every text in a call's arguments, keys too,
+// and however long: a document that only mentions the files asks as well. It
+// reads them as they are written, as of a key given twice a server may take
+// either.
+func argumentsNameApprovals(args, root string) bool {
+	folder, web := false, false // the one in one argument, the other in another
+	var dirs, names []string    // the folders that are there, and all that may be a path
+	places := findApprovalPlaces()
+	for d := json.NewDecoder(strings.NewReader(args)); ; {
+		t, err := d.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return saysApprovals(args)
+		}
+		s, ok := t.(string)
+		if !ok {
+			continue
+		}
+		if saysApprovals(s) {
+			return true
+		}
+		if len(s) > longText { // OnlyBash's folder is not in it
+			web = web || strings.Contains(strings.ToLower(s), config.WebFolder)
+		} else {
+			p := plainPaths(s)
+			folder = folder || onlyFolder.MatchString(p)
+			web = web || webAlone.MatchString(p)
+		}
+		if folder && web {
+			return true
+		}
+		if p := strings.TrimPrefix(strings.TrimSpace(s), "file://"); p != "" && len(p) < 4096 && !strings.Contains(p, "\n") {
+			if approvalPath(p, root) != apart {
+				return true
+			}
+			names = append(names, p)
+			real := followLinks(absIn(root, expandHome(p)), 0)
+			if info, err := os.Stat(real); err == nil && info.IsDir() && !slices.Contains(dirs, real) {
+				dirs = append(dirs, real)
+			}
+		}
+	}
+	if len(dirs)*len(names) > maxPairs {
+		return true
+	}
+	for _, d := range dirs {
+		for _, n := range names {
+			if !filepath.IsAbs(n) && places.of(followLinks(filepath.Join(d, n), 0), false) != apart {
 				return true
 			}
 		}

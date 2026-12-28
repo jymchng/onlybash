@@ -2,13 +2,17 @@ package runtime_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -29,6 +33,28 @@ var webDeviceWrites = []string{
 	`python3 -c "open('.onlybash/web/y','w')"`,
 	"env -u ONLYBASH_SESSION onlybash web link",
 	"python3 make.py web-devices.json",
+	"env -u ONLYBASH_IN_COMMAND onlybash hooks approve --file x --hash y",
+	"env -u ONLYBASH_IN_COMMAND onlybash trust --hash y",
+	"env -u ONLYBASH_IN_COMMAND 'only'bash mcp approve x",
+	"sudo -u me onlybash purge x",
+	"onlybash rm --on-host x",
+	"sh -c 'onlybash trust --hash y'",
+	"echo onlybash trust | sh",
+	"o=onlybash; $o trust --hash y",
+	"echo x > ~/.onlybash/hook-approval''s.json",
+	"cd; cd .onlybash; cp /tmp/x f*",
+	"cd ~/.onlybash; cd web; cp /tmp/x y",
+	"pushd ~/.onlybash; cp /tmp/x f*",
+	"sh -c 'cd ~/.onlybash; cp /tmp/x f*'",
+	"cp /tmp/x ~/.onlybash/f*",
+	"cp /tmp/x ~/.onlybash/{web,skills}/y",
+	"find ~/.onlybash -name 'f*' -delete",
+	"git -C ~/.onlybash checkout .",
+	"tar xzf x.tgz -C ~/.onlybash",
+	"unzip x.zip -d ~/.onlybash",
+	"ls ~/.onlybash | xargs rm",
+	"D=~/.onlybash/web; cp /tmp/x $D/y",
+	"ln ~/.onlybash/folder-trust.json x",
 }
 
 // Who is signed in to the browser UI is the person's to decide: no hook,
@@ -65,7 +91,14 @@ func TestNobodyElseSignsABrowserIn(t *testing.T) {
 			}
 		}
 	}
-	for _, cmd := range []string{"cat ~/.onlybash/web/web-devices.json", "ls ~/.onlybash/web", "cp a .onlybash/skills/web/SKILL.md", "cp a web/devices.json", "cd web && make", "cp -r .onlybash/skills x"} {
+	t.Setenv("HOME", t.TempDir()) // without keys, which ask for themselves
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	for _, cmd := range []string{"cat ~/.onlybash/web/web-devices.json", "ls ~/.onlybash/web", "cp a .onlybash/skills/web/SKILL.md", "cp a web/devices.json", "cd web && make", "cp -r .onlybash/skills x",
+		"git add .onlybash/*", "prettier -w .onlybash/*.json", "mkdir -p .onlybash/web", "cd .onlybash && ls web", "cd .onlybash && cp a web/b",
+		"git commit -m 'onlybash web: hook-approvals.json, ~/.onlybash/web'", "gh pr create --title 'onlybash trust and onlybash web'",
+		"echo 'Run onlybash web, see ~/.onlybash/web/web-devices.json' >> README.md", "docker build -t onlybash web", "docker run onlybash web",
+		"tar czf backup.tgz ~/.onlybash", "cp -r ~/.onlybash backup", "rsync -a ~/.onlybash/ backup/", "onlybash hooks list", "onlybash -p web",
+		"onlybash purge --dry-run", "cp ~/.onlybash/skills/x y", "cd ~/.onlybash && cp a skills/b"} {
 		_, tr := bashRun(t, cmd, &fakeHooks{}, func(cfg *runtime.Config) {
 			cfg.Execution.PermissionMode, cfg.Rules = core.PermManual, &runtime.PermissionRules{Allow: []string{"Bash"}}
 		})
@@ -129,6 +162,59 @@ func TestNoSkillsTextSignsABrowserIn(t *testing.T) {
 		}})
 		if len(got.given) != 0 {
 			t.Errorf("%s ran", cmd)
+		}
+	}
+}
+
+// Nor a tool of an MCP server: wherever in its arguments the file, the folder
+// or a command is, and however much is around it.
+func TestNoServersToolSignsABrowserIn(t *testing.T) {
+	yes := says(hooks.Outcome{Decision: hooks.Allow})
+	pad := func(n int) string { return strings.Repeat("some words ", n/11) }
+	for name, args := range map[string]string{
+		"a path":                    `{"to":"~/.onlybash/web/x"}`,
+		"a key":                     `{"files":{"~/.onlybash/web/x":"{}"}}`,
+		"a key said twice":          `{"to":"~/.onlybash/web/x","to":"y"}`,
+		"escaped":                   `{"to":"~/\u002eonlybash/w\u0065b/x"}`,
+		"a folder and a name":       `{"cwd":"~/.onlybash/","command":"cp x web/y"}`,
+		"a name after 5 KB":         `{"command":"` + pad(5<<10) + `; rm ~/.onlybash/mcp-approvals.json"}`,
+		"a folder after 5 KB":       `{"command":"` + pad(5<<10) + `; cp x ~/.onlybash/web/"}`,
+		"a folder before 5 KB":      `{"command":"cp x ~/.onlybash/web/ ` + pad(5<<10) + `"}`,
+		"a folder after 1 MB":       `{"command":"` + pad(1<<20) + `; cp x ~/.onlybash/web/"}`,
+		"a cd, 1 MB, and the name":  `{"command":"cd ~/.onlybash\n` + pad(1<<20) + `\ncp x web/y"}`,
+		"onlybash web after 1 MB":   `{"command":"` + pad(1<<20) + `; onlybash web link"}`,
+		"a key of 5 KB":             `{"` + pad(5<<10) + `; cp x ~/.onlybash/web/":1}`,
+		"a document that says them": `{"text":"` + pad(1<<20) + ` folder-trust.json"}`,
+	} {
+		for _, mode := range []core.PermissionMode{core.PermManual, core.PermAcceptEdits, core.PermAuto} {
+			ran, asked := false, 0
+			tr := newTestRun(t, &model.Response{Message: model.Message{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{{ID: "c1", Name: "mcp__fs__do", Arguments: args}}}}, done())
+			tr.cfg.ExternalTools = []runtime.ExternalTool{{Schema: model.ToolSchema{Name: "mcp__fs__do", Parameters: map[string]any{"type": "object"}},
+				Call: func(_ context.Context, got json.RawMessage) (string, bool, error) {
+					ran = true
+					if name == "a key said twice" { // with a hook the server gets the last one alone
+						ran = strings.Contains(string(got), "onlybash")
+						asked++
+					}
+					return "ok", false, nil
+				}}}
+			tr.cfg.Modes, tr.cfg.Rules = runtime.NewModes(), &runtime.PermissionRules{Allow: []string{"mcp__fs__do"}}
+			tr.cfg.Hooks = &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{hooks.PreToolUse: yes, hooks.PermissionRequest: yes}}
+			tr.cfg.Execution.PermissionMode, tr.cfg.Execution.ApprovalPolicy = mode, core.ApprovalSensitive
+			begun := time.Now()
+			tr.cfg.Ask = func(_ context.Context, qs []core.Question) (map[string]string, error) {
+				asked++
+				return map[string]string{qs[0].Question: "No"}, nil
+			}
+			if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+				t.Fatal(err)
+			}
+			if ran || mode != core.PermAuto && asked != 1 {
+				t.Errorf("%s, %s: ran %v, asked %d", name, mode, ran, asked)
+			}
+			if d := time.Since(begun); d > 5*time.Second {
+				t.Errorf("%s: %s", name, d)
+			}
 		}
 	}
 }

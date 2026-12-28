@@ -58,7 +58,7 @@ func TestGoalFlow(t *testing.T) {
 func TestSettingsSheet(t *testing.T) {
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
 	m := newModel(plainOpts())
-	m.width, m.height = 100, 44
+	m.width, m.height = 100, 46
 	m.openInfo("Status")
 	v := m.View()
 	for _, w := range []string{"Settings", "Status", "Config", "Usage", "Stats", "Version:", "Session kind:", "interactive", "MCP servers:", "←/→ to switch · esc to close"} {

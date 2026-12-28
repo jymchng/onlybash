@@ -34,6 +34,8 @@ var ansiSequence = lazyregexp.New("\x1b(?:\\[[0-?]*[ -/]*[@-~]|\\][^\x07\x1b]*(?
 // closingTag finds what could end (or open) a notice block early.
 var closingTag = lazyregexp.New(`(?i)<(\s*/?\s*task-notification)`)
 
+func breakTags(s string) string { return closingTag.ReplaceAllString(s, "<\\$1") }
+
 func compileNotify(pattern string) (*regexp.Regexp, error) {
 	if len(pattern) > notifyPatternMax {
 		return nil, errs.Errorf("notify_on is longer than %d bytes", notifyPatternMax)
