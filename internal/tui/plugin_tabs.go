@@ -492,6 +492,7 @@ func (m *model) renderPluginTabBar(b *textBuilder, s *pluginSheet, width int) {
 func writeChoices(b *textBuilder, st *styles, width, at int, labels []string) {
 	for i, l := range labels {
 		l = truncate(l, max(10, width-6))
+		b.WriteString(st.hit(hitEnter, i, i == at))
 		if i == at {
 			b.WriteString("  " + st.cyan.Render("❯ "+l) + "\n")
 		} else {
@@ -539,6 +540,9 @@ func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) strin
 	blocks := make([][]string, len(rows))
 	for i := range rows {
 		blocks[i] = rows[i].lines(st, width, i == at)
+		for k := range blocks[i] {
+			blocks[i][k] = st.hit(hitEnter, i, i == at) + blocks[i][k]
+		}
 	}
 	for used, i := 0, min(at, len(rows)-1); i >= 0; i-- { // the last rows that still fit, up to the cursor's
 		if used += len(blocks[i]) + 1; used > room && i < at {
@@ -547,7 +551,7 @@ func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) strin
 		}
 	}
 	if first > 0 {
-		b.WriteString("  " + st.dim.Render(fmt.Sprintf("↑ %d more above", first)) + "\n")
+		b.WriteString(st.hit(hitMove, 0, false) + "  " + st.dim.Render(fmt.Sprintf("↑ %d more above", first)) + "\n")
 	}
 	used, last := 0, first
 	for ; last < len(rows); last++ {
@@ -560,7 +564,7 @@ func (m *model) renderPluginTab(b *textBuilder, s *pluginSheet, width int) strin
 		b.WriteString(strings.Join(blocks[last], "\n") + "\n")
 	}
 	if last < len(rows) {
-		b.WriteString("  " + st.dim.Render(fmt.Sprintf("↓ %d more below", len(rows)-last)) + "\n")
+		b.WriteString(st.hit(hitMove, len(rows)-1, false) + "  " + st.dim.Render(fmt.Sprintf("↓ %d more below", len(rows)-last)) + "\n")
 	}
 	kind := ""
 	if len(rows) > 0 {

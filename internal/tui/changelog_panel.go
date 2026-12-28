@@ -144,7 +144,7 @@ func (m *model) changelogTab(width int) []string {
 		} else {
 			l = "  " + l
 		}
-		l += " " + st.dim.Render(changelog.Summary(rows[i]))
+		l = st.hit(hitEnter, i, i == v.sel) + l + " " + st.dim.Render(changelog.Summary(rows[i]))
 		if room == 1 {
 			l = clipMark + l // no place for a second line
 		}
@@ -172,7 +172,7 @@ func (m *model) changelogTab(width int) []string {
 		out = append(out, line(i))
 	}
 	if n := len(rows) - end; n > 0 {
-		out = append(out, st.dim.Render(fmt.Sprintf("  ↓ %d more", n)))
+		out = append(out, st.hit(hitMove, len(rows)-1, false)+st.dim.Render(fmt.Sprintf("  ↓ %d more", n)))
 	}
 	return out
 }

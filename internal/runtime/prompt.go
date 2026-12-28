@@ -18,6 +18,8 @@ import (
 // It is a snapshot for one model turn, so the prompt reports the budget that
 // remains at that moment.
 type PromptContext struct {
+	// OnlyPython3: a model types python, and loses a step where there is none.
+	OnlyPython3 bool
 	// Mode selects how much environment detail is included. It does not
 	// select a procedure; the model chooses its own strategy in every mode.
 	Mode core.AutonomyMode
@@ -119,6 +121,9 @@ func BuildSystemPrompt(p PromptContext) string {
 		b.WriteString("The workspace is a git repository.\n")
 	}
 	fmt.Fprintf(&b, "Platform: %s\n", goruntime.GOOS)
+	if p.OnlyPython3 {
+		b.WriteString("There is no python command here, only python3.\n")
+	}
 	if goruntime.GOOS == "windows" {
 		if hostshell.IsCmd(hostshell.Path()) {
 			b.WriteString("Shell: cmd.exe, because Git for Windows is not installed. Write commands in cmd syntax, not for sh.\n")

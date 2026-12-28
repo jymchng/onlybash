@@ -18,7 +18,9 @@ func alive(pid int) bool {
 	if err != nil {
 		return false
 	}
-	return p.Signal(syscall.Signal(0)) == nil && !ended(pid)
+	// Asked again: when its parent takes note of the end between the first two
+	// looks, the second finds no process, which says nothing.
+	return p.Signal(syscall.Signal(0)) == nil && !ended(pid) && p.Signal(syscall.Signal(0)) == nil
 }
 
 // ended reports a process that is over but still has its id, because the

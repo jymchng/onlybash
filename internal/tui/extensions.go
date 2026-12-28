@@ -536,7 +536,7 @@ func (m *model) runSkill(name, args string) tea.Cmd {
 		m.toldReplaced[name] = true
 		m.sessionReply(text, "This is the project's own "+name+", in place of the built-in one. /skills can switch it off.", false)
 	} else {
-		m.addPrompt(text)
+		m.addSent(text)
 	}
 	m.startTurn()
 	return m.submitTyped(text)

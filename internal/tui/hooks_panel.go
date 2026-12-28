@@ -218,10 +218,11 @@ func (m *model) renderHooksSheet(width int) string {
 			b.WriteString(errorRows(st, p.err, width))
 		}
 		for i, a := range m.hookActions(p.page) {
+			mark := st.hit(hitEnter, i, i == p.action)
 			if i == p.action {
-				line(st.cyan.Render("❯ " + a))
+				line(mark + st.cyan.Render("❯ "+a))
 			} else {
-				line("  " + a)
+				line(mark + "  " + a)
 			}
 		}
 		b.WriteString("\n")
@@ -257,7 +258,7 @@ func (m *model) renderHooksSheet(width int) string {
 			if n := s.PendingHooks(); n > 0 && s.Status == hooks.StatusApproved {
 				status += fmt.Sprintf(", %d need approval again", n)
 			}
-			line(prefix + glyph + " " + name + "   " + st.dim.Render(plural(len(s.Handlers), "hook", "hooks")+" · "+status))
+			line(st.hit(hitEnter, i, i == p.cursor) + prefix + glyph + " " + name + "   " + st.dim.Render(plural(len(s.Handlers), "hook", "hooks")+" · "+status))
 		}
 		for _, pr := range p.list.Problems {
 			for _, l := range strings.Split(ansi.Wrap(termtext.Printable(pr), max(20, width-6), ""), "\n") {

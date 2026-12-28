@@ -17,3 +17,14 @@ type SearchLine struct {
 	Bytes     int64  `json:"bytes,omitempty"`
 	Done      bool   `json:"done,omitempty"`
 }
+
+// SessionDetails is what a list of conversations shows beside a title (POST
+// /v1/sessions/details).
+type SessionDetails struct {
+	SessionID  string `json:"session_id"`
+	Title      string `json:"title,omitempty"`
+	TitleAuto  bool   `json:"title_auto,omitempty"`
+	Branch     string `json:"branch,omitempty"`
+	Background bool   `json:"background,omitempty"`
+	Bytes      int64  `json:"bytes,omitempty"` // of its transcript
+}

@@ -1,0 +1,40 @@
+[38;5;245mThought for 16s, listed 1 directory, ran 2 shell commands[39m
+
+[38;5;205m● [39mAdded [38;5;37msub(a, b)[39m in [38;5;37mcalc.py[39m and a matching test in
+  [38;5;37mtest_calc.py[39m. [38;5;37mpython3 -m unittest[39m passed: 2 tests.
+
+[38;5;245m✻ Brewed for 16s · 35.8k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mAdd mul(a, b) with a test the same way, and run the tests.
+
+[38;5;205m[49m● [39mI’ll add [38;5;37mmul(a, b)[39m alongside the other calculator
+  functions, add its unittest, and run the test suite.
+
+[38;5;205m● [39mRan 2 shell commands[38;5;245m (ctrl+o to expand)[39m
+  [38;5;245m⎿  Bash(cat >> calc.py <<'EOF' … · Add multiplication an…)
+Thought for 10s[39m
+
+[38;5;205m● [39mAdded [38;5;37mmul(a, b)[39m and [38;5;37mtest_mul[39m. [38;5;37mpython3 -m unittest[39m passed:
+  3 tests.
+
+[38;5;245m✻ Pondered for 10s · 29.5k tokens[39m
+
+[38;5;245m✻ Conversation compacted · 1.5k → 631 tokens · the next turn
+[39m  [38;5;245mstarts from the summary[39m
+
+[38;5;205m[48;5;236m❯ [39mWhat does calc.py have now? One line. [49m
+
+[38;5;245mThought for 2s[39m
+
+[38;5;205m● [38;5;37mcalc.py[39m defines [38;5;37madd(a, b)[39m, [38;5;37msub(a, b)[39m, and [38;5;37mmul(a, b)[39m.
+
+[38;5;245m✻ Noodled for 2s · 8.6k tokens[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mRewind to before a prompt[0m
+
+  ❯ [1mAdd a function sub(a, b) with a test…[0m[38;5;245m · 2 files +8 -1[39m
+    Add mul(a, b) with a test the same w…[38;5;245m · 2 files +8 -1[39m
+    What does calc.py have now? One li…[38;5;245m · no code changes[39m
+
+  [38;5;245m↑/↓ to choose · enter to go on · esc to leave[39m
+

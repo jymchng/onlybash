@@ -19,10 +19,15 @@ type RewindPrompt struct {
 	Deletions       int    `json:"deletions"`
 	CanRestoreFiles bool   `json:"can_restore_files"`
 	Reason          string `json:"reason"`
+	Summarized      bool   `json:"summarized"` // it is among messages that a summary stands for
 }
 
 // RewindInfo is what a session can be rewound to.
 type RewindInfo struct {
+	// Entries is for WholeRewind only: the conversation with what was said
+	// before a summary, and Prompts are its prompts. An older server sends
+	// none, and the Prompts of what the conversation is now.
+	Entries  []any          `json:"entries"`
 	Prompts  []RewindPrompt `json:"prompts"`
 	CanUndo  bool           `json:"can_undo"`
 	FilesOff string         `json:"files_off"`
@@ -35,7 +40,8 @@ type RewindInfo struct {
 type RewindRequest struct {
 	_            [0]func()
 	TaskID       string `json:"task_id,omitempty"`
-	Scope        string `json:"scope,omitempty"` // conversation, files or both; summary with Undo
+	Prompt       int    `json:"prompt,omitempty"` // of the whole conversation, for one without a task
+	Scope        string `json:"scope,omitempty"`  // conversation, files or both; summary with Undo
 	DryRun       bool   `json:"dry_run,omitempty"`
 	OnConflict   string `json:"on_conflict,omitempty"` // refuse (default), skip or force
 	ExpectedTree string `json:"expected_tree,omitempty"`
@@ -54,6 +60,15 @@ type RewindResult struct {
 func (c *Client) RewindInfo(ctx context.Context, id string) (*RewindInfo, error) {
 	var out RewindInfo
 	if err := c.do(ctx, "GET", "/v1/sessions/"+id+"/rewind", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// WholeRewind is RewindInfo of the whole conversation, with its Entries.
+func (c *Client) WholeRewind(ctx context.Context, id string) (*RewindInfo, error) {
+	var out RewindInfo
+	if err := c.do(ctx, "GET", "/v1/sessions/"+id+"/rewind?whole=true", nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -85,10 +100,13 @@ func (c *Client) Rewind(ctx context.Context, id string, req RewindRequest) (*Rew
 }
 
 // SummarizePart summarizes the messages "from" prompt n of RewindInfo on, or
-// "up_to" it, and leaves the others.
-func (c *Client) SummarizePart(ctx context.Context, id, part string, n int, task, instructions string) (*CompactResult, error) {
+// "up_to" it, and leaves the others. whole says that n is WholeRewind's.
+func (c *Client) SummarizePart(ctx context.Context, id, part string, n int, whole bool, task, instructions string) (*CompactResult, error) {
 	var out CompactResult
 	body := map[string]any{"part": part, "prompt": n, "task_id": task, "instructions": instructions}
+	if whole { // an older server does not know it
+		body["whole"] = true
+	}
 	if err := c.do(ctx, "POST", "/v1/sessions/"+id+"/compact", body, &out); err != nil {
 		return nil, err
 	}

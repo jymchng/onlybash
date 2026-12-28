@@ -1,0 +1,30 @@
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/ob462/proj
+
+❯ show me code
+
+Thought for 0s
+
+● The function:
+
+  [7m  def area(r):[0m
+[7m        if r < 0:[0m
+[7m            raise ValueError("negative")[0m
+[7m    [0m
+[7m        return 3.14 * r * r  # about[0m
+
+  Done.
+
+✻ Brewed for 0s · 120 tokens
+                                    Copied 97 characters · the terminal's own selection: hold shift
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

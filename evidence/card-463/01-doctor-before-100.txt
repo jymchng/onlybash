@@ -1,0 +1,10 @@
+$ onlybash doctor 2>&1 | grep -A6 -i 'opentel'; echo DONE
+OpenTelemetry export
+- the next daemon sends metrics to http://127.0.0.1:31728
+
+Provider
+- standin (openai API) · model standin-1
+- credentials: not required
+- http://127.0.0.1:21001/v1: answered HTTP 200 in 0 ms
+DONE
+$

@@ -96,6 +96,7 @@ const (
 	mdYellow
 	mdGreen
 	mdRed
+	mdPath // may name a file, see path_links.go
 )
 
 // mdPens are the sequences that turn the attributes on, "" without colours.
@@ -103,7 +104,7 @@ type mdPens struct {
 	_       [0]func()
 	st      *styles
 	profile termenv.Profile
-	on      [11]string
+	on      [12]string
 	bare    *mdPens // the same without marks for references
 	joins   bool    // rows say how they go on: joinBit
 }
@@ -126,7 +127,7 @@ func pensOf(st *styles) *mdPens {
 	}
 	if !st.plain {
 		bare := *p
-		p.bare, p.on[7] = &bare, mdRefPen
+		p.bare, p.on[7], p.on[11] = &bare, mdRefPen, mdPathPen
 	}
 	mdPensNow.Store(p)
 	return p
@@ -177,6 +178,7 @@ type mdInline struct {
 	codeN                            int
 	url                              string // the link's
 	after                            int    // where the text goes on behind it
+	path                             int    // where the path ends that began before
 	// dry[k]: no mark of kind k closes before there.
 	dry [13]int
 }
@@ -429,6 +431,9 @@ func (p *mdInline) next(t *mdToken) bool {
 				continue
 			}
 			t.text, t.attr, t.gap = "("+p.url+")", p.attr|mdURL|mdUnder, true
+			if pathRef(p.url, 0, true) == len(p.url) {
+				t.attr |= mdPath
+			}
 			return true
 		}
 		if c == '\t' && p.raw { // spaces up to the next fourth column
@@ -496,6 +501,16 @@ func (p *mdInline) text(t *mdToken, i int) {
 			return
 		}
 	}
+	if !p.raw && i >= p.path {
+		if end := pathRef(s, i, p.code > 0); end > 0 && end <= stop {
+			p.path = end
+			p.unsure = p.unsure || p.open && end == len(s)
+		}
+	}
+	if !p.raw && i < p.path {
+		t.attr |= mdPath
+		stop = min(stop, p.path)
+	}
 	if !p.raw && p.code == 0 && s[i] == 'h' && (i == 0 || !mdAlnum(s[i-1])) {
 		rest := s[i:]
 		url = strings.HasPrefix(rest, "https://") || strings.HasPrefix(rest, "http://")
@@ -524,7 +539,8 @@ func (p *mdInline) text(t *mdToken, i int) {
 			case p.code > 0 || p.raw:
 			case c == '\\' || c == '`' || c == '*' || c == '_' || c == '~' || c == '[' || c == '!':
 				break scan
-			case c == 'h' && !mdAlnum(s[j-1]), mdAlnum(c) && p.link == 0 && issueRef(s, j) > 0:
+			case j >= p.path && !pathByte(s[j-1], false) && pathByte(c, false) && pathRef(s, j, false) > 0,
+				c == 'h' && !mdAlnum(s[j-1]), mdAlnum(c) && p.link == 0 && issueRef(s, j) > 0:
 				break scan
 			}
 		}
@@ -818,13 +834,16 @@ func (a *mdLayout) bars(depth int) (string, int) {
 // draw appends the rows of the source line at a.pos. It returns where the
 // next one starts, -1 while the line is not settled.
 func (a *mdLayout) draw(line string, next int, whole bool) int {
+	if a.pens.st.plain {
+		return a.drawPlain(line, next, whole)
+	}
 	var p mdInline
 	most := math.MaxInt
 	if a.fence != "" {
 		most = a.fenceDepth
 	}
 	wait := false
-	if whole && !a.pens.st.plain && a.fence == "" && a.table == nil && len(line) <= mdLine && strings.IndexByte(line, '|') >= 0 {
+	if whole && a.fence == "" && a.table == nil && len(line) <= mdLine && strings.IndexByte(line, '|') >= 0 {
 		var to int
 		if to, wait = a.startTable(line, next); to > 0 {
 			return to
@@ -835,10 +854,6 @@ func (a *mdLayout) draw(line string, next int, whole bool) int {
 		return a.inline(&p, line, a.hang, next, whole, wait)
 	}
 
-	if a.pens.st.plain { // as the model wrote it: all of it is `code`
-		p.code = math.MaxInt
-		return a.inline(&p, line, "", next, whole, false)
-	}
 	a.nextList, a.nextBlank = a.list, false
 	depth, at := mdQuotes(line, most)
 	bars, barsWide := a.bars(depth)
@@ -977,7 +992,11 @@ func (a *mdLayout) inline(p *mdInline, line, first string, next int, whole, wait
 	if p.open && !p.raw && !a.pens.st.plain {
 		p.s = strings.TrimRight(line, "*_`~") // a mark that is not whole yet
 	}
-	p.fold(a.pens, max(1, a.width-cellsOf(first)), func(row string, mid *mdInline) {
+	width := a.width
+	if prose := int(proseWidth.Load()); prose > 0 && !p.raw && !a.pens.st.plain {
+		width = min(width, prose)
+	}
+	p.fold(a.pens, max(1, width-cellsOf(first)), func(row string, mid *mdInline) {
 		if p.raw && first == a.hang && a.pens.joins {
 			first += string(codeEdge)
 		}

@@ -27,7 +27,7 @@ func TestDiscoverPrecedenceAndParsing(t *testing.T) {
 	writeSkill(t, filepath.Join(proj, ".claude", "skills"), "pdf", "---\nname: pdf\ndescription: project copy\n---\nbody\n")
 	writeSkill(t, filepath.Join(proj, ".claude", "skills"), "deploy", "---\nname: deploy\ndescription: >\n  Deploy the app\n  to staging.\ndisable-model-invocation: true\nargument-hint: \"[env]\"\n---\nDeploy to $ARGUMENTS now.\n")
 	writeSkill(t, filepath.Join(user, ".claude", "skills"), "bad", "---\nname: bad\ndisable-model-invocation: true\n")
-	writeSkill(t, filepath.Join(user, ".claude", "skills"), "Bad_Name", "---\nname: Bad_Name\ndescription: x\n---\n")
+	writeSkill(t, filepath.Join(user, ".claude", "skills"), "Bad Name", "---\nname: Bad Name\ndescription: x\n---\n")
 
 	got, problems := Discover(Roots(home, user, proj))
 	if len(got) != 2 || got[0].Name != "deploy" || got[1].Name != "pdf" {

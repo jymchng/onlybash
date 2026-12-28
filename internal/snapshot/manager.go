@@ -193,10 +193,11 @@ type Turn struct {
 	project *project // nil when the folder could not be resolved
 	key     string   // the project's store, "" until resolved
 
-	shared   map[string]bool
-	recorded bool
-	ended    bool
-	problem  error // why a snapshot of this turn failed
+	shared            map[string]bool
+	recorded          bool
+	ended             bool
+	inserted, deleted int   // lines, once it ended
+	problem           error // why a snapshot of this turn failed
 }
 
 func (m *Manager) broadcastLocked() {
@@ -391,6 +392,7 @@ func (m *Manager) End(ctx context.Context, t *Turn) {
 			st := shot.st
 			rec.After = st.Tree
 			rec.Files, rec.Insertions, rec.Deletions = shot.stats.files, shot.stats.insertions, shot.stats.deletions
+			t.inserted, t.deleted = rec.Insertions, rec.Deletions
 			rec.Skipped, rec.Nested = mergeSkipped(rec.Skipped, st.Skipped), mergeNames(rec.Nested, st.Nested)
 		}
 	}
@@ -641,6 +643,14 @@ type Turns struct {
 	// CanUndo: the last restore can be taken back.
 	CanUndo bool
 	UndoAt  time.Time // when that restore was
+}
+
+// Lines are how many lines an ended turn added to files and took out.
+func (t *Turn) Lines() (inserted, deleted int) {
+	if t == nil {
+		return 0, 0
+	}
+	return t.inserted, t.deleted
 }
 
 // Turns reads a session's records.

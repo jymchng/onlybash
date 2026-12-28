@@ -31,6 +31,7 @@ import (
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/store"
+	"github.com/jymchng/onlybash/internal/telemetry"
 )
 
 // Executor launches submitted tasks on the Freehand runtime. It owns session
@@ -664,6 +665,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
 		Spent:          spent,
 		SessionBudget:  budget,
+		Telemetry:      e.telemetry(ctx, task, conversation, depth > 0 || conversation != session.ID),
 		RepeatNotice:   config.RepeatCallNotice(flag),
 		DefaultTimeout: 120 * time.Second,
 		Workspace:      workdir,
@@ -786,6 +788,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.About = about
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
+	cfg.ShellOutput = shellOutput(task)
 	applyPermissionSettings(&cfg, perms)
 	cfg.Judge = e.autoJudge(ctx, task, judgeAs, perms, conversation, below)
 	if task.Metadata[promptsKey] == "none" && !cfg.NoPrompts {
@@ -815,6 +818,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if depth == 0 && conversation == session.ID {
 		e.giveTitle(ctx, task, session, agent, provider)
+		e.noteBranch(ctx, task, session)
+		defer e.noteBranch(ctx, task, session) // the turn may have changed it
 		cfg.SkillUsed = e.monitorTurn(ctx, task, session, workdir, monitors, cfg.SkillUsed)
 	}
 	cfg.SkillUsed = s.ext.countSkills(cfg.SkillUsed)
@@ -826,6 +831,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if depth == 0 && session != nil {
 		s.keepEnded(&cfg, task, session, provider, agent.Provider, conversation)
 		cfg.LinkPR = func(link string) { e.linkPR(session.ID, link) }
+	}
+	if cfg.Telemetry != nil && depth == 0 && !takenUp && conversation == session.ID {
+		if how := startType(e.sessionStart(ctx, task, session)); how != "" {
+			cfg.Telemetry.Started(how)
+		}
+		cfg.Telemetry.Prompted(task.Input, false)
 	}
 	if cfg.Hooks != nil && depth == 0 && !takenUp {
 		cfg.SessionStart = e.sessionStart(ctx, task, session)
@@ -879,6 +890,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
 	e.endSnapshot(ctx, task, session, snap, began)
+	inserted, deleted := snap.Lines()
+	cfg.Telemetry.Changed(inserted, deleted, cfg.Agent.Model)
 	settle()
 	e.interruptHooks(ctx, task, session, err != nil && ctx.Err() != nil)
 	switch {
@@ -1465,8 +1478,8 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 	}
 	at := 0
 	if in.Part != "" {
-		if at = promptAt(tr.Entries(), in.Prompt, in.TaskID); at < 0 {
-			return nil, api.ErrNoSuchPrompt
+		if at, err = partAt(tr, in); err != nil {
+			return nil, err
 		}
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
@@ -1477,7 +1490,8 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		return nil, err
 	}
 	var said []string
-	res, err := runtime.CompactWith(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactOptions{
+	counted, began := s.outside(session.ID, last), time.Now()
+	res, err := runtime.CompactWith(model.WithSessionID(telemetry.For(ctx, "compact"), conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactOptions{
 		Trigger:           runtime.CompactManual,
 		Instructions:      in.Instructions,
 		Part:              in.Part,
@@ -1487,12 +1501,14 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},
 	})
 	if err != nil {
+		counted.Compacted(false, true, time.Since(began), 0, 0)
 		var failed *runtime.CompactError
 		if errors.As(err, &failed) {
 			failed.Usage.CostUSD = cost()
 		}
 		return nil, err
 	}
+	counted.Compacted(false, false, time.Since(began), res.TokensBefore, res.TokensAfter)
 	res.CostUSD, res.HookMessages = cost(), said
 	return res, nil
 }

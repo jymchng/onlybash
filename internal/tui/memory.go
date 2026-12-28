@@ -275,10 +275,12 @@ func (m *model) renderMemorySheet(width int) string {
 	}
 	row := func(i int, line string) string {
 		cursor := "  "
-		if (p.toggleFocused && i == 0) || (!p.toggleFocused && p.selected == i) {
+		on := (p.toggleFocused && i == 0) || (!p.toggleFocused && p.selected == i)
+		if on {
 			cursor = st.accent.Render("❯ ")
 		}
-		return "  " + cursor + strings.Join(pathRows(line, width-4), "\n      ") + "\n"
+		hit := st.hit(hitEnter, i, on)
+		return hit + "  " + cursor + strings.Join(pathRows(line, width-4), "\n"+hit+"      ") + "\n"
 	}
 	b.WriteString(row(0, "Auto-memory  "+state) + "\n")
 	file := func(i int) string {
