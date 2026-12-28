@@ -2404,10 +2404,16 @@ onlybash doctor                             # backend, Landlock ABI and whether 
 `filesystem.ask` closes paths to sandboxed commands until you allow them, as in Claude Code:
 
 ```jsonc
-"ask": [
-  "~/Notes",
-  {"path": "~/Reports", "access": "write", "reason": "The customer reads them", "yesLasts": "session"}
-]
+{
+  "sandbox": {
+    "filesystem": {
+      "ask": [
+        "~/Notes",
+        {"path": "~/Reports", "access": "write", "reason": "The customer reads them", "yesLasts": "session"}
+      ]
+    }
+  }
+}
 ```
 
 * A command that needs such a path fails. When its error names the path, a note above

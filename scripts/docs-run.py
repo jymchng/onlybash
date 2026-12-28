@@ -29,6 +29,8 @@ NOT_RUN = {
     "onlybash auth login codex": "signs in at OpenAI",
     "onlybash update": "downloads a release",
     "onlybash mcp login ": "signs in at a server",
+    "onlybash mcp add --transport http --client-id ": "asks for a secret",
+    "onlybash mcp add-json my-server '{\"type\":\"http\",\"url\":\"https://mcp.example.com/mcp\",\"oauth\"": "asks for a secret",
     "onlybash remote add lab ": "installs over ssh",
     "onlybash remote test ": "needs another machine",
     "onlybash remote login ": "needs another machine",
