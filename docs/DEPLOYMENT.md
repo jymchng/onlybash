@@ -21,14 +21,16 @@ starts a daemon for that person by itself.
 
 ```sh
 docker build -f deploy/Dockerfile -t onlybash:dev .
-docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD/data:/data" \
+docker run --rm -p 127.0.0.1:8080:8080 -v onlybash-data:/data \
   -e ONLYBASH_API_TOKEN="$TOKEN" -e ONLYBASH_API_KEY="$ANTHROPIC_API_KEY" onlybash:dev
 ```
 
-The image is distroless and runs as an unprivileged user. Because the agent
-executor shells out, use the `docker` executor only when the container itself has
-access to a Docker socket (Docker-out-of-Docker); otherwise use the `local`
-executor and constrain network access at the container level.
+The image is Alpine with `bash` and `git`, and runs as an unprivileged user (65532);
+a folder of the host in place of the volume must belong to that user. The agent's
+commands run inside the container. What your projects need beyond that, such as a
+compiler, goes into the `apk add` line of `deploy/Dockerfile`. The `docker` executor
+needs a Docker client and socket in the container; without them keep `local`, and
+constrain the network at the container level.
 
 ## Full stack with NATS and PostgreSQL
 

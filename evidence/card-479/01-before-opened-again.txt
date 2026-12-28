@@ -1,0 +1,32 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-479/w-k2/repo
+
+❯ hello E
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+❯ second F
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+❯ drip please G
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

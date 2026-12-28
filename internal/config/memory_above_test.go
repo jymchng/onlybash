@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/memory"
 )
 
 // The folders above a project give instructions and nothing else, and a
@@ -54,13 +56,41 @@ func TestProjectMemoryAbove(t *testing.T) {
 			t.Errorf("skills from %s", f)
 		}
 	}
+	rules := func(dir string) (n int) {
+		t.Helper()
+		index, err := InstructionIndex(t.Context(), dir, memory.NewIndexer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range index.Above {
+			if strings.HasPrefix(e.File.Root, home) {
+				n++
+			}
+		}
+		return n
+	}
+	for _, dir := range []string{work, repo} {
+		dir = filepath.Join(dir, ".claude", "rules")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "r.md"), []byte("---\npaths: \"*\"\n---\nr"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a, b := rules(repo), rules(tree); a != 1 || b != 1 {
+		t.Errorf("rules with paths above: %d, for a worktree %d", a, b)
+	}
 	if err := os.MkdirAll(filepath.Join(home, ".onlybash"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(SettingsPath(), []byte(`{"claudeMdExcludes":["**/work/CLAUDE.md"]}`), 0o600); err != nil {
+	if err := os.WriteFile(SettingsPath(), []byte(`{"claudeMdExcludes":["**/work/CLAUDE.md","**/work/.claude/rules/*.md"]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := has(repo); got != "work/repo " {
 		t.Errorf("with claudeMdExcludes: %q", got)
+	}
+	if n := rules(repo); n != 0 {
+		t.Errorf("%d rules with claudeMdExcludes", n)
 	}
 }

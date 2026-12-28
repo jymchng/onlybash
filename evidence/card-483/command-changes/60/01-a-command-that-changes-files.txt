@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+  1 user hook needs approval · /hooks
+
+❯ run: sed -i s/100/120/ price.go && echo new > added.txt &&
+  rm notes.txt
+
+● Bash(sed -i s/100/120/ price.go && echo new > added.txt …)
+  ⎿  (No output)
+     Created added.txt (+1 -0)
+        1 + new
+     Deleted notes.txt (+0 -1)
+        1 - old notes
+     Changed price.go (+1 -1)
+        2
+        3   // Price is in cents.
+        4   func Price() int {
+        5 -     return 100
+        5 +     return 120
+        6   }
+Thought for 0s, ran 1 shell command
+
+● Done.
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+

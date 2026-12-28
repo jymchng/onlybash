@@ -30,10 +30,29 @@ var propertyRE = lazyregexp.New(`^[A-Za-z0-9_.-]{1,64}$`)
 // and note, a sentence for the description on which of them belong together.
 // An error says, in one line, why there is none.
 func (t *Tool) StrictSchema() (schema map[string]any, note string, err error) {
-	s := t.InputSchema
-	if len(s) == 0 {
+	if len(t.InputSchema) == 0 {
 		return nil, "", nil
 	}
+	schema, note, err = oneObject(t.InputSchema)
+	if err != nil {
+		return nil, "", err
+	}
+	s := schema
+	if s == nil {
+		s = t.InputSchema
+	}
+	props, _ := s["properties"].(map[string]any)
+	for _, name := range sortedNames(props) {
+		if !propertyRE.MatchString(name) {
+			return nil, "", errs.Errorf("the property name %s has other characters than A-Z a-z 0-9 _ . - or is not 1 to 64 long", inQuotes(name))
+		}
+	}
+	return schema, note, nil
+}
+
+// oneObject is s as one object without combinators at its root, nil if it is
+// one, and the sentence on which properties belong together.
+func oneObject(s map[string]any) (schema map[string]any, note string, err error) {
 	if dialect, ok := s["$schema"].(string); !ok || strings.TrimSuffix(dialect, "#") == draft2020 {
 		if err := checkMeta(s, "", nil); err != nil {
 			return nil, "", errs.Errorf("its input schema is not valid: %w", err)
@@ -64,14 +83,8 @@ func (t *Tool) StrictSchema() (schema map[string]any, note string, err error) {
 		}
 		flat, changed = with(flat, "type", "object"), true
 	}
-	props, ok := flat["properties"].(map[string]any)
-	if !ok && flat["properties"] != nil {
+	if _, ok := flat["properties"].(map[string]any); !ok && flat["properties"] != nil {
 		return nil, "", errs.Errorf("the properties of its input schema are not an object")
-	}
-	for _, name := range sortedNames(props) {
-		if !propertyRE.MatchString(name) {
-			return nil, "", errs.Errorf("the property name %s has other characters than A-Z a-z 0-9 _ . - or is not 1 to 64 long", inQuotes(name))
-		}
 	}
 	if !changed {
 		return nil, "", nil
@@ -615,21 +628,30 @@ func toolProblem(t *Tool, why string) string {
 	return oneLine(t.Name) + ": " + why
 }
 
-// toolProblems are those of the tools that the Anthropic API would refuse,
-// for the person. One that is loaded on demand does not go to it.
+// toolProblems are those of the tools that an API would refuse, for the
+// person. One that is loaded on demand does not go to it.
 func toolProblems(e *Entry, tools []Tool) (out []string) {
 	for i := range tools {
 		loading := e.loading(&tools[i])
 		if loading == LoadOnDemand {
 			continue
 		}
-		if _, _, err := tools[i].StrictSchema(); err != nil {
-			where := "not offered to models of the Anthropic API, unless it is loaded on demand"
-			if loading == LoadEager {
-				where = "not offered to models of the Anthropic API"
-			}
-			out = append(out, toolProblem(&tools[i], where+": "+err.Error()))
+		_, _, err := tools[i].StrictSchema()
+		_, _, openAI := tools[i].OpenAISchema()
+		of := "the Anthropic API"
+		switch {
+		case err == nil && openAI == nil:
+			continue
+		case err == nil:
+			of, err = "the OpenAI API", openAI
+		case openAI != nil:
+			of = "the Anthropic API and the OpenAI API"
 		}
+		where := "not offered to models of " + of
+		if loading != LoadEager {
+			where += ", unless it is loaded on demand"
+		}
+		out = append(out, toolProblem(&tools[i], where+": "+err.Error()))
 	}
 	return out
 }

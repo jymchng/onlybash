@@ -63,6 +63,13 @@ type hookedCall struct {
 	redone   bool // a PermissionRequest hook has changed it
 }
 
+// aboutApprovals reports whether the call would change what only the person
+// can: a hook may refuse it, and its yes does not count.
+func (hc *hookedCall) aboutApprovals() bool {
+	var args struct{ Command, Path string }
+	return json.Unmarshal(hc.input, &args) == nil && (touchesApprovals(args.Command) || touchesApprovals(args.Path))
+}
+
 type hookedCallKey struct{}
 
 func (e *EngineImpl) hookRequest(cfg *Config, event string) hooks.Request {
@@ -240,7 +247,7 @@ func hookedRule(ctx context.Context, d ruleDecision) ruleDecision {
 	switch {
 	case hc.decision == hooks.Ask && d != ruleDeny:
 		return ruleAsk
-	case hc.decision == hooks.Allow && d == ruleNone:
+	case hc.decision == hooks.Allow && d == ruleNone && !hc.aboutApprovals():
 		return ruleAllow
 	}
 	return d
@@ -255,6 +262,7 @@ func (e *EngineImpl) permissionHook(ctx context.Context, cfg *Config, ruled bool
 	if cfg.Hooks == nil || !ok || hc.redone || !cfg.Hooks.Matches(hooks.PermissionRequest, hc.tool, hc.input) {
 		return nil, false
 	}
+	ruled = ruled || hc.aboutApprovals()
 	req := e.toolHook(cfg, hooks.PermissionRequest, hc.tool, hc.id, hc.input)
 	if s := suggestions(rule); s != nil {
 		req.More = withMore(req.More, "permission_suggestions", s)
@@ -294,7 +302,7 @@ func (e *EngineImpl) postToolUse(ctx context.Context, cfg *Config, st *runState,
 		return nil, nil
 	}
 	req := e.toolHook(cfg, event, call.Name, call.ID, input)
-	req.Response, req.DurationMS = out.Data, ms
+	req.Response, req.DurationMS = withEditDiff(out.Data, out.changes), ms
 	req.Error = failure
 	if failure != "" {
 		// Of a call that was stopped no hook hears (ctx.Err above).

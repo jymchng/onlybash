@@ -1,0 +1,40 @@
+
+● Bash(seq 60000)
+  ⎿  1
+     2
+     3
+     4
+     5
+     6
+     7
+     8
+     9
+     10
+     11
+     12
+     13
+     … +12006 lines
+Thought for 0s, ran 1 shell command
+
+● Done.
+
+✻ Brewed for 0s · 240 tokens
+
+❯ /export talk.txt
+  ⎿  Conversation exported to /tmp/demo/proj/talk.txt (1.0 KB).
+
+! sleep 5; echo made by hand
+  ⎿  made by hand
+
+❯ run: sleep 60
+
+● Bash(sleep 60)
+     (ctrl+b to run in background)
+
+✢ Mulling…
+  ⎿  Tip: Press shift+tab to cycle autonomy modes
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents
+

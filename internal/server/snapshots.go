@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
@@ -77,6 +78,23 @@ func (e *Executor) beginSnapshot(ctx context.Context, task *core.Task, session *
 	t := e.srv.snapshots.Begin(ctx, session.ID, task.ID, dir, top)
 	e.reportSnapshot(ctx, task, session, t)
 	return t
+}
+
+// snapshotBeside is beginSnapshot while the model already reads the prompt: in
+// a large project it takes seconds. What it returns waits for the snapshot, as
+// every tool call does. Where a hook or the command of a skill can change files
+// before the first one, the run waits at the start.
+func (e *Executor) snapshotBeside(ctx context.Context, task *core.Task, session *core.Session, depth int, cfg *runtime.Config) func() *snapshot.Turn {
+	if depth > 0 || cfg.Hooks != nil || strings.HasPrefix(strings.TrimSpace(task.Input), "/") {
+		t := e.beginSnapshot(ctx, task, session, depth)
+		return func() *snapshot.Turn { return t }
+	}
+	as, in := *task, *session // the run changes them
+	taken := make(chan *snapshot.Turn, 1)
+	go func() { taken <- e.beginSnapshot(ctx, &as, &in, depth) }()
+	wait := sync.OnceValue(func() *snapshot.Turn { return <-taken })
+	cfg.FilesSaved = func() { wait() }
+	return wait
 }
 
 // endSnapshot records the files as the turn left them.

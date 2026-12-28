@@ -95,3 +95,31 @@ func TestManagedInstructionsAndExcludes(t *testing.T) {
 		t.Errorf("both: %q", got)
 	}
 }
+
+// bashEditDiffEnabled: a project can only turn it off, and the variable goes
+// before all files.
+func TestBashEditDiff(t *testing.T) {
+	r := newRepo(t)
+	t.Setenv("ONLYBASH_BASH_EDIT_DIFF", "")
+	say := func(on *bool) string {
+		if on == nil {
+			return "unset"
+		}
+		return map[bool]string{true: "on", false: "off"}[*on]
+	}
+	yes := true
+	for _, c := range []struct{ user, shared, want, withFlag string }{
+		{`{}`, `{}`, "unset", "on"}, {`{"bashEditDiffEnabled":true}`, `{}`, "on", "on"}, {`{}`, `{"bashEditDiffEnabled":true}`, "unset", "on"},
+		{`{"bashEditDiffEnabled":true}`, `{"bashEditDiffEnabled":false}`, "off", "on"},
+	} {
+		r.user(c.user)
+		r.shared(c.shared)
+		if got, flag := say(BashEditDiff(r.project)), say(BashEditDiff(r.project, &Settings{BashEditDiffEnabled: &yes})); got != c.want || flag != c.withFlag {
+			t.Errorf("%+v: %s, with --settings %s", c, got, flag)
+		}
+	}
+	t.Setenv("ONLYBASH_BASH_EDIT_DIFF", "1")
+	if got := say(BashEditDiff(r.project)); got != "on" {
+		t.Errorf("with the variable %s", got)
+	}
+}

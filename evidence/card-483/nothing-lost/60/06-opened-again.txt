@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+❯ run: seq 60000
+
+● Bash(seq 60000)
+  ⎿  1
+     2
+     3
+     4
+     … +12015 lines
+
+● Done.
+
+❯ run: sleep 60
+
+● Bash(sleep 60)
+  ⎿  Error: command interrupted
+! sleep 5; echo made by hand
+  ⎿  made by hand
+
+■ Interrupted, what should the Agent do?
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+

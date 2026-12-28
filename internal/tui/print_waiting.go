@@ -1,13 +1,27 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
+
+// waitCeiling is how long a print-mode run waits for subagents and workflows
+// after its latest answer.
+const waitCeiling = "ONLYBASH_PRINT_BG_WAIT_CEILING_MS"
+
+func printWait() time.Duration {
+	if d, ok := envvar.Millis(waitCeiling); ok && d >= 0 {
+		return d
+	}
+	return 10 * time.Minute
+}
 
 // waitingNote says on stderr what a print-mode run that has answered still
 // waits for, with Claude Code's words. Only a person at a terminal needs it.
@@ -31,6 +45,17 @@ func (w *waitingNote) see(o *Options, ev *core.Event) {
 		if i := slices.Index(w.ids, str("child_task_id")); i >= 0 {
 			w.ids, w.names = slices.Delete(w.ids, i, i+1), slices.Delete(w.names, i, i+1)
 		}
+	case "run.waited":
+		names, ms := anyStrings(ev.Data["stopped"]), int64(0)
+		if f, ok := ev.Data["after_ms"].(float64); ok {
+			ms = int64(f)
+		}
+		for i := range names {
+			names[i] = cmp.Or(liveName(names[i]), "a subagent")
+		}
+		out := errOut(o)
+		fmt.Fprintln(out, termtext.Fold(out, fmt.Sprintf("Background tasks still running after %s, stopped: %s. %s changes how long onlybash -p waits (in ms, 0: no limit).",
+			time.Duration(ms)*time.Millisecond, strings.Join(names, ", "), waitCeiling)))
 	case "run.waiting":
 		out := errOut(o)
 		if !isTTY(out) || o.OutputFormat != "text" && o.OutputFormat != "" && isTTY(o.Out) {

@@ -8,6 +8,36 @@ import (
 	"github.com/jymchng/onlybash/internal/mcp"
 )
 
+// A server that is slow does not hold up the panel, which asks again until it
+// is there or has failed (card #471).
+func TestMCPPanelFollowsASlowServer(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	m.openMCPSheet()
+	list := func(state string) mcpLoadedMsg {
+		return mcpLoadedMsg{startup: true, list: &client.MCPList{Servers: []mcp.Status{{Name: "slow", Scope: mcp.ScopeUser, State: state, Transport: "stdio", Target: "slow-mcp", Error: "exit 1"}}}}
+	}
+	msg := list(mcp.StateStarting)
+	msg.show, msg.startup = true, false
+	next, again := m.Update(msg)
+	m = next.(model)
+	if v := m.View(); !strings.Contains(v, "◌ slow") || !strings.Contains(v, "starting…") || again == nil {
+		t.Fatalf("asks again: %v\n%s", again != nil, v)
+	}
+	before := len(m.history)
+	next, again = m.Update(list(mcp.StateStarting))
+	m = next.(model)
+	if again == nil || len(m.history) != before {
+		t.Errorf("asks again: %v; said %q", again != nil, m.history[before:])
+	}
+	next, again = m.Update(list(mcp.StateFailed))
+	m = next.(model)
+	if v := m.View(); again != nil || !strings.Contains(v, "✘ slow") || len(m.history) != before+1 {
+		t.Errorf("asks again: %v; said %q\n%s", again != nil, m.history[before:], v)
+	}
+}
+
 func TestMCPPanel(t *testing.T) {
 	t.Parallel()
 	m := newModel(plainOpts())

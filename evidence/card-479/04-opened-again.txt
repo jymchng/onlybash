@@ -1,0 +1,32 @@
+  Line 4 of forty.
+
+  Line 5 of forty.
+
+  Line 6 of forty.
+
+  Line 7 of forty.
+
+  Line 8 of forty.
+
+  Line 9 of forty.
+
+  Line 10 of forty.
+
+■ Interrupted, what should the Agent do?
+
+❯ run: echo once >> /data/workspace/wt/tmp-479/w-e1/repo/count; sleep 5; echo done >>
+  /data/workspace/wt/tmp-479/w-e1/repo/count
+
+● I run it.
+
+● The daemon ended before the result of 1 call was kept
+  ⎿  may not have finished: echo once >> /data/workspace/wt/tmp-479/w-e1/repo/count; sleep 5; echo
+     done >> /data/workspace/wt/tmp-479/w-e1/repo/count
+
+■ Interrupted, what should the Agent do?
+             This conversation is open in another terminal too; the two can't see each other's work
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

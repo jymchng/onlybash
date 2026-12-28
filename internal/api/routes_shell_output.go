@@ -1,8 +1,10 @@
 package api
 
 import (
+	"cmp"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -19,7 +21,8 @@ type ShellOutputPost struct {
 
 // keepShellOutput puts into a conversation what a person ran beside it and
 // leaves behind there. Nothing answers it: the model reads it with the next
-// prompt, or now when a turn runs.
+// prompt, or now when a turn runs. ?id= is that of an earlier post to a turn:
+// what that turn has read, or left in the conversation, is not there twice.
 func (s *Server) keepShellOutput(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "session_id")
 	if _, err := s.deps.Store.GetSession(r.Context(), id); err != nil {
@@ -35,6 +38,7 @@ func (s *Server) keepShellOutput(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errBadRequest("text is required"))
 		return
 	}
+	posted := r.URL.Query().Get("id")
 	s.shellOutput.Lock() // two at once would each write the file without the other
 	defer s.shellOutput.Unlock()
 	tasks, err := s.deps.Store.ListTasks(r.Context(), store.TaskFilter{SessionID: id})
@@ -47,7 +51,7 @@ func (s *Server) keepShellOutput(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		// The turn owns the transcript, and reads its inbox.
-		if s.shells == nil || !s.shells.PostUserMessage(id, runtime.UserMessage{ID: core.NewID("msg_"), Text: in.Text, NotTyped: true, Shell: true, Keep: true}) {
+		if s.shells == nil || !s.shells.KeepShellOutput(id, runtime.UserMessage{ID: cmp.Or(posted, core.NewID("msg_")), Text: in.Text}) {
 			respondError(w, r, errConflict("a turn is starting or ending in this session; try again"))
 			return
 		}
@@ -60,6 +64,12 @@ func (s *Server) keepShellOutput(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tr, err := s.deps.Unsaved.Open(filepath.Join(dir, "transcript.json"))
+	if err == nil && posted != "" && slices.ContainsFunc(tr.Entries(), func(e runtime.TranscriptEntry) bool {
+		return e.Role == model.RoleUser && strings.HasPrefix(e.Content, in.Text)
+	}) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "kept"})
+		return
+	}
 	if err == nil {
 		tr.Append(runtime.TranscriptEntry{Role: model.RoleUser, Content: in.Text, Timestamp: core.Now()})
 		err = tr.Save()

@@ -1,0 +1,30 @@
+❯ /clear
+  ⎿  New conversation, with an empty context. The earlier one is kept; to go back to it:
+     /resume ses_my7eeomo18d711dd6bfbdd64
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  0% used
+  /compact frees it · /autocompact sets when it happens by itself
+
+  Session
+  Estimated cost:         unknown (no price for this model: set modelPricing)
+  Total duration (API):   0s
+  Total duration (wall):  3s
+  Turns:                  0
+  Usage:                  0 tokens
+  Prompt cache:           no requests yet
+
+  All conversations, the last 7 days
+    Total                              unknown  600.1k tokens
+
+  By day
+    2026-12-28                         unknown  600.1k tokens
+
+  By project
+    DIR/proj  unknown  600.1k tokens
+  ↓ 8 more
+
+  d today · w 7 days · m 30 days · a all · r reload · ←/→ to switch · esc to close
+

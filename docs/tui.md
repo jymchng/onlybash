@@ -1268,7 +1268,7 @@ status line scripts read:
 | `cost` | `total_cost_usd`, `total_duration_ms` (since you opened or cleared the conversation here), `total_api_duration_ms`, `total_lines_added` and `total_lines_removed` (from the file snapshots, absent without them) |
 | `context_window` | `total_input_tokens`, `total_output_tokens`, `context_window_size` (absent when the provider does not say), `used_percentage` of the auto-compact threshold, `remaining_percentage`, `current_usage`; OnlyBash's own `used_tokens` and `autocompact_tokens` |
 | `exceeds_200k_tokens`, `permission_mode`, `vim.mode` | |
-| `prompt_cache` | `warm`, `ttl`, `expires_at`, `caching_observed`, `requests`, `hit_ratio`, `cache_write_tokens`; OnlyBash does not count misses |
+| `prompt_cache` | `warm`, `ttl`, `expires_at`, `caching_observed`, `requests`, `hit_ratio`, `cache_write_tokens`, `misses`, `expected_rebuilds`, `last_miss_at`, `miss_recache_tokens` (tokens the misses had read again); no cause of a miss |
 | `pr` | `number`, `url`, `review_state` of the branch's open pull request, as in the [footer](#pull-requests) |
 | `worktree` | `name`, `path`, `branch`, `original_cwd`, `original_branch`, with `--worktree`, and when the agent went into one |
 
@@ -1502,9 +1502,9 @@ others are described [at the top](#starting-a-conversation).
 | `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, effort and where it comes from, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, how often the server sends a failed model request again, the fallback models, the budget of conversations, goal, and instruction files that are large, cut or left out. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
 | `/config` | The Settings sheet on Config: a row for each setting that people change, saved in `~/.onlybash/settings.json`. Type to search; Enter changes a row, opens the command that chooses (`/model`, `/output-style`), or puts `/config key=` into the prompt; `←/→` steps through a row with `‹ ›`. A row says when another file or a variable counts more. What your organization set cannot be changed. |
 | `/config key=value …` | Save one or more settings in `~/.onlybash/settings.json`, as `onlybash config set` does: `/config theme=dark compactKeepTokens=5`, `/config permissions.defaultMode=plan`; `key=` removes one. The answer says from when it counts, and names a file that counts more. An unknown key or value is not saved, nor is a secret (`apiKey`, a token): use `onlybash auth`. `/config --help` lists the keys. Also `/settings`. |
-| `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens, then what all conversations spent per day, project and model, and the ten that cost most (`d` today, `w` 7 days, `m` 30 days, `a` all by month, `p` this project alone or all, `r` reload; [details](configuration.md#what-was-spent)). Stats lists the session's tool calls by tool. |
+| `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens, then what all conversations spent per day, project and model of each provider (`big-model · openrouter`), and the ten that cost most (`d` today, `w` 7 days, `m` 30 days, `a` all by month, `p` this project alone or all, `r` reload; [details](configuration.md#what-was-spent)). Stats lists the session's tool calls by tool. |
 | `/hooks` | The **Hooks** panel: settings files with hooks and their state (`✔` approved, `⚠` needs approval, `✘` cannot be checked, `◯` denied or off). Enter shows one file in full: event, matcher, whole command, pinned scripts, what changed since the last decision, with Approve, Deny and Back (selected first). Approve works once every line was on screen, and approves what is shown. Against another machine the panel only reads. |
-| `/mcp` | The **MCP servers** panel: servers grouped as Local / Project (`.mcp.json`) / User, `✔ name  N tools`, `⚠ needs approval`, `✘ failed`; Enter opens a server's page (Status, Scope, Config, Command or URL, Capabilities, Error) with View tools, Approve / Deny / Disable in this project, Reconnect, Back. `/mcp approve\|deny NAME` still works. |
+| `/mcp` | The **MCP servers** panel: servers grouped as Local / Project (`.mcp.json`) / User, `✔ name  N tools`, `◌ starting…` (a slow one; the row follows it), `⚠ needs approval`, `✘ failed`; Enter opens a server's page (Status, Scope, Config, Command or URL, Capabilities, Error) with View tools, Approve / Deny / Disable in this project, Reconnect, Back. `/mcp approve\|deny NAME` still works. |
 | `/code-review`, `/review`, `/security-review` | Review a change and report the findings; see [skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review). A line `✻ Reviewing <what> · N files` says what is looked at; `⚠ The diff is too large…` names the files left out of the prompt. As with every command, the first Enter in the menu fills the name in and the second runs it. |
 | `/clear [name]` (also `/reset`, `/new`) | Start a new conversation with an empty context; the one before stays in `/resume`. See [Starting a new conversation](#starting-a-new-conversation). |
 | `/search [text]` | Search the conversation, as `ctrl+f`: the query can be given at once, and the prompt stays open for editing. |
@@ -1609,6 +1609,32 @@ keeps the keys.
   A program that keeps a file's old date, such as `cp -p`, can put it there until the turn ends.
   `ctrl+x b` goes on to all uncommitted changes, then to those of the branch.
 
+### What a command changed
+
+Under a command that changed files stand their names and the changed lines, 20 of them; the
+[transcript view](#transcript-view) (`Ctrl+O`) has up to 200. It is for you, and not sent to the model:
+
+```
+● Bash(sed -i s/8080/9090/ server.go)
+  ⎿  (No output)
+     Changed server.go (+1 -1)
+       12   func main() {
+       13 - 	port := 8080
+       13 + 	port := 9090
+```
+
+* In auto mode and bypass mode it is on. `"bashEditDiffEnabled": true` in your own settings turns it
+  on in every mode, `false` turns it off, and `ONLYBASH_BASH_EDIT_DIFF=1` or `0` goes before both. A
+  file of the project can only turn it off.
+* It compares a snapshot from before the command with one from after it, in the folder of the
+  conversation, in Git or not. What you or another program change meanwhile is in it too. Files that
+  Git ignores are not.
+* Not looked at are commands that only read, those in the background, and Git commands that put other
+  files in place, such as `git checkout`, `git stash` and `git pull`.
+* A command waits for the two snapshots. When one takes longer than two seconds there are none in that
+  project for ten minutes. Without [file snapshots](configuration.md#file-snapshots) there are none.
+* `PostToolUse` hooks get it as [`tool_response.bashEditDiff`](configuration.md#hooks).
+
 ### A file beside the conversation
 
 In a window of at least 110 columns a path in an answer or in a call is underlined when it names a file of the
@@ -1673,7 +1699,10 @@ replaces one. From a shell, `onlybash session export ID|NAME [FILE]` does the
 same for any stored session, with `--force` to replace a file.
 
 A tool input or result over 40 lines or 4,000 bytes is cut with a note of how
-much is missing; `--all` keeps everything. Colours and control sequences are
+much is missing and of which fields (`stdout`, `content` …); `--all` keeps
+everything that is stored. Of very long output the conversation itself has only
+the start and the end: a line under the result says how much is not there, and
+names the file with all of it if there is one. `Ctrl+O` shows the same line. Colours and control sequences are
 removed. New files, and files that were replaced, can be read only by you.
 Check a file before you pass it on: it holds whatever the commands printed.
 
@@ -1728,7 +1757,8 @@ Measured in tmux with Claude Code 2.1.346:
   conversation cannot be saved: the disk is full. It goes on in memory. …`.
   `onlybash run` and `-p` print it on stderr.
 * A turn that waits more than 2 s for a file snapshot (`snapshot.waiting`)
-  shows `✻ Saving the project's files for /rewind…`; one that could not be
+  shows `✻ Saving the project's files for /rewind…`. The model reads the prompt
+  meanwhile; what it then runs waits for the snapshot. One that could not be
   taken (`snapshot.failed`) shows `⚠ /rewind cannot put this turn's files
   back: REASON` once per project and reason.
 * A running foreground Bash row shows the command's newest output (up to 5
@@ -1738,8 +1768,14 @@ Measured in tmux with Claude Code 2.1.346:
   `onlybash run --verbose` and `-p --verbose` (text output) append the new
   lines to stderr as `  ⎿ line`: at most 8 per update, `…` where lines were
   left out. A progress bar is printed again every 5 s and at its end.
-* `/usage` shows `Prompt cache`: the share of this session's prompt tokens
-  read from the provider's cache, with tokens read and written.
+* `/usage` shows `Prompt cache`, for the main conversation since the start or
+  `/clear`: the requests, the share of the prompt tokens read from the
+  provider's cache with tokens read and written, the misses, expected rebuilds
+  after a compaction, and whether the cache is still warm (how long the
+  provider keeps it, and how long ago the last answer was). A miss is a request
+  that read at least 2,000 tokens and over 5% less than the one before left in
+  the cache: after a pause, or another model, effort level or tool list. The
+  number after it is what had to be read again at the full price.
 * The footer gains `· esc to interrupt` while a turn runs.
 
 ## Non-goals

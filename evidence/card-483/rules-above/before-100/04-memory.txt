@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo/proj
+
+❯ run: cat src/a.go
+
+● Bash(cat src/a.go)
+  ⎿  package shop
+Thought for 0s, ran 1 shell command
+
+● Done.
+
+✻ Brewed for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+  ❯ User · ONLYBASH.md
+    /tmp/demo/home/.onlybash/ONLYBASH.md
+    Project · CLAUDE.md
+    /tmp/demo/proj/CLAUDE.md
+    Project · ONLYBASH.md
+    /tmp/demo/proj/ONLYBASH.md
+    Auto memory · MEMORY.md
+    /tmp/demo/home/.onlybash/projects/
+    4d3ea368269aa80beb9e38f399aaf90011e1b24da837ae5429549cb4f56e0126/memory/MEMORY.md
+  For some files (load when one is used)
+    Open learned notes folder
+
+  ↑/↓ choose file · enter open · tab auto-memory · esc close
+
