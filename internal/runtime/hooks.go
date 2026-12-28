@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -763,12 +762,11 @@ var deletesSession = lazyregexp.New(`\brm\b.*\s--?on-host\b|\bx?delete\b.*/v1/se
 var purges = lazyregexp.New(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+purge\b|/v1/purge\b`)
 
 // touchesApprovals reports whether a command or an edited path concerns the
-// hook and MCP approvals, the trusted folders, a purge
+// hook and MCP approvals, the trusted folders, the browser UI, a purge
 // or a deleted conversation, which are the person's to change. A heuristic: the limit
 // on what a command can reach is the sandbox (PRD-060).
 func touchesApprovals(detail string) bool {
 	detail = strings.ToLower(detail) // some systems' file names ignore case
-	return strings.Contains(detail, hooks.StoreFile) || strings.Contains(detail, config.MCPApprovalsFile) ||
-		strings.Contains(detail, config.FolderTrustFile) || approvesHooks.MatchString(detail) || trustsFolder.MatchString(detail) || purges.MatchString(detail) ||
+	return namesApprovals(detail) || approvesHooks.MatchString(detail) || trustsFolder.MatchString(detail) || purges.MatchString(detail) ||
 		deletesSession.MatchString(detail)
 }

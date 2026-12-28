@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 )
@@ -65,7 +66,7 @@ type devicesFile struct {
 
 // OpenDevices is the list kept below home, OnlyBash's folder.
 func OpenDevices(home string) *Devices {
-	return &Devices{path: filepath.Join(home, "web", "devices.json"), now: time.Now}
+	return &Devices{path: filepath.Join(home, config.WebFolder, config.WebDevicesFile), now: time.Now}
 }
 
 func (d *Devices) over(v *Device, now time.Time) bool {

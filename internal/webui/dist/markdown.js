@@ -197,8 +197,9 @@ function inline(out, text, depth) {
         else inline(a, m[1], 6);
         out.append(a);
         // The words can say anything: the host is what counts.
-        const host = webAddress(m[2]).host;
-        if (!m[1].includes(host)) out.append(el('span', { class: 'host' }, ' (' + printable(host) + ')'));
+        // They need no note when they are an address of that host themselves.
+        const host = webAddress(m[2]).host, said = /\s/.test(m[1]) ? null : webAddress(m[1]) || webAddress('https://' + m[1]);
+        if (!said || said.host !== host) out.append(el('span', { class: 'host' }, ' (' + printable(host) + ')'));
         i = from + m[0].length;
         continue;
       }

@@ -14,7 +14,9 @@ program: no answer, page, cookie or address has it. A command, hook or MCP serve
 an address or change the devices. It prints an address to open; with that address a browser signs in, once.
 
 `onlybash web link` prints an address of the server that was started last and still runs. The list of devices is
-`~/.onlybash/web/devices.json`. It has hashes: who reads it cannot sign in with it.
+`~/.onlybash/web/web-devices.json`. It has hashes: who reads it cannot sign in with it. Who writes it can let a browser in:
+OnlyBash asks you before a command or an edit that names it or its folder, whatever your rules, hooks, skills and
+permission mode say, except in bypass mode. A program that puts the name together itself is held by the sandbox alone.
 
 ## Who can reach it
 

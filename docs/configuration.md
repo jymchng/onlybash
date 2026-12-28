@@ -2837,7 +2837,7 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
   original, and what the call did stays done. With two such hooks the last one in
   the settings counts.
   For a tool of an MCP server the older name `updatedMCPToolOutput` works, too.
-- A hook's yes does not count for a call that changes what you approved (hooks, MCP servers, trusted folders): it is decided as if the hook had said nothing.
+- A hook's yes does not count for a call that changes what you approved (hooks, MCP servers, trusted folders, browsers signed in to the browser UI): it is decided as if the hook had said nothing. For the files with those approvals in `~/.onlybash` an allow rule does not count either; only bypass mode does not ask.
 - A `PermissionRequest` hook that allows (`"decision": {"behavior": "allow"}`) can send with it, beside `behavior`:
   - `updatedInput`, the arguments with which the call runs instead. The new call passes your deny and ask rules, plan mode
     and the checks of critical commands again; the hook is not asked a second time. You see the old and the new call.

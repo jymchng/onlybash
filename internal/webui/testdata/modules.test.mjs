@@ -45,6 +45,11 @@ test('links lead to the web and say where', () => {
   const [a] = all(markdown('[https://good.example](https://evil.example/x)'), 'a');
   assert.deepEqual(a.attributes, { href: 'https://evil.example/x', target: '_blank', rel: 'noopener noreferrer' });
   assert.match(markdown('[https://good.example](https://evil.example/x)').textContent, /\(evil\.example\)$/);
+  // The words around the real host do not hide it.
+  for (const label of ['https://bank.example/?from=evil.example', 'bank.example/evil.example', 'evil.example.bank.example', 'https://evil.example@bank.example', 'evil.example is bank.example', 'https://bank.example#evil.example', 'bank.example\\evil.example', 'https://evil.example:444/x'])
+    assert.match(markdown('[' + label + '](https://evil.example/x)').textContent, / \(evil\.example\)$/, label);
+  for (const label of ['https://evil.example/x', 'evil.example', 'http://evil.example/other', 'EVIL.example/x'])
+    assert.equal(markdown('[' + label + '](https://evil.example/x)').textContent, label);
   assert.equal(all(markdown('See https://a.example/b_(c).'), 'a')[0].attributes.href, 'https://a.example/b_(c)');
   // A picture is a link too: loading it would tell somebody that it was seen.
   assert.equal(all(markdown('![p](https://a.example/p.png)'), 'img').length, 0);
