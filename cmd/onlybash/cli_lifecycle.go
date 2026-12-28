@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/envvar"
