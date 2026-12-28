@@ -321,7 +321,7 @@ func (m *model) configTab(width int) []string {
 	}
 	from, to := window(v.sel, len(shown), m.configRoom())
 	if from > 0 {
-		out = append(out, st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
+		out = append(out, st.hit(hitMove, 0, false)+st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
 	}
 	for i := from; i < to; i++ {
 		r := shown[i]
@@ -341,14 +341,16 @@ func (m *model) configTab(width int) []string {
 		if i == v.sel {
 			mark, label = st.cyan.Render("❯")+" ", st.cyan.Render(label)
 		}
+		hit := st.hit(hitEnter, i, i == v.sel)
+		mark = hit + mark
 		if width+4 < configNarrow {
-			out = append(out, mark+label, ansi.Truncate("    "+now, width, "…"))
+			out = append(out, mark+label, hit+ansi.Truncate("    "+now, width, "…"))
 		} else {
 			out = append(out, ansi.Truncate(mark+label+pad+"  "+now, width, "…"))
 		}
 	}
 	if to < len(shown) {
-		out = append(out, st.dim.Render(fmt.Sprintf("  ↓ %d more", len(shown)-to)))
+		out = append(out, st.hit(hitMove, len(shown)-1, false)+st.dim.Render(fmt.Sprintf("  ↓ %d more", len(shown)-to)))
 	}
 	if v.note != "" {
 		out = append(out, "", st.dim.Render(v.note))

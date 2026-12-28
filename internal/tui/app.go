@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -2680,7 +2681,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			if ev.Data["unsandboxed"] == true {
 				summary = outsideNote(true, "") + " · " + summary
 			}
-			block = RenderToolBlock(&m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed)
+			block = cutBlock(&m.opts, callID, RenderToolBlock(&m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed), int(more))
 		}
 		m.endToolRow(callID, block, failed)
 		if comment := str(ev.Data["comment"]); comment != "" {
@@ -3043,6 +3044,9 @@ func (m *model) layout() (string, []footerSpan) {
 		if m.stray {
 			bottom.WriteString("  " + m.styles.yellow.Render("Enter once more to choose · what you typed is no answer") + "\n")
 		}
+		if m.clickWaits(nil) {
+			bottom.WriteString("  " + m.styles.yellow.Render("Click it once more, or press Enter, to choose") + "\n")
+		}
 		if note := m.questionBehind(); note != "" {
 			bottom.WriteString(note + "\n")
 		}
@@ -3129,6 +3133,7 @@ func (m *model) layout() (string, []footerSpan) {
 				}
 				inputRows = appendHint(inputRows)
 			}
+			inputRows = m.promptHits(inputRows, len(m.pasteHead), input.Value())
 			if several || len(inputRows) > 1 {
 				// Cap the rows to what the terminal height leaves after the
 				// fixed chrome: two rules, the footer (and the status line),
@@ -3299,6 +3304,9 @@ func (m *model) notesLine(width int) string {
 func rowsOf(text string, width int) int { return strings.Count(layoutText(text, width), "\n") }
 
 func (m *model) layoutBottom(bottomText string, spans []footerSpan) (string, []footerSpan) {
+	if m.styles != nil && m.styles.clean != nil {
+		m.styles = m.styles.clean // the marks are for the rows below
+	}
 	bottomText, spans = m.wrapBottom(bottomText, spans)
 	bottomLines := strings.Count(bottomText, "\n")
 	avail := m.height - bottomLines - 1
@@ -3410,7 +3418,7 @@ func Run(ctx context.Context, opts Options) error {
 		_, _ = io.WriteString(opts.Out, keepTitle)
 	}
 	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
-	if m.notify.channel != "" || movingTheme() || opts.Recap || questionLimit(&opts) > 0 {
+	if !envvar.Truthy(envvar.DisableMouseClicks) || m.notify.channel != "" || movingTheme() || opts.Recap || questionLimit(&opts) > 0 {
 		programOpts = append(programOpts, tea.WithReportFocus())
 	}
 	run, signalled, hungUp, stop := watchSignals(ctx)

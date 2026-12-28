@@ -167,6 +167,7 @@ func slashMenu(filter string, selected int, width int, st *styles, current strin
 		}
 		desc := truncate(c.Description, width-nameWidth-8)
 		line := fmt.Sprintf("%s%s  %s", cursor, name, desc)
+		b.WriteString(st.hit(hitEnter, idx, idx == selected))
 		if idx == selected {
 			b.WriteString(line)
 		} else {

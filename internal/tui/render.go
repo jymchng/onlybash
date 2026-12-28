@@ -209,6 +209,7 @@ func (s style) Render(text ...string) string { return s.lipgloss().Render(text..
 
 // styles holds the colour palette from docs/tui.md.
 type styles struct {
+	clean  *styles // set in a copy that marks the rows a click can choose (clicks.go)
 	plain  bool
 	goal   style
 	accent style
@@ -777,7 +778,7 @@ func renderInputFrame(o *Options, lines []string, width int, fs footerState, tit
 	b.WriteString(rs.Render(titledRule(o, width, title)) + "\n")
 	for i, line := range lines {
 		if o.Plain {
-			line = stripANSI(line)
+			line = hitRE.FindString(line) + stripANSI(line)
 		}
 		if i > 0 {
 			// Continuation rows align under the prompt glyph in both modes.

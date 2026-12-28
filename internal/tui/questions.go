@@ -503,6 +503,12 @@ func (m *model) renderQuestionSheet(width int) string {
 		}
 		return "    "
 	}
+	hit := func(kind, i int, on bool) string {
+		if waits {
+			return ""
+		}
+		return st.hit(kind, i, on)
+	}
 	if s.tab == len(s.questions) { // review
 		w := 0
 		for _, q := range s.questions {
@@ -518,7 +524,7 @@ func (m *model) renderQuestionSheet(width int) string {
 		}
 		b.WriteString("\n")
 		for i, l := range []string{"Submit answers", "Cancel"} {
-			b.WriteString(cursor(s.reviewSel == i) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + selected(s.reviewSel == i, l) + "\n")
+			b.WriteString(hit(hitEnter, i, s.reviewSel == i) + cursor(s.reviewSel == i) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + selected(s.reviewSel == i, l) + "\n")
 		}
 		b.WriteString("\n" + m.questionHint("↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"))
 		return b.String()
@@ -597,7 +603,7 @@ func (m *model) renderQuestionSheet(width int) string {
 		}
 		head := cursor(on) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + box(i)
 		for _, line := range wrapExact(label, max(10, width-lipgloss.Width(head))) {
-			b.WriteString(head + selected(on, line) + "\n")
+			b.WriteString(hit(hitEnter, i, on) + head + selected(on, line) + "\n")
 			head = strings.Repeat(" ", lipgloss.Width(head))
 		}
 		if o.Description != "" {
@@ -607,7 +613,7 @@ func (m *model) renderQuestionSheet(width int) string {
 				lines = wrapExact(desc, max(10, width-len(descIndent)-2))
 			}
 			for _, l := range lines {
-				b.WriteString(descIndent + st.dim.Render(l) + "\n")
+				b.WriteString(hit(hitEnter, i, on) + descIndent + st.dim.Render(l) + "\n")
 			}
 		}
 		if on {
@@ -634,14 +640,14 @@ func (m *model) renderQuestionSheet(width int) string {
 		otherText += "█"
 	}
 	if otherRow >= 0 {
-		b.WriteString(cursor(cur == otherRow) + st.dim.Render(fmt.Sprintf("%d. ", otherRow+1)) + box(otherRow) + otherText + "\n")
+		b.WriteString(hit(hitMove, otherRow, cur == otherRow) + cursor(cur == otherRow) + st.dim.Render(fmt.Sprintf("%d. ", otherRow+1)) + box(otherRow) + otherText + "\n")
 	}
 	if q.MultiSelect {
 		number := "   "
 		if m.opts.ScreenReader != "" {
 			number = fmt.Sprintf("%d. ", s.nextRow()+1) // chosen by it (screen_reader.go)
 		}
-		b.WriteString(cursor(cur == s.nextRow()) + number + selected(cur == s.nextRow(), "Next") + "\n")
+		b.WriteString(hit(hitEnter, s.nextRow(), cur == s.nextRow()) + cursor(cur == s.nextRow()) + number + selected(cur == s.nextRow(), "Next") + "\n")
 	}
 	if s.counting() {
 		b.WriteString("\n")
@@ -680,6 +686,8 @@ func (m *model) questionHint(keys string) string {
 		}
 	}
 	switch {
+	case !m.questionWaits() && m.clickWaits(m.question):
+		return "  " + m.styles.yellow.Render("Click it once more, or press Enter, to answer") + "\n"
 	case !m.questionWaits() && m.stray:
 		return "  " + m.styles.yellow.Render("Enter once more to answer · esc to cancel") + "\n"
 	case !m.questionWaits():
