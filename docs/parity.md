@@ -427,6 +427,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `hooks` | partly | after an approval; not from `--agents` ([Hooks](configuration.md#hooks)) |
 | `initialPrompt` | same | for `--agent` and the setting `agent`; not with `--input-format stream-json` |
 | `autoCompactWindow`, `experimental` | missing | named in a warning |
+| scan of a subagent's report | same | the line before a report has other words; also for a teammate and a session that the agent started ([agents.md](agents.md#what-a-report-may-hold), `internal/runtime/agent_report_internal_test.go`) |
 | built-in `Explore` and `Plan` | partly | `bash` runs only commands that read, not every command the conversation may run; they can be written to again; the other built-in agents (`claude`, `statusline-setup`, `claude-code-guide`) are missing ([Built in](agents.md#built-in), `internal/server/explore_plan_test.go`) |
 | model of a call, a file, `CLAUDE_CODE_SUBAGENT_MODEL`, `…_FORCE` | partly | a call takes a full id too; `opus` in a file is the newest, also when the conversation runs on an older Opus; with `…_FORCE` a skill with `model: inherit` is on the forced model too ([Model](agents.md#model), `internal/server/subagent_model_test.go`) |
 | limit of subagents at once, `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | partly | ultracode does not lift it ([How many at once](agents.md#how-many-at-once)) |
