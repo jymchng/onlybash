@@ -346,7 +346,9 @@ type Session struct {
 	Title string `json:"title,omitempty"`
 	// TitleAuto says that Title was made from the first prompt: no name that
 	// a person or a hook gave.
-	TitleAuto bool   `json:"title_auto,omitempty"`
+	TitleAuto bool `json:"title_auto,omitempty"`
+	// Branch is the git branch its folder was on at the last turn.
+	Branch    string `json:"branch,omitempty"`
 	MachineID string `json:"machine_id"`
 	RuntimeID string `json:"runtime_id,omitempty"`
 	Runtime   string `json:"runtime"`

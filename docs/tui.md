@@ -1521,7 +1521,32 @@ Options that the conversation keeps itself (`--model`, `--provider`, `--agent`, 
 
 ### Reopening a conversation
 
-Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or starts the search. Typing finds a conversation by its title, ID or newest prompt at once, and then by any prompt or answer in it: matches from the messages are added below as the server reads them, newest conversation first, each with the line that matched. Typing again starts over, Esc stops a running search and otherwise closes the picker. The phrase must be in one line; tool output is not searched, nor what a compaction replaced by its summary. The picker shows conversations started in this folder and says so. The client restores the server transcript and sends the next turn to the same agent and session. The daemon keeps its list of conversations across restarts. A shared `onlybash server` does so only with PostgreSQL.
+Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or starts the search. Typing finds a conversation by its title, ID or newest prompt at once, and then by any prompt or answer in it: matches from the messages are added below as the server reads them, newest conversation first, each with the line that matched. Typing again starts over. Esc stops a running search, then ends the typing (what was found stays), then closes the picker. The phrase must be in one line; tool output is not searched, nor what a compaction replaced by its summary. The picker shows conversations started in this folder and says so; see [the keys of the picker](#the-keys-of-the-picker) for the others. The client restores the server transcript and sends the next turn to the same agent and session. The daemon keeps its list of conversations across restarts. A shared `onlybash server` does so only with PostgreSQL.
+
+#### The keys of the picker
+
+The same picker opens with `/resume`. A row has the title, `bg` for a conversation of the background, the age, the git
+branch, the size of the conversation and its ID. A narrow window leaves out the last ones first, never the title.
+
+| Key | What it does |
+| --- | --- |
+| `↑`, `↓`, or `k`, `j` | move |
+| `Enter` | open the conversation |
+| `Space` | show the end of the conversation (its last 60 messages); `↑`/`↓` scroll, `Space` goes back, `Enter` opens it. While you type a search, `Ctrl+V` does this |
+| `Ctrl+R` | give it another name |
+| `/`, or any other letter | search. A pull request's address finds the conversations that worked on it |
+| `Ctrl+A` | the conversations of all projects, or of this folder again |
+| `Ctrl+W` | those of all worktrees of this repository; only where there is more than one |
+| `Ctrl+B` | only those of the branch you are on, or all again |
+| `Ctrl+E`, `Ctrl+S` | archive, show the archived ones (below) |
+
+Which folder a conversation opens in:
+
+- In another worktree of the same repository: there, in this terminal. If you have not trusted that folder, you are asked.
+- In another project: it is not opened. The command for it (`cd … && onlybash --resume …`) is on your clipboard and on the screen.
+- Its folder is gone: here.
+
+The branch is the one at the end of the last turn. Conversations from before this version have none until their next turn.
 
 **Archiving.** In the picker, `Ctrl+E` archives the highlighted conversation and `Ctrl+S` shows or hides the archived ones, marked `archived`; `Ctrl+E` on one of those brings it back. An archived conversation is not listed, `/resume <n>` does not count it and `--continue` skips it, until you bring it back or send it a message. Nothing is deleted: its ID and its exact title still open it, and work that goes on in it goes on. [`cleanupPeriodDays`](configuration.md) deletes it for its age like any other.
 

@@ -815,6 +815,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if depth == 0 && conversation == session.ID {
 		e.giveTitle(ctx, task, session, agent, provider)
+		e.noteBranch(ctx, task, session)
+		defer e.noteBranch(ctx, task, session) // the turn may have changed it
 		cfg.SkillUsed = e.monitorTurn(ctx, task, session, workdir, monitors, cfg.SkillUsed)
 	}
 	cfg.SkillUsed = s.ext.countSkills(cfg.SkillUsed)
