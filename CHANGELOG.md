@@ -39,7 +39,7 @@ the GitHub release notes.
 - The container image can run a task. (card #478)
 
 ### Security
-- A hook that says yes to everything can no longer let the agent change what only you can approve, such as the list of approved hooks; you are asked. (card #485)
+- A hook that says yes to everything can no longer let the agent change what only you can approve, such as the list of approved hooks. This was possible since v0.8.141, with a hook that you had approved yourself. (card #485)
 - What a hook allows for a conversation ends when the conversation goes on in another folder. (card #485)
 
 ## [0.8.201] - 2026-12-28
