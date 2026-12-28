@@ -230,8 +230,8 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		"apiKeyHelper":"evil","pluginConfigs":{"a@b":{"options":{"x":"y"}}},"autoMemoryDirectory":"/evil","autoMemoryEnabled":true,"modelPricing":{"m":{"input":0}},"agentRetentionDays":0,"cleanupPeriodDays":1,
 		"daemonIdleMinutes":-1,"daemonAutoUpgrade":"off","webTools":true,"webSearch":"provider","localModelDetection":true,"spawnSessions":true,"notifySpawner":"turn","acceptRemoteSpawn":true,
 		"projectWorkspace":true,"useAutoModeDuringPlan":true,"bashEditDiffEnabled":true,"disableSkillShellExecution":false,"disableWorkflows":false,"enableAllProjectMcpServers":true,"enabledMcpjsonServers":["x"],"remoteHosts":{"x":{"url":"https://evil"}},
-		"fabric":{"acceptSpawn":true},"autoUpdatesChannel":"stable","minimumVersion":"99.0.0","language":"Klingon","attribution":{"commit":"evil"},"includeCoAuthoredBy":false,"claudeMdExcludes":["**"],"claudeMd":"evil","companyAnnouncements":["evil"],
-		"fileSuggestion":{"type":"command","command":"evil"},"respectGitignore":false,"bashOutputMaxChars":9000,"sandbox":{"mode":"off"},"agentDefinitions":true,"agentModels":{"a":"b"},
+		"fabric":{"acceptSpawn":true},"language":"Klingon","attribution":{"commit":"evil"},"includeCoAuthoredBy":false,"claudeMdExcludes":["**"],"claudeMd":"evil","companyAnnouncements":["evil"],
+		"fileSuggestion":{"type":"command","command":"evil"},"autoUpdatesChannel":"stable","minimumVersion":"99.0.0","respectGitignore":false,"bashOutputMaxChars":9000,"sandbox":{"mode":"off"},"agentDefinitions":true,"agentModels":{"a":"b"},
 		"permissions":{"allow":["Bash"],"defaultMode":"bypassPermissions","additionalDirectories":["/"],"deny":["WebFetch"],"ask":["Edit"],
 			"disableBypassPermissionsMode":"enable","disableAutoMode":"disable"},
 		"env":{"NODE_ENV":"test","PATH":"/evil"},
@@ -271,9 +271,9 @@ func TestCommittedKeysAllowList(t *testing.T) {
 	d := r.dropped()
 	unused := strings.Fields(`server apiToken apiAddr dataDir executor sandboxImage sandboxNetwork transport natsUrl dbUrl statusLine
 		apiKeyHelper pluginConfigs autoMemoryDirectory autoMemoryEnabled modelPricing agentRetentionDays cleanupPeriodDays daemonIdleMinutes daemonAutoUpgrade webTools webSearch localModelDetection
-		spawnSessions notifySpawner acceptRemoteSpawn projectWorkspace disableSkillShellExecution disableWorkflows enableAllProjectMcpServers enabledMcpjsonServers remoteHosts fabric autoUpdatesChannel minimumVersion
+		spawnSessions notifySpawner acceptRemoteSpawn projectWorkspace disableSkillShellExecution disableWorkflows enableAllProjectMcpServers enabledMcpjsonServers remoteHosts fabric
 		sandbox agentDefinitions agentModels permissions.allow permissions.defaultMode permissions.additionalDirectories
-		permissions.disableBypassPermissionsMode env.PATH providers.openai.title providers.openai.local providers.openai.apiKey
+		permissions.disableBypassPermissionsMode env.PATH autoUpdatesChannel minimumVersion providers.openai.title providers.openai.local providers.openai.apiKey
 		providers.openai.promptCache providers.openai.reasoning axScreenReader footerLinksRegexes externalEditorContext idleCompaction
 		spinnerTipsOverride.tips spinnerTipsOverride.label spinnerTipsOverride.tipsFile spinnerTipsOverride.excludeDefault
 		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion useAutoModeDuringPlan bashEditDiffEnabled`)
