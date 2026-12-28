@@ -236,7 +236,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
-		out, err := readAnthropicStream(ctx, resp.Body, st)
+		out, err := readAnthropicStream(ctx, resp, st)
 		if err != nil {
 			return nil, err
 		}

@@ -819,9 +819,13 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 | limits the rate (429) | ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
 | fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
 | cannot be reached | ends the turn: the other models would meet the same |
+| breaks off in the middle of an answer, or falls silent for 5 minutes (`API_TIMEOUT_MS`), five times | ends the turn and keeps the longest part of the answer, on the screen and in the conversation: send `continue` to go on |
 | refuses the key or the request | ends the turn at once, without retries |
 | finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |
 
+* An answer that breaks off is asked for again as a whole, and the new one takes
+  its place. A command never runs twice for that: commands run only once the whole
+  answer has come. An answer that was whole and lost only its end marker counts.
 * The turn stays on the model that answered. Your next message tries your own
   model first.
 * At most three models count. `"default"` is the default model, and models
@@ -1779,7 +1783,8 @@ The `permissions` block is Claude Code's:
 * **`disableBypassPermissionsMode: "disable"`** refuses
   `--dangerously-skip-permissions` and bypass mode;
   **`disableAutoMode: "disable"`** runs auto as manual, and shift+tab leaves it out. Put them in managed
-  settings to enforce them.
+  settings to enforce them. The answer `Yes, and switch to auto mode`
+  ([Permission prompt](tui.md)) is then missing too.
 * **`denyInsteadOfPrompting: true`** refuses whatever would wait for your
   answer, and the turn goes on; the agent also has no `ask_user_question` and
   no `exit_plan_mode`. After 20 refusals in a row the turn ends. It counts in
@@ -1915,6 +1920,10 @@ Auto mode refuses a command that its fixed rules or the judge find risky, and te
   After three in a row you have two minutes; ↑ or ↓ stops the clock, and so does a draft
   in the prompt line or an open panel. Without an
   answer the command is blocked and the agent goes on.
+
+* **"Go ahead" in words**: after a refusal by the judge, the judge reads what you write and can let the retry
+  run, as in Claude Code. No judge reads your words after a refusal by a fixed rule (`rm -rf`, `sudo`, …), and they allow
+  nothing by themselves: when the agent tries again after one of your next three messages, you are asked, and the answer decides.
 
 * **Subagents**: when one has ended, what was blocked in it stands in the same note and list,
   with its name. The approval holds for this conversation and its subagents, in the folder
@@ -2627,7 +2636,16 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 `attachments` when you sent pictures or PDF files with the prompt: `type` (`image` or
 `document`), `media_type` and `file_path`, the copy that the session keeps. Files named with `@` are not in it.
 
+**Ending the turn.** `{"continue": false, "stopReason": "…"}` ends the turn after the hook, on `PreToolUse`,
+`PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`, `Stop` and `SubagentStop`; in a subagent only the
+subagent's. You read the `stopReason`. On `Stop` it wins over a hook that blocks and over exit code 2. A tool call
+that has not run yet does not run (in Claude Code it does, unless the hook also denies it).
+`UserPromptSubmit` and `UserPromptExpansion` drop the prompt.
+
 **What a hook can answer**, in `hookSpecificOutput`:
+
+- `additionalContext` (`Stop`, `SubagentStop`) is one more instruction before the end, such as `Run the tests`:
+  the agent goes on with it, within the limits of a hook that blocks. You see it, too.
 
 - `updatedToolOutput` (`PostToolUse`) takes the place of the tool's output for the
   model: an object with the tool's fields, such as `{"stdout": "[redacted]"}`. Text
@@ -2807,10 +2825,21 @@ folder, with `PATH`, `HOME`, `USER`, `SHELL`, `LANG`, `LC_*`, `TMPDIR` and the
 project folder as `CLAUDE_PROJECT_DIR` and `ONLYBASH_PROJECT_DIR`; provider
 keys are not passed. Input is Claude Code's JSON on stdin, with its tool names:
 a picture opened with `view_image` is `Read` with `file_path`, so a `Read`
-matcher guards it (the matcher `view_image` works too). A hook that fails
-in another way (another exit code, a timeout) is a warning and the action
-goes ahead, unless it sets `"onFailure": "block"`. `"continue"` says what holds without
-it; a failed `WorktreeCreate` or `WorktreeRemove` hook always stops the action.
+matcher guards it (the matcher `view_image` works too).
+
+**How a command ends.** Use either the exit code or JSON. When a hook does both:
+
+| It ends with | and prints a JSON object that can be used | and prints something else, or nothing |
+| --- | --- | --- |
+| 0 | the fields count | it goes ahead |
+| 2 | it blocks, whatever the fields allow. The reason is the JSON's, if that blocks too; other fields count as well | it blocks, with stderr as the reason |
+| any other code | the fields count, as with 0, but for a hook with `"onFailure": "block"`: that one failed | a warning, and the action goes ahead, unless the hook has `"onFailure": "block"` |
+
+Running out of time is such a failure too, whatever was printed. `"onFailure": "continue"` says what holds without it. `onFailure` has no effect on `Stop`, `SubagentStop`,
+`TaskCompleted` and `TeammateIdle`, and a failed `WorktreeCreate` or `WorktreeRemove` hook always stops
+the action. On those first four events exit code 2 does not block when nothing is on stdout and stderr has
+`No such file` or `can't open`: the script is missing, and the agent cannot repair that. For an
+`Elicitation` an `action` counts with exit code 0 only.
 
 **Variables for later commands.** Command hooks of `SessionStart`, `Setup`, `CwdChanged` and `FileChanged` get
 the path of a file as `CLAUDE_ENV_FILE`. The shell code they append to it runs before each later

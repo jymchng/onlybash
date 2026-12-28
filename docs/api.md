@@ -824,7 +824,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `run.waiting`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -930,17 +930,22 @@ for its background agents and workflows; only for a turn with
 `task.completed` has the answers before the last one, and `ttft_ms` is how long the
 first reply took.
 
+`model.waiting` (`turn`, `silent_ms`, `left_ms`, `again`, `local`) says that the
+provider has sent nothing for 20 seconds: `left_ms` until the request is given up,
+`again` whether it is then sent again, `local` whether the provider is on this
+computer. With `over` = `true` that has ended, because data came or the request ended.
+
 `model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
-`reason`, `retry_after_ms`) says a model request is waiting to be sent again:
+`reason`, `retry_after_ms`, `host`) says a model request is waiting to be sent again:
 the provider refused it with 429, 408, a 5xx or 529 (`status`, with the
 provider's error type and message in `reason`), the connection failed
 (`status` 0), or its response stream broke (`status` 0, `reason` starting
 "response stream interrupted"). `retry_after_ms` is the wait the provider
 asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it named
-none. Waits back off from 1 s to 32 s with jitter, honour the provider's
+none, and `host` is the server that was asked, empty for a broken stream. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
-asks for more than is left fails at once, saying so. So does an error whose own
+asks for more than is left fails at once, saying how long it asks to wait (the log and `onlybash doctor` name the variable). So does an error whose own
 code is final, such as ChatGPT's `usage_limit_reached` (also with HTTP 429) or
 `invalid_request_error` in a stream; the text of a stream's error decides only
 when it has neither a code nor a status.
@@ -1247,7 +1252,8 @@ one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 `max_turns`, `budget_exhausted`, `prompt_too_long`, `hook_stopped`,
 `api_error`, `turn_setup_failed`; it is absent when the run could not begin.
 When a rate limit stopped the turn and the provider said when that ends, `retry_at`
-is the time (RFC 3339, UTC).
+is the time (RFC 3339, UTC). When the last answer broke off and no retry brought it
+whole, `partial_output` is the longest part that came; it is in the transcript too.
 
 With the task metadata `describe` = `true`, which `onlybash -p` sets for JSON
 output, `task.started` has `about`: `tools`, `mcp_servers`, `mcp_server_errors`,

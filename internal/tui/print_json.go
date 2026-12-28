@@ -163,6 +163,9 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		}
 		if isError {
 			obj["errors"] = []string{res}
+			if part := data["partial_output"]; part != nil {
+				obj["partial_output"] = part
+			}
 		} else {
 			for _, k := range []string{"ttft_ms", "earlier_results"} {
 				if v := data[k]; v != nil {

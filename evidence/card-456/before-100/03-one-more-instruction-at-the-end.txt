@@ -1,0 +1,30 @@
+
+● The command said:
+  {"duration_ms":203,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"top\n","
+  timed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: echo budget
+
+● Bash(echo budget)
+  ⎿  Error: A PreToolUse hook refused this call. Its reason: The budget of this hour is used up.
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"A PreToolUse hook refused this call. Its reason: The budget of this
+  hour is used up.","ok":false}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ finish
+
+Thought for 0s
+
+● Hello from the stand-in. You said: finish
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

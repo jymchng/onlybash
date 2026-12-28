@@ -308,8 +308,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 	}
 	switch {
 	case decision == ruleDeny:
-		r := errorResult("Permission to use %s has been denied by the rule %q in %s. Do not try to get the same effect another way; tell the user what you needed.", tool, rule, cfg.Rules.source(rule))
-		return &r
+		return cfg.Rules.deniedAnswer(tool, rule)
 	case critical != "":
 		return e.permitCritical(ctx, cfg, detail, critical)
 	case class == permExec && (mode != core.PermPlan || readOnlyCommand(detail, cfg.Workspace)) && keysInCommand(detail, cfg.Workspace) != "":
@@ -452,6 +451,7 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 			offerRule(cfg, &q, rule, file)
 		}
 	}
+	auto := offerAuto(cfg, &q, class, ruled)
 	a, comment, err := askPermission(ctx, permissionPrompt(cfg), q)
 	if err != nil {
 		if errors.Is(err, ErrDeclined) {
@@ -473,6 +473,9 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		return nil
 	case a == alwaysInProject && file != "":
 		e.saveRule(cfg, rule, file)
+		return nil
+	case auto && a == switchToAuto:
+		e.setPermissionMode(cfg, core.PermAuto)
 		return nil
 	}
 	return declineResult(a, comment)

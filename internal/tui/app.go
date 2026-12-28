@@ -1236,11 +1236,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				m.mentionOpen = false // nothing matches: Enter submits the text
 			}
 			if m.menuOpen {
-				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
-					// Enter on the slash menu never runs the command: it
-					// completes "/<command> " (with a space) so arguments can
-					// follow; a second enter runs it. Mid-prompt only the
-					// /token under the caret is replaced.
+				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok && !m.typedInFull(&cmd) {
+					// Enter on a part of a name completes "/<command> " (with
+					// a space) so arguments can follow; a second enter runs
+					// it. Mid-prompt only the /token under the caret is
+					// replaced.
 					_, start, end, _ := slashToken(m.input.Value(), m.input.Position())
 					val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
 					m.input.SetValue(val)
@@ -1248,7 +1248,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 					m.menuOpen = false
 					return m, nil
 				}
-				m.menuOpen = false // nothing matches: Enter submits the text
+				m.menuOpen = false // typed in full, or nothing matches: Enter submits the text
 			}
 			// Nothing is sent that the person could not see.
 			if m.cleanDraft() {
@@ -2039,14 +2039,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		case msg.err != nil:
 			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
 		case msg.command == "/rewind": // no number: the list
-			text := rewindListText(msg.list)
-			if m.previous != "" {
-				text = "/resume " + m.previous + " (previous session) goes back to before /clear.\n" + text
-			}
-			if msg.filesNo != "" && len(msg.list) > 0 {
-				text += "\nFiles cannot be restored: " + msg.filesNo + "."
-			}
-			m.sessionReply(msg.command, text, false)
+			m.openRewindList(msg.list, msg.filesNo)
 		default:
 			if msg.fresh {
 				m.sessionID = ""
@@ -2268,9 +2261,12 @@ func (m *model) syncMenus() {
 		m.menuOpen = false
 	}
 	if m.menuOpen {
-		// Keep the selection in range as the list filters.
-		if n := len(filterSlash(m.menuFilter(), m.skillCmds...)); n > 0 && m.menuSel >= n {
-			m.menuSel = n - 1
+		// Keep the selection in range as the list filters, and on a command
+		// once its name is there in full.
+		if list := filterSlash(m.menuFilter(), m.skillCmds...); len(list) > 0 {
+			if m.menuSel = min(m.menuSel, len(list)-1); list[0].is(m.menuFilter()) {
+				m.menuSel = 0
+			}
 		}
 	}
 }
@@ -2755,7 +2751,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.readUsage(ev)
 	case "todo.updated":
 		m.applyTodo(ev)
-	case "model.retry":
+	case "model.retry", "model.waiting":
 		at := time.Now()
 		if !ev.At.IsZero() && ev.At.Before(at) {
 			at = ev.At // read again, as in a conversation opened later
@@ -3354,14 +3350,14 @@ func (m *model) liveView() string {
 	if m.plain {
 		b.WriteString("\n" + glyph + " " + status + "\n")
 		if tip != "" {
-			b.WriteString("  ⎿  " + tip + "\n" + m.limitHint(style{}))
+			b.WriteString("  ⎿  " + tip + "\n" + m.waitHint(style{}))
 		}
 	} else {
 		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(" "+status) + "\n")
 		if tip == "" {
 			return b.String()
 		} else if tip != m.tip {
-			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.limitHint(st.dim))
+			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.waitHint(st.dim))
 		} else {
 			b.WriteString(st.dim.Render("  ⎿  "+tip) + "\n")
 		}
@@ -3628,6 +3624,9 @@ func runPlain(ctx context.Context, opts *Options) error {
 					RenderCost(opts, CostVerb(0), elapsed, tokens, cost))
 			return nil
 		case "task.failed":
+			if part, _ := ev.Data["partial_output"].(string); part != "" {
+				fmt.Fprintln(out, strings.TrimRight(part, "\n"))
+			}
 			msg, _ := ev.Data["error"].(string)
 			return errs.Errorf("%s", msg)
 		case "task.cancelled":

@@ -1,0 +1,8 @@
+$ onlybash -p "cut always once"      (standard output)
+The first paragraph is whole. It has two sentences.
+
+The second par
+
+                                      (standard error)
+Warning: no stdin data received in 3s, proceeding without it. If piping from a slow command, redirect stdin explicitly: < /dev/null to skip, or wait longer.
+onlybash: The provider's answer broke off: connection reset by peer (5 tries). Check the network, or pick another model with /model. The answer above may be incomplete: send “continue” to go on.

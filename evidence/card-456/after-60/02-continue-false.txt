@@ -1,0 +1,30 @@
+
+❯ run: cat secrets.txt
+
+● Bash(cat secrets.txt)
+  ⎿  Error: A PreToolUse hook refused this call. Its reason:
+     secrets.txt is not for agents
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"A PreToolUse hook refused this
+  call. Its reason: secrets.txt is not for
+  agents","ok":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: echo budget
+
+● Bash(echo budget)
+  ⎿  Error: A PreToolUse hook refused this call. Its reason:
+     The budget of this hour is used up.
+Thought for 0s, ran 1 shell command · 1 failed
+
+● Stopped by a PreToolUse hook: The budget of this hour is
+  used up.
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
