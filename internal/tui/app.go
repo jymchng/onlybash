@@ -358,7 +358,8 @@ type model struct {
 	// mentionCache holds the last @ filter's file rows (PRD-050).
 	mentionCache *mentionFileCache
 	// suggest is the state of the fileSuggestion command.
-	suggest fileSuggestions
+	spelling *spelling // spellcheck.go; nil when it is off
+	suggest  fileSuggestions
 	// shellAid completes "!" lines and keeps their output (shell_complete.go).
 	shellAid *shellAid
 
@@ -544,6 +545,7 @@ func (m *model) setUp(o *Options) {
 			m.startTurn()
 		}
 	}
+	m.spelling = newSpelling(&m.opts)
 	if o.AgentHub {
 		m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 	}
@@ -766,6 +768,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		cmd = tea.Batch(cmd, hold)
 	}
 	if ask := m.suggestFiles(); ask != nil {
+		cmd = tea.Batch(cmd, ask)
+	}
+	if ask := m.checkSpelling(); ask != nil {
 		cmd = tea.Batch(cmd, ask)
 	}
 	if list := m.syncShellPaths(); list != nil {
@@ -1906,6 +1911,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case hubRefreshMsg:
 		return m, m.loadHub(true)
 
+	case spelledMsg:
+		m.spelled(msg)
 	case suggestedFilesMsg:
 		m.suggest.running = false
 		m.suggest.query, m.suggest.files = msg.query, msg.files

@@ -202,6 +202,9 @@ type Settings struct {
 	PrefersReducedMotion *bool `json:"prefersReducedMotion,omitempty"`
 	// What the TUI shows, with Claude Code's names (docs/tui.md, "Screen").
 	SpinnerVerbs *SpinnerVerbs `json:"spinnerVerbs,omitempty"`
+	// Spellcheck underlines unknown words of the prompt. The highest file that
+	// has it counts as a whole; none of a project does.
+	Spellcheck *Spellcheck `json:"spellcheck,omitempty"`
 	// Ultracode has the model plan workflows without being asked, and
 	// WorkflowKeywordTriggerEnabled lets the word in a prompt ask for one
 	// (PRD-081). WorkflowSizeGuideline is how many agents it should aim for:
@@ -1030,6 +1033,9 @@ func (s *Settings) merge(o *Settings) {
 	if o.SpinnerVerbs != nil {
 		s.SpinnerVerbs = o.SpinnerVerbs
 	}
+	if o.Spellcheck != nil {
+		s.Spellcheck = o.Spellcheck
+	}
 	s.SpinnerTipsOverride = s.SpinnerTipsOverride.with(o.SpinnerTipsOverride)
 	s.FooterLinksRegexes = append(slices.Clip(s.FooterLinksRegexes), o.FooterLinksRegexes...)
 	for _, b := range [][2]**bool{
@@ -1787,6 +1793,15 @@ func (s *StatusLine) Run() string {
 type SpinnerVerbs struct {
 	Mode  string   `json:"mode,omitempty"`
 	Verbs []string `json:"verbs,omitempty"`
+}
+
+// Spellcheck is the setting "spellcheck". Checker is aspell, hunspell, ispell or
+// auto, Language a dictionary's name, Color one of a theme file or its name.
+type Spellcheck struct {
+	Enabled  bool   `json:"enabled"`
+	Checker  string `json:"checker,omitempty"`
+	Language string `json:"language,omitempty"`
+	Color    string `json:"color,omitempty"`
 }
 
 // StatusLine is the statusLine setting: {"type": "command", "command": …}.
