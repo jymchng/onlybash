@@ -1,0 +1,5 @@
+~/app # onlybash auth login anthropic
+API key for anthropic:
+✓ Stored key (hidden) for anthropic in /root/.onlybash/auth.json
+Start with: onlybash
+~/app #
