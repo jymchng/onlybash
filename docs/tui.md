@@ -1610,7 +1610,8 @@ Measured in tmux with Claude Code 2.1.346:
   conversation cannot be saved: the disk is full. It goes on in memory. …`.
   `onlybash run` and `-p` print it on stderr.
 * A turn that waits more than 2 s for a file snapshot (`snapshot.waiting`)
-  shows `✻ Saving the project's files for /rewind…`; one that could not be
+  shows `✻ Saving the project's files for /rewind…`. The model reads the prompt
+  meanwhile; what it then runs waits for the snapshot. One that could not be
   taken (`snapshot.failed`) shows `⚠ /rewind cannot put this turn's files
   back: REASON` once per project and reason.
 * A running foreground Bash row shows the command's newest output (up to 5

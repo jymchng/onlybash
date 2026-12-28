@@ -615,6 +615,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		req := e.turnRequest(&cfg, st, system)
 		deltas := newDeltaStream(e, &cfg, st.turn)
 		resp, sentAt, err := e.askModel(modelCtx, st, &req, deltas)
+		if cfg.FilesSaved != nil {
+			cfg.FilesSaved()
+			cfg.FilesSaved = nil
+		}
 		if err != nil {
 			// The person saw what came of the answer, so the model knows it
 			// too, whether they stopped the turn or the provider broke off.
