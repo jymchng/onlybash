@@ -119,9 +119,20 @@ export function question(approval, { agent = '', done }) {
   // form is one or more questions that are answered together.
   function form() {
     const server = first.kind === 'mcp_server', groups = asked.map((q, i) => group(q, i));
+    const post = (answers, confirmed) => send(() => api.answer(approval.approval_id, { answers, ...(confirmed ? { confirmed: true } : {}) }), 'answered');
+    const last = el('div', { class: 'choices' });
+    const ends = () => last.replaceChildren(
+      el('button', { type: 'submit', class: 'button main-one' }, asked.length > 1 ? 'Send the answers' : 'Send the answer'),
+      button('Decline to answer', decline, 'plain'));
+    const twice = (words, answers) => {
+      const back = button('Back', () => { ends(); last.querySelector('button').focus(); });
+      last.replaceChildren(el('p', { class: 'words', role: 'alert' }, printable(words)), back, button('Send', () => post(answers, true), 'main-one'));
+      back.focus();
+    };
     const submit = (e) => {
       e.preventDefault();
       if (early()) return;
+      wrong.textContent = '';
       const answers = {};
       for (const [i, q] of asked.entries()) {
         const said = groups[i].answer();
@@ -132,13 +143,14 @@ export function question(approval, { agent = '', done }) {
         }
         answers[q.question] = said;
       }
-      send(() => api.answer(approval.approval_id, { answers }), 'answered');
+      const words = groups.map((g) => g.confirm()).find(Boolean);
+      words ? twice(words, answers) : post(answers);
     };
-    return el('form', { class: 'choices', on: { submit } },
+    ends();
+    // Another answer is asked about anew.
+    return el('form', { class: 'choices', on: { submit, input: ends } },
       el('h2', { id }, from || (server ? `The MCP server ${printable(first.from)} asks` : asked.length > 1 ? `OnlyBash has ${count(asked.length, 'question', 'questions')}` : 'OnlyBash asks')),
-      groups.map((g) => g.node), wrong,
-      el('button', { type: 'submit', class: 'button main-one' }, asked.length > 1 ? 'Send the answers' : 'Send the answer'),
-      button('Decline to answer', decline, 'plain'));
+      groups.map((g) => g.node), wrong, last);
   }
 
   function group(q, i) {
@@ -146,7 +158,7 @@ export function question(approval, { agent = '', done }) {
     const own = !q.closed && el('textarea', { class: 'field', rows: 1, dir: 'auto', 'aria-label': 'Your own answer', placeholder: 'Your own answer' });
     const picks = (q.options || []).map((o) => {
       const input = el('input', { type, name, checked: q.multiSelect && o.selected });
-      return { input, label: o.label, node: el('label', { class: 'pick' }, input, el('span', {}, words(o.label), o.description && el('small', {}, printable(o.description)))) };
+      return { input, label: o.label, confirm: o.confirm, node: el('label', { class: 'pick' }, input, el('span', {}, words(o.label), o.description && el('small', {}, printable(o.description)))) };
     });
     // One's own words are the answer to a question with one answer.
     if (own && !q.multiSelect) {
@@ -158,6 +170,7 @@ export function question(approval, { agent = '', done }) {
       node: el('fieldset', {}, el('legend', {}, printable(q.question)),
         q.url && el('p', { class: 'full' }, printable(q.url)), url && (url.append('Open this address'), el('p', {}, url)),
         elsewhere(q), el('div', { class: 'choices' }, picks.map((p) => p.node), own)),
+      confirm: () => picks.find((p) => p.input.checked && p.confirm)?.confirm,
       answer: () => [...picks.filter((p) => p.input.checked).map((p) => p.label), own ? own.value.trim() : ''].filter(Boolean).join(', '),
     };
   }

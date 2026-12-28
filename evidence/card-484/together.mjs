@@ -186,6 +186,10 @@ await step('a line of one megabyte', async () => {
   console.log('        opened in', Date.now() - begun, 'ms');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'wider than the page');
   await shot('long-line');
+  await type(0, 'mega');
+  await page.sees('END-OF-MEGA', 30000);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'wider than the page');
+  const from = Date.now(); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r)))); console.log('        a frame with 1 MB in one answer:', Date.now() - from, 'ms');
 });
 const visible = (p, yes) => p.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, yes ? 'visible' : 'hidden');
 await step('a phone that sleeps and wakes', async () => {

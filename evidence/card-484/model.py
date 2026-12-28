@@ -1,5 +1,6 @@
 # model.py PORT: an OpenAI-compatible stand-in model. The last user text picks the answer:
-# "run: CMD" calls bash, "ask:" asks a question, "slow N" writes N words slowly, "attack" is an answer that is hostile text.
+# "run: CMD" calls bash, "ask:" asks a question, "slow N" writes N words slowly, "attack" is an answer that is hostile text,
+# "mega" one with a line of 1 MB, "door" calls the tool of door.py.
 import json,re,sys,time,http.server
 ATTACK = open(sys.argv[2]).read() if len(sys.argv)>2 else ''
 QUESTION={"questions":[{"question":"Which color for <b>the door</b>?","header":"Color","multiSelect":False,"options":[{"label":"Red","description":"loud"},{"label":"Blue","description":"calm"}]}]}
@@ -16,6 +17,7 @@ class H(http.server.BaseHTTPRequestHandler):
         elif last['role']=='user' and 'door' in t: call=('mcp__door__open',{})
         elif last['role']=='tool': parts=['The tool said: ',t[:120]]
         elif t.startswith('slow '): parts=['word%d '%i for i in range(int(t.split()[1]))]
+        elif 'mega' in t: parts=['y'*1000000,' END-OF-MEGA']
         elif 'attack' in t: parts=[ATTACK]
         else: parts=['You said: ',t[-60:]]
         fin='tool_calls' if call else 'stop'; u={"prompt_tokens":100,"completion_tokens":20,"total_tokens":120}

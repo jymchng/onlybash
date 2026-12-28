@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -91,6 +92,15 @@ func TestWebDevices(t *testing.T) {
 		if time.Now().After(end) {
 			t.Fatalf("doctor: %q", doctor())
 		}
+	}
+	resp, err := http.Get(open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if csp := resp.Header.Values("Content-Security-Policy"); resp.StatusCode != 200 || !bytes.Contains(page, []byte("<script")) || len(csp) != 1 || !strings.Contains(csp[0], "script-src 'self'") {
+		t.Errorf("the page: %d, policy %q", resp.StatusCode, csp)
 	}
 	// One that was killed is in the list still, but an address of it is no use.
 	if err := devices.Serving(web.Served{Address: "http://127.0.0.1:1", Listen: "127.0.0.1:1"}); err != nil {

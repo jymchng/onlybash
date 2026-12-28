@@ -195,8 +195,8 @@ A question has the text and the choices that the terminal shows, but:
   mode. Nor is one that needs the terminal's computer, such as signing in to an MCP server or opening its link. The
   question then has `"in_terminal": true`: say that there are more choices in the terminal. The server knows such a choice
   by what the runtime says of it, not by its words, and leaves out what it does not know.
-* A choice that the terminal asks for twice has `"confirm"`, a sentence. Show it, and send the answer with
-  `"confirmed": true` only after a second tap.
+* Every choice that lets something happen has `"confirm"`, a sentence, also where the terminal asks once: a phone in a
+  pocket taps, too. Show it, and send the answer with `"confirmed": true` only after a second tap.
 * Whoever answers first decides. The others get `409`, and `question.answered` in the stream closes the question.
 
 A question without a `kind`, or with the kind `plan` or `mcp_server`, takes the person's own words, unless it has
