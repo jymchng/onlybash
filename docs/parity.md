@@ -482,6 +482,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `~/.claude/CLAUDE.md` | same | from all folders above, too; outside the home folder only what nobody else can write ([Folders above the project](configuration.md#folders-above-the-project), `internal/memory/above_test.go`) |
+| the section `Compact instructions` of `CLAUDE.md` | same | also of `AGENTS.md` (`internal/runtime/compact_whole_test.go`) |
 | `AGENTS.md` | partly | loaded besides `CLAUDE.md` (run); Claude Code reads it only when there is no `CLAUDE.md`, unless you choose both |
 | `@path` imports | same | [Importing files](configuration.md#importing-files) |
 | `.claude/rules` | same | run |

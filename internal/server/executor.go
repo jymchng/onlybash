@@ -1499,6 +1499,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Instructions:      in.Instructions,
 		Part:              in.Part,
 		At:                at,
+		Memory:            s.instructionFiles(ctx, last),
 		KeepTokens:        config.CompactKeepTokens(flag),
 		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},

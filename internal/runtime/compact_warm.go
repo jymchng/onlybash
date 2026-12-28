@@ -179,6 +179,7 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		Instructions:      focus,
 		KeepTokens:        cfg.CompactKeepTokens,
 		AutoCompactTokens: cfg.AutoCompactTokens,
+		Memory:            st.memory,
 		warm:              e.warmRequest(st, trigger),
 		Hooks: &CompactHooks{Hooks: cfg.Hooks, WS: st.ws, Agent: isSubagent(cfg),
 			Request: func(event string) hooks.Request { return e.hookRequest(cfg, event) },
