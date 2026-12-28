@@ -499,14 +499,7 @@ func RenderAssistant(o *Options, text string, width int) string {
 	if !o.Plain {
 		return markdownEntry(o, text, width)
 	}
-	body := wrap(text, width-len(answerIndent))
-	var b textBuilder
-	lines := strings.Split(body, "\n")
-	b.WriteString(answerMark(o) + lines[0] + "\n")
-	for _, l := range lines[1:] {
-		b.WriteString(answerIndent + l + "\n")
-	}
-	return b.String()
+	return plainAnswer(o, text, width)
 }
 
 // answerMark starts an answer's first line.
