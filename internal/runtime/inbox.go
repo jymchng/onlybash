@@ -85,6 +85,28 @@ func (r *Shells) PostUserMessage(sessionID string, m UserMessage) bool {
 	return true
 }
 
+// WithdrawUserMessages takes back messages that no turn has read yet: they are
+// out of the inbox, and their IDs are returned. A turn reads its inbox under
+// the same lock, so a message is either read or withdrawn, never both.
+func (r *Shells) WithdrawUserMessages(sessionID string, ids []string) []string {
+	out := []string{}
+	if r == nil {
+		return out
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, b := range r.inboxes[sessionID] {
+		b.msgs = slices.DeleteFunc(b.msgs, func(m UserMessage) bool {
+			mine := !m.NotTyped && slices.Contains(ids, m.ID)
+			if mine {
+				out = append(out, m.ID)
+			}
+			return mine
+		})
+	}
+	return out
+}
+
 // TakeUserMessages returns and clears the messages waiting for the turn.
 func (r *Shells) TakeUserMessages(sessionID, taskID string) []UserMessage {
 	if r == nil {

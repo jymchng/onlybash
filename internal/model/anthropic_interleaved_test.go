@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -14,7 +15,7 @@ func readEvents(t *testing.T, events ...string) (*anthropicResponse, error) {
 	for _, e := range events {
 		b.WriteString("data: " + e + "\n\n")
 	}
-	return readAnthropicStream(context.Background(), io.NopCloser(strings.NewReader(b.String())), &streamState{keepReasoning: true})
+	return readAnthropicStream(context.Background(), &http.Response{Body: io.NopCloser(strings.NewReader(b.String()))}, &streamState{keepReasoning: true})
 }
 
 // llama.cpp adds to a block after it started the next one. It crashed the

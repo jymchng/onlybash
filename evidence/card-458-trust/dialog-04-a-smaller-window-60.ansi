@@ -1,0 +1,18 @@
+
+  [1m[33mDo you trust this folder?[0m
+
+  [1m/data/workspace/wt/tmp-458/runC/proj[0m
+
+  It is a git repository you have not
+  trusted yet. OnlyBash works with its
+  files and runs git there, and a
+  repository's own git configuration
+  can start programs.
+
+
+  [36m❯ No, exit[39m
+    Yes, I trust this folder
+
+[33m  Make the window larger to say yes ·[39m
+[33m  esc to leave[39m
+

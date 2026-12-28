@@ -105,6 +105,9 @@ type Request struct {
 	// NoThinking asks for a reply without thinking, where the model and the
 	// settings (reasoning.off) allow it.
 	NoThinking bool
+	// HasFallback says that another model takes over when this one is not
+	// available: a silent provider is then not asked again.
+	HasFallback bool
 }
 
 // Search limits a provider's web search. Allowed and Blocked are domains; the
@@ -170,6 +173,8 @@ type StreamingProvider interface {
 type streamState struct {
 	h       StreamHandler
 	emitted bool
+	// last says that the request is not sent again when its stream breaks.
+	last bool
 	// keepReasoning asks the stream readers to rebuild the reasoning.
 	keepReasoning bool
 }

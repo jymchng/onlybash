@@ -40,6 +40,7 @@ type infoSheet struct {
 	copy    *copyView      // the Copy tab
 	imports *importView    // the Import tab
 	effort  *effortSlider  // the slider of /effort
+	side    bool           // the sheet of /btw
 	config  *configView    // the Config tab, once shown
 	cut     []string       // instruction files the model gets in part, or large ones
 	notes   string         // that auto memory is over its limit
@@ -76,6 +77,9 @@ func (m *model) openInfo(tab string) {
 
 func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.info
+	if s.side {
+		return m.handleSideKey(msg)
+	}
 	if msg.String() == "shift+tab" {
 		// The footer's permission cycle stays available while a sheet is
 		// open, including the goal-max Goals tab.
@@ -187,6 +191,8 @@ func (m *model) renderInfoSheet(width int) string {
 		lines = m.statsTab()
 	case "Effort":
 		lines = m.effortTab(max(10, width-4))
+	case "Side question":
+		lines = m.sideTab()
 	case "Copy":
 		lines = m.copyTab(max(10, width-4), max(4, m.height-11))
 	case "Import":
@@ -236,6 +242,9 @@ func (m *model) renderInfoSheet(width int) string {
 		}
 		if s.imports != nil {
 			hint = s.imports.hint()
+		}
+		if s.side {
+			hint = m.sideHint(width)
 		}
 		if s.effort != nil {
 			hint = effortSliderHint

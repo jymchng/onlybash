@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
 )
@@ -61,9 +60,9 @@ const maxStreamBlocks = 10000
 
 // readAnthropicStream folds a Messages API event stream into the response
 // the non-streaming endpoint would have returned.
-func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamState) (*anthropicResponse, error) {
-	idle := time.AfterFunc(streamIdleTimeout, func() { _ = body.Close() })
-	defer idle.Stop()
+func readAnthropicStream(ctx context.Context, resp *http.Response, st *streamState) (*anthropicResponse, error) {
+	quiet := watchStream(ctx, resp, st)
+	defer quiet.stop()
 
 	out := &anthropicResponse{}
 	var blocks []anthropicPart
@@ -72,8 +71,8 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 	if st != nil && st.keepReasoning {
 		kept = &blockKeeper{}
 	}
-	sse := newSSEReader(body)
-	sse.touch = func() { idle.Reset(streamIdleTimeout) }
+	sse := newSSEReader(resp.Body)
+	sse.touch = quiet.alive
 	var ev anthropicStreamEvent
 	done := false
 	for {
@@ -96,6 +95,9 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 		}
 		if ev.Index < 0 || ev.Index >= maxStreamBlocks {
 			return nil, errs.Errorf("anthropic: stream has a content block %d: %w", ev.Index, ErrInvalidRequest)
+		}
+		if ev.Type != "ping" {
+			quiet.data()
 		}
 		switch ev.Type {
 		case "message_start":
@@ -129,6 +131,7 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 		case "message_delta":
 			if ev.Delta.StopReason != "" {
 				out.StopReason = ev.Delta.StopReason
+				quiet.finished()
 			}
 			if u := ev.Usage; u != nil {
 				out.Usage.OutputTokens = u.OutputTokens

@@ -232,6 +232,7 @@ func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandle
 }
 
 func (o *OpenAI) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
+	ctx = countSilences(ctx, req)
 	body := o.buildRequest(req)
 	if body.Model == "" {
 		return nil, errNoModel(o.cfg.Name)
@@ -306,7 +307,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 	defer resp.Body.Close()
 
 	if st != nil && resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
-		out, err := readOpenAIStream(ctx, resp.Body, st)
+		out, err := readOpenAIStream(ctx, resp, st)
 		if err != nil {
 			return nil, err
 		}

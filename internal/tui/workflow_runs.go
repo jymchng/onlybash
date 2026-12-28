@@ -467,13 +467,18 @@ func runSaveLines(st *styles, s *runSave, w *client.WorkflowRun, width int) (out
 		if p.project == s.project {
 			mark, show = st.cyan.Render("❯")+" ", func(s string) string { return st.cyan.Render(s) }
 		}
+		at := 0
+		if !p.project && w.SaveTo.Project != "" {
+			at = 1
+		}
+		hit := st.hit(hitEnter, at, p.project == s.project)
 		for i, l := range wrapText(shownText(p.path), max(10, width-6)) {
 			if i > 0 {
 				mark = "  "
 			}
-			out = append(out, mark+show(l))
+			out = append(out, hit+mark+show(l))
 		}
-		out = append(out, "  "+st.dim.Render(p.what))
+		out = append(out, hit+"  "+st.dim.Render(p.what))
 	}
 	if s.exists {
 		out = append(out, "", st.yellow.Render("Another workflow is in that file. Enter replaces it."))
@@ -488,6 +493,7 @@ func (m *model) renderRunsSheet(width int) string {
 	line := func(text string) { out.WriteString("  " + truncate(text, max(10, width-3)) + "\n") }
 	row := func(i int, mark, text string) {
 		text = truncate(text, max(10, width-8))
+		out.WriteString(st.hit(hitEnter, i, i == r.cursor))
 		if i == r.cursor {
 			out.WriteString("  " + st.cyan.Render("❯") + " " + mark + " " + st.cyan.Render(text) + "\n")
 			return

@@ -1,0 +1,30 @@
+Resume conversation · all projects
+Search: summer▏
+
+❯ write a post about the summer · 1 minute ago · blog · 416 B · ses_my74esikd31c9a90b818199c
+
+↑/↓ select · enter resume · esc end typing · ctrl+v preview · ctrl+r rename · ctrl+a this folder
+ctrl+w all worktrees · ctrl+b this branch · ctrl+e archive · ctrl+s show archived
+This conversation belongs to another folder. The command that opens it there is on your clipboard:
+  cd /work/blog && onlybash --resume ses_my74esikd31c9a90b818199c
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

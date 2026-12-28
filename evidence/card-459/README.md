@@ -21,3 +21,15 @@ The requests the stand-in noted for 05 and 06 (u: user, a: assistant, t: tool re
 10:04:01 openai n=1 tool=False roles=u/a/u/a/t/a/u/a/u last='continue'
 openai, before: roles=u/u last='what did you say before?'
 ```
+
+## A provider that sends nothing
+
+Same stand-in; at `standin.localhost` for 12 to 16, so that it does not count as a provider on this computer.
+
+| File | Typed | Shows |
+| --- | --- | --- |
+| 11 | `nothing please` | before: 24 seconds without a word |
+| 12, 13 | `nothing please` | after 20 seconds the line is there, and counts down |
+| 14 | (window made 60 wide) | the hint has a row of its own |
+| 15, 16 | `slow please` | headers and then nothing for 26 seconds; the line goes when data comes |
+| 17 | `nothing please` | a provider at 127.0.0.1, Anthropic's protocol |

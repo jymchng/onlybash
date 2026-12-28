@@ -21,32 +21,36 @@ import (
 const ready = "← for agents" // in the footer once the prompt takes keys
 
 // The first start in a folder that needs the person's trust: a git
-// repository, or a folder with settings of its own. The question comes before
-// the TUI, so the terminal would break its lines anywhere.
+// repository, or a folder with settings of its own. What was typed ahead of the
+// question answers nothing, and the client opens after a yes.
 func TestTerminalFirstStart(t *testing.T) {
 	for _, width := range []int{100, 60} {
 		for _, git := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%d,git=%v", width, git), func(t *testing.T) {
 				t.Parallel()
 				w := newWalk(t)
-				asked := []string{"so its settings may not be yours.", `apiKeyHelper = "print-key"`,
-					"Yes uses these settings, no ignores them. Do you trust this folder? [y/n]"}
+				asked := []string{"Do you trust this folder?", "so its settings may not be yours.", `apiKeyHelper = "print-key"`,
+					"⚠ can run commands: apiKeyHelper", "❯ No, go on without these settings", "Yes, I trust this folder"}
 				if git {
 					w.write(filepath.Join(w.project, ".git", "HEAD"), "ref: refs/heads/main\n")
 					w.mkdir(filepath.Join(w.project, ".git", "objects"))
 					w.mkdir(filepath.Join(w.project, ".git", "refs"))
-					asked = []string{"is a git repository you have not trusted yet.",
-						"OnlyBash works with its files and runs git there. A repository's own git configuration can start programs.",
-						"Yes works here and does not ask again, no starts nothing. Do you trust this folder? [y/n]"}
+					asked = []string{"Do you trust this folder?", "It is a git repository you have not trusted yet.",
+						"OnlyBash works with its files and runs git there, and a repository's own git configuration can start programs.",
+						"❯ No, exit", "Yes, I trust this folder"}
 				} else {
 					w.write(filepath.Join(w.project, ".onlybash", "settings.local.json"), `{"apiKeyHelper":"print-key"}`)
 				}
 				p := w.open(width)
-				p.wait("[y/n]")
+				p.keys("yes, hello there", "Enter")
+				p.wait(asked[0])
 				p.learn(strings.Join(asked, " "))
 				p.wholeWords()
 				p.wait(asked...)
-				p.keys("y", "Enter")
+				time.Sleep(time.Second) // it takes no answer for 0.7 s
+				p.keys("Down")
+				p.wait("❯ Yes, I trust this folder")
+				p.keys("Enter")
 				p.wait(ready)
 				p.wholeWords()
 				p.say("/exit ") // the space closes the slash menu, where Enter only completes

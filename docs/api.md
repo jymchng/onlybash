@@ -260,7 +260,9 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. `422` for a command, hook or MCP server that the daemon started (seen on Linux), unless the session has no task and no name, or only tasks with `no_session_persistence` or `no_spending`. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
+| `POST` | `/v1/sessions/details` | What a list of conversations shows beside the titles: body `{"session_ids": ["…"]}`, answer `{"sessions": [{"session_id","title","title_auto","branch","background","bytes"}]}`; `bytes` is the size of the transcript, sessions that are not here are left out |
 | `POST` | `/v1/sessions/search` | Find what was said: body `{"query": "…", "session_ids": ["…"]}`. Reads the named sessions' transcripts in that order and streams one JSON object per line (`application/x-ndjson`): `{"session_id","role","text"}` for the first `user` or `assistant` line that has the phrase (case ignored, at most 240 characters around it), or the query itself when it is the address of a pull request in the session's `pull_requests`, `{"session_id","problem"}` (`unreadable`: damaged; `missing`: no transcript on this server), `{"searched":N}` as progress, and at the end `{"done":true,"searched":N,"bytes":B}`. An answer without `done` was cut off. Close the request to stop the reading (PRD-077). |
+| `DELETE` | `/v1/sessions/{session_id}/messages` | Take back messages that a person posted and the turn has not read: `?id=` for each. `200 {"withdrawn":[…]}` names those that the turn will not read any more; one that is missing there was read, or its turn is over. `400` without an `id`. |
 | `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`, with the arrays `file_mentions` and `named_files` for what a person typed in it (as the task metadata; used only by a server with local projects); `?task_id=` names the turn, for a session in which two run (without it the newest gets it); `?from_agent=true` says that no person wrote it: it authorizes nothing in auto mode. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
 The per-user daemon saves agents, sessions, tasks and events to
@@ -374,11 +376,17 @@ thing to undo is such a summary, not a restore of files.
 Prompts from before `/branch`, `/compact` or this version, and messages sent
 during a turn, have no `task_id`.
 
+With `?whole=true` the prompts are those of the whole conversation: the messages kept from before a
+summary (`/compact`, a full context or a part) stand in its place, `entries` holds them all, and such a prompt has
+`"summarized": true`. `n` counts differently then, so `POST …/compact` with a `part` wants `"whole": true` too, and
+`409` says that the prompt is summarised already. The newest 32 MB are kept.
+
 `POST /v1/sessions/{session_id}/rewind`:
 
 | Field | Meaning |
 | --- | --- |
-| `task_id` | The prompt to go back to before (required unless `undo`) |
+| `task_id` | The prompt to go back to before (required unless `undo`), also one from before a summary |
+| `prompt` | With `scope` `conversation`, for a prompt without a task: its `n` with `?whole=true` |
 | `scope` | `conversation`, `files` or `both`; `summary` with `undo` |
 | `dry_run` | Say what would happen; nothing is written |
 | `on_conflict` | `refuse` (default), `skip` (restore the rest) or `force` |
@@ -424,7 +432,7 @@ is deleted. Sessions carry `archived` when it is set.
 
 `PATCH /v1/sessions/{session_id}` with `{"title":"tests run"}` renames a
 session (the hub's ctrl+r); `""` clears it. Sessions carry `title` when set.
-`title_auto` says that it was made from the first prompt: the task metadata
+`title_auto` says that it was made from the first prompt, `branch` is the git branch of its folder at the last turn. The task metadata
 `"title": "true"` asks for that ([Titles](tui.md#titles)).
 `{"permission_mode":"plan"}` changes the session's permission mode
 (shift+tab); a running turn follows it from its next tool call. Generated workflow phase tasks inherit that session choice rather than resetting it from older execution settings; a change made while a workflow run is active overrides that run's phase mode ceilings (a mode set before the run starts still respects them), and managed restrictions still apply.
@@ -708,6 +716,12 @@ approvals, marked by the question's `kind`: `"permission"` (options `Yes`,
 (esc)`) and `"plan"` (from `exit_plan_mode`). Questions the agent asks have no
 `kind`.
 
+The answer to a `"plan"` question may have `plan`, the plan as the person changed it,
+which is then the one approved or commented on, and, with the first option, `clear_context`:
+`{"answers":{…},"plan":"1. …","clear_context":true}`. `clear_context` ends the turn: the client
+starts a new session with the plan as its prompt. Both are `400` with other questions.
+`question.answered` has them as `answers[" plan"]` and `answers[" clear"]`.
+
 An option of a permission prompt with `"comment":true` (the first, which allows
 this one action, and the last, which refuses it) takes a comment with the
 answer: `{"answers":{…},"comment":"use tabs"}`. With any other answer a comment
@@ -825,7 +839,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `run.waiting`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `run.waiting`, `model.fallback`, `model.restart`, `model.retry`, `model.waiting`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `auto_mode.check`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `context.compacting`, `context.compacted`, `context.compact_failed`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `sandbox.host_refused` (`host`, once per turn),
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -931,12 +945,19 @@ for its background agents and workflows; only for a turn with
 `task.completed` has the answers before the last one, and `ttft_ms` is how long the
 first reply took.
 
+`model.waiting` (`turn`, `silent_ms`, `left_ms`, `again`, `local`) says that the
+provider has sent nothing for 20 seconds: `left_ms` until the request is given up,
+`again` whether it is then sent again, `another_model` whether a fallback model is
+asked instead, `local` whether the provider is on this
+computer. With `over` = `true` that has ended, because data came or the request ended.
+
 `model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
 `reason`, `retry_after_ms`, `host`) says a model request is waiting to be sent again:
 the provider refused it with 429, 408, a 5xx or 529 (`status`, with the
 provider's error type and message in `reason`), the connection failed
 (`status` 0), or its response stream broke (`status` 0, `reason` starting
-"response stream interrupted"). `retry_after_ms` is the wait the provider
+"response stream interrupted"). When no answer began within the request timeout,
+`waited_ms` is that time. `retry_after_ms` is the wait the provider
 asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it named
 none, and `host` is the server that was asked, empty for a broken stream. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
@@ -1167,6 +1188,10 @@ against it. The TUI sends it. A client should send only what a person typed or
 dropped, never a path from a file, a page or a program's output. Ignored by a
 server without local projects and for tasks marked as a subagent's, a message's,
 a wake's, a schedule's or a workflow's.
+
+Task metadata `shell_output` is a JSON list of texts: commands that the person ran
+since the last prompt, with their output. Each becomes a user entry of the
+transcript before the prompt. Ignored for a task that no person started.
 
 Task metadata `file_mentions` (one path per line, without the `@`, at most 100;
 `a.txt#10-20` or `a.txt#10` for some lines, unless a file has that name)

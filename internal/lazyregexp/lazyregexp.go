@@ -40,6 +40,10 @@ func (r *Regexp) MatchString(s string) bool { return r.get().MatchString(s) }
 
 func (r *Regexp) FindStringSubmatch(s string) []string { return r.get().FindStringSubmatch(s) }
 
+func (r *Regexp) FindString(s string) string { return r.get().FindString(s) }
+
+func (r *Regexp) FindAllStringIndex(s string, n int) [][]int { return r.get().FindAllStringIndex(s, n) }
+
 func (r *Regexp) FindAllString(s string, n int) []string { return r.get().FindAllString(s, n) }
 
 func (r *Regexp) FindAllStringSubmatch(s string, n int) [][]string {

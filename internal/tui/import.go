@@ -108,7 +108,7 @@ func (m *model) importTab(room int) (out []string) {
 		if i == v.sel {
 			line = m.styles.cyan.Render("❯" + line[1:])
 		}
-		out = append(out, line)
+		out = append(out, m.styles.hit(hitSpace, i, i == v.sel)+line)
 	}
 	// Below: what the selected one is, and what was left out.
 	return append(out, m.styles.dim.Render("\n"+items[v.sel].Lines+"\n\n"+v.found.Rest))

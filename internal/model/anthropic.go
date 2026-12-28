@@ -195,6 +195,7 @@ func (a *Anthropic) CompleteStream(ctx context.Context, req Request, h StreamHan
 }
 
 func (a *Anthropic) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
+	ctx = countSilences(ctx, req)
 	body := a.buildRequest(req)
 	if body.Model == "" {
 		return nil, errNoModel(a.cfg.Name)
@@ -236,7 +237,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
-		out, err := readAnthropicStream(ctx, resp.Body, st)
+		out, err := readAnthropicStream(ctx, resp, st)
 		if err != nil {
 			return nil, err
 		}

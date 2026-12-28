@@ -394,14 +394,14 @@ func (m *model) appendTail(body string) string {
 // streamedAnswer is the answer so far, laid out for the window.
 func (m *model) streamedAnswer() string {
 	width := m.flowCells()
-	if m.opts.Plain || m.opts.ScreenReader != "" {
+	if m.opts.ScreenReader != "" {
 		return layoutText(RenderAssistant(&m.opts, m.answer, flowWidth), width)
 	}
 	if m.transcript != nil {
 		return layoutText(answerSource(&m.opts, m.answer), width)
 	}
 	var a mdLayout
-	return strings.Join(a.appendTo(nil, m.answer, width-len(answerIndent), answerMark(&m.opts), themedStyles(), false, true), "\n") + "\n"
+	return strings.Join(a.appendTo(nil, m.answer, width-len(answerIndent), answerMark(&m.opts), stylesFor(&m.opts), false, true), "\n") + "\n"
 }
 
 // appendLive appends what stands before a streamed answer: the running
@@ -426,7 +426,7 @@ func (m *model) appendQueue(body string) string {
 			body += "\n"
 		}
 		for _, text := range m.queuedTexts() {
-			body += strings.TrimRight(m.userTurn(text), "\n") + "\n"
+			body += strings.TrimRight(layoutText(renderUserTurn(&m.opts, wrapPrompt(text, flowWidth), true), m.flowCells()), "\n") + "\n"
 		}
 		body += layoutText(m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now")+"\n", m.contentWidth())
 	}
@@ -534,6 +534,8 @@ func (m *model) displayLines() []string {
 			return lines
 		}
 		body = m.agentViewSpaced(m.contentWidth())
+	} else if f := m.focusModel(); f != nil {
+		return f.displayLines()
 	} else {
 		if lines, ok := m.conversationLines(); ok {
 			return lines

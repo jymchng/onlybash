@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -226,6 +227,7 @@ type model struct {
 	// and the session files were last restored in.
 	rewindPanel *rewindSheet
 	leaving     *leaveSheet   // leave.go
+	queueState  *queueState   // queue_takeback.go
 	diff        *diffPanel    // /diff
 	side        *diffSide     // and beside the conversation
 	resumePanel *ResumePicker // PRD-077
@@ -254,15 +256,13 @@ type model struct {
 	toolActsByCall map[string]*toolGroupAct
 	toolRun        toolRun
 	// inputHistory is what was typed before in this project (↑/↓);
-	// histPos is the entry shown (-1: none), histDraft the input it
+	// histPos is the entry shown (-1: none), typed.draft the input it
 	// replaced. See input_history.go.
 	inputHistory []string
 	histPos      int
-	histDraft    string
 	// posted are prompts handed to the running turn (POST …/messages)
 	// that it has not read yet; they show with the queue.
 	posted        []postedMsg
-	postSeq       int
 	chordAt       time.Time
 	escAt         time.Time    // esc with nothing to stop: a second one clears or rewinds
 	undo          []draftState // ctrl+_
@@ -346,19 +346,20 @@ type model struct {
 	// earlier holds what a tail-first resume drew and how many entries
 	// came before it (nil when all are drawn).
 	earlier *earlierState
-	// confirmRestart: the next line answers "Restart the daemon? (y/n)".
-	confirmRestart bool
 	// confirmSchedule is the schedule the next line saves or drops (PRD-063).
 	confirmSchedule *core.ScheduleRequest
 	reminders       *reminderState // as last read, never changed
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
+	typed      *typedHistory // typed_history.go
 	// vim is vim mode, nil while it is off (vim_prompt.go).
 	vim *vimPrompt
 	// mentionCache holds the last @ filter's file rows (PRD-050).
 	mentionCache *mentionFileCache
 	// suggest is the state of the fileSuggestion command.
 	suggest fileSuggestions
+	// shellAid completes "!" lines and keeps their output (shell_complete.go).
+	shellAid *shellAid
 
 	// Animation state: the glyph advances on a timer while the display verb
 	// persists for a few seconds, matching the captured reference.
@@ -409,6 +410,7 @@ type model struct {
 	yanked            bool   // the last key was one of them
 	turnBlocked       bool   // auto mode blocked something this turn
 	agentBlocked      bool   // and in a subagent that ended: not offered yet
+	confirmRestart    bool   // the next line answers "Restart the daemon? (y/n)"
 	offered           string // the ID of that block, and of the last one that
 	offeredTwice      string // is not offered again, nor what is older
 	counting          bool   // a countdownMsg is on its way
@@ -418,6 +420,7 @@ type model struct {
 	titleAuto         bool // the title is not one the person gave
 	ctxOnDemand       bool // MCP tools were sent by name
 	joins             bool // a copy that lays out rows with joinBit
+	whole             bool // a copy that shows all it has, whatever /focus says
 	stray             bool // text was typed that a question or panel does not take: the next Enter is no answer
 	progressBar       bool // the terminal shows progress; progressOn is what it shows
 	progressOn        bool
@@ -451,6 +454,7 @@ func (m *model) setUp(o *Options) {
 	}
 	m.provenance = &provenance{}
 	m.mentionCache = &mentionFileCache{n: -1}
+	m.shellAid = &shellAid{}
 	m.notify = &notifier{}
 	m.status = &statusState{}
 	m.metrics = &viewMetrics{}
@@ -467,6 +471,8 @@ func (m *model) setUp(o *Options) {
 	m.aside = &asides{recapped: -1}
 	m.side = &diffSide{}
 	codeOff.Store(syntaxOff(o))
+	m.setProseWidth()
+	m.startView()
 	m.reconnectRow = -1
 	m.agentNames = map[string]string{}
 	m.stopRequested = map[string]bool{}
@@ -497,7 +503,8 @@ func (m *model) setUp(o *Options) {
 		m.keymap = f.keys
 	}
 	m.histPos = -1
-	m.inputHistory = loadInputHistory(o.HistoryFile, m.historyProject())
+	m.typed = new(typedHistory)
+	m.loadPrompts()
 	m.history = append(m.history, headerMarker)
 	if n := len(o.Announcements); n > 0 {
 		m.history = append(m.history, announcement(m.styles, o.Announcements[rand.IntN(n)]))
@@ -513,6 +520,7 @@ func (m *model) setUp(o *Options) {
 	}
 	if len(o.History) > 0 {
 		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, flowWidth))
+		m.focusResumed(o.History)
 	}
 	m.startEarlier(o.History, o.HistoryEarlier)
 	if o.Warning != "" {
@@ -714,7 +722,7 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 	if _, isDiff := msg.(diffReadMsg); isDiff {
 		isResize = true // the panel may open beside it
 	}
-	if _, isKey := msg.(tea.KeyMsg); m.scroll > 0 && !isKey && !isMouse && !isEarlier && !isResize && !isReflow {
+	if _, isKey := msg.(tea.KeyMsg); (m.scroll > 0 || m.staysPut()) && !isKey && !isMouse && !isEarlier && !isResize && !isReflow {
 		before = m.bodyLines()
 	}
 	var draft draftState
@@ -740,7 +748,9 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 // joins cmd.
 func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	cmd := *next
-	if before >= 0 && m.scroll > 0 && m.viewKey == was.viewKey {
+	if before >= 0 && m.scroll == 0 && m.viewKey == was.viewKey && m.conv == was.conv && m.staysPut() {
+		m.stayPut(before)
+	} else if before >= 0 && m.scroll > 0 && m.viewKey == was.viewKey {
 		// The transcript also shrinks (an agent's tool lines fold into
 		// "Done"), so follow it both ways.
 		if grew := m.bodyLines() - before; grew != 0 {
@@ -753,9 +763,22 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if ask := m.suggestFiles(); ask != nil {
 		cmd = tea.Batch(cmd, ask)
 	}
+	if list := m.syncShellPaths(); list != nil {
+		cmd = tea.Batch(cmd, list)
+	}
 	m.noteAway()
+	m.typedDue()
 	m.keepSelection()
+	if ask := m.goOnTakingBack(); ask != nil {
+		cmd = tea.Batch(cmd, ask)
+	}
 	m.reclaimPosted()
+	if !m.running {
+		m.modelStarted() // over, or never sent
+	}
+	if move := m.movePlan(); move != nil {
+		cmd = tea.Batch(cmd, move)
+	}
 	if m.canDrainQueue() {
 		queuedCmd := m.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
@@ -781,6 +804,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if follow := m.followTranscript(was.running); follow != nil {
 		cmd = tea.Batch(cmd, follow)
+	}
+	if ask := m.askFocusDiff(); ask != nil {
+		cmd = tea.Batch(cmd, ask)
 	}
 	if show := m.showProgress(); show != nil {
 		cmd = tea.Batch(cmd, show)
@@ -1145,12 +1171,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			return m, m.escAgain(escs)
 		case "up":
-			if len(m.queued) > 0 && m.composedInput() == "" {
-				i := len(m.queued) - 1
-				m.input.SetValue(m.queued[i])
-				m.input.CursorEnd()
-				m.queued = m.queued[:i]
-				m.queuePlaceholder()
+			if m.takeBack() {
 				return m, nil
 			}
 			if m.mentionOpen {
@@ -1259,7 +1280,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			raw := m.composedInput()
 			text := m.expandPastes(raw)
 			if text != "" {
-				m.scroll = 0 // what was sent is seen, and its answer
+				m.follow() // what was sent is seen, and its answer
 			}
 			m.keepKeyword(text)
 			if m.shellMode {
@@ -1363,7 +1384,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if m.goal != nil {
 				m.goal.paused = false // a message resumes a paused goal
 			}
-			m.addPrompt(text)
+			m.addSent(text)
 			m.startTurn()
 			// A message while the goal-max is paused resumes it after
 			// this turn (023 §5).
@@ -1402,6 +1423,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.setReminders(msg)
 		return m, nil
 
+	case fileReadMsg:
+		m.fileRead(msg)
+		return m, nil
 	case bgMsg:
 		return m, msg(m)
 
@@ -1442,8 +1466,17 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 
+	case planEditedMsg:
+		m.applyPlanEdit(msg)
+		return m, nil
+
+	case focusDiffMsg:
+		m.takeFocusDiff(msg)
+		return m, nil
+
 	case questionAnsweredMsg:
 		if msg.err != nil {
+			m.planMove = nil
 			m.history = append(m.history, m.errorLine("Your answer did not arrive. "+m.errText(msg.err, "")))
 		}
 		return m, nil
@@ -1476,7 +1509,12 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case limitTickMsg:
 		return m, m.lookAtLimit(msg.w, time.Now())
 
+	case shellPathsMsg:
+		m.shellAid.listed(msg)
+		return m, nil
+
 	case turnStartedMsg:
+		m.shellAid.sent()
 		m.taskID, m.aside.limits.task = msg.taskID, msg.taskID
 		if m.startedAs = m.startSource; m.startedAs == "" {
 			m.startedAs = "startup"
@@ -1733,6 +1771,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 
+	case withdrawnMsg:
+		m.takenBack(msg)
+		return m, nil
 	case postResultMsg:
 		m.applyPostResult(msg)
 		return m, nil
@@ -1764,6 +1805,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			return m, nil
 		}
+		effort := m.picker.pickedEffort(m, msg.provider, msg.model)
 		m.picker = nil
 		// A short notification, not a transcript line: the switch shows above
 		// the prompt for a few seconds and the conversation stays clean.
@@ -1784,6 +1826,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if msg.target == "" {
 				m.modelFrom = "" // chosen for the conversation to come
 			}
+			m.toast += m.takeEffort(effort, msg.scope)
 		} else {
 			if m.viewEntry != nil && m.viewEntry.SessionID == msg.target {
 				m.viewEntry.Model, m.viewEntry.Provider = msg.model, msg.provider
@@ -1987,6 +2030,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case recapDueMsg:
 		return m, m.sendRecap(msg)
 	case sideAnswerMsg:
+		if msg.to != nil {
+			m.sideAnswered(msg)
+			return m, nil
+		}
 		text, failed := msg.text, msg.err != nil
 		if msg.command == "/recap" && !failed {
 			text, m.aside.recapped = runtime.ClipRecap(text), m.turn // none by itself right after it
@@ -2048,6 +2095,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.answers, m.ctxUsed, m.ctxPercent = nil, 0, 0
 			m.answered = nil // how much of the cache the shorter one keeps is not known
 			m.history, m.scroll = []string{headerMarker}, 0
+			m.focusResumed(msg.entries)
 			if len(msg.entries) > 0 {
 				m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, msg.entries, flowWidth))
 			}
@@ -2070,7 +2118,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, nil
 	case resumeListMsg:
 		return m, m.openResumePicker(msg)
-	case resumeSearchMsg, resumeArchiveMsg:
+	case resumeSearchMsg, resumeArchiveMsg, resumeNewsMsg:
 		return m, m.updateResumePicker(msg)
 	case resumedMsg:
 		if msg.err != nil {
@@ -2091,6 +2139,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if len(msg.entries) > 0 {
 			m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, msg.entries, flowWidth))
 		}
+		m.focusResumed(msg.entries)
 		m.startEarlier(msg.entries, msg.earlier)
 		m.sessionReply(msg.command, fmt.Sprintf("Resumed %q (%s).", firstNonEmptyStr(msg.title, "conversation"), msg.id), false)
 		// It continues in this terminal's mode, as in Claude Code, or in its
@@ -2201,7 +2250,7 @@ func (m *model) burstIsText(runes []rune) bool {
 	if _, open := m.openPanel(); open || m.overlay != nil || m.question != nil && !m.questionWaits() {
 		return false
 	}
-	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.find != nil {
+	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.searching() {
 		return false
 	}
 	if m.vim != nil && !m.vimTakesText(runes) {
@@ -2297,6 +2346,7 @@ func (m *model) startTurn() {
 	m.tipStart = m.started
 	m.tools = 0
 	m.toolNames = nil
+	m.focusTurn()
 	m.toolActs = nil
 	m.actIndex = map[string]int{}
 	if !m.teamList {
@@ -2306,7 +2356,7 @@ func (m *model) startTurn() {
 		m.lastTaskID = m.taskID
 	}
 	m.answer = ""
-	m.scroll = 0 // a new turn follows the conversation again
+	m.follow() // a new turn follows the conversation again
 	m.outChars = 0
 	m.tokens = 0
 	m.cost = 0
@@ -2429,6 +2479,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	for _, id := range pictureIDs {
 		pictures = append(pictures, m.pictures[id])
 	}
+	m.shellAid.send(metadata)
 	metadata, ending := startMetadata(metadata, m.startSource), m.ending
 	return func() tea.Msg {
 		if c == nil {
@@ -2589,6 +2640,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "question.answered":
 		m.closeAnswered(ev)
 	case "tool.start":
+		m.modelStarted()
 		// Text the model wrote before this call goes into the transcript
 		// here, above the call, and moves up with the conversation.
 		m.flushAnswer()
@@ -2616,7 +2668,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			m.actIndex = map[string]int{}
 		}
 		m.actIndex[callID] = len(m.toolActs)
-		m.toolActs = append(m.toolActs, toolAct{Name: name, Command: command})
+		act := toolAct{Name: name, Command: command}
+		act.Added, act.Removed = changedLines(name, decodeArgsMap(ev.Data["arguments"]))
+		m.toolActs = append(m.toolActs, act)
 		if t := strings.ToLower(name); (t == "task" || t == "delegate") && callID != "" {
 			// The row is drawn from subagent.* events at view time.
 			if m.agentRows == nil {
@@ -2680,7 +2734,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			if ev.Data["unsandboxed"] == true {
 				summary = outsideNote(true, "") + " · " + summary
 			}
-			block = RenderToolBlock(&m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed)
+			block = cutBlock(&m.opts, callID, RenderToolBlock(&m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed), int(more))
 		}
 		m.endToolRow(callID, block, failed)
 		if comment := str(ev.Data["comment"]); comment != "" {
@@ -2734,6 +2788,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.applyHookEvent(ev)
 		cmds = append(cmds, m.hookSequence(ev))
 	case "model.delta":
+		m.modelStarted()
 		if text, ok := ev.Data["text"].(string); ok {
 			m.addAnswer(text)
 			m.outChars += len(text)
@@ -2751,7 +2806,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.readUsage(ev)
 	case "todo.updated":
 		m.applyTodo(ev)
-	case "model.retry":
+	case "model.retry", "model.waiting":
 		at := time.Now()
 		if !ev.At.IsZero() && ev.At.Before(at) {
 			at = ev.At // read again, as in a conversation opened later
@@ -3001,7 +3056,7 @@ func (m model) View() string {
 		return m.renderTranscriptBar(m.contentWidth())
 	}
 	out, _ := m.layout()
-	out = m.linkPR(m.linkIssues(termtext.NoWrap(termtext.Filter(out))))
+	out = m.linkPR(m.linkPaths(m.linkIssues(termtext.NoWrap(termtext.Filter(out)))))
 	if m.overlay == nil && m.sideShown() {
 		return m.beside(out)
 	}
@@ -3030,6 +3085,7 @@ func (m *model) layout() (string, []footerSpan) {
 			bottom.WriteString(menu)
 		}
 	}
+	bottom.WriteString(m.shellPathMenu(width))
 	// The command menu renders above the upper rule, as in the reference.
 	if m.menuOpen {
 		if menu := slashMenu(m.menuFilter(), m.menuSel, width, m.styles, m.currentModelName(), m.skillCmds...); menu != "" {
@@ -3042,6 +3098,9 @@ func (m *model) layout() (string, []footerSpan) {
 		bottom.WriteString(p.view(m, width))
 		if m.stray {
 			bottom.WriteString("  " + m.styles.yellow.Render("Enter once more to choose · what you typed is no answer") + "\n")
+		}
+		if m.clickWaits(nil) {
+			bottom.WriteString("  " + m.styles.yellow.Render("Click it once more, or press Enter, to choose") + "\n")
 		}
 		if note := m.questionBehind(); note != "" {
 			bottom.WriteString(note + "\n")
@@ -3129,6 +3188,7 @@ func (m *model) layout() (string, []footerSpan) {
 				}
 				inputRows = appendHint(inputRows)
 			}
+			inputRows = m.promptHits(inputRows, len(m.pasteHead), input.Value())
 			if several || len(inputRows) > 1 {
 				// Cap the rows to what the terminal height leaves after the
 				// fixed chrome: two rules, the footer (and the status line),
@@ -3299,6 +3359,9 @@ func (m *model) notesLine(width int) string {
 func rowsOf(text string, width int) int { return strings.Count(layoutText(text, width), "\n") }
 
 func (m *model) layoutBottom(bottomText string, spans []footerSpan) (string, []footerSpan) {
+	if m.styles != nil && m.styles.clean != nil {
+		m.styles = m.styles.clean // the marks are for the rows below
+	}
 	bottomText, spans = m.wrapBottom(bottomText, spans)
 	bottomLines := strings.Count(bottomText, "\n")
 	avail := m.height - bottomLines - 1
@@ -3350,14 +3413,14 @@ func (m *model) liveView() string {
 	if m.plain {
 		b.WriteString("\n" + glyph + " " + status + "\n")
 		if tip != "" {
-			b.WriteString("  ⎿  " + tip + "\n" + m.limitHint(style{}))
+			b.WriteString("  ⎿  " + tip + "\n" + m.waitHint(style{}))
 		}
 	} else {
 		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(" "+status) + "\n")
 		if tip == "" {
 			return b.String()
 		} else if tip != m.tip {
-			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.limitHint(st.dim))
+			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.waitHint(st.dim))
 		} else {
 			b.WriteString(st.dim.Render("  ⎿  "+tip) + "\n")
 		}
@@ -3410,7 +3473,7 @@ func Run(ctx context.Context, opts Options) error {
 		_, _ = io.WriteString(opts.Out, keepTitle)
 	}
 	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
-	if m.notify.channel != "" || movingTheme() || opts.Recap || questionLimit(&opts) > 0 {
+	if !envvar.Truthy(envvar.DisableMouseClicks) || m.notify.channel != "" || movingTheme() || opts.Recap || questionLimit(&opts) > 0 {
 		programOpts = append(programOpts, tea.WithReportFocus())
 	}
 	run, signalled, hungUp, stop := watchSignals(ctx)
@@ -3433,6 +3496,9 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	if m.tab != nil {
 		_, _ = io.WriteString(opts.Out, backTitle)
+	}
+	if fm != nil {
+		fm.saveTyped()
 	}
 	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
 	if ended {

@@ -21,11 +21,21 @@ type retryWait struct {
 	max     int
 	status  int
 	reason  string
-	host    string // the server that refused
+	silent  *silentWait // the provider sends nothing; nil: it refused or broke off
+	host    string      // the server that refused
 }
 
-// readRetry records a model.retry event.
-func (m *model) readRetry(ev *core.Event, now time.Time) { m.retry = newRetryWait(ev, now) }
+// readRetry records a model.retry or a model.waiting event.
+func (m *model) readRetry(ev *core.Event, now time.Time) {
+	switch {
+	case ev.Type != "model.waiting":
+		m.retry = newRetryWait(ev, now)
+	case ev.Data["over"] != true:
+		m.retry = newSilentWait(ev, now)
+	case m.retry != nil && m.retry.silent != nil:
+		m.retry = nil
+	}
+}
 
 func newRetryWait(ev *core.Event, now time.Time) *retryWait {
 	num := func(k string) int { v, _ := ev.Data[k].(float64); return int(v) }
@@ -48,23 +58,35 @@ func (m *model) retryLine(now time.Time) string {
 	if m.retry == nil {
 		return ""
 	}
-	return m.retry.line(now)
+	line := m.retry.line(now)
+	if m.retry.silent != nil && m.silentFits(m.retry) {
+		line += " · " + m.retry.silent.hint()
+	}
+	return line
 }
 
-// limitHint is the line on how to end the wait for a rate limit, which no
-// fallback model does, or on whom to ask about an overloaded server.
-func (m *model) limitHint(dim style) string {
-	if m.retry != nil && m.retry.host != "" && m.retry.overloaded() {
+// waitHint is the line below a wait that says what a person can do: end the
+// wait for a rate limit, which no fallback model does, whom to ask about an
+// overloaded server, or look why a provider is silent.
+func (m *model) waitHint(dim style) string {
+	hint := ""
+	switch {
+	case m.retry == nil:
+	case m.retry.silent != nil && !m.silentFits(m.retry):
+		hint = m.retry.silent.hint()
+	case m.retry.host != "" && m.retry.overloaded():
 		ask := "ask whoever runs it"
 		if m.retry.host == "api.anthropic.com" {
 			ask = "see status.claude.com"
 		}
-		return "     " + dim.Render(fitWidth("Overloaded: "+plainLine(m.retry.host)+" · "+ask, max(10, m.width-6))) + "\n"
+		hint = fitWidth("Overloaded: "+plainLine(m.retry.host)+" · "+ask, max(10, m.width-6))
+	case m.retry.status == 429:
+		hint = "Esc to stop, then /model for another model"
 	}
-	if m.retry == nil || m.retry.status != 429 {
+	if hint == "" {
 		return ""
 	}
-	return "     " + dim.Render("Esc to stop, then /model for another model") + "\n"
+	return "     " + dim.Render(hint) + "\n"
 }
 
 // printLimit says on w, for -p, that the run waits for a rate limit.
@@ -80,6 +102,9 @@ func (r *retryWait) overloaded() bool {
 }
 
 func (r *retryWait) line(now time.Time) string {
+	if r.silent != nil {
+		return r.silentLine(now)
+	}
 	what, why := "Model request failed", ""
 	switch {
 	case r.status == 429:
@@ -88,6 +113,8 @@ func (r *retryWait) line(now time.Time) string {
 		what = "Provider overloaded"
 	case r.status >= 500:
 		what = fmt.Sprintf("Provider error %d", r.status)
+	case r.status == 0 && strings.Contains(r.reason, "sent nothing for "):
+		what = "The provider sent nothing"
 	case r.status == 0 && strings.HasPrefix(r.reason, "response stream interrupted"):
 		what = "Response interrupted"
 	case r.status == 0:

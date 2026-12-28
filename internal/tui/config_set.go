@@ -15,7 +15,7 @@ import (
 
 // configAtOnce are the settings that configChanged takes over.
 var configAtOnce = []string{"promptSuggestionEnabled", "awaySummaryEnabled", "autoContinueAtUsageLimit", "copyFullResponse", "copyOnSelect", "prefersReducedMotion",
-	"spinnerTipsEnabled", "showTurnDuration", "terminalProgressBarEnabled", "askUserQuestionTimeout", "syntaxHighlightingDisabled"}
+	"spinnerTipsEnabled", "showTurnDuration", "terminalProgressBarEnabled", "askUserQuestionTimeout", "syntaxHighlightingDisabled", "autoScrollEnabled", "maxProseWidth", "verbose"}
 
 // configPair is one key=value of a /config line.
 type configPair struct{ key, value string }

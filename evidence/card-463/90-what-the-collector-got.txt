@@ -1,0 +1,13 @@
+POST /v1/metrics resource service.name=onlybash service.version=dev os.type=linux host.arch=amd64
+  claude_code.session.count 1  user.id=092fd9af35c3... session.id=ses_my73xda5... start_type=fresh
+  claude_code.session.count 1  user.id=092fd9af35c3... session.id=ses_my73xg2e... start_type=fresh
+  claude_code.commit.count 1  user.id=092fd9af35c3... session.id=ses_my73xda5...
+  claude_code.commit.count 1  user.id=092fd9af35c3... session.id=ses_my73xg2e...
+  claude_code.cost.usage 0.00056 USD user.id=092fd9af35c3... session.id=ses_my73xg2e... model=standin-1 query_source=main
+  claude_code.cost.usage 0.00056 USD user.id=092fd9af35c3... session.id=ses_my73xda5... model=standin-1 query_source=main
+  claude_code.token.usage 40 tokens user.id=092fd9af35c3... session.id=ses_my73xda5... model=standin-1 query_source=main type=output
+  claude_code.token.usage 200 tokens user.id=092fd9af35c3... session.id=ses_my73xg2e... model=standin-1 query_source=main type=input
+  claude_code.token.usage 40 tokens user.id=092fd9af35c3... session.id=ses_my73xg2e... model=standin-1 query_source=main type=output
+  claude_code.token.usage 200 tokens user.id=092fd9af35c3... session.id=ses_my73xda5... model=standin-1 query_source=main type=input
+  claude_code.active_time.total 0.485108 s user.id=092fd9af35c3... session.id=ses_my73xda5... type=cli
+  claude_code.active_time.total 0.280186 s user.id=092fd9af35c3... session.id=ses_my73xg2e... type=cli

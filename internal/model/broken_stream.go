@@ -6,7 +6,6 @@ import (
 	"io"
 	"net"
 	"strings"
-	"time"
 )
 
 // brokenStream is a response stream that ended before the answer did. The
@@ -15,16 +14,21 @@ type brokenStream struct{ cause error }
 
 // brokenOff makes one; cause is nil when the server ended the stream in good
 // order.
-func brokenOff(cause error) error { return &brokenStream{cause} }
+func brokenOff(cause error) error {
+	if cause != nil {
+		// Closed by us, as a stream that is too silent is.
+		why := rootCause(cause)
+		if errors.Is(cause, net.ErrClosed) || strings.HasSuffix(why, "response body closed") || strings.HasSuffix(why, "read on closed response body") {
+			return &silentError{waited: streamIdleTimeout}
+		}
+	}
+	return &brokenStream{cause}
+}
 
 func (e *brokenStream) Error() string {
 	why := "the server ended it before it was whole"
 	if e.cause != nil {
-		switch why = rootCause(e.cause); {
-		case errors.Is(e.cause, net.ErrClosed), strings.HasSuffix(why, "response body closed"), strings.HasSuffix(why, "read on closed response body"):
-			// Closed by us, as a stream that is too silent is.
-			why = "nothing came for " + streamIdleTimeout.String()
-		case errors.Is(e.cause, io.ErrUnexpectedEOF):
+		if why = rootCause(e.cause); errors.Is(e.cause, io.ErrUnexpectedEOF) {
 			why = "the connection was closed"
 		}
 	}
@@ -50,18 +54,4 @@ func brokeOffProblem(err error, n int) error {
 		what += fmt.Sprintf(" (%d tries)", n)
 	}
 	return &Problem{What: what, Do: "Check the network, or pick another model with /model.", cause: err}
-}
-
-// idleReader puts off idle, which ends a silent stream, at each read.
-type idleReader struct {
-	io.Reader
-	idle *time.Timer
-}
-
-func (r idleReader) Read(p []byte) (int, error) {
-	n, err := r.Reader.Read(p)
-	if n > 0 {
-		r.idle.Reset(streamIdleTimeout)
-	}
-	return n, err
 }

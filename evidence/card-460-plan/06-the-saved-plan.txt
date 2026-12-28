@@ -1,0 +1,30 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-460/run2/proj
+
+❯ plan it
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plan
+
+  Here is OnlyBash's plan:
+
+  1. Edit b.txt, not a.txt
+  2. Run the tests
+  3. Write it down
+
+  Would you like to proceed?
+
+  ❯ 1. Yes, clear context and auto-accept edits
+       Start a new conversation with nothing but the plan
+    2. Yes, and auto-accept edits
+       Leave plan mode; file edits run without asking
+    3. Yes, and manually approve edits
+       Leave plan mode; each edit asks first
+    4. No, keep planning
+       Stay in plan mode
+    5. Type something else
+
+  ↑/↓ to navigate · enter to submit · edited by you, ctrl+g to edit again · esc to cancel
+

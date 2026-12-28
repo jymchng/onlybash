@@ -302,7 +302,7 @@ func (m *model) renderMCPSheet(width int) string {
 		if len(s.HeldBack) > 0 {
 			text += " · held back: " + strings.Join(s.HeldBack, ", ")
 		}
-		b.WriteString(prefix + glyph + " " + name + "   " + st.dim.Render(text) + "\n")
+		b.WriteString(st.hit(hitEnter, i, on) + prefix + glyph + " " + name + "   " + st.dim.Render(text) + "\n")
 	}
 	b.WriteString("\n  " + st.dim.Render("Learn more: docs/skills-and-mcp.md") + "\n")
 	hint := "↑/↓ to navigate · enter to view · esc to close"
@@ -428,6 +428,7 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	}
 	b.WriteString("\n")
 	for i, a := range mcpActions(s) {
+		b.WriteString(st.hit(hitEnter, i, i == p.action))
 		if i == p.action {
 			b.WriteString("  " + st.cyan.Render("❯ "+a) + "\n")
 		} else {

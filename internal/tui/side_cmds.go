@@ -15,8 +15,12 @@ import (
 type sideAnswerMsg struct {
 	at            int // where the pending reply is in the history
 	command, text string
+	to            *sideExchange // of /btw's sheet, else nil
 	err           error
 }
+
+// sideWait bounds a question asked aside.
+const sideWait = 3 * time.Minute
 
 // branchedMsg reports /branch: the conversation now goes on in a copy.
 type branchedMsg struct {
@@ -31,15 +35,28 @@ const recapPrompt = "In one or two sentences, recap this conversation for someon
 // initPrompt is /init's request. It names what to cover, not how to work.
 const initPrompt = "Write an AGENTS.md at the root of this project for coding agents who will work in it: how to build, test and run it, how the code is laid out, and conventions that are not obvious from reading the code. If an AGENTS.md exists, improve it instead. Keep it short and specific to this project."
 
-// sideQuestion runs /btw and /recap: the question is answered from a
-// throwaway copy of the conversation, with no tools, and neither the
-// question nor the answer joins the conversation.
+// sideQuestion runs /recap, and /btw where it has no sheet: the answer comes
+// under the command.
 func (m *model) sideQuestion(command, question string) tea.Cmd {
-	c, agentID, sessionID := m.opts.Client, m.opts.AgentID, m.sessionID
-	if c == nil {
+	if m.opts.Client == nil {
 		m.sessionReply(command, "No server to ask.", true)
 		return nil
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), sideWait)
+	ask := m.answerAside(ctx, question)
+	m.sessionReply(command, "asking aside…", false)
+	at := len(m.history) - 2 // the command and its reply, replaced by the answer
+	return func() tea.Msg {
+		defer cancel()
+		text, err := ask()
+		return sideAnswerMsg{at: at, command: command, text: text, err: err}
+	}
+}
+
+// answerAside has a question answered from a throwaway copy of the conversation,
+// with no tools; neither the question nor the answer joins the conversation.
+func (m *model) answerAside(ctx context.Context, question string) func() (string, error) {
+	c, agentID, sessionID := m.opts.Client, m.opts.AgentID, m.sessionID
 	execution := m.opts.turnExecution()
 	md := taskMetadata(&m.opts)
 	if md == nil {
@@ -48,37 +65,33 @@ func (m *model) sideQuestion(command, question string) tea.Cmd {
 	md["tools"] = "none"
 	md["no_session_persistence"] = "true"
 	ws, _ := os.Getwd()
-	m.sessionReply(command, "asking aside…", false)
-	at := len(m.history) - 2 // the command and its reply, replaced by the answer
-	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-		defer cancel()
+	return func() (string, error) {
 		side, err := copySession(ctx, c, agentID, ws, sessionID)
 		if err != nil {
-			return sideAnswerMsg{at: at, command: command, err: err}
+			return "", err
 		}
 		ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{Input: question, Execution: &execution, SessionID: side, Metadata: md}, "")
 		if err != nil {
-			return sideAnswerMsg{at: at, command: command, err: err}
+			return "", err
 		}
 		for {
 			t, err := c.GetTask(ctx, ref.TaskID)
 			if err != nil {
-				return sideAnswerMsg{at: at, command: command, err: err}
+				return "", err
 			}
 			if t.State.Terminal() {
 				res, err := c.Result(ctx, ref.TaskID)
 				if err != nil {
-					return sideAnswerMsg{at: at, command: command, err: err}
+					return "", err
 				}
 				if res == nil || strings.TrimSpace(res.Output) == "" {
-					return sideAnswerMsg{at: at, command: command, err: errs.Errorf("no answer (%s)", t.State)}
+					return "", errs.Errorf("no answer (%s)", t.State)
 				}
-				return sideAnswerMsg{at: at, command: command, text: strings.TrimSpace(res.Output)}
+				return strings.TrimSpace(res.Output), nil
 			}
 			select {
 			case <-ctx.Done():
-				return sideAnswerMsg{at: at, command: command, err: ctx.Err()}
+				return "", ctx.Err()
 			case <-time.After(400 * time.Millisecond):
 			}
 		}

@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net/http"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
 )
@@ -41,9 +41,9 @@ type openAIChunk struct {
 // readOpenAIStream folds a chat-completions SSE stream into the response the
 // non-streaming endpoint returns, passing content deltas to st as they
 // arrive. Tool-call arguments are assembled per index, never streamed.
-func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) (*openAIResponse, error) {
-	idle := time.AfterFunc(streamIdleTimeout, func() { _ = body.Close() })
-	defer idle.Stop()
+func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState) (*openAIResponse, error) {
+	quiet := watchStream(ctx, resp, st)
+	defer quiet.stop()
 
 	type call struct {
 		id, name string
@@ -57,8 +57,8 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 		done   bool
 		out    = &openAIResponse{}
 	)
-	sse := newSSEReader(body)
-	sse.touch = func() { idle.Reset(streamIdleTimeout) }
+	sse := newSSEReader(resp.Body)
+	sse.touch = quiet.alive
 	var ch openAIChunk
 	for {
 		data, err := sse.next(16 << 20)
@@ -74,6 +74,7 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 			}
 			return nil, brokenOff(err)
 		}
+		quiet.data()
 		if string(data) == "[DONE]" {
 			done = true
 			break
@@ -125,6 +126,7 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 			}
 			if c.FinishReason != "" {
 				finish = c.FinishReason
+				quiet.finished()
 			}
 		}
 	}
