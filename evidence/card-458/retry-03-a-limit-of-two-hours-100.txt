@@ -1,0 +1,30 @@
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-458/runB/proj
+
+❯ refuse 529
+
+■ Interrupted, what should the Agent do?
+
+❯ refuse 429
+
+■ Interrupted, what should the Agent do?
+
+❯ refuse 428
+
+✗ standin accepts no more requests for now (HTTP 429). It asks to wait 2h. Send it again then, or
+  pick another model with /model. standin says: Slow down
+  Rate limit reached · it ends 11:35
+  Continuing automatically at 11:35 · esc to cancel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -370,6 +370,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `Skill(…)`, `Agent(…)`, `Tool(parameter:value)` | same | `Agent(model:…)` in any letter case (`internal/runtime/rules_call_internal_test.go`); for a parameter of an MCP tool see `internal/runtime/rules_mcp_param_test.go` |
 | `Cd(…)` | same | `internal/runtime/cd_rules.go`; [permissions](configuration.md#where-cd-may-go) |
 | dangerous removals | same | [Dangerous removals](configuration.md#dangerous-removals) |
+| `Yes, and switch to auto mode` | same | in manual and accept edits mode, not for what an ask rule or a hook wants asked; nor in the question of a subagent, whose mode is its own (`internal/runtime/switch_auto_test.go`) |
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
 | text typed while a question is open | on purpose | it becomes a draft, and its Enter is no answer; Claude Code's pages do not say what happens there (`internal/tui/question_typed_test.go`) |
 | approving, trusting, configuring a plugin and deleting conversations from a command of the agent | on purpose | refused in every mode ([What only you can do](configuration.md#what-only-you-can-do)). In Claude Code bypass mode runs commands without asking, with the few exceptions it lists, and `claude …` commands are not among them |
@@ -501,6 +502,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | screen reader, reduced motion (also as GNOME or macOS asks), colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
 | pull request in the footer | partly | [Pull requests](tui.md#pull-requests); no GitLab merge requests (`internal/tui/pull_request_test.go`) |
+| what the screen says while a request is retried | same, with one difference on purpose: the reason is named from the first attempt, not from the third | `retrying in 8s · attempt 3/10`; for an overloaded server the host to ask (`internal/tui/retry_test.go`) |
 | editor extensions | missing | they are Claude Code's own and speak to it alone |
 
 ## Input and output of -p

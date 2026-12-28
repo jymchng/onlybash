@@ -691,10 +691,10 @@ func TestRetryHonoursRetryAfterAndReports(t *testing.T) {
 func TestRetryAfterBeyondBudgetFailsFast(t *testing.T) {
 	t.Parallel()
 	srv, calls := retryServer(t, 5, 429, map[string]string{"Retry-After": "3600"}, `{"error":{"type":"rate_limit_error","message":"hour"}}`)
-	p, _ := NewAnthropic(ProviderConfig{APIKey: "k", BaseURL: srv.URL, Model: "m"})
+	p, _ := NewAnthropic(ProviderConfig{Name: "anthropic", APIKey: "k", BaseURL: srv.URL, Model: "m"})
 	ctx := WithRetryNotifier(context.Background(), func(i RetryInfo) { t.Errorf("waited: %+v", i) })
 	_, err := p.Complete(ctx, Request{})
-	if err == nil || !errors.Is(err, ErrRateLimited) || !strings.Contains(err.Error(), "retry after 1h0m0s") {
+	if err == nil || !errors.Is(err, ErrRateLimited) || err.Error() != "anthropic accepts no more requests for now (HTTP 429). It asks to wait 1h. Send it again then, or pick another model with /model. anthropic says: hour" {
 		t.Fatalf("err %v", err)
 	}
 	if n := atomic.LoadInt32(calls); n != 1 {
@@ -766,5 +766,30 @@ func TestRetryBackoffAndHeaders(t *testing.T) {
 	h.Set("Retry-After", now.Add(9*time.Second).Format(http.TimeFormat))
 	if d := retryAfter(429, h, now); d != 9*time.Second {
 		t.Fatalf("http date %s", d)
+	}
+}
+
+// A refusal says how long the provider asks to wait, not which variable
+// bounds that; an overloaded one comes with the host to ask.
+func TestRetryWords(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		time.Hour: "1h", 90 * time.Minute: "1h30m", 10 * time.Minute: "10m", 61 * time.Second: "1m1s", 30 * time.Second: "30s", 400 * time.Millisecond: "1s", 2*time.Hour + 5*time.Second: "2h0m5s",
+	} {
+		if got := waitWords(d); got != want {
+			t.Errorf("%s: %q, want %q", d, got, want)
+		}
+	}
+	err := withGaveUp(errors.New("HTTP 503"), errRetryWait{wait: time.Hour})
+	if got := err.Error(); got != "HTTP 503 (it asks to wait 1h)" {
+		t.Errorf("another error: %q", got)
+	}
+	srv, _ := retryServer(t, 1, 529, nil, `{}`)
+	p, _ := NewAnthropic(ProviderConfig{APIKey: "k", BaseURL: srv.URL, Model: "m"})
+	host := ""
+	ctx, cancel := context.WithCancel(WithRetryNotifier(context.Background(), func(i RetryInfo) { host = i.Host }))
+	defer cancel()
+	_, _ = p.Complete(ctx, Request{})
+	if host != strings.TrimPrefix(srv.URL, "http://") {
+		t.Errorf("host %q of %s", host, srv.URL)
 	}
 }
