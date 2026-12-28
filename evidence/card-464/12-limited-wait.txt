@@ -1,0 +1,32 @@
+/data/workspace/wt/tmp-464/w-h/repo
+
+❯ hello there
+
+Thought for 0s
+
+● An answer of standin-1. It has some more words. It has some more words. It has some more words. It
+  has some more words. It has some more words. It has some more words. It has some more words. It
+  has some more words.
+
+✻ Brewed for 0s · 120 tokens
+
+❯ and again hello
+
+Thought for 0s
+
+● An answer of standin-1. It has some more words. It has some more words. It has some more words. It
+  has some more words. It has some more words. It has some more words. It has some more words. It
+  has some more words.
+
+✻ Pondered for 0s · 120 tokens
+
+❯ case limited
+
+✽ Noodling…
+  ⎿  Rate limited · retrying in 6s · attempt 2/3
+     Esc to stop, then /model for another model
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents
+

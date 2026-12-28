@@ -194,7 +194,7 @@ func (e *EngineImpl) skillCommand(ctx context.Context, cfg *Config, ws *Workspac
 		theirs.Allow = sk.Rules(cfg.skillVars()...)
 	}
 	// What the person approved is theirs to change, not a skill's.
-	ruled := allows(cfg.Rules) || allows(theirs) && !touchesApprovals(cmd)
+	ruled := allows(cfg.Rules) || allows(theirs) && skillMayAllow(cfg.Workspace, cmd)
 	if ruled && mode == core.PermAuto && cfg.Judge != nil && needsJudge(cfg, permExec, cmd) && !allows(cfg.autoRules()) &&
 		(cfg.Judge.Rules.ClassifyAllShell || !allows(&PermissionRules{Allow: slices.DeleteFunc(slices.Clone(theirs.Allow), broadRule)}) || touchesApprovals(cmd)) {
 		if _, done := judged[cmd]; !done {

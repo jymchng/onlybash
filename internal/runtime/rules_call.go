@@ -10,6 +10,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/workflow/script"
 )
 
@@ -304,7 +305,7 @@ func (r *PermissionRules) askedKeys(line, root string, keys []string, scope stri
 // decideCall, and so runs alone.
 func asksAboutCall(cfg *Config, call model.ToolCall) bool {
 	args := callArgs(call)
-	d, _ := cfg.Rules.decideCall(call.Name, calledName(call.Name, args), args)
+	d, _ := cfg.decideCall(call.Name, calledName(call.Name, args), args)
 	return d == ruleAsk
 }
 
@@ -313,7 +314,7 @@ func asksAboutCall(cfg *Config, call model.ToolCall) bool {
 func (e *EngineImpl) permitCall(ctx context.Context, cfg *Config, call model.ToolCall) (context.Context, *toolResult) {
 	args := callArgs(call)
 	named := calledName(call.Name, args)
-	d, rule := cfg.Rules.decideCall(call.Name, named, args)
+	d, rule := cfg.decideCall(call.Name, named, args)
 	asked := cfg.Rules.asks(ctx, d, rule)
 	byName := call.Name == "skill" || call.Name == "task" || call.Name == workflowToolName
 	if byName {
@@ -354,4 +355,26 @@ func asksItself(tool string) bool {
 		return true
 	}
 	return false
+}
+
+// decideCall is that of the rules, and applies also what they say about the
+// second name of a bundled skill: as in Claude Code, Skill(review) is about
+// /code-review too.
+func (cfg *Config) decideCall(tool, named string, args map[string]any) (ruleDecision, string) {
+	d, rule := cfg.Rules.decideCall(tool, named, args)
+	other := map[string]string{skills.CodeReview: skills.Review, skills.Review: skills.CodeReview}[strings.ToLower(named)]
+	if tool != "skill" || other == "" || d == ruleDeny {
+		return d, rule
+	}
+	sk, ok := skills.Find(cfg.Skills, named)
+	if !ok {
+		sk, _ = skills.Find(cfg.Skills, strings.ToLower(named))
+	}
+	if sk.Scope != skills.ScopeBundled {
+		return d, rule
+	}
+	if more, its := cfg.Rules.decideCall(tool, other, map[string]any{"name": other}); more == ruleDeny || d == ruleNone {
+		return more, its
+	}
+	return d, rule
 }

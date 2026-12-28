@@ -196,7 +196,7 @@ func (m *model) historySearchLine(width int) string {
 	for i := start; i < start+fit; i++ {
 		switch {
 		case i < len(hs.shown):
-			m.searchRow(line, &hs.entries[hs.shown[i]], words, i == hs.sel, width-1)
+			m.searchRow(line, i, words, width-1)
 		case i > 0:
 			line("")
 		case hs.query == "":
@@ -241,7 +241,9 @@ func hints(line func(string), st *styles, width int, keys ...string) {
 	line(st.dim.Render(row))
 }
 
-func (m *model) searchRow(line func(string), e *searchEntry, words []string, selected bool, width int) {
+func (m *model) searchRow(line func(string), i int, words []string, width int) {
+	hs := m.histSearch
+	e, selected := &hs.entries[hs.shown[i]], i == hs.sel
 	meta := ""
 	if e.Timestamp > 0 {
 		meta = " · " + agoLabel(time.UnixMilli(e.Timestamp))
@@ -256,7 +258,7 @@ func (m *model) searchRow(line func(string), e *searchEntry, words []string, sel
 	if selected {
 		mark = "❯ "
 	}
-	line(mark + markWords(oneRow(e.Display), words, width-2-ansi.StringWidth(meta), m.styles) + m.styles.dim.Render(meta))
+	line(m.styles.hit(hitEnter, i, selected) + mark + markWords(oneRow(e.Display), words, width-2-ansi.StringWidth(meta), m.styles) + m.styles.dim.Render(meta))
 }
 
 // oneRow is a text of several lines on one.

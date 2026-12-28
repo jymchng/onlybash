@@ -68,7 +68,7 @@ func GetSetting(key string) ([]SettingSource, error) {
 	}
 	dropped := DroppedSettings()
 	for _, p := range SettingsPaths() {
-		data, err := os.ReadFile(p)
+		data, err := ReadSettingsFile(p)
 		if err != nil {
 			continue
 		}
@@ -104,12 +104,15 @@ type FileProblems struct {
 	Errors []error
 }
 
+// ReadSettingsFile reads a settings file as it is.
+func ReadSettingsFile(path string) ([]byte, error) { return disk.ReadRegular(path, maxSettingsFile) }
+
 // CheckFiles decodes and checks every settings file that exists, returning
 // the files read and their problems (unknown keys, invalid JSON, values
 // Check rejects).
 func CheckFiles() (read []string, problems []FileProblems) {
 	for _, p := range SettingsPaths() {
-		data, err := os.ReadFile(p)
+		data, err := ReadSettingsFile(p)
 		if _, lerr := os.Lstat(p); err != nil && lerr != nil && errors.Is(err, os.ErrNotExist) {
 			continue
 		}

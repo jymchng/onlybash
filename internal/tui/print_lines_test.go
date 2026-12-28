@@ -51,6 +51,11 @@ func TestPrintLinesGolden(t *testing.T) {
 		opts   Options
 		events []core.Event
 	}{
+		{"summarised", Options{}, append(begin,
+			core.Event{Type: "context.compacting", Data: map[string]any{"trigger": "overflow", "context_tokens": 9000}},
+			core.Event{Type: "context.compacted", Data: map[string]any{"trigger": "overflow", "tokens_before": 9000, "tokens_after": 700}},
+			core.Event{Type: "context.compacted", Data: map[string]any{"trigger": "manual", "tokens_before": 700, "tokens_after": 500}},
+			core.Event{Type: "task.completed", Data: used(map[string]any{"output": "Compacted the conversation: about 700 tokens are now 500."})})},
 		{"answered, with a refusal, one by a hook, and a retry", Options{}, append(begin,
 			core.Event{Type: "model.retry", Data: map[string]any{"attempt": 1, "max_attempts": 11, "delay_ms": 8000, "status": 429, "reason": "rate_limit_error: slow down"}},
 			core.Event{Type: "model.retry", Data: map[string]any{"attempt": 2, "max_attempts": 11, "delay_ms": 500, "status": 0, "reason": "connection refused"}},

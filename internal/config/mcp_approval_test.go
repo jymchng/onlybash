@@ -87,9 +87,9 @@ func TestMCPApprovalCoversWhatRuns(t *testing.T) {
 			t.Errorf("%s changed: no reason", name)
 		}
 	}
-	// Neither a secret's value nor how tools are loaded is part of it.
+	// Neither a secret's value nor how tools are loaded and for how long is part of it.
 	t.Setenv("DB_TOKEN", "rotated")
-	r.db(strings.Replace(good, `{`, `{"toolLoading":"on-demand",`, 1))
+	r.db(strings.Replace(good, `{`, `{"toolLoading":"on-demand","timeout":60000,`, 1))
 	r.want(true, "the approved one again")
 
 	// Both of two approved versions stay approved, for switching branches.

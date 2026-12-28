@@ -201,6 +201,8 @@ type runState struct {
 	startFiles []string
 	scopedMu   sync.Mutex // calls that run together load a file once
 	gitRepo    bool
+	// memory is the instruction files the run started with.
+	memory []memory.Loaded
 	// contextTokens is the size of the last request plus its reply: the
 	// context the next turn starts from.
 	contextTokens int
@@ -304,11 +306,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
-		st.meter.nearBudget() // an earlier turn has said so
+		st.meter.nearBudget(startedAt) // an earlier turn has said so
 	}
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
+		st.memory = instructions
 		limit := memoryPromptLimit(&cfg, exec, e.baseSystemPrompt(&cfg, st, now()))
 		st.instructions = placeInstructions(&cfg, instructions, limit, ws.Workspace)
 		for _, f := range instructions {
@@ -357,7 +360,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return e.answerAlone(st, "")
 		}
 		add, blocked, by := "", "", errPromptBlocked
-		if !cfg.NoPrompt {
+		if _, compacts := invokedCompact(&cfg); !cfg.NoPrompt && !compacts {
 			add, blocked = e.promptHook(runCtx, &cfg, st, cfg.Prompt, cfg.Images)
 		}
 		if blocked == "" {
@@ -386,6 +389,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.NoPrompt {
 		e.failRun(st, errNoPrompt, "failed")
 		return &Result{Elapsed: watch()}, errNoPrompt
+	}
+	if focus, ok := invokedCompact(&cfg); ok {
+		return e.typedCompact(runCtx, st, focus)
 	}
 	cfg.said = tr
 	if state, _ := cfg.batchState(); state == batchPlan {
@@ -595,7 +601,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if st.autoCompactDue() {
 			// A failed compaction is reported and the turn goes ahead: the
 			// provider may still accept the request.
-			_ = e.compactRun(modelCtx, st, CompactAuto)
+			_ = e.compactRun(modelCtx, st, CompactAuto, "")
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
 			}

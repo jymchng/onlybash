@@ -1,0 +1,36 @@
+❯ ask me
+
+● Done. It said: {"answers":{"Which
+  colour?":"Blue"},"content":"User has answered your
+  questions: "Which colour?"="Blue". You can now
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+❯ ./a name.txt  file
+  ./internal/   folder
+  ./odd.txt     file
+────────────────────────────────────────────────────────────────────────────────────────────────────
+! cat ./
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ! for shell mode
+

@@ -15,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 const (
@@ -142,7 +143,7 @@ func (m *model) movePlan() tea.Cmd {
 		return nil // it was stopped, or failed: the person says what is next
 	}
 	left := m.clearCommand("")
-	text := "Implement the following plan:\n\n" + p.text
+	text := runtime.PlanPrompt + p.text
 	m.addPrompt(text)
 	m.startTurn()
 	return tea.Batch(left, m.submit(text))

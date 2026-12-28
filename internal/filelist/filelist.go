@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // Git asks git for the work tree's tracked and untracked, not ignored files
@@ -70,7 +72,7 @@ func walk(ctx context.Context, root string, maxFiles, maxEntries int, ignore boo
 		return false
 	}
 	load := func(dirRel, abs string) {
-		if data, err := os.ReadFile(filepath.Join(abs, ".gitignore")); ignore && err == nil {
+		if data, err := disk.ReadRegular(filepath.Join(abs, ".gitignore"), 1<<20); ignore && err == nil {
 			ignores[dirRel] = parseGitignore(string(data))
 		}
 	}

@@ -1,0 +1,3 @@
+odd  user  python3 -I odd.py text  ✔ connected · 3 tools
+Warning: odd: tool broken: its input schema is not an object
+Warning: odd: tool query: not offered to models of the Anthropic API: the property name "$filter" has other characters than A-Z a-z 0-9 _ . - or is not 1 to 64 long

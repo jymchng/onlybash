@@ -1,0 +1,32 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-464/w-g/r…
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       (starts with the first message)
+  Session kind:     interactive
+  cwd:              /data/workspace/wt/tmp-464/w-g/repo
+  Server:           http://127.0.0.1:43389
+  Control socket:   (opens with the session)
+  Login:            not signed in (optional) · /login
+  Agent:            agt_my76hmx673cd9e3cb73580ac
+  Model:            standin-1
+  Effort:           auto (the provider's default)
+  Mode:             autonomous
+  Output style:     default
+  MCP servers:      none · /mcp
+  Skills:           0 · /skills
+  Setting sources:  User settings
+  Retries:          9 of a refused request, 4 of a broken
+                    answer · at most 5m 0s of waiting
+  Fallback models:  none · setting fallbackModel
+  Budget:           none · setting defaultSessionBudgetUsd
+
+  ←/→ to switch · esc to close
+

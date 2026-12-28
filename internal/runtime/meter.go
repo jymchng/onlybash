@@ -25,7 +25,7 @@ type BudgetMeter struct {
 	scriptCost   float64
 	scriptTokens int64
 	session      *SessionBudget
-	warned       bool // nearBudget has said it
+	warned       map[string]bool // the limits that nearBudget has said
 }
 
 // SessionBudget is what a conversation may cost. Earlier is what it cost
@@ -50,16 +50,28 @@ func (m *BudgetMeter) budget() (used, limit float64) {
 	return used, limit
 }
 
-// nearBudget reports, once, that 80% of the dollar budget is spent.
-func (m *BudgetMeter) nearBudget() (used, limit float64, news bool) {
-	used, limit = m.budget()
-	if limit <= 0 || used < 0.8*limit {
-		return used, limit, false
+// nearBudget returns what a client is told of each limit of which 80% is used
+// up: of the dollars, the tokens and the time. Each is said once.
+func (m *BudgetMeter) nearBudget(now time.Time) (news []map[string]any) {
+	near := func(what string, used, limit float64, data map[string]any) {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if limit <= 0 || used < 0.8*limit || m.warned[what] {
+			return
+		}
+		if m.warned == nil {
+			m.warned = map[string]bool{}
+		}
+		m.warned[what] = true
+		news = append(news, data)
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	news, m.warned = !m.warned, true
-	return used, limit, news
+	cost, dollars := m.budget()
+	near("cost", cost, dollars, map[string]any{"used_cost": cost, "max_cost": dollars, "session": m.session != nil})
+	tokens := m.Usage().Total()
+	near("tokens", float64(tokens), float64(m.exec.MaxTokens), map[string]any{"used_tokens": tokens, "max_tokens": m.exec.MaxTokens})
+	elapsed := int64(now.Sub(m.startedAt) / time.Second)
+	near("runtime", float64(elapsed), float64(m.exec.MaxRuntimeSec), map[string]any{"elapsed_sec": elapsed, "max_runtime": m.exec.MaxRuntimeSec})
+	return news
 }
 
 // sessionSpent says that the conversation's budget is used up.

@@ -37,7 +37,7 @@ func scopedRun(t *testing.T, files map[string]string, turns ...*model.Response) 
 		}
 	}
 	_, dirs := memory.Project(run.workdir)
-	run.cfg.MemoryFiles = memory.Files("", "", dirs)
+	run.cfg.MemoryFiles = memory.Files("", "", nil, dirs)
 	run.cfg.MemoryIndex = memory.NewIndexer().Index(t.Context(), dirs)
 	run.cfg.MemoryImports.Dir = dirs[len(dirs)-1]
 	run.cfg.MemoryIndex.Dir = dirs[len(dirs)-1]

@@ -1,0 +1,36 @@
+
+✻ Marinating for 0s · 120 tokens
+
+❯ slow ask me
+
+● Answered OnlyBash's questions:
+  ⎿  · Which colour? → Red
+
+Thought for 11s
+
+● Done. It said: {"answers":{"Which colour?":"Red"},"content":"User has answered your questions: "Which colour?"="Red".
+  You can now c
+
+✻ Simmering for 11s · 240 tokens
+
+✻ Conversation compacted · 100 → 97 tokens · the next turn starts from the summary
+
+❯ after it
+
+Thought for 0s
+
+● You said: after it
+
+✻ Cogitating for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind the conversation and files to before prompt 1
+  “look at the files”
+
+  Restore 1 file:
+    odd.txt
+
+  ❯ Restore
+    Leave everything as it is
+
+  ↑/↓ to choose · enter to apply · esc to go back
+

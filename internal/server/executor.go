@@ -810,6 +810,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
 	}
+	if allows := task.Metadata[forkedAllowsKey]; allows != "" {
+		cfg.Rules.Grant(workdir, strings.Split(allows, "\n"))
+	}
 	var monitors []*hooks.Monitor
 	if cfg.Hooks, cfg.SkillUsed, monitors, err = e.hooksFor(ctx, task, session, workdir, depth, runSkills); err != nil {
 		e.fail(ctx, task, err)
@@ -1496,6 +1499,8 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID string, in *api
 		Instructions:      in.Instructions,
 		Part:              in.Part,
 		At:                at,
+		Memory:            s.instructionFiles(ctx, last),
+		Running:           s.shells.StillRunning(session.ID),
 		KeepTokens:        config.CompactKeepTokens(flag),
 		AutoCompactTokens: config.CompactAt(config.AutoCompactThreshold(flag), s.providers.contextWindow(ctx, providerName, modelName)),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},

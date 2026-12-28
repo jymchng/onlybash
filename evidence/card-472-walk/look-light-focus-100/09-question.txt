@@ -1,0 +1,36 @@
+❯ ask me
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour?
+
+  ❯ 1. Red
+       a warm one
+    2. Blue
+       a cold one
+    3. Type something else
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

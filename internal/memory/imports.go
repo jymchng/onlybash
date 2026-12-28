@@ -57,7 +57,7 @@ type Loaded struct {
 	Text      string
 	Truncated bool   // Text is only the start
 	Size      int64  // of the whole file, in bytes
-	From      string // the importing file; "" for a file that is no import
+	From      string // the importing file; "" for a file that is no import; the folder of a rule above that needs a yes
 	Named     string // the path as written after the @
 	Why       string // why it was left out; "" when it was loaded
 }
@@ -126,6 +126,15 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 			bases = append(bases, base{file: Loaded{File: f, Text: f.Text, Size: int64(len(f.Text))}})
 			continue
 		}
+		if f.Above {
+			if _, err := os.Lstat(f.Path()); err != nil {
+				continue
+			}
+			if why := l.refuseAbove(f); why != "" {
+				bases = append(bases, base{file: Loaded{File: f, Why: why}})
+				continue
+			}
+		}
 		text, info, truncated, err := readFile(f.Root, f.Name)
 		if err != nil {
 			if _, there := os.Lstat(f.Path()); there == nil {
@@ -140,6 +149,12 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 		}
 		if strings.TrimSpace(text) == "" || !l.isNew(info) {
 			continue
+		}
+		if f.Above && f.isRule() {
+			if why := l.aboveRule(); why != "" {
+				bases = append(bases, base{file: Loaded{File: f, From: f.Root, Named: filepath.ToSlash(f.Name), Why: why}})
+				continue
+			}
 		}
 		b := base{file: Loaded{File: f, Truncated: truncated, Size: info.Size()}, real: f.Path()}
 		if p, err := filepath.EvalSymlinks(b.real); err == nil {

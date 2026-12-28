@@ -1,0 +1,36 @@
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/ob-round/w472-newplan-6…
+
+❯ remember 1234
+
+Thought for 0s
+
+● You said: remember 1234
+
+✻ Brewed for 0s · 120 tokens
+
+❯ plan it
+────────────────────────────────────────────────────────────
+  Plan
+
+  Here is OnlyBash's plan:
+
+  # My plan
+
+  1. Only read odd.txt
+
+  Would you like to proceed?
+
+  ❯ 1. Yes, clear context and auto-accept edits
+       Start a new conversation with nothing but the plan
+    2. Yes, and auto-accept edits
+       Leave plan mode; file edits run without asking
+    3. Yes, and manually approve edits
+       Leave plan mode; each edit asks first
+    4. No, keep planning
+       Stay in plan mode
+    5. Type something else
+
+  ↑/↓ to navigate · enter to submit · edited by you, ctrl+g
+  to edit again · esc to cancel
+

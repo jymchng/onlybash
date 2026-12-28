@@ -50,6 +50,17 @@ type ToolSchema struct {
 	Name        string         `json:"name"`
 	Description string         `json:"description"`
 	Parameters  map[string]any `json:"parameters"`
+	// Strict is what goes to the Anthropic API instead, which refuses the
+	// whole request for one schema that it does not take; nil if this does.
+	Strict *StrictTool `json:"-"`
+}
+
+// StrictTool is a tool for an API that checks the schemas.
+type StrictTool struct {
+	Description string
+	Parameters  map[string]any
+	// Refused leaves the tool out: no schema of it would be taken.
+	Refused bool
 }
 
 // Usage reports token accounting for one completion.

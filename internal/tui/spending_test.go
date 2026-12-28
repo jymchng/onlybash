@@ -112,6 +112,14 @@ func TestSpendingOfAllDays(t *testing.T) {
 	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "⚠ $4.10 of this conversation's $5.00 budget is spent (82%)") {
 		t.Errorf("warning: %q", out)
 	}
+	for want, data := range map[string]map[string]any{
+		"⚠ 8.5k of this turn's 10.0k tokens are used (85%). The turn ends when it is used up": {"used_tokens": 8500.0, "max_tokens": 10000.0},
+		"⚠ 8m 0s of this turn's 10m 0s are over (80%). The turn ends when it is used up":      {"elapsed_sec": int64(480), "max_runtime": 600},
+	} {
+		if m = update(t, m, eventMsg{ev: &core.Event{Type: "budget.warning", Data: data}}); !strings.Contains(stripANSI(strings.Join(m.history, "")), want) {
+			t.Errorf("no %q in %q", want, m.history)
+		}
+	}
 	for _, kind := range []string{"task.failed", "task.cancelled"} {
 		m = update(t, m, eventMsg{ev: &core.Event{Type: kind, Data: map[string]any{"error": "budget exceeded", "cost_usd": 1.5, "tokens": 10.0}}})
 	}

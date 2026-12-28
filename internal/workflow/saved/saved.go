@@ -91,7 +91,7 @@ func read(file string) (w Workflow, err error) {
 	if !fi.Mode().IsRegular() || fi.Size() > script.MaxScript {
 		return w, errs.Errorf("not a file of at most %d KB", script.MaxScript>>10)
 	}
-	b, err := os.ReadFile(file)
+	b, err := disk.ReadRegular(file, script.MaxScript)
 	if err != nil {
 		return w, err
 	}

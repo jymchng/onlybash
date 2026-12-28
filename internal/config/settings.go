@@ -1329,8 +1329,11 @@ func readSettings(path string) (*Settings, error) {
 // readKnown is readSettings for a file that may have been written for
 // another version: keys this one does not know are set aside in s.unknown,
 // and the rest applies.
+// maxSettingsFile bounds a settings file, which may be a repository's.
+const maxSettingsFile = 4 << 20
+
 func readKnown(path string) (*Settings, error) {
-	data, err := os.ReadFile(path)
+	data, err := disk.ReadRegular(path, maxSettingsFile)
 	if errors.Is(err, os.ErrNotExist) {
 		return &Settings{}, nil
 	}
@@ -1381,7 +1384,7 @@ func SetModelSelection(provider, model string) error {
 func editSettingsAt(path, key string, edit func(map[string]any)) error {
 	raw := map[string]any{}
 	var before Settings
-	if data, err := os.ReadFile(path); err == nil {
+	if data, err := disk.ReadRegular(path, maxSettingsFile); err == nil {
 		dec := json.NewDecoder(bytes.NewReader(data))
 		dec.UseNumber() // numbers go back as they were written
 		if err := dec.Decode(&raw); err != nil {

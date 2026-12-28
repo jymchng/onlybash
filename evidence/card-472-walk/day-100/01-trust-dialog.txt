@@ -1,0 +1,36 @@
+
+  Do you trust this folder?
+
+  /var/tmp/ob-round/w472-day-100/home/shapes
+
+  It is a git repository you have not trusted yet. OnlyBash works with its files and runs git
+  there, and a repository's own git configuration can start programs.
+
+  It has no settings files.
+
+  ❯ No, exit
+    Yes, I trust this folder
+
+  ↑/↓ to choose · enter to confirm · esc to leave
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

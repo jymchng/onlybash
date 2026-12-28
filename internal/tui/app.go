@@ -579,6 +579,7 @@ func (m *model) begin() tea.Cmd {
 	return tea.Batch(m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
+		m.pollShells(),        // what it left running
 		m.findFlow(nil, true)) // and its goal-max
 }
 
@@ -1925,6 +1926,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case spendingMsg:
 		m.showSpending(msg)
 		return m, nil
+	case retriesMsg:
+		if m.info != nil {
+			m.info.retries = msg.retries
+		}
+		return m, nil
 	case sessionSocketMsg:
 		if m.sockets == nil {
 			m.sockets = map[string]string{}
@@ -2169,7 +2175,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, m.subtaskStarted(&msg)
 	case clearedMsg:
 		if msg.conv == m.conv {
-			m.history = append(m.history, m.styles.dim.Render(wrapPrompt("     "+msg.text, flowWidth))+"\n\n")
+			m.history = append(m.history, m.styles.dim.Render(wrapPrompt(msg.text, flowWidth))+"\n\n")
 		}
 		return m, nil
 	case exportDoneMsg:

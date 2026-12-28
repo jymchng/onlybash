@@ -105,7 +105,7 @@ func (m *model) reportUnknownCommand(text string) {
 // typed in.
 func (m *model) commandProblem(text, said string) {
 	if m.viewKey != "" {
-		m.goalViewNote(m.styles.red.Render(wrapPrompt("  "+said, flowWidth)) + "\n\n")
+		m.goalViewNote(m.styles.red.Render(wrapPrompt(said, flowWidth)) + "\n\n")
 		return
 	}
 	m.sessionReply(text, said, true)
