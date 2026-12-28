@@ -73,7 +73,11 @@ func finishedSteps(entries []TranscriptEntry) []TranscriptEntry {
 // InBackground runs a subagent of the session and delivers its answer there
 // as a task notification. name is what it is called there.
 func (r *Shells) InBackground(ctx context.Context, sessionID, desc, name string, run func(context.Context) (string, error)) {
-	r.inBackground(ctx, sessionID, run, func(answer string, err error) {
+	ended := r.named(sessionID, desc, name)
+	r.inBackground(ctx, sessionID, func(ctx context.Context) (string, error) {
+		defer ended()
+		return run(ctx)
+	}, func(answer string, err error) {
 		r.agentEnded(sessionID, agentNotice(desc, name, answer, err), agentRow(desc, name, err))
 	})
 }

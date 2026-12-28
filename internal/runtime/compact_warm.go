@@ -173,6 +173,10 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		}
 		return resp, err
 	}
+	var running []string
+	if cfg.Session != nil {
+		running = cfg.Shells.StillRunning(cfg.Session.ID)
+	}
 	began, before := e.now(cfg), st.contextTokens
 	res, err := CompactWith(telemetry.For(ctx, "compact"), complete, agentModel(cfg), st.tr, CompactOptions{
 		Trigger:           trigger,
@@ -180,6 +184,7 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		KeepTokens:        cfg.CompactKeepTokens,
 		AutoCompactTokens: cfg.AutoCompactTokens,
 		Memory:            st.memory,
+		Running:           running,
 		warm:              e.warmRequest(st, trigger),
 		Hooks: &CompactHooks{Hooks: cfg.Hooks, WS: st.ws, Agent: isSubagent(cfg),
 			Request: func(event string) hooks.Request { return e.hookRequest(cfg, event) },

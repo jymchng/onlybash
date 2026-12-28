@@ -1578,6 +1578,20 @@ What a summary must not leave out can stand in an instruction file, as in Claude
 Code: a section `# Compact instructions` of `CLAUDE.md` or `AGENTS.md` goes with
 every request for a summary, up to the next heading of its level.
 
+After the summary these stand word for word, and go on through later summaries:
+
+* the plan you approved last, with its first 20,000 characters;
+* the instructions of the skills and commands that were used, the newest text
+  of each, 20,000 characters of one at most. Together with the plan they take at
+  most 100,000, and a quarter of the conversation that was summarised; the skills
+  used longest ago are left out first;
+* a line for each background command, agent and workflow that still runs, so
+  that none is started a second time.
+
+`CLAUDE.md`, rules, the task list and the skills on offer are no part of the
+conversation and are always there. Not carried over are files that were read:
+the summary names them.
+
 A request that the provider refuses as too long is summarised and sent once
 more, in the terminal, with `-p`, in a subagent and on a
 [fallback model](#when-the-model-is-not-available-fallbackmodel) that reads less
