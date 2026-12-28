@@ -86,16 +86,37 @@ func TestSessionGrantsEndWithTheFolder(t *testing.T) {
 	m := NewModes()
 	m.In("s", "/a")
 	m.allow("s", "bash:npm test")
+	byHook := PermissionRules{byHooks: m.hookRules("s")}
+	for _, list := range []string{"allow", "deny"} {
+		byHook.byHooks.change(list, func([]string) []string { return []string{"Bash(" + list + " *)"} })
+	}
+	hooked := func(cmd string) ruleDecision { d, _ := byHook.decide("bash", cmd, ""); return d }
 	m.In("s", "/a")
-	if !m.allowed("s", "bash:npm test") {
+	if !m.allowed("s", "bash:npm test") || hooked("allow x") != ruleAllow {
 		t.Error("gone in the same folder")
 	}
 	_ = m.Set("s", core.PermAcceptEdits)
 	m.In("s", "/b")
-	if m.allowed("s", "bash:npm test") {
+	if m.allowed("s", "bash:npm test") || hooked("allow x") != ruleNone {
 		t.Error("still allowed in another folder")
+	}
+	if hooked("deny x") != ruleDeny {
+		t.Error("what a hook denied is free again")
 	}
 	if mode, _ := m.Get("s"); mode != core.PermAcceptEdits {
 		t.Errorf("the mode changed: %s", mode)
+	}
+}
+
+// A hook's rule for all commands does not cover what is the person's alone.
+func TestHooksRulesLeaveApprovalsAlone(t *testing.T) {
+	r := PermissionRules{byHooks: &sessionRules{lists: map[string][]string{"allow": {"Bash", "Edit"}}}}
+	for _, c := range []struct {
+		tool, detail string
+		want         ruleDecision
+	}{{"bash", "make", ruleAllow}, {"bash", "onlybash hooks approve", ruleNone}, {"edit", "/h/hook-approvals.json", ruleNone}, {"edit", "/h/a.go", ruleAllow}} {
+		if d, _ := r.decide(c.tool, c.detail, "/h"); d != c.want {
+			t.Errorf("%s: %d", c.detail, d)
+		}
 	}
 }

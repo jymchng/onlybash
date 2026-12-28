@@ -49,10 +49,13 @@ func (r *PermissionRules) Grant(dir string, rules []string) {
 	r.granted = &skillGrant{dir, rules}
 }
 
-// allowsNow are the allow rules for one action: the person's and those of
-// Grant.
+// allowsNow are the allow rules for one action: the person's, those of Grant and
+// those that a hook made. What the person approved is not a hook's to allow.
 func (r *PermissionRules) allowsNow(detail string) []string {
-	rules := r.allows()
+	rules := r.ownAllows()
+	if more := r.byHooks.list("allow"); len(more) > 0 && !touchesApprovals(detail) {
+		rules = append(rules, more...)
+	}
 	r.mu.RLock()
 	g := r.granted
 	r.mu.RUnlock()
