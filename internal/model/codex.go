@@ -433,6 +433,8 @@ func codexFinal(raw json.RawMessage, modelName, text string, calls []ToolCall) (
 	}
 	stop := "end_turn"
 	switch {
+	case r.Status == "incomplete" && len(calls) == 0 && r.Incomplete.Reason == StopFilter:
+		stop = StopFilter
 	case r.Status == "incomplete" && (len(calls) == 0 || r.Incomplete.Reason == "" || r.Incomplete.Reason == "max_output_tokens"):
 		stop = StopMaxTokens
 	case len(calls) > 0:

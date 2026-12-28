@@ -19,7 +19,7 @@ func Command(ctx context.Context, path, line string) *exec.Cmd {
 	if isPowerShell(path) {
 		return exec.CommandContext(ctx, path, "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", psBefore+line+psAfter)
 	}
-	return exec.CommandContext(ctx, path, "-c", line)
+	return exec.CommandContext(ctx, path, Args(path, line)...)
 }
 
 // Without these, Windows' PowerShell 5.1 reads and writes the console's old

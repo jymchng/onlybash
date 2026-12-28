@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.190
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+❯ run: make test
+
+● Bash(make test)
+  ⎿  Error: Plan mode is on: only read-only commands run
+     (this one may change something). Finish researching,
+     then present your plan…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● Done.
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: sed -i s/one/two/ notes.txt
+
+● Bash(sed -i s/one/two/ notes.txt)
+  ⎿  Error: Plan mode is on: only read-only commands run
+     (this one may change something). Finish researching,
+     then present your plan…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● Done.
+
+✻ Pondered for 0s · 240 tokens
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

@@ -1,0 +1,80 @@
+== -p hi
+Hello from the stand-in. You said: hi
+system starts: "You are OnlyBash, an interactive agent that works in the user's terminal on the Freehand runtime. You help with software engineering and whatever else the user " len 10381
+tools: bash view_image transcript todo_write auto_memory task workflow send_message spawn_session session_status enter_worktree exit_worktree web_fetch web_search shell_output kill_shell skill
+'RULEALWAYS' in the request: True
+'RULEGO' in the request: False
+'IMPORTED' in the request: True
+'Greets people' in the request: False
+'WHENTOUSE' in the request: False
+== -p /greet Ann warmly
+Hello from the stand-in. You said: cf365956d9442c / low / DIR/proj END
+'Greet Ann warmly / Ann / warmly / Ann / ' in the request: True
+model: standin-1 low
+Greet Ann warmly / Ann / warmly / Ann / DIR/proj/.claude/skills/greet / ses_my7ft5pn88cf365956d9442c / low / DIR/proj END\n\n<system-reminder>\nPermission mode: auto. Actions run without asking; ones judged risky are refused with a reason.\n\n## Budget\nRemaining: unlimited tokens, unlimited spend, unlimited wall time.\n</system-reminder>"}]
+== -p --append-system-prompt APPTEXT --append-system-prompt-file DIR/app hi
+Hello from the stand-in. You said: hi
+'APPTEXT' in the request: True
+'APPFILE' in the request: True
+== -p --system-prompt SYSTEXT --system-prompt-file DIR/sys hi
+Hello from the stand-in. You said: hi
+system starts: 'SYSFILE\n\nSYSTEXT\n\n### Project instructions ("DIR/proj/CLAUDE.md")\n\nMAIN @imported.md\n\n\n### Project instructions ("DI' len 555
+== -p --system-prompt   hi
+Hello from the stand-in. You said: hi
+system starts: "You are OnlyBash, an interactive agent that works in the user's terminal on the Freehand runtime. You help with software engineering and whatever else the user " len 10381
+== -p --bare hi
+Hello from the stand-in. You said: hi
+system starts: "You are OnlyBash, an interactive agent that works in the user's terminal on the Freehand runtime. You help with software engineering and whatever else the user " len 8925
+tools: bash view_image transcript todo_write task send_message spawn_session session_status shell_output kill_shell
+'RULEALWAYS' in the request: False
+'IMPORTED' in the request: False
+'Greets people' in the request: False
+== -p --disable-slash-commands /greet Ann
+Hello from the stand-in. You said: /greet Ann
+'Greet Ann' in the request: False
+'Greets people' in the request: False
+== -p --max-turns 1 run: echo a
+onlybash: max turns reached: 1/1
+== -p --json-schema {"type":"object","properties":{"a":{"type":"integer"}},"required":["a"]} --output-format json schema
+{"duration_api_ms":15,"duration_ms":18,"is_error":false,"modelUsage":{"standin-1":{"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"costUSD":null,"inputTokens":100,"outputTokens":20,"webSearchRequests":0}},"num_turns":1,"permission_denials":[],"result":"{\"a\":7}","session_id":"ses_my7fte1k04c816e38b6af444","stop_reason":"tool_use","structured_output":{"a":7},"subtype":"success","terminal_re
+== -p --allowedTools Bash(touch *) --permission-mode dontAsk run: touch z
+The command said: {"duration_ms":1,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+z
+== -p --disallowedTools Bash(touch *) --permission-mode bypassPermissions run: touch y
+The command said: {"error":"Permission to use bash has been denied by the rule \"Bash(touch *)\" in this conversation's own rules (--disallowedTools). Do not try to get the same effect another way; tell the user what y
+ls: cannot access 'y': No such file or directory
+== -p --disallowedTools WebSearch hi
+Hello from the stand-in. You said: hi
+tools: bash view_image transcript todo_write auto_memory task workflow send_message spawn_session session_status enter_worktree exit_worktree web_fetch shell_output kill_shell skill
+== -p --tools  hi
+Hello from the stand-in. You said: hi
+tools: 
+== -p --add-dir DIR/other --permission-mode acceptEdits run: touch DIR/other/q
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+q
+== --version
+onlybash dev (commit none, built unknown)
+{"duration_api_ms":14,"duration_ms":6,"is_error":false,"modelUsage":{"standin-1"
+== -p -r Named second
+Hello from the stand-in. You said: second
+messages: 4
+== -p -c --fork-session third
+Hello from the stand-in. You said: third
+messages: 6
+== -p --session-id 11111111-2222-4333-8444-555555555555 hi
+Hello from the stand-in. You said: hi
+== -p -r 11111111-2222-4333-8444-555555555555 again
+Hello from the stand-in. You said: again
+messages: 4
+== -p --no-session-persistence GONE
+Hello from the stand-in. You said: GONE
+0
+"mcp_servers":[{"name":"x","status":"failed"}]
+== -p --debug-file DIR/dbg.log hi
+Debug log: DIR/dbg.log
+Hello from the stand-in. You said: hi
+15
+== -p --permission-prompt-tool mcp__x__y --permission-mode manual run: touch w
+The command said: {"error":"This action needs permission, and the permission prompt tool mcp__x__y is not available. Report what you need to do instead of doing it.","ok":false}
+== -p --fallback-model other hi
+Hello from the stand-in. You said: hi

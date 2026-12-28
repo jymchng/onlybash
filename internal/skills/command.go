@@ -46,8 +46,12 @@ const maxStacked = 6
 
 // Typed are the skills that a prompt runs, with the text after them as the
 // arguments of each: the one it starts with, and at the prompt of a terminal
-// (md is the task's metadata) those that follow it directly.
+// (md is the task's metadata) those that follow it directly. With
+// --disable-slash-commands there are none.
 func Typed(all []Skill, prompt string, md map[string]string) (list []Skill, args string) {
+	if md["disable_skills"] == "true" {
+		return nil, prompt
+	}
 	stacks := md["interactive"] == "true" && md["unattended"] != "true" && md["message_from"] == ""
 	for args = prompt; len(list) < maxStacked; {
 		sk, rest, ok := Invoked(all, args)

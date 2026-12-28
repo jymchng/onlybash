@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245mDIR/proj
+
+[38;5;205m[48;5;236m❯ [39mstop: length
+
+[38;5;205m[49m● [39mHello from the stand-in. You said: stop: length
+
+[38;5;203m✗ The answer reached the output limit and was cut off there.
+  Send “continue” for the rest, ask for smaller pieces, or[39m
+[38;5;203m  raise the limit: onlybash config set maxOutputTokens[39m
+[38;5;203m  NUMBER[39m
+
+[38;5;205m[48;5;236m❯ [39mstop: content_filter [49m
+
+[38;5;205m● [39mHello from the stand-in. You said: stop: content_filter
+
+[38;5;203m✗ The provider's content filter stopped the answer. Say it[39m
+[38;5;203m  in other words, or go back to before the message with[39m
+[38;5;203m  /rewind[39m
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

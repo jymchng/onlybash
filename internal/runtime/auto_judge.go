@@ -300,6 +300,10 @@ func (e *EngineImpl) askJudge(ctx context.Context, cfg *Config, tool, detail str
 		Messages:  []model.Message{{Role: model.RoleUser, Content: judgeFacts(cfg, tool, detail, writes)}},
 		MaxTokens: judgeReply, Cache: cache, Effort: "low", Judge: true,
 	}
+	if effectiveMode(cfg) == core.PermPlan {
+		req.System += judgePlan
+		req.Cache.Key += "-plan"
+	}
 	models := j.Models
 	if len(models) == 0 {
 		models = []string{agentModel(cfg)}
@@ -481,12 +485,13 @@ func (e *EngineImpl) autoJudge(ctx context.Context, cfg *Config, class permClass
 	if cfg.Session != nil && cfg.Modes != nil && approvableBlock(class, detail) && cfg.approvedBlock(tool, detail) {
 		return nil // the person approved exactly this
 	}
+	mode := effectiveMode(cfg)
 	v, err := e.askJudge(ctx, cfg, tool, detail)
 	if ctx.Err() != nil {
 		r := errorResult("The turn was stopped before this action was checked. It was not run.")
 		return &r
 	}
-	if effectiveMode(cfg) != core.PermAuto {
+	if effectiveMode(cfg) != mode {
 		// The person changed the mode meanwhile: that mode decides.
 		if class == permCall && tool != "skill" {
 			return nil // no other mode asks about a subagent
@@ -591,20 +596,21 @@ func judgeFacts(cfg *Config, tool, detail, text string) string {
 		Text string `json:"text,omitempty"`
 	}
 	facts := struct {
-		Folder   string        `json:"working_directory"`
-		Remotes  string        `json:"git_remotes_at_start,omitempty"`
-		Own      string        `json:"user_instructions,omitempty"`
-		Repo     string        `json:"project_instructions,omitempty"`
-		Omitted  int           `json:"older_user_messages_omitted,omitempty"`
-		Said     []string      `json:"user_messages"`
-		Below    []string      `json:"user_messages_to_subagent,omitempty"`
-		Subagent string        `json:"subagent_task,omitempty"`
-		Calls    []madeCall    `json:"earlier_calls"`
-		Call     madeCall      `json:"call_to_judge"`
-		Edits    *judgedEdits  `json:"files_edited_by_rewriting,omitempty"`
-		Losses   *judgedLosses `json:"files_that_lose_text,omitempty"`
-		New      []string      `json:"files_that_do_not_exist_yet,omitempty"`
-		Starts   string        `json:"about_the_subagent_that_the_call_starts,omitempty"`
+		Folder   string         `json:"working_directory"`
+		Remotes  string         `json:"git_remotes_at_start,omitempty"`
+		Own      string         `json:"user_instructions,omitempty"`
+		Repo     string         `json:"project_instructions,omitempty"`
+		Omitted  int            `json:"older_user_messages_omitted,omitempty"`
+		Said     []string       `json:"user_messages"`
+		Below    []string       `json:"user_messages_to_subagent,omitempty"`
+		Subagent string         `json:"subagent_task,omitempty"`
+		Calls    []madeCall     `json:"earlier_calls"`
+		Call     madeCall       `json:"call_to_judge"`
+		Edits    *judgedEdits   `json:"files_edited_by_rewriting,omitempty"`
+		Losses   *judgedLosses  `json:"files_that_lose_text,omitempty"`
+		New      []string       `json:"files_that_do_not_exist_yet,omitempty"`
+		Scripts  *judgedScripts `json:"scripts_that_the_call_runs,omitempty"`
+		Starts   string         `json:"about_the_subagent_that_the_call_starts,omitempty"`
 	}{Folder: cfg.Workspace, Remotes: cfg.Modes.remotes(j, cfg.Workspace), Own: j.own, Repo: j.repo,
 		Omitted: omitted, Said: texts, Below: below, Calls: []madeCall{}, Call: madeCall{tool, detail, text}}
 	if facts.Said == nil {
@@ -625,6 +631,9 @@ func judgeFacts(cfg *Config, tool, detail, text string) string {
 	if tool == "bash" {
 		facts.Edits, facts.Losses = rewrittenFiles(cfg, detail, slices.Concat(texts, below))
 		facts.New = newFiles(cfg, detail)
+		if effectiveMode(cfg) == core.PermPlan {
+			facts.Scripts = scriptsOf(cfg, detail)
+		}
 	}
 	b, _ := json.Marshal(facts)
 	return string(b)
