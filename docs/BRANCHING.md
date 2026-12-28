@@ -97,6 +97,11 @@ the `TestModelGate*` tests (real server, stub model endpoint, the TUI's own
 key handling) and fails unless every one of them ran and passed. CI runs it
 with the other checks.
 
+`scripts/docs-run.py bin/onlybash [PAGE...]` runs the examples of the README and of
+`docs/`: commands, settings, API paths, and the flags the text names. CI runs it
+too. An example that cannot run without a network goes into its list `NOT_RUN`,
+with the reason.
+
 ## The walk through the real program
 
 The `TestTerminal*` tests in `test/e2e/terminal_test.go` build `onlybash`, start

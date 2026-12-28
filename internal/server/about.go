@@ -26,7 +26,7 @@ func (x *extensions) about(ctx context.Context, md map[string]string, servers []
 		case s.Scope == mcp.ScopeDynamic && s.Invalid:
 			skipped = append(skipped, map[string]any{"name": s.Name, "type": "invalid_config", "message": s.Error})
 			continue
-		case state == mcp.StateNeedsApproval:
+		case state == mcp.StateNeedsApproval, state == mcp.StateStarting:
 			state = "pending"
 		case state == mcp.StateFailed && s.OAuth && !s.SignedIn:
 			state = "needs-auth"

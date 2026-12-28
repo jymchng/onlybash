@@ -132,6 +132,29 @@ func TestHookDecisionsAndRules(t *testing.T) {
 	}
 }
 
+// What the person has approved is the person's to change: no hook's yes
+// counts for it, also not one to a call that the hook made so.
+func TestHooksDoNotAllowApprovals(t *testing.T) {
+	const line = "echo {} > ~/.onlybash/hook-approvals.json"
+	changed := json.RawMessage(`{"command":"` + line + `"}`)
+	for name, h := range map[string]*fakeHooks{
+		"before the call":         {on: map[string]func(hooks.Request) hooks.Outcome{hooks.PreToolUse: says(hooks.Outcome{Decision: hooks.Allow})}},
+		"at the question":         {on: map[string]func(hooks.Request) hooks.Outcome{hooks.PermissionRequest: says(hooks.Outcome{Decision: hooks.Allow})}},
+		"changed before the call": {on: map[string]func(hooks.Request) hooks.Outcome{hooks.PreToolUse: says(hooks.Outcome{Decision: hooks.Allow, Input: changed})}},
+		"changed at the question": {on: map[string]func(hooks.Request) hooks.Outcome{hooks.PermissionRequest: says(hooks.Outcome{Decision: hooks.Allow, Input: changed})}},
+	} {
+		for _, mode := range []core.PermissionMode{core.PermManual, core.PermAcceptEdits, core.PermDontAsk} {
+			command := line
+			if strings.HasPrefix(name, "changed") {
+				command = "make x"
+			}
+			if _, tr := bashRun(t, command, h, func(cfg *runtime.Config) { cfg.Execution.PermissionMode = mode }); ran(tr) != 0 {
+				t.Errorf("%s, %s: it ran", name, mode)
+			}
+		}
+	}
+}
+
 // PermissionRequest answers where nobody can be asked.
 func TestPermissionRequestHeadless(t *testing.T) {
 	h := &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{hooks.PermissionRequest: says(hooks.Outcome{Decision: hooks.Allow})}}

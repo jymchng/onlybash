@@ -146,8 +146,11 @@ func InstructionIndex(ctx context.Context, projectDir string, indexer *memory.In
 	}
 	index := indexer.Index(ctx, dirs)
 	index.Dir, index.Unlisted = dirs[len(dirs)-1], !enabled // also when the search takes longer
+	index.Above = memory.AboveRules(ctx, foldersAbove(project))
 	if skip := excludes(projectDir, flag); len(skip) > 0 {
-		index.Entries = slices.DeleteFunc(slices.Clone(index.Entries), func(e memory.Entry) bool { return excluded(skip, e.File.Path()) })
+		out := func(e memory.Entry) bool { return excluded(skip, e.File.Path()) }
+		index.Entries = slices.DeleteFunc(slices.Clone(index.Entries), out)
+		index.Above = slices.DeleteFunc(index.Above, out)
 	}
 	return index, nil
 }

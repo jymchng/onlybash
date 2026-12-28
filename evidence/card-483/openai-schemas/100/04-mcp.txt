@@ -1,0 +1,40 @@
+/tmp/demo/proj
+
+❯ hello
+
+Thought for 0s
+
+● Hello from the stand-in.
+
+✻ Brewed for 0s · 120 tokens
+
+❯ call: mcp__odd__find {"id":7,"title":"x"}
+
+● odd - find (MCP)(id: 7, title: "x")
+  ⎿  got {"id": 7, "title": "x"}
+Thought for 0s, used 1 tool
+
+● Done.
+
+✻ Pondered for 0s · 240 tokens
+
+❯ call: mcp__odd__tags {"names":["a"]}
+
+● odd - tags (MCP)(names: ["a"])
+  ⎿  got {"names": ["a"]}
+Thought for 0s, used 1 tool
+
+● Done.
+
+✻ Noodled for 0s · 240 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  MCP servers
+  1 server
+
+    User MCPs
+  ❯ ✔ odd   5 tools · 1 tool problem
+
+  Learn more: docs/skills-and-mcp.md
+
+  ↑/↓ to navigate · enter to view · esc to close
+

@@ -121,7 +121,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.StringVar(&debugFile, "debug-file", "", "write the debug log to this file (turns --debug on)")
 		given.define(fs)
 		fs.StringVar(&promptTool, "permission-prompt-tool", "", "with --print: an MCP tool (mcp__server__tool) that answers permission prompts")
-		fs.StringVar(&settingSources, "setting-sources", "", "comma-separated settings files to use for permissions: user, project, local (managed settings always apply)")
+		fs.StringVar(&settingSources, "setting-sources", "", "where settings, skills, commands, agents and workflows are read from: user, project, local, with commas (managed ones always apply)")
 		fs.StringVar(&settingsArg, "settings", "", "a settings file or JSON string for this conversation, over the settings files")
 		fs.Var(&worktree, "worktree", "work in a new git worktree (.onlybash/worktrees/NAME, branch worktree-NAME); NAME is optional; '#123' or an address takes a pull request")
 		fs.Var(&worktree, "w", "short for --worktree")

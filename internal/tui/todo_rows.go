@@ -67,7 +67,7 @@ func RenderTodoBlock(o *Options, todos []todoItem) string {
 	shown := todosVisible(todos, maxTodoRows)
 	for _, t := range shown {
 		glyph, label := todoGlyph(t)
-		writeLine(todoStyle(st, t), glyph+" "+label)
+		writeLine(todoStyle(st, t), glyph+" "+shownText(flatRow(label)))
 	}
 	if more := len(todos) - len(shown); more > 0 {
 		writeLine(st.dim, fmt.Sprintf("  … +%d more", more))

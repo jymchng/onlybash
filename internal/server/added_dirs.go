@@ -1,7 +1,6 @@
 package server
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -17,10 +16,7 @@ const addDirsKey = "add_dirs"
 // source "project". The settings' additionalDirectories are not among them: a
 // repository could name any folder there.
 func (x *extensions) added(dir string, md map[string]string) (out []string) {
-	if md[addDirsKey] == "" {
-		return nil
-	}
-	if from := md["setting_sources"]; from != "" && !slices.ContainsFunc(strings.Split(from, ","), func(s string) bool { return strings.TrimSpace(s) == config.ScopeProject }) {
+	if md[addDirsKey] == "" || !sourceCounts(md[sourcesKey], config.SourceProject) {
 		return nil
 	}
 	have := config.ProjectFolders(dir)
@@ -30,11 +26,6 @@ func (x *extensions) added(dir string, md map[string]string) (out []string) {
 		}
 	}
 	return out
-}
-
-// addedOf is the metadata of a task with these folders.
-func addedOf(folders []string) map[string]string {
-	return map[string]string{addDirsKey: strings.Join(folders, "\n")}
 }
 
 // folderOf is the folder that a skill or agent file of a run in dir belongs

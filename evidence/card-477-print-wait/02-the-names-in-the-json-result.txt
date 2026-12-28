@@ -1,0 +1,30 @@
+Background tasks still running after 3s, stopped: Read the logs. ONLYBASH_PRINT_BG_WAIT_CEILING_MS
+changes how long onlybash -p waits (in ms, 0: no limit).
+{'subtype': 'success', 'result': 'The helper works on it.', 'stopped_background_tasks': ['Read the l
+ogs']}
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

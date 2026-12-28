@@ -1,0 +1,8 @@
+✓ daemon stopped
+~/app # rm -rf ~/.onlybash
+~/app # ls -a ~; ps
+.             ..            .ash_history  .local        app
+PID   USER     TIME  COMMAND
+    1 root      0:00 sh
+  139 root      0:00 ps
+~/app #

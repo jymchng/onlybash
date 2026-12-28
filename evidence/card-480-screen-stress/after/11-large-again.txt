@@ -1,0 +1,30 @@
+  Slow line 26 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 27 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 28 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 29 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 30 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 31 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 32 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 33 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 34 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 35 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 36 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 37 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 38 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 39 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 40 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 41 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 42 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 43 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 44 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 45 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 46 with some more words in it, so that a narrow window has to wrap it.
+  Slow line 47 with some more words in it, so that a narrow window has to wrap it.
+
+■ Interrupted, what should the Agent do?
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+  branch    main    files    12    tests    ok    cost    0.01    context    3%
+

@@ -32,8 +32,12 @@ func (m *Manager) Leave(holder string) {
 }
 
 func (c *conn) close() {
+	if stop := c.stop.Load(); stop != nil {
+		(*stop)()
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.closed = true
 	if c.client != nil {
 		_ = c.client.Close()
 		c.client = nil

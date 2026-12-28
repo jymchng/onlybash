@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.199
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-471/tm/pr…
+
+❯ What is in main.go?
+
+Thought for 0s
+
+● Hello from the stand-in. You said: What is in main.go?
+
+✻ Brewed for 0s · 120 tokens
+
+❯ And the second?
+
+● Hello from the stand-in. You said: And the second?
+
+
+
+
+
+
+
+
+✶ Crunching… (0s · ↓ 13 tokens)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · esc to interrupt · ← for agents
+

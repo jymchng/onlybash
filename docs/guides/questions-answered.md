@@ -58,46 +58,18 @@ says what to do with the version it names. For every setting see
 <a id="localhost-4000"></a>
 ## How do I run OnlyBash against a gateway on `localhost:4000`?
 
-*As of v0.8.61.* The gateway speaks the Anthropic Messages API and serves
-`gpt-6-luna`. Save it as a provider once:
+Save it as a provider once:
 
 ```sh
-onlybash config add-provider gw --api anthropic --base-url http://localhost:4000 \
-  --auth none --model gpt-6-luna --use
-#  added provider gw to ~/.onlybash/settings.json
-#  gw is now the active provider
-#  ✓ models: gpt-6-luna, openai/gpt-6-luna
+onlybash config add-provider gw --api anthropic --base-url http://localhost:4000 --auth none --use
 onlybash -p "say hello in one word"
-#  Hello
 ```
 
-* `--auth none`: the gateway needs no key, so none is sent. If yours needs
-  one, drop `--auth` and give `--key-env VAR` (the variable that holds it).
-* Leave out `--model` to get the first model the gateway lists. `/model`
-  shows them all.
-* `onlybash config check` tells you whether the provider is ready.
-
-**For one shell only**, environment variables work as they do with Claude
-Code (those in `env` of your settings [win over them](../configuration.md#env-and-the-shell)):
-
-```sh
-ONLYBASH_PROVIDER=anthropic ANTHROPIC_BASE_URL=http://localhost:4000 \
-ANTHROPIC_MODEL=gpt-6-luna ANTHROPIC_AUTH_TOKEN=x onlybash restart
-```
-
-The daemon only reads them when it starts, so pass them to `onlybash
-restart`. A conversation started this way can only be resumed while the
-daemon runs with the same variables, so save a provider if you want to keep
-it.
-
-Before v0.8.61, `"auth": "none"` was ignored for `anthropic` providers and
-every task failed with "no model provider configured". Update, or use a
-placeholder key.
+A gateway that speaks OpenAI's API, one that needs a key, and variables for one shell
+only: [A local or company gateway](../config-guide.md#a-local-or-company-gateway).
 
 <a id="config-management"></a>
 ## How do I manage configuration without editing JSON by hand?
-
-*As of v0.8.61.*
 
 | To | Run |
 |---|---|
@@ -110,20 +82,13 @@ placeholder key.
 | See all providers | `onlybash config providers` |
 | Apply changes | Nothing to do: they count from the next turn. For the few settings the daemon reads only at its start, `config set` says so: `onlybash restart` |
 
-`config set` refuses a value it knows is wrong and writes nothing:
-
-```text
-$ onlybash config set permissions.defaultMode yolo
-onlybash: permissions.defaultMode: "yolo" is not valid (want auto, default, acceptEdits, plan, dontAsk or bypassPermissions) (nothing written)
-```
+`config set` refuses a value it knows is wrong and writes nothing.
 
 <a id="several-providers"></a>
 ## Can I resume an Anthropic conversation while signed in to ChatGPT?
 
-*Yes, as of v0.8.61.* `"provider"` only sets the default for **new**
-conversations. Each conversation keeps the provider and model it started
-with, and resuming it (`onlybash --resume ID`, `--continue`, `/resume`) uses
-those:
+Yes. `"provider"` only sets the default for **new** conversations. Each keeps the
+provider and model it started with, also when you resume it:
 
 ```sh
 onlybash config set provider gw            # an Anthropic-API gateway
@@ -134,19 +99,13 @@ onlybash -p --resume <A's id> "Which word?"
 #  PELICAN                                 # still answered by gw
 ```
 
-* `--provider NAME` runs a single conversation on another provider, e.g.
-  `onlybash --provider chatgpt -p "…"`, while the default stays as it is.
-* All you need is for the conversation's provider to still be usable: a
-  saved provider with its key, or the ChatGPT sign-in. If a conversation
-  started on a provider that only environment variables set up, resuming it
-  fails with `this conversation runs on provider "anthropic", which the
-  daemon cannot use…`, and the message gives the `config add-provider`
-  command that saves it.
+What the conversation's provider needs for that:
+[Several providers](../config-guide.md#several-providers).
 
 <a id="restarts"></a>
 ## Do my conversations survive `onlybash restart`?
 
-*Yes, as of v0.8.61.* The daemon saves conversations to
+Yes. The daemon saves conversations to
 `~/.onlybash/daemon/state.json`: agents with their provider and model,
 sessions, tasks and events. It saves within seconds of a change and again
 on exit. They survive `onlybash restart`, `onlybash update` and the idle
@@ -161,9 +120,6 @@ exit.
   when its turns and background shells end. You can also go back one version:
   see [Updating](../configuration.md#going-back-one-version).
 
-Before v0.8.61 the daemon kept everything in memory, so a restart lost every
-conversation and `--resume` answered "not found".
-
 ## OnlyBash says that its daemon crashed. What do I do?
 
 Send your next message: OnlyBash has started the daemon again and the
@@ -176,7 +132,7 @@ doctor` shows the last crash and its log again. See
 <a id="subagent-view"></a>
 ## Does a subagent's screen show the same transcript as the main agent?
 
-*Yes, as of v0.8.60.* The agent view doesn't have its own renderer. It feeds
+Yes. The agent view doesn't have its own renderer. It feeds
 the subagent's recorded events through the same code that draws the main
 conversation. That covers tool rows, results, the `Thought for …` and
 `✻ … for … · tokens` lines, the call in flight with its ctrl+b hint, and the

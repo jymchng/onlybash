@@ -1,0 +1,30 @@
+
+✻ Brewed for 0s · 60.0k tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ███████████████████░░░░░░░░░░░  65% used
+  /compact frees it · /autocompact sets when it happens by
+    itself
+
+  Session
+  Estimated cost:         unknown (no price for this
+                          model: set modelPricing)
+  Total duration (API):   0s
+  Total duration (wall):  22s
+  Turns:                  4
+  Usage:                  360.1k tokens
+  Prompt cache:           4 requests · 40% read from cache
+                          · 240.0k read · 0 written · 1
+                          miss (last 7s ago, 60.0k tokens
+                          read again) · warm (kept 5m,
+                          last answer 3s ago)
+
+  All conversations, the last 7 days
+    Total                              unknown  600.1k
+  ↓ 19 more
+
+  d today · w 7 days · m 30 days · a all · r reload · ←/→ to
+  switch · esc to close
+

@@ -39,3 +39,36 @@ func TestAskOnceAboutImports(t *testing.T) {
 		}
 	}
 }
+
+// Card #483: a rule with paths of a folder above is asked about too, and
+// /memory's list says so.
+func TestAskAboutRulesAbove(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	configHome(t)
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	project := filepath.Join(home, "work", "repo")
+	for name, text := range map[string]string{"work/repo/a.go": "", "work/.claude/rules/go.md": "---\npaths: \"*.go\"\n---\nrule"} {
+		p := filepath.Join(home, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(project)
+	for _, want := range []bool{true, false} {
+		var out bytes.Buffer
+		mayStart(".", false, strings.NewReader("y\n"), &out)
+		if asked := strings.Contains(out.String(), "go.md") && strings.Contains(out.String(), "a rule of "); asked != want {
+			t.Errorf("asked %v, want %v: %s", asked, want, out.String())
+		}
+	}
+	if !config.InstructionImports(project).Outside {
+		t.Error("the yes is not kept")
+	}
+}

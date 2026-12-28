@@ -1,0 +1,40 @@
+
+Thought for 0s
+
+● Hello from the stand-in.
+
+✻ Pondered for 0s · 12.0k tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  3% used
+  /compact frees it · /autocompact sets when it happens by itself
+
+  Session
+  Estimated cost:         unknown (no price for this model: set modelPricing)
+  Total duration (API):   0s
+  Total duration (wall):  20s
+  Turns:                  2
+  Usage:                  24.0k tokens
+  Prompt cache:           not reported by this provider
+
+  All conversations, the last 7 days
+    Total                                 unknown  24.0k tokens
+
+  By day
+    2026-12-28                            unknown  24.0k tokens
+
+  By project
+    /tmp/demo/proj  unknown  24.0k tokens
+
+  By model
+    standin-1                             unknown  24.0k tokens
+
+  Estimated from token counts and the prices in effect at the time.
+  Deleted conversations count.
+  Runs with --no-session-persistence do not.
+  Unknown: the model had no price; set modelPricing.
+
+  d today · w 7 days · m 30 days · a all · r reload · ←/→ to switch · esc to close
+
