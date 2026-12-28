@@ -355,6 +355,7 @@ settings:
   sandboxImage
   sandboxNetwork
   server
+  showNotificationPreviews
   showTurnDuration
   skillOverrides{}
   skillOverrides{}.

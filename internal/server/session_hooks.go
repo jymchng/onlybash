@@ -172,6 +172,20 @@ func hookMessages(into *[]string) hooks.Emit {
 	}
 }
 
+// hookFailure says why a hook failed, from its hook.finished event. Only
+// events that a person is told of have a message.
+func hookFailure(d map[string]any) string {
+	for _, key := range []string{"message", "error"} {
+		if text, _ := d[key].(string); text != "" {
+			return text
+		}
+	}
+	if code, ok := d["exit_code"]; ok {
+		return fmt.Sprintf("%v, exit code %v", d["outcome"], code)
+	}
+	return fmt.Sprint(d["outcome"])
+}
+
 // SessionHook runs a session's SessionEnd or Notification hooks. It does not
 // stop when the caller goes away: a terminal that is closing may not wait.
 func (e *Executor) SessionHook(ctx context.Context, sessionID string, in api.SessionHookRequest) (*api.SessionHookResult, error) {
@@ -202,7 +216,7 @@ func (e *Executor) SessionHook(ctx context.Context, sessionID string, in api.Ses
 		switch d["outcome"] {
 		case "error", "timeout", "bad_output":
 			failed++
-			slog.Warn(in.Event+" hook", "err", msg)
+			slog.Warn(in.Event+" hook", "source", d["source"], "err", hookFailure(d))
 		default:
 			if msg != "" {
 				res.Messages = append(res.Messages, msg)

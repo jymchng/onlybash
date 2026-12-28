@@ -569,7 +569,7 @@ func (m *model) begin() tea.Cmd {
 		frame = m.animTick()
 	}
 	return tea.Batch(m.showTitle(), resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.askBackground(), m.nextBackground(), m.askStatus(), m.statusAtStart(), m.statusTimer(), m.askPR(), m.askSurroundings(),
 		m.fetchGoal(m.sessionID), m.loadTeamTasks(), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -787,6 +787,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if title := m.showTitle(); title != nil {
 		cmd = tea.Batch(cmd, title)
+	}
+	if state := m.showStatus(); state != nil {
+		cmd = tea.Batch(cmd, state)
 	}
 	if due := m.prDue(was); due != nil {
 		cmd = tea.Batch(cmd, due)
@@ -1879,6 +1882,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m.handleEvent(msg.ev)
 
+	case statusKnownMsg:
+		if m.tab != nil {
+			m.tab.protocol = true
+		}
+		return m, nil
 	case spendingMsg:
 		m.showSpending(msg)
 		return m, nil
@@ -2915,7 +2923,9 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		return
 	}
 	output := m.answer
+	m.notify.reply = ""
 	if res != nil && res.Output != "" {
+		m.notify.reply = noticeLine(res.Output)
 		output = res.Output
 	}
 	elapsed := time.Since(m.started)
@@ -3395,10 +3405,10 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	// Keep escape sequences (mouse reports) whole across reads: a split
 	// sequence would otherwise leak its tail into the composer as text.
-	background := make(chan bool, 1)
+	background, statusKnown := make(chan bool, 1), make(chan bool, 1)
 	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
 		if r, ok := in.(*escapeReader); ok {
-			r.background = background
+			r.background, r.status = background, statusKnown
 		}
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
@@ -3407,6 +3417,7 @@ func Run(ctx context.Context, opts Options) error {
 	m.setUp(&opts)
 	m.background = background
 	if m.tab = newTabTitle(); m.tab != nil {
+		m.tab.known = statusKnown
 		_, _ = io.WriteString(opts.Out, keepTitle)
 	}
 	m.progressBar = progressTerminal(os.Getenv) && !turnedOff(opts.screen().TerminalProgressBarEnabled)
@@ -3432,6 +3443,9 @@ func Run(ctx context.Context, opts Options) error {
 		}
 	}
 	if m.tab != nil {
+		if m.tab.protocol { // the model's copies share it
+			_, _ = io.WriteString(opts.Out, statusClear)
+		}
 		_, _ = io.WriteString(opts.Out, backTitle)
 	}
 	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT

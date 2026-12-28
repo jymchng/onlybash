@@ -154,7 +154,7 @@ func TestNotifyFollowsFocus(t *testing.T) {
 	if got := r.done(); got != "" {
 		t.Fatalf("focused: wrote %q", got)
 	}
-	const want = "\x1b]9;OnlyBash finished in web\a"
+	const want = "\x1b]9;OnlyBash finished in web: ok\a"
 	for range 2 {
 		r.update(tea.BlurMsg{})
 		r.turn(nil)
@@ -289,7 +289,7 @@ func TestNotifyQuestion(t *testing.T) {
 		t.Fatal("a question planned nothing")
 	}
 	msg := cmd().(noticeMsg)
-	if got := r.due(msg); got != "\x1b]9;OnlyBash needs an answer in web\a" {
+	if got := r.due(msg); got != "\x1b]9;OnlyBash needs an answer in web: rm\\u001b]0;x\\u0007\a" {
 		t.Fatalf("wrote %q", got)
 	}
 	r.m.notify.sent = [noticeKinds]bool{}
