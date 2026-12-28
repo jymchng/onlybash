@@ -130,7 +130,7 @@ func TestPlainRendererNoInput(t *testing.T) {
 	if err := Run(context.Background(), o); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "pipe a task on stdin") {
+	if !strings.Contains(out.String(), "give the task on stdin") {
 		t.Fatalf("out %q", out.String())
 	}
 }
