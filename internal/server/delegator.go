@@ -296,7 +296,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		startData["worktree_branch"] = wt.Branch
 	}
 	d.announce(ctx, "subagent.started", childTask, child, opts, startData)
-	progress := &childProgress{}
+	progress, cancelled := &childProgress{}, false
 	ctx = withChildObserver(ctx, func(ev core.Event) {
 		if fields, ok := progress.observe(ev); ok {
 			d.announce(ctx, "subagent.progress", childTask, child, opts, fields)
@@ -309,6 +309,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		}
 		if stored, serr := d.exec.srv.Store.GetTask(context.WithoutCancel(ctx), childTask.ID); serr == nil {
 			final["state"] = string(stored.State)
+			if cancelled && !stored.State.Terminal() {
+				final["state"] = string(core.TaskCancelled) // its run is about to note that
+			}
 			if stored.Error != "" {
 				final["error"] = stored.Error
 			}
@@ -338,6 +341,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}()
 	select {
 	case <-ctx.Done():
+		cancelled = true
 		if mate != "" && teams.of(mate) == nil {
 			return "", runtime.ErrTeamEnded
 		}
@@ -347,6 +351,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		}
 		return "", ctx.Err()
 	case out := <-done:
+		cancelled = errors.Is(out.err, runtime.ErrCancelled) || errors.Is(out.err, context.Canceled)
 		if out.err != nil && mate != "" && teams.of(mate) == nil {
 			return "", runtime.ErrTeamEnded
 		}
