@@ -160,13 +160,14 @@ type Client struct {
 	questions  chan struct{}       // holds one while a modern server asks
 	mirrored   map[string][]mirror // by tool, guarded by mu
 
-	changed atomic.Bool // a list, since it was read
-	busy    atomic.Bool // with a question
-	mu      sync.Mutex
-	asking  map[*context.Context]bool // calls whose person can be asked
-	leftOut []string                  // tools of the last list, each with the reason
-	links   map[string]chan struct{}  // being opened, closed when finished
-	roots   []string
+	changed  atomic.Bool // a list, since it was read
+	busy     atomic.Bool // with a question
+	mu       sync.Mutex
+	asking   map[*context.Context]bool // calls whose person can be asked
+	followed map[string]func()         // calls whose progress counts, by their token
+	leftOut  []string                  // tools of the last list, each with the reason
+	links    map[string]chan struct{}  // being opened, closed when finished
+	roots    []string
 }
 
 // Connect starts or dials a server and performs the initialize handshake.
@@ -403,6 +404,7 @@ func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage
 	}
 	var res CallResult
 	params := map[string]any{"name": name, "arguments": args}
+	defer c.follow(ctx, params)()
 	err := c.call(ctx, "tools/call", params, &res)
 	var refusal *rpcError
 	if errors.As(err, &refusal) && refusal.Code == linkNeeded {

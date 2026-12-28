@@ -163,7 +163,13 @@ func (c *Client) withMeta(params map[string]any) map[string]any {
 		metaPrefix + "clientInfo":         c.info(),
 		metaPrefix + "clientCapabilities": c.capabilities(),
 	}}
-	maps.Copy(out, params)
+	meta, _ := params["_meta"].(map[string]any)
+	maps.Copy(out["_meta"].(map[string]any), meta)
+	for k, v := range params {
+		if k != "_meta" {
+			out[k] = v
+		}
+	}
 	return out
 }
 
@@ -231,6 +237,9 @@ func (c *Client) request(ctx context.Context, method string, params map[string]a
 		raw, err := c.t.roundTrip(ctx, c.nextID.Add(1), method, c.withMeta(send))
 		if err != nil {
 			return nil, err
+		}
+		if alive, _ := ctx.Value(aliveKey{}).(func()); alive != nil {
+			alive()
 		}
 		var res struct {
 			ResultType                  string

@@ -110,6 +110,9 @@ type ServerConfig struct {
 	Auth string `json:"auth,omitempty"`
 	// OAuth configures the sign-in when Auth is "oauth" (all optional).
 	OAuth *OAuthConfig `json:"oauth,omitempty"`
+	// Timeout is the limit for a call in milliseconds. What is no number of at
+	// least 1000 is ignored (TimeoutNote), so any value can be read.
+	Timeout any `json:"timeout,omitempty"`
 	// Disabled keeps an entry without starting it.
 	Disabled bool `json:"disabled,omitempty"`
 	// ToolLoading is eager (every tool's schema is sent with each request) or

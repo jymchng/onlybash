@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -47,6 +48,7 @@ Flags for add (before or after NAME; everything after COMMAND or -- belongs to t
   -H, --header "Name: value"       header for an http server (repeatable)
       --tool-loading eager|on-demand   send every tool's schema, or only its name until one is used
                                    (default: only its name, see ENABLE_TOOL_SEARCH)
+      --timeout MS                 the longest a call may take, at least 1000 (default: MCP_TOOL_TIMEOUT)
 
 Values may use ${VAR} and ${VAR:-default}; they are expanded when the server starts.
 Project servers start only after "onlybash mcp approve NAME" (or enableAllProjectMcpServers),
@@ -164,7 +166,7 @@ func mcpStatuses(wd string) ([]mcp.Status, error) {
 	}
 	m := &mcp.Manager{ClientVersion: version}
 	defer m.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	_, st := m.Tools(ctx, entries, wd)
 	return st, nil
@@ -186,7 +188,7 @@ func mcpList(wd string, stdout, stderr io.Writer) int {
 	}
 	_ = tw.Flush()
 	for _, s := range st {
-		for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack)} {
+		for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack), s.TimeoutNote} {
 			if note != "" {
 				fmt.Fprintf(stdout, "Warning: %s: %s\n", s.Name, note)
 			}
@@ -250,7 +252,7 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 		for _, s := range st {
 			if s.Name == name {
 				fmt.Fprintf(stdout, "  Status: %s\n", describeState(s))
-				for _, note := range []string{mcp.UnpinnedNote(s.Unpinned), mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack)} {
+				for _, note := range []string{mcp.UnpinnedNote(s.Unpinned), mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack), s.TimeoutNote} {
 					if note != "" {
 						fmt.Fprintf(stdout, "  Warning: %s\n", note)
 					}
@@ -282,6 +284,7 @@ type mcpFlags struct {
 	env       map[string]string
 	headers   map[string]string
 	loading   string
+	timeout   any // of a call, in ms
 }
 
 func parseMCPFlags(args []string) (mcpFlags, []string, error) {
@@ -326,6 +329,12 @@ func (f mcpFlags) parse(args []string) (mcpFlags, []string, error) {
 			f.transport = v
 		case "--tool-loading":
 			f.loading = v
+		case "--timeout":
+			ms, err := strconv.ParseUint(v, 10, 48)
+			if err != nil || ms < 1000 {
+				return f, nil, errs.Errorf("--timeout wants a number of milliseconds, at least 1000, got %q", v)
+			}
+			f.timeout = float64(ms)
 		case "-e", "--env":
 			k, val, ok := strings.Cut(v, "=")
 			if !ok {
@@ -414,6 +423,9 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 	if f.loading != "" {
 		cfg.ToolLoading = f.loading
 	}
+	if f.timeout != nil {
+		cfg.Timeout = f.timeout
+	}
 	return addServer(wd, f.scope, name, &cfg, stdout, stderr)
 }
 
@@ -428,6 +440,9 @@ func addServer(wd string, scope mcp.Scope, name string, cfg *mcp.ServerConfig, s
 		return exitError
 	}
 	fmt.Fprintf(stdout, "Added %s MCP server %q (%s scope)\n", cfg.Transport(), name, scope)
+	if note := cfg.TimeoutNote(); note != "" {
+		fmt.Fprintln(stderr, "warning:", note)
+	}
 	if scope == mcp.ScopeProject {
 		fmt.Fprintf(stdout, "Wrote ./%s. Approve it to use it here: onlybash mcp approve %s\n", mcp.ProjectFile, name)
 	}

@@ -378,7 +378,7 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	for _, l := range m.kv(rows) {
 		b.WriteString("  " + truncate(l, max(10, width-4)) + "\n")
 	}
-	for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack)} {
+	for _, note := range []string{mcp.UnsetNote(s.Unset), mcp.HeldBackNote(s.HeldBack), s.TimeoutNote} {
 		if note == "" {
 			continue
 		}
