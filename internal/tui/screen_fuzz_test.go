@@ -7,6 +7,7 @@ package tui
 
 import (
 	"bytes"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode"
@@ -47,6 +48,9 @@ func soundModel(t *testing.T, m *model) {
 	}
 }
 
+// linkPens are the marks around a path and an issue, which show no colour.
+var linkPens = regexp.MustCompile("\x1b\\[5[45]m([^\x1b]*)\x1b\\[0m")
+
 // FuzzAnswer: an answer that comes in two pieces looks at its end like the
 // one that came at once, and the screen is sound at each step.
 func FuzzAnswer(f *testing.F) {
@@ -70,6 +74,9 @@ func FuzzAnswer(f *testing.F) {
 		once.running = true
 		once.addAnswer(text)
 		got, want := strings.Join(m.displayLines(), "\n"), strings.Join(once.displayLines(), "\n")
+		// While it is written, the rows above the last ones stand: a word over
+		// many rows that only its end makes a path is marked when it is whole.
+		got, want = linkPens.ReplaceAllString(got, "$1"), linkPens.ReplaceAllString(want, "$1")
 		if got != want {
 			t.Fatalf("in two pieces\n%q\nat once\n%q", got, want)
 		}
