@@ -1585,12 +1585,14 @@ After the summary these stand word for word, and go on through later summaries:
   of each, 20,000 characters of one at most. Together with the plan they take at
   most 100,000, and a quarter of the conversation that was summarised; the skills
   used longest ago are left out first;
+* the names of the five files that changed last, of those that commands in the
+  conversation named: what is in them has to be read again;
 * a line for each background command, agent and workflow that still runs, so
   that none is started a second time.
 
 `CLAUDE.md`, rules, the task list and the skills on offer are no part of the
-conversation and are always there. Not carried over are files that were read:
-the summary names them.
+conversation and are always there. Not carried over is the content of files that were
+read.
 
 A request that the provider refuses as too long is summarised and sent once
 more, in the terminal, with `-p`, in a subagent and on a
@@ -1600,7 +1602,9 @@ conversation as text, half of it if that is too long as well. When the
 request is still too long, the turn ends and says the limit.
 
 A summary that would not make the conversation smaller is refused and the
-conversation stays as it is. After a failed automatic compaction the run tries
+conversation stays as it is. When the context is full again within two requests
+of a summary, three times in a row, the turn ends and says what takes the room:
+each round costs a summary, and none would help. After a failed automatic compaction the run tries
 again once the context has grown by a tenth of `autoCompactTokens`.
 
 ## Limits: execution, workflow and safety bounds
