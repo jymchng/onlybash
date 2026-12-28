@@ -171,7 +171,7 @@ func hangOf(line string, width int) int {
 		n += 1 + len(rest) - len(strings.TrimLeft(rest, " "))
 	}
 	if n = max(n, len(answerIndent)); n > width/2 {
-		n = min(len(answerIndent), width-1)
+		n = min(len(answerIndent), width-2) // a character may have two cells
 	}
 	return max(0, n)
 }

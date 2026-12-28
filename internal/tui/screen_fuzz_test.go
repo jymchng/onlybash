@@ -57,6 +57,9 @@ func FuzzAnswer(f *testing.F) {
 		}
 		text = strings.ToValidUTF8(text, "\uFFFD") // it comes in JSON
 		at := int(cut) % (len(text) + 1)
+		for at < len(text) && !utf8.RuneStart(text[at]) {
+			at++ // and so does each piece
+		}
 		m := fuzzModel(width)
 		m.running = true
 		m.addAnswer(text[:at])
@@ -76,6 +79,8 @@ func FuzzAnswer(f *testing.F) {
 // FuzzLayout: no row is wider than the window and nothing gets lost.
 func FuzzLayout(f *testing.F) {
 	addStrange(f)
+	f.Add("00000000 \u0301000", uint16(9), uint16(0)) // found: the accent was lost
+	f.Add("0💀", uint16(0), uint16(0))                 // found: 3 cells of 2
 	f.Fuzz(func(t *testing.T, text string, width, _ uint16) {
 		if len(text) > 4000 || strings.ContainsAny(text, "\x00"+clipMark+sideMark+mdMark+joinMarks) {
 			return // the program's own marks: what draws takes them out before
