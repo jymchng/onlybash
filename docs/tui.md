@@ -11,12 +11,13 @@ onlybash --resume
 git diff --cached | onlybash -p "Write a one-line summary"
 ```
 
-Use `/model` to change the model of the conversation on screen. Enter saves the choice as the default for new sessions and applies it here; Tab (or ctrl+s) applies it to this session only, leaving the default alone. In a long conversation it may first ask, as [below](#a-change-that-costs). The session keeps its choice across renders, reads and restarts. Resuming a conversation reuses its existing agent and the session's model.
+Use `/model` to change the model of the conversation on screen. Enter saves the choice as the default for new sessions and applies it here; Tab (or ctrl+s) applies it to this session only, leaving the default alone. `←` and `→` choose the [effort](configuration.md#reasoning-effort) for the marked model; what applies the model applies and saves it too, `max` for this session only. In a long conversation it may first ask, as [below](#a-change-that-costs). The session keeps its choice across renders, reads and restarts. Resuming a conversation reuses its existing agent and the session's model.
 
 With `-p`, the prompt argument comes first and piped text follows on a new line. The final assistant text goes to stdout. A failed turn returns a nonzero exit status. Use `--max-budget-usd` with a positive amount to cap the cost of a print-mode task.
 
 `/btw <question>` and `/recap` are answered from a throwaway copy of the
-conversation with no tools; neither joins the conversation. `/branch`
+conversation with no tools; neither joins the conversation. `/btw` has a
+[sheet of its own](#side-questions). `/branch`
 continues in a copy of the conversation and names the original to resume.
 `/statusline` has the agent write a status line, or sets a command: see [Status line](#status-line).
 The setting `fileSuggestion` lists the files after `@` with a command of yours: it gets
@@ -1327,6 +1328,25 @@ workflow, or a subagent or teammate that it started itself, with all that this o
 started. It cannot stop a subagent of another conversation, one that a subagent of its
 own or a workflow started, or your `/subtask`.
 
+## Side questions
+
+`/btw <question>` asks about the conversation without adding to it, also while a turn
+runs, which it does not disturb. The question and its answer stand in a sheet in place of
+the prompt box, under up to five earlier questions. The model is told of the last 20, so a
+question can refer to one before it. `/btw` alone shows the last one again. `/clear`,
+`/resume` and the end of the program forget them.
+
+| Key | Action |
+| --- | --- |
+| `Space`, `Enter`, `Esc` | close; while the answer is still to come, stop asking |
+| `↑`, `↓`, `PgUp`, `PgDn`, `Home`, `End` | scroll |
+| `Shift+←`, `Shift+→`, `[`, `]`, `Tab`, `Shift+Tab` | earlier and later questions |
+| `c` | copy the answer as Markdown |
+| `f` | go on in a [subagent](agents.md) that has the conversation, the question and the answer, and the tools |
+| `x` | forget the other questions |
+
+In [screen reader mode](#screen-reader-mode) the answer stands in the conversation's text instead.
+
 ## Slash commands
 
 Every command is in [reference.md](reference.md#slash-commands); this table says more
@@ -1675,6 +1695,8 @@ A background agent's permission prompt opens in place of the prompt box, titled 
 Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+x a to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 
 Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/stats`, `/context`, `/list-agents`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/skill-doctor`, `/plugin`, `/tasks`, `/doctor`, `/import`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, `/stop`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up from the first row of the prompt takes back all queued messages and commands, one on each line, ahead of what you had typed; Enter queues the text again as one entry, and each of them is in the input history. A message that the running turn has read already stays in the conversation, and nothing of the queue goes out until the daemon has said which ones those are. `!` lines come back only when nothing else waits and the prompt is empty (it then switches to shell mode); otherwise they stay queued and run after the turn. Messages you sent, queued or not, are gray until the model starts on them. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
+
+`Ctrl+X Enter` queues what is typed for the end of the turn: a message then does not go into the running turn at its next step, and a command such as `/status` waits too. It does not mind an open menu. With no turn running it sends.
 
 When ↓ moves the focus to the agent list (or the background-shell count) under the footer, the input bar hides its cursor; ↑ past the top or esc gives it back. On a narrow terminal the footer drops `(shift+tab to cycle)` before cutting anything, so `← for agents` stays whole.
 

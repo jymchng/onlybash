@@ -286,7 +286,7 @@ note that nothing was run for it.
 | Command | What it does |
 |---|---|
 | `/help` | Shortcuts, commands and custom commands in tabs |
-| `/model` | Choose a provider and model: Enter saves the default for new sessions and applies it here; Tab/ctrl+s applies to this session only |
+| `/model` | Choose a provider and model: Enter saves the default for new sessions and applies it here; Tab/ctrl+s applies to this session only; ←/→ choose the effort |
 | `/compact [instructions]` | Summarise the conversation to free context |
 | `/autocompact [on\|off\|<tokens>]` | Automatic compaction; with no argument a slider |
 | `/goal [condition\|clear]` | Keep working until a condition holds; with no argument the goal sheet |
@@ -304,7 +304,7 @@ note that nothing was run for it.
 | `/export [--all] [file]` | Save the conversation to a file (Markdown for `.md`, else plain text); without a name, choose the clipboard or a file |
 | `/background [prompt]` (`/bg`) | Keep the session in the agents hub and free the terminal |
 | `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` (`/allowed-tools`) | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
-| `/btw <question>` | Ask aside: answered from a copy of the conversation without tools, and not added to it |
+| `/btw [question]` | [Ask aside](tui.md#side-questions): answered from a copy of the conversation without tools, and not added to it. Without a question: the last one again |
 | `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it, at most 400 characters); one also comes [by itself](tui.md#recap) after an absence |
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |
 | `/workflows` | The [workflows](workflows.md) of this session: phases, agents, stopping |

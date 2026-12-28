@@ -1789,6 +1789,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			return m, nil
 		}
+		effort := m.picker.pickedEffort(m, msg.provider, msg.model)
 		m.picker = nil
 		// A short notification, not a transcript line: the switch shows above
 		// the prompt for a few seconds and the conversation stays clean.
@@ -1809,6 +1810,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if msg.target == "" {
 				m.modelFrom = "" // chosen for the conversation to come
 			}
+			m.toast += m.takeEffort(effort, msg.scope)
 		} else {
 			if m.viewEntry != nil && m.viewEntry.SessionID == msg.target {
 				m.viewEntry.Model, m.viewEntry.Provider = msg.model, msg.provider
@@ -2012,6 +2014,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case recapDueMsg:
 		return m, m.sendRecap(msg)
 	case sideAnswerMsg:
+		if msg.to != nil {
+			m.sideAnswered(msg)
+			return m, nil
+		}
 		text, failed := msg.text, msg.err != nil
 		if msg.command == "/recap" && !failed {
 			text, m.aside.recapped = runtime.ClipRecap(text), m.turn // none by itself right after it
