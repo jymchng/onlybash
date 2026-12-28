@@ -316,7 +316,9 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	c.hold(e.Holder)
 	m.mu.Unlock()
 
-	c.mu.Lock()
+	if err := c.lock(ctx); err != nil {
+		return nil, key, err
+	}
 	defer c.mu.Unlock()
 	if c.closed { // while this one waited for it
 		if e.Holder == "" {
@@ -335,11 +337,9 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	sctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	c.stop.Store(&cancel)
+	c.starts(cancel)
 	cctx, ready := context.WithTimeout(sctx, m.timeout())
 	defer ready()
-	now := time.Now()
-	c.began.Store(&now)
 	if m.dropped(key, c) { // before it could be stopped
 		return nil, key, errOver
 	}
@@ -386,7 +386,9 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 		err = errs.Errorf("needs sign-in: run `onlybash mcp login %s` (or /mcp → Sign in)", e.Name)
 	}
 	err = reasonedError{err, why}
-	c.err, c.failedAt = err, time.Now()
+	if ctx.Err() == nil { // else it was interrupted, which says nothing of the server
+		c.err, c.failedAt = err, time.Now()
+	}
 	return nil, key, err
 }
 
@@ -404,6 +406,9 @@ func (m *Manager) reread(ctx context.Context, e *Entry, c *conn) error {
 	if c.client == nil || !c.client.changed.Swap(false) {
 		return nil
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	c.starts(cancel)
 	var tools []Tool
 	limit := m.requestLimit(&e.Config)
 	err := withinLimit(ctx, "tools/list", limit, func(ctx context.Context) (err error) {

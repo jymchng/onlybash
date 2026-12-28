@@ -1,10 +1,12 @@
 package mcp
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -111,6 +113,94 @@ func TestAServerThatIsStartingCanBeLeft(t *testing.T) {
 	}
 }
 
+// connOf is the entry's connection once somebody has asked for it.
+func connOf(m *Manager, e *Entry) *conn {
+	cfg, _ := e.Config.Expanded(m.lookup)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.conns[e.key(cfg, "")]
+}
+
+// A server that is there and hangs when its changed list is read again holds
+// up no prompt either, nor the end of the program.
+func TestSoonDoesNotWaitForAListReadAgain(t *testing.T) {
+	t.Parallel()
+	at := make(chan struct{})
+	var hangs atomic.Pointer[chan struct{}]
+	hangs.Store(&at)
+	close(at)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ ID json.RawMessage }
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		select {
+		case <-*hangs.Load():
+		case <-r.Context().Done():
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"tools":[{"name":"one"}]}}`, append(req.ID, map[bool]string{true: "0"}[len(req.ID) == 0]...))
+	}))
+	t.Cleanup(ts.Close)
+	entries := []Entry{{Name: "there", Config: ServerConfig{URL: ts.URL}}}
+	m := &Manager{Timeout: time.Hour}
+	if _, st := m.Tools(t.Context(), entries, ""); st[0].State != StateConnected {
+		t.Fatal(st[0].Error)
+	}
+	open := make(chan struct{})
+	hangs.Store(&open)
+	connOf(m, &entries[0]).client.changed.Store(true)
+	start := time.Now()
+	_, st, arrived := m.Soon(t.Context(), entries, "", 50*time.Millisecond)
+	if took := time.Since(start); st[0].State != StateStarting || arrived == nil || took > 20*time.Second {
+		t.Fatalf("%s after %v", st[0].State, took)
+	}
+	start = time.Now()
+	_ = m.Close()
+	if took := time.Since(start); took > 20*time.Second {
+		t.Errorf("the end took %v", took)
+	}
+}
+
+// A call that needs the connection while the server is starting ends with its
+// turn, and one that is interrupted while it connects does not make the server
+// a failed one.
+func TestACallThatWaitsForTheServerCanBeStopped(t *testing.T) {
+	t.Parallel()
+	open := make(chan struct{})
+	entries := []Entry{{Name: "late", Config: ServerConfig{URL: slowServer(t, open)}}}
+	m := &Manager{Timeout: time.Hour}
+	defer m.Close()
+	stopped := func() error {
+		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { _, err := m.callNew(ctx, &entries[0], "", "one", nil); done <- err }()
+		select {
+		case err := <-done:
+			return err
+		case <-time.After(20 * time.Second):
+			t.Fatal("it cannot be stopped")
+			return nil
+		}
+	}
+	if stopped() == nil { // it connects itself
+		t.Fatal("no error")
+	}
+	if c := connOf(m, &entries[0]); c == nil || c.err != nil {
+		t.Errorf("the interruption counts as a failure: %v", c)
+	}
+	if _, st, _ := m.Soon(t.Context(), entries, "", 0); st[0].State != StateStarting {
+		t.Fatal(st[0].State)
+	}
+	if stopped() == nil { // another connects
+		t.Fatal("no error")
+	}
+	close(open)
+	if _, err := m.callNew(t.Context(), &entries[0], "", "one", nil); err != nil {
+		t.Errorf("once it is there: %v", err)
+	}
+}
+
 func TestPatience(t *testing.T) {
 	m := &Manager{}
 	if d := m.Patience(true); d != 5*time.Second {
@@ -119,8 +209,10 @@ func TestPatience(t *testing.T) {
 	if d := m.Patience(false); d <= 30*time.Second {
 		t.Error(d)
 	}
-	t.Setenv("MCP_CONNECT_TIMEOUT_MS", "200")
-	if d := m.Patience(true); d != 200*time.Millisecond {
-		t.Error(d)
+	for _, v := range []string{"7000", "7_000"} { // read as the other times are
+		t.Setenv("MCP_CONNECT_TIMEOUT_MS", v)
+		if d := m.Patience(true); d != 7*time.Second {
+			t.Error(v, d)
+		}
 	}
 }
