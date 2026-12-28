@@ -44,8 +44,11 @@ type HookList struct {
 }
 
 // Folders are those of a conversation's --plugin-dir and --add-dir, honoured
-// like its project's.
-type Folders struct{ Plugins, Added []string }
+// like its project's, and its --setting-sources.
+type Folders struct {
+	Plugins, Added []string
+	Sources        string
+}
 
 // Extensions serves the skills and MCP servers a run would get for a
 // project directory ("" = none; honoured only where the server allows it).
@@ -69,7 +72,7 @@ func (s *Server) mountExtensionRoutes(r chi.Router) {
 		out := SkillList{Skills: []skills.Skill{}}
 		if s.extensions != nil {
 			q := r.URL.Query()
-			out = s.extensions.Skills(r.Context(), q.Get("project_dir"), q.Get("session_id"), Folders{q["plugin_dir"], q["add_dir"]})
+			out = s.extensions.Skills(r.Context(), q.Get("project_dir"), q.Get("session_id"), Folders{q["plugin_dir"], q["add_dir"], q.Get("setting_sources")})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
@@ -77,7 +80,7 @@ func (s *Server) mountExtensionRoutes(r chi.Router) {
 		out := AgentDefinitionList{Definitions: []agentdefs.Definition{}}
 		if s.extensions != nil {
 			q := r.URL.Query()
-			out = s.extensions.AgentDefinitions(r.Context(), q.Get("project_dir"), Folders{q["plugin_dir"], q["add_dir"]})
+			out = s.extensions.AgentDefinitions(r.Context(), q.Get("project_dir"), Folders{q["plugin_dir"], q["add_dir"], q.Get("setting_sources")})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})

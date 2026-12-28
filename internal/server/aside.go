@@ -28,6 +28,7 @@ type endedTurn struct {
 	conversation string
 	betas        string
 	recapped     bool
+	forget       *time.Timer // it holds the request too: stop it when the entry goes
 }
 
 // endedTurns has them by session. An entry goes when the provider forgets the
@@ -43,6 +44,7 @@ func (t *endedTurns) put(session string, e *endedTurn, life time.Duration) {
 	if t.by == nil {
 		t.by = map[string]*endedTurn{}
 	}
+	t.remove(session)
 	t.by[session] = e
 	if len(t.by) > endedMost {
 		oldest := ""
@@ -51,9 +53,9 @@ func (t *endedTurns) put(session string, e *endedTurn, life time.Duration) {
 				oldest = id
 			}
 		}
-		delete(t.by, oldest)
+		t.remove(oldest)
 	}
-	time.AfterFunc(life, func() { t.drop(session, e) })
+	e.forget = time.AfterFunc(life, func() { t.drop(session, e) })
 }
 
 // drop forgets e, or whatever the session has when e is nil.
@@ -61,6 +63,16 @@ func (t *endedTurns) drop(session string, e *endedTurn) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if e == nil || t.by[session] == e {
+		t.remove(session)
+	}
+}
+
+// remove needs t.mu.
+func (t *endedTurns) remove(session string) {
+	if e := t.by[session]; e != nil {
+		if e.forget != nil {
+			e.forget.Stop()
+		}
 		delete(t.by, session)
 	}
 }

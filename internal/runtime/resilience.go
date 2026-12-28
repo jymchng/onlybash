@@ -55,6 +55,9 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 				if berr := budgetBreach(st.meter, e.now(cfg)); berr != nil {
 					return nil, sentAt, berr
 				}
+				if errors.Is(cerr, errRefilled) {
+					return nil, sentAt, cerr
+				}
 				if again = cerr == nil; !again {
 					what = fmt.Sprintf("The conversation is too long for %s and could not be summarised (%v)", req.Model, cerr)
 				}

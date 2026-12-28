@@ -83,7 +83,7 @@ func (e *Executor) noteInterrupted(ctx context.Context, s *core.Session, current
 		for n < len(calls) && calls[n].taskID == calls[0].taskID {
 			n++
 		}
-		e.srv.shells.Notify(s.ID, lostNotice(calls[:n]))
+		e.srv.shells.Notify(s.ID, lostNotice(calls[:n]), lostRow(calls[:n]))
 		calls = calls[n:]
 	}
 	for _, a := range cut {

@@ -1,0 +1,10 @@
+POST /v1/agents/{id}/tasks with the model asking for `echo hello`, volume onlybash-data:/data
+
+# the image as it was
+{"state":"FAILED","error":"the conversation has no folder: not saved, nothing was changed: access was refused; check the folder's permissions and try again (mkdir /data/sessions: permission denied)","result":null}
+# the image of this branch
+{"state":"COMPLETED","error":null,"result":"The command said: {\"duration_ms\":0,\"exit_code\":0,\"ok\":true,\"output_truncated\":false,\"stderr\":\"\",\"stdout\":\"hello\\n\",\"timed_out\":false}"}
+uid=65532(onlybash) gid=65532(onlybash) groups=65532(onlybash)
+git version 2.49.1
+GNU bash, version 5.2.37(1)-release (x86_64-alpine-linux-musl)
+drwxr-xr-x    2 onlybash onlybash      4096 Dec 28 14:55 /data

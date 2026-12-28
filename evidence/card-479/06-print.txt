@@ -1,0 +1,17 @@
+Line 1 of forty.
+
+Line 2 of forty.
+
+Line 3 of forty.
+
+Line 4 of forty.
+
+Line 5 of forty.
+
+Line 6 of forty.
+
+Line 7 of forty.
+
+Line 8 of forty.
+onlybash: The OnlyBash daemon ended without warning: it was killed, or the computer stopped or ran out of memory. This turn was interrupted and is not started again by itself; the conversation is kept, so send a message to go on. Log: /data/workspace/wt/tmp-479/w-e2/ob/daemon.log
+exit status 1

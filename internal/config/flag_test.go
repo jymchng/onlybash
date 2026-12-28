@@ -38,7 +38,7 @@ var flagSamples = map[string]string{
 	"skillOverrides": `{"deploy":"off"}`, "availableModels": `["small-*"]`, "fallbackModel": `["small-1"]`, "disableAllHooks": `true`,
 	"defaultSessionBudgetUsd": `2.5`, "outputStyle": `"Concise"`, "agent": `"reviewer"`,
 	"language": `"Welsh"`, "attribution": `{"commit":"Made-With: x"}`, "includeCoAuthoredBy": `false`, "claudeMdExcludes": `["**/CLAUDE.md"]`, "claudeMd": `"rule"`,
-	"companyAnnouncements": `["hello"]`, "respectGitignore": `false`, "copyFullResponse": `true`, "copyOnSelect": `false`, "respondToBashCommands": `false`, "showClearContextOnPlanAccept": `true`, "viewMode": `"focus"`, "verbose": `true`, "autoScrollEnabled": `false`, "maxProseWidth": `80`, "fileSuggestion": `{"type":"command","command":"ls"}`, "bashOutputMaxChars": `9000`, "useAutoModeDuringPlan": `false`,
+	"companyAnnouncements": `["hello"]`, "respectGitignore": `false`, "copyFullResponse": `true`, "copyOnSelect": `false`, "respondToBashCommands": `false`, "showClearContextOnPlanAccept": `true`, "viewMode": `"focus"`, "verbose": `true`, "autoScrollEnabled": `false`, "maxProseWidth": `80`, "fileSuggestion": `{"type":"command","command":"ls"}`, "bashOutputMaxChars": `9000`, "useAutoModeDuringPlan": `false`, "bashEditDiffEnabled": `true`,
 
 	"server": `"http://127.0.0.1:1"`, "apiToken": `"x"`, "env": `{"A_B":"c"}`, "providers": `{"p":{"api":"openai","baseUrl":"http://127.0.0.1:1"}}`,
 	"apiAddr": `"127.0.0.1:1"`, "dataDir": `"/tmp/d"`, "executor": `"docker"`, "sandboxImage": `"img"`,
@@ -106,6 +106,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"includeCoAuthoredBy":        func(dir string, f *Settings) any { return WritingInstructions(dir, false, f) },
 	"claudeMdExcludes":           func(dir string, f *Settings) any { l, _, _ := ProjectMemory(dir, f); return len(l) },
 	"useAutoModeDuringPlan":      func(dir string, f *Settings) any { return AutoModeDuringPlan(dir, f) },
+	"bashEditDiffEnabled":        func(dir string, f *Settings) any { return BashEditDiff(dir, f) },
 	"bashOutputMaxChars":         func(dir string, f *Settings) any { return BashOutputLimit(dir, f) },
 	"maxOutputTokens":            func(_ string, f *Settings) any { return MaxOutputTokens(f) },
 	"promptCaching":              func(_ string, f *Settings) any { off, _ := PromptCachePolicy(f); return off },

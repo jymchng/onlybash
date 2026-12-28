@@ -657,7 +657,7 @@ func (r *scriptReader) make(call string, args []shellWord, dir string, depth int
 		return
 	}
 	for _, l := range recipe {
-		l = strings.ReplaceAll(m.expand(makeSelf.ReplaceAllLiteralString(strings.TrimLeft(l, "@-+ "), "make"), 0), "$$", "$")
+		l = strings.ReplaceAll(m.expand(makeSelf.ReplaceAllString(strings.TrimLeft(l, "@-+ "), "make"), 0), "$$", "$")
 		r.line(l, dir, depth+1)
 	}
 }

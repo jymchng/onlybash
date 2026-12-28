@@ -1,0 +1,30 @@
+$ ONLYBASH_PRINT_BG_WAIT_CEILING_MS=8000 onlybash -p "helper: sleep 97"; echo "exit code $?"
+Waiting for background work to finish: Read the logs
+Background tasks still running after 8s, stopped: Read the logs. ONLYBASH_PRINT_BG_WAIT_CEILING_MS
+changes how long onlybash -p waits (in ms, 0: no limit).
+The helper works on it.
+exit code 0
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

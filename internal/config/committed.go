@@ -235,6 +235,7 @@ func (s *Settings) narrowed() *Settings {
 		IdleCompaction:        off(s.IdleCompaction), // it is a request
 		// A "!" command that is answered costs a turn.
 		RespondToBashCommands:      off(s.RespondToBashCommands),
+		BashEditDiffEnabled:        off(s.BashEditDiffEnabled),
 		ShowNotificationPreviews:   off(s.ShowNotificationPreviews),
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		DisableWorkflows:           on(s.DisableWorkflows),

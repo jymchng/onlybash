@@ -197,9 +197,9 @@ func (r *Modes) allowed(sessionID, key string) bool {
 	return r.rules[sessionID][key]
 }
 
-// In says which folder a session's turn runs in. What the person allowed for
-// the rest of the session was about the folder it was in, so it ends when
-// the conversation goes on in another one (/cd).
+// In says which folder a session's turn runs in. What the person or a hook
+// allowed for the rest of the session was about the folder it was in, so it
+// ends when the conversation goes on in another one (/cd).
 func (r *Modes) In(sessionID, dir string) {
 	if r == nil || sessionID == "" {
 		return
@@ -208,6 +208,9 @@ func (r *Modes) In(sessionID, dir string) {
 	defer r.mu.Unlock()
 	if was, ok := r.dirs[sessionID]; ok && was != dir {
 		delete(r.rules, sessionID)
+		if h := r.byHooks[sessionID]; h != nil {
+			h.change("allow", func([]string) []string { return nil })
+		}
 	}
 	r.dirs[sessionID] = dir
 }

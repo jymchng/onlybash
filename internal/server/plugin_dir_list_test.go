@@ -73,7 +73,7 @@ func TestMCPListHasPluginDirs(t *testing.T) {
 		return states
 	}
 	run := func() string {
-		_, _, states := x.forRun(context.Background(), project, map[string]string{"plugin_dirs": src})
+		_, _, states, _ := x.forRun(context.Background(), project, map[string]string{"plugin_dirs": src})
 		if len(states) != 1 {
 			t.Fatalf("a run has %+v", states)
 		}

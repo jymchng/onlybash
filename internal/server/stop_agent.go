@@ -95,3 +95,46 @@ func (e *Executor) stopTree(ctx context.Context, session string) (commands int) 
 	}
 	return commands
 }
+
+// stopWaiting stops what this run's conversation still has at work: its
+// subagents, with all that they started, and its workflows.
+func (m *messenger) stopWaiting(ctx context.Context) (names []string) {
+	tree, err := api.SessionTaskTree(ctx, m.exec.srv.Store, m.session.ID)
+	if err != nil {
+		slog.Warn("stop background work", "session_id", m.session.ID, "err", err)
+	}
+	for _, sh := range m.exec.srv.shells.List(m.session.ID) {
+		if sh.Workflow == nil || sh.State != runtime.ShellRunning {
+			continue
+		}
+		if _, was := m.exec.srv.shells.Kill(sh.ID); was {
+			names = append(names, sh.Workflow.Name)
+		}
+	}
+	mine := map[string]bool{}
+	for _, t := range tree {
+		mine[t.ID] = t.SessionID == m.session.ID
+	}
+	var stopped []string
+	for _, t := range tree {
+		if !mine[t.ParentTaskID] || t.ID == m.task.ID || !m.exec.active(t.ID) {
+			continue
+		}
+		if t.Metadata[scriptKey] == "" { // else the workflow has the name
+			name := cmp.Or(t.Metadata[teammateKey], t.Metadata["description"])
+			if ag, err := m.exec.srv.Store.GetAgent(ctx, t.AgentID); name == "" && err == nil {
+				name = ag.Name
+			}
+			names = append(names, cmp.Or(name, t.ID))
+		}
+		stopped = append(stopped, t.ID)
+		m.exec.Cancel(t.ID)
+		if t.SessionID != "" {
+			m.exec.stopTree(ctx, t.SessionID)
+		}
+	}
+	for end := time.Now().Add(stopWait); slices.ContainsFunc(stopped, m.exec.active) && time.Now().Before(end) && ctx.Err() == nil; {
+		time.Sleep(20 * time.Millisecond)
+	}
+	return names
+}

@@ -66,6 +66,7 @@ type renderCache struct {
 	next    int
 	touched int
 	laid    int
+	away    bool // a big entry is being laid out: big_layout.go
 }
 
 // markerEntry reports whether raw needs view-time expansion.
@@ -79,7 +80,7 @@ func newCachedEntry(raw string, dynamic bool, width int) cachedEntry {
 	if dynamic {
 		return ce
 	}
-	ce.width, ce.wide = width, wideOf(raw)
+	ce.width, ce.wide = width, wideOf(settled(raw))
 	ce.spaced = spaceBlocks(layoutText(raw, width))
 	ce.fillFlags()
 	return ce
