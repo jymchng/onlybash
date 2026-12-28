@@ -729,11 +729,14 @@ fallback, no box drawing).
 ```
 
 A colour is `#rrggbb`, `#rgb`, `rgb(r,g,b)`, `ansi256(n)` or `ansi:name`, such as `ansi:cyanBright`. These of Claude Code's tokens
-have a colour here: `claude`, `inactive`, `suggestion`, `permission` (goals and questions), `success`, `warning`, `error`, `userMessageBackground` and
-`inverseText`. Others are ignored. A changed file counts when the window gets the focus, or after `/theme custom:NAME`.
+have a colour here: `claude`, `inactive`, `suggestion`, `permission` (goals and questions), `success`, `warning`, `error`, `userMessageBackground`,
+`inverseText`, `promptBorder`, `planMode`, `autoAccept`, `bashBorder` (the prompt's lines while you type a `!` command), `diffAdded` and `diffRemoved` (behind the
+lines of `/diff`). Others are ignored. A changed file counts within two seconds.
 
 `/theme` without a name opens the list: `↑`/`↓` show the marked theme at once, `Enter` keeps it, `Esc` goes back to the one before,
-and `Ctrl+T` switches the colours of code (`syntaxHighlightingDisabled`). In plain and [screen reader](#screen-reader-mode) mode it is a list to read.
+and `Ctrl+T` switches the colours of code (`syntaxHighlightingDisabled`). The last row, **New custom theme…**, asks for a name and starts from the theme in use;
+`Ctrl+E` on a theme of yours changes it. `Enter` on a colour lets you type it and draws the whole screen with it at once, `Backspace` removes it, and `←`/`→` on
+`base` choose the theme it starts from. Each change is saved to `~/.onlybash/themes`. A theme from Claude Code's folder is changed in a copy there, and one of a plugin not at all. In plain and [screen reader](#screen-reader-mode) mode it is a list to read.
 
 ### Tips of your own
 

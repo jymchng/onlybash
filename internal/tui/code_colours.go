@@ -384,5 +384,5 @@ func (m *model) diffLine(f *diffFile, i int) string {
 	for p.next(&t) {
 		row.write(pens, &t, 1)
 	}
-	return row.take(pens)
+	return m.styles.behindDiff(l, row.take(pens))
 }
