@@ -9,9 +9,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -70,6 +72,11 @@ func (m *model) startTips() {
 			t.log.Shown = map[string]int{}
 		}
 		t.log.Session++
+		// Saved now, not only with the next tip that has an ID: else the count
+		// stands still while such a tip stays away, and it never comes back.
+		if slices.ContainsFunc(list, func(tip config.SpinnerTip) bool { return tip.ID != "" }) {
+			m.saveTips()
+		}
 	}
 	m.nextTip()
 }
@@ -124,12 +131,7 @@ func (m *model) saveTips() {
 	if path == "" {
 		return
 	}
-	data, err := json.Marshal(m.aside.tips.log)
-	if err != nil {
-		return
-	}
-	tmp := path + ".tmp"
-	if os.WriteFile(tmp, data, 0o600) == nil {
-		_ = os.Rename(tmp, path)
+	if data, err := json.Marshal(m.aside.tips.log); err == nil {
+		_ = disk.Replace(path, data, 0o600)
 	}
 }

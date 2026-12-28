@@ -740,8 +740,8 @@ and `Ctrl+T` switches the colours of code (`syntaxHighlightingDisabled`). In pla
 ```
 
 They take turns with the built-in tips, or stand alone with `excludeDefault: true`. The tip that was not shown for the
-longest time comes next, and of two alike the one with the higher `priority` (-10 to 10). A tip with an `id` stays away
-for `cooldownSessions` conversations after it was shown. `tipsFile` is an absolute path, or one from `~/`, of a JSON file
+longest time comes next, and of two alike the one with the higher `priority` (-10 to 10). After a tip with an `id` was
+shown, it stays away until OnlyBash was started `cooldownSessions` times more. `tipsFile` is an absolute path, or one from `~/`, of a JSON file
 of up to 256 KB with a list of such tips, or an object with a list `tips`. It is read at the start. A tip is one line of
 up to 500 characters; there are 200 at most, and an entry that is no tip is left out. When none can be used, the built-in
 ones stay.

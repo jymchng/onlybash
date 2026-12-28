@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -39,7 +40,7 @@ type footerRule struct {
 	url, label string
 }
 
-var linkPlaceholder = regexp.MustCompile(`\{(\w+)\}`)
+var linkPlaceholder = lazyregexp.New(`\{(\w+)\}`)
 
 // compile leaves out what cannot be used, and says why for the first.
 func (l *footerLinks) compile(set []config.FooterLink) (bad error) {
