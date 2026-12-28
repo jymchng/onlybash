@@ -18,12 +18,12 @@ func TestForkedSkillAllows(t *testing.T) {
 		front string
 		ran   bool
 	}{{"allowed-tools: Bash(touch *)", true}, {"allowed-tools: Bash(mkdir *)", false}} {
-		dir := t.TempDir()
+		dir := filepath.ToSlash(t.TempDir())
 		w, _ := forkSkillHarness(t, "background: false\n"+c.front, nil)
 		writeSettings(t, config.Home(), `{"permissions":{"defaultMode":"manual"}}`)
 		w.provider.fn = func(_ context.Context, req model.Request) (*model.Response, error) {
 			if len(req.Messages) == 1 && strings.HasPrefix(req.Messages[0].Content, "Do what the") {
-				return toolCall("c1", "bash", map[string]any{"command": "touch " + filepath.Join(dir, "RAN")}), nil
+				return toolCall("c1", "bash", map[string]any{"command": "touch " + dir + "/RAN"}), nil
 			}
 			return answer("done"), nil
 		}
