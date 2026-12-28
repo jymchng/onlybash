@@ -1756,7 +1756,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 
 | Bound | Value / override |
 | --- | --- |
-| Per-tool result payload | Default `64 KiB` (`execution.max_tool_output`) |
+| Per-tool result payload | Default `64 KiB` (`execution.max_tool_output`); of a command, its stdout and its stderr, each |
 | Local sandbox command timeout | Default `30 s` when none is given (`defaultTimeout`) |
 | Runtime bash default timeout | `120 s`; `BASH_DEFAULT_TIMEOUT_MS` overrides; `BASH_MAX_TIMEOUT_MS` caps a requested timeout. The command then goes on in the background |
 | Background command in a run that nobody attends (`-p`, scheduled, the API without `interactive`) | `30 min`, `10 min` with `-p "prompt"`, or the call's `timeout_seconds` up to `2 h`; `BASH_DEFAULT_TIMEOUT_MS` and `BASH_MAX_TIMEOUT_MS` raise them |

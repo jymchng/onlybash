@@ -598,10 +598,14 @@ func (c *Client) PostShellOutput(ctx context.Context, sessionID, taskID, id, tex
 
 // KeepShellOutput puts a "!" command with its output into a conversation that
 // the person leaves. While a turn starts or ends there it tries again, as long
-// as ctx lasts.
-func (c *Client) KeepShellOutput(ctx context.Context, sessionID, text string) error {
+// as ctx lasts. id is that of the post to a turn which may not have read it, or "".
+func (c *Client) KeepShellOutput(ctx context.Context, sessionID, id, text string) error {
+	path := "/v1/sessions/" + sessionID + "/shell-output"
+	if id != "" {
+		path += "?id=" + url.QueryEscape(id)
+	}
 	for {
-		err := c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/shell-output", map[string]any{"text": text}, nil)
+		err := c.do(ctx, "POST", path, map[string]any{"text": text}, nil)
 		if !IsConflict(err) {
 			return err
 		}
