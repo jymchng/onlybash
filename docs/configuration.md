@@ -192,17 +192,26 @@ yours.
 ### Trusting a folder
 
 OnlyBash asks `Do you trust this folder?` before it works in one, as Claude Code
-does.
+does. The question has a screen of its own, with the folder, the settings files that
+count after a yes, a `⚠` at those that can run commands with the names of these
+settings, and what the local ones set (`PgUp` and `PgDn` move through a long list).
+
+* It starts on the no: Enter says no, `↓` and Enter say yes, Esc leaves it open and
+  you are asked next time. Ctrl+C ends OnlyBash.
+* Nothing else answers. Text that you typed before the question came up, or type or
+  paste into it, is dropped, and so is the Enter behind it.
+* In a window that is too small to show the question, only no is possible.
+* In screen reader mode (`axScreenReader` in your own settings, or the variable) and with `TERM=dumb`
+  it is a line in the shell instead: `y` or `n`, then Enter.
 
 **In a git checkout** the question comes once per repository, before the terminal
 client opens or `--bg` starts a session, and before git runs there: the
-repository's own git configuration can start programs. It lists what the local
-settings would turn on.
+repository's own git configuration can start programs.
 
 * Yes covers the whole repository and its worktrees, and is not asked again when
   settings change. A repository nested in it, or a submodule, is asked about on
   its own.
-* No, or Enter alone, starts nothing, and you are asked next time.
+* No starts nothing, and you are asked next time.
 * `--bg` with no terminal to ask on, as in a script, does not start and names the
   command to run. So does the client when its input is a pipe.
 * `-p` never asks: it uses your untracked `settings.local.json`, so look at a
@@ -216,7 +225,7 @@ folder, and only when it sets something risky. The same goes for a folder inside
 home folder kept in git.
 
 * Yes uses the file in full. No ignores what a committed file could not set
-  either, and also its `mcpServers`. Enter alone decides nothing, and you are asked
+  either, and also its `mcpServers`. Esc decides nothing: they are ignored for now, and you are asked
   next time.
 * **With nobody to ask** (`-p`, the daemon, scripts) those keys are ignored, the
   rest applies, and a warning names them and the command to run. `--bg` does not
