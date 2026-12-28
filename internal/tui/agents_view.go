@@ -401,7 +401,7 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 					continue
 				}
 				avail := width - len(toolDisplayName(name)) - 5
-				b.WriteString(head(RenderTool(o, name, toolPreviewN(name, argsPreviewData(name, raw), min(max(10, avail), previewCells)))))
+				b.WriteString(head(linkedCall(o, name, toolPreviewN(name, argsPreviewData(name, raw), min(max(10, avail), previewCells)))))
 				// Its result right beneath, as the live view draws it.
 				if r, ok := results[id]; ok && id != "" {
 					writeResult(r, name)
