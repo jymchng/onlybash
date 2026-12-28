@@ -206,7 +206,7 @@ func TestImportsDialog(t *testing.T) {
 		if lines := strings.Split(view, "\n"); len(lines) > size[1] {
 			t.Errorf("%v: %d lines", size, len(lines))
 		}
-		for _, want := range []string{"Load files from outside this folder?", "/work/app", "│ /home/me/notes-0.md", "│   from @~/x", "❯ No, leave them out", "Yes, load them", "pgup/pgdn for all 80 lines"} {
+		for _, want := range []string{"Load files from outside this folder?", "/work/app", "│ " + filepath.FromSlash("/home/me/notes-0.md"), "│   from @~/x", "❯ No, leave them out", "Yes, load them", "pgup/pgdn for all 80 lines"} {
 			if !strings.Contains(view, want) {
 				t.Errorf("%v: no %q in\n%s", size, want, view)
 			}
