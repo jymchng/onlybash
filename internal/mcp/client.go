@@ -38,6 +38,7 @@ type Tool struct {
 	Description string          `json:"description,omitempty"`
 	InputSchema map[string]any  `json:"inputSchema,omitempty"`
 	Meta        json.RawMessage `json:"_meta,omitempty"`
+	Hints       Hints           `json:"annotations,omitzero"`
 }
 
 // Content is one item of a tool result.
@@ -549,7 +550,7 @@ func (t *stdioTransport) roundTrip(ctx context.Context, id int64, method string,
 	if t.err != nil {
 		err := t.err
 		t.mu.Unlock()
-		return nil, err
+		return nil, unsentError{err}
 	}
 	t.pending[key] = ch
 	t.mu.Unlock()

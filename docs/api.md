@@ -1050,7 +1050,7 @@ daemon's session log, with its `tool.end`). Clients draw it under the running ro
 Tool calls of one turn that only read and need no approval — `view_image`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the
 permission modes use), `session_status` reads and non-blocking
-`shell_output` — run side by side when two or more are next to each other,
+`shell_output`, and MCP tools with `readOnlyHint` — run side by side when two or more are next to each other,
 at most `ONLYBASH_TOOL_CONCURRENCY` (default 8) at a time. Any other call is a
 barrier: it waits for the calls before it and runs alone. Results and
 transcript entries stay in call order; `tool.start`/`tool.end` of concurrent

@@ -712,6 +712,16 @@ background: the agent works on and gets the result as a notification.
   comes later, from the background, is declined, and the agent is told.
 * Pictures of such a result are kept as files, and the agent opens those it needs.
 
+**Tools that only read.** A server can say so in a tool's `annotations`. Calls of tools with `"readOnlyHint": true` that stand next to each
+other in one answer run at the same time, at most `ONLYBASH_TOOL_CONCURRENCY` (default 8), and the agent gets the results in the order of
+the calls. A call without the hint waits for those before it and runs alone. The hint is the server's word, so it permits nothing: your
+rules, the permission mode, hooks and questions count as before, and a call that you, auto mode's judge or a hook looks at runs alone, too.
+An allow rule such as `mcp__db__query` lets them overlap.
+
+**When the connection breaks during a call.** A call of a tool with `readOnlyHint` or `"idempotentHint": true` (twice does the same as once)
+is made once more over a new connection; so is one that never left, as when the server had ended before. For any other call the agent hears that it
+may have been done, so that it looks first. Answers of the server that say no, and calls that take too long, are not repeated.
+
 **Tools that ask every time.** A server can mark a tool with `"_meta": {"anthropic/requiresUserInteraction": true}`
 in its list of tools. Then you are asked about each call, in every permission mode, bypass too:
 

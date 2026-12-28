@@ -52,6 +52,9 @@ type ExternalTool struct {
 	MaxResult int
 	// NeedsPerson asks a person about every call, in every mode.
 	NeedsPerson bool
+	// ReadOnly is the server's word that the tool only reads: its calls may
+	// run side by side. It permits nothing.
+	ReadOnly bool
 	// Call runs the tool. text is the result for the model; isError marks
 	// a failure the tool reported. err is a transport failure.
 	Call func(ctx context.Context, args json.RawMessage) (text string, isError bool, err error)
@@ -198,7 +201,7 @@ func ShowPicture(ctx context.Context, data []byte) {
 // externalTool adapts an ExternalTool to the registry.
 func (e *EngineImpl) externalTool(cfg *Config, ws *Workspace, x ExternalTool) tool {
 	return tool{
-		schema: x.Schema,
+		schema: x.Schema, reads: x.ReadOnly && !x.NeedsPerson,
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var r *toolResult
 			if x.NeedsPerson {

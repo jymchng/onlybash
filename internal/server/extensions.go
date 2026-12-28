@@ -237,6 +237,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 				}
 				return res.Text(), res.IsError, nil
 			},
+			ReadOnly: b.Tool.Hints.ReadOnly,
 		})
 	}
 	return found, tools, statuses
