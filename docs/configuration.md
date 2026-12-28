@@ -908,6 +908,7 @@ client per provider.
 
 ```sh
 onlybash auth                              # what is configured, from where (keys masked)
+onlybash auth status                       # the same as JSON, for scripts
 # Model providers. For your OnlyBash account: onlybash login (account.md)
 onlybash auth login codex                # ChatGPT subscription via OAuth
 onlybash auth login codex --device-auth  # always use a device code
@@ -915,6 +916,11 @@ onlybash auth login openrouter             # store an API key (prompted without 
 onlybash auth login openrouter < key.txt   # or read it from stdin
 onlybash auth logout openrouter
 ```
+
+`auth status` ends with exit code 0 when the provider in use has what it needs, else with 1, and
+nothing is asked of the provider. Its JSON has `loggedIn`, `authMethod` (`none`, `oauth`, `api_key` or
+`api_key_helper`), `provider`, `problem` (what is missing), `configDirectory` and the list `providers`; with
+`--text` it is the table.
 
 `--key KEY` exists for scripts, but other users of the machine and your shell's
 history can see a key on a command line.
