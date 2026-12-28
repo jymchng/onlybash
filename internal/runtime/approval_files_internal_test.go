@@ -4,12 +4,14 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/config"
 )
 
 func TestChangesApprovals(t *testing.T) {
 	home := filepath.Join(t.TempDir(), "own")
 	t.Setenv("ONLYBASH_HOME", home)
-	if err := os.MkdirAll(filepath.Join(home, "web"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, config.WebFolder), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	cfg := &Config{Workspace: t.TempDir()}
@@ -18,7 +20,7 @@ func TestChangesApprovals(t *testing.T) {
 		detail string
 		want   bool
 	}{
-		{permEdit, filepath.Join(home, "web", "x"), true},
+		{permEdit, filepath.Join(home, config.WebFolder, "x"), true},
 		{permEdit, "web/devices.json", false},
 		{permEdit, ".onlybash/skills/web/SKILL.md", false},
 		{permExec, "cp x '" + home + "/web/x'", true},
@@ -34,7 +36,7 @@ func TestChangesApprovals(t *testing.T) {
 			t.Errorf("%d %s: %v", c.class, c.detail, got)
 		}
 	}
-	if err := os.Symlink(filepath.Join(home, "web"), filepath.Join(cfg.Workspace, "link")); err != nil {
+	if err := os.Symlink(filepath.Join(home, config.WebFolder), filepath.Join(cfg.Workspace, "link")); err != nil {
 		t.Skip(err)
 	}
 	for class, detail := range map[permClass]string{permEdit: "link/x", permExec: "cp x link/x"} {

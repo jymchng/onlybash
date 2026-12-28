@@ -20,11 +20,11 @@ import (
 var approvalNames = []string{hooks.StoreFile, config.MCPApprovalsFile, config.FolderTrustFile, config.WebDevicesFile}
 
 var (
-	// inWebFolder matches the folder with the browsers, or a wildcard that
+	// inWebFolder matches the folder with the browsers (config.WebFolder), or a wildcard that
 	// can mean it, in a text of plainPaths.
-	inWebFolder = lazyregexp.New(`\.onlybash/(` + config.WebFolder + `($|[/\s;|&()<>,}])|[^/\s;|&]*[*?\[{])`)
+	inWebFolder = lazyregexp.New(`\.onlybash/(web($|[/\s;|&()<>,}])|[^/\s;|&]*[*?\[{])`)
 	// toWebFolder matches a cd to OnlyBash's folder and then the name alone.
-	toWebFolder = lazyregexp.New(`\b(cd|pushd)\s[^;|&\n]*\.onlybash/?($|[\s;|&)]).*[\s=<>(](\./)?` + config.WebFolder + `($|[/\s;|&)])`)
+	toWebFolder = lazyregexp.New(`\b(cd|pushd)\s[^;|&\n]*\.onlybash/?($|[\s;|&)]).*[\s=<>(](\./)?web($|[/\s;|&)])`)
 	// wholeFolder matches a program that replaces, fills or removes all of
 	// OnlyBash's folder in the home folder.
 	wholeFolder = lazyregexp.New(`\b(cp|mv|rm|ln|rsync|tar|unzip|install|ditto)\s[^;|&\n]*~/\.onlybash(/\.?)?($|[\s;|&)])`)
