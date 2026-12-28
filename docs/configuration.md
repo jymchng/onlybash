@@ -90,7 +90,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`, `budgetExceededCommand`,
+  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`, `gcpAuthRefresh`, `budgetExceededCommand`,
   `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`, `pluginConfigs`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
@@ -272,6 +272,7 @@ onlybash trust --revoke             # forget the answer
   "apiKeyHelper": "",                 // command printing the active provider's key
   "awsAuthRefresh": "",               // command that signs in to AWS again (config-guide.md, "Amazon Bedrock")
   "awsCredentialExport": "",          // command printing AWS credentials as JSON
+  "gcpAuthRefresh": "",               // command that signs in to Google Cloud again
   "permissions": {                    // Claude Code's block (see "Permissions")
     "defaultMode": "auto",
     "allow": [], "ask": [], "deny": ["Read(./.env)"],
@@ -559,7 +560,7 @@ Override or remove a built-in with the same keys:
 | `title` | Display name. |
 | `api` | Wire protocol: `openai` (Chat Completions: OpenAI and every compatible server), `anthropic` (Messages), `codex` (ChatGPT subscription). |
 | `baseUrl` | API root. OpenAI-style roots include the version (`https://host/v1`, `…/v1beta/openai`) and are used verbatim; Anthropic-style roots do not (`https://api.anthropic.com`). |
-| `auth` | `apiKey` (default), `optional`, `none`, `chatgpt-oauth`, or `aws-sigv4` ([Amazon Bedrock](config-guide.md#amazon-bedrock)). |
+| `auth` | `apiKey` (default), `optional`, `none`, `chatgpt-oauth`, `aws-sigv4` ([Amazon Bedrock](config-guide.md#amazon-bedrock)) or `google-oauth` ([Google Cloud](config-guide.md#google-cloud-vertex-ai)). |
 | `apiKey` | The key itself. Prefer one of the next three. |
 | `apiKeyEnv` | Variable(s) holding the key: a string or a list. |
 | `apiKeyHelper` | A shell command that prints the key, as in Claude Code, e.g. `"op read op://vault/gw/key"`. Its result is reused for `ONLYBASH_API_KEY_HELPER_TTL_MS` (default 5 min). A top-level `apiKeyHelper` serves the active provider. |
@@ -579,7 +580,7 @@ Override or remove a built-in with the same keys:
 A key is found in this order: `ONLYBASH_API_KEY` (active provider only),
 `apiKey`, `apiKeyHelper`, `apiKeyEnv`, then `auth.json`.
 
-Built-in providers: Anthropic, [Amazon Bedrock](config-guide.md#amazon-bedrock), OpenAI, ChatGPT subscription, OpenCode Zen,
+Built-in providers: Anthropic, [Amazon Bedrock](config-guide.md#amazon-bedrock), [Google Cloud (Vertex AI)](config-guide.md#google-cloud-vertex-ai), OpenAI, ChatGPT subscription, OpenCode Zen,
 Command Code, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter,
 Together, Fireworks, Cerebras, Moonshot, Azure OpenAI, Ollama, LM Studio,
 vLLM, llama.cpp, and a generic `openai-compatible`.
@@ -2583,7 +2584,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 
 | Claude Code key | In OnlyBash |
 | --- | --- |
-| `model`, `fallbackModel`, `env`, `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`, `availableModels` | the same |
+| `model`, `fallbackModel`, `env`, `apiKeyHelper`, `awsAuthRefresh`, `awsCredentialExport`, `gcpAuthRefresh`, `availableModels` | the same |
 | `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above); `disableAutoMode` also at the top |
 | `autoMode` (`environment`, `allow`, `soft_deny`, `hard_deny`, `classifyAllShell`) | the same: [Auto mode](#auto-mode) |
 | `permissions.blockReadsOutsideWorkingDirectories`, `permissions.blockWritesOutsideWorkingDirectories` | the same, for commands too: [Keep the agent in the project](#keep-the-agent-in-the-project) |

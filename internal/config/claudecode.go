@@ -45,7 +45,7 @@ func init() {
 	enforceAvailableModels fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate
 	forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
-	gatewayInternalNetworks gcpAuthRefresh
+	gatewayInternalNetworks
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
 	leftArrowOpensAgents managedMcpServers managedSourcesBehavior minimumVersion
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior

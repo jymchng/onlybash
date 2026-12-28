@@ -375,6 +375,8 @@ type Settings struct {
 	// credentials, both as in Claude Code.
 	AWSAuthRefresh      string `json:"awsAuthRefresh,omitempty"`
 	AWSCredentialExport string `json:"awsCredentialExport,omitempty"`
+	// GCPAuthRefresh is the same for Google Cloud.
+	GCPAuthRefresh string `json:"gcpAuthRefresh,omitempty"`
 	// Permissions is Claude Code's "permissions" block: allow/ask/deny
 	// rules and the default permission mode.
 	Permissions *PermissionSettings `json:"permissions,omitempty"`
@@ -478,8 +480,8 @@ type ProviderSettings struct {
 	// BaseURL is the API root. OpenAI-style roots include the version
 	// ("https://host/v1"); Anthropic-style roots do not.
 	BaseURL string `json:"baseUrl,omitempty"`
-	// Auth is "apiKey" (default), "optional", "none", "chatgpt-oauth" or
-	// "aws-sigv4" (Amazon Bedrock).
+	// Auth is "apiKey" (default), "optional", "none", "chatgpt-oauth",
+	// "aws-sigv4" (Amazon Bedrock) or "google-oauth" (Google Cloud).
 	Auth string `json:"auth,omitempty"`
 	// APIKey is the key itself (prefer apiKeyEnv, apiKeyHelper or
 	// `onlybash auth login`).
@@ -552,7 +554,7 @@ func (p ProviderSettings) Discover() bool { return p.DiscoverModels != nil && *p
 //go:noinline
 func (p ProviderSettings) KeyRequired() bool {
 	switch strings.ToLower(p.Auth) {
-	case "none", "optional", "chatgpt-oauth", AuthAWS:
+	case "none", "optional", "chatgpt-oauth", AuthAWS, AuthGoogle:
 		return false
 	}
 	return p.API != "fake"
@@ -1078,6 +1080,7 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.APIKeyHelper, o.APIKeyHelper)
 	str(&s.AWSAuthRefresh, o.AWSAuthRefresh)
 	str(&s.AWSCredentialExport, o.AWSCredentialExport)
+	str(&s.GCPAuthRefresh, o.GCPAuthRefresh)
 	if len(o.AvailableModels) > 0 {
 		s.AvailableModels = o.AvailableModels
 	}

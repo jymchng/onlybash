@@ -137,6 +137,7 @@ tools. No model is named anywhere: `/model` lists what the cloud offers you.
 | Provider | Signs in with | Tried with a real account |
 | --- | --- | --- |
 | `bedrock` | AWS credentials, or a Bedrock API key | **no** |
+| `vertex` | Google's Application Default Credentials | **no** |
 
 "No" means: written from the vendor's public documentation, tested against
 stand-ins, with signatures checked against the vendor's published examples.
@@ -214,6 +215,57 @@ conversation, or given to the commands of an agent. A repository's
 settings can set none of this: no credentials, no command that fetches them, no
 region or profile, no other address. To let an agent use AWS itself, see
 [what commands see of your environment](configuration.md#what-commands-see-of-your-environment).
+
+### Google Cloud (Vertex AI)
+
+Anthropic's models at Google Cloud's Agent Platform, formerly Vertex AI, with
+streaming, tools, pictures, thinking and prompt caching. (Google's own models are
+the provider `gemini`, with an API key.)
+
+```sh
+gcloud auth application-default login
+export CLAUDE_CODE_USE_VERTEX=1       # or: onlybash config set provider vertex
+export ANTHROPIC_VERTEX_PROJECT_ID=my-project
+export CLOUD_ML_REGION=global         # or us, eu, or a region
+onlybash                              # /model lists the models
+```
+
+**Credentials** are Google's Application Default Credentials: the file in
+`GOOGLE_APPLICATION_CREDENTIALS`, else the one of `gcloud auth
+application-default login`, else the service account of the machine. The file may
+hold your own sign-in, a service account's key, one that acts as another service
+account, or a workload identity whose token comes from a file or an address. A
+workload identity of AWS, of a program or of a certificate is not supported. The
+token is renewed four minutes before it ends. A file that names a token service
+other than Google's is refused, and nothing is sent there; your company's own goes
+into `ONLYBASH_GOOGLE_CREDENTIAL_HOSTS`.
+
+**Project:** `ANTHROPIC_VERTEX_PROJECT_ID`, else `GOOGLE_CLOUD_PROJECT`,
+`GCLOUD_PROJECT` or the project in the credentials file. The sign-in needs the role
+Agent Platform User (`roles/aiplatform.user`) there.
+
+**Location:** `CLOUD_ML_REGION`, else `us-east5`. Newer models are only at `global`,
+`us` and `eu`. One model can have another: `VERTEX_REGION_CLAUDE_HAIKU_4_5=us-east5`.
+
+**The list** in `/model` is Google's Model Garden, the newest versions first. It is
+the same for everybody: enable a model for your project there before you use it. If the
+list is refused, name a model: `onlybash --model MODEL-ID`.
+
+**Signing in again:** `gcpAuthRefresh` in `~/.onlybash/settings.json`, as
+`awsAuthRefresh` above:
+
+```json
+{
+  "provider": "vertex",
+  "gcpAuthRefresh": "gcloud auth application-default login",
+  "env": { "ANTHROPIC_VERTEX_PROJECT_ID": "my-project", "CLOUD_ML_REGION": "global" }
+}
+```
+
+**A gateway:** `ANTHROPIC_VERTEX_BASE_URL` (with its `/v1`), and
+`CLAUDE_CODE_SKIP_VERTEX_AUTH=1` when it adds the token itself.
+
+What was said above about mistakes and about what stays private is so here too.
 
 ## Several providers
 
