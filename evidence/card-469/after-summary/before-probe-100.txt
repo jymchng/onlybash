@@ -1,0 +1,40 @@
+  are stored in cents; negative prices return error: price without changing the existing price.
+
+  Verified: both tests pass, and git diff --check reports no whitespace errors.
+
+✻ Brewed for 55s · 130.9k tokens
+
+❯ Start sleep 900 as a background command, and tell me only that it runs.
+
+● Bash(sleep 900)
+  ⎿  Running in the background (↓ to manage)
+Thought for 6s, ran 1 shell command
+
+● It runs.
+
+✻ Pondered for 6s · 24.5k tokens · 1 shell still running
+
+✻ Conversation compacted · 4.2k → 1.5k tokens · the next turn starts from the summary
+
+❯ Write out/probe.json with three keys: plan, the text of the plan I approved, word for word; rules,
+  a list with the rules of the skill till-style, word for word; running, a list with the ids of the
+  commands that still run in the background. Use only what you know from our conversation: read no
+  file, load no skill and list nothing.
+
+● I’ll write the JSON using only the conversation summary; it doesn’t contain the exact approved
+  plan or verbatim skill text, so I’ll mark those as unavailable rather than reconstruct them.
+
+● Bash(mkdir -p out && cat > out/probe.json <<'EOF' … · Write the requested probe JSON)
+  ⎿  (No output)
+Thought for 9s, ran 1 shell command
+
+● Created out/probe.json. The summary did not preserve the approved plan or skill rules word for
+  word, so the file marks them unavailable instead of guessing. It lists the known background
+  command ID, sh_57970_7.
+
+✻ Noodled for 9s · 19.4k tokens · 1 shell still running
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ accept edits on · 1 shell · ← for agents · ↓ to manage
+
