@@ -69,6 +69,34 @@ the streams ask nginx not to hold them back, and say something every 15 seconds.
 
 `onlybash doctor` says whether the browser UI runs, from where it can be reached and how many browsers are signed in.
 
+## The page
+
+The list has the conversations that **wait for you** first, then those that work, then the others, the newest on top. On a
+phone a conversation takes the whole page; from 860 pixels on the list stands beside it.
+
+* **Calls** of tools are folded: one line for those that follow each other, with how many failed. Tap it for each command,
+  and a command for its whole text and its output.
+* **A question** takes the place of the message line, with what is asked above the choices, whole. For the first 0.6 seconds
+  a tap on it does not count, so that one meant for something else approves nothing. For the choices that hold for longer,
+  go to the terminal.
+* **A message** to a turn that runs is read after its present step. One that could not be sent, or that no turn has read,
+  stays with *Send again*; it is never sent twice.
+* **Without a connection** the page says so and goes on by itself where it was. A page that you do not look at holds no
+  connection; it catches up when you come back.
+* **Long conversations** open at the end; earlier entries come as you scroll up.
+* Links lead to `http` and `https` only and say where when their words do not. Pictures in an answer are links, too: showing
+  one would tell its server that you have seen it.
+
+| Key | Does |
+| --- | --- |
+| `Tab`, `Enter` | everything can be reached and done with them |
+| `Up`, `Down` in the list | the conversation above or below |
+| `Enter` in the message line | sends; `Shift+Enter` is a new line. On a phone `Enter` is a new line and the button sends |
+| `Ctrl+Enter`, `Cmd+Enter` | sends, on a phone's keyboard too |
+
+It follows the device's dark or light colours and its wish for less motion, and works with a screen reader: questions, the
+end of a turn and a message that was not sent are read out, the text of an answer as it is written is not.
+
 ## Threat model
 
 | Who | What they try | What stops it |
@@ -179,3 +207,16 @@ A question without a `kind`, or with the kind `plan` or `mcp_server`, takes the 
 `internal/webui` has the page (`dist/`, embedded) and `func Handler() http.Handler`, which serves it at `/` with its
 Content-Security-Policy and cache headers. Nobody has to be signed in to load it, so it holds nothing of a conversation.
 The server takes `/web` and `/v1`.
+
+The page is plain HTML, CSS and JavaScript modules, without a build step and without anything from another address:
+
+| File | What it does |
+| --- | --- |
+| `api.js` | the only one that knows the server's addresses; reads streams and comes back after a loss |
+| `store.js`, `list.js` | the conversations and what waits for you; the list |
+| `talk.js`, `entries.js`, `question.js` | one conversation; what entries and events say; the questions |
+| `markdown.js`, `dom.js`, `text.js` | elements from an agent's text, which only ever goes in as text |
+
+`go test ./internal/webui` checks the headers and the files (nothing inline, no other address, no way to make markup from a
+string, the contrast of the colours) and runs the modules' tests when `node` is installed. `testdata/walk.mjs` is a walk
+through the page in a browser, against the stand-in server of `standin_test.go`; it says how to start both.
