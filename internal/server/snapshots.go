@@ -82,8 +82,8 @@ func (e *Executor) beginSnapshot(ctx context.Context, task *core.Task, session *
 
 // snapshotBeside is beginSnapshot while the model already reads the prompt: in
 // a large project it takes seconds. What it returns waits for the snapshot, as
-// the run does before the model's first tool call. Where a hook or the command
-// of a skill can change files before that, the run waits at the start.
+// every tool call does. Where a hook or the command of a skill can change files
+// before the first one, the run waits at the start.
 func (e *Executor) snapshotBeside(ctx context.Context, task *core.Task, session *core.Session, depth int, cfg *runtime.Config) func() *snapshot.Turn {
 	if depth > 0 || cfg.Hooks != nil || strings.HasPrefix(strings.TrimSpace(task.Input), "/") {
 		t := e.beginSnapshot(ctx, task, session, depth)

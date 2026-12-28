@@ -206,8 +206,8 @@ type Config struct {
 	// failed since; nil when there is none.
 	MCPArrived func() bool
 	// FilesSaved, when set, returns once the project's files are saved as they
-	// were before the run. The first model request does not wait for it, but
-	// what the model then does.
+	// were before the run. Every tool call waits for it (runToolCall), several
+	// at once too; the model's reading of the prompt does not.
 	FilesSaved func()
 	// About, when set, goes out with task.started, and the names of the run's
 	// tools in it: what the turn has, for a client that asked (MetaDescribe).

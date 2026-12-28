@@ -651,10 +651,6 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		req := e.turnRequest(&cfg, st, system)
 		deltas := newDeltaStream(e, &cfg, st.turn)
 		resp, sentAt, err := e.askModel(modelCtx, st, &req, deltas)
-		if cfg.FilesSaved != nil {
-			cfg.FilesSaved()
-			cfg.FilesSaved = nil
-		}
 		if err != nil {
 			// The person saw what came of the answer, so the model knows it
 			// too, whether they stopped the turn or the provider broke off.
@@ -1962,6 +1958,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	// mcp__server__tool with the inner arguments (PRD-068). The transcript
 	// keeps the call as the model wrote it.
 	call, via := st.tools.resolveMCP(call)
+	if cfg.FilesSaved != nil { // before its hooks, which can change files too
+		cfg.FilesSaved()
+	}
 	decider, mode := "", core.PermissionMode("")
 	if cfg.Telemetry != nil {
 		ctx, mode = context.WithValue(ctx, deciderKey{}, &decider), effectiveMode(cfg)
