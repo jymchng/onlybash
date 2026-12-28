@@ -69,7 +69,7 @@ func TestDeepResearchIsOffered(t *testing.T) {
 	offered := func() bool {
 		found, _, _ := w.srv.ext.forRun(context.Background(), project, nil)
 		sk, ok := skills.Find(found, "deep-research")
-		return ok && sk.Workflow && sk.Scope == skills.ScopeBundled
+		return ok && sk.Enabled() && sk.Workflow && sk.Scope == skills.ScopeBundled
 	}
 	if !offered() {
 		t.Fatal("not offered")
