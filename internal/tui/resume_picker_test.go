@@ -226,9 +226,10 @@ func TestResumeCommandOpensThePicker(t *testing.T) {
 		return cmd
 	}
 	step(resumeListMsg{command: "/resume", dir: "/w"})
-	if m.resumePanel != nil || !strings.Contains(strings.Join(m.history, ""), "No other conversations in this project.") {
-		t.Fatal("an empty project")
+	if m.resumePanel == nil {
+		t.Fatal("no list, so no way to the other projects")
 	}
+	step(tea.KeyMsg{Type: tea.KeyEsc})
 	step(resumeListMsg{command: "/resume gate", dir: "/w", query: "gate", rows: pickerRows()})
 	wantView(t, m.View(), "Resume conversation", "Search: gate▏", "Gateway fix")
 	step(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("way")})

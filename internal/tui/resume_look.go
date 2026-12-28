@@ -46,6 +46,7 @@ type resumeLook struct {
 	home    []resumeRow // those of this folder
 	every   []resumeRow // those of all folders, once they were read
 	reading bool
+	trees   bool     // list those of all worktrees at the start
 	tops    []string // the worktrees of this folder's repository
 	branch  string   // this folder's
 	// onBranch leaves out the conversations of other branches.
@@ -96,6 +97,9 @@ func (p *ResumePicker) Start() tea.Cmd {
 			branch, tops := worktree.Branch(dir), worktree.List(ctx, dir)
 			return func(p *ResumePicker) tea.Cmd {
 				p.look.branch, p.look.tops = branch, tops
+				if p.look.trees {
+					return p.widen(reachTrees)
+				}
 				return nil
 			}
 		}))
@@ -213,9 +217,11 @@ func (p *ResumePicker) useReach() tea.Cmd {
 }
 
 // inRepository reports whether dir is in a worktree of this repository.
-func (p *ResumePicker) inRepository(dir string) bool {
+func (p *ResumePicker) inRepository(dir string) bool { return inTrees(p.look.tops, dir) }
+
+func inTrees(tops []string, dir string) bool {
 	dir = pin.Resolved(dir)
-	return slices.ContainsFunc(p.look.tops, func(top string) bool {
+	return slices.ContainsFunc(tops, func(top string) bool {
 		rel, err := filepath.Rel(pin.Resolved(top), dir)
 		return err == nil && filepath.IsLocal(rel)
 	})
@@ -242,7 +248,7 @@ func (p *ResumePicker) Place() (string, ResumePlace) {
 	if dir == "" || dir == p.scope || p.look.remote {
 		return dir, PlaceHere
 	}
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+	if !OpensThere(dir) {
 		return dir, PlaceHere
 	}
 	if p.inRepository(dir) {
@@ -486,6 +492,10 @@ func (p *ResumePicker) keys() []string {
 		see = "ctrl+s hide archived"
 	}
 	out := []string{"↑/↓ select", "enter resume", end, look, "ctrl+r rename"}
+	none := len(p.rows) == 0
+	if none {
+		out = []string{end}
+	}
 	if k.reach == reachAll {
 		out = append(out, "ctrl+a this folder")
 	} else {
@@ -503,8 +513,29 @@ func (p *ResumePicker) keys() []string {
 	} else if k.branch != "" {
 		out = append(out, "ctrl+b this branch")
 	}
+	if none {
+		return out
+	}
 	return append(out, put, see)
 }
+
+// none says that there are no conversations where the picker looks.
+func (p *ResumePicker) none() string {
+	what := "No conversations"
+	if p.look.current != "" {
+		what = "No other conversations"
+	}
+	switch p.look.reach {
+	case reachTrees:
+		return what + " in the worktrees of this repository."
+	case reachAll:
+		return what + " in any project."
+	}
+	return what + " in this project. ctrl+a lists those of all projects."
+}
+
+// WithTrees lists the conversations of all worktrees from the start.
+func (p *ResumePicker) WithTrees() { p.look.trees = true }
 
 // where says whose conversations are listed.
 func (p *ResumePicker) where() string {

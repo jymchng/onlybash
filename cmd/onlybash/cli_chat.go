@@ -735,6 +735,10 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		} else {
 			selected, entries, earlier, err = pickConversation(ctx, c, ws, latest, printResult, selector, pr, stdout)
 		}
+		if errors.As(err, &mv.next) && background { // its task runs in its own folder in any case
+			selector, mv.next = []string{mv.next.SessionID}, nil
+			selected, entries, earlier, err = pickConversation(ctx, c, ws, latest, printResult, selector, pr, stdout)
+		}
 		if errors.As(err, &mv.next) { // it opens in its own folder
 			ok, done := askAbout(mv.next.Dir, background, stdout, stderr)
 			if !ok {
@@ -743,10 +747,16 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 			mv.next.Done, mv.next.Permission, mv.next.Effort = done, perm, effort
 			mv.next.AddDirs, mv.next.AllowedTools, mv.next.Denied = addDirs, allowedTools, disallowedTools
-			mv.args = moved(mv.next)
+			mv.next.Prompt, mv.args = argument, nil
 			if forkSession {
 				mv.args = append(mv.args, "--fork-session")
 			}
+			fs.Visit(func(f *flag.Flag) { // given for this conversation, unlike with /cd
+				if slices.Contains([]string{"permission-mode", "dangerously-skip-permissions", "name", "n"}, f.Name) {
+					mv.args = append(mv.args, "--"+f.Name+"="+f.Value.String())
+				}
+			})
+			mv.args = append(mv.args, moved(mv.next)...)
 			return exitOK
 		}
 		if err != nil {
@@ -884,7 +894,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
 			if !flagVisited(fs, "permission-mode") && !*skipPerms && (mv.from == nil || mv.from.Resumed) {
 				live := command == "attach" || resumedBackground || activeTask != "" && !background && !forkSession
-				picked := mv.from != nil || resume && resumeID != sessionID && (resumeID == "" || !strings.EqualFold(resumeID, sess.Title))
+				picked := mv.from != nil && !mv.from.Named || resume && resumeID != sessionID && (resumeID == "" || !strings.EqualFold(resumeID, sess.Title))
 				was, launch := sess.PermissionMode, perm
 				perm = resumedMode(was, launch, live, picked || printResult, noBypass)
 				if noAuto && perm == core.PermAuto {

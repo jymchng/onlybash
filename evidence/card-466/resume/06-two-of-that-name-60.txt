@@ -1,0 +1,30 @@
+Resume conversation · all worktrees of this repository
+Search: phone menu▏
+
+❯ Phone menu · just now · shop · main
+  Phone menu · just now · shop-phones
+  Phone menu 2 · just now · shop · main
+
+↑/↓ select · enter resume · esc cancel · space preview
+ctrl+r rename · ctrl+a all projects · ctrl+w this worktree
+ctrl+b this branch · ctrl+e archive · ctrl+s show archived
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
