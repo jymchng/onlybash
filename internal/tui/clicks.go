@@ -113,6 +113,7 @@ type clickState struct {
 	armed    int            // 1 + the row that a second click chooses
 	question *questionSheet // whose row that is; nil for a panel's
 	cuts     map[uint32]*cutResult
+	slid     map[uint32]int // how far wide tables have gone (table_slide.go)
 }
 
 // clickWaits reports a row that was clicked once and takes one click more.

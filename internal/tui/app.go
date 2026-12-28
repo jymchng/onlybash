@@ -3084,14 +3084,19 @@ func (m *model) contentWidth() int {
 	return m.width
 }
 
-// flowCells is what the conversation is laid out for: joinBit asks for more.
+// flowCells is what the conversation is laid out for: joinBit and slideBit ask
+// for more.
 //
 //go:noinline
 func (m *model) flowCells() int {
-	if m.joins {
-		return m.contentWidth() | joinBit
+	width := m.contentWidth()
+	if m.slides() {
+		width |= slideBit
 	}
-	return m.contentWidth()
+	if m.joins {
+		width |= joinBit
+	}
+	return width
 }
 
 // defaultPlaceholder is the prompt placeholder on the main conversation.
@@ -3440,7 +3445,7 @@ func (m *model) bodyView(avail int, _ string) string {
 	}
 	start, end := viewRange(len(lines), avail, m.scroll)
 	shown := lines[start:end]
-	shown = m.highlightSelection(m.highlightSearch(shown, start), start)
+	shown = m.slideLines(shown, m.highlightSelection(m.highlightSearch(shown, start), start))
 	visible := strings.Join(m.scrolledRows(lines, shown, start), "\n")
 	if n := len(shown); n < avail {
 		visible += strings.Repeat("\n", avail-n)
