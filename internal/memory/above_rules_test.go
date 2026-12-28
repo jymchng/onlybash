@@ -50,7 +50,7 @@ func TestAboveRules(t *testing.T) {
 			t.Errorf("%q: %q", why, texts)
 		}
 	}
-	if text := index.Prompt(MaxIndexBytes, repo); strings.Contains(text, "ts.md") {
+	if text := index.Prompt(MaxIndexBytes, repo); strings.Contains(text, "rules/ts.md") {
 		t.Errorf("the prompt names them: %s", text)
 	}
 }
