@@ -123,6 +123,9 @@ func taskMetadata(o *Options) map[string]string {
 	if o.AppendSubagentPrompt != "" {
 		md["append_subagent_system_prompt"] = o.AppendSubagentPrompt
 	}
+	if o.ExcludeDynamicSections {
+		md["exclude_dynamic_system_prompt_sections"] = "true" // runtime.MovedSectionsKey
+	}
 	if o.Setup != "" {
 		md["setup"] = o.Setup
 	}
