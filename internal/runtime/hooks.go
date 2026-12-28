@@ -212,6 +212,12 @@ func (e *EngineImpl) preToolUse(ctx context.Context, cfg *Config, st *runState, 
 			}
 			return ctx, &r, notes
 		}
+		if out.Decision == hooks.Defer {
+			if r := e.deferCall(cfg, st, hc); r != nil {
+				return ctx, r, notes
+			}
+			out.Decision, out.Input = hooks.None, nil
+		}
 		if out.Input != nil {
 			was := string(hc.input)
 			hc.input = hooks.NormalizeInput(call.Name, out.Input)
@@ -584,7 +590,7 @@ func (e *EngineImpl) inBackground(ctx context.Context, cfg *Config, reqs ...hook
 }
 
 // errNoPrompt ends a print-mode run without a prompt that no hook began.
-var errNoPrompt = errors.New("input must be provided either through stdin or as a prompt argument when using --print: no SessionStart hook gave an initialUserMessage")
+var errNoPrompt = errors.New("input must be provided either through stdin or as a prompt argument when using --print: no SessionStart hook gave an initialUserMessage, and no call waits in this conversation")
 
 // errPromptBlocked ends a task whose prompt a hook refused.
 var errPromptBlocked = errors.New("prompt blocked by a UserPromptSubmit hook")

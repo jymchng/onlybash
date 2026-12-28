@@ -151,6 +151,9 @@ func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *
 		switch {
 		case !isError:
 			obj["terminal_reason"] = "completed"
+			if data["deferred_tool_use"] != nil {
+				obj["terminal_reason"] = "tool_deferred"
+			}
 		case reason == "cancelled" || ctx.Err() != nil:
 			obj["terminal_reason"] = "aborted_streaming"
 			for _, c := range calls {

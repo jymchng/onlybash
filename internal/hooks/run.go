@@ -95,6 +95,8 @@ const (
 	None  Decision = ""
 	Allow Decision = "allow"
 	Ask   Decision = "ask"
+	// Defer puts a tool call off (PreToolUse in print mode).
+	Defer Decision = "defer"
 	// Block refuses the action (or, for Stop, keeps the run going).
 	Block Decision = "block"
 )
@@ -362,7 +364,7 @@ func combine(results []result) Outcome {
 }
 
 func rank(d Decision) int {
-	return slices.Index([]Decision{None, Allow, Ask, Block}, d)
+	return slices.Index([]Decision{None, Allow, Ask, Defer, Block}, d)
 }
 
 // document is the JSON object a hook reads on stdin.
@@ -1019,6 +1021,11 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		set(Ask, permissionReason)
 	case "deny":
 		set(Block, permissionReason)
+	case "defer":
+		if event != PreToolUse {
+			return a, errs.Errorf("permissionDecision \"defer\" is for PreToolUse")
+		}
+		set(Defer, permissionReason)
 	default:
 		return a, errs.Errorf("permissionDecision %q is not known", permission)
 	}

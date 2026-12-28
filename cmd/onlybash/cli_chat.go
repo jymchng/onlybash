@@ -453,10 +453,11 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 	}
 	if noPrompt {
 		dir, _ := os.Getwd()
-		if bare || given.safe || cf.server != "" || !hookMayBegin(dir, settingSources, pluginDirs, flagSettings) {
+		if !bare && !given.safe && cf.server == "" && hookMayBegin(dir, settingSources, pluginDirs, flagSettings) {
+			prompt = "Do what the SessionStart hook says." // the hook's message replaces it
+		} else if !resume && !latest { // else resumedCall looks
 			return fail(stderr, errs.Errorf("input must be provided either through stdin or as a prompt argument when using --print"))
 		}
-		prompt = "Do what the SessionStart hook says." // the hook's message replaces it
 	}
 
 	autonomy, err := core.ParseAutonomyMode(*mode)
@@ -764,6 +765,11 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		}
 		if selected == nil {
 			return exitOK
+		}
+		if noPrompt {
+			if prompt, err = resumedCall(entries, prompt); err != nil {
+				return fail(stderr, err)
+			}
 		}
 		sessionID, *agent = selected.ID, selected.AgentID
 		// -c / --resume on a background session attaches to it, exactly as
