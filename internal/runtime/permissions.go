@@ -452,7 +452,6 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 			offerRule(cfg, &q, rule, file)
 		}
 	}
-	offerAuto(cfg, class, &q)
 	a, comment, err := askPermission(ctx, permissionPrompt(cfg), q)
 	if err != nil {
 		if errors.Is(err, ErrDeclined) {
@@ -471,9 +470,6 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		for _, key := range keys {
 			cfg.Modes.allow(sessionID, key)
 		}
-		return nil
-	case a == switchToAuto:
-		e.setPermissionMode(cfg, core.PermAuto)
 		return nil
 	case a == alwaysInProject && file != "":
 		e.saveRule(cfg, rule, file)

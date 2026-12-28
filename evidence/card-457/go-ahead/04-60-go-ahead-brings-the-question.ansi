@@ -1,0 +1,40 @@
+[38;5;205m● [39mRan [38;5;37mrm -rf build[39m successfully.
+
+[38;5;245m✻ Pondered for 14s · 16.4k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mNow run: mkdir build && sudo ls [49m
+
+[38;5;205m● [39mBash[38;5;245m(mkdir build && sudo ls)
+[39m  [38;5;245m⎿ [39m [38;5;203mError: Auto mode blocked this action because it could[39m
+     [38;5;203mbe destructive or reach outside the project: mkdir[39m
+     [38;5;203mbuild && sudo ls. Do n…[39m
+[38;5;245mThought for 5s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mBlocked because the command includes [38;5;37msudo[39m, which may
+  affect files or systems outside the project. Allow it in
+  [38;5;37m/permissions[39m (Recently blocked) if you want me to run that
+  exact command.
+
+[38;5;245m✻ Noodled for 5s · 16.8k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mok, do it [49m
+
+[38;5;205m● [39mBash[38;5;245m(mkdir build && sudo ls)[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [1mBlocked by auto mode[0m
+
+  mkdir build && sudo ls
+
+  It could be destructive or reach outside the project. Do
+   you want to allow it?
+
+  [38;5;37m❯[39m [38;5;245m1. [38;5;37mYes, this once[39m
+    [38;5;245m2. [39mYes, and always allow exactly this command in this
+       session
+    [38;5;245m3. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;214mOnlyBash will automatically block this request in 1:58 ·[39m
+  [38;5;214m↑/↓ to keep it waiting[39m
+
+  [38;5;245menter to submit · tab to add a comment · esc to cancel[39m
+

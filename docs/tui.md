@@ -567,9 +567,7 @@ Esc, or "No" without a comment, stops the turn: the call's row reads
 ([when](configuration.md#permissions)),
 `Yes, and don't ask again in this project` comes before "No", with the rule and its
 file on the next line; afterwards the transcript says that it was saved, or why
-not. In manual and accept-edits mode the question about a command also has `Yes, and switch to
-auto mode`, as in Claude Code: a script that edits files asks in both, since its text does not say safely
-what it changes. A [dangerous removal](configuration.md#dangerous-removals) has the title
+not. A [dangerous removal](configuration.md#dangerous-removals) has the title
 `Dangerous removal`, says why it is asked and offers only `Yes, this once` and
 `No`. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The agent can turn plan mode on by
