@@ -270,11 +270,14 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	callerCtx := ctx
 	runCtx, cancel := context.WithCancel(ctx)
-	var deadline time.Time
 	if exec.MaxRuntimeSec > 0 {
-		deadline = startedAt.Add(time.Duration(exec.MaxRuntimeSec) * time.Second)
+		limit := time.Duration(exec.MaxRuntimeSec) * time.Second
 		var deadlineCancel context.CancelFunc
-		runCtx, deadlineCancel = context.WithDeadline(runCtx, deadline)
+		if cfg.Clock != nil {
+			runCtx, deadlineCancel = context.WithDeadline(runCtx, startedAt.Add(limit))
+		} else { // holds when the computer's clock is set
+			runCtx, deadlineCancel = context.WithTimeout(runCtx, limit)
+		}
 		defer deadlineCancel()
 	}
 	e.setRunCancel(cancel)
@@ -302,6 +305,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
+	st.meter.watch = watch
 	cfg.meter = st.meter
 	cfg.Ask, cfg.PermissionAsk = timed(cfg.Telemetry, cfg.Ask), timed(cfg.Telemetry, cfg.PermissionAsk)
 	cfg.Telemetry.Working()
@@ -374,7 +378,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			start += hookBlock(hookNotes(st.ws, hooks.PostModelSwitch, cfg.SwitchTexts(runCtx)))
 		}
 		if berr := e.interruption(runCtx, st); berr != nil {
-			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		if cfg.SetupOnly {
 			return e.answerAlone(st, "")
@@ -431,11 +435,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	} else if name, args, ok := invokedBundled(&cfg); ok {
 		text, said, err := e.bundledPrompt(runCtx, &cfg, ws.Workspace, name, args)
 		if berr := e.interruption(runCtx, st); berr != nil {
-			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		if err != nil {
 			e.failRun(st, err, "failed")
-			return &Result{Elapsed: now().Sub(startedAt)}, err
+			return &Result{Elapsed: watch()}, err
 		}
 		if said != "" {
 			return e.answerAlone(st, said)
@@ -454,11 +458,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	} else {
 		text, err := e.userPrompt(runCtx, &cfg, ws, st.tools)
 		if berr := e.interruption(runCtx, st); berr != nil {
-			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		if err != nil {
 			e.failRun(st, err, "failed")
-			return &Result{Elapsed: now().Sub(startedAt)}, err
+			return &Result{Elapsed: watch()}, err
 		}
 		prompt = e.preloaded(runCtx, &cfg, ws, st.tools) + text + hookAdd
 	}
@@ -1424,13 +1428,13 @@ func (e *EngineImpl) answerAlone(st *runState, text string) (*Result, error) {
 	_ = e.checkpoint(context.WithoutCancel(st.callerCtx), st, "completed")
 	e.transitionTask(cfg, core.TaskCompleted, text, "")
 	e.emit(cfg, "task.completed", completionPayload(st, text))
-	return &Result{Output: text, Elapsed: st.clock().Sub(st.startedAt)}, nil
+	return &Result{Output: text, Elapsed: st.watch()}, nil
 }
 
 // budgetBreach reports an exhausted budget before a turn starts.
 func budgetBreach(m *BudgetMeter, now time.Time) error {
 	snap := m.Snapshot(now)
-	tokens, _, runtime := snap.Remaining(now)
+	tokens, _, runtime := m.Remaining(now)
 	var breaches []string
 	if snap.MaxTokens > 0 && tokens <= 0 {
 		breaches = append(breaches, fmt.Sprintf("tokens exhausted (%d)", tokens))
