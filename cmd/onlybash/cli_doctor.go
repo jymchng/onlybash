@@ -206,6 +206,7 @@ func checkProvider(cfg *config.Config, daemonRuns bool, stdout io.Writer) []stri
 		source = "onlybash auth login"
 	}
 	fmt.Fprintf(stdout, "- credentials: %s\n", source)
+	fmt.Fprintf(stdout, "- a refused request: %s\n", model.RetryLimits())
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 

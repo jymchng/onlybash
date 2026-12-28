@@ -24,7 +24,7 @@ func TestManyRequestsShareConnections(t *testing.T) {
 	answers := map[string]string{
 		"openai":    "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hello\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
 		"anthropic": anthropicOK,
-		"codex":     "data: {\"type\":\"response.output_text.delta\",\"delta\":\"hello\"}\n\n",
+		"codex":     "data: {\"type\":\"response.output_text.delta\",\"delta\":\"hello\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n",
 	}
 	old := lastBytesWait
 	lastBytesWait = time.Minute // a slow machine is not a server that never ends

@@ -1,0 +1,30 @@
+  for agents","ok":false}
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: echo budget [49m
+
+[38;5;205m● [39mBash[38;5;245m(echo budget)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: A PreToolUse hook refused this call. Its reason: The budget of this hour is used up.[39m
+[38;5;245mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mStopped by a PreToolUse hook: The budget of this hour is used up.
+
+[38;5;245m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mfinish [49m
+
+[38;5;205m● [39mHello from the stand-in. You said: finish
+[38;5;245m  Stop hook: Run the tests before you stop.[39m
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: ook the user configured says:
+  Run the tests before you stop.
+
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

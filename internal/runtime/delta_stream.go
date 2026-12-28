@@ -28,6 +28,7 @@ type deltaStream struct {
 	mu    sync.Mutex
 	buf   strings.Builder // received, not yet emitted
 	sent  strings.Builder // emitted for the current attempt
+	best  string          // the longest text of an attempt that was withdrawn
 	timer *time.Timer
 }
 
@@ -93,11 +94,32 @@ func (d *deltaStream) restart() {
 		d.timer.Stop()
 		d.timer = nil
 	}
+	if n := d.sent.Len() + d.buf.Len(); n > len(d.best) {
+		d.best = d.sent.String() + d.buf.String()
+	}
 	d.buf.Reset()
 	if d.sent.Len() > 0 {
 		d.sent.Reset()
 		d.e.emit(d.cfg, "model.restart", map[string]any{"turn": d.turn})
 	}
+}
+
+// kept is what is left of an answer when no attempt brought it to its end:
+// the text on the screen, or an earlier attempt's that said more, which is
+// emitted again.
+func (d *deltaStream) kept() string {
+	d.flush()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if best := d.best; len(best) > d.sent.Len() {
+		if d.sent.Len() > 0 {
+			d.sent.Reset()
+			d.e.emit(d.cfg, "model.restart", map[string]any{"turn": d.turn})
+		}
+		d.buf.WriteString(best)
+		d.flushLocked()
+	}
+	return d.sent.String()
 }
 
 // finish emits what is still pending and reconciles the stream with the
