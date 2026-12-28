@@ -62,7 +62,7 @@ func TestBundledSkillsInMenuAndClosedInPanel(t *testing.T) {
 	if len(m.skillCmds) != 13 {
 		t.Errorf("menu: %+v", m.skillCmds)
 	}
-	if v := m.View(); !strings.Contains(v, "1 skill") || !strings.Contains(v, "13 bundled skills · → to open") || strings.Contains(v, "code-review") {
+	if v := m.View(); !strings.Contains(v, "1 skill") || !strings.Contains(v, plural(len(list)-1, "", "bundled skills")+" · → to open") || strings.Contains(v, "code-review") {
 		t.Errorf("panel:\n%s", v)
 	}
 }
