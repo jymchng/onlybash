@@ -140,7 +140,7 @@ func (m *model) leaveConversation() {
 	m.answered, m.switchAsk = nil, nil
 	m.toolGroups, m.toolActsByCall, m.toolRun, m.liveTails = nil, nil, toolRun{}, nil
 	m.rewound, m.restoredIn = rewindTarget{}, ""
-	m.shellAid.drop()
+	m.shellAid.leave(m.sessionID)
 }
 
 // enterConversation follows again what goes on in the session switched to.

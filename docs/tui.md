@@ -544,8 +544,15 @@ working directory and with the user's own permissions — the user acting, not
 the agent — echoes it as `! <command>` with a `⎿` block of stdout and red
 stderr (30 lines, then `… +N lines`), then sends the command and its output
 to the model as the next turn in `<bash-input>` / `<bash-stdout>` /
-`<bash-stderr>` tags. `Esc` or `Ctrl+C` stops a running command. A line
-pasted as `!cmd` runs the same way.
+`<bash-stderr>` tags, at most 30,000 bytes of each. `Esc` or `Ctrl+C` stops a
+running command, and the model hears nothing of it. A line pasted as `!cmd` runs
+the same way.
+
+A command that ends while a turn runs (you sent a prompt meanwhile, or a
+background command woke the agent) joins that turn, which reads the output at its
+next tool boundary, like a prompt that you type during a turn. Output that comes
+too late for the turn starts the next one; after a turn that you stopped or that
+failed it waits for your next prompt.
 
 `Tab` completes what you typed from the earlier `!` lines of the project, newest
 first; `Tab` again shows an older one that begins the same way. When the last
@@ -557,9 +564,11 @@ Use forward slashes on Windows too.
 
 With `respondToBashCommands: false` in the settings a command starts no answer.
 Its output is shown, and the model reads it with your next prompt, so you can
-run several commands and ask about them together. Until that prompt it is only
-in this window: `/clear`, switching to another conversation or leaving OnlyBash
-drops it. When more than 400 KB wait, the output of the oldest commands is left
+run several commands and ask about them together. `/clear`, switching to another
+conversation or leaving OnlyBash puts what still waits into the conversation it
+belongs to: the model reads it there when you go on with that one. If that does
+not work, OnlyBash says so; output of a conversation in which nothing was said yet
+is gone when you leave OnlyBash. When more than 400 KB wait, the output of the oldest commands is left
 out, and the model is told so.
 
 **Assistant message.** A filled accent bullet `●` at column 0, message text

@@ -188,6 +188,9 @@ func TestShellOutputWaitsForThePrompt(t *testing.T) {
 	if len(sent()) != 0 {
 		t.Fatal("another conversation gets them")
 	}
+	if l := m.shellAid.left; len(l) != 1 || len(l[0].ran) != 1 {
+		t.Fatalf("%v is left for its own", l)
+	}
 }
 
 func TestHeldShellOutputIsBounded(t *testing.T) {
