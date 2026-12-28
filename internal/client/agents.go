@@ -138,6 +138,15 @@ type RuntimeInfo struct {
 	// ActiveSchedules and NextScheduleAt describe its schedules (PRD-063).
 	ActiveSchedules int        `json:"active_schedules,omitempty"`
 	NextScheduleAt  *time.Time `json:"next_schedule_at,omitempty"`
+	// Retries is nil from an older server.
+	Retries *Retries `json:"retries,omitempty"`
+}
+
+// Retries is how often a server sends a model request again.
+type Retries struct {
+	Requests  int   `json:"requests"`    // refused, or the connection failed
+	Streams   int   `json:"streams"`     // the answer broke off
+	MaxWaitMS int64 `json:"max_wait_ms"` // in all, between the tries of one request
 }
 
 // Handover asks the per-user daemon to exit once nothing runs, so the next

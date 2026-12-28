@@ -292,6 +292,12 @@ func RetryLimits() string {
 	return fmt.Sprintf("at most %d attempts (ONLYBASH_MAX_RETRIES) and %s of waiting (ONLYBASH_MAX_RETRY_WAIT_MS)", p.attempts, p.maxWait)
 }
 
+// Retries is how often a request is sent again here, for a person to see.
+func Retries() map[string]any {
+	p := currentRetry()
+	return map[string]any{"requests": p.attempts - 1, "streams": streamRetryAttempts() - 1, "max_wait_ms": p.maxWait.Milliseconds()}
+}
+
 func retryAttempts() int {
 	if n, ok := envvar.Int("ONLYBASH_MAX_RETRIES"); ok {
 		return max(1, n+1)

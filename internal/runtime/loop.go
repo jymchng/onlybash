@@ -292,7 +292,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	styleNotice := st.openStyle()
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
-		st.meter.nearBudget() // an earlier turn has said so
+		st.meter.nearBudget(startedAt) // an earlier turn has said so
 	}
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {

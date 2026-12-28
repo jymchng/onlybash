@@ -107,7 +107,7 @@ Cards and names such as P19 are explained under
 | `/skill-doctor` | partly | on the Stats tab of `/plugin`, as text with `-p`; no plugins that were not used recently, as only counts are kept ([Finding unused skills](skills-and-mcp.md#finding-unused-skills), `internal/server/skill_uses_test.go`) |
 | `/skills` | same | search, sort, switch |
 | `/stats` | same | the Stats page of `/usage` |
-| `/status` | same | |
+| `/status` | same | also the retries, the fallback models and the budget of conversations, which Claude Code does not show (`internal/tui/policy_rows_test.go`) |
 | `/statusline` | same | in words, or a command (`internal/tui/context_advice_test.go`) |
 | `/stop` | partly | also in a session that is not in the background; not as a reply in the hub (`internal/tui/session_stop.go`) |
 | `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) |

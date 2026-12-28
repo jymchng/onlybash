@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -116,7 +117,13 @@ func TestStatusShowsControlSocket(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("no fetch")
 	}
-	m = update(t, m, cmd())
+	batch, ok := cmd().(tea.BatchMsg) // the socket, and how often the server tries again
+	if !ok {
+		t.Fatal("one question only")
+	}
+	for _, ask := range batch {
+		m = update(t, m, ask())
+	}
 	if out := stripANSI(m.renderInfoSheet(120)); !strings.Contains(out, "uds:/home/u/.onlybash/run/ses_me.sock") || !strings.Contains(out, "Control socket") {
 		t.Fatalf("status sheet:\n%s", out)
 	}

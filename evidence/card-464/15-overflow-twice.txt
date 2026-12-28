@@ -1,0 +1,32 @@
+  has some more words. It has some more words. It has some more words. It has some more words. It
+  has some more words.
+
+✻ Brewed for 2s · 120 tokens
+
+❯ case overflow
+
+✻ Compacting conversation…
+
+✻ Conversation compacted · 100 → 124 tokens
+Thought for 0s
+
+● An answer of standin-1. It has some more words. It has some more words. It has some more words. It
+  has some more words. It has some more words. It has some more words. It has some more words. It
+  has some more words.
+
+✻ Marinating for 0s · 240 tokens
+
+❯ case toolong
+
+✻ Compacting conversation…
+
+✻ Conversation compacted · 100 → 124 tokens
+
+✗ The conversation is still too long for standin-1 after it was summarised to about 124 tokens.
+  Start a new one with /clear, or pick a model that reads more with /model. standin says: This
+  model's maximum context length is 8192 tokens. Your messages resulted in 9000 tokens.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

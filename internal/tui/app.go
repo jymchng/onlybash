@@ -1882,6 +1882,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case spendingMsg:
 		m.showSpending(msg)
 		return m, nil
+	case retriesMsg:
+		if m.info != nil {
+			m.info.retries = msg.retries
+		}
+		return m, nil
 	case sessionSocketMsg:
 		if m.sockets == nil {
 			m.sockets = map[string]string{}

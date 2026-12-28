@@ -10,6 +10,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/crash"
+	"github.com/jymchng/onlybash/internal/model"
 )
 
 // newServer builds the route table. It is extended by routes_*.go files.
@@ -102,6 +103,7 @@ func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
 		"api_version":  APIVersion,
 		"machine_id":   machine,
 		"capabilities": capabilities,
+		"retries":      model.Retries(),
 	}
 	if s.schedules != nil {
 		if n, next := s.schedules.Active(r.Context()); n > 0 {
