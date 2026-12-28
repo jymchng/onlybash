@@ -389,3 +389,31 @@ ones). They are deleted again:
 With a large database the reaper's reference check uses
 `sessions_agent_idx`; create it concurrently in a maintenance window as
 described under "Schema upgrades".
+
+## What is on the disk, and what limits it
+
+`onlybash doctor` says under "Disk" what takes how much room in `~/.onlybash`.
+A daemon removes leftovers two minutes after its start and once a day. It never
+follows a link, and leaves alone what a person or an agent made.
+
+| What | Limited by | After a kill in the middle |
+| --- | --- | --- |
+| `sessions/ID/`: transcript, events, images, tool output, workspace | nothing, until you delete the conversation or `cleanupPeriodDays` does | half-written files (`.NAME-N.tmp`) go after a day |
+| `sessions/ID/events.jsonl` | the text that streamed is kept up to 64 KiB for each turn | a line that was cut short is left out |
+| `tasks/ID/`: the list an agent team shares | goes with its conversation | |
+| `daemon/state.json` and its journal | the conversations there are; the journal goes into the file when it is large | see [the state file](#backup-and-restore); half-written copies go after a day |
+| `daemon/state.json.bad-*`, `.journal.other-*` | nothing: they are kept for you after damage only | |
+| `daemon/spending.jsonl` | one line for each day, project, model and conversation; written anew when it has more than twice as many | the old file stays |
+| `snapshots/` | 1 GB a project, 5 GB in all; the oldest go first | the next round goes on |
+| `daemon.log` | 10 MB, and as much in `daemon.log.1`; looked at once an hour | the text is in both |
+| `crashes/` | the newest 20 | |
+| `debug/` (`--debug`) | logs older than 30 days go, but never the newest 20 | |
+| `history.jsonl` | its size; the oldest prompts go | half-written copies go after a day |
+| `pasted/` | a day | |
+| `plugins/` | the installed version of each and the one before | staging goes after a day |
+| `bundles/`: what another host sent for a session here | a day; it is cloned at once | |
+| `workspaces/`: those clones | nothing: an agent's work is in them. `doctor` names their size | |
+| Worktrees of subagents (`.onlybash/worktrees` in the project) | removed when the subagent ends without changes, else kept for you | the next daemon does the same for those that were cut short |
+| Control sockets | removed when the session closes | those that nobody answers go after an hour |
+| The system's temporary folder | OnlyBash's own folders there (`onlybash-workflow-N`, `onlybash-bundle-N`, `onlybash-doctor-N`, `ob-probe-N`) end with their work | go after 7 days |
+| `onlybash-copy-*`, `onlybash-memory-*` and prompts in the temporary folder | the system: they have your text, so OnlyBash does not delete what an editor or `/copy` left | |

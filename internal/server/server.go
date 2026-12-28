@@ -56,6 +56,7 @@ type Server struct {
 	ext            *extensions
 	shells         *runtime.Shells
 	teamTasks      *teamtask.Lists
+	cut            []*core.Task // that the last daemon did not live to end
 	teams          *teams
 	ctl            *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes          *runtime.Modes
@@ -267,6 +268,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.executor, s.ext.exec = exec, exec
 	if autosaved {
 		exec.keepCut(ctx, cut)
+		s.cut = cut
 		exec.parts = &answerParts{}
 	}
 	// Wire the executor's change notifications into the API hub so
