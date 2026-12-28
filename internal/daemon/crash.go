@@ -57,7 +57,7 @@ func (m Manager) endingPath() string { return filepath.Join(m.dir(), "last-endin
 // died reports a daemon that is gone but left its lock.
 func (m Manager) died() (*Lock, bool) {
 	l, err := m.ReadLock()
-	return l, err == nil && l.PID != 0 && !alive(l.PID)
+	return l, err == nil && l.PID != 0 && !m.lives(l)
 }
 
 // LastEnding is the most recent daemon that ended without being asked to, or
