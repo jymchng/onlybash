@@ -1336,7 +1336,7 @@ func (e *Executor) forgetSession(ctx context.Context, sess *core.Session) {
 	}
 	e.srv.snapshots.Forget(ctx, sess.ID)
 	if root, err := e.srv.DataDir(); err == nil && sess.ID != "" {
-		_ = os.RemoveAll(filepath.Join(root, "sessions", sess.ID))
+		_ = disk.RemoveFolder(filepath.Join(root, "sessions", sess.ID))
 	}
 }
 

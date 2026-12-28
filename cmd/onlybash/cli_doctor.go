@@ -150,6 +150,10 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		issues = append(issues, "a journal that belonged to another list of conversations is kept as "+kept+": the last changes before that may be missing. When you miss nothing, delete it")
 	}
 
+	for _, kept := range store.KeptDamaged(filepath.Join(mgr.Home, "daemon", "state.json")) {
+		issues = append(issues, "a damaged list of conversations is kept as "+kept+". It can hold what you deleted since: when you miss nothing in --resume, delete it")
+	}
+
 	executor := firstNonEmptyStr(os.Getenv("ONLYBASH_EXECUTOR"), st.Executor)
 	confined, network := sandbox.Describe(strings.ToLower(executor), st.Sandbox.ModeName(), st.SandboxNetworkOn())
 	fmt.Fprintf(stdout, "\nCommands\n- Sandbox: %s\n- Network: %s\n", confined, network)
