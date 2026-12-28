@@ -12,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/telemetry"
 )
 
 // warmDirective ends the prompt of a warm compaction: the request offers the
@@ -172,7 +173,8 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		}
 		return resp, err
 	}
-	res, err := CompactWith(ctx, complete, agentModel(cfg), st.tr, CompactOptions{
+	began, before := e.now(cfg), st.contextTokens
+	res, err := CompactWith(telemetry.For(ctx, "compact"), complete, agentModel(cfg), st.tr, CompactOptions{
 		Trigger:           trigger,
 		Instructions:      focus,
 		KeepTokens:        cfg.CompactKeepTokens,
@@ -183,6 +185,7 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 			Emit:    func(kind string, data map[string]any) { e.emit(cfg, kind, data) }},
 	})
 	if err != nil {
+		cfg.Telemetry.Compacted(true, true, e.now(cfg).Sub(began), before, 0)
 		if trigger == CompactAuto {
 			// Each attempt is paid for: wait until there is more to gain.
 			st.compactRetryAt = st.contextTokens + max(1, cfg.AutoCompactTokens/10)
@@ -213,5 +216,6 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		data["cost_usd"] = cost
 	}
 	e.emit(cfg, "context.compacted", data)
+	cfg.Telemetry.Compacted(true, false, e.now(cfg).Sub(began), res.TokensBefore, res.TokensAfter)
 	return nil
 }

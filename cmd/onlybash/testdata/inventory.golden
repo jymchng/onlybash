@@ -103,6 +103,7 @@ settings:
   autoMode.hard_deny[].
   autoMode.soft_deny[]
   autoMode.soft_deny[].
+  autoScrollEnabled
   availableModels[]
   availableModels[].
   awaySummaryEnabled
@@ -190,6 +191,7 @@ settings:
   logLevel
   maxEffortLevel
   maxOutputTokens
+  maxProseWidth
   mcpServers{}
   mcpServers{}..alwaysLoad
   mcpServers{}..args[]
@@ -331,6 +333,7 @@ settings:
   repeatCallNotice[].
   requiredMinimumVersion
   respectGitignore
+  respondToBashCommands
   sandbox.$comment[]
   sandbox.$comment[].
   sandbox.allowUnsandboxed
@@ -355,6 +358,7 @@ settings:
   sandboxImage
   sandboxNetwork
   server
+  showClearContextOnPlanAccept
   showTurnDuration
   skillOverrides{}
   skillOverrides{}.
@@ -385,6 +389,8 @@ settings:
   timeZone
   transport
   ultracode
+  verbose
+  viewMode
   vimInsertModeRemaps{}
   vimInsertModeRemaps{}.
   webSearch

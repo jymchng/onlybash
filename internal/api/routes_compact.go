@@ -22,6 +22,9 @@ type SessionCompactor func(ctx context.Context, sessionID string, in *CompactReq
 // ErrNoSuchPrompt: the conversation is not the one the prompt was chosen in.
 var ErrNoSuchPrompt = errors.New("the conversation has changed since; /rewind lists its prompts")
 
+// ErrSummarizedPrompt: a summary stands for the prompt already.
+var ErrSummarizedPrompt = errors.New("this prompt is summarized already; rewind to it, or choose a later one")
+
 // SetSessionCompactor installs the handler for POST /v1/sessions/{id}/compact.
 func (s *Server) SetSessionCompactor(fn SessionCompactor) { s.compact = fn }
 
@@ -35,6 +38,8 @@ type CompactRequest struct {
 	Part   runtime.CompactPart `json:"part"`
 	Prompt int                 `json:"prompt"`
 	TaskID string              `json:"task_id"`
+	// Whole: Prompt is a number of the whole conversation (?whole=true).
+	Whole bool `json:"whole"`
 }
 
 func (s *Server) compactSession(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +87,7 @@ func (s *Server) compactSession(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	res, err := s.compact(r.Context(), id, &in)
-	if errors.Is(err, runtime.ErrNothingToCompact) || errors.Is(err, runtime.ErrNotSmaller) || errors.Is(err, runtime.ErrCompactBlocked) || errors.Is(err, ErrNoSuchPrompt) {
+	if errors.Is(err, runtime.ErrNothingToCompact) || errors.Is(err, runtime.ErrNotSmaller) || errors.Is(err, runtime.ErrCompactBlocked) || errors.Is(err, ErrNoSuchPrompt) || errors.Is(err, ErrSummarizedPrompt) {
 		ae := errConflict(err.Error())
 		ae.Usage = compactUsage(err)
 		respondError(w, r, ae)

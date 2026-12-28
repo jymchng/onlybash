@@ -112,6 +112,9 @@ func retryLine(data map[string]any) map[string]any {
 	}
 	line := map[string]any{"subtype": "api_retry", "attempt": num("attempt"),
 		"max_retries": max(0, num("max_attempts")-1), "retry_delay_ms": num("delay_ms"), "error_status": nil, "error": kind}
+	if waited := num("waited_ms"); waited > 0 {
+		line["no_response"] = map[string]any{"waited_ms": waited, "retry_wait_ms": waited}
+	}
 	if status > 0 {
 		line["error_status"] = status
 	}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -149,4 +150,33 @@ func jsonBody(t *testing.T, v any) io.Reader {
 		t.Fatal(err)
 	}
 	return bytes.NewReader(b)
+}
+
+// What a list of conversations shows beside the titles.
+func TestSessionDetails(t *testing.T) {
+	data := t.TempDir()
+	st := store.NewMemory()
+	srv := New(Deps{Config: &config.Config{DataDir: data}, Version: "test", Store: st})
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	putTranscriptFile(t, data, "ses_a", "0123456789")
+	now := time.Now()
+	for _, s := range []*core.Session{{ID: "ses_a", Title: "Login", TitleAuto: true, Branch: "main", Background: true}, {ID: "ses_b"}} {
+		s.AgentID, s.MachineID, s.Status, s.CreatedAt, s.Version = "agt_1", "m", core.SessionRunning, now, 1
+		if err := st.CreateSession(context.Background(), s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := client.New(ts.URL)
+	got, err := c.SessionDetails(context.Background(), []string{"ses_a", "ses_b", "ses_gone"})
+	want := map[string]core.SessionDetails{
+		"ses_a": {SessionID: "ses_a", Title: "Login", TitleAuto: true, Branch: "main", Background: true, Bytes: 10},
+		"ses_b": {SessionID: "ses_b"},
+	}
+	if err != nil || !maps.Equal(got, want) {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if _, err := c.SessionDetails(context.Background(), []string{"../ses_a"}); err == nil {
+		t.Error("a path is taken for an id")
+	}
 }

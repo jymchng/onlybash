@@ -1,0 +1,40 @@
+
+[38;5;245m                                                                                   10:26 · standin-1
+[38;5;205m● [39mHello from the stand-in. You said: hello there
+
+[38;5;205m[48;5;236m❯ [39mchange the list [49m
+
+[38;5;245m                                                                                   10:26 · standin-1
+[38;5;205m● [39mI write the list first.
+
+[38;5;205m● [39mBash[38;5;245m(printf 'one\ntwo\nthree\n3\n' > list.txt)[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output)[39m
+
+[38;5;245m                                                                                   10:26 · standin-1
+[38;5;205m● [39mNow the second line.
+
+[38;5;205m● [39mBash[38;5;245m(sed -i 's/two/2\n2b/' list.txt)[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output)[39m
+
+[38;5;245m                                                                                   10:26 · standin-1
+[38;5;205m● [39mBash[38;5;245m(sleep 3; cat list.txt)[39m
+  [38;5;245m⎿ [39m [38;5;245mone[39m
+     [38;5;245m2[39m
+     [38;5;245m2b[39m
+     [38;5;245mthree[39m
+     [38;5;245m3[39m
+
+[38;5;245m                                                                                   10:26 · standin-1
+[38;5;205m● [39mThe list has a new second line, and another after it. This sentence is here so that the paragraph
+  is long enough to be wrapped somewhere before the edge of the window.
+
+  | Line | What it says, in a table that is wider than the text |
+  | - | - |
+  | 2 | the number instead of the word, which was asked for |
+
+  ```
+  cat list.txt | while read -r line; do echo "$line"; done # code goes on
+  ```
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys[39m
+

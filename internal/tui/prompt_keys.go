@@ -35,6 +35,8 @@ func (m *model) say(text string) { m.toast, m.toastUntil = text, time.Now().Add(
 func (m *model) promptKey(key string, chord bool) (tea.Cmd, bool) {
 	if chord {
 		switch key {
+		case "enter":
+			return m.queueSubmit()
 		case "ctrl+e":
 			return m.openExternalEditor(), true
 		case "=":
@@ -49,6 +51,8 @@ func (m *model) promptKey(key string, chord bool) (tea.Cmd, bool) {
 			}
 			m.say("No subagent in this conversation yet")
 			return nil, true
+		case "f":
+			return m.nextPath(), true
 		}
 	}
 	switch key {

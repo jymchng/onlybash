@@ -73,6 +73,9 @@ func (s *Server) saveMode(id string, m core.PermissionMode) error {
 		if errors.Is(err, store.ErrConflict) && attempt < 10 {
 			continue // a heartbeat came between
 		}
+		if err == nil && was != "" {
+			s.outside(id, nil).ModeChanged(string(was), string(m))
+		}
 		if err != nil {
 			return err
 		}

@@ -566,7 +566,7 @@ func (m *model) renderDiffSource(line func(string)) {
 	line(st.dim.Render("source"))
 	from, to := window(d.source, len(d.turns)+1, m.diffRoom())
 	for i := from; i < to; i++ {
-		line(m.turnRow(d, i))
+		line(st.hit(hitEnter, i, i == d.source) + m.turnRow(d, i))
 	}
 }
 
@@ -629,13 +629,14 @@ func (m *model) renderDiffList(line func(string)) {
 	line(m.diffCounts(d))
 	from, to := window(d.sel, len(rows), m.diffRoom())
 	if from > 0 {
-		line(st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
+		line(st.hit(hitMove, 0, false) + st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
 	}
 	for i := from; i < to; i++ {
 		mark := "  "
 		if i == d.sel {
 			mark = "❯ "
 		}
+		mark = st.hit(hitEnter, i, i == d.sel) + mark
 		if rows[i] < 0 {
 			line(mark + m.diffFold(d, rows[i], "enter"))
 		} else {
@@ -643,7 +644,7 @@ func (m *model) renderDiffList(line func(string)) {
 		}
 	}
 	if to < len(rows) {
-		line(st.dim.Render(fmt.Sprintf("  ↓ %d more", len(rows)-to)))
+		line(st.hit(hitMove, len(rows)-1, false) + st.dim.Render(fmt.Sprintf("  ↓ %d more", len(rows)-to)))
 	}
 	if d.cut {
 		line(st.yellow.Render(diffCutNote))

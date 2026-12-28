@@ -1,0 +1,9 @@
+$ onlybash -p 'run: git -c user.name=me -c user.email=x commit --allow-empty -qm x' --permission-mod
+e bypassPermissions; onlybash doctor 2>&1 | grep -A2 -i opentel; echo DONE
+The command said: {"duration_ms":15,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","st
+dout":"","timed_out":false}
+OpenTelemetry export
+- the running daemon sends metrics and events to http://127.0.0.1:35023
+
+DONE
+$

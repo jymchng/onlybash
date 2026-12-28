@@ -283,6 +283,19 @@ A subagent's reasoning effort is the first of:
 
 When the model writes to a finished subagent, it goes on at the same level.
 
+## What a report may hold
+
+A subagent reads files and pages that nobody looked at, and its report can repeat a text that was written to
+steer the conversation. Before the agent that started it reads the report:
+
+* a backslash breaks up what imitates the conversation: `<system-reminder>` and the like become
+  `<\system-reminder>`, a line that starts with `Human:` or `Assistant:` starts with `\Human:`;
+* a line before the report names such tags and mentions of permission settings, as `bypassPermissions` or
+  `--dangerously-skip-permissions`.
+
+Nothing is left out, and nothing is judged. What the report asks for still goes through your permission rules. The same
+holds for the answers of teammates and of sessions the agent started.
+
 ## Agent teams
 
 Off by default, as Claude Code's. Turn them on with

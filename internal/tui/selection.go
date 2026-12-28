@@ -35,10 +35,11 @@ func (a spot) before(b spot) bool { return a.line < b.line || a.line == b.line &
 // the first one behind it.
 type selection struct {
 	_        [0]func()
-	on       bool // something is marked
-	dragging bool // the button is down
-	edging   bool // the view goes on by itself
-	told     bool // which key the terminal's own selection takes
+	click    clickState // on what cannot be marked
+	on       bool       // something is marked
+	dragging bool       // the button is down
+	edging   bool       // the view goes on by itself
+	told     bool       // which key the terminal's own selection takes
 	from, to spot
 	a, b     spot // what was clicked: from there it grows
 	head     spot // the cell where it grows
@@ -93,6 +94,9 @@ func (m *model) selectMouse(msg tea.MouseMsg) (tea.Cmd, bool) {
 		return nil, false
 	case msg.Action == tea.MouseActionRelease:
 		s.dragging = false
+		if !s.on && s.clicks == 1 {
+			return m.clickText(s.head), true
+		}
 		if set, err := config.LoadSettings(); !s.on || err == nil && turnedOff(set.CopyOnSelect) {
 			return nil, true
 		}
@@ -379,7 +383,7 @@ func (m *model) joinsIn(lines []string, first, last int) []lineJoin {
 	if m.transcript != nil {
 		t := *m.transcript
 		c.transcript = &t
-	} else if rc := m.rc; m.viewKey == "" && rc != nil && rc.flatValid && len(rc.flatStart) == len(m.history) && len(m.history) > 0 {
+	} else if rc := m.rc; m.viewKey == "" && !m.focused() && rc != nil && rc.flatValid && len(rc.flatStart) == len(m.history) && len(m.history) > 0 {
 		// Only the entries that are asked for, in a long conversation.
 		from, to := 0, len(m.history)
 		for from+1 < to && rc.flatStart[from+1] <= first {

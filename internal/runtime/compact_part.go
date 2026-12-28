@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,6 +59,8 @@ type summarized struct {
 	At      time.Time         `json:"at"`
 	Summary string            `json:"summary"` // how its entry begins
 	Entries []TranscriptEntry `json:"entries"`
+	// Whole: by /compact or a full context. UndoSummary is for the others.
+	Whole bool `json:"whole,omitempty"`
 }
 
 func summarizedPath(tr *Transcript) string {
@@ -90,12 +93,23 @@ func writeSummarized(tr *Transcript, list []summarized) error {
 }
 
 // keepSummarized saves entries before the summary takes their place.
-func keepSummarized(tr *Transcript, summary string, entries []TranscriptEntry) error {
+func keepSummarized(tr *Transcript, summary *TranscriptEntry, entries []TranscriptEntry, whole bool) error {
+	if tr.Path() == "" {
+		return nil
+	}
 	list, err := readSummarized(tr)
 	if err != nil {
 		return err
 	}
-	return writeSummarized(tr, append(list, summarized{At: time.Now().UTC(), Summary: summary, Entries: entries}))
+	list = append(stillThere(list, tr.Entries()), summarized{At: summary.Timestamp, Summary: summary.Content, Entries: entries, Whole: whole})
+	size := 0
+	for i := len(list) - 1; i >= 0; i-- {
+		if size += encodedSize(list[i].Entries); size > maxSummarized && (i < len(list)-1 || whole) {
+			list = list[i+1:]
+			break
+		}
+	}
+	return writeSummarized(tr, list)
 }
 
 // lastSummarized finds the newest summary that is still in the conversation:
@@ -104,15 +118,14 @@ func lastSummarized(tr *Transcript) (list []summarized, i, at int, err error) {
 	if list, err = readSummarized(tr); err != nil {
 		return nil, -1, 0, err
 	}
+	i = -1
 	entries := tr.Entries()
-	for i = len(list) - 1; i >= 0; i-- {
-		for at = range entries {
-			if s := list[i].Summary; s != "" && strings.HasPrefix(entries[at].Content, s) {
-				return list, i, at, nil
-			}
+	for k := range entries {
+		if n := summaryOf(list, &entries[k]); n > i && !list[n].Whole {
+			i, at = n, k
 		}
 	}
-	return list, -1, 0, nil
+	return list, i, at, nil
 }
 
 // SummarizedAt is when the summary was made that UndoSummary would take back,
@@ -140,8 +153,6 @@ func UndoSummary(tr *Transcript) error {
 	if err := tr.Replace(back); err != nil {
 		return errs.Errorf("save transcript: %w", err)
 	}
-	if p := turnNotesPath(tr); p != "" {
-		_ = os.Remove(p)
-	}
-	return writeSummarized(tr, list[:i])
+	forgetTurnNotes(tr)
+	return writeSummarized(tr, slices.Delete(list, i, i+1))
 }

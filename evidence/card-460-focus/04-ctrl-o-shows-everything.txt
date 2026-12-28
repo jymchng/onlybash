@@ -1,0 +1,40 @@
+
+                                                                                   10:26 · standin-1
+● Hello from the stand-in. You said: hello there
+
+❯ change the list
+
+                                                                                   10:26 · standin-1
+● I write the list first.
+
+● Bash(printf 'one\ntwo\nthree\n3\n' > list.txt)
+  ⎿  (No output)
+
+                                                                                   10:26 · standin-1
+● Now the second line.
+
+● Bash(sed -i 's/two/2\n2b/' list.txt)
+  ⎿  (No output)
+
+                                                                                   10:26 · standin-1
+● Bash(sleep 3; cat list.txt)
+  ⎿  one
+     2
+     2b
+     three
+     3
+
+                                                                                   10:26 · standin-1
+● The list has a new second line, and another after it. This sentence is here so that the paragraph
+  is long enough to be wrapped somewhere before the edge of the window.
+
+  | Line | What it says, in a table that is wider than the text |
+  | - | - |
+  | 2 | the number instead of the word, which was asked for |
+
+  ```
+  cat list.txt | while read -r line; do echo "$line"; done # code goes on
+  ```
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Transcript · ctrl+o or esc to close · ? for keys
+

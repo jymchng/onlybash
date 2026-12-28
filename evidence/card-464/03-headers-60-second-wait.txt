@@ -1,0 +1,32 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-464/w-c/r…
+
+❯ headers always please
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+* Orbiting… (51s)
+  ⎿  Waiting for the provider · will give up in 10s
+     the model may still be loading
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · esc to interrupt · ← for agen…
+

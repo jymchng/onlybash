@@ -1,0 +1,30 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-460/run/proj
+
+! echo first
+  ⎿  first
+
+Thought for 0s
+
+● Hello from the stand-in. You said: <bash-stdout>first</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Brewed for 0s · 120 tokens
+
+! echo second
+  ⎿  second
+
+Thought for 0s
+
+● Hello from the stand-in. You said: bash-stdout>second</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+! echo first
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ! for shell mode
+

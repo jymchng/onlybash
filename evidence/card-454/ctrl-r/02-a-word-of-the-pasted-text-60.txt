@@ -1,0 +1,30 @@
+  exit status 2
+
+
+Thought for 0s
+
+● Hello from the stand-in. You said: : runtime error: index
+  out of range
+  main.go:14
+  exit status 2
+
+✻ Noodled for 0s · 120 tokens
+Search prompts · this project
+Search: index range▏
+❯ [Pasted text #1 +5 lines] · just now
+
+
+  1 of 1
+  why does this happen?
+  goroutine 1 [running]:
+  panic: runtime error: index out of range
+  main.go:14
+  exit status 2
+
+↑/↓ select · enter put in the prompt · ctrl+s all projects
+esc cancel
+────────────────────────────────────────────────────────────
+❯ a draft that stays
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

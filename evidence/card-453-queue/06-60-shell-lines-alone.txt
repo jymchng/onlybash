@@ -1,0 +1,36 @@
+
+✻ Brewed for 0s · 120 tokens
+
+❯ run: sleep 14; echo done
+
+● Bash(sleep 14; echo done)
+
+■ Interrupted, what should the Agent do?
+
+! echo shell
+  ⎿  shell
+
+Thought for 0s
+
+● Hello from the stand-in. You said:
+  <bash-stdout>shell</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+✻ Noodled for 0s · 120 tokens
+
+❯ first message
+  second message
+  /compact
+  run: sleep 12; echo two
+
+● Bash(sleep 12; echo two)
+     (ctrl+b to run in background)
+
+* Herding…
+  ⎿  Tip: Press shift+tab to cycle autonomy modes
+────────────────────────────────────────────────────────────
+! echo one
+  echo two
+────────────────────────────────────────────────────────────
+  ! for shell mode
+
