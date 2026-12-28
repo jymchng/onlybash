@@ -71,9 +71,10 @@ text can ask for anything. These do not give a yes:
 * **A folder added with `--add-dir`.** Its skills follow the trust of that folder, not
   that of the project.
 * **A hook.** It can refuse more than your rules do, never less: its yes does not lift a
-  `deny` or `ask` rule or plan mode, and does not approve a dangerous removal, a
-  command outside the sandbox, a read of OnlyBash's stored keys, or a change to what
-  you approved. A call that a hook changed is checked again. It cannot turn on bypass
+  `deny` or `ask` rule, and does not approve a dangerous removal, a command outside the
+  sandbox, a read of OnlyBash's stored keys, or a change to what you approved. In plan
+  mode it does not allow an edit or a command that is known to change something; [any
+  other command](docs/configuration.md#plan-mode) runs with it. A call that a hook changed is checked again. It cannot turn on bypass
   mode. Within these limits a hook that says yes to everything is as good as your yes
   to everything.
 * **An earlier moment.** A call that a hook put off is checked by the rules and the mode

@@ -114,6 +114,8 @@ worktree {"baseRef":"head"}
 spawnSessions false
 disableSkillShellExecution true
 disableWorkflows true
+useAutoModeDuringPlan false
+bashEditDiffEnabled false
 notifySpawner "off"
 backgroundWake false
 backgroundWakeLimit 1
