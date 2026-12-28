@@ -1003,6 +1003,7 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		TranscriptPath: transcript,
 		ArtifactDir:    artifacts,
 		Executor:       executorName(cfg),
+		OnlyPython3:    executorName(cfg) == "local" && onlyPython3(),
 		Tools:          st.tools.schemas(),
 		DefaultTimeout: defaultTimeout(cfg),
 		MaxToolOutput:  e.toolOutputBudget(cfg),
