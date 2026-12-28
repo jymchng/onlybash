@@ -364,7 +364,7 @@ func (e *Executor) execute(ctx context.Context, task *core.Task, agent *core.Age
 func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *core.Agent, depth int, out chan<- runOutcome) {
 	s := e.srv
 	started := time.Now() // measures also when the clock is set
-	if depth > 0 { // Run holds the lease of a top-level task
+	if depth > 0 {        // Run holds the lease of a top-level task
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithCancel(ctx)
 		defer cancel()
