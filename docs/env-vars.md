@@ -47,7 +47,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_ENABLE_AWAY_SUMMARY` | `CLAUDE_CODE_ENABLE_AWAY_SUMMARY` | `1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled` |
 | `ONLYBASH_SYNTAX_HIGHLIGHT` | `CLAUDE_CODE_SYNTAX_HIGHLIGHT` | `false` shows [`/diff`](tui.md#the-changes-diff) without the colours of code; the setting `syntaxHighlightingDisabled` does so in answers too |
 | `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
-| `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4; a provider that sent nothing: at most 1) |
+| `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `ONLYBASH_DISABLE_TERMINAL_TITLE` | `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` | set to 1 to leave the title of the terminal alone; conversations get no [title](tui.md#titles) then, and no request is sent for one |
 | `ONLYBASH_TITLE_MODEL` | (OnlyBash's own) | full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings) |
 | `ONLYBASH_DISABLE_MOUSE` | `CLAUDE_CODE_DISABLE_MOUSE` | `1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll |
@@ -85,6 +85,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `FORCE_PROMPT_CACHING_5M` | same name | force the 5-minute cache lifetime (wins over the others) |
 | `ONLYBASH_PROMPT_CACHE_TTL` | `CLAUDE_CODE_PROMPT_CACHE_TTL` | cache lifetime, 5m or 1h |
 | `DISABLE_AUTO_COMPACT` | same name | no automatic compaction (/compact still works) |
+| `ONLYBASH_IDLE_COMPACT_MIN_TOKENS` | `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | tokens a conversation must hold to be compacted while you are away (200000; at least 100000) |
 | `DISABLE_COMPACT` | same name | no compaction at all, /compact included |
 | `ONLYBASH_AUTO_COMPACT_WINDOW` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | context window compaction works against, in tokens (400k, 1m …) |
 | `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE` | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | compact at this percentage of the window (1-100) |
@@ -411,13 +412,13 @@ OnlyBash does with it.
 | `CLAUDE_CODE_IDE_HOST_OVERRIDE` | — no IDE integration |
 | `CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL` | — no IDE integration |
 | `CLAUDE_CODE_IDE_SKIP_VALID_CHECK` | — no IDE integration |
-| `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | — no idle compaction |
+| `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | ✅ `ONLYBASH_IDLE_COMPACT_MIN_TOKENS`: tokens a conversation must hold to be compacted while you are away (200000; at least 100000) |
 | `CLAUDE_CODE_LOOP_KEEPALIVE` | — /loop runs while the conversation is open |
 | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | ✅ `ONLYBASH_MAX_CONCURRENT_SUBAGENTS`: how many [subagents](agents.md#how-many-at-once) of one conversation may run at once (default 64, with 4 GB of memory or less 32); workflows and teammates do not count |
 | `CLAUDE_CODE_MAX_CONTEXT_TOKENS` | — the context bar measures against the auto-compact window (ONLYBASH_AUTO_COMPACT_WINDOW) |
 | `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` | — MCP descriptions are sent whole |
 | `CLAUDE_CODE_MAX_OUTPUT_TOKENS` | ✅ `ONLYBASH_MAX_OUTPUT_TOKENS`: output token cap per reply (default 128000; a model with a lower limit is retried at it) |
-| `CLAUDE_CODE_MAX_RETRIES` | ✅ `ONLYBASH_MAX_RETRIES`: retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4; a provider that sent nothing: at most 1) |
+| `CLAUDE_CODE_MAX_RETRIES` | ✅ `ONLYBASH_MAX_RETRIES`: retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION` | — removed in Claude Code |
 | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | ✅ `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`: subagent nesting allowed (default 4) |
 | `CLAUDE_CODE_MAX_TURNS` | ✅ `ONLYBASH_MAX_TURNS`: cap on model turns per task |
@@ -636,4 +637,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-121 of Claude Code's 431 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+122 of Claude Code's 431 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

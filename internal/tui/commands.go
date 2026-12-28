@@ -252,7 +252,10 @@ func (m *model) compactCommand(args string) tea.Cmd {
 }
 
 // compactDoneMsg reports a finished /compact.
-type compactDoneMsg struct{ res *client.CompactResult }
+type compactDoneMsg struct {
+	res  *client.CompactResult
+	idle bool // nobody asked for it (idle_compact.go)
+}
 
 // autocompactCommand toggles automatic compaction in the user settings file,
 // which the daemon reads before every run: "on"/"off" set it, and a token

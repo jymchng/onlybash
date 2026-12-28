@@ -141,6 +141,7 @@ func (m *model) leaveConversation() {
 	m.toolGroups, m.toolActsByCall, m.toolRun, m.liveTails = nil, nil, toolRun{}, nil
 	m.rewound, m.restoredIn = rewindTarget{}, ""
 	m.shellAid.leave(m.sessionID)
+	m.aside.links.found, m.aside.idle = nil, idleCompact{}
 }
 
 // enterConversation follows again what goes on in the session switched to.

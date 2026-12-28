@@ -162,6 +162,7 @@ settings:
   env{}
   env{}.
   executor
+  externalEditorContext
   extraKnownMarketplaces{}
   extraKnownMarketplaces{}.
   fabric.acceptSpawn
@@ -173,6 +174,11 @@ settings:
   fileSuggestion.padding
   fileSuggestion.refreshInterval
   fileSuggestion.type
+  footerLinksRegexes[]
+  footerLinksRegexes[]..label
+  footerLinksRegexes[]..pattern
+  footerLinksRegexes[]..type
+  footerLinksRegexes[]..url
   goalFlow.limits.maxGoalTextChars
   goalFlow.limits.maxGoals
   goalFlow.limits.maxReasonChars
@@ -183,6 +189,7 @@ settings:
   goalFlow.skipClarify
   hooks
   httpHookAllowedEnvVars
+  idleCompaction
   includeCoAuthoredBy
   instructionIndex
   language
@@ -364,6 +371,11 @@ settings:
   skillOverrides{}.
   spawnSessions
   spinnerTipsEnabled
+  spinnerTipsOverride.excludeDefault
+  spinnerTipsOverride.label
+  spinnerTipsOverride.tipsFile
+  spinnerTipsOverride.tips[]
+  spinnerTipsOverride.tips[].
   spinnerVerbs.mode
   spinnerVerbs.verbs[]
   spinnerVerbs.verbs[].

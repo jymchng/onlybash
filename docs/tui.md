@@ -725,6 +725,55 @@ have a colour here: `claude`, `inactive`, `suggestion`, `permission` (goals and 
 `/theme` without a name opens the list: `↑`/`↓` show the marked theme at once, `Enter` keeps it, `Esc` goes back to the one before,
 and `Ctrl+T` switches the colours of code (`syntaxHighlightingDisabled`). In plain and [screen reader](#screen-reader-mode) mode it is a list to read.
 
+### Tips of your own
+
+```json
+{"spinnerTipsOverride": {
+  "label": "Acme tip",
+  "tips": [
+    "Run /review before you open a pull request",
+    {"id": "gateway", "text": "5xx errors? Look at the status page first", "cooldownSessions": 5, "priority": 2}
+  ],
+  "tipsFile": "~/acme/tips.json",
+  "excludeDefault": false
+}}
+```
+
+They take turns with the built-in tips, or stand alone with `excludeDefault: true`. The tip that was not shown for the
+longest time comes next, and of two alike the one with the higher `priority` (-10 to 10). A tip with an `id` stays away
+for `cooldownSessions` conversations after it was shown. `tipsFile` is an absolute path, or one from `~/`, of a JSON file
+of up to 256 KB with a list of such tips, or an object with a list `tips`. It is read at the start. A tip is one line of
+up to 500 characters; there are 200 at most, and an entry that is no tip is left out. When none can be used, the built-in
+ones stay.
+
+Tips of all settings files are shown. A project's file can only add plain texts, and they have the label `Tip`.
+
+### Links in the footer
+
+```json
+{"footerLinksRegexes": [
+  {"type": "regex", "pattern": "\\b(?<key>PROJ-\\d+)\\b", "url": "https://issues.example.com/browse/{key}", "label": "{key}"}
+]}
+```
+
+When `PROJ-12` appears in an answer or in the lines that the screen shows of a tool's result, a link `PROJ-12` stands under
+the footer: the five newest, as far as they fit. `{key}` stands for the group of that name; without a `label` the text that
+matched is shown. In tmux, and in a terminal that is not known to show links, the address is written behind the name
+(`FORCE_HYPERLINK=1` makes a link of it all the same).
+
+The patterns are [Go's](https://pkg.go.dev/regexp/syntax): no lookahead and no backreference, and none can make the screen
+hang. An entry that cannot be used is named at the start. The text can come from a file or a web page that others wrote, so
+it is escaped and only fills its place in the address: it cannot lead to another host or up with `..`. The address must
+begin with `https://` or `http://`.
+
+### Compaction while you are away
+
+With the one-hour prompt cache (`promptCacheTTL: "1h"`), a conversation of 200,000 tokens or more that you leave alone is
+compacted about 54 minutes after the last answer. The provider still has it in its cache then, so the summary costs little,
+and your next message sends the summary instead of the whole conversation. A line in the conversation says so. This needs
+automatic compaction, and OnlyBash open and the computer awake until then; a question, an open menu or a queued message puts it off.
+`idleCompaction: false` turns it off, and `ONLYBASH_IDLE_COMPACT_MIN_TOKENS` is another size, from 100000.
+
 ### Screen settings
 
 These have Claude Code's names and may stand in any settings file. They count from the next start.
@@ -733,6 +782,10 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | --- | --- |
 | `spinnerVerbs` | `{"mode": "append", "verbs": ["Pondering"]}`: words for the working line, beside the built-in ones or, with `replace`, instead of them |
 | `spinnerTipsEnabled` | `false`: no tips under the working line; notices such as a wait for a rate limit stay |
+| `spinnerTipsOverride` | [tips of your own](#tips-of-your-own) under the working line |
+| `footerLinksRegexes` | [links in the footer](#links-in-the-footer) for IDs such as `PROJ-12`; your own and the managed settings only |
+| `externalEditorContext` | `true`: `Ctrl+G` opens the editor with the agent's last answer above your prompt, as lines that begin with `#`, at most its last 50. Only what is below the marker line becomes your prompt. Your own and the managed settings only |
+| `idleCompaction` | `false`: a long conversation that you leave alone is not [compacted while idle](#compaction-while-you-are-away); a project's file can only turn it off |
 | `showTurnDuration` | `false`: no line with the time, tokens and cost after an answer |
 | `timeFormat` | times in the [transcript view](#transcript-view) and of the next [reminder](#repeating-a-prompt): `12-hour`, `24-hour`, `24-hour-utc` or a strftime pattern such as `%Y-%m-%d %H:%M`; without it, 24 hours |
 | `timeZone` | the zone of those times, such as `Europe/Dublin` |
