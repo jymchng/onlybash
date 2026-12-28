@@ -42,13 +42,22 @@ func TestTheJudgeIsToldOfNewFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	old, fresh := filepath.ToSlash(filepath.Join(dir, "old")), filepath.ToSlash(filepath.Join(dir, "fresh"))
-	if err := os.WriteFile(old, nil, 0o600); err != nil {
+	for _, p := range []string{old, filepath.Join(cfg.Workspace, "old.txt")} {
+		if err := os.WriteFile(p, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(cfg.Workspace, "sub"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for line, want := range map[string]bool{
 		"go run . > '" + fresh + "' && cat '" + fresh + "'": true,
 		"go run . > '" + old + "'":                          false,
-		"go run . > out.txt":                                false,
+		"go run . > out.txt":                                true,
+		"cat > out.txt <<'E'\nx\nE":                         true,
+		"go run . > old.txt":                                false,
+		"cd sub; go run . > old.txt":                        false, // when there is no sub, it is the other one
+		"cd \"$D\" && go run . > out.txt":                   false,
 		"cat '" + fresh + "'":                               false,
 	} {
 		if got := strings.Contains(judgeFacts(cfg, "bash", line, ""), `"files_that_do_not_exist_yet"`); got != want {
