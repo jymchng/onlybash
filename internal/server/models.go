@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/telemetry"
 )
 
 // modelCatalogTTL bounds how long a provider's live model list is reused.
@@ -489,6 +490,7 @@ func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, mod
 			c := model.UsageCost(resp.Usage, price.At(sentAt))
 			usd += c
 			spent(modelID, sentAt, resp.Usage, c, price.HasPrice())
+			s.telemetry.Run(telemetry.About{Session: sessionID}).Reply(telemetry.Reply{Model: modelID, Usage: resp.Usage, USD: c, Auxiliary: true})
 		}
 		return resp, err
 	}

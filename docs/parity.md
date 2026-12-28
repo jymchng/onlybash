@@ -337,7 +337,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |
 | `ultracode`, `workflowKeywordTriggerEnabled`, `workflowSizeGuideline` | same | a repository may only switch the first two off; [workflows.md](workflows.md#ultracode) |
 | `enableWorkflows`, `teammateMode` | missing | P22 |
-| account, claude.ai, desktop, Chrome, artifacts, AWS, Google and OpenTelemetry keys | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |
+| account, claude.ai, desktop, Chrome, artifacts, AWS and Google keys, `otelHeadersHelper` | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |
 
 ## Environment variables
 
@@ -353,7 +353,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `MAX_THINKING_TOKENS`, `MAX_STRUCTURED_OUTPUT_RETRIES` | missing | the effort level stands for the first |
 | `ENABLE_TOOL_SEARCH` | same | unset means `true`. With a real model 36 of 36 tasks were solved by name and 36 of 36 with the tools sent whole ([evidence](../evidence/card-p42-by-name/README.md), `internal/runtime/mcp_loading_test.go`) |
 | Bedrock, Vertex, Foundry | not for OnlyBash | a gateway is a provider in the settings |
-| OpenTelemetry | missing | no export; P24 |
+| OpenTelemetry | partly | metrics over OTLP/HTTP with the same names, turned on by `ONLYBASH_ENABLE_TELEMETRY`; no `code_edit_tool.decision` (there are no edit tools), events, traces, gRPC, Prometheus or console; `service.name` is `onlybash`; a project can set none of the variables. [monitoring.md](monitoring.md), `internal/telemetry/telemetry_test.go`, `internal/server/telemetry_test.go` |
 
 ## Permission modes and rules
 

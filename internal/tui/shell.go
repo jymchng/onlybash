@@ -25,6 +25,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/shell"
 )
 
@@ -84,8 +85,8 @@ func runShell(ctx context.Context, command, directory string) tea.Cmd {
 	return func() tea.Msg {
 		cmd := shell.Command(ctx, userShell(), command)
 		cmd.Dir = directory
+		cmd.Env = envvar.WithoutTelemetry(os.Environ())
 		if s := config.FlagSettings(); s != nil && len(s.Env) > 0 {
-			cmd.Env = os.Environ()
 			for name, value := range s.Env {
 				cmd.Env = append(cmd.Env, name+"="+value)
 			}

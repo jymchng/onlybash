@@ -14,6 +14,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon/last-ending.json` | When and how the last daemon ended unexpectedly; `onlybash doctor` shows it. |
 | `daemon/stderr` | What Go prints as a daemon dies. The next start moves the safe part into `crashes/` and empties it. |
 | `sessions/` | Session workspaces (the default `dataDir`). |
+| `telemetry-id` | A random id for [monitoring.md](monitoring.md), made only when you turn the export on. |
 | `snapshots/` | File snapshots, one private git repository per project (mode 0700); see [File snapshots](#file-snapshots). |
 
 The design follows Claude Code's `~/.claude` (settings hierarchy, `env`,
@@ -2437,7 +2438,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `$schema` | ignored, as in Claude Code |
 
 The rest belong to Claude Code features OnlyBash does not have
-(OpenTelemetry, cloud and claude.ai options…).
+(cloud and claude.ai options, `otelHeadersHelper`…).
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).
@@ -2888,7 +2889,7 @@ Claude Code takes out when `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is set:
   (`postgres://me:pw@db`, `sk-…`, a private key). `PIP_INDEX_URL` and
   `NPM_CONFIG_REGISTRY` lose only the password. **`GITHUB_TOKEN`, `GH_TOKEN` and
   the proxies' passwords stay**, as in Claude Code, unless `apiKeyEnv` names them;
-* `OTEL_*`; what changes how a shell reads a command (`CDPATH`, `BASH_ENV`,
+* `OTEL_*`, also for MCP servers, the status line and `!` commands ([monitoring.md](monitoring.md)); what changes how a shell reads a command (`CDPATH`, `BASH_ENV`,
   `SHELLOPTS`, exported functions); `GIT_DIR` and the like.
 
 A secret that looks like none stays. An agent's `allowed_env` (API) hands

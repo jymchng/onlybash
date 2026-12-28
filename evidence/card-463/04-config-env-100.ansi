@@ -1,0 +1,60 @@
+$ onlybash config env | grep -E 'OTEL|TELEMETRY' | sed -E 's, (same|CLAUDE_CODE[A-Z_]*) +, ,' | cut
+-c1-$((COLUMNS-1)); echo DONE
+DISABLE_TELEMETRY                                  -             accepted: OnlyBash sends its maker
+DO_NOT_TRACK                                       -             same as DISABLE_TELEMETRY
+ONLYBASH_ENABLE_TELEMETRY                          1             `1` turns on the [export of usage
+OTEL_METRICS_EXPORTER                              otlp          `otlp` sends metrics, `none` or un
+OTEL_EXPORTER_OTLP_ENDPOINT                        yes (hidden)  the collector's address for OTLP o
+OTEL_EXPORTER_OTLP_METRICS_ENDPOINT                -             the whole address for metrics; not
+OTEL_EXPORTER_OTLP_PROTOCOL                        http/json     `http/protobuf` (default) or `http
+OTEL_EXPORTER_OTLP_METRICS_PROTOCOL                -             the same for metrics only
+OTEL_EXPORTER_OTLP_HEADERS                         yes (hidden)  headers for the collector, `name=v
+OTEL_EXPORTER_OTLP_METRICS_HEADERS                 -             more headers, for metrics only
+OTEL_EXPORTER_OTLP_TIMEOUT                         -             how long one export may take, in m
+OTEL_EXPORTER_OTLP_COMPRESSION                     -             `gzip` compresses what is sent (de
+OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE  -             `delta` (default) sends what is ne
+OTEL_METRIC_EXPORT_INTERVAL                        -             ms between two exports of metrics
+ONLYBASH_OTEL_SHUTDOWN_TIMEOUT_MS                  -             how long the end of the daemon may
+OTEL_SERVICE_NAME                                  -             `service.name` of what is sent (de
+OTEL_RESOURCE_ATTRIBUTES                           -             attributes of your own, `team=core
+OTEL_LOG_TOOL_DETAILS                              -             `1` sends the names of your own su
+OTEL_METRICS_INCLUDE_SESSION_ID                    -             `false` leaves out `session.id`
+OTEL_METRICS_INCLUDE_VERSION                       -             `true` adds `app.version`
+OTEL_METRICS_INCLUDE_ENTRYPOINT                    -             `true` adds `app.entrypoint`: `cli
+OTEL_METRICS_INCLUDE_RESOURCE_ATTRIBUTES           -             `false` keeps `OTEL_RESOURCE_ATTRI
+DONE
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -287,6 +287,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
 	cfg.meter = st.meter
+	cfg.Ask, cfg.PermissionAsk = timed(cfg.Telemetry, cfg.Ask), timed(cfg.Telemetry, cfg.PermissionAsk)
+	cfg.Telemetry.Working()
+	defer cfg.Telemetry.Waiting()
 	styleNotice := st.openStyle()
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
@@ -641,7 +644,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		}
 
-		if err := e.charge(&cfg, st, req.Model, sentAt, resp.Usage); err != nil {
+		if err := e.charge(&cfg, st, req.Model, sentAt, resp, false); err != nil {
 			e.failRun(st, err, "budget_exceeded")
 			return finalize(err)
 		}
@@ -1899,6 +1902,8 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		out = safeDispatch(ctx, cfg, st, call)
 	}
 	took := watch().Milliseconds()
+	cfg.Telemetry.Working()
+	countCall(cfg, call, out)
 	most := e.toolOutputBudget(cfg)
 	if call.Name == "bash" && cfg.BashOutput > 0 {
 		most = 2*cfg.BashOutput + 4096 // its output is cut already; here it is JSON

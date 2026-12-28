@@ -168,6 +168,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 
 	cfg, err := config.Load() // sets the variables of the settings' "env" too
 	issues = append(issues, printNetwork(stdout, ds.Lock)...)
+	issues = append(issues, printTelemetry(stdout, ds.Lock)...)
 	printUnsetMCP(stdout, wd)
 
 	fmt.Fprintln(stdout, "\nProvider")
