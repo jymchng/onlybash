@@ -1,0 +1,30 @@
+ok     the address from the terminal signs in, and leaves the address bar 6396 ms
+ok     a used address 4218 ms
+ok     open the conversation 1274 ms
+        gaps between words, ms: 0 400 392 206 202 392 296 328 288 397 211 285 391 125
+ok     a live turn, word by word 8620 ms
+ok     a permission request, tapped twice 5680 ms
+ok     a question 3908 ms
+ok     an MCP server asks 8204 ms
+ok     a message from the page is a turn in the terminal 2009 ms
+ok     a message to a turn that runs 6098 ms
+ok     stop 4300 ms
+ok     two pages and a terminal: one answer 12296 ms
+ok     hostile text is text 11306 ms
+        opened in 388 ms
+ok     a line of one megabyte 2886 ms
+ok     a phone that sleeps and wakes 7604 ms
+ok     the daemon restarts while the page is open 5308 ms
+ok     the daemon is killed 3992 ms
+        version: v9.9.9
+ok     OnlyBash is updated while the page is open 6196 ms
+        Browser UI
+        - running: http://127.0.0.1:32600, reached from this computer only
+        - Browsers signed in: 2 (onlybash web devices)
+ok     onlybash web is killed and started again 10397 ms
+        a frame with 1 MB in one answer: 88 ms
+        the terminal shows it 13220 ms after the page
+ok     an answer that is one line of a megabyte 23611 ms
+ok     a revoked device 3604 ms
+ok     signing out 3492 ms
+all ok | other addresses: 0 | policy, errors, dialogs: 0
