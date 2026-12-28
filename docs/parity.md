@@ -359,7 +359,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
-| `default` (`manual`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` | same | `internal/runtime/permissions.go`; edits are recognised in the command (**P58**) |
+| `default` (`manual`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` | same | `internal/runtime/permissions.go`; edits are recognised in the command (**P58**), not in a script ([why](../research/claude-code-gaps/scripts-that-edit.md)); a command's question offers `Yes, and switch to auto mode` (`internal/runtime/auto_switch_test.go`) |
 | `auto` | on purpose | fixed rules and then a model that judges, and it is the default; "go ahead" in words reaches the judge, and after a fixed rule it brings a question (`internal/runtime/auto_go_ahead_test.go`, [What auto mode blocks](configuration.md#what-auto-mode-blocks)) |
 | deny over ask over allow | same | an ask rule asks in every mode, bypass mode included, also for commands that only read; where nobody can answer the call is refused |
 | `Bash(…)` with `*`, compound commands, wrappers, redirections | same, with one difference on purpose: `deny` and `ask` also read the script of `sh -c '…'` and `eval`, which Claude Code leaves out. A model reaches for them after a refusal, and it only refuses or asks more | `internal/runtime/rules_table_internal_test.go` |
