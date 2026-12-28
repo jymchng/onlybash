@@ -449,11 +449,14 @@ func (m *model) handleMouse(msg tea.MouseMsg) (*model, tea.Cmd) {
 	// The TUI owns the screen (alternate screen, mouse reporting), so the
 	// terminal's own scrollback cannot move the conversation: the wheel
 	// scrolls it here.
-	if msg.Action == tea.MouseActionPress && m.overlay == nil {
+	if msg.Action == tea.MouseActionPress {
 		if msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown {
 			if cmd, ok := m.wheelList(msg); ok {
 				return m, cmd
 			}
+		}
+		if m.overlay != nil && msg.Button != tea.MouseButtonLeft {
+			return m, nil
 		}
 		switch msg.Button {
 		case tea.MouseButtonWheelUp:
