@@ -3,9 +3,11 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
@@ -17,9 +19,27 @@ import (
 
 const structuredToolName = "structured_output"
 
-// structuredNudges is how often a text-only answer is sent back with a
-// reminder to call structured_output before the run fails.
-const structuredNudges = 2
+// structuredAttempts is after how many answers without the form a run fails,
+// as calls or as text: Claude Code's variable and number.
+func structuredAttempts() int {
+	if n, ok := envvar.Digits(envvar.StructuredRetries); ok && n > 0 {
+		return n
+	}
+	return 5
+}
+
+// errNoStructured ends a run whose answers never had the form.
+var errNoStructured = errors.New("no result in the form of the JSON schema")
+
+// wrongForm counts an answer without the form. After the last one it returns
+// why the run fails.
+func (st *runState) wrongForm(why string) error {
+	st.misses++
+	if most := structuredAttempts(); st.misses >= most {
+		return errs.Errorf("%w after %d answers (%s): %s", errNoStructured, st.misses, envvar.StructuredRetries, why)
+	}
+	return nil
+}
 
 // taskSchema is the task's output schema, or nil.
 func taskSchema(cfg *Config) map[string]any {
