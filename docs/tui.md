@@ -341,7 +341,7 @@ answer of `/goal-max`:
 | `> quote`, `---` | a dim bar at the side; a line |
 | `[text](address)` | the text, then the address in brackets, so you see where it leads |
 | a code block | its lines indented by two, every character as written; a tab is drawn as spaces to the next fourth column; a line that is too long goes on in the next row |
-| a table | with a frame and aligned columns. Long cells wrap; where a column would be too narrow for its words, each row is a list of `Header: value` lines |
+| a table | with a frame and aligned columns. Long cells wrap; where a column would be too narrow for its words, each row is a list of `Header: value` lines. With the mouse, [wide tables](#wide-tables) go sideways instead |
 
 A half-written table shows its finished rows, and its columns only get wider.
 A mark that opens `**bold**` or `` `code` `` is hidden before its end arrives.
@@ -700,6 +700,22 @@ the agent list. It stays as it is and says `A question is waiting · close this
 to answer`. The question comes when it is closed, and then not even Esc counts
 for the first 0.7 seconds. The keys that scroll the conversation work while a
 question is open.
+
+### Wide tables
+
+A table of three columns or more keeps its width when the window would leave a cell fewer than 12
+columns. Its first column stays, and `Shift` and the wheel, or the wheel sideways, moves the others;
+a `‹` or a `›` at the edge says that there is more on that side:
+
+```
+  │ City   │‹to none │ third in line │ fourth estate │ fift›
+```
+
+Each table moves on its own. A column is then at most 40 columns wide and wraps longer text; the first
+one takes at most a third of the window. Marking and copying take whole cells, also what is not on
+the screen. Everything else wraps as before: code, `Ctrl+O`, `/export`, `-p`, a
+[screen reader](#screen-reader-mode), a window under 38 columns, `ONLYBASH_DISABLE_MOUSE=1`, and all
+tables with `ONLYBASH_HORIZONTAL_SCROLL=0`. Some terminals keep `Shift` and the wheel for themselves.
 
 ## Colour
 
