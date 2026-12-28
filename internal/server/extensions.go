@@ -220,7 +220,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		}
 		desc += " (MCP server " + b.Server + ")"
 		tools = append(tools, runtime.ExternalTool{
-			Schema: model.ToolSchema{Name: b.Name, Description: desc, Parameters: params, Strict: strictTool(&b.Tool, desc)},
+			Schema: model.ToolSchema{Name: b.Name, Description: desc, Parameters: params, Strict: strictTool(b.Tool.StrictSchema, desc), OpenAI: strictTool(b.Tool.OpenAISchema, desc)},
 			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous, MaxResult: b.Tool.MaxResultSize(), NeedsPerson: b.Tool.NeedsPerson(),
 			Call: func(ctx context.Context, args json.RawMessage) (string, bool, error) {
 				res, err := b.Call(ctx, args)
@@ -242,9 +242,10 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 	return found, tools, statuses
 }
 
-// strictTool is an MCP tool for the Anthropic API, nil if it goes there as it is.
-func strictTool(t *mcp.Tool, desc string) *model.StrictTool {
-	schema, note, err := t.StrictSchema()
+// strictTool is an MCP tool for an API that checks the schemas, nil if it goes
+// there as it is.
+func strictTool(of func() (map[string]any, string, error), desc string) *model.StrictTool {
+	schema, note, err := of()
 	if err != nil {
 		return &model.StrictTool{Refused: true}
 	}
