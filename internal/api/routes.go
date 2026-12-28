@@ -112,7 +112,7 @@ func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if d := s.daemon; d != nil {
-		info["build_id"] = d.BuildID
+		info["build_id"] = d.BuildID()
 		if d.Activity != nil {
 			info["running_tasks"], info["background_shells"] = d.Activity()
 		}

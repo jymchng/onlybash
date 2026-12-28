@@ -17,7 +17,7 @@ func TestRuntimeInfoAndHandover(t *testing.T) {
 	}
 	asked := 0
 	srv.SetDaemonControl(&DaemonControl{
-		BuildID:  "abc123",
+		BuildID:  func() string { return "abc123" },
 		Activity: func() (int, int) { return 2, 1 },
 		Handover: func() bool { asked++; return asked > 1 },
 	})

@@ -42,6 +42,45 @@ func TestStartupCeiling(t *testing.T) {
 	}
 }
 
+// TestTerminalStartCeiling is the same for the terminal, from the call to the
+// first key that it takes, with a daemon to start and with one that runs.
+func TestTerminalStartCeiling(t *testing.T) {
+	w := newWalk(t)
+	const ceiling = 6 * time.Second
+	for _, running := range []bool{false, true} {
+		best := time.Hour
+		for range 5 {
+			if !running {
+				w.command("stop")
+			}
+			start := time.Now()
+			p := w.open(100)
+			p.wait(ready)
+			p.keys("Z")
+			p.wait("❯ Z")
+			best = min(best, time.Since(start))
+			p.keys("C-c")
+			p.waitGone("❯ Z")
+			p.say("/exit ")
+			p.wait("[exit 0]")
+		}
+		t.Logf("daemon running %v: %v", running, best.Round(time.Millisecond))
+		if best > ceiling {
+			t.Errorf("daemon running %v: %v at best, ceiling %v: what does it wait for?", running, best, ceiling)
+		}
+	}
+}
+
+// command runs the program without a terminal.
+func (w *walk) command(args ...string) {
+	w.t.Helper()
+	cmd := exec.Command(w.exe, args...)
+	cmd.Env, cmd.Dir = w.env, w.project
+	if out, err := cmd.CombinedOutput(); err != nil {
+		w.t.Fatalf("onlybash %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+}
+
 // Screen reader mode in the real program: lines with labels, no full-screen
 // view, no boxes.
 func TestTerminalScreenReader(t *testing.T) {
