@@ -230,7 +230,7 @@ func TestImportsDialog(t *testing.T) {
 // The dialog names a rule of a folder above, which no file imports.
 func TestImportsDialogNamesRulesAbove(t *testing.T) {
 	d := importsDialog("/w/p", []memory.Loaded{{File: memory.File{Root: "/w", Name: ".claude/rules/a.md", Above: true}, From: "/w", Named: ".claude/rules/a.md"}}, lipgloss.NewRenderer(io.Discard))
-	got := strings.Join(append(d.question(100), d.details(100)...), "\n")
+	got := strings.Join(strings.Fields(strings.Join(append(d.question(100), d.details(100)...), " ")), " ")
 	if !strings.Contains(got, "a rule of /w") || strings.Contains(got, "from @") || !strings.Contains(got, "rules of a folder above it") {
 		t.Fatal(got)
 	}

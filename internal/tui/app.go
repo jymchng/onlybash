@@ -2169,7 +2169,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		return m, m.subtaskStarted(&msg)
 	case clearedMsg:
 		if msg.conv == m.conv {
-			m.history = append(m.history, m.styles.dim.Render(wrapPrompt("     "+msg.text, flowWidth))+"\n\n")
+			m.history = append(m.history, m.styles.dim.Render(wrapPrompt(msg.text, flowWidth))+"\n\n")
 		}
 		return m, nil
 	case exportDoneMsg:
