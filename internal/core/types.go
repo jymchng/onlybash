@@ -392,10 +392,10 @@ type Session struct {
 	// CopyOf is the session this one was copied from, by /fork, /branch or
 	// --fork-session.
 	CopyOf string `json:"copy_of,omitempty"`
-	// Branch is set when the person went on in the copy (/branch,
+	// Branched is set when the person went on in the copy (/branch,
 	// --fork-session). Without it the copy is /fork's: it works beside the
 	// original, whose /tasks lists it.
-	Branch bool `json:"branch,omitempty"`
+	Branched bool `json:"branched,omitempty"`
 	// Archived hides the session in the list of --resume and from --continue,
 	// until a message is sent to it. It is deleted for its age like any other.
 	Archived bool `json:"archived,omitempty"`

@@ -102,12 +102,12 @@ func TestSubtaskInANewBranch(t *testing.T) {
 // What is meant for a copy in the background is not for a branch.
 func TestABranchIsNoBackgroundCopy(t *testing.T) {
 	h := treeHarness(t, toolCalls("bash echo x > b.txt"))
-	from := &core.Session{ID: "ses_branch", CopyOf: "ses_x", Branch: true}
+	from := &core.Session{ID: "ses_branch", CopyOf: "ses_x", Branched: true}
 	task := &core.Task{Metadata: map[string]string{ProjectDirKey: h.project}}
 	if text := h.srv.executor.ownTree(context.Background(), task, from); text != "" {
 		t.Errorf("it is told: %s", text)
 	}
-	from.Branch = false
+	from.Branched = false
 	if text := h.srv.executor.ownTree(context.Background(), task, from); text == "" {
 		t.Error("a copy made with /fork is told nothing")
 	}

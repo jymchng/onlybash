@@ -422,7 +422,7 @@ have.
 
 ## Session titles
 
-`PATCH /v1/sessions/{session_id}` accepts an optional boolean `background`. A true value keeps the session visible in the agents hub between tasks. Clients can set its title in the same request, and `copy_of`, the session that this one is a copy of: `/tasks` there lists it. `copy_of` without `background` is for a copy that the person goes on in (`/branch`, `--fork-session`): the session then also has `"branch": true`, and `/tasks` does not list it.
+`PATCH /v1/sessions/{session_id}` accepts an optional boolean `background`. A true value keeps the session visible in the agents hub between tasks. Clients can set its title in the same request, and `copy_of`, the session that this one is a copy of: `/tasks` there lists it. `copy_of` without `background` is for a copy that the person goes on in (`/branch`, `--fork-session`): the session then also has `"branched": true`, and `/tasks` does not list it.
 
 `{"pinned": true}` keeps a session on top of the agents hub and from being
 deleted for its age.

@@ -40,7 +40,7 @@ func TestSubtaskWithoutAConversation(t *testing.T) {
 
 func TestABranchIsNotInTasks(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"sessions":[{"id":"ses_b","copy_of":"ses_1","branch":true}]}`))
+		_, _ = w.Write([]byte(`{"sessions":[{"id":"ses_b","copy_of":"ses_1","branched":true}]}`))
 	}))
 	t.Cleanup(srv.Close)
 	if list, err := fetchCopies(context.Background(), client.New(srv.URL), "ses_1"); err != nil || len(list) != 0 {

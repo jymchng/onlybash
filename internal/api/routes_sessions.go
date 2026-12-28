@@ -915,7 +915,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			sess.Background = *in.Background
 		}
 		if in.CopyOf != "" {
-			sess.CopyOf, sess.Branch = in.CopyOf, in.Background == nil
+			sess.CopyOf, sess.Branched = in.CopyOf, in.Background == nil
 		}
 		if in.Pinned != nil {
 			sess.Pinned = *in.Pinned
