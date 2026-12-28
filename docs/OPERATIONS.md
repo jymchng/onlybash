@@ -44,14 +44,19 @@ The lease ends with the run, and with a clean stop. Only a crash leaves it: then
 the answer is `409` for up to `ONLYBASH_LEASE_TTL` (30s); try again after that. The
 transcript and workspace are under `$ONLYBASH_DATA_DIR/sessions/<session_id>/`.
 
-**The daemon was killed while a tool ran** (`kill -9`, the OOM killer, a panic).
-The transcript is written after each batch of tool calls, so the calls of the
-last batch are missing from it, and a command may have outlived the daemon. The
-next turn of that conversation starts with a `<task-notification>` that lists
-them from the session's `events.jsonl`: each either finished (with its one-line
-summary) or of unknown outcome. Nothing is run again. At most 10 calls are
-listed per run, unknown outcomes first. A graceful stop needs no notice: it
-records the calls itself. Limits:
+**The daemon was killed during a turn** (`kill -9`, the OOM killer, a panic).
+Nothing is run again. The per-user daemon that starts next puts what was on the
+screen into the conversation, from the session's `events.jsonl`: the prompt, the
+unfinished answer whole (a long one is kept in `answer-<task>.part` in the
+session's folder while it is written) and a `<task-notification>` that lists the
+tool calls whose results are gone. Whoever opens the conversation again sees them,
+with `■ Interrupted`, and the model knows them. Each call either finished (with its
+one-line summary) or is of unknown outcome: a command may have outlived the daemon.
+At most 10 calls are listed per run, unknown outcomes first. A turn that had ended
+just before the daemon died counts as completed. `onlybash -p` prints the part of
+the answer that came and ends with 1. After a panic, and on Postgres, only the calls
+are told, at the start of the next turn. A graceful stop needs no notice: it records
+the calls itself. Limits:
 
 - The log is not fsynced. It survives a killed process; a power loss can drop
   its last lines, and with them a call.

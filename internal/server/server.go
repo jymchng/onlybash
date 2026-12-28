@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -148,6 +149,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	})
 
 	st, autosaved := opts.Store, false
+	var cut []*core.Task // the turns the last daemon did not live to end
 	if st == nil {
 		var err error
 		if cfg.DBURL != "" {
@@ -168,7 +170,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			if err != nil {
 				s.Logger.Warn("session state", "err", err)
 			}
-			mem.FinishInterrupted(opts.Interrupted, opts.InterruptedLog)
+			cut = mem.FinishInterrupted(opts.Interrupted, opts.InterruptedLog, func(t *core.Task, events []*core.Event) string {
+				return cutPart(filepath.Join(cfg.DataDir, "sessions", t.SessionID), t.ID, events)
+			})
 			mem.StartAutosave(ctx, saveEvery, s.saveRound)
 			autosaved = true
 			st = mem
@@ -258,6 +262,10 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.closers = append(s.closers, func() error { snaps.Close(); return nil })
 	exec := s.NewExecutor()
 	s.executor, s.ext.exec = exec, exec
+	if autosaved {
+		exec.keepCut(ctx, cut)
+		exec.parts = &answerParts{}
+	}
 	// Wire the executor's change notifications into the API hub so
 	// /v1/events/stream subscribers see task/session changes.
 	exec.onChange = func(n api.Notification) { apiSrv.PublishNotification(n) }

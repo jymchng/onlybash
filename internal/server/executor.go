@@ -44,6 +44,7 @@ type Executor struct {
 	srv      *Server
 	// events batches event persistence (PRD-030); one writer per server.
 	events *eventWriter
+	parts  *answerParts // nil but in a daemon
 
 	// stateMu guards the State of the tasks that run: only the run changes
 	// it, but what works beside it reports events with it.
@@ -1072,6 +1073,9 @@ func (e *Executor) recordEvent(ctx context.Context, task *core.Task, session *co
 	}
 	if ev.At.IsZero() {
 		ev.At = core.Now()
+	}
+	if e.parts != nil && session != nil {
+		e.parts.see(&ev, func() (string, error) { return e.workspace(session) })
 	}
 	// The notification is published after the write, from the writer's
 	// goroutine, with the sequence the store assigned (PRD-030). Capture what

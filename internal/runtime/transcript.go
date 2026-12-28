@@ -246,9 +246,20 @@ func (t *Transcript) Append(e TranscriptEntry) {
 // turn stopped before its prompt was recorded leaves nothing.
 func (t *Transcript) markStopped() {
 	t.mu.Lock()
+	began := len(t.own) > 0
+	t.mu.Unlock()
+	if began {
+		t.StopLast()
+	}
+}
+
+// StopLast notes on the newest entry, whoever wrote it, that its turn was
+// stopped there.
+func (t *Transcript) StopLast() {
+	t.mu.Lock()
 	defer t.mu.Unlock()
 	i := len(t.entries) - 1
-	if i < 0 || len(t.own) == 0 || t.entries[i].Stopped {
+	if i < 0 || t.entries[i].Stopped {
 		return
 	}
 	t.entries[i].Stopped = true
