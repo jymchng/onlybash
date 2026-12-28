@@ -2,8 +2,10 @@
 
 All 127 rows of the document as #751 leaves it, on 28 December 2026, in the order in which a person meets the difference. The
 order is a judgement, not a measurement: what is seen at every prompt first, then what is used often, then what a script, a hook
-or an administrator meets. The first 48 were compared with Claude Code's public documentation of that day (commands, cli, headless,
-terminal-config, statusline, plugins, hooks, sub-agents, memory, permissions). For the rows after them only the row itself was read.
+or an administrator meets. For the first 48 the pages of Claude Code's public
+documentation of that day were searched for what the row says (commands, cli, headless, terminal-config, statusline, plugins, hooks,
+sub-agents, memory, permissions, agent-view); the passages were read in full only for the rows built here. For the rows after them only
+the row itself was read, not the documentation.
 
 "left" is a difference that stays; "on purpose" is one that OnlyBash wants; "needs a service of Claude" cannot be closed here.
 
@@ -12,7 +14,7 @@ terminal-config, statusline, plugins, hooks, sub-agents, memory, permissions). F
 | 1 | `Enter` with the command menu open | Keys and screen | every command | built here: the marked command runs |
 | 2 | `default` (`manual`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` | Permission modes and rules | each time in plan mode | repaired in #755: the judge looks at such commands |
 | 3 | `Agent` | Tools | every subagent | on purpose: the answer comes as a notification |
-| 4 | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | Tools | every longer task | left: one list tool without teams; what is seen on the screen is the same |
+| 4 | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | Tools | every longer task | left: one list tool without teams |
 | 5 | Markdown in answers | Settings | every answer | left: languages that are seldom met |
 | 6 | the mouse | Keys and screen | every conversation | left: see the row for the few places |
 | 7 | `WebSearch` | Tools | every search | needs a service of Claude (its own search is used with the setting) |
@@ -24,9 +26,9 @@ terminal-config, statusline, plugins, hooks, sub-agents, memory, permissions). F
 | 13 | `/plan` | Slash commands | often | left: the sidebar is the large part, a card of its own |
 | 14 | `/resume`, `/continue` | Slash commands | often | left: see the row |
 | 15 | `/config`, `/settings` | Slash commands | often | corrected in the row where out of date; else left |
-| 16 | `/skills` | Slash commands | now and then | in work with P137 (#751) |
-| 17 | `/stats` | Slash commands | now and then | in work with P138 to P140, another agent |
-| 18 | `/loop` | Slash commands | now and then | built here: /proactive |
+| 16 | `/skills` | Slash commands | now and then | out of date: the bundled skills are listed since #487 |
+| 17 | `/stats` | Slash commands | now and then | #774, another agent |
+| 18 | `/loop` | Slash commands | now and then | out of date: /proactive is there since #487 |
 | 19 | `/branch` | Slash commands | now and then | P134, repaired with /subtask in #754 |
 | 20 | `/fork` | Slash commands | now and then | on purpose: works in a worktree before it changes files |
 | 21 | with the conversation (`/subtask`) | Subagents | now and then | left: only a person starts one |
@@ -40,7 +42,7 @@ terminal-config, statusline, plugins, hooks, sub-agents, memory, permissions). F
 | 29 | `assistant` and `user` lines | Input and output of -p | scripts | built here: tool calls without the flag |
 | 30 | `verbose`, `--verbose` without `-p` | Settings | now and then | left |
 | 31 | title of the terminal | Keys and screen | always | needs a service of Claude for the small model; else the same |
-| 32 | `keybindings.json` | Keys and screen | once | left |
+| 32 | `keybindings.json` | Keys and screen | once | left: a changed file is noticed at once there, here after /keybindings; a small card |
 | 33 | auto memory | Memory | every conversation | left: a tool in place of file tools |
 | 34 | pull request in the footer | Keys and screen | always, with one | left: GitLab |
 | 35 | files in `.claude/agents`, `~/.claude/agents`, plugins | Subagents | now and then | left |
@@ -53,8 +55,8 @@ terminal-config, statusline, plugins, hooks, sub-agents, memory, permissions). F
 | 42 | `/plugin` | Slash commands | now and then | left |
 | 43 | `/sandbox` | Slash commands | now and then | left |
 | 44 | `--model` | Flags | now and then | left |
-| 45 | `/stop` | Slash commands | now and then | left: next in line |
-| 46 | `purge` | Subcommands | seldom | left: next in line, --all and the list |
+| 45 | `/stop` | Slash commands | now and then | built here: /stop as a reply in the hub |
+| 46 | `purge` | Subcommands | seldom | left: --all and the list are a small card |
 | 47 | `stop` | Subcommands | seldom | on purpose |
 | 48 | `daemon` | Subcommands | seldom | left: corrected in #751 |
 | 49 | `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | Tools | the model, not seen | left |
