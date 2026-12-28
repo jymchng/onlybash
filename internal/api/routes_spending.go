@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -43,7 +44,11 @@ func (s *Server) mountSpendingRoutes(r chi.Router) {
 		if project != "" && s.ProjectKey != nil {
 			project = s.ProjectKey(project)
 		}
-		rows, err := s.deps.Store.ListSpending(r.Context(), from)
+		activity, since := r.URL.Query().Get("activity") == "1", from
+		if activity {
+			since = ""
+		}
+		rows, err := s.deps.Store.ListSpending(r.Context(), since)
 		if err != nil {
 			respondError(w, r, err)
 			return
@@ -51,7 +56,13 @@ func (s *Server) mountSpendingRoutes(r chi.Router) {
 		if project != "" {
 			rows = slices.DeleteFunc(rows, func(row core.Spending) bool { return row.Project != project })
 		}
+		var active []core.DayTokens
+		if activity {
+			active = activeDays(rows)
+			rows = slices.DeleteFunc(rows, func(row core.Spending) bool { return row.Day < from })
+		}
 		out := reportSpending(rows, all)
+		out.Activity = active
 		if out.ByConversation, err = s.dearConversations(r.Context(), from, project); err != nil {
 			respondError(w, r, err)
 			return
@@ -60,6 +71,21 @@ func (s *Server) mountSpendingRoutes(r chi.Router) {
 		out.Days, out.From, out.To = days, from, now.Format(time.DateOnly)
 		writeJSON(w, http.StatusOK, out)
 	})
+}
+
+// activeDays adds rows, which are in order, up by their day.
+func activeDays(rows []core.Spending) []core.DayTokens {
+	out := []core.DayTokens{}
+	for _, row := range rows {
+		switch n := len(out); {
+		case row.Tokens() == 0:
+		case n > 0 && out[n-1].Day == row.Day:
+			out[n-1].Tokens += row.Tokens()
+		default:
+			out = append(out, core.DayTokens{Day: row.Day, Tokens: row.Tokens()})
+		}
+	}
+	return out
 }
 
 // dearConversations are the most expensive conversations, with their titles, or
@@ -95,7 +121,8 @@ func (s *Server) dearConversations(ctx context.Context, from, project string) ([
 	return out, nil
 }
 
-// reportSpending adds rows up per day (or month), project and model.
+// reportSpending adds rows up per day (or month), project, and model of a
+// provider.
 func reportSpending(rows []core.Spending, months bool) *core.SpendingReport {
 	var total core.Spending
 	days, projects, models := map[string]*core.Spending{}, map[string]*core.Spending{}, map[string]*core.Spending{}
@@ -107,9 +134,13 @@ func reportSpending(rows []core.Spending, months bool) *core.SpendingReport {
 		}
 		add(days, day, row)
 		add(projects, row.Project, row)
-		add(models, row.Model, row)
+		add(models, row.Model+"\x00"+row.Provider, row)
 	}
 	out := &core.SpendingReport{Total: total.Group(""), ByDay: spendingGroups(days), ByProject: spendingGroups(projects), ByModel: spendingGroups(models)}
+	for i := range out.ByModel {
+		g := &out.ByModel[i]
+		g.Name, g.Provider, _ = strings.Cut(g.Name, "\x00")
+	}
 	sort.Slice(out.ByDay, func(i, j int) bool { return out.ByDay[i].Name > out.ByDay[j].Name })
 	return out
 }

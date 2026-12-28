@@ -1,0 +1,37 @@
+version: 0 onlybash 0.8.201 (commit 16900
+config check: 0 ✓ /home/.onlybash/settings.json | ✓ /home/app/.onlybash/settings.local.json | ✓ provider g (api openai, http://127.0.0.1:18489/v1) ready | To test the provider itself: onlybash doctor
+hooks list: 0 /home/.onlybash/settings.json | Status: needs approval |  | 1. PostToolUse on Bash |    runs: sh $HOME/h.sh hook |  | Scripts this approval pins: |    $HOME/h.sh  sha256:3f7353b73b6475b62abcc3a0bc0e5efdf419b262fc4527c30a48a00b87f51811 |  | Hooks run outside the sandbox with your rights. Files these scripts load | in turn are not checked. | Hash: sha256:30c9267b2a65389b5263a53c04bd4f658bc1841039c327b850285111e39145ab | Decide: onlybash hooks approve --user
+plugin list: 0 No plugins installed. See: onlybash plugin help
+mcp list: 0 oa    user     http://127.0.0.1:18489/mcp  ✔ connected · 1 tool · oauth | proj  project  http://127.0.0.1:18489/mcp  ✔ connected · 1 tool · oauth
+skills: 0 /mine  user  mine
+trust: 1 "/home/app" is a git repository you have not trusted yet. | OnlyBash works with its files and runs git there. A repository's own git configuration can start programs. | Its local settings turn on, unless 
+tasks: 18 subagents 2 states ['COMPLETED']
+conversation: ses_ title=None state None tasks 1 events [6] messages 200 2 rewind 200 1
+conversation: mention title=None state None tasks 1 events [6] messages 200 2 rewind 200 1
+conversation: ses_ title=None state None tasks 1 events [6] messages 200 2 rewind 200 1
+conversation: files title=None state None tasks 2 events [14, 10] messages 200 10 rewind 200 2
+conversation: image title=None state None tasks 1 events [11] messages 200 4 rewind 200 1
+conversation: subagent title=None state None tasks 1 events [15] messages 200 6 rewind 200 2
+conversation: ses_ title=None state None tasks 1 events [7] messages 200 2 rewind 200 1
+conversation: defined title=None state None tasks 1 events [15] messages 200 6 rewind 200 2
+conversation: ses_ title=None state None tasks 1 events [7] messages 200 2 rewind 200 1
+conversation: compact title=None state None tasks 5 events [6, 6, 6, 6, 6] messages 200 3 rewind 200 2
+conversation: todo title=None state None tasks 1 events [11] messages 200 4 rewind 200 1
+conversation: bgjob title='bgjob' state None tasks 1 events [6] messages 200 2 rewind 200 1
+conversation: ses_ title=None state None tasks 1 events [6] messages 200 2 rewind 200 1
+schedules: 200 []
+resume: mention 0  same id sent [('u', 278), ('a', 164), ('u', 254)] image
+resume: files 0  same id sent [('u', 350), ('a', 0), ('t', 108), ('a', 0), ('t', 108), ('a', 112), ('u', 47), ('a', 0), ('t', 108), ('a', 112), ('u', 254)] image
+resume: image 0  same id sent [('u', 295), ('a', 0), ('t', 222), ('a', 164), ('u', 254)] image
+resume: subagent 0  same id sent [('u', 320), ('a', 0), ('t', 66), ('a', 70), ('u', 258), ('a', 164), ('u', 254)] image
+resume: defined 0  same id sent [('u', 356), ('a', 0), ('t', 66), ('a', 70), ('u', 258), ('a', 164), ('u', 254)] image
+resume: compact 0  same id sent [('u', 184), ('u', 257), ('a', 164), ('u', 10)] image
+resume: todo 0  same id sent [('u', 340), ('a', 0), ('t', 393), ('a', 164), ('u', 10)] image
+permission: allowed by you printf hi → ok: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hi","timed_out":false}
+permission: allowed locally touch t1 → ok: {"duration_ms":88,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+permission: denied rm -f a.txt → ok: :*)\" in /home/.onlybash/settings.json. Do not try to get the same effect another way; tell the user what you needed.","ok":false}
+permission: not allowed mkdir made → ok: {"error":"This action needs the user's permission (manual mode), and nobody can be asked here. Report what you need to do instead of doing it.","ok":false}
+permission: not allowed cp a.txt c.txt → ok: {"error":"This action needs the user's permission (manual mode), and nobody can be asked here. Report what you need to do instead of doing it.","ok":false}
+hooks that ran: []
+mcp tool: 0 ok: {"content":"hello from mcp","ok":true,"server":"oa"} | onlybash: 1 hook was not run (~/.onlybash/settings.json): see `onlybash hooks list`, then `onlybash hooks approve`
+files: ['.claude', '.git', '.mcp.json', '.onlybash', 'CLAUDE.md', 'README.md', 'a.txt', 'b.txt', 'red.png', 'secret.txt', 't1']

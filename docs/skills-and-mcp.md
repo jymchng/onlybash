@@ -265,7 +265,10 @@ directory.
 user-invocable skill and command is in the `/` menu. The runtime replaces the line with the
 skill's instructions (tagged `<command-name>/<name></command-name>`) before the
 model sees it. `/skills` opens a panel to search, sort and switch them, and
-shows the file each comes from; `onlybash skills` lists them, and `onlybash
+shows the file each comes from. The skills that come with OnlyBash are a group at the end,
+`16 bundled skills · → to open`, and `←` closes it; `Space` switches one of them as any other, and
+the search finds them. The count at the top is of your own. With `disableBundledSkills` there is no
+such group. `onlybash skills` lists them, and `onlybash
 skills path` the folders searched.
 
 #### Several skills in one message
@@ -326,7 +329,7 @@ the `bash` tool's:
 | Anything else in auto mode | The model is told to run it itself first; that call goes through the usual checks. |
 | Anything else in another mode | The skill stops and says which rule would allow it. |
 
-In plan mode only commands that read run. Removing the home folder or the disk,
+In plan mode only commands that read run here. Removing the home folder or the disk,
 and `onlybash trust` and the like, never run by `allowed-tools`. A run without the
 `bash` tool runs none.
 
@@ -467,7 +470,7 @@ for `/code-review`.
   A skill of your own named `code-review` or `security-review` replaces the
   bundled one (`/review` still runs the bundled one, unless you have a `review`
   too). `"skillOverrides": { "code-review": "off" }` switches it off with
-  `/review`. `/skills` shows only your own.
+  `/review`. `/skills` lists them in a group of its own at the end, closed until you press `→`.
 
 #### REVIEW.md
 
@@ -647,6 +650,16 @@ Servers are configured in Claude Code's format:
 * `"timeout"` is the longest a call to this server may take, in milliseconds
   (see [How long a server may take](#how-long-a-server-may-take)).
 
+<a id="a-server-that-starts-slowly"></a>
+**A server that starts slowly** does not hold up the conversation. A prompt in the terminal
+waits until the servers have had 5 seconds (`MCP_CONNECT_TIMEOUT_MS`, in milliseconds) and then
+goes on without the late ones. They begin to start with the terminal, so it seldom waits at
+all. Late servers go on starting (`◌ starting…` in `/mcp`), the model is told so, and their
+tools join the turn, or the next one, as soon as they are there. A server that was once so late is not waited
+for again until it has been there. `-p` and `onlybash run`, where nobody waits and the first
+answer may be the last, wait as long as `MCP_TIMEOUT` allows, but also not a second time for a
+server that let that time pass.
+
 <a id="logins-that-read-as-empty"></a>
 **Logins that read as empty.** A repository's `.mcp.json` must not be able to send your
 logins to a server that it names. In `url` and `headers` these are therefore empty, set or not,
@@ -761,17 +774,21 @@ in its list of tools. Then you are asked about each call, in every permission mo
 * Where nobody can be asked the call is refused: with `-p`, in don't ask mode, in the background, with
   `denyInsteadOfPrompting`. A `--permission-prompt-tool` cannot allow it.
 
-**Tools that a provider would refuse.** The Anthropic API refuses a whole request for one tool that it does not
-take. So one odd tool does not stop the others, when tools are [sent whole](#on-demand-tools) to it:
+**Tools that a provider would refuse.** The Anthropic API and the OpenAI API refuse a whole request for one tool that
+they do not take. So one odd tool does not stop the others, when tools are [sent whole](#on-demand-tools):
 
 * An input schema with `anyOf`, `oneOf` or `allOf` at its root is sent as one object with the properties of all
   branches. Required is what every branch requires; with `allOf`, what any of them does. A sentence before the
   tool's description says which parameters belong together. The server gets what the model wrote and checks it itself.
 * A tool is left out if its schema is not valid JSON Schema (draft 2020-12, unless `$schema` names another), is not
-  of an object, or has a property name with other characters than `A-Z a-z 0-9 _ . -` or of more than 64.
+  of an object. The Anthropic API also does not get one that has a property name with other characters than
+  `A-Z a-z 0-9 _ . -` or of more than 64.
+* The OpenAI protocol (`openai`, `chatgpt` and every compatible provider) also gets `properties` where the schema
+  has none, and `items` for a list that does not say what is in it. A list with one schema for each place gets any
+  of them. `enum` and `not` at the root become a sentence before the description. A provider on this computer
+  (`http://localhost`, `127.0.0.1`) gets a tool that would be left out as the server wrote it.
 * `/mcp`, `onlybash mcp list` and `mcp get` name each such tool and the reason.
 * Tools that are loaded on demand, the usual way, are not concerned: they work with the server's own schema.
-  Other providers get the server's schema too.
 
 A tool without a name, or whose entry in the server's list cannot be read, is left out everywhere and named in the
 same places. A long name is shortened to 64 characters, so none is too long for a provider.

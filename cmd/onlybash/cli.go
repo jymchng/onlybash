@@ -54,6 +54,10 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 	}
 	args = hoistGlobalFlags(args)
 	cmd, rest := args[0], args[1:]
+	if h := sharedHelp(cmd, rest); h != "" {
+		fmt.Fprintln(stdout, h)
+		return exitOK
+	}
 
 	switch cmd {
 	case "help", "-h", "--help":
@@ -248,9 +252,9 @@ Environment (overrides settings):
 var simpleHelp = map[string]string{
 	"status":  "Show the per-user daemon: pid, version, url, uptime, log file.",
 	"doctor":  "Check the installation: version, settings files, daemon, provider credentials and API reachability.",
-	"rm":      "Take a finished background session off the `onlybash agents` list; its conversation is kept for --resume.",
-	"restart": "Restart the daemon so it picks up a new binary, settings or credentials.",
-	"stop":    "Stop a session by ID, or the daemon with no arguments.",
+	"rm":      "Take a finished background session off the `onlybash agents` list; its conversation is kept for --resume.\nrm --on-host HOST:NAME also deletes the session on its host.",
+	"restart": "Restart the daemon so it picks up a new binary, settings or credentials. --force: also when a conversation is not saved.",
+	"stop":    "Stop a session by ID, or the daemon with no arguments. --force: also when a conversation is not saved.",
 	"logs":    "Print a session's recent conversation (by id or part of its name), or the daemon log.",
 }
 

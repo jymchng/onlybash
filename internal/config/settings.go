@@ -233,10 +233,16 @@ type Settings struct {
 	// RespondToBashCommands false: the output of a "!" command only joins the
 	// conversation, and the model reads it with the next prompt.
 	RespondToBashCommands *bool `json:"respondToBashCommands,omitempty"`
+	// BashEditDiffEnabled shows which files a command changed, in every mode;
+	// nil is only in auto mode and bypass mode (BashEditDiff).
+	BashEditDiffEnabled *bool `json:"bashEditDiffEnabled,omitempty"`
 	// PromptSuggestionEnabled suggests a next prompt after an answer, and
 	// AwaySummaryEnabled recaps for a person who was away (aside.go).
 	PromptSuggestionEnabled *bool `json:"promptSuggestionEnabled,omitempty"`
 	AwaySummaryEnabled      *bool `json:"awaySummaryEnabled,omitempty"`
+	// UseAutoModeDuringPlan false asks about the commands in plan mode that
+	// auto mode's judge looks at otherwise (AutoModeDuringPlan).
+	UseAutoModeDuringPlan *bool `json:"useAutoModeDuringPlan,omitempty"`
 	// AutoContinueAtUsageLimit goes on with a turn when the rate limit that
 	// stopped it ends (on by default).
 	AutoContinueAtUsageLimit *bool `json:"autoContinueAtUsageLimit,omitempty"`
@@ -1029,7 +1035,7 @@ func (s *Settings) merge(o *Settings) {
 	for _, b := range [][2]**bool{
 		{&s.ExternalEditorContext, &o.ExternalEditorContext}, {&s.IdleCompaction, &o.IdleCompaction},
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
-		{&s.RespondToBashCommands, &o.RespondToBashCommands},
+		{&s.RespondToBashCommands, &o.RespondToBashCommands}, {&s.UseAutoModeDuringPlan, &o.UseAutoModeDuringPlan}, {&s.BashEditDiffEnabled, &o.BashEditDiffEnabled},
 		{&s.ShowClearContextOnPlanAccept, &o.ShowClearContextOnPlanAccept},
 		{&s.Verbose, &o.Verbose}, {&s.AutoScrollEnabled, &o.AutoScrollEnabled},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.ShowNotificationPreviews, &o.ShowNotificationPreviews}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},

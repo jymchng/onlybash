@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -29,6 +30,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -60,11 +62,15 @@ func taskMetadata(o *Options) map[string]string {
 	if dir := projectDir(o); dir != "" {
 		md[projectDirKey] = dir
 	}
+	if o.DontAskPlan && o.Permission == core.PermPlan {
+		md["dont_ask_plan"] = "true" // runtime.DontAskPlanKey
+	}
 	// Claude Code's --system-prompt and --append-system-prompt.
 	if o.PrintResult {
 		// Nobody wakes a print-mode run later: it waits for its
 		// background agents before it answers.
 		md["await_background_agents"] = "true"
+		md[runtime.WaitCeilingKey] = strconv.FormatInt(printWait().Milliseconds(), 10)
 		if o.InputFormat != "stream-json" {
 			md["one_prompt"] = "true" // runtime.OnePromptKey
 		}
@@ -119,6 +125,9 @@ func taskMetadata(o *Options) map[string]string {
 	}
 	if o.AppendSubagentPrompt != "" {
 		md["append_subagent_system_prompt"] = o.AppendSubagentPrompt
+	}
+	if o.ExcludeDynamicSections {
+		md["exclude_dynamic_system_prompt_sections"] = "true" // runtime.MovedSectionsKey
 	}
 	if o.Setup != "" {
 		md["setup"] = o.Setup
@@ -354,11 +363,26 @@ func (m *model) applyMCP(msg mcpLoadedMsg) {
 		// The panel draws the fresh state.
 	case msg.show:
 		m.history = append(m.history, renderMCPList(m.styles, msg.list, flowWidth))
-	case msg.startup:
+	case msg.startup && !mcpStarting(msg.list.Servers):
 		if n := mcpNotice(msg.list.Servers); n != "" {
 			m.history = append(m.history, m.styles.dim.Render("  "+n)+"\n\n")
 		}
 	}
+}
+
+func mcpStarting(st []mcp.Status) bool {
+	return slices.ContainsFunc(st, func(s mcp.Status) bool { return s.State == mcp.StateStarting })
+}
+
+// mcpAgain asks once more after a while when a server was still starting: its
+// state, and what it offers, come without being asked for.
+func (m *model) mcpAgain(msg mcpLoadedMsg) tea.Cmd {
+	if msg.err != nil || !mcpStarting(msg.list.Servers) {
+		return nil
+	}
+	return tea.Tick(time.Second, func(time.Time) tea.Msg {
+		return bgMsg(func(m *model) tea.Cmd { return m.loadMCP(false, msg.startup) })
+	})
 }
 
 // mcpNotice is the start-up line for servers that need attention.
@@ -420,6 +444,8 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 			if s.Error != "" {
 				state += st.dim.Render(" · " + previewOneLine(s.Error))
 			}
+		case mcp.StateStarting:
+			state = st.dim.Render("starting…")
 		case mcp.StateDisabled:
 			state = st.dim.Render("disabled")
 		case mcp.StateIdle:

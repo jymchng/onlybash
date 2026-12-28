@@ -1,0 +1,40 @@
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo/…
+
+❯ run: ls
+
+● Bash(ls)
+  ⎿  Makefile
+     notes.txt
+Thought for 0s, listed 1 directory
+
+● Done.
+
+✻ Brewed for 0s · 240 tokens
+
+❯ /branch
+  ⎿  Branched conversation. You're now in the new one
+     (ses_my7hanq84c3d93d6f4c8e249). Back to the original:
+     onlybash --resume ses_my7halc756976457f1225a67 in a new
+     terminal.
+
+❯ /subtask run: ls -a
+  ⎿  A subagent with this conversation works on it. Its
+     answer comes back here.
+
+● Agent "run: ls -a" finished · 0s
+
+Thought for 0s
+
+● Done waiting.
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+  Background
+
+  Nothing is running. ctrl+b moves a running command here.
+
+  ❯   Earlier in this session (1)
+
+  ↑/↓ to navigate · enter to view · esc to close
+

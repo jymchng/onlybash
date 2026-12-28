@@ -75,7 +75,7 @@ func TestDeniedServerIsNotStarted(t *testing.T) {
 	}
 	x := newExtensions("test", true)
 	defer x.close()
-	_, tools, list := x.forRun(t.Context(), t.TempDir(), map[string]string{"mcp_config": `{"given":` + server + `}`, "plugin_dirs": kit})
+	_, tools, list, _ := x.forRun(t.Context(), t.TempDir(), map[string]string{"mcp_config": `{"given":` + server + `}`, "plugin_dirs": kit})
 	if len(tools) != 0 || len(list) != 3 {
 		t.Fatalf("%d tools, servers %+v", len(tools), list)
 	}

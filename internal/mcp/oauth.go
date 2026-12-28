@@ -108,7 +108,7 @@ func (s *authStore) read() (authFile, error) {
 		return f, err
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
-		return f, errs.Errorf("%s: %w", s.path, err)
+		return f, disk.Damaged(s.path, err, "Correct it, or delete it and sign in again with `onlybash mcp login`")
 	}
 	if f.Servers == nil {
 		f.Servers = map[string]OAuthToken{}

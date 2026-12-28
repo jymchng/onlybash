@@ -33,7 +33,7 @@ func init() {
 	alwaysThinkingEnabled appendPlugins
 	attributionProject attributionProjectPolicy autoConnectIde autoInstallIdeExtension
 	autoUpdatesChannel availableModelsMatch
-	awsAuthRefresh awsCredentialExport bashEditDiffEnabled
+	awsAuthRefresh awsCredentialExport
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
 	customHeadersHelper defaultShell defaultToAgentsView desktopMcpServersListScope
@@ -60,7 +60,7 @@ func init() {
 	strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode tui
-	useAutoModeDuringPlan voice voiceEnabled wheelScrollAccelerationEnabled
+	voice voiceEnabled wheelScrollAccelerationEnabled
 	wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}
@@ -87,9 +87,10 @@ func decodeSettings(data []byte, s *Settings) error {
 	return unknownKeysError(s.unknown)
 }
 
-// decodeKnown is decodeSettings, except that unknown keys are listed in
-// s.unknown and the rest of the file is read.
-func decodeKnown(data []byte, s *Settings) error {
+// decodeAnew is decodeSettings, except that unknown keys are listed in
+// s.unknown and the rest of the file is read. decodeKnown (decode_once.go)
+// remembers what it said.
+func decodeAnew(data []byte, s *Settings) error {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		var syntax *json.SyntaxError

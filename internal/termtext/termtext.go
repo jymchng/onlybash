@@ -58,7 +58,14 @@ func Printable(s string) string {
 // (SGR), C0 and C1 control characters except newline and tab, and
 // bidirectional overrides. What it drops has no width, so a layout measured
 // before still fits. Bytes that are not UTF-8 become U+FFFD.
-func Filter(s string) string {
+func Filter(s string) string { return filter(s, "") }
+
+// Settle is Filter for text that is still to be laid out: what is measured is
+// then what is drawn. The control characters in keep stay, and sequences that
+// end in one of them, as the program's own marks do.
+func Settle(s, keep string) string { return filter(s, keep) }
+
+func filter(s, keep string) string {
 	var b strings.Builder
 	from := 0 // s[from:i] is to be copied
 	ends := stringEnds{at: -1}
@@ -68,11 +75,15 @@ func Filter(s string) string {
 			i++
 			continue
 		}
+		if c < utf8.RuneSelf && c != 0x1b && strings.IndexByte(keep, c) >= 0 {
+			i++
+			continue
+		}
 		n, with := 1, "" // drop n bytes, write with
 		switch {
 		case c == 0x1b:
-			var keep bool
-			if n, keep = escape(s, i, &ends); keep {
+			var colour bool
+			if n, colour = escape(s, i, &ends); colour || n > 2 && s[i+1] == '[' && strings.IndexByte(keep, s[i+n-1]) >= 0 {
 				i += n
 				continue
 			}

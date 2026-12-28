@@ -1563,7 +1563,7 @@ func TestUnknownCommandNote(t *testing.T) {
 		note            bool
 	}{
 		{"/hepl me", "", true}, {"/var/log/syslog is full", "", false}, {"hello", "", false},
-		{"/hepl me", "true", false}, {"/" + testSkills(t)[0].Name + " x", "", false},
+		{"/hepl me", "true", false}, {"/" + testSkills(t)[0].Name + " x", "true", false}, {"/" + testSkills(t)[0].Name + " x", "", false},
 	} {
 		run := newTestRun(t, textTurn("ok", model.Usage{InputTokens: 1, OutputTokens: 1}))
 		run.cfg.Skills = testSkills(t)
@@ -1575,6 +1575,9 @@ func TestUnknownCommandNote(t *testing.T) {
 		sent := fmt.Sprint(run.script.requests[0].Messages)
 		if got := strings.Contains(sent, "Nothing was run for it."); got != tc.note {
 			t.Errorf("%q disable=%q: note %v, want %v", tc.prompt, tc.disable, got, tc.note)
+		}
+		if tc.disable == "true" && strings.Contains(sent, "<command-name>") {
+			t.Errorf("%q ran a skill: %s", tc.prompt, sent)
 		}
 	}
 }

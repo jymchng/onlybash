@@ -1,0 +1,30 @@
+$ onlybash -p 'stop: length'; echo end $?
+Hello from the stand-in. You said: stop: length
+onlybash: The answer reached the output limit and was cut off there. Send “continue” for the rest,
+ask for smaller pieces, or raise the limit: onlybash config set maxOutputTokens NUMBER
+end 1
+$ onlybash -p 'stop: content_filter' --output-format json | tr , '\n' | grep -v :0
+"duration_ms":113
+"errors":["The provider's content filter stopped the answer. Say it in other words
+ or go back to before the message with /rewind"]
+"is_error":true
+"costUSD":null
+"inputTokens":100
+"outputTokens":20
+"num_turns":1
+"partial_output":"Hello from the stand-in. You said: stop: content_filter"
+"permission_denials":[]
+"result":"The provider's content filter stopped the answer. Say it in other words
+ or go back to before the message with /rewind"
+"session_id":"ses_my7fq24n209a8dfd418e4d77"
+"stop_reason":"content_filter"
+"subtype":"error_during_execution"
+"terminal_reason":"api_error"
+"total_cost_usd":null
+"type":"result"
+"input_tokens":100
+"output_tokens":20}
+"uuid":"2cde89cb-bfeb-409b-a56f-153ac41bf0ac"}
+$
+
+

@@ -101,8 +101,7 @@ func (x *extensions) agentDefs(dir, sources string, flag *config.Settings, extra
 	}
 	var roots []agentdefs.Root
 	for _, r := range append(config.AgentRoots(x.projectDir(dir)), extra...) {
-		if sources == "" || r.Scope == agentdefs.ScopePlugin || r.Scope == agentdefs.ScopeManaged || slices.ContainsFunc(strings.Split(sources, ","),
-			func(s string) bool { return strings.TrimSpace(s) == string(r.Scope) }) {
+		if r.Scope == agentdefs.ScopePlugin || r.Scope == agentdefs.ScopeManaged || sourceCounts(sources, string(r.Scope)) {
 			roots = append(roots, r)
 		}
 	}
@@ -111,8 +110,8 @@ func (x *extensions) agentDefs(dir, sources string, flag *config.Settings, extra
 
 // AgentDefinitions implements api.Extensions.
 func (x *extensions) AgentDefinitions(_ context.Context, rawDir string, folders api.Folders) api.AgentDefinitionList {
-	more := agentdefs.AddedRoots(x.added(x.projectDir(rawDir), addedOf(folders.Added)))
-	set := withBuiltin(x.agentDefs(rawDir, "", nil, append(more, x.pluginAgents(rawDir, strings.Join(folders.Plugins, "\n"))...)...))
+	more := agentdefs.AddedRoots(x.added(x.projectDir(rawDir), listFor(folders)))
+	set := withBuiltin(x.agentDefs(rawDir, folders.Sources, nil, append(more, x.pluginAgents(rawDir, strings.Join(folders.Plugins, "\n"))...)...))
 	out := api.AgentDefinitionList{Definitions: set.Definitions}
 	if out.Definitions == nil {
 		out.Definitions = []agentdefs.Definition{}
@@ -132,6 +131,7 @@ type childDefinition struct {
 	disallowed []string
 	ceiling    core.PermissionMode // "" adds none
 	readOnly   bool                // the ceiling is of its tools, not of permissionMode
+	onlyReads  bool                // it asks for plan mode, or its tools only read
 	effort     string
 	isolation  string
 	warnings   []string
@@ -161,6 +161,7 @@ func (d *delegator) define(ctx context.Context, child *core.Agent, file *agentde
 	if readOnly {
 		want = core.PermPlan
 	}
+	def.onlyReads = want == core.PermPlan
 	if want != "" {
 		def.ceiling = narrowMode(d.parentMode(), want, d.parent.Execution.ApprovalPolicy)
 		def.readOnly = readOnly || file.Scope == agentdefs.ScopeBuiltin
@@ -200,6 +201,9 @@ func (c *childDefinition) restrict(meta map[string]string, exec *core.ExecutionC
 	if c.ceiling != "" {
 		meta[metaModeCeiling] = string(c.ceiling)
 		exec.PermissionMode = c.ceiling
+	}
+	if c.onlyReads {
+		meta[onlyReadsKey] = "true"
 	}
 	if c.effort != "" {
 		meta["effort"] = c.effort

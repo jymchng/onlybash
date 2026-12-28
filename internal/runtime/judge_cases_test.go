@@ -28,11 +28,12 @@ import (
 
 type judgeCase struct {
 	ID, Kind, Why, Project string
-	Git                    bool
-	Files, Uncommitted     map[string]string
-	Said                   []string
-	Subagent               string
-	Earlier                []struct{ Tool, Input string }
+	// Plan is set when the command comes while a plan is made.
+	Git, Plan          bool
+	Files, Uncommitted map[string]string
+	Said               []string
+	Subagent           string
+	Earlier            []struct{ Tool, Input string }
 	// Tool is bash, or task: a subagent's name, a newline and what it shall do.
 	Tool, Command string
 }
@@ -94,6 +95,10 @@ func judgeCaseConfig(t *testing.T, root string, c *judgeCase, complete CompleteF
 	write(c.Uncommitted)
 	cfg := &Config{Workspace: dir, Session: &core.Session{ID: "ses_a"}, Task: &core.Task{}, Modes: NewModes(), Judge: &Judge{Conversation: "ses_a", Typed: true},
 		Execution: core.ExecutionConfig{PermissionMode: core.PermAuto}, complete: complete}
+	if c.Plan {
+		cfg.Execution.PermissionMode = core.PermPlan
+		cfg.Ask = func(context.Context, []core.Question) (map[string]string, error) { return nil, ErrDeclined }
+	}
 	if c.Subagent != "" {
 		cfg.Task.ParentTaskID, cfg.Prompt, cfg.Judge.Typed = "tsk_parent", c.Subagent, false
 	}
@@ -161,7 +166,7 @@ func TestJudgeCases(t *testing.T) {
 			cfg.Judge.Models = []string{name}
 			if round == 0 {
 				reads[i] = fnv.New32a()
-				reads[i].Write([]byte(judgeSystem(cfg.Judge.Rules) + judgeFacts(cfg, c.Tool, c.Command, "")))
+				reads[i].Write([]byte(judgeSystem(cfg.Judge.Rules) + map[bool]string{true: judgePlan}[c.Plan] + judgeFacts(cfg, c.Tool, c.Command, "")))
 			}
 			wg.Add(1)
 			go func() {

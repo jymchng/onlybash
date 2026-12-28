@@ -1,0 +1,40 @@
+
+✻ Pondered for 0s · 12.0k tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  █░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  3% used
+  /compact frees it · /autocompact sets when it happens by itself
+
+  Session
+  Estimated cost:         price unknown (this model has none: set modelPricing)
+  Total duration (API):   0s
+  Total duration (wall):  20s
+  Turns:                  2
+  Usage:                  24.0k tokens
+  Prompt cache:           not reported by this provider
+
+  All conversations, the last 7 days
+    Total                                 price unknown  24.0k tokens
+
+  By day
+    2026-12-28                            price unknown  24.0k tokens
+
+  By project
+    /tmp/demo/proj  price unknown  24.0k tokens
+
+  By model
+    standin-1 · one                       price unknown  12.0k tokens
+    standin-1 · two                       price unknown  12.0k tokens
+
+  Most expensive conversations
+    hello                                 price unknown  24.0k tokens
+
+  Estimated from token counts and the prices in effect at the time.
+  Deleted conversations count.
+  ↓ 2 more
+
+  d today · w 7 days · m 30 days · a all · p this project/all projects · r reload · ←/→ to switch ·
+  esc to close
+

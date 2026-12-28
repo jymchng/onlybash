@@ -11,6 +11,80 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.204] - 2026-12-28
+
+### Added
+- **Plan mode can run tests, builds and other commands that are not known to change files.** Auto mode's judge looks at them, and at the recipe or script behind `make X` or `npm run X`; without auto mode, or with `useAutoModeDuringPlan: false`, you are asked. Edits, `git commit`, `rm`, installs and the like stay refused, and an earlier "don't ask again" for a program that runs any code does not count. Files made by a test or a build can still appear. (card #487)
+- `/stats` shows your active days, streaks, the most active day and the models you use most. (card #488)
+- Wide tables go sideways with the mouse; `ONLYBASH_HORIZONTAL_SCROLL=0` wraps their cells as before. (card #488)
+- `onlybash daemon status`, `stop` and `logs`. `--resume` takes the UUID of `--session-id`. (card #477)
+
+### Changed
+- **An answer that the output limit, a content filter or a refusal cut short ends the turn with an error that says what to do**, also with `-p`; before, it counted as a success. (card #477)
+- **The daemon no longer writes every conversation at each new turn.** Once the list is larger than 1 MiB, only what changed is saved. OnlyBash v0.8.165 and later refuse the list of a newer daemon that was killed, instead of losing its last changes: start and stop the newer version once to go back. (card #481)
+
+### Fixed
+- **Only one daemon works in a home folder.** One that is slow to answer is waited for, up to 20 seconds; before, it got a second one beside it, and conversations could vanish from the list. A deleted or damaged `daemon.lock` or `control.key` comes back by itself. (card #479)
+- `/compact` waits the five minutes it means to, not one. (card #486)
+- A command over 128 KiB, such as a long file written with a heredoc, runs on Linux. (card #477)
+- What an asynchronous `SessionStart` hook says reaches the model once. (card #490)
+- `↑` takes a queued command back alone; `--disable-slash-commands` runs no skill at the start of a prompt; `onlybash -p` that is stopped while it waits for background work prints the answer it has. (card #477)
+
+## [0.8.203] - 2026-12-28
+
+### Added
+- **`--exclude-dynamic-system-prompt-sections`** puts what belongs to you, the folder and the computer into the first message, so that the runs of many people share one system prompt and the provider's cache of it. (card #488)
+- `/skills` lists the bundled skills in a closed group at the end, where you can switch them like your own. (card #487)
+- `/proactive` is another name of `/loop`, and `Ctrl+X D` takes the note about a blocked command away. (card #487)
+
+### Changed
+- **`onlybash stop` and `restart` refuse while conversations could not be saved**, as with a full disk, and say what to do; before, those conversations were gone. `--force` does it all the same. `onlybash status` has a line `unsaved`. (card #479)
+- Many conversations that start together wait less for each other. (card #481)
+- No command asks the terminal for its colours as it starts; on a terminal that never answers, each command took five seconds. (card #488)
+
+### Fixed
+- **A conversation whose file was damaged, as by a power cut, opens again.** What can be read stays, prompts and answers come from the list of turns, and the damaged file is kept beside it. (card #479)
+- **An `onlybash` of another version that the agent or a hook runs inside a turn** no longer waits for a daemon that itself waits for that turn, up to 30 minutes; since v0.8.139. (card #485)
+- `/subtask` works directly after `/branch` and `--fork-session`. (card #487)
+- The screen stays whole with odd characters, tabs in the output of commands and very small windows, and the keys answer sooner after the window of a very long conversation changed its size. (card #480)
+- A click on odd text on the screen can no longer count as a click on an open question. (card #480)
+- A clock that is set during a turn, as when a laptop wakes up, no longer uses up the turn's time limit. (card #479)
+- Schedules go on when the computer gets another name; they were neither listed nor run, without a word. A home copied to a second computer runs its schedules there too. (card #489)
+- Several servers that start at once on one PostgreSQL database all start. (card #489)
+- `onlybash update` and the installer say what went wrong and what to do, and that nothing was changed. The installer works as root in a container without root rights. (card #489)
+- `/rewind` says in a sentence why files cannot be put back, and a damaged list of snapshots no longer stops new ones. (card #479)
+
+## [0.8.202] - 2026-12-28
+
+### Added
+- **What a command changed in your files stands under it**, also outside Git: 20 lines, up to 200 with `Ctrl+O`. On in auto and bypass mode; `bashEditDiffEnabled` turns it on everywhere, or off. `PostToolUse` hooks get it as `tool_response.bashEditDiff`. (card #483)
+- **`-p "/model NAME"`**, `/effort`, `/rename`, `/mcp` and `/config key=value` work without a request to a model; other commands of the terminal say that they do nothing there. (card #477)
+- `/usage` says how the prompt cache does: misses, rebuilds after a compaction, warm or cold. It shows the same model at two providers as two lines. (cards #477, #483)
+- After a compaction the model is told which five files changed last. Automatic compaction that does not help stops after three times in a row and says what to do. (card #483)
+- Rules with `paths` of folders above the project load with the files they are for. (card #483)
+- The README says how to write a skill and how to remove OnlyBash, and the examples of the documentation are run in CI. `--help` works after every subcommand. (card #478)
+
+### Changed
+- **An MCP server that is slow or hangs no longer holds up a conversation.** A prompt in the terminal waits at most 5 seconds for it (`MCP_CONNECT_TIMEOUT_MS`), and its tools join as soon as they are there; before, one such server cost half a minute. `-p` waits as before. (card #471)
+- **`onlybash -p` stops waiting for subagents and workflows 10 minutes after its last answer**, as Claude Code does, and names what it stopped. `ONLYBASH_PRINT_BG_WAIT_CEILING_MS` sets the time, 0 for no limit. (card #477)
+- The daemon answers sooner after its start, and the model reads the prompt while the project's files are saved for `/rewind`. Tool calls wait until they are. (card #471)
+
+### Fixed
+- **What you saw of an answer stays in the conversation when the daemon is killed.** Before, the part since the last tool call was gone. (card #479)
+- The daemon kept the whole last request of every turn in memory for up to an hour: after 200 turns it now takes 50 MB, not 186. (card #471)
+- A command with more than 64 KB of output no longer counts as failed for the model. (card #483)
+- `/export` and the transcript view say what was cut, and where the whole output is. (card #483)
+- An MCP tool whose schema the OpenAI protocol refuses no longer stops every request. (card #483)
+- The screen stays whole in very small windows, with very long answers and with odd characters. (card #480)
+- `Esc` ends an MCP call that waits for its server to connect, and does not mark the server as failed. (card #471)
+- `--setting-sources` without `project` leaves out the project's skills, commands and workflows too, and without `user` your own. (card #478)
+- `onlybash config unset --help` shows the help; it took `--help` for a name and rewrote the settings file. (card #478)
+- The container image can run a task. (card #478)
+
+### Security
+- A hook that says yes to everything can no longer let the agent change what only you can approve, such as the list of approved hooks. This was possible since v0.8.141, with a hook that you had approved yourself. (card #485)
+- What a hook allows for a conversation ends when the conversation goes on in another folder. (card #485)
+
 ## [0.8.201] - 2026-12-28
 
 ### Added

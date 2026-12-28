@@ -1,0 +1,30 @@
+[38;5;205m[48;5;236m❯ [39m/clear [49m
+[38;5;245m  ⎿  New conversation, with an empty context. The earlier one is kept; to go back to it:[39m
+     [38;5;245m/resume ses_my7eeomo18d711dd6bfbdd64[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m   Status   Config  [1;7m Usage [0m  Stats
+
+  [1mContext window[0m
+  [38;5;245m░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░[39m  0% used
+  [38;5;245m/compact frees it · /autocompact sets when it happens by itself[39m
+
+  [1mSession[0m
+  [1mEstimated cost:[0m         unknown (no price for this model: set modelPricing)
+  [1mTotal duration (API):[0m   0s
+  [1mTotal duration (wall):[0m  3s
+  [1mTurns:[0m                  0
+  [1mUsage:[0m                  0 tokens
+  [1mPrompt cache:[0m           no requests yet
+
+  [1mAll conversations, the last 7 days[0m
+    Total                              unknown  600.1k tokens
+
+  By day
+    2026-12-28                         unknown  600.1k tokens
+
+  By project
+    DIR/proj  unknown  600.1k tokens
+  [38;5;245m↓ 8 more[39m
+
+  [38;5;245md today · w 7 days · m 30 days · a all · r reload · ←/→ to switch · esc to close[39m
+

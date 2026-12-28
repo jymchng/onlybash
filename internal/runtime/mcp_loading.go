@@ -13,6 +13,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/mcp"
 )
 
 const (
@@ -90,6 +91,23 @@ type MCPServer struct {
 	Name string // safe for a prompt
 	// Missing is why it did not connect, in OnlyBash's words; "" if it did.
 	Missing string
+	// Starting is set while the run goes on without it for now.
+	Starting bool
+}
+
+// MCPNow is what Config has of MCP servers, read again.
+type MCPNow struct {
+	Tools   []ExternalTool
+	Live    []*mcp.Live
+	Servers []MCPServer
+	Arrived func() bool
+}
+
+func (cfg *Config) takeMCP(now MCPNow) {
+	cfg.ExternalTools, cfg.HookTools, cfg.MCP, cfg.MCPArrived = now.Tools, now.Tools, now.Live, now.Arrived
+	if now.Servers != nil {
+		cfg.MCPServers = now.Servers
+	}
 }
 
 func missingServers(cfg *Config) string {
@@ -97,6 +115,8 @@ func missingServers(cfg *Config) string {
 	for _, s := range cfg.MCPServers {
 		if s.Missing != "" {
 			b.WriteString("; not connected: " + s.Name + ", " + s.Missing)
+		} else if s.Starting {
+			b.WriteString("; still starting: " + s.Name)
 		}
 	}
 	return b.String()
@@ -121,10 +141,18 @@ func (n *turnNotes) servers(tr *Transcript, last int, list []MCPServer) string {
 			}
 		}
 		line := about + "connected again."
+		if strings.Contains(said, "still starting") {
+			line = about + "connected."
+		} else if said == about+"connected." {
+			line = said
+		}
 		if s.Missing != "" {
 			line = about + "not connected: " + s.Missing + ". Its tools are missing. If the task needs them, tell the user, who finds more in /mcp."
 		}
-		if line != said && (said != "" || s.Missing != "") {
+		if s.Starting {
+			line = about + "still starting. Its tools come as soon as it is there. If the task needs them, do other work first or wait with sleep 5, and look again."
+		}
+		if line != said && (said != "" || s.Missing != "" || s.Starting) {
 			b.WriteString(line + "\n")
 		}
 	}

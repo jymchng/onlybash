@@ -1,0 +1,57 @@
+ok                     exit 1, then ['0.8.250'], left ['onlybash']
+      onlybash: Get "https://api.github.com/repos/jymchng/onlybash/releases/latest": The proxy 127.0.0.1:18490 does not answer (connection refused). Correct HTTPS_PROXY, then run: onlybash restart
+cut                    exit 1, then ['0.8.250'], left ['onlybash']
+      onlybash: Get "https://api.github.com/repos/jymchng/onlybash/releases/latest": The proxy 127.0.0.1:18490 does not answer (connection refused). Correct HTTPS_PROXY, then run: onlybash restart
+short                  exit 1, then ['0.8.250'], left ['onlybash']
+      Downloading onlybash_0.8.260_linux_amd64.tar.gz…
+      onlybash: checksum mismatch for onlybash_0.8.260_linux_amd64.tar.gz: the download is damaged or was changed; nothing was installed. Try again
+sum                    exit 1, then ['0.8.250'], left ['onlybash']
+      Downloading onlybash_0.8.260_linux_amd64.tar.gz…
+      onlybash: checksum mismatch for onlybash_0.8.260_linux_amd64.tar.gz: the download is damaged or was changed; nothing was installed. Try again
+html                   exit 1, then ['0.8.250'], left ['onlybash']
+      onlybash: something else answers in GitHub's place, such as a network's sign-in page; nothing was changed. Open https://github.com/jymchng/onlybash/releases in a browser, then try again
+html --check           exit 1, then ['0.8.250'], left ['onlybash']
+      onlybash: something else answers in GitHub's place, such as a network's sign-in page; nothing was changed. Open https://github.com/jymchng/onlybash/releases in a browser, then try again
+limit                  exit 1, then ['0.8.250'], left ['onlybash']
+      onlybash: GitHub answers no more requests from this address for now (HTTP 403); nothing was changed. Wait an hour, or set GITHUB_TOKEN
+limit --check          exit 1, then ['0.8.250'], left ['onlybash']
+      onlybash: GitHub answers no more requests from this address for now (HTTP 403); nothing was changed. Wait an hour, or set GITHUB_TOKEN
+500                    exit 1, then ['0.8.250'], left ['onlybash']
+      Downloading onlybash_0.8.260_linux_amd64.tar.gz…
+      onlybash: download onlybash_0.8.260_linux_amd64.tar.gz: HTTP 502; nothing was changed. Try again later
+missing                exit 1, then ['0.8.250'], left ['onlybash']
+      Downloading onlybash_0.8.260_linux_amd64.tar.gz…
+      onlybash: release v0.8.260 has no onlybash_0.8.260_linux_amd64.tar.gz; nothing was changed. If it was published only now, its files may still be on their way: try again in some minutes
+same version           exit 0, then ['0.8.250'], left ['onlybash']
+      onlybash 0.8.250 is up to date (latest v0.8.250)
+no right to write      exit 1, then ['0.8.250'], left ['onlybash']
+      Downloading onlybash_0.8.260_linux_amd64.tar.gz…
+      onlybash: cannot write to /inst (open /inst/.onlybash-new-1708342471: permission denied); nothing was changed. Re-run the installer or use sudo
+      asked for: ['/repos/jymchng/onlybash/releases/latest']
+proxy that is not there exit 1, then ['0.8.250'], left ['onlybash']
+      onlybash: Get "https://api.github.com/repos/jymchng/onlybash/releases/latest": The proxy 127.0.0.1:9 does not answer (connection refused). Correct HTTPS_PROXY, then run: onlybash restart
+two at once            exit [0, 0], then ['0.8.200'], left ['onlybash']
+      Downloading onlybash_0.8.260_linux_amd64.tar.gz…
+      ✓ updated 0.8.250 → v0.8.260 (/inst/onlybash)
+      
+      Nothing is noted after 0.8.250; this is 0.8.200.
+      
+      onlybash changelog shows it in full.
+      
+      ---
+      Downloading onlybash_0.8.260_linux_amd64.tar.gz…
+      ✓ updated 0.8.250 → v0.8.260 (/inst/onlybash)
+      
+      Nothing is noted after 0.8.250; this is 0.8.200.
+      
+      onlybash changelog shows it in full.
+killed while it loads  exit -9, then ['0.8.250'], left ['onlybash']
+      Downloading onlybash_0.8.260_linux_amd64.tar.gz…
+no room on the disk
+      Downloading onlybash_0.8.260_linux_amd64.tar.gz…
+      exit 1
+      onlybash 0.8.250 (commit none, built unknown)
+      onlybash
+      none               42496 33500      8996  79% /m
+      onlybash: not saved, nothing was changed: the disk is full; free some space and try again (write /m/.onlybash-new-2028556000: no space left on device); /m/onlybash is unchanged
+      

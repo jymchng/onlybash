@@ -39,11 +39,12 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash cleanup --dry-run [--json]` | List the old conversations that `cleanupPeriodDays` will delete; it deletes nothing itself | [configuration.md](configuration.md#deleting-old-conversations) |
 | `onlybash purge PATH [--dry-run] [-y\|--yes] [-i\|--interactive] [--json]` | Delete what OnlyBash keeps about one project on this computer; lists it and asks first | [configuration.md](configuration.md#deleting-what-is-kept-about-a-project) |
 | `onlybash import [codex\|gemini\|cursor] [--dry-run] [-y\|--yes]` | Bring over instructions, MCP servers, commands, agents and skills of Codex, Gemini CLI and Cursor; lists them and asks first | [skills-and-mcp.md](skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor) |
-| `onlybash usage [--days N \| --all] [--project DIR] [--json]` | What was spent in the last N days (7), or since the first: tokens and estimated cost per day, project and model, and the conversations that cost most | [configuration.md](configuration.md#what-was-spent) |
+| `onlybash usage [--days N \| --all] [--project DIR] [--json]` | What was spent in the last N days (7), or since the first: tokens and estimated cost per day, project and model of each provider, and the conversations that cost most | [configuration.md](configuration.md#what-was-spent) |
 | `onlybash msg [--wait] [--from NAME] SESSION [message]`, `msg --status SESSION` | Write to a session by id, name, `host:name` or `uds:` address (message from stdin when left out); `--wait` prints the answer | [control-socket.md](control-socket.md) |
 | `onlybash sockets` | Sessions with their control sockets | [control-socket.md](control-socket.md) |
 | `onlybash remote list\|test\|login\|add` | Other OnlyBash servers: name, check and sign in. `attach`, `logs`, `stop`, `rm` and `msg` take `HOST:NAME` for a session there | [configuration.md](configuration.md#remote-hosts) |
 | `onlybash daemon new-state` | Put a damaged list of conversations aside, so that the daemon starts again (`daemon ensure` and `daemon key` are for SSH hosts) | [configuration.md](configuration.md#the-per-user-daemon) |
+| `onlybash daemon status\|stop\|logs` | The same as `onlybash status`, `stop` and `logs`; `daemon status` ends with exit code 1 when no daemon runs | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash status` / `restart` | The per-user daemon: state, or restart with a new binary or settings | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash stop [ID]` | Stop a session's work, or the daemon with no id | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash respawn ID\|--all` | Restart a session, running or stopped, from its saved conversation; `--all`: every one that is working | [tui.md](tui.md#standalone-agent-hub) |
@@ -168,6 +169,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--system-prompt TEXT` | Replace OnlyBash's system prompt for this conversation (project instructions and notes still follow) |
 | `--append-system-prompt TEXT` | Add text to the end of the system prompt |
 | `--system-prompt-file FILE`, `--append-system-prompt-file FILE` | The same from a file. With the text option as well both count: the file, a blank line, the text. A file that cannot be read ends the start |
+| `--exclude-dynamic-system-prompt-sections` | Put what belongs to a person, a folder or a computer into the first message instead of the system prompt, so that runs of many people, best with `-p`, send the same one and read it from the provider's cache: the environment (folder, date, session), your instruction files, the auto memory, language and attribution. Tools, the output style and `--append-system-prompt` stay, so runs that should share it need the same ones. A conversation keeps how it began, also with `--resume`; subagents follow it. No effect with `--system-prompt`, `--system-prompt-file` or an agent that has its own prompt |
 | `--append-subagent-system-prompt TEXT`, `--append-subagent-system-prompt-file FILE` | With `-p`: add text to the end of every subagent's system prompt, also of those that subagents start, but not of a copy of the conversation. One of the two |
 | `--betas LIST` | With `-p`: beta features for the `anthropic-beta` header, separated by commas, behind those of `ANTHROPIC_BETAS`. Only Anthropic-style APIs get them |
 | `--agents JSON` | Subagents for this conversation: `{"reviewer": {"description": "…", "prompt": "…", "tools": ["Read"]}}`, with the fields of [agent files](agents.md#from-the-command-line); with `-p` also the path of a JSON file |
@@ -180,7 +182,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--mcp-config JSON\|FILE` | MCP servers for this conversation, `{"mcpServers": {…}}` as a JSON string or file (repeatable); they win over same-named configured servers |
 | `--strict-mcp-config` | Use only the `--mcp-config` servers |
 | `--plugin-dir DIR` | Load a plugin from this folder for this conversation, without installing it (repeatable) |
-| `--setting-sources LIST` | Comma-separated settings files whose permissions apply: `user`, `project`, `local` (managed settings always apply) |
+| `--setting-sources LIST` | Where settings, skills, commands, agents and workflows are read from, with commas: `user`, `project`, `local` (a settings file only). The administrator's always count |
 | `--permission-prompt-tool TOOL` | An MCP tool (`mcp__server__tool`) answers permission prompts instead of the user: it gets `{"tool_name", "input"}` and returns JSON `{"behavior": "allow"}` or `{"behavior": "deny", "message": …}` |
 | `--permission-prompts host\|none` | With `-p`: `none` refuses what would ask, tells the model so and goes on; `--permission-prompt-tool` is not asked. For good: [`denyInsteadOfPrompting`](configuration.md#permissions) |
 | `--safe-mode` | Start without what you have added, to find what breaks a session: no instruction files, skills, commands, plugins, hooks, MCP servers, agents, output style, key bindings, status line or auto memory, also not those from other flags. Permissions, provider, model and tools stay, and so do the managed settings with their hooks and status line. `ONLYBASH_SAFE_MODE=1` does the same, except with `--bg` |
@@ -200,7 +202,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--from-pr PR` | Pick among this folder's conversations that opened or worked on a pull request: a number or its address ([Pull requests](tui.md#pull-requests)) |
 | `--fork-session` | With `--resume`/`--continue`: continue in a new session with a copy of the conversation; the original is left as it was |
 | `--no-session-persistence` | With `-p`: leaves nothing of the run behind. Before the command returns, also after a failure or ctrl+c, the session is deleted with its folder (transcript, workspace, memory), tasks, events, artifacts, file snapshots, subagents and background shells; what still runs is stopped. With `--input-format stream-json` this happens after the last message. With `--resume`/`--continue` the run works on a copy of the conversation and only the copy is deleted; the original is left as it was (`session_id` in the output is the copy's). Not removed: files the run changed in the project, and sessions it started with `spawn_session`, which are conversations of their own. If the client is killed (SIGKILL), a plain `-p` run still loses its session and folder when it ends, but its task record and events (the prompt and the answer) and its subagents' sessions stay; after `--input-format stream-json` or `--goal-max` everything stays |
-| `--session-id UUID` | Start the conversation under this session id (a UUID not in use) |
+| `--session-id UUID` | Start the conversation under this session id (a UUID not in use); `--resume UUID` goes on with it |
 | `--add-dir DIR` | Another folder the file tools may use (repeatable), as `permissions.additionalDirectories`. Its [skills, commands and agents](skills-and-mcp.md#skills-of-added-folders) count too |
 | `--fallback-model MODELS` | Models to go on with, in order (comma separated), when the model is overloaded or not available, not after a rate limit; goes before the setting `fallbackModel` |
 | `--allowed-tools` / `--allowedTools RULES` | Permission rules allowed without asking for this conversation, e.g. `"Bash(git *) Edit"` (comma or space separated, repeatable) |
@@ -238,7 +240,9 @@ price.
 `null` when it is not known. `subtype` is `success`, `error_max_turns`,
 `error_max_budget_usd` or `error_during_execution`. When the provider broke off
 in the middle of the last answer each time, `partial_output` has the longest part
-that came; the text format prints it before the error, which goes to stderr.
+that came; the text format prints it before the error, which goes to stderr. The
+same holds for an answer that the output limit or a content filter cut short, and
+for the answer of a run that you stop while it waits for background work.
 
 `contextWindow` in `modelUsage` is there when the provider's list of models, or
 Claude's own, says how large it is.
@@ -273,6 +277,12 @@ After five seconds of such a wait, a line on stderr names the work: `Waiting for
 background work to finish: Read the logs`. It is there only when stderr is a
 terminal, and with `json` and `stream-json` only when stdout is none.
 
+Ten minutes after the latest answer the run stops subagents and workflows that still work, and ends with the answer it has:
+the exit code stays that of the answer, stderr has a line that begins with `Background tasks still running` and names them, and
+the JSON result has the names in `stopped_background_tasks`. The time begins again with every answer. `ONLYBASH_PRINT_BG_WAIT_CEILING_MS`
+sets it in milliseconds, `0` for no limit. A command that went on in the background at its time limit is waited for longer, until
+it ends; one that the agent started in the background is not waited for. A subagent's own waits and a run in the terminal have no such limit.
+
 ## Slash commands
 
 Type `/` in the TUI to filter them; skills and your own commands
@@ -282,8 +292,23 @@ that is none of these is not sent to the model:
 `Unknown command: /hepl. Did you mean /help?` (`↑` brings the line
 back). A path such as `/var/log/syslog` at the start is ordinary text. With `-p`,
 stream-json input and background sessions the text goes to the model with a
-note that nothing was run for it. Of the built-in commands, `/compact` works
-there: `onlybash -c -p "/compact keep the names"`.
+note that nothing was run for it.
+
+These built-in commands work as the prompt of `-p`, and with stream-json input:
+
+| Prompt | What it does |
+|---|---|
+| `/compact [instructions]` | Summarises the conversation: `onlybash -c -p "/compact keep the names"` |
+| `/model NAME` | The model for this conversation; the default for new ones stays. `PROVIDER/NAME` names the provider too, `/model` alone says which one is in use |
+| `/effort LEVEL` | Saves the level for the model in use, as in the terminal; `auto` clears it, `status` says it. `max`, `ultracode` and `--session` hold for one run: only with stream-json input, else `--effort` |
+| `/rename [name]` | Names the conversation, without a name after its first prompt |
+| `/mcp` | One line for each MCP server: its state and how many tools it has |
+| `/config key=value …` | Saves settings of how things look and how the model answers; `/config --help` lists them. Permissions, hooks, the sandbox, variables and other settings that decide what may run are refused: use the terminal, or `onlybash config set` |
+| `/init` | Writes an AGENTS.md |
+| `/output-style`, `/skill-doctor`, `/import` | As in the terminal, as text |
+
+But for `/compact` and `/init` they ask no model. With `--resume` or `--continue` they are about that conversation; without, `/model` and `/rename` begin
+one and say its id. A value that is wrong, and a command that only the terminal has, end with exit code 1. A skill of the same name goes first.
 
 | Command | What it does |
 |---|---|
@@ -294,7 +319,7 @@ there: `onlybash -c -p "/compact keep the names"`.
 | `/goal [condition\|clear]` | Keep working until a condition holds; with no argument the goal sheet |
 | `/goal-max <request>` | Clarify the request, plan goals, then implement and verify each |
 | `/status` | Version, session, model and connections |
-| `/usage` (`/cost`) | Context and session usage, and spending per day, project and model and the most expensive conversations: today, 7 days, 30 days, all; `p` for this project |
+| `/usage` (`/cost`) | Context and session usage, and spending per day, project and model of each provider, and the most expensive conversations: today, 7 days, 30 days, all; `p` for this project |
 | `/config [key=value …]` (`/settings`) | The settings, to switch and search; with `key=value`, save settings in your own file (`--help` lists the keys) |
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools; `approve`, `deny`, `reconnect`, `enable`, `disable` |
@@ -315,7 +340,7 @@ there: `onlybash -c -p "/compact keep the names"`.
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/stop` | Stop this session's work and leave; the conversation is kept |
 | `/list-agents` (`/peers`) | This session, its subagents and your other sessions, which the agent can write to |
-| `/stats` | What this session used: the Stats tab of `/usage` |
+| `/stats` | A map of your active days, streaks, the favourite model, and this session's tool calls: the [Stats tab](tui.md#your-activity) of `/usage` |
 | `/debug [what is wrong]` | Turn on the debug log and let the model look for the cause |
 | `/login`, `/logout` | Sign in to your OnlyBash account in the browser, and out ([account.md](account.md)) |
 | `/import [codex\|gemini\|cursor] [--dry-run] [--yes]` | Mark what to bring over from Codex, Gemini CLI or Cursor ([how](tui.md)). With `-p` it only lists |
@@ -347,7 +372,7 @@ there: `onlybash -c -p "/compact keep the names"`.
 | `/update-config [request]` | Change a settings file in your own words; asks before it writes ([skills-and-mcp.md](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings)) |
 | `/init` | Ask the agent to write or improve the project's AGENTS.md |
 | `/context [all]` | What would help with the largest parts, and a grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages, and the files that instruction files imported. `all` lists every instruction file, MCP server and the largest tool results |
-| `/loop [interval] [prompt]` | Repeat a prompt in this conversation while it is open, a bundled [skill](skills-and-mcp.md#skills): [Repeating a prompt](tui.md#repeating-a-prompt) |
+| `/loop [interval] [prompt]` (`/proactive`) | Repeat a prompt in this conversation while it is open, a bundled [skill](skills-and-mcp.md#skills): [Repeating a prompt](tui.md#repeating-a-prompt) |
 | `/ship [level] [pr] [+bot]`, `/ship stop`, `/ship terms` | Commit, push and open a pull request, review it, and look after it until you merge it: [`/ship` and `/steward`](skills-and-mcp.md#bundled-ship-and-steward) |
 | `/steward [pr] [+bot]`, `/steward stop` | Look after the open pull request of this branch, without a review ([skills-and-mcp.md](skills-and-mcp.md#bundled-ship-and-steward)) |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |

@@ -135,6 +135,9 @@ type RuntimeInfo struct {
 	BuildID          string `json:"build_id,omitempty"`
 	RunningTasks     int    `json:"running_tasks,omitempty"`
 	BackgroundShells int    `json:"background_shells,omitempty"`
+	// Unsaved is why something is in the daemon's memory only, nil when all is
+	// saved.
+	Unsaved *struct{ Reason, Remedy string } `json:"unsaved,omitempty"`
 	// ActiveSchedules and NextScheduleAt describe its schedules (PRD-063).
 	ActiveSchedules int        `json:"active_schedules,omitempty"`
 	NextScheduleAt  *time.Time `json:"next_schedule_at,omitempty"`
@@ -598,10 +601,14 @@ func (c *Client) PostShellOutput(ctx context.Context, sessionID, taskID, id, tex
 
 // KeepShellOutput puts a "!" command with its output into a conversation that
 // the person leaves. While a turn starts or ends there it tries again, as long
-// as ctx lasts.
-func (c *Client) KeepShellOutput(ctx context.Context, sessionID, text string) error {
+// as ctx lasts. id is that of the post to a turn which may not have read it, or "".
+func (c *Client) KeepShellOutput(ctx context.Context, sessionID, id, text string) error {
+	path := "/v1/sessions/" + sessionID + "/shell-output"
+	if id != "" {
+		path += "?id=" + url.QueryEscape(id)
+	}
 	for {
-		err := c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/shell-output", map[string]any{"text": text}, nil)
+		err := c.do(ctx, "POST", path, map[string]any{"text": text}, nil)
 		if !IsConflict(err) {
 			return err
 		}
@@ -912,12 +919,19 @@ func extensionQuery(projectDir string, pluginDirs []string) url.Values {
 	return url.Values{"project_dir": {projectDir}, "plugin_dir": pluginDirs}
 }
 
-// Folders are those of a conversation's --plugin-dir and --add-dir.
-type Folders struct{ Plugins, Added []string }
+// Folders are those of a conversation's --plugin-dir and --add-dir, and its
+// --setting-sources.
+type Folders struct {
+	Plugins, Added []string
+	Sources        string
+}
 
 func (f Folders) query(projectDir string) url.Values {
 	q := extensionQuery(projectDir, f.Plugins)
 	q["add_dir"] = f.Added
+	if f.Sources != "" {
+		q.Set("setting_sources", f.Sources)
+	}
 	return q
 }
 
@@ -1050,6 +1064,18 @@ func (c *Client) SetSessionBackground(ctx context.Context, id string, background
 // before it had the field refuses it.
 func (c *Client) MarkCopy(ctx context.Context, id, from string) error {
 	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]any{"background": true, "copy_of": from}, nil)
+}
+
+// MarkBranch says which session a copy that the person goes on in was made
+// from, and the mode it has ("" leaves it): what works with the conversation
+// before the copy's first turn takes the rest from there. An older server
+// refuses it.
+func (c *Client) MarkBranch(ctx context.Context, id, from string, mode core.PermissionMode) error {
+	body := map[string]any{"copy_of": from}
+	if mode != "" {
+		body["permission_mode"] = mode
+	}
+	return c.do(ctx, "PATCH", "/v1/sessions/"+id, body, nil)
 }
 
 // SetPermissionMode changes a session's permission mode (auto, manual,

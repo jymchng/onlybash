@@ -44,14 +44,19 @@ The lease ends with the run, and with a clean stop. Only a crash leaves it: then
 the answer is `409` for up to `ONLYBASH_LEASE_TTL` (30s); try again after that. The
 transcript and workspace are under `$ONLYBASH_DATA_DIR/sessions/<session_id>/`.
 
-**The daemon was killed while a tool ran** (`kill -9`, the OOM killer, a panic).
-The transcript is written after each batch of tool calls, so the calls of the
-last batch are missing from it, and a command may have outlived the daemon. The
-next turn of that conversation starts with a `<task-notification>` that lists
-them from the session's `events.jsonl`: each either finished (with its one-line
-summary) or of unknown outcome. Nothing is run again. At most 10 calls are
-listed per run, unknown outcomes first. A graceful stop needs no notice: it
-records the calls itself. Limits:
+**The daemon was killed during a turn** (`kill -9`, the OOM killer, a panic).
+Nothing is run again. The per-user daemon that starts next puts what was on the
+screen into the conversation, from the session's `events.jsonl`: the prompt, the
+unfinished answer whole (a long one is kept in `answer-<task>.part` in the
+session's folder while it is written) and a `<task-notification>` that lists the
+tool calls whose results are gone. Whoever opens the conversation again sees them,
+with `■ Interrupted`, and the model knows them. Each call either finished (with its
+one-line summary) or is of unknown outcome: a command may have outlived the daemon.
+At most 10 calls are listed per run, unknown outcomes first. A turn that had ended
+just before the daemon died counts as completed. `onlybash -p` prints the part of
+the answer that came and ends with 1. After a panic, and on Postgres, only the calls
+are told, at the start of the next turn. A graceful stop needs no notice: it records
+the calls itself. Limits:
 
 - The log is not fsynced. It survives a killed process; a power loss can drop
   its last lines, and with them a call.
@@ -111,8 +116,16 @@ daemon. Either mount the socket, grant the server user access, or switch to
 - Background commands end with the daemon, however it ended. With the next prompt
   the model is told which of them did not finish, so that it neither waits for
   one nor reports a result that never came.
+- One daemon works in a home folder. It holds a lock on `daemon/running` as long
+  as it lives. The next one waits until the last has saved everything, 15 seconds
+  at most. If `daemon.lock` or `daemon/control.key` is deleted or damaged, the
+  daemon writes it again within seconds.
+- A daemon that is alive but does not answer (an overloaded computer, or it hangs)
+  is waited for, 20 seconds at most, and no second one is started. The message then
+  names its process. `onlybash restart` ends it; when it does not react to that
+  either, `kill -9` does.
 - A daemon that cannot start says why at once, with the path of `daemon.log`.
-- A damaged `daemon/state.json` stays as it is and the daemon does not start.
+- A damaged `daemon/state.json`, or journal of it, stays as it is and the daemon does not start.
   `onlybash daemon new-state` keeps the file as `state.json.bad-TIME`; the next
   start has an empty list of conversations.
 - `onlybash doctor` shows when the last daemon ended unexpectedly, and its log.
@@ -130,6 +143,8 @@ many there are and when the next is due.
 - A run cut off by a crash or a stop is `interrupted` and is not started again;
   the next slot runs as usual. `onlybash schedule show ID` lists the runs.
 - Times are the daemon machine's local time.
+- They go on when the computer gets another name. With `ONLYBASH_DB_URL` they belong to
+  the name of the machine (`ONLYBASH_MACHINE_ID`), as other machines may share the database.
 - An older OnlyBash binary does not know schedules and drops them from
   `state.json` when it next saves.
 
@@ -212,7 +227,7 @@ Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:
 
 * `agents`, `tasks`, `sessions`, `artifacts`, `checkpoints`, `approvals` —
   PostgreSQL when `ONLYBASH_DB_URL` is set. Else the per-user daemon keeps them in
-  `~/.onlybash/daemon/state.json`, and `onlybash server` only in memory (lost on restart).
+  `~/.onlybash/daemon/state.json` (and `state.json.journal`, see below), and `onlybash server` only in memory (lost on restart).
 * `events` — PostgreSQL with `ONLYBASH_DB_URL`; in the per-user daemon each
   session's events are its own append-only file,
   `$ONLYBASH_DATA_DIR/sessions/<id>/events.jsonl` (PRD-029), so a session and
@@ -223,6 +238,28 @@ Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:
   (PRD-059), one per project, mode 0700; `sessions/<id>/snapshots.json` lists a
   session's. They hold copies of project files. Deleting the folder only takes
   away the ability to restore files.
+
+**The state file and its journal.** While `state.json` is small it is written whole
+at each save. From 1 MiB on, a save adds only the records that changed to
+`state.json.journal`, one line for each save, so that its cost does not grow with
+the conversations there ever were. The file is written whole again when the
+journal is as long as the file, when a conversation is deleted, and when the
+daemon stops; then the journal is gone. Copy both files, or stop the daemon first.
+
+- `state.json` begins with `"version":2` while there may be a journal, and with
+  `"version":1` when it holds everything, as after a stop. A version of OnlyBash
+  that knows no journal does not start with a file marked 2: from v0.8.165 on it
+  says that a newer one wrote it, and changes nothing. Versions before v0.8.165
+  keep it as `state.json.bad-TIME` and start with an empty list.
+- After a crash or a kill the journal stays, and the next start reads both. To go
+  back to an older version then, start this one and stop it (`onlybash stop`)
+  first. `onlybash update` does the same by itself before it installs, or says why
+  it cannot and installs nothing.
+- The last line of a journal, cut off by a kill, counts as not saved. Any other
+  line that cannot be read, the first too, is treated like a damaged state file.
+- The journal names the state file that it belongs to. One that belongs to
+  another is kept as `state.json.journal.other-TIME`; `daemon.log` and
+  `onlybash doctor` say so.
 
 Back up both together. A restore is consistent only if the database snapshot and
 the data directory come from the same point in time.
@@ -286,20 +323,26 @@ a slow or busy machine does not fail them. `-short` skips them.
 | `Transcript.SaveAsync` burst, 1,000 entries, 100 calls | ≤ 1 MB/op, ≤ 2 file writes | ~707 KB, 2 writes | PRD-031 save coalescing |
 | SSE delivery of an appended event | pushed: arrives with every timer at one hour | push, ms | PRD-002 |
 | Git processes that keep a turn's snapshots | 2: one before, one after | 2 (3 until card #357) | start of a turn |
-| Best of five starts: `version`, `-p` with a stand-in model | 2 s, 6 s (`TestStartupCeiling`, e2e) | see below | a start that waits for something |
+| Best of five starts: `version`, `-p` with a stand-in model, the terminal's first key | 2 s, 6 s, 6 s (`TestStartupCeiling`, `TestTerminalStartCeiling`, e2e) | see below | a start that waits for something |
 | Binary size, linux/amd64 | ≤ 50,000,000 B, against accidents only | 30,757,026 B (v0.8.198) | PRD-036, PRD-081 |
 
-**Start-up** (card #357: linux/amd64, 9 runs each, a shared machine with a load
-of 9 to 10; the times vary by a factor of two and more, so read them as a size):
+**Start-up** (card #471: linux/amd64, 20 runs each, a shared machine with a load
+of 3 to 9; the times vary by a factor of two and more, so read them as a size):
 
-| From the start of the process to | Median | Fastest |
+| From the start of the process to | Median | Worst |
 | --- | --- | --- |
-| the end of `onlybash version` | 20 ms | below one 20 ms step of its clock |
-| the first answer of `onlybash server` | 86 ms | 20 ms |
-| the first frame of the TUI, daemon running / not | 94 / 312 ms | 20 / 192 ms |
-| the end of `-p hi`, stand-in model, daemon running / not | 375 / 608 ms | 213 / 412 ms |
+| the end of `onlybash version` | 88 ms (4 ms of processor time) | 204 ms |
+| the first frame of the TUI, daemon running / not | 192 / 288 ms | 412 / 584 ms |
+| the first key it takes, daemon running / not | 300 / 388 ms | 496 / 696 ms |
+| the first frame of a resumed conversation of 2,000 entries, daemon running / not | 308 / 294 ms | 684 / 784 ms |
+| the end of `-p hi`, stand-in model, daemon running / not | 510 / 663 ms | 996 / 1,084 ms |
 
-What takes the time: starting the daemon, and with `-p` in a git project the 13 git
+With ten MCP servers, one of which never answers, the terminal starts as fast, and the first
+answer comes after 5 seconds (32 before card #471); `-p` waits as long as `MCP_TIMEOUT` allows.
+`evidence/card-471/start` has the program that measures it, and before and after.
+
+A daemon takes the checksum of its own program, which grows with the program's size, after it
+answers. What takes the time: starting the daemon, and with `-p` in a git project the 13 git
 processes of a turn, most of them for `/rewind`. Reading the settings, which happens
 several times in a start, takes about 0.1 ms each and is not worth a cache.
 A client looks for the daemon it started every 5 ms (100 ms until card #357). From

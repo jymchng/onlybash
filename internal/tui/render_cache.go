@@ -66,6 +66,7 @@ type renderCache struct {
 	next    int
 	touched int
 	laid    int
+	away    bool // a big entry is being laid out: big_layout.go
 }
 
 // markerEntry reports whether raw needs view-time expansion.
@@ -79,7 +80,7 @@ func newCachedEntry(raw string, dynamic bool, width int) cachedEntry {
 	if dynamic {
 		return ce
 	}
-	ce.width, ce.wide = width, wideOf(raw)
+	ce.width, ce.wide = width, wideOf(settled(raw))
 	ce.spaced = spaceBlocks(layoutText(raw, width))
 	ce.fillFlags()
 	return ce
@@ -480,6 +481,9 @@ func (m *model) withTail(flat []string, endsNL, spaced bool, extra string) []str
 	if m.running && m.answer != "" {
 		if width := m.flowCells() - len(answerIndent); width > 0 && (nl || len(lines) == 0) {
 			st := newStyles(m.opts.Plain || m.opts.ScreenReader != "")
+			if m.transcript != nil {
+				width &^= slideBit
+			}
 			lines, nl = rc.answer.appendTo(lines, m.answer, width, answerMark(&m.opts), st, spaced, true), true
 		} else {
 			lines, nl = extendLines(lines, nl, func(end string) string {

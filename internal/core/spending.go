@@ -6,6 +6,9 @@ type Spending struct {
 	Day     string `json:"day"`     // 2026-12-23, where the server runs
 	Project string `json:"project"` // a folder; "" when there was none
 	Model   string `json:"model"`
+	// Provider is whose model it was; "" for what was spent before this was
+	// kept.
+	Provider string `json:"provider,omitempty"`
 	// Session is the conversation, subagents' replies included; "" in a sum
 	// over all of them, and for what was spent before this was kept.
 	Session          string  `json:"session,omitempty"`
@@ -64,11 +67,22 @@ type SpendingReport struct {
 	Total     SpendingGroup   `json:"total"`
 	ByDay     []SpendingGroup `json:"by_day"`     // newest first; months for all days
 	ByProject []SpendingGroup `json:"by_project"` // most expensive first
-	ByModel   []SpendingGroup `json:"by_model"`
+	// ByModel has a line for each model of each provider: the same model can
+	// have another price at another provider.
+	ByModel []SpendingGroup `json:"by_model"`
 	// Project is the only one counted; "" for all.
 	Project string `json:"project,omitempty"`
 	// ByConversation has the most expensive ones, MaxConversations at most.
 	ByConversation []ConversationSpending `json:"by_conversation"`
+	// Activity has every day with a reply, the oldest first, whatever Days
+	// says. Nil: it was not asked for, or the server does not know it.
+	Activity []DayTokens `json:"activity,omitzero"`
+}
+
+// DayTokens is a day on which models replied, and all their tokens.
+type DayTokens struct {
+	Day    string `json:"day"`
+	Tokens int64  `json:"tokens"`
 }
 
 // MaxConversations is how many conversations a report lists.
@@ -85,7 +99,9 @@ type ConversationSpending struct {
 
 // SpendingGroup is one line of a report.
 type SpendingGroup struct {
-	Name             string `json:"name,omitempty"`
+	Name string `json:"name,omitempty"`
+	// Provider is set in a report's by_model, when known.
+	Provider         string `json:"provider,omitempty"`
 	Tokens           int64  `json:"tokens"`
 	InputTokens      int64  `json:"input_tokens"`
 	OutputTokens     int64  `json:"output_tokens"`

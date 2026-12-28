@@ -50,6 +50,9 @@ type TranscriptEntry struct {
 	// Instructions are the instruction files that a tool result brought, by
 	// their real paths.
 	Instructions []string `json:"instructions,omitempty"`
+	// Changes are the files that a command changed, for the person. They are
+	// not sent to providers.
+	Changes *FileChanges `json:"changes,omitempty"`
 	// Style marks the entry that told the model of another output style.
 	Style string `json:"style,omitempty"`
 	// Carried says where a summary has the parts that stay after it word for
@@ -105,6 +108,7 @@ type Transcript struct {
 	writeMu        sync.Mutex // serialises writes for this transcript
 
 	unsaved *Unsaved // takes what cannot be written; may be nil
+	mended  bool     // the file was damaged when it was loaded
 
 	// Other turns of the same conversation (transcript_shared.go), guarded
 	// by mu.
@@ -126,7 +130,8 @@ func (t *Transcript) Path() string { return t.path }
 
 // Load reads the transcript from disk. A missing file leaves the transcript
 // empty. A corrupt file is preserved as "<path>.bak" and the transcript starts
-// empty, so a bad edit by the model cannot wedge the next run.
+// with what could be read of it, so a bad edit by the model cannot wedge the next
+// run.
 func (t *Transcript) Load() error {
 	if t.path == "" {
 		return nil
@@ -157,7 +162,16 @@ func (t *Transcript) Load() error {
 		if disk.Replace(t.path+".bak", data, 0o600) != nil {
 			_ = disk.Rename(t.path, t.path+".bak") // needs no room
 		}
-		t.resetCacheLocked(nil)
+		if json.Valid(data) { // written by hand in another form
+			t.resetCacheLocked(nil)
+			return nil
+		}
+		entries = disk.Salvage[TranscriptEntry](data, "entries")
+		if t.unsaved != nil && t.unsaved.Rebuild != nil {
+			entries = t.unsaved.Rebuild(t.path, entries)
+		}
+		t.mended = true
+		t.resetCacheLocked(entries)
 		return nil
 	}
 	if enc := splitEntries(data, len(entries)); enc != nil {
@@ -246,9 +260,20 @@ func (t *Transcript) Append(e TranscriptEntry) {
 // turn stopped before its prompt was recorded leaves nothing.
 func (t *Transcript) markStopped() {
 	t.mu.Lock()
+	began := len(t.own) > 0
+	t.mu.Unlock()
+	if began {
+		t.StopLast()
+	}
+}
+
+// StopLast notes on the newest entry, whoever wrote it, that its turn was
+// stopped there.
+func (t *Transcript) StopLast() {
+	t.mu.Lock()
 	defer t.mu.Unlock()
 	i := len(t.entries) - 1
-	if i < 0 || len(t.own) == 0 || t.entries[i].Stopped {
+	if i < 0 || t.entries[i].Stopped {
 		return
 	}
 	t.entries[i].Stopped = true

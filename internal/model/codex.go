@@ -159,7 +159,7 @@ func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler
 	}
 	if len(req.Tools) > 0 {
 		tools := make([]map[string]any, 0, len(req.Tools))
-		for _, t := range req.Tools {
+		for _, t := range forOpenAI(req.Tools, c.cfg.BaseURL) {
 			tools = append(tools, map[string]any{
 				"type": "function", "name": t.Name, "description": t.Description,
 				"strict": false, "parameters": t.Parameters,
@@ -433,6 +433,8 @@ func codexFinal(raw json.RawMessage, modelName, text string, calls []ToolCall) (
 	}
 	stop := "end_turn"
 	switch {
+	case r.Status == "incomplete" && len(calls) == 0 && r.Incomplete.Reason == StopFilter:
+		stop = StopFilter
 	case r.Status == "incomplete" && (len(calls) == 0 || r.Incomplete.Reason == "" || r.Incomplete.Reason == "max_output_tokens"):
 		stop = StopMaxTokens
 	case len(calls) > 0:

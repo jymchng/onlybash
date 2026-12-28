@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/snapshot"
 	"github.com/jymchng/onlybash/internal/telemetry"
 	"github.com/jymchng/onlybash/internal/workflow/saved"
 )
@@ -169,6 +170,17 @@ type Config struct {
 	Writing string
 	// BashOutput is the setting bashOutputMaxChars; 0: the budget of any tool.
 	BashOutput int
+	// NoAutoInPlan has the person asked about commands in plan mode, not auto
+	// mode's judge (the setting useAutoModeDuringPlan).
+	NoAutoInPlan bool
+	// OnlyReads is set for an agent made to only read, whatever the mode of
+	// its conversation.
+	OnlyReads bool
+	// FileChanges looks at the project's files before a command and returns
+	// what to call after it, or nil. Optional. BashEditDiff is the setting
+	// bashEditDiffEnabled: nil is only in auto mode and bypass mode.
+	FileChanges  func(ctx context.Context, dir string) func(context.Context) *snapshot.Changes
+	BashEditDiff *bool
 	// MemoryFiles supply durable user and project instructions.
 	MemoryFiles []memory.File
 	// MemoryImports says what those may import with @path.
@@ -201,7 +213,14 @@ type Config struct {
 	MCPServers []MCPServer
 	// MCPAgain returns ExternalTools and MCP as they are after a server
 	// changed one of its lists.
-	MCPAgain func(context.Context) ([]ExternalTool, []*mcp.Live)
+	MCPAgain func(context.Context) MCPNow
+	// MCPArrived reports whether a server that was starting has connected or
+	// failed since; nil when there is none.
+	MCPArrived func() bool
+	// FilesSaved, when set, returns once the project's files are saved as they
+	// were before the run. Every tool call waits for it (runToolCall), several
+	// at once too; the model's reading of the prompt does not.
+	FilesSaved func()
 	// About, when set, goes out with task.started, and the names of the run's
 	// tools in it: what the turn has, for a client that asked (MetaDescribe).
 	About map[string]any
@@ -258,6 +277,9 @@ type Config struct {
 	// StopAgent lets kill_shell stop a subagent that the run's conversation
 	// started, and returns what it is called.
 	StopAgent func(ctx context.Context, ref string) (string, error)
+	// StopWaiting stops the subagents and workflows that a print-mode run has
+	// waited for long enough, and returns what they are called.
+	StopWaiting func(ctx context.Context) []string
 	// Spawner starts and follows sessions for spawn_session and
 	// session_status (nil: neither tool is offered).
 	Spawner SessionSpawner

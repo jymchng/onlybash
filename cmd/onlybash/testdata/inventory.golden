@@ -110,6 +110,7 @@ settings:
   axScreenReader
   backgroundWake
   backgroundWakeLimit
+  bashEditDiffEnabled
   bashOutputMaxChars
   blockedMarketplaces[]
   blockedMarketplaces[]..hostPattern
@@ -410,6 +411,7 @@ settings:
   timeZone
   transport
   ultracode
+  useAutoModeDuringPlan
   verbose
   viewMode
   vimInsertModeRemaps{}

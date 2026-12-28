@@ -91,7 +91,7 @@ func runChangelog(args []string, stdout, stderr io.Writer) int {
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
-		return exitUsage
+		return flagExit(err)
 	}
 	if fs.NArg() > 1 || *since != "" && (*all || fs.NArg() == 1) || *all && fs.NArg() == 1 {
 		fs.Usage()

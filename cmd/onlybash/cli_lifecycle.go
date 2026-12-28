@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -15,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/tui"
 	"github.com/jymchng/onlybash/internal/update"
 )
@@ -52,7 +54,8 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
-// printSchedules says how many schedules keep the daemon up (PRD-063).
+// printSchedules says how many schedules keep the daemon up (PRD-063), and what it
+// could not save.
 func printSchedules(m daemon.Manager, st daemon.Status, stdout io.Writer) {
 	if !st.Running {
 		return
@@ -64,7 +67,13 @@ func printSchedules(m daemon.Manager, st daemon.Status, stdout io.Writer) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	info, err := client.New(st.Lock.URL, client.WithToken(key)).RuntimeInfo(ctx)
-	if err != nil || info.ActiveSchedules == 0 {
+	if err != nil {
+		return
+	}
+	if info.Unsaved != nil {
+		fmt.Fprintf(stdout, "unsaved: conversations are in memory only, because %s. Please %s\n", info.Unsaved.Reason, info.Unsaved.Remedy)
+	}
+	if info.ActiveSchedules == 0 {
 		return
 	}
 	fmt.Fprintf(stdout, "schedules: %d active", info.ActiveSchedules)
@@ -79,6 +88,11 @@ func printSchedules(m daemon.Manager, st daemon.Status, stdout io.Writer) {
 func runRestart(args []string, stdout, stderr io.Writer) int {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
+	if !(len(args) > 0 && args[0] == "--force") {
+		if err := refuseUnsaved(ctx, "restart", unsavedWait); err != nil {
+			return fail(stderr, err)
+		}
+	}
 	l, err := daemonManager().Restart(ctx, "onlybash restart")
 	if err != nil {
 		return fail(stderr, err)
@@ -89,11 +103,17 @@ func runRestart(args []string, stdout, stderr io.Writer) int {
 
 // runStop is `onlybash stop`.
 func runStop(args []string, stdout, stderr io.Writer) int {
-	if len(args) > 0 {
+	force := len(args) == 1 && args[0] == "--force"
+	if len(args) > 0 && !force {
 		return stopConversation(args, stdout, stderr)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
+	if !force {
+		if err := refuseUnsaved(ctx, "stop", unsavedWait); err != nil {
+			return fail(stderr, err)
+		}
+	}
 	was, err := daemonManager().Stop(ctx)
 	if err != nil {
 		return fail(stderr, err)
@@ -105,6 +125,41 @@ func runStop(args []string, stdout, stderr io.Writer) int {
 	}
 	return exitOK
 }
+
+// refuseUnsaved is the error for a stop or a restart of a daemon that has
+// conversations in its memory only: they would be gone. It waits a round of saves
+// first, as there may be room again.
+func refuseUnsaved(ctx context.Context, verb string, wait time.Duration) error {
+	m := daemonManager()
+	l, err := m.ReadLock()
+	if err != nil || l.URL == "" {
+		return nil
+	}
+	key, err := m.ControlKey()
+	if err != nil {
+		return nil
+	}
+	c := client.New(l.URL, client.WithToken(key))
+	for left := wait; ; left -= time.Second {
+		asked, cancel := context.WithTimeout(ctx, 2*time.Second)
+		info, err := c.RuntimeInfo(asked)
+		cancel()
+		if err != nil || info.Unsaved == nil {
+			return nil // it does not answer, or all is saved
+		}
+		if left <= 0 {
+			return errs.Errorf("the daemon goes on: conversations are in its memory only, because %s. Please %s; they are saved within seconds, then %s again. `onlybash %s --force` does it now, and what is not saved is lost", info.Unsaved.Reason, info.Unsaved.Remedy, verb, verb)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+// unsavedWait is a little more than the time between two saves.
+const unsavedWait = 6 * time.Second
 
 // stopConversation cancels work in a single session and retains its transcript.
 func stopConversation(args []string, stdout, stderr io.Writer) int {
@@ -223,7 +278,7 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 	check := fs.Bool("check", false, "only report whether an update is available")
 	force := fs.Bool("force", false, "reinstall even when already up to date")
 	if err := fs.Parse(args); err != nil {
-		return exitUsage
+		return flagExit(err)
 	}
 	if !*check && envvar.Truthy("DISABLE_UPDATES") {
 		// Claude Code's variable: no installs, even by hand.
@@ -250,6 +305,9 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "Downloading %s…\n", update.ArchiveName(rel.Tag))
+	if err := foldState(ctx, daemonManager(), stdout); err != nil {
+		return fail(stderr, errs.Errorf("nothing was installed: %w", err))
+	}
 	if err := update.Install(ctx, rel, exe); err != nil {
 		return fail(stderr, err)
 	}
@@ -263,6 +321,26 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
+// foldState puts what a daemon that was killed left in the journal of its state
+// file into the file, which another version may not read otherwise. A daemon
+// that runs does so itself when it ends.
+func foldState(ctx context.Context, m daemon.Manager, stdout io.Writer) error {
+	state := filepath.Join(m.Home, "daemon", "state.json")
+	if !store.HasJournal(state) {
+		return nil
+	}
+	return m.WhileStopped(ctx, func() error {
+		folded, kept, err := store.FoldJournal(state)
+		if folded {
+			fmt.Fprintln(stdout, "Saved the last changes of a daemon that did not end by itself.")
+		}
+		if kept != "" {
+			fmt.Fprintf(stdout, "A journal that belonged to another list of conversations is kept as %s.\n", kept)
+		}
+		return err
+	})
+}
+
 // switchDaemon makes the running daemon give way to m.Exe, just installed.
 // As in Claude Code, an update stops nothing: a daemon that works switches
 // once its turns and background shells end (PRD-052).
@@ -273,7 +351,7 @@ func switchDaemon(m daemon.Manager, st daemon.Status, to string, stdout, stderr 
 		c := client.New(st.Lock.URL, client.WithToken(key))
 		info, err := c.RuntimeInfo(ctx)
 		if err == nil && info.RunningTasks+info.BackgroundShells > 0 {
-			if info.BackgroundShells == 0 { // else a later start switches; see upgradeDaemon
+			if info.BackgroundShells == 0 && !inAgentsCommand() { // else a later start switches; see upgradeDaemon
 				_ = c.Handover(ctx)
 			}
 			fmt.Fprintf(stdout, "The daemon stays on %s while %d %s and %d %s run, and switches to %s afterwards. `onlybash restart` switches now and stops them.\n",

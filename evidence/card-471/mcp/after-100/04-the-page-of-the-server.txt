@@ -1,0 +1,30 @@
+❯ What is in main.go?
+
+Thought for 0s
+
+● Hello from the stand-in. You said: What is in main.go?
+
+✻ Brewed for 0s · 120 tokens
+
+❯ And the second?
+
+Thought for 0s
+
+● Hello from the stand-in. You said: And the second?
+
+✻ Pondered for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  hangs
+  MCP server
+
+  Status:        ◌ starting
+  Scope:         user
+  Command:       sleep 600
+  Capabilities:  starting…
+
+  ❯ Reconnect
+    Disable
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

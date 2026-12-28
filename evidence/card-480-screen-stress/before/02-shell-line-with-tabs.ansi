@@ -1,0 +1,30 @@
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.200[0m[38;5;245m · standin-1[39m
+[38;5;245m/var/tmp/ob-round/w480-shots/home/shapes[39m
+
+[38;5;205m![39m cat in/tabs.txt; printf 'abcdefghijklmn'
+  [38;5;245m⎿ [39m zqx[38;5;245mning…[39m   one     two     three   four    five    six     seven   eight   nine    ten     elev
+en      twelve  end
+     abcdefghijklmn
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mYou said: end
+  abcdefghijklmn</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+
+❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+  [38;5;203m⏵⏵ bypass permissions on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+
+

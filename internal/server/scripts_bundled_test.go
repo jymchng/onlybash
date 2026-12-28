@@ -43,7 +43,7 @@ func TestPluginWorkflow(t *testing.T) {
 		}
 	}
 	md := map[string]string{"plugin_dirs": src}
-	found, _, _ := w.srv.ext.forRun(context.Background(), project, md)
+	found, _, _, _ := w.srv.ext.forRun(context.Background(), project, md)
 	sk, ok := skills.Find(found, "acme:count")
 	if _, other := skills.Find(found, "acme:other"); !ok || other || sk.Scope != skills.ScopePlugin || !sk.Workflow {
 		t.Fatalf("%+v", found)
@@ -67,9 +67,9 @@ func TestDeepResearchIsOffered(t *testing.T) {
 	w := newWakeHarness(t, scriptModel(nil, echo))
 	project := t.TempDir()
 	offered := func() bool {
-		found, _, _ := w.srv.ext.forRun(context.Background(), project, nil)
+		found, _, _, _ := w.srv.ext.forRun(context.Background(), project, nil)
 		sk, ok := skills.Find(found, "deep-research")
-		return ok && sk.Workflow && sk.Scope == skills.ScopeBundled
+		return ok && sk.Enabled() && sk.Workflow && sk.Scope == skills.ScopeBundled
 	}
 	if !offered() {
 		t.Fatal("not offered")

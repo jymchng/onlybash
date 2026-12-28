@@ -69,6 +69,9 @@ jobs:
       - name: no test may read what the filter above leaves out
         run: rm -r evidence research docs/prds
 
+      - name: the examples of the documentation
+        run: go build -o "$RUNNER_TEMP/onlybash" ./cmd/onlybash && python3 scripts/docs-run.py "$RUNNER_TEMP/onlybash"
+
       - name: tmux, for the walk through the real program
         run: command -v tmux || { sudo apt-get update -q && sudo apt-get install -yq tmux; }
 

@@ -67,7 +67,10 @@ type Entry struct {
 type Index struct {
 	Dir     string // the start directory
 	Entries []Entry
-	git     bool // listed by git
+	// Above are the rules with paths of the folders above the project (see
+	// AboveRules). The prompt does not name them.
+	Above []Entry
+	git   bool // listed by git
 	// Unlisted keeps the entries out of the prompt; they load all the same.
 	Unlisted bool
 }

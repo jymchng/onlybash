@@ -1,0 +1,40 @@
+        1 + new c
+        2   x
+Thought for 0s, ran 1 shell command
+
+● Done.
+
+✻ Pondered for 0s · 240 tokens
+
+❯ run: sed -i s/old/new/ d.go e.go f.go g.go
+
+● Bash(sed -i s/old/new/ d.go e.go f.go g.go)
+  ⎿  (No output)
+     Changed d.go (+1 -1)
+        1 - old d
+        1 + new d
+        2   x
+     Changed e.go (+1 -1)
+        1 - old e
+        1 + new e
+        2   x
+     Changed f.go (+1 -1)
+        1 - old f
+        1 + new f
+        2   x
+     Changed g.go (+1 -1)
+        1 - old g
+        1 + new g
+        2   x
+Thought for 1s, ran 1 shell command
+
+● Done.
+
+✻ Noodled for 1s · 240 tokens
+
+✻ Conversation compacted · 100 → 92 tokens · the next turn starts from the summary
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

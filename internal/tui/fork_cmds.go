@@ -105,6 +105,8 @@ func (m *model) forked(msg *forkedMsg) tea.Cmd {
 	return m.loadHub(true)
 }
 
+const nothingToGive = "There is no conversation to give along yet: send a message first."
+
 // subtaskMsg reports /subtask.
 type subtaskMsg struct {
 	command, title, conv string
@@ -121,7 +123,7 @@ func (m *model) subtaskCommand(args string) tea.Cmd {
 		m.sessionReply("/subtask", "Usage: /subtask <task>. A subagent that has this conversation works on it while you go on.", true)
 		return nil
 	case m.sessionID == "" || m.opts.Client == nil:
-		m.sessionReply("/subtask "+task, "There is no conversation to give along yet. Send a message first.", true)
+		m.sessionReply("/subtask "+task, nothingToGive, true)
 		return nil
 	}
 	c, id := m.opts.Client, m.sessionID
@@ -136,7 +138,11 @@ func (m *model) subtaskCommand(args string) tea.Cmd {
 
 func (m *model) subtaskStarted(msg *subtaskMsg) tea.Cmd {
 	if msg.err != nil {
-		m.sessionReply(msg.command, "Could not start it. "+m.errText(msg.err, msg.command), true)
+		text := "Could not start it. " + m.errText(msg.err, msg.command)
+		if client.IsConflict(msg.err) && strings.Contains(msg.err.Error(), "there is no conversation yet") {
+			text = nothingToGive
+		}
+		m.sessionReply(msg.command, text, true)
 		return nil
 	}
 	m.sessionReply(msg.command, "A subagent with this conversation works on it. Its answer comes back here.", false)

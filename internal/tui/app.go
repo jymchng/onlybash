@@ -16,6 +16,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/term"
+	"github.com/muesli/termenv"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
@@ -26,6 +27,7 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
+	_ "github.com/jymchng/onlybash/internal/quietterm/restore" // no command asks the terminal anything as it starts
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -267,7 +269,7 @@ type model struct {
 	undo          []draftState // ctrl+_
 	kills         []string     // deleted text, for ctrl+y and alt+y
 	yankAt        int
-	stopped       *core.AutoBlock // offered above the input after such a turn
+	stopped       *stoppedBlock // offered above the input after such a turn
 	stopRequested map[string]bool
 	files         []string
 	repos         []string       // git repositories @ can mention (workspace, children, add-dirs)
@@ -719,6 +721,9 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 	// A resize puts what was in view back itself.
 	_, isResize := msg.(tea.WindowSizeMsg)
 	_, isReflow := msg.(reflowMsg)
+	if _, isBig := msg.(bigLaidMsg); isBig {
+		isReflow = true
+	}
 	if _, isDiff := msg.(diffReadMsg); isDiff {
 		isResize = true // the panel may open beside it
 	}
@@ -862,6 +867,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case reflowMsg:
 		return m, m.reflowNext()
+
+	case bigLaidMsg:
+		return m, m.bigLaid(msg)
 
 	case waitShowMsg:
 		msg.w.shown = true
@@ -2023,7 +2031,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case mcpLoadedMsg:
 		m.applyMCP(msg)
-		return m, nil
+		return m, m.mcpAgain(msg)
 
 	case hooksLoadedMsg:
 		m.applyHooks(msg)
@@ -2220,7 +2228,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			return m, nil
 		}
 		if msg.label == "compact" {
-			m.answered = nil
+			m.noteCompacted()
 		}
 		elapsed := time.Since(m.commandStart).Round(time.Second)
 		// RenderAssistant emits no trailing blank line because in a turn the
@@ -2773,6 +2781,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			// Not in the call's block: folded calls would hide it.
 			m.history = append(m.history, commentLine(&m.opts, comment))
 		}
+		if changes := changesBlock(&m.opts, ev.Data["changes"], changedShown, flowWidth); changes != "" {
+			m.history = append(m.history, changes)
+		}
 		if callID == m.openTool {
 			m.flushNotices()
 		}
@@ -2950,14 +2961,15 @@ func (m *model) readContext(ev *core.Event) {
 	}
 	switch ev.Type {
 	case "context.compacted":
-		m.answered = nil // the summary is a new, short prompt
+		m.noteCompacted() // the summary is a new, short prompt
 	case "context.usage":
 		m.ctxOnDemand, _ = ev.Data["mcp_on_demand"].(bool)
+		read, _ := ev.Data["cache_read_tokens"].(float64)
+		m.noteCache(int64(read))
 		m.noteAnswer(ev)
 		m.noteUsage(ev.Data)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).
 		in, _ := ev.Data["input_tokens"].(float64)
-		read, _ := ev.Data["cache_read_tokens"].(float64)
 		write, _ := ev.Data["cache_write_tokens"].(float64)
 		m.promptIn += int64(in)
 		m.promptCacheRead += int64(read)
@@ -3074,14 +3086,19 @@ func (m *model) contentWidth() int {
 	return m.width
 }
 
-// flowCells is what the conversation is laid out for: joinBit asks for more.
+// flowCells is what the conversation is laid out for: joinBit and slideBit ask
+// for more.
 //
 //go:noinline
 func (m *model) flowCells() int {
-	if m.joins {
-		return m.contentWidth() | joinBit
+	width := m.contentWidth()
+	if m.slides() {
+		width |= slideBit
 	}
-	return m.contentWidth()
+	if m.joins {
+		width |= joinBit
+	}
+	return width
 }
 
 // defaultPlaceholder is the prompt placeholder on the main conversation.
@@ -3111,9 +3128,9 @@ func (m *model) layout() (string, []footerSpan) {
 	if m.overlay != nil {
 		width = m.screenWidth()
 		if note := m.questionBehind(); note != "" {
-			return layoutText(m.renderAgentHub(width, m.height-2)+"\n"+note, width), nil
+			return fitRows(m.renderAgentHub(width, m.height-2)+"\n"+layoutText(note, width), m.height, nil)
 		}
-		return layoutText(m.renderAgentHub(width, m.height-1), width), nil
+		return fitRows(m.renderAgentHub(width, m.height-1), m.height, nil)
 	}
 	var bottom textBuilder
 	if m.histSearch != nil {
@@ -3373,7 +3390,7 @@ func (m *model) notesLine(width int) string {
 		notes = append(notes, m.styles.dim.Render("draft stashed"))
 	}
 	if n := m.notice(); n != "" {
-		notes = append(notes, m.styles.dim.Render(n))
+		notes = append(notes, m.styles.dim.Render(flatRow(n)))
 	}
 	if g := m.goalIndicator(); g != "" {
 		notes = append(notes, m.styles.goal.Render(g))
@@ -3405,6 +3422,12 @@ func (m *model) layoutBottom(bottomText string, spans []footerSpan) (string, []f
 	bottomText, spans = m.wrapBottom(bottomText, spans)
 	bottomLines := strings.Count(bottomText, "\n")
 	avail := m.height - bottomLines - 1
+	if m.height > 0 && avail < 1 { // no room for the conversation
+		if m.metrics != nil {
+			m.metrics.avail = 0
+		}
+		return fitRows(bottomText, m.height, spans)
+	}
 	if m.metrics != nil {
 		m.metrics.avail = avail
 	}
@@ -3424,7 +3447,7 @@ func (m *model) bodyView(avail int, _ string) string {
 	}
 	start, end := viewRange(len(lines), avail, m.scroll)
 	shown := lines[start:end]
-	shown = m.highlightSelection(m.highlightSearch(shown, start), start)
+	shown = m.slideLines(shown, m.highlightSelection(m.highlightSearch(shown, start), start))
 	visible := strings.Join(m.scrolledRows(lines, shown, start), "\n")
 	if n := len(shown); n < avail {
 		visible += strings.Repeat("\n", avail-n)
@@ -3493,7 +3516,9 @@ func Run(ctx context.Context, opts Options) error {
 	var programOpts []tea.ProgramOption
 	opts.Plain = opts.Plain || opts.ScreenReader != ""
 	if themeName() == "auto" { // asked before the program had the terminal
-		lightTerminal.Store(!lipgloss.HasDarkBackground())
+		dark := termenv.HasDarkBackground()
+		lipgloss.SetHasDarkBackground(dark)
+		lightTerminal.Store(!dark)
 		SetTheme("auto")
 	}
 	// Keep escape sequences (mouse reports) whole across reads: a split
@@ -3614,6 +3639,11 @@ func runPlain(ctx context.Context, opts *Options) error {
 	if opts.Client == nil {
 		return errs.Errorf("no API client configured")
 	}
+	if opts.PrintResult {
+		if said, ours, err := printCommand(ctx, opts, &text); ours {
+			return printSaid(opts, said, err)
+		}
+	}
 	ctx, opts.outputLost = context.WithCancelCause(ctx)
 	defer opts.outputLost(nil)
 	execution := opts.turnExecution()
@@ -3646,6 +3676,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 	var names []string
 	var withheld withheldNote
 	var waiting waitingNote
+	var given givenAnswer
 	var live *LiveOutput
 	if opts.PrintResult && opts.Verbose {
 		live = NewLiveOutput(opts.Err)
@@ -3653,6 +3684,9 @@ func runPlain(ctx context.Context, opts *Options) error {
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
+			if text := given.left(ctx); text != "" && opts.PrintResult {
+				fmt.Fprintln(out, text)
+			}
 			if serr != nil {
 				return serr
 			}
@@ -3663,6 +3697,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 		}
 		withheld.see(opts, ev)
 		waiting.see(opts, ev)
+		given.see(ev)
 		live.See(ev)
 		if sessionID == "" {
 			sessionID = ev.SessionID

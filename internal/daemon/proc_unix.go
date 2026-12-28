@@ -31,8 +31,14 @@ func ended(pid int) bool {
 	if err != nil {
 		return false
 	}
-	_, state, _ := strings.Cut(string(b[bytes.LastIndexByte(b, ')')+1:]), " ")
-	return strings.HasPrefix(state, "Z")
+	return overIn(b)
+}
+
+// overIn reads /proc/PID/stat: Z waits for its parent to ask, and X is the
+// moment in which the parent does, when a signal still finds the process.
+func overIn(stat []byte) bool {
+	_, state, _ := strings.Cut(string(stat[bytes.LastIndexByte(stat, ')')+1:]), " ")
+	return state != "" && strings.ContainsRune("ZXx", rune(state[0]))
 }
 
 func terminate(pid int) error {

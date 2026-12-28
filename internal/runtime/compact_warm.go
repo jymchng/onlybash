@@ -27,7 +27,7 @@ func (e *EngineImpl) turnRequest(cfg *Config, st *runState, system string) model
 		// and a provider client is shared by every agent on it.
 		Model:       agentModel(cfg),
 		System:      system,
-		Messages:    e.requestMessages(cfg, st, e.now(cfg)),
+		Messages:    st.withFirst(e.requestMessages(cfg, st, e.now(cfg))),
 		Tools:       st.tools.schemas(),
 		MaxTokens:   outputCap(cfg, e.maxTokensPerTurn),
 		Temperature: e.temperature,
@@ -50,7 +50,7 @@ func (e *EngineImpl) warmRequest(st *runState, trigger CompactTrigger) *model.Re
 		return nil
 	}
 	system := e.systemPrompt(cfg, st, now)
-	if limit := effectiveMaxInputBytes(st.exec); limit > 0 && len(system) > limit {
+	if limit := effectiveMaxInputBytes(st.exec); limit > 0 && len(system)+len(st.first) > limit {
 		return nil // the turn prunes its transcript first
 	}
 	req := e.turnRequest(cfg, st, system)
@@ -151,6 +151,9 @@ func (st *runState) autoCompactDue() bool {
 // what a person wrote after /compact.
 func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger CompactTrigger, focus string) error {
 	cfg := st.cfg
+	if err := st.refilled(trigger); err != nil {
+		return err
+	}
 	e.emit(cfg, "context.compacting", map[string]any{"trigger": string(trigger), "context_tokens": st.contextTokens})
 	var used model.Usage
 	var cost float64
@@ -185,6 +188,7 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		AutoCompactTokens: cfg.AutoCompactTokens,
 		Memory:            st.memory,
 		Running:           running,
+		Folder:            cfg.Workspace,
 		warm:              e.warmRequest(st, trigger),
 		Hooks: &CompactHooks{Hooks: cfg.Hooks, WS: st.ws, Agent: isSubagent(cfg),
 			Request: func(event string) hooks.Request { return e.hookRequest(cfg, event) },
@@ -199,7 +203,7 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		e.emit(cfg, "context.compact_failed", map[string]any{"trigger": string(trigger), "error": err.Error()})
 		return err
 	}
-	st.compactRetryAt = 0
+	st.compactRetryAt, st.compactedAt = 0, st.turn
 	st.notes = nil // given again: the entries have moved
 	if cfg.OutputStyle != nil {
 		st.setStyle(cfg.OutputStyle) // the cache starts anew, and the notice may be gone

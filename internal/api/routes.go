@@ -114,9 +114,16 @@ func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if d := s.daemon; d != nil {
-		info["build_id"] = d.BuildID
+		if d.BuildID != nil {
+			info["build_id"] = d.BuildID()
+		}
 		if d.Activity != nil {
 			info["running_tasks"], info["background_shells"] = d.Activity()
+		}
+		if d.Unsaved != nil {
+			if reason, remedy := d.Unsaved(); reason != "" {
+				info["unsaved"] = map[string]string{"reason": reason, "remedy": remedy}
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, info)

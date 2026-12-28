@@ -17,9 +17,12 @@ type BudgetMeter struct {
 	mu        sync.Mutex
 	exec      core.ExecutionConfig
 	startedAt time.Time
-	used      model.Usage
-	cost      float64
-	turns     int
+	// watch measures the run in spite of a clock that is set; nil: by the times
+	// that the callers give.
+	watch func() time.Duration
+	used  model.Usage
+	cost  float64
+	turns int
 	// What the workflow scripts that this run started used (addScript).
 	scriptCost   float64
 	scriptTokens int64
@@ -71,6 +74,14 @@ func (m *BudgetMeter) news(what string) bool {
 	return true
 }
 
+// elapsed is how long the run has taken at now.
+func (m *BudgetMeter) elapsed(now time.Time) time.Duration {
+	if m.watch != nil {
+		return m.watch()
+	}
+	return now.Sub(m.startedAt)
+}
+
 // warnLimits is warn for the run's own tokens and its time.
 func (m *BudgetMeter) warnLimits(now time.Time) {
 	near := func(what string, used, limit int64, data map[string]any) {
@@ -80,7 +91,7 @@ func (m *BudgetMeter) warnLimits(now time.Time) {
 	}
 	tokens := m.Usage().Total()
 	near("tokens", tokens, m.exec.MaxTokens, map[string]any{"used_tokens": tokens, "max_tokens": m.exec.MaxTokens})
-	elapsed := int64(now.Sub(m.startedAt) / time.Second)
+	elapsed := int64(m.elapsed(now) / time.Second)
 	near("runtime", elapsed, int64(m.exec.MaxRuntimeSec), map[string]any{"elapsed_sec": elapsed, "max_runtime": m.exec.MaxRuntimeSec})
 }
 
@@ -120,7 +131,7 @@ func (m *BudgetMeter) Add(u model.Usage, pricing model.Pricing, now time.Time) e
 	}
 	if m.exec.MaxRuntimeSec > 0 {
 		limit := time.Duration(m.exec.MaxRuntimeSec) * time.Second
-		if elapsed := now.Sub(m.startedAt); elapsed > limit {
+		if elapsed := m.elapsed(now); elapsed > limit {
 			breaches = append(breaches, fmt.Sprintf("runtime %s/%s", elapsed.Round(time.Second), limit))
 		}
 	}
@@ -157,7 +168,7 @@ func (m *BudgetMeter) Snapshot(now time.Time) core.Resources {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	elapsed := max(0, int64(now.Sub(m.startedAt)/time.Second))
+	elapsed := max(0, int64(m.elapsed(now)/time.Second))
 	if elapsed < 0 {
 		elapsed = 0
 	}
@@ -174,7 +185,7 @@ func (m *BudgetMeter) Snapshot(now time.Time) core.Resources {
 
 // Remaining reports remaining tokens, cost and wall time.
 func (m *BudgetMeter) Remaining(now time.Time) (tokens int64, cost float64, runtime time.Duration) {
-	return m.Snapshot(now).Remaining(now)
+	return m.Snapshot(now).Remaining(m.startedAt.Add(m.elapsed(now)))
 }
 
 // Usage returns the accumulated token usage.

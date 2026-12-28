@@ -1,0 +1,14 @@
+$ onlybash status
+daemon:  running
+pid:     516939
+version: dev
+url:     http://127.0.0.1:34409
+uptime:  10s
+unsaved: conversations are in memory only, because the disk is full. Please free some space
+exit status 0
+$ onlybash stop
+onlybash: the daemon goes on: conversations are in its memory only, because the disk is full. Please free some space; they are saved within seconds, then stop again. `onlybash stop --force` does it now, and what is not saved is lost
+exit status 1
+$ onlybash restart
+onlybash: the daemon goes on: conversations are in its memory only, because the disk is full. Please free some space; they are saved within seconds, then restart again. `onlybash restart --force` does it now, and what is not saved is lost
+exit status 1

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/filelist"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -128,8 +129,44 @@ func WritingInstructions(dir string, subagent bool, flag ...*Settings) string {
 	return strings.Join(lines, "\n")
 }
 
+// AutoModeDuringPlan is useAutoModeDuringPlan for a run in dir, on when it is
+// not set. A file of the project can only turn it off.
+func AutoModeDuringPlan(dir string, flag ...*Settings) bool {
+	on := true
+	for _, path := range runSettingsPaths(dir, flag) {
+		s, err := readLayerOr(path, flag, readLayer)
+		if err != nil || s.UseAutoModeDuringPlan == nil {
+			continue
+		}
+		if *s.UseAutoModeDuringPlan && path != SettingsPath() && path != FlagPath && path != ManagedSettingsPath() {
+			continue
+		}
+		on = *s.UseAutoModeDuringPlan
+	}
+	return on
+}
+
 // BashOutputLimit is bashOutputMaxChars for a run in dir, 0 when it is not set.
 func BashOutputLimit(dir string, flag ...*Settings) int { return writing(dir, flag).bash }
+
+// BashEditDiff is bashEditDiffEnabled for a run in dir, nil when it is not set.
+// A file of the project can only say false. ONLYBASH_BASH_EDIT_DIFF goes first.
+func BashEditDiff(dir string, flag ...*Settings) (on *bool) {
+	if yes := envvar.Truthy("ONLYBASH_BASH_EDIT_DIFF"); yes || envvar.Falsy("ONLYBASH_BASH_EDIT_DIFF") {
+		return &yes
+	}
+	for _, path := range runSettingsPaths(dir, flag) {
+		s, err := readLayerOr(path, flag, readLayer)
+		if err != nil || s.BashEditDiffEnabled == nil {
+			continue
+		}
+		if *s.BashEditDiffEnabled && path != SettingsPath() && path != FlagPath && path != ManagedSettingsPath() {
+			continue
+		}
+		on = s.BashEditDiffEnabled
+	}
+	return on
+}
 
 // managedInstructions are the administrator's instructions: CLAUDE.md beside
 // the managed settings, and the setting claudeMd.
