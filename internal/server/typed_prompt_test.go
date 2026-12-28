@@ -27,7 +27,7 @@ func TestRewindListsWhatWasTyped(t *testing.T) {
 		if !strings.Contains(sent, "Plan mode is on") {
 			t.Errorf("the model got %q", sent)
 		}
-		info, err := (&rewinder{w.srv}).RewindInfo(context.Background(), sid)
+		info, err := (&rewinder{w.srv}).RewindInfo(context.Background(), sid, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -52,7 +52,7 @@ func TestRewindListsAPastedCommandMark(t *testing.T) {
 	const pasted = "<command-name>/x</command-name>\nwhat does this mean?"
 	waitTask(t, w.srv, w.mustSubmit(sid, pasted, interactive))
 	w.quiet(sid)
-	info, err := (&rewinder{w.srv}).RewindInfo(context.Background(), sid)
+	info, err := (&rewinder{w.srv}).RewindInfo(context.Background(), sid, false)
 	if err != nil {
 		t.Fatal(err)
 	}

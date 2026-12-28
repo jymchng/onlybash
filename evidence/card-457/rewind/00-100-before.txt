@@ -1,0 +1,40 @@
+
+● Added sub(a, b) in calc.py and a test in test_calc.py. python3 -m unittest passes: 2 tests ran.
+
+✻ Brewed for 15s · 35.5k tokens
+
+❯ /rewind
+  ⎿  Choose a prompt with /rewind <n>: go back to before it, with or without the files, or have the
+     messages from it on, or before it, summarized:
+      1. Add a function sub(a, b) with a test, and run python3 -m un… · 4 files +8 -1
+
+❯ Add mul(a, b) with a test the same way, and run the tests.
+
+● Ran 2 shell commands (ctrl+o to expand)
+  ⎿  Bash(cat >> calc.py <<'EOF' … · Add multiplication and test, then run suite)
+Thought for 12s
+
+● Added mul(a, b) and its test. python3 -m unittest passes: 3 tests ran.
+
+✻ Pondered for 12s · 29.3k tokens
+
+✻ Conversation compacted · 1.5k → 620 tokens · the next turn starts from the summary
+
+❯ What does calc.py have now? One line.
+
+Thought for 1s
+
+● calc.py has add(a, b), sub(a, b), and mul(a, b).
+
+✻ Noodled for 1s · 8.6k tokens
+
+❯ /rewind
+  ⎿  Choose a prompt with /rewind <n>: go back to before it, with or without the files, or have the
+     messages from it on, or before it, summarized:
+      1. Summary of earlier messages (they were compacted)
+      2. What does calc.py have now? One line.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

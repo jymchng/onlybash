@@ -29,12 +29,18 @@ type RewindPrompt struct {
 	CanRestoreFiles bool   `json:"can_restore_files"`
 	// Reason is why files cannot be restored to before this prompt.
 	Reason string `json:"reason,omitempty"`
+	// Summarized: the prompt is among messages that a summary stands for now.
+	Summarized bool `json:"summarized,omitempty"`
 }
 
-// RewindInfo is GET /v1/sessions/{id}/rewind.
+// RewindInfo is GET /v1/sessions/{id}/rewind. With ?whole=true the prompts are
+// those of the whole conversation: the messages kept from before a summary
+// stand in its place.
 type RewindInfo struct {
 	Prompts []RewindPrompt `json:"prompts"`
-	CanUndo bool           `json:"can_undo"`
+	// Entries is that conversation, for whole only.
+	Entries []runtime.WholeEntry `json:"entries,omitempty"`
+	CanUndo bool                 `json:"can_undo"`
 	// FilesOff is why no file snapshots are taken for this session.
 	FilesOff string `json:"files_off,omitempty"`
 	// Summaries: POST /compact takes a part. UndoSummary: the last thing to
@@ -45,8 +51,11 @@ type RewindInfo struct {
 
 // RewindRequest is the body of POST /v1/sessions/{id}/rewind.
 type RewindRequest struct {
-	_            [0]func()
-	TaskID       string `json:"task_id"`
+	_      [0]func()
+	TaskID string `json:"task_id"`
+	// Prompt is the number with ?whole=true of a prompt that has no task, for
+	// the scope conversation.
+	Prompt       int    `json:"prompt"`
 	Scope        string `json:"scope"`
 	DryRun       bool   `json:"dry_run"`
 	OnConflict   string `json:"on_conflict"`
@@ -75,7 +84,7 @@ type RewindResult struct {
 
 // Rewinder serves the rewind routes.
 type Rewinder interface {
-	RewindInfo(ctx context.Context, sessionID string) (*RewindInfo, error)
+	RewindInfo(ctx context.Context, sessionID string, whole bool) (*RewindInfo, error)
 	Rewind(ctx context.Context, sessionID string, req RewindRequest) (*RewindResult, error)
 	// Diff is what one turn changed, or with taskID "" the whole session.
 	Diff(ctx context.Context, sessionID, taskID string) (*SessionDiff, error)
@@ -124,7 +133,7 @@ func (s *Server) getRewind(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, &apiError{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "rewind is not available on this server"})
 		return
 	}
-	info, err := s.rewinder.RewindInfo(r.Context(), id)
+	info, err := s.rewinder.RewindInfo(r.Context(), id, r.URL.Query().Get("whole") == "true")
 	if err != nil {
 		respondError(w, r, err)
 		return
@@ -151,7 +160,7 @@ func (s *Server) postRewind(w http.ResponseWriter, r *http.Request) {
 		if in.Scope == "" {
 			in.Scope = RewindFiles
 		}
-	} else if in.TaskID == "" {
+	} else if in.TaskID == "" && (in.Prompt < 1 || in.Scope != RewindConversation) {
 		respondError(w, r, errBadRequest("task_id is required"))
 		return
 	}

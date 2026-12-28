@@ -19,9 +19,10 @@ import (
 
 // rewindMenu is what there is to choose for one prompt.
 type rewindMenu struct {
-	rows []rewindRow
-	wish string // for the summary
-	stop func() // ends the summary that is being made
+	rows  []rewindRow
+	wish  string // for the summary
+	stop  func() // ends the summary that is being made
+	whole bool   // n is of the whole conversation (rewind_whole.go)
 }
 
 type rewindRow struct{ label, does string } // does: conversation, files, both, from, up_to; "" leaves
@@ -36,7 +37,7 @@ func (m *model) openRewindMenu(command, sel string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), rewindTimeout)
 		defer cancel()
-		entries, prompts, err := transcriptPrompts(ctx, c, id)
+		entries, prompts, info, err := rewindPrompts(ctx, c, id)
 		if err != nil {
 			return rewoundMsg{command: command, err: err}
 		}
@@ -47,8 +48,7 @@ func (m *model) openRewindMenu(command, sel string) tea.Cmd {
 		s := &rewindSheet{command: command, n: n, session: id, prompt: typedPrompt(shownOf(entries[prompts[n-1]]).Text), menu: &rewindMenu{}}
 		add := func(label, does string) { s.menu.rows = append(s.menu.rows, rewindRow{label, does}) }
 		files := false
-		info, err := c.RewindInfo(ctx, id) // an older server does not know
-		if err != nil || len(info.Prompts) != len(prompts) {
+		if info == nil {
 			info = &client.RewindInfo{}
 		} else {
 			s.task = info.Prompts[n-1].TaskID
@@ -64,7 +64,8 @@ func (m *model) openRewindMenu(command, sel string) tea.Cmd {
 		if files {
 			add("Restore files", "files")
 		}
-		if info.Summaries {
+		s.menu.whole = len(info.Entries) > 0
+		if info.Summaries && !info.Prompts[n-1].Summarized {
 			add("Summarize from here", "from")
 			if n > 1 {
 				add("Summarize up to here", "up_to")
@@ -131,10 +132,10 @@ func (m *model) pickRewind(row rewindRow) tea.Cmd {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), summaryTimeout)
 	s.busy, s.menu.stop = true, cancel
-	c, does, wish := m.opts.Client, row.does, strings.TrimSpace(s.menu.wish)
+	c, does, wish, whole := m.opts.Client, row.does, strings.TrimSpace(s.menu.wish), s.menu.whole
 	return func() tea.Msg {
 		defer cancel()
-		res, err := c.SummarizePart(ctx, s.session, does, s.n, s.task, wish)
+		res, err := c.SummarizePart(ctx, s.session, does, s.n, whole, s.task, wish)
 		if err != nil {
 			if errors.Is(ctx.Err(), context.Canceled) {
 				err = errSummaryStopped

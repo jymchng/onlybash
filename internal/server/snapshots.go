@@ -157,25 +157,8 @@ func (r *rewinder) transcript(sessionID string) (*runtime.Transcript, error) {
 	return r.srv.transcripts.Open(path)
 }
 
-func isPrompt(e runtime.TranscriptEntry) bool {
+func isPrompt(e *runtime.TranscriptEntry) bool {
 	return e.Role == model.RoleUser && strings.TrimSpace(e.Content) != ""
-}
-
-// promptAt is where prompt n is among entries, or -1. task, when known, must
-// be the prompt's own.
-func promptAt(entries []runtime.TranscriptEntry, n int, task string) int {
-	for i := range entries {
-		if !isPrompt(entries[i]) {
-			continue
-		}
-		if n--; n == 0 {
-			if entries[i].TaskID != task {
-				return -1
-			}
-			return i
-		}
-	}
-	return -1
 }
 
 // filesOff says why files are not snapshotted for a session, or "".
@@ -197,7 +180,7 @@ func (r *rewinder) filesOff(ctx context.Context, session *core.Session, turns *s
 	return r.srv.snapshots.Unsupported(dir)
 }
 
-func (r *rewinder) RewindInfo(ctx context.Context, sessionID string) (*api.RewindInfo, error) {
+func (r *rewinder) RewindInfo(ctx context.Context, sessionID string, whole bool) (*api.RewindInfo, error) {
 	session, err := r.srv.Store.GetSession(ctx, sessionID)
 	if err != nil {
 		return nil, err
@@ -218,12 +201,20 @@ func (r *rewinder) RewindInfo(ctx context.Context, sessionID string) (*api.Rewin
 		return nil, err
 	}
 	out.UndoSummary = !at.IsZero() && (!out.CanUndo || at.After(turns.UndoAt))
-	for _, e := range tr.Entries() {
-		if !isPrompt(e) {
+	entries, err := messages(tr, whole)
+	if err != nil {
+		return nil, err
+	}
+	if whole {
+		out.Entries = entries
+	}
+	for i := range entries {
+		e := &entries[i]
+		if !isPrompt(&e.TranscriptEntry) {
 			continue
 		}
 		shown := skills.ShownOf(e.Content, e.Shown, e.MentionBytes, e.CommandBytes)
-		p := api.RewindPrompt{N: len(out.Prompts) + 1, TaskID: e.TaskID, Text: clipRunes(cmp.Or(shown.Label(), e.Content), 200)}
+		p := api.RewindPrompt{N: len(out.Prompts) + 1, TaskID: e.TaskID, Text: clipRunes(cmp.Or(shown.Label(), e.Content), 200), Summarized: e.Summarized}
 		if e.TaskID == "" {
 			p.Reason = "the prompt was sent during a turn, or before file snapshots, /branch or /compact"
 		} else {
@@ -302,14 +293,11 @@ func (r *rewinder) Rewind(ctx context.Context, sessionID string, req api.RewindR
 		if err != nil {
 			return err
 		}
-		entries := tr.Entries()
-		at := -1
-		for i, e := range entries {
-			if isPrompt(e) && e.TaskID == req.TaskID {
-				at = i
-				break
-			}
+		entries, err := messages(tr, true)
+		if err != nil {
+			return err
 		}
+		at := wholePromptAt(entries, req.Prompt, req.TaskID)
 		switch {
 		case at < 0:
 			return errs.Errorf("prompt of task %s: %w", req.TaskID, store.ErrNotFound)
@@ -321,7 +309,7 @@ func (r *rewinder) Rewind(ctx context.Context, sessionID string, req api.RewindR
 		if req.DryRun {
 			return nil
 		}
-		return runtime.CutTranscript(tr, at)
+		return runtime.CutConversation(tr, at)
 	}
 	if req.Scope == api.RewindConversation {
 		return out, cut()

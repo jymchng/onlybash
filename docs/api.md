@@ -373,11 +373,17 @@ thing to undo is such a summary, not a restore of files.
 Prompts from before `/branch`, `/compact` or this version, and messages sent
 during a turn, have no `task_id`.
 
+With `?whole=true` the prompts are those of the whole conversation: the messages kept from before a
+summary (`/compact`, a full context or a part) stand in its place, `entries` holds them all, and such a prompt has
+`"summarized": true`. `n` counts differently then, so `POST …/compact` with a `part` wants `"whole": true` too, and
+`409` says that the prompt is summarised already. The newest 32 MB are kept.
+
 `POST /v1/sessions/{session_id}/rewind`:
 
 | Field | Meaning |
 | --- | --- |
-| `task_id` | The prompt to go back to before (required unless `undo`) |
+| `task_id` | The prompt to go back to before (required unless `undo`), also one from before a summary |
+| `prompt` | With `scope` `conversation`, for a prompt without a task: its `n` with `?whole=true` |
 | `scope` | `conversation`, `files` or `both`; `summary` with `undo` |
 | `dry_run` | Say what would happen; nothing is written |
 | `on_conflict` | `refuse` (default), `skip` (restore the rest) or `force` |

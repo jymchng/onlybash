@@ -53,7 +53,10 @@ mind before you press Enter, a number chooses a row at once, and Esc ends a
 summary that is being made. From there, the prompt is back in the input. What it
 costs is in `/usage`. `/rewind <n> conversation` cuts the conversation back to
 before prompt n without the menu, putting it back in the input; files are left
-as they are. The todo list goes back with the conversation; one from before a summary is emptied. `/rewind <n> files` puts back
+as they are. The todo list goes back with the conversation; one from before a summary whose messages are gone is emptied.
+Prompts from before a summary (`/compact`, a full context or this menu) are in the list too: going back to one
+brings the messages before it back and drops the summary. A prompt that is summarized cannot be summarized again.
+`/rewind <n> files` puts back
 the files the turns since prompt n changed, and `/rewind <n> both` does both.
 Either opens a sheet in place of the prompt box that lists the files it would
 restore and delete; Enter applies, Esc leaves. Files that changed since (your

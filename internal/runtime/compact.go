@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -208,18 +208,16 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	if encodedSize(compacted)+imageBytes(compacted) >= sizeBefore {
 		return nil, errs.Errorf("compact: %w", ErrNotSmaller)
 	}
-	if opts.Part != "" {
-		if err := keepSummarized(tr, content, older); err != nil {
+	if err := keepSummarized(tr, &compacted[from], older, opts.Part == ""); err != nil {
+		if opts.Part != "" {
 			return nil, err
 		}
+		slog.Warn("/rewind will not go back before this summary", "err", err)
 	}
 	if err := tr.Replace(compacted); err != nil {
 		return nil, errs.Errorf("compact: save transcript: %w", err)
 	}
-	// The entries have moved: no turn-context block given before applies.
-	if p := turnNotesPath(tr); p != "" {
-		_ = os.Remove(p)
-	}
+	forgetTurnNotes(tr)
 	opts.Hooks.done(ctx, opts.Trigger, summary)
 	if add := opts.Hooks.after(ctx); add != "" {
 		compacted[from].Content += add
