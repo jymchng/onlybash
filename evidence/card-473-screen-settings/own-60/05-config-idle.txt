@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-473/run/p…
+
+❯ run: sleep 3; echo fixes PROJ-12 and PROJ-9
+
+● Bash(sleep 3; echo fixes PROJ-12 and PROJ-9)
+  ⎿  fixes PROJ-12 and PROJ-9
+Thought for 3s, ran 1 shell command
+
+● I have read this output of your commands: none.
+
+✻ Brewed for 3s · 240 tokens
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Search: idle▏
+
+  ❯ Idle compaction:
+      on
+    Daemon idle minutes:
+      30 (default)
+
+  enter to change · esc to end the search
+

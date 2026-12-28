@@ -1,0 +1,36 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗       │ internal/shapes/area.go                      ✕
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║       │ ↑/↓ pgup/pgdn to scroll · esc to close
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║       │     1 package shapes
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║       │     2
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║       │     3 // Area is what a square of side n cover
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝       │       s.
+                                                                        │     4 func Area1(n int) int {
+                ── THE BASH-POWERED WORKSPACE ──                        │     5     return n * n * 1 // "1"
+                                                                        │     6 }
+OnlyBash v0.1.0-dev · standin-1                                         │     7
+/var/tmp/ob-round/w472-clicks-120/home/shapes                           │     8 func Area2(n int) int {
+                                                                        │     9     return n * n * 2 // "2"
+❯ run: cat internal/shapes/area.go | head -3                            │    10 }
+                                                                        │    11
+● Bash(cat internal/shapes/area.go | head -3)                           │    12 func Area3(n int) int {
+  ⎿  package shapes                                                     │    13     return n * n * 3 // "3"
+                                                                        │    14 }
+     // Area is what a square of side n covers.                         │    15
+Thought for 0s, ran 1 shell command                                     │    16 func Area4(n int) int {
+                                                                        │    17     return n * n * 4 // "4"
+● Done. It said:                                                        │    18 }
+  {"duration_ms":6,"exit_code":0,"ok":true,"output_truncated":false,"std│    19
+  err":"","stdout":"package shapes\n\n// Area is wha                    │    20 func Area5(n int) int {
+                                                                        │    21     return n * n * 5 // "5"
+✻ Brewed for 0s · 240 tokens                                            │    22 }
+                                                                        │    23
+                                                                        │    24 func Area6(n int) int {
+                                                                        │    25     return n * n * 6 // "6"
+                                                                        │    26 }
+                                                                        │    27
+                                                                        │    28 func Area7(n int) int {
+────────────────────────────────────────────────────────────────────────│    29     return n * n * 7 // "7"
+❯ Try "how does <filepath> work?"                                       │    30 }
+────────────────────────────────────────────────────────────────────────│    31
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents                   │    32 func Area8(n int) int {
+                                                                        │    33     return n * n * 8 // "8"

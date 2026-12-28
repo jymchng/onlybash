@@ -43,12 +43,12 @@ func (e *Executor) delegatorFor(task *core.Task, depth int) *delegator {
 
 // maxDelegationDepth bounds recursive subagent creation:
 // ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH (Claude Code's
-// CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH), else 4.
+// CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH), else 3.
 var maxDelegationDepth = func() int {
-	if n, ok := envvar.Int("ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH"); ok && n > 0 {
+	if n, ok := envvar.Digits(envvar.SpawnDepth); ok && n > 0 {
 		return n
 	}
-	return 4
+	return 3
 }()
 
 var _ runtime.Delegator = (*delegator)(nil)
@@ -499,7 +499,8 @@ func reusable(a, want *core.Agent) bool {
 }
 
 // childExecution derives a child's execution config from the parent's. A
-// subagent carries no budget of its own (owner's rule): tokens, cost, turns
+// subagent carries no budget of its own (owner's rule), though it spends from
+// the dollar budget of the turn that started it, if any: tokens, cost, turns
 // and wall time are unlimited, so a large research task never dies mid-turn
 // with "budget exceeded". It keeps the parent's mode, tool-output cap and
 // approval policy; permission is set by the caller to the parent's mode.

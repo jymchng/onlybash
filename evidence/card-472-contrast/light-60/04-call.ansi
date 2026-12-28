@@ -1,0 +1,36 @@
+
+[38;5;90m● [39mLook at [38;5;23minternal/shapes/area.go:42[39m, then at odd.txt.
+  [38;5;23mnone.go[39m is not there.
+
+[38;5;238m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;90m[48;5;255m❯ [39mrun: echo one >> odd.txt; seq 40 [49m
+
+[38;5;90m● [39mBash[38;5;238m(echo one >> odd.txt; seq 40)[39m
+  [38;5;238m⎿ [39m [38;5;238m1[39m
+     [38;5;238m2[39m
+     [38;5;238m3[39m
+     [38;5;238m4[39m
+     [38;5;238m5[39m
+     [38;5;238m6[39m
+     [38;5;238m7[39m
+     [38;5;238m8[39m
+     [38;5;238m9[39m
+     [38;5;238m10[39m
+     [38;5;238m11[39m
+     [38;5;238m12[39m
+     [38;5;238m13[39m
+     [38;5;238m… +27 lines[39m
+[38;5;238mThought for 1s, ran 1 shell command[39m
+
+[38;5;90m● [39mDone. It said:
+  {"duration_ms":85,"exit_code":0,"ok":true,"output_truncate
+  d":false,"stderr":"","stdout":"1\n2\n3\n4\n5\n6\n7\n8\n9\n
+  10\n
+
+[38;5;238m✻ Pondered for 1s · 360 tokens[39m
+[38;5;238m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;238mry "how does <filepath> work?"[39m
+[38;5;238m────────────────────────────────────────────────────────────
+[39m  [38;5;58m⏵⏵ auto mode on[38;5;238m (shift+tab to cycle) · ← for agents[39m
+

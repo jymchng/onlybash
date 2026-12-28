@@ -49,6 +49,7 @@ const (
 type Scope string
 
 const (
+	ScopeManaged Scope = "managed" // the administrator's (see config.AgentRoots)
 	ScopeUser    Scope = "user"
 	ScopeProject Scope = "project"
 	ScopePlugin  Scope = "plugin"
@@ -65,6 +66,10 @@ type Root struct {
 	// Scope is recorded in each definition. Only ScopeUser is trusted to
 	// choose a provider.
 	Scope Scope
+	// Added is the folder of --add-dir that it belongs to.
+	Added string
+	// Check, when set, says why a file must not be used.
+	Check func(file string) error
 	// Prefix is put before each name ("plugin:" gives "plugin:reviewer").
 	Prefix string
 	// Files, when set, are the only files read, relative to Dir.
@@ -124,12 +129,41 @@ func Roots(onlybashHome, userHome string, project ...string) []Root {
 	return roots
 }
 
+// ManagedRoots are the administrator's, in the folder of the managed settings.
+// check says why a file is not theirs. They come before those of Roots.
+func ManagedRoots(folder string, check func(string) error) (roots []Root) {
+	for _, d := range []string{".onlybash", ".claude"} {
+		roots = append(roots, Root{Base: folder, Dir: filepath.Join(d, "agents"), Scope: ScopeManaged, Check: check})
+	}
+	return roots
+}
+
+// AddedRoots are the agents of folders that a person named with --add-dir or
+// /add-dir. They come after those of Roots.
+func AddedRoots(folders []string) (roots []Root) {
+	for _, f := range folders {
+		for _, r := range Roots("", "", f) {
+			r.Added = f
+			roots = append(roots, r)
+		}
+	}
+	return roots
+}
+
+// Trusted reports whether what the definition asks for needs no yes of the
+// person: it is their own, or the administrator's.
+func (d *Definition) Trusted() bool {
+	return d.Scope == ScopeUser || d.Scope == ScopeFlag || d.Scope == ScopeManaged
+}
+
 // Definition is one agent file.
 type Definition struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Scope       Scope  `json:"scope"`
 	Path        string `json:"path"`
+	// Added is the folder of --add-dir or /add-dir that it comes from.
+	Added string `json:"added,omitempty"`
 	// Tools are the tools it may use, by OnlyBash's names where one
 	// exists; nil allows what the parent has.
 	Tools []string `json:"tools,omitempty"`
@@ -278,6 +312,12 @@ func (r Root) read(set *Set, seen map[string]bool) {
 // add reads one file, unless its name is taken.
 func (r Root) add(set *Set, seen map[string]bool, root *os.Root, file string) {
 	full := filepath.Join(r.path(), file)
+	if r.Check != nil {
+		if err := r.Check(full); err != nil { // and its name is free
+			set.Problems = append(set.Problems, Problem{Path: full, Error: err.Error()})
+			return
+		}
+	}
 	def, err := load(root, file)
 	if def.Name == "" {
 		def.Name = strings.TrimSuffix(filepath.Base(file), ".md")
@@ -292,7 +332,7 @@ func (r Root) add(set *Set, seen map[string]bool, root *os.Root, file string) {
 		set.Problems = append(set.Problems, Problem{Name: name, Path: full, Error: err.Error()})
 		return
 	}
-	def.Name, def.Path, def.Scope = name, full, r.Scope
+	def.Name, def.Path, def.Scope, def.Added = name, full, r.Scope, r.Added
 	if r.Scope == ScopePlugin && (def.Hooks != nil || def.HooksError != "") { // as in Claude Code
 		def.Hooks, def.HooksError = nil, ""
 		def.Warnings = append(def.Warnings, "the field \"hooks\" has no effect in a plugin's agent; a plugin has its hooks in hooks/hooks.json")

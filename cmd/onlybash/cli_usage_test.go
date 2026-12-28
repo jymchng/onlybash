@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,9 +12,10 @@ import (
 )
 
 func TestUsageCommand(t *testing.T) {
-	report, asked := core.SpendingReport{Days: 3}, false
+	report, asked, project := core.SpendingReport{Days: 3}, false, ""
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked = asked || r.URL.RequestURI() == "/v1/spending?days=all"
+		project = r.URL.Query().Get("project")
 		if r.URL.RequestURI() != "/v1/spending?days=3" {
 			http.NotFound(w, r)
 			return
@@ -27,7 +29,7 @@ func TestUsageCommand(t *testing.T) {
 	}
 	report.Total = core.SpendingGroup{Tokens: 10, UnpricedTokens: 10}
 	report.ByModel = []core.SpendingGroup{{Name: "m", Tokens: 10, UnpricedTokens: 10}}
-	if code, out, _ = run("usage", "--server", srv.URL, "--days", "3"); code != exitOK || !strings.Contains(out, "unknown") || strings.Contains(out, "$0") {
+	if code, out, _ = run("usage", "--server", srv.URL, "--days", "3"); code != exitOK || !strings.Contains(out, "price unknown") || strings.Contains(out, "$0") {
 		t.Errorf("%d %s", code, out)
 	}
 	code, out, _ = run("--server", srv.URL, "--json", "usage", "--days", "3")
@@ -40,6 +42,9 @@ func TestUsageCommand(t *testing.T) {
 	}
 	if code, _, errOut := run("usage", "--server", srv.URL, "--all"); code != exitError || !asked {
 		t.Errorf("--all: %d %s", code, errOut)
+	}
+	if code, _, errOut := run("usage", "--server", srv.URL, "--project", "."); code != exitError || !filepath.IsAbs(project) {
+		t.Errorf("--project: %d %s, asked for %q", code, errOut, project)
 	}
 	for _, args := range [][]string{{"usage", "--days", "0"}, {"usage", "x"}} {
 		if code, _, _ := run(args...); code != exitUsage {

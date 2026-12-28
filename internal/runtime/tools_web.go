@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -706,8 +707,8 @@ func filterDomains(in []SearchResult, allowed, blocked []string) []SearchResult 
 // webFetchCacheTTL is ONLYBASH_WEBFETCH_CACHE_TTL_MS (Claude Code's
 // CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS), else 15 minutes.
 func webFetchCacheTTL() time.Duration {
-	if d, ok := envvar.Millis("ONLYBASH_WEBFETCH_CACHE_TTL_MS"); ok {
-		return d
+	if ms, ok := envvar.Digits(envvar.WebFetchCache); ok {
+		return time.Duration(min(ms, math.MaxInt32)) * time.Millisecond
 	}
 	return webCacheTTL
 }

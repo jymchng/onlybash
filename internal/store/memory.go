@@ -1207,6 +1207,11 @@ func readerPage(taskID string, events []*core.Event, afterSeq, first int64) []*c
 // exist for taskID or ctx ends, with no polling.
 func (m *Memory) WaitEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error) {
 	for {
+		// As ListEvents does: a caller that goes on until one of the two has
+		// something would never end when they disagree.
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		m.mu.RLock()
 		if logs, ok := m.unloaded[taskID]; ok {
 			more, w := m.eventSeq[taskID] > afterSeq, m.waiter(taskID)

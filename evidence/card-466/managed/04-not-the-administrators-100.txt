@@ -1,0 +1,30 @@
+✓ /work/home/.onlybash/settings.json
+✓ /work/etc/managed-settings.json
+⚠ /work/etc/.claude/agents/reviewer.md: not used: /work
+6/run/etc/.claude/agents does not belong to the administrator, or others can write to it
+✓ provider g (api openai, http://127.0.0.1:28466/v1) ready
+To test the provider itself: onlybash doctor
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

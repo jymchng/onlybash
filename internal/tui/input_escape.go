@@ -34,6 +34,8 @@ type escapeReader struct {
 	// background takes the terminal's answers about its background, which are
 	// no keys. nil: they are dropped.
 	background chan bool
+	// status takes that the terminal knows OSC 7501 (program_status.go).
+	status chan bool
 }
 
 func newEscapeReader(f *os.File) *escapeReader { return &escapeReader{f: f} }
@@ -53,7 +55,8 @@ func (r *escapeReader) Read(p []byte) (int, error) {
 		if n > 0 {
 			r.pending = append(r.pending, buf[:n]...)
 			r.finishTail()
-			r.takeBackground()
+			r.takeAnswers("\x1b]11;", r.background, backgroundReply)
+			r.takeAnswers(statusPrefix, r.status, statusReply)
 		} else if err != nil {
 			return 0, err
 		}
@@ -69,10 +72,11 @@ func (r *escapeReader) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-// takeBackground takes the answers about the background out of what was read.
-func (r *escapeReader) takeBackground() {
+// takeAnswers takes the terminal's answers that begin with prefix out of what
+// was read, and passes on what read makes of them.
+func (r *escapeReader) takeAnswers(prefix string, to chan bool, read func(seq []byte) (value, ok bool)) {
 	for from := 0; ; {
-		i := bytes.Index(r.pending[from:], []byte("\x1b]11;"))
+		i := bytes.Index(r.pending[from:], []byte(prefix))
 		if i < 0 {
 			return
 		}
@@ -81,9 +85,9 @@ func (r *escapeReader) takeBackground() {
 		if !whole {
 			return
 		}
-		if light, ok := backgroundReply(r.pending[from : from+l]); ok {
+		if value, ok := read(r.pending[from : from+l]); ok {
 			select {
-			case r.background <- light:
+			case to <- value:
 			default: // the last one was not read yet
 			}
 		}

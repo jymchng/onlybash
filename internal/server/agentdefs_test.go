@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
@@ -416,7 +417,7 @@ func TestDefinitionSwitches(t *testing.T) {
 	if count() != 1 {
 		t.Fatal("not found")
 	}
-	if l := h.srv.ext.AgentDefinitions(context.Background(), h.project, nil); len(l.Definitions) != 3 || l.Definitions[0].Scope != agentdefs.ScopeBuiltin || l.Definitions[2].Path == "" {
+	if l := h.srv.ext.AgentDefinitions(context.Background(), h.project, api.Folders{}); len(l.Definitions) != 3 || l.Definitions[0].Scope != agentdefs.ScopeBuiltin || l.Definitions[2].Path == "" {
 		t.Errorf("API: %+v", l)
 	}
 	// A child in a worktree sees the settings folder's files.
