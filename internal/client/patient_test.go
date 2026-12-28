@@ -21,7 +21,8 @@ func TestCallersDeadlineCounts(t *testing.T) {
 		_, _ = w.Write([]byte(`{}`))
 	}))
 	defer srv.Close()
-	c := New(srv.URL, WithHTTPClient(&http.Client{Timeout: 50 * time.Millisecond}))
+	c := New(srv.URL)
+	c.http.Timeout = 50 * time.Millisecond // for the default minute
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if _, err := c.CompactSession(ctx, "ses_1", ""); err != nil {
@@ -29,5 +30,9 @@ func TestCallersDeadlineCounts(t *testing.T) {
 	}
 	if _, err := c.CompactSession(context.Background(), "ses_1", ""); err == nil {
 		t.Error("a caller without a limit waited longer than the client's own")
+	}
+	c = New(srv.URL, WithHTTPClient(&http.Client{Timeout: 50 * time.Millisecond}))
+	if _, err := c.CompactSession(ctx, "ses_1", ""); err == nil {
+		t.Error("the limit of a client that was given does not hold")
 	}
 }
