@@ -620,7 +620,8 @@ server that the daemon started gets 422 (seen on Linux). See
 3660, today included, by the server's calendar), deleted ones included (PRD-078):
 with `days=all` since the first day, where `from` is empty, `days` is 0 and `by_day`
 has months. `project` counts one project alone, named by a folder in it; the answer
-then has `project`. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
+then has `project`. With `activity=1` it has `activity` too: every day with a reply since the first one, oldest first, each
+with `day` and `tokens`, whatever `days` says. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
 and `by_model` (most expensive first; one entry for each model of each `provider`,
 which is absent for what was spent before it was kept), and `by_conversation`: the ten most expensive,
 each with `session_id`, `project`, its title as `name` (or else the first words of its first prompt) and, when it is
@@ -767,7 +768,7 @@ A change sends `session.changed` on `GET /v1/events/stream`.
 | `auto` | run | risky ones refused with a reason, repeated ones asked (the approval policy still applies) | run |
 | `manual` | ask | ask unless read-only (`ls`, `git status`, `grep` …) | ask |
 | `acceptEdits` | run | ask unless read-only or `mkdir`/`touch`/`cp`/`mv` | ask |
-| `plan` | refused | read-only only | web runs, MCP asks |
+| `plan` | refused | read-only ones run, known changes are refused, others go to auto mode's judge or are asked ([Plan mode](configuration.md#plan-mode)) | web runs, MCP asks |
 | `dontAsk` | refused | refused unless read-only (and no `ask` rule names it) | refused |
 | `bypassPermissions` | run | run | run (`ask` rules still prompt) |
 
@@ -803,7 +804,8 @@ for commands it covers the program (and subcommand, e.g. `git push`), but not
 options that may run a program or write a file, or exactly the line when it
 has one ([more](configuration.md#permissions)); for web fetches the host. Where nobody can answer (no interactive client, a
 subagent) the approval gate decides, or the action is refused. In `plan`
-the agent gets `exit_plan_mode`; approving the plan switches the session to
+the metadata `dont_ask_plan: "true"` says that the person was in `dontAsk` mode before, so nobody is asked.
+The agent gets `exit_plan_mode`; approving the plan switches the session to
 `acceptEdits` or `manual`, or back to `auto` or `bypassPermissions` when the agent came from
 there with `enter_plan_mode`, and emits `permission.mode {"mode":"…"}`.
 Subagents inherit the parent session's mode.
@@ -1294,7 +1296,8 @@ one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 `api_error`, `turn_setup_failed`; it is absent when the run could not begin.
 When a rate limit stopped the turn and the provider said when that ends, `retry_at`
 is the time (RFC 3339, UTC). When the last answer broke off and no retry brought it
-whole, `partial_output` is the longest part that came; it is in the transcript too.
+whole, or the output limit or a content filter cut it short, `partial_output` is
+the longest part that came; it is in the transcript too.
 
 With the task metadata `describe` = `true`, which `onlybash -p` sets for JSON
 output, `task.started` has `about`: `tools`, `mcp_servers`, `mcp_server_errors`,

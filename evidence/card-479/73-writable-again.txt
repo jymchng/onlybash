@@ -1,0 +1,32 @@
+✻ Pondered for 0s · 0 tokens
+
+❯ run: echo in-ro
+
+● I run it.
+
+● Bash(echo in-ro)
+  ⎿  in-ro
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"in-ro\n","
+  timed_out":false}
+
+✻ Noodled for 0s · 0 tokens
+
+❯ fourth
+
+Thought for 0s
+
+● The first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+✻ Brewed for 0s · 0 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

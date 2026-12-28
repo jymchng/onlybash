@@ -103,6 +103,7 @@ func (m *model) configRows() ([]configRow, error) {
 	rows.onOff("awaySummaryEnabled", "Session recap", &m.opts.Recap, true, true)
 	rows.onOff("autoContinueAtUsageLimit", "Continue automatically at usage limit", s.AutoContinueAtUsageLimit, true, true)
 	rows.add("askUserQuestionTimeout", "Question auto-continue timeout", shownOr(s.AskUserQuestionTimeout, "never"), "", []string{"never", "60s", "5m", "10m"}, true)
+	rows.onOff("useAutoModeDuringPlan", "Use auto mode during plan", s.UseAutoModeDuringPlan, true, false)
 	rows.onOff("fileSnapshots", "Rewind code (snapshots)", s.FileSnapshots, true, false)
 	rows.add("permissions.defaultMode", "Default permission mode", shownOr(perm, "auto"), "", []string{"auto", "default", "acceptEdits", "plan", "dontAsk"}, false)
 	modelNow := "the provider's default"

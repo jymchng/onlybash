@@ -116,8 +116,16 @@ daemon. Either mount the socket, grant the server user access, or switch to
 - Background commands end with the daemon, however it ended. With the next prompt
   the model is told which of them did not finish, so that it neither waits for
   one nor reports a result that never came.
+- One daemon works in a home folder. It holds a lock on `daemon/running` as long
+  as it lives. The next one waits until the last has saved everything, 15 seconds
+  at most. If `daemon.lock` or `daemon/control.key` is deleted or damaged, the
+  daemon writes it again within seconds.
+- A daemon that is alive but does not answer (an overloaded computer, or it hangs)
+  is waited for, 20 seconds at most, and no second one is started. The message then
+  names its process. `onlybash restart` ends it; when it does not react to that
+  either, `kill -9` does.
 - A daemon that cannot start says why at once, with the path of `daemon.log`.
-- A damaged `daemon/state.json` stays as it is and the daemon does not start.
+- A damaged `daemon/state.json`, or journal of it, stays as it is and the daemon does not start.
   `onlybash daemon new-state` keeps the file as `state.json.bad-TIME`; the next
   start has an empty list of conversations.
 - `onlybash doctor` shows when the last daemon ended unexpectedly, and its log.
@@ -219,7 +227,7 @@ Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:
 
 * `agents`, `tasks`, `sessions`, `artifacts`, `checkpoints`, `approvals` —
   PostgreSQL when `ONLYBASH_DB_URL` is set. Else the per-user daemon keeps them in
-  `~/.onlybash/daemon/state.json`, and `onlybash server` only in memory (lost on restart).
+  `~/.onlybash/daemon/state.json` (and `state.json.journal`, see below), and `onlybash server` only in memory (lost on restart).
 * `events` — PostgreSQL with `ONLYBASH_DB_URL`; in the per-user daemon each
   session's events are its own append-only file,
   `$ONLYBASH_DATA_DIR/sessions/<id>/events.jsonl` (PRD-029), so a session and
@@ -230,6 +238,28 @@ Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:
   (PRD-059), one per project, mode 0700; `sessions/<id>/snapshots.json` lists a
   session's. They hold copies of project files. Deleting the folder only takes
   away the ability to restore files.
+
+**The state file and its journal.** While `state.json` is small it is written whole
+at each save. From 1 MiB on, a save adds only the records that changed to
+`state.json.journal`, one line for each save, so that its cost does not grow with
+the conversations there ever were. The file is written whole again when the
+journal is as long as the file, when a conversation is deleted, and when the
+daemon stops; then the journal is gone. Copy both files, or stop the daemon first.
+
+- `state.json` begins with `"version":2` while there may be a journal, and with
+  `"version":1` when it holds everything, as after a stop. A version of OnlyBash
+  that knows no journal does not start with a file marked 2: from v0.8.165 on it
+  says that a newer one wrote it, and changes nothing. Versions before v0.8.165
+  keep it as `state.json.bad-TIME` and start with an empty list.
+- After a crash or a kill the journal stays, and the next start reads both. To go
+  back to an older version then, start this one and stop it (`onlybash stop`)
+  first. `onlybash update` does the same by itself before it installs, or says why
+  it cannot and installs nothing.
+- The last line of a journal, cut off by a kill, counts as not saved. Any other
+  line that cannot be read, the first too, is treated like a damaged state file.
+- The journal names the state file that it belongs to. One that belongs to
+  another is kept as `state.json.journal.other-TIME`; `daemon.log` and
+  `onlybash doctor` say so.
 
 Back up both together. A restore is consistent only if the database snapshot and
 the data directory come from the same point in time.

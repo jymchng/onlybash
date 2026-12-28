@@ -1,8 +1,11 @@
 package tui
 
 // ↑ on the first row of the prompt takes back what waits, as in Claude Code:
-// messages and commands, one on each line, ahead of what is typed. "!" lines
-// come back only when nothing else waits and the prompt is empty.
+// messages, one on each line, ahead of what is typed. A command comes back
+// alone, into an empty prompt: joined with a message, it would take that as
+// its arguments (/clear) and the message would be lost. What waits before a
+// command stays there. "!" lines come back only when nothing else waits and
+// the prompt is empty.
 //
 // A message that was handed to the running turn waits in the daemon. It comes
 // back only once the daemon says that the turn has not read it and will not;
@@ -108,6 +111,28 @@ func (m *model) takeBack() bool {
 	return true // finishUpdate goes on
 }
 
+// takeFrom is the first of the items that come back now, len(items) for none.
+func (m *model) takeFrom(items []waitingItem) int {
+	command := func(text string) bool { _, _, ok := m.slashLine(text); return ok }
+	draft := m.composedInput()
+	if !m.shellMode && draft != "" && command(draft) {
+		return len(items)
+	}
+	more := draft != "" // something that a command would be joined with
+	for i := len(items) - 1; i >= 0; i-- {
+		switch text := items[i].text; {
+		case isShellLine(text):
+		case command(text) && more:
+			return i + 1
+		case command(text):
+			return i
+		default:
+			more = true
+		}
+	}
+	return 0
+}
+
 // goOnTakingBack asks the daemon for the messages it holds, once it has
 // answered for each that it got them: one still on its way could arrive after
 // the question.
@@ -119,12 +144,21 @@ func (m *model) goOnTakingBack() tea.Cmd {
 		m.takenBack(withdrawnMsg{})
 		return nil
 	}
-	ids := make([]string, len(m.posted))
-	for i, p := range m.posted {
+	for _, p := range m.posted {
 		if !p.arrived {
 			return nil
 		}
-		ids[i] = p.id
+	}
+	var ids []string
+	items := m.waitingItems()
+	for _, it := range items[m.takeFrom(items):] {
+		if it.post != nil {
+			ids = append(ids, it.post.id)
+		}
+	}
+	if len(ids) == 0 {
+		m.takenBack(withdrawnMsg{})
+		return nil
 	}
 	m.queueState.asked = true
 	c, session := m.opts.Client, m.sessionID
@@ -144,14 +178,16 @@ func (m *model) takenBack(msg withdrawnMsg) {
 	m.queueState.taking = false
 	var lines, queued []string
 	var posted []postedMsg
-	for _, it := range m.waitingItems() {
+	items := m.waitingItems()
+	from, read := m.takeFrom(items), false
+	for i, it := range items {
 		switch p := it.post; {
-		case p == nil && isShellLine(it.text):
-			queued = append(queued, it.text)
 		// Once the turn is over it reads nothing more.
 		case p != nil && m.running && !slices.Contains(msg.ids, p.id):
-			p.before = len(queued)
+			p.before, read = len(queued), read || i >= from
 			posted = append(posted, *p)
+		case i < from || p == nil && isShellLine(it.text):
+			queued = append(queued, it.text)
 		default:
 			m.recordInput(it.text)
 			lines = append(lines, it.text)
@@ -160,10 +196,12 @@ func (m *model) takenBack(msg withdrawnMsg) {
 	m.queued, m.posted = queued, posted
 	m.queuePlaceholder()
 	switch {
-	case msg.err != nil && len(posted) > 0:
+	case msg.err != nil && read:
 		m.toast = "Not taken back: " + m.errText(msg.err, "")
 		m.toastUntil = time.Now().Add(4 * time.Second)
-	case len(posted) > 0:
+	case from == len(items) && len(items) > 0:
+		m.toast, m.toastUntil = "A command comes back into an empty prompt", time.Now().Add(4*time.Second)
+	case read:
 		m.toast, m.toastUntil = "The turn has read it already", time.Now().Add(4*time.Second)
 	}
 	if len(lines) == 0 {

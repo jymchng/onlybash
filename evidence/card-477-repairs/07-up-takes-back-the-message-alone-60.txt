@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   DIR/proj
+
+❯ run: sleep 20
+
+● Bash(sleep 20)
+     (ctrl+b to run in background)
+
+❯ /clear
+  ⎿  Queued · ctrl+x ctrl+s to send now
+
+
+
+
+
+
+
+
+
+
+
+
+✻ Vibing…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────
+❯ fix it
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · esc to interrupt · ← for agen…
+
