@@ -88,6 +88,11 @@ func WithReconnect(fn func(ctx context.Context) (string, error)) Option {
 	return func(c *Client) { c.reconnect = fn }
 }
 
+// InsideTurn says that a turn of the server waits for this client: a
+// daemon_handover refusal is returned at once, as the server hands over only
+// after that turn.
+func InsideTurn() Option { return func(c *Client) { c.insideTurn = true } }
+
 // HandoverRetryLimit bounds how long a request waits out a handover.
 var HandoverRetryLimit = 35 * time.Minute
 
@@ -103,6 +108,8 @@ type Client struct {
 	http      *http.Client
 	reconnect func(ctx context.Context) (string, error)
 	terminal  string
+
+	insideTurn bool
 }
 
 // AsTerminal is a copy of the client whose requests name the terminal they
@@ -204,6 +211,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	deadline := time.Now().Add(HandoverRetryLimit)
 	for {
 		err := c.doOnce(ctx, method, path, raw, body != nil, out)
+		if c.insideTurn && IsDaemonHandover(err) {
+			return errs.Errorf("the daemon starts nothing new until its running turns have ended, because another version of OnlyBash takes over then. This command is part of a turn, so waiting would hold up both: run it again after the turn: %w", err)
+		}
 		if c.reconnect == nil || !IsDaemonHandover(err) || time.Now().After(deadline) {
 			return err
 		}

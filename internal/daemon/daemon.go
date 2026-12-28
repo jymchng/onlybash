@@ -168,6 +168,9 @@ func (m Manager) ControlKey() (string, error) {
 // checkWritable reports a home the daemon could not keep anything in. It
 // would not start, and could not even write to its log why.
 func (m Manager) checkWritable() error {
+	if err := m.notMine(os.Getuid()); err != nil {
+		return err
+	}
 	p := filepath.Join(m.dir(), "writable")
 	defer os.Remove(p)
 	err := disk.Replace(p, make([]byte, 8<<10), 0o600)

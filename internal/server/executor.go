@@ -364,8 +364,8 @@ func (e *Executor) execute(ctx context.Context, task *core.Task, agent *core.Age
 // child runs so both go through one state machine.
 func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *core.Agent, depth int, out chan<- runOutcome) {
 	s := e.srv
-	started := core.Now()
-	if depth > 0 { // Run holds the lease of a top-level task
+	started := time.Now() // measures also when the clock is set
+	if depth > 0 {        // Run holds the lease of a top-level task
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithCancel(ctx)
 		defer cancel()
@@ -723,7 +723,6 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		MCPCommands:       s.ext.typedHere(task),
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
-		Clock:             core.Now,
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
 		NetworkOff:        !network && config.SandboxNetworkOff(taskFlag(task)),

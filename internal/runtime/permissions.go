@@ -49,8 +49,8 @@ type Modes struct {
 	Load func(sessionID string) (core.PermissionMode, error)
 	Save func(sessionID string, m core.PermissionMode) error
 
-	saving   sync.Mutex // one Save at a time, so the last mode is the stored one
 	mu       sync.Mutex
+	saving   map[string]*modeSaving
 	modes    map[string]core.PermissionMode
 	rules    map[string]map[string]bool
 	dirs     map[string]string // the folder rules are about
@@ -106,8 +106,7 @@ func (r *Modes) set(sessionID string, m core.PermissionMode, override bool) erro
 	if r == nil || sessionID == "" {
 		return nil
 	}
-	r.saving.Lock()
-	defer r.saving.Unlock()
+	defer r.savingOf(sessionID)()
 	r.mu.Lock()
 	same := r.modes[sessionID] == m && !r.unsaved[sessionID]
 	r.modes[sessionID] = m
@@ -126,6 +125,36 @@ func (r *Modes) set(sessionID string, m core.PermissionMode, override bool) erro
 	r.unsaved[sessionID] = err != nil
 	r.mu.Unlock()
 	return err
+}
+
+// modeSaving lets one Save of a session run at a time, so that the last mode is
+// the stored one. The sessions do not wait for each other.
+type modeSaving struct {
+	mu   sync.Mutex
+	uses int // guarded by Modes.mu
+}
+
+func (r *Modes) savingOf(sessionID string) (done func()) {
+	r.mu.Lock()
+	s := r.saving[sessionID]
+	if s == nil {
+		if r.saving == nil {
+			r.saving = map[string]*modeSaving{}
+		}
+		s = &modeSaving{}
+		r.saving[sessionID] = s
+	}
+	s.uses++
+	r.mu.Unlock()
+	s.mu.Lock()
+	return func() {
+		s.mu.Unlock()
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if s.uses--; s.uses == 0 {
+			delete(r.saving, sessionID)
+		}
+	}
 }
 
 // SetDuringWorkflow records a mode the person chose while a workflow was

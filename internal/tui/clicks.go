@@ -8,6 +8,7 @@ package tui
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"strconv"
 	"strings"
 	"time"
@@ -41,23 +42,30 @@ func (st *styles) hit(kind, i int, on bool) string {
 	return hitMark(kind, i, at)
 }
 
-func hitMark(kind, i, at int) string { return fmt.Sprintf("\x1b[%d;%d;%dz", kind, max(0, i), at) }
+// hitKey ends every mark. A text on the screen that brings its own mark along
+// cannot know it, so a click on that text chooses nothing.
+var hitKey = strconv.FormatUint(rand.Uint64(), 10)
 
-var hitRE = lazyregexp.New("\x1b\\[([0-9]+);([0-9]+);([0-9]+)z")
+func hitMark(kind, i, at int) string {
+	return fmt.Sprintf("\x1b[%d;%d;%d;%sz", kind, max(0, i), at, hitKey)
+}
+
+var hitRE = lazyregexp.New("\x1b\\[([0-9]+);([0-9]+);([0-9]+);([0-9]+)z")
 
 // rowHit is a mark: at is 1 on the cursor's row, and in the prompt the place
 // of the row's first character in its line.
 type rowHit struct{ kind, i, at int }
 
 func hitIn(row string) (h rowHit, ok bool) {
-	f := hitRE.FindStringSubmatch(row)
-	if f == nil {
-		return h, false
+	for _, f := range hitRE.FindAllStringSubmatch(row, -1) {
+		if f[4] == hitKey {
+			h.kind, _ = strconv.Atoi(f[1])
+			h.i, _ = strconv.Atoi(f[2])
+			h.at, _ = strconv.Atoi(f[3])
+			return h, true
+		}
 	}
-	h.kind, _ = strconv.Atoi(f[1])
-	h.i, _ = strconv.Atoi(f[2])
-	h.at, _ = strconv.Atoi(f[3])
-	return h, true
+	return h, false
 }
 
 // hitAt is the mark that a click at column x is on. A row with several, a
