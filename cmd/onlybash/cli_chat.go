@@ -99,7 +99,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		fs.BoolVar(&printResult, "print", false, "print the response and exit")
 		fs.StringVar(&outputFormat, "output-format", "text", "with --print: text, json (one result object) or stream-json (one JSON event per line; needs --verbose)")
 		fs.StringVar(&inputFormat, "input-format", "text", "with --print: text, or stream-json (one user message per stdin line; needs --output-format=stream-json)")
-		fs.BoolVar(&verbose, "verbose", false, "with --print: show running commands' new output lines on stderr (text), or emit every event (stream-json)")
+		fs.BoolVar(&verbose, "verbose", false, "show the tool calls and their output unfolded; with --print: running commands' new output lines on stderr (text), or every event (stream-json)")
 		fs.StringVar(&systemPrompt, "system-prompt", "", "replace OnlyBash's system prompt for this conversation")
 		fs.StringVar(&appendSystemPrompt, "append-system-prompt", "", "add text to the end of the system prompt")
 		fs.StringVar(&systemPromptFile, "system-prompt-file", "", "the same from a file; with --system-prompt both count, the file first")

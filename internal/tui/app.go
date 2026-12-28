@@ -420,6 +420,7 @@ type model struct {
 	titleAuto         bool // the title is not one the person gave
 	ctxOnDemand       bool // MCP tools were sent by name
 	joins             bool // a copy that lays out rows with joinBit
+	whole             bool // a copy that shows all it has, whatever /focus says
 	stray             bool // text was typed that a question or panel does not take: the next Enter is no answer
 	progressBar       bool // the terminal shows progress; progressOn is what it shows
 	progressOn        bool
@@ -470,6 +471,8 @@ func (m *model) setUp(o *Options) {
 	m.aside = &asides{recapped: -1}
 	m.side = &diffSide{}
 	codeOff.Store(syntaxOff(o))
+	m.setProseWidth()
+	m.startView()
 	m.reconnectRow = -1
 	m.agentNames = map[string]string{}
 	m.stopRequested = map[string]bool{}
@@ -517,6 +520,7 @@ func (m *model) setUp(o *Options) {
 	}
 	if len(o.History) > 0 {
 		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, flowWidth))
+		m.focusResumed(o.History)
 	}
 	m.startEarlier(o.History, o.HistoryEarlier)
 	if o.Warning != "" {
@@ -718,7 +722,7 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 	if _, isDiff := msg.(diffReadMsg); isDiff {
 		isResize = true // the panel may open beside it
 	}
-	if _, isKey := msg.(tea.KeyMsg); m.scroll > 0 && !isKey && !isMouse && !isEarlier && !isResize && !isReflow {
+	if _, isKey := msg.(tea.KeyMsg); (m.scroll > 0 || m.staysPut()) && !isKey && !isMouse && !isEarlier && !isResize && !isReflow {
 		before = m.bodyLines()
 	}
 	var draft draftState
@@ -744,7 +748,9 @@ func (m *model) updated(was *model, msg tea.Msg) tea.Cmd {
 // joins cmd.
 func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	cmd := *next
-	if before >= 0 && m.scroll > 0 && m.viewKey == was.viewKey {
+	if before >= 0 && m.scroll == 0 && m.viewKey == was.viewKey && m.conv == was.conv && m.staysPut() {
+		m.stayPut(before)
+	} else if before >= 0 && m.scroll > 0 && m.viewKey == was.viewKey {
 		// The transcript also shrinks (an agent's tool lines fold into
 		// "Done"), so follow it both ways.
 		if grew := m.bodyLines() - before; grew != 0 {
@@ -798,6 +804,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if follow := m.followTranscript(was.running); follow != nil {
 		cmd = tea.Batch(cmd, follow)
+	}
+	if ask := m.askFocusDiff(); ask != nil {
+		cmd = tea.Batch(cmd, ask)
 	}
 	if show := m.showProgress(); show != nil {
 		cmd = tea.Batch(cmd, show)
@@ -1271,7 +1280,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			raw := m.composedInput()
 			text := m.expandPastes(raw)
 			if text != "" {
-				m.scroll = 0 // what was sent is seen, and its answer
+				m.follow() // what was sent is seen, and its answer
 			}
 			m.keepKeyword(text)
 			if m.shellMode {
@@ -1456,6 +1465,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 
 	case planEditedMsg:
 		m.applyPlanEdit(msg)
+		return m, nil
+
+	case focusDiffMsg:
+		m.takeFocusDiff(msg)
 		return m, nil
 
 	case questionAnsweredMsg:
@@ -2079,6 +2092,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.answers, m.ctxUsed, m.ctxPercent = nil, 0, 0
 			m.answered = nil // how much of the cache the shorter one keeps is not known
 			m.history, m.scroll = []string{headerMarker}, 0
+			m.focusResumed(msg.entries)
 			if len(msg.entries) > 0 {
 				m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, msg.entries, flowWidth))
 			}
@@ -2122,6 +2136,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if len(msg.entries) > 0 {
 			m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, msg.entries, flowWidth))
 		}
+		m.focusResumed(msg.entries)
 		m.startEarlier(msg.entries, msg.earlier)
 		m.sessionReply(msg.command, fmt.Sprintf("Resumed %q (%s).", firstNonEmptyStr(msg.title, "conversation"), msg.id), false)
 		// It continues in this terminal's mode, as in Claude Code, or in its
@@ -2328,6 +2343,7 @@ func (m *model) startTurn() {
 	m.tipStart = m.started
 	m.tools = 0
 	m.toolNames = nil
+	m.focusTurn()
 	m.toolActs = nil
 	m.actIndex = map[string]int{}
 	if !m.teamList {
@@ -2337,7 +2353,7 @@ func (m *model) startTurn() {
 		m.lastTaskID = m.taskID
 	}
 	m.answer = ""
-	m.scroll = 0 // a new turn follows the conversation again
+	m.follow() // a new turn follows the conversation again
 	m.outChars = 0
 	m.tokens = 0
 	m.cost = 0
@@ -2649,7 +2665,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			m.actIndex = map[string]int{}
 		}
 		m.actIndex[callID] = len(m.toolActs)
-		m.toolActs = append(m.toolActs, toolAct{Name: name, Command: command})
+		act := toolAct{Name: name, Command: command}
+		act.Added, act.Removed = changedLines(name, decodeArgsMap(ev.Data["arguments"]))
+		m.toolActs = append(m.toolActs, act)
 		if t := strings.ToLower(name); (t == "task" || t == "delegate") && callID != "" {
 			// The row is drawn from subagent.* events at view time.
 			if m.agentRows == nil {

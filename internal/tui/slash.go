@@ -76,6 +76,7 @@ var slashCommands = []slashCommand{
 	{Name: "/changelog", Description: "See What Changed in Each Release (also /release-notes)", Aliases: []string{"/release-notes"}},
 	{Name: "/keybindings", Description: "Create or Reload Your Keybindings File"},
 	{Name: "/statusline", Description: "Show What You Ask For Under the Footer", Hint: "[what to show|command|delete]"},
+	{Name: "/focus", Description: "Show Only the Last Prompt, One Line for the Tools and the Answer"},
 	{Name: "/theme", Description: "Change the Colour Theme", Hint: "[name]"},
 	{Name: "/output-style", Description: "List the Output Styles or Switch to One", Hint: "[style]"},
 	{Name: "/rewind", Description: "Go Back to Before an Earlier Prompt, or Summarize From or Up to It (also /undo, /checkpoint)", Hint: "[n [conversation|files|both] | undo]", Aliases: []string{"/checkpoint", "/undo"}},

@@ -383,7 +383,7 @@ func (m *model) joinsIn(lines []string, first, last int) []lineJoin {
 	if m.transcript != nil {
 		t := *m.transcript
 		c.transcript = &t
-	} else if rc := m.rc; m.viewKey == "" && rc != nil && rc.flatValid && len(rc.flatStart) == len(m.history) && len(m.history) > 0 {
+	} else if rc := m.rc; m.viewKey == "" && !m.focused() && rc != nil && rc.flatValid && len(rc.flatStart) == len(m.history) && len(m.history) > 0 {
 		// Only the entries that are asked for, in a long conversation.
 		from, to := 0, len(m.history)
 		for from+1 < to && rc.flatStart[from+1] <= first {
