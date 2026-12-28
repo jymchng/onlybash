@@ -558,7 +558,8 @@ A command that ends while a turn runs (you sent a prompt meanwhile, or a
 background command woke the agent) joins that turn, which reads the output at its
 next tool boundary, like a prompt that you type during a turn. Output that comes
 too late for the turn starts the next one; after a turn that you stopped or that
-failed it waits for your next prompt.
+failed it waits for your next prompt. In auto mode the command is your word, its
+output is [not](configuration.md#auto-mode).
 
 `Tab` completes what you typed from the earlier `!` lines of the project, newest
 first; `Tab` again shows an older one that begins the same way. When the last
