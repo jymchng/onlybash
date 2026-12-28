@@ -53,7 +53,7 @@ func TestReviewSaysWhatCounts(t *testing.T) {
 }
 
 // The menu has the bundled reviews; the /skills panel only the person's own.
-func TestBundledSkillsInMenuNotInPanel(t *testing.T) {
+func TestBundledSkillsInMenuAndClosedInPanel(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 100, 40
 	list := skills.WithBundled([]skills.Skill{{Name: "hello", Scope: skills.ScopeUser, UserInvocable: true}}, nil)
@@ -62,7 +62,7 @@ func TestBundledSkillsInMenuNotInPanel(t *testing.T) {
 	if len(m.skillCmds) != 13 {
 		t.Errorf("menu: %+v", m.skillCmds)
 	}
-	if v := m.View(); !strings.Contains(v, "1 skill") || strings.Contains(v, "code-review") {
+	if v := m.View(); !strings.Contains(v, "1 skill") || !strings.Contains(v, "13 bundled skills · → to open") || strings.Contains(v, "code-review") {
 		t.Errorf("panel:\n%s", v)
 	}
 }

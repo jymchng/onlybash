@@ -105,7 +105,7 @@ Cards and names such as P19 are explained under
 | `/security-review` | same | |
 | `/simplify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings) |
 | `/skill-doctor` | partly | on the Stats tab of `/plugin`, as text with `-p`; no plugins that were not used recently, as only counts are kept ([Finding unused skills](skills-and-mcp.md#finding-unused-skills), `internal/server/skill_uses_test.go`) |
-| `/skills` | same | search, sort, switch |
+| `/skills` | same | search, sort, switch; the bundled skills are a group at the end, closed at first |
 | `/stats` | same | the Stats page of `/usage` |
 | `/status` | same | also the retries, the fallback models and the budget of conversations, which Claude Code does not show (`internal/tui/policy_rows_test.go`) |
 | `/statusline` | same | in words, or a command (`internal/tui/context_advice_test.go`) |

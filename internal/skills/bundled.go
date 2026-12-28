@@ -76,6 +76,9 @@ func WithBundled(found []Skill, overrides map[string]string) []Skill {
 			continue
 		}
 		s.Scope, s.UserInvocable = ScopeBundled, true
+		if m := overrides[s.Name]; ValidMode(m) {
+			s.Mode = m // /skills shows it; the model is told of none of them
+		}
 		if overrides[s.Name] == ModeOff || s.Name == Review && overrides[CodeReview] == ModeOff || s.Name == Ship && overrides[shipSkill] == ModeOff {
 			s.Mode = ModeOff
 		}
