@@ -235,7 +235,9 @@ price.
 `prompt_too_long`, `api_error`, `hook_stopped`, `turn_setup_failed`,
 `aborted_tools` or `aborted_streaming` (stopped while a tool ran, or not), and
 `null` when it is not known. `subtype` is `success`, `error_max_turns`,
-`error_max_budget_usd` or `error_during_execution`.
+`error_max_budget_usd` or `error_during_execution`. When the provider broke off
+in the middle of the last answer each time, `partial_output` has the longest part
+that came; the text format prints it before the error, which goes to stderr.
 
 `contextWindow` in `modelUsage` is there when the provider's list of models, or
 Claude's own, says how large it is.
@@ -322,7 +324,7 @@ note that nothing was run for it.
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
 | `/statusline [what to show\|command\|delete]` | Have the agent write a status line, or set, show or remove its command (setting `statusLine`) |
 | `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto, custom:NAME); saved as `theme` in user settings |
-| `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts with the files their turns changed, or open the menu for prompt n: restore files, conversation or both, summarize from it or up to it |
+| `/rewind [n]` (`/checkpoint`, `/undo`) | Choose a prompt from a list with the files its turn changed, or open the menu for prompt n: restore files, conversation or both, summarize from it or up to it |
 | `/rewind n conversation` | Drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
 | `/rewind undo` | Bring back the files the last restore replaced, or the messages of the last summary |

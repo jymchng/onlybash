@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/pin"
+	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/worktree"
 )
 
@@ -408,7 +409,7 @@ func (p *ResumePicker) drawPreview(width, height int) string {
 		}
 	default:
 		if v.width != width {
-			text := layoutText(renderTranscriptEntries(&Options{Plain: p.st.plain}, p.st, v.entries, flowWidth), width-1)
+			text := layoutText(termtext.Filter(renderTranscriptEntries(&Options{Plain: p.st.plain}, p.st, v.entries, flowWidth)), width-1)
 			v.width, v.lines = width, strings.Split(strings.Trim(text, "\n"), "\n")
 		}
 		v.up = max(0, min(v.up, len(v.lines)-room))

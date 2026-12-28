@@ -39,8 +39,13 @@ with what each brought, as Claude Code; see "Updating" in
 [configuration.md](configuration.md#updating). `/keybindings` creates `~/.onlybash/keybindings.json`,
 reads it again and lists the [bindings](#keybindings).
 `/theme` opens the [colour themes](#themes) and `/theme <name>` switches and saves it.
-`/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
-and `/rewind <n>` opens a menu for prompt n: restore files and conversation,
+`/rewind`, or `Esc Esc` on an empty prompt, opens the list of your prompts in place
+of the prompt box, the newest marked, with what each turn changed (`3 files +42 -17`,
+`no code changes`, or `code changes unknown`). `↑`/`↓`, `PgUp`/`PgDn` and `Home`/`End`
+move, `Enter` opens the menu for a prompt, and `Esc` goes back a step and leaves
+nothing in the conversation; what you type closes the list and goes into the prompt.
+After `/clear` the first row is the conversation before: `Enter` resumes it.
+The menu, which `/rewind <n>` opens directly: restore files and conversation,
 the conversation or the files, or summarize the conversation from there or up
 to there. A summary takes the place of those messages and leaves the rest word
 for word, like a `/compact` of one part; on its row you can type what it should
@@ -567,7 +572,11 @@ Esc, or "No" without a comment, stops the turn: the call's row reads
 ([when](configuration.md#permissions)),
 `Yes, and don't ask again in this project` comes before "No", with the rule and its
 file on the next line; afterwards the transcript says that it was saved, or why
-not. A [dangerous removal](configuration.md#dangerous-removals) has the title
+not. In manual and accept edits mode the question about a command also has
+`Yes, and switch to auto mode`, right before "No": the command runs, and the
+session goes on in [auto mode](configuration.md#auto-mode). It is missing where
+auto mode is disabled or a goal-max phase does not allow it, where one of your `ask` rules or a hook
+wants the question (auto mode would ask too), and in the question of a subagent, which has a mode of its own. A [dangerous removal](configuration.md#dangerous-removals) has the title
 `Dangerous removal`, says why it is asked and offers only `Yes, this once` and
 `No`. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The agent can turn plan mode on by
@@ -719,7 +728,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Ctrl+G`, `Ctrl+X Ctrl+E` | Edit the prompt in `$VISUAL` or `$EDITOR`. |
 | `Ctrl+_` | Take back the last edit of the prompt, a typed word at a time. |
 | `Ctrl+K`, `Ctrl+U`, `Ctrl+W`, `Alt+D`; `Ctrl+Y`, `Alt+Y` | Delete to the end or the start of the line, the text back to a space, the word ahead (letters and digits). `Ctrl+Y` puts the deleted text back at the cursor; `Alt+Y` right after it changes it for what was deleted before. |
-| `Esc Esc` | Within a second, with nothing running: clear the draft (`↑` brings it back; not with vim keys), or on an empty prompt run `/rewind`. |
+| `Esc Esc` | Within a second, with nothing running: clear the draft (`↑` brings it back; not with vim keys), or on an empty prompt open the list of `/rewind`. |
 | `Ctrl+X Ctrl+K` | Stop all live agents. |
 | `Tab` | Complete the highlighted slash command or accept the highlighted `@` mention (inserting `@token `). |
 | `Tab` in a permission prompt | On `Yes` or `No`: open or close the comment field (see "Permission prompt"). |
@@ -1392,7 +1401,7 @@ Code: the next prompt reaches the model without anything said before. To go on
 in the same conversation with less context, use `/compact`.
 
 * The earlier conversation is kept whole. The reply names the command that goes
-  back to it (`/resume ses_…`); `/rewind` shows it too, until you exit or
+  back to it (`/resume ses_…`); it is also the first row of `/rewind`, until you exit or
   resume another one. `/clear release-prep` gives it that name, and the new one
   starts unnamed. Without a name, one you gave with `--name` or `/rename` stays
   for the new conversation as well.
@@ -1445,12 +1454,14 @@ Measured in tmux with Claude Code 2.1.346:
   `(Ns)` after 10s without any, as in Claude Code.
 * A dim `⎿ Tip: …` line rotates under the spinner every ~8s. While a refused
   model request waits to be retried (`model.retry`), it is replaced by a
-  yellow countdown: `⎿  Rate limited · retrying in 8s (3/10)` (also
+  yellow countdown: `⎿  Rate limited · retrying in 8s · attempt 3/10` (also
   `Provider overloaded`, `Provider error 503`, `Connection failed`,
   `Response interrupted`), cleared when the model answers. For a rate limit a second line says how to end
   the wait: `Esc to stop, then /model for another model`; no fallback model takes
-  over. `-p` says it on stderr. `onlybash run`
-  prints the same as `↻ <reason> · retrying in 8s (3/10)` on stderr.
+  over. For an overloaded server the second line names whom to ask:
+  `Overloaded: gw.example · ask whoever runs it`, for Anthropic's own
+  `see status.claude.com`. `-p` says it on stderr. `onlybash run`
+  prints the same as `↻ <reason> · retrying in 8s · attempt 3/10` on stderr.
 * When another model takes over (`model.fallback`), the wait goes away and a
   line says so: `⚠ Switched to B because A is not available. …`. It is there
   again when the conversation is opened later.

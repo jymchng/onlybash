@@ -1,0 +1,32 @@
+
+  The end. This was request 2.
+
+[38;5;245m✻ Brewed for 2s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mtoolcut run: echo ran >> marks [49m
+
+[38;5;205m● [39mI run it.
+
+[38;5;205m● [39mBash[38;5;245m(echo ran >> marks)[39m
+  [38;5;245m⎿ [39m [38;5;245m(No output)[39m
+[38;5;245mThought for 2s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":90,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_
+  out":false}
+
+[38;5;245m✻ Pondered for 2s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mcut always please [49m
+
+[38;5;205m● [39mThe first paragraph is whole. It has two sentences.
+
+  The second par
+
+[38;5;205m✶[38;5;245m Orbiting… (3s · ↓ 17 tokens)[39m
+[38;5;214m  ⎿  Response interrupted · retrying in 1s (2/5)[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m (shift+tab to cycle) · esc to interrupt · ← for agents[39m
+
