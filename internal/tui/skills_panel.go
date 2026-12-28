@@ -248,7 +248,7 @@ func (m *model) renderSkillsSheet(width int) string {
 	default:
 		b.WriteString("  " + st.dim.Render("⌕ Search skills…") + "\n\n")
 	}
-	if len(s.all) == 0 {
+	if len(s.all) == 0 && s.query == "" {
 		b.WriteString("  " + st.dim.Render("No skills. Add .claude/commands/<name>.md or .claude/skills/<name>/SKILL.md") + "\n")
 	}
 	nameW := 0
