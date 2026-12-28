@@ -912,12 +912,19 @@ func extensionQuery(projectDir string, pluginDirs []string) url.Values {
 	return url.Values{"project_dir": {projectDir}, "plugin_dir": pluginDirs}
 }
 
-// Folders are those of a conversation's --plugin-dir and --add-dir.
-type Folders struct{ Plugins, Added []string }
+// Folders are those of a conversation's --plugin-dir and --add-dir, and its
+// --setting-sources.
+type Folders struct {
+	Plugins, Added []string
+	Sources        string
+}
 
 func (f Folders) query(projectDir string) url.Values {
 	q := extensionQuery(projectDir, f.Plugins)
 	q["add_dir"] = f.Added
+	if f.Sources != "" {
+		q.Set("setting_sources", f.Sources)
+	}
 	return q
 }
 
