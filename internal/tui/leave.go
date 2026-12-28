@@ -164,7 +164,7 @@ func (m *model) renderLeaveSheet(width int) string {
 		if i == s.sel {
 			mark, text = "❯ ", st.bold.Render(text)
 		}
-		line(mark + text)
+		line(st.hit(hitEnter, i, i == s.sel) + mark + text)
 	}
 	b.WriteString("\n")
 	line(st.dim.Render("↑/↓ or a number · enter to choose · esc to stay"))

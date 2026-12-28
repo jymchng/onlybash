@@ -1,0 +1,12 @@
+$ unset ONLYBASH_ENABLE_TELEMETRY; onlybash doctor 2>&1 | gr
+ep -A3 -i opentel; echo DONE
+OpenTelemetry export
+- the running daemon sends metrics to http://127.0.0.1:31728
+- this terminal does not ask for it
+
+--
+- the daemon read the OpenTelemetry variables when it starte
+d, and they are others here: `onlybash restart` gives it the
+se
+DONE
+$

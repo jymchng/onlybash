@@ -2,6 +2,7 @@ package tui
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -21,6 +22,13 @@ func TestApplyExternalEdit(t *testing.T) {
 	m.applyExternalEdit(externalEditorMsg{text: "  "})
 	if lines := m.inputLines(); len(lines) != 2 {
 		t.Fatalf("empty edit changed input: %q", lines)
+	}
+}
+
+// The editor reads the terminal, not a pipe from this program's input.
+func TestEditorHasTheTerminal(t *testing.T) {
+	if c := onTerminal(exec.Command("vi")); c.Stdin != os.Stdin || c.Stdout != os.Stdout {
+		t.Fatalf("stdin %v, stdout %v", c.Stdin, c.Stdout)
 	}
 }
 

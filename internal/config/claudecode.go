@@ -32,7 +32,7 @@ func init() {
 	allowedProviders 
 	alwaysThinkingEnabled appendPlugins
 	attributionProject attributionProjectPolicy autoConnectIde autoInstallIdeExtension
-	autoScrollEnabled autoUpdatesChannel availableModelsMatch
+	autoUpdatesChannel availableModelsMatch
 	awsAuthRefresh awsCredentialExport bashEditDiffEnabled
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
@@ -48,19 +48,19 @@ func init() {
 	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
 	gatewayInternalNetworks gcpAuthRefresh idleCompaction
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor
-	leftArrowOpensAgents managedMcpServers managedSourcesBehavior maxProseWidth minimumVersion
+	leftArrowOpensAgents managedMcpServers managedSourcesBehavior minimumVersion
 	modelOverrides modelPicker otelHeadersHelper parentSettingsBehavior
 	permissionExplainerEnabled plansDirectory pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled prependPlugins
 	processWrapper prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
-	requiredMaximumVersion respondToBashCommands
-	showClearContextOnPlanAccept showThinkingSummaries skillListingBudgetFraction
+	requiredMaximumVersion
+	showThinkingSummaries skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
 	spellcheck spinnerTipsOverride sshConfigs sshHostAllowlist sshHostCommands
 	strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills taskOutputMaxChars teammateDefaultModel
 	teammateMode tui
-	useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
+	useAutoModeDuringPlan voice voiceEnabled wheelScrollAccelerationEnabled
 	wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}
@@ -206,9 +206,14 @@ func (s *Settings) applyEnvLayer() {
 	if v := envvar.Get("ANTHROPIC_BETAS"); v != "" {
 		setHeader("anthropic-beta", v)
 	}
-	if _, v := envvar.First("ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_MODEL"); v != "" {
+	if _, v := envvar.First("ANTHROPIC_MODEL"); v != "" || s.Model == "" && a.Model == "" {
+		if v == "" { // counts when nothing else chose a model
+			if _, v = envvar.First("ANTHROPIC_DEFAULT_MODEL"); slices.Contains([]string{"default", "inherit", "opusplan", "haiku"}, strings.ToLower(v)) {
+				v = ""
+			}
+		}
 		a.Model = v
-		if key, _, ok := s.LookupProvider(firstNonEmpty(s.Provider, "anthropic")); ok && key == "anthropic" {
+		if key, _, ok := s.LookupProvider(firstNonEmpty(s.Provider, "anthropic")); v != "" && ok && key == "anthropic" {
 			s.Model = v
 		}
 	}

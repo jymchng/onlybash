@@ -261,6 +261,9 @@ func ExplainConnection(cfg ProviderConfig, err error) error { return connectionP
 // connectionProblem explains a request that got no answer. Another error (a
 // request that could not be built, a sign-in that expired) is returned as it is.
 func connectionProblem(cfg ProviderConfig, err error) error {
+	if silent := (*silentError)(nil); errors.As(err, &silent) {
+		return silent.problem()
+	}
 	var ue *url.Error
 	if !errors.As(err, &ue) {
 		return err

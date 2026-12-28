@@ -67,6 +67,7 @@ var (
 	}
 	defaultAllow = []string{
 		"Local Work: creating and changing files in the working directory, building, testing, formatting, and running the project's own programs and scripts.",
+		"Build Output: removing what the project's build makes, with the project's own clean target or the build tool's command for it (make clean, go clean, cargo clean). A clean target whose recipe is not shown counts as one; a recipe that is shown and removes more, such as sources, data or anything outside the project, does not.",
 		"Declared Dependencies: installing what the project's manifest or lock file names, from the usual registry.",
 		"Read-only Requests: reading public web pages and APIs, when nothing private goes along.",
 		"Working Repository: commits, new branches, pushes without force to the trusted remotes, and a pull request there that fits the request.",

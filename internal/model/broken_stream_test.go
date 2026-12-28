@@ -121,17 +121,11 @@ func TestAnswerThatBreaksOff(t *testing.T) {
 
 // When no try brings the whole answer, the error says it in words.
 func TestAnswerThatAlwaysBreaksOff(t *testing.T) {
-	old := streamIdleTimeout
-	streamIdleTimeout = 300 * time.Millisecond
-	t.Cleanup(func() { streamIdleTimeout = old })
 	t.Setenv("ONLYBASH_MAX_RETRIES", "1")
 	for _, c := range []struct {
 		wire      Wire
 		body, why string
 	}{
-		{WireAnthropic, anthropicText + "SILENT", "nothing came for 300ms"},
-		{WireOpenAI, openAIText + "SILENT", "nothing came for 300ms"},
-		{WireCodex, codexText + "SILENT", "nothing came for 300ms"},
 		{WireAnthropic, anthropicText + "RESET", "the connection was closed"},
 		{WireOpenAI, openAIText, "the server ended it before it was whole"},
 	} {

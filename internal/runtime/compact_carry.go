@@ -36,6 +36,10 @@ type CarriedPart struct {
 	Bytes int    `json:"bytes"`
 }
 
+// PlanPrompt begins the prompt of a conversation that carries out a plan
+// approved in another one.
+const PlanPrompt = "Implement the following plan:\n\n"
+
 type carried struct{ kind, name, text string }
 
 // carriedFrom collects the parts of the entries that a summary replaces: the
@@ -70,10 +74,10 @@ func carriedFrom(entries []TranscriptEntry) []carried {
 		case e.Role == model.RoleTool && e.Name == "exit_plan_mode":
 			var res struct {
 				Approved bool   `json:"approved"`
-				Plan     string `json:"plan"` // as the person edited it
+				Message  string `json:"message"`
 			}
 			if json.Unmarshal([]byte(e.Content), &res) == nil && res.Approved {
-				if plan = strings.TrimSpace(res.Plan); plan == "" {
+				if plan = planIn(res.Message); plan == "" {
 					plan = plans[e.ToolCallID]
 				}
 			}
@@ -86,6 +90,13 @@ func carriedFrom(entries []TranscriptEntry) []carried {
 				use(res.Name, res.Instructions)
 			}
 		case e.Role == model.RoleUser:
+			text := e.Content
+			if e.Shown != nil {
+				text = e.Shown.Text
+			}
+			if p, ok := strings.CutPrefix(text, PlanPrompt); ok {
+				plan = strings.TrimSpace(p)
+			}
 			if rest, ok := strings.CutPrefix(e.Content, "<command-name>/"); ok {
 				if name, text, ok := strings.Cut(rest, "</command-name>\n"); ok && text != "" {
 					use(name, text)

@@ -49,13 +49,17 @@ func (r Ref) Names(link string) bool {
 }
 
 var (
-	works  = lazyregexp.New(`(?:^|[\s;&|(])(?:gh\s+pr\s+(?:create|edit|comment|close|reopen|ready|merge|review)|glab\s+mr\s+(?:create|update|note|close|reopen|merge|approve))\b`)
-	pushes = lazyregexp.New(`(?:^|[\s;&|(])(?:git\s+(?:-C\s+\S+\s+)?push|gh\s+pr\s+checkout)\b`)
-	links  = lazyregexp.New(`https?://[^\s"'<>()\x00-\x1f\x7f]+`)
+	works   = lazyregexp.New(`(?:^|[\s;&|(])(?:gh\s+pr\s+(?:create|edit|comment|close|reopen|ready|merge|review)|glab\s+mr\s+(?:create|update|note|close|reopen|merge|approve))\b`)
+	creates = lazyregexp.New(`(?:^|[\s;&|(])(?:gh\s+pr|glab\s+mr)\s+create\b`)
+	pushes  = lazyregexp.New(`(?:^|[\s;&|(])(?:git\s+(?:-C\s+\S+\s+)?push|gh\s+pr\s+checkout)\b`)
+	links   = lazyregexp.New(`https?://[^\s"'<>()\x00-\x1f\x7f]+`)
 )
 
 // Works reports whether command changes a pull request with gh or glab.
 func Works(command string) bool { return works.MatchString(command) }
+
+// Creates reports whether command opens a pull request with gh or glab.
+func Creates(command string) bool { return creates.MatchString(command) }
 
 // Pushes reports whether command pushes a branch or checks a pull request out:
 // the branch may have one then.

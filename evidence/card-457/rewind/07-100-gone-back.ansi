@@ -1,0 +1,40 @@
+[38;5;205m[48;5;236m❯ [39mAdd a function sub(a, b) with a test, and run python3 -m unittest. [49m
+
+[38;5;205m● [39mI’ll inspect the existing module and tests, then add [38;5;37msub(a, b)[39m in the project’s style and run the
+  unittest suite.
+
+[38;5;205m● [39mBash[38;5;245m(ls -la && rg --files)[39m
+  [38;5;245m⎿ [39m [38;5;245mtotal 20[39m
+     [38;5;245mdrwxrwxr-x 3 user user 4096 Dec 28 10:22 .[39m
+     [38;5;245mdrwxrwxr-x 4 user user 4096 Dec 28 10:22 ..[39m
+     [38;5;245mdrwxrwxr-x 8 user user 4096 Dec 28 10:22 .git[39m
+     [38;5;245m… +4 lines[39m
+
+[38;5;205m● [39mBash[38;5;245m(cat -n calc.py && cat -n test_calc.py && git status --short)[39m
+  [38;5;245m⎿ [39m [38;5;245m     1    def add(a, b):[39m
+     [38;5;245m     2        return a + b[39m
+     [38;5;245m     1    import unittest[39m
+     [38;5;245m     2    from calc import add[39m
+     [38;5;245m… +5 lines[39m
+
+[38;5;205m● [39mI found a single-function calculator module and one unittest class; I’ll add the subtraction
+  function and a matching test.
+
+[38;5;205m● [39mBash[38;5;245m(cat >> calc.py <<'EOF' … · Add subtraction function and run unittests)[39m
+  [38;5;245m⎿ [39m [38;5;245m..[39m
+     [38;5;245m----------------------------------------------------------------------[39m
+     [38;5;245mRan 2 tests in 0.000s[39m
+
+     [38;5;245m… +1 lines[39m
+
+[38;5;205m● [39mAdded [38;5;37msub(a, b)[39m in [38;5;37mcalc.py[39m and a matching test in [38;5;37mtest_calc.py[39m. [38;5;37mpython3 -m unittest[39m passed: 2
+  tests.
+
+[38;5;205m[48;5;236m❯ [39m/rewind 2 both [49m
+[38;5;245m  ⎿  Rewound the conversation to before this prompt; it is back in the input. Restored 2 files.[39m
+     [38;5;245m/rewind undo takes that back.[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ d mul(a, b) with a test the same way, and run the tests.[7m [0m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

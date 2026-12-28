@@ -1,0 +1,5 @@
+def area(r):
+    if r < 0:
+        raise ValueError("negative")
+
+    return 3.14 * r * r  # about

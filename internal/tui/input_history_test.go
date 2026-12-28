@@ -44,7 +44,7 @@ func TestUpRecallsInputHistory(t *testing.T) {
 		t.Fatalf("history file: %s %v", b, err)
 	}
 	// A new session of the project starts with all of it.
-	if got := loadInputHistory(path, o.Workspace); len(got) != 3 || got[2] != "/help" {
+	if got := loadInputHistory(path, o.Workspace); len(got) != 3 || got[2].Display != "/help" {
 		t.Fatalf("reloaded %v", got)
 	}
 }

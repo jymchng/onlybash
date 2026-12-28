@@ -30,6 +30,9 @@ type asides struct {
 	endedAt    time.Time          // when a turn last ended well, zero while one runs
 	limits     limits             // the wait for a rate limit to end (limit_wait.go)
 	recapped   int                // the turn after which the last recap came, -1 for none
+	asked      []*sideExchange    // the questions of /btw (side_panel.go)
+	at         int                // the one its sheet shows
+	askedIn    int                // the conversation they belong to: model.conv
 }
 
 // asideMsg is an answer, for the conversation as it was after turn.

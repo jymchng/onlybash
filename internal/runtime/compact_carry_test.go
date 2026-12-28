@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -31,7 +32,7 @@ func TestWhatStaysAfterASummary(t *testing.T) {
 		callOf("p1", "exit_plan_mode", map[string]any{"plan": "THE FIRST PLAN"}),
 		resultOf("p1", "exit_plan_mode", map[string]any{"approved": true, "ok": true}),
 		callOf("p2", "exit_plan_mode", map[string]any{"plan": "THE SECOND PLAN\n- step one"}),
-		resultOf("p2", "exit_plan_mode", map[string]any{"approved": true, "ok": true}),
+		resultOf("p2", "exit_plan_mode", map[string]any{"approved": true, "ok": true, "message": "The user approved your plan."}),
 		callOf("p3", "exit_plan_mode", map[string]any{"plan": "A REFUSED PLAN"}),
 		resultOf("p3", "exit_plan_mode", map[string]any{"ok": false, "error": "The user wants to keep planning."}),
 		callOf("s1", "skill", map[string]any{"name": "style"}),
@@ -42,6 +43,10 @@ func TestWhatStaysAfterASummary(t *testing.T) {
 		resultOf("s3", "skill", map[string]any{"ok": true, "name": "style", "content": "ONE FILE"}),
 		{Role: model.RoleUser, Content: "<command-name>/deploy</command-name>\n<command-args>prod</command-args>\nDEPLOY RULES " + strings.Repeat("r", 30_000)},
 		{Role: model.RoleAssistant, Content: "done"},
+	}
+	if again, _, err := compactWith(t, append([]runtime.TranscriptEntry{{Role: model.RoleUser, Content: runtime.PlanPrompt + "THE PLAN OF BEFORE"}}, filler),
+		runtime.CompactOptions{Trigger: runtime.CompactAuto}, summaryReply); err != nil || !strings.Contains(again.Entries()[0].Content, "<approved-plan>\nTHE PLAN OF BEFORE\n</approved-plan>") {
+		t.Errorf("the plan a conversation began with: %v", err)
 	}
 	// Room for all: a quarter of the conversation.
 	entries[0].Content = strings.Repeat("long question ", 12_000)
@@ -134,5 +139,30 @@ func TestStillRunning(t *testing.T) {
 	shells.AgentGone("ses_1")
 	if got := shells.StillRunning("ses_1"); got != nil {
 		t.Errorf("after the end: %v", got)
+	}
+}
+
+// The plan as the person changed it before approving goes before the model's own.
+func TestTheChangedPlanStays(t *testing.T) {
+	t.Parallel()
+	run := newTestRun(t, toolTurn(call("p1", "exit_plan_mode", map[string]string{"plan": "MY OWN PLAN"})), textTurn("done", model.Usage{}))
+	run.cfg.Prompt = strings.Repeat("plan the till ", 1000)
+	run.cfg.Execution.PermissionMode = core.PermPlan
+	run.cfg.Ask = func(_ context.Context, qs []core.Question) (map[string]string, error) {
+		return map[string]string{qs[0].Question: qs[0].Options[0].Label, core.PlanAnswer: "THE PLAN\n- as changed"}, nil
+	}
+	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+		t.Fatal(err)
+	}
+	tr := runtime.NewTranscript(run.cfg.TranscriptPath)
+	if err := tr.Load(); err != nil {
+		t.Fatal(err)
+	}
+	tr, _, err := compactWith(t, tr.Entries(), runtime.CompactOptions{Trigger: runtime.CompactManual}, summaryReply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tr.Entries()[0].Content; !strings.Contains(got, "<approved-plan>\nTHE PLAN\n- as changed\n</approved-plan>") || strings.Contains(got, "MY OWN PLAN") {
+		t.Errorf("the plan that stays: %s", got)
 	}
 }

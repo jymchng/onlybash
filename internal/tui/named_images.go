@@ -31,6 +31,9 @@ type provenance struct {
 	pictures   map[int][]byte
 	pictureSeq int
 	pasting    bool // ctrl+v is reading the clipboard
+
+	// planMove is the next prompt, taken from an approved plan (plan_question.go).
+	planMove *planMove
 }
 
 // Windows and some terminals send a paste as single keys. Keys closer together

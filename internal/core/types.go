@@ -346,7 +346,9 @@ type Session struct {
 	Title string `json:"title,omitempty"`
 	// TitleAuto says that Title was made from the first prompt: no name that
 	// a person or a hook gave.
-	TitleAuto bool   `json:"title_auto,omitempty"`
+	TitleAuto bool `json:"title_auto,omitempty"`
+	// Branch is the git branch its folder was on at the last turn.
+	Branch    string `json:"branch,omitempty"`
 	MachineID string `json:"machine_id"`
 	RuntimeID string `json:"runtime_id,omitempty"`
 	Runtime   string `json:"runtime"`
@@ -692,6 +694,14 @@ const CommentAnswer = "comment"
 // AwayAnswer is the key of Approval.Answers that says that nobody was there:
 // the answers are what was selected until then, and some may be missing.
 const AwayAnswer = " away"
+
+// PlanAnswer and PlanClearAnswer are the keys of Approval.Answers with the
+// plan as the person changed it before answering, and with "true" when the
+// approved plan goes on in a new conversation, which the client starts.
+const (
+	PlanAnswer      = " plan"
+	PlanClearAnswer = " clear"
+)
 
 // Approval states.
 const (
