@@ -2,7 +2,6 @@ package config
 
 import (
 	"os"
-	"strings"
 
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/telemetry"
@@ -19,7 +18,7 @@ func Telemetry() telemetry.Config {
 	managed := map[string]string{}
 	for k, v := range ManagedOnly().Env {
 		if envvar.Telemetry(k) {
-			managed[strings.ToUpper(k)] = v
+			managed[k] = v
 		}
 	}
 	return telemetry.Read(managed, os.Getenv)

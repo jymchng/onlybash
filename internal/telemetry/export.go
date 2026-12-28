@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -173,10 +175,10 @@ func (x *Exporter) post(t *target, m message) error {
 	for k, v := range t.headers {
 		req.Header[k] = v
 	}
-	req.Header.Set("Content-Type", kind)
-	req.Header.Set("User-Agent", "onlybash/"+x.version)
+	calls.SetHeader(req.Header, "Content-Type", kind)
+	calls.SetHeader(req.Header, "User-Agent", "onlybash/"+x.version)
 	if t.gzip {
-		req.Header.Set("Content-Encoding", "gzip")
+		calls.SetHeader(req.Header, "Content-Encoding", "gzip")
 	}
 	resp, err := x.client.Do(req)
 	if err != nil {
@@ -186,7 +188,7 @@ func (x *Exporter) post(t *target, m message) error {
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
 	switch resp.StatusCode {
 	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout: // OTLP: send it again
-		return fmt.Errorf("HTTP status %d", resp.StatusCode)
+		return errs.Errorf("HTTP status %d", resp.StatusCode)
 	}
 	if resp.StatusCode/100 != 2 {
 		return refused{resp.StatusCode}
