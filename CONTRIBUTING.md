@@ -40,6 +40,20 @@ with `-short`) and fail on order-of-magnitude regressions; see
 `docs/OPERATIONS.md` ("Performance budgets"). A change that makes one fail
 needs a reason, not a looser bound.
 
+## Fuzz tests
+
+What draws (Markdown, wrapping, the selection, typing, keys in pieces) and
+what reads from outside (the transcript file, settings, the streams of the
+providers and of the daemon) has fuzz tests in `*_fuzz*_test.go`. Their seeds
+run with the normal tests. To look for new input, one at a time:
+
+```sh
+nice go test ./internal/tui -run '^$' -fuzz '^FuzzLayout$' -fuzztime 5m -parallel 2
+```
+
+An input that fails is written to `testdata/fuzz`: fix the cause and make the
+input a seed (`f.Add`) or a test with a name.
+
 ## Code standards
 
 * Go 1.26; `gofmt` and `go vet` are non-negotiable.

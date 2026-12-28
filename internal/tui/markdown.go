@@ -919,11 +919,8 @@ func (a *mdLayout) draw(line string, next int, whole bool) int {
 	switch {
 	case c == '|' && short && (!whole || wait):
 		return a.hold() // it may be a table
-	case (c == '`' || c == '~') && short && runLen(bare, 0) >= 3:
-		r := runLen(bare, 0)
-		if c == '`' && strings.IndexByte(bare[r:], '`') >= 0 {
-			break
-		}
+	case short && fenceLen(bare) > 0:
+		r := fenceLen(bare)
 		if !whole {
 			return a.hold()
 		}
@@ -1055,6 +1052,18 @@ func mdCells(s string, n int) []string {
 	return cells
 }
 
+// fenceLen is how many marks open a code block with this line, 0 for none.
+func fenceLen(bare string) int {
+	if bare == "" || bare[0] != '`' && bare[0] != '~' {
+		return 0
+	}
+	r := runLen(bare, 0)
+	if r < 3 || bare[0] == '`' && strings.IndexByte(bare[r:], '`') >= 0 {
+		return 0
+	}
+	return r
+}
+
 // startTable starts a table when the line after line is its "|---|---|". wait
 // says that this cannot be told yet.
 func (a *mdLayout) startTable(line string, next int) (to int, wait bool) {
@@ -1064,6 +1073,9 @@ func (a *mdLayout) startTable(line string, next int) (to int, wait bool) {
 	under, to, whole := a.lineAt(next, next)
 	if len(under) > mdLine || !mdOnly(under, "-:|> \t\r") {
 		return 0, false
+	}
+	if _, at := mdQuotes(line, math.MaxInt); fenceLen(strings.TrimLeft(line[at:], " \t")) > 0 {
+		return 0, false // a code block, with a "|" in its first line
 	}
 	if !whole {
 		return 0, true
