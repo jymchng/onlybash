@@ -39,12 +39,12 @@ func TestThinkingSetting(t *testing.T) {
 	if v := press(); !strings.Contains(saved(), `"alwaysThinkingEnabled": false`) || !m.opts.NoThinking || !strings.Contains(v, "Thinking mode") {
 		t.Fatalf("off is not saved: %s\n%s", saved(), v)
 	}
-	if md := TaskMetadata(m.opts); md["thinking"] != "off" {
+	if md := TaskMetadata(&m.opts); md["thinking"] != "off" {
 		t.Errorf("sent %q", md["thinking"])
 	}
 	m.info = nil
-	if m = pressAll(t, m, "alt+t"); m.opts.NoThinking || TaskMetadata(m.opts)["thinking"] != "on" || !strings.Contains(saved(), `"alwaysThinkingEnabled": false`) {
-		t.Errorf("alt+t is for this session, and says so to the daemon: %q", TaskMetadata(m.opts)["thinking"])
+	if m = pressAll(t, m, "alt+t"); m.opts.NoThinking || TaskMetadata(&m.opts)["thinking"] != "on" || !strings.Contains(saved(), `"alwaysThinkingEnabled": false`) {
+		t.Errorf("alt+t is for this session, and says so to the daemon: %q", TaskMetadata(&m.opts)["thinking"])
 	}
 
 	t.Setenv("MAX_THINKING_TOKENS", "0")
