@@ -66,6 +66,34 @@ func TestSpendingReport(t *testing.T) {
 	}
 }
 
+// Card #483: the same model at two providers was one line.
+func TestSpendingByProviderAndModel(t *testing.T) {
+	srv, mem := newTestAPI(t)
+	today := time.Now().Format(time.DateOnly)
+	for _, s := range []core.Spending{
+		{Day: today, Model: "m", Provider: "work", InputTokens: 10, CostUSD: 1},
+		{Day: today, Model: "m", Provider: "home", InputTokens: 20, CostUSD: 2, Session: "ses_a"},
+		{Day: today, Model: "m", Provider: "home", InputTokens: 30, CostUSD: 3, Session: "ses_b"},
+		{Day: today, Model: "m", InputTokens: 5, UnpricedTokens: 5}, // from before
+	} {
+		if err := mem.AddSpending(context.Background(), s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := doReq(t, srv.Handler(), http.MethodGet, "/v1/spending", nil, nil)
+	var r core.SpendingReport
+	if err := json.Unmarshal(w.Body.Bytes(), &r); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, g := range r.ByModel {
+		got = append(got, fmt.Sprintf("%s/%s:%d", g.Name, g.Provider, g.Tokens))
+	}
+	if want := "m/home:50 m/work:10 m/:5"; strings.Join(got, " ") != want || r.Total.Tokens != 65 {
+		t.Errorf("got %v of %d, want %s", got, r.Total.Tokens, want)
+	}
+}
+
 // Card #470: the most expensive conversations by name, and one project alone.
 func TestSpendingByConversationAndProject(t *testing.T) {
 	srv, mem := newTestAPI(t)

@@ -487,7 +487,7 @@ func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, mod
 	if last != nil {
 		conversation = s.executor.conversation(ctx, last, &core.Session{ID: sessionID})
 	}
-	spent, counted := s.spentBy(last, nil, conversation, sessionID), s.outside(sessionID, last)
+	spent, counted := s.spentBy(last, nil, provider, conversation, sessionID), s.outside(sessionID, last)
 	complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
 		sentAt := time.Now()
 		count := func(r telemetry.Reply) {
