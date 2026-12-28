@@ -147,8 +147,9 @@ func (st *runState) autoCompactDue() bool {
 	return th > 0 && st.contextTokens >= max(th, st.compactRetryAt)
 }
 
-// compactRun compacts the run's transcript and reports it as events.
-func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger CompactTrigger) error {
+// compactRun compacts the run's transcript and reports it as events. focus is
+// what a person wrote after /compact.
+func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger CompactTrigger, focus string) error {
 	cfg := st.cfg
 	e.emit(cfg, "context.compacting", map[string]any{"trigger": string(trigger), "context_tokens": st.contextTokens})
 	var used model.Usage
@@ -175,6 +176,7 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 	began, before := e.now(cfg), st.contextTokens
 	res, err := CompactWith(telemetry.For(ctx, "compact"), complete, agentModel(cfg), st.tr, CompactOptions{
 		Trigger:           trigger,
+		Instructions:      focus,
 		KeepTokens:        cfg.CompactKeepTokens,
 		AutoCompactTokens: cfg.AutoCompactTokens,
 		warm:              e.warmRequest(st, trigger),

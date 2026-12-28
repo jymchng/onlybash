@@ -1528,7 +1528,8 @@ cache; `"24h"` asks OpenAI and the Responses API for extended retention
 environment. Cache reads and writes are reported in usage and priced with
 the model's `cacheRead` / `cacheWrite` prices.
 
-**Compaction.** `/compact [instructions]` summarises the conversation now;
+**Compaction.** `/compact [instructions]` summarises the conversation now, also
+as `onlybash -c -p "/compact"`;
 `/autocompact [on|off|<tokens>]` toggles automatic compaction at
 `autoCompactTokens` (Claude Code's `autoCompactWindow`;
 `ONLYBASH_AUTOCOMPACT_TOKENS`, `off` disables). Claude Code's variables
