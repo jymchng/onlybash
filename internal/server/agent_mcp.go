@@ -21,7 +21,7 @@ func (x *extensions) writtenOut(file *agentdefs.Definition, task *core.Task, dir
 		return nil
 	}
 	list := file.Entries()
-	if file.Scope != agentdefs.ScopeUser && file.Scope != agentdefs.ScopeFlag {
+	if !file.Trusted() {
 		config.CheckAgentServers(folderOf(file.Added, dir), file.Name, list)
 	}
 	config.BlockMCP(dir, list, taskFlag(task))

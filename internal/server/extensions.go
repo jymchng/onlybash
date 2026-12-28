@@ -65,8 +65,7 @@ func (x *extensions) projectDir(dir string) string {
 // skills are what a run in projectDir can use; added are the folders of
 // --add-dir.
 func (x *extensions) skills(projectDir string, flag *config.Settings, added []string) ([]skills.Skill, []error) {
-	home, _ := os.UserHomeDir()
-	found, problems := skills.Discover(skills.Roots(config.Home(), home, config.ProjectFolders(projectDir)...))
+	found, problems := skills.Discover(config.SkillRoots(projectDir))
 	found, unread := skills.WithAdded(found, added)
 	problems = append(problems, unread...)
 	on, bad := config.Plugins(projectDir)

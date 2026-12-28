@@ -62,6 +62,8 @@ type Scope string
 
 // Scopes, in precedence order.
 const (
+	// ScopeManaged is the administrator's (see config.SkillRoots).
+	ScopeManaged Scope = "managed"
 	ScopeUser    Scope = "user"
 	ScopeProject Scope = "project"
 	// ScopePlugin is a skill or command from an enabled plugin.
@@ -150,6 +152,8 @@ type Root struct {
 	// Top is the top of the project a root belongs to; "" for the person's
 	// own. A link that leads out of it needs a description of its own.
 	Top string
+	// Check, when set, says why a file must not be used.
+	Check func(file string) error
 }
 
 // Roots returns the directories searched for a home and the folders of a
@@ -180,6 +184,17 @@ func Roots(onlybashHome, userHome string, project ...string) []Root {
 	return roots
 }
 
+// ManagedRoots are the administrator's, in the folder of the managed settings.
+// check says why a file is not theirs. They come before those of Roots.
+func ManagedRoots(folder string, check func(string) error) (roots []Root) {
+	for _, kind := range []string{"skills", "commands"} {
+		for _, d := range []string{".onlybash", ".claude"} {
+			roots = append(roots, Root{Dir: filepath.Join(folder, d, kind), Scope: ScopeManaged, Commands: kind == "commands", Check: check})
+		}
+	}
+	return roots
+}
+
 // Discover loads every skill and command under roots. A malformed one is
 // skipped and reported in problems, so one bad file never hides the rest.
 func Discover(roots []Root) (found []Skill, problems []error) {
@@ -191,6 +206,15 @@ func Discover(roots []Root) (found []Skill, problems []error) {
 		}
 		list, bad := load()
 		problems = append(problems, bad...)
+		if root.Check != nil {
+			list = slices.DeleteFunc(list, func(s Skill) bool {
+				err := root.Check(s.ID())
+				if err != nil {
+					problems = append(problems, errs.Errorf("%s: %w", s.ID(), err))
+				}
+				return err != nil
+			})
+		}
 		for _, sk := range list {
 			for _, m := range sk.Misread {
 				problems = append(problems, errs.Errorf("%s: %s", sk.ID(), m))
