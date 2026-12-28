@@ -3617,6 +3617,11 @@ func runPlain(ctx context.Context, opts *Options) error {
 	if opts.Client == nil {
 		return errs.Errorf("no API client configured")
 	}
+	if opts.PrintResult {
+		if said, ours, err := printCommand(ctx, opts, &text); ours {
+			return printSaid(opts, said, err)
+		}
+	}
 	ctx, opts.outputLost = context.WithCancelCause(ctx)
 	defer opts.outputLost(nil)
 	execution := opts.turnExecution()

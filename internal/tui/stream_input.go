@@ -71,6 +71,14 @@ func runStreamInput(ctx context.Context, opts *Options, in io.Reader) error {
 		if text == "" {
 			continue
 		}
+		if said, ours, err := printCommand(ctx, opts, &text); ours {
+			if err = printSaid(opts, said, err); errors.Is(err, ErrPrintFailed) {
+				failed = true
+			} else if err != nil {
+				return err
+			}
+			continue
+		}
 		execution := opts.turnExecution()
 		if opts.MaxCost > 0 { // for all messages together, as in Claude Code
 			left := opts.MaxCost - opts.spentUSD
