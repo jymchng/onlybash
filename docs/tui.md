@@ -368,8 +368,9 @@ trust. A client of a server on another machine has no links.
 
 The text itself does not change: `/copy`, `/export` and the
 [transcript view](#transcript-view) (`Ctrl+O`) give the Markdown as the model
-wrote it. With `NO_COLOR`, in a pipe and with `-p` the answer stays as
-written, and [screen reader mode](#screen-reader-mode) reads it as plain text.
+wrote it. With `NO_COLOR` it is drawn the same way without the colours. In a pipe,
+with `-p` and with `--json` the answer stays as written, with the indentation of its
+code, and [screen reader mode](#screen-reader-mode) reads it as plain text.
 The drawing is in `internal/tui/markdown.go`, the colours of code in
 `internal/tui/code_colours.go`.
 

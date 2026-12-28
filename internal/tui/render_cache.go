@@ -394,14 +394,14 @@ func (m *model) appendTail(body string) string {
 // streamedAnswer is the answer so far, laid out for the window.
 func (m *model) streamedAnswer() string {
 	width := m.flowCells()
-	if m.opts.Plain || m.opts.ScreenReader != "" {
+	if m.opts.ScreenReader != "" {
 		return layoutText(RenderAssistant(&m.opts, m.answer, flowWidth), width)
 	}
 	if m.transcript != nil {
 		return layoutText(answerSource(&m.opts, m.answer), width)
 	}
 	var a mdLayout
-	return strings.Join(a.appendTo(nil, m.answer, width-len(answerIndent), answerMark(&m.opts), themedStyles(), false, true), "\n") + "\n"
+	return strings.Join(a.appendTo(nil, m.answer, width-len(answerIndent), answerMark(&m.opts), stylesFor(&m.opts), false, true), "\n") + "\n"
 }
 
 // appendLive appends what stands before a streamed answer: the running
