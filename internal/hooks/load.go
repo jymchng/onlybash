@@ -45,6 +45,9 @@ type Source struct {
 	Project string `json:"project,omitempty"`
 	File    string `json:"file,omitempty"`
 	Status  Status `json:"status"`
+	// Added is the folder of --add-dir that the file is in, whose hooks are
+	// approved there.
+	Added string `json:"added,omitempty"`
 	// Hash pins the definitions and Files the scripts they name;
 	// ApprovalHash covers both.
 	Hash         string            `json:"hash,omitempty"`

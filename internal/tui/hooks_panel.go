@@ -284,7 +284,10 @@ func (m *model) applyHookEvent(ev *core.Event) {
 	case ev.Type == "hooks.withheld" && str("command") != "":
 		note = "hook not run, its script changed: " + str("command") + " · /hooks"
 	case ev.Type == "hooks.withheld" && str("kind") != "":
-		note = "the hooks in " + str("file") + " do not run · " + str("how") + " or /hooks"
+		note = "the hooks in " + str("file") + " do not run · " + str("how")
+		if !strings.HasPrefix(str("how"), "cd ") { // of a folder of --add-dir: /hooks shows this one's
+			note += " or /hooks"
+		}
 	case ev.Type == "hook.finished" && str("outcome") == "cap_reached":
 		note = str("event") + " hook kept the turn going too often; it ended anyway"
 	case ev.Type == "hook.finished" && str("message") != "":

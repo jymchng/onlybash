@@ -443,6 +443,9 @@ func (r *Runner) stillPinned(j job) bool {
 	pl := userPlaces()
 	if j.src.Scope != config.ScopeUser {
 		pl = projectPlaces(r.set.dir, r.cwd)
+		if at := j.src.Added; at != "" { // its own scripts were pinned; variables and relative paths still mean the project
+			pl.Roots = append(pl.Roots, projectPlaces(at, at).Roots...)
+		}
 	}
 	now, err := j.h.pin(pl)
 	if err != nil {

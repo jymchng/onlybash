@@ -48,7 +48,8 @@ repository cannot replace your own agent. (Claude Code puts the project first.)
 3. `<project>/.onlybash/agents/`
 4. `<project>/.claude/agents/`
 5. the same two in each folder above, up to the top of its repository: the nearest first
-6. `agents/` of each [plugin](plugins.md) that is on, named `plugin:name`
+6. the same two in each folder of `--add-dir` and `/add-dir`, under [these conditions](skills-and-mcp.md#skills-of-added-folders)
+7. `agents/` of each [plugin](plugins.md) that is on, named `plugin:name`
 
 So a conversation that starts in `apps/web` has the agents of the whole repository. A
 folder above counts under the same conditions as [its skills](skills-and-mcp.md): never beyond the

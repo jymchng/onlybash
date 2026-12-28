@@ -828,11 +828,20 @@ func extensionQuery(projectDir string, pluginDirs []string) url.Values {
 	return url.Values{"project_dir": {projectDir}, "plugin_dir": pluginDirs}
 }
 
+// Folders are those of a conversation's --plugin-dir and --add-dir.
+type Folders struct{ Plugins, Added []string }
+
+func (f Folders) query(projectDir string) url.Values {
+	q := extensionQuery(projectDir, f.Plugins)
+	q["add_dir"] = f.Added
+	return q
+}
+
 // ListSkills returns the skills runs get for projectDir ("" = none; the
 // server honours it only as the per-user daemon).
-func (c *Client) ListSkills(ctx context.Context, projectDir, session string, pluginDirs ...string) (*SkillList, error) {
+func (c *Client) ListSkills(ctx context.Context, projectDir, session string, more Folders) (*SkillList, error) {
 	var out SkillList
-	q := extensionQuery(projectDir, pluginDirs)
+	q := more.query(projectDir)
 	q.Set("session_id", session)
 	if err := c.do(ctx, "GET", "/v1/skills?"+q.Encode(), nil, &out); err != nil {
 		return nil, err
@@ -856,9 +865,9 @@ func (c *Client) MainAgent(ctx context.Context, in *agentdefs.MainRequest) (*age
 }
 
 // ListAgentDefinitions returns the agents defined in files for projectDir.
-func (c *Client) ListAgentDefinitions(ctx context.Context, projectDir string, pluginDirs ...string) (*AgentDefinitionList, error) {
+func (c *Client) ListAgentDefinitions(ctx context.Context, projectDir string, more Folders) (*AgentDefinitionList, error) {
 	var out AgentDefinitionList
-	if err := c.do(ctx, "GET", "/v1/agent-definitions?"+extensionQuery(projectDir, pluginDirs).Encode(), nil, &out); err != nil {
+	if err := c.do(ctx, "GET", "/v1/agent-definitions?"+more.query(projectDir).Encode(), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

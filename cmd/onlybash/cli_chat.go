@@ -785,7 +785,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 		if bare || given.safe { // only the managed settings and --settings
 			run.sources = []string{"none"}
 		}
-		run.metadata = tui.TaskMetadata(&tui.Options{Workspace: ws, Agents: agents, SettingSources: settingSources, Settings: flagTask, Bare: bare, SafeMode: given.safe, PluginDirs: pluginDirs})
+		run.metadata = tui.TaskMetadata(&tui.Options{Workspace: ws, Agents: agents, SettingSources: settingSources, Settings: flagTask, Bare: bare, SafeMode: given.safe, PluginDirs: pluginDirs, AddDirs: addDirs})
 		def, notes, err := run.resolve(ctx)
 		if err != nil {
 			return fail(stderr, err)

@@ -43,7 +43,8 @@ func (e *Executor) agentDefs(task *core.Task) agentdefs.Set {
 		return own
 	}
 	dir := settingsDir(task)
-	return own.Over(x.agentDefs(dir, task.Metadata["setting_sources"], taskFlag(task), x.pluginAgents(dir, task.Metadata["plugin_dirs"])...))
+	more := agentdefs.AddedRoots(x.added(x.projectDir(dir), task.Metadata))
+	return own.Over(x.agentDefs(dir, task.Metadata["setting_sources"], taskFlag(task), append(more, x.pluginAgents(dir, task.Metadata["plugin_dirs"])...)...))
 }
 
 // agents are the definitions a task can start: its agent files, and behind
@@ -84,8 +85,8 @@ func (x *extensions) pluginAgents(rawDir, pluginDirs string) []agentdefs.Root {
 }
 
 // agentDefs discovers the definitions for a project folder. extra adds
-// folders after the person's and the project's, each with its own name
-// prefix (for plugins, PRD-069).
+// folders after the person's and the project's: those of --add-dir, and those
+// of plugins with a name prefix each (PRD-069).
 func (x *extensions) agentDefs(dir, sources string, flag *config.Settings, extra ...agentdefs.Root) agentdefs.Set {
 	if !x.localProjects {
 		return agentdefs.Set{}
@@ -111,8 +112,9 @@ func (x *extensions) agentDefs(dir, sources string, flag *config.Settings, extra
 }
 
 // AgentDefinitions implements api.Extensions.
-func (x *extensions) AgentDefinitions(_ context.Context, rawDir string, pluginDirs []string) api.AgentDefinitionList {
-	set := withBuiltin(x.agentDefs(rawDir, "", nil, x.pluginAgents(rawDir, strings.Join(pluginDirs, "\n"))...))
+func (x *extensions) AgentDefinitions(_ context.Context, rawDir string, folders api.Folders) api.AgentDefinitionList {
+	more := agentdefs.AddedRoots(x.added(x.projectDir(rawDir), addedOf(folders.Added)))
+	set := withBuiltin(x.agentDefs(rawDir, "", nil, append(more, x.pluginAgents(rawDir, strings.Join(folders.Plugins, "\n"))...)...))
 	out := api.AgentDefinitionList{Definitions: set.Definitions}
 	if out.Definitions == nil {
 		out.Definitions = []agentdefs.Definition{}

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
@@ -73,7 +74,7 @@ func TestPluginAgents(t *testing.T) {
 		"docs/other.md":      "---\nname: other\ndescription: not an agent\n---\nx",
 	})
 	installPlugin(t, src)
-	list := h.srv.ext.AgentDefinitions(context.Background(), h.project, nil)
+	list := h.srv.ext.AgentDefinitions(context.Background(), h.project, api.Folders{})
 	if len(list.Definitions) != 3 || list.Definitions[2].Name != "demo:reviewer" || list.Definitions[2].Scope != "plugin" || len(list.Problems) != 0 {
 		t.Fatalf("%+v", list)
 	}

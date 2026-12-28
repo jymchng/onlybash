@@ -65,6 +65,8 @@ type Root struct {
 	// Scope is recorded in each definition. Only ScopeUser is trusted to
 	// choose a provider.
 	Scope Scope
+	// Added is the folder of --add-dir that it belongs to.
+	Added string
 	// Prefix is put before each name ("plugin:" gives "plugin:reviewer").
 	Prefix string
 	// Files, when set, are the only files read, relative to Dir.
@@ -124,12 +126,26 @@ func Roots(onlybashHome, userHome string, project ...string) []Root {
 	return roots
 }
 
+// AddedRoots are the agents of folders that a person named with --add-dir or
+// /add-dir. They come after those of Roots.
+func AddedRoots(folders []string) (roots []Root) {
+	for _, f := range folders {
+		for _, r := range Roots("", "", f) {
+			r.Added = f
+			roots = append(roots, r)
+		}
+	}
+	return roots
+}
+
 // Definition is one agent file.
 type Definition struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Scope       Scope  `json:"scope"`
 	Path        string `json:"path"`
+	// Added is the folder of --add-dir or /add-dir that it comes from.
+	Added string `json:"added,omitempty"`
 	// Tools are the tools it may use, by OnlyBash's names where one
 	// exists; nil allows what the parent has.
 	Tools []string `json:"tools,omitempty"`
@@ -292,7 +308,7 @@ func (r Root) add(set *Set, seen map[string]bool, root *os.Root, file string) {
 		set.Problems = append(set.Problems, Problem{Name: name, Path: full, Error: err.Error()})
 		return
 	}
-	def.Name, def.Path, def.Scope = name, full, r.Scope
+	def.Name, def.Path, def.Scope, def.Added = name, full, r.Scope, r.Added
 	if r.Scope == ScopePlugin && (def.Hooks != nil || def.HooksError != "") { // as in Claude Code
 		def.Hooks, def.HooksError = nil, ""
 		def.Warnings = append(def.Warnings, "the field \"hooks\" has no effect in a plugin's agent; a plugin has its hooks in hooks/hooks.json")

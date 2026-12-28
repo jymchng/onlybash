@@ -164,6 +164,24 @@ other characters than letters, digits, `.`, `_` and `-` (skills: lowercase
 letters, digits and hyphens), or a link that leads out of the project to a file
 without a `description`.
 
+#### Skills of added folders
+
+A folder that you name with `--add-dir` or `/add-dir` brings its skills and commands, and
+its [agents](agents.md#where-files-are-read), from the next turn on. They come after your
+own and the project's. The `/` menu says `(from cli)`, `/skills` shows the file.
+
+- When the name of a skill is taken, it has the folder's name before it: with
+  `--add-dir ../cli`, `/cli:verify` runs next to your project's `/verify`. When two added folders have
+  one name, the folder above comes first: `/b/cli:verify`. A command whose name is taken is
+  left out. `verify` in `skillOverrides` counts for both.
+- Trust in your project does not cover the folder. Commands in its skills, its `hooks` and the
+  MCP servers in its agent files wait for your yes there: `onlybash trust ../cli`, and
+  `onlybash hooks approve` as the notice says. A folder that is not in a git repository cannot get it.
+- Each turn reads the files again, so changes count during the conversation. Its settings, hooks files,
+  `.mcp.json` and instruction files do not count.
+- `permissions.additionalDirectories` of a settings file brings no skills: a repository could name any folder there.
+- None of them with `--bare`, `--safe-mode`, or `--setting-sources` without `project`.
+
 #### Skills of folders below
 
 Skills in `.claude/skills` and `.onlybash/skills` of a folder below the one you start in

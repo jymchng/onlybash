@@ -20,6 +20,7 @@ package tui
 // .onlybash/settings.local.json ("Updated 1 skill in this project").
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -190,12 +191,12 @@ func skillOrigin(k *skills.Skill, project string) string {
 	if file == "" {
 		file = filepath.Join(k.Dir, skills.FileName)
 	}
-	if home, err := os.UserHomeDir(); err == nil && k.Scope == skills.ScopeUser {
+	if home, err := os.UserHomeDir(); err == nil && (k.Scope == skills.ScopeUser || k.Added != "") {
 		if rel, err := filepath.Rel(home, file); err == nil && filepath.IsLocal(rel) {
 			return filepath.Join("~", rel)
 		}
 	}
-	if k.Scope == skills.ScopeProject {
+	if k.Scope == skills.ScopeProject && k.Added == "" {
 		if rel, err := filepath.Rel(project, file); err == nil {
 			return rel
 		}
@@ -267,7 +268,7 @@ func (m *model) renderSkillsSheet(width int) string {
 		if l := modeLabel(k.Mode); l != "" {
 			meta = append(meta, l)
 		}
-		meta = append(meta, string(k.Scope), skills.TokensLabel(k.Tokens()))
+		meta = append(meta, cmp.Or(fromAdded(k.Added), string(k.Scope)), skills.TokensLabel(k.Tokens()))
 		b.WriteString(prefix + mark + " " + name + "   " + st.dim.Render(strings.Join(meta, " · ")) + "\n")
 	}
 	if s.cursor < len(vis) {

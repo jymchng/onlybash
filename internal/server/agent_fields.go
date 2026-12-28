@@ -58,7 +58,7 @@ func (d *delegator) fields(file *agentdefs.Definition) (meta map[string]string, 
 		return meta, nil, nil
 	}
 	if file.Memory != "" {
-		if file.Memory == "user" && file.Scope == agentdefs.ScopeProject && !config.TrustedRepository(x.projectDir(settingsDir(d.parent))) {
+		if file.Memory == "user" && file.Scope == agentdefs.ScopeProject && !config.TrustedRepository(folderOf(file.Added, x.projectDir(settingsDir(d.parent)))) {
 			warnings = append(warnings, "memory: user is not used: the notes are yours, and you have not trusted this repository")
 		} else {
 			meta[agentMemoryKey] = file.Memory
@@ -90,7 +90,8 @@ func (d *delegator) fields(file *agentdefs.Definition) (meta map[string]string, 
 func (d *delegator) agentSkills(x *extensions, want []string) (names, warnings []string) {
 	var found []skills.Skill
 	if customized(d.parent) && d.parent.Metadata["disable_skills"] != "true" {
-		found, _ = x.skills(x.projectDir(settingsDir(d.parent)), taskFlag(d.parent))
+		dir := x.projectDir(settingsDir(d.parent))
+		found, _ = x.skills(dir, taskFlag(d.parent), x.added(dir, d.parent.Metadata))
 	}
 	for _, name := range want {
 		sk, ok := skills.Find(found, strings.TrimPrefix(name, "/"))

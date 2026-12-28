@@ -99,6 +99,8 @@ type Skill struct {
 	// Folder is the folder below the start directory, a slash path, whose
 	// skill it is (see Below).
 	Folder string `json:"folder,omitempty"`
+	// Added is the folder of --add-dir or /add-dir that it comes from.
+	Added string `json:"added,omitempty"`
 	// Hooks is the frontmatter's hooks as JSON; HooksError says why it cannot
 	// be read. A plugin's skill has none.
 	Hooks      json.RawMessage `json:"-"`

@@ -99,6 +99,14 @@ func (e *Executor) watchFiles(ctx context.Context, task *core.Task, session *cor
 	w.configs, w.folders = nil, nil
 	if run.Has(hooks.ConfigChange) {
 		w.configs, w.folders = configFiles(settingsDir(task))
+		for _, dir := range e.srv.ext.added(settingsDir(task), task.Metadata) {
+			for _, r := range skills.Roots("", "", dir) {
+				w.folders = append(w.folders, r.Dir)
+			}
+			for _, r := range agentdefs.Roots("", "", dir) {
+				w.folders = append(w.folders, filepath.Join(r.Base, r.Dir))
+			}
+		}
 	}
 	w.start()
 }
