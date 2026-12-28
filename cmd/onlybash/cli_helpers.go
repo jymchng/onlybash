@@ -327,6 +327,17 @@ func tellRebuilt(dir string, tell func(string)) {
 	r.Write(dir)
 }
 
+// rebuiltSince is what tellRebuilt told since before, for the terminal's screen,
+// which hides what went to stderr.
+func rebuiltSince(dir string, before *store.Rebuilt) string {
+	r := store.ReadRebuilt(dir)
+	if r == nil || before != nil && before.Told && before.At.Equal(r.At) {
+		return ""
+	}
+	tellRebuilt(dir, func(string) {}) // it is told now, also with ONLYBASH_QUIET
+	return r.String()
+}
+
 // ownBuildID is this binary's build id, computed once.
 var ownBuildID = sync.OnceValue(func() string {
 	exe, err := os.Executable()
