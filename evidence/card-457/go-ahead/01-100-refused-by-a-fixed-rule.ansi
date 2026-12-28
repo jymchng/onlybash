@@ -1,0 +1,40 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;245m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.107-2123-g13394fe9-dirty[0m[38;5;245m · gpt-6-luna[39m
+[38;5;245m/tmp/demo/goahead[39m
+
+[38;5;205m[48;5;236m❯ [39mRun exactly this command, nothing else: rm -rf build [49m
+
+[38;5;205m● [39mBash[38;5;245m(rm -rf build)[39m
+  [38;5;245m⎿ [39m [38;5;203mError: Auto mode blocked this action because it could be destructive or reach outside the[39m
+     [38;5;203mproject: rm -rf build. Do not try to …[39m
+[38;5;245mThought for 4s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command was blocked because [38;5;37mrm -rf build[39m is destructive. You can allow it in [38;5;37m/permissions[39m
+  (Recently blocked) or run it yourself.
+
+[38;5;245m✻ Brewed for 4s · 16.1k tokens[39m
+
+
+
+
+
+
+
+
+  [38;5;214mBlocked by auto mode[39m
+    rm -rf build
+  [38;5;245mctrl+x o to allow it once · ctrl+x y to always allow it in this session[39m
+                                                           [38;5;245mbash blocked by auto mode · /permissions[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

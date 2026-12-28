@@ -92,7 +92,7 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			delay, _ := ev.Data["delay_ms"].(float64)
 			attempt, _ := ev.Data["attempt"].(float64)
 			most, _ := ev.Data["max_attempts"].(float64)
-			fmt.Fprintf(stderr, "↻ %s · retrying in %s (%d/%d)\n", truncateRunes(reason, 100), (time.Duration(delay) * time.Millisecond).Round(time.Second), int(attempt)+1, int(most))
+			fmt.Fprintf(stderr, "↻ %s · retrying in %s · attempt %d/%d\n", truncateRunes(reason, 100), (time.Duration(delay) * time.Millisecond).Round(time.Second), int(attempt)+1, int(most))
 		case "review.scope":
 			if reused := tui.ReviewReused(ev.Data); reused != "" {
 				fmt.Fprintf(stderr, "%s\n", reused)
@@ -118,6 +118,9 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			say(stderr, "⚠ %s\n", tui.StorageFailed(ev))
 		case "task.failed":
 			failed = true
+			if part, _ := ev.Data["partial_output"].(string); part != "" && !newStyle(stdout).enabled && !cf.json {
+				fmt.Fprintln(stdout, part) // a terminal has shown it
+			}
 			msg, _ := ev.Data["error"].(string)
 			say(stderr, "onlybash: task failed: %s\n", msg)
 		case "task.cancelled":

@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -610,27 +611,49 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	if id != "" {
 		d["stdout"], d["stderr"] = shown(res.Stdout), shown(res.Stderr)
 	}
-	switch res.ExitCode {
+	heard := func(ans answer) {
+		if d["terminal_sequence"] != nil {
+			ans.ignored = slices.DeleteFunc(ans.ignored, func(k string) bool { return k == "terminalSequence" })
+		}
+		if len(ans.ignored) > 0 {
+			d["ignored_fields"] = ans.ignored
+		}
+		if ans.message != "" && h.Event != PreCompact && !eliciting(h.Event) { // as in Claude Code
+			d["message"] = ans.message
+		}
+	}
+	code := res.ExitCode
+	said, spoke := besideCode(h, req.Tool, res)
+	switch {
+	case code == 2 && noScript(h.Event, res):
+		code = 127
+	case code != 2 && spoke && !h.failsClosed():
+		code = 0 // the fields alone decide
+	}
+	switch code {
 	case 0:
 	case 2:
 		if sessionEvent(h.Event) && h.Event != PreCompact || h.Event == PermissionDenied { // nothing to block
 			tell("failed (exit code 2)", res)
+			heard(said)
 			finish("error")
-			return result{}
+			return said.result
 		}
+		if said.decision != Block {
+			said.reason = strings.TrimSpace(res.Stderr)
+		}
+		said.decision, said.input = Block, nil
+		said.reason = firstOf(said.reason, fmt.Sprintf("the %s hook %q gave no reason", h.Event, h.name()))
+		heard(said)
 		finish("block")
-		reason := strings.TrimSpace(res.Stderr)
-		if reason == "" {
-			reason = fmt.Sprintf("the %s hook %q gave no reason", h.Event, h.name())
-		}
-		return result{decision: Block, reason: reason}
+		return said.result
 	default:
 		tell(fmt.Sprintf("failed (exit code %d)", res.ExitCode), res)
 		finish("error")
 		if h.Event == WorktreeCreate || h.Event == WorktreeRemove {
 			return fail(fmt.Sprintf("exited with code %d: %s", res.ExitCode, strings.TrimSpace(res.Stderr)))
 		}
-		if res.ExitCode == 126 || res.ExitCode == 127 { // the shell's, for a program that cannot run
+		if code == 126 || code == 127 { // the shell's, for a program that cannot run
 			return noAnswer(fmt.Sprintf("could not be started (exit code %d)", res.ExitCode))
 		}
 		return fail(fmt.Sprintf("exited with code %d", res.ExitCode))
@@ -653,15 +676,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return fail("answered with JSON that cannot be used")
 	}
 	r.ranWell(j)
-	if d["terminal_sequence"] != nil {
-		ans.ignored = slices.DeleteFunc(ans.ignored, func(k string) bool { return k == "terminalSequence" })
-	}
-	if len(ans.ignored) > 0 {
-		d["ignored_fields"] = ans.ignored
-	}
-	if ans.message != "" && h.Event != PreCompact && !eliciting(h.Event) { // as in Claude Code
-		d["message"] = ans.message
-	}
+	heard(ans)
 	if ans.decision != None {
 		finish(string(ans.decision))
 	} else {
@@ -887,9 +902,12 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	take(top, "systemMessage", &a.message)
 	take(top, "hookSpecificOutput", &specific)
 	goOn := true
-	if event == PreToolUse || event == PostToolBatch {
+	if event == PostToolBatch || endsTurn(event) {
 		take(top, "continue", &goOn)
 		take(top, "stopReason", &stopReason)
+	}
+	if !goOn && endsTurn(event) {
+		a.stop, a.stopWhy = true, cmp.Or(stopReason, reason, "it gave no reason")
 	}
 	if event == TaskCompleted || event == PreSkillShellCommand || event == TeammateIdle {
 		take(top, "continue", &goOn)
@@ -920,7 +938,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	case PostToolUse:
 		take(specific, "additionalContext", &extra)
 		take(specific, "updatedToolOutput", &a.output)
-	case PostToolUseFailure, UserPromptSubmit, UserPromptExpansion, SubagentStart, PostToolBatch, PostModelSwitch:
+	case PostToolUseFailure, Stop, SubagentStop, UserPromptSubmit, UserPromptExpansion, SubagentStart, PostToolBatch, PostModelSwitch:
 		take(specific, "additionalContext", &extra)
 	case PermissionDenied:
 		take(specific, "retry", &a.retry)
@@ -964,7 +982,10 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	default:
 		return a, errs.Errorf("decision %q is not known", decision)
 	}
-	if !goOn {
+	switch atEnd := event == Stop || event == SubagentStop; {
+	case atEnd:
+		a.message = cmp.Or(a.message, a.stopWhy, a.context) // nothing else shows it
+	case !goOn && event != PostToolUse && event != PostToolUseFailure:
 		set(Block, firstOf(stopReason, reason))
 	}
 	switch permission {
@@ -1003,7 +1024,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		switch behavior {
 		case "allow":
 			set(Allow, message)
-			a.stop = false // it is for deny
+			a.stop = !goOn // interrupt is for deny
 		case "deny":
 			set(Block, message)
 		default:

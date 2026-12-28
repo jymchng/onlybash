@@ -1,0 +1,1 @@
+The command said: {"error":"Every call of mcp__bank__pay needs the user's own approval, and nobody can be asked here. It was not called. Tell the user what you needed.","ok":false}

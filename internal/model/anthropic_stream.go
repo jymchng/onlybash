@@ -85,7 +85,10 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 			if cerr := ctx.Err(); cerr != nil {
 				return nil, cerr
 			}
-			return nil, errs.Errorf("anthropic: read stream: %w (%w)", err, ErrTransient)
+			if out.StopReason != "" {
+				break // the answer is whole: only its end marker is missing
+			}
+			return nil, brokenOff(err)
 		}
 		ev = anthropicStreamEvent{}
 		if err := json.Unmarshal(data, &ev); err != nil {
@@ -167,8 +170,8 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if !done {
-		return nil, errs.Errorf("anthropic: stream ended early (no data for too long or connection closed): %w", ErrTransient)
+	if !done && out.StopReason == "" {
+		return nil, brokenOff(nil)
 	}
 	for i := range blocks {
 		if texts[i].Len() > 0 {

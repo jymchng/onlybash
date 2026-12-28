@@ -1,0 +1,30 @@
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-456/w/proj
+
+❯ pay acme
+
+● bank - pay (MCP)(to: "acme")
+  ⎿  paid acme
+Thought for 5s, used 1 tool
+
+● The command said: {"content":"paid acme","ok":true,"server":"bank"}
+
+✻ Brewed for 5s · 240 tokens
+
+❯ pay acme
+
+● bank - pay (MCP)(to: "acme")
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 4s, used 1 tool · 1 failed
+
+● Stopped: you declined a permission prompt. What should OnlyBash do instead?
+
+✻ Pondered for 4s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+
