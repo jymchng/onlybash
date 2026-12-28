@@ -165,12 +165,12 @@ func Limits(files bool, sources []string) (out []string) {
 			switch {
 			case strings.HasPrefix(k, "sandbox.credentials."):
 				advice = "Name files in sandbox.filesystem.denyRead; variables that hold a secret are taken out by themselves"
-			case strings.HasPrefix(k, "strictPluginOnlyCustomization "):
-				advice = "It locks " + strings.Join(locks, ", ")
 			case strings.HasPrefix(k, "sandbox."):
 				advice = "Hosts go in sandbox.network.allowedDomains, as example.com or *.example.com; paths are absolute or start with ~/"
 			case strings.HasSuffix(k, "axEffortLevel"):
 				advice = "It is one of " + strings.Join(EffortLevels, ", ")
+			case strings.HasPrefix(k, "strictPluginOnlyCustomization "):
+				advice = "It locks " + strings.Join(locks, ", ")
 			case strings.HasSuffix(k, "]"):
 				advice = "An entry has one of serverName, serverCommand (a list) and serverUrl, and nothing else"
 			case advice == "":
