@@ -1,0 +1,30 @@
+$ onlybash web --addr 0.0.0.0:23275
+onlybash: 0.0.0.0:23275 can be reached from other computers, and then everybody on the way could
+read your conversations and use your session. Give a certificate (--cert FILE --key FILE), or, when
+a proxy in front does the TLS, --behind-proxy https://NAME. To reach this computer from yours
+without either: ssh -L 8081:127.0.0.1:8081 HOST
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,30 @@
+The browser UI runs at http://127.0.0.1:24433 until you pres
+s ctrl+c.
+Sign in with this address. It works once, for five minutes:
+
+  http://127.0.0.1:24433/#code=(ONE-TIME-CODE)
+PWK
+
+For another device: onlybash web link. Who is signed in: onl
+ybash web devices.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

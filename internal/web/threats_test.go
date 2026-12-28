@@ -72,6 +72,11 @@ func TestAnotherSiteInTheSameBrowser(t *testing.T) {
 	if st, _ := other.do("GET", "/v1/sessions", nil, nil); st != 401 {
 		t.Errorf("the key without the cookie: %d", st)
 	}
+	own, _ := url.Parse(l.url)
+	other.hc.Jar.SetCookies(own, []*http.Cookie{{Name: b.hc.Jar.Cookies(own)[0].Name, Value: "made-up", Path: "/"}})
+	if st, _ := other.do("GET", "/v1/sessions", nil, nil); st != 401 {
+		t.Errorf("the key with a made-up cookie: %d", st)
+	}
 	if st, body := b.do("GET", "/", nil, host("evil.example")); st != 421 || strings.Contains(body, "the page") {
 		t.Errorf("the page for another name: %d %s", st, body)
 	}
@@ -79,8 +84,7 @@ func TestAnotherSiteInTheSameBrowser(t *testing.T) {
 	if err != nil || len(tasks) != 1 {
 		t.Errorf("a refused message started a turn: %d, %v", len(tasks), err)
 	}
-	u, _ := url.Parse(l.url)
-	if c := b.hc.Jar.Cookies(u); len(c) != 1 || !strings.HasSuffix(c[0].Name, "_"+u.Port()) {
+	if c := b.hc.Jar.Cookies(own); len(c) != 1 || !strings.HasSuffix(c[0].Name, "_"+own.Port()) {
 		t.Errorf("the cookie has no name of its own: %v", c)
 	}
 	resp := b.open("POST", "/web/sign-out", struct{}{}, nil)
