@@ -24,6 +24,9 @@ func put(t *testing.T, path, text string) {
 	if err := os.WriteFile(path, []byte(text), 0o640); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(path, 0o640); err != nil { // the file may be there already
+		t.Fatal(err)
+	}
 }
 
 func text(t *testing.T, path string) string {
