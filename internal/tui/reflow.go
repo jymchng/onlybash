@@ -58,7 +58,7 @@ func textWidth(text string) int {
 // of a line hang under its text, past a row marker. What fits stays as it is.
 func layoutText(text string, width int) string {
 	text = settled(text)
-	if width <= 0 || !strings.ContainsAny(text, clipMark+sideMark+mdMark) && textWidth(text) <= width&^joinBit {
+	if width <= 0 || !strings.ContainsAny(text, clipMark+sideMark+mdMark) && textWidth(text) <= width&^widthBits {
 		return text
 	}
 	lines := strings.Split(text, "\n")
@@ -72,7 +72,7 @@ func layoutText(text string, width int) string {
 			continue
 		}
 		if rest, ok := strings.CutPrefix(line, clipMark); ok {
-			out = append(out, clipTo(rest, width&^joinBit))
+			out = append(out, clipTo(rest, width&^widthBits))
 			continue
 		}
 		if strings.Contains(line, sideMark) {
@@ -80,7 +80,7 @@ func layoutText(text string, width int) string {
 			for n < len(lines) && strings.Contains(lines[n], sideMark) {
 				n++
 			}
-			out = appendBeside(out, lines[i:n], width&^joinBit)
+			out = appendBeside(out, lines[i:n], width&^widthBits)
 			i = n - 1
 			continue
 		}
@@ -180,7 +180,7 @@ func hangOf(line string, width int) int {
 // of which starts and ends with its own.
 func appendFolded(dst []string, line string, width int) []string {
 	joins := width&joinBit != 0
-	width &^= joinBit
+	width &^= widthBits
 	if len(line) <= width || ansi.StringWidth(line) <= width {
 		return append(dst, line)
 	}
@@ -224,6 +224,14 @@ func appendFolded(dst []string, line string, width int) []string {
 					style = ""
 				} else {
 					style += seq
+				}
+			} else if r, _ := utf8.DecodeRuneInString(seq); unicode.Is(unicode.M, r) {
+				// An accent on the space before it: no place to break at.
+				if inGap {
+					inGap, gap = false, 0
+				}
+				if full {
+					start(style, " ", 1, string(cutJoin))
 				}
 			}
 			if !full {
@@ -327,7 +335,7 @@ func appendBand(dst, lines []string, style string, width int) []string {
 	for _, r := range rows {
 		w = max(w, ansi.StringWidth(r)+1)
 	}
-	w = min(w, width&^joinBit)
+	w = min(w, width&^widthBits)
 	for i, r := range rows {
 		pad := strings.Repeat(" ", max(0, w-ansi.StringWidth(r)))
 		if i == 0 {
@@ -415,12 +423,12 @@ func (m *model) resizeConversation(width, height int) tea.Cmd {
 	changed := m.width != width
 	m.width, m.height = width, height
 	if sm := m.shown(); changed && sm.rc != nil && len(sm.rc.entries) > 0 {
-		sm.rc.width, sm.rc.behind = sm.contentWidth(), true
+		sm.rc.width, sm.rc.behind = sm.flowCells(), true
 		sm.rc.layoutScreen(p.entry, held, height)
 	}
 	if rc := m.rc; changed && rc != nil && rc != m.shown().rc && len(rc.entries) > 0 {
 		// The main conversation, behind the viewed agent's.
-		rc.width, rc.behind = m.contentWidth(), true
+		rc.width, rc.behind = m.flowCells(), true
 		rc.layoutScreen(0, false, height)
 	}
 	if held {
@@ -509,7 +517,7 @@ func (rc *renderCache) layout(i int) bool {
 	if ce.dynamic {
 		ce.width = 0 // drawn again with the next frame
 	} else {
-		fits := ce.wide <= min(ce.width, rc.width)
+		fits := ce.wide <= min(ce.width&^widthBits, rc.width&^widthBits)
 		if !fits && rc.behind && ce.waits() {
 			return false // layoutBig
 		}

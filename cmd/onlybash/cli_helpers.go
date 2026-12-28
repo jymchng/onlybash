@@ -294,7 +294,7 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 	}
 	// Reconnecting finds the daemon again, starting the newer one after a
 	// handover: refusals are retried and /restart-daemon rebinds (PRD-052).
-	return client.New(c.BaseURL(), client.WithToken(key), client.WithReconnect(func(ctx context.Context) (string, error) {
+	options := []client.Option{client.WithToken(key), client.WithReconnect(func(ctx context.Context) (string, error) {
 		nc, _, err := mgr.Connect(ctx, "onlybash")
 		if err != nil {
 			return "", err
@@ -306,7 +306,11 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 			return "", err
 		}
 		return nc.BaseURL(), nil
-	})), nil
+	})}
+	if inAgentsCommand() {
+		options = append(options, client.InsideTurn())
+	}
+	return client.New(c.BaseURL(), options...), nil
 }
 
 // ownBuildID is this binary's build id, computed once.
@@ -332,6 +336,14 @@ func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lo
 	from := lock.Version
 	if from == version && lock.BuildID != "" {
 		from += " (" + lock.BuildID[:min(7, len(lock.BuildID))] + ")"
+	}
+	if inAgentsCommand() {
+		// The daemon would wait for the turn that waits for this command, or
+		// end below it. A later start switches.
+		if !quiet && mode != "off" {
+			say(w, "⚠ the daemon runs %s (this is %s); a command that OnlyBash runs does not switch it\n", from, version)
+		}
+		return c
 	}
 	info, err := c.RuntimeInfo(ctx)
 	idle := err == nil && info.RunningTasks == 0 && info.BackgroundShells == 0

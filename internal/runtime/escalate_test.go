@@ -420,7 +420,7 @@ func TestSandboxAutoAllow(t *testing.T) {
 		{name: "auto by default refuses", mode: core.PermAuto, cmd: "curl example.com", off: true},
 		{name: "auto: destructive", mode: core.PermAuto, cmd: "rm -rf build"},
 		{name: "plan", mode: core.PermPlan, cmd: "go test ./...", ran: 1, readOnly: true},
-		{name: "plan by default refuses", mode: core.PermPlan, cmd: "go test ./...", off: true},
+		{name: "plan by default asks", mode: core.PermPlan, cmd: "go test ./...", off: true, ran: 1, asked: 1},
 		{name: "plan: an approved ask rule", mode: core.PermPlan, cmd: "go test", rules: &runtime.PermissionRules{Ask: []string{"Bash"}}, ran: 1, asked: 1, readOnly: true},
 		{name: "dontAsk", mode: core.PermDontAsk, cmd: "go test ./..."},
 	} {

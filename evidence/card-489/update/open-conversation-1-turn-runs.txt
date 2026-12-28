@@ -1,0 +1,34 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.201 · standin-1
+/work/box/home/app
+
+  1 project MCP server needs approval · /mcp
+
+❯ say: before the update
+
+Thought for 0s
+
+● ok: If the task needs them, tell the user, who finds more in /mcp.
+
+  Budget
+  Remaining: unlimited tokens, unlimited spend, unlimited wall time.
+  </system-reminder>
+
+✻ Brewed for 0s · 120 tokens
+
+❯ tool: bash {"command":"sleep 14; echo done"}
+
+● Bash(sleep 14; echo done)
+     (ctrl+b to run in background)
+
+* Noodling…
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← for agents
+

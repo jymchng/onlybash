@@ -57,7 +57,10 @@ func (e *Executor) Subtask(ctx context.Context, sessionID, input, description st
 	}
 	last := clientTask(tasks)
 	if last == nil {
-		return nil, api.ErrNoConversation
+		if last, err = e.copiedTurn(ctx, sessionID); err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, last)
 	}
 	// The newest turn is the parent; what the person's own last prompt was
 	// sent with holds for it, as for a wake.

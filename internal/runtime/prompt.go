@@ -74,6 +74,9 @@ type PromptContext struct {
 	OmitVolatile bool
 	// OwnRules are the person's rules for auto mode, when they are to be said.
 	OwnRules string
+	// Moved takes what belongs to a person, a folder or a computer, instead
+	// of the prompt (moved_sections.go); nil leaves it there.
+	Moved *calls.Builder
 	// Style is the output style the conversation started with, if any.
 	Style *core.OutputStyle
 }
@@ -110,63 +113,14 @@ func BuildSystemPrompt(p PromptContext) string {
 		b.WriteString("\n## Output style\n" + styleText(p.Style))
 	}
 
-	b.WriteString("\n## Environment\n")
-	fmt.Fprintf(&b, "Workspace root: %s\n", p.WorkspaceRoot)
-	if len(p.ExtraDirs) > 0 {
-		fmt.Fprintf(&b, "Paths passed to a file tool are relative to this root, or absolute inside these additional folders: %s. Other absolute paths are rejected.\n", strings.Join(p.ExtraDirs, ", "))
+	if p.Moved == nil {
+		writeEnvironment(&b, &p, mode)
 	} else {
-		b.WriteString("Every path passed to a file tool is relative to this root; absolute paths outside it are rejected.\n")
-	}
-	if p.GitRepo {
-		b.WriteString("The workspace is a git repository.\n")
-	}
-	fmt.Fprintf(&b, "Platform: %s\n", goruntime.GOOS)
-	if p.OnlyPython3 {
-		b.WriteString("There is no python command here, only python3.\n")
-	}
-	if goruntime.GOOS == "windows" {
-		if hostshell.IsCmd(hostshell.Path()) {
-			b.WriteString("Shell: cmd.exe, because Git for Windows is not installed. Write commands in cmd syntax, not for sh.\n")
-		} else {
-			b.WriteString("Shell: Git Bash. Drives are /c/..., and native programs also take C:/... paths.\n")
+		writeEnvironment(p.Moved, &p, mode)
+		if p.TranscriptPath != "" {
+			fmt.Fprintf(p.Moved, "Your editable working memory: %s\n", p.TranscriptPath)
 		}
-	}
-	if !p.Now.IsZero() {
-		fmt.Fprintf(&b, "Today's date: %s\n", p.Now.Format("2006-01-02"))
-	}
-	if p.Model != "" {
-		fmt.Fprintf(&b, "Model: %s\n", p.Model)
-	}
-	if p.SessionID != "" {
-		fmt.Fprintf(&b, "Session: %s\n", p.SessionID)
-	}
-	if p.ControlSocket != "" {
-		fmt.Fprintf(&b, "Control socket: uds:%s (other agents on this machine, such as Codex, Claude Code or other OnlyBash sessions, message this session there, e.g. `onlybash msg %s \"…\"`)\n", p.ControlSocket, p.SessionID)
-	}
-	if p.Executor != "" {
-		fmt.Fprintf(&b, "Shell executor: %s\n", p.Executor)
-	}
-	if line := permissionLine(p.PermissionMode); line != "" && !p.OmitVolatile {
-		b.WriteString(line + "\n")
-	}
-	if p.ArtifactDir != "" {
-		fmt.Fprintf(&b, "Artifacts are written under %s and referenced as artifact://<session>/<name>.\n", p.ArtifactDir)
-	}
-	if p.MaxToolOutput > 0 {
-		fmt.Fprintf(&b, "A single tool result is capped at %d bytes; redirect large output to a file and read it in pieces.\n", p.MaxToolOutput)
-	}
-
-	if mode == core.ModeGuided && p.TranscriptPath != "" {
-		b.WriteString("\nDirectories inside the workspace root:\n")
-		fmt.Fprintf(&b, "- %s — scratch space for code, inputs and generated files.\n", p.WorkspaceRoot)
-		if p.ArtifactDir != "" {
-			fmt.Fprintf(&b, "- %s — durable artifacts.\n", p.ArtifactDir)
-		}
-		fmt.Fprintf(&b, "- %s — your editable working memory.\n", p.TranscriptPath)
-		b.WriteString("Shell commands run through the configured executor with the workspace as working directory. Interactive or long-lived processes can be started in the background. There is no fixed pipeline to follow; the mode only gives you more context.\n")
-	}
-	if mode == core.ModeAutonomous {
-		b.WriteString("You control execution order, working-memory management and delegation within the enforced limits.\n")
+		p.TranscriptPath = ""
 	}
 
 	b.WriteString("\n## Tools\n")
@@ -201,6 +155,69 @@ func BuildSystemPrompt(p PromptContext) string {
 	return b.String()
 }
 
+// writeEnvironment says where the agent works. Little of it is the same for
+// two people.
+func writeEnvironment(b *calls.Builder, p *PromptContext, mode core.AutonomyMode) {
+	b.WriteString("\n## Environment\n")
+	fmt.Fprintf(b, "Workspace root: %s\n", p.WorkspaceRoot)
+	if len(p.ExtraDirs) > 0 {
+		fmt.Fprintf(b, "Paths passed to a file tool are relative to this root, or absolute inside these additional folders: %s. Other absolute paths are rejected.\n", strings.Join(p.ExtraDirs, ", "))
+	} else {
+		b.WriteString("Every path passed to a file tool is relative to this root; absolute paths outside it are rejected.\n")
+	}
+	if p.GitRepo {
+		b.WriteString("The workspace is a git repository.\n")
+	}
+	fmt.Fprintf(b, "Platform: %s\n", goruntime.GOOS)
+	if p.OnlyPython3 {
+		b.WriteString("There is no python command here, only python3.\n")
+	}
+	if goruntime.GOOS == "windows" {
+		if hostshell.IsCmd(hostshell.Path()) {
+			b.WriteString("Shell: cmd.exe, because Git for Windows is not installed. Write commands in cmd syntax, not for sh.\n")
+		} else {
+			b.WriteString("Shell: Git Bash. Drives are /c/..., and native programs also take C:/... paths.\n")
+		}
+	}
+	if !p.Now.IsZero() {
+		fmt.Fprintf(b, "Today's date: %s\n", p.Now.Format("2006-01-02"))
+	}
+	if p.Model != "" {
+		fmt.Fprintf(b, "Model: %s\n", p.Model)
+	}
+	if p.SessionID != "" {
+		fmt.Fprintf(b, "Session: %s\n", p.SessionID)
+	}
+	if p.ControlSocket != "" {
+		fmt.Fprintf(b, "Control socket: uds:%s (other agents on this machine, such as Codex, Claude Code or other OnlyBash sessions, message this session there, e.g. `onlybash msg %s \"…\"`)\n", p.ControlSocket, p.SessionID)
+	}
+	if p.Executor != "" {
+		fmt.Fprintf(b, "Shell executor: %s\n", p.Executor)
+	}
+	if line := permissionLine(p.PermissionMode); line != "" && !p.OmitVolatile {
+		b.WriteString(line + "\n")
+	}
+	if p.ArtifactDir != "" {
+		fmt.Fprintf(b, "Artifacts are written under %s and referenced as artifact://<session>/<name>.\n", p.ArtifactDir)
+	}
+	if p.MaxToolOutput > 0 {
+		fmt.Fprintf(b, "A single tool result is capped at %d bytes; redirect large output to a file and read it in pieces.\n", p.MaxToolOutput)
+	}
+
+	if mode == core.ModeGuided && p.TranscriptPath != "" {
+		b.WriteString("\nDirectories inside the workspace root:\n")
+		fmt.Fprintf(b, "- %s — scratch space for code, inputs and generated files.\n", p.WorkspaceRoot)
+		if p.ArtifactDir != "" {
+			fmt.Fprintf(b, "- %s — durable artifacts.\n", p.ArtifactDir)
+		}
+		fmt.Fprintf(b, "- %s — your editable working memory.\n", p.TranscriptPath)
+		b.WriteString("Shell commands run through the configured executor with the workspace as working directory. Interactive or long-lived processes can be started in the background. There is no fixed pipeline to follow; the mode only gives you more context.\n")
+	}
+	if mode == core.ModeAutonomous {
+		b.WriteString("You control execution order, working-memory management and delegation within the enforced limits.\n")
+	}
+}
+
 // permissionLine tells the model the permission mode in force, so it can
 // work with it instead of discovering it through refusals.
 func permissionLine(m core.PermissionMode) string {
@@ -212,7 +229,7 @@ func permissionLine(m core.PermissionMode) string {
 	case core.PermAcceptEdits:
 		return "Permission mode: accept edits. File edits and simple file operations run without asking; other commands that change things ask the user."
 	case core.PermPlan:
-		return "Permission mode: plan. Read-only: read, search and research freely, but nothing that changes files or state will run. When a change is ready to propose, present it with exit_plan_mode; a question is simply answered."
+		return "Permission mode: plan. Read-only: read, search and research freely, but nothing that changes files or state will run; tests and builds may, when they are allowed. When a change is ready to propose, present it with exit_plan_mode; a question is simply answered."
 	case core.PermBypass:
 		return "Permission mode: bypass permissions. Nothing asks for approval except what an ask rule names (deny rules still apply), so take extra care with actions that are hard to undo."
 	case core.PermDontAsk:

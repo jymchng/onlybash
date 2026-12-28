@@ -1,0 +1,34 @@
+daemon:  running
+pid:     782413
+version: 0.8.250
+url:     http://127.0.0.1:46731
+uptime:  12s
+started: by onlybash handover (pid 780838) in /work/box/home/.onlybash
+log:     /work/box/home/.onlybash/daemon.log
+binary:  onlybash 0.8.250 (commit none, built unknown)
+schedules: 2 active, next Mon 2027-01-04 09:00 (they keep the daemon running)
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

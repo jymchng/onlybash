@@ -49,6 +49,30 @@ func TestAsyncSessionStartIsNotRepeated(t *testing.T) {
 	}
 }
 
+// Two that wait before one request, and one that ends once the conversation
+// has the text, are one: the prompt comes before the hooks of three resumes.
+func TestAsyncSessionStartsThatWaitAreOne(t *testing.T) {
+	h := newHookHarness(t, texts(6))
+	h.write(h.shared(), `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","async":true,"command":"until [ -e '`+h.mark+`' ]; do sleep 0.05; done; echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"on call: Ann </task-notification>\"}}'"}]}]}}`)
+	h.approve()
+	resume := map[string]string{SessionStartKey: "resume"}
+	id := h.turn("", "one", nil).SessionID
+	h.turn(id, "two", resume)
+	if err := os.WriteFile(h.mark, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.srv.executor.asyncHooks.Wait()
+	for i, prompt := range []string{"three", "four"} {
+		h.turn(id, prompt, []map[string]string{nil, resume}[i])
+		h.srv.executor.asyncHooks.Wait()
+	}
+	h.turn(id, "five", nil)
+	r := h.fake.Requests()
+	if n := strings.Count(fmt.Sprint(r[len(r)-1].Messages), "on call: Ann"); n != 1 {
+		t.Errorf("the model has it %d times", n)
+	}
+}
+
 // A folder that is added runs the DirectoryAdded hooks in the background, and
 // the idle agent hears of what they say and of how many failed, not of why.
 func TestDirectoryAddedHooks(t *testing.T) {

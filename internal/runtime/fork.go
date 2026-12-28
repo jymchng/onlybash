@@ -44,7 +44,7 @@ func ForkTranscript(u *Unsaved, from, to string) error {
 	// The blocks added to its messages, its output style and how its MCP tools
 	// are loaded: without them the
 	// copy's requests would differ from the start.
-	for _, name := range []string{"turn-context.json", styleFile, deferredFile} {
+	for _, name := range []string{"turn-context.json", styleFile, movedFile, deferredFile} {
 		if data, err := os.ReadFile(filepath.Join(from, "memory", name)); err == nil {
 			_ = os.WriteFile(filepath.Join(to, "memory", name), data, 0o600)
 		}

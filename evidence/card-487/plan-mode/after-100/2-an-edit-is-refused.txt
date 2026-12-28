@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo/proj
+
+❯ run: make test
+
+● Bash(make test)
+  ⎿  ok: 12 tests
+Thought for 0s, ran 1 shell command
+
+● Done.
+
+✻ Brewed for 0s · 360 tokens
+
+❯ run: sed -i s/one/two/ notes.txt
+
+● Bash(sed -i s/one/two/ notes.txt)
+  ⎿  Error: Plan mode is on: this command is not read-only, it changes files or the repository, and
+     that waits until the user has ap…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● Done.
+
+✻ Pondered for 0s · 240 tokens
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

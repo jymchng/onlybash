@@ -170,6 +170,12 @@ type Config struct {
 	Writing string
 	// BashOutput is the setting bashOutputMaxChars; 0: the budget of any tool.
 	BashOutput int
+	// NoAutoInPlan has the person asked about commands in plan mode, not auto
+	// mode's judge (the setting useAutoModeDuringPlan).
+	NoAutoInPlan bool
+	// OnlyReads is set for an agent made to only read, whatever the mode of
+	// its conversation.
+	OnlyReads bool
 	// FileChanges looks at the project's files before a command and returns
 	// what to call after it, or nil. Optional. BashEditDiff is the setting
 	// bashEditDiffEnabled: nil is only in auto mode and bypass mode.
