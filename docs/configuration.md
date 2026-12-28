@@ -91,7 +91,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`,
+  differ in one of them: `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`, `disableWebUI`,
   `enableHooks`, `allowManagedHooksOnly`, `allowedHttpHookUrls`, `httpHookAllowedEnvVars`, `enabledPlugins`, `pluginConfigs`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
@@ -351,6 +351,7 @@ onlybash trust --revoke             # forget the answer
   "workflowKeywordTriggerEnabled": true, // false: the word ultracode in a prompt is only a word
   "workflowSizeGuideline": "small", // aim for fewer than 5 agents a workflow; medium: 10, large: 50, unrestricted
   "disableWorkflows": false, // true: no workflow scripts (docs/workflows.md); a project may only set true
+  "disableWebUI": false, // true: no browser UI, onlybash web (docs/web.md); user and managed settings only
   "disableSkillShellExecution": false, // true: no command in a skill runs (docs/skills-and-mcp.md); a project may only set true
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "pluginConfigs": { "fmt@team": { "options": { "width": 100 } } }, // values plugins ask for; yours and the managed ones only (docs/plugins.md)
@@ -2329,7 +2330,7 @@ The [command sandbox](#command-sandbox) hides the files from every command.
 ### What only you can do
 
 A permission mode ends with the session; an approval stays for every later one, and
-a deleted conversation is gone. So these are yours in every mode, bypass included. In a
+a deleted conversation is gone. So these commands are yours in every mode, bypass included. In a
 command, hook or MCP server that OnlyBash runs they change nothing, and say what you
 can run yourself:
 
@@ -2340,7 +2341,18 @@ can run yourself:
 * `onlybash plugin configure`, except for listing the options, and the answer that
   `plugin install` and `plugin update` ask for;
 * deleting a conversation: `onlybash rm --on-host`, and `DELETE /v1/sessions/ID`;
-* `onlybash purge` and `onlybash import`, except for `--dry-run`.
+* `onlybash purge` and `onlybash import`, except for `--dry-run`;
+* `onlybash web`, with `link` and `devices`.
+
+The files behind them are `hook-approvals.json`, `mcp-approvals.json`, `folder-trust.json`
+and the folder `web` with the browsers that are signed in, all in `~/.onlybash`. A command,
+an edit or an MCP tool that may change one, or that runs a command of the list above, asks
+you each time, whatever an allow rule, a hook, a skill or an earlier answer says; auto mode
+refuses it or asks. **Bypass mode does not ask, and there the agent can overwrite these files.**
+What a line does is read from its text, with `cd`, links, wildcards, variables and `sh -c`. Out
+of sight are a program or a script that puts a name together itself, and one that replaces the
+whole home folder around `~/.onlybash`, such as `tar x`, `unzip`, `git checkout` or `find -delete`
+run there. What holds against those is the [sandbox](#command-sandbox).
 
 The agent can still run `onlybash -p`, also with `--no-session-persistence`, which
 deletes its own conversation afterwards. `onlybash rm` works for it too: it takes a
@@ -2924,7 +2936,7 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
   original, and what the call did stays done. With two such hooks the last one in
   the settings counts.
   For a tool of an MCP server the older name `updatedMCPToolOutput` works, too.
-- A hook's yes does not count for a call that changes what you approved (hooks, MCP servers, trusted folders): it is decided as if the hook had said nothing.
+- A hook's yes does not count for a call that changes what you approved (hooks, MCP servers, trusted folders, browsers signed in to the browser UI): it is decided as if the hook had said nothing. Nor does an allow rule ([What only you can do](#what-only-you-can-do)).
 - A `PermissionRequest` hook that allows (`"decision": {"behavior": "allow"}`) can send with it, beside `behavior`:
   - `updatedInput`, the arguments with which the call runs instead. The new call passes your deny and ask rules, plan mode
     and the checks of critical commands again; the hook is not asked a second time. You see the old and the new call.

@@ -107,6 +107,9 @@ type Settings struct {
 	// (Claude Code's key; default off). Any file can turn it on; a project's
 	// cannot turn it off again.
 	DisableSkillShellExecution *bool `json:"disableSkillShellExecution,omitempty"`
+	// DisableWebUI forbids `onlybash web`, the browser UI. Read from the
+	// managed settings and the person's own only.
+	DisableWebUI *bool `json:"disableWebUI,omitempty"`
 	// DisableWorkflows switches workflow scripts off (PRD-081).
 	DisableWorkflows *bool `json:"disableWorkflows,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
@@ -957,6 +960,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.SpawnSessions != nil {
 		s.SpawnSessions = o.SpawnSessions
+	}
+	if o.DisableWebUI != nil {
+		s.DisableWebUI = o.DisableWebUI
 	}
 	if o.DisableWorkflows != nil {
 		s.DisableWorkflows = o.DisableWorkflows

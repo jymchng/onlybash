@@ -1466,6 +1466,9 @@ func (m *Memory) DecideApproval(ctx context.Context, id, decision, by string, at
 	if !ok {
 		return errs.Errorf("approval %s: %w", id, ErrNotFound)
 	}
+	if a.State != core.ApprovalPending {
+		return errDecided(a)
+	}
 	next := cloneApproval(a)
 	next.State = decision
 	next.DecidedBy = by
@@ -1485,6 +1488,9 @@ func (m *Memory) AnswerApproval(ctx context.Context, id string, answers map[stri
 	a, ok := m.approvals[id]
 	if !ok {
 		return errs.Errorf("approval %s: %w", id, ErrNotFound)
+	}
+	if a.State != core.ApprovalPending {
+		return errDecided(a)
 	}
 	next := cloneApproval(a)
 	next.State = core.ApprovalApproved

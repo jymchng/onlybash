@@ -1226,6 +1226,9 @@ func (p *Postgres) DecideApproval(ctx context.Context, id, decision, by string, 
 	if err := json.Unmarshal(data, &a); err != nil {
 		return errs.Errorf("decide approval %s: decode: %w", id, err)
 	}
+	if a.State != core.ApprovalPending {
+		return errDecided(&a)
+	}
 	a.State = decision
 	a.DecidedBy = by
 	decidedAt := at
@@ -1256,6 +1259,9 @@ func (p *Postgres) AnswerApproval(ctx context.Context, id string, answers map[st
 	var a core.Approval
 	if err := json.Unmarshal(data, &a); err != nil {
 		return errs.Errorf("answer approval %s: decode: %w", id, err)
+	}
+	if a.State != core.ApprovalPending {
+		return errDecided(&a)
 	}
 	a.State = core.ApprovalApproved
 	a.DecidedBy = by

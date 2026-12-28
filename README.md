@@ -108,6 +108,7 @@ client.
 | Continue the last conversation here | `onlybash --continue` |
 | Run in the background | `onlybash --bg -n review "Review the staged diff"` |
 | Reattach by name | `onlybash attach review` |
+| Read and answer from a browser or your phone | `onlybash web` ([how to reach it safely](docs/web.md#from-a-phone)) |
 | Pick a past conversation | `onlybash --resume` |
 | Inspect the daemon | `onlybash status` |
 
