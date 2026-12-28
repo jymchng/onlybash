@@ -127,15 +127,9 @@ func (m *model) setOne(p configPair) (string, error) {
 	if err := config.SetSetting(p.key, p.value); err != nil {
 		return "", err
 	}
-	text := fmt.Sprintf("Set %s to %s in %s.", p.key, p.value, config.PermissionScopeLabel(config.ScopeUser))
-	if p.value == "" {
-		text = fmt.Sprintf("Removed %s from %s.", p.key, config.PermissionScopeLabel(config.ScopeUser))
-	}
-	if at, ok := config.OverriddenBy(p.key); ok {
-		return text + " It has no effect here: " + termtext.Printable(at) + " sets it too, and counts more.", nil
-	}
-	if name := envCounts(p.key); name != "" {
-		return text + " It has no effect here: " + name + " is set, and counts more.", nil
+	text, counts := savedText(p)
+	if !counts {
+		return text, nil
 	}
 	switch {
 	case p.key == "theme" && p.value != "" && m.showTheme(p.value):
@@ -148,4 +142,19 @@ func (m *model) setOne(p configPair) (string, error) {
 		text += " Turns take it over from the next one, this window when it opens again."
 	}
 	return text, nil
+}
+
+// savedText says what was saved, and whether that counts here.
+func savedText(p configPair) (text string, counts bool) {
+	text = fmt.Sprintf("Set %s to %s in %s.", p.key, p.value, config.PermissionScopeLabel(config.ScopeUser))
+	if p.value == "" {
+		text = fmt.Sprintf("Removed %s from %s.", p.key, config.PermissionScopeLabel(config.ScopeUser))
+	}
+	if at, ok := config.OverriddenBy(p.key); ok {
+		return text + " It has no effect here: " + termtext.Printable(at) + " sets it too, and counts more.", false
+	}
+	if name := envCounts(p.key); name != "" {
+		return text + " It has no effect here: " + name + " is set, and counts more.", false
+	}
+	return text, true
 }

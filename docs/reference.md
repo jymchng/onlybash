@@ -282,8 +282,23 @@ that is none of these is not sent to the model:
 `Unknown command: /hepl. Did you mean /help?` (`↑` brings the line
 back). A path such as `/var/log/syslog` at the start is ordinary text. With `-p`,
 stream-json input and background sessions the text goes to the model with a
-note that nothing was run for it. Of the built-in commands, `/compact` works
-there: `onlybash -c -p "/compact keep the names"`.
+note that nothing was run for it.
+
+These built-in commands work as the prompt of `-p`, and with stream-json input:
+
+| Prompt | What it does |
+|---|---|
+| `/compact [instructions]` | Summarises the conversation: `onlybash -c -p "/compact keep the names"` |
+| `/model NAME` | The model for this conversation; the default for new ones stays. `PROVIDER/NAME` names the provider too, `/model` alone says which one is in use |
+| `/effort LEVEL` | Saves the level for the model in use, as in the terminal; `auto` clears it, `status` says it. `max`, `ultracode` and `--session` hold for one run: only with stream-json input, else `--effort` |
+| `/rename [name]` | Names the conversation, without a name after its first prompt |
+| `/mcp` | One line for each MCP server: its state and how many tools it has |
+| `/config key=value …` | Saves settings of how things look and how the model answers; `/config --help` lists them. Permissions, hooks, the sandbox, variables and other settings that decide what may run are refused: use the terminal, or `onlybash config set` |
+| `/init` | Writes an AGENTS.md |
+| `/output-style`, `/skill-doctor`, `/import` | As in the terminal, as text |
+
+But for `/compact` and `/init` they ask no model. With `--resume` or `--continue` they are about that conversation; without, `/model` and `/rename` begin
+one and say its id. A value that is wrong, and a command that only the terminal has, end with exit code 1. A skill of the same name goes first.
 
 | Command | What it does |
 |---|---|
