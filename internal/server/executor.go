@@ -766,6 +766,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.ReviewChoices = filepath.Join(config.Home(), "review.json")
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
 		cfg.Writing, cfg.BashOutput = config.WritingInstructions(dir, depth > 0, flag), config.BashOutputLimit(dir, flag)
+		if cfg.BashEditDiff = config.BashEditDiff(dir, flag); config.FileSnapshotsEnabled(dir, flag) {
+			cfg.FileChanges = s.snapshots.Watch
+		}
 	}
 	if s.ext != nil && s.ext.localProjects && custom {
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])

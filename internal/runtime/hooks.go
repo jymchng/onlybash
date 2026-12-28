@@ -273,7 +273,7 @@ func (e *EngineImpl) postToolUse(ctx context.Context, cfg *Config, st *runState,
 		return nil, nil
 	}
 	req := e.hookRequest(cfg, event)
-	req.Tool, req.ToolCallID, req.Input, req.Response, req.DurationMS = call.Name, call.ID, input, out.Data, ms
+	req.Tool, req.ToolCallID, req.Input, req.Response, req.DurationMS = call.Name, call.ID, input, withEditDiff(out.Data, out.changes), ms
 	req.Error, _ = out.Data["error"].(string)
 	res := e.runHooks(ctx, cfg, req)
 	texts := res.Context

@@ -233,6 +233,7 @@ func (s *Settings) narrowed() *Settings {
 		PromptSuggestionEnabled: off(s.PromptSuggestionEnabled), AwaySummaryEnabled: off(s.AwaySummaryEnabled), AutoContinueAtUsageLimit: off(s.AutoContinueAtUsageLimit),
 		// A "!" command that is answered costs a turn.
 		RespondToBashCommands:      off(s.RespondToBashCommands),
+		BashEditDiffEnabled:        off(s.BashEditDiffEnabled),
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		DisableWorkflows:           on(s.DisableWorkflows),
 		// What a repository may not do is spend more (PRD-081).

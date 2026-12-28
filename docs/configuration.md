@@ -179,7 +179,7 @@ your user settings instead.
 | `providers.NAME` | Only `model`, `models`, `discoverModels`, `hidden` and `disabled`, for a provider you have. Never `baseUrl`, `headers`, or anything about keys. |
 | `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
-| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection`, `promptSuggestionEnabled`, `awaySummaryEnabled`, `autoContinueAtUsageLimit` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection`, `promptSuggestionEnabled`, `awaySummaryEnabled`, `autoContinueAtUsageLimit`, `bashEditDiffEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution`, `disableWorkflows` | Only `true`. |
 | `ultracode`, `workflowKeywordTriggerEnabled` | Only `false`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
@@ -315,6 +315,7 @@ onlybash trust --revoke             # forget the answer
   "copyOnSelect": true,               // false: what you mark with the mouse is copied by Ctrl+C only
   "respectGitignore": true,            // false: the files after @ include those that .gitignore names
   "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
+  "bashEditDiffEnabled": true,         // show which files a command changed in every permission mode (tui.md#what-a-command-changed)
   "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
   "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // this and those down to maxProseWidth: tui.md#screen-settings
@@ -2514,6 +2515,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `attribution`, `includeCoAuthoredBy` | OnlyBash adds no line of its own, so unset leaves it to the model; a text or `""` is an instruction to the model, not a check. `sessionUrl` is accepted and means nothing here |
 | `claudeMd`, `claudeMdExcludes` | the same ([Project memory](#project-memory)) |
 | `companyAnnouncements`, `respectGitignore`, `fileSuggestion`, `copyFullResponse`, `copyOnSelect` | the same |
+| `bashEditDiffEnabled` | the same, from the [file snapshots](tui.md#what-a-command-changed): also outside Git, and only in the folder OnlyBash was started in |
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
@@ -2736,6 +2738,10 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
   or a list is put in `output`. Pictures of the call are left out. You still see the
   original, and what the call did stays done. With two such hooks the last one in
   the settings counts.
+- `PostToolUse` of a command that changed files gets `bashEditDiff` in `tool_response`, when
+  [that is on](tui.md#what-a-command-changed): `changedFiles` (full paths, at most 200), `createdFiles`,
+  `deletedFiles`, `files` (at most five, with `filePath` and `hunks`), `moreFiles`, and `shared`, `skipped` or
+  `unavailable` when they are `true`. Use it to find what to look at, not to enforce something.
 - `"retry": true` (`PermissionDenied`) tells the model that it may try the call
   again. It is checked again, and nothing is allowed by it.
 

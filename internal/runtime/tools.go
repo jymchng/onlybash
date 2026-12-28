@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/snapshot"
 )
 
 // Delegator forwards a subtask to another agent. The runtime only knows this
@@ -115,6 +116,8 @@ type toolResult struct {
 	fitted bool
 	// found says for the person how much a language server found wrong.
 	found string
+	// changes are the files that a command changed (bash_changes.go).
+	changes *snapshot.Changes
 	// instructions are the files added to the result (scoped.go).
 	instructions []string
 	// hosts are those the sandbox did not let the command connect to.

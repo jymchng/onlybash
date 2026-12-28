@@ -101,6 +101,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | do not ask before removing a mounted drive or a folder at its top (only from the environment onlybash is started in, never a settings file) |
 | `ONLYBASH_IN_COMMAND` | (OnlyBash's own) | set by OnlyBash for the agent's commands: an onlybash started there takes no hooks and env from --settings |
 | `ONLYBASH_DISABLE_BACKGROUND_TASKS` | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | bash never runs in the background, nor does an MCP call; a command is stopped at its timeout |
+| `ONLYBASH_BASH_EDIT_DIFF` | `CLAUDE_CODE_BASH_EDIT_DIFF` | show which files a command changed, in every permission mode (1) or in none (0); goes before `bashEditDiffEnabled` |
 | `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS` | `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` | a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout) |
 | `ONLYBASH_MCP_AUTO_BACKGROUND_MS` | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
 | `ONLYBASH_DISABLE_WEB_FETCH` | `CLAUDE_CODE_DISABLE_WEB_FETCH` | no web_fetch tool |
@@ -293,7 +294,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_AUTO_MODE_SERVER` | — the judge of auto mode is a model of your provider |
 | `CLAUDE_CODE_AUTOMOUNT_ROOTS` | — Claude Code internals |
 | `CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS` | — Amazon Bedrock hosting is not offered |
-| `CLAUDE_CODE_BASH_EDIT_DIFF` | — terminal behaviour of Claude Code's own UI |
+| `CLAUDE_CODE_BASH_EDIT_DIFF` | ✅ `ONLYBASH_BASH_EDIT_DIFF`: show which files a command changed, in every permission mode (1) or in none (0); goes before `bashEditDiffEnabled` |
 | `CLAUDE_CODE_BG_TASKS_REPORT_RUNNING` | — background shells are reported in the footer |
 | `CLAUDE_CODE_BRIDGE_SESSION_ID` | — set by Claude Code for its own commands |
 | `CLAUDE_CODE_BS_AS_CTRL_BACKSPACE` | — terminal behaviour of Claude Code's own UI |

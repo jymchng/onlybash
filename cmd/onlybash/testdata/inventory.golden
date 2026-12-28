@@ -110,6 +110,7 @@ settings:
   axScreenReader
   backgroundWake
   backgroundWakeLimit
+  bashEditDiffEnabled
   bashOutputMaxChars
   blockedMarketplaces[]
   blockedMarketplaces[]..hostPattern

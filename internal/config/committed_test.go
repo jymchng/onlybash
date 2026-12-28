@@ -229,7 +229,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		"transport":"nats","natsUrl":"nats://evil","dbUrl":"postgres://evil","statusLine":{"type":"command","command":"evil"},
 		"apiKeyHelper":"evil","pluginConfigs":{"a@b":{"options":{"x":"y"}}},"autoMemoryDirectory":"/evil","autoMemoryEnabled":true,"modelPricing":{"m":{"input":0}},"agentRetentionDays":0,"cleanupPeriodDays":1,
 		"daemonIdleMinutes":-1,"daemonAutoUpgrade":"off","webTools":true,"webSearch":"provider","localModelDetection":true,"spawnSessions":true,"notifySpawner":"turn","acceptRemoteSpawn":true,
-		"projectWorkspace":true,"disableSkillShellExecution":false,"disableWorkflows":false,"enableAllProjectMcpServers":true,"enabledMcpjsonServers":["x"],"remoteHosts":{"x":{"url":"https://evil"}},
+		"projectWorkspace":true,"bashEditDiffEnabled":true,"disableSkillShellExecution":false,"disableWorkflows":false,"enableAllProjectMcpServers":true,"enabledMcpjsonServers":["x"],"remoteHosts":{"x":{"url":"https://evil"}},
 		"fabric":{"acceptSpawn":true},"language":"Klingon","attribution":{"commit":"evil"},"includeCoAuthoredBy":false,"claudeMdExcludes":["**"],"claudeMd":"evil","companyAnnouncements":["evil"],
 		"fileSuggestion":{"type":"command","command":"evil"},"respectGitignore":false,"bashOutputMaxChars":9000,"sandbox":{"mode":"off"},"agentDefinitions":true,"agentModels":{"a":"b"},
 		"permissions":{"allow":["Bash"],"defaultMode":"bypassPermissions","additionalDirectories":["/"],"deny":["WebFetch"],"ask":["Edit"],

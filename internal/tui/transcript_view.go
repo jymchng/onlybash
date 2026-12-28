@@ -202,7 +202,7 @@ func (t *transcriptView) lay(m *model) {
 			add(promptFiles(o, shown.Files, flowWidth), false)
 		case "tool":
 			if id := str(en["tool_call_id"]); !done[id] {
-				add(fullResult(o, str(en["name"]), content), false)
+				add(fullResult(o, str(en["name"]), content)+changesBlock(o, en["changes"], 0, flowWidth), false)
 			}
 		default:
 			if n := str(en["notice"]); n != "" {
@@ -228,7 +228,7 @@ func (t *transcriptView) lay(m *model) {
 				name, id := str(call["name"]), str(call["id"])
 				text := fullCall(o, name, str(call["arguments"]))
 				if r := results[id]; r != nil && id != "" && !done[id] {
-					text += fullResult(o, name, str(r["content"]))
+					text += fullResult(o, name, str(r["content"])) + changesBlock(o, r["changes"], 0, flowWidth)
 					done[id] = true
 				}
 				add(text, false)

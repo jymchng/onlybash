@@ -2747,6 +2747,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			// Not in the call's block: folded calls would hide it.
 			m.history = append(m.history, commentLine(&m.opts, comment))
 		}
+		if changes := changesBlock(&m.opts, ev.Data["changes"], changedShown, flowWidth); changes != "" {
+			m.history = append(m.history, changes)
+		}
 		if callID == m.openTool {
 			m.flushNotices()
 		}

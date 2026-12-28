@@ -340,6 +340,7 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 		if comment != "" {
 			b.WriteString(commentLine(o, comment))
 		}
+		b.WriteString(changesBlock(o, en["changes"], changedShown, width))
 	}
 	for i, en := range p.entries {
 		if i > 0 && p.entries[i-1]["stopped"] == true {

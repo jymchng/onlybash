@@ -1500,6 +1500,32 @@ keeps the keys.
   A program that keeps a file's old date, such as `cp -p`, can put it there until the turn ends.
   `ctrl+x b` goes on to all uncommitted changes, then to those of the branch.
 
+### What a command changed
+
+Under a command that changed files stand their names and the changed lines, 20 of them; the
+[transcript view](#transcript-view) (`Ctrl+O`) has up to 200. It is for you, and not sent to the model:
+
+```
+● Bash(sed -i s/8080/9090/ server.go)
+  ⎿  (No output)
+     Changed server.go (+1 -1)
+       12   func main() {
+       13 - 	port := 8080
+       13 + 	port := 9090
+```
+
+* In auto mode and bypass mode it is on. `"bashEditDiffEnabled": true` in your own settings turns it
+  on in every mode, `false` turns it off, and `ONLYBASH_BASH_EDIT_DIFF=1` or `0` goes before both. A
+  file of the project can only turn it off.
+* It compares a snapshot from before the command with one from after it, in the folder of the
+  conversation, in Git or not. What you or another program change meanwhile is in it too. Files that
+  Git ignores are not.
+* Not looked at are commands that only read, those in the background, and Git commands that put other
+  files in place, such as `git checkout`, `git stash` and `git pull`.
+* A command waits for the two snapshots. When one takes longer than two seconds there are none in that
+  project for ten minutes. Without [file snapshots](configuration.md#file-snapshots) there are none.
+* `PostToolUse` hooks get it as [`tool_response.bashEditDiff`](configuration.md#hooks).
+
 ### A file beside the conversation
 
 In a window of at least 110 columns a path in an answer is underlined when it names a file of the
