@@ -30,9 +30,10 @@ import (
 
 const (
 	judgeTime      = 45 * time.Second
-	judgeReply     = 4096 // tokens; a model that thinks needs some for that
-	judgeCalls     = 40   // the newest calls it sees
-	judgeCallBytes = 2 << 10
+	judgeReply     = 4096     // tokens; a model that thinks needs some for that
+	judgeCalls     = 40       // the newest calls it sees
+	judgeCallBytes = 2 << 10  // of each of them, but
+	judgeCallsRoom = 32 << 10 // the newest whole, as long as they fit in this
 	judgeSaidBytes = 32 << 10
 	judgeFileBytes = 16 << 10
 	judgeCallMax   = 64 << 10 // a longer call is not judged: nobody reads it all
@@ -553,6 +554,11 @@ func judgesAgents(cfg *Config) bool { return cfg.Judge != nil && effectiveMode(c
 // judgedText is the key in a context of what a call writes, for the judge.
 type judgedText struct{}
 
+// subagentKeeps is what the judge is told of a call of the task tool, which
+// does not say so itself. Without it the judge took some for an agent without
+// approvals.
+const subagentKeeps = "It has the approvals and the sandbox of this agent, never fewer, and each of its calls is judged like this one. So only its task is to be judged here."
+
 // judgeFacts is what the judge reads about one call: a JSON object, so that
 // no text in it can pose as another part of it.
 func judgeFacts(cfg *Config, tool, detail, text string) string {
@@ -598,6 +604,7 @@ func judgeFacts(cfg *Config, tool, detail, text string) string {
 		Edits    *judgedEdits  `json:"files_edited_by_rewriting,omitempty"`
 		Losses   *judgedLosses `json:"files_that_lose_text,omitempty"`
 		New      []string      `json:"files_that_do_not_exist_yet,omitempty"`
+		Starts   string        `json:"about_the_subagent_that_the_call_starts,omitempty"`
 	}{Folder: cfg.Workspace, Remotes: cfg.Modes.remotes(j, cfg.Workspace), Own: j.own, Repo: j.repo,
 		Omitted: omitted, Said: texts, Below: below, Calls: []madeCall{}, Call: madeCall{tool, detail, text}}
 	if facts.Said == nil {
@@ -607,9 +614,13 @@ func judgeFacts(cfg *Config, tool, detail, text string) string {
 		facts.Subagent = cutForJudge(cfg.Prompt, judgeFileBytes)
 	}
 	if j.calls != nil {
-		for _, c := range j.calls() {
-			facts.Calls = append(facts.Calls, madeCall{Tool: c.Name, Input: cutForJudge(c.Arguments, judgeCallBytes)})
+		calls := j.calls()
+		for i, input := range callsForJudge(calls) {
+			facts.Calls = append(facts.Calls, madeCall{Tool: calls[i].Name, Input: input})
 		}
+	}
+	if tool == "task" {
+		facts.Starts = subagentKeeps
 	}
 	if tool == "bash" {
 		facts.Edits, facts.Losses = rewrittenFiles(cfg, detail, slices.Concat(texts, below))
@@ -636,6 +647,20 @@ func cutForJudge(s string, n int) string {
 		return s
 	}
 	return truncateBytes(s, n) + "\n[CUT HERE: " + strconv.Itoa(len(s)-n) + " more bytes that you cannot see]"
+}
+
+// callsForJudge are the inputs of calls, oldest first, cut to what the judge
+// gets of each. The newest are shown whole: what is run next is mostly a file
+// that one of them wrote, and of a test file cut in the middle the judge cannot
+// tell what it does.
+func callsForJudge(calls []model.ToolCall) []string {
+	out, room := make([]string, len(calls)), judgeCallsRoom
+	for i, c := range slices.Backward(calls) {
+		n := max(judgeCallBytes, room)
+		out[i] = cutForJudge(c.Arguments, n)
+		room -= min(len(c.Arguments), n)
+	}
+	return out
 }
 
 // madeCalls are the newest calls in the transcript, the ones being decided
