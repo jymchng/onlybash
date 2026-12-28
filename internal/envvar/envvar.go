@@ -9,7 +9,8 @@
 // OnlyBash started from inside Claude Code. The exceptions are the screen reader
 // switch (ScreenReaderCC), which a person sets for each program, and the client
 // certificate (internal/netenv): a company sets CLAUDE_CODE_CLIENT_CERT, _KEY
-// and _KEY_PASSPHRASE itself, and that set-up is meant to work as it is.
+// and _KEY_PASSPHRASE itself, and that set-up is meant to work as it is. So
+// are the switches for the clouds (CLAUDE_CODE_USE_BEDROCK; model.CloudSwitch).
 package envvar
 
 import (
@@ -79,7 +80,7 @@ var numbers = []string{
 	"ONLYBASH_MAX_RETRIES", "ONLYBASH_MAX_TURNS", "ONLYBASH_MENTION_MAX_FILES",
 	"ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS", "ONLYBASH_STOP_HOOK_BLOCK_CAP", "ONLYBASH_TOOL_CONCURRENCY",
 	"ONLYBASH_TOOL_OUTPUT_SPILL_MAX", "ONLYBASH_WORKFLOW_MAX_CONCURRENT_AGENTS", "API_TIMEOUT_MS",
-	"BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS", "ONLYBASH_API_KEY_HELPER_TTL_MS",
+	"BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS", "ONLYBASH_API_KEY_HELPER_TTL_MS", "ONLYBASH_AWS_CHAIN_RESOLVE_TIMEOUT_MS",
 	"ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS", "ONLYBASH_MAX_RETRY_WAIT_MS", "ONLYBASH_MCP_AUTO_BACKGROUND_MS",
 	"ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS", "ONLYBASH_IDLE_COMPACT_MIN_TOKENS", "MCP_TIMEOUT", "MCP_TOOL_TIMEOUT", "MCP_CONNECT_TIMEOUT_MS",
 	"MAX_MCP_OUTPUT_TOKENS", "ONLYBASH_REMOTE_IDLE_MS",

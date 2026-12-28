@@ -75,6 +75,9 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 		}
 		return out, err
 	}
+	if cfg.Cloud != nil {
+		return cfg.Cloud.list(ctx, cfg)
+	}
 	var url string
 	switch wire {
 	case WireAnthropic:

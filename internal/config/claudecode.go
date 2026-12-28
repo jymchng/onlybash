@@ -33,7 +33,6 @@ func init() {
 	alwaysThinkingEnabled appendPlugins
 	attributionProject attributionProjectPolicy autoConnectIde autoInstallIdeExtension
 	autoUpdatesChannel availableModelsMatch
-	awsAuthRefresh awsCredentialExport
 	browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled
 	crossSessionInbound
 	customHeadersHelper defaultShell defaultToAgentsView desktopMcpServersListScope
@@ -192,19 +191,8 @@ func (s *Settings) applyEnvLayer() {
 		// Sent as "Authorization: Bearer <token>", in place of x-api-key.
 		a.APIKey, a.AuthHeader = "Bearer "+v, "Authorization"
 	}
-	setHeader := func(name, value string) {
-		if a.Headers == nil {
-			a.Headers = map[string]string{}
-		}
-		a.Headers[name] = value
-	}
-	for _, line := range strings.Split(envvar.Get("ANTHROPIC_CUSTOM_HEADERS"), "\n") {
-		if name, value, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(name) != "" {
-			setHeader(strings.TrimSpace(name), strings.TrimSpace(value))
-		}
-	}
-	if v := envvar.Get("ANTHROPIC_BETAS"); v != "" {
-		setHeader("anthropic-beta", v)
+	for name, value := range customHeaders() {
+		a.setHeader(name, value)
 	}
 	if _, v := envvar.First("ANTHROPIC_MODEL"); v != "" || s.Model == "" && a.Model == "" {
 		if v == "" { // counts when nothing else chose a model
@@ -213,13 +201,14 @@ func (s *Settings) applyEnvLayer() {
 			}
 		}
 		a.Model = v
-		if key, _, ok := s.LookupProvider(firstNonEmpty(s.Provider, "anthropic")); v != "" && ok && key == "anthropic" {
+		if key, _, ok := s.LookupProvider(firstNonEmpty(s.Provider, hostedByEnv(), "anthropic")); v != "" && ok && key == "anthropic" {
 			s.Model = v
 		}
 	}
 	if a.API != "" {
 		s.Providers["anthropic"] = a
 	}
+	s.applyCloudEnv()
 	// A gateway's /models fills the model list (Claude Code's
 	// CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY).
 	if envvar.Truthy("ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY") {

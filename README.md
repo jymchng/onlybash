@@ -158,7 +158,7 @@ winning. Providers are data: an entry under `"providers"` with an `api`, a
 }
 ```
 
-21 providers are built in: Anthropic, OpenAI, ChatGPT, Gemini, xAI, OpenRouter,
+22 providers are built in: Anthropic, [Amazon Bedrock](docs/config-guide.md#amazon-bedrock), OpenAI, ChatGPT, Gemini, xAI, OpenRouter,
 Azure, Ollama, LM Studio, vLLM and more. A local server that runs shows up in
 `/model` by itself.
 

@@ -370,6 +370,11 @@ type Settings struct {
 	// provider's key (Claude Code's top-level "apiKeyHelper"); a
 	// provider's own apiKeyHelper wins.
 	APIKeyHelper string `json:"apiKeyHelper,omitempty"`
+	// AWSAuthRefresh is a command that signs in to AWS again when Bedrock
+	// refuses the credentials, AWSCredentialExport one that prints
+	// credentials, both as in Claude Code.
+	AWSAuthRefresh      string `json:"awsAuthRefresh,omitempty"`
+	AWSCredentialExport string `json:"awsCredentialExport,omitempty"`
 	// Permissions is Claude Code's "permissions" block: allow/ask/deny
 	// rules and the default permission mode.
 	Permissions *PermissionSettings `json:"permissions,omitempty"`
@@ -473,7 +478,8 @@ type ProviderSettings struct {
 	// BaseURL is the API root. OpenAI-style roots include the version
 	// ("https://host/v1"); Anthropic-style roots do not.
 	BaseURL string `json:"baseUrl,omitempty"`
-	// Auth is "apiKey" (default), "optional", "none" or "chatgpt-oauth".
+	// Auth is "apiKey" (default), "optional", "none", "chatgpt-oauth" or
+	// "aws-sigv4" (Amazon Bedrock).
 	Auth string `json:"auth,omitempty"`
 	// APIKey is the key itself (prefer apiKeyEnv, apiKeyHelper or
 	// `onlybash auth login`).
@@ -546,7 +552,7 @@ func (p ProviderSettings) Discover() bool { return p.DiscoverModels != nil && *p
 //go:noinline
 func (p ProviderSettings) KeyRequired() bool {
 	switch strings.ToLower(p.Auth) {
-	case "none", "optional", "chatgpt-oauth":
+	case "none", "optional", "chatgpt-oauth", AuthAWS:
 		return false
 	}
 	return p.API != "fake"
@@ -1070,6 +1076,8 @@ func (s *Settings) merge(o *Settings) {
 		s.PromptCacheTTL = o.PromptCacheTTL
 	}
 	str(&s.APIKeyHelper, o.APIKeyHelper)
+	str(&s.AWSAuthRefresh, o.AWSAuthRefresh)
+	str(&s.AWSCredentialExport, o.AWSCredentialExport)
 	if len(o.AvailableModels) > 0 {
 		s.AvailableModels = o.AvailableModels
 	}

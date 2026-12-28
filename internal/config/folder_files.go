@@ -68,6 +68,8 @@ func (s *Settings) runs(local bool) (keys []string) {
 		helper = helper || p.APIKeyHelper != ""
 	}
 	add(helper, "apiKeyHelper")
+	add(s.AWSAuthRefresh != "", "awsAuthRefresh")
+	add(s.AWSCredentialExport != "", "awsCredentialExport")
 	add(s.StatusLine.Run() != "", "statusLine")
 	add(s.FileSuggestion.Run() != "", "fileSuggestion")
 	add(len(s.Env) > 0, "env") // such as GIT_SSH_COMMAND

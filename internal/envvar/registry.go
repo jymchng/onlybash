@@ -139,6 +139,15 @@ var Vars = []Var{
 	{"ANTHROPIC_CUSTOM_HEADERS", "ANTHROPIC_CUSTOM_HEADERS", "extra headers for the anthropic provider, one \"Name: value\" per line"},
 	{"ANTHROPIC_BETAS", "ANTHROPIC_BETAS", "anthropic-beta header value for the anthropic provider"},
 	{"ANTHROPIC_MODEL", "ANTHROPIC_MODEL", "model for the anthropic provider (the default model when it is active)"},
+	{"ONLYBASH_USE_BEDROCK", "CLAUDE_CODE_USE_BEDROCK", "use Amazon Bedrock when no provider is named; Claude Code's own name is read too"},
+	{"AWS_BEARER_TOKEN_BEDROCK", "AWS_BEARER_TOKEN_BEDROCK", "a Bedrock API key, used instead of AWS credentials"},
+	{"AWS_REGION", "", "the AWS region of Bedrock, then `AWS_DEFAULT_REGION`, the profile's region and us-east-1; AWS's other variables (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID` …) are read as AWS's own tools read them"},
+	{"ANTHROPIC_BEDROCK_BASE_URL", "ANTHROPIC_BEDROCK_BASE_URL", "another address for Bedrock: a private endpoint or a gateway"},
+	{"ANTHROPIC_BEDROCK_REGION_PREFIX", "ANTHROPIC_BEDROCK_REGION_PREFIX", "the inference profiles that go first in Bedrock's list: us, eu, apac, jp, au or global (default: the region's)"},
+	{"ANTHROPIC_BEDROCK_SERVICE_TIER", "ANTHROPIC_BEDROCK_SERVICE_TIER", "Bedrock's service tier: default, flex or priority"},
+	{"ONLYBASH_SKIP_BEDROCK_AUTH", "CLAUDE_CODE_SKIP_BEDROCK_AUTH", "send requests to Bedrock unsigned, for a gateway that signs them; Claude Code's own name is read too"},
+	{"ONLYBASH_AWS_CHAIN_RESOLVE_TIMEOUT_MS", "CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS", "how long finding AWS credentials may take, in ms (default 60000)"},
+	{"ONLYBASH_SKIP_AWS_CRED_CACHE", "CLAUDE_CODE_SKIP_AWS_CRED_CACHE", "look AWS credentials up for each request"},
 	{"ANTHROPIC_DEFAULT_MODEL", "ANTHROPIC_DEFAULT_MODEL", "the model when no setting, no `/model` you saved and no `ANTHROPIC_MODEL` chooses one"},
 	{"ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "anthropic provider: the model that \"haiku\" means in an agent or skill file"},
 	{"ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "anthropic provider: the model that \"sonnet\" means in an agent or skill file"},
@@ -335,8 +344,7 @@ func ByClaudeCode() map[string]Var {
 // notApplicable explains, by name prefix, why a Claude Code variable has no
 // OnlyBash counterpart. The longest matching prefix wins.
 var notApplicable = map[string]string{
-	"ANTHROPIC_BEDROCK":                          "Amazon Bedrock hosting is not offered (add a gateway as a provider)",
-	"AWS_":                                       "Amazon Bedrock hosting is not offered",
+	"ANTHROPIC_BEDROCK":                          "Bedrock's Mantle endpoint is not offered; the InvokeModel API is",
 	"ANTHROPIC_AWS":                              "Claude Platform on AWS is not offered",
 	"ANTHROPIC_VERTEX":                           "Google Cloud hosting is not offered",
 	"ANTHROPIC_GOOGLE_CLOUD":                     "Google Cloud hosting is not offered",
@@ -494,7 +502,6 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_SHOW_HIDDEN_CHARACTERS":         "hidden characters are shown as codes where you approve something; this cannot be switched",
 	"CLAUDE_CODE_WEB_SEARCH_MODEL":               "no model runs searches: web_search asks a search engine (docs/web-tools.md)",
 	"CLAUDE_GATEWAY_KEY_EXCHANGES":               "no Claude apps gateway",
-	"CLAUDE_CODE_AWS":                            "Amazon Bedrock hosting is not offered",
 }
 
 // WhyNot explains why a Claude Code variable has no OnlyBash counterpart.

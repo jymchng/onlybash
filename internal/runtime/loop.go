@@ -622,6 +622,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			if i.Waited > 0 {
 				data["waited_ms"] = i.Waited.Milliseconds()
 			}
+			if i.SignIn != "" {
+				data["sign_in"] = i.SignIn
+			}
 			e.emit(&cfg, "model.retry", data)
 		})
 		modelCtx = model.WithSilenceNotifier(modelCtx, func(i model.SilenceInfo) {

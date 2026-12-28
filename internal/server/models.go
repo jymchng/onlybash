@@ -637,13 +637,13 @@ func (e *Executor) skillModel(ctx context.Context, task *core.Task, session *cor
 
 // familyModel is the model that ANTHROPIC_DEFAULT_HAIKU_MODEL and its like
 // name for a Claude family, "" without one. As ANTHROPIC_MODEL, they are about
-// the anthropic provider.
+// the anthropic provider and the clouds that host its models.
 func familyModel(cfg *config.Config, provider, want string) string {
 	family := strings.ToUpper(want)
 	if !slices.Contains([]string{"HAIKU", "SONNET", "OPUS", "FABLE"}, family) {
 		return ""
 	}
-	if key, _, _ := cfg.LookupProvider(firstNonEmpty(provider, cfg.Provider)); key != "anthropic" {
+	if key, ps, _ := cfg.LookupProvider(firstNonEmpty(provider, cfg.Provider)); key != "anthropic" && !ps.InCloud() {
 		return ""
 	}
 	return envvar.Get("ANTHROPIC_DEFAULT_" + family + "_MODEL")

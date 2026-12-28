@@ -210,6 +210,8 @@ func checkProvider(cfg *config.Config, daemonRuns bool, stdout io.Writer) []stri
 	source := firstNonEmptyStr(strings.TrimPrefix(cfg.KeySource, "$"), "not required")
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
 		source = "onlybash auth login"
+	} else if place := cfg.CloudPlace(cfg.Provider); place != "" {
+		source = place
 	}
 	fmt.Fprintf(stdout, "- credentials: %s\n", source)
 	fmt.Fprintf(stdout, "- a refused request: %s\n", model.RetryLimits())
