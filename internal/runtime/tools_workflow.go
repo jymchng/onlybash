@@ -350,6 +350,9 @@ func (e *EngineImpl) permitWorkflow(ctx context.Context, cfg *Config, w saved.Wo
 	}
 	q := core.Question{Kind: core.QuestionPermission, Header: "Run a workflow", Action: ActionWorkflow, Question: detail,
 		Options: []core.QuestionOption{{Label: "Yes, run it"}}}
+	if mode != core.PermAuto || saved.AutoAllowed() {
+		q.Options[0].Scope = core.ScopeOnce // else it allows workflows in auto mode from now on
+	}
 	again := ""
 	if w.Known() && cfg.WorkflowsIn != "" && !ruled {
 		again = "Yes, and don't ask again for " + w.Name + " in " + cfg.WorkflowsIn
@@ -359,7 +362,7 @@ func (e *EngineImpl) permitWorkflow(ctx context.Context, cfg *Config, w saved.Wo
 		}
 		q.Options = append(q.Options, o)
 	}
-	q.Options = append(q.Options, core.QuestionOption{Label: "No, and tell OnlyBash what to do differently (esc)"})
+	q.Options = append(q.Options, core.QuestionOption{Label: "No, and tell OnlyBash what to do differently (esc)", Scope: core.ScopeNo})
 	answer, comment, err := askPermission(ctx, ask, q)
 	switch {
 	case errors.Is(err, ErrDeclined):

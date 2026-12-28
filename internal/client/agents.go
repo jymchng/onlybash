@@ -1054,3 +1054,18 @@ func AsksToSwitch(err error) string {
 	}
 	return ""
 }
+
+// Page fetches one page of a list, whose next_cursor the methods for whole
+// lists leave out.
+func (c *Client) Page(ctx context.Context, path string, filter map[string]string, out any) error {
+	return c.do(ctx, "GET", path+query(filter), nil, out)
+}
+
+// AnswerFrom is AnswerQuestions for somebody at by, such as a browser.
+func (c *Client) AnswerFrom(ctx context.Context, id, by string, answers map[string]string, comment string) error {
+	in := map[string]any{"answers": answers, "by": by}
+	if comment != "" {
+		in["comment"] = comment
+	}
+	return c.do(ctx, "POST", "/v1/approvals/"+id+"/answer", in, nil)
+}

@@ -15,7 +15,10 @@ const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright-core');
 const [base, shots, which = 'phone'] = process.argv.slice(2);
 const phone = which === 'phone';
 mkdirSync(shots, { recursive: true });
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', headless: true });
+// No address but this computer's: the page needs none, and Chromium's own calls
+// to its maker can crash its network process, which then forgets the cookies.
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', headless: true,
+  args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 const context = await browser.newContext(phone
   ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: 'dark', reducedMotion: 'reduce' }
   : { viewport: { width: 1280, height: 800 }, colorScheme: 'light', reducedMotion: 'reduce' });

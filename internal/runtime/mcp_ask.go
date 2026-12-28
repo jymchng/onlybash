@@ -134,7 +134,7 @@ func (a *serverAsker) askSignIn(ctx context.Context, f *mcp.Form) bool {
 	f.Asked = true
 	q := core.Question{Kind: core.QuestionServer, From: a.server, Header: "Sign in", Closed: true, Action: core.ActionMCPSignIn, URL: f.SignIn,
 		Question: "Your sign-in to this server has ended, and it refused a call. Sign in again? The call then goes out once more.\n\n" + f.SignIn,
-		Options:  []core.QuestionOption{{Label: core.AnswerSignIn}, {Label: "Not now"}}}
+		Options:  []core.QuestionOption{{Label: core.AnswerSignIn}, {Label: "Not now", Scope: core.ScopeNo}}}
 	answers, err := a.show(ctx, []core.Question{q})
 	if err == nil && answers[q.Question] == core.AnswerSignIn {
 		return true
@@ -164,9 +164,10 @@ func formQuestions(server string, f *mcp.Form, wrong string) []core.Question {
 		q.Kind, q.From, q.Header, q.Closed = core.QuestionServer, server, "Confirm", true
 		if len(f.Fields) == 0 {
 			q.Question = formText(f, nil, wrong)
-			q.Options = []core.QuestionOption{{Label: formYes(f)}, {Label: "Decline"}}
+			q.Options = []core.QuestionOption{{Label: formYes(f), Scope: core.ScopeOnce}, {Label: "Decline", Scope: core.ScopeNo}}
 			if f.Link != nil {
 				q.URL = f.Link.URL
+				q.Options[0].Scope = "" // the client opens the link, on its computer
 			}
 			break
 		}
@@ -175,12 +176,12 @@ func formQuestions(server string, f *mcp.Form, wrong string) []core.Question {
 		if field.Type == "array" {
 			q.MultiSelect = true
 			for _, c := range field.Choices {
-				q.Options = append(q.Options, core.QuestionOption{Label: c.Label, Selected: slices.Contains(field.Defaults, c.Label)})
+				q.Options = append(q.Options, core.QuestionOption{Label: c.Label, Scope: core.ScopeOnce, Selected: slices.Contains(field.Defaults, c.Label)})
 			}
 			if !field.Required {
-				q.Options = append(q.Options, core.QuestionOption{Label: leaveEmpty})
+				q.Options = append(q.Options, core.QuestionOption{Label: leaveEmpty, Scope: core.ScopeNo})
 			} else if field.Empty() {
-				q.Options = append(q.Options, core.QuestionOption{Label: mcp.NoChoice})
+				q.Options = append(q.Options, core.QuestionOption{Label: mcp.NoChoice, Scope: core.ScopeNo})
 			}
 			continue
 		}
@@ -198,7 +199,7 @@ func formQuestions(server string, f *mcp.Form, wrong string) []core.Question {
 		}
 		q.Options = make([]core.QuestionOption, len(labels)) // a list for every client
 		for k, l := range labels {
-			q.Options[k].Label = l
+			q.Options[k].Label, q.Options[k].Scope = l, core.ScopeOnce
 		}
 		if field.Default != "" {
 			q.Options[0].Description = "the server's default"

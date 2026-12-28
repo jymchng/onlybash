@@ -712,7 +712,7 @@ function part(n) {
 
 // long shows a text, and of a very long one the beginning until more is asked.
 function long(text) {
-  const pre = el('pre', { tabindex: 0, 'aria-label': 'Text' });
+  const pre = el('pre', { tabindex: 0, role: 'group', 'aria-label': 'Text' });
   if (text.length <= most) {
     pre.append(text);
     return pre;

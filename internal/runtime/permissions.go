@@ -523,7 +523,7 @@ func permissionQuestion(class permClass, tool, detail, scope, why string, cfg *C
 	if class == permExec && scope != scopeExact && slices.ContainsFunc(strings.Split(scope, "`"), onlyReads) {
 		again.Description = "asks again if an option may run a program or write a file"
 	}
-	options := []core.QuestionOption{{Label: "Yes"}, again, {Label: "No, and tell OnlyBash what to do differently (esc)"}}
+	options := []core.QuestionOption{{Label: "Yes", Scope: core.ScopeOnce}, again, {Label: "No, and tell OnlyBash what to do differently (esc)", Scope: core.ScopeNo}}
 	if (class == permExec || class == permExternal) && scope == "" {
 		options, always = append(options[:1], options[2]), ""
 	}

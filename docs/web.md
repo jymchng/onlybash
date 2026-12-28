@@ -1,8 +1,5 @@
 # The browser UI (`onlybash web`)
 
-> Being built (issue #50): no release has the command yet. This page is the contract that the server and the page are
-> written against. The two change it only together.
-
 Read your conversations, answer them and approve what they ask, from a browser on this computer or on your phone.
 
 ```text
@@ -14,7 +11,10 @@ onlybash web devices revoke ID|all       sign out at once, open pages too
 
 It is a program of its own beside the daemon, and runs only while you let it run. The daemon's control key stays in that
 program: no answer, page, cookie or address has it. A command, hook or MCP server that OnlyBash runs cannot start it, make
-an address or change the devices.
+an address or change the devices. It prints an address to open; with that address a browser signs in, once.
+
+`onlybash web link` prints an address of the server that was started last. The list of devices is
+`~/.onlybash/web/devices.json`. It has hashes: who reads it cannot sign in with it.
 
 ## Who can reach it
 
@@ -26,7 +26,7 @@ an address or change the devices.
 | Behind a proxy that does the TLS | `--behind-proxy https://name.example`: the address people open, said on purpose |
 
 Without one of these it does not start, and says why. The setting `disableWebUI: true`, in the managed settings or your
-own, forbids it; a project's files can neither allow nor forbid it.
+own, forbids it, and ends one that runs within 10 seconds; a project's files can neither allow nor forbid it.
 
 ## The page
 
@@ -74,7 +74,13 @@ end of a turn and a message that was not sent are read out, the text of an answe
 
 What it does not stop: a program that runs as you on this computer can read OnlyBash's files, with or without this.
 
+The limits: 512 connections and 64 from one address of another computer, 200 open streams and 32 of one device; 10 wrong codes a minute from one address (a right one
+always works); 120 requests a minute from one address without signing in, 1,200 of one device. Behind a proxy, all come from
+the proxy's address. A browser that reads nothing for 20 seconds loses its stream.
+
 ## Contract
+
+The server and the page (`internal/webui`) are written against this. The two change it only together.
 
 All bodies are JSON. Errors have the form of the [API](api.md): `{"error":{"code","message"}}`; `message` is a sentence to
 show.
