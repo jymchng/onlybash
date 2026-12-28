@@ -159,6 +159,7 @@ func TestThemeAccents(t *testing.T) {
 	}
 	o := colourOpts()
 	m := newModel(o)
+	m.styles = newStyles(false)
 	frame := func(shell bool) string {
 		return renderInputFrame(&o, []string{"x"}, 40, footerState{ShellMode: shell}, "")
 	}
