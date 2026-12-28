@@ -406,7 +406,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `headersHelper`, `cwd` | same | a server that still refuses is shown as failed, not as needing sign-in |
 | tools | partly | names, output limit; a schema that the Anthropic API refuses is made one object, or the tool is left out and named in `/mcp`, but the model is not told; no second try without a schema that is refused all the same; long names are shortened, not left out ([MCP servers](skills-and-mcp.md#mcp-servers), `internal/mcp/tool_schema_test.go`, `internal/server/mcp_schema_test.go`); `readOnlyHint` and `idempotentHint` do nothing (P125) |
 | `anthropic/requiresUserInteraction` | same | asked for every call, in every mode ([MCP servers](skills-and-mcp.md#mcp-servers), `internal/runtime/tool_person_test.go`) |
-| `timeout` of a server, limits of a silent one | missing | `MCP_TIMEOUT` and `MCP_TOOL_TIMEOUT` count for all (P119) |
+| `timeout` of a server, limits of a silent one | same | also `mcp add --timeout`; a call to a server by URL may take 5 minutes to begin its answer, there 60 seconds; an `MCP_TOOL_TIMEOUT` below 1000 counts as it is ([How long a server may take](skills-and-mcp.md#how-long-a-server-may-take), `internal/mcp/limits_test.go`) |
 | `alwaysLoad`, `anthropic/alwaysLoad` | same | [On-demand tools](skills-and-mcp.md#on-demand-tools) |
 | the model hears of a server that failed | same | also without tool search, once, in OnlyBash's words and not the server's (`internal/runtime/mcp_loading_test.go`) |
 | resources, prompts | same | [Resources and prompts](skills-and-mcp.md#resources-and-prompts) |
@@ -552,5 +552,5 @@ What each card asks for is with the maintainers; this is the order.
 | P22 | mods |
 | P23 | `/ide` and `--ide` |
 | P96 to P114 | how it feels: mouse, scrolling, `/rewind`, `/resume`, leaving, titles and others of the rows marked *run* |
-| P116 to P127 | what reading those pages to the end found: `CLAUDE.md` above the repository, `env`, agent folders, limits of MCP servers and others named above |
+| P116 to P127 | what reading those pages to the end found: `CLAUDE.md` above the repository, `env`, agent folders and others named above |
 | P24 | the rest, for few people |

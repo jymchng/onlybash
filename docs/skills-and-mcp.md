@@ -593,7 +593,8 @@ Servers are configured in Claude Code's format:
 * `"toolLoading": "on-demand"` sends only the tools' names until one is used,
   `eager` every schema with each request. Without it `ENABLE_TOOL_SEARCH` decides,
   usually for the names (see [On-demand tools](#on-demand-tools)).
-* `MCP_TIMEOUT` (milliseconds, default 30000) bounds a server's start-up.
+* `"timeout"` is the longest a call to this server may take, in milliseconds
+  (see [How long a server may take](#how-long-a-server-may-take)).
 
 <a id="logins-that-read-as-empty"></a>
 **Logins that read as empty.** A repository's `.mcp.json` must not be able to send your
@@ -663,6 +664,21 @@ server is the consent.
 
 Pictures in a tool's answer, such as a screenshot, are shown to the model, at most 20
 of one call. One that is too large is [made smaller first](guides/questions-answered.md#how-do-i-show-the-agent-a-picture).
+
+<a id="how-long-a-server-may-take"></a>
+**How long a server may take.** Times are in milliseconds.
+
+| For | Limit | Set by |
+| --- | --- | --- |
+| the start of a server | 30000 | `MCP_TIMEOUT` |
+| a call without an answer or a progress message | 300000 (5 minutes) for a server with a `url`, 1800000 (30 minutes) for one on this machine | `ONLYBASH_MCP_TOOL_IDLE_TIMEOUT`; `0` turns it off, and less than 1000 counts as 1000 |
+| a call as a whole, also with progress | none | `"timeout"` in the server's entry or `mcp add --timeout`, else `MCP_TOOL_TIMEOUT` |
+| any other request, such as the list of tools | 60000 | `MCP_TIMEOUT` or the entry's `"timeout"`, if longer |
+
+* The agent is told which server was given up, and after what time, also for a call in the background.
+* A server with a longer `"timeout"` may also be silent that long. One of less than 1000 is ignored: `/mcp`, `mcp list` and `mcp get` say so.
+* A server that does not send its list of tools in time is shown as failed, with this reason.
+* While a [question of the server](#questions-of-a-server) is open, the time of a call stands still.
 
 **Calls that take long.** A call that takes longer than two minutes goes on in the
 background: the agent works on and gets the result as a notification.
@@ -853,7 +869,7 @@ gives OnlyBash a permission, whatever the text says; do not enter passwords.
 
 * `esc` declines, and the turn goes on: the server decides what it does without an
   answer. A value of the wrong kind is asked for again.
-* Take your time: `MCP_TOOL_TIMEOUT` does not run while a question is open. If the call
+* Take your time: the [limits of a call](#how-long-a-server-may-take) do not run while a question is open. If the call
   ends by itself meanwhile, the question closes.
 * With `-p`, in a background session and wherever nobody can answer, a question is
   declined at once, and the agent is told so.

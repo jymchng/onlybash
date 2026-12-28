@@ -1,0 +1,5 @@
+broken  user  python3 -I slow.py list  ✘ failed: the server did not answer tools/list within 1m (raise MCP_TIMEOUT, or "timeout" in its entry, in ms)
+short   user  python3 -I slow.py       ✔ connected · 2 tools
+slow    user  python3 -I slow.py       ✔ connected · 2 tools
+Warning: short: its "timeout" is ignored: it must be a number of milliseconds, at least 1000
+real	1m0.402s
