@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -163,9 +164,7 @@ func runDaemon() error {
 	}
 	exe, _ := os.Executable()
 	m.Exe = exe
-	buildID := daemon.BuildID(exe)
 	lock := daemon.Lock{
-		BuildID:      buildID,
 		PID:          os.Getpid(),
 		Version:      version,
 		URL:          "http://" + ln.Addr().String(),
@@ -183,7 +182,21 @@ func runDaemon() error {
 		_ = ln.Close()
 		return err
 	}
-	defer m.RemoveLock(lock.PID)
+	// The client that started this daemon waits until it answers: what takes
+	// a reading of the whole program comes after.
+	var buildID atomic.Value
+	buildID.Store("")
+	named := make(chan struct{})
+	go func() {
+		defer close(named)
+		id := daemon.BuildID(exe)
+		buildID.Store(id)
+		lock.BuildID = id
+		if err := m.WriteLock(lock); err != nil {
+			slog.Warn("daemon.lock", "err", err)
+		}
+	}()
+	defer func() { <-named; m.RemoveLock(lock.PID) }()
 	if interrupted != "" {
 		m.EndingTold(*ending)
 	}
@@ -195,7 +208,7 @@ func runDaemon() error {
 	draining := false
 	maxWait := handoverMaxWait()
 	srv.API.SetDaemonControl(&api.DaemonControl{
-		BuildID:  buildID,
+		BuildID:  func() string { return buildID.Load().(string) },
 		Activity: srv.Activity,
 		Draining: func() bool {
 			drainMu.Lock()
@@ -273,7 +286,7 @@ func runDaemon() error {
 			}
 		}()
 	}
-	slog.Info("onlybash daemon listening", "url", lock.URL, "pid", lock.PID,
+	slog.Info("onlybash daemon listening", "url", "http://"+ln.Addr().String(), "pid", os.Getpid(),
 		"provider", cfg.Provider, "version", version, "idle_exit", cfg.DaemonIdle.String())
 	return srv.Serve(ctx, ln)
 }

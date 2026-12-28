@@ -286,20 +286,26 @@ a slow or busy machine does not fail them. `-short` skips them.
 | `Transcript.SaveAsync` burst, 1,000 entries, 100 calls | ≤ 1 MB/op, ≤ 2 file writes | ~707 KB, 2 writes | PRD-031 save coalescing |
 | SSE delivery of an appended event | pushed: arrives with every timer at one hour | push, ms | PRD-002 |
 | Git processes that keep a turn's snapshots | 2: one before, one after | 2 (3 until card #357) | start of a turn |
-| Best of five starts: `version`, `-p` with a stand-in model | 2 s, 6 s (`TestStartupCeiling`, e2e) | see below | a start that waits for something |
+| Best of five starts: `version`, `-p` with a stand-in model, the terminal's first key | 2 s, 6 s, 6 s (`TestStartupCeiling`, `TestTerminalStartCeiling`, e2e) | see below | a start that waits for something |
 | Binary size, linux/amd64 | ≤ 50,000,000 B, against accidents only | 30,757,026 B (v0.8.198) | PRD-036, PRD-081 |
 
-**Start-up** (card #357: linux/amd64, 9 runs each, a shared machine with a load
-of 9 to 10; the times vary by a factor of two and more, so read them as a size):
+**Start-up** (card #471: linux/amd64, 20 runs each, a shared machine with a load
+of 3 to 9; the times vary by a factor of two and more, so read them as a size):
 
-| From the start of the process to | Median | Fastest |
+| From the start of the process to | Median | Worst |
 | --- | --- | --- |
-| the end of `onlybash version` | 20 ms | below one 20 ms step of its clock |
-| the first answer of `onlybash server` | 86 ms | 20 ms |
-| the first frame of the TUI, daemon running / not | 94 / 312 ms | 20 / 192 ms |
-| the end of `-p hi`, stand-in model, daemon running / not | 375 / 608 ms | 213 / 412 ms |
+| the end of `onlybash version` | 88 ms (4 ms of processor time) | 204 ms |
+| the first frame of the TUI, daemon running / not | 192 / 288 ms | 412 / 584 ms |
+| the first key it takes, daemon running / not | 300 / 388 ms | 496 / 696 ms |
+| the first frame of a resumed conversation of 2,000 entries, daemon running / not | 308 / 294 ms | 684 / 784 ms |
+| the end of `-p hi`, stand-in model, daemon running / not | 510 / 663 ms | 996 / 1,084 ms |
 
-What takes the time: starting the daemon, and with `-p` in a git project the 13 git
+With ten MCP servers, one of which never answers, the terminal starts as fast, and the first
+answer comes after 5 seconds (32 before card #471); `-p` waits as long as `MCP_TIMEOUT` allows.
+`evidence/card-471/start` has the program that measures it, and before and after.
+
+A daemon takes the checksum of its own program, which grows with the program's size, after it
+answers. What takes the time: starting the daemon, and with `-p` in a git project the 13 git
 processes of a turn, most of them for `/rewind`. Reading the settings, which happens
 several times in a start, takes about 0.1 ms each and is not worth a cache.
 A client looks for the daemon it started every 5 ms (100 ms until card #357). From
