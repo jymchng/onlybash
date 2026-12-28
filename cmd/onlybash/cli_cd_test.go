@@ -101,7 +101,8 @@ func TestAskToMove(t *testing.T) {
 	}
 }
 
-// The new folder's variables replace the old folder's, not the person's.
+// The old folder's variables go: the shell's values are back before the new
+// folder's are set.
 func TestEnterFolder(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("CD_TEST_MINE", "mine")
@@ -113,9 +114,13 @@ func TestEnterFolder(t *testing.T) {
 	if err := enterFolder(next); err != nil {
 		t.Fatal(err)
 	}
-	(&config.Settings{Env: map[string]string{"CD_TEST_A": "new", "CD_TEST_MINE": "new"}}).ApplyEnv()
-	if a, b := os.Getenv("CD_TEST_A"), os.Getenv("CD_TEST_MINE"); a != "new" || b != "mine" {
-		t.Errorf("%q %q", a, b)
+	if a, ok := os.LookupEnv("CD_TEST_A"); ok || os.Getenv("CD_TEST_MINE") != "mine" {
+		t.Errorf("%q %q", a, os.Getenv("CD_TEST_MINE"))
+	}
+	t.Cleanup(config.LeaveFolder)
+	(&config.Settings{Env: map[string]string{"CD_TEST_A": "new"}}).ApplyEnv()
+	if a := os.Getenv("CD_TEST_A"); a != "new" {
+		t.Errorf("%q", a)
 	}
 	if wd, _ := os.Getwd(); wd != next {
 		t.Errorf("in %s, not %s", wd, next)

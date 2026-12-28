@@ -295,7 +295,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | order of the files, managed settings, `--settings`, lists that add up | same | [Settings files](configuration.md#settings-files) |
 | a repository's own `settings.json` | on purpose | only what restricts; the rest is ignored with a warning (**repository**) |
-| `env` | partly | a variable the shell already has keeps its value, also against the managed settings (P117) |
+| `env` | partly | wins over the shell, the managed file last ([`env` and the shell](configuration.md#env-and-the-shell)); a repository's file sets only harmless variables, and only where the shell has none. `/cd` gives the old folder's variables back. The daemon reads it when it starts, not when the file is saved |
 | `sandbox.filesystem.ask` | missing | P126 |
 | `model`, `fallbackModel`, `apiKeyHelper`, `effortLevel`, `outputStyle`, `skillOverrides`, `editorMode`, `vimInsertModeRemaps`, `cleanupPeriodDays`, `prefersReducedMotion`, `axScreenReader` | same | [Claude Code parity](configuration.md#claude-code-parity) |
 | `availableModels` | same | everywhere, `--model` and the default model included (run); `internal/config/allowed_models.go` |

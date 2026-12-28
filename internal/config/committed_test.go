@@ -261,7 +261,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 	p.Model = "pm"
 	want.Providers["openai"] = p
 	got := *st
-	got.Dropped = nil
+	got.Dropped, got.envFrom = nil, nil
 	if !reflect.DeepEqual(&got, want) {
 		g, _ := json.MarshalIndent(got, "", " ")
 		w, _ := json.MarshalIndent(want, "", " ")

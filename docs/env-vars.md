@@ -15,9 +15,10 @@ and the client certificate
 (`CLAUDE_CODE_CLIENT_CERT`, `_KEY` and `_KEY_PASSPHRASE`), which a company
 sets itself; see [Company network](network.md).
 
-The environment wins over every settings file. Settings' `env` block sets
-variables too (for OnlyBash and every command its agents run), as in
-Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
+A variable wins over the setting for the same thing (`ONLYBASH_MODEL` over `model`).
+Settings' `env` block sets variables too, for OnlyBash and every command its agents
+run, and as in Claude Code [it wins over the shell](configuration.md#env-and-the-shell).
+`onlybash config env` lists what OnlyBash reads and which are set.
 
 Not in the table: `BRAVE_API_KEY` ([web search](web-tools.md)), the key variables of
 the other providers (`onlybash config providers`), `ONLYBASH_QUIET` (any value: no
