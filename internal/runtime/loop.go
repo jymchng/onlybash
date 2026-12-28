@@ -345,7 +345,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return e.answerAlone(st, "")
 		}
 		add, blocked, by := "", "", errPromptBlocked
-		if !cfg.NoPrompt {
+		if _, compacts := invokedCompact(&cfg); !cfg.NoPrompt && !compacts {
 			add, blocked = e.promptHook(runCtx, &cfg, st, cfg.Prompt, cfg.Images)
 		}
 		if blocked == "" {
@@ -374,6 +374,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.NoPrompt {
 		e.failRun(st, errNoPrompt, "failed")
 		return &Result{Elapsed: watch()}, errNoPrompt
+	}
+	if focus, ok := invokedCompact(&cfg); ok {
+		return e.typedCompact(runCtx, st, focus)
 	}
 	cfg.said = tr
 	if state, _ := cfg.batchState(); state == batchPlan {
@@ -579,7 +582,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if st.autoCompactDue() {
 			// A failed compaction is reported and the turn goes ahead: the
 			// provider may still accept the request.
-			_ = e.compactRun(modelCtx, st, CompactAuto)
+			_ = e.compactRun(modelCtx, st, CompactAuto, "")
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
 			}

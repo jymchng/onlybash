@@ -56,7 +56,7 @@ Cards and names such as P19 are explained under
 | `/clear`, `/reset`, `/new` | same | with a name for the one before ([Starting a new conversation](tui.md#starting-a-new-conversation)) |
 | `/code-review`, `/review` | partly | levels, `--fix`, `--comment`, `--max-findings`, pull requests, branches, commits and paths; `--include-nits`, `--include-pre-existing`, `--stack`, [`REVIEW.md`](skills-and-mcp.md#reviewmd) without its `@` lines; no `ultra` or GitLab; it runs in the conversation, and the model cannot start it ([Bundled](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/color` | same | `slash.go` |
-| `/compact` | same | with instructions |
+| `/compact` | same | with instructions, also with `-p` (`internal/runtime/compact_typed_test.go`) |
 | `/config`, `/settings` | partly | rows to switch and search (`internal/tui/config_panel.go`), and `key=value` for every setting, in the user's file; not with `-p` |
 | `/context` | same | `internal/tui/context_advice_test.go` |
 | `/copy` | same | the Nth reply, one code block or quote, `w` for a file, `copyFullResponse` (`internal/tui/copy_picker.go`) |
@@ -527,6 +527,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `assistant` and `user` lines | partly | a subagent's only with `--forward-subagent-text`, without its thinking |
 | `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); `contextWindow` when it is known, no `maxOutputTokens`; the message of an error is in `errors`, and in `result` too (`internal/tui/print_lines_test.go`) |
 | `total_cost_usd` | on purpose | `null` when the price is not known, as a number would be wrong (run) |
+| `system/compact_boundary` | same | also `post_tokens` (`internal/tui/print_lines_test.go`) |
 | `system/api_retry`, `system/permission_denied` | partly | (run); what a subagent was refused is not reported |
 | a rate limit | same | the model stays; `api_retry`, or a line on stderr |
 | "Waiting for API response · will retry in …" | same | after 20 s without data, as `Waiting for the provider`; Claude Code waits 45 s on other routes than Anthropic's (`internal/model/silence_test.go`, `internal/tui/silent_test.go`) |

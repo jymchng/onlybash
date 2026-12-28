@@ -48,7 +48,7 @@ func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Requ
 			what := fmt.Sprintf("The conversation is still too long for %s after it was summarised to about %d tokens", req.Model, st.contextTokens)
 			if !compacted {
 				compacted = true
-				cerr := e.compactRun(ctx, st, CompactOverflow)
+				cerr := e.compactRun(ctx, st, CompactOverflow, "")
 				if berr := budgetBreach(st.meter, e.now(cfg)); berr != nil {
 					return nil, sentAt, berr
 				}
