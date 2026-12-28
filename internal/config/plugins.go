@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/pin"
@@ -117,7 +118,7 @@ func projectKey(dir string) string {
 		dir = r
 	}
 	for root := dir; ; root = filepath.Dir(root) {
-		data, err := os.ReadFile(filepath.Join(root, ".git"))
+		data, err := disk.ReadRegular(filepath.Join(root, ".git"), maxGitPointer)
 		if err == nil {
 			if main := mainCheckout(root, string(data)); main != "" {
 				if rel, err := filepath.Rel(root, dir); err == nil {
@@ -143,6 +144,9 @@ func mainCheckout(worktree, gitFile string) string {
 	return ""
 }
 
+// maxGitPointer bounds a file of git's that holds one path.
+const maxGitPointer = 1 << 16
+
 // commonFolder is the git folder of the repository that the worktree with
 // this .git file belongs to, or "".
 func commonFolder(worktree, gitFile string) string {
@@ -160,7 +164,7 @@ func commonFolder(worktree, gitFile string) string {
 	if filepath.Base(parent) != "worktrees" {
 		return ""
 	}
-	back, err := os.ReadFile(filepath.Join(dir, "gitdir"))
+	back, err := disk.ReadRegular(filepath.Join(dir, "gitdir"), maxGitPointer)
 	if err != nil {
 		return ""
 	}

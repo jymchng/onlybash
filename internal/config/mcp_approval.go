@@ -201,7 +201,7 @@ func runnable(path string) bool {
 	if st, err := os.Stat(path); err == nil && st.Mode()&0o111 != 0 {
 		return true
 	}
-	f, err := os.Open(path)
+	f, err := disk.OpenRegular(path)
 	if err != nil {
 		return true // cannot tell: HashFile reports it
 	}

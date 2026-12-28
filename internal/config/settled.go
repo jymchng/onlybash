@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -31,7 +32,7 @@ var errVanished = errors.New("the file was there and is gone")
 // check. Errors name the file.
 func readSettled(path string, tries int, check func(data []byte) error) error {
 	for try := 1; ; try++ {
-		data, err := os.ReadFile(path)
+		data, err := disk.ReadRegular(path, maxSettingsFile)
 		switch {
 		case err == nil:
 			// Every turn reads the settings many times: a Store that changes

@@ -68,7 +68,8 @@ has no use for are accepted and listed by `onlybash config`. Any other
 unknown key is reported with the file's name and, for a typo, the likely right
 one: in your own or the managed file as an error when a command starts, in a
 [committed file](#what-a-committed-file-may-set) as a warning, since that file
-may be meant for a newer OnlyBash.
+may be meant for a newer OnlyBash. A settings file or `.mcp.json` is a regular file of at
+most 4 MiB, or a link to one: anything else, such as a pipe, is reported and not read.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
 
@@ -1298,8 +1299,9 @@ See @README.md for an overview.
 **Files from outside the folder.** Someone who can change a project's `CLAUDE.md`
 could name any file you can read. So when a project's file imports one from outside
 the folder you start in, also through a link, you are asked once for that project,
-before the terminal client or `--bg` starts. The question lists the files. Starting in
-a subfolder, the rest of the repository is outside too. A yes also covers imports the
+before the terminal client or `--bg` starts. The question lists the files and is a dialog
+like the one about [trusting a folder](#trusting-a-folder): it starts on "No, leave them
+out", `↓` and `Enter` say yes, `Esc` decides later. Starting in a subfolder, the rest of the repository is outside too. A yes also covers imports the
 project adds later. Without an answer, and after a no, they are left out; `-p` and
 the daemon never ask, and `-p` says on stderr what it left out. `onlybash trust` asks
 again after a no, `onlybash trust --revoke` forgets the answer. Your own files

@@ -105,7 +105,7 @@ func (m *model) openPermissions() tea.Cmd {
 func unreadSettings() []string {
 	var out []string
 	for _, p := range config.SettingsPaths() {
-		data, err := os.ReadFile(p)
+		data, err := config.ReadSettingsFile(p)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}

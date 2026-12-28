@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/pin"
@@ -156,11 +157,9 @@ func repositoryOf(dir string) (r repository) {
 	}
 	r.folder, r.whole = r.root, true
 	gitFile := filepath.Join(r.root, ".git")
-	if fi, err := os.Stat(gitFile); err == nil && fi.Mode().IsRegular() {
-		if data, err := os.ReadFile(gitFile); err == nil {
-			if main := mainCheckout(r.root, string(data)); main != "" {
-				r.folder = main
-			}
+	if data, err := disk.ReadRegular(gitFile, maxGitPointer); err == nil {
+		if main := mainCheckout(r.root, string(data)); main != "" {
+			r.folder = main
 		}
 	}
 	if isHomeFolder(r.folder) {

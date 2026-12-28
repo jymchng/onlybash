@@ -56,7 +56,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 
 	fmt.Fprintln(stdout, "\nSettings")
 	for _, p := range append([]string{config.ManagedSettingsPath()}, config.SettingsPaths()...) {
-		data, err := os.ReadFile(p)
+		data, err := config.ReadSettingsFile(p)
 		switch {
 		case os.IsNotExist(err):
 			continue
