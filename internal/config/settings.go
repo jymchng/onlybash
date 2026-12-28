@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -216,6 +217,9 @@ type Settings struct {
 	// TerminalTitleFromRename shows a name that the person gave in the title.
 	TerminalTitleFromRename *bool `json:"terminalTitleFromRename,omitempty"`
 	EmojiCompletionEnabled  *bool `json:"emojiCompletionEnabled,omitempty"`
+	// RespondToBashCommands false: the output of a "!" command only joins the
+	// conversation, and the model reads it with the next prompt.
+	RespondToBashCommands *bool `json:"respondToBashCommands,omitempty"`
 	// PromptSuggestionEnabled suggests a next prompt after an answer, and
 	// AwaySummaryEnabled recaps for a person who was away (aside.go).
 	PromptSuggestionEnabled *bool `json:"promptSuggestionEnabled,omitempty"`
@@ -226,12 +230,23 @@ type Settings struct {
 	// SyntaxHighlightingDisabled draws code in answers and in /diff without
 	// the colours of its language.
 	SyntaxHighlightingDisabled *bool `json:"syntaxHighlightingDisabled,omitempty"`
+	// ViewMode is what a conversation starts in: default, verbose or focus. It
+	// goes before Verbose, which unfolds the tool calls, and the last /focus.
+	ViewMode string `json:"viewMode,omitempty"`
+	Verbose  *bool  `json:"verbose,omitempty"`
+	// AutoScrollEnabled false leaves the view where it is while output arrives.
+	AutoScrollEnabled *bool `json:"autoScrollEnabled,omitempty"`
+	// MaxProseWidth is where the text of answers wraps in a wider window.
+	MaxProseWidth ProseWidth `json:"maxProseWidth,omitempty"`
 	// AskUserQuestionTimeout is how long the model's questions wait without a
 	// sign of the person: 60s, 5m, 10m or never (default). Not from a project.
 	AskUserQuestionTimeout string `json:"askUserQuestionTimeout,omitempty"`
 	// EditorMode is how keys work in the TUI's prompt, as in Claude Code:
 	// normal (default) or vim (/config, PRD-079).
 	EditorMode string `json:"editorMode,omitempty"`
+	// ShowClearContextOnPlanAccept offers to carry an approved plan out in a
+	// new conversation that starts with nothing but the plan.
+	ShowClearContextOnPlanAccept *bool `json:"showClearContextOnPlanAccept,omitempty"`
 	// VimInsertModeRemaps are two-key sequences that leave vim's INSERT
 	// mode, such as {"jj": "<Esc>"}. A project file cannot set them.
 	VimInsertModeRemaps map[string]string `json:"vimInsertModeRemaps,omitempty"`
@@ -751,6 +766,10 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 					delete(s.Env, k)
 					s.drop(p, "only your own settings choose the model that checks calls in auto mode", "env."+k)
 				}
+				if envvar.Telemetry(k) {
+					delete(s.Env, k)
+					s.drop(p, onlyOwnTelemetry, "env."+k)
+				}
 				if strings.EqualFold(k, envvar.TitleModel) {
 					delete(s.Env, k)
 					s.drop(p, "only your own settings choose the model that makes titles", "env."+k)
@@ -802,6 +821,18 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 	return merged, nil
 }
 
+// ProseWidth is a number of columns from 40; any other value counts as none,
+// as in Claude Code.
+type ProseWidth int
+
+func (w *ProseWidth) UnmarshalJSON(data []byte) error {
+	*w = 0
+	if n, err := strconv.Atoi(string(data)); err == nil && n >= 40 {
+		*w = ProseWidth(n)
+	}
+	return nil
+}
+
 // merge overlays o onto s: non-empty scalars replace, maps merge per key.
 func (s *Settings) merge(o *Settings) {
 	str := func(dst *string, v string) {
@@ -813,6 +844,10 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.Theme, o.Theme)
 	str(&s.EditorMode, o.EditorMode)
 	str(&s.AskUserQuestionTimeout, o.AskUserQuestionTimeout)
+	str(&s.ViewMode, o.ViewMode)
+	if o.MaxProseWidth != 0 {
+		s.MaxProseWidth = o.MaxProseWidth
+	}
 	str(&s.OutputStyle, o.OutputStyle)
 	str(&s.Agent, o.Agent)
 	str(&s.Language, o.Language)
@@ -974,6 +1009,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	for _, b := range [][2]**bool{
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
+		{&s.RespondToBashCommands, &o.RespondToBashCommands},
+		{&s.ShowClearContextOnPlanAccept, &o.ShowClearContextOnPlanAccept},
+		{&s.Verbose, &o.Verbose}, {&s.AutoScrollEnabled, &o.AutoScrollEnabled},
 		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
 		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit},

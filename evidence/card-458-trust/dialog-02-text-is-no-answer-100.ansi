@@ -1,0 +1,30 @@
+
+  [1m[33mDo you trust this folder?[0m
+
+  [1m/data/workspace/wt/tmp-458/runC/proj[0m
+
+  It is a git repository you have not trusted yet. OnlyBash works with its files and runs git
+  there, and a repository's own git configuration can start programs.
+
+  Settings files that count after a yes:
+    .onlybash/settings.json   [33m⚠ can run commands: hooks[39m
+    .onlybash/settings.local.json   [33m⚠ can run commands: apiKeyHelper, env[39m
+    .mcp.json   [33m⚠ can run commands: mcpServers[39m
+  Hooks, plugins and the repository's MCP servers are asked about again before they run.
+
+  Its local settings turn on, unless git tracks the file:
+  [2m│[0m /data/workspace/wt/tmp-458/runC/proj/.onlybash/settings.local.json: apiKeyHelper = "./key.sh"
+  [2m│[0m /data/workspace/wt/tmp-458/runC/proj/.onlybash/settings.local.json: env.GIT_SSH_COMMAND = "./s
+  [2m│[0m sh.sh"
+
+  [36m❯ No, exit[39m
+    Yes, I trust this folder
+
+[33m  Text is no answer: ↑/↓ to choose, then enter · esc to leave[39m
+
+
+
+
+
+
+

@@ -42,6 +42,14 @@ type turnNotes struct {
 	notes []turnNote
 }
 
+// forgetTurnNotes is for when entries have moved: no turn-context block
+// given before applies.
+func forgetTurnNotes(tr *Transcript) {
+	if p := turnNotesPath(tr); p != "" {
+		_ = os.Remove(p)
+	}
+}
+
 // turnNotesPath is turn-context.json beside the transcript it indexes.
 func turnNotesPath(tr *Transcript) string {
 	if tr == nil || tr.Path() == "" {

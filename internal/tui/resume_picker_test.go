@@ -53,7 +53,14 @@ func typeQuery(p *ResumePicker, s string) (cmd tea.Cmd) {
 // settle runs a search to its end.
 func settle(p *ResumePicker, cmd tea.Cmd) {
 	for cmd != nil {
-		cmd, _ = p.Update(cmd())
+		msg := cmd()
+		if batch, ok := msg.(tea.BatchMsg); ok {
+			for _, c := range batch {
+				settle(p, c)
+			}
+			return
+		}
+		cmd, _ = p.Update(msg)
 	}
 }
 
@@ -119,6 +126,7 @@ func TestResumePickerStates(t *testing.T) {
 			if _, action := p.Update(tea.KeyMsg{Type: tea.KeyEnter}); action != ResumeStay {
 				t.Error("enter chose from an empty list")
 			}
+			p.Update(tea.KeyMsg{Type: tea.KeyEsc}) // ends the typing
 			if _, action := p.Update(tea.KeyMsg{Type: tea.KeyEsc}); action != ResumeClosed {
 				t.Error("esc does not close")
 			}
@@ -163,7 +171,7 @@ func TestResumePickerStops(t *testing.T) {
 		t.Fatal("esc closed a running search")
 	}
 	left()
-	wantView(t, pickerView(p, 100), "you: zebra", "Search stopped at 1 of 4. Type to search again.", "esc cancel")
+	wantView(t, pickerView(p, 100), "you: zebra", "Search stopped at 1 of 4. Type to search again.", "esc end typing")
 
 	pending := begin(typeQuery(p, "s"))
 	typeQuery(p, "!")
@@ -227,6 +235,7 @@ func TestResumeCommandOpensThePicker(t *testing.T) {
 	if m.resumePanel.Query() != "gateway" || m.input.Value() != "" {
 		t.Fatalf("query %q, input %q", m.resumePanel.Query(), m.input.Value())
 	}
+	step(tea.KeyMsg{Type: tea.KeyEsc})
 	step(tea.KeyMsg{Type: tea.KeyEsc})
 	if m.resumePanel != nil {
 		t.Fatal("esc leaves the picker open")

@@ -289,7 +289,19 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
 	cfg.meter = st.meter
+	cfg.Ask, cfg.PermissionAsk = timed(cfg.Telemetry, cfg.Ask), timed(cfg.Telemetry, cfg.PermissionAsk)
+	cfg.Telemetry.Working()
+	defer cfg.Telemetry.Waiting()
 	styleNotice := st.openStyle()
+	if len(cfg.ShellOutput) > 0 {
+		// Saved at once: a turn that ends before its prompt keeps them too.
+		for _, ran := range cfg.ShellOutput {
+			tr.Append(TranscriptEntry{Role: model.RoleUser, Content: ran, Timestamp: now()})
+		}
+		if err := tr.Save(); err != nil {
+			return nil, errs.Errorf("runtime: save transcript: %w", err)
+		}
+	}
 	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 {
 		st.meter.session = b
 		st.meter.nearBudget() // an earlier turn has said so
@@ -558,7 +570,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// clients can show "rate limited · retrying in 8s (3/10)" (PRD-045).
 		turn := st.turn
 		modelCtx := model.WithRetryNotifier(runCtx, func(i model.RetryInfo) {
-			e.emit(&cfg, "model.retry", map[string]any{
+			data := map[string]any{
 				"turn":           turn,
 				"attempt":        i.Attempt,
 				"max_attempts":   i.MaxAttempts,
@@ -567,12 +579,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				"reason":         i.Reason,
 				"retry_after_ms": i.RetryAfter.Milliseconds(),
 				"host":           i.Host,
-			})
+			}
+			if i.Waited > 0 {
+				data["waited_ms"] = i.Waited.Milliseconds()
+			}
+			e.emit(&cfg, "model.retry", data)
 		})
 		modelCtx = model.WithSilenceNotifier(modelCtx, func(i model.SilenceInfo) {
 			data := map[string]any{"turn": turn, "over": true}
 			if !i.Over {
-				data = map[string]any{"turn": turn, "silent_ms": i.Silent.Milliseconds(), "left_ms": i.Left.Milliseconds(), "again": i.Again, "local": i.Local}
+				data = map[string]any{"turn": turn, "silent_ms": i.Silent.Milliseconds(), "left_ms": i.Left.Milliseconds(), "again": i.Again, "another_model": i.Another, "local": i.Local}
 			}
 			e.emit(&cfg, "model.waiting", data)
 		})
@@ -665,7 +681,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		}
 
-		if err := e.charge(&cfg, st, req.Model, sentAt, resp.Usage); err != nil {
+		if err := e.charge(&cfg, st, req.Model, sentAt, resp, ""); err != nil {
 			e.failRun(st, err, "budget_exceeded")
 			return finalize(err)
 		}
@@ -904,7 +920,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		// Background shells or agents that ended while this run worked are
 		// reported before the next model call, not only next run.
-		if stopErr == nil && !finished && cfg.Shells != nil && cfg.Session != nil {
+		if stopErr == nil && !finished && hookStop != planMoved && cfg.Shells != nil && cfg.Session != nil {
 			if n := cfg.Shells.takeNotices(cfg.Session.ID, taskID, true); len(n.texts) > 0 {
 				tr.Append(n.entry(now()))
 			}
@@ -930,7 +946,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			if hookStop != "" {
 				source, result.Output = "system", hookStop
 			}
-			e.interruptHook(runCtx, &cfg, source)
+			if hookStop != planMoved {
+				e.interruptHook(runCtx, &cfg, source)
+			}
 		}
 		if doneAt != 0 {
 			st.stopRow = 0 // it worked before it said it was done
@@ -1027,6 +1045,7 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		TranscriptPath: transcript,
 		ArtifactDir:    artifacts,
 		Executor:       executorName(cfg),
+		OnlyPython3:    executorName(cfg) == "local" && onlyPython3(),
 		Tools:          st.tools.schemas(),
 		DefaultTimeout: defaultTimeout(cfg),
 		MaxToolOutput:  e.toolOutputBudget(cfg),
@@ -1897,6 +1916,10 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	// mcp__server__tool with the inner arguments (PRD-068). The transcript
 	// keeps the call as the model wrote it.
 	call, via := st.tools.resolveMCP(call)
+	decider, mode := "", core.PermissionMode("")
+	if cfg.Telemetry != nil {
+		ctx, mode = context.WithValue(ctx, deciderKey{}, &decider), effectiveMode(cfg)
+	}
 	ctx, refused, notes := e.preToolUse(ctx, cfg, st, &call)
 	startData := map[string]any{
 		"tool_call_id": call.ID,
@@ -1926,6 +1949,8 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		out = safeDispatch(ctx, cfg, st, call)
 	}
 	took := watch().Milliseconds()
+	cfg.Telemetry.Working()
+	countCall(cfg, call, out)
 	most := e.toolOutputBudget(cfg)
 	if call.Name == "bash" && cfg.BashOutput > 0 {
 		most = 2*cfg.BashOutput + 4096 // its output is cut already; here it is JSON
@@ -1935,6 +1960,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		payload = capToolPayload(payload, most)
 	}
 	own := payload // what follows it is not the tool's
+	tellOfCall(cfg, st, call, out, decider, mode, len(own), time.Duration(took)*time.Millisecond)
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)
 		e.emit(cfg, "tool.repeated", map[string]any{"tool": call.Name, "count": n, "turn": st.turn})
@@ -2171,5 +2197,10 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 		data["files"] = files
 	}
 	e.emit(cfg, "user.message", data)
+	for _, m := range kept {
+		if !m.NotTyped {
+			cfg.Telemetry.Prompted(m.Text, true)
+		}
+	}
 	return true
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -37,11 +38,9 @@ func (s *Server) searchSessions(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errBadRequest("query is required"))
 		return
 	}
-	for _, id := range in.SessionIDs {
-		if id == "" || id == "." || id == ".." || strings.ContainsAny(id, "/\\\x00") {
-			respondError(w, r, errBadRequest("session_ids holds an invalid id"))
-			return
-		}
+	if slices.ContainsFunc(in.SessionIDs, noSessionID) {
+		respondError(w, r, errBadRequest("session_ids holds an invalid id"))
+		return
 	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -105,4 +104,44 @@ func (s *Server) linkedTo(ctx context.Context, pr pullrequest.Ref, id string) *r
 		return nil
 	}
 	return &runtime.TranscriptMatch{Role: "assistant", Text: pr.URL}
+}
+
+// noSessionID reports an id that could name a folder elsewhere.
+func noSessionID(id string) bool {
+	return id == "" || id == "." || id == ".." || strings.ContainsAny(id, "/\\\x00")
+}
+
+// sessionDetails is POST /v1/sessions/details: what the list of --resume
+// shows beside the title of the named sessions. Those that are not here are
+// left out.
+func (s *Server) sessionDetails(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		SessionIDs []string `json:"session_ids"`
+	}
+	if err := decodeJSON(w, r, &in); err != nil {
+		respondError(w, r, err)
+		return
+	}
+	if slices.ContainsFunc(in.SessionIDs, noSessionID) {
+		respondError(w, r, errBadRequest("session_ids holds an invalid id"))
+		return
+	}
+	out := []core.SessionDetails{}
+	for _, id := range in.SessionIDs {
+		sess, err := s.deps.Store.GetSession(r.Context(), id)
+		if err != nil {
+			if r.Context().Err() != nil {
+				return
+			}
+			continue
+		}
+		d := core.SessionDetails{SessionID: id, Title: sess.Title, TitleAuto: sess.TitleAuto, Branch: sess.Branch, Background: sess.Background}
+		if dir, err := s.transcriptDir(id); err == nil {
+			if info, err := os.Stat(filepath.Join(dir, "transcript.json")); err == nil {
+				d.Bytes = info.Size()
+			}
+		}
+		out = append(out, d)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sessions": out})
 }

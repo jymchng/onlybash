@@ -14,6 +14,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon/last-ending.json` | When and how the last daemon ended unexpectedly; `onlybash doctor` shows it. |
 | `daemon/stderr` | What Go prints as a daemon dies. The next start moves the safe part into `crashes/` and empties it. |
 | `sessions/` | Session workspaces (the default `dataDir`). |
+| `telemetry-id` | A random id for [monitoring.md](monitoring.md), made only when you turn the export on. |
 | `snapshots/` | File snapshots, one private git repository per project (mode 0700); see [File snapshots](#file-snapshots). |
 
 The design follows Claude Code's `~/.claude` (settings hierarchy, `env`,
@@ -181,7 +182,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled`, `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `verbose`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` (only `false`), `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -192,17 +193,26 @@ yours.
 ### Trusting a folder
 
 OnlyBash asks `Do you trust this folder?` before it works in one, as Claude Code
-does.
+does. The question has a screen of its own, with the folder, the settings files that
+count after a yes, a `⚠` at those that can run commands with the names of these
+settings, and what the local ones set (`PgUp` and `PgDn` move through a long list).
+
+* It starts on the no: Enter says no, `↓` and Enter say yes, Esc leaves it open and
+  you are asked next time. Ctrl+C ends OnlyBash.
+* Nothing else answers. Text that you typed before the question came up, or type or
+  paste into it, is dropped, and so is the Enter behind it.
+* In a window that is too small to show the question, only no is possible.
+* In screen reader mode (`axScreenReader` in your own settings, or the variable) and with `TERM=dumb`
+  it is a line in the shell instead: `y` or `n`, then Enter.
 
 **In a git checkout** the question comes once per repository, before the terminal
 client opens or `--bg` starts a session, and before git runs there: the
-repository's own git configuration can start programs. It lists what the local
-settings would turn on.
+repository's own git configuration can start programs.
 
 * Yes covers the whole repository and its worktrees, and is not asked again when
   settings change. A repository nested in it, or a submodule, is asked about on
   its own.
-* No, or Enter alone, starts nothing, and you are asked next time.
+* No starts nothing, and you are asked next time.
 * `--bg` with no terminal to ask on, as in a script, does not start and names the
   command to run. So does the client when its input is a pipe.
 * `-p` never asks: it uses your untracked `settings.local.json`, so look at a
@@ -216,7 +226,7 @@ folder, and only when it sets something risky. The same goes for a folder inside
 home folder kept in git.
 
 * Yes uses the file in full. No ignores what a committed file could not set
-  either, and also its `mcpServers`. Enter alone decides nothing, and you are asked
+  either, and also its `mcpServers`. Esc decides nothing: they are ignored for now, and you are asked
   next time.
 * **With nobody to ask** (`-p`, the daemon, scripts) those keys are ignored, the
   rest applies, and a warning names them and the command to run. `--bg` does not
@@ -304,7 +314,7 @@ onlybash trust --revoke             # forget the answer
   "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
   "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
-  "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // these nine: tui.md#screen-settings
+  "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // this and those down to maxProseWidth: tui.md#screen-settings
   "spinnerTipsEnabled": true,
   "showTurnDuration": true,
   "timeFormat": "24-hour",
@@ -313,6 +323,12 @@ onlybash trust --revoke             # forget the answer
   "terminalTitleFromRename": true,
   "emojiCompletionEnabled": true,
   "syntaxHighlightingDisabled": false,
+  "respondToBashCommands": true,       // false: a "!" command starts no answer (tui.md#screen-settings)
+  "showClearContextOnPlanAccept": false, // true: a plan can start a new conversation (tui.md#screen-settings)
+  "viewMode": "default",               // or verbose, focus: the view a conversation starts in (tui.md#the-focus-view)
+  "verbose": false,
+  "autoScrollEnabled": true,           // false: the view stays while output arrives
+  "maxProseWidth": 100,                // text of answers wraps there, from 40; not set: the window's width
   "promptSuggestionEnabled": false,    // true: a suggested next prompt after an answer, one more request each (tui.md#suggested-next-prompt)
   "awaySummaryEnabled": true,          // a recap when you come back (tui.md#recap)
   "autoContinueAtUsageLimit": true,    // go on when a rate limit ends (tui.md#when-a-rate-limit-stops-the-turn)
@@ -819,13 +835,18 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 | limits the rate (429) | ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
 | fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
 | cannot be reached | ends the turn: the other models would meet the same |
-| breaks off in the middle of an answer, or falls silent for 5 minutes (`API_TIMEOUT_MS`), five times | ends the turn and keeps the longest part of the answer, on the screen and in the conversation: send `continue` to go on |
+| sends nothing for 5 minutes (`API_TIMEOUT_MS`), before its answer or in it | asks the next model of the list at once. Without one it asks the same model once more, then ends the turn and says so; a part of the answer is kept as below |
+| breaks off in the middle of an answer, five times | ends the turn and keeps the longest part of the answer, on the screen and in the conversation: send `continue` to go on |
 | refuses the key or the request | ends the turn at once, without retries |
 | finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |
 
 * An answer that breaks off is asked for again as a whole, and the new one takes
   its place. A command never runs twice for that: commands run only once the whole
   answer has come. An answer that was whole and lost only its end marker counts.
+* These rules are the same at a terminal, with `-p` and in the background. A silent
+  provider costs the whole 5 minutes each time, so an unattended run gains
+  nothing from more tries. If your gateway holds an answer back until it is
+  whole, or a model takes long to load, raise `API_TIMEOUT_MS`.
 * The turn stays on the model that answered. Your next message tries your own
   model first.
 * At most three models count. `"default"` is the default model, and models
@@ -1113,7 +1134,8 @@ the CHANGELOG.md of your build and needs no network.
 
 `~/.onlybash/last-version.json` holds the version whose terminal app ran last
 and the one before. Without it, or when it is damaged, nothing is said and it
-is written again.
+is written again. `~/.onlybash/view.json` holds whether [`/focus`](tui.md#the-focus-view)
+is on.
 
 ### Going back one version
 
@@ -1411,6 +1433,9 @@ settings files count, so a repository can opt out.
   files that cannot be read, permissions other than the executable bit,
   hard links, empty folders, and anything outside the project folder. It is
   not a backup.
+- **What tools make is not counted either**, also where no `.gitignore` names it: `__pycache__`, `*.pyc`,
+  `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `node_modules`, `.DS_Store` and `Thumbs.db`. Files of such a
+  name that git tracks are covered as any other, and `!node_modules/` in `.gitignore` brings a rule back.
 - **No snapshot is taken** without git, for `/`, your home folder or a folder
   that contains the data directory, for a project of more than 100,000 files,
   and when more than 10,000 files or 100 MB changed at once (a first snapshot
@@ -1639,7 +1664,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Bash output kept | Per-tool cap; `bashOutputMaxChars` in the settings goes before `BASH_MAX_OUTPUT_LENGTH`, and that before the cap |
 | Background shell lifetime / live log | `24 h` / `1 MiB` |
 | Model request timeout | `5 minutes` (`API_TIMEOUT_MS`) |
-| Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`); at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`). An error that its code or HTTP status calls final (bad request, sign-in, plan limit, no credit, prompt too long) is not sent again, whatever its text says |
+| Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`), `1` when nothing came for the request timeout, none then with a fallback model; at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`). An error that its code or HTTP status calls final (bad request, sign-in, plan limit, no credit, prompt too long) is not sent again, whatever its text says |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
 | Auto-compaction threshold | `367000` tokens, which is 33,000 before the window of `400000` or the model's own, if that is smaller (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
 | Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; the index of auto memory `25 KiB` or 200 lines (`memory.MaxNotesBytes`, `memory.MaxNotesLines`) |
@@ -2434,7 +2459,8 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
-| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `syntaxHighlightingDisabled` | the same ([Screen settings](tui.md#screen-settings)) |
+| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
+| `verbose` | the same, except that long output is still cut ([Screen settings](tui.md#screen-settings)) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
 | `askUserQuestionTimeout` | the same ([Questions that nobody answers](tui.md#questions-that-nobody-answers)) |
@@ -2446,7 +2472,7 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `$schema` | ignored, as in Claude Code |
 
 The rest belong to Claude Code features OnlyBash does not have
-(OpenTelemetry, cloud and claude.ai options…).
+(cloud and claude.ai options, `otelHeadersHelper`…).
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).
@@ -2917,7 +2943,7 @@ Claude Code takes out when `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is set:
   (`postgres://me:pw@db`, `sk-…`, a private key). `PIP_INDEX_URL` and
   `NPM_CONFIG_REGISTRY` lose only the password. **`GITHUB_TOKEN`, `GH_TOKEN` and
   the proxies' passwords stay**, as in Claude Code, unless `apiKeyEnv` names them;
-* `OTEL_*`; what changes how a shell reads a command (`CDPATH`, `BASH_ENV`,
+* `OTEL_*`, also for MCP servers, the status line and `!` commands ([monitoring.md](monitoring.md)); what changes how a shell reads a command (`CDPATH`, `BASH_ENV`,
   `SHELLOPTS`, exported functions); `GIT_DIR` and the like.
 
 A secret that looks like none stays. An agent's `allowed_env` (API) hands

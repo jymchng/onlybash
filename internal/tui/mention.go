@@ -277,6 +277,7 @@ func mentionMenu(matches []mention, selected int, width int, st *styles) string 
 			tok += strings.Repeat(" ", pad)
 		}
 		line := fmt.Sprintf("%s%s  %s", cursor, tok, truncate(mt.Description, width-width0-8))
+		b.WriteString(st.hit(hitEnter, idx, idx == selected))
 		if idx == selected {
 			b.WriteString(line)
 		} else {

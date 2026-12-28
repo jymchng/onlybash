@@ -262,7 +262,7 @@ func configEnv(args []string, stdout, stderr io.Writer) int {
 }
 
 func secretVar(name string) bool {
-	for _, w := range []string{"KEY", "TOKEN", "SECRET", "PASSWORD", "URL", "HEADERS", "BODY"} {
+	for _, w := range []string{"KEY", "TOKEN", "SECRET", "PASSWORD", "URL", "ENDPOINT", "RESOURCE_ATTRIBUTES", "HEADERS", "BODY"} {
 		if strings.Contains(name, w) {
 			return true
 		}

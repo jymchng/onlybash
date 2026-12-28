@@ -1,0 +1,34 @@
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-455/tm100/proj
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+    Auto-compact:                           off
+    Auto-compact window:                    auto (default)
+  ❯ Show tips:                              off
+    Reduce motion:                          off
+    Thinking:                               on
+    Prompt suggestions:                     off
+    Session recap:                          on
+    Continue automatically at usage limit:  on
+    Question auto-continue timeout:         ‹ never (default) ›
+    Rewind code (snapshots):                on
+    Default permission mode:                ‹ auto (default) ›
+    Model:                                  the provider's default
+    Output style:                           default
+    Theme:                                  ‹ dark (default) ›
+    Editor mode:                            normal
+    Local notifications:                    ‹ auto (default) ›
+    Terminal progress bar:                  on
+    Show turn duration:                     on
+    Respect .gitignore in file picker:      on
+    ↓ 15 more
+
+  Set spinnerTipsEnabled to false in ~/.onlybash/settings.json.
+
+  enter to change · type to search · tab to switch · esc to close
+

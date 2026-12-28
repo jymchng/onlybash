@@ -31,7 +31,8 @@ type toolGroupAct struct {
 
 type toolGroup struct {
 	acts []*toolGroupAct
-	rev  int // counts the changes, for the render cache
+	open bool // a click opened it
+	rev  int  // counts the changes, for the render cache
 }
 
 // toolRun tracks the calls that can still fold together: the last
@@ -134,9 +135,21 @@ func (m *model) renderToolGroup(g *toolGroup) string {
 		acts = append(acts, toolAct{Name: a.name, Command: a.command, Failed: a.failed})
 	}
 	summary := capitalize(TurnSummary(acts))
-	head := st.accent.Render("● ") + summary + st.dim.Render(" (ctrl+o to expand)") + "\n"
+	hint := " (ctrl+o to expand)"
+	if g.open {
+		hint = " (click to close)"
+	}
+	head := st.accent.Render("● ") + summary + st.dim.Render(hint) + "\n"
 	if st.plain {
-		head = "● " + summary + " (ctrl+o to expand)\n"
+		head = "● " + summary + hint + "\n"
+	}
+	if g.open {
+		var b textBuilder
+		b.WriteString(head)
+		for _, a := range g.acts {
+			b.WriteString(a.head + a.block)
+		}
+		return b.String()
 	}
 	last := g.acts[len(g.acts)-1]
 	call := toolDisplayName(last.name)

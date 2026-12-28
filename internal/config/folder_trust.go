@@ -322,6 +322,8 @@ type FolderQuestion struct {
 	Trusted bool
 	Refused bool
 
+	Files []FolderFile // the settings files that count after a yes
+
 	Repository bool   // about a git repository, whatever its settings
 	Session    bool   // about the home folder: a yes holds for one session
 	own        string // the hash of Folder's settings, where they need one too
@@ -367,6 +369,7 @@ func AskAboutFolder(projectDir string) (*FolderQuestion, error) {
 	for _, k := range slices.Sorted(maps.Keys(risky)) {
 		q.Lines = append(q.Lines, termtext.Printable(k+" = "+shown(k, risky[k])))
 	}
+	q.Files = folderFiles(q.Folder, path)
 	return q, nil
 }
 
@@ -376,7 +379,11 @@ func askAboutRepository(dir string, r repository) (*FolderQuestion, error) {
 	q := &FolderQuestion{Folder: r.folder, Repository: true, Session: r.session}
 	dir = pin.Resolved(dir)
 	all := map[string]any{}
-	for _, d := range slices.Compact([]string{dir, r.root}) {
+	dirs := slices.Compact([]string{dir, r.root})
+	for _, d := range dirs {
+		q.Files = append(q.Files, folderFiles(r.root, settingsFiles(d)...)...)
+	}
+	for _, d := range dirs {
 		path := LocalProjectSettingsPath(d)
 		s, err := readKnown(path)
 		if err != nil {

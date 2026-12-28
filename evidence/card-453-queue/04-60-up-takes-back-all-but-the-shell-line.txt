@@ -1,0 +1,36 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-453/proj
+
+❯ say hello
+
+Thought for 0s
+
+● Hello from the stand-in. You said: say hello
+
+✻ Brewed for 0s · 120 tokens
+
+❯ run: sleep 14; echo done
+
+● Bash(sleep 14; echo done)
+     (ctrl+b to run in background)
+
+❯ !echo shell
+  ⎿  Queued · ctrl+x ctrl+s to send now
+
+
+
+
+
+
+
+· Herding…
+  ⎿  Tip: Press shift+tab to cycle autonomy modes
+────────────────────────────────────────────────────────────
+❯ first message
+  second message
+  /compact
+  my draft
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · esc to interrupt · ← for agen…
+

@@ -131,7 +131,7 @@ func (m *model) renderRewindList(b *textBuilder, line func(string), width int) {
 	from := min(max(0, s.sel-show/2), max(0, total-show))
 	to := min(total, from+show)
 	if from > 0 {
-		line(st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
+		line(st.hit(hitMove, 0, false) + st.dim.Render(fmt.Sprintf("  ↑ %d more", from)))
 	}
 	rows := s.list.rows
 	if s.list.previous != "" {
@@ -146,10 +146,10 @@ func (m *model) renderRewindList(b *textBuilder, line func(string), width int) {
 		if i == s.sel {
 			mark, text = "❯ ", st.bold.Render(text)
 		}
-		line(mark + text + st.dim.Render(tail))
+		line(st.hit(hitEnter, i, i == s.sel) + mark + text + st.dim.Render(tail))
 	}
 	if to < total {
-		line(st.dim.Render(fmt.Sprintf("  ↓ %d more", total-to)))
+		line(st.hit(hitMove, total-1, false) + st.dim.Render(fmt.Sprintf("  ↓ %d more", total-to)))
 	}
 	b.WriteString("\n")
 	if s.list.note != "" {

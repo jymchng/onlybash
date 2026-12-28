@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/telemetry"
 )
 
 // CompleteFunc performs one model call. Compact and CheckGoal take one, so
@@ -71,8 +72,9 @@ func (s *spending) anyUnpriced() bool {
 // charge adds a reply's usage to the run's meter at the price modelName had
 // when the request was sent, and returns the budget breach that causes, if
 // any. With a dollar budget and no price it says once that nothing is
-// counted.
-func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt time.Time, u model.Usage) error {
+// counted. query is what asked for a reply that is no turn of the loop, else empty.
+func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt time.Time, resp *model.Response, query string) error {
+	u := resp.Usage
 	p := st.spending.price(cfg, modelName)
 	st.spending.mu.Lock()
 	st.spending.asked += max(0, e.now(cfg).Sub(sentAt))
@@ -80,6 +82,14 @@ func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt 
 	if _, limit := st.meter.budget(); limit > 0 && !p.HasPrice() && st.spending.addUnpriced(modelName) {
 		e.emit(cfg, "budget.unpriced", map[string]any{"model": modelName, "max_cost": limit})
 	}
+	effort, text := "", ""
+	if query == "" {
+		text = resp.Message.Content
+		if resp.EffortRefused == nil {
+			effort = taskEffort(cfg)
+		}
+	}
+	cfg.Telemetry.Reply(telemetry.Reply{Model: modelName, Effort: effort, Usage: u, USD: model.UsageCost(u, p.At(sentAt)), Query: query, Text: text, Took: e.now(cfg).Sub(sentAt)})
 	if cfg.Spent != nil {
 		cfg.Spent(modelName, sentAt, u, model.UsageCost(u, p.At(sentAt)), p.HasPrice())
 	}
@@ -99,7 +109,9 @@ func (e *EngineImpl) meteredComplete(ctx context.Context, cfg *Config, st *runSt
 	sentAt := e.now(cfg)
 	resp, err := cfg.Provider.Complete(ctx, req)
 	if err == nil && resp != nil {
-		_ = e.charge(cfg, st, req.Model, sentAt, resp.Usage)
+		_ = e.charge(cfg, st, req.Model, sentAt, resp, telemetry.MadeFor(ctx))
+	} else if ctx.Err() == nil {
+		cfg.Telemetry.RequestFailed(req.Model, "", telemetry.MadeFor(ctx), err, e.now(cfg).Sub(sentAt))
 	}
 	return resp, err
 }
