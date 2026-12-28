@@ -579,4 +579,5 @@ the first change in every window of 110 columns or more. See
 Yes, in an OpenTelemetry collector of your own: OnlyBash sends tokens, cost,
 sessions and more there once you set `ONLYBASH_ENABLE_TELEMETRY=1`,
 `OTEL_METRICS_EXPORTER=otlp` and the address. It sends nothing before that, and
-nothing to anybody else. See [Monitoring](../monitoring.md).
+nothing to anybody else. `OTEL_LOGS_EXPORTER=otlp` adds an event for each prompt,
+request and tool call, without texts unless you ask for them. See [Monitoring](../monitoring.md).

@@ -46,9 +46,15 @@ type Exporter struct {
 	wg     sync.WaitGroup
 	once   sync.Once
 
-	mu     sync.Mutex
-	since  time.Time // the start of what is in series
-	series map[string]map[string]*point
+	wake chan struct{} // a batch of events is full
+
+	mu       sync.Mutex
+	since    time.Time // the start of what is in series
+	series   map[string]map[string]*point
+	events   []record // that wait, oldest first
+	waiting  int      // their size
+	dropped  int      // what did not fit, until it is logged
+	sequence int
 }
 
 type point struct {
@@ -71,7 +77,7 @@ func Start(cfg Config, opts Options) *Exporter {
 		return nil
 	}
 	x := &Exporter{cfg: cfg, version: opts.Version, user: opts.User, log: cmp.Or(opts.Log, slog.Default()),
-		stop: make(chan struct{}), since: time.Now(), series: map[string]map[string]*point{}}
+		stop: make(chan struct{}), wake: make(chan struct{}, 1), since: time.Now(), series: map[string]map[string]*point{}}
 	res := []Attr{{"service.name", cfg.service}, {"service.version", opts.Version}, {"os.type", goruntime.GOOS}, {"host.arch", goruntime.GOARCH}}
 	for _, a := range cfg.resource {
 		if !has(res, a.K) {
@@ -86,7 +92,8 @@ func Start(cfg Config, opts Options) *Exporter {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	x.ctx, x.cancel = context.WithCancel(context.Background())
-	x.run(cfg.metrics, "metrics", x.sendMetrics)
+	x.run(cfg.metrics, "metrics", x.sendMetrics, nil)
+	x.run(cfg.logs, "events", x.sendEvents, x.wake)
 	return x
 }
 
@@ -94,9 +101,9 @@ func has(attrs []Attr, key string) bool {
 	return slices.ContainsFunc(attrs, func(a Attr) bool { return a.K == key })
 }
 
-// run calls send at each interval, and once more at the end. Of failures in a
+// run calls send at each interval, when wake says so, and once more at the end. Of failures in a
 // row only the first is logged.
-func (x *Exporter) run(t *target, what string, send func() error) {
+func (x *Exporter) run(t *target, what string, send func() error, wake <-chan struct{}) {
 	if t == nil {
 		return
 	}
@@ -117,6 +124,10 @@ func (x *Exporter) run(t *target, what string, send func() error) {
 			select {
 			case <-tick.C:
 				once()
+			case <-wake:
+				if !failed { // one that is away is asked at each interval only
+					once()
+				}
 			case <-x.stop:
 				once()
 				return

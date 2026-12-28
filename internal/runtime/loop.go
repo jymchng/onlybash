@@ -677,7 +677,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 		}
 
-		if err := e.charge(&cfg, st, req.Model, sentAt, resp, false); err != nil {
+		if err := e.charge(&cfg, st, req.Model, sentAt, resp, ""); err != nil {
 			e.failRun(st, err, "budget_exceeded")
 			return finalize(err)
 		}
@@ -1912,6 +1912,10 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	// mcp__server__tool with the inner arguments (PRD-068). The transcript
 	// keeps the call as the model wrote it.
 	call, via := st.tools.resolveMCP(call)
+	decider, mode := "", core.PermissionMode("")
+	if cfg.Telemetry != nil {
+		ctx, mode = context.WithValue(ctx, deciderKey{}, &decider), effectiveMode(cfg)
+	}
 	ctx, refused, notes := e.preToolUse(ctx, cfg, st, &call)
 	startData := map[string]any{
 		"tool_call_id": call.ID,
@@ -1952,6 +1956,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		payload = capToolPayload(payload, most)
 	}
 	own := payload // what follows it is not the tool's
+	tellOfCall(cfg, st, call, out, decider, mode, len(own), time.Duration(took)*time.Millisecond)
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)
 		e.emit(cfg, "tool.repeated", map[string]any{"tool": call.Name, "count": n, "turn": st.turn})
@@ -2188,5 +2193,10 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 		data["files"] = files
 	}
 	e.emit(cfg, "user.message", data)
+	for _, m := range kept {
+		if !m.NotTyped {
+			cfg.Telemetry.Prompted(m.Text, true)
+		}
+	}
 	return true
 }

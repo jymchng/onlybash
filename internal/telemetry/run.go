@@ -1,6 +1,9 @@
 package telemetry
 
 import (
+	"context"
+	"crypto/sha256"
+	"fmt"
 	"sync"
 	"time"
 
@@ -44,6 +47,9 @@ type About struct {
 	// and not the person.
 	Agent        string
 	BuiltinAgent bool
+	ID           string // of the subagent
+	// Prompt stands for the prompt that all this is done for.
+	Prompt string
 }
 
 // Run counts for one run. A nil one, as every run has while telemetry is off,
@@ -53,6 +59,8 @@ type Run struct {
 	source string
 	agent  string
 	attrs  []Attr // the standard ones
+	prompt string // prompt.id
+	id     string // agent_id
 
 	mu   sync.Mutex
 	from time.Time // what is active since; zero while nobody works
@@ -63,14 +71,40 @@ func (x *Exporter) Run(a About) *Run {
 	if x == nil {
 		return nil
 	}
-	r := &Run{x: x, source: Main, attrs: x.standard(a)}
+	r := &Run{x: x, source: Main, attrs: x.standard(a), prompt: x.promptID(a.Prompt)}
 	if a.Subagent {
-		r.source, r.agent = Subagent, a.Agent
+		r.source, r.agent, r.id = Subagent, a.Agent, a.ID
 		if r.agent != "" && !a.BuiltinAgent && !x.cfg.details {
 			r.agent = "custom"
 		}
 	}
 	return r
+}
+
+// promptID is a UUID for a prompt, the same for each run that works on it.
+func (x *Exporter) promptID(prompt string) string {
+	if prompt == "" {
+		return ""
+	}
+	h := sha256.Sum256([]byte(x.user + "\x00" + prompt))
+	h[6], h[8] = h[6]&0x0f|0x40, h[8]&0x3f|0x80 // version 4
+	return fmt.Sprintf("%x-%x-%x-%x-%x", h[:4], h[4:6], h[6:8], h[8:10], h[10:16])
+}
+
+// forKey is the context key of For.
+type forKey struct{}
+
+// For says what the requests under ctx are made for, such as compact.
+func For(ctx context.Context, what string) context.Context {
+	return context.WithValue(ctx, forKey{}, what)
+}
+
+// MadeFor is what For said, else Auxiliary.
+func MadeFor(ctx context.Context) string {
+	if s, _ := ctx.Value(forKey{}).(string); s != "" {
+		return s
+	}
+	return Auxiliary
 }
 
 // standard are the attributes that everything has. No e-mail address and no
@@ -107,21 +141,24 @@ func (r *Run) Started(how string) { r.add(sessionCount, 1, Attr{"start_type", ho
 
 // Reply is an answer of a model.
 type Reply struct {
-	Model     string
-	Effort    string
-	Usage     model.Usage
-	USD       float64
-	Auxiliary bool // not the conversation itself
+	Model  string
+	Effort string
+	Usage  model.Usage
+	USD    float64
+	// Query is what asked (MadeFor), "" for the conversation itself.
+	Query string
+	Text  string // of the answer, sent only when the person asks for it
+	Took  time.Duration
 }
 
-// Reply counts tokens and cost.
+// Reply counts tokens and cost, and tells of the request.
 func (r *Run) Reply(p Reply) {
 	if r == nil {
 		return
 	}
 	r.Working()
 	source := r.source
-	if p.Auxiliary {
+	if p.Query != "" {
 		source = Auxiliary
 	}
 	attrs := []Attr{{"model", p.Model}, {"query_source", source}}
@@ -138,6 +175,7 @@ func (r *Run) Reply(p Reply) {
 	}{{"input", p.Usage.InputTokens}, {"output", p.Usage.OutputTokens}, {"cacheRead", p.Usage.CacheRead}, {"cacheCreation", p.Usage.CacheWrite}} {
 		r.add(tokenUsage, float64(k.n), append(attrs[:len(attrs):len(attrs)], Attr{"type", k.kind})...)
 	}
+	r.answered(p)
 }
 
 // Changed counts lines that a turn added to files and took out.
