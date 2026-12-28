@@ -373,7 +373,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | comment with an answer, "don't ask again" | same | `internal/tui/question_comment.go` |
 | text typed while a question is open | on purpose | it becomes a draft, and its Enter is no answer; Claude Code's pages do not say what happens there (`internal/tui/question_typed_test.go`) |
 | approving, trusting, configuring a plugin and deleting conversations from a command of the agent | on purpose | refused in every mode ([What only you can do](configuration.md#what-only-you-can-do)). In Claude Code bypass mode runs commands without asking, with the few exceptions it lists, and `claude …` commands are not among them |
-| trusting a folder | partly | asked only in a git repository, as a line in the shell (`[y/n]`, anything else starts nothing) before the screen opens; it does not name the settings files that count (run) ([Trusting a folder](configuration.md#trusting-a-folder)) |
+| trusting a folder | partly | asked in a git repository, and elsewhere when the folder's own `settings.local.json` sets something risky; as a dialog that names the settings files and marks those that can run commands. Claude Code listed files too until 2.1.353, which names only the folder. The dialog starts on the no (`cmd/onlybash/trust_dialog_test.go`, [Trusting a folder](configuration.md#trusting-a-folder)) |
 
 ## MCP
 
