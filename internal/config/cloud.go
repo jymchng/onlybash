@@ -5,8 +5,10 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/cloud/aws"
+	"github.com/jymchng/onlybash/internal/cloud/azure"
 	"github.com/jymchng/onlybash/internal/cloud/google"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -21,6 +23,9 @@ const (
 	// AuthGoogle is the one of Google Cloud's Agent Platform (Vertex AI): a
 	// token from Google's Application Default Credentials.
 	AuthGoogle = "google-oauth"
+	// AuthAzure is the one of a resource at Azure: its key, or a token of
+	// Microsoft Entra.
+	AuthAzure = "azure"
 )
 
 // clouds are the built-in providers in a cloud, with Claude Code's word in
@@ -28,6 +33,7 @@ const (
 var clouds = []struct{ name, word, baseURL string }{
 	{"bedrock", "BEDROCK", "ANTHROPIC_BEDROCK_BASE_URL"},
 	{"vertex", "VERTEX", "ANTHROPIC_VERTEX_BASE_URL"},
+	{"foundry", "FOUNDRY", "ANTHROPIC_FOUNDRY_BASE_URL"},
 }
 
 // hostedByEnv is the provider that Claude Code's switch for a cloud chooses,
@@ -51,6 +57,15 @@ func (s *Settings) inUse() string {
 // provider.
 func (s *Settings) applyCloudEnv() {
 	used, _, _ := s.LookupProvider(s.inUse())
+	if p, ok := s.Providers["foundry"]; ok && resourceName.MatchString(envvar.Get("ANTHROPIC_FOUNDRY_RESOURCE")) {
+		p.BaseURL = "https://" + envvar.Get("ANTHROPIC_FOUNDRY_RESOURCE") + ".services.ai.azure.com/anthropic"
+		s.Providers["foundry"] = p
+	}
+	if p, ok := s.Providers["azure"]; ok {
+		p.BaseURL = firstNonEmpty(envvar.Get("AZURE_OPENAI_ENDPOINT"), p.BaseURL)
+		p.APIVersion = firstNonEmpty(envvar.Get("OPENAI_API_VERSION"), p.APIVersion)
+		s.Providers["azure"] = p
+	}
 	for _, c := range clouds {
 		p, ok := s.Providers[c.name]
 		if !ok {
@@ -115,9 +130,18 @@ func (c *Config) cloud(ps ProviderSettings, baseURL string) model.Cloud {
 			Refresh: c.Settings().GCPAuthRefresh, NoAuth: model.CloudSwitch("SKIP_VERTEX_AUTH"),
 			File: envvar.Get("GOOGLE_APPLICATION_CREDENTIALS"),
 		})
+	case ps.signsIn(AuthAzure):
+		o := model.AzureOptions{Endpoint: baseURL, APIVersion: ps.APIVersion, TokenEnv: "AZURE_OPENAI_AD_TOKEN", EndpointEnv: "AZURE_OPENAI_ENDPOINT"}
+		if ps.API == string(model.WireAnthropic) {
+			o.TokenEnv, o.EndpointEnv, o.NoAuth = "ANTHROPIC_FOUNDRY_AUTH_TOKEN", "ANTHROPIC_FOUNDRY_RESOURCE", model.CloudSwitch("SKIP_FOUNDRY_AUTH")
+		}
+		return model.NewAzure(o)
 	}
 	return nil
 }
+
+// resourceName is a name, not an address: that would send a key elsewhere.
+var resourceName = lazyregexp.New(`^[A-Za-z0-9][A-Za-z0-9-]{0,63}$`)
 
 // cloudReady reports whether there is something to sign in with. No service is
 // asked: a machine in the cloud that gets its credentials from there counts
@@ -128,10 +152,13 @@ func (c *Config) cloudReady(name string, ps ProviderSettings) bool {
 		project, _ := google.Project()
 		return project != "" && (chosen || model.CloudSwitch("SKIP_VERTEX_AUTH") || google.Found())
 	}
+	key, _ := c.resolveKey(name, ps)
+	if ps.signsIn(AuthAzure) {
+		return ps.BaseURL != "" && (chosen || key != "" || envvar.Set("AZURE_OPENAI_AD_TOKEN") || envvar.Set("ANTHROPIC_FOUNDRY_AUTH_TOKEN") || azure.Found())
+	}
 	if chosen || model.CloudSwitch("SKIP_BEDROCK_AUTH") || c.Settings().AWSCredentialExport != "" || aws.Found() {
 		return true
 	}
-	key, _ := c.resolveKey(name, ps)
 	return key != ""
 }
 
@@ -145,6 +172,9 @@ func CloudNeeds(auth string) (short, long string) {
 	case AuthGoogle:
 		return "$ANTHROPIC_VERTEX_PROJECT_ID and gcloud's sign-in",
 			"Google Cloud needs your project and a sign-in. Set ANTHROPIC_VERTEX_PROJECT_ID, sign in with: gcloud auth application-default login · then run: onlybash restart"
+	case AuthAzure:
+		return "the resource's address and key",
+			"Azure needs the address of your resource and its key, or a sign-in with: az login. Set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY, for Anthropic's models ANTHROPIC_FOUNDRY_RESOURCE and ANTHROPIC_FOUNDRY_API_KEY · then run: onlybash restart"
 	}
 	return "", ""
 }
@@ -171,6 +201,20 @@ func (c *Config) CloudPlace(name string) string {
 			return "no project: set ANTHROPIC_VERTEX_PROJECT_ID"
 		}
 		return "project " + project + " (" + from + ") · location " + model.VertexRegion() + " · Google's Application Default Credentials"
+	case ps.signsIn(AuthAzure):
+		if ps.BaseURL == "" {
+			return "no address of a resource"
+		}
+		with := "az login or the machine's identity"
+		if v, src := c.resolveKey(key, ps); v != "" {
+			with = "the key in " + src
+		}
+		for _, name := range []string{"AZURE_OPENAI_AD_TOKEN", "ANTHROPIC_FOUNDRY_AUTH_TOKEN"} {
+			if envvar.Set(name) && (key == "foundry") == strings.HasPrefix(name, "ANTHROPIC") {
+				with = "the token in " + name
+			}
+		}
+		return ps.BaseURL + " · " + with
 	}
 	return ""
 }

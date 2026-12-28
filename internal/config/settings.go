@@ -480,8 +480,11 @@ type ProviderSettings struct {
 	// BaseURL is the API root. OpenAI-style roots include the version
 	// ("https://host/v1"); Anthropic-style roots do not.
 	BaseURL string `json:"baseUrl,omitempty"`
+	// APIVersion is Azure's dated api-version, for the older API.
+	APIVersion string `json:"apiVersion,omitempty"`
 	// Auth is "apiKey" (default), "optional", "none", "chatgpt-oauth",
-	// "aws-sigv4" (Amazon Bedrock) or "google-oauth" (Google Cloud).
+	// "aws-sigv4" (Amazon Bedrock) "google-oauth" (Google Cloud) or
+	// "azure".
 	Auth string `json:"auth,omitempty"`
 	// APIKey is the key itself (prefer apiKeyEnv, apiKeyHelper or
 	// `onlybash auth login`).
@@ -554,7 +557,7 @@ func (p ProviderSettings) Discover() bool { return p.DiscoverModels != nil && *p
 //go:noinline
 func (p ProviderSettings) KeyRequired() bool {
 	switch strings.ToLower(p.Auth) {
-	case "none", "optional", "chatgpt-oauth", AuthAWS, AuthGoogle:
+	case "none", "optional", "chatgpt-oauth", AuthAWS, AuthGoogle, AuthAzure:
 		return false
 	}
 	return p.API != "fake"
@@ -1165,6 +1168,7 @@ func (s *Settings) merge(o *Settings) {
 		str(&cur.Title, p.Title)
 		str(&cur.API, p.API)
 		str(&cur.BaseURL, p.BaseURL)
+		str(&cur.APIVersion, p.APIVersion)
 		str(&cur.Start, p.Start)
 		str(&cur.Auth, p.Auth)
 		str(&cur.APIKey, p.APIKey)

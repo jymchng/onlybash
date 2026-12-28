@@ -79,8 +79,14 @@
       "discoverModels": true
     },
     "azure": {
-      "title": "Azure OpenAI", "api": "openai", "aliases": ["azure-openai"],
-      "apiKeyEnv": ["AZURE_OPENAI_API_KEY"], "authHeader": "api-key", "discoverModels": false
+      "$comment": "Your own resource at Azure: AZURE_OPENAI_ENDPOINT with AZURE_OPENAI_API_KEY, or az login. A model is a deployment's name. OPENAI_API_VERSION or apiVersion only for the older, dated API. See docs/config-guide.md, Cloud providers.",
+      "title": "Azure OpenAI", "api": "openai", "auth": "azure", "aliases": ["azure-openai"],
+      "apiKeyEnv": ["AZURE_OPENAI_API_KEY"], "discoverModels": true
+    },
+    "foundry": {
+      "$comment": "Anthropic's models at Microsoft Foundry: ANTHROPIC_FOUNDRY_RESOURCE with ANTHROPIC_FOUNDRY_API_KEY, or az login. A model is a deployment's name. See docs/config-guide.md, Cloud providers.",
+      "title": "Microsoft Foundry", "api": "anthropic", "auth": "azure", "aliases": ["microsoft-foundry", "azure-foundry"],
+      "apiKeyEnv": ["ANTHROPIC_FOUNDRY_API_KEY"], "discoverModels": true
     },
     "ollama": {
       "title": "Ollama", "api": "openai", "auth": "none", "local": true,

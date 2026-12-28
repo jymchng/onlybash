@@ -51,6 +51,7 @@ providers:
   commandcode
   deepseek
   fireworks
+  foundry
   gemini
   groq
   llamacpp
@@ -294,6 +295,7 @@ settings:
   providers{}..apiKeyEnv[]
   providers{}..apiKeyEnv[].
   providers{}..apiKeyHelper
+  providers{}..apiVersion
   providers{}..auth
   providers{}..authHeader
   providers{}..baseUrl

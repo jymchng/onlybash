@@ -665,7 +665,8 @@ is named, one of these is too, if it is set or has a default:
 
 * `ANTHROPIC_…`, `CLAUDE_CODE_…` and `ONLYBASH_…` names that end in `KEY`, `TOKEN`, `SECRET`,
   `PASSWORD` or `HEADERS`, and the key variables of the built-in providers, such as `OPENAI_API_KEY`;
-* `AWS_BEARER_TOKEN_BEDROCK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`;
+* `AWS_BEARER_TOKEN_BEDROCK`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`,
+  `AZURE_OPENAI_AD_TOKEN`;
 * `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NPM_TOKEN`; a `…_BASE_URL` that holds a login.
 
 Every other name, such as `API_KEY` or `GITHUB_TOKEN`, is expanded. To give a server one of the

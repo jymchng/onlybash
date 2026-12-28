@@ -474,8 +474,8 @@ override or extend them the same way you define a new one.
 provider's models come from the provider itself: with
 `"discoverModels": true` OnlyBash asks `<baseUrl>/models` and `/model`
 lists the answer. With no `"model"` set, an agent uses the first model the
-provider lists. Every built-in provider but Azure discovers its models; for
-Azure set `model` to your deployment.
+provider lists. Every built-in provider discovers its models; Azure
+[only after `az login`](config-guide.md#azure).
 
 ### Add a provider
 
@@ -560,7 +560,8 @@ Override or remove a built-in with the same keys:
 | `title` | Display name. |
 | `api` | Wire protocol: `openai` (Chat Completions: OpenAI and every compatible server), `anthropic` (Messages), `codex` (ChatGPT subscription). |
 | `baseUrl` | API root. OpenAI-style roots include the version (`https://host/v1`, `…/v1beta/openai`) and are used verbatim; Anthropic-style roots do not (`https://api.anthropic.com`). |
-| `auth` | `apiKey` (default), `optional`, `none`, `chatgpt-oauth`, `aws-sigv4` ([Amazon Bedrock](config-guide.md#amazon-bedrock)) or `google-oauth` ([Google Cloud](config-guide.md#google-cloud-vertex-ai)). |
+| `auth` | `apiKey` (default), `optional`, `none`, `chatgpt-oauth`, `aws-sigv4` ([Amazon Bedrock](config-guide.md#amazon-bedrock)) `google-oauth` ([Google Cloud](config-guide.md#google-cloud-vertex-ai)) or `azure` ([Azure](config-guide.md#azure)). |
+| `apiVersion` | Azure only: a dated `api-version`, for the older API. |
 | `apiKey` | The key itself. Prefer one of the next three. |
 | `apiKeyEnv` | Variable(s) holding the key: a string or a list. |
 | `apiKeyHelper` | A shell command that prints the key, as in Claude Code, e.g. `"op read op://vault/gw/key"`. Its result is reused for `ONLYBASH_API_KEY_HELPER_TTL_MS` (default 5 min). A top-level `apiKeyHelper` serves the active provider. |
@@ -582,7 +583,7 @@ A key is found in this order: `ONLYBASH_API_KEY` (active provider only),
 
 Built-in providers: Anthropic, [Amazon Bedrock](config-guide.md#amazon-bedrock), [Google Cloud (Vertex AI)](config-guide.md#google-cloud-vertex-ai), OpenAI, ChatGPT subscription, OpenCode Zen,
 Command Code, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter,
-Together, Fireworks, Cerebras, Moonshot, Azure OpenAI, Ollama, LM Studio,
+Together, Fireworks, Cerebras, Moonshot, [Azure OpenAI, Microsoft Foundry](config-guide.md#azure), Ollama, LM Studio,
 vLLM, llama.cpp, and a generic `openai-compatible`.
 
 ### Local models
