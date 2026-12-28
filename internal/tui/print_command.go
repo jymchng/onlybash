@@ -48,7 +48,7 @@ func printCommand(ctx context.Context, o *Options, prompt *string) (said string,
 		return "", false, nil
 	}
 	// A skill of that name goes first.
-	if list, lerr := o.Client.ListSkills(ctx, projectDir(o), o.SessionID, o.PluginDirs...); lerr == nil {
+	if list, lerr := o.Client.ListSkills(ctx, projectDir(o), o.SessionID, o.folders()); lerr == nil {
 		if sk, found := skills.Find(list.Skills, word); found && sk.UserInvocable && sk.Enabled() {
 			return "", false, nil
 		}

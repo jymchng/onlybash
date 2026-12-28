@@ -111,7 +111,7 @@ func TestOddToolsDoNotStopOpenAIRequests(t *testing.T) {
 	x := newExtensions("test", true)
 	defer x.close()
 	servers, _ := json.Marshal(map[string]mcp.ServerConfig{"odd": {URL: server.URL, ToolLoading: mcp.LoadEager}})
-	_, bound, _ := x.forRun(context.Background(), "", map[string]string{"mcp_config": string(servers), "strict_mcp_config": "true"})
+	_, bound, _, _ := x.forRun(context.Background(), "", map[string]string{"mcp_config": string(servers), "strict_mcp_config": "true"})
 	provider, err := model.NewOpenAI(model.ProviderConfig{BaseURL: api.URL, Model: "gpt-test", APIKey: "k"})
 	if err != nil {
 		t.Fatal(err)
