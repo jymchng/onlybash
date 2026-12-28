@@ -358,8 +358,8 @@ type model struct {
 	// mentionCache holds the last @ filter's file rows (PRD-050).
 	mentionCache *mentionFileCache
 	// suggest is the state of the fileSuggestion command.
-	spelling *spelling // spellcheck.go; nil when it is off
 	suggest  fileSuggestions
+	spelling *spelling // spellcheck.go; nil when it is off
 	// shellAid completes "!" lines and keeps their output (shell_complete.go).
 	shellAid *shellAid
 
@@ -545,10 +545,10 @@ func (m *model) setUp(o *Options) {
 			m.startTurn()
 		}
 	}
-	m.spelling = newSpelling(&m.opts)
 	if o.AgentHub {
 		m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 	}
+	m.spelling = newSpelling(&m.opts)
 	if o.CameFrom != nil {
 		m.arrive(o.CameFrom)
 	}
