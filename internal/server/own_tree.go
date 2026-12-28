@@ -14,7 +14,7 @@ import (
 // changes files (card #432). "" when it may work in place: worktree.bgIsolation
 // is "none", it is in a worktree, or no worktree can be made here.
 func (e *Executor) ownTree(ctx context.Context, task *core.Task, session *core.Session) string {
-	if session.CopyOf == "" || session.Worktree != nil {
+	if session.CopyOf == "" || session.Branch || session.Worktree != nil {
 		return ""
 	}
 	dir := projectWorkdir(task)

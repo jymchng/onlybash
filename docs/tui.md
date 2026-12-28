@@ -1432,7 +1432,9 @@ mistakes, and is no sandbox. The worktree starts from your current commit unless
 
 The copy's worktree stays until you or the agent remove it, and with work in it only
 [after a question](reference.md#worktrees).
-`/branch` copies the conversation and takes you into the copy.
+`/branch` copies the conversation and takes you into the copy. `/subtask` works there at once,
+as it does after `--fork-session`: before your first prompt in the copy the subagent has the flags,
+rules and folders that the last prompt of the original was sent with, and its answer comes to the copy.
 
 ### `/tasks`
 

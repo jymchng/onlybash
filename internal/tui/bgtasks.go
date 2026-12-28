@@ -80,7 +80,7 @@ func fetchCopies(ctx context.Context, c *client.Client, session string) ([]bgOth
 	var out []bgOther
 	for i := len(list) - 1; i >= 0 && len(out) < maxCopies; i-- {
 		s := list[i]
-		if s.CopyOf != session {
+		if s.CopyOf != session || s.Branch {
 			continue
 		}
 		f := hubTaskFilter("")
