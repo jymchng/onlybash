@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/cloud/aws"
@@ -25,10 +26,12 @@ const (
 
 // clouds are the built-in providers in a cloud, with Claude Code's word in
 // CLAUDE_CODE_USE_… and its variable for another address.
-var clouds = []struct{ name, word, baseURL string }{
+var clouds = []cloudName{
 	{"bedrock", "BEDROCK", "ANTHROPIC_BEDROCK_BASE_URL"},
 	{"vertex", "VERTEX", "ANTHROPIC_VERTEX_BASE_URL"},
 }
+
+type cloudName struct{ name, word, baseURL string }
 
 // hostedByEnv is the provider that Claude Code's switch for a cloud chooses,
 // for a person who named none; "" without one.
@@ -48,26 +51,33 @@ func (s *Settings) inUse() string {
 
 // applyCloudEnv is applyEnvLayer for the providers in a cloud: their own
 // addresses, and, for the one in use, Claude Code's variables for every
-// provider.
+// provider. It runs each time the settings are read, so it looks up little.
 func (s *Settings) applyCloudEnv() {
-	used, _, _ := s.LookupProvider(s.inUse())
 	for _, c := range clouds {
-		p, ok := s.Providers[c.name]
-		if !ok {
-			continue
-		}
-		if v := envvar.Get(c.baseURL); v != "" {
-			p.BaseURL = v
-		}
-		if used == c.name {
-			for name, value := range customHeaders() {
-				p.setHeader(name, value)
-			}
-			if v := envvar.Get("ANTHROPIC_MODEL"); v != "" {
-				p.Model, s.Model = v, v
-			}
-		}
-		s.Providers[c.name] = p
+		s.setBaseURL(c.name, envvar.Get(c.baseURL))
+	}
+	headers, name := customHeaders(), envvar.Get("ANTHROPIC_MODEL")
+	if len(headers) == 0 && name == "" {
+		return
+	}
+	used, p, ok := s.LookupProvider(s.inUse())
+	if !ok || !p.InCloud() || !slices.ContainsFunc(clouds, func(c cloudName) bool { return c.name == used }) {
+		return
+	}
+	p = s.Providers[used]
+	for header, value := range headers {
+		p.setHeader(header, value)
+	}
+	if name != "" {
+		p.Model, s.Model = name, name
+	}
+	s.Providers[used] = p
+}
+
+func (s *Settings) setBaseURL(provider, address string) {
+	if p, ok := s.Providers[provider]; ok && address != "" {
+		p.BaseURL = address
+		s.Providers[provider] = p
 	}
 }
 

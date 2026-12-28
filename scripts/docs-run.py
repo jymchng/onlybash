@@ -27,6 +27,7 @@ NOT_RUN = {
     "docker run ": "needs the image of the line above",
     "cd deploy && docker compose up": "downloads images",
     "onlybash auth login codex": "signs in at OpenAI",
+    "gcloud auth application-default login": "signs in at Google",
     "onlybash update": "downloads a release",
     "onlybash mcp login ": "signs in at a server",
     "onlybash mcp add --transport http --client-id ": "asks for a secret",
