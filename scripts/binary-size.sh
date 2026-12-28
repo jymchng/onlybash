@@ -8,10 +8,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# The linux/amd64 budget. Raising it is a reviewed change, not an accident. The
-# owner raised it last on 2026-12-25, to about 31 MB in all for workflow scripts:
-# their JavaScript engine needs 9.1 MB, running them the rest (PRD-081).
-SIZE_BUDGET=31000000
+# The linux/amd64 budget. It only catches accidents, such as a large dependency
+# that nobody noticed: the owner decided on 2026-12-28 that size does not limit
+# features. Raise it when a feature needs more.
+SIZE_BUDGET=50000000
 
 mode=report
 case "${1:-}" in
