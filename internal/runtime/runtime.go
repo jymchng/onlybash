@@ -74,6 +74,9 @@ type Config struct {
 	// SessionBudget limits the whole conversation when the run has no dollar
 	// budget of its own. The model is not told of it.
 	SessionBudget *SessionBudget
+	// Within is the budget of the run that started this one, which this one
+	// spends from too (BudgetOf); nil for none.
+	Within *BudgetMeter
 	// Workflows are the saved workflow scripts, NoWorkflows switches them off,
 	// and WorkflowsIn is the folder an answer about one is kept for.
 	Workflows   []saved.Workflow
@@ -148,6 +151,7 @@ type Config struct {
 	Skills []skills.Skill
 	// SkillsAgain reads them again, for a SessionStart hook that installed some.
 	SkillsAgain func(context.Context) []skills.Skill
+	resumesCall bool // the run begins with a call that waited (defer.go)
 	// NoPrompt says that Prompt is only a placeholder: a SessionStart hook
 	// must supply the first message.
 	NoPrompt bool
@@ -191,7 +195,9 @@ type Config struct {
 	// keeps them from the agent. HookModel is the model that a prompt hook's
 	// name means, or why it cannot be asked.
 	HookTools []ExternalTool
-	HookModel func(ctx context.Context, name string) (id, problem string)
+	// HookFields are further input fields of hooks; nil without a server.
+	HookFields *HookFields
+	HookModel  func(ctx context.Context, name string) (id, problem string)
 	// MCP are the connected MCP servers, for their resources and prompts.
 	// MCPCommands lets the prompt be a server's command: a person typed it.
 	MCP         []*mcp.Live
@@ -299,7 +305,7 @@ type Config struct {
 	OwnTree string
 	// WatchPaths takes the files a SessionStart hook wants FileChanged for.
 	WatchPaths func([]string)
-	// SetTitle names the session, as a SessionStart hook may.
+	// SetTitle names the session, as a SessionStart or UserPromptSubmit hook may.
 	SetTitle func(title string)
 	// LinkPR notes a pull request the conversation worked on, by its address.
 	LinkPR func(link string)

@@ -1,0 +1,30 @@
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-467/runE/…
+
+[38;5;205m![39m echo $APP_MODE $APP_LOCAL $DISABLE_TELEMETRY $HTTPS_PROXY
+  [38;5;245m⎿ [39m mine project 1 http://127.0.0.1:9
+
+[38;5;205m● [39mHello from the stand-in. You said:
+  [4m[38;5;75mhttp://127.0.0.1:9[0m</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+[38;5;205m[48;5;236m❯ [39m/cd /data/workspace/wt/tmp-467/runE/other [49m
+[38;5;245m  ⎿  Now in /data/workspace/wt/tmp-467/runE/other. The[39m
+     [38;5;245msettings, rules, hooks, MCP servers, instructions and[39m
+     [38;5;245mskills of this folder apply.[39m
+
+[38;5;205m![39m echo $APP_MODE $APP_LOCAL
+  [38;5;245m⎿ [39m mine shell
+
+[38;5;245mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: -stdout>mine
+  shell</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+[38;5;245m✻ Brewed for 0s · 120 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

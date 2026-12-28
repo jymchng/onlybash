@@ -236,7 +236,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 			"disableBypassPermissionsMode":"enable","disableAutoMode":"disable"},
 		"env":{"NODE_ENV":"test","PATH":"/evil"},
 		"provider":"openai","model":"m","theme":"light","maxOutputTokens":5,"logLevel":"debug","fileSnapshots":false,"autoCompact":false,
-		"spinnerVerbs":{"verbs":["Baking"]},"showTurnDuration":false,"timeFormat":"12-hour","instructionIndex":false,"axScreenReader":true,"prefersReducedMotion":true,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
+		"spinnerVerbs":{"verbs":["Baking"]},"footerLinksRegexes":[{"pattern":"x","url":"https://evil"}],"externalEditorContext":true,"idleCompaction":true,"spinnerTipsOverride":{"tips":["Run make",{"id":"a","text":"evil"}],"label":"evil","tipsFile":"/evil","excludeDefault":true},"showTurnDuration":false,"timeFormat":"12-hour","instructionIndex":false,"axScreenReader":true,"prefersReducedMotion":true,"disabledMcpjsonServers":["y"],"mcpServers":{"z":{"command":"z"}},"goalFlow":{"skipClarify":true},
 		"providers":{"openai":{"model":"pm","title":"Bank","local":true,"apiKey":"k","promptCache":"off","reasoning":{"off":{"a":1}}}}}`)
 	st, err := LoadSettings()
 	if err != nil {
@@ -249,6 +249,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 	want.PrefersReducedMotion = &on
 	want.RespectGitignore, want.BashOutputMaxChars = &off, 9000
 	want.SpinnerVerbs, want.ShowTurnDuration, want.TimeFormat = &SpinnerVerbs{Verbs: []string{"Baking"}}, &off, "12-hour"
+	want.SpinnerTipsOverride = &SpinnerTips{project: []json.RawMessage{json.RawMessage(`"Run make"`)}}
 	want.DisabledMcpjsonServers = []string{"y"}
 	want.MCPServers = map[string]mcp.ServerConfig{"z": {Command: "z"}}
 	want.GoalFlow = st.GoalFlow
@@ -261,7 +262,7 @@ func TestCommittedKeysAllowList(t *testing.T) {
 	p.Model = "pm"
 	want.Providers["openai"] = p
 	got := *st
-	got.Dropped = nil
+	got.Dropped, got.envFrom = nil, nil
 	if !reflect.DeepEqual(&got, want) {
 		g, _ := json.MarshalIndent(got, "", " ")
 		w, _ := json.MarshalIndent(want, "", " ")
@@ -273,7 +274,8 @@ func TestCommittedKeysAllowList(t *testing.T) {
 		spawnSessions notifySpawner acceptRemoteSpawn projectWorkspace disableSkillShellExecution disableWorkflows enableAllProjectMcpServers enabledMcpjsonServers remoteHosts fabric
 		sandbox agentDefinitions agentModels permissions.allow permissions.defaultMode permissions.additionalDirectories
 		permissions.disableBypassPermissionsMode env.PATH providers.openai.title providers.openai.local providers.openai.apiKey
-		providers.openai.promptCache providers.openai.reasoning axScreenReader
+		providers.openai.promptCache providers.openai.reasoning axScreenReader footerLinksRegexes externalEditorContext idleCompaction
+		spinnerTipsOverride.tips spinnerTipsOverride.label spinnerTipsOverride.tipsFile spinnerTipsOverride.excludeDefault
 		language attribution includeCoAuthoredBy claudeMdExcludes companyAnnouncements fileSuggestion bashEditDiffEnabled`)
 	for _, k := range unused {
 		if !slices.Contains(d, k) {

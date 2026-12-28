@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -348,6 +349,31 @@ func keysInOrder(raw json.RawMessage) (names []string, err error) {
 	return names, nil
 }
 
+type conversationKey struct{}
+
+// InConversation says whose call one made with ctx is. A server's question
+// that could be from any of several calls is shown when all are of the same
+// conversation.
+func InConversation(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, conversationKey{}, id)
+}
+
+// sideBySide reports whether several calls may ask now, all of one
+// conversation.
+func (c *Client) sideBySide() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	first := ""
+	for call := range c.asking {
+		id, _ := (*call).Value(conversationKey{}).(string)
+		if id == "" || first != "" && id != first {
+			return false
+		}
+		first = id
+	}
+	return len(c.asking) > 1
+}
+
 // answer is the reply to a request of the server. ctx is that of the call it
 // came with, or has no asker when the transport cannot tell: then the only
 // call that may ask is taken, so that no conversation gets another's question.
@@ -370,8 +396,11 @@ func (c *Client) result(ctx context.Context, m *message) (map[string]any, *rpcEr
 	if m.Method != "elicitation/create" {
 		return nil, &rpcError{Code: -32601, Message: "method not supported by client: " + m.Method}
 	}
-	if !c.busy.CompareAndSwap(false, true) {
-		return nil, &rpcError{Code: -32600, Message: "another question is open"}
+	for !c.busy.CompareAndSwap(false, true) {
+		if !c.sideBySide() {
+			return nil, &rpcError{Code: -32600, Message: "another question is open"}
+		}
+		time.Sleep(50 * time.Millisecond) // the person answers one after the other
 	}
 	defer c.busy.Store(false)
 	raw, _ := json.Marshal(m.Params)
@@ -381,8 +410,9 @@ func (c *Client) result(ctx context.Context, m *message) (map[string]any, *rpcEr
 	}
 	ask, _ := ctx.Value(askerKey{}).(Asker)
 	if ask == nil {
+		together := c.sideBySide()
 		c.mu.Lock()
-		if len(c.asking) == 1 {
+		if len(c.asking) == 1 || together {
 			for call := range c.asking {
 				ctx = *call
 			}

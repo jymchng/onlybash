@@ -1,0 +1,40 @@
+Opening the browser to sign in to "own"…
+If the browser did not open, visit:
+  http://127.0.0.1:22310/authorize?client_id=me&code_challenge=zdtU88xbD8GZ4tO45dqkjU21ISHhodWnrHiNQ
+z2gOWY&code_challenge_method=S256&redirect_uri=http%3A%2F%2Flocalhost%3A8123%2Fcallback&resource=htt
+p%3A%2F%2F127.0.0.1%3A22310%2Fmcp&response_type=code&state=3od3MjouBwW28XhllHEV4lzu
+Signed in to "own".
+[1] + Terminated                 python3 -m http.server 8123 --bind 127.0.0.1 1>/dev/null 2>&1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

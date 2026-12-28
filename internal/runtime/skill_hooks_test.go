@@ -66,10 +66,11 @@ func TestSkillHookInput(t *testing.T) {
 	for by, u := range map[string]skillUse{
 		"user":   {scope: skills.ScopeUser},
 		"claude": {scope: skills.ScopeProject, byModel: true},
+		"admin":  {scope: skills.ScopeManaged},
 	} {
 		h := onSkill("nothing", hooks.Outcome{})
 		u.body, u.args, u.mode = "!`echo $0`", "'a b'", core.PermBypass
-		u.set = func(cfg *runtime.Config) { cfg.Hooks, cfg.ProjectTrusted = h, true }
+		u.set = func(cfg *runtime.Config) { cfg.Hooks, cfg.ProjectTrusted, cfg.NoSkillCommands = h, true, by == "admin" }
 		if seen := useSkill(t, u); seen.err != "" || seen.text != "a b" {
 			t.Fatalf("%q %q", seen.text, seen.err)
 		}
@@ -81,7 +82,10 @@ func TestSkillHookInput(t *testing.T) {
 		if err := json.Unmarshal(r.Input, &in); err != nil || r.Tool != "bash" || in["command"] != "echo 'a b'" || r.ToolCallID == "" || r.ToolCallID == "c1" {
 			t.Errorf("%+v %v", r, in)
 		}
-		source := map[string]string{"user": "userSettings", "claude": "projectSettings"}[by]
+		source := map[string]string{"user": "userSettings", "claude": "projectSettings", "admin": "policySettings"}[by]
+		if by == "admin" {
+			by = "user"
+		}
 		if r.More["command_name"] != "probe" || r.More["command_source"] != source || r.More["invoked_by"] != by || r.PermissionMode != "bypassPermissions" {
 			t.Errorf("%s: %v in %s", by, r.More, r.PermissionMode)
 		}

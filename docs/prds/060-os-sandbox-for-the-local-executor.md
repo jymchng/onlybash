@@ -273,6 +273,8 @@ Shipped: sections 1 to 6, `onlybash sandbox`, the doctor and config rows, and th
 - The seccomp filters are data in one file, `seccomp.go`, built everywhere so that S60-6 runs on every platform. S60-8 is in
   `internal/config/sandbox_test.go`, S60-9 and the sandboxed runs in `internal/server/sandbox_test.go`.
 
+- Card #467 adds the setting `filesystem.ask` (`path`, `access`, `reason`, `yesLasts`): paths that are closed until the
+  person allows them, after Claude Code. See [Paths that commands ask for](../configuration.md#ask-paths).
 - Since December 2026 the usual places of logins (`~/.ssh`, `~/.aws` …) are hidden too, unless `filesystem.allowRead` or
   `credentials.preset: "none"` opens them (`internal/sandbox/logins.go`). A hidden folder can keep a few visible files: they are
   opened before it is covered and mounted into the cover, so other names in it cannot be listed.

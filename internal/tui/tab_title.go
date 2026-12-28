@@ -30,6 +30,10 @@ type tabTitle struct {
 	conv   int
 	made   string // the generated title of the conversation session
 	of     string
+
+	known    chan bool // the terminal's answer that it knows the protocol
+	protocol bool      // the terminal shows the state itself (program_status.go)
+	state    string    // what it was told
 }
 
 func newTabTitle() *tabTitle {
@@ -64,6 +68,9 @@ func (m *model) showTitle() tea.Cmd {
 		t.worked, sign = true, tabWorking
 	case t.worked:
 		sign = tabDone
+	}
+	if t.protocol {
+		sign = ""
 	}
 	title := sign + firstNonEmptyStr(termtext.Printable(name), "onlybash")
 	if title == t.shown {

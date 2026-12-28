@@ -20,7 +20,7 @@ type palette struct{ goal, accent, dim, cyan, green, yellow, red, userBg, onAcce
 
 // themes are /theme's choices, named as Claude Code names its own.
 // Daltonized themes swap red and green for orange and blue; ANSI themes
-// use the terminal's own 16 colours.
+// use the terminal's own 16 colours. The contrast themes are OnlyBash's own.
 var themes = []struct {
 	name, label string
 	p           palette
@@ -29,6 +29,8 @@ var themes = []struct {
 	{"light", "Light mode", palette{"25", "126", "242", "23", "28", "130", "160", "254", "231"}},
 	{"dark-daltonized", "Dark mode (colorblind-friendly)", palette{"75", "205", "245", "37", "39", "220", "208", "236", "16"}},
 	{"light-daltonized", "Light mode (colorblind-friendly)", palette{"25", "126", "242", "23", "25", "58", "130", "254", "231"}},
+	{"dark-contrast", "Dark mode (high contrast)", palette{"117", "219", "252", "123", "120", "226", "210", "236", "16"}},
+	{"light-contrast", "Light mode (high contrast)", palette{"18", "90", "238", "23", "22", "58", "124", "255", "231"}},
 	{"dark-ansi", "Dark mode (ANSI colors only)", palette{"12", "13", "8", "6", "2", "3", "1", "0", "0"}},
 	{"light-ansi", "Light mode (ANSI colors only)", palette{"4", "5", "8", "6", "2", "3", "1", "7", "0"}},
 }

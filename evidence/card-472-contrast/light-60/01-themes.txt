@@ -1,0 +1,36 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /var/tmp/ob-round/w472-theme-60/…
+
+❯ look at the files
+
+Thought for 0s
+
+● Look at internal/shapes/area.go:42, then at odd.txt.
+  none.go is not there.
+
+✻ Brewed for 0s · 120 tokens
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Theme
+
+    auto              Follows your terminal's background
+    dark              Dark mode
+    light             Light mode
+    dark-daltonized   Dark mode (colorblind-friendly)
+    light-daltonized  Light mode (colorblind-friendly)
+    dark-contrast     Dark mode (high contrast)
+  ❯ light-contrast    Light mode (high contrast)
+    dark-ansi         Dark mode (ANSI colors only)
+    light-ansi        Light mode (ANSI colors only)
+
+  Syntax highlighting on · ctrl+t to switch it
+  ↑/↓ to look · enter to keep · esc to cancel
+

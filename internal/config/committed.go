@@ -52,7 +52,7 @@ func (d Dropped) covers(key string) bool {
 }
 
 // userOnlyKeys do not count in any project file, the person's own included.
-var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true, "cleanupPeriodDays": true, "budgetExceededCommand": true, "axScreenReader": true, "autoMode": true}
+var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true, "cleanupPeriodDays": true, "budgetExceededCommand": true, "axScreenReader": true, "autoMode": true, "footerLinksRegexes": true, "externalEditorContext": true}
 
 // String is the warning for a person. Names come from the repository, so
 // they are quoted when they hold anything unusual.
@@ -218,7 +218,7 @@ func (s *Settings) narrowed() *Settings {
 		PromptCacheTTL: s.PromptCacheTTL, RepeatCallNotice: s.RepeatCallNotice,
 		CompactMethod: s.CompactMethod, CompactKeepTokens: s.CompactKeepTokens, PreferredNotifChannel: s.PreferredNotifChannel,
 		PrefersReducedMotion: s.PrefersReducedMotion, RespectGitignore: s.RespectGitignore, CopyFullResponse: s.CopyFullResponse, CopyOnSelect: s.CopyOnSelect, BashOutputMaxChars: s.BashOutputMaxChars,
-		SpinnerVerbs: s.SpinnerVerbs, SpinnerTipsEnabled: s.SpinnerTipsEnabled, ShowTurnDuration: s.ShowTurnDuration, TimeFormat: s.TimeFormat, TimeZone: s.TimeZone,
+		SpinnerVerbs: s.SpinnerVerbs, SpinnerTipsEnabled: s.SpinnerTipsEnabled, SpinnerTipsOverride: s.SpinnerTipsOverride.texts(), ShowTurnDuration: s.ShowTurnDuration, TimeFormat: s.TimeFormat, TimeZone: s.TimeZone,
 		TerminalProgressBarEnabled: s.TerminalProgressBarEnabled, TerminalTitleFromRename: s.TerminalTitleFromRename, EmojiCompletionEnabled: s.EmojiCompletionEnabled, ShowClearContextOnPlanAccept: s.ShowClearContextOnPlanAccept, SyntaxHighlightingDisabled: s.SyntaxHighlightingDisabled,
 		ViewMode: s.ViewMode, Verbose: s.Verbose, AutoScrollEnabled: s.AutoScrollEnabled, MaxProseWidth: s.MaxProseWidth,
 		EffortLevel: s.EffortLevel, ModelSettings: s.ModelSettings,
@@ -231,9 +231,11 @@ func (s *Settings) narrowed() *Settings {
 		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), LocalModelDetection: off(s.LocalModelDetection), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
 		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers, DisabledMcpServers: s.DisabledMcpServers,
 		PromptSuggestionEnabled: off(s.PromptSuggestionEnabled), AwaySummaryEnabled: off(s.AwaySummaryEnabled), AutoContinueAtUsageLimit: off(s.AutoContinueAtUsageLimit),
+		IdleCompaction: off(s.IdleCompaction), // it is a request
 		// A "!" command that is answered costs a turn.
 		RespondToBashCommands:      off(s.RespondToBashCommands),
 		BashEditDiffEnabled:        off(s.BashEditDiffEnabled),
+		ShowNotificationPreviews:   off(s.ShowNotificationPreviews),
 		DisableSkillShellExecution: on(s.DisableSkillShellExecution),
 		DisableWorkflows:           on(s.DisableWorkflows),
 		// What a repository may not do is spend more (PRD-081).
@@ -399,7 +401,7 @@ func droppedValues(before, after *Settings) map[string]any {
 				continue
 			}
 			path := prefix + k
-			if m, ok := v.(map[string]any); ok && (path == "env" || path == "permissions" || path == "providers" || path == "mcpServers" || path == "skillOverrides" || prefix == "providers.") {
+			if m, ok := v.(map[string]any); ok && (path == "env" || path == "permissions" || path == "providers" || path == "mcpServers" || path == "skillOverrides" || path == "spinnerTipsOverride" || prefix == "providers.") {
 				rest, _ := b[k].(map[string]any)
 				walk(path+".", m, rest)
 				continue

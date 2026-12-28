@@ -42,6 +42,8 @@ type Server struct {
 	// depend on runtime internals.
 	Exec   TaskExecutor
 	starts sync.WaitGroup // the submitted tasks that Exec starts now
+	// shellOutput has the outputs that clients leave behind written one by one.
+	shellOutput sync.Mutex
 	// CancelTask stops an in-flight task. Optional.
 	CancelTask func(taskID string)
 	// TaskActive reports whether a task (a subagent's too) still runs in
@@ -50,6 +52,8 @@ type Server struct {
 
 	// FlushSpending writes what was spent and is not yet in the store.
 	FlushSpending func()
+	// ProjectKey names the project of a folder as spending is kept by it.
+	ProjectKey func(dir string) string
 	// Subtask serves POST /v1/sessions/{id}/subtasks. Optional.
 	Subtask func(ctx context.Context, sessionID, task, description string) (*Subtask, error)
 	// ActiveTasks counts the turns that run in this process. Optional.

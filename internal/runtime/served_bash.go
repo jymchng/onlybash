@@ -54,15 +54,19 @@ func (e *EngineImpl) RunServed(ctx context.Context, cfg *Config, raw json.RawMes
 	if refused == nil {
 		ctx, refused, notes = e.preToolUse(ctx, cfg, st, &call)
 	}
-	if refused == nil {
-		args, refused = readServedArgs(json.RawMessage(call.Arguments)) // a hook can change them
-	}
-	if refused == nil {
-		ctx, refused = e.permitCall(ctx, cfg, call)
-	}
 	readOnly := false
-	if refused == nil {
-		readOnly, refused = e.permitCommand(ctx, cfg, args.Command, networkAllowed(cfg), st.ws)
+	for first := true; refused == nil; first = false {
+		args, refused = readServedArgs(json.RawMessage(call.Arguments)) // a hook can change them
+		if refused == nil {
+			ctx, refused = e.permitCall(ctx, cfg, call)
+		}
+		if refused == nil {
+			readOnly, refused = e.permitCommand(ctx, cfg, args.Command, networkAllowed(cfg), st.ws)
+		}
+		if refused == nil || refused.redo == nil || !first {
+			break
+		}
+		ctx, refused = e.redone(ctx, cfg, &call, refused.redo), nil
 	}
 	if hc, _ := ctx.Value(hookedCallKey{}).(hookedCall); refused == nil && hc.decision == hooks.Ask {
 		// In a conversation bypass mode passes over it; here it counts always.

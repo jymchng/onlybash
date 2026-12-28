@@ -1,0 +1,17 @@
+the program starts
+  status       ?
+  title        onlybash
+typed: slow please (the answer takes 26 s)
+  title        ● onlybash
+  title        ● slow please
+the window loses the focus
+  title        ✓ slow please
+  notification ;OnlyBash finished in web
+the window has the focus again; typed: slow run: touch made
+  title        ● slow please
+the window loses the focus
+  notification ;OnlyBash needs an answer in web
+  title        ? slow please
+answered: yes
+  title        ● slow please
+  title        ✓ slow please

@@ -1,0 +1,32 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-464/w-p/r…
+
+[38;5;205m[48;5;236m❯ [39mcut always please [49m
+
+[38;5;214m⚠ This answer broke off and may be incomplete.[39m
+
+[38;5;205m● [39mThe first paragraph is whole. It has two sentences.
+
+  The second par
+
+[38;5;205m[48;5;236m❯ [39mcontinue [49m
+
+[38;5;205m● [39mThe first paragraph is whole. It has two sentences.
+
+  The second paragraph is whole as well.
+
+  The end. This was request 1.
+
+[38;5;205m[48;5;236m❯ [39m/export out.md [49m
+[38;5;245m  ⎿  Conversation exported to[39m
+     [38;5;245m/data/workspace/wt/tmp-464/w-p/repo/out.md (434 bytes).
+
+
+
+
+────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;203m⏵⏵ bypass permissions on[38;5;245m · ← for agents[39m
+
