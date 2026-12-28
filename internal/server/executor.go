@@ -720,6 +720,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
 		Clock:             core.Now,
+		OnlyReads:         task.Metadata[onlyReadsKey] == "true",
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
 		NetworkOff:        !network && config.SandboxNetworkOff(taskFlag(task)),
@@ -775,6 +776,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.ReviewChoices = filepath.Join(config.Home(), "review.json")
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
 		cfg.Writing, cfg.BashOutput = config.WritingInstructions(dir, depth > 0, flag), config.BashOutputLimit(dir, flag)
+		cfg.NoAutoInPlan = !config.AutoModeDuringPlan(dir, flag)
 	}
 	if s.ext != nil && s.ext.localProjects && custom {
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])

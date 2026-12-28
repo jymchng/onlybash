@@ -169,6 +169,12 @@ type Config struct {
 	Writing string
 	// BashOutput is the setting bashOutputMaxChars; 0: the budget of any tool.
 	BashOutput int
+	// NoAutoInPlan has the person asked about commands in plan mode, not auto
+	// mode's judge (the setting useAutoModeDuringPlan).
+	NoAutoInPlan bool
+	// OnlyReads is set for an agent made to only read, whatever the mode of
+	// its conversation.
+	OnlyReads bool
 	// MemoryFiles supply durable user and project instructions.
 	MemoryFiles []memory.File
 	// MemoryImports says what those may import with @path.

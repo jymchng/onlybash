@@ -132,6 +132,7 @@ type childDefinition struct {
 	disallowed []string
 	ceiling    core.PermissionMode // "" adds none
 	readOnly   bool                // the ceiling is of its tools, not of permissionMode
+	onlyReads  bool                // it asks for plan mode, or its tools only read
 	effort     string
 	isolation  string
 	warnings   []string
@@ -161,6 +162,7 @@ func (d *delegator) define(ctx context.Context, child *core.Agent, file *agentde
 	if readOnly {
 		want = core.PermPlan
 	}
+	def.onlyReads = want == core.PermPlan
 	if want != "" {
 		def.ceiling = narrowMode(d.parentMode(), want, d.parent.Execution.ApprovalPolicy)
 		def.readOnly = readOnly || file.Scope == agentdefs.ScopeBuiltin
@@ -200,6 +202,9 @@ func (c *childDefinition) restrict(meta map[string]string, exec *core.ExecutionC
 	if c.ceiling != "" {
 		meta[metaModeCeiling] = string(c.ceiling)
 		exec.PermissionMode = c.ceiling
+	}
+	if c.onlyReads {
+		meta[onlyReadsKey] = "true"
 	}
 	if c.effort != "" {
 		meta["effort"] = c.effort

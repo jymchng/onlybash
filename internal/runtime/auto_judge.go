@@ -300,6 +300,10 @@ func (e *EngineImpl) askJudge(ctx context.Context, cfg *Config, tool, detail str
 		Messages:  []model.Message{{Role: model.RoleUser, Content: judgeFacts(cfg, tool, detail, writes)}},
 		MaxTokens: judgeReply, Cache: cache, Effort: "low", Judge: true,
 	}
+	if effectiveMode(cfg) == core.PermPlan {
+		req.System += judgePlan
+		req.Cache.Key += "-plan"
+	}
 	models := j.Models
 	if len(models) == 0 {
 		models = []string{agentModel(cfg)}
@@ -481,12 +485,13 @@ func (e *EngineImpl) autoJudge(ctx context.Context, cfg *Config, class permClass
 	if cfg.Session != nil && cfg.Modes != nil && approvableBlock(class, detail) && cfg.approvedBlock(tool, detail) {
 		return nil // the person approved exactly this
 	}
+	mode := effectiveMode(cfg)
 	v, err := e.askJudge(ctx, cfg, tool, detail)
 	if ctx.Err() != nil {
 		r := errorResult("The turn was stopped before this action was checked. It was not run.")
 		return &r
 	}
-	if effectiveMode(cfg) != core.PermAuto {
+	if effectiveMode(cfg) != mode {
 		// The person changed the mode meanwhile: that mode decides.
 		if class == permCall && tool != "skill" {
 			return nil // no other mode asks about a subagent
