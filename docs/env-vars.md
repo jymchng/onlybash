@@ -15,9 +15,10 @@ and the client certificate
 (`CLAUDE_CODE_CLIENT_CERT`, `_KEY` and `_KEY_PASSPHRASE`), which a company
 sets itself; see [Company network](network.md).
 
-The environment wins over every settings file. Settings' `env` block sets
-variables too (for OnlyBash and every command its agents run), as in
-Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
+A variable wins over the setting for the same thing (`ONLYBASH_MODEL` over `model`).
+Settings' `env` block sets variables too, for OnlyBash and every command its agents
+run, and as in Claude Code [it wins over the shell](configuration.md#env-and-the-shell).
+`onlybash config env` lists what OnlyBash reads and which are set.
 
 Not in the table: `BRAVE_API_KEY` ([web search](web-tools.md)), the key variables of
 the other providers (`onlybash config providers`), `ONLYBASH_QUIET` (any value: no
@@ -46,7 +47,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_ENABLE_PROMPT_SUGGESTION` | `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION` | `1` suggests a next prompt after an answer, `0` does not ([Suggested next prompt](tui.md#suggested-next-prompt)); wins over the setting `promptSuggestionEnabled` |
 | `ONLYBASH_ENABLE_AWAY_SUMMARY` | `CLAUDE_CODE_ENABLE_AWAY_SUMMARY` | `1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled` |
 | `ONLYBASH_SYNTAX_HIGHLIGHT` | `CLAUDE_CODE_SYNTAX_HIGHLIGHT` | `false` shows [`/diff`](tui.md#the-changes-diff) without the colours of code; the setting `syntaxHighlightingDisabled` does so in answers too |
-| `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
+| `API_TIMEOUT_MS` | same name | how long a model request waits for its answer to begin, in ms (default 600000; 0: no limit). An answer that has begun may then be silent as long, without the variable for 5 minutes |
 | `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `ONLYBASH_DISABLE_TERMINAL_TITLE` | `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` | set to 1 to leave the title of the terminal alone; conversations get no [title](tui.md#titles) then, and no request is sent for one |
 | `ONLYBASH_TITLE_MODEL` | (OnlyBash's own) | full id of the model of the conversation's provider that makes [titles](tui.md#titles) of conversations; `none` sends no request and takes the first words of the prompt (default: the newest Claude Haiku that the provider lists, for conversations with a Claude model only; not from a project's settings) |
@@ -65,7 +66,8 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_HISTORY_MAX_BYTES` | (OnlyBash's own) | size of ~/.onlybash/history.jsonl past which it is compacted (default 4194304) |
 | `ONLYBASH_STOP_HOOK_BLOCK_CAP` | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50) |
 | `ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS` | `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS` | time limit in ms for SessionEnd hooks together, and for each without a timeout of its own (default 1500, or the longest timeout in a settings file, at most 60000) |
-| `ONLYBASH_TOOL_CONCURRENCY` | (OnlyBash's own) | most read-only tool calls of one turn run at once (default 8; 1 runs every call in order) |
+| `ONLYBASH_MAX_TOOL_USE_CONCURRENCY` | `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY` | most tool calls of one reply that run at once (default 8, in Claude Code no limit; 1 runs every call in order); only calls that read run side by side |
+| `ONLYBASH_TOOL_CONCURRENCY` | (OnlyBash's own) | the older name of ONLYBASH_MAX_TOOL_USE_CONCURRENCY, which wins |
 | `ONLYBASH_TOOL_OUTPUT_SPILL_MAX` | (OnlyBash's own) | largest file, in bytes, kept for a command whose output outgrew its tool result (default 67108864) |
 | `ONLYBASH_MAX_RETRY_WAIT_MS` | (OnlyBash's own) | most time a model request spends waiting between retries, in ms (default 300000); a provider asking for longer fails at once |
 | `ONLYBASH_EXTRA_BODY` | `CLAUDE_CODE_EXTRA_BODY` | JSON object merged into the top level of every model request body |
@@ -85,6 +87,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `FORCE_PROMPT_CACHING_5M` | same name | force the 5-minute cache lifetime (wins over the others) |
 | `ONLYBASH_PROMPT_CACHE_TTL` | `CLAUDE_CODE_PROMPT_CACHE_TTL` | cache lifetime, 5m or 1h |
 | `DISABLE_AUTO_COMPACT` | same name | no automatic compaction (/compact still works) |
+| `ONLYBASH_IDLE_COMPACT_MIN_TOKENS` | `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | tokens a conversation must hold to be compacted while you are away (200000; at least 100000) |
 | `DISABLE_COMPACT` | same name | no compaction at all, /compact included |
 | `ONLYBASH_AUTO_COMPACT_WINDOW` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | context window compaction works against, in tokens (400k, 1m …) |
 | `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE` | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | compact at this percentage of the window (1-100) |
@@ -114,9 +117,11 @@ notes about the daemon and the network on stderr), and for the installer
 | `ENABLE_TOOL_SEARCH` | same name | when only the names of MCP tools are sent until one is used: `true` (default) always, `false` never, `auto` or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `MCP_PROTOCOL_NEGOTIATION` | same name | legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer |
 | `MCP_SDK_GENERATION` | same name | v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay) |
+| `MCP_CLIENT_SECRET` | same name | the client secret for `onlybash mcp add --client-secret`, instead of asking for it |
+| `MCP_OAUTH_CALLBACK_PORT` | same name | the port for `onlybash mcp add --client-id` without `--callback-port` |
 | `MAX_MCP_OUTPUT_TOKENS` | same name | MCP tool output cap in tokens (default 25000) |
 | `ONLYBASH_MAX_TURNS` | `CLAUDE_CODE_MAX_TURNS` | cap on model turns per task |
-| `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | subagent nesting allowed (default 4) |
+| `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH` | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | subagent nesting allowed (default 3) |
 | `ONLYBASH_MAX_CONCURRENT_SUBAGENTS` | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | how many [subagents](agents.md#how-many-at-once) of one conversation may run at once (default 64, with 4 GB of memory or less 32); workflows and teammates do not count |
 | `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS` | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | agent teams: a conversation and its agents share one task list (default off) |
 | `ONLYBASH_SUBAGENT_MODEL` | `CLAUDE_CODE_SUBAGENT_MODEL` | model for subagents when neither the call nor the agent file [names one](agents.md#model) (default: the parent's), except the built-in Explore and Plan |
@@ -217,6 +222,7 @@ OnlyBash does with it.
 | `ANTHROPIC_BEDROCK_REGION_PREFIX` | — Amazon Bedrock hosting is not offered (add a gateway as a provider) |
 | `ANTHROPIC_BEDROCK_SERVICE_TIER` | — Amazon Bedrock hosting is not offered (add a gateway as a provider) |
 | `ANTHROPIC_BETAS` | ✅ read as is: anthropic-beta header value for the anthropic provider |
+| `ANTHROPIC_CONFIG_DIR` | — no Anthropic profiles |
 | `ANTHROPIC_CUSTOM_HEADERS` | ✅ read as is: extra headers for the anthropic provider, one "Name: value" per line |
 | `ANTHROPIC_CUSTOM_MODEL_OPTION` | — the /model list comes from <baseUrl>/models (discoverModels) or settings |
 | `ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION` | — the /model list comes from <baseUrl>/models (discoverModels) or settings |
@@ -257,7 +263,7 @@ OnlyBash does with it.
 | `ANTHROPIC_VERTEX_PROJECT_ID` | — Google Cloud hosting is not offered |
 | `ANTHROPIC_WORKSPACE_ID` | — claude.ai organisation sign-in is not used |
 | `API_FORCE_IDLE_TIMEOUT` | — streaming watchdogs of Claude Code's client (see API_TIMEOUT_MS) |
-| `API_TIMEOUT_MS` | ✅ read as is: timeout of one model request in ms (default 300000) |
+| `API_TIMEOUT_MS` | ✅ read as is: how long a model request waits for its answer to begin, in ms (default 600000; 0: no limit). An answer that has begun may then be silent as long, without the variable for 5 minutes |
 | `AWS_BEARER_TOKEN_BEDROCK` | — Amazon Bedrock hosting is not offered |
 | `BASH_DEFAULT_TIMEOUT_MS` | ✅ read as is: bash timeout when the model gives none (default 120000); above 1800000 also the time limit of background commands in runs that nobody attends |
 | `BASH_MAX_OUTPUT_LENGTH` | ✅ read as is: characters of bash output kept |
@@ -270,6 +276,7 @@ OnlyBash does with it.
 | `CLAUDE_ASYNC_AGENT_STALL_TIMEOUT_MS` | — Claude Code internals |
 | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | ✅ `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`: compact at this percentage of the window (1-100) |
 | `CLAUDE_AUTO_BACKGROUND_TASKS` | — commands move to the background with ctrl+b or run_in_background |
+| `CLAUDE_AX_ANNOUNCEMENT_HOLD_MS` | — fine tuning of Claude Code's own screen reader mode |
 | `CLAUDE_AX_PREPARK_MS` | — fine tuning of Claude Code's own screen reader mode |
 | `CLAUDE_AX_SCREEN_READER` | ✅ `ONLYBASH_AX_SCREEN_READER`: `1` starts the TUI for a screen reader ([Accessibility](tui.md#accessibility)), `0` never; wins over the setting `axScreenReader`; Claude Code's own name is read too (not from a project's settings) |
 | `CLAUDE_AX_STARTUP_QUIET_MS` | ✅ `ONLYBASH_AX_STARTUP_QUIET_MS`: with a screen reader: how long the first prompt waits, in ms (default 3000, at most 600000; 0 for no wait) |
@@ -288,6 +295,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ATTRIBUTION_HEADER` | — OnlyBash adds no attribution headers |
 | `CLAUDE_CODE_ATTRIBUTION_PROJECT` | — OnlyBash adds no attribution headers |
 | `CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS` | ✅ `ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS`: a command of the main conversation goes on in the background after this time, in ms, if that is before its timeout (at least 2000; default: at its timeout) |
+| `CLAUDE_CODE_AUTO_BACKGROUND_WORKER_CHECKIN_SECONDS` | — removed in Claude Code |
 | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | ✅ `ONLYBASH_AUTO_COMPACT_WINDOW`: context window compaction works against, in tokens (400k, 1m …) |
 | `CLAUDE_CODE_AUTO_CONNECT_IDE` | — no IDE integration |
 | `CLAUDE_CODE_AUTO_MODE_MODEL` | ✅ `ONLYBASH_AUTO_MODE_MODEL`: full id of the model that judges calls in [auto mode](configuration.md#auto-mode) (default `claude-sonnet-5` for Claude models when the provider has it, else the conversation's model; not from a project's settings) |
@@ -308,6 +316,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS` | — headers are static (providers.NAME.headers) |
 | `CLAUDE_CODE_DEBUG_LOGS_DIR` | — see ONLYBASH_LOG_LEVEL and `onlybash logs` |
 | `CLAUDE_CODE_DEBUG_LOG_LEVEL` | — see ONLYBASH_LOG_LEVEL and `onlybash logs` |
+| `CLAUDE_CODE_DIM_BEHIND_DIALOGS` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_DISABLE_1M_CONTEXT` | ✅ `ONLYBASH_DISABLE_1M_CONTEXT`: count a model's context window as 200,000 tokens at most, so that compaction starts before that |
 | `CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_ADVISOR_TOOL` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -330,6 +339,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_CRON` | ✅ `ONLYBASH_DISABLE_CRON`: set to 1 to turn off /loop and the tool reminder; reminders that are set do not come |
 | `CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_DEFERRED_TOOL_RESUME` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_EARLY_KEY_GUARD` | — no mods, whose panes this is about |
 | `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS` | ✅ `ONLYBASH_DISABLE_EXPLORE_PLAN_AGENTS`: set to 1 to remove the built-in [subagents](agents.md#built-in) Explore and Plan |
 | `CLAUDE_CODE_DISABLE_FAST_MODE` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -339,13 +349,16 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_FILE_MENTIONS` | ✅ `ONLYBASH_DISABLE_FILE_MENTIONS`: `@file` in a prompt only names the file: its content is not sent along (from the environment or your own or managed settings, not a project's) |
 | `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_INLINE_SHELL_RM_PROMPT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_IN_PROCESS_SHELL_READS` | — every command runs in the shell, on Windows too |
 | `CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_LOOPED_CROSS_CERT_DROP` | — Go builds the chain of certificates; OnlyBash drops none of the system's |
 | `CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | ✅ `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT`: do not ask before removing a mounted drive or a folder at its top (only from the environment onlybash is started in, never a settings file) |
 | `CLAUDE_CODE_DISABLE_MOUSE` | ✅ `ONLYBASH_DISABLE_MOUSE`: `1` leaves the mouse to the terminal, with its own selection; `PgUp` and `PgDn` scroll |
 | `CLAUDE_CODE_DISABLE_MOUSE_CLICKS` | ✅ `ONLYBASH_DISABLE_MOUSE_CLICKS`: `1` takes only the mouse wheel: no clicks and no selecting |
 | `CLAUDE_CODE_DISABLE_MTLS_RELOAD_ON_STALE_CONNECTION` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_NESTED_SESSION_ID` | — no self-hosted runners |
 | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | ✅ `ONLYBASH_DISABLE_NONESSENTIAL_TRAFFIC`: do not ask gh for the branch's pull request (the footer and --from-pr) |
 | `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_NOTIFICATION_PRESENCE_CHECK` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -372,13 +385,15 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_WEB_FETCH` | ✅ `ONLYBASH_DISABLE_WEB_FETCH`: no web_fetch tool |
 | `CLAUDE_CODE_DISABLE_WINDOWS_SHELL_LAUNCHER` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_WORKFLOWS` | ✅ `ONLYBASH_DISABLE_WORKFLOWS`: no workflow scripts (settings disableWorkflows) |
+| `CLAUDE_CODE_DROP_UNAVAILABLE_DEFERRED_TOOL` | — a deferred call whose tool is gone is kept; a prompt drops it |
 | `CLAUDE_CODE_EFFORT_LEVEL` | ✅ `ONLYBASH_EFFORT_LEVEL`: reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
 | `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS` | — Agent SDK behaviour |
+| `CLAUDE_CODE_EMIT_STARTUP_TIMING` | — Agent SDK behaviour |
 | `CLAUDE_CODE_ENABLE_AUTO_MODE` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_ENABLE_AWAY_SUMMARY` | ✅ `ONLYBASH_ENABLE_AWAY_SUMMARY`: `1` recaps the conversation while you are away, `0` does not ([Recap](tui.md#recap)); wins over the setting `awaySummaryEnabled` |
 | `CLAUDE_CODE_ENABLE_BACKGROUND_PLUGIN_REFRESH` | — a Claude Code feature OnlyBash does not have |
-| `CLAUDE_CODE_SKIP_AWS_CRED_CACHE` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_ENABLE_CFC` | — a Claude Code feature OnlyBash does not have |
+| `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR` | — no advisor tool |
 | `CLAUDE_CODE_ENABLE_FEEDBACK_SURVEY_FOR_OTEL` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` | ✅ `ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY`: turn on discoverModels for the active provider: /model lists <baseUrl>/models |
@@ -392,6 +407,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_EXIT_AFTER_STOP_DELAY` | — Agent SDK behaviour |
 | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | ✅ `ONLYBASH_EXPERIMENTAL_AGENT_TEAMS`: agent teams: a conversation and its agents share one task list (default off) |
 | `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` | — a Claude Code experiment |
+| `CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS` | — no MCP events |
 | `CLAUDE_CODE_EXTRA_BODY` | ✅ `ONLYBASH_EXTRA_BODY`: JSON object merged into the top level of every model request body |
 | `CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS` | — the read tool is capped by the run's max_tool_output |
 | `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE` | — terminal behaviour of Claude Code's own UI |
@@ -408,12 +424,14 @@ OnlyBash does with it.
 | `CLAUDE_CODE_GLOB_NO_IGNORE` | — OnlyBash searches with bash (rg, grep, find) |
 | `CLAUDE_CODE_GLOB_TIMEOUT_SECONDS` | — OnlyBash searches with bash (rg, grep, find) |
 | `CLAUDE_CODE_GOAL_CHECKIN_MINUTES` | — /goal checks after every turn |
+| `CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS` | — Google Cloud hosting is not offered |
 | `CLAUDE_CODE_GZIP_REQUEST_BODIES` | — requests are not compressed |
 | `CLAUDE_CODE_HIDE_CWD` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_IDE_HOST_OVERRIDE` | — no IDE integration |
 | `CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL` | — no IDE integration |
 | `CLAUDE_CODE_IDE_SKIP_VALID_CHECK` | — no IDE integration |
-| `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | — no idle compaction |
+| `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` | ✅ `ONLYBASH_IDLE_COMPACT_MIN_TOKENS`: tokens a conversation must hold to be compacted while you are away (200000; at least 100000) |
+| `CLAUDE_CODE_IMAGE_THUMBNAILS` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_LOOP_KEEPALIVE` | — /loop runs while the conversation is open |
 | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` | ✅ `ONLYBASH_MAX_CONCURRENT_SUBAGENTS`: how many [subagents](agents.md#how-many-at-once) of one conversation may run at once (default 64, with 4 GB of memory or less 32); workflows and teammates do not count |
 | `CLAUDE_CODE_MAX_CONTEXT_TOKENS` | — the context bar measures against the auto-compact window (ONLYBASH_AUTO_COMPACT_WINDOW) |
@@ -421,17 +439,22 @@ OnlyBash does with it.
 | `CLAUDE_CODE_MAX_OUTPUT_TOKENS` | ✅ `ONLYBASH_MAX_OUTPUT_TOKENS`: output token cap per reply (default 128000; a model with a lower limit is retried at it) |
 | `CLAUDE_CODE_MAX_RETRIES` | ✅ `ONLYBASH_MAX_RETRIES`: retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION` | — removed in Claude Code |
-| `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | ✅ `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`: subagent nesting allowed (default 4) |
+| `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | ✅ `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`: subagent nesting allowed (default 3) |
+| `CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY` | ✅ `ONLYBASH_MAX_TOOL_USE_CONCURRENCY`: most tool calls of one reply that run at once (default 8, in Claude Code no limit; 1 runs every call in order); only calls that read run side by side |
 | `CLAUDE_CODE_MAX_TURNS` | ✅ `ONLYBASH_MAX_TURNS`: cap on model turns per task |
 | `CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION` | — web searches are not capped per session |
 | `CLAUDE_CODE_MCP_ALLOWLIST_ENV` | — MCP connection details of Claude Code's client |
 | `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` | ✅ `ONLYBASH_MCP_AUTO_BACKGROUND_MS`: a call to an MCP server goes on in the background after this time, in ms (default 120000; 0: never) |
 | `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` | — MCP connection details of Claude Code's client |
+| `CLAUDE_CODE_MCP_TOOL_DISCOVERY` | — MCP servers are not told that tools are loaded by name |
 | `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` | ✅ `ONLYBASH_MCP_TOOL_IDLE_TIMEOUT`: a call to an MCP server ends after this time without an answer or progress, in ms (default 300000, for a server on this machine 1800000; 0: never) |
 | `CLAUDE_CODE_MESSAGING_SOCKET` | — set by Claude Code for its own commands |
 | `CLAUDE_CODE_MESSAGING_TOKEN` | — set by Claude Code for its own commands |
 | `CLAUDE_CODE_NATIVE_CURSOR` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_NEW_INIT` | — /init has one form |
+| `CLAUDE_CODE_NEW_PAINTER` | — terminal behaviour of Claude Code's own UI |
+| `CLAUDE_CODE_NEW_RENDERER` | — terminal behaviour of Claude Code's own UI |
+| `CLAUDE_CODE_NEW_VIRTUAL_LIST` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_NONBLOCKING_STDOUT` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_NONSTREAMING_TIMEOUT_RETRIES` | — see ONLYBASH_MAX_RETRIES |
 | `CLAUDE_CODE_NO_FLICKER` | — terminal behaviour of Claude Code's own UI |
@@ -465,6 +488,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_PROXY_RESOLVES_HOSTS` | — Go's proxy support resolves through the proxy already |
 | `CLAUDE_CODE_REMOTE` | — no cloud sessions |
 | `CLAUDE_CODE_REMOTE_SESSION_ID` | — no cloud sessions |
+| `CLAUDE_CODE_RESTORE_CONFIG_FROM_BACKUP` | — there is no ~/.claude.json; a damaged settings file is an error that names it |
 | `CLAUDE_CODE_RESTRICTED` | — no restricted mode (use permissions) |
 | `CLAUDE_CODE_RESUME_HINT_COMMAND` | ✅ `ONLYBASH_RESUME_HINT_COMMAND`: for a script that starts OnlyBash: the name to print instead of `onlybash` in `Resume this session with:` (letters, digits, `-` and `_`; not from a settings file) |
 | `CLAUDE_CODE_RESUME_INTERRUPTED_TURN` | — Agent SDK resume behaviour |
@@ -482,10 +506,12 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SESSION_ID` | — set by Claude Code for its own commands |
 | `CLAUDE_CODE_SHELL` | ✅ `ONLYBASH_SHELL`: shell that runs bash commands (default /bin/sh; Git Bash on Windows) |
 | `CLAUDE_CODE_SHELL_PREFIX` | ✅ `ONLYBASH_SHELL_PREFIX`: wrapper command each bash command is passed to, for auditing |
+| `CLAUDE_CODE_SHOW_HIDDEN_CHARACTERS` | — hidden characters are shown as codes where you approve something; this cannot be switched |
 | `CLAUDE_CODE_SIMPLE` | — OnlyBash has one system prompt |
 | `CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT` | — OnlyBash has one system prompt |
 | `CLAUDE_CODE_SKIP_ANTHROPIC_AWS_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_ANTHROPIC_GOOGLE_CLOUD_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
+| `CLAUDE_CODE_SKIP_AWS_CRED_CACHE` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_BEDROCK_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_FAST_MODE_NETWORK_ERRORS` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_SKIP_FAST_MODE_ORG_CHECK` | — cloud-provider and Claude-account checks OnlyBash does not make |
@@ -528,6 +554,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | ✅ `ONLYBASH_WEBFETCH_CACHE_TTL_MS`: how long a fetched page is reused, in ms (default 900000) |
 | `CLAUDE_CODE_WEBFETCH_DEADLINE_MS` | — web_fetch has a fixed 30 s timeout |
 | `CLAUDE_CODE_WEBFETCH_SILENCE_MS` | — web_fetch has a fixed 30 s timeout |
+| `CLAUDE_CODE_WEB_SEARCH_MODEL` | — no model runs searches: web_search asks a search engine (docs/web-tools.md) |
 | `CLAUDE_CODE_WEB_SEARCH_REFILLS_PER_HOUR` | — web searches are not capped per session |
 | `CLAUDE_CODE_WORKER_CHECKIN_SCHEDULE` | — background agents report when they finish |
 | `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` | ✅ `ONLYBASH_WORKFLOW_MAX_CONCURRENT_AGENTS`: how many agents of a workflow work at once, 1 to 256 (default 16, fewer on a small machine) |
@@ -539,6 +566,7 @@ OnlyBash does with it.
 | `CLAUDE_ENABLE_BYTE_WATCHDOG_BEDROCK` | — streaming watchdogs of Claude Code's client (see API_TIMEOUT_MS) |
 | `CLAUDE_ENABLE_STREAM_WATCHDOG` | — streaming watchdogs of Claude Code's client (see API_TIMEOUT_MS) |
 | `CLAUDE_ENV_FILE` | ✅ `ONLYBASH_ENV_FILE`: shell script sourced before each bash command |
+| `CLAUDE_GATEWAY_KEY_EXCHANGES` | — no Claude apps gateway |
 | `CLAUDE_JOB_DIR` | — set by Claude Code for its own commands |
 | `CLAUDE_PID` | — set by Claude Code for its own commands |
 | `CLAUDE_REMOTE_CONTROL_SESSION_NAME_PREFIX` | — no Remote Control |
@@ -583,14 +611,14 @@ OnlyBash does with it.
 | `MAX_MCP_OUTPUT_TOKENS` | ✅ read as is: MCP tool output cap in tokens (default 25000) |
 | `MAX_STRUCTURED_OUTPUT_RETRIES` | — the number of reminders for --json-schema output is fixed |
 | `MAX_THINKING_TOKENS` | — use the effort level (ONLYBASH_EFFORT_LEVEL) |
-| `MCP_CLIENT_SECRET` | — MCP connection batching, caching and OAuth of Claude Code's client |
+| `MCP_CLIENT_SECRET` | ✅ read as is: the client secret for `onlybash mcp add --client-secret`, instead of asking for it |
 | `MCP_CONNECTION_NONBLOCKING` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_CONNECT_TIMEOUT_MS` | ✅ read as is: how long a prompt in the terminal waits for MCP servers that are still starting, in ms (default 5000) |
 | `MCP_DISCOVERY_CACHE` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE_MAX_STALE_S` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE_STRIKES` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE_TTL_S` | — MCP connection batching, caching and OAuth of Claude Code's client |
-| `MCP_OAUTH_CALLBACK_PORT` | — MCP connection batching, caching and OAuth of Claude Code's client |
+| `MCP_OAUTH_CALLBACK_PORT` | ✅ read as is: the port for `onlybash mcp add --client-id` without `--callback-port` |
 | `MCP_PROTOCOL_NEGOTIATION` | ✅ read as is: legacy: do not ask MCP servers for revision 2026-07-28; auto: also ask again those that did not answer |
 | `MCP_REMOTE_SERVER_CONNECTION_BATCH_SIZE` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_SDK_GENERATION` | ✅ read as is: v1: every MCP server gets the handshake from before revision 2026-07-28 (the sign-in checks stay) |
@@ -598,7 +626,6 @@ OnlyBash does with it.
 | `MCP_TIMEOUT` | ✅ read as is: MCP server startup timeout in ms (default 30000); above 60000 also the limit of requests that are no calls |
 | `MCP_TOOL_TIMEOUT` | ✅ read as is: MCP tool call timeout in ms; `timeout` in a server's entry goes before it |
 | `NO_PROXY` | ✅ read as is: hosts that are reached without the proxy, separated by commas or spaces; * for all |
-| `NODE_EXTRA_CA_CERTS` | ✅ read as is: PEM file with certificate authorities to trust besides the system's |
 | `OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `OTEL_LOG_ASSISTANT_RESPONSES` | ✅ read as is: `1` sends the text of answers, `0` does not even with `OTEL_LOG_USER_PROMPTS` |
 | `OTEL_LOG_MANAGED_SETTINGS` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
@@ -613,6 +640,11 @@ OnlyBash does with it.
 | `OTEL_METRICS_INCLUDE_SESSION_ID` | ✅ read as is: `false` leaves out `session.id` |
 | `OTEL_METRICS_INCLUDE_VERSION` | ✅ read as is: `true` adds `app.version` |
 | `OTEL_RESOURCE_INCLUDE_HOST` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
+| `SLASH_COMMAND_TOOL_CHAR_BUDGET` | — the list of skills has a fixed limit of 16,000 characters |
+| `TASK_MAX_OUTPUT_LENGTH` | — removed in Claude Code |
+| `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
+| `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
+| `NODE_EXTRA_CA_CERTS` | ✅ read as is: PEM file with certificate authorities to trust besides the system's |
 | `OTEL_METRICS_EXPORTER` | ✅ read as is: `otlp` sends metrics, `none` or unset does not; `prometheus` and `console` do not exist here |
 | `OTEL_LOGS_EXPORTER` | ✅ read as is: `otlp` sends events, `none` or unset does not |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | ✅ read as is: the collector's address for OTLP over HTTP; `/v1/metrics` and `/v1/logs` are added (default `http://localhost:4318`) |
@@ -633,9 +665,5 @@ OnlyBash does with it.
 | `OTEL_RESOURCE_ATTRIBUTES` | ✅ read as is: attributes of your own, `team=core,cost_center=eng-1` |
 | `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
-| `SLASH_COMMAND_TOOL_CHAR_BUDGET` | — the list of skills has a fixed limit of 16,000 characters |
-| `TASK_MAX_OUTPUT_LENGTH` | — removed in Claude Code |
-| `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
-| `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-122 of Claude Code's 431 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+126 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

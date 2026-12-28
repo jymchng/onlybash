@@ -62,9 +62,12 @@ func (x *extensions) projectDir(dir string) string {
 	return filepath.Clean(dir)
 }
 
-func (x *extensions) skills(projectDir string, flag *config.Settings) ([]skills.Skill, []error) {
-	home, _ := os.UserHomeDir()
-	found, problems := skills.Discover(skills.Roots(config.Home(), home, config.ProjectFolders(projectDir)...))
+// skills are what a run in projectDir can use; added are the folders of
+// --add-dir.
+func (x *extensions) skills(projectDir string, flag *config.Settings, added []string) ([]skills.Skill, []error) {
+	found, problems := skills.Discover(config.SkillRoots(projectDir))
+	found, unread := skills.WithAdded(found, added)
+	problems = append(problems, unread...)
 	on, bad := config.Plugins(projectDir)
 	found, problems = append(found, config.PluginSkills(on)...), append(problems, bad...)
 	// The user's /skills choices (skillOverrides) shape what runs see.
@@ -190,7 +193,7 @@ func serverDir(projectDir string) string {
 func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]string, own ...mcp.Entry) ([]skills.Skill, []runtime.ExternalTool, []mcp.Status, func() bool) {
 	dir := x.projectDir(rawDir)
 	flag := taskFlag(&core.Task{Metadata: md})
-	found, _ := x.skills(dir, flag)
+	found, _ := x.skills(dir, flag, x.added(dir, md))
 	entries := runEntries(dir, md)
 	found, entries = x.withPluginDirs(ctx, dir, md, found, entries)
 	if entries = withOwn(entries, own); len(entries) == 0 {
@@ -222,7 +225,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		desc += " (MCP server " + b.Server + ")"
 		tools = append(tools, runtime.ExternalTool{
 			Schema: model.ToolSchema{Name: b.Name, Description: desc, Parameters: params, Strict: strictTool(&b.Tool, desc)},
-			Server: b.Server, Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous, MaxResult: b.Tool.MaxResultSize(), NeedsPerson: b.Tool.NeedsPerson(),
+			Server: b.Server, Source: sourceOf(entries, own, b.Server), Tool: b.Tool.Name, OnDemand: b.Loading == mcp.LoadOnDemand, MayDefer: b.Loading == "", Ambiguous: b.Ambiguous, MaxResult: b.Tool.MaxResultSize(), NeedsPerson: b.Tool.NeedsPerson(),
 			Call: func(ctx context.Context, args json.RawMessage) (string, bool, error) {
 				res, err := b.Call(ctx, args)
 				if err != nil {
@@ -238,6 +241,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 				}
 				return res.Text(), res.IsError, nil
 			},
+			ReadOnly: b.Tool.Hints.ReadOnly,
 		})
 	}
 	return found, tools, statuses, arrived
@@ -388,10 +392,10 @@ func (x *extensions) withPluginDirs(ctx context.Context, dir string, md map[stri
 }
 
 // Skills implements api.Extensions.
-func (x *extensions) Skills(ctx context.Context, rawDir, session string, pluginDirs []string) api.SkillList {
+func (x *extensions) Skills(ctx context.Context, rawDir, session string, more api.Folders) api.SkillList {
 	dir := x.projectDir(rawDir)
-	found, problems := x.skills(dir, nil)
-	found, _ = x.withPluginDirs(ctx, dir, map[string]string{"plugin_dirs": strings.Join(pluginDirs, "\n")}, found, nil)
+	found, problems := x.skills(dir, nil, x.added(dir, addedOf(more.Added)))
+	found, _ = x.withPluginDirs(ctx, dir, map[string]string{"plugin_dirs": strings.Join(more.Plugins, "\n")}, found, nil)
 	if session != "" && x.session != nil {
 		if s, err := x.session(ctx, session); err == nil && len(s.SkillFolders) > 0 {
 			if b := x.skillsBelow(dir, found, nil, s.SkillFolders); b != nil {

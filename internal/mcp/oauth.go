@@ -52,6 +52,15 @@ type OAuthConfig struct {
 	AuthorizeURL    string
 	TokenURL        string
 	RegistrationURL string
+	// CallbackPort is the port of http://localhost:PORT/callback, as it was
+	// registered with the server; 0 for any.
+	CallbackPort int `json:"callbackPort,omitempty"`
+	// AuthServerMetadataURL is the https address of the authorization server's
+	// metadata, instead of looking for it.
+	AuthServerMetadataURL string `json:"authServerMetadataUrl,omitempty"`
+
+	written string        // the server's address as in the entry (SignIn)
+	secret  func() string // the client secret, "" without one
 }
 
 // OAuthToken is one server's stored token.
@@ -85,7 +94,8 @@ func newAuthStore(home string) *authStore {
 }
 
 type authFile struct {
-	Servers map[string]OAuthToken `json:"servers"`
+	Servers map[string]OAuthToken   `json:"servers"`
+	Clients map[string]storedSecret `json:"clients,omitempty"`
 }
 
 func (s *authStore) read() (authFile, error) {
@@ -151,10 +161,12 @@ func (s *authStore) delete(server string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if _, ok := f.Servers[server]; !ok {
+	_, token := f.Servers[server]
+	if _, secret := f.Clients[server]; !token && !secret {
 		return false, nil
 	}
 	delete(f.Servers, server)
+	delete(f.Clients, server)
 	return true, s.write(f)
 }
 
@@ -179,6 +191,7 @@ type authServerMeta struct {
 	TokenEndpoint         string   `json:"token_endpoint"`
 	RegistrationEndpoint  string   `json:"registration_endpoint"`
 	ScopesSupported       []string `json:"scopes_supported"`
+	AuthMethods           []string `json:"token_endpoint_auth_methods_supported"`
 }
 
 // resourceMetadataURLs lists where a server's RFC 9728 metadata may live:
@@ -201,6 +214,7 @@ func resourceMetadataURLs(serverURL, hint string) []string {
 type discovery struct {
 	authorize, token, register string
 	scopes                     []string
+	methods                    []string // for a client with a secret
 }
 
 // discover finds the authorization server's endpoints for serverURL. It
@@ -208,6 +222,19 @@ type discovery struct {
 // RFC 8414 metadata, then the unauthenticated well-known path.
 func discover(ctx context.Context, client *http.Client, serverURL, hint string, cfg OAuthConfig) (discovery, error) {
 	d := discovery{authorize: cfg.AuthorizeURL, token: cfg.TokenURL, register: cfg.RegistrationURL, scopes: cfg.Scopes}
+	if err := cfg.check(); err != nil {
+		return d, err
+	}
+	if at := cfg.AuthServerMetadataURL; at != "" {
+		var m authServerMeta
+		if err := getJSON(ctx, secureOnly(client), at, &m); err != nil {
+			return d, errs.Errorf("oauth.authServerMetadataUrl: %w", err)
+		}
+		if d.take(&m); d.authorize == "" || d.token == "" {
+			return d, errors.New("oauth.authServerMetadataUrl names no addresses to sign in at")
+		}
+		return d, nil
+	}
 	var servers []string
 	for _, mu := range resourceMetadataURLs(serverURL, hint) {
 		var pr protectedResource
@@ -239,18 +266,7 @@ func discover(ctx context.Context, client *http.Client, serverURL, hint string, 
 			if getJSON(ctx, client, cand, &m) != nil {
 				continue
 			}
-			if d.authorize == "" {
-				d.authorize = m.AuthorizationEndpoint
-			}
-			if d.token == "" {
-				d.token = m.TokenEndpoint
-			}
-			if d.register == "" {
-				d.register = m.RegistrationEndpoint
-			}
-			if len(d.scopes) == 0 {
-				d.scopes = m.ScopesSupported
-			}
+			d.take(&m)
 			break
 		}
 		if d.authorize != "" && d.token != "" {
@@ -261,6 +277,25 @@ func discover(ctx context.Context, client *http.Client, serverURL, hint string, 
 		return d, errors.New("could not discover the server's OAuth endpoints (set auth.authorizeUrl and auth.tokenUrl)")
 	}
 	return d, nil
+}
+
+// take fills in what is not known yet.
+func (d *discovery) take(m *authServerMeta) {
+	if d.authorize == "" {
+		d.authorize = m.AuthorizationEndpoint
+	}
+	if d.token == "" {
+		d.token = m.TokenEndpoint
+	}
+	if d.register == "" {
+		d.register = m.RegistrationEndpoint
+	}
+	if len(d.scopes) == 0 {
+		d.scopes = m.ScopesSupported
+	}
+	if len(d.methods) == 0 {
+		d.methods = m.AuthMethods
+	}
 }
 
 func getJSON(ctx context.Context, client *http.Client, u string, out any) error {
@@ -347,26 +382,24 @@ type tokenResponse struct {
 }
 
 // exchange exchanges an authorization code for a token at tokenURL.
-func exchange(ctx context.Context, client *http.Client, tokenURL, code, verifier, redirect, clientID string) (OAuthToken, error) {
+func exchange(ctx context.Context, client *http.Client, tokenURL, code, verifier, redirect string, who clientLogin) (OAuthToken, error) {
 	form := url.Values{
 		"grant_type":    {"authorization_code"},
 		"code":          {code},
 		"redirect_uri":  {redirect},
-		"client_id":     {clientID},
 		"code_verifier": {verifier},
 	}
-	return tokenRequest(ctx, client, tokenURL, form, clientID)
+	return tokenRequest(ctx, client, tokenURL, form, who)
 }
 
 // refreshToken renews a token with its refresh token; a dead refresh token
 // is ErrSignInAgain.
-func refreshToken(ctx context.Context, client *http.Client, tokenURL, refresh, clientID string) (OAuthToken, error) {
+func refreshToken(ctx context.Context, client *http.Client, tokenURL, refresh string, who clientLogin) (OAuthToken, error) {
 	form := url.Values{
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {refresh},
-		"client_id":     {clientID},
 	}
-	tok, err := tokenRequest(ctx, client, tokenURL, form, clientID)
+	tok, err := tokenRequest(ctx, client, tokenURL, form, who)
 	if err != nil && errors.Is(err, errInvalidGrant) {
 		return OAuthToken{}, ErrSignInAgain
 	}
@@ -375,12 +408,22 @@ func refreshToken(ctx context.Context, client *http.Client, tokenURL, refresh, c
 
 var errInvalidGrant = errors.New("invalid_grant")
 
-func tokenRequest(ctx context.Context, client *http.Client, tokenURL string, form url.Values, clientID string) (OAuthToken, error) {
+func tokenRequest(ctx context.Context, client *http.Client, tokenURL string, form url.Values, who clientLogin) (OAuthToken, error) {
+	header, err := who.sign(tokenURL, form)
+	if err != nil {
+		return OAuthToken{}, err
+	}
+	if who.secret != "" {
+		client = staying(client)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
 	if err != nil {
 		return OAuthToken{}, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if header != "" {
+		req.Header.Set("Authorization", header)
+	}
 	req.Header.Set("Accept", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
@@ -394,14 +437,14 @@ func tokenRequest(ctx context.Context, client *http.Client, tokenURL string, for
 		if tr.Error == "invalid_grant" {
 			return OAuthToken{}, errInvalidGrant
 		}
-		return OAuthToken{}, errs.Errorf("token endpoint: HTTP %d %s", resp.StatusCode, tr.Error)
+		return OAuthToken{}, errs.Errorf("token endpoint: HTTP %d %s", resp.StatusCode, who.hidden(oneLine(tr.Error)))
 	}
 	t := OAuthToken{
 		AccessToken:  tr.AccessToken,
 		RefreshToken: tr.RefreshToken,
 		TokenType:    tr.TokenType,
 		Scope:        tr.Scope,
-		ClientID:     clientID,
+		ClientID:     who.id,
 	}
 	if tr.ExpiresIn > 0 {
 		t.ExpiresAt = time.Now().Add(time.Duration(tr.ExpiresIn) * time.Second).UTC()
@@ -456,11 +499,22 @@ func oauthFlow(ctx context.Context, client *http.Client, serverName, serverURL s
 	if err != nil {
 		return OAuthToken{}, err
 	}
-	ln, redirect, err := listenCallback(defaultCallbackPort)
-	if err != nil {
-		return OAuthToken{}, errs.Errorf("callback listener: %w", err)
+	var lns []net.Listener
+	redirect := redirectAt(cfg.CallbackPort)
+	if cfg.CallbackPort > 0 {
+		if lns, err = listenAt(cfg.CallbackPort); err != nil {
+			return OAuthToken{}, err
+		}
+	} else {
+		var ln net.Listener
+		if ln, redirect, err = listenCallback(defaultCallbackPort); err != nil {
+			return OAuthToken{}, errs.Errorf("callback listener: %w", err)
+		}
+		lns = append(lns, ln)
 	}
-	defer ln.Close()
+	for _, ln := range lns {
+		defer ln.Close()
+	}
 	clientID, err := registerClient(ctx, client, d, redirect, cfg)
 	if err != nil {
 		return OAuthToken{}, err
@@ -475,7 +529,7 @@ func oauthFlow(ctx context.Context, client *http.Client, serverName, serverURL s
 	}
 	// Start serving the callback before opening the browser, or a fast
 	// redirect (a test client, or the browser's own follow) would race it.
-	cb, err := serveCallback(ln, state)
+	cb, err := serveCallback(state, lns...)
 	if err != nil {
 		return OAuthToken{}, err
 	}
@@ -488,7 +542,7 @@ func oauthFlow(ctx context.Context, client *http.Client, serverName, serverURL s
 	if err != nil {
 		return OAuthToken{}, err
 	}
-	tok, err := exchange(ctx, client, d.token, code, verifier, redirect, clientID)
+	tok, err := exchange(ctx, client, d.token, code, verifier, redirect, d.login(clientID, cfg.clientSecret()))
 	if err != nil {
 		return OAuthToken{}, err
 	}
@@ -510,9 +564,9 @@ type callbackResult struct {
 	err  error
 }
 
-// serveCallback starts serving the redirect on ln and returns a handle whose
+// serveCallback starts serving the redirect on lns and returns a handle whose
 // wait blocks for the code. It is serving before it returns.
-func serveCallback(ln net.Listener, state string) (*callback, error) {
+func serveCallback(state string, lns ...net.Listener) (*callback, error) {
 	cb := &callback{done: make(chan callbackResult, 1)}
 	var once sync.Once
 	cb.srv = &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -533,12 +587,14 @@ func serveCallback(ln net.Listener, state string) (*callback, error) {
 		}
 		once.Do(func() { cb.done <- res })
 	})}
-	ready := make(chan struct{})
-	go func() {
-		close(ready)
-		_ = cb.srv.Serve(ln)
-	}()
-	<-ready
+	for _, ln := range lns {
+		ready := make(chan struct{})
+		go func() {
+			close(ready)
+			_ = cb.srv.Serve(ln)
+		}()
+		<-ready
+	}
 	return cb, nil
 }
 
@@ -572,22 +628,28 @@ func NewTokenSource(ctx context.Context, home, server string, cfg OAuthConfig, s
 		if !ok || tok.AccessToken == "" {
 			return "", ErrSignInAgain
 		}
+		// An entry of the same name can be another server.
+		if tok.Resource != "" && tok.Resource != serverURL && tok.Resource != cfg.written {
+			return "", ErrSignInAgain
+		}
 		if !tok.expired(time.Now()) {
 			return tok.AccessToken, nil
 		}
 		if tok.RefreshToken == "" {
 			return "", ErrSignInAgain
 		}
-		tokenURL := cfg.TokenURL
-		if tokenURL == "" {
-			if d, derr := discover(ctx, client, serverURL, "", cfg); derr == nil {
+		tokenURL, secret := cfg.TokenURL, cfg.clientSecret()
+		var d discovery
+		if tokenURL == "" || secret != "" {
+			var derr error
+			if d, derr = discover(ctx, client, serverURL, "", cfg); derr == nil {
 				tokenURL = d.token
 			}
 		}
 		if tokenURL == "" {
 			return "", ErrSignInAgain
 		}
-		fresh, err := refreshToken(ctx, client, tokenURL, tok.RefreshToken, tok.ClientID)
+		fresh, err := refreshToken(ctx, client, tokenURL, tok.RefreshToken, d.login(tok.ClientID, secret))
 		if err != nil {
 			if errors.Is(err, ErrSignInAgain) {
 				return "", ErrSignInAgain
@@ -634,7 +696,7 @@ func Login(ctx context.Context, home, server string, cfg OAuthConfig, serverURL 
 	return tok, nil
 }
 
-// Logout removes the stored token for server; it reports whether one existed.
+// Logout removes the stored token and client secret for server; it reports whether one existed.
 func Logout(home, server string) (bool, error) {
 	return newAuthStore(home).delete(server)
 }
@@ -666,6 +728,9 @@ func BeginHeadless(ctx context.Context, server, serverURL string, cfg OAuthConfi
 	// A fixed loopback redirect the browser can land on; the user pastes the
 	// resulting URL rather than us serving it.
 	redirect := fmt.Sprintf("http://127.0.0.1:%d/callback", defaultCallbackPort)
+	if cfg.CallbackPort > 0 {
+		redirect = redirectAt(cfg.CallbackPort)
+	}
 	clientID, err := registerClient(ctx, client, d, redirect, cfg)
 	if err != nil {
 		return nil, err
@@ -690,7 +755,7 @@ func BeginHeadless(ctx context.Context, server, serverURL string, cfg OAuthConfi
 		if code == "" {
 			return OAuthToken{}, errors.New("the pasted URL has no code")
 		}
-		tok, err := exchange(ctx, client, d.token, code, verifier, redirect, clientID)
+		tok, err := exchange(ctx, client, d.token, code, verifier, redirect, d.login(clientID, cfg.clientSecret()))
 		if err != nil {
 			return OAuthToken{}, err
 		}

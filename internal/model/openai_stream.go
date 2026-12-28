@@ -41,7 +41,7 @@ type openAIChunk struct {
 // readOpenAIStream folds a chat-completions SSE stream into the response the
 // non-streaming endpoint returns, passing content deltas to st as they
 // arrive. Tool-call arguments are assembled per index, never streamed.
-func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState) (*openAIResponse, error) {
+func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState) (whole *openAIResponse, err error) {
 	quiet := watchStream(ctx, resp, st)
 	defer quiet.stop()
 
@@ -57,6 +57,7 @@ func readOpenAIStream(ctx context.Context, resp *http.Response, st *streamState)
 		done   bool
 		out    = &openAIResponse{}
 	)
+	defer func() { lostUsage(ctx, err, out.Usage.usage()) }()
 	sse := newSSEReader(resp.Body)
 	sse.touch = quiet.alive
 	var ch openAIChunk

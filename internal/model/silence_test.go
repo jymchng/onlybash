@@ -14,9 +14,9 @@ import (
 // Card #459: a provider that sends nothing is reported, with the time that is
 // left, until data comes.
 func TestSilentProviderIsReported(t *testing.T) {
-	oldAfter, oldIdle := silenceAfter, streamIdleTimeout
-	silenceAfter, streamIdleTimeout = 200*time.Millisecond, 1500*time.Millisecond
-	t.Cleanup(func() { silenceAfter, streamIdleTimeout = oldAfter, oldIdle })
+	oldAfter, oldIdle, oldAnswer := silenceAfter, streamIdleTimeout, answerTimeout
+	silenceAfter, streamIdleTimeout, answerTimeout = 200*time.Millisecond, 1500*time.Millisecond, 1500*time.Millisecond
+	t.Cleanup(func() { silenceAfter, streamIdleTimeout, answerTimeout = oldAfter, oldIdle, oldAnswer })
 	fastStreamRetries(t)
 	oldBase := retryBase
 	retryBase = time.Millisecond

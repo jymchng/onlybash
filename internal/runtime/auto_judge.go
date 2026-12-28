@@ -511,7 +511,7 @@ func (e *EngineImpl) unjudged(ctx context.Context, cfg *Config, class permClass,
 		r := errorResult("Auto mode could not check this action, so it was not run: %s. It needs the user's approval, and %s. This says nothing about the action itself: wait a moment and try once more, go on with what only reads, or tell the user.", why, because)
 		return &r
 	}
-	if r, done := e.permissionHook(ctx, cfg, false); done {
+	if r, done := e.permissionHook(ctx, cfg, false, ""); done {
 		return r
 	}
 	if name := promptToolName(cfg); name != "" {

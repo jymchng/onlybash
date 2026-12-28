@@ -111,7 +111,8 @@ func runShell(ctx context.Context, command, directory string) tea.Cmd {
 
 // startShell echoes "! cmd" and runs it.
 func (m *model) startShell(command string) tea.Cmd {
-	m.history = append(m.history, RenderShellCommand(&m.opts, command))
+	m.shellAid.echo = RenderShellCommand(&m.opts, command)
+	m.history = append(m.history, m.shellAid.echo)
 	ctx, cancel := context.WithCancel(context.Background())
 	m.shellCancel = cancel
 	m.shellRunning = true
@@ -127,8 +128,8 @@ func (m *model) shellDir() string {
 }
 
 // finishShell renders a command's output and, unless it was interrupted,
-// hands it to the model, which answers it. With respondToBashCommands false
-// it waits for the next prompt instead.
+// hands it to the model, which answers it: the running turn, or a new one.
+// With respondToBashCommands false it waits for the next prompt instead.
 func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	interrupted := !m.shellRunning
 	m.shellRunning = false
@@ -140,15 +141,20 @@ func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 		return nil
 	}
 	input := shellTurnInput(msg)
-	m.history = append(m.history, shellBlock(&m.opts, msg, input, flowWidth))
+	m.showShellBlock(shellBlock(&m.opts, msg, input, flowWidth))
 	m.keepWhole(input, msg)
 	if turnedOff(m.opts.screen().RespondToBashCommands) {
 		m.shellAid.hold(msg)
 		return nil
 	}
-	if m.running || m.opts.Client == nil {
+	if m.opts.Client == nil {
 		return nil
 	}
+	if m.running || m.compacting {
+		m.shellAid.waiting = append(m.shellAid.waiting, shellPost{done: msg})
+		return nil // finishUpdate goes on
+	}
+	m.shellAid.holdWaiting()
 	m.startTurn()
 	return m.submit(input)
 }

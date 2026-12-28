@@ -1,0 +1,30 @@
+The command said: {"duration_ms":107,"exit_code":1,"ok":true,"output_truncated":false,"paths_closed"
+:{"note":"The settings close these paths to commands until the user allows them. Do not look for ano
+ther way there. Go on without them or end your turn and say what you need them for: a user who is th
+ere is then asked. In a run without a terminal nobody is asked, and only the setting named here open
+s the path.","paths":["/data/workspace/wt/tmp-467/runA/home/Notes (sandbox.filesystem.ask in /data/w
+orkspace/wt/tmp-467/runA/home/.onlybash/settings.json)"]},"sandbox":{"likely_denied":true,"mode":"wo
+rkspace-write","network":false},"stderr":"cat: /data/workspace/wt/tmp-467/runA/home/Notes/a.txt: Per
+mission denied\n","stdout":"","timed_out":false}
+EXIT 0
+ls: cannot open directory '/data/workspace/wt/tmp-467/runA/home/Notes': Permission denied
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

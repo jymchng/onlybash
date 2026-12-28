@@ -13,6 +13,7 @@
 package envvar
 
 import (
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -43,17 +44,60 @@ func Falsy(name string) bool {
 	return false
 }
 
-// Int reads a non-negative integer; ok is false when unset or malformed.
-func Int(name string) (int, bool) {
-	v := strings.ReplaceAll(Get(name), "_", "")
-	if v == "" {
+// Int reads a non-negative whole number, also written as 64_000 or 2e3, as in
+// Claude Code; ok is false when unset or malformed (see Unread).
+func Int(name string) (int, bool) { return Number(Get(name)) }
+
+// Number is Int for a value.
+func Number(v string) (int, bool) {
+	v = strings.ReplaceAll(v, "_", "")
+	if n, err := strconv.Atoi(v); err == nil {
+		return n, n >= 0
+	}
+	if v == "" || strings.Trim(v, "0123456789.eE+") != "" {
 		return 0, false
 	}
-	n, err := strconv.Atoi(v)
-	if err != nil || n < 0 {
+	f, err := strconv.ParseFloat(v, 64)
+	if err != nil || f != math.Trunc(f) || f > math.MaxInt32 {
 		return 0, false
 	}
-	return n, true
+	return int(f), true
+}
+
+// Digits is Int for a variable that Claude Code takes in plain digits only.
+func Digits(name string) (int, bool) {
+	if strings.Trim(Get(name), "0123456789") != "" {
+		return 0, false
+	}
+	return Int(name)
+}
+
+// numbers are the variables read with Int, Digits or Millis.
+var numbers = []string{
+	SpawnDepth, WebFetchCache, ToolConcurrency, MaxSubagents, ScreenReaderQuiet,
+	"BASH_MAX_OUTPUT_LENGTH", "ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE", "ONLYBASH_HISTORY_MAX_BYTES",
+	"ONLYBASH_MAX_RETRIES", "ONLYBASH_MAX_TURNS", "ONLYBASH_MENTION_MAX_FILES",
+	"ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS", "ONLYBASH_STOP_HOOK_BLOCK_CAP", "ONLYBASH_TOOL_CONCURRENCY",
+	"ONLYBASH_TOOL_OUTPUT_SPILL_MAX", "ONLYBASH_WORKFLOW_MAX_CONCURRENT_AGENTS", "API_TIMEOUT_MS",
+	"BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS", "ONLYBASH_API_KEY_HELPER_TTL_MS",
+	"ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS", "ONLYBASH_MAX_RETRY_WAIT_MS", "ONLYBASH_MCP_AUTO_BACKGROUND_MS",
+	"ONLYBASH_AUTO_BACKGROUND_TIMEOUT_MS", "ONLYBASH_IDLE_COMPACT_MIN_TOKENS", "MCP_TIMEOUT", "MCP_TOOL_TIMEOUT",
+	"MAX_MCP_OUTPUT_TOKENS", "ONLYBASH_REMOTE_IDLE_MS",
+}
+
+// Unread names the variables that should hold a number and hold something
+// else, which counts as not set.
+func Unread() (names []string) {
+	for _, name := range numbers {
+		read := Int
+		if name == SpawnDepth || name == WebFetchCache || name == MaxSubagents {
+			read = Digits
+		}
+		if _, ok := read(name); !ok && Set(name) {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // Millis reads a duration given in milliseconds.
@@ -64,7 +108,7 @@ func Millis(name string) (time.Duration, bool) {
 	if !ok {
 		return 0, false
 	}
-	return time.Duration(n) * time.Millisecond, true
+	return time.Duration(min(n, math.MaxInt32)) * time.Millisecond, true
 }
 
 // First returns the first of names that is set, and its value.

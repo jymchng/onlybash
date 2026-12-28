@@ -115,8 +115,8 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	}
 	onUsage := !s.help && s.tabs[s.tab] == "Usage"
-	if days := spendingKeys[msg.String()]; onUsage && (days != 0 || msg.String() == "r") {
-		return m.loadSpending(days)
+	if days, key := spendingKeys[msg.String()], msg.String(); onUsage && (days != 0 || key == "r" || key == "p") {
+		return m.loadSpending(days, key == "p")
 	}
 	if s.tabs[s.tab] == "Config" {
 		if cmd, ok := m.handleConfigKey(msg); ok {
@@ -148,7 +148,7 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	}
 	if !onUsage && m.info != nil && s.tabs[s.tab] == "Usage" {
-		return m.loadSpending(0)
+		return m.loadSpending(0, false)
 	}
 	return nil
 }
@@ -467,7 +467,7 @@ func (m *model) usageTab(width int) []string {
 		wall = time.Since(m.launched).Round(time.Second)
 	}
 	out = append(out, m.kvRows([][2]string{
-		{"Estimated cost", costText(m.sessCost)},
+		{"Estimated cost", costText(m.sessCost, m.sessTokens)},
 		{"Total duration (API)", shortDuration(m.sessAPI.Round(time.Second))},
 		{"Total duration (wall)", shortDuration(wall)},
 		{"Turns", fmt.Sprint(m.sessTurns)},
@@ -475,7 +475,7 @@ func (m *model) usageTab(width int) []string {
 		{"Prompt cache", promptCacheText(m.promptIn, m.promptCacheRead, m.promptCacheWrite)},
 	})...)
 	if m.spending != nil {
-		out = append(append(out, ""), m.spendingTab()...)
+		out = append(append(out, ""), m.spendingTab(width-4)...)
 	}
 	return out
 }
@@ -503,11 +503,14 @@ func (m *model) statsTab() []string {
 
 // costText is a session's spend, or why there is none: prices come from
 // settings (modelPricing) or the provider's /models list, never from code.
-func costText(c float64) string {
-	if c > 0 {
+func costText(c float64, tokens int64) string {
+	switch {
+	case c > 0:
 		return fmt.Sprintf("$%.4f", c)
+	case tokens == 0:
+		return "nothing yet"
 	}
-	return "unknown (no price for this model: set modelPricing)"
+	return "price unknown (this model has none: set modelPricing)"
 }
 
 // sessionSocketMsg carries a session's control-socket address.

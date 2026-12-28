@@ -489,14 +489,15 @@ func TestContextPictureStaysWhole(t *testing.T) {
 func TestSettingsValuesAreWhole(t *testing.T) {
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
 	for tab, want := range map[string]string{
-		"Usage":  "unknown (no price for this model: set modelPricing)",
+		"Usage":  "price unknown (this model has none: set modelPricing)",
 		"Config": "not restricted (local executor)",
 		"Status": "none (no control socket on this server)",
 	} {
 		for _, width := range captureWidths {
 			m := newModel(plainOpts())
-			m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 80})
+			m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 90})
 			m.sessionID, m.sockets = "ses_1", map[string]string{"ses_1": ""}
+			m.sessTokens = 5
 			m.openInfo(tab)
 			sheet, _ := m.wrapBottom(m.renderInfoSheet(width), nil)
 			if !strings.Contains(squeeze(sheet), squeeze(want)) || strings.Contains(sheet, "…") {

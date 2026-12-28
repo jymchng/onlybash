@@ -1,0 +1,12 @@
+$ onlybash -p --output-format json run: echo deploy
+{"subtype": "success", "result": "", "stop_reason": "tool_deferred", "terminal_reason": "tool_deferred", "deferred_tool_use": {"id": "c2", "input": {"command": "echo deploy"}, "name": "bash"}, "permission_denials": []}
+exit 0
+$ onlybash -p --output-format json --resume SESSION
+{"subtype": "success", "result": "", "stop_reason": "tool_deferred", "terminal_reason": "tool_deferred", "deferred_tool_use": {"id": "c2", "input": {"command": "echo deploy"}, "name": "bash"}, "permission_denials": []}
+exit 0
+$ onlybash -p --output-format json --resume SESSION
+{"subtype": "success", "result": "The command said: {\"duration_ms\":2,\"exit_code\":0,\"ok\":true,\"output_truncated\":false,\"stderr\":\"\",\"stdout\":\"deploy to staging\\n\",\"timed_out\":false}", "stop_reason": "end_turn", "terminal_reason": "completed", "deferred_tool_use": null, "permission_denials": []}
+exit 0
+$ onlybash -p --output-format json --resume SESSION
+onlybash: input must be provided either through stdin or as a prompt argument when using --print
+exit 1

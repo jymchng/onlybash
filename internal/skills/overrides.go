@@ -47,7 +47,11 @@ func ValidMode(m string) bool {
 func ApplyOverrides(list []Skill, overrides map[string]string) []Skill {
 	out := make([]Skill, len(list))
 	for i, s := range list {
-		if m := overrides[s.Name]; ValidMode(m) {
+		m := overrides[s.Name]
+		if m == "" && s.Added != "" { // "cli:verify" follows verify, as those of Below do
+			m = overrides[s.Name[strings.LastIndex(s.Name, ":")+1:]]
+		}
+		if ValidMode(m) {
 			s.Mode = m
 			if m == ModeUserOnly {
 				s.ModelInvocable = false
