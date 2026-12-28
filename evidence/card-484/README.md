@@ -10,6 +10,7 @@ docs/web.md. All names but the test's own resolve to nothing, and a request to a
 | list, used-address, live, permission, second-tap, question, mcp-question, mcp-second-tap, stopped | the ordinary way |
 | other-page | the page that was not first with its answer |
 | attack, attack-permission, attack-list, long-line | hostile text as text, one line of a megabyte |
+| made-up-device | a hook says yes to every call, and a command that would sign a browser in still asks |
 | after-restart, no-connection, revoked | the daemon restarted; `onlybash web` killed; the device signed out |
 
 Playwright and Chromium come from this computer; nothing of them is in the repository or in CI.

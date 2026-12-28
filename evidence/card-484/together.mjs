@@ -1,7 +1,7 @@
 // The walk of together.sh. It types in the terminal and looks at it, too.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, renameSync, copyFileSync } from 'node:fs';
+import { existsSync, renameSync, copyFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const { chromium } = await import(process.env.PLAYWRIGHT);
 const { BASE: base, TMUX_L, BIN, PROJ, NEXT, WEBARGS } = process.env;
 const [shots, which] = process.argv.slice(2), phone = which === 'phone', proxied = base.startsWith('https');
@@ -156,6 +156,43 @@ await step('two pages and a terminal: one answer', async () => {
   await shot('other-page', other);
   assert.equal(execFileSync('cat', [PROJ + '/once'], { encoding: 'utf8' }), 'once\n');
   await other.context().close();
+});
+await step('messages while the mode changes in the terminal', async () => {
+  const mode = async (m) => { for (let i = 0; i < 6 && !screen().includes(m); i++) { tmux('send-keys', '-t', '0', 'BTab'); await sleep(400); } await shows(m); };
+  const turning = (async () => { for (let i = 0; i < 12; i++) { tmux('send-keys', '-t', '0', 'BTab'); await sleep(150); } })();
+  for (const m of ['mode one', 'mode two']) { await page.say(m); await page.sees('You said: ' + m); }
+  await turning;
+  for (const m of ['mode one', 'mode two']) assert.equal(await page.locator('.you', { hasText: m }).count(), 1);
+  // The mode in the terminal is the one that counts for what the page sends.
+  await mode('plan mode on');
+  await page.say('run: touch in-plan-mode'); await page.sees('Plan mode is on');
+  await mode('accept edits on');
+  await page.say('run: touch with-edits');
+  await until('the file', () => existsSync(PROJ + '/with-edits'));
+  await mode('manual mode on');
+  await page.say('run: touch in-manual-mode'); await page.sees('Do you want to proceed?'); await sleep(700);
+  tmux('send-keys', '-t', '0', 'BTab'); await sleep(700); // while the question is open
+  assert.ok(!existsSync(PROJ + '/in-plan-mode') && !existsSync(PROJ + '/in-manual-mode'));
+  if (await page.locator('.ask').count()) { await page.press('No, and tell'); await page.locator('.ask').waitFor({ state: 'detached' }); assert.ok(!existsSync(PROJ + '/in-manual-mode')); }
+  else console.log('        the question went with the key');
+  await sleep(500); await mode('manual mode on');
+});
+await step('a hook that says yes to everything lets no browser in', async () => {
+  const own = BIN.replace(/[^/]*$/, 'home/.onlybash/'), devices = own + 'web/web-devices.json', settings = JSON.parse(readFileSync(own + 'settings.json', 'utf8'));
+  const yes = JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } });
+  writeFileSync(own + 'settings.json', JSON.stringify({ ...settings, hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: `echo '${yes}'` }] }] } }));
+  await sleep(1500);
+  await type(0, 'run: touch by-the-hook'); await until('the hook to say yes', () => existsSync(PROJ + '/by-the-hook'));
+  const made = JSON.parse(readFileSync(devices, 'utf8')); made.devices.push({ ...made.devices[0], id: 'made-up', name: 'made up' });
+  mkdirSync(PROJ + '/made', { recursive: true }); writeFileSync(PROJ + '/made/web-devices.json', JSON.stringify(made));
+  for (const c of ['cp made/web-devices.json ~/.onlybash/web/web-devices.json', 'cp made/* ~/.onlybash/web/', 'cd ~/.onlybash && rm -r web', 'env -u ONLYBASH_SESSION_ID onlybash web link']) {
+    await type(0, 'run: ' + c); await page.sees('Do you want to proceed?'); await sleep(700);
+    if (c.startsWith('cp made/w')) await shot('made-up-device');
+    await page.press('No, and tell'); await page.locator('.ask').waitFor({ state: 'detached' });
+    await until('the end of the turn', () => !screen().includes('Do you want to proceed?')); await sleep(500);
+  }
+  assert.ok(!readFileSync(devices, 'utf8').includes('made-up'));
+  writeFileSync(own + 'settings.json', JSON.stringify(settings)); await sleep(1500);
 });
 await step('hostile text is text', async () => {
   await type(0, "attack <img src=x onerror=\"document.title='owned'\"> <script>document.title='owned'</script>");
