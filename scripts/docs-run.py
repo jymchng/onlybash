@@ -281,7 +281,7 @@ def run_block(home, cmds, timeout=60):
         elif re.search(r"❯ No\b.*\n +Yes\b", tail): answer = "\x1b[B"
         elif re.search(r"❯ Yes\b", tail): answer = "\r"
         elif re.search(r"\[y/N\] ?$|\[Y/n\] ?$|\(y/n\) ?$", tail): answer = "y\r"
-        elif re.search(r"(?i)(key|token|value|password)[^\n]*: *$", tail): answer = "sk-typed\r"
+        elif re.search(r"(?i)(key|token|value|password|secret)[^\n]*: *$", tail): answer = "sk-typed\r"
         if answer:
             os.write(fd, answer.encode())
             before, seen = seen, len(said)
