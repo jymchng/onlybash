@@ -1,13 +1,17 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 const maxSpendingDays = 3660
@@ -34,15 +38,51 @@ func (s *Server) mountSpendingRoutes(r chi.Router) {
 		if s.FlushSpending != nil {
 			s.FlushSpending()
 		}
+		project := r.URL.Query().Get("project")
+		if project != "" && s.ProjectKey != nil {
+			project = s.ProjectKey(project)
+		}
 		rows, err := s.deps.Store.ListSpending(r.Context(), from)
 		if err != nil {
 			respondError(w, r, err)
 			return
 		}
+		if project != "" {
+			rows = slices.DeleteFunc(rows, func(row core.Spending) bool { return row.Project != project })
+		}
 		out := reportSpending(rows, all)
+		if out.ByConversation, err = s.dearConversations(r.Context(), from, project); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		out.Project = project
 		out.Days, out.From, out.To = days, from, now.Format(time.DateOnly)
 		writeJSON(w, http.StatusOK, out)
 	})
+}
+
+// dearConversations are the most expensive conversations, with their titles.
+func (s *Server) dearConversations(ctx context.Context, from, project string) ([]core.ConversationSpending, error) {
+	rows, err := s.deps.Store.ListConversationSpending(ctx, from, project, core.MaxConversations)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]core.ConversationSpending, len(rows))
+	for i, row := range rows {
+		c := &out[i]
+		c.SessionID, c.Project = row.Session, row.Project
+		title := ""
+		switch ses, err := s.deps.Store.GetSession(ctx, row.Session); {
+		case err == nil:
+			title = ses.Title
+		case errors.Is(err, store.ErrNotFound):
+			c.Deleted = true
+		default:
+			return nil, err
+		}
+		c.SpendingGroup = row.Group(title)
+	}
+	return out, nil
 }
 
 // reportSpending adds rows up per day (or month), project and model.

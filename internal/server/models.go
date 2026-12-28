@@ -483,7 +483,11 @@ func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, mod
 	price := s.pricingFor(ctx, provider, modelID)
 	var usd float64
 	last := s.latestTask(ctx, sessionID)
-	spent, counted := s.spentBy(last, nil, sessionID), s.outside(sessionID, last)
+	conversation := sessionID
+	if last != nil {
+		conversation = s.executor.conversation(ctx, last, &core.Session{ID: sessionID})
+	}
+	spent, counted := s.spentBy(last, nil, conversation, sessionID), s.outside(sessionID, last)
 	complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
 		sentAt := time.Now()
 		resp, err := p.Complete(ctx, req)

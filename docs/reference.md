@@ -39,7 +39,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash cleanup --dry-run [--json]` | List the old conversations that `cleanupPeriodDays` will delete; it deletes nothing itself | [configuration.md](configuration.md#deleting-old-conversations) |
 | `onlybash purge PATH [--dry-run] [-y\|--yes] [-i\|--interactive] [--json]` | Delete what OnlyBash keeps about one project on this computer; lists it and asks first | [configuration.md](configuration.md#deleting-what-is-kept-about-a-project) |
 | `onlybash import [codex\|gemini\|cursor] [--dry-run] [-y\|--yes]` | Bring over instructions, MCP servers, commands, agents and skills of Codex, Gemini CLI and Cursor; lists them and asks first | [skills-and-mcp.md](skills-and-mcp.md#importing-from-codex-gemini-cli-and-cursor) |
-| `onlybash usage [--days N \| --all] [--json]` | What was spent in the last N days (7), or since the first: tokens and estimated cost per day, project and model | [configuration.md](configuration.md#what-was-spent) |
+| `onlybash usage [--days N \| --all] [--project DIR] [--json]` | What was spent in the last N days (7), or since the first: tokens and estimated cost per day, project and model, and the conversations that cost most | [configuration.md](configuration.md#what-was-spent) |
 | `onlybash msg [--wait] [--from NAME] SESSION [message]`, `msg --status SESSION` | Write to a session by id, name, `host:name` or `uds:` address (message from stdin when left out); `--wait` prints the answer | [control-socket.md](control-socket.md) |
 | `onlybash sockets` | Sessions with their control sockets | [control-socket.md](control-socket.md) |
 | `onlybash remote list\|test\|login\|add` | Other OnlyBash servers: name, check and sign in. `attach`, `logs`, `stop`, `rm` and `msg` take `HOST:NAME` for a session there | [configuration.md](configuration.md#remote-hosts) |
@@ -292,7 +292,7 @@ note that nothing was run for it.
 | `/goal [condition\|clear]` | Keep working until a condition holds; with no argument the goal sheet |
 | `/goal-max <request>` | Clarify the request, plan goals, then implement and verify each |
 | `/status` | Version, session, model and connections |
-| `/usage` (`/cost`) | Context and session usage, and spending per day, project and model: today, 7 days, 30 days, all |
+| `/usage` (`/cost`) | Context and session usage, and spending per day, project and model and the most expensive conversations: today, 7 days, 30 days, all; `p` for this project |
 | `/config [key=value …]` (`/settings`) | The settings, to switch and search; with `key=value`, save settings in your own file (`--help` lists the keys) |
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools; `approve`, `deny`, `reconnect`, `enable`, `disable` |

@@ -50,6 +50,8 @@ type Server struct {
 
 	// FlushSpending writes what was spent and is not yet in the store.
 	FlushSpending func()
+	// ProjectKey names the project of a folder as spending is kept by it.
+	ProjectKey func(dir string) string
 	// Subtask serves POST /v1/sessions/{id}/subtasks. Optional.
 	Subtask func(ctx context.Context, sessionID, task, description string) (*Subtask, error)
 	// ActiveTasks counts the turns that run in this process. Optional.

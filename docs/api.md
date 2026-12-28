@@ -605,11 +605,14 @@ server that the daemon started gets 422 (seen on Linux). See
 
 ## Spending
 
-`GET /v1/spending?days=7` is what every conversation spent in the last days (1 to
+`GET /v1/spending?days=7&project=DIR` is what every conversation spent in the last days (1 to
 3660, today included, by the server's calendar), deleted ones included (PRD-078):
 with `days=all` since the first day, where `from` is empty, `days` is 0 and `by_day`
-has months. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
-and `by_model` (most expensive first). Each entry has `name`, `tokens`,
+has months. `project` counts one project alone, named by a folder in it; the answer
+then has `project`. The answer has `days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
+and `by_model` (most expensive first), and `by_conversation`: the ten most expensive,
+each with `session_id`, `project`, its title as `name` (absent without one) and, when it is
+gone, `deleted: true`. Each entry has `name`, `tokens`,
 `input_tokens` (uncached), `output_tokens`, `cache_read_tokens`,
 `cache_write_tokens`, `cost_usd` and `unpriced_tokens`: the tokens of replies whose
 model had no known price, which `cost_usd` leaves out. It is `null` when none had

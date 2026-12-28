@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -62,5 +63,73 @@ func TestSpendingReport(t *testing.T) {
 	}
 	for _, q := range []string{"?days=0", "?days=-1", "?days=x", "?days=99999"} {
 		get(q, 400)
+	}
+}
+
+// Card #470: the most expensive conversations by name, and one project alone.
+func TestSpendingByConversationAndProject(t *testing.T) {
+	srv, mem := newTestAPI(t)
+	srv.ProjectKey = func(dir string) string { return strings.TrimSuffix(dir, "/worktree") }
+	ctx, today := context.Background(), time.Now().Format(time.DateOnly)
+	if err := mem.CreateSession(ctx, &core.Session{ID: "ses_named", Title: "Fix the login", CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	add := func(s core.Spending) {
+		t.Helper()
+		s.Day, s.Model = today, "m"
+		if err := mem.AddSpending(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(core.Spending{Project: "/a", Session: "ses_named", InputTokens: 5, CostUSD: 1})
+	add(core.Spending{Project: "/b", Session: "ses_gone", InputTokens: 9, UnpricedTokens: 9})
+	for i := range core.MaxConversations {
+		add(core.Spending{Project: "/b", Session: fmt.Sprintf("ses_%02d", i), InputTokens: 1, CostUSD: 0.5})
+	}
+	get := func(query string) (r core.SpendingReport, body string) {
+		t.Helper()
+		w := doReq(t, srv.Handler(), http.MethodGet, "/v1/spending"+query, nil, nil)
+		if err := json.Unmarshal(w.Body.Bytes(), &r); w.Code != 200 || err != nil {
+			t.Fatalf("%s: %d %v %s", query, w.Code, err, w.Body)
+		}
+		return r, w.Body.String()
+	}
+	r, body := get("")
+	if c := r.ByConversation; len(c) != core.MaxConversations || c[0].Name != "Fix the login" || c[0].Deleted || c[0].SessionID != "ses_named" || *c[0].CostUSD != 1 || !c[1].Deleted {
+		t.Errorf("%s", body)
+	}
+	r, body = get("?project=/a/worktree")
+	if r.Project != "/a" || r.Total.Tokens != 5 || len(r.ByProject) != 1 || len(r.ByConversation) != 1 {
+		t.Errorf("one project: %s", body)
+	}
+	add(core.Spending{Project: "/c", Session: "ses_c", InputTokens: 9, UnpricedTokens: 9})
+	if r, body = get("?project=/c"); r.ByConversation[0].CostUSD != nil {
+		t.Errorf("no price is no cost of 0: %s", body)
+	}
+	if r, body = get("?project=/none"); !strings.Contains(body, `"by_conversation":[]`) || r.Total.Tokens != 0 {
+		t.Errorf("a project without spending: %s", body)
+	}
+}
+
+// Card #470: 100,000 recorded turns in 20,000 conversations of 200 projects.
+func BenchmarkSpendingReport(b *testing.B) {
+	srv, mem := newTestAPI(b)
+	ctx := context.Background()
+	for i := range 100_000 {
+		day := time.Now().AddDate(0, 0, -i%365).Format(time.DateOnly)
+		if err := mem.AddSpending(ctx, core.Spending{Day: day, Project: fmt.Sprintf("/p%d", i%200), Model: fmt.Sprintf("m%d", i%5),
+			Session: fmt.Sprintf("ses_%05d", i%20_000), InputTokens: 1000, OutputTokens: 100, CostUSD: 0.01}); err != nil {
+			b.Fatal(err)
+		}
+	}
+	h := srv.Handler()
+	for _, days := range []string{"7", "all"} {
+		b.Run(days, func(b *testing.B) {
+			for b.Loop() {
+				if w := doReq(b, h, http.MethodGet, "/v1/spending?days="+days, nil, nil); w.Code != 200 {
+					b.Fatal(w.Body)
+				}
+			}
+		})
 	}
 }

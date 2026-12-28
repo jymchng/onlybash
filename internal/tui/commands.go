@@ -60,7 +60,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return m.fetchControlSocket()
 	case "/usage":
 		m.openInfo("Usage")
-		return tea.Batch(m.fetchControlSocket(), m.loadSpending(0))
+		return tea.Batch(m.fetchControlSocket(), m.loadSpending(0, false))
 	case "/stats":
 		m.openInfo("Stats")
 		return m.fetchControlSocket()

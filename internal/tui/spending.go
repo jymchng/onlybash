@@ -9,12 +9,14 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -24,12 +26,14 @@ import (
 // is loading.
 type spendingView struct {
 	days   int
+	here   bool // only this project
 	report *core.SpendingReport
 	err    error
 }
 
 type spendingMsg struct {
 	days   int
+	here   bool
 	report *core.SpendingReport
 	err    error
 }
@@ -37,37 +41,47 @@ type spendingMsg struct {
 // spendingKeys choose the days shown; d and w are Claude Code's.
 var spendingKeys = map[string]int{"d": 1, "w": 7, "m": 30, "a": -1}
 
-const spendingHint = "d today · w 7 days · m 30 days · a all · r reload"
+const spendingHint = "d today · w 7 days · m 30 days · a all · p this project/all projects · r reload"
 
-// loadSpending asks for the last days' report; 0 keeps the days shown.
-func (m *model) loadSpending(days int) tea.Cmd {
+// loadSpending asks for the last days' report; 0 keeps the days shown. swap
+// goes from all projects to this one and back.
+func (m *model) loadSpending(days int, swap bool) tea.Cmd {
+	here := false
+	if m.spending != nil {
+		here = m.spending.here
+	}
 	if days == 0 {
 		days = 7
 		if m.spending != nil {
 			days = m.spending.days
 		}
 	}
-	m.spending = &spendingView{days: days}
+	here = here != swap
+	m.spending = &spendingView{days: days, here: here}
 	c := m.opts.Client
 	if c == nil {
 		m.spending.err = errs.Errorf("there is no server to ask")
 		return nil
 	}
+	project := ""
+	if here {
+		project = m.opts.Workspace
+	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		r, err := c.Spending(ctx, days)
-		return spendingMsg{days: days, report: r, err: err}
+		r, err := c.Spending(ctx, days, project)
+		return spendingMsg{days: days, here: here, report: r, err: err}
 	}
 }
 
 func (m *model) showSpending(msg spendingMsg) {
-	if m.spending != nil && m.spending.days == msg.days { // or another key was pressed since
+	if m.spending != nil && m.spending.days == msg.days && m.spending.here == msg.here { // or another key was pressed since
 		m.spending.report, m.spending.err = msg.report, msg.err
 	}
 }
 
-func (m *model) spendingTab() []string {
+func (m *model) spendingTab(width int) []string {
 	v, st := m.spending, m.styles
 	if v == nil {
 		return nil
@@ -82,13 +96,13 @@ func (m *model) spendingTab() []string {
 	case v.report == nil:
 		return []string{st.bold.Render("All conversations"), st.dim.Render("Adding up…")}
 	}
-	lines := SpendingLines(v.report)
+	lines := SpendingLines(v.report, width)
 	lines[0] = st.bold.Render(lines[0])
 	return lines
 }
 
-// SpendingLines is a report as plain text.
-func SpendingLines(r *core.SpendingReport) []string {
+// SpendingLines is a report as plain text for a terminal of width columns.
+func SpendingLines(r *core.SpendingReport, width int) []string {
 	period := fmt.Sprintf("the last %d days", r.Days)
 	days := "By day"
 	switch r.Days {
@@ -98,13 +112,35 @@ func SpendingLines(r *core.SpendingReport) []string {
 		period = "today"
 	}
 	out := []string{"All conversations, " + period}
+	if r.Project != "" {
+		out = []string{"This project, " + period, "  " + spendingName(homeShort(r.Project))}
+	}
 	if r.Total.Tokens == 0 {
 		return append(out, "Nothing was spent.")
 	}
-	groups := []struct {
+	type section struct {
 		title string
 		rows  []core.SpendingGroup
-	}{{"", []core.SpendingGroup{r.Total}}, {days, r.ByDay}, {"By project", r.ByProject}, {"By model", r.ByModel}}
+	}
+	groups := []section{{"", []core.SpendingGroup{r.Total}}, {days, r.ByDay}, {"By project", r.ByProject}, {"By model", r.ByModel}}
+	if r.Project != "" {
+		groups = slices.Delete(groups, 2, 3)
+	}
+	if len(r.ByConversation) > 0 {
+		dear := section{title: "Most expensive conversations"}
+		for _, c := range r.ByConversation {
+			g := c.SpendingGroup
+			switch {
+			case c.Deleted:
+				g.Name = "(deleted conversation)"
+			case strings.TrimSpace(g.Name) == "":
+				g.Name = c.SessionID
+			}
+			g.Name = strings.Join(strings.Fields(g.Name), " ")
+			dear.rows = append(dear.rows, g)
+		}
+		groups = append(groups, dear)
+	}
 	name := func(title string, g core.SpendingGroup) string {
 		switch {
 		case title == "":
@@ -126,8 +162,26 @@ func SpendingLines(r *core.SpendingReport) []string {
 	}
 	for _, g := range groups {
 		for _, row := range g.rows {
-			nameW = max(nameW, lipgloss.Width(name(g.title, row)))
 			costW = max(costW, len(spendingCost(row)))
+		}
+	}
+	bars := width >= 70
+	room := width - costW - len("    ") - len("123.4k tokens")
+	if bars {
+		room -= 11
+	}
+	room = min(48, max(16, room))
+	fit := name
+	name = func(title string, g core.SpendingGroup) string {
+		n := fit(title, g)
+		if w := lipgloss.Width(n); title == "By project" && w > room {
+			return ansi.TruncateLeft(n, w-room+1, "…") // the end of a path tells it apart
+		}
+		return ansi.Truncate(n, room, "…")
+	}
+	for _, g := range groups {
+		for _, row := range g.rows {
+			nameW = max(nameW, lipgloss.Width(name(g.title, row)))
 		}
 	}
 	for _, g := range groups {
@@ -138,7 +192,7 @@ func SpendingLines(r *core.SpendingReport) []string {
 			n, cost := name(g.title, row), spendingCost(row)
 			line := "  " + n + strings.Repeat(" ", nameW-lipgloss.Width(n)+2) +
 				cost + strings.Repeat(" ", costW-len(cost)+2) + humanTokens(row.Tokens) + " tokens"
-			if g.title == days && len(g.rows) > 1 && row.CostUSD != nil && *row.CostUSD > 0 {
+			if bars && g.title == days && len(g.rows) > 1 && row.CostUSD != nil && *row.CostUSD > 0 {
 				tok := humanTokens(row.Tokens)
 				line += strings.Repeat(" ", max(0, 7-len(tok))+1) + strings.Repeat("▇", int(math.Ceil(10**row.CostUSD/most)))
 			}
@@ -147,7 +201,7 @@ func SpendingLines(r *core.SpendingReport) []string {
 	}
 	out = append(out, "", "Estimated from token counts and the prices in effect at the time.", "Deleted conversations count.", "Runs with --no-session-persistence do not.")
 	if r.Total.UnpricedTokens > 0 {
-		out = append(out, "Unknown: the model had no price; set modelPricing.")
+		out = append(out, "Price unknown: the model had no price; set modelPricing.")
 	}
 	return out
 }
@@ -156,9 +210,9 @@ func SpendingLines(r *core.SpendingReport) []string {
 func spendingCost(g core.SpendingGroup) string {
 	switch {
 	case g.CostUSD == nil:
-		return "unknown"
+		return "price unknown"
 	case g.UnpricedTokens > 0:
-		return fmt.Sprintf("$%.2f + unknown", *g.CostUSD)
+		return fmt.Sprintf("$%.2f + price unknown", *g.CostUSD)
 	}
 	return Dollars(*g.CostUSD)
 }
