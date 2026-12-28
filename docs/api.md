@@ -168,8 +168,8 @@ compactions and `web_fetch` answers included.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. `&plugin_dir=FOLDER` (repeatable) adds the plugins of `--plugin-dir`, for the per-user daemon only. There `uses` says how often each skill ran: `{"since":"<time>","count":{"<name>":3}}`. |
-| `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`, `&plugin_dir=` as above): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
+| `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). With `&session_id=` also those of folders below that the session has; they have `folder`. `&plugin_dir=FOLDER` (repeatable) adds the plugins of `--plugin-dir`, for the per-user daemon only; `&add_dir=FOLDER` (repeatable) adds the skills of the folders of `--add-dir`, which have `added`. There `uses` says how often each skill ran: `{"since":"<time>","count":{"<name>":3}}`. |
+| `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`, `&plugin_dir=`, `&add_dir=` as above): `{"definitions":[{"name","description","scope","path","added","tools","disallowed_tools","permission_mode","model","effort","isolation","max_turns","skills","mcp_servers","memory","omit_claude_md","color","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
 | `POST` | `/v1/agent-definitions/main` | Looks up the agent a new conversation is to run as: `{"name","metadata","model","provider","permission_mode"}`, with the metadata of its tasks and what it would run with otherwise. The answer has `name`, `path` and, where the agent says so, `model`, `provider`, `effort`, `permission_mode`, `initial_prompt` and `warnings`; 400 says why there is none. The first task then has the metadata `main_agent`, and the session keeps it. A server that can do this has `main_agent` in the `capabilities` of `GET /v1/runtime/info`. |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`, `&plugin_dir=` as above); connects each startable server. `unset` names the variables of a server's entry that have no value and no default, `held_back` those that a remote server does not get. |
 | `POST` | `/v1/mcp/{server}/reconnect` | The same after connecting again to that server; `all`: to those not connected. |
@@ -1187,7 +1187,8 @@ names (Claude Code or OnlyBash names, comma or space separated). MCP tools,
 
 Task metadata `add_dirs` (absolute folders, one per line) adds folders the
 file tools may use for that task, like `permissions.additionalDirectories`;
-the system prompt names them.
+the system prompt names them. On the per-user daemon their
+[skills, commands and agents](skills-and-mcp.md#skills-of-added-folders) count too.
 
 Task metadata `named_files` (absolute paths, one per line, at most 20) lists the
 files a person named in this prompt; `view_image` may open them outside the

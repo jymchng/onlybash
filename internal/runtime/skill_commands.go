@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -64,7 +65,7 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 		return errs.Errorf("no shell command in /"+sk.Name+" was run: "+format, a...)
 	}
 	judged := map[string]bool{} // what auto mode's judge let run
-	off := cfg.NoSkillCommands && sk.Scope != skills.ScopeBundled
+	off := cfg.NoSkillCommands && sk.Scope != skills.ScopeBundled && sk.Scope != skills.ScopeManaged
 	may := map[int]bool{}
 	for i, p := range parts {
 		if p.Command == "" || off {
@@ -73,7 +74,11 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 		rule := cfg.Rules.removes("bash")
 		shown, hidden := skills.Hidden(p.Command)
 		switch {
-		case sk.Scope == skills.ScopeProject && !cfg.ProjectTrusted:
+		case sk.Scope == skills.ScopeProject && !trustedSkill(cfg, &sk):
+			if sk.Added != "" {
+				return "", none("the skill belongs to a folder that you have not said you trust, so neither its commands nor its allowed-tools count. "+
+					"If it is a git repository, look at it and trust it with: %s", config.TrustCommand(sk.Added))
+			}
 			return "", none("the skill belongs to a folder that you have not said you trust (%s), so neither its commands nor its allowed-tools count. "+
 				"In a git repository `onlybash trust` asks you; anywhere else a skill's commands run only from your own folder, ~/.onlybash/skills", sk.Source)
 		case rule != "":
@@ -284,4 +289,13 @@ func oneIsAnAnswer(cmd string) bool {
 		return true
 	}
 	return false
+}
+
+// trustedSkill reports whether the person trusts the folder that a project's
+// skill is in. One of --add-dir has an answer of its own.
+func trustedSkill(cfg *Config, sk *skills.Skill) bool {
+	if sk.Added != "" {
+		return config.TrustedRepository(sk.Added)
+	}
+	return cfg.ProjectTrusted
 }

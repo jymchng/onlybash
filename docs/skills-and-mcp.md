@@ -163,11 +163,12 @@ first):
 
 | Directory | Scope |
 | --- | --- |
+| `.onlybash/skills/<name>/SKILL.md` and `.claude/skills/<name>/SKILL.md` in the folder of the [managed settings](configuration.md#settings-files), `/etc/onlybash` on Linux | [the administrator](#from-the-administrator), everybody on the machine |
 | `~/.onlybash/skills/<name>/SKILL.md` | you, every project |
 | `~/.claude/skills/<name>/SKILL.md` | you, shared with Claude Code |
 | `<folder>/.onlybash/skills/<name>/SKILL.md` | the project (commit it) |
 | `<folder>/.claude/skills/<name>/SKILL.md` | the project, shared with Claude Code |
-| the same four with `commands/<name>.md` | commands: a skill of the same name wins |
+| the same with `commands/<name>.md` | commands: a skill of the same name wins |
 
 `<folder>` is the folder you start in and, in a git repository, every folder
 above it up to the top of the repository; the nearest wins. Folders further
@@ -181,6 +182,37 @@ A file that cannot be used hides no other: `/skills` and `onlybash skills` name
 it and say why. That is a header that does not end, an empty file, a name with
 other characters than letters, digits, `.`, `_` and `-`, or a link that leads out of the project to a file
 without a `description`.
+
+#### From the administrator
+
+Skills, commands and agents in `.claude` or `.onlybash` beside the managed settings, such as
+`/etc/onlybash/.claude/skills/deploy/SKILL.md` and `/etc/onlybash/.claude/agents/reviewer.md`, go before all others
+of their name, and `/skills` and `@` mark them `managed`. Their hooks and MCP servers need no approval, and
+`disableSkillShellExecution` does not count for their commands. `disableAllHooks` in the managed settings switches
+their hooks off; your own does not. `--setting-sources` does not leave them out; `--bare` and `--safe-mode` do.
+
+For that a file must be the administrator's: the file and each folder up to the one of the managed settings
+belong to root, and neither their group nor others can write to them. On Windows the owner is SYSTEM, the
+Administrators or TrustedInstaller. A link must stay in that folder. A file for which this is not so
+does not count, and `onlybash config check` says why.
+
+#### Skills of added folders
+
+A folder that you name with `--add-dir` or `/add-dir` brings its skills and commands, and
+its [agents](agents.md#where-files-are-read), from the next turn on. They come after your
+own and the project's. The `/` menu says `(from cli)`, `/skills` shows the file.
+
+- When the name of a skill is taken, it has the folder's name before it: with
+  `--add-dir ../cli`, `/cli:verify` runs next to your project's `/verify`. When two added folders have
+  one name, the folder above comes first: `/b/cli:verify`. A command whose name is taken is
+  left out. `verify` in `skillOverrides` counts for both.
+- Trust in your project does not cover the folder. Commands in its skills, its `hooks` and the
+  MCP servers in its agent files wait for your yes there: `onlybash trust ../cli`, and
+  `onlybash hooks approve` as the notice says. A folder that is not in a git repository cannot get it.
+- Each turn reads the files again, so changes count during the conversation. Its settings, hooks files,
+  `.mcp.json` and instruction files do not count.
+- `permissions.additionalDirectories` of a settings file brings no skills: a repository could name any folder there.
+- None of them with `--bare`, `--safe-mode`, or `--setting-sources` without `project`.
 
 #### Skills of folders below
 

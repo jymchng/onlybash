@@ -59,6 +59,9 @@ func (b *skillsBelow) read(dir string) bool {
 	if err != nil || strconv.Quote(name) != `"`+name+`"` { // it stands in a list for the model
 		return false
 	}
+	if slices.ContainsFunc(b.known, func(s skills.Skill) bool { return s.Added != "" && config.InFolders([]string{s.Added}, dir) }) {
+		return false // --add-dir named it, so they are there
+	}
 	found, bad := skills.Below(b.start, name, b.known, b.overrides)
 	if len(found)+len(bad) == 0 {
 		return false

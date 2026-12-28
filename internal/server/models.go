@@ -614,7 +614,7 @@ func (e *Executor) skillModel(ctx context.Context, task *core.Task, session *cor
 	a.Model = e.srv.providers.offered(ctx, cfg, agent.Provider, sk.Model)
 	why := ""
 	if a.Model == "" {
-		a.Model, a.Provider, why = namedModel(cfg, st, sk.Model, sk.Scope == skills.ScopeUser, agent.Provider)
+		a.Model, a.Provider, why = namedModel(cfg, st, sk.Model, sk.Scope == skills.ScopeUser || sk.Scope == skills.ScopeManaged, agent.Provider)
 	}
 	switch {
 	case why == noSuchModel:

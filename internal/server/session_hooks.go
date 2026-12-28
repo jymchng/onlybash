@@ -145,7 +145,7 @@ func (e *Executor) sessionHooks(ctx context.Context, session *core.Session, task
 	var known []skills.Skill
 	if e.usedSkills.Any(session.ID) {
 		dir := e.srv.ext.projectDir(t.Metadata[ProjectDirKey])
-		known, _ = e.srv.ext.skills(dir, taskFlag(&t))
+		known, _ = e.srv.ext.skills(dir, taskFlag(&t), e.srv.ext.added(dir, t.Metadata))
 	}
 	run, _, _, err := e.hooksFor(ctx, &t, session, workdir, 1, known) // 1: reports nothing on the finished task
 	if err != nil || run == nil {
