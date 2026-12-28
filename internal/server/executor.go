@@ -786,6 +786,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.About = about
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
+	cfg.ShellOutput = shellOutput(task)
 	applyPermissionSettings(&cfg, perms)
 	cfg.Judge = e.autoJudge(ctx, task, judgeAs, perms, conversation, below)
 	if task.Metadata[promptsKey] == "none" && !cfg.NoPrompts {

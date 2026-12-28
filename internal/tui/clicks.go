@@ -140,7 +140,7 @@ func (m *model) clickBelow(rows []string, msg tea.MouseMsg) tea.Cmd {
 func (m *model) clickRow(h rowHit, armed int, msg tea.MouseMsg) tea.Cmd {
 	c, q := m.clicked(), m.question
 	approves := m.approves()
-	cmd, there := m.moveTo(h.i)
+	cmd, there := m.clickCursor(h.i)
 	if !there || h.kind == hitMove {
 		return cmd
 	}
@@ -169,9 +169,9 @@ func (m *model) approves() bool {
 		m.pluginPanel != nil && m.pluginPanel.staged != nil
 }
 
-// moveTo brings the open list's cursor to row i with the arrow keys, and
+// clickCursor brings the open list's cursor to row i with the arrow keys, and
 // reports whether it is there.
-func (m *model) moveTo(i int) (tea.Cmd, bool) {
+func (m *model) clickCursor(i int) (tea.Cmd, bool) {
 	var cmds []tea.Cmd
 	if s := m.permPanel; s != nil && s.form == nil && s.confirm == nil && !s.focus && s.search == "" {
 		cmds = append(cmds, m.press(tea.KeyMsg{Type: tea.KeyDown})) // into the list

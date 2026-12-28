@@ -45,7 +45,7 @@ In order of worth. The first twelve are written as cards.
 | 19 | `/loop 5m prompt` (scheduled-tasks) | Since card P13: [repeating-prompts.md](repeating-prompts.md) | weekly | S |
 | 19b | `/ship`, `/steward` (ship-command) | Since card #437: [ship.md](ship.md) | weekly | M |
 | 20 | `/cd` moves the session to another folder (permissions) | **Missing** (T) | weekly | M |
-| 21 | `respondToBashCommands: false` keeps a `!` command from starting an answer (settings-reference) | **Missing, costs money.** Ignored (T) | seldom | S |
+| 21 | `respondToBashCommands: false` keeps a `!` command from starting an answer (settings-reference) | Missing then, ignored (T); there since card #460 | seldom | S |
 | 22 | `language`, `claudeMdExcludes` (settings-reference) | **Missing.** Ignored (`language` T, the other C). `fallbackModel` works since card 356: [notes](fallback-model.md) | seldom | S |
 | 23 | `--append-system-prompt-file`, `--system-prompt-file` (cli-reference) | **Missing** (C) | seldom, scripts | S |
 | 24 | Status line input: `cost.total_duration_ms`, `context_window.context_window_size`, `current_usage`, `effort.level`, `transcript_path` and others (statusline) | **Different.** Eight groups of fields; scripts that read the others show blanks (C) | daily, where used | S |

@@ -331,6 +331,7 @@ settings:
   repeatCallNotice[].
   requiredMinimumVersion
   respectGitignore
+  respondToBashCommands
   sandbox.$comment[]
   sandbox.$comment[].
   sandbox.allowUnsandboxed

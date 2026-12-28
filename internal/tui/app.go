@@ -346,8 +346,6 @@ type model struct {
 	// earlier holds what a tail-first resume drew and how many entries
 	// came before it (nil when all are drawn).
 	earlier *earlierState
-	// confirmRestart: the next line answers "Restart the daemon? (y/n)".
-	confirmRestart bool
 	// confirmSchedule is the schedule the next line saves or drops (PRD-063).
 	confirmSchedule *core.ScheduleRequest
 	reminders       *reminderState // as last read, never changed
@@ -360,6 +358,8 @@ type model struct {
 	mentionCache *mentionFileCache
 	// suggest is the state of the fileSuggestion command.
 	suggest fileSuggestions
+	// shellAid completes "!" lines and keeps their output (shell_complete.go).
+	shellAid *shellAid
 
 	// Animation state: the glyph advances on a timer while the display verb
 	// persists for a few seconds, matching the captured reference.
@@ -410,6 +410,7 @@ type model struct {
 	yanked            bool   // the last key was one of them
 	turnBlocked       bool   // auto mode blocked something this turn
 	agentBlocked      bool   // and in a subagent that ended: not offered yet
+	confirmRestart    bool   // the next line answers "Restart the daemon? (y/n)"
 	offered           string // the ID of that block, and of the last one that
 	offeredTwice      string // is not offered again, nor what is older
 	counting          bool   // a countdownMsg is on its way
@@ -452,6 +453,7 @@ func (m *model) setUp(o *Options) {
 	}
 	m.provenance = &provenance{}
 	m.mentionCache = &mentionFileCache{n: -1}
+	m.shellAid = &shellAid{}
 	m.notify = &notifier{}
 	m.status = &statusState{}
 	m.metrics = &viewMetrics{}
@@ -754,6 +756,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	}
 	if ask := m.suggestFiles(); ask != nil {
 		cmd = tea.Batch(cmd, ask)
+	}
+	if list := m.syncShellPaths(); list != nil {
+		cmd = tea.Batch(cmd, list)
 	}
 	m.noteAway()
 	m.typedDue()
@@ -1480,7 +1485,12 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case limitTickMsg:
 		return m, m.lookAtLimit(msg.w, time.Now())
 
+	case shellPathsMsg:
+		m.shellAid.listed(msg)
+		return m, nil
+
 	case turnStartedMsg:
+		m.shellAid.sent()
 		m.taskID, m.aside.limits.task = msg.taskID, msg.taskID
 		if m.startedAs = m.startSource; m.startedAs == "" {
 			m.startedAs = "startup"
@@ -2436,6 +2446,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	for _, id := range pictureIDs {
 		pictures = append(pictures, m.pictures[id])
 	}
+	m.shellAid.send(metadata)
 	metadata, ending := startMetadata(metadata, m.startSource), m.ending
 	return func() tea.Msg {
 		if c == nil {
@@ -3039,6 +3050,7 @@ func (m *model) layout() (string, []footerSpan) {
 			bottom.WriteString(menu)
 		}
 	}
+	bottom.WriteString(m.shellPathMenu(width))
 	// The command menu renders above the upper rule, as in the reference.
 	if m.menuOpen {
 		if menu := slashMenu(m.menuFilter(), m.menuSel, width, m.styles, m.currentModelName(), m.skillCmds...); menu != "" {
