@@ -109,7 +109,7 @@ func (s Store) State() (*State, error) {
 	}
 	var in State
 	if err := json.Unmarshal(data, &in); err != nil {
-		return nil, errs.Errorf("%s: %w", s.statePath(), err)
+		return nil, disk.Damaged(s.statePath(), err, "No plugin is on until then: correct it, or delete it and install the plugins again")
 	}
 	if in.Version != stateVersion {
 		return nil, errs.Errorf("%s: unknown version %d", s.statePath(), in.Version)

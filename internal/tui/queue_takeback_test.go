@@ -102,26 +102,53 @@ func takeBackAnswer(t *testing.T, m model, cmd tea.Cmd) model {
 func TestUpTakesBackAllThatWaits(t *testing.T) {
 	m, s := queueModel(t)
 	m = send(t, m, "first")
-	m = send(t, m, "/compact")
+	m = send(t, m, "a second")
 	m = send(t, m, "!make")
 	m = send(t, m, "second")
 	m.input.SetValue("a draft")
-	if len(s.held) != 2 {
+	if len(s.held) != 3 {
 		t.Fatalf("the daemon holds %v", s.held)
 	}
 	m, cmd := up(m)
-	if m = takeBackAnswer(t, m, cmd); m.composedInput() != "first\n/compact\nsecond\na draft" {
+	if m = takeBackAnswer(t, m, cmd); m.composedInput() != "first\na second\nsecond\na draft" {
 		t.Fatalf("prompt %q", m.composedInput())
 	}
 	if len(s.held) != 0 || len(m.posted) != 0 || !slices.Equal(m.queued, []string{"!make"}) || m.shellMode {
 		t.Errorf("daemon %v, posted %v, queued %v", s.held, m.posted, m.queued)
 	}
-	if n := len(m.inputHistory); n < 3 || !slices.Equal(m.inputHistory[n-3:], []string{"first", "/compact", "second"}) {
+	if n := len(m.inputHistory); n < 3 || !slices.Equal(m.inputHistory[n-3:], []string{"first", "a second", "second"}) {
 		t.Errorf("history %q", m.inputHistory)
 	}
 	// With text in the prompt the shell line stays; ↑ is the history.
 	if m, _ = up(m); len(m.queued) != 1 {
 		t.Error("the shell line was taken back beside a draft")
+	}
+}
+
+// "/clear" and a message in one prompt are a command with arguments: the
+// message would be lost. The command comes back alone, and what waits before
+// it stays with the turn.
+func TestUpTakesBackACommandAlone(t *testing.T) {
+	m, s := queueModel(t)
+	m = send(t, m, "before")
+	m = send(t, m, "/clear")
+	m = send(t, m, "fix it")
+	m, cmd := up(m)
+	if m = takeBackAnswer(t, m, cmd); m.composedInput() != "fix it" || !slices.Equal(m.queued, []string{"/clear"}) || len(m.posted) != 1 || len(s.held) != 1 {
+		t.Fatalf("prompt %q, queued %q, posted %v, held %v", m.composedInput(), m.queued, m.posted, s.held)
+	}
+	m, cmd = up(m)
+	if m = takeBackAnswer(t, m, cmd); m.composedInput() != "fix it" || len(m.queued) != 1 || !strings.Contains(m.View(), "into an empty prompt") {
+		t.Fatalf("prompt %q, queued %q\n%s", m.composedInput(), m.queued, m.View())
+	}
+	m.input.Reset()
+	m, cmd = up(m)
+	if m = takeBackAnswer(t, m, cmd); m.composedInput() != "/clear" || len(m.queued) != 0 || len(m.posted) != 1 {
+		t.Fatalf("prompt %q, queued %q", m.composedInput(), m.queued)
+	}
+	m, cmd = up(m)
+	if m = takeBackAnswer(t, m, cmd); m.composedInput() != "/clear" || len(m.posted) != 1 {
+		t.Errorf("prompt %q", m.composedInput())
 	}
 }
 

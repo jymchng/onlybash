@@ -1,0 +1,34 @@
+$ onlybash update
+Downloading onlybash_0.8.250_linux_amd64.tar.gz…
+✓ updated 0.8.201 → v0.8.250 (/work/inst/onlybash)
+
+Nothing is noted after 0.8.201; this is 0.8.250.
+
+onlybash changelog shows it in full.
+The daemon stays on 0.8.201 while 1 task and 0 background shells run, and switches to v0.8.250 afterwards. `onlybash res
+tart` switches now and stops them.
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.201
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-demo/project
+
+❯ say: the table
+
+● Eight columns:
+
+  City: Berlin
+  January: first of all
+  February: second to none
+  March: third in line
+  April: fourth estate
+  May: fifth element
+  June: sixth sense
+  July: seventh heaven
+  ────────────────────────────────────────
+  City: 東京都
+  January: ichi ichi ichi
+  February: ni ni ni ni ni
+  March: san san san san
+  April: shi shi shi shi
+  May: go go go go go
+  June: roku roku roku
+  July: shichi shichi
+
+  And more text.
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

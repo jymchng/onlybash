@@ -79,7 +79,10 @@ else
 fi
 [ "$want" = "$got" ] || die "checksum mismatch for $archive (want $want, got $got). The download is damaged or was changed; nothing was installed. Run this again."
 
-tar -xzf "$tmp/$archive" -C "$tmp" onlybash 2>/dev/null || tar -xzf "$tmp/$archive" -C "$tmp"
+# -o: the files belong to who installs, not to the numbers in the archive, which
+# root of a container without root rights cannot set.
+why=$(tar -xozf "$tmp/$archive" -C "$tmp" onlybash 2>&1) ||
+	die "cannot unpack $archive in $tmp ($(printf '%s\n' "$why" | head -n 1)). Nothing was changed. If the disk is full, free some space or set TMPDIR to a folder with room, then run this again."
 [ -f "$tmp/onlybash" ] || die "onlybash binary not found in $archive"
 
 mkdir -p "$INSTALL_DIR" 2>/dev/null ||

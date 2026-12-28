@@ -101,7 +101,7 @@ Footer footer:up=up footer:down=down footer:openSelected=enter footer:clearSelec
 DiffDialog diff:dismiss=esc diff:back=esc diff:nextSource=tab diff:previousFile=up diff:nextFile=down diff:viewDetails=enter scroll:pageUp=pgup scroll:pageDown=pgdown scroll:top=home scroll:bottom=end
 ModelPicker modelPicker:decreaseEffort=left modelPicker:increaseEffort=right modelPicker:thisSessionOnly=ctrl+s
 EffortSlider effortSlider:decreaseEffort=left effortSlider:increaseEffort=right effortSlider:toggleUltracode=tab effortSlider:thisSessionOnly=s
-PermissionPrompt permissionPrompt:allowBlocked=ctrl+x_y permissionPrompt:allowBlockedOnce=ctrl+x_o
+PermissionPrompt permissionPrompt:allowBlocked=ctrl+x_y permissionPrompt:allowBlockedOnce=ctrl+x_o permissionPrompt:dismissBlocked=ctrl+x_d
 Plugin plugin:toggle=space`
 
 // dialogKey is the key of an action in dialogActions, "" when there is none.

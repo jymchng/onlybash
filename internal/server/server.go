@@ -140,7 +140,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	}
 	s.disk.log = s.Logger
 	s.startTelemetry(opts.Version)
-	s.transcripts = &runtime.Unsaved{Report: s.disk.failed}
+	s.transcripts = &runtime.Unsaved{Report: s.disk.failed, Rebuild: s.mendTranscript}
 	s.closers = append(s.closers, func() error { // after everything that saves
 		if err := s.transcripts.Retry(); err != nil {
 			return errs.Errorf("%d conversations could not be saved: %w", s.transcripts.Len(), err)
@@ -169,6 +169,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			}
 			if err != nil {
 				s.Logger.Warn("session state", "err", err)
+			}
+			if kept := mem.KeptJournal(); kept != "" {
+				s.Logger.Warn("the journal beside the list of conversations belonged to another one: newest changes may be missing", "kept as", kept)
 			}
 			cut = mem.FinishInterrupted(opts.Interrupted, opts.InterruptedLog, func(t *core.Task, events []*core.Event) string {
 				return cutPart(filepath.Join(cfg.DataDir, "sessions", t.SessionID), t.ID, events)

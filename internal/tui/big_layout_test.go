@@ -80,3 +80,18 @@ func TestBigEntryIsLaidOutBesideTheProgram(t *testing.T) {
 		}
 	}
 }
+
+// A space with an accent is something to see: found by FuzzLayout.
+func TestSpaceWithAnAccentStays(t *testing.T) {
+	for _, text := range []string{"00000000 \u0301000", "00000000000 \u0301000", "0000 000 \u0301 000 \u0301"} {
+		out := layoutText(text, 11)
+		if n := strings.Count(out, " \u0301"); n != strings.Count(text, "\u0301") {
+			t.Errorf("%q became %q", text, out)
+		}
+		for _, row := range strings.Split(out, "\n") {
+			if w := textWidth(row); w > 11 {
+				t.Errorf("%d cells of 11: %q", w, row)
+			}
+		}
+	}
+}

@@ -481,6 +481,9 @@ func (m *model) withTail(flat []string, endsNL, spaced bool, extra string) []str
 	if m.running && m.answer != "" {
 		if width := m.flowCells() - len(answerIndent); width > 0 && (nl || len(lines) == 0) {
 			st := newStyles(m.opts.Plain || m.opts.ScreenReader != "")
+			if m.transcript != nil {
+				width &^= slideBit
+			}
 			lines, nl = rc.answer.appendTo(lines, m.answer, width, answerMark(&m.opts), st, spaced, true), true
 		} else {
 			lines, nl = extendLines(lines, nl, func(end string) string {

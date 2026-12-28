@@ -83,9 +83,6 @@ type Request struct {
 	// CallTool calls a tool of a connected MCP server.
 	CallTool func(ctx context.Context, server, tool string, args json.RawMessage) (text string, isError bool, err error)
 	Message  string // Notification
-	// Known reports whether the conversation has a text already: an async hook
-	// does not say it again.
-	Known func(text string) bool
 }
 
 // Decision is what the hooks of one event decided together.
@@ -544,7 +541,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 			}
 			if err == nil && res.ExitCode == 0 && !res.TimedOut {
 				r.ranWell(j)
-				if said := shown(asyncSaid(h.Event, res.Stdout)); said != "" && ctx.Err() == nil && r.Tell != nil && (req.Known == nil || !req.Known(said)) {
+				if said := shown(asyncSaid(h.Event, res.Stdout)); said != "" && ctx.Err() == nil && r.Tell != nil {
 					r.Tell(h.Event, said)
 				}
 			}

@@ -136,7 +136,7 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 		run.EnvDir = filepath.Join(root, "sessions", owner, "env")
 	}
 	run.Tell = func(event, text string) {
-		e.srv.shells.Aside(owner, "Output of a background "+event+" hook the user configured:\n"+text)
+		e.srv.shells.Aside(owner, event, text, event == hooks.SessionStart)
 	}
 	run.Rewake = func(event, text string) {
 		_, printed, _ := strings.Cut(text, "\n")
