@@ -528,6 +528,10 @@ type Event struct {
 // that a crash cut short: the run itself never got to end.
 const EventInterrupted = "interrupted"
 
+// EventPathClosed says that a sandboxed command met a path that
+// sandbox.filesystem.ask closes; data has the path.
+const EventPathClosed = "sandbox.path_closed"
+
 // EventHostRefused says that a sandboxed command was not let connect to a
 // host the person has not allowed; Data["host"].
 const EventHostRefused = "sandbox.host_refused"
@@ -625,6 +629,12 @@ type AutoBlock struct {
 	Dir   string `json:"dir,omitempty"`
 	// Approvable is false when Detail does not say all the action does.
 	Approvable bool `json:"approvable"`
+	// Write and Once are for a closed path: only writing is closed, and a
+	// yes can only be for the session.
+	Write bool `json:"write,omitempty"`
+	Once  bool `json:"session_only,omitempty"`
+	// Why is the reason that the person or the administrator gave for it.
+	Why string `json:"why,omitempty"`
 }
 
 // ApprovalKindQuestion marks an approval that asks the user questions.

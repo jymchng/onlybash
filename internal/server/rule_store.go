@@ -9,6 +9,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -51,6 +52,26 @@ func (dir projectRules) Save(rule string) error {
 	}
 	_, err := config.EditPermissionRule(config.LocalProjectSettingsPath(string(dir)), "allow", rule, true)
 	return err
+}
+
+// Edit implements runtime.RuleEditor: a hook changes the person's own settings,
+// for this project or for all.
+func (dir projectRules) Edit(where, list, rule string, add bool) (string, error) {
+	ruleStoreMu.Lock()
+	defer ruleStoreMu.Unlock()
+	path := config.SettingsPath()
+	switch where {
+	case "userSettings":
+	case "localSettings":
+		if why := config.LocalSettingsProblem(string(dir)); why != "" {
+			return "", errors.New(why)
+		}
+		path = config.LocalProjectSettingsPath(string(dir))
+	default:
+		return "", errs.Errorf("destination %q is not known", where)
+	}
+	_, err := config.EditPermissionRule(path, list, rule, add)
+	return path, err
 }
 
 // conversations lists the transcripts of the latest conversations in the

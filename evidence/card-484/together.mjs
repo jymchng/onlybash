@@ -46,6 +46,7 @@ const step = async (name, what, always = false) => {
   const begun = Date.now();
   try { await what(); console.log('ok    ', name, `${Date.now() - begun} ms`); } catch (err) {
     failed++;
+    await page.context().setOffline(false).then(() => visible(page, true)).catch(() => {}); // for the steps after it
     console.log('FAILED', name, '\n', String(err.stack || err).split('\n').slice(0, 6).join('\n'), '\n page:', page.url(), wrong.slice(-3));
     await shot('FAILED').catch(() => {});
     console.log(screen(0).trimEnd().split('\n').slice(-14).join('\n'));
@@ -191,7 +192,7 @@ const visible = (p, yes) => p.evaluate((v) => { Object.defineProperty(document, 
 await step('a phone that sleeps and wakes', async () => {
   await visible(page, false);
   await page.context().setOffline(true);
-  await type(0, 'slow 6'); await shows('word5 ');
+  await type(0, 'slow 6'); await until('the turn', () => /word5\b/.test(screen()));
   await type(0, 'run: touch while-asleep'); await shows('Do you want to proceed?');
   await page.context().setOffline(false);
   await visible(page, true);

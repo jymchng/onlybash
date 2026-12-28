@@ -57,8 +57,8 @@ func (r *PermissionRules) decideCall(tool, named string, args map[string]any) (r
 	if deny := r.denies(); slices.ContainsFunc(deny, matches) {
 		return ruleDeny, deny[slices.IndexFunc(deny, matches)]
 	}
-	if i := slices.IndexFunc(r.Ask, matches); i >= 0 {
-		return ruleAsk, r.Ask[i]
+	if ask := r.askRules(); slices.ContainsFunc(ask, matches) {
+		return ruleAsk, ask[slices.IndexFunc(ask, matches)]
 	}
 	return ruleNone, ""
 }
@@ -170,7 +170,7 @@ func valueMatches(want string, v any) bool {
 // asksParam reports whether an ask rule for one parameter names this call of
 // an MCP tool.
 func (r *PermissionRules) asksParam(tool, input string) bool {
-	return r != nil && slices.ContainsFunc(r.Ask, func(rule string) bool {
+	return r != nil && slices.ContainsFunc(r.askRules(), func(rule string) bool {
 		name, spec, _ := strings.Cut(strings.TrimSpace(rule), "(")
 		spec = strings.TrimSpace(strings.TrimSuffix(spec, ")"))
 		return spec != "" && spec != "*" && strings.HasPrefix(name, "mcp__") && ruleMatches(rule, tool, input, "", ruleAsk)
@@ -225,7 +225,7 @@ func (r *PermissionRules) asksToRead(part, root string) (ask, byPath bool) {
 		return false, false
 	}
 	files := &PermissionRules{}
-	for _, rule := range r.Ask {
+	for _, rule := range r.askRules() {
 		if strings.HasPrefix(rule, "Read") {
 			files.Ask = append(files.Ask, rule)
 		}
@@ -239,7 +239,7 @@ func (r *PermissionRules) asksToRead(part, root string) (ask, byPath bool) {
 func (r *PermissionRules) asksInside(line, root string) bool {
 	inside := &commandLine{line: line, root: root}
 	seen := &commandLine{line: line, root: root, read: true, cmds: readCommands(line)}
-	return slices.ContainsFunc(r.Ask, func(rule string) bool {
+	return slices.ContainsFunc(r.askRules(), func(rule string) bool {
 		return inside.matches(rule, "bash") && !seen.matches(rule, "bash") && !ruleMatches(rule, "bash", line, root, ruleAsk)
 	})
 }

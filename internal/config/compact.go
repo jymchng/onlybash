@@ -1,7 +1,9 @@
 package config
 
 import (
+	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -141,10 +143,25 @@ func ParseTokens(s string) (int, error) {
 		mult, s = 1e6, strings.TrimSuffix(s, "m")
 	}
 	f, err := strconv.ParseFloat(s, 64)
-	if err != nil || f < 0 {
+	if err != nil || f < 0 || f*mult > math.MaxInt32 || math.IsNaN(f) {
 		return 0, strconv.ErrSyntax
 	}
 	return int(f * mult), nil
+}
+
+// UnreadNumbers names the variables whose value should be a number and
+// cannot be read, so that it counts as not set.
+func UnreadNumbers() []string {
+	names := envvar.Unread()
+	for _, name := range []string{"ONLYBASH_AUTO_COMPACT_WINDOW", "ONLYBASH_AUTOCOMPACT_TOKENS", "ONLYBASH_COMPACT_KEEP_TOKENS", "ONLYBASH_MAX_OUTPUT_TOKENS"} {
+		v := envvar.Get(name)
+		off := name == "ONLYBASH_AUTOCOMPACT_TOKENS" && (strings.EqualFold(v, "off") || strings.EqualFold(v, "false"))
+		if _, err := ParseTokens(v); err != nil && v != "" && !off {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }
 
 // DefaultMaxOutputTokens caps a model reply when nothing names another cap.

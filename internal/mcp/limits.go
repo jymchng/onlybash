@@ -6,11 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/envvar"
 )
 
 // How long a server may take. A call to a tool has two limits: for all of it,
@@ -47,11 +48,8 @@ func (c ServerConfig) TimeoutNote() string {
 }
 
 func milliseconds(name string) (time.Duration, bool) {
-	n, err := strconv.ParseInt(os.Getenv(name), 10, 64)
-	if err != nil || n < 0 {
-		return 0, false
-	}
-	return time.Duration(min(n, int64(math.MaxInt64/time.Millisecond))) * time.Millisecond, true
+	n, ok := envvar.Int(name) // also 60_000 and 6e4
+	return time.Duration(min(int64(n), int64(math.MaxInt64/time.Millisecond))) * time.Millisecond, ok
 }
 
 // spoken is a time without the parts that are zero: 5m, not 5m0s.

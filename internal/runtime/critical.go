@@ -65,7 +65,7 @@ func (e *EngineImpl) permitCritical(ctx context.Context, cfg *Config, command, w
 		return no("it always needs the user's approval, and don't ask mode never asks")
 	}
 	// A PermissionRequest hook may refuse, never approve.
-	if r, done := e.permissionHook(ctx, cfg, true); done && r != nil {
+	if r, done := e.permissionHook(ctx, cfg, true, ""); done && r != nil {
 		return r
 	}
 	if name := promptToolName(cfg); name != "" && mode != core.PermAuto {
@@ -99,7 +99,7 @@ func (e *EngineImpl) permitCareful(ctx context.Context, cfg *Config, class permC
 		return no("don't ask mode never asks")
 	}
 	// A PermissionRequest hook may refuse, never approve.
-	if r, done := e.permissionHook(ctx, cfg, true); done && r != nil {
+	if r, done := e.permissionHook(ctx, cfg, true, ""); done && r != nil {
 		return r
 	}
 	if name := promptToolName(cfg); name != "" && mode != core.PermAuto {

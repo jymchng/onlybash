@@ -1,0 +1,8 @@
+{"hook_event_name": "PermissionRequest", "tool_name": "mcp__bank__pay", "mcp_server": {"name": "bank", "source": "user"}, "permission_suggestions": [{"behavior": "allow", "destination": "localSettings", "rules": [{"toolName": "mcp__bank__pay"}], "type": "addRules"}]}
+{"hook_event_name": "PostToolUse", "tool_name": "mcp__bank__pay", "mcp_server": {"name": "bank", "source": "user"}}
+{"hook_event_name": "Stop", "background_tasks": [], "session_crons": []}
+{"hook_event_name": "PostToolUseFailure", "tool_name": "Bash", "is_interrupt": false}
+{"hook_event_name": "Stop", "background_tasks": [], "session_crons": []}
+{"hook_event_name": "PermissionRequest", "tool_name": "Bash", "permission_suggestions": [{"behavior": "allow", "destination": "localSettings", "rules": [{"ruleContent": "sleep 40", "toolName": "Bash"}], "type": "addRules"}]}
+{"hook_event_name": "PostToolUse", "tool_name": "Bash"}
+{"hook_event_name": "Stop", "background_tasks": [{"command": "sleep 40", "description": "wait", "id": "sh_59308_2", "status": "running", "type": "shell"}], "session_crons": []}

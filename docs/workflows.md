@@ -106,7 +106,7 @@ the conversation (`script_path`, `run_id`), and the model may start an edited co
 
 A run also ends
 
-- when the turn's or the session's limit is reached (`--max-budget-usd`, `sessionBudgetUSD`, tokens, time): all its agents count, also
+- when the turn's or the session's limit is reached (`--max-budget-usd`, `defaultSessionBudgetUsd`, tokens, time): all its agents count, also
   those that its agents start;
 - when you leave the conversation (`/exit` and `Ctrl+C` or `Ctrl+D` twice ask first): `/exit`, `/clear`, `/stop`, or a closed terminal, about a minute after it is gone. The conversation
   says so when you open it again. `/background` keeps the run going;

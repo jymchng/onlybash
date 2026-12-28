@@ -543,3 +543,19 @@ echo '{"hookSpecificOutput":{"hookEventName":"SessionStart","reloadSkills":`+aga
 		}
 	}
 }
+
+// Card #464: nobody is told that a Notification hook failed, so the daemon's
+// log has to say why, such as a webhook that is refused.
+func TestHookFailure(t *testing.T) {
+	t.Parallel()
+	for want, d := range map[string]map[string]any{
+		"the server answered 403 Forbidden":     {"outcome": "error", "error": "the server answered 403 Forbidden"},
+		"failed (exit code 3): no such channel": {"outcome": "error", "exit_code": 3, "message": "failed (exit code 3): no such channel"},
+		"error, exit code 3":                    {"outcome": "error", "exit_code": 3},
+		"timeout":                               {"outcome": "timeout"},
+	} {
+		if got := hookFailure(d); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}

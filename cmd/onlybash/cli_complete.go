@@ -52,7 +52,7 @@ var commandFlags = map[string][]string{
 	"hooks":       {"--json", "--file", "--user", "--hash"},
 	"respawn":     {"--all", "--json"},
 	"trust":       {"--hash", "--revoke"},
-	"usage":       {"--days", "--json"},
+	"usage":       {"--all", "--days", "--json", "--project"},
 	"web":         {"--addr", "--cert", "--key", "--behind-proxy"},
 	"cleanup":     {"--dry-run", "--json"},
 	"import":      {"--dry-run", "--yes"},

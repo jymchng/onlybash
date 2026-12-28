@@ -32,7 +32,7 @@ func newTestAPI(t testing.TB) (*Server, *store.Memory) {
 	return srv, mem
 }
 
-func doReq(t *testing.T, h http.Handler, method, path string, body any, headers map[string]string) *httptest.ResponseRecorder {
+func doReq(t testing.TB, h http.Handler, method, path string, body any, headers map[string]string) *httptest.ResponseRecorder {
 	t.Helper()
 	var rdr io.Reader
 	if body != nil {

@@ -11,6 +11,42 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.201] - 2026-12-28
+
+### Added
+- **A sign-in for MCP servers with a client of your own:** `onlybash mcp add --client-id ID --client-secret --callback-port PORT`; `callbackPort` and `authServerMetadataUrl` in the entry's `oauth`. The secret is asked for or taken from `MCP_CLIENT_SECRET`, never from the command line, and kept with the tokens. (card #465)
+- **Folders of `--add-dir` and `/add-dir` bring their skills, commands and agents**, with the folder's name before a name that is taken (`/cli:verify`). Hooks, MCP servers and commands of such a folder need your yes. (card #466)
+- Skills, commands and agents from the administrator, beside the managed settings. Only files that nobody but an administrator can write count. (card #466)
+- **Hooks can do more.** `PermissionRequest` can change the call (`updatedInput`) and the permissions (`updatedPermissions`), and the conversation shows what was changed; no hook can turn on bypass mode or write the settings that a project shares. New fields: `mcp_server`, `permission_suggestions`, `background_tasks`, `session_crons`, `agent_transcript_path`, `session_title`; `updatedMCPToolOutput` and `sessionTitle` in answers. (card #468)
+- **`-p`: a `PreToolUse` hook can put a call off** with `"permissionDecision": "defer"`. The run ends with `tool_deferred`, and `-p --resume ID` makes the call. (card #468)
+- **`sandbox.filesystem.ask`** closes paths to commands in the sandbox until you allow them (Linux). (card #467)
+- **Which conversations cost most**, in `/usage` and `onlybash usage`; `p` or `--project DIR` counts one project alone. (card #470)
+- **Compaction while you are away:** with the one-hour cache, a conversation of 200,000 tokens or more is made shorter before its cache ends. `idleCompaction: false` turns it off, `ONLYBASH_IDLE_COMPACT_MIN_TOKENS` sets the size. (card #473)
+- `spinnerTipsOverride` for tips of your own, `footerLinksRegexes` for links in the footer, `externalEditorContext` for the last answer in your editor. (card #473)
+- Notifications name the conversation and begin the answer; `showNotificationPreviews: false` leaves both out. Terminals that know OSC 7501 are told whether the conversation works, waits or is done. (card #464)
+- Themes `dark-contrast` and `light-contrast`; the gray text in an empty prompt is readable in every theme. (card #472)
+- Paths in the lines of tool calls open the file. The agent hub, `/effort` and `/autocompact` take clicks. (card #472)
+- Numbers in variables can be written `64_000` or `64e3`, and `onlybash doctor` names those that are no numbers. `ONLYBASH_MAX_TOOL_USE_CONCURRENCY` limits calls side by side. (card #467)
+
+### Changed
+- **`env` in the settings wins over the shell**, and the administrator's file over both, as in Claude Code: `ANTHROPIC_MODEL=x onlybash` has no effect while `env` sets it. A project's shared file replaces nothing. `onlybash config check` names such variables. (card #467)
+- **What subagents spend counts for the budget of the turn that started them.** `--max-budget-usd` with `stream-json` input covers all messages. A budget that is used up says how to go on. (card #470)
+- **A command that fails fires `PostToolUseFailure`, not `PostToolUse`**, as in Claude Code. Exit code 1 of `grep`, `diff`, `find` or `test` is no failure. (card #468)
+- An answer may take 10 minutes to begin (`API_TIMEOUT_MS`; 0: no limit), and subagents nest 3 deep, as in Claude Code. (card #467)
+- MCP tools that only read, as their server says, run side by side. When a connection breaks, such a call is made once more; for any other the agent hears that it may have been done. (card #468)
+
+### Fixed
+- A terminal that closes just as a turn ends no longer leaves the daemon using a whole processor. (card #481)
+- The output of a `!` command that ends while the agent works reaches the model, once. (card #473)
+- Auto mode no longer refuses to write a new file of the project because it might replace one. (card #469)
+- The warning at 80% of a budget comes for subagents, workflows and `/compact` too, and answers that broke off are counted. An unknown price is called unknown, not `$0.0000`. (card #470)
+- `/export` says that an answer broke off or that another model took over. The log says why a `Notification` hook failed. (card #464)
+
+### Security
+- Auto mode's judge sees the newest calls whole: it let through some long files whose hidden end did harm, and refused harmless ones. It also no longer takes a subagent for an agent without approvals. (card #476)
+- In auto mode only what you wrote counts as your word: no longer the output of a `!` command, the reason of a `/goal` check or the logs of `/debug`. (card #476)
+- A stored sign-in or client secret of an MCP server is no longer sent to another server that has the same name. (card #465)
+
 ## [0.8.200] - 2026-12-28
 
 ### Added

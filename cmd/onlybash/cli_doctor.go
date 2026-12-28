@@ -82,10 +82,9 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	if st.AgentDefinitions == nil || *st.AgentDefinitions {
-		home, _ := os.UserHomeDir()
 		wd, _ := os.Getwd()
 		pluginsOn, _ := config.Plugins(wd)
-		set := agentdefs.Discover(append(agentdefs.Roots(config.Home(), home, config.ProjectFolders(wd)...), agentdefs.PluginRoots(pluginsOn)...))
+		set := agentdefs.Discover(append(config.AgentRoots(wd), agentdefs.PluginRoots(pluginsOn)...))
 		if len(set.Definitions)+len(set.Problems) > 0 {
 			fmt.Fprintln(stdout, "\nAgent files")
 			fmt.Fprintf(stdout, "- %d usable, %d not\n", len(set.Definitions), len(set.Problems))
@@ -172,6 +171,9 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	cfg, err := config.Load() // sets the variables of the settings' "env" too
+	for _, name := range config.UnreadNumbers() {
+		issues = append(issues, name+" is not a number that can be read, so it counts as not set (write it as 64000, 64_000 or 64e3)")
+	}
 	issues = append(issues, printNetwork(stdout, ds.Lock)...)
 	issues = append(issues, printTelemetry(stdout, ds.Lock)...)
 	printUnsetMCP(stdout, wd)

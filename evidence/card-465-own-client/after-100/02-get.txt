@@ -1,0 +1,40 @@
+own (local scope)
+  {
+    "type": "http",
+    "url": "http://127.0.0.1:22310/mcp",
+    "auth": "oauth",
+    "oauth": {
+      "callbackPort": 8123,
+      "clientId": "me"
+    }
+  }
+  OAuth: a client secret is stored
+  Status: ✘ sign-in required: onlybash mcp login own
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

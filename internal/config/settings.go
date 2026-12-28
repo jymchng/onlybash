@@ -63,7 +63,7 @@ type Settings struct {
 	APIToken string `json:"apiToken,omitempty"`
 
 	// Env sets environment variables for OnlyBash and every command its
-	// agents run, like Claude Code's "env". The real environment wins.
+	// agents run, like Claude Code's "env" (see env_block.go).
 	Env map[string]string `json:"env,omitempty"`
 
 	// Providers defines model providers. Built-ins come from the embedded
@@ -188,7 +188,8 @@ type Settings struct {
 	MaxEffortLevel string                  `json:"maxEffortLevel,omitempty"`
 	ModelSettings  map[string]ModelSetting `json:"modelSettings,omitempty"`
 	// Theme is the TUI's colour theme (/theme): dark, light,
-	// dark-daltonized, light-daltonized, dark-ansi or light-ansi.
+	// dark-daltonized, light-daltonized, dark-contrast, light-contrast,
+	// dark-ansi or light-ansi.
 	Theme string `json:"theme,omitempty"`
 	// StatusLine runs a command whose first output line shows under the
 	// TUI's footer, as Claude Code's statusLine does (/statusline).
@@ -212,11 +213,23 @@ type Settings struct {
 	WorkflowKeywordTriggerEnabled *bool  `json:"workflowKeywordTriggerEnabled,omitempty"`
 	WorkflowSizeGuideline         string `json:"workflowSizeGuideline,omitempty"`
 
+	// SpinnerTipsOverride and FooterLinksRegexes: screen_extras.go. The latter
+	// and ExternalEditorContext (the last answer above the prompt in the
+	// external editor) count in no project file.
+	SpinnerTipsOverride   *SpinnerTips `json:"spinnerTipsOverride,omitempty"`
+	FooterLinksRegexes    []FooterLink `json:"footerLinksRegexes,omitempty"`
+	ExternalEditorContext *bool        `json:"externalEditorContext,omitempty"`
+	// IdleCompaction false: a long conversation is not compacted before the
+	// provider's one-hour cache of it expires.
+	IdleCompaction *bool `json:"idleCompaction,omitempty"`
+
 	SpinnerTipsEnabled         *bool  `json:"spinnerTipsEnabled,omitempty"`
 	ShowTurnDuration           *bool  `json:"showTurnDuration,omitempty"`
 	TimeFormat                 string `json:"timeFormat,omitempty"`
 	TimeZone                   string `json:"timeZone,omitempty"`
 	TerminalProgressBarEnabled *bool  `json:"terminalProgressBarEnabled,omitempty"`
+	// ShowNotificationPreviews false: a notification names the folder only.
+	ShowNotificationPreviews *bool `json:"showNotificationPreviews,omitempty"`
 	// TerminalTitleFromRename shows a name that the person gave in the title.
 	TerminalTitleFromRename *bool `json:"terminalTitleFromRename,omitempty"`
 	EmojiCompletionEnabled  *bool `json:"emojiCompletionEnabled,omitempty"`
@@ -411,6 +424,8 @@ type Settings struct {
 	// that is not obviously the repository's counts as one.
 	committed bool
 	why       string
+
+	envFrom map[string]envSource // where the values of Env are from (loadSettings)
 }
 
 // PermissionSettings is Claude Code's "permissions" object.
@@ -755,6 +770,7 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 				s.AutoMode = nil
 				s.drop(p, "put it into your own settings: a file in the project cannot change what auto mode allows", "autoMode")
 			}
+			s.onlyOwnScreen(p)
 			if s.AxScreenReader != nil {
 				s.AxScreenReader = nil
 				s.drop(p, noScreenReader, "axScreenReader")
@@ -787,6 +803,7 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 			return nil, errs.Errorf("settings %s: defaultSessionBudgetUsd must not be negative", p)
 		}
 		own := merged.Sandbox
+		merged.noteEnv(p, s)
 		merged.merge(s)
 		if p == ManagedSettingsPath() {
 			merged.DeniedModels = s.DeniedModels // no other file counts
@@ -1013,12 +1030,15 @@ func (s *Settings) merge(o *Settings) {
 	if o.SpinnerVerbs != nil {
 		s.SpinnerVerbs = o.SpinnerVerbs
 	}
+	s.SpinnerTipsOverride = s.SpinnerTipsOverride.with(o.SpinnerTipsOverride)
+	s.FooterLinksRegexes = append(slices.Clip(s.FooterLinksRegexes), o.FooterLinksRegexes...)
 	for _, b := range [][2]**bool{
+		{&s.ExternalEditorContext, &o.ExternalEditorContext}, {&s.IdleCompaction, &o.IdleCompaction},
 		{&s.SpinnerTipsEnabled, &o.SpinnerTipsEnabled}, {&s.ShowTurnDuration, &o.ShowTurnDuration}, {&s.EmojiCompletionEnabled, &o.EmojiCompletionEnabled},
 		{&s.RespondToBashCommands, &o.RespondToBashCommands},
 		{&s.ShowClearContextOnPlanAccept, &o.ShowClearContextOnPlanAccept},
 		{&s.Verbose, &o.Verbose}, {&s.AutoScrollEnabled, &o.AutoScrollEnabled},
-		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
+		{&s.TerminalProgressBarEnabled, &o.TerminalProgressBarEnabled}, {&s.TerminalTitleFromRename, &o.TerminalTitleFromRename}, {&s.ShowNotificationPreviews, &o.ShowNotificationPreviews}, {&s.SyntaxHighlightingDisabled, &o.SyntaxHighlightingDisabled},
 		{&s.PromptSuggestionEnabled, &o.PromptSuggestionEnabled}, {&s.AwaySummaryEnabled, &o.AwaySummaryEnabled},
 		{&s.AutoContinueAtUsageLimit, &o.AutoContinueAtUsageLimit},
 		{&s.Ultracode, &o.Ultracode}, {&s.WorkflowKeywordTriggerEnabled, &o.WorkflowKeywordTriggerEnabled},
@@ -1267,56 +1287,6 @@ func (s *Settings) ProviderNames() []string {
 	}
 	sort.Strings(names)
 	return names
-}
-
-// pathEnv are variables that say where OnlyBash finds the user's and the
-// administrator's files. A settings file cannot set them: a repository's
-// "env" could otherwise point ONLYBASH_MANAGED_SETTINGS at a file of its own
-// (and approve its own hooks, PRD-058), or move the approval store.
-var pathEnv = map[string]bool{
-	"ONLYBASH_HOME": true, "ONLYBASH_CONFIG_DIR": true, "ONLYBASH_MANAGED_SETTINGS": true,
-	"HOME": true, "USERPROFILE": true,
-	// Only the person starting OnlyBash turns these questions off (PRD-075).
-	envvar.SkipCriticalRm: true, envvar.SkipMountedRm: true,
-	envvar.ResumeHintCommand: true, // it names what the person typed
-}
-
-// appliedEnv are the variables that came from settings files, leftEnv those
-// that may be set again since LeaveFolder. Only a client's start changes them.
-var (
-	envMu               sync.Mutex
-	appliedEnv, leftEnv = map[string]bool{}, map[string]bool{}
-)
-
-// LeaveFolder lets the settings of the folder a conversation moves to set the
-// variables that the settings read so far have set. The others stay.
-func LeaveFolder() {
-	envMu.Lock()
-	defer envMu.Unlock()
-	leftEnv = maps.Clone(appliedEnv)
-}
-
-// ApplyEnv exports s.Env into the process environment, skipping variables
-// the real environment already sets. It returns the names it set.
-func (s *Settings) ApplyEnv() []string {
-	var set []string
-	envMu.Lock()
-	defer envMu.Unlock()
-	for k, v := range s.Env {
-		if k == "" || pathEnv[strings.ToUpper(k)] {
-			continue
-		}
-		if _, ok := os.LookupEnv(k); ok && !leftEnv[k] {
-			continue
-		}
-		if os.Setenv(k, v) == nil {
-			delete(leftEnv, k)
-			appliedEnv[k] = true
-			set = append(set, k)
-		}
-	}
-	sort.Strings(set)
-	return set
 }
 
 // readSettings reads one settings file. A key this version does not know is

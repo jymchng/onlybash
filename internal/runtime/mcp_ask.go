@@ -39,6 +39,9 @@ func (a *serverAsker) call(ctx context.Context, x *ExternalTool, raw json.RawMes
 	if a.signIn {
 		ctx = mcp.WithSignIn(ctx)
 	}
+	if a.cfg != nil && a.cfg.Session != nil {
+		ctx = mcp.InConversation(ctx, a.cfg.Session.ID)
+	}
 	text, isError, err = x.Call(mcp.WithAsker(ctx, a.ask), raw)
 	cancel()
 	a.mu.Lock()

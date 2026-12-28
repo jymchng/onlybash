@@ -27,7 +27,7 @@ func TestClaudeCodeSettingsFileLoads(t *testing.T) {
 	  "theme": "dark",
 	  "cleanupPeriodDays": 30,
 	  "includeCoAuthoredBy": false,
-	  "spinnerTipsOverride": false
+	  "wheelScrollAccelerationEnabled": false
 	}`
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(cc), 0o600); err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestClaudeCodeSettingsFileLoads(t *testing.T) {
 		t.Fatalf("theme %q statusLine %+v", st.Theme, st.StatusLine)
 	}
 	ign := IgnoredKeys()[filepath.Join(home, "settings.json")]
-	if strings.Join(ign, ",") != "spinnerTipsOverride" {
+	if strings.Join(ign, ",") != "wheelScrollAccelerationEnabled" {
 		t.Fatalf("ignored = %v", ign)
 	}
 	// A typo is still an error.

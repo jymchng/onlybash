@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
 )
 
 // What is cut away is named, so that a long script does not look harmless.
@@ -16,6 +17,43 @@ func TestTheJudgeIsToldWhatItDoesNotSee(t *testing.T) {
 	}
 	if s := cutForJudge("short", 5); s != "short" {
 		t.Fatal(s)
+	}
+}
+
+// The newest calls are shown whole, so that the judge can read the test file
+// that is run next; older ones are cut, and the whole stays bounded.
+func TestTheJudgeSeesTheNewestCallsWhole(t *testing.T) {
+	call := func(size int) model.ToolCall { return model.ToolCall{Arguments: strings.Repeat("a", size-4) + "last"} }
+	cut := func(s string) bool { return strings.Contains(s, "[CUT HERE") }
+	got := callsForJudge([]model.ToolCall{call(5000), call(300), call(14000), call(9000), call(100), call(8000), call(20)})
+	for i, want := range []bool{true, false, false, false, false, false, false} {
+		if cut(got[i]) != want {
+			t.Errorf("call %d: %d bytes, cut %v", i, len(got[i]), !want)
+		}
+	}
+	if got := callsForJudge([]model.ToolCall{call(judgeCallsRoom + 1)}); !cut(got[0]) {
+		t.Error("a very long call is whole")
+	}
+	many := make([]model.ToolCall, judgeCalls)
+	for i := range many {
+		many[i] = call(judgeCallMax)
+	}
+	if n := len(strings.Join(callsForJudge(many), "")); n > judgeCallsRoom+judgeCalls*(judgeCallBytes+100) {
+		t.Errorf("%d bytes in all", n)
+	}
+	if callsForJudge(nil) == nil {
+		t.Error("nil")
+	}
+}
+
+// A call of the task tool does not say that the subagent keeps the approvals,
+// so the judge is told; for other calls nothing changes.
+func TestTheJudgeIsToldWhatASubagentKeeps(t *testing.T) {
+	cfg := &Config{Workspace: t.TempDir(), Session: &core.Session{ID: "ses_a"}, Task: &core.Task{}, Modes: NewModes(), Judge: &Judge{Conversation: "ses_a"}}
+	for tool, want := range map[string]bool{"task": true, "bash": false, "web_fetch": false} {
+		if got := judgeFacts(cfg, tool, "explore\nRead README.md.", ""); strings.Contains(got, subagentKeeps) != want {
+			t.Errorf("%s: %s", tool, got)
+		}
 	}
 }
 

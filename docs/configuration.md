@@ -185,7 +185,7 @@ your user settings instead.
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `agent`, `outputStyle`, `language`, `attribution`, `includeCoAuthoredBy` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `verbose`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` (only `false`), `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
+| `theme`, `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `verbose`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` and `idleCompaction` (only `false`), `spinnerTipsOverride` (only plain texts in `tips`), `askUserQuestionTimeout`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `worktree` (its `symlinkDirectories`, `sparsePaths` and `bgIsolation` only in a repository you trust), `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers`, `disabledMcpServers`, `respectGitignore`, `copyFullResponse`, `copyOnSelect`, `bashOutputMaxChars` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -316,12 +316,17 @@ onlybash trust --revoke             # forget the answer
   "respectGitignore": true,            // false: the files after @ include those that .gitignore names
   "fileSuggestion": {"type": "command", "command": "~/bin/files.sh"}, // lists the files after @ (docs/tui.md)
   "bashOutputMaxChars": 30000,         // characters of a command's output that the model reads, 4000 to 128000
-  "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
+  "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-contrast, light-contrast, dark-ansi, light-ansi, auto or custom:NAME (tui.md#themes)
   "spinnerVerbs": {"mode": "append", "verbs": ["Pondering"]}, // this and those down to maxProseWidth: tui.md#screen-settings
   "spinnerTipsEnabled": true,
+  "spinnerTipsOverride": {"label": "Acme tip", "tips": ["Run make check first"]}, // tips of your own (tui.md#tips-of-your-own)
+  "footerLinksRegexes": [{"type": "regex", "pattern": "(?<key>PROJ-\\d+)", "url": "https://issues.example.com/browse/{key}"}], // tui.md#links-in-the-footer; user settings only
+  "externalEditorContext": false,      // true: ctrl+g shows the last answer above the prompt; user settings only
+  "idleCompaction": true,              // false: no compaction while you are away (tui.md#compaction-while-you-are-away)
   "showTurnDuration": true,
   "timeFormat": "24-hour",
   "timeZone": "Europe/Dublin",
+  "showNotificationPreviews": true,   // false: a notification names the folder, nothing of the conversation
   "terminalProgressBarEnabled": true,
   "terminalTitleFromRename": true,
   "emojiCompletionEnabled": true,
@@ -393,8 +398,23 @@ onlybash trust --revoke             # forget the answer
 }
 ```
 
-As in Claude Code, `env` never overrides a variable already set in the real
-environment.
+<a id="env-and-the-shell"></a>
+**`env` and the shell.** As in Claude Code, a value in `env` takes the place of the one
+your shell has. The managed file comes last, so what an administrator sets there holds;
+before it your `settings.local.json`, then your own file.
+
+* For one start with another value, such as `ANTHROPIC_MODEL=x onlybash`, take the
+  variable out of `env`, or use a flag (`--model x`). `onlybash config check` names each
+  variable that your shell and the settings give different values, without the values.
+* A [committed file](#what-a-committed-file-may-set) replaces nothing: its harmless
+  variables count only where neither your shell nor your own files have one.
+* `""` cancels a variable of the shell for OnlyBash; what it starts gets the empty value.
+* These stay the shell's, whatever `env` says: `HOME`, `USERPROFILE`, `ONLYBASH_HOME`,
+  `ONLYBASH_CONFIG_DIR`, `ONLYBASH_MANAGED_SETTINGS`, `ONLYBASH_RESUME_HINT_COMMAND` and
+  the [two that turn questions off](#dangerous-removals).
+* `/cd` gives every variable back its value of the shell, then applies the new folder's `env`.
+* The daemon serves all your projects with one environment, that of its start. `env` of the
+  project it was started in is part of it: see [the daemon](#the-per-user-daemon).
 
 ### Editing from the command line
 
@@ -729,7 +749,7 @@ one in this order:
 Values are USD per million tokens. Without them, `cacheRead` costs what
 `input` does and `cacheWrite` 1.25 times that. A price of 0 is a price (a
 local model). With none, the summary line leaves the cost out and the
-session sheet says "unknown". Budgets in dollars (`max_budget_usd`) only
+session sheet says "price unknown". Budgets in dollars (`max_budget_usd`) only
 bind when a price is known: a run with such a budget and no price goes
 ahead, and says once that its spend is not measured.
 
@@ -740,21 +760,28 @@ turns; the TUI adds them to the session's cost.
 
 #### What was spent
 
-`onlybash usage [--days N | --all]` and `/usage` add up tokens and estimated cost per
-day, project and model, over all conversations of the server. The default is 7
+`onlybash usage [--days N | --all] [--project DIR]` and `/usage` add up tokens and
+estimated cost per day, project and model, over all conversations of the server, and
+list the ten conversations that cost most. The default is 7
 days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days, or `a` for all, which is shown by
-month. The bars compare the days, or months, by cost.
+month. `p` counts this project alone, and all again (`--project .` on the command line). The bars compare the
+days, or months, by cost. `--json` prints the same figures.
 
 - Subagents, compactions, goal checks, and runs that failed or were cancelled
-  count, each once. A git worktree counts as its main checkout.
+  count, each once. So does an answer that broke off or that you stopped, with the
+  tokens the provider had named by then: the Anthropic protocol names those of the
+  prompt at the start, the others mostly none before the end. A git worktree counts as its main checkout.
 - **Deleted conversations still count. Runs with `--no-session-persistence`, and
   their subagents, are not counted.** What is kept is the day, the project's path,
-  the model, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the table `spending`). To
-  start again, stop the daemon and delete the file: it then starts from the
+  the model, the conversation's id, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the
+  tables `spending` and `spending_sessions`); no title and no text. To start again, stop the daemon and delete the file: it then starts from the
   conversations still stored.
 - What was spent is written about four times a second, so a crash can lose the
   last moment. Each task also keeps what it cost (`spent` in `GET /v1/tasks/{id}`).
-- A model without a price is `unknown`, never 0. The price is the one in effect
+- A conversation counts with its subagents, `/compact`, title and goal checks. One
+  without a title is listed by its first words. What was spent before the version that keeps
+  the id is in the sums, but not in the list.
+- A model without a price is `price unknown`, never 0. The price is the one in effect
   when the request was sent: setting `modelPricing` later changes nothing before.
 - Days before you upgraded come from the finished runs still stored. They have no
   cached tokens, and are listed under the model their conversation uses now.
@@ -839,7 +866,7 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 | limits the rate (429) | ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
 | fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
 | cannot be reached | ends the turn: the other models would meet the same |
-| sends nothing for 5 minutes (`API_TIMEOUT_MS`), before its answer or in it | asks the next model of the list at once. Without one it asks the same model once more, then ends the turn and says so; a part of the answer is kept as below |
+| sends nothing for 10 minutes before its answer, or for 5 minutes in it (`API_TIMEOUT_MS` sets both) | asks the next model of the list at once. Without one it asks the same model once more, then ends the turn and says so; a part of the answer is kept as below |
 | breaks off in the middle of an answer, five times | ends the turn and keeps the longest part of the answer, on the screen and in the conversation: send `continue` to go on |
 | refuses the key or the request | ends the turn at once, without retries |
 | finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |
@@ -848,7 +875,7 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
   its place. A command never runs twice for that: commands run only once the whole
   answer has come. An answer that was whole and lost only its end marker counts.
 * These rules are the same at a terminal, with `-p` and in the background. A silent
-  provider costs the whole 5 minutes each time, so an unattended run gains
+  provider costs the whole time each time, so an unattended run gains
   nothing from more tries. If your gateway holds an answer back until it is
   whole, or a model takes long to load, raise `API_TIMEOUT_MS`.
 * The turn stays on the model that answered. Your next message tries your own
@@ -1169,7 +1196,8 @@ The daemon then deletes, a few minutes after it starts and once a day, each
 conversation that was not used for that many days: its transcript, turns,
 events, artifacts, file snapshots and workspace, and those of its subagents.
 Prompts you typed that long ago leave the input history too. This cannot be
-undone. What was spent (`onlybash usage`) stays; it holds no text. Opening a
+undone. What was spent (`onlybash usage`) stays, as sums with the
+conversation's id; it holds no text. Opening a
 conversation in a terminal counts as using it.
 
 These stay whatever their age: a conversation that is open in a terminal, that
@@ -1646,17 +1674,23 @@ when nothing else does. The first of these that is set holds, alone:
 2. the agent's `execution.max_budget`,
 3. `defaultSessionBudgetUsd`.
 
-The first two limit one turn. The default is for the whole conversation: all its
-turns, also failed ones, with their subagents, `/compact` and goal checks. With
+The first two limit one turn, with its subagents and workflows at any depth, also
+when these work on after it; a turn that the daemon starts because one of them has
+ended has the budget again. With several messages on stdin (`--input-format
+stream-json`) `--max-budget-usd` is for all of them together. The default is for the
+whole conversation: all its
+turns, also failed ones, with their subagents, workflows, `/compact` and goal checks. With
 `--max-budget-usd` and an agent's budget the CLI sends the lower one. A session
 that an agent started with `spawn_session` is a conversation of its own.
 
 At 80% you see one warning, also for a turn's `max_tokens` and `max_runtime`; the
 model is not told of it. `/status` shows the budget of conversations. Beyond the limit the turn
-fails with `budget exceeded`, and so does the next one in that conversation, until
-you raise the setting or start another. The check follows each reply, so the last
-one can go beyond the limit; a subagent that is at work is not stopped, but its
-cost counts at once. A model without a price costs nothing here, and you are told.
+fails with `budget exceeded` and says how to go on: `continue` is a new turn with the
+turn's budget again, and a conversation at its limit goes on when you raise the setting.
+The check follows each reply, so the last one can go beyond the limit. Subagents of
+the turn, in the background too, stop at their next reply, and no new one asks the
+model; a command that one runs is not stopped for it, as it costs nothing. A model
+without a price costs nothing here, and you are told.
 Turns from before this version do not count.
 
 A project's settings file can lower the default, not raise or lift it, and cannot
@@ -1721,14 +1755,14 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Background command in a run that nobody attends (`-p`, scheduled, the API without `interactive`) | `30 min`, `10 min` with `-p "prompt"`, or the call's `timeout_seconds` up to `2 h`; `BASH_DEFAULT_TIMEOUT_MS` and `BASH_MAX_TIMEOUT_MS` raise them |
 | Bash output kept | Per-tool cap; `bashOutputMaxChars` in the settings goes before `BASH_MAX_OUTPUT_LENGTH`, and that before the cap |
 | Background shell lifetime / live log | `24 h` / `1 MiB` |
-| Model request timeout | `5 minutes` (`API_TIMEOUT_MS`) |
+| Model request timeout | `10 minutes` until the answer begins (`API_TIMEOUT_MS`, `0` for no limit); then 5 minutes of silence, or `API_TIMEOUT_MS` if you set it |
 | Model request retries | `9` retries of a refused request or a failed connection, `4` of a broken response stream (`ONLYBASH_MAX_RETRIES`), `1` when nothing came for the request timeout, none then with a fallback model; at most `5 min` of waiting in all (`ONLYBASH_MAX_RETRY_WAIT_MS`). An error that its code or HTTP status calls final (bad request, sign-in, plan limit, no credit, prompt too long) is not sent again, whatever its text says |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
 | Auto-compaction threshold | `367000` tokens, which is 33,000 before the window of `400000` or the model's own, if that is smaller (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
 | Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; the index of auto memory `25 KiB` or 200 lines (`memory.MaxNotesBytes`, `memory.MaxNotesLines`) |
 | Emergency transcript input guard | `max_tokens / 4` bytes when `max_tokens` is set; disabled when unlimited |
 | `transcript` prune default | `32 KiB` |
-| Delegation depth | Default `4` (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`) |
+| Delegation depth | Default `3` (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`) |
 | Subagents at once | `64` for each conversation, `32` with 4 GB of memory or less (`ONLYBASH_MAX_CONCURRENT_SUBAGENTS`); without those of workflows and teammates |
 | Delegated child answer | `64 KiB` |
 | `ask_user_question` | At most 4 questions, 2–4 options each, 12-character headers |
@@ -1909,6 +1943,9 @@ on a web page never reaches it from there. A project's instruction files can for
 conversation ("don't push until I have looked") and the judge holds the agent to it; for a limit that must hold, use a deny or ask rule.
 What you write to a subagent, in `/subtask` or in its view while it works, counts for that subagent and the ones it starts;
 what you write in the conversation counts for all of them. Messages from other agents and sessions, and a skill's text, are never your word.
+Of a `!` command the judge reads the command, not its output; of `/goal` your goal, not what a check says is missing; of `/debug` what you
+say is wrong, not the logs. Text that you paste is your word. In `-p` with text from standard input the judge is told that you may not have
+written that part.
 
 **A file written as a whole.** An agent often changes a file by writing all of it anew, and in the call that looks like an
 overwritten file. OnlyBash compares it with the file on disk and tells the judge when you named the file and everything in it stays, in its
@@ -1957,7 +1994,7 @@ own, with every provider and gateway. `ONLYBASH_AUTO_MODE_MODEL` names another o
 by itself. You are asked about this one call; with `-p`, in the background, and wherever nobody can answer, it is refused. That is no block:
 it does not count below and is not listed. Only what a program for the network does, or what is written outside the project, is blocked then as if there were no judge.
 
-**What it costs:** one request for each judged call, which waits for it: some 1,700 tokens of fixed text, which providers with a prompt cache keep, your messages, your instruction files and the earlier calls. In a small change with nine commands, four were judged. Its tokens are in `/usage` under the judge's model
+**What it costs:** one request for each judged call, which waits for it: some 1,700 tokens of fixed text, which providers with a prompt cache keep, your messages, your instruction files and the earlier calls (the newest whole, up to 32 KB together, and 2 KB of each older one). In a small change with nine commands, four were judged. Its tokens are in `/usage` under the judge's model
 and count against budgets. An allow rule for a command you use often saves both.
 
 **What it cannot promise.** The judge is a model: it can let something harmful run, and block something harmless. It sees the call, not
@@ -2270,7 +2307,8 @@ executor writes and reaches (PRD-060). It is off by default.
     "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod"],
     "denyWrite": [],
     "denyRead": ["~/.netrc"],
-    "allowRead": ["~/.aws"]           // opens a login that is hidden by default
+    "allowRead": ["~/.aws"],          // opens a login that is hidden by default
+    "ask": ["~/Notes"]                // closed until you allow it
   },
   "credentials": {"preset": "standard"}, // standard: hide the usual logins | none
   "network": {                        // hosts, while sandboxNetwork is not set
@@ -2285,6 +2323,7 @@ executor writes and reaches (PRD-060). It is off by default.
 | Workspace, `--add-dir`, `additionalDirectories`, `allowWrite` | read | write |
 | `/tmp`, `$TMPDIR` (not if your home folder is in it), `/dev/null` and similar | write | write |
 | `.git/hooks`, `.git/config`, `.onlybash` (not its `worktrees`), `denyWrite` | read | read |
+| [`ask`](#ask-paths), until you allow it | hidden, or read with `access: "write"` | the same |
 | [Logins](#hidden-logins), `denyRead`, [most of `~/.onlybash`](#onlybashs-own-folder) | hidden | hidden |
 | Everything else | read | read |
 
@@ -2307,8 +2346,8 @@ executor writes and reaches (PRD-060). It is off by default.
   the setting is not valid, the task fails with the reason and no command runs.
   So does a task whose agent sets `cpu_limit`, `memory_limit` or `pids_limit`.
 * **Who can set it.** User and managed settings only. A project's `sandbox` is
-  not used (`onlybash config` says so), and a project
-  cannot turn the network on. A user can make a managed sandbox stricter, not
+  not used (`onlybash config` says so), except its [`filesystem.ask`](#ask-paths), which can
+  only close paths; and a project cannot turn the network on. A user can make a managed sandbox stricter, not
   looser; a managed `allowWrite` replaces the user's. Logins hidden by default and
   hosts are the exceptions: see [Hidden logins](#hidden-logins) and [Allowed hosts](#allowed-hosts).
 * **Where it applies.** Local runs and their subagents, in every permission
@@ -2335,8 +2374,8 @@ executor writes and reaches (PRD-060). It is off by default.
   `sandboxNetwork`.
 * `"backend": "landlock"` is for systems without unprivileged user namespaces.
   It does **not** protect `.git` and `.onlybash`, and refuses `protectGit:
-  "all"`, `denyWrite`, `denyRead` and network on, and commands can read the
-  logins below. It is never chosen for you.
+  "all"`, `denyWrite`, `denyRead`, `ask` and network on, and commands can read the
+  logins below and what a project's `ask` names. It is never chosen for you.
 
 Expect some friction: build caches need `allowWrite`; `git config` and `git push
 -u` fail because they write `.git/config`; with `protectGit: "all"` so do `git
@@ -2349,6 +2388,38 @@ onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, ret
 onlybash sandbox --mode read-only -- make
 onlybash doctor                             # backend, Landlock ABI and whether it works
 ```
+
+<a id="ask-paths"></a>
+### Paths that commands ask for
+
+`filesystem.ask` closes paths to sandboxed commands until you allow them, as in Claude Code:
+
+```jsonc
+"ask": [
+  "~/Notes",
+  {"path": "~/Reports", "access": "write", "reason": "The customer reads them", "yesLasts": "session"}
+]
+```
+
+* A command that needs such a path fails. When its error names the path, a note above
+  the prompt offers it once the turn has ended: `ctrl+x o` allows it for this
+  conversation, `ctrl+x y` always. It is in `/permissions`, **Recently blocked**, too. Then the agent tries again.
+* "Always" saves an allow rule in your `settings.json`, such as `Edit(//home/me/Notes/**)`. As
+  a rule it also lets the agent's file tools edit there without a question. Delete it in
+  `/permissions` to close the path again.
+* `access: "write"` closes it for writing only. `reason` is shown in the note. With
+  `yesLasts: "session"`, or where only [managed rules](#permissions) count, "always" is not offered.
+* From your own or the managed settings or `--settings`, a yes lets commands read and write
+  there. A path that `denyRead` or `denyWrite` names stays closed.
+* A project's `settings.json` and `settings.local.json` can close paths too, with relative ones
+  such as `./dist`. They never open one: allow rules in a project's files do not
+  count here, its `reason` is not shown, and a yes only gives back what commands could do before.
+* A path is absolute or starts with `~/`; another one starts in the folder of the project, or in
+  `~/.onlybash` for your own settings. `/**` at the end changes nothing; other patterns are refused.
+* The folder you work in stays readable when an entry names it or a folder above it. The
+  agent's file tools go by the [permission rules](#permissions), not by this list.
+* With `-p` and in the background nobody is asked and the path stays closed; what the agent
+  gets says which file closes it.
 
 ### Hidden logins
 
@@ -2518,7 +2589,8 @@ The whole comparison, commands, flags, tools and hooks included, is in
 | `bashOutputMaxChars` | the same, except that it holds for failed commands too; it goes before `BASH_MAX_OUTPUT_LENGTH` |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
-| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
+| `spinnerTipsOverride`, `footerLinksRegexes`, `externalEditorContext`, `idleCompaction` | the same ([Screen settings](tui.md#screen-settings)); `externalEditorContext` stands in `settings.json` here |
+| `spinnerVerbs`, `spinnerTipsEnabled`, `showTurnDuration`, `timeFormat`, `timeZone`, `terminalProgressBarEnabled`, `terminalTitleFromRename`, `showNotificationPreviews`, `emojiCompletionEnabled`, `showClearContextOnPlanAccept`, `viewMode`, `autoScrollEnabled`, `maxProseWidth`, `syntaxHighlightingDisabled`, `respondToBashCommands` | the same ([Screen settings](tui.md#screen-settings)) |
 | `verbose` | the same, except that long output is still cut ([Screen settings](tui.md#screen-settings)) |
 | `promptSuggestionEnabled`, `awaySummaryEnabled` | the same, except that suggestions are off until you turn them on ([Suggested next prompt](tui.md#suggested-next-prompt), [Recap](tui.md#recap)) |
 | `autoContinueAtUsageLimit` | the same, with any provider that says when the limit ends ([When a rate limit stops the turn](tui.md#when-a-rate-limit-stops-the-turn)) |
@@ -2571,7 +2643,7 @@ at a point in a turn or a session; it can refuse, allow or change what happens, 
 | `PreToolUse` | before a tool call | refuses the call; stderr is the reason |
 | `PreSkillShellCommand` | before a [command that a skill runs](skills-and-mcp.md#commands-in-a-skill) while it loads | the command does not run; the skill loads without it, and the model reads the reason |
 | `PermissionRequest` | before a permission prompt, also in `-p` | denies it; with `"interrupt": true` beside `"behavior": "deny"` the turn ends, too |
-| `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
+| `PostToolUse`, `PostToolUseFailure` | after a call; `PostToolUseFailure` in place of the other one when the tool failed or a command ended with an exit code (1 of `grep`, `rg`, `find`, `diff` and `test` is an answer, no failure) | tells the model; the call is not undone |
 | `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
 | `UserPromptExpansion` | when you type `/NAME` of a skill or command | drops the prompt, as above; what the hook prints is context for the model |
 | `PermissionDenied` | when auto mode refuses a call, not for a deny rule | nothing |
@@ -2721,6 +2793,15 @@ that of `--agent`), `effort` (`{"level": "high"}`), `context_window`
 `attachments` when you sent pictures or PDF files with the prompt: `type` (`image` or
 `document`), `media_type` and `file_path`, the copy that the session keeps. Files named with `@` are not in it.
 
+| Event | Further fields |
+| --- | --- |
+| `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` | `tool_name`, `tool_input`, `tool_use_id`; for a tool of an MCP server also `mcp_server`: its `name`, and in `source` where its definition came from (`user`, `project`, `local`, `plugin`, `dynamic` for `--mcp-config`, `managed`, `agent`). Trust the `source`: anybody can choose a name |
+| `PermissionRequest` | `permission_suggestions`: the rule that the prompt offers to save, as `[{"type": "addRules", "rules": [{"toolName": "Bash", "ruleContent": "npm test:*"}], "behavior": "allow", "destination": "localSettings"}]`; left out when it offers none |
+| `PostToolUse`, `PostToolUseFailure` | `tool_response`, `duration_ms`; after a failure `error` (of a command: `Exit code N`, then its output) and `is_interrupt`, always `false`: a call that was stopped runs no hook |
+| `Stop`, `SubagentStop` | `stop_hook_active`, `last_assistant_message`; `background_tasks`, what still runs for the conversation (`id`, `type`: `shell`, `subagent`, `workflow`, `monitor`, `teammate` or `MCP task`; `status`, `description`, and `command`, `agent_type` or `name`); `session_crons`, its reminders (`id`, `schedule` as a cron expression, `recurring`, `prompt`). `schedule` is left out for an interval that cron cannot say, such as 7 minutes. Texts have at most 1,000 characters |
+| `SubagentStop` | `agent_transcript_path`, the subagent's own transcript; `transcript_path` is that of the conversation |
+| `SessionStart`, `UserPromptSubmit` | `session_title`, when you or a hook gave the conversation a name |
+
 **Ending the turn.** `{"continue": false, "stopReason": "…"}` ends the turn after the hook, on `PreToolUse`,
 `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`, `Stop` and `SubagentStop`; in a subagent only the
 subagent's. You read the `stopReason`. On `Stop` it wins over a hook that blocks and over exit code 2. A tool call
@@ -2737,6 +2818,27 @@ that has not run yet does not run (in Claude Code it does, unless the hook also 
   or a list is put in `output`. Pictures of the call are left out. You still see the
   original, and what the call did stays done. With two such hooks the last one in
   the settings counts.
+  For a tool of an MCP server the older name `updatedMCPToolOutput` works, too.
+- A `PermissionRequest` hook that allows (`"decision": {"behavior": "allow"}`) can send with it, beside `behavior`:
+  - `updatedInput`, the arguments with which the call runs instead. The new call passes your deny and ask rules, plan mode
+    and the checks of critical commands again; the hook is not asked a second time. You see the old and the new call.
+  - `updatedPermissions`, a list of changes, one of which can be the hook's `permission_suggestions` as they came.
+    `addRules`, `removeRules` and `replaceRules` change the rules for one `behavior` (`allow`, `ask`, `deny`): with
+    `"destination": "session"` for this conversation until the daemon stops, its subagents too; with `localSettings` or
+    `userSettings` in your own settings, where they stay. `setMode` changes the permission mode of this conversation.
+    A line says what was changed, and what was not. A hook cannot write `projectSettings`, turn on bypass mode, take a `deny` or
+    `ask` rule out of a file, replace the rules of a file, allow approvals of hooks or commands outside the sandbox, or add folders (`/add-dir`
+    does). Nothing is changed when another hook refuses.
+- `"permissionDecision": "defer"` (`PreToolUse`) puts a call off, for a program that runs `onlybash -p` and asks its own user. The call is not
+  made. The run ends with exit code 0, and its JSON result has `"stop_reason": "tool_deferred"` and `deferred_tool_use` (`id`, `name`, `input`).
+  `onlybash -p --resume ID` without a prompt runs the hook for this call again: `allow`, with `updatedInput` for example, makes the call and the agent goes on;
+  `deny` tells the agent; `defer` waits further. A prompt drops the call: the agent answers it and knows that the call was not made. Of several
+  calls that hooks put off in one answer the first one waits, and the agent is told to make the others again. When the tool is
+  gone at the resume, the run fails with `"stop_reason": "tool_deferred_unavailable"` and the call goes on waiting. `deny` wins over `defer`, `defer` over
+  `ask`. In the terminal, in a subagent and in a scheduled run `defer` does nothing but a line that says so. The permission mode is not kept: give
+  `--permission-mode` again.
+- `sessionTitle` (`UserPromptSubmit`, `SessionStart`) names the conversation. `suppressOriginalPrompt` is taken and changes
+  nothing: the message about a prompt that a hook blocked never repeats the prompt.
 - `"retry": true` (`PermissionDenied`) tells the model that it may try the call
   again. It is checked again, and nothing is allowed by it.
 

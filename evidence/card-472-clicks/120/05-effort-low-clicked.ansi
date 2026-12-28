@@ -1,0 +1,36 @@
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;245m · standin-1[39m
+[38;5;245m/var/tmp/ob-round/w472-clicks-120/home/shapes[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: cat internal/shapes/area.go | head -3 [49m
+
+[38;5;205m● [39mBash[38;5;245m(cat [4minternal/shapes/area.go[0m[38;5;245m | head -3)[39m
+  [38;5;245m⎿ [39m [38;5;245mpackage shapes[39m
+
+     [38;5;245m// Area is what a square of side n covers.[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mDone. It said: {"duration_ms":6,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"package
+  shapes\n\n// Area is wha
+
+[38;5;245m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: seq 40 > odd.txt; wc odd.txt [49m
+
+[38;5;205m● [39mBash[38;5;245m(seq 40 > [4modd.txt[0m[38;5;245m; wc [4modd.txt[0m[38;5;245m)[39m
+  [38;5;245m⎿ [39m [38;5;245m 40  40 111 odd.txt[39m
+[38;5;245mThought for 2s, ran 1 shell command[39m
+
+[38;5;205m● [39mDone. It said: {"duration_ms":183,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":" 40 40 111
+  odd.txt\n","timed_
+
+[38;5;245m✻ Pondered for 2s · 360 tokens[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mEffort[0m
+
+                                      [38;5;245mFaster          Smarter[39m
+                                      [38;5;245m─[38;5;37m▲[38;5;245m─────────────────────[39m      Ultracode  [38;5;245moff[39m
+                                      [38;5;37mlow[39m     [38;5;245mmedium[39m     [38;5;245mhigh[39m      [38;5;245mTab to toggle[39m
+
+  [38;5;245m←/→ to adjust · s to use this session only · Enter to save · Esc to cancel[39m
+
