@@ -65,6 +65,9 @@ type hookedCall struct {
 // aboutApprovals reports whether the call would change what only the person
 // can: a hook may refuse it, and its yes does not count.
 func (hc *hookedCall) aboutApprovals() bool {
+	if strings.HasPrefix(hc.tool, "mcp__") {
+		return argumentsNameApprovals(string(hc.input))
+	}
 	var args struct{ Command, Path string }
 	return json.Unmarshal(hc.input, &args) == nil && (touchesApprovals(args.Command) || touchesApprovals(args.Path))
 }

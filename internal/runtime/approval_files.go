@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,12 +25,15 @@ var (
 	// can mean it, in a text of plainPaths.
 	inWebFolder = lazyregexp.New(`\.onlybash/(web($|[/\s;|&()<>,}])|[^/\s;|&]*[*?\[{])`)
 	// toWebFolder matches a cd to OnlyBash's folder and then the name alone.
-	toWebFolder = lazyregexp.New(`\b(cd|pushd)\s[^;|&\n]*\.onlybash/?($|[\s;|&)]).*[\s=<>(](\./)?web($|[/\s;|&)])`)
+	toWebFolder = lazyregexp.New(`(?s)\b(cd|pushd)\s[^;|&\n]*\.onlybash/?($|[\s;|&)]).*[\s=<>(](\./)?web($|[/\s;|&)])`)
 	// wholeFolder matches a program that replaces, fills or removes all of
 	// OnlyBash's folder in the home folder.
 	wholeFolder = lazyregexp.New(`\b(cp|mv|rm|ln|rsync|tar|unzip|install|ditto)\s[^;|&\n]*~/\.onlybash(/\.?)?($|[\s;|&)])`)
 	// runsWeb matches `onlybash web`, also with link and devices.
-	runsWeb     = lazyregexp.New(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+web\b`)
+	runsWeb = lazyregexp.New(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+web\b`)
+	// onlyFolder is OnlyBash's folder and no more, webAlone the name in it.
+	onlyFolder  = lazyregexp.New(`\.onlybash(/\.?)?\s*$`)
+	webAlone    = lazyregexp.New(`(^|[\s=<>(])(\./)?web($|/)`)
 	manySlashes = lazyregexp.New(`/(\.?/)+`)
 )
 
@@ -81,26 +85,36 @@ func (cfg *Config) changesApprovals(class permClass, detail string) bool {
 		return !readOnlyCommand(detail, cfg.Workspace) && (namesApprovals(detail) ||
 			slices.ContainsFunc(commandWrites(detail, cfg.Workspace, written), func(w commandWrite) bool { return slices.ContainsFunc(w.paths, there) }))
 	case permExternal: // what an MCP server's tool is given: a path, a command
-		var args any
-		return json.Unmarshal([]byte(detail), &args) == nil && anyString(args, func(s string) bool {
-			return len(s) < 4096 && namesApprovals(s)
-		})
+		return argumentsNameApprovals(detail)
 	}
 	return false
 }
 
-func anyString(v any, is func(string) bool) bool {
-	switch v := v.(type) {
-	case string:
-		return is(v)
-	case []any:
-		return slices.ContainsFunc(v, func(x any) bool { return anyString(x, is) })
-	case map[string]any:
-		for _, x := range v {
-			if anyString(x, is) {
-				return true
-			}
+// argumentsNameApprovals looks at every text in a call's arguments, keys too,
+// and however long: a document that only mentions the files asks as well. It
+// reads them as they are written, as of a key given twice a server may take
+// either.
+func argumentsNameApprovals(args string) bool {
+	folder, web := false, false // the one in one argument, the other in another
+	for d := json.NewDecoder(strings.NewReader(args)); ; {
+		t, err := d.Token()
+		if err == io.EOF {
+			return false
+		}
+		if err != nil {
+			return namesApprovals(args)
+		}
+		s, ok := t.(string)
+		if !ok {
+			continue
+		}
+		if namesApprovals(s) {
+			return true
+		}
+		folder = folder || onlyFolder.MatchString(plainPaths(s))
+		web = web || webAlone.MatchString(plainPaths(s))
+		if folder && web {
+			return true
 		}
 	}
-	return false
 }

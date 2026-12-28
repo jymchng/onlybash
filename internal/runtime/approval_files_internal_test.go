@@ -3,6 +3,7 @@ package runtime
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -29,6 +30,10 @@ func TestChangesApprovals(t *testing.T) {
 		{permExec, "cp x '" + home + "/skills/web/y'", false},
 		{permExternal, `{"to":["~/.onlybash/web/x"]}`, true},
 		{permExternal, `{"command":"rm ~/.onlybash/mcp-approvals.json"}`, true},
+		{permExternal, `{"to":"~/.onlybash/web/x","to":"y"}`, true},
+		{permExternal, `{"cwd":"~/.onlybash","to":"web/x"}`, true},
+		{permExternal, `{"cwd":"~/.onlybash","to":"skills/web/x"}`, false},
+		{permExternal, `~/.onlybash/web/x`, true}, // not JSON
 		{permExternal, `{"to":"web/x","title":"the web"}`, false},
 		{permWeb, "https://a.example/hook-approvals.json", false},
 	} {
@@ -43,5 +48,13 @@ func TestChangesApprovals(t *testing.T) {
 		if !cfg.changesApprovals(class, detail) {
 			t.Errorf("through a link: %s", detail)
 		}
+	}
+}
+
+// It is asked several times about each call, so a long text is no burden.
+func BenchmarkNamesApprovals(b *testing.B) {
+	text := strings.Repeat("cp ~/.onlybash x web ", 50000)
+	for b.Loop() {
+		namesApprovals(text)
 	}
 }
