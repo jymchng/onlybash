@@ -38,7 +38,7 @@ var immediateCommands = map[string]bool{
 	"/usage": true, "/context": true, "/effort": true,
 	"/hooks": true, "/mcp": true, "/memory": true, "/skills": true, "/skill-doctor": true, "/plugin": true, "/tasks": true, "/workflows": true,
 	"/reload-plugins": true,
-	"/doctor":         true, "/import": true, "/keybindings": true, "/statusline": true,
+	"/doctor":         true, "/import": true, "/keybindings": true, "/notifications": true, "/statusline": true,
 	"/changelog": true, "/login": true, "/logout": true,
 	"/focus": true, "/theme": true, "/color": true, "/permissions": true,
 	"/output-style": true,

@@ -345,6 +345,8 @@ one and say its id. A value that is wrong, and a command that only the terminal 
 | `/login`, `/logout` | Sign in to your OnlyBash account in the browser, and out ([account.md](account.md)) |
 | `/import [codex\|gemini\|cursor] [--dry-run] [--yes]` | Mark what to bring over from Codex, Gemini CLI or Cursor ([how](tui.md)). With `-p` it only lists |
 | `/doctor [fix\|prompt-audit [path]]` | Run `onlybash doctor` and show its report. With `fix` the agent repairs what it can and asks before each change. With `prompt-audit` it reads your instruction files and notes and proposes edits |
+| `/restart`, `/update` | Start this terminal's OnlyBash again on the same conversation. An update that was installed meanwhile is used from then on |
+| `/notifications` | List what waits for you (a new version, MCP servers that need a sign-in or an approval, warnings of the start) and the last 50 lines that showed above the prompt for a moment |
 | `/restart-daemon` | Restart the background daemon on this build |
 | `/color [name\|default]` | The prompt bar's colour for this session (red, blue, green, yellow, purple, orange, pink, cyan; none: random) |
 | `/changelog`, `/release-notes` | Releases with what each brought, and where your last update started; Enter reads one, typing searches |

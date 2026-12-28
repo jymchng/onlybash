@@ -329,6 +329,7 @@ type model struct {
 	skillsAt       string             // the skill that /skills opens on (skill_doctor.go)
 	toldReplaced   map[string]bool    // builtins whose replacement by the project was said (runSkill)
 	skillCmds      []slashCommand     // their slash-menu rows
+	noted          *noticeLog         // what the line above the prompt said
 	mcpStatus      []mcp.Status       // MCP servers, as last fetched
 	shellCancel    context.CancelFunc // stops it
 	ctxPercent     int                // context used, as a share of the auto-compact threshold
@@ -544,6 +545,7 @@ func (m *model) setUp(o *Options) {
 			m.startTurn()
 		}
 	}
+	m.noted = &noticeLog{}
 	if o.AgentHub {
 		m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 	}
@@ -771,6 +773,7 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	if list := m.syncShellPaths(); list != nil {
 		cmd = tea.Batch(cmd, list)
 	}
+	m.keepNotice(was)
 	m.noteAway()
 	m.typedDue()
 	m.keepSelection()

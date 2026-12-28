@@ -1,0 +1,124 @@
+package tui
+
+// /restart starts this terminal's program again on the same conversation, with
+// an update that was installed meanwhile, and /notifications lists what the
+// window said in passing or still waits for the person.
+
+import (
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/mcp"
+)
+
+const updatedNote = "OnlyBash was updated · /restart goes on with the new version"
+
+func (m *model) restartCommand() tea.Cmd {
+	say := func(text string) tea.Cmd {
+		m.sessionReply("/restart", text, true)
+		return nil
+	}
+	cwd, err := os.Getwd()
+	switch {
+	case err != nil:
+		return say(m.errText(err, "/restart"))
+	case m.opts.RemoteServer:
+		return say("This session runs on another server. Leave with /exit and open it again.")
+	case m.viewedEntry() != nil:
+		return say("/restart is for the conversation this terminal was started with; esc returns to it.")
+	case m.opts.NewProgram == nil:
+		return say("/restart needs OnlyBash's own terminal client.")
+	case m.flow.active():
+		return say("goal-max is at work. Let it finish, or cancel it first.")
+	}
+	if m.opts.NewProgram() && (len(m.queued) > 0 || m.stashedDraft != "") {
+		// The new version is another process: what is only here would be lost.
+		return say("Not restarted: " + map[bool]string{true: "messages wait to be sent", false: "a text is stashed (ctrl+s)"}[len(m.queued) > 0] +
+			", and the new version would not have them.")
+	}
+	m.leaveFor(&MovedError{Dir: cwd, Restart: true})
+	return tea.Quit
+}
+
+// leaveFor ends this client for the one that e describes, on this conversation.
+func (m *model) leaveFor(e *MovedError) {
+	m.closeStream()
+	o := &m.opts
+	e.SessionID, e.Attached, e.NewSession = m.sessionID, o.Attached, o.NewSession && !m.used
+	e.Title, e.TitleAuto = firstNonEmptyStr(o.SessionTitle, m.pendingTitle), m.titleAuto
+	e.Permission, e.Effort, e.AddDirs = o.Permission, o.Effort, o.AddDirs
+	e.AllowedTools, e.Denied, e.DebugLog = o.AllowedTools, o.DisallowedTools, o.DebugLog
+	m.moved = e
+}
+
+// noticeLog is what the window said in passing.
+type noticeLog struct {
+	rows    []passed
+	updated bool // it was said that there is a new version
+}
+
+type passed struct {
+	at   time.Time
+	text string
+}
+
+const passedRows = 50
+
+// keepNotice remembers the line above the prompt when it is a new one, and
+// says after a turn that a new version is there.
+func (m *model) keepNotice(was *model) {
+	if m.noted == nil {
+		return
+	}
+	if m.opts.NewProgram != nil && was.running && !m.running && !m.noted.updated && m.opts.NewProgram() {
+		m.noted.updated = true
+		m.toast, m.toastUntil = updatedNote, time.Now().Add(8*time.Second)
+	}
+	if m.toast == "" || m.toast == was.toast && m.toastUntil.Equal(was.toastUntil) {
+		return
+	}
+	rows := m.noted.rows
+	if n := len(rows); n > 0 && rows[n-1].text == m.toast {
+		rows = rows[:n-1]
+	}
+	rows = append(rows, passed{time.Now(), m.toast})
+	m.noted.rows = rows[max(0, len(rows)-passedRows):]
+}
+
+// notificationsCommand is /notifications.
+func (m *model) notificationsCommand() {
+	var now []string
+	if m.opts.NewProgram != nil && m.opts.NewProgram() {
+		now = append(now, updatedNote)
+	}
+	if m.opts.Warning != "" {
+		now = append(now, strings.Split(m.opts.Warning, "\n\n")...)
+	}
+	for _, s := range m.mcpStatus {
+		switch {
+		case s.State == mcp.StateNeedsApproval:
+			now = append(now, "MCP server "+shownText(s.Name)+" waits for your approval · /mcp")
+		case s.State == mcp.StateFailed && s.OAuth && !s.SignedIn:
+			now = append(now, "MCP server "+shownText(s.Name)+" needs you to sign in · /mcp")
+		case s.State == mcp.StateFailed:
+			now = append(now, "MCP server "+shownText(s.Name)+" failed: "+previewOneLine(s.Error)+" · /mcp")
+		}
+	}
+	var out []string
+	for _, n := range now {
+		out = append(out, "⚠ "+n)
+	}
+	if m.noted != nil {
+		for _, p := range slices.Backward(m.noted.rows) {
+			out = append(out, m.opts.clock(p.at)+"  "+p.text)
+		}
+	}
+	if len(out) == 0 {
+		out = []string{"No notifications in this session."}
+	}
+	m.sessionReply("/notifications", strings.Join(out, "\n"), false)
+}

@@ -88,7 +88,7 @@ Cards and names such as P19 are explained under
 | `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does (`internal/tui/mcp_panel_test.go`) |
 | `/memory` | same | also shows imports, sizes and what was left out (`internal/tui/memory_test.go`) |
 | `/model` | partly | saves for new sessions, `Tab` or `Ctrl+S` for this one, as letters filter the list; `←`/`→` choose the effort (`internal/tui/picker_effort.go`) |
-| `/notifications` | missing | P24 |
+| `/notifications` | same | no login of an account expires here; also what the line above the prompt said in passing ([Slash commands](tui.md#slash-commands), `internal/tui/restart_cmd_test.go`) |
 | `/output-style` | same | [output-styles.md](output-styles.md) (`internal/tui/output_style_test.go`) |
 | `/permissions`, `/allowed-tools` | same | the tabs Recently blocked, Allow, Ask, Deny, Workspace and Auto mode; a blocked command, also one of a subagent that has ended, can be allowed once or get a rule (`internal/tui/auto_rules_tab_test.go`, [PRD-076](prds/076-allow-what-auto-mode-blocked.md)) |
 | `/plan` | partly | mode, description and view; no sidebar |
@@ -97,7 +97,7 @@ Cards and names such as P19 are explained under
 | `/reload-plugins` | same | changes count from the next prompt, so there is no `--force` (`internal/tui/plugin_panel_test.go`) |
 | `/reload-skills` | same | counts your own and the project's skills, not the bundled ones (`internal/tui/extra_cmds_test.go`) |
 | `/rename` | same | without a name it is made from the first prompt, not by a model (`internal/tui/session_cmds_test.go`) |
-| `/restart` | missing | `/restart-daemon` is something else ([Updating](configuration.md#updating)) |
+| `/restart`, `/update` | same | for everyone, and on every system; `/restart-daemon` is something else ([Updating](configuration.md#updating)) (`internal/tui/restart_cmd_test.go`, `cmd/onlybash/restart_program_test.go`) |
 | `/resume`, `/continue` | partly | the picker with all its keys: preview, name, all projects, worktrees, branch, archive ([The keys of the picker](tui.md#the-keys-of-the-picker), `internal/tui/resume_look_test.go`). A name is looked up in all worktrees of the repository (`internal/tui/resume_names_test.go`); `/resume NAME` opens the list when two have it, where Claude Code reports an error. Conversations that added this folder with `/add-dir` are not listed; those of `-p` are |
 | `/rewind`, `/undo`, `/checkpoint` | same | conversation, files or both, also what `bash` changed; summarize from or up to a prompt; it also goes back before a summary (`internal/runtime/whole_test.go`); the prompts in a list to choose from, and `/rewind n` goes to the menu for one at once (`internal/tui/rewind_list.go`, `rewind_menu.go`) |
 | `/run`, `/verify` | same | [Bundled](skills-and-mcp.md#bundled-simplify-verify-run-and-the-settings); the model cannot start them (`internal/runtime/bundled_test.go`) |

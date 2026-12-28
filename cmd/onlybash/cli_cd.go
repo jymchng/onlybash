@@ -43,7 +43,7 @@ func (h *heldWriter) Write(p []byte) (int, error) {
 
 // fill sets the client's options for /cd.
 func (mv *chatMove) fill(o *tui.Options) {
-	o.AskToMove = askToMove
+	o.AskToMove, o.NewProgram = askToMove, newProgram
 	if o.CameFrom = mv.from; mv.from != nil && o.SessionTitle == "" {
 		o.SessionTitle, o.TitleAuto = mv.from.Title, mv.from.TitleAuto
 	}
@@ -61,11 +61,29 @@ func (mv *chatMove) started() {
 // not start there, it goes on in the folder it came from.
 func withMoves(command string, args []string, stdout, stderr io.Writer) int {
 	mv := &chatMove{}
+	startedProgram()
+	var ends []func() // of a trust that is for one session
+	finish := func() {
+		for _, done := range ends {
+			done()
+		}
+		ends = nil
+	}
+	defer finish()
 	code := openChat(command, args, stdout, stderr, mv)
 	for mv.next != nil {
 		from, next := mv.next, mv.args
 		if from.Done != nil {
-			defer from.Done()
+			ends = append(ends, from.Done)
+		}
+		if from.Restart && newProgram() {
+			finish() // the next program asks again
+			config.LeaveFolder()
+			code, err := becomeProgram(startedProgram().path, next)
+			if err == nil {
+				return code
+			}
+			from.Problem = err.Error()
 		}
 		back, err := os.Getwd()
 		if err == nil {
