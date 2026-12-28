@@ -533,7 +533,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
-| `text` | same | |
+| `text` | same | (run) |
 | commands as the prompt | same | `/model`, `/effort`, `/rename`, `/mcp`, `/config`, `/output-style`, `/compact`; `/color` is refused, as nothing shows it; `/effort` is saved ([Slash commands](reference.md#slash-commands), `cmd/onlybash/print_command_test.go`) |
 | `system/init` | partly | `tools`, `mcp_servers`, `plugins` and the others for a script (run); `slash_commands` without the built-in commands; `onlybash_version` in place of `claude_code_version`; no `apiKeySource`; [What a script reads](reference.md#what-a-script-reads-from--p) |
 | `assistant` and `user` lines | partly | a subagent's only with `--forward-subagent-text`, without its thinking |
