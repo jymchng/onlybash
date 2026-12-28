@@ -36,10 +36,10 @@ func (a spot) before(b spot) bool { return a.line < b.line || a.line == b.line &
 type selection struct {
 	_        [0]func()
 	click    clickState // on what cannot be marked
-	on       bool // something is marked
-	dragging bool // the button is down
-	edging   bool // the view goes on by itself
-	told     bool // which key the terminal's own selection takes
+	on       bool       // something is marked
+	dragging bool       // the button is down
+	edging   bool       // the view goes on by itself
+	told     bool       // which key the terminal's own selection takes
 	from, to spot
 	a, b     spot // what was clicked: from there it grows
 	head     spot // the cell where it grows
