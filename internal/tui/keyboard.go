@@ -121,7 +121,7 @@ func plainKey(seq []byte) []byte {
 		return keyBytes(num(0, 0), num(0, 1), num(0, 2), max(num(1, 0)-1, 0))
 	case last == '~' && len(fields) == 3 && fields[0] == "27":
 		return keyBytes(num(2, 0), 0, 0, max(num(1, 0)-1, 0))
-	case len(fields) == 2 && strings.IndexByte("ABCDFHPQRS~", last) >= 0 && num(1, 0) > modLocks:
+	case len(fields) == 2 && strings.IndexByte("ABCDFHPQRS~", last) >= 0 && num(1, 0) > 1 && (num(1, 0)-1)&modLocks != 0:
 		// An arrow with Num Lock on.
 		mods := (num(1, 0) - 1) &^ modLocks
 		if mods == 0 && last != '~' {

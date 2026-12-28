@@ -88,9 +88,10 @@ func TestLineBreakKeys(t *testing.T) {
 	}
 	m = newModel(plainOpts())
 	m.width, m.height = 100, 30
+	said := len(m.history)
 	m.input.SetValue(`one\ two`)
 	m.input.SetCursor(4)
-	if m = update(t, m, enter); draftText(&m) != "one\n two" || len(m.history) != 0 {
+	if m = update(t, m, enter); draftText(&m) != "one\n two" || len(m.history) != said {
 		t.Errorf("\\ and Enter: %q", draftText(&m))
 	}
 }
