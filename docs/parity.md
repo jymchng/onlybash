@@ -210,6 +210,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `AskUserQuestion` | same | tool `ask_user_question` |
 | `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup` | partly | one tool, `reminder`, which takes intervals, times and days instead of cron lines; rules and agent files take the names of Claude Code |
 | `EnterPlanMode` | same | tool `enter_plan_mode`; the main agent only (`internal/runtime/permissions_test.go`) |
+| `Ctrl+G` at a plan, `showClearContextOnPlanAccept` | same | [Elements](tui.md#elements), `internal/tui/plan_question.go`; the context is cleared by a new conversation, and the old one is kept |
 | `ExitPlanMode` | partly | tool `exit_plan_mode`; "use auto mode" is offered when the model came from auto mode, else accepting edits |
 | `EnterWorktree`, `ExitWorktree` | partly | tools `enter_worktree`, `exit_worktree`; a question before work is lost, also when you quit; `/clear` and `/branch` leave the worktree ([Worktrees](reference.md#worktrees), `internal/server/session_worktree_test.go`) |
 | `ListAgents`, `SendMessage` | partly | `send_message` and `session_status` |
@@ -331,7 +332,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `owner/repo#123` as a link, `FORCE_HYPERLINK` | same | in answers, on the host of the git remote ([Elements](tui.md#elements)); which terminals count as known is OnlyBash's own list; `internal/tui/issue_links_test.go` |
 | `syntaxHighlightingDisabled` | same | code blocks and `/diff` ([Screen settings](tui.md#screen-settings)), `Ctrl+T` in `/theme`; the lines shown under a finished edit are always dim |
 | `copyOnSelect` | same | `internal/tui/selection.go` |
-| `respondToBashCommands`, `showClearContextOnPlanAccept`, `idleCompaction`, `precomputeCompactionEnabled`, `bashEditDiffEnabled`, `maxProseWidth`, `footerLinksRegexes`, `spellcheck`, `externalEditorContext` | missing | named as without effect (`internal/config/claudecode.go`) |
+| `respondToBashCommands`, `idleCompaction`, `precomputeCompactionEnabled`, `bashEditDiffEnabled`, `maxProseWidth`, `footerLinksRegexes`, `spellcheck`, `externalEditorContext` | missing | named as without effect (`internal/config/claudecode.go`) |
 | `spinnerTipsOverride`, voice and wheel settings, `viewMode`, `tui`, `diffTool`, `autoScrollEnabled` and other matters of the screen | missing | |
 | `worktree` | partly | `baseRef`, but subagents start from the current commit unless it is set: here they get a worktree without asking for one, so they must see what is not pushed. `symlinkDirectories` and `sparsePaths` are the same, but only folders that git ignores are linked (`internal/worktree/folders_test.go`). `bgIsolation: "none"` holds for copies made with `/fork` (`internal/server/own_tree_test.go`); a session of `--bg` works in the folder it is started in |
 | `.worktreeinclude` | same | `internal/worktree/base_test.go` |

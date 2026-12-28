@@ -1,0 +1,24 @@
+
+❯ plan it
+────────────────────────────────────────────────────────────
+  Plan
+
+  Here is OnlyBash's plan:
+
+  1. Edit b.txt, not a.txt
+  2. Run the tests
+  3. Write it down
+
+  Would you like to proceed?
+
+  ❯ 1. Yes, and auto-accept edits
+       Leave plan mode; file edits run without asking
+    2. Yes, and manually approve edits
+       Leave plan mode; each edit asks first
+    3. No, keep planning
+       Stay in plan mode
+    4. Type something else
+
+  ↑/↓ to navigate · enter to submit · edited by you, ctrl+g
+  to edit again · esc to cancel
+

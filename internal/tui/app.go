@@ -756,6 +756,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 	m.noteAway()
 	m.keepSelection()
 	m.reclaimPosted()
+	if move := m.movePlan(); move != nil {
+		cmd = tea.Batch(cmd, move)
+	}
 	if m.canDrainQueue() {
 		queuedCmd := m.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
@@ -1442,8 +1445,13 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 
+	case planEditedMsg:
+		m.applyPlanEdit(msg)
+		return m, nil
+
 	case questionAnsweredMsg:
 		if msg.err != nil {
+			m.planMove = nil
 			m.history = append(m.history, m.errorLine("Your answer did not arrive. "+m.errText(msg.err, "")))
 		}
 		return m, nil

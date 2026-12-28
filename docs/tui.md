@@ -571,7 +571,20 @@ not. A [dangerous removal](configuration.md#dangerous-removals) has the title
 `Dangerous removal`, says why it is asked and offers only `Yes, this once` and
 `No`. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The agent can turn plan mode on by
-itself before a larger change; when it did so in auto mode, the first answer goes back there. The first ctrl+c on an idle prompt replaces it with
+itself before a larger change; when it did so in auto mode, the first answer goes back there.
+
+`Ctrl+G` at that question opens the plan in `$VISUAL` or `$EDITOR`. What you save
+takes the plan's place in the box, so you see it again before you answer, and that
+version is what you approve; the agent gets it with your answer, also when you ask
+for changes. Saving nothing new, or an empty file, leaves the plan as it was. A plan
+longer than the box pages with `PgUp`/`PgDn`. With `showClearContextOnPlanAccept: true`
+in the settings the first answer is `Yes, clear context (42% used) and auto-accept edits`:
+it approves the plan and carries it out in a new conversation that starts with nothing
+but the plan, in the permission mode the answer names. The conversation before is
+kept, as after `/clear`, and `/resume` goes back to it. It is not offered while a
+`/goal` or `/goal-max` is on, which belong to their conversation.
+
+The first ctrl+c on an idle prompt replaces it with
 `ctrl+c again to exit` for two seconds; a second ctrl+c in that time exits.
 As in Claude Code, if the idle prompt holds text, that first ctrl+c also
 clears it (pasted rows too), and `↑` brings the text back from history.
@@ -665,6 +678,7 @@ These have Claude Code's names and may stand in any settings file. They count fr
 | `awaySummaryEnabled` | `false`: no [recap](#recap) when you come back |
 | `autoContinueAtUsageLimit` | `false`: a turn that a rate limit stopped does [not go on by itself](#when-a-rate-limit-stops-the-turn) |
 | `syntaxHighlightingDisabled` | `true` draws code in answers and in [`/diff`](#the-changes-diff) without the colours of its language; added and removed lines keep theirs. `ONLYBASH_SYNTAX_HIGHLIGHT=false` in the environment does so in `/diff` only |
+| `showClearContextOnPlanAccept` | `true`: a first answer to a [plan](#elements) carries it out in a new conversation |
 | `askUserQuestionTimeout` | `60s`, `5m` or `10m`: how long the model's questions wait, see [Questions that nobody answers](#questions-that-nobody-answers) |
 
 ### Titles
@@ -716,7 +730,7 @@ of the prompt, and nothing is sent. They are also the title when the request fai
 | `Alt+P` | Open the model picker (`/model`); your draft stays. |
 | `Alt+T` | Turn the model's thinking off or on for this session. **Thinking** in `/config` does the same. A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
 | `Shift+↑` / `Shift+↓`, or `Ctrl+X` then `=` / `-` | The next higher or lower effort level that the model takes, for this session. `/effort` keeps one for later sessions too. |
-| `Ctrl+G`, `Ctrl+X Ctrl+E` | Edit the prompt in `$VISUAL` or `$EDITOR`. |
+| `Ctrl+G`, `Ctrl+X Ctrl+E` | Edit the prompt in `$VISUAL` or `$EDITOR`; `Ctrl+G` at the question about a plan edits the plan. |
 | `Ctrl+_` | Take back the last edit of the prompt, a typed word at a time. |
 | `Ctrl+K`, `Ctrl+U`, `Ctrl+W`, `Alt+D`; `Ctrl+Y`, `Alt+Y` | Delete to the end or the start of the line, the text back to a space, the word ahead (letters and digits). `Ctrl+Y` puts the deleted text back at the cursor; `Alt+Y` right after it changes it for what was deleted before. |
 | `Esc Esc` | Within a second, with nothing running: clear the draft (`↑` brings it back; not with vim keys), or on an empty prompt run `/rewind`. |

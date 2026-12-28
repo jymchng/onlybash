@@ -65,6 +65,7 @@ type questionSheet struct {
 	idle      time.Duration // askUserQuestionTimeout, 0: it waits for ever
 	idleSince time.Time     // the last sign of the person
 	away      bool          // it was up
+	plan      *planSheet    // of a question about a plan (plan_question.go)
 }
 
 // questionAnsweredMsg reports the server's reply to an answer or decline.
@@ -99,10 +100,7 @@ func (m *model) openQuestions(ev *core.Event) {
 		}
 		s.deadline = asked.Add(time.Duration(n) * time.Second)
 	}
-	if len(qs) == 1 && qs[0].Kind == core.QuestionPlan {
-		plan := strings.TrimPrefix(qs[0].Question, "Here is OnlyBash's plan:\n\n")
-		m.lastPlan = strings.TrimSuffix(plan, "\n\nWould you like to proceed?")
-	}
+	m.openPlan(s)
 	s.idle, s.idleSince = m.questionIdle(qs), time.Now()
 	m.question = s
 	if !m.questionWaits() {
@@ -204,6 +202,9 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 		// Keep the footer's permission cycle reachable while a goal-max
 		// phase waits on a question.
 		return m.cyclePermission()
+	}
+	if key == "ctrl+g" && s.plan != nil {
+		return m.editPlan()
 	}
 	if m.vimOtherKey(msg) {
 		return nil
@@ -360,6 +361,9 @@ func (m *model) submitAnswers() tea.Cmd {
 	m.question = nil
 	m.history = append(m.history, renderAnswered(m.styles, s.questions, s.answers(), flowWidth))
 	m.markAnswered(s)
+	if s.plan != nil {
+		return m.submitPlan(s)
+	}
 	if s.questions[0].Action == actionAutoBlock {
 		m.turnBlocked = false // they have just decided: do not offer it again
 	}
@@ -564,7 +568,7 @@ func (m *model) renderQuestionSheet(width int) string {
 	s.page = 0
 	if (q.Action == actionWorkflow || q.Kind == core.QuestionPermission && q.Action == "") && m.height > 0 && len(text) > room {
 		text = s.scriptWindow(st, text, room)
-	} else if (q.Action != "" || q.URL != "") && m.height > 0 && len(text) > room {
+	} else if (q.Action != "" || q.URL != "" || s.plan != nil) && m.height > 0 && len(text) > room {
 		// The command pages; the reason and the question under it stay, if they are short (PRD-061).
 		end := len(text)
 		for i, n := len(text)-1, 0; i >= len(text)-min(8, room-5) && n < 2; i-- {
@@ -661,7 +665,7 @@ func (m *model) renderQuestionSheet(width int) string {
 	default:
 		hint += "enter to select · "
 	}
-	hint += esc
+	hint += s.planHint() + esc
 	if s.takesComment() {
 		hint = s.commentHint(width)
 	} else if s.noComment {
