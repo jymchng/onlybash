@@ -1,0 +1,42 @@
+#### database of 60, new servers 201
+old up True
+one killed while it starts; log: 
+new up False onlybash server: open postgres: store: create schema: pq: duplicate key value violates unique constraint "pg_class_relname_nsp_index" (23505)
+
+new up False onlybash server: open postgres: store: create schema: pq: duplicate key value violates unique constraint "pg_class_relname_nsp_index" (23505)
+
+new up True 
+turns of the old server meanwhile: {'COMPLETED': 26}
+look <urlopen error [Errno 111] Connection refused>
+tasks 31 ['COMPLETED'] events 357 sessions 30 agents 1 schedules 404
+#### database of 60, new servers 250
+old up True
+one killed while it starts; log: 
+new up True 
+new up True 
+new up True 
+turns of the old server meanwhile: {'COMPLETED': 27}
+tasks 32 ['COMPLETED'] events 369 sessions 31 agents 1 schedules 404
+tasks 32 ['COMPLETED'] events 369 sessions 31 agents 1 schedules 404
+#### database of 190, new servers 201
+old up True
+one killed while it starts; log: 
+new up True 
+new up False rver: open postgres: store: create schema: pq: duplicate key value violates unique constraint "pg_class_relname_nsp_index" (23505)
+{"time":"2026-12-28T16:47:50.26423003Z","level":"INFO","msg":"onlybash server listening","addr":"127.0.0.1:18503","transport":"memory","provider":"openai","executor":"local","version":"0.8.250"}
+{"time":"2026-12-28T16:47:50.356230028Z","level":"INFO","msg":"agent reaper","deleted":0}
+onlybash server: open postgres: store: create schema: pq: deadlock detected (40P01)
+
+new up True 
+turns of the old server meanwhile: {'COMPLETED': 11}
+tasks 16 ['COMPLETED'] events 161 sessions 15 agents 1 schedules 404
+tasks 16 ['COMPLETED'] events 161 sessions 15 agents 1 schedules 404
+#### database of 190, new servers 250
+old up True
+one killed while it starts; log: 
+new up True 
+new up True 
+new up True 
+turns of the old server meanwhile: {'COMPLETED': 18}
+tasks 23 ['COMPLETED'] events 238 sessions 22 agents 1 schedules 404
+tasks 23 ['COMPLETED'] events 238 sessions 22 agents 1 schedules 404

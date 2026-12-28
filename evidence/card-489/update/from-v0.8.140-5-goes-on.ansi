@@ -1,0 +1,34 @@
+[38;5;241m  1 project MCP server needs approval · /mcp[39m
+
+[38;5;205m[48;5;236m❯ [39msay: before the update [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mok: apply), so take extra care with actions that are hard to undo.
+
+  ## Budget
+  Remaining: unlimited tokens, unlimited spend, unlimited wall time.
+  </system-reminder>
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mtool: bash {"command":"sleep 14; echo done"} [49m
+
+[38;5;205m● [39mBash[38;5;241m(sleep 14; echo done)[39m
+  [38;5;241m⎿ [39m [38;5;241mdone[39m
+[38;5;241mThought for 14s, ran 1 shell command[39m
+
+[38;5;205m● [39mok:
+  {"duration_ms":13994,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"done\n","timed_out":false}
+
+[38;5;241m✻ Pondered for 14s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39msay: after the update [49m
+
+[38;5;203m✗ Post "http://127.0.0.1:40935/v1/agents/agt_my7h49xw01747a007dffce6f/tasks": dial tcp 127.0.0.1:40935: connect:[39m
+[38;5;203m  connection refused[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [91m⏵⏵ bypass permissions on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

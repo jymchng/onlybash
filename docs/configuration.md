@@ -1191,8 +1191,13 @@ curl -fsSL https://onlybash.uvwx.ai/install.sh | ONLYBASH_VERSION=v0.8.155 sh
 Name the version you want; `onlybash version` shows the one you have. On Windows
 take that version's `.zip` from the releases page. Conversations, subagents,
 schedules, file snapshots, settings and approvals stay, whether they are in
-files or in PostgreSQL: this was tried between v0.8.141 and v0.8.155 in both
-directions. To be safe, run `onlybash stop` and copy `~/.onlybash` first.
+files or in PostgreSQL. Tried: homes of v0.8.100, v0.8.140, v0.8.170, v0.8.190,
+v0.8.199 and v0.8.200 opened by v0.8.201, and one of v0.8.202 by the three before
+it; databases of v0.8.60, v0.8.140 and v0.8.190 in both directions. Much older
+versions may refuse settings that they do not know, and say which. v0.8.60 kept
+its conversations only while its daemon ran, so later versions cannot list
+them; what was said is in `~/.onlybash/sessions/ID/memory/transcript.json`.
+To be safe, run `onlybash stop` and copy `~/.onlybash` first.
 `onlybash update` brings you forward again.
 
 ## Deleting old conversations
