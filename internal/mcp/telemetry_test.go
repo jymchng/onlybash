@@ -30,6 +30,8 @@ func TestServerDoesNotGetTelemetryVariables(t *testing.T) {
 		got = string(b)
 	}
 	if !strings.Contains(got, "OTEL_SERVICE_NAME=its-own") || strings.Contains(got, "SECRETKEY") || strings.Contains(got, "ONLYBASH_OTEL") {
-		t.Errorf("%s", got)
+		// Not the environment itself: it can hold keys.
+		t.Errorf("%d bytes; its own: %v, the key: %v, the time limit: %v", len(got), strings.Contains(got, "OTEL_SERVICE_NAME=its-own"),
+			strings.Contains(got, "SECRETKEY"), strings.Contains(got, "ONLYBASH_OTEL"))
 	}
 }
