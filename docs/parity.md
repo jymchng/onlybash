@@ -380,7 +380,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `CLAUDE_CODE_…` | on purpose | read as `ONLYBASH_…`, so that they do not leak from a Claude Code that starts OnlyBash |
 | `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `…_SONNET_…`, `…_OPUS_…`, `…_FABLE_…` | same | with the anthropic provider; without them the newest of the family in the provider's list (`internal/server/model_alias_test.go`) |
 | `CLAUDE_CODE_DISABLE_1M_CONTEXT` | same | `ONLYBASH_DISABLE_1M_CONTEXT`; a model that sends no window in the list is not known to have one (`internal/server/context_window_test.go`) |
-| `ANTHROPIC_SMALL_FAST_MODEL` | missing | no separate small model |
+| `ANTHROPIC_SMALL_FAST_MODEL` | on purpose | deprecated in Claude Code; OnlyBash has no separate small model |
 | `MAX_THINKING_TOKENS`, `MAX_STRUCTURED_OUTPUT_RETRIES` | same | `0` and a positive number of the first; the number itself is for models with a fixed budget, where OnlyBash sends the effort (`cmd/onlybash/thinking_test.go`, `internal/runtime/structured_retries_test.go`) |
 | `ENABLE_TOOL_SEARCH` | same | unset means `true`. With a real model 36 of 36 tasks were solved by name and 36 of 36 with the tools sent whole ([evidence](../evidence/card-p42-by-name/README.md), `internal/runtime/mcp_loading_test.go`) |
 | Bedrock, Vertex, Foundry | not for OnlyBash | a gateway is a provider in the settings |
