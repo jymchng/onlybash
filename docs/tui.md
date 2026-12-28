@@ -1572,7 +1572,10 @@ replaces one. From a shell, `onlybash session export ID|NAME [FILE]` does the
 same for any stored session, with `--force` to replace a file.
 
 A tool input or result over 40 lines or 4,000 bytes is cut with a note of how
-much is missing; `--all` keeps everything. Colours and control sequences are
+much is missing and of which fields (`stdout`, `content` …); `--all` keeps
+everything that is stored. Of very long output the conversation itself has only
+the start and the end: a line under the result says how much is not there, and
+names the file with all of it if there is one. `Ctrl+O` shows the same line. Colours and control sequences are
 removed. New files, and files that were replaced, can be read only by you.
 Check a file before you pass it on: it holds whatever the commands printed.
 

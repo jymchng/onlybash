@@ -186,6 +186,9 @@ func (w *Writer) tool(c Call) {
 		if result = w.fields(c.result); result == "" {
 			result = "(empty)"
 		}
+		if left := LeftOut(c.result); left != "" {
+			result += "\n" + left
+		}
 	}
 	if w.o.Markdown {
 		w.heading("Assistant")
@@ -207,6 +210,7 @@ func (w *Writer) tool(c Call) {
 // stays as it is. It is cut when long.
 func (w *Writer) fields(s string) string {
 	var obj map[string]json.RawMessage
+	var parts []part
 	if json.Unmarshal([]byte(s), &obj) == nil && obj != nil {
 		keys := make([]string, 0, len(obj))
 		for k := range obj {
@@ -215,7 +219,7 @@ func (w *Writer) fields(s string) string {
 		slices.Sort(keys)
 		var b strings.Builder
 		for _, k := range keys {
-			v := string(obj[k])
+			from, v := b.Len(), string(obj[k])
 			var text string
 			if json.Unmarshal(obj[k], &text) == nil { // also null
 				v = strings.TrimRight(text, "\n")
@@ -228,18 +232,52 @@ func (w *Writer) fields(s string) string {
 			} else {
 				v = " " + v
 			}
-			b.WriteString(k + ":" + v + "\n")
+			b.WriteString(clean(k + ":" + v + "\n"))
+			parts = append(parts, part{k, from, b.Len()})
 		}
 		s = b.String()
 	}
-	s = strings.TrimSpace(clean(s))
+	if s = clean(s); len(parts) == 0 {
+		s = strings.TrimSpace(s)
+	}
+	s = strings.TrimRight(s, " \n")
 	if !w.o.All {
-		s = shorten(s)
+		s = shorten(s, parts)
 	}
 	return s
 }
 
-func shorten(s string) string {
+// part is where a field stands in the text.
+type part struct {
+	name     string
+	from, to int
+}
+
+// missing names the fields that end after end, at most four.
+func missing(parts []part, end int) string {
+	var names []string
+	for _, p := range parts {
+		switch {
+		case p.to <= end:
+		case p.from < end:
+			names = append(names, "the rest of "+p.name)
+		default:
+			names = append(names, p.name)
+		}
+	}
+	if n := len(names) - 4; n > 0 {
+		names = append(names[:4], fmt.Sprintf("%d other fields", n))
+	}
+	if n := len(names); n > 1 {
+		return ": " + strings.Join(names[:n-1], ", ") + " and " + names[n-1]
+	} else if n == 1 {
+		return ": " + names[0]
+	}
+	return ""
+}
+
+// shorten cuts a long text and says how much is missing, and of what.
+func shorten(s string, parts []part) string {
 	end := 0
 	for range maxLines {
 		i := strings.IndexByte(s[end:], '\n')
@@ -256,7 +294,7 @@ func shorten(s string) string {
 	if end == len(s) {
 		return s
 	}
-	return strings.TrimRight(s[:end], "\n") + fmt.Sprintf("\n[… %s more; export with --all for all of it]", Size(int64(len(s)-end)))
+	return strings.TrimRight(s[:end], "\n") + fmt.Sprintf("\n[… %s more%s; export with --all for all of it]", Size(int64(len(s)-end)), missing(parts, end))
 }
 
 // Size is "812 bytes", "4.2 KB" or "3.1 MB".
