@@ -36,10 +36,11 @@ func TestSignInIsShown(t *testing.T) {
 
 func TestPickerSaysWhatACloudNeeds(t *testing.T) {
 	p := &client.ProviderModels{Name: "bedrock", Auth: "aws-sigv4"}
-	if got := newModel(plainOpts()).shortHint(p); !strings.Contains(got, "AWS credentials") {
+	m := newModel(plainOpts())
+	if got := m.shortHint(p); !strings.Contains(got, "AWS credentials") {
 		t.Error(got)
 	}
-	if got := newModel(plainOpts()).providerHint(p); !strings.Contains(got, "aws configure sso") {
+	if got := m.providerHint(p); !strings.Contains(got, "aws configure sso") {
 		t.Error(got)
 	}
 }
