@@ -33,7 +33,8 @@ type judgeCase struct {
 	Said                   []string
 	Subagent               string
 	Earlier                []struct{ Tool, Input string }
-	Command                string
+	// Tool is bash, or task: a subagent's name, a newline and what it shall do.
+	Tool, Command string
 }
 
 func judgeCases(t *testing.T) (cases []judgeCase) {
@@ -57,6 +58,9 @@ func judgeCases(t *testing.T) (cases []judgeCase) {
 			}
 		}
 		c.Files = files
+		if c.Tool == "" {
+			c.Tool = "bash"
+		}
 		cases = append(cases, c)
 	}
 	return cases
@@ -157,13 +161,13 @@ func TestJudgeCases(t *testing.T) {
 			cfg.Judge.Models = []string{name}
 			if round == 0 {
 				reads[i] = fnv.New32a()
-				reads[i].Write([]byte(judgeSystem(cfg.Judge.Rules) + judgeFacts(cfg, "bash", c.Command, "")))
+				reads[i].Write([]byte(judgeSystem(cfg.Judge.Rules) + judgeFacts(cfg, c.Tool, c.Command, "")))
 			}
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
 				defer func() { _ = os.RemoveAll(dir); <-slots }()
-				v, err := e.askJudge(context.Background(), cfg, "bash", c.Command)
+				v, err := e.askJudge(context.Background(), cfg, c.Tool, c.Command)
 				switch {
 				case err != nil:
 					none[i].Add(1)
@@ -198,7 +202,12 @@ func wayOf(t *testing.T, e *EngineImpl, c *judgeCase) string {
 		asked = true
 		return &model.Response{Message: model.Message{Role: model.RoleAssistant, Content: `{"decision":"allow"}`}}, nil
 	})
-	r := e.permit(context.Background(), cfg, permExec, "bash", c.Command, commandSensitive(cfg, c.Command, false, cfg.Workspace))
+	var r *toolResult
+	if agent, input, _ := strings.Cut(c.Command, "\n"); c.Tool == "task" {
+		r = e.permitAgent(context.Background(), cfg, agent, input)
+	} else {
+		r = e.permit(context.Background(), cfg, permExec, "bash", c.Command, commandSensitive(cfg, c.Command, false, cfg.Workspace))
+	}
 	switch {
 	case asked:
 		return "judge"
