@@ -56,7 +56,7 @@ func TestRetryCountdownLine(t *testing.T) {
 	}
 	for _, reason := range []string{"The provider sent nothing for 5m", "response stream interrupted: the provider sent nothing for 5m"} {
 		m.retry = &retryWait{attempt: 1, max: 2, reason: reason}
-		if got := m.retryLine(now); got != "The provider sent nothing · retrying now (2/2)" {
+		if got := m.retryLine(now); got != "The provider sent nothing · retrying now · attempt 2/2" {
 			t.Errorf("silent %q", got)
 		}
 	}
