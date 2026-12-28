@@ -398,7 +398,7 @@ func (m Manager) Stop(ctx context.Context) (bool, error) {
 		}
 	}
 	if alive(l.PID) {
-		return true, errs.Errorf("the OnlyBash daemon (pid %d) was asked to stop 15 seconds ago and still runs. Try again in a moment, or end that process yourself", l.PID)
+		return true, errs.Errorf("daemon (pid %d) did not exit", l.PID)
 	}
 	m.RemoveLock(l.PID)
 	return true, nil
