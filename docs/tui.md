@@ -666,7 +666,7 @@ clears it (pasted rows too), and `↑` brings the text back from history.
 While a turn runs, ctrl+c stops it exactly as Esc does: the task is cancelled on
 the daemon, so a reattach shows it stopped rather than still at work. In an
 attached session (`onlybash attach`, or `-c`/`--resume` on a background session)
-ctrl+c detaches instead: the first shows `Press Ctrl-C again to detach (the
+ctrl+c detaches instead: the first shows `ctrl+c again to detach (the
 session keeps running) · esc to interrupt`, the second returns to the shell and
 the turn keeps running in the daemon. Esc still stops it.
 
@@ -1689,7 +1689,7 @@ Measured in tmux with Claude Code 2.1.346:
   yellow countdown: `⎿  Rate limited · retrying in 8s · attempt 3/10` (also
   `Provider overloaded`, `Provider error 503`, `Connection failed`,
   `Response interrupted`), cleared when the model answers. For a rate limit a second line says how to end
-  the wait: `Esc to stop, then /model for another model`; no fallback model takes
+  the wait: `esc to stop, then /model for another model`; no fallback model takes
   over. For an overloaded server the second line names whom to ask:
   `Overloaded: gw.example · ask whoever runs it`, for Anthropic's own
   `see status.claude.com`. `-p` says it on stderr. `onlybash run`
@@ -1832,7 +1832,7 @@ What each place sees of the other:
 | Two terminals | Only its own prompts and answers. What the other did meanwhile is on screen after `/resume`; the model knows every turn that had ended when yours began | Both, at the same time |
 | A terminal opened (`--resume`, `attach`, the hub) while a turn runs | That turn, live, in both | The running one; a prompt typed in either is handed to it, and shows in both |
 | A terminal, then `--bg --resume ID` | The terminal nothing new | `--bg`, in the same session; while the terminal's turn runs, in a copy of the conversation |
-| A terminal, then `-p --continue` | The terminal nothing new | `-p`; while the terminal's turn runs it stops with `session … has an active task` |
+| A terminal, then `-p --continue` | The terminal nothing new | `-p`; while the terminal's turn runs it stops with `session … is still working` and says what to do |
 | Another machine (`--server URL`) | As two terminals | As two terminals |
 
 Nothing typed in either place is lost: two turns that run at the same time are

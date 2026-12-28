@@ -2738,7 +2738,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		if i, ok := m.actIndex[callID]; ok && !failed {
 			cmds = append(cmds, m.prAfter(m.toolActs[i].Command))
 		} else if ok {
-			m.toolActs[i].Failed = true
+			no := summary == runtime.StoppedSummary || summary == runtime.DeclinedSummary
+			m.toolActs[i].Declined, m.toolActs[i].Failed = no, !no
 			if strings.Contains(summary, "Auto mode blocked this action") {
 				m.turnBlocked = true
 				m.toast, m.toastUntil = m.toolActs[i].Name+" blocked by auto mode · /permissions"+blockRule(summary), time.Now().Add(8*time.Second)
@@ -2905,7 +2906,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.closeStream()
 		m.flushAnswer()
 		if strings.TrimSpace(msg) == "" {
-			msg = "Task failed without an error message; inspect the task events for details."
+			msg = "The turn failed and gave no reason. Send your message again; onlybash logs may say more."
 		}
 		m.notify.turnEnd = turnFailed
 		m.history = append(m.history, m.errorLine(msg))
@@ -3018,9 +3019,10 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 			elapsed = time.Duration(ms) * time.Millisecond
 		}
 	}
+	declined := output == runtime.DeclinedOutput // the line under the call has asked already
 	if output == "" {
 		output = "task completed"
-	} else {
+	} else if !declined {
 		m.answers = append(m.answers, output) // for /copy
 		m.findFooterLinks(output)
 	}
@@ -3044,9 +3046,12 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		}
 		summary += fmt.Sprintf("%d/%d todos", done, total)
 	}
+	said := ""
+	if !declined {
+		said = RenderAssistant(&m.opts, output, flowWidth)
+	}
 	m.history = append(m.history,
-		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+
-			RenderAssistant(&m.opts, output, flowWidth)+
+		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+said+
 			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, m.stillRunning(), m.runningRuns(), m.runningCalls()))
 }
 
@@ -3300,7 +3305,7 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		if !m.exitArmed.IsZero() {
 			if m.detachArmed {
-				fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to detach (the session keeps running) · esc to interrupt")
+				fs.Hint = m.styles.yellow.Render("ctrl+c again to detach (the session keeps running) · esc to interrupt")
 			} else {
 				fs.Hint = m.styles.yellow.Render(m.exitHint())
 			}
@@ -3605,7 +3610,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 		}
 		text = strings.TrimSpace(text)
 		if text == "" {
-			fmt.Fprintln(out, "(interactive input unavailable; pipe a task on stdin)")
+			fmt.Fprintln(out, "(this is no terminal, so nothing can be typed here; give the task on stdin or as an argument: onlybash -p TASK)")
 			return nil
 		}
 		fmt.Fprint(out, RenderUserTurn(opts, text))
@@ -3657,7 +3662,7 @@ func runPlain(ctx context.Context, opts *Options) error {
 				return serr
 			}
 			if opts.PrintResult {
-				return errs.Errorf("task stream closed before completion")
+				return errs.Errorf("the connection to the daemon ended before the turn did. The turn may still run: onlybash agents shows it")
 			}
 			return nil
 		}

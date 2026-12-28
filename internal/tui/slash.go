@@ -43,7 +43,7 @@ var slashCommands = []slashCommand{
 	{Name: "/stats", Description: "Show What This Session Used (the Stats Tab of /usage)"},
 	{Name: "/config", Description: "Show the Effective Settings, or Save One (also /settings)", Hint: "[key=value …]", Aliases: []string{"/settings"}},
 	{Name: "/autocompact", Description: "Set How Full the Context Gets Before Auto-Summarizing", Hint: "[on|off|<tokens>]"},
-	{Name: "/hooks", Description: "Review and approve command hooks"},
+	{Name: "/hooks", Description: "Review and Approve Command Hooks"},
 	{Name: "/mcp", Description: "Manage MCP Servers", Hint: mcpHint},
 	{Name: "/memory", Description: "View and Edit Project and User Memory"},
 	{Name: "/plugin", Description: "Manage Plugins", Hint: "[install SOURCE | marketplace add SOURCE | configure | enable | disable | update | uninstall NAME]", Aliases: []string{"/plugins"}},

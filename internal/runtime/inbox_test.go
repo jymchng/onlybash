@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -113,5 +114,35 @@ func TestWithdrawUserMessages(t *testing.T) {
 	}
 	if got := shells.WithdrawUserMessages("ses_a", []string{"two"}); len(got) != 0 {
 		t.Errorf("took back %v after it was read", got)
+	}
+}
+
+// TestInboxWaitsWhenDeclined: a message typed while a permission prompt was
+// open is not read by the turn that the "no" ends. It goes back to who sent
+// it, as the next turn; read here, nobody would ever answer it.
+func TestInboxWaitsWhenDeclined(t *testing.T) {
+	t.Parallel()
+	shells := runtime.NewShells()
+	defer shells.Close()
+	tr := newTestRun(t, toolTurn(call("c1", "bash", map[string]any{"command": "make deploy"})))
+	tr.cfg.Shells, tr.cfg.Modes, tr.cfg.Execution.PermissionMode = shells, runtime.NewModes(), core.PermManual
+	tr.cfg.Ask = func(context.Context, []core.Question) (map[string]string, error) {
+		if !shells.PostUserMessage("ses_test", runtime.UserMessage{ID: "m1", Text: "only build it"}) {
+			t.Error("the running turn refused the message")
+		}
+		return nil, runtime.ErrDeclined
+	}
+	if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(tr.script.requests); n != 1 {
+		t.Fatalf("%d requests: the no did not end the turn", n)
+	}
+	tr.eventsM.Lock()
+	defer tr.eventsM.Unlock()
+	for _, ev := range tr.events {
+		if ev.Type == "user.message" {
+			t.Fatalf("a turn that ended without an answer read the message: %v", ev.Data)
+		}
 	}
 }

@@ -420,7 +420,7 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 
 // stoppedMark stands where the person stopped a turn.
 func stoppedMark(o *Options) string {
-	return stylesFor(o).yellow.Render("■ Interrupted, what should the Agent do?") + "\n\n"
+	return stylesFor(o).yellow.Render("■ Interrupted · What should OnlyBash do instead?") + "\n\n"
 }
 
 // argsPreviewData shapes a call's raw arguments like a tool.start event's
@@ -519,7 +519,7 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 		return "Updated " + str(obj["path"]), nil, nil, 0, false
 	case "agent", "task", "delegate":
 		if obj["status"] == "dispatched" {
-			return "Backgrounded agent (↓ to manage · ctrl+o to view)", nil, nil, 0, false
+			return "Backgrounded agent (↓ to manage · ctrl+x a to view)", nil, nil, 0, false
 		}
 	case "killshell", "kill_shell":
 		if s := str(obj["message"]); s != "" {

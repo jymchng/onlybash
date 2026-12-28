@@ -251,7 +251,7 @@ func TestCtrlCTwiceWithFooterNotice(t *testing.T) {
 	// Expiry disarms and removes the notice.
 	mm, _ = m.Update(exitDisarmMsg{at: m.exitArmed})
 	m = mm.(model)
-	if strings.Contains(m.View(), "Press Ctrl-C again") {
+	if strings.Contains(m.View(), "ctrl+c again") {
 		t.Fatal("notice survived the timeout")
 	}
 	mm, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})

@@ -807,7 +807,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			}
 		}
 		if !background && activeTask != "" && (cf.json || printResult) {
-			return fail(stderr, errs.Errorf("session %s has an active task", sessionID))
+			return fail(stderr, errs.Errorf("session %s is still working. Wait for it, stop it with onlybash stop %s, or go on in a copy with --fork-session", sessionID, sessionID))
 		}
 	}
 	mainAgent := ""
@@ -935,7 +935,7 @@ func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatM
 			return usageError(stderr, "--session-id starts a new conversation: it cannot be used with --continue, --resume, attach, --name or --bg")
 		}
 		if _, err := c.GetSession(ctx, newSessionID); err == nil {
-			return fail(stderr, errs.Errorf("session ID %s is already in use", newSessionID))
+			return fail(stderr, errs.Errorf("session ID %s is already in use. To go on with that conversation: onlybash --resume %s", newSessionID, newSessionID))
 		}
 		sessionID = newSessionID
 	}

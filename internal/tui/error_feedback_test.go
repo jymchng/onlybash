@@ -86,7 +86,7 @@ func TestTaskFailureWithoutDiagnosticShowsFallback(t *testing.T) {
 	m.width, m.height = 120, 40
 	m.running = true
 	m = update(t, m, eventMsg{ev: &core.Event{Type: "task.failed"}})
-	if out := m.View(); !strings.Contains(out, "Task failed without an error message") {
+	if out := m.View(); !strings.Contains(out, "The turn failed and gave no reason") {
 		t.Fatal(out)
 	}
 }

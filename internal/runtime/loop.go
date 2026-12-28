@@ -965,9 +965,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				tr.Append(n.entry(now()))
 			}
 			// Messages the user typed meanwhile: at the tool boundary, as
-			// Claude Code.
-			if msgs := cfg.Shells.TakeUserMessages(cfg.Session.ID, taskID); len(msgs) > 0 {
-				if e.deliverUserMessages(runCtx, &cfg, st, msgs) {
+			// Claude Code. A turn that a "no" ends leaves them for the next
+			// one: here nobody would answer them.
+			if !stopTurn {
+				if msgs := cfg.Shells.TakeUserMessages(cfg.Session.ID, taskID); len(msgs) > 0 && e.deliverUserMessages(runCtx, &cfg, st, msgs) {
 					st.repeat.reset()
 				}
 			}
@@ -981,7 +982,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// The user said no to a permission prompt: stop and let them
 			// say what to do instead, as Claude Code does.
 			finished = true
-			result.Output = "Stopped: you declined a permission prompt. What should OnlyBash do instead?"
+			result.Output = DeclinedOutput
 			source := "user"
 			if hookStop != "" {
 				source, result.Output = "system", hookStop
@@ -1482,15 +1483,22 @@ func (e *EngineImpl) transitionTask(cfg *Config, next core.TaskState, output, er
 	}
 }
 
+// What a "no" to a permission prompt leaves: the line under the call, and the
+// output of the turn that it ended.
+const (
+	StoppedSummary = "Interrupted · What should OnlyBash do instead?"
+	DeclinedOutput = "Stopped: you declined a permission prompt. What should OnlyBash do instead?"
+)
+
 // resultSummary renders a one-line outcome for a tool call, mirroring the
 // reference's "Wrote 1 line to z.md" / "Read 1 file" result lines.
 func resultSummary(tool string, out toolResult) string {
 	if out.stop && out.hookStop == "" {
 		// The user said no at a permission prompt, as Claude Code shows it.
-		return "Interrupted · What should OnlyBash do instead?"
+		return StoppedSummary
 	}
 	if declinedFor(out) != "" {
-		return declinedSummary
+		return DeclinedSummary
 	}
 	if out.IsError {
 		if msg, ok := out.Data["error"].(string); ok && msg != "" {
@@ -1589,7 +1597,7 @@ func resultSummary(tool string, out toolResult) string {
 		// Mirrors the reference: a background spawn reports
 		// "Backgrounded agent (↓ to manage …)"; a waited-on child reports Done.
 		if status, _ := out.Data["status"].(string); status == "dispatched" {
-			return "Backgrounded agent (↓ to manage · ctrl+o to view)"
+			return "Backgrounded agent (↓ to manage · ctrl+x a to view)"
 		}
 		return "Done"
 	case "ask_user_question":
