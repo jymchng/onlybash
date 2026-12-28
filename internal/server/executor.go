@@ -521,14 +521,15 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var about map[string]any
 	var live []*mcp.Live
 	var connected []runtime.MCPServer
-	var again func(context.Context) ([]runtime.ExternalTool, []*mcp.Live)
+	var again func(context.Context) runtime.MCPNow
+	var arrived func() bool
 	var skillsAgain func(context.Context) []skills.Skill
 	bare, custom := task.Metadata["bare"] == "true", customized(task)
 	if s.ext != nil {
 		md := task.Metadata
 		if bare {
 			// --bare: only --mcp-config servers, and no skills.
-			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true", flagKey: task.Metadata[flagKey]}
+			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true", flagKey: task.Metadata[flagKey], InteractiveKey: task.Metadata[InteractiveKey]}
 		}
 		if task.Metadata[safeModeKey] == "true" {
 			md = map[string]string{"strict_mcp_config": "true"}
@@ -537,7 +538,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		if task.Metadata[agentServersKey] != "" {
 			defer s.ext.mcp.Leave(task.ID)
 		}
-		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
+		runSkills, runTools, servers, arrived = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
 		if !custom {
 			runSkills = nil
 		}
@@ -550,13 +551,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		live, connected = liveServers(servers), connections(servers)
 		if custom && task.Metadata[core.MetaReminder] == "" {
 			skillsAgain = func(ctx context.Context) []skills.Skill {
-				found, _, _ := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
+				found, _, _, _ := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
 				return found
 			}
 		}
-		again = func(ctx context.Context) ([]runtime.ExternalTool, []*mcp.Live) {
-			_, tools, servers := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
-			return tools, liveServers(servers)
+		again = func(ctx context.Context) runtime.MCPNow {
+			_, tools, servers, arrived := s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md, e.runServers(task)...)
+			return runtime.MCPNow{Tools: tools, Live: liveServers(servers), Servers: connections(servers), Arrived: arrived}
 		}
 		if task.Metadata[core.MetaDescribe] == "true" {
 			about = s.ext.about(ctx, task.Metadata, servers)
@@ -715,6 +716,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		HookModel:         e.hookModel(task, agent, depth),
 		MCP:               live,
 		MCPAgain:          again,
+		MCPArrived:        arrived,
 		MCPServers:        connected,
 		MCPCommands:       s.ext.typedHere(task),
 		Checkpoints:       &checkpointAdapter{st: s.Store},

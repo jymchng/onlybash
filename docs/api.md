@@ -211,7 +211,7 @@ person can mention as `@name:uri`, and `prompts` (`name`, `description`, `argume
 `skills` are as in `GET /v1/skills` with `"scope":"mcp"`, and `skill_problems` says why
 others are left out. `tool_problems` says why the model does not get some of its tools, one line each.
 Any server can have a `timeout_note`: the `timeout` of its entry does not count.
-`state` is `connected`, `failed`, `needs-approval`, `disabled`, `blocked` (by the settings; `error` says which) or
+`state` is `connected`, `starting` (slower than 5 seconds: ask again), `failed`, `needs-approval`, `disabled`, `blocked` (by the settings; `error` says which) or
 `idle` (approved, in an [agent file](agents.md#servers-of-its-own): it starts with that agent). `whole` is the entry of a server that waits for an approval. A project
 server has an `approval_hash`, what an approval of it covers; one that changed
 after its approval is `needs-approval` with the reason in `error`. A connected

@@ -111,6 +111,7 @@ notes about the daemon and the network on stderr), and for the installer
 | `ONLYBASH_WORKFLOW_MAX_CONCURRENT_AGENTS` | `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` | how many agents of a workflow work at once, 1 to 256 (default 16, fewer on a small machine) |
 | `ONLYBASH_WEBFETCH_CACHE_TTL_MS` | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | how long a fetched page is reused, in ms (default 900000) |
 | `MCP_TIMEOUT` | same name | MCP server startup timeout in ms (default 30000); above 60000 also the limit of requests that are no calls |
+| `MCP_CONNECT_TIMEOUT_MS` | same name | how long a prompt in the terminal waits for MCP servers that are still starting, in ms (default 5000) |
 | `MCP_TOOL_TIMEOUT` | same name | MCP tool call timeout in ms; `timeout` in a server's entry goes before it |
 | `ONLYBASH_MCP_TOOL_IDLE_TIMEOUT` | `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` | a call to an MCP server ends after this time without an answer or progress, in ms (default 300000, for a server on this machine 1800000; 0: never) |
 | `ENABLE_TOOL_SEARCH` | same name | when only the names of MCP tools are sent until one is used: `true` (default) always, `false` never, `auto` or `auto:N` when their schemas take 10 (N) percent of the context window ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
@@ -612,7 +613,7 @@ OnlyBash does with it.
 | `MAX_THINKING_TOKENS` | — use the effort level (ONLYBASH_EFFORT_LEVEL) |
 | `MCP_CLIENT_SECRET` | ✅ read as is: the client secret for `onlybash mcp add --client-secret`, instead of asking for it |
 | `MCP_CONNECTION_NONBLOCKING` | — MCP connection batching, caching and OAuth of Claude Code's client |
-| `MCP_CONNECT_TIMEOUT_MS` | — MCP connection batching, caching and OAuth of Claude Code's client |
+| `MCP_CONNECT_TIMEOUT_MS` | ✅ read as is: how long a prompt in the terminal waits for MCP servers that are still starting, in ms (default 5000) |
 | `MCP_DISCOVERY_CACHE` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE_MAX_STALE_S` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_DISCOVERY_CACHE_STRIKES` | — MCP connection batching, caching and OAuth of Claude Code's client |
@@ -665,4 +666,4 @@ OnlyBash does with it.
 | `OTEL_LOGRECORD_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 | `OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — not part of OnlyBash's [OpenTelemetry export](monitoring.md) |
 
-126 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+127 of Claude Code's 454 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
